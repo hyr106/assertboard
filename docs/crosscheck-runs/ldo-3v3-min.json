@@ -1,0 +1,398 @@
+{
+  "case": "ldo-3v3-min",
+  "generated_at": "2026-12-05T19:02:28",
+  "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 16,
+  "reviewers": [
+    "deepseek/deepseek-flash",
+    "deepseek/deepseek-v4-pro",
+    "zeoapi/gpt-6.2-astra",
+    "zeoapi/gpt-6.2-sol"
+  ],
+  "scope": "non-pass",
+  "engine_summary": {
+    "total": 53,
+    "pass": 49,
+    "fail": 0,
+    "unverifiable": 4,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 4,
+    "consensus": 4,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "items": [
+    {
+      "id": "D1-8d",
+      "kind": "topology_path",
+      "description": "VIN 必须经 U1 连到 3V3（稳压通路存在）",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据仅说明 U1 跨接 3V3、GND、VIN 三个网络，未提供引脚级网表或内部导通关系，无法确认 VIN 经 U1 到 3V3 的稳压通路确实存在，也不足以判定其被违反。",
+          "confidence": "medium",
+          "elapsed_ms": 1816,
+          "usage": {
+            "prompt_tokens": 702,
+            "completion_tokens": 303,
+            "total_tokens": 1005,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 220
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 190
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，仅说明 U1 跨接 3V3、GND、VIN 三个网络，网表未描述其内部导通关系，因此无法确认 VIN 是否经 U1 稳压到 3V3。",
+          "confidence": "high",
+          "elapsed_ms": 7629,
+          "usage": {
+            "prompt_tokens": 755,
+            "completion_tokens": 355,
+            "total_tokens": 1110,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 282
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 115
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "现有信息仅表明 U1 的引脚涉及 VIN、3V3 和 GND，未说明 VIN 与 3V3 所接引脚的功能关系，因此既不能确认，也不能排除经 U1 的稳压通路。",
+          "confidence": "high",
+          "elapsed_ms": 4593,
+          "usage": {
+            "prompt_tokens": 773,
+            "completion_tokens": 73,
+            "total_tokens": 846,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供 U1 各引脚与 VIN、3V3 的具体连接及其内部导通关系证据，无法确认 VIN 是否经 U1 形成至 3V3 的稳压通路。",
+          "confidence": "high",
+          "elapsed_ms": 10037,
+          "usage": {
+            "prompt_tokens": 773,
+            "completion_tokens": 114,
+            "total_tokens": 933,
+            "completion_tokens_details": {
+              "reasoning_tokens": 46
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「稳压」"
+    },
+    {
+      "id": "D3-0",
+      "kind": "manual_confirm",
+      "description": "输出电流能力、LDO 温升与纹波是否满足实际负载，需人工核算",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "该断言要求人工核算输出电流能力、LDO 温升与纹波是否达标，但证据为空，既无热阻或功耗计算数据，也无纹波实测结果，因此无法据此判定成立或违反。按判定口径，证据不足时只能给出 UNVERIFIABLE。",
+          "confidence": "high",
+          "elapsed_ms": 1700,
+          "usage": {
+            "prompt_tokens": 772,
+            "completion_tokens": 279,
+            "total_tokens": 1051,
+            "prompt_tokens_details": {
+              "cached_tokens": 638
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 196
+            },
+            "prompt_cache_hit_tokens": 638,
+            "prompt_cache_miss_tokens": 134
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，无法获取实际负载、散热条件与纹波要求，不能核算输出电流能力、LDO温升与纹波是否达标。",
+          "confidence": "high",
+          "elapsed_ms": 10776,
+          "usage": {
+            "prompt_tokens": 825,
+            "completion_tokens": 553,
+            "total_tokens": 1378,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 505
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 57
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供实际负载电流、散热条件、结温核算结果或纹波数据。所列公式只是核算方法，不能据此判断输出电流能力、LDO 温升与纹波是否满足实际负载要求。",
+          "confidence": "high",
+          "elapsed_ms": 10773,
+          "usage": {
+            "prompt_tokens": 856,
+            "completion_tokens": 73,
+            "total_tokens": 929,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "现有信息仅给出人工核算方法，未提供实际负载、散热条件或纹波测量结果，无法判断输出电流能力、LDO 温升和纹波是否满足实际负载要求。",
+          "confidence": "high",
+          "elapsed_ms": 2955,
+          "usage": {
+            "prompt_tokens": 856,
+            "completion_tokens": 68,
+            "total_tokens": 924,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「明确不要求」"
+    },
+    {
+      "id": "D3-1",
+      "kind": "manual_confirm",
+      "description": "输出电容 10µF X5R 0805 的有效容值与 ESR 是否落在 AMS1117 的稳定窗口内，需人工核算",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，既没有有效容值与 ESR 的实测或核算数据，也没有 AMS1117 稳定性窗口的判据依据，因此无法判断该电容是否落在稳定窗口内；这条断言本质上要求人工按数据手册曲线核算，现有材料不足以给出确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 1768,
+          "usage": {
+            "prompt_tokens": 769,
+            "completion_tokens": 291,
+            "total_tokens": 1060,
+            "prompt_tokens_details": {
+              "cached_tokens": 635
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 210
+            },
+            "prompt_cache_hit_tokens": 635,
+            "prompt_cache_miss_tokens": 134
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，无法核算该电容在3.3V偏压下的有效容值与ESR，也无法对照AMS1117稳定窗口，因此不足以判断断言是否成立。",
+          "confidence": "high",
+          "elapsed_ms": 6982,
+          "usage": {
+            "prompt_tokens": 822,
+            "completion_tokens": 507,
+            "total_tokens": 1329,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 449
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 54
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供输出电容在3.3V偏压和工作温度下的有效容值、ESR及AMS1117稳定性窗口证据，无法判断其是否落入窗口。",
+          "confidence": "high",
+          "elapsed_ms": 21163,
+          "usage": {
+            "prompt_tokens": 860,
+            "completion_tokens": 62,
+            "total_tokens": 922,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供该电容在 3.3 V 直流偏压及相关工作温度下的有效容值和 ESR，也未提供 AMS1117 的稳定窗口判据，因此无法判断是否落在窗口内。",
+          "confidence": "high",
+          "elapsed_ms": 9003,
+          "usage": {
+            "prompt_tokens": 860,
+            "completion_tokens": 68,
+            "total_tokens": 928,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「明确不要求」"
+    },
+    {
+      "id": "D3-2",
+      "kind": "manual_confirm",
+      "description": "电源指示 LED 的亮度是否合适，需人工确认",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，没有任何实测或人工确认记录能说明 LED 亮度是否合适；该断言本身也声明亮度缺乏客观判据，因此现有证据不足以支持成立或被违反的任何确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 1284,
+          "usage": {
+            "prompt_tokens": 712,
+            "completion_tokens": 184,
+            "total_tokens": 896,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 121
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 200
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，亮度无客观判据，也未提供人工确认结果，无法判断LED亮度是否合适。",
+          "confidence": "high",
+          "elapsed_ms": 24484,
+          "usage": {
+            "prompt_tokens": 765,
+            "completion_tokens": 1968,
+            "total_tokens": 2733,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1924
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 125
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供亮度验收判据或人工观察结果。建议的电流估算方法不能证明 LED 的实际亮度是否合适。",
+          "confidence": "high",
+          "elapsed_ms": 2845,
+          "usage": {
+            "prompt_tokens": 797,
+            "completion_tokens": 51,
+            "total_tokens": 848,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供人工确认结果或亮度实测证据。建议的电流估算和发光强度曲线比对仅是验证方法，不能据此判断亮度是否合适。",
+          "confidence": "high",
+          "elapsed_ms": 9255,
+          "usage": {
+            "prompt_tokens": 797,
+            "completion_tokens": 63,
+            "total_tokens": 860,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「明确不要求」"
+    }
+  ]
+}

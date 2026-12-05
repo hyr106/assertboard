@@ -37,7 +37,7 @@
 | 4 | 2:10–2:55 | 换板：案例 4 的 PCB + 断言集文件 + 验收输出 | `python -m assertboard run cases/ldo-3v3-min` | 53 断言 = 49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；断言集画板前冻结哈希 |
 | 5 | 2:55–3:40 | 两条「不是板子缺陷」的 FAIL 如何处理 | 展示 `cases/ldo-3v3-min/assertions-amendments.md` 与 D1-8d 的 UNVERIFIABLE 证据 | 引擎缺陷 → 判 UNVERIFIABLE 而非 FAIL；断言过度规定 → 修订并留痕，板子未改 |
 | 6 | 3:40–4:25 | 缺陷注入对照实验输出 + 覆盖分析表 | `python -m assertboard inject cases/ldo-3v3-min ...`（**用已归档结果文件演示**，不必现场重跑） | 26/26 检出、对照组零误报、类别级覆盖 25/26、条目 32/53；案例 1 为 12/13（D02 盲区保留） |
-| 7 | 4:25–4:55 | 多模型交叉验证报告 | 展示 `docs/crosscheck-runs/` 报告首页 | 2 厂商 4 模型、v2 64 次真实调用零失败、引擎判定零翻转、分歧项升级人工复核 |
+| 7 | 4:25–4:55 | 多模型交叉验证报告 | 展示 `docs/crosscheck-runs/` 报告首页 | 2 厂商 4 模型、v2 80 次真实调用零失败（覆盖案例 1/3/4）、引擎判定零翻转、分歧项升级人工复核 |
 | 8 | 4:55–5:35 | 完成情况对照表（已实现 / 部分 / 未做）+ 复现命令 | 展示 README「当前完成度」与「后续开发计划」 | 缺口清单见第 6 节，**必须口头念出** |
 | 9 | 5:35–5:50 | 结尾：仓库地址 + 复现三行命令 + 话题 | 静态卡 | 复现：clone → `PYTHONPATH=src python -m assertboard kinds` → `run cases/breath-led` |
 
@@ -76,7 +76,7 @@
 案例一是 13 种缺陷检出 12 种，唯一没检出的是 D02：意图本来就没规定 R8 的封装，我们没有为了凑检出率去补断言，这个盲区如实保留。
 
 **镜头 7（4:25–4:55）**
-还有一层复核：同一批判定交给多个模型独立复核。我们接了两家厂商四个模型，最新一轮 64 次真实调用零失败，引擎判定一条都没被翻转，分歧项全部升级为人工复核。模型只判断「判定和证据是否一致」，它看不到工程文件，也发现不了取证层本身的盲区。
+还有一层复核：同一批判定交给多个模型独立复核。我们接了两家厂商四个模型，最新一轮 80 次真实调用零失败，覆盖三个案例，引擎判定一条都没被翻转，分歧项全部升级为人工复核。模型只判断「判定和证据是否一致」，它看不到工程文件，也发现不了取证层本身的盲区。
 
 **镜头 8（4:55–5:35）**
 完成情况对照立项目标：断言引擎、PCB 层取证、违反项定位、缺陷注入、多模型交叉验证、CLI 加 Skill 加 MCP 三个交付形态，都已实现并有实测记录。
@@ -114,7 +114,7 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 | 案例 4 注入：26/26 检出、对照组零误报 | `docs/defect-injection-case4/result.json` / `report.md` |
 | 类别级覆盖 25/26、条目 32/53 | `docs/defect-injection-case4/coverage.md` |
 | 案例 1 注入：12/13，D02 未检出 | `docs/defect-injection/result.json` |
-| 交叉验证：2 厂商 4 模型、v2 64 次调用零失败、引擎判定零翻转 | `docs/crosscheck-runs/README.md` |
+| 交叉验证：2 厂商 4 模型、v2 80 次调用零失败（案例 1/3/4）、引擎判定零翻转 | `docs/crosscheck-runs/README.md` |
 | 测试 434 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
 | 交付形态：CLI + Skill + MCP | `pyproject.toml`、`skill/assertboard/SKILL.md`、`mcp/assertboard_mcp.py` |
 

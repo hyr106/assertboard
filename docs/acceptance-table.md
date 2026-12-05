@@ -30,7 +30,7 @@
 | A14 | 违反项定位到图页与坐标（规划 2(4)） | 违反项含图页名 + 图页坐标 + PCB 坐标（mm）；定位失败不改变判定 | `tests/test_location.py` 20 项 | ✅ |
 | A15 | 缺陷注入覆盖案例 2 未含的类别 | I2C 上拉缺失 / 地址冲突成因 / 封装与 BOM 不匹配 | `docs/defect-injection-case3/` + `tests/test_case3_injection.py` 23 项 | ✅ |
 | A16 | 取证层自证之外另有独立实现印证（规划 3） | 用官方 `format validate` 反查本解析器的结构性计数 | `evidence/format_check.py` + `tests/test_format_crosscheck.py` 26 项（含真实 CLI 调用） | ✅ |
-| A17 | 多模型交叉验证的真实运行记录（规划 2(3)） | 至少 2 个复核员真实复核，分歧升级人工复核，引擎判定不被翻转 | `docs/crosscheck-runs/`：v2 **64 次真实调用零失败**，2 条分歧全部升级、1 条矛盾复核被自动标记；v1（56 次）归档在 `prompt-v1/` | ✅ |
+| A17 | 多模型交叉验证的真实运行记录（规划 2(3)） | 至少 2 个复核员真实复核，分歧升级人工复核，引擎判定不被翻转 | `docs/crosscheck-runs/`：v2 **80 次真实调用零失败**（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16），2 条分歧全部升级、1 条矛盾复核被自动标记，案例 3/4 全部一致；v1（56 次）归档在 `prompt-v1/` | ✅ |
 | A18 | 由真实交叉验证产生的三项改进 | ①「PCB 实际封装 vs 意图」断言；②提示词去歧义 + 版本标识；③「理由与结论疑似矛盾」标记 | 第 27 类断言 `pcb_component_footprint`（20 项测试 + 3 项变异检验）；`crosscheck-prompt/2` + 指纹；`detect_reason_conflict`（34 项测试 + 4 项变异检验）；v2 复跑逐条验证，见 D9 节 | ✅ |
 
 ---
@@ -469,9 +469,17 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | 变异：engine_verdict 被模型覆盖 | 被捕获 |
 | 变异：分歧被失败掩盖 | 被捕获 |
 
-**⚠️ 尚未完成**：**无真实模型复核记录**。当前环境没有可用 API key
-（且已暴露的两个 key 待轮换）。`--responses` 夹具模式的输出带 `mode=fixture` 与
-`real_model_calls=0`，报告开头有醒目警告，**不得作为模型运行记录提交**。
+**真实运行覆盖**（全部 `mode: live`，记录见 `docs/crosscheck-runs/`）：
+
+| 案例 | 复核条数 | 一致 | 分歧 | 含矛盾复核条目 | 不完整 | 真实调用 | 退出码 |
+|---|---|---|---|---|---|---|---|
+| `breath-led` | 13 | 11 | 2 | **1** | 0 | 52 | 1 |
+| `i2c-pullup-min` | 3 | 3 | 0 | 0 | 0 | 12 | 0 |
+| `ldo-3v3-min` | 4 | 4 | 0 | 0 | 0 | 16 | 0 |
+
+合计 **80 次真实调用、0 次失败**，引擎判定零翻转。案例 4 首次按 `max_tokens=4096` 运行时有 1 条被推理模型的 reasoning 预算截断（记为 `incomplete`），该次尝试完整归档在 `ldo-3v3-min-max4096/`，**不计入正式记录**；正式记录为 `max_tokens=8192` 的重跑。
+
+`--responses` 夹具模式的输出带 `mode=fixture` 与 `real_model_calls=0`，报告开头有醒目警告，**不得作为模型运行记录提交**。
 
 ---
 
@@ -480,7 +488,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | 形态 | 位置 | 说明 |
 |---|---|---|
 | 独立 CLI | `pyproject.toml` + `src/assertboard/cli.py` | `pip install -e .` 得到 `assertboard` 命令；零运行期依赖；不安装亦可用 `PYTHONPATH=src python -m assertboard` |
-| Skill 包 | `skill/assertboard/SKILL.md` | 供宿主 Agent 加载：命令、报告读法、5 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说） |
+| Skill 包 | `skill/assertboard/SKILL.md` | 供宿主 Agent 加载：命令、报告读法、7 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说、不得只看检出率、证据缺失不得当作通过或缺陷） |
 | MCP 模式 | `mcp/assertboard_mcp.py` | 零依赖 stdio JSON-RPC server，4 个只读工具 |
 
 **MCP 工具**：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_defect_injection`。
@@ -514,7 +522,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分 | 已做手写 vs 4 份模型断言集；**未做人工核对基线**；注入缺陷已补齐「I2C 上拉缺失」「地址冲突成因」「封装与 BOM 不匹配」（见 D-5） |
 | 4(c) 第三方画板 Agent 现场产出 | ❌ **仍未做** | 案例 4 已完成，但被测工程由本 Agent 自产自验（见 D2 节），不是第三方画板 Agent 的产出 |
 | 交付：演示视频 | 未做 | 赛事必需项 |
-| 多模型交叉验证的真实运行记录 | ✅ **已做** | 2 家厂商 / 4 个模型 / v2 **64 次真实调用零失败**；2 条分歧全部升级、1 条矛盾复核被自动标记，引擎判定零翻转；v1 归档在 `prompt-v1/`；记录见 `docs/crosscheck-runs/` |
+| 多模型交叉验证的真实运行记录 | ✅ **已做** | 2 家厂商 / 4 个模型 / v2 **80 次真实调用零失败**（覆盖案例 1/3/4）；2 条分歧全部升级、1 条矛盾复核被自动标记，案例 3/4 全部一致，引擎判定零翻转；v1 归档在 `prompt-v1/`；记录见 `docs/crosscheck-runs/` |
 | 由真实交叉验证产生的三项改进 | ✅ **已做** | 见 D9 节。遗留边界：矛盾检测是启发式（关键词 + 否定窗口，非语义理解）；案例 3 未加板上封装断言；案例 1 的 `D02` 仍是断言集盲区 |
 
 ---

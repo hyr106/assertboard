@@ -26,7 +26,7 @@
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 94 项测试（60 + 34）；**v2 真实复核 64 次调用零失败**（2 家厂商 / 4 个模型），2 条分歧全部升级、1 条矛盾复核被自动标记，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`） |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 94 项测试（60 + 34）；**v2 真实复核 80 次调用零失败**（2 家厂商 / 4 个模型；案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16），2 条分歧全部升级、1 条矛盾复核被自动标记，案例 3 / 案例 4 全部一致，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`） |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
@@ -54,6 +54,7 @@
 > 2026-12-05 追加第 26 类断言 `pcb_format_crosscheck`：用官方 `lceda-pro format validate` 交叉验证本解析器的结构性计数（两个案例实测一致）。
 > 2026-12-05 补齐**多模型交叉验证的真实运行记录**：2 家厂商 / 4 个模型 / 56 次真实调用零失败，3 条分歧全部升级人工复核，并由此产出 3 项待办（见 `docs/crosscheck-runs/README.md`）。
 > 2026-12-05 **实现这 3 项改进并用提示词 v2 复跑**：64 次真实调用零失败；板上封装证据让 B1-4c/B1-4d 获得 4/4 一致，提示词修正让 C2-3 由 3/4 误答变为 4/4 一致，矛盾检测在真实运行中命中 1 次。
+> 2026-12-05 补上**案例 4 的多模型交叉验证**：4 条非 PASS 项 × 4 个模型 = 16 次真实调用，**4/4 一致**（含 D1-8d 拓扑边界项——模型独立支持「判 UNVERIFIABLE 而非 FAIL」）；首次按 `max_tokens=4096` 运行时 1 条被推理模型的 reasoning 预算截断，该次尝试已归档，改用 8192 重跑后零不完整。
 > 2026-12-05 追加**案例 4 `ldo-3v3-min`**（3.3V LDO 最小板）：先写意图与 53 条断言、再用 CLI 现场画板，零人工介入验收 49 PASS / 0 FAIL / 4 UNVERIFIABLE；真实运行暴露 1 处引擎缺陷（拓扑断言把「引擎无法穿越 IC」误报成板子缺陷）与 1 处断言过度规定（零孔板不生成钻孔文件），均已处理并如实留痕。
 > 2026-12-05 追加**案例 4 的缺陷注入对照实验**：26 种缺陷 100% 检出、对照组零误报、断言类别级覆盖 25 / 26；并补上了此前一直没做的「板上封装被换成错误封装」类缺陷。
 > 2026-12-05 修复注入实验暴露的**两个口径缺口**：网表文件损坏（非 JSON）不再让引擎崩溃——依赖网表的断言降级为 ERROR（取证失败），由生产文件断言检出且不误报成板子缺陷；空网表下 `all_components_lcsc` 不再「真空通过」。新增缺陷 F26 与 13 项回归测试，覆盖分析生成器入库为 `tools/gen_case4_coverage.py`。
@@ -817,9 +818,12 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 |---|---|---|---|---|---|---|---|---|
 | `breath-led` | 13 | 11 | 2 | **1** | 0 | **2** | 52 | 1 |
 | `i2c-pullup-min` | 3 | 3 | 0 | 0 | 0 | 0 | 12 | 0 |
+| `ldo-3v3-min` | 4 | 4 | 0 | 0 | 0 | 0 | 16 | 0 |
 
 2 家厂商 / 4 个模型（`gpt-6.2-astra`、`gpt-6.2-sol`、`deepseek-flash`、`deepseek-v4-pro`），
-**64 次真实调用零失败**，引擎判定一条都没被翻转。
+**80 次真实调用零失败**，引擎判定一条都没被翻转。
+
+案例 4 的 4 条全是 `UNVERIFIABLE`：其中 `D1-8d`（VIN 经 U1 到 3V3）正是上一轮「把引擎无法穿越 IC 从 FAIL 降级为 UNVERIFIABLE」的那条，4 个模型独立给出 4/4 一致的 UNVERIFIABLE。
 
 **v1 的三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型），**现已全部实现并复跑验证**：
 
@@ -999,7 +1003,7 @@ assertboard/
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
-│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（v2 64 次调用；v1 归档在 prompt-v1/）
+│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（v2 80 次调用，覆盖案例 1/3/4；v1 归档在 prompt-v1/）
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）

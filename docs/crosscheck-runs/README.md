@@ -21,8 +21,9 @@ v1 的记录完整保留在 [`prompt-v1/`](prompt-v1/) 作对照——它是"发
 | DeepSeek | 同上 | OpenAI 兼容 | `deepseek-v4-pro`（V4-Pro） | 服务端回报模型名 `deepseek-v4-pro` |
 
 - 接入方式：标准库 `urllib`，零第三方依赖（`src/assertboard/llm/provider.py`）。
-- v2 实际使用的复核参数：`temperature=0.0`、`max_tokens=4096`、`timeout=120s`（CLI 默认值）。
-  v1 使用的是 `--timeout 300`；两者差异如实记录，不影响判定口径。
+- v2 实际使用的复核参数：`temperature=0.0`、`timeout=120s`（CLI 默认值）；`max_tokens` 在案例 1/3 为 `4096`，
+  在案例 4 为 `8192`——推理模型的 `reasoning_tokens` 计入该预算，4096 时 D3-2 被截断（见第二节）。
+  v1 使用的是 `--timeout 300`；差异如实记录，不影响判定口径。
 - **模型版本以服务端回报的 `model` 字段为准**，记录在 `*.record.json` 的每次调用里。
 - **提示词版本与指纹**写入每份结果与记录：`prompt_version = crosscheck-prompt/2`、
   `prompt_sha256 = b044f22469ca`（`SYSTEM_PROMPT` 的 SHA-256 前 12 位）。
@@ -53,14 +54,28 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
     --json docs/crosscheck-runs/i2c-pullup-min.json \
     --md   docs/crosscheck-runs/i2c-pullup-min.md \
     --record docs/crosscheck-runs/i2c-pullup-min.record.json
+
+# 案例 4（4 条非 PASS 项 × 4 复核员 = 16 次调用）
+python -m assertboard crosscheck cases/ldo-3v3-min \
+    --reviewer deepseek/deepseek-flash --reviewer deepseek/deepseek-v4-pro \
+    --reviewer zeoapi/gpt-6.2-astra --reviewer zeoapi/gpt-6.2-sol \
+    --scope non-pass --max-tokens 8192 \
+    --json docs/crosscheck-runs/ldo-3v3-min.json \
+    --md   docs/crosscheck-runs/ldo-3v3-min.md \
+    --record docs/crosscheck-runs/ldo-3v3-min.record.json
 ```
 
-**退出码**：`1` 表示存在升级为人工复核的项（案例 1 为 `1`），`0` 表示全部一致（案例 3 为 `0`）。
+**案例 4 为什么用 `--max-tokens 8192`**：首次按案例 1/3 的 4096 运行时，`deepseek-v4-pro` 在 D3-2 上的
+输出被截断（`finish_reason='length'`，4096 tokens 全部是 `reasoning_tokens`），该项被记为 `incomplete`。
+那次尝试**完整保留**在 [`ldo-3v3-min-max4096/`](ldo-3v3-min-max4096/)（16 次调用、3 一致 / 1 不完整），
+**不计入正式记录**；正式记录是调大预算后的重跑（16 次调用、4 一致 / 0 不完整）。
+
+**退出码**：`1` 表示存在升级为人工复核的项（案例 1 为 `1`），`0` 表示全部一致（案例 3、案例 4 为 `0`）。
 分歧不自动改判，只触发人工复核。
 
 ## 三、测试样例与预期结果
 
-**测试样例**：`cases/breath-led` 与 `cases/i2c-pullup-min` 的**全部非 PASS 判定**
+**测试样例**：`cases/breath-led`、`cases/i2c-pullup-min` 与 `cases/ldo-3v3-min` 的**全部非 PASS 判定**
 （`--scope non-pass`）。只复核非 PASS 项是刻意的：模型看不到工程文件，
 很难仅凭证据发现「漏检」，而调用成本与条数成正比。
 
@@ -69,7 +84,7 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
 | 项 | 预期 |
 |---|---|
 | 引擎判定 | **不被模型结论翻转**（`engine_verdict` 恒等于 `assertboard run` 的判定） |
-| 复核范围 | 案例 1 共 13 条（7 FAIL + 6 UNVERIFIABLE）；案例 3 共 3 条（3 UNVERIFIABLE） |
+| 复核范围 | 案例 1 共 13 条（7 FAIL + 6 UNVERIFIABLE）；案例 3 共 3 条（3 UNVERIFIABLE）；案例 4 共 4 条（4 UNVERIFIABLE：D1-8d、D3-0、D3-1、D3-2） |
 | 失败处理 | 任一复核员失败即该项 `incomplete`，不得计入一致 |
 | 矛盾处理 | 理由与结论疑似矛盾的复核不得计入一致（`suspect` / `suspect_flagged`） |
 | 一致项 | 6 条 `UNVERIFIABLE`（B2-1/2/3/5/6、B3-8）与 `FAIL` 项（B1-3、B1-4c、B1-4d、B1-21）预期一致 |
@@ -79,31 +94,34 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
 ```bash
 PYTHONPATH=src python -m assertboard run cases/breath-led
 PYTHONPATH=src python -m assertboard run cases/i2c-pullup-min
+PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
 ```
 
 ## 四、实测结果（v2）
 
-**合计 64 次真实调用，64 次成功，0 次失败、0 次响应不合法。引擎判定零翻转。**
+**合计 80 次真实调用（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16），80 次成功，0 次失败、0 次响应不合法。引擎判定零翻转。**
 
 | 案例 | 复核条数 | 一致 | 分歧 | 含矛盾复核条目 | 不完整 | 全部失败 | 升级人工复核 | 真实调用 | 退出码 |
 |---|---|---|---|---|---|---|---|---|---|
 | `breath-led` | 13 | 11 | 2 | **1** | 0 | 0 | **2** | 52 | 1 |
 | `i2c-pullup-min` | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 12 | 0 |
+| `ldo-3v3-min` | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 16 | 0 |
 
 按复核员统计（成功数 / 调用数 / 总耗时 / total tokens）：
 
-| 复核员 | 案例 1 | 案例 3 |
-|---|---|---|
-| `deepseek/deepseek-flash` | 13/13 · 17.2 s · 11,872 | 3/3 · 4.0 s · 2,896 |
-| `deepseek/deepseek-v4-pro` | 13/13 · 100.5 s · 16,646 | 3/3 · 27.2 s · 4,270 |
-| `zeoapi/gpt-6.2-astra` | 13/13 · 117.3 s · 12,679 | 3/3 · 26.2 s · 2,789 |
-| `zeoapi/gpt-6.2-sol` | 13/13 · 128.2 s · 12,557 | 3/3 · 39.3 s · 2,975 |
+| 复核员 | 案例 1 | 案例 3 | 案例 4 |
+|---|---|---|---|
+| `deepseek/deepseek-flash` | 13/13 · 17.2 s · 11,872 | 3/3 · 4.0 s · 2,896 | 4/4 · 6.6 s · 4,012 |
+| `deepseek/deepseek-v4-pro` | 13/13 · 100.5 s · 16,646 | 3/3 · 27.2 s · 4,270 | 4/4 · 49.9 s · 6,550 |
+| `zeoapi/gpt-6.2-astra` | 13/13 · 117.3 s · 12,679 | 3/3 · 26.2 s · 2,789 | 4/4 · 39.4 s · 3,545 |
+| `zeoapi/gpt-6.2-sol` | 13/13 · 128.2 s · 12,557 | 3/3 · 39.3 s · 2,975 | 4/4 · 31.2 s · 3,645 |
 
-**一致项（14 条）**：
+**一致项（18 条）**：
 
 - 案例 1（11 条）：`B1-3`、`B1-4b`、`B1-4c`、`B1-4d`、`B1-21`（FAIL）与
   `B2-1`、`B2-2`、`B2-3`、`B2-5`、`B2-6`、`B3-8`（UNVERIFIABLE）——四个模型结论完全相同。
 - 案例 3（3 条）：`C2-3`、`C3-0`、`C3-1`（UNVERIFIABLE）——四个模型结论完全相同。
+- 案例 4（4 条）：`D1-8d`、`D3-0`、`D3-1`、`D3-2`（UNVERIFIABLE）——四个模型结论完全相同。
 
 **分歧项（2 条，均在案例 1）**：
 
@@ -114,6 +132,17 @@ PYTHONPATH=src python -m assertboard run cases/i2c-pullup-min
 
 `B1-19` 的矛盾复核被 `detect_reason_conflict` 命中（触发词「违反」），
 因此该条目同时计入 `suspect_flagged`；因它与引擎判定也分歧，`outcome` 记为 `disputed`。
+
+### 案例 4 这次复核说明了什么
+
+`D1-8d`（VIN 必须经 U1 连到 3V3）是案例 4 首轮验收暴露的**引擎缺陷**所在：
+旧实现把「引擎无法穿越多引脚器件」误报成 FAIL，修复后降级为 UNVERIFIABLE。
+本次 4 个模型**独立给出 4/4 一致的 UNVERIFIABLE**，理由都是「网表不描述器件内部导通关系，
+现有证据无法确认也无法排除 VIN 经 U1 到 3V3」——这为「降级为 UNVERIFIABLE 而不是判 FAIL」
+提供了模型侧的独立支持（注意：一致不等于正确，模型看不到工程文件）。
+
+另外 3 条（`D3-0` 温升纹波、`D3-1` 输出电容 ESR 稳定窗口、`D3-2` LED 亮度）都是 `manual_confirm`，
+4/4 一致判 UNVERIFIABLE 属于预期：这类项目本就不该由机械取证判定。
 
 ## 五、v1 → v2 对照：三个问题是否真的被修掉
 
@@ -254,6 +283,9 @@ python -m unittest tests.test_crosscheck_guard tests.test_pcb_footprint
 | `breath-led.record.json` | 案例 1 v2 模型调用记录（52 次，含模型名、耗时、token 用量、矛盾标记） |
 | `i2c-pullup-min.json` / `i2c-pullup-min.md` | 案例 3 v2 交叉验证结果与可读报告（3 条） |
 | `i2c-pullup-min.record.json` | 案例 3 v2 模型调用记录（12 次） |
+| `ldo-3v3-min.json` / `ldo-3v3-min.md` | 案例 4 v2 交叉验证结果与可读报告（4 条，`max_tokens=8192`） |
+| `ldo-3v3-min.record.json` | 案例 4 v2 模型调用记录（16 次，含模型名、耗时、token 用量） |
+| `ldo-3v3-min-max4096/` | **被截断的首次尝试归档**（16 次调用、1 条 incomplete），不计入正式记录 |
 | `prompt-v1/` | **v1 归档**：`breath-led.*`（11 条 / 44 次）与 `i2c-pullup-min.*`（3 条 / 12 次），提示词 v1 |
 
 ## 十一、安全说明
