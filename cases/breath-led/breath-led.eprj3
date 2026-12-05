@@ -1,0 +1,96 @@
+{
+  "name": "breath-led",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-04 23:13:34",
+  "updated_at": "2026-12-04 23:13:34",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "555 breathing LED, Li-ion powered, Type-C charging",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "d58c664be4f65e31",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "1b4e6f0c4461549e": {
+        "uuid": "1b4e6f0c4461549e",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "373be731919af7e9": {
+        "uuid": "373be731919af7e9",
+        "name": "Schematic1",
+        "board": "1b4e6f0c4461549e",
+        "source": "",
+        "version": "1796398046743",
+        "updateTime": 1796398046743
+      }
+    },
+    "sheets": {
+      "ec34b0f59897d185": {
+        "uuid": "ec34b0f59897d185",
+        "title": "P1",
+        "schematic_uuid": "373be731919af7e9",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796398046743",
+        "updateTime": 1796398046743
+      }
+    },
+    "pcbs": {
+      "96a9c61f47702ba9": {
+        "uuid": "96a9c61f47702ba9",
+        "title": "PCB1",
+        "board": "1b4e6f0c4461549e",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796398511138",
+        "updateTime": 1796398511138
+      }
+    },
+    "panels": {
+      "e6f30160d28651b0": {
+        "uuid": "e6f30160d28651b0",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "d58c664be4f65e31",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}

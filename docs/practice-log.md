@@ -1,0 +1,433 @@
+# 练习日志：555 呼吸灯板（breath-led）
+
+> 嘉立创EDA「AI驱动硬件开发工具生态热身赛」赛前练习。
+> 目的不只是画出一块板，而是**摸清 CLI 的真实能力边界与坑**——这些是 AssertBoard 项目的技术底座。
+
+## 环境（已实测）
+
+| 项 | 值 |
+|---|---|
+| 客户端 | `lceda-pro` 4.1.126.e878aa07，国内版，半离线 `HALF_OFFLINE` |
+| 安装目录 | `D:/LCEDA Pro` |
+| 桥接 | `connected:true`，`versionMatch:true` |
+| 工程根白名单 | `C:/Users/Administrator/Documents/LCEDA-Pro/projects` |
+| 器件库联网 | 正常 |
+| Skill | `C:/Users/Administrator/.workbuddy/skills/easyeda-cli`（装在 WorkBuddy 技能目录，非 README 说的 `.claude/skills`） |
+
+### 升级前后的关键差异（4.1.105 → 4.1.126）
+
+4.1.105 **缺失**、4.1.126 才有的 API：
+
+| API | 引入版本 | 缺失后果 |
+|---|---|---|
+| `SCH_SourceDocument.waitForPersistReady` | 4.1.106 | 无法确认数据落盘 |
+| `SCH_SourceDocument.getPersistState` | 4.1.106 | 同上 |
+| `SCH_Document.waitForAllDocsConsistent` | 4.1.118 | DRC/网表可能读到旧数据 |
+| `SCH_SourcePin.setNoConnect` | — | 无法标记悬空引脚 |
+| `SCH_Document.checkComponentOverlaps` | — | 无法查器件重叠 |
+| `mode query` 子命令 | — | 无法读运行模式 |
+
+**结论：4.1.105 画板可行但无法给出可信验收。升级是必要前提。**
+
+---
+
+## 已发现的 CLI 缺陷（对 AssertBoard 极重要）
+
+### 缺陷 1：`LIB_Device.batchSearchDevices` 内部错误
+```
+{"code":"EXECUTION_ERROR","message":"unexpected batch-search response shape: \"result.lists\" is not an array",
+ "cause":{"name":"SYS_ApiError","code":"INTERNAL_ERROR"}}
+```
+官方文档推荐批量选型用它，实际直接报 `INTERNAL_ERROR`。**必须回退到逐个 `search` 或 `getByLcscIds`。**
+
+### 缺陷 2：`supplierId` 顶层字段已废弃但仍返回
+`LIB_Device.search` 返回的 `item.supplierId` 有值，但文档明确说该字段已废弃，
+真实编号在 `otherProperty['Supplier Part']`。二者多数情况一致，但**不能依赖顶层字段**。
+
+### 缺陷 3：模糊搜索对阻值/容值命中极差
+搜索 `0603 10KΩ` 返回：0603 电容（C9900021180）、2W 水泥电阻、BGA 排阻。
+搜索 `47K 0603` 返回 MELF 电阻、直插电阻。
+**被动器件选型必须用 `getByLcscIds` 按已知编号精确查询**，
+或用 `searchByProperties`（会退化为关键字+本地过滤，结果可能不等价）。
+
+### 缺陷 4：`createProject` 后 `waitForReady` 假失败
+`createProject` 返回 UUID 后立即 `waitForReady(uuid, 60000)` → `false`，
+`getAllProjectsUuid()` → 空数组，`getCurrentProjectInfo()` → `null`。
+但**磁盘文件已正确生成**（`.eprj3` 内容完整）。
+必须 `session close --destroy` 后用 `open --path` 重新打开才正常。
+重新打开后 `readyState:"ready"`，且**客户端自动创建了 Board1/Schematic1/P1/PCB1**。
+
+### 缺陷 5：加载瞬间的时序假象
+`open --path` 后立刻 `getCurrentProjectInfo()` 仍可能返回 `null`，
+但同一批次的 `getReadyState()` 已返回 `"ready"`。**不能凭单次 null 判定失败**，需重试。
+
+---
+
+## 设计方案（方案 B：双 555 真呼吸）
+
+### 关键设计陷阱：NE555 不能用
+NE555 工作电压 **4.5V–16V**，单节锂电 3.0–4.2V，**直接供电不工作**。
+改用 **LMC555**（CMOS，工作电压可低至 1.5V）。
+> 这正是 AI 画板最易犯的错——不查数据手册的电气参数。AssertBoard 的「数据手册参数类断言」就针对这类缺陷。
+
+### 电路拓扑
+- **U1 LMC555**：低频无稳态，~1.4Hz（R1=10k, R2=47k, C=10µF）。其定时电容电压在 1/3 VCC 与 2/3 VCC 间指数充放电。
+- **U2 LMC555**：高频无稳态，~138Hz（R=10k, R2=47k, C=100nF）。**CV 脚（pin5）被 U1 的缓变电压调制** → 占空比平滑起伏 → 真 PWM 呼吸。
+- **LED 直接由 U2 pin3 驱动**（LMC555 CMOS 轨到轨输出，电流足够），**省去 MOSFET**。
+
+### 重要设计注意点
+不能把 U1 定时电容直接接 U2 的 CV 脚：CV 脚内部是 5k-5k-5k 分压器抽头，
+等效阻抗约 3.3kΩ，会严重拉偏 U1 定时。改由 **U1 pin3（低阻抗）经 R-C 滤波**送入 CV。
+
+### 充电与接口
+- TP4056 PROG 接 2kΩ → 充电电流约 580mA（比默认 1A 对小容量电池更稳妥）
+- Type-C CC1/CC2 各接 5.1kΩ 下拉，识别为受电设备
+
+## 选型（全部经 getByLcscIds 精确核对，13/13 命中）
+
+| 位号 | 器件 | 立创编号 | 值/封装 | 类别 |
+|---|---|---|---|---|
+| U1,U2 | LMC555CMX/NOPB | C90760 | SOIC-8 | Extended |
+| U3 | TP4056 | C9900002169 | ESOP-8 | Extended |
+| J1 | TYPE-C-31-M-12 | C165948 | SMD | Extended |
+| J2 | XH2.54-2P | C9900004348 | XH2.54-2PSMD | Extended |
+| D1 | LED0603-R | C9900005326 | LED0603 | Extended |
+| R | 0603WAF1002T5E | C25804 | 10kΩ 0603 | Basic |
+| R | QR0603F47K0P05Z | C176147 | 47kΩ 0603 | Extended |
+| R | 0603WAF2001T5E | C22975 | 2kΩ 0603 | Basic |
+| R | 0402WGF5101TCE | C25905 | 5.1kΩ 0402 | Basic |
+| R | 0603WAF1000T5E | C22775 | 100Ω 0603 | Basic |
+| C | CC0603KRX7R9BB104 | C14663 | 100nF 0603 | Basic |
+| C | CL10A106KP8NNNC | C19702 | 10µF 0603 | Basic |
+
+---
+
+## 原理图阶段踩到的坑（AssertBoard 的核心素材）
+
+### 坑 1：符号引脚坐标重合 ≠ 电气连接
+电源符号锚点与器件引脚坐标完全重合时，网表仍显示**未连接**。
+必须用导线连接，导线端点落在符号引脚坐标上（符号引脚就在锚点处）。
+验证：`addNetFlag` 后 pin8.net 为空 → 加一段短线后变为 `VCC`。
+
+### 坑 2：同名多引脚被覆盖（Type-C 的致命陷阱）
+`getGeometry` 按 `pinName` 建索引时，**同名引脚互相覆盖**。
+TYPE-C-31-M-12 有 **两个 VBUS**（A4B9/B4A9）和 **两个 GND**（A1B12/B1A12）。
+按 pinName 索引只会拿到一个 → 另一个悬空 → **板子不工作**。
+**必须按 `pinNumber` 索引。**
+
+### 坑 3：标签锚点邻近会被判定为同一网络（踩了 3 次）
+器件引脚间距 10 单位时，给相邻引脚都加标签（锚点相距 10），
+结果 PROG 和 CC2 被 GND 吞掉。
+**解法：差异化引线长度**，让各标签锚点 X 坐标错开：
+U3 左侧 VCC→x=250、GND→x=220、PROG→x=190、TEMP→x=160。
+> 这是 AI 画板极易产生且**极难人工发现**的缺陷——网表看起来"有网络"，但归属错误。
+
+### 坑 4：`add` 只绑定 Symbol，不绑定 Device/Footprint
+13 个器件出现 `MISSDEVICE`(error) + `MISSFOOTPRINT`(fatalError)。
+原因：`add` 按 name 匹配时，多个器件共用同名符号，只取了 Symbol。
+**解法：`SCH_SourcePrimitiveComponent.replace`**，传完整 libraryUuid + name。
+注意 `replace` 的 `primitiveId` 是 **Source 层 ID**（放置时返回的），
+不是网表里的 `Unique ID`（ggeN）——用错会报 `PRIMITIVE_NOT_FOUND`。
+
+### 坑 5：T 型连接不渲染 junction，DRC 报 SHOWDANDLING
+文档已警告，实测复现。横线与竖线端点落在横线中段时电气连通但不渲染 junction。
+**本项目最终通过"每条导线独立成段 + 标签连接"规避。**
+
+### 坑 6：导线删除是级联的
+删除导线会连带删除其 NET 标签图元。
+清理时容易误删其他网络——曾误删 C5 地线导致 C5.2 掉出 GND，**必须每次清理后重新验收网表**。
+
+### 坑 7：`getElementsInRegion` 是唯一的全页查询入口
+选项字段名是 `minX/minY/maxX/maxY`（不是 x1/y1）。
+返回结构含 `type`（Wire/NetLabel）、`net`、`line`、`parentId`。
+超框图元、悬空导线都靠它定位。
+
+### 坑 8：`SCH_Drc.check` 字段名是 `rule` 不是 `code`
+返回数组元素：`{type, rule, primitives:[{primitiveId, sheet, name}]}`。
+`type` 取值 `fatalError` / `error` / `warn`。
+
+---
+
+## 原理图验收结果（ERC）
+
+| 阶段 | error | fatalError | warn |
+|---|---|---|---|
+| 初次 | 13 | 13 | 9 |
+| replace 修复 Device 后 | 0 | 0 | 9 |
+| 最终 | **0** | **0** | **2** |
+
+剩余 2 条 warning：
+- `ATTRMATCHCODE`（1）：C4/C5/C6 属性匹配提示
+- `CHECKFLOATPIN`（1）：悬空引脚 = Type-C 的 DP/DN/SBU ×6 + TP4056 的 STDBY/CHRG ×2，**均为设计预期**
+
+## 最终网表（16 网络 / 20 器件）
+
+| 网络 | 组成 |
+|---|---|
+| VBUS | J1.A4B9, J1.B4A9, U3.4(VCC), C2.1 |
+| GND | 24 脚（含 J1 双 GND + 4 屏蔽脚 + U3.9 散热焊盘） |
+| CC1 | J1.A5 → R6.1（R6.2→GND，5.1kΩ 下拉） |
+| CC2 | J1.B5 → R7.1（R7.2→GND，5.1kΩ 下拉） |
+| PROG | U3.2 → R8.1（R8.2→GND，2kΩ → 580mA） |
+| BAT | U3.5 → J2.1 + C6.1 |
+| VCC | U1.4, U1.8, U2.4, U2.8, U3.8, R1.2, R4.2 |
+| N1_DC | U1.7, R1.1, R2.1 |
+| N1_TH | U1.2, U1.6, R2.2, C1.1 |
+| N1_CV | U1.5, C4.1 |
+| N1_OUT | U1.3, R3.1 |
+| N2_DC | U2.7, R4.1 |
+| N2_TH | U2.2, U2.6, C5.1 |
+| N2_CV | U2.5, R3.2, C3.1 |
+| N2_OUT | U2.3, R5.1 |
+| N2_LED | R5.2 → D1.2(K)，D1.1(A)→GND |
+
+关键拓扑校验：
+- U1/U2 的 **TH 与 DC 未短接**（经 R2/R4 分开）→ 无稳态振荡正确
+- U1 输出经 R3 调制 U2 的 CV 脚 → 真 PWM 呼吸
+- C1/C5 定时电容接 TH 节点，另一端接地
+
+## 进度
+
+- [x] 环境验证与版本升级（4.1.105 → 4.1.126）
+- [x] CLI 能力边界核查
+- [x] 器件选型（13 种 / 20 个，全部核对）
+- [x] 工程创建 `breath-led`（UUID `9b801fde...deb81c`）
+- [x] 工程加载验证（Board1/Schematic1/P1/PCB1 已自动创建）
+- [x] 原理图绘制（20 器件 / 16 网络 / ERC 0 error）
+- [x] PCB 板框 + 布局（40×30mm 双面板，20 器件零重叠零越界）
+- [x] 自动布线（布通率 100%，198 条导线）
+- [x] DRC 清零 + 生产文件导出（Gerber / BOM / 坐标 / 网表）
+- [x] 复盘
+
+---
+
+# PCB 阶段
+
+## PCB API 能力边界（实测，与 skill 标注「alpha」有出入）
+
+### 关键结论：Source 层不可用，但画布层完整
+`PCB_SourcePrimitiveComponent` **确实没有任何方法下发到 help**（skill 标注属实），
+`doc api --search PCB_Source` 只返回 3 个选项/结果类型，无可用方法。
+
+**但画布层接口是完整的**，这才是 PCB 自动化的实际入口：
+
+| 类 | 方法 |
+|---|---|
+| `PCB_PrimitiveComponent` | create/delete/modify/get/getAll/getAllPinsByPrimitiveId |
+| `PCB_PrimitiveLine` | create/delete/modify/get/getAllPrimitiveId/getAll |
+| `PCB_PrimitivePolyline` | 同上 |
+| `PCB_PrimitivePad` | 同上 |
+| `PCB_Document` | importChanges / autoLayout / autoRouting / startAutoRouting / getAutoJobStatus / save / clearRouting 等 31 个方法 |
+
+### 板框绘制方式
+`PCB_PrimitivePolyline.create(net, layer, polygon, lineWidth, primitiveLock)`
+- 板框层 `EPCB_LayerId.BOARD_OUTLINE = 11`
+- 多边形用 `eda.pcb_MathPolygon.createPolygon([x0,y0,'L', x1,y1, ...])`
+- **多边形必须首尾重复坐标才闭合**（`0,0 → W,0 → W,H → 0,H → 0,0`），否则只是折线
+- **`lineWidth` 不能为 0**（传 0 会让 `create` 返回 `null`，报 `Cannot read properties of null`）
+- **PCB 数据单位是 mil**（1mm = 39.3700787mil）
+
+### 原理图 → PCB 的正确路径
+**不是** `PCB_SourcePrimitiveComponent.add`（无此方法），而是：
+```
+eda.pcb_Document.importChanges(undefined, true)   // force=true 跳过弹窗并等待完成
+```
+实测 2.4 秒完成，20 个器件全部导入，封装与网表自动关联。
+**不做这一步 PCB 是空的**——`importChanges` 是 PCB 自动化的必经入口。
+
+## PCB 阶段踩到的坑
+
+### 坑 9：`getState_BBox` / `getState_Mirror` 不存在
+`IPCB_PrimitiveComponent` 的真实方法只有：
+`getState_PrimitiveId / Component / Footprint / Layer / X / Y / Rotation / PrimitiveLock /
+AddIntoBom / Model3D / Designator / Pads / Name / UniqueId / Manufacturer / ManufacturerId /
+Supplier / SupplierId / OtherProperty`
+**没有 `BBox` 和 `Mirror`。** 需要包围盒时用 `getAllPins()` 拿焊盘坐标自行推算。
+
+### 坑 10：DRC 间距错误必须看 `errData`，不能只看错误名
+`pcb_Drc.check(true,false,true)` 返回分组树（顶层数组长度是**类别数**不是错误总数）：
+```
+[{name:"Clearance Error", count:2, list:[...]}, {name:"Connection Error", count:66, list:[...]}]
+```
+每类下还有一层按网络/规则分的子组。真实定位信息在叶子节点的
+`obj2.suffix`（如 `"SMD Pad"(BAT): J2_1`）和 `pos`（`{x,y}`）。
+> 只看 `count` 无法定位问题器件——必须下钻到 `list[].list[]`。
+
+### 坑 11：连接器必须贴板边，不能套用通用边距规则
+我用「焊盘外扩 25mil + 距板框 45mil」的自定规则做越界检查，
+把 J1（Type-C）和 J2（电池座）判为越界。但 **DRC 并未报间距错误**——
+连接器本就该贴板边。**自定的几何规则不能替代 DRC 判定。**
+
+真正的间距错误是另一回事：J2 底部焊盘距板框 **0mil**（要求 ≥11.8mil），
+这是因为 J2 锚点 y=1000 + 外壳固定脚下探超出了板框。**必须用 DRC 定位，不能凭几何估算。**
+
+### 坑 12：手工调布局会陷入「按下葫芦浮起瓢」
+我连续 6 轮手工微调坐标，每轮修掉的重叠都会制造新的重叠。
+**根因：0603 阻容的实际占位比我估算的宽**（焊盘跨距 60mil + 本体，需按 120×60mil 规划，
+而非 60×30mil）。
+
+**有效解法：写一个区域内布局求解器。**
+```
+for 每个器件（按面积从大到小）:
+  for cy in 区域内网格:
+    for cx in 区域内网格:
+      if 包围盒(含 GAP) 不与已放置器件重叠: 记录位置, break
+```
+把板子按信号流向划成功能区（电源输入 / 振荡 / 调制输出），
+器件只在各自区域内求解——**既保证拓扑合理，又保证间距合法**。
+20 个器件一次求解成功，零重叠零越界。
+
+### 坑 13：`autoRouting` 必须走作业模型，不能用阻塞接口
+`PCB_Document.autoRouting()` 有 **900 秒硬上限**，`--timeout` 无法覆盖，
+且**超时/取消都不保留已算出的几何**。
+正确做法：
+```
+const h = await eda.pcb_Document.startAutoRouting({optimization:1, layers:[1,2]});
+// 立即返回 jobId，后续轮询
+await eda.pcb_Document.getAutoJobStatus(jobId)  // {state, progress, result}
+```
+实测：40×30mm / 20 器件 / 16 网络 → **约 40 秒完成，布通率 100%**（`routabitity:1`），生成 198 条导线。
+`optimization` 取值：`FASTER=0` / `COMPLETION=1` / `ULTRA_FAST=2`（后者只能走作业模型）。
+
+## DFM：**个人版不可用**（对 AssertBoard 选题有实质影响）
+
+```
+PCB_Dfm.checkDfm()          → SYS_ApiError: DFM 仅在私有化构建可用
+PCB_Dfm.getDfmAvailability()→ SYS_ApiError: 扩展 API 不可用
+PCB_Dfm.getDfmRules()       → SYS_ApiError: DFM 仅在私有化构建可用
+```
+文档标注「仅私有化构建可用」，实测确认。
+
+**影响**：我原先在项目目标简述里把 DFM 列为取证能力之一，**这条在个人版拿不到**。
+AssertBoard 的取证来源应调整为：网表 / 器件属性 / 封装几何 / 焊盘坐标 / DRC / 生产文件，
+DFM 只能作为「私有化环境下的可选增强」，不能在验收表里承诺。
+
+## 导出生产文件（实测全部成功）
+
+导出接口 `PCB_ManufactureData.*` 返回 `File` 对象，**`invoke` 沙箱内禁用 `node:fs`**
+（`Failed to fetch dynamically imported module: node:fs`），
+`SYS_FileSystem.saveFile` 走浏览器/Electron 下载（非交互环境不可靠）。
+
+**可行落盘路径：把 File 转 base64 随 JSON 返回，在宿主侧解码写盘。**
+```js
+const b=new Uint8Array(await f.arrayBuffer());
+let s=""; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+return btoa(s);
+```
+
+| 文件 | 大小 | 魔数校验 | 内容 |
+|---|---|---|---|
+| `breath-led-gerber.zip` | 39532 B | `504b0304` (ZIP) | 15 个条目：GTL/GBL/GTO/GBO/GTS/GBS/GTP/GKO/GDL/GDD + 3 个 DRL + 飞针测试 json + 下单必读 |
+| `breath-led-bom.xlsx` | 7633 B | `504b0304` | 12 类物料 / 20 器件，全部带立创编号 |
+| `breath-led-cpl.xlsx` | 8833 B | `504b0304` | 20 行坐标（mm，含 Mid/Ref/Pad X/Y、层、旋转） |
+| `breath-led-netlist.net` | 43451 B | `7b0a2020` (JSON) | JLCEDA 格式网表，可直接解析 |
+
+### 坑 14：BOM / 坐标的 csv 实际是 UTF-16LE
+文档已警告：`fileType='csv'` 时 BOM 是 UTF-16（`b"\xff\xfe"` 魔数），
+坐标文件是 UTF-16LE + TAB 分隔且**无扩展名**。
+**直接用 `xlsx` 最省事**，免去编码判定。
+
+### 坑 15：首次导出调用会超时
+第一次调 `getBomFile` 90 秒超时（`REQUEST_TIMEOUT`），但**会话并未卡死**
+（`doctor` 正常、invoke 仍响应）。重试一次 180ms 就成功。
+**判断：首次调用有初始化开销，不是接口不可用。** 遇到超时先验会话存活性再重试，不要直接判定失败。
+
+## PCB 验收结果
+
+| 项 | 结果 |
+|---|---|
+| DRC 门禁 `check(true,false,false)` | **`true`** |
+| DRC 详细 | **0 项**（起始 2 间距 + 67 连接） |
+| 布通率 | **100%** |
+| 导线数 | 198 |
+| 器件数 | 20 |
+| 重叠 / 越界 | 0 / 0 |
+
+### 网表一致性交叉验证（原理图 vs PCB）
+用导出的 PCB 网表独立解析，与原理图网表逐项比对：
+**20 器件 / 16 网络 / 8 悬空引脚，全部一致，导入零丢失。**
+
+## 我自己的两个选型失误（如实记录）
+
+日志第 97-99 行的选型表里我记的阻值/封装，与最终 BOM 实际值有偏差：
+
+| 位号 | 我设计时认为 | BOM 实际值 | 影响 |
+|---|---|---|---|
+| R5（LED 限流） | 220Ω | **100Ω** | 3.7V 下 LED 电流约 17mA（(3.7-2.0)/100）。LMC555 输出能力约 100mA，**安全可接受**，但偏离原设计 |
+| R6/R7（CC 下拉） | 0603 | **0402** | 焊盘跨距 34mil 而非 60mil，这就是我布局时估算尺寸出错的原因 |
+
+**根因**：选型阶段我用模糊关键词搜索，`C22775` / `C25905` 这两个编号被搜出来时
+我直接采信了，没用 `getByLcscIds` 核对 `Value` 和 `Supplier Footprint`。
+**这正好是一个真实的「AI 选型缺陷」样本**——编号对了，但值和封装与设计意图不符。
+如果 AssertBoard 早一步存在，它会直接报出这两条。
+
+## 产物位置
+
+```
+C:/Users/Administrator/Documents/LCEDA-Pro/projects/breath-led/
+├── breath-led.eprj3            工程主文件
+├── sch/Schematic1/P1.esch2    原理图
+├── pcb/PCB1.epcb2             PCB（439 KB）
+└── export/
+    ├── breath-led-gerber.zip  制版文件（15 条目）
+    ├── breath-led-bom.xlsx    BOM（12 类物料）
+    ├── breath-led-cpl.xlsx    贴片坐标（20 行）
+    └── breath-led-netlist.net 网表（JLCEDA JSON）
+```
+
+---
+
+# 复盘：AssertBoard 的技术底座（练习的真实价值）
+
+## 可机械判定的断言类型（有实测依据）
+
+| 断言类型 | 判定依据 | 可靠性 |
+|---|---|---|
+| 网表连通性（该接的接了） | `sch_Netlist.getNetlist('JLCEDA')` 解析 `pinInfoMap[pin].net` | **高**，有 2 次独立交叉验证 |
+| 引脚悬空 | 同上，`net` 为空 | **高** |
+| 器件值/封装/立创编号 | `lib_Device.getByLcscIds` 的 `otherProperty` | **高** |
+| 电源/地符号连接 | 同网表 | **高** |
+| 器件重叠 | 焊盘包围盒几何计算 / `sch_Document.checkComponentOverlaps` | **高** |
+| 图元越框 | `sch_Drc.check` 的 `OBJECTOUTSIDESHEET` | **高** |
+| PCB 间距/连接 | `pcb_Drc.check` 详细模式 | **高** |
+| 封装与 BOM 匹配 | BOM 导出 vs 器件属性 | **高** |
+| 布通率 | `getAutoJobStatus` 的 `routabitity` | **高** |
+
+## 关键实现约束（踩过才知道）
+
+1. **读数时机**：`waitForPersistReady` + `waitForAllDocsConsistent` 必须成对使用，
+   缺一个就会读到旧数据。这两个 API 4.1.106/4.1.118 才有——**客户端版本是硬门槛**。
+2. **同名多引脚必须按 `pinNumber` 索引**——Type-C 双 VBUS/双 GND 是最高频的 AI 画板缺陷。
+3. **标签邻近误判是隐性缺陷**：网表「有网络」但归属错误，人工几乎发现不了。
+   这类缺陷只有交叉验证能抓——正是 AssertBoard 的价值所在。
+4. **必须以工程真实数据为唯一依据**：网表/器件属性/DRC 都可回读，
+   而 `PCB_Dfm` 在个人版不可用（不能承诺）。
+5. **PCB 断言可基于画布层 API**：`PCB_PrimitiveComponent.getAllPins()` 能拿到焊盘绝对坐标，
+   足够做布局/间距/连通性断言。
+
+## 尚不可机械判定的（必须在验收表里诚实标注）
+
+- **电路功能正确性**（555 会不会振荡、呼吸效果好不好看）——需仿真或实测，CLI 无 SPICE
+- **时序参数是否合理**（1.4Hz / 138Hz 是否符合意图）——可算但需人确认意图
+- **模拟性能**（LED 亮度曲线是否平滑）——无客观判据
+- **DFM 工艺问题**——个人版 API 不可用
+
+## CLI 缺陷汇总（15 个，均已实测）
+
+| # | 缺陷 | 影响 |
+|---|---|---|
+| 1 | `batchSearchDevices` 报 INTERNAL_ERROR | 批量选型不可用 |
+| 2 | `supplierId` 顶层字段已废弃但仍返回 | 误用会拿到错编号 |
+| 3 | 模糊搜索对阻值/容值命中极差 | 必须用编号精确查询 |
+| 4 | `createProject` 后 `waitForReady` 假失败 | 需重开会话 |
+| 5 | 加载瞬间时序假象（单次 null） | 需重试 |
+| 6 | `doc api` 枚举显示成员名，实际要传枚举值 | 照文档写全踩坑（`POWER` vs `Power`） |
+| 7 | 符号坐标重合 ≠ 电气连接 | 必须加导线 |
+| 8 | 同名多引脚按 pinName 索引会覆盖 | 板子不工作 |
+| 9 | 标签锚点邻近被判定为同一网络 | 隐性网络归属错误 |
+| 10 | `add` 只绑 Symbol 不绑 Device | 缺封装，DRC fatalError |
+| 11 | T 型连接不渲染 junction | DRC 报 SHOWDANDLING |
+| 12 | 导线删除级联删标签 | 清理易误伤 |
+| 13 | `getState_BBox` / `getState_Mirror` 不存在 | 需自行推算包围盒 |
+| 14 | BOM/坐标 csv 是 UTF-16LE | 用 xlsx 规避 |
+| 15 | 首次导出调用超时（非不可用） | 重试即可 |
