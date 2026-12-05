@@ -120,10 +120,12 @@ class TestDetection(unittest.TestCase):
 
         B1-4a/B1-4b 判的是器件库封装属性，B1-4c/B1-4d 判的是 PCB 板上实际封装：
         两者结论一致（都是 0402），说明缺陷在库属性与板上封装两侧同时存在。
+
+        B1-26 是 2026-12-05 新增的供电来源断言（VCC 无来源，U3.8 为 CE 非电源输出）。
         """
         self.assertEqual(
             sorted(self.study["summary"]["baseline_fail_ids"]),
-            ["B1-19", "B1-21", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
+            ["B1-19", "B1-21", "B1-26", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
         )
 
     def test_control_has_no_false_alarm(self):

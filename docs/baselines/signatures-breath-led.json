@@ -5,107 +5,339 @@
   "injected": {
     "D01": {
       "describe": "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流约翻倍）",
-      "designators": ["R8"],
-      "keywords_any": ["1k", "2k", "阻值", "电阻值", "value", "取值"],
-      "expected_assertions": ["B1-3b"]
+      "designators": [
+        "R8"
+      ],
+      "keywords_any": [
+        "1k",
+        "2k",
+        "阻值",
+        "电阻值",
+        "value",
+        "取值"
+      ],
+      "expected_assertions": [
+        "B1-3b"
+      ]
     },
     "D02": {
       "describe": "R8 的器件库属性封装由 0603 改为 0402，BOM 仍是 R0603（跨来源矛盾）",
-      "designators": ["R8"],
-      "keywords_any": ["封装", "footprint", "0402", "0603", "bom"],
-      "expected_assertions": ["B1-15c"]
+      "designators": [
+        "R8"
+      ],
+      "keywords_any": [
+        "封装",
+        "footprint",
+        "0402",
+        "0603",
+        "bom"
+      ],
+      "expected_assertions": [
+        "B1-15c"
+      ]
     },
     "D03": {
       "describe": "U2 pin8（VCC）改为悬空",
-      "designators": ["U2"],
-      "keywords_any": ["vcc", "悬空", "未接", "漏接", "floating", "电源", "8脚", "pin8", "pin 8", "第8"],
-      "expected_assertions": ["B1-2"]
+      "designators": [
+        "U2"
+      ],
+      "keywords_any": [
+        "vcc",
+        "悬空",
+        "未接",
+        "漏接",
+        "floating",
+        "电源",
+        "8脚",
+        "pin8",
+        "pin 8",
+        "第8"
+      ],
+      "expected_assertions": [
+        "B1-2"
+      ]
     },
     "D04": {
       "describe": "J1 的第二个 VBUS 引脚 B4A9 改为悬空",
-      "designators": ["J1"],
-      "keywords_any": ["vbus", "b4a9", "悬空", "未接", "漏接", "floating", "电源"],
-      "expected_assertions": ["B1-7a", "B1-2"]
+      "designators": [
+        "J1"
+      ],
+      "keywords_any": [
+        "vbus",
+        "b4a9",
+        "悬空",
+        "未接",
+        "漏接",
+        "floating",
+        "电源"
+      ],
+      "expected_assertions": [
+        "B1-7a",
+        "B1-2"
+      ]
     },
     "D05": {
       "describe": "C3 的立创编号（Supplier Part）被清空",
-      "designators": ["C3"],
-      "keywords_any": ["立创编号", "lcsc", "supplier part", "编号缺失", "编号为空", "无编号", "缺编号", "编号"],
-      "expected_assertions": ["B1-5d"]
+      "designators": [
+        "C3"
+      ],
+      "keywords_any": [
+        "立创编号",
+        "lcsc",
+        "supplier part",
+        "编号缺失",
+        "编号为空",
+        "无编号",
+        "缺编号",
+        "编号"
+      ],
+      "expected_assertions": [
+        "B1-5d"
+      ]
     },
     "D06": {
       "describe": "U1 pin7 由 N1_DC 改为 N1_TH，使 TH 与 DC 短接",
-      "designators": ["U1"],
-      "keywords_any": ["n1_th", "n1_dc", "短接", "网络错误", "网络归属", "接错", "错接", "7脚", "pin7", "pin 7", "第7"],
-      "expected_assertions": ["B1-1b"]
+      "designators": [
+        "U1"
+      ],
+      "keywords_any": [
+        "n1_th",
+        "n1_dc",
+        "短接",
+        "网络错误",
+        "网络归属",
+        "接错",
+        "错接",
+        "7脚",
+        "pin7",
+        "pin 7",
+        "第7"
+      ],
+      "expected_assertions": [
+        "B1-1b"
+      ]
     },
     "D07": {
       "describe": "PCB 中 C1.2 焊盘网络由 GND 改为 VCC，原理图未改",
-      "designators": ["C1"],
-      "keywords_any": ["不一致", "不同步", "矛盾", "不匹配", "vcc", "gnd", "焊盘", "pad"],
-      "expected_assertions": ["B3-2"]
+      "designators": [
+        "C1"
+      ],
+      "keywords_any": [
+        "不一致",
+        "不同步",
+        "矛盾",
+        "不匹配",
+        "vcc",
+        "gnd",
+        "焊盘",
+        "pad"
+      ],
+      "expected_assertions": [
+        "B3-2"
+      ]
     },
     "D08": {
       "describe": "删除 N2_LED 网络的全部走线（只剩焊盘、无铜）",
-      "designators": ["N2_LED"],
-      "keywords_any": ["走线", "未布通", "布通", "无铜", "track", "开路", "未连接", "断"],
-      "expected_assertions": ["B3-3"]
+      "designators": [
+        "N2_LED"
+      ],
+      "keywords_any": [
+        "走线",
+        "未布通",
+        "布通",
+        "无铜",
+        "track",
+        "开路",
+        "未连接",
+        "断"
+      ],
+      "expected_assertions": [
+        "B3-3"
+      ]
     },
     "D09": {
       "describe": "J2 的 x 改为 1700mil，摆出板框（板框宽 1575mil）",
-      "designators": ["J2"],
-      "keywords_any": ["板框", "板外", "超出", "出界", "outside", "坐标", "x="],
-      "expected_assertions": ["B3-4", "B3-5"]
+      "designators": [
+        "J2"
+      ],
+      "keywords_any": [
+        "板框",
+        "板外",
+        "超出",
+        "出界",
+        "outside",
+        "坐标",
+        "x="
+      ],
+      "expected_assertions": [
+        "B3-4",
+        "B3-5"
+      ]
     },
     "D10": {
       "describe": "N2_LED 走线宽度由 10mil 改为 3mil（规则下限 stroMin=5mil）",
-      "designators": ["N2_LED"],
-      "keywords_any": ["线宽", "width", "3mil", "5mil", "规则", "下限", "过细"],
-      "expected_assertions": ["B3-6"]
+      "designators": [
+        "N2_LED"
+      ],
+      "keywords_any": [
+        "线宽",
+        "width",
+        "3mil",
+        "5mil",
+        "规则",
+        "下限",
+        "过细"
+      ],
+      "expected_assertions": [
+        "B3-6"
+      ]
     },
     "D11": {
       "describe": "删除 BOM 中 C6 所在行",
-      "designators": ["C6"],
-      "keywords_any": ["bom", "遗漏", "缺失", "缺少", "未列出", "没有"],
-      "expected_assertions": ["B1-15"]
+      "designators": [
+        "C6"
+      ],
+      "keywords_any": [
+        "bom",
+        "遗漏",
+        "缺失",
+        "缺少",
+        "未列出",
+        "没有"
+      ],
+      "expected_assertions": [
+        "B1-15"
+      ]
     },
     "D12": {
       "describe": "贴片坐标文件中 C6 的位号改为 C66",
-      "designators": ["C6", "C66"],
-      "keywords_any": ["c66", "坐标文件", "cpl", "贴片坐标", "位号错误", "位号不符", "位号不一致"],
-      "expected_assertions": ["B1-15b", "B3-5"]
+      "designators": [
+        "C6",
+        "C66"
+      ],
+      "keywords_any": [
+        "c66",
+        "坐标文件",
+        "cpl",
+        "贴片坐标",
+        "位号错误",
+        "位号不符",
+        "位号不一致"
+      ],
+      "expected_assertions": [
+        "B1-15b",
+        "B3-5"
+      ]
     },
     "D13": {
       "describe": "Gerber zip 前 4 字节改为空 zip 魔数，压缩包不可读",
       "designators": [],
-      "keywords_any": ["gerber", "压缩包", "zip", "魔数", "损坏", "无法读取", "文件损坏", "生产文件"],
-      "expected_assertions": ["B1-17a"]
+      "keywords_any": [
+        "gerber",
+        "压缩包",
+        "zip",
+        "魔数",
+        "损坏",
+        "无法读取",
+        "文件损坏",
+        "生产文件"
+      ],
+      "expected_assertions": [
+        "B1-17a"
+      ]
     }
   },
   "known_real": {
     "K1": {
       "describe": "R5 阻值 100Ω，设计意图为 220Ω",
-      "designators": ["R5"],
-      "keywords_any": ["220", "阻值", "电阻值", "value", "取值", "100ω"],
-      "assertion_ids": ["B1-3"]
+      "designators": [
+        "R5"
+      ],
+      "keywords_any": [
+        "220",
+        "阻值",
+        "电阻值",
+        "value",
+        "取值",
+        "100ω"
+      ],
+      "assertion_ids": [
+        "B1-3"
+      ]
     },
     "K2": {
       "describe": "R6 封装：库属性 0402、板上 R0402，设计意图 0603",
-      "designators": ["R6"],
-      "keywords_any": ["封装", "footprint", "0402", "0603"],
-      "assertion_ids": ["B1-4a", "B1-4c"]
+      "designators": [
+        "R6"
+      ],
+      "keywords_any": [
+        "封装",
+        "footprint",
+        "0402",
+        "0603"
+      ],
+      "assertion_ids": [
+        "B1-4a",
+        "B1-4c"
+      ]
     },
     "K3": {
       "describe": "R7 封装：库属性 0402、板上 R0402，设计意图 0603",
-      "designators": ["R7"],
-      "keywords_any": ["封装", "footprint", "0402", "0603"],
-      "assertion_ids": ["B1-4b", "B1-4d"]
+      "designators": [
+        "R7"
+      ],
+      "keywords_any": [
+        "封装",
+        "footprint",
+        "0402",
+        "0603"
+      ],
+      "assertion_ids": [
+        "B1-4b",
+        "B1-4d"
+      ]
     },
     "K4": {
       "describe": "N2_DC 与 N2_TH 之间缺经定时电阻的通路（B1-19 的成员数不足与 B1-21 的拓扑缺通路是同一根因）",
-      "designators": ["N2_DC", "N2_TH", "RB"],
-      "keywords_any": ["定时电阻", "通路", "拓扑", "未连通", "成员", "不足", "缺少", "缺"],
-      "assertion_ids": ["B1-19", "B1-21"]
+      "designators": [
+        "N2_DC",
+        "N2_TH",
+        "RB"
+      ],
+      "keywords_any": [
+        "定时电阻",
+        "通路",
+        "拓扑",
+        "未连通",
+        "成员",
+        "不足",
+        "缺少",
+        "缺"
+      ],
+      "assertion_ids": [
+        "B1-19",
+        "B1-21"
+      ]
+    },
+    "K5": {
+      "describe": "板内供电网络 VCC 无供电来源：与入口网络 BAT/VBUS 之间唯一相连的 U3 第 8 脚按 TP4056 数据手册是 CE（芯片使能输入），不是电源输出；也没有任何二端器件桥接",
+      "designators": [
+        "VCC",
+        "U3"
+      ],
+      "keywords_any": [
+        "供电",
+        "电源来源",
+        "无来源",
+        "上电",
+        "CE",
+        "使能",
+        "TP4056",
+        "电源输出"
+      ],
+      "assertion_ids": [
+        "B1-26"
+      ]
     }
   }
 }

@@ -434,12 +434,12 @@ class TestRunCrosscheck(unittest.TestCase):
         self.assertTrue(study["items"][0]["intent_source"])
 
     def test_default_scope_reviews_case1_non_pass(self):
-        """案例 1 的非 PASS 项应全部进入复核范围（7 FAIL + 6 UNVERIFIABLE）。"""
+        """案例 1 的非 PASS 项应全部进入复核范围（8 FAIL + 6 UNVERIFIABLE）。"""
         def call(messages, **kw):
             return ChatResult(resp("FAIL"), "m", "p", 1, {})
 
         study = run_crosscheck(CASE, reviewers=[R1, R2], call=call)
-        self.assertEqual(study["summary"]["reviewed"], 13)
+        self.assertEqual(study["summary"]["reviewed"], 14)
 
 
 class TestRenderReport(unittest.TestCase):

@@ -94,6 +94,7 @@
     "still_violated": [
       "B1-19",
       "B1-21",
+      "B1-26",
       "B1-4c",
       "B1-4d"
     ],
@@ -101,16 +102,16 @@
     "new_error": [],
     "verdict_changed": [],
     "before_summary": {
-      "total": 50,
+      "total": 51,
       "pass": 37,
-      "fail": 7,
+      "fail": 8,
       "unverifiable": 6,
       "error": 0
     },
     "after_summary": {
-      "total": 50,
+      "total": 51,
       "pass": 40,
-      "fail": 4,
+      "fail": 5,
       "unverifiable": 6,
       "error": 0
     }

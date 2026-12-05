@@ -66,6 +66,7 @@ _DESIGN_REASONS: dict[str, str] = {
     "pcb_board_size": "板框尺寸不符：必须人工改板框",
     "pcb_layer_count": "层数不符：必须人工改叠层",
     "pcb_pad_distance": "焊盘距离不符：必须由人重新布局",
+    "power_net_supply_source": "供电网络缺来源：必须由人设计供电路径（接电池/入口网络，或改用有电源输出的器件），引擎不能替你决定电源方案",
     "pcb_cpl_match": "坐标文件与 PCB 不一致：必须由人重新导出或改板",
     "pcb_parse_integrity": "PCB 解析完整性异常：先查文件是否损坏，再谈修复",
     "production_file": "生产文件缺失或损坏：必须由人重新导出",
@@ -217,7 +218,39 @@ def build_proposals(
         for v in r.violations or [Violation()]:
             proposals.append(_proposal_for(a, r, v, ctx, bom_rows, assertions))
 
-    return proposals
+    return _merge_design_proposals(proposals)
+
+
+def _merge_design_proposals(proposals: list[Proposal]) -> list[Proposal]:
+    """同一断言的多条 needs_design 提案合并成一条。
+
+    needs_design 的 action 与 reason 对同一断言的每条违反项都相同（引擎不给具体改法），
+    逐条输出只会让报告出现看起来一模一样的重复行。合并后**保留全部定位信息**
+    （`location` / `designator` 去重拼接），不丢任何一条违反项的位置。
+
+    mechanical / needs_decision 提案**不合并**：它们的 action 指向具体器件与字段，
+    一条违反项对应一条可执行动作。
+    """
+    merged: list[Proposal] = []
+    design_by_id: dict[str, Proposal] = {}
+    for p in proposals:
+        if p.level != LEVEL_NEEDS_DESIGN:
+            merged.append(p)
+            continue
+        first = design_by_id.get(p.assertion_id)
+        if first is None:
+            design_by_id[p.assertion_id] = p
+            merged.append(p)
+            continue
+        for loc in (p.location or "").split("；"):
+            loc = loc.strip()
+            if loc and loc not in first.location:
+                first.location = f"{first.location}；{loc}" if first.location else loc
+        for des in (p.designator or "").split(","):
+            des = des.strip()
+            if des and des not in first.designator.split(","):
+                first.designator = f"{first.designator},{des}" if first.designator else des
+    return merged
 
 
 def _proposal_for(

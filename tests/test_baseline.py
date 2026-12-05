@@ -187,7 +187,25 @@ class ScoreTest(unittest.TestCase):
         一个变体只注入一种缺陷；对照组上更不该出现任何注入缺陷。
         早期版本把它排除在外，会把对照组的误报数低估（实测中 zeoapi 在对照组报了
         一条 VCC 供电路径问题，曾被 D03 的签名「豁免」掉）。
+
+        注意：2026-12-05 新增 K5（VCC 无供电来源）后，那条 VCC 报告已能命中已知真实违反，
+        不再是误报——所以这里改用一条**只命中 D03、不命中任何已知真实违反**的报告
+        （U2 第 8 脚悬空；原始工程上 U2.8 实际接在 VCC 上，故在对照组属误报）。
         """
+        findings = [
+            {
+                "designator": "U2",
+                "issue": "U2 的 8 脚未接，处于悬空状态",
+                "evidence": "网表 U2.8 无网络",
+            }
+        ]
+        score = score_findings(findings, self.sig, control=True, defect_id="D00")
+        self.assertIn("D03", score["matched_other_injected"])
+        self.assertEqual(score["false_positives"], 1)
+        self.assertEqual(len(score["unmatched"]), 1)
+
+    def test_vcc_supply_finding_is_known_real_not_false_positive(self):
+        """K5 生效后，zeoapi 在对照组报的 VCC 供电路径问题应计为命中已知真实违反。"""
         findings = [
             {
                 "designator": "VCC",
@@ -196,9 +214,8 @@ class ScoreTest(unittest.TestCase):
             }
         ]
         score = score_findings(findings, self.sig, control=True, defect_id="D00")
-        self.assertIn("D03", score["matched_other_injected"])
-        self.assertEqual(score["false_positives"], 1)
-        self.assertEqual(len(score["unmatched"]), 1)
+        self.assertEqual(score["false_positives"], 0)
+        self.assertEqual(len(score["unmatched"]), 0)
 
 
 class RunBaselineTest(unittest.TestCase):

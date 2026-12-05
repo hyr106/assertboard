@@ -155,6 +155,7 @@ def _check_required_params(kind: str, params: dict[str, Any], where: str) -> lis
         "production_file": ["file"],
         "manual_confirm": ["reason", "method"],
         "pcb_pad_distance": ["from", "to", "max_mm"],
+        "power_net_supply_source": ["power_net", "entry_nets"],
     }
     for key in required.get(kind, []):
         if key not in params:

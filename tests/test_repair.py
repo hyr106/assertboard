@@ -89,10 +89,10 @@ class TestProposalLevels(unittest.TestCase):
         cls.by_id = {p.assertion_id: p for p in cls.proposals}
 
     def test_every_fail_gets_a_proposal(self):
-        # 案例 1 基线：7 条 FAIL，每条至少一条提案
+        # 案例 1 基线：8 条 FAIL，每条至少一条提案
         self.assertEqual(
             sorted(self.by_id),
-            ["B1-19", "B1-21", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
+            ["B1-19", "B1-21", "B1-26", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
         )
 
     def test_attribute_level_violations_are_mechanical(self):
@@ -100,8 +100,23 @@ class TestProposalLevels(unittest.TestCase):
             self.assertEqual(self.by_id[aid].level, LEVEL_MECHANICAL, aid)
 
     def test_design_level_violations_are_not_mechanical(self):
-        for aid in ("B1-4c", "B1-4d", "B1-19", "B1-21"):
+        for aid in ("B1-4c", "B1-4d", "B1-19", "B1-21", "B1-26"):
             self.assertEqual(self.by_id[aid].level, LEVEL_NEEDS_DESIGN, aid)
+
+    def test_needs_design_proposals_are_merged_per_assertion(self):
+        """B1-26 有两条违反项（网络级 + U3.8 引脚级），合并后只能有一条提案。
+
+        合并不得丢定位：U3.8 必须在 location 里。
+        """
+        b126 = [p for p in self.proposals if p.assertion_id == "B1-26"]
+        self.assertEqual(len(b126), 1)
+        self.assertIn("U3", b126[0].location)
+        self.assertIn("供电", b126[0].reason)
+        counts: dict[str, int] = {}
+        for p in self.proposals:
+            if p.level == LEVEL_NEEDS_DESIGN:
+                counts[p.assertion_id] = counts.get(p.assertion_id, 0) + 1
+        self.assertTrue(all(n == 1 for n in counts.values()), counts)
 
     def test_mechanical_target_comes_from_assertion_params(self):
         # 目标值必须来自断言参数（意图依据），不是引擎推断
@@ -242,7 +257,10 @@ class TestRegressionCatchesPartialFix(unittest.TestCase):
     def test_fixed_and_still_violated_are_reported(self):
         reg = self.study["regression"]
         self.assertEqual(sorted(reg["fixed"]), ["B1-3", "B1-4a", "B1-4b"])
-        self.assertEqual(sorted(reg["still_violated"]), ["B1-19", "B1-21", "B1-4c", "B1-4d"])
+        # B1-26（VCC 无供电来源）属 needs_design，机械修复不会动它，仍为违反
+        self.assertEqual(
+            sorted(reg["still_violated"]), ["B1-19", "B1-21", "B1-26", "B1-4c", "B1-4d"]
+        )
 
     def test_only_mechanical_proposals_are_applied(self):
         self.assertEqual(sorted(self.study["applied"]), ["B1-3", "B1-4a", "B1-4b"])

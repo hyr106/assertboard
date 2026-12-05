@@ -268,7 +268,31 @@ _PASS_CONFLICT_PHRASES = (
 )
 
 #: verdict=FAIL 但理由出现这些（且未被否定）→ 疑似矛盾
-_FAIL_CONFLICT_PHRASES = ("符合", "满足", "一致", "成立", "通过", "无违反")
+#:
+#: 「通过」**不作为单独关键词**：中文里它常作「经由」或出现在「通路」里。
+#: v3 实测（案例 1 的 B1-26）4/4 模型都判 FAIL、理由也支持违反，却因
+#: 「仅通过 R1/R4 与…相连」「…入口网络的通路」被误标为「理由与结论疑似矛盾」。
+#: 因此只认明确表示「判定通过」的搭配。
+_FAIL_CONFLICT_PHRASES = (
+    "符合",
+    "满足",
+    "一致",
+    "成立",
+    "无违反",
+    "通过校验",
+    "通过检查",
+    "通过断言",
+    "通过验证",
+    "判定通过",
+    "应通过",
+    "已通过",
+    "测试通过",
+)
+
+#: 这些短语后面紧跟这些字时属于更长的固定词，不算矛盾（子串误命中）
+_FALSE_POSITIVE_NEXT = {
+    "一致": ("性",),  # 「一致性」不是「一致」
+}
 
 
 def _is_negated(text: str, idx: int) -> bool:
@@ -301,7 +325,8 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
     for phrase in phrases:
         pos = r.find(phrase)
         while pos != -1:
-            if not _is_negated(r, pos):
+            nxt = r[pos + len(phrase) : pos + len(phrase) + 1]
+            if nxt not in _FALSE_POSITIVE_NEXT.get(phrase, ()) and not _is_negated(r, pos):
                 return phrase
             pos = r.find(phrase, pos + 1)
     return ""

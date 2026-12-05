@@ -30,6 +30,7 @@ from .evidence import (
 from .evidence.topology import (
     build_topology,
     find_path,
+    matches_via,
     reachable,
     via_blocked_by_multinet,
 )
@@ -72,6 +73,7 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "pcb_component_footprint",
         "pcb_net_sync",
         "pin_floating",
+        "power_net_supply_source",
         "same_name_pins",
         "topology_isolated",
         "topology_path",
@@ -1835,6 +1837,270 @@ def enrich_location(result: Result, ctx: Context) -> Result:
                     v.pcb_y_mm = _fmt_num(comp.y_mil * 0.0254)
 
     return result
+
+
+@evaluator("power_net_supply_source")
+def eval_power_net_supply_source(a: Assertion, ctx: Context) -> Result:
+    """板内供电网络必须有**供电来源**（可追溯到供电入口）。
+
+    为什么需要这一类
+    ----------------
+    `net_connectivity` 只能证明「U1 的 8 脚接在 VCC 网络上」，证明不了「VCC 上有电」。
+    一块板可以把所有电源引脚都正确接到同一个网络，而那个网络没有任何来源——
+    ERC/DRC 查不出（没有规则违反），网表也自洽（网络存在、成员齐全）。
+    本断言补的就是这一层：**供电网络必须能追溯到供电入口**。
+
+    params
+    ------
+      power_net: "VCC"                 必填。板内供电网络
+      entry_nets: ["BAT", "VBUS"]      必填。供电入口网络（**必须来自设计意图**）
+      source_connectors: ["J2"]        选填。意图声明的供电连接器位号；其引脚落在 power_net 上即视为有来源
+      via: ["R", "L"]                  选填。允许穿越的无源二端器件类别或位号，默认 ["R", "L"]
+      max_hops: 4                      选填。默认 4
+      exclude_nets: ["GND"]            选填。不可作为中间节点的网络，默认 ["GND"]
+      datasheet:                       选填。**数据手册要点**：多引脚器件的引脚功能
+        {"U3": {"part": "TP4056",
+                "pins": {"4": "VCC", "5": "BAT", "8": "CE"},
+                "supply_output_pins": []}}
+
+    判定口径（四态；「无法确认」绝不伪装成通过）
+    ------------------------------------------
+      - power_net 本身就是入口网络                              → PASS
+      - 意图声明的 source_connectors 有引脚落在 power_net 上    → PASS
+      - 经 via 无源二端器件存在「入口网络 → power_net」的通路   → PASS（证据给出路径）
+      - 通路搜索超出探索预算                                    → UNVERIFIABLE
+      - 无源通路不存在，但存在多引脚器件同时连接 power_net 与入口网络：
+          * 该器件在 datasheet 中声明了 supply_output_pins，且其中有引脚落在 power_net 上 → PASS
+          * 已声明、但落在 power_net 上的引脚都不是电源输出       → 不算来源（证据写明引脚功能）
+          * 未声明                                                → UNVERIFIABLE
+            （网表的引脚名字段为空，无法从工程文件证明引脚功能；须人工用数据手册核对）
+      - 没有任何器件把 power_net 与入口网络联系起来              → FAIL
+      - power_net 在网表中不存在                                → FAIL（供电网络缺失）
+      - 入口网络一个都不存在                                    → UNVERIFIABLE（无法判定来源）
+
+    边界（如实说明）
+    --------------
+    - 本断言**不判断电压是否合适、电流是否够用**，只判断「有没有来源」。
+    - 引擎不把多引脚器件当作可穿越的边（网表不描述其内部导通关系）；
+      能否算来源只依据 `datasheet.supply_output_pins` 这一**意图/手册来源**的声明。
+    - 二极管默认不在 via 里：网表不含方向信息，穿越二极管会造出并不存在的供电方向。
+      若意图明确允许经二极管供电，把 "D" 写进 via。
+    """
+    nl = ctx.netlist
+    topo = ctx.topology()
+
+    power_net = str(a.params.get("power_net", "")).strip()
+    if not power_net:
+        return _error(a, "params.power_net 缺失（板内供电网络名）")
+
+    raw_entry = a.params.get("entry_nets")
+    if not isinstance(raw_entry, list) or not raw_entry:
+        return _error(a, "params.entry_nets 必须是非空数组（供电入口网络，必须来自设计意图）")
+    entry_nets = [str(x).strip() for x in raw_entry if str(x).strip()]
+    if not entry_nets:
+        return _error(a, "params.entry_nets 里没有有效网络名")
+
+    raw_conn = a.params.get("source_connectors") or []
+    if not isinstance(raw_conn, list):
+        return _error(a, "params.source_connectors 必须是位号数组")
+    source_connectors = {str(x).strip().upper() for x in raw_conn if str(x).strip()}
+
+    via = a.params.get("via", ["R", "L"])
+    if not isinstance(via, list) or not via:
+        return _error(a, "params.via 必须是非空数组（允许穿越的无源器件类别或位号）")
+    via = [str(v) for v in via]
+
+    max_hops = a.params.get("max_hops", 4)
+    if not isinstance(max_hops, int) or isinstance(max_hops, bool) or max_hops < 1:
+        return _error(a, "params.max_hops 必须是 >= 1 的整数")
+
+    exclude = a.params.get("exclude_nets", ["GND"])
+    if not isinstance(exclude, list):
+        return _error(a, "params.exclude_nets 必须是网络名数组")
+    exclude = [str(x) for x in exclude]
+
+    ds = a.params.get("datasheet", {})
+    if not isinstance(ds, dict):
+        return _error(a, "params.datasheet 必须是对象（位号 -> 引脚功能声明）")
+
+    members = nl.net_members()
+    if power_net not in members:
+        have = ", ".join(sorted(members)) or "(无)"
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=power_net,
+                    expected=f"存在供电网络 {power_net}，且它有供电来源",
+                    actual="网表中不存在该网络",
+                    detail=f"网表现有网络: {have}",
+                )
+            ],
+            f"网表共 {len(members)} 个网络，未找到 {power_net}",
+        )
+
+    if power_net in entry_nets:
+        return _ok(a, f"{power_net} 本身就是意图声明的供电入口网络，无需追溯来源")
+
+    present_entry = [n for n in entry_nets if n in members]
+    if not present_entry:
+        return _unverifiable(
+            a,
+            f"供电入口网络 {entry_nets} 在网表中都不存在，无法判定 {power_net} 的来源；"
+            "请先确认入口网络命名与意图一致，再判定本条",
+        )
+
+    power_members = members[power_net]
+    power_pins = sorted((d, p) for d, p in power_members)
+
+    # 1) 意图声明的供电连接器
+    if source_connectors:
+        hits = [f"{d}.{p}" for d, p in power_pins if d.upper() in source_connectors]
+        if hits:
+            return _ok(a, f"{power_net} 由意图声明的供电连接器供电：{', '.join(hits)}")
+
+    # 2) 经无源二端器件的通路
+    for entry in present_entry:
+        search = find_path(
+            topo,
+            entry,
+            power_net,
+            via,
+            min_hops=1,
+            max_hops=max_hops,
+            exclude_nets=exclude,
+        )
+        if search.truncated:
+            return _unverifiable(
+                a,
+                f"从 {entry} 到 {power_net} 的通路搜索超过探索上限（已探索 {search.explored} 个状态），"
+                "不能据此断定通路不存在；请缩小 via 范围或增大 max_hops",
+            )
+        if search.found:
+            return _ok(a, f"{power_net} 经无源器件由 {entry} 供电：{search.describe()}")
+
+    # 3) 多引脚器件候选：只有「数据手册声明的电源输出脚」才算来源
+    dev_nets: dict[str, set[str]] = {}
+    for net, lst in members.items():
+        for d, _p in lst:
+            dev_nets.setdefault(d, set()).add(net)
+
+    entry_set = set(present_entry)
+    candidates = sorted(d for d, nets in dev_nets.items() if power_net in nets and (nets & entry_set))
+
+    if not candidates:
+        on_power = ", ".join(f"{d}.{p}" for d, p in power_pins)
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=power_net,
+                    expected=(
+                        f"{power_net} 必须有供电来源（直接接入口网络 {entry_nets}，"
+                        "或经无源器件 / 电源输出脚接到入口网络）"
+                    ),
+                    actual="未找到任何供电来源",
+                    detail=(
+                        f"{power_net} 成员: {on_power}；"
+                        f"这些器件都没有任何引脚接在入口网络 {present_entry} 上，"
+                        f"经 {via} 的通路也不存在"
+                    ),
+                )
+            ],
+            f"{power_net} 共 {len(power_pins)} 个成员，与入口网络 {present_entry} 无任何器件联系",
+        )
+
+    confirmed: list[tuple[str, list[str], dict]] = []
+    rejected: list[tuple[str, list[str], str, str]] = []
+    undeclared: list[tuple[str, list[str]]] = []
+    excluded_passive: list[tuple[str, list[str]]] = []
+
+    edge_designators = {e.designator for e in topo.edges}
+    via_matched = {e.designator for e in topo.edges if matches_via(e.designator, via)}
+
+    for des in candidates:
+        pins_here = [p for d, p in power_pins if d == des]
+        spec = ds.get(des)
+        # 二端器件但不在意图允许的 via 里：既不能当通路，也不属于「引脚功能待核对」
+        not_allowed = des in edge_designators and des not in via_matched
+        if not isinstance(spec, dict):
+            (excluded_passive if not_allowed else undeclared).append((des, pins_here))
+            continue
+        out_pins = {str(x).strip() for x in (spec.get("supply_output_pins") or [])}
+        hit = [p for p in pins_here if p in out_pins]
+        if hit:
+            confirmed.append((des, hit, spec))
+            continue
+        if not_allowed:
+            excluded_passive.append((des, pins_here))
+            continue
+        pin_funcs = spec.get("pins") or {}
+        funcs = ", ".join(f"{p}={pin_funcs.get(p, '?')}" for p in pins_here) or "(未声明引脚功能)"
+        rejected.append((des, pins_here, funcs, str(spec.get("part", "") or "")))
+
+    if confirmed:
+        des, hit, spec = confirmed[0]
+        part = str(spec.get("part", "") or "")
+        return _ok(
+            a,
+            f"{power_net} 由 {des} 的电源输出脚 {', '.join(f'{des}.{p}' for p in hit)} 供电"
+            f"（数据手册声明{('：' + part) if part else ''}）",
+        )
+
+    if undeclared or excluded_passive:
+        parts = []
+        if undeclared:
+            parts.append(
+                "多引脚器件相连："
+                + "；".join(
+                    f"{d}（落在 {power_net} 上的引脚: {', '.join(f'{d}.{p}' for p in pins)}）"
+                    for d, pins in undeclared
+                )
+                + "。本引擎不把多引脚器件当作可穿越的边，而网表的引脚名字段为空，"
+                "无法从工程文件证明这些引脚是电源输出；请用数据手册核对其引脚功能后再判定"
+                "（核对结论可写进 params.datasheet）"
+            )
+        if excluded_passive:
+            parts.append(
+                "二端器件相连但不在意图允许的 via 范围内："
+                + "、".join(f"{d}（{', '.join(f'{d}.{p}' for p in pins)}）" for d, pins in excluded_passive)
+                + f"。当前 via={via}；若意图允许经这类器件供电（例如二极管方向已知），"
+                "请把它写进 via，否则需人工确认该通路是否成立"
+            )
+        return _unverifiable(a, f"{power_net} 与供电入口 {present_entry} 之间" + "；".join(parts))
+
+    violations = [
+        Violation(
+            net=power_net,
+            expected=(
+                f"{power_net} 必须有供电来源（直接接入口网络 {entry_nets}，"
+                "或经无源器件 / 电源输出脚接到入口网络）"
+            ),
+            actual="未找到任何供电来源",
+            detail=(
+                f"{power_net} 成员: {', '.join(f'{d}.{p}' for d, p in power_pins)}；"
+                f"经 {via} 的无源通路不存在；唯一相连的多引脚器件经数据手册核对后都不是电源输出"
+            ),
+        )
+    ]
+    for des, pins_here, funcs, part in rejected:
+        for p in pins_here:
+            violations.append(
+                Violation(
+                    designator=des,
+                    pin=p,
+                    net=power_net,
+                    expected="电源输出脚",
+                    actual=f"{(part + ' 的 ') if part else ''}{p} 脚不是电源输出",
+                    detail=f"数据手册声明：{funcs}",
+                )
+            )
+    ev = (
+        f"{power_net} 共 {len(power_pins)} 个成员；与入口网络 {present_entry} 之间"
+        f"只经多引脚器件 {', '.join(d for d, _p, _f, _pt in rejected)} 相连，"
+        "且这些器件落在该网络上的引脚都不是电源输出"
+    )
+    return _fail(a, violations, ev)
 
 
 def evaluate(assertion: Assertion, ctx: Context) -> Result:

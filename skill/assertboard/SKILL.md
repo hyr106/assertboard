@@ -33,7 +33,7 @@ description: >-
 ```bash
 cd "$REPO"
 export PYTHONPATH=src        # Windows PowerShell: $env:PYTHONPATH="src"
-python -m assertboard kinds  # 确认可用（应列出 28 类断言）
+python -m assertboard kinds  # 确认可用（应列出 29 类断言）
 ```
 
 ## 核心命令

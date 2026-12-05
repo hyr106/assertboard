@@ -615,6 +615,10 @@ def _cmd_repair(args: argparse.Namespace) -> int:
             print(f"[{p['level']}] {p['assertion_id']}  {p['action']}")
             for s in p["side_effects"]:
                 print(f"       连带：{s}")
+            if p["level"] != LEVEL_MECHANICAL and p.get("reason"):
+                print(f"       原因：{p['reason']}")
+            if p["level"] != LEVEL_MECHANICAL and p.get("location"):
+                print(f"       定位：{p['location']}")
         print()
         if reg is not None:
             print(f"已应用提案      {', '.join(study['applied']) or '无'}")

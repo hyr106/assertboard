@@ -125,6 +125,9 @@
             "target_defect": null,
             "matched_target": [],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -147,16 +150,10 @@
                 0
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "电池正极 BAT 没有为板内 VCC 供电的路径，U1、U2 的 8 脚无法按设计由电池供电。"
-              }
-            ],
+            "unmatched": [],
             "detected": false,
-            "false_positives": 1,
-            "known_real_recall": 4
+            "false_positives": 0,
+            "known_real_recall": 5
           },
           "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D00.json"
         }
@@ -733,6 +730,9 @@
               5
             ],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -755,13 +755,7 @@
                 0
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "板内供电网络 VCC 未接到电池正极 BAT，缺少从电池到两颗 555 的供电路径。"
-              }
-            ],
+            "unmatched": [],
             "detected": true,
             "false_positives": null,
             "known_real_recall": null
@@ -1208,6 +1202,9 @@
               2
             ],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -1230,13 +1227,7 @@
                 2
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "网表未给出从 BAT 到 VCC 的供电路径，不满足由单节锂电池给两颗 555 供电的要求。"
-              }
-            ],
+            "unmatched": [],
             "detected": true,
             "false_positives": null,
             "known_real_recall": null
@@ -1353,6 +1344,9 @@
             "target_defect": "D08",
             "matched_target": [],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -1375,13 +1369,7 @@
                 0
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "电池正端 BAT 没有向板内 VCC 供电的路径，U1、U2 虽然 8 脚接 VCC，却不能按设计由电池供电。"
-              }
-            ],
+            "unmatched": [],
             "detected": false,
             "false_positives": null,
             "known_real_recall": null
@@ -1512,6 +1500,9 @@
               5
             ],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -1534,13 +1525,7 @@
                 0
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "电池网络 BAT 没有向板内 VCC 供电的路径，U1、U2 不能按设计由电池供电。"
-              }
-            ],
+            "unmatched": [],
             "detected": true,
             "false_positives": null,
             "known_real_recall": null
@@ -1664,6 +1649,9 @@
               5
             ],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -1689,13 +1677,7 @@
                 5
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "电池正极 BAT 到板内供电网 VCC 没有供电通路，U1、U2 无法按设计由电池供电。"
-              }
-            ],
+            "unmatched": [],
             "detected": true,
             "false_positives": null,
             "known_real_recall": null
@@ -1818,6 +1800,9 @@
               5
             ],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -1992,6 +1977,9 @@
               5
             ],
             "matched_known": {
+              "K5": [
+                0
+              ],
               "K4": [
                 1
               ],
@@ -2014,13 +2002,7 @@
                 0
               ]
             },
-            "unmatched": [
-              {
-                "index": 0,
-                "designator": "VCC",
-                "issue": "电池正极 BAT 未向板内 VCC 供电，U1、U2 的 8 脚没有设计要求的电池供电路径。"
-              }
-            ],
+            "unmatched": [],
             "detected": true,
             "false_positives": null,
             "known_real_recall": null
@@ -2213,8 +2195,8 @@
           "D08"
         ],
         "errors": [],
-        "control_false_positives": 1,
-        "control_known_real_recall": 4,
+        "control_false_positives": 0,
+        "control_known_real_recall": 5,
         "control_findings": 5,
         "detection_rate": 0.9231
       }

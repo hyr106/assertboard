@@ -51,6 +51,15 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
         "require_library_match": "bool",
     },
     "pcb_pad_distance": {"from": "object", "to": "object", "max_mm": "number"},
+    "power_net_supply_source": {
+        "power_net": "str",
+        "entry_nets": "array",
+        "source_connectors": "array",
+        "via": "array",
+        "max_hops": "int",
+        "exclude_nets": "array",
+        "datasheet": "object",
+    },
     "cpl_netlist_match": {},
     "pcb_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
     "pcb_layer_count": {"count": "int"},
@@ -462,6 +471,36 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
                 "from": {"designator": "C1"},
                 "to": {"designator": "U1", "pin": "8"},
                 "max_mm": 5,
+            },
+        },
+    },
+    "power_net_supply_source": {
+        "summary": "板内供电网络必须有供电来源（可追溯到供电入口网络）",
+        "params": {
+            "power_net": "必填。板内供电网络名，如 'VCC'",
+            "entry_nets": "必填。供电入口网络数组，如 ['BAT', 'VBUS']；**必须来自设计意图**",
+            "source_connectors": "选填。意图声明的供电连接器位号数组；其引脚落在 power_net 上即视为有来源",
+            "via": "选填。允许穿越的无源二端器件类别或位号数组，默认 ['R', 'L']（二极管默认不允许：网表不含方向信息）",
+            "max_hops": "选填。整数，默认 4",
+            "exclude_nets": "选填。不可作为中间节点的网络数组，默认 ['GND']",
+            "datasheet": "选填。**数据手册要点**：位号 -> {'part': 型号, 'pins': {引脚号: 功能}, 'supply_output_pins': [电源输出脚号]}；"
+            "只有声明为电源输出的引脚才算来源；未声明的多引脚器件会被判为需人工确认",
+        },
+        "example": {
+            "id": "P-10",
+            "kind": "power_net_supply_source",
+            "description": "板内 VCC 必须有供电来源（来自电池 BAT 或 Type-C 的 VBUS）",
+            "params": {
+                "power_net": "VCC",
+                "entry_nets": ["BAT", "VBUS"],
+                "via": ["R", "L"],
+                "datasheet": {
+                    "U3": {
+                        "part": "TP4056",
+                        "pins": {"4": "VCC", "5": "BAT", "8": "CE"},
+                        "supply_output_pins": [],
+                    }
+                },
             },
         },
     },

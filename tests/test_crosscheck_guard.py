@@ -138,7 +138,46 @@ class TestDetectReasonConflict(unittest.TestCase):
     def test_fail_but_reason_says_assertion_holds(self):
         self.assertTrue(detect_reason_conflict("FAIL", "该断言成立，引擎误判"))
 
+    def test_fail_but_reason_says_verdict_passes(self):
+        for text in (
+            "该断言通过校验",
+            "网表检查通过检查",
+            "这条断言通过验证",
+            "判定通过",
+            "该断言应通过",
+            "已通过",
+        ):
+            self.assertTrue(detect_reason_conflict("FAIL", text), text)
+
     # ---- 不得误报 ----
+
+    def test_via_meaning_of_tongguo_is_not_conflict(self):
+        """v3 实测误报：「通过」作「经由」讲、或出现在「通路」里，都不是矛盾。
+
+        案例 1 的 B1-26 上 4/4 模型都判 FAIL、理由也支持违反，
+        却因下面两句被误标为「理由与结论疑似矛盾」。
+        """
+        self.assertEqual(
+            detect_reason_conflict(
+                "FAIL",
+                "证据显示 VCC 的 7 个成员仅通过 R1/R4 与入口网络以外网络相连，"
+                "没有形成经无源器件的通路",
+            ),
+            "",
+        )
+        self.assertEqual(
+            detect_reason_conflict(
+                "FAIL", "VCC 与入口网络仅通过 U3 相连，接在 VCC 上的 U3.8 是 CE 使能脚"
+            ),
+            "",
+        )
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "也没有经 R、L 到达这两个入口网络的通路"), ""
+        )
+
+    def test_consistency_word_is_not_conflict(self):
+        """「一致性」不是「一致」。"""
+        self.assertEqual(detect_reason_conflict("FAIL", "网表与 BOM 的一致性无法保证"), "")
 
     def test_negated_violation_is_not_conflict(self):
         """'未发现违反' 是支持 PASS 的正常理由。"""

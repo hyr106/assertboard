@@ -1,0 +1,47 @@
+交叉验证结果已写入: docs\crosscheck-runs\v3\breath-led.json
+交叉验证报告已写入: docs\crosscheck-runs\v3\breath-led.md
+运行记录已写入: docs\crosscheck-runs\v3\breath-led.record.json
+案例: breath-led
+复核员: deepseek/deepseek-flash, deepseek/deepseek-v4-pro, zeoapi/gpt-6.2-astra, zeoapi/gpt-6.2-sol
+复核范围: non-pass
+提示词版本: crosscheck-prompt/2（指纹 b044f22469ca）
+
+复核条数        14
+一致            10
+分歧            2
+疑似自相矛盾    0
+含矛盾复核条目  0
+不完整          2
+全部失败        0
+跳过            0
+升级人工复核    4
+
+[DISPUTED] B1-4a  R6（CC1 下拉）设计意图为 0603 封装
+       引擎判定 FAIL（不因模型结论改变）
+       deepseek/deepseek-flash: FAIL = 引擎 — 证据显示 R6 的 Supplier Footprint 为 0402，型号 0402WGF5101TCE 也为 0402 封装，与设计意图的 0603 不符，
+       deepseek/deepseek-v4-pro: FAIL = 引擎 — 证据显示R6的供应商封装及型号均为0402，与设计意图0603不符，违反了该断言。
+       zeoapi/gpt-6.2-astra: FAIL = 引擎 — R6 的 Supplier Footprint 明确标为 0402，与设计说明要求的 0603 封装不符。
+       zeoapi/gpt-6.2-sol: UNVERIFIABLE ≠ 引擎 — 设计说明明确要求 R6 使用 0603 封装，但取证中的 0402 来自供应商封装字段，而非 PCB 实际封装记录。现有证据无法确认 R6 的实际封装是否满足设
+
+[DISPUTED] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
+       引擎判定 FAIL（不因模型结论改变）
+       deepseek/deepseek-flash: FAIL = 引擎 — 证据显示 R7 的 Supplier Footprint 为 '0402'，与设计意图要求的 0603 封装不符，违反记录中也明确标注 expected=060
+       deepseek/deepseek-v4-pro: FAIL = 引擎 — 证据显示 R7 的 Supplier Footprint 为 0402，且明细型号为 0402WGF5101TCE，与设计意图要求的 0603 封装不符，足以判
+       zeoapi/gpt-6.2-astra: FAIL = 引擎 — R7 的 Supplier Footprint 字段明确标为 0402，与设计说明要求的 0603 封装不符。
+       zeoapi/gpt-6.2-sol: UNVERIFIABLE ≠ 引擎 — 设计说明将 CC 下拉电阻的目标封装定为 0603，但取证只显示 R7 的供应商封装字段为 0402，未提供 R7 在 PCB 上实际采用的封装，无法判断是否满
+
+[INCOMPLETE] B1-19  U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）
+       引擎判定 FAIL（不因模型结论改变）
+       deepseek/deepseek-flash: 失败 — 模型调用超时（120.0s）：https://api.deepseek.com/v1/chat/completions
+       deepseek/deepseek-v4-pro: FAIL = 引擎 — 证据直接显示 N2_TH 实际成员为 3 个，低于断言参数 min_members 要求的至少 4 个，故断言不成立。
+       zeoapi/gpt-6.2-astra: FAIL = 引擎 — 断言要求 N2_TH 至少有 4 个成员，取证显示实际只有 3 个，未达到规定下限。
+       zeoapi/gpt-6.2-sol: FAIL = 引擎 — N2_TH 实际只有 3 个成员，低于断言要求的至少 4 个，因此违反该断言。
+
+[INCOMPLETE] B1-26  板内供电网络 VCC 必须有供电来源：可直接接电池 BAT / Type-C 的 VBUS，或经电阻/电感等无源二端器件、或经器件的电源输出引脚接到入口网络；仅经 IC 的非电源输出引脚（如 TP4056 的 CE 使能脚）相连不算来源
+       引擎判定 FAIL（不因模型结论改变）
+       deepseek/deepseek-flash: 失败 — 模型输出被 max_tokens=2048 截断（finish_reason='length'）。已生成 2048 tokens，其中 reasoning_to
+       deepseek/deepseek-v4-pro: 失败 — 模型输出被 max_tokens=2048 截断（finish_reason='length'）。已生成 2048 tokens，其中 reasoning_to
+       zeoapi/gpt-6.2-astra: FAIL = 引擎 — VCC 未直接接到 BAT 或 VBUS，也不存在经电阻或电感到达这两个入口网络的通路。唯一关联入口网络的器件是 U3，而接在 VCC 上的 U3 第 8 脚是
+       zeoapi/gpt-6.2-sol: FAIL = 引擎 — VCC 未直接接到 BAT 或 VBUS，也没有经电阻或电感连接到这两个入口网络的通路。唯一的间接连接经过 U3，而 U3 接在 VCC 上的 8 脚是 CE 
+
+退出码: 1
