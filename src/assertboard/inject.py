@@ -1121,16 +1121,22 @@ DEFECTS: list[Defect] = [
     Defect("D00", "对照：不注入任何缺陷", "control",
            "复制工程但不改任何文件，用于检验误报", lambda case: None, []),
     Defect("D01", "器件值与意图不符", "netlist",
-           "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流由约 580mA 变为约 1.2A）", _d01, ["B1-3b"],
+           "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流由约 580mA 变为约 1.2A）", _d01,
+           ["B1-3b", "B1-27"],
+           note="B1-27（lcsc_reselection）同时命中：本缺陷只改了 Value 而没换立创编号，"
+                "网表属性与系统库中 C22975（2kΩ 0603）自相矛盾——正是「换值必须重新选型」要抓的情形。",
            verify=lambda c: _verify_netlist_prop(c, "R8", "Value", "1kΩ")),
     Defect("D02", "器件库属性封装被改（BOM 与网表互相矛盾）", "netlist",
-           "R8 的 Supplier Footprint 由 0603 改为 0402", _d02, ["B1-15c"],
+           "R8 的 Supplier Footprint 由 0603 改为 0402", _d02, ["B1-15c", "B1-27"],
            note="**曾经是有意保留的盲区**：断言集只对 R6/R7 有封装断言，R8 无，"
                 "而意图也没有规定 R8 的封装，因此长期检不出来。"
                 "2026-12-05 设计方确认交付要求包含「BOM 中的封装必须与网表一致」后，"
                 "案例 1 新增 B1-15c（bom_footprint_match，限定 18 个命名可比器件），本缺陷转为检出。"
                 "检出依据是**跨来源矛盾**（网表 0402 vs BOM R0603），不需要知道 R8 的设计封装；"
-                "pcb_component_footprint 仍不命中：它比对 PCB 板上实际封装，而本缺陷只改器件库属性",
+                "pcb_component_footprint 仍不命中：它比对 PCB 板上实际封装，而本缺陷只改器件库属性。"
+                "同一天设计方确认「换值/换封装后立创编号必须重新选型」也是交付要求，"
+                "因此 B1-27（lcsc_reselection）也是本缺陷的预期命中："
+                "网表 Supplier Footprint=0402 与系统库 C22975 的 0603 不自洽。",
            verify=lambda c: _verify_netlist_prop(c, "R8", "Supplier Footprint", "0402")),
     Defect("D03", "电源引脚漏接", "netlist",
            "U2 pin8（VCC）改为悬空", _d03, ["B1-2"],
@@ -1197,7 +1203,9 @@ def defects_for(case: str | None) -> list[Defect]:
 def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     """从源案例派生一个注入缺陷的变体案例目录。
 
-    只复制引擎实际读取的目录（export / pcb / sch）与断言集，不复制工程主文件。
+    复制引擎实际读取的目录（export / pcb / sch）与断言集，
+    并复制注入器不会改动的工程源文件（.eprj3 / panel / .ecfg）与 runtime/ 归档证据，
+    使运行时断言在变体上仍可判定（清单哈希对不上时如实降级为 UNVERIFIABLE）。
     断言集里的 project 路径改为变体内部相对路径，避免解析器回溯到原始案例。
 
     sch 必须一并复制：缺了它，变体里的违反项会丢失图页定位，
@@ -1208,6 +1216,20 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     os.makedirs(dst_case)
 
     for sub in ("export", "pcb", "sch"):
+        src_sub = os.path.join(src_case, sub)
+        if os.path.isdir(src_sub):
+            shutil.copytree(src_sub, os.path.join(dst_case, sub))
+
+    # 运行时取证（默认 archived 模式）要靠「工程源文件清单哈希 + 归档证据」判定。
+    # 变体若缺 .eprj3 / panel / runtime/，清单哈希必然对不上，
+    # 所有运行时断言都会降级成 UNVERIFIABLE——注入实验就完全测不到它们。
+    # 注入器本身**不改**这些文件，因此复制它们不会掩盖任何注入缺陷：
+    # 只改导出文件（网表 / BOM / 坐标）的变体仍与归档证据一致；
+    # 改了 .epcb2 / .esch2 的变体哈希会变，运行时断言如实降级为 UNVERIFIABLE。
+    for fn in sorted(os.listdir(src_case)):
+        if fn.lower().endswith((".eprj3", ".ecfg")):
+            shutil.copy2(os.path.join(src_case, fn), os.path.join(dst_case, fn))
+    for sub in ("panel", "runtime"):
         src_sub = os.path.join(src_case, sub)
         if os.path.isdir(src_sub):
             shutil.copytree(src_sub, os.path.join(dst_case, sub))

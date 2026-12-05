@@ -567,7 +567,9 @@ def _cmd_repair(args: argparse.Namespace) -> int:
         if args.regress:
             work = args.work or tempfile.mkdtemp(prefix="assertboard-repair-")
             os.makedirs(work, exist_ok=True)
-            study = run_repair_study(case_dir, work, args.assertions)
+            study = run_repair_study(
+                case_dir, work, args.assertions, refresh_runtime=args.refresh_runtime
+            )
         else:
             from .engine import run_case
 
@@ -802,6 +804,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_rep.add_argument("--work", help="副本工作目录（默认用临时目录，结束后清理）")
     p_rep.add_argument("--keep", action="store_true", help="保留临时副本目录")
+    p_rep.add_argument(
+        "--refresh-runtime",
+        action="store_true",
+        help=(
+            "回归前在副本上重新采集运行时证据（需 lceda-pro CLI）。"
+            "补丁改了工程文件后源案例的归档证据即失效，不重新采集时运行时断言"
+            "会降级为 UNVERIFIABLE，并被如实计入「修复后无法验证」而非「已修复」"
+        ),
+    )
     p_rep.add_argument("--json", help="把提案与回归结果写入该路径（JSON）")
     p_rep.add_argument("--md", help="把提案与回归报告写入该路径（Markdown）")
     p_rep.add_argument("--quiet", action="store_true", help="不打印控制台摘要")

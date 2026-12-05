@@ -20,6 +20,7 @@
 | 真实、连续开发记录 | ✅ | 从 2026-12-04 立项起逐次提交，不临近截止才上传 |
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
+| 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 6 类新断言（断言类型 29 → **35**）；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；真实 CLI 4.1.126 能力验证实验见 [`docs/runtime-evidence/`](docs/runtime-evidence/breath-led.md) |
 | ≥3 个可运行测试案例 | ✅ 4/4 | **案例 1、案例 2、案例 3、案例 4 均已可运行**（见第三、四节）；案例 4 为 CLI 现场绘制 + 零人工介入验收，并含 26 种缺陷的注入对照实验 |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
@@ -61,12 +62,13 @@
 > 2026-12-05 案例 3 回补板上封装断言 `C2-9`（U1 板上封装须为 SOIC-8，意图依据 `intent.md`「板子做什么」）：断言集 34 → 35 条（32 PASS / 0 FAIL / 3 UNVERIFIABLE，工程文件未改）；并新增注入缺陷 `E06`「板上封装错误（IC）」，案例 3 注入实验 5 → 6 种、6 / 6 检出。
 > 2026-12-05 新增第 28 类断言 `pcb_pad_distance`（两组焊盘最小中心距 ≤ 阈值）。**三个案例的意图都没有规定去耦距离阈值**，按「无意图依据不加断言」的纪律，它**不进任何案例的断言集**（由 `test_not_used_by_any_case` 锁住）；改为做真实文件级能力验证实验：把去耦电容挪到板框内最远一角，15mm 阈值下判定由 PASS 翻转为 FAIL。实测按 5mm 经验值，案例 3 的 C1（9.713mm）与案例 4 的 C2（8.183mm）都不达标——这是拓扑断言完全看不见的信息。报告见 [`docs/decoupling-distance/report.md`](docs/decoupling-distance/report.md)。
 > 2026-12-05 **案例 1 的 `D02` 盲区已解决**：实测发现它不需要知道 R8 的设计封装就能检出（BOM 与网表互相矛盾本身是交付物缺陷），缺的只是意图依据；**设计方确认交付要求包含「BOM 中的封装必须与网表一致」后**新增 `B1-15c`，案例 1 变 50 条 = 37 PASS / 7 FAIL / 6 UNVERIFIABLE，注入实验 12 / 13 → **13 / 13**、对照组零误报。补的是意图依据，不是凭经验补断言（修订留痕见 `cases/breath-led/assertions-amendments.md`）。
-> 2026-12-05 **实现修复提案（只读）与回归验证**（规划 2(4) 的后半段）：每条违反项给出分级提案——`mechanical`（属性级，目标值来自断言的意图依据）/ `needs_decision`（跨来源矛盾，不猜改哪一侧）/ `needs_design`（拓扑与几何，必须人工设计），并按真实工程数据列出**连带影响**。回归验证把机械提案应用到**案例副本**、重跑同一断言集逐条对比：**只改网表属性会引入新增违反 `B1-15c`（BOM 仍为 `R0402`），回归判未通过、退出码 3**；再同步 BOM 后回归通过（3 条已修复 / 4 条仍违反 / 无新增），并暴露一条**断言集盲区**——立创编号未重新选型没有任何断言能检出。**引擎不写回工程文件**（源案例哈希由测试固化）。见 [`docs/repair/experiment.md`](docs/repair/experiment.md)。
+> 2026-12-05 **实现修复提案（只读）与回归验证**（规划 2(4) 的后半段）：每条违反项给出分级提案——`mechanical`（属性级，目标值来自断言的意图依据）/ `needs_decision`（跨来源矛盾，不猜改哪一侧）/ `needs_design`（拓扑与几何，必须人工设计），并按真实工程数据列出**连带影响**。回归验证把机械提案应用到**案例副本**、重跑同一断言集逐条对比：**只改网表属性会引入新增违反 `B1-15c`（BOM 仍为 `R0402`），回归判未通过、退出码 3**；再同步 BOM 后回归通过（3 条已修复 / 4 条仍违反 / 无新增），并暴露一条**断言集盲区**——立创编号未重新选型没有任何断言能检出（**该盲区已于同日由 `B1-27` 堵上，见下方运行时取证条目**）。**引擎不写回工程文件**（源案例哈希由测试固化）。见 [`docs/repair/experiment.md`](docs/repair/experiment.md)。
 > 2026-12-05 **补上「单模型自查」基线（规划 4(b)）**：模型只拿到「设计意图 + 工程数据摘要」（不接触断言集与任何判定），自行报缺陷，再用与注入实验同一批缺陷、同一套签名打分。实测 28 次真实调用零失败：`deepseek-chat` **10 / 13**（漏 D08 未布通、D10 线宽、D11 BOM 遗漏）、`gpt-6.2-astra` **12 / 13**（漏 D08），引擎为 **13 / 13**。过程中修掉一条会**低估基线误报**的打分漏洞并用归档响应重算（对照组误报 0 → 1）。基线还报出一条**引擎未覆盖的候选盲区**：VCC 网络 7 个成员里没有任何连接器引脚或稳压器输出，疑似无供电来源——**无意图依据不加断言**，待设计方确认。人工核对基线的盲评包与评分器已就绪，**尚未填写**。见 [`docs/baselines/README.md`](docs/baselines/README.md)。
 > 2026-12-05 **修正人工核对盲评包的一处不公平并加防呆**：单模型基线拿到的是「设计意图 + 数据摘要」，而盲评包原先只给评审员摘要——没有意图，人无法判断「与意图不符」，人工基线会被系统性低估；现已把 `intent.md` 与评审须知随包发出（固定种子下编号映射未变）。同时给评分器加了**未填完拒分**：空白表单与「确实没发现问题」在文件里长得一样，只要还有空白表单就拒绝生成结果文件（退出码 2），避免提前跑出一个「0 / 13」的假结果。新增 3 项测试，全量 **521 项全绿**。
 > 2026-12-05 **演示视频的录制前准备**（视频本身仍未录）：按赛事页「功能演示」要求逐条对齐脚本；新增 `tools/make_demo_subtitles.py` 生成字幕（145 条）并**校验语速**——首轮校验发现原脚本镜头 8 把 717 字塞进 40 秒（17.9 字/秒，根本念不完），已把该镜头拆成「完成情况」与「限制与复现」两个镜头并按实际字数重排时间轴，全片 2253 字 / 8 分 15 秒 / 4.6 字/秒；新增 `tools/prepare_demo_materials.py` 把 7 条要展示的命令**实跑**落盘并核对退出码（录制前若仓库与脚本不一致会直接报错）。见 [`docs/demo-video/`](docs/demo-video/)。
 > 2026-12-05 **新增第 29 类断言 `power_net_supply_source`（板内供电网络必须有供电来源），并首次用于案例 1**：单模型基线曾报出「VCC 疑似无供电来源」，当时无意图依据不加断言；本轮**设计方拍板「VCC 供电要求按项目的来」**，核实意图原文（「单节锂电池供电」「VCC 是板内供电网络」「U1/U2 的 VCC 必须正确接电」）后补交付要求与 TP4056 引脚功能要点，新增 `B1-26`。只读核实工程：`VCC`（7 成员）与入口网络 `BAT`/`VBUS` 之间**唯一**的联系是 `U3`，无任何二端器件桥接；按数据手册 `U3.8` 是 `CE`（使能输入）而非电源输出 → **案例 1 的 U1/U2 第 8 脚无电、板子上不了电，而 ERC 0 error、DRC 0 项错误**。案例 1 变 51 条 = 37 PASS / **8 FAIL** / 6 UNVERIFIABLE；注入实验仍 13/13、对照组零误报、零连带；单模型基线重算后 `gpt-6.2-astra` 在对照组那条 VCC 报告由**误报转为命中已知真实违反**（误报 1 → 0、命中 4 → 5）。引擎**不把多引脚器件当可穿越的边**，无数据手册声明时只判 `UNVERIFIABLE`；**未改板子**（引擎只读）。见 `cases/breath-led/assertions-amendments.md` 第二部分。
 > 2026-12-05 **按现行状态重跑案例 1 的多模型交叉验证（v3），并修掉矛盾检测器的一处子串误报**：非 PASS 项由 13 条变 14 条后，v2 记录覆盖不到 `B1-26`，故按同一提示词重跑。**56 次真实调用零失败、零不完整**，11 条一致 / 3 条分歧（`B1-4a`、`B1-4b`、`B1-26`）全部升级人工复核，**引擎判定零翻转**。`B1-26` 上 `deepseek-flash` 判 `PASS` 而理由写「通路不存在、U3.8 是 CE」，被矛盾检测自动标记。过程中**跑了三次**：第 1 次暴露检测器把「仅**通过** R1/R4」「网络的**通路**」误判成「判定通过」（已修：`FAIL` 侧只认「通过校验 / 判定通过」等搭配，并排除「一致性」，新增 3 项测试）；第 2 次按默认 `max_tokens=2048` 被推理预算截断 + 一条超时；第 3 次放宽到 `8192` / `240s` 后干净。第 1 次完整归档（`v3-detector-fp/`）；**第 2 次归档不完整**——它与第 3 次写进同一目录，结果文件被第 3 次覆盖，只留命令行输出（`v3-max2048/console.log`），原因如实写在该目录 `README.md` 里。同一断言三次给出 FAIL / 截断 / PASS 三种结果，正是「分歧只升级、不改判」的理由。见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之二。
+> 2026-12-05 **补上运行时取证（`lceda-pro` CLI + `invoke` 调 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*`）并首次用于案例 1**：此前引擎只解析导出文件与 `.epcb2` / `.esch2`，**没有任何断言真正调用过 EDA 扩展 API**。本轮实现取证层 `evidence/runtime.py` 与 6 类新断言（`sch_erc_clean`、`sch_component_no_overlap`、`pcb_drc_gate`、`pcb_drc_detailed_clean`、`pcb_stackup`、`lcsc_reselection`，断言类型 29 → **35**），并在真实 CLI 4.1.126 上做能力验证实验（`docs/runtime-evidence/`）：未改动工程上 ERC PASS、**器件重叠 FAIL（U3×U1）**、DRC 门禁与详细结果 PASS、叠层 PASS、重新选型 PASS；把 C1 改成「10uF（改值未换料号）」后重新选型由 PASS 翻成 FAIL；`ASSERTBOARD_RUNTIME=off` 时 6 类全部 `UNVERIFIABLE`，无一伪装成 PASS。**设计方确认两条交付要求后**加进案例 1：`B1-10`（器件不得重叠，**FAIL**）与 `B1-27`（换值/换封装必须重新选型，PASS）；**ERC / DRC / 叠层仍只是引擎能力，未进断言集**（意图无此要求，按纪律不加）。案例 1 变 **53 条 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE**；注入实验仍 **13 / 13**、对照组零误报，且 `B1-27` 在 D01 / D02 上各多出一条预期命中；**修复回归的新增违反由 `B1-15c` 一条变为 `B1-15c` + `B1-27`，同步 BOM 后回归依然未通过**——原先那条「立创编号未重新选型无断言覆盖」的盲区已被堵上。证据默认读归档并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；`tests/test_runtime.py` 56 项，全量 **602 项全绿**。见 `cases/breath-led/assertions-amendments.md` 第三部分与验收表 D17 节。
 
 ## 二、项目定位
 
@@ -172,8 +174,12 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（543 项，零依赖）
+# 运行测试套件（602 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
+
+# 运行时取证（重新采集归档证据；需本机装有 lceda-pro CLI）
+PYTHONPATH=src python -m assertboard runtime cases/breath-led \
+    --json docs/runtime-evidence/breath-led.json
 ```
 
 ### 安装为独立 CLI（可选）
@@ -195,9 +201,9 @@ assertboard kinds
 ```
 案例: breath-led
 
-断言总数        47
-通过 PASS       36
-违反 FAIL       5
+断言总数        53
+通过 PASS       38
+违反 FAIL       9
 需人工确认      6
 
 === 违反项 ===
@@ -210,11 +216,24 @@ assertboard kinds
 [FAIL] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
        R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
 
+[FAIL] B1-4c  R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）
+       R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 'R0402' | 尺寸码 意图=['0603'] 板上=['0402']（PCB 实际封装与设计意图不符）
+
+[FAIL] B1-4d  R7 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）
+       R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 'R0402' | 尺寸码 意图=['0603'] 板上=['0402']（PCB 实际封装与设计意图不符）
+
 [FAIL] B1-19  U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）
        net=N2_TH | 期望 '>=4 个成员' / 实际 '3 个'
 
 [FAIL] B1-21  U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）
        net=N2_TH | 期望 "N2_DC 与 N2_TH 之间存在经 ['R'] 的通路" / 实际 '未找到通路' | 从 N2_DC 经 ['R'] 类器件可达 ['N2_DC']；N2_TH 上的器件为 C5(C), U2(U)；已排除网络 ['VCC', 'GND']
+
+[FAIL] B1-26  板内供电网络 VCC 必须有供电来源：可直接接电池 BAT / Type-C 的 VBUS，或经电阻/电感等无源二端器件、或经器件的电源输出引脚接到入口网络；仅经 IC 的非电源输出引脚（如 TP4056 的 CE 使能脚）相连不算来源
+       net=VCC | 期望 "VCC 必须有供电来源（直接接入口网络 ['BAT', 'VBUS']，或经无源器件 / 电源输出脚接到入口网络）" / 实际 '未找到任何供电来源' | VCC 成员: R1.2, R4.2, U1.4, U1.8, U2.4, U2.8, U3.8；经 ['R', 'L'] 的无源通路不存在；唯一相连的多引脚器件经数据手册核对后都不是电源输出
+       U3.8 | net=VCC | 图页 P1(350,300) | PCB(13.335,17.8943)mm | 期望 '电源输出脚' / 实际 'TP4056 的 8 脚不是电源输出' | 数据手册声明：8=CE
+
+[FAIL] B1-10  原理图同一图页内的器件不得相互重叠：任一器件的画布包围盒都不得与另一器件相交
+       U3 | 图页 P1(350,300) | PCB(15.24,14.986)mm | 期望 'U3 与 U1 的画布包围盒不得相交' / 实际 'U3 × U1 relation=partial；交集 x[359.5,390.5] y[272.5,327.5]；重叠 31×55，方向 right' | 图页 P1；本接口是画布轴对齐包围盒的视觉初筛，不等同于符号本体轮廓碰撞或 DRC 结论
 
 === 需人工确认 ===
 [UNVERIFIABLE] B2-1  LMC555 能正常起振
@@ -227,11 +246,18 @@ assertboard kinds
 
 退出码为 `1`（存在违反项）。
 
+> `B1-10` / `B1-27` 依赖**运行时取证**（`lceda-pro` CLI 在编辑器内调 `eda.sch_*` / `eda.lib_*`）。
+> 默认只读归档证据 `cases/breath-led/runtime/evidence.json` 并校验工程文件清单哈希，
+> 哈希对不上即 `UNVERIFIABLE`——工程改动后必须重新执行
+> `PYTHONPATH=src python -m assertboard runtime cases/breath-led`。
+> 环境变量 `ASSERTBOARD_RUNTIME` 可取 `archived`（默认）/ `fresh` / `auto` / `off`。
+
 **违反项的定位粒度**：器件级违反项同时给出**图页坐标**（原理图单位，如 `图页 P1(1120,180)`）与
 **PCB 坐标**（毫米，如 `PCB(20.701,21.463)mm`）；带引脚的违反项取**焊盘坐标**而非器件原点。
 两个坐标系不可混用——PCB 坐标已与坐标文件（CPL）交叉核对一致（见 `tests/test_location.py`）。
 
-**这 5 条违反项是本项目的核心实证**：R5 阻值、R6/R7 封装与设计意图不符，U2 定时回路缺失；
+**这 9 条违反项是本项目的核心实证**：R5 阻值、R6/R7 封装（库属性与板上两侧）与设计意图不符，
+U2 定时回路缺失，板内 VCC 无供电来源，原理图上 U3 与 U1 器件重叠；
 但 ERC 0 error、DRC 0 项错误、网表连通性正常——**现有工具链查不出，只有意图断言能查出**。
 
 **9 条可机械判定的 PCB 层断言（B3-0~B3-7、B3-9）全部 PASS，且每条都有具体证据**：板框 40.005×29.997mm、
@@ -246,7 +272,7 @@ assertboard kinds
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | ✅ **可运行** | 51 断言：37 PASS / 8 FAIL / 6 UNVERIFIABLE，退出码 1 |
+| 案例 1 `breath-led` | ✅ **可运行** | 53 断言：38 PASS / 9 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 13 种（100%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ✅ **可运行** | 35 断言：32 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 6 种注入缺陷全部检出的对照实验（含板上封装错误） |
 | 案例 4 `ldo-3v3-min` | ✅ **可运行** | 53 断言：49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；另有 26 种注入缺陷全部检出的对照实验（类别级覆盖 25 / 26）。**被测工程由本 Agent 自产自验，不是第三方画板 Agent 产出** |
@@ -779,9 +805,9 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 
 完整结果见 [`docs/assertion-quality/report.md`](docs/assertion-quality/report.md)。
 
-> **本表是 2026-12-04 的历史快照**：当时手写断言集为 47 条。现行手写集已 51 条
+> **本表是 2026-12-04 的历史快照**：当时手写断言集为 47 条。现行手写集已 53 条
 > （后续新增 `B1-4c` / `B1-4d` 板上封装、`B1-15c` BOM↔网表封装一致性、
-> `B1-26` 板内供电网络供电来源），
+> `B1-26` 板内供电网络供电来源、`B1-10` 器件无重叠、`B1-27` 换值/换封装必须重新选型），
 > 在同一批 13 种注入缺陷上检出 **13 / 13**。模型断言集未重新生成，因此模型侧数字保持原样。
 
 **三项结论**：
@@ -884,9 +910,10 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
             ┌─────────────────┐
             │  取证层 evidence │  零依赖解析，读回真实数据
             └────────┬────────┘
+                     │  + 运行时取证（lceda-pro CLI → eda.sch_* / pcb_* / lib_*）
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  29 类断言，逐条判定
+            │ 求值器 evaluators │  35 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -904,7 +931,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 - **零对象不算核对过**——`all_components_lcsc` 在没有可核对器件时返回 `ERROR`，不判 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号，以及图页坐标与 PCB 坐标
 
-### 断言类型（29 类）
+### 断言类型（35 类）
 
 **网表 / 器件 / 生产文件（15 类）**
 
@@ -964,6 +991,24 @@ IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通
 `via` 中仍有可穿越边时必须 FAIL；`via` 完全匹配不到器件时必须 FAIL。
 案例 4 的 D1-8d（VIN 经 U1 到 3V3）走的就是这条降级路径，且在任何注入缺陷下都不会变成 FAIL。
 
+**运行时取证（6 类，需本机 `lceda-pro` CLI）**
+
+这六类的证据**只能**由 CLI 在编辑器内取到（`eda.sch_*` / `eda.pcb_*` / `eda.lib_*`），文件层解析拿不到。
+
+| 类型 | 判定内容 |
+|---|---|
+| `sch_erc_clean` | 原理图 ERC 必须 `error === 0 && fatalError === 0`（warning 如实列出，不判 FAIL） |
+| `sch_component_no_overlap` | 同一图页内任一器件的画布包围盒不得与另一器件相交。**口径**：画布轴对齐包围盒的视觉初筛，不等同于符号轮廓碰撞或 DRC 结论（证据里写明） |
+| `pcb_drc_gate` | PCB DRC 门禁必须返回 `true` |
+| `pcb_drc_detailed_clean` | `checkDetailed` 必须 passed 且 `failedItems === 0`、`uncheckedComponents` 为空；接口抛 `INCOMPLETE_RESULT` 或门禁与详细结果自相矛盾时判 `UNVERIFIABLE` |
+| `pcb_stackup` | 铜层序列与层数必须符合设计意图（按 `zIndex` 升序 = 从顶层到底层） |
+| `lcsc_reselection` | 换值 / 换封装后**必须重新选型**：网表器件属性必须与系统库中立创编号对应器件的属性自洽（`LIB_Device.getByLcscIds`）。「贴片库有货」无 API 可取证，只能 `UNVERIFIABLE` |
+
+证据模式由 `ASSERTBOARD_RUNTIME` 控制：`archived`（**默认**，只读归档证据并校验工程文件清单哈希，
+不一致即 `UNVERIFIABLE`）/ `fresh`（强制现场采集）/ `auto`（先归档后采集）/ `off`（完全不用，6 类全降级）。
+**工程改动后必须重新执行 `assertboard runtime <case>`**，否则运行时断言会如实降级为 `UNVERIFIABLE`，
+绝不拿过期证据判定。
+
 ### 交付形态：CLI / Skill / MCP
 
 | 形态 | 位置 | 用途 |
@@ -989,9 +1034,9 @@ assertboard/
 ├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             29 类断言的求值器 + 违反项定位补全
+│   ├── evaluators.py             35 类断言的求值器 + 违反项定位补全
 │   ├── engine.py                 验收调度与报告渲染
-│   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck / repair）
+│   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck / repair / runtime）
 │   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
 │   ├── repair.py                 修复提案（只读）+ 回归验证（副本上应用，逐条对比）
 │   ├── baseline.py               基线对照（单模型自查 / 人工核对盲评包 + 签名打分）
@@ -1004,6 +1049,7 @@ assertboard/
 │   │   ├── pcb.py                .epcb2 解析（板框/器件/焊盘/走线/过孔/规则）
 │   │   ├── schematic.py          .esch2 解析（图页/器件位号/图页坐标）
 │   │   ├── format_check.py       官方 format validate 封装（结构性计数交叉验证）
+│   │   ├── runtime.py            运行时取证（lceda-pro CLI + invoke → eda.sch_*/pcb_*/lib_*；归档 + 清单哈希校验）
 │   │   ├── connectivity.py       铜连通性几何重建（并查集）
 │   │   └── topology.py           网表拓扑图与受限通路搜索
 │   └── llm/                      模型接入（零依赖，urllib）
@@ -1017,7 +1063,7 @@ assertboard/
 ├── tests/
 │   ├── test_llm_validation.py    模型输出校验链路测试（38 项）
 │   ├── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
-│   ├── test_injection.py         缺陷注入实验测试（12 项）
+│   ├── test_injection.py         缺陷注入实验测试（15 项，含「变体上运行时断言仍可判定」）
 │   ├── test_evaluators.py        求值器不静默降级测试（7 项）
 │   ├── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
 │   ├── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（20 项，含变异检验）
@@ -1031,7 +1077,8 @@ assertboard/
 │   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
 │   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（34 项，含否定语境不误报）
 │   ├── test_pcb_footprint.py       PCB 板上实际封装断言测试（20 项，含「不得用库属性顶替」）
-│   ├── test_repair.py            修复提案与回归验证测试（29 项，含「源案例只读」与「半截修复必须被拦」）
+│   ├── test_repair.py            修复提案与回归验证测试（含「源案例只读」「半截修复必须被拦」「未重新选型必须被拦」）
+│   ├── test_runtime.py           运行时取证测试（56 项，含每条必须降级的边界 + 归档/新鲜度）
 │   ├── test_baseline.py          基线对照测试（26 项，含「摘要不得泄漏断言」与「打分豁免漏洞回归锁」）
 │   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── tools/
@@ -1039,6 +1086,7 @@ assertboard/
 │   ├── exp_decoupling_distance.py 去耦距离能力验证实验（pcb_pad_distance）
 │   ├── exp_repair_with_bom_sync.py 修复提案 + BOM 同步后的回归验证实验
 │   ├── exp_baseline_single_model.py 单模型自查基线实验（真实模型调用 / --rescore 重算）
+│   ├── exp_runtime_evidence.py   运行时取证能力验证实验（真实 CLI；含改值不换料号翻转与 off 降级）
 │   ├── manual_baseline_pack.py   人工核对基线：生成盲评包 / 给填好的表单打分（未填完拒分）
 │   ├── prepare_demo_materials.py 演示视频素材：实跑 7 条只读命令并核对退出码
 │   └── make_demo_subtitles.py    演示视频字幕生成 + 旁白语速校验
@@ -1053,14 +1101,16 @@ assertboard/
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）
 │   ├── repair/                   修复提案与回归验证（result.json / report.md / experiment.md / exp-bom-sync.json）
+│   ├── runtime-evidence/         运行时取证能力验证实验归档（真实 CLI 4.1.126）
 │   ├── baselines/                基线对照（README / 签名 / 单模型自查实测 / 人工核对盲评包）
 │   ├── demo-video/               演示视频脚本、录制清单、字幕（subtitles.srt）、语速校验与实跑素材
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
-    │   ├── assertions.json       断言集（51 条）
-    │   ├── assertions-amendments.md  断言集修订留痕（B1-15c：补意图依据 + 跨来源一致性）
+    │   ├── assertions.json       断言集（53 条）
+    │   ├── assertions-amendments.md  断言集修订留痕（B1-15c / B1-26 / B1-10 + B1-27：补意图依据）
     │   ├── intent.md             设计意图（模型生成的输入）
+    │   ├── runtime/evidence.json 运行时取证归档证据（只读；判定时校验工程文件清单哈希）
     │   ├── breath-led.eprj3      工程主文件
     │   ├── sch/Schematic1/       原理图
     │   ├── pcb/PCB1.epcb2        PCB
@@ -1113,9 +1163,9 @@ assertboard/
    分级修复提案、连带影响清单、回归验证均已实现（`assertboard repair [--regress]`，
    见 `docs/repair/experiment.md`）。**引擎仍然只读不写**：提案不写回工程文件，
    回归验证只在案例副本上应用机械提案。
-   实测结论：只改网表属性会引入新增违反 `B1-15c`（回归未通过、退出码 3）；
-   同步 BOM 后回归通过，但**仍违反 4 条**（板上封装 2 条 + 缺定时电阻 2 条），
-   且「立创编号未重新选型」这一连带影响**没有任何断言能检出**（断言集盲区，未补断言——无意图依据）。
+   实测结论（现行）：只改网表属性会引入新增违反 `B1-15c` **与 `B1-27`**（回归未通过、退出码 3）；
+   **同步 BOM 后回归依然未通过**（新增违反 `B1-27`：换了值/封装却没换立创编号），
+   仍违反 6 条（板上封装 2 条 + 缺定时电阻 2 条 + VCC 无供电来源 1 条 + 器件重叠 1 条），全属人工设计范畴。
    遗留边界：不提供写回开关；BOM / PCB 同步刻意不自动执行；MCP 未暴露 repair 工具。
 5. ~~去耦距离等几何断言（规划 2(1) 的举例）~~ **引擎能力已完成，但未进任何案例**：第 28 类断言
    `pcb_pad_distance` 已实现并通过真实文件级能力验证实验（`docs/decoupling-distance/report.md`）。
@@ -1135,13 +1185,29 @@ assertboard/
    新增第 29 类断言 `power_net_supply_source` 与案例 1 的 `B1-26`（**FAIL**）。
    遗留边界：**板子未修**（引擎只读，修法只在修复提案里）；无数据手册声明时只能判 `UNVERIFIABLE`；
    默认 `via` 不含二极管（网表不含方向）；案例 3 / 4 的意图没有该要求，故未加断言。
-   同类**仍待确认**的还有「换值 / 换封装后立创编号必须重新选型」（修复提案暴露）。
+   同类的「换值 / 换封装后立创编号必须重新选型」也已在同日转正为 `B1-27`（见第 13 项）。
 8. **断言生成质量的口径对齐**：重新生成含 PCB + 拓扑 + 解析完整性规格的模型断言集，再跑同一标尺。
 9. **连通性增强**：待评估是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——
    实际铜皮已确认可从文件获得，但解释不当会掩盖真实缺陷，需先有对抗用例再决定。
 10. **4 层板验证**：当前 PCB 断言只在 2 层板上验证过；4 层叠层（内电层）未覆盖。
 11. **案例 3 的 ERC warning**：`ATTRMATCHCODE`（C1）为库侧警告，可评估是否可通过更换器件消除。
 12. **密钥轮换**：本次真实运行使用的两个 API key 曾出现在对话记录中，建议赛后轮换。
+13. ~~**运行时取证（规划 3 的 `lceda-pro` CLI + `eda.sch_*` / `eda.pcb_*` / `eda.lib_*` 链路）**~~ **已完成**：
+    `evidence/runtime.py` + 6 类新断言（`sch_erc_clean`、`sch_component_no_overlap`、`pcb_drc_gate`、
+    `pcb_drc_detailed_clean`、`pcb_stackup`、`lcsc_reselection`，断言类型 29 → 35），
+    真实 CLI 4.1.126 的能力验证实验归档在 `docs/runtime-evidence/`；
+    案例 1 按设计方确认的交付要求采用 `B1-10`（**FAIL**：U3×U1 重叠）与 `B1-27`（PASS）。
+    **ERC / PCB DRC / 图元越界 / 叠层仍只是引擎能力，未进案例 1 的断言集**（意图无此要求）；
+    是否补意图依据需设计方决定。
+    遗留边界：「贴片库有货」无 API 可取证（只能 `UNVERIFIABLE`）；布通率接口需会改板的 jobId → 刻意不做；
+    DFM 在非私有化构建不可用；**工程改动后必须重新执行 `assertboard runtime <case>`**，
+    否则运行时断言会如实降级为 `UNVERIFIABLE`。
+14. **官方四层板案例（规划 4(a)）**：官方教程的参考工程在
+    `github.com/easyeda/using-easyeda-cli-to-design-pcb-with-ai`（`board/rev3-4layer/prompt-badge-4layer.eprj3`，
+    96.5×49.5mm、294 器件、CH32V203C8T6 + 2×HT16K33A + LSM6DS3TR-C）。该仓库**没有 LICENSE**，
+    因此按固定 commit 拉取、只把验收报告与哈希写进本仓库，不搬运其工程文件。
+    验收清单对齐官方公开检查项：DRC 为 0、叠层 L1/In1-GND/In2-5V/L4、每颗料有立创编号且贴片库有货
+    （**库存无 API 可取证**）、256 颗 LED 网表连通、Gerber/BOM/坐标文件非空。
 
 ## 九、许可
 

@@ -17,6 +17,7 @@
         "取值"
       ],
       "expected_assertions": [
+        "B1-27",
         "B1-3b"
       ]
     },
@@ -33,7 +34,8 @@
         "bom"
       ],
       "expected_assertions": [
-        "B1-15c"
+        "B1-15c",
+        "B1-27"
       ]
     },
     "D03": {
@@ -337,6 +339,24 @@
       ],
       "assertion_ids": [
         "B1-26"
+      ]
+    },
+    "K6": {
+      "describe": "原理图上 U3 与 U1 的画布包围盒部分重叠（交集 x[359.5,390.5] y[272.5,327.5]，重叠 31×55）；由运行时 eda.sch_Document.checkComponentOverlaps 检出，属画布轴对齐包围盒的视觉初筛，不等同于符号轮廓碰撞或 DRC 结论",
+      "designators": [
+        "U3",
+        "U1"
+      ],
+      "keywords_any": [
+        "重叠",
+        "overlap",
+        "遮挡",
+        "包围盒",
+        "原理图",
+        "摆放"
+      ],
+      "assertion_ids": [
+        "B1-10"
       ]
     }
   }

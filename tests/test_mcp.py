@@ -164,7 +164,7 @@ class TestListTools(unittest.TestCase):
         r = call_tool("list_cases")
         data = json.loads(tool_text(r))
         by_name = {c["case"]: c for c in data["cases"]}
-        self.assertEqual(by_name["breath-led"]["assertion_count"], 51)
+        self.assertEqual(by_name["breath-led"]["assertion_count"], 53)
         self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 35)
 
     def test_list_cases_bad_root_is_error(self):
@@ -178,9 +178,9 @@ class TestRunAcceptance(unittest.TestCase):
         r = call_tool("run_acceptance", {"case_dir": CASE1})
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["summary"]["total"], 51)
-        self.assertEqual(data["summary"]["pass"], 37)
-        self.assertEqual(data["summary"]["fail"], 8)
+        self.assertEqual(data["summary"]["total"], 53)
+        self.assertEqual(data["summary"]["pass"], 38)
+        self.assertEqual(data["summary"]["fail"], 9)
         self.assertEqual(data["summary"]["unverifiable"], 6)
         self.assertEqual(data["exit_code_would_be"], 1)
 

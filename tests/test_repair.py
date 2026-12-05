@@ -89,10 +89,20 @@ class TestProposalLevels(unittest.TestCase):
         cls.by_id = {p.assertion_id: p for p in cls.proposals}
 
     def test_every_fail_gets_a_proposal(self):
-        # 案例 1 基线：8 条 FAIL，每条至少一条提案
+        # 案例 1 基线：9 条 FAIL，每条至少一条提案
         self.assertEqual(
             sorted(self.by_id),
-            ["B1-19", "B1-21", "B1-26", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
+            [
+                "B1-10",
+                "B1-19",
+                "B1-21",
+                "B1-26",
+                "B1-3",
+                "B1-4a",
+                "B1-4b",
+                "B1-4c",
+                "B1-4d",
+            ],
         )
 
     def test_attribute_level_violations_are_mechanical(self):
@@ -100,7 +110,7 @@ class TestProposalLevels(unittest.TestCase):
             self.assertEqual(self.by_id[aid].level, LEVEL_MECHANICAL, aid)
 
     def test_design_level_violations_are_not_mechanical(self):
-        for aid in ("B1-4c", "B1-4d", "B1-19", "B1-21", "B1-26"):
+        for aid in ("B1-4c", "B1-4d", "B1-10", "B1-19", "B1-21", "B1-26"):
             self.assertEqual(self.by_id[aid].level, LEVEL_NEEDS_DESIGN, aid)
 
     def test_needs_design_proposals_are_merged_per_assertion(self):
@@ -254,13 +264,27 @@ class TestRegressionCatchesPartialFix(unittest.TestCase):
         self.assertFalse(reg["passed"], "只改网表属性必然与 BOM 冲突，回归不得判通过")
         self.assertIn("B1-15c", reg["new_violation"])
 
+    def test_regression_catches_missing_reselection(self):
+        """机械补丁换了值/封装却没换立创编号 → B1-27 必须作为新增违反被拦住。
+
+        这是「换值/换封装后必须重新选型」这条交付要求在回归验证里的硬证据：
+        补丁自己制造了新的违反，回归验证不得放行。
+        """
+        reg = self.study["regression"]
+        self.assertIn("B1-27", reg["new_violation"])
+        self.assertEqual(sorted(reg["new_violation"]), ["B1-15c", "B1-27"])
+
     def test_fixed_and_still_violated_are_reported(self):
         reg = self.study["regression"]
         self.assertEqual(sorted(reg["fixed"]), ["B1-3", "B1-4a", "B1-4b"])
-        # B1-26（VCC 无供电来源）属 needs_design，机械修复不会动它，仍为违反
+        # B1-26（VCC 无供电来源）与 B1-10（器件重叠）属 needs_design，机械修复不会动它们
         self.assertEqual(
-            sorted(reg["still_violated"]), ["B1-19", "B1-21", "B1-26", "B1-4c", "B1-4d"]
+            sorted(reg["still_violated"]),
+            ["B1-10", "B1-19", "B1-21", "B1-26", "B1-4c", "B1-4d"],
         )
+        # 补丁只改导出网表，工程源文件清单哈希不变 → 归档证据仍有效，
+        # 运行时断言不会降级，因此这里不该出现「修复后无法验证」。
+        self.assertEqual(reg["unverified_after"], [])
 
     def test_only_mechanical_proposals_are_applied(self):
         self.assertEqual(sorted(self.study["applied"]), ["B1-3", "B1-4a", "B1-4b"])
@@ -324,14 +348,20 @@ class TestCompareSemantics(unittest.TestCase):
         self.assertTrue(reg["passed"])
         self.assertEqual(reg["verdict_changed"], [{"id": "A-1", "before": "PASS", "after": "UNVERIFIABLE"}])
 
-    def test_fail_to_unverifiable_counts_as_fixed_but_flagged(self):
+    def test_fail_to_unverifiable_is_never_counted_as_fixed(self):
+        """FAIL → UNVERIFIABLE 必须记为 unverified_after，且阻断回归通过。
+
+        运行时断言在补丁改动工程文件后会因归档证据失效而降级为 UNVERIFIABLE。
+        若把「不再是 FAIL」算作已修复，就会把「验证不了」谎报成「修好了」。
+        """
         b, a = self._reports(
             [("A-1", Verdict.FAIL)],
             [("A-1", Verdict.UNVERIFIABLE)],
         )
         reg = compare_reports(b, a)
-        self.assertIn("A-1", reg["fixed"])
-        self.assertEqual(reg["verdict_changed"], [{"id": "A-1", "before": "FAIL", "after": "UNVERIFIABLE"}])
+        self.assertEqual(reg["fixed"], [])
+        self.assertEqual(reg["unverified_after"], ["A-1"])
+        self.assertFalse(reg["passed"], "修复后无法验证不得判回归通过")
 
 
 class TestCliExitCodes(unittest.TestCase):

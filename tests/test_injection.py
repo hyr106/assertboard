@@ -122,10 +122,21 @@ class TestDetection(unittest.TestCase):
         两者结论一致（都是 0402），说明缺陷在库属性与板上封装两侧同时存在。
 
         B1-26 是 2026-12-05 新增的供电来源断言（VCC 无来源，U3.8 为 CE 非电源输出）。
+        B1-10 是 2026-12-05 新增的运行时断言（U3 与 U1 画布包围盒重叠）。
         """
         self.assertEqual(
             sorted(self.study["summary"]["baseline_fail_ids"]),
-            ["B1-19", "B1-21", "B1-26", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
+            [
+                "B1-10",
+                "B1-19",
+                "B1-21",
+                "B1-26",
+                "B1-3",
+                "B1-4a",
+                "B1-4b",
+                "B1-4c",
+                "B1-4d",
+            ],
         )
 
     def test_control_has_no_false_alarm(self):
@@ -143,12 +154,39 @@ class TestDetection(unittest.TestCase):
 
         检出依据是**跨来源矛盾**（网表 0402 vs BOM R0603），不需要知道 R8 的设计封装；
         因此断言集里依然没有「R8 封装必须是 0603」这种无意图依据的断言。
+
+        B1-27（lcsc_reselection）同为预期命中：改了封装却没换立创编号，
+        网表属性与系统库 C22975（0603）不自洽。
         """
         r = self.by_id["D02"]
-        self.assertEqual(r["new_fail_ids"], ["B1-15c"])
-        self.assertEqual(r["hit"], ["B1-15c"])
+        self.assertEqual(sorted(r["new_fail_ids"]), ["B1-15c", "B1-27"])
+        self.assertEqual(sorted(r["hit"]), ["B1-15c", "B1-27"])
         self.assertEqual(r["collateral"], [], "D02 不应连带其它断言")
         self.assertTrue(r["detected"])
+
+    def test_d01_value_change_without_reselection_is_caught(self):
+        """D01 只改 Value 不换立创编号，B1-27 必须命中（换值必须重新选型）。"""
+        r = self.by_id["D01"]
+        self.assertIn("B1-27", r["hit"])
+        self.assertEqual(r["collateral"], [])
+
+    def test_runtime_kinds_stay_judgable_on_variants(self):
+        """变体必须带上工程源文件与 runtime/ 归档，否则运行时断言会全部降级。
+
+        只改导出文件的变体仍与归档证据一致（运行时断言可判定）；
+        改了 .epcb2 / .esch2 的变体清单哈希会变，运行时断言如实降级为 UNVERIFIABLE。
+        """
+        from assertboard.engine import run_case
+
+        for did in ("D01", "D02"):
+            dst = os.path.join(self.work, f"runtime-{did}")
+            make_variant(CASE, dst, defect_by_id(did))
+            by_id = {r.assertion_id: r for r in run_case(dst).results}
+            self.assertEqual(
+                by_id["B1-27"].verdict.value,
+                "FAIL",
+                f"{did} 上 B1-27 应可判定且为 FAIL",
+            )
 
     def test_b1_15c_passes_on_unmodified_project(self):
         """B1-15c 在未注入的工程上必须 PASS。

@@ -84,7 +84,7 @@ python -m assertboard crosscheck cases/ldo-3v3-min \
 | 项 | 预期 |
 |---|---|
 | 引擎判定 | **不被模型结论翻转**（`engine_verdict` 恒等于 `assertboard run` 的判定） |
-| 复核范围 | 案例 1 在 v2 时为 13 条（7 FAIL + 6 UNVERIFIABLE），**2026-12-05 起为 14 条**（8 FAIL + 6 UNVERIFIABLE，新增 `B1-26`），见第四节之二；案例 3 共 3 条（3 UNVERIFIABLE）；案例 4 共 4 条（4 UNVERIFIABLE：D1-8d、D3-0、D3-1、D3-2） |
+| 复核范围 | 案例 1 在 v2 时为 13 条（7 FAIL + 6 UNVERIFIABLE），**2026-12-05 起为 14 条**（8 FAIL + 6 UNVERIFIABLE，新增 `B1-26`），见第四节之二；**同日加入运行时取证断言 `B1-10` 后为 15 条**（9 FAIL + 6 UNVERIFIABLE），v3 记录未覆盖、未重跑，见第八节第 8 项；案例 3 共 3 条（3 UNVERIFIABLE）；案例 4 共 4 条（4 UNVERIFIABLE：D1-8d、D3-0、D3-1、D3-2） |
 | 失败处理 | 任一复核员失败即该项 `incomplete`，不得计入一致 |
 | 矛盾处理 | 理由与结论疑似矛盾的复核不得计入一致（`suspect` / `suspect_flagged`） |
 | 一致项 | 6 条 `UNVERIFIABLE`（B2-1/2/3/5/6、B3-8）与 `FAIL` 项（B1-3、B1-4c、B1-4d、B1-21）预期一致 |
@@ -309,6 +309,7 @@ v1 的三条分歧（原文见 [`prompt-v1/*.md`](prompt-v1/) 与本文件的 gi
 | 5 | `pcb_component_footprint` 只在 2 层板、三个自建工程（案例 1 / 3 / 4）上验证过 | 与其余 PCB 断言相同的边界 |
 | 6 | 案例 1 的 v2 记录（13 条）早于 `B1-26` | 已用 v3（14 条）覆盖案例 1 的现行状态；v2 记录保留作对照，**案例 3 / 4 仍以 v2 为准**（它们的非 PASS 项未变） |
 | 7 | 案例 3 的复核记录早于案例 3 回补 `C2-9` | 该记录复核的是 3 条非 PASS 项（`C2-3` / `C3-0` / `C3-1`）；`C2-9` 为 PASS 项、不在 `--scope non-pass` 范围内，结论不受影响，故**未重跑** |
+| 8 | **案例 1 的 v3 记录（14 条）早于运行时取证断言 `B1-10` / `B1-27`** | 2026-12-05 加入 `B1-10`（**FAIL**）后，案例 1 的非 PASS 项由 14 条变为 **15 条**（9 FAIL + 6 UNVERIFIABLE），**v3 记录未覆盖 `B1-10`，也未重跑**。`B1-27` 在原始工程上是 PASS 项，不在 `--scope non-pass` 范围内。<br>另需注意：`B1-10` 的证据来自编辑器内运行时取证（`eda.sch_Document.checkComponentOverlaps`），而交叉验证的提示词只给模型「断言 + 意图来源 + 引擎证据」，模型看不到工程文件——它能复核「判定与证据是否一致」，复核不了画布几何本身。如实留作未做项。 |
 
 ## 九、复现方式
 

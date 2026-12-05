@@ -35,6 +35,7 @@ from typing import Any
 
 from .assertion import Assertion, Report, Result, Verdict, Violation
 from .engine import build_context, run_case
+from .evidence import load_netlist
 
 # 提案级别
 LEVEL_MECHANICAL = "mechanical"  # 属性级单值替换，可机械执行（仍需人工确认后才写回工程）
@@ -72,6 +73,15 @@ _DESIGN_REASONS: dict[str, str] = {
     "production_file": "生产文件缺失或损坏：必须由人重新导出",
     "bom_netlist_match": "BOM 与网表器件集合不一致：必须由人核对导入/导出",
     "cpl_netlist_match": "坐标文件与网表器件集合不一致：必须由人核对导出",
+    "sch_component_no_overlap": (
+        "原理图器件重叠：必须在编辑器里挪动器件（引擎只读，不改工程）。"
+        "重叠量与方向已在违反项里给出，但挪到哪、是否需要重排连线必须由人决定"
+    ),
+    "lcsc_reselection": (
+        "值或封装与立创编号不自洽：必须由人重新选型——"
+        "换成与实际值/封装匹配的立创编号，或把值/封装改回该编号对应的规格。"
+        "引擎不能替你决定选哪个料号"
+    ),
     "manual_confirm": "本就标注为人工确认项",
 }
 
@@ -402,17 +412,27 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
     """逐条对比修复前后的判定。
 
     分类：
-    - fixed            修复前 FAIL，修复后不再是 FAIL
+    - fixed            修复前 FAIL，修复后 **PASS**
     - still_violated   修复前 FAIL，修复后仍 FAIL
+    - unverified_after 修复前 FAIL，修复后既不是 FAIL 也不是 PASS
+                       （证据缺失 / 取证失败）——**绝不能算已修复**
     - new_violation    修复前非 FAIL，修复后 FAIL  ← 阻断项
     - new_error        修复前非 ERROR，修复后 ERROR ← 阻断项
     - verdict_changed  其它判定变化（需人工复核，不阻断）
+
+    为什么必须把 `unverified_after` 单列
+    ------------------------------------
+    运行时断言依赖归档证据 + 工程文件清单哈希。修复补丁改了工程文件后，
+    归档证据即失效，相关断言会如实降级为 UNVERIFIABLE。若把「不再是 FAIL」
+    一律算作已修复，就会把「验证不了」谎报成「修好了」——
+    这正是本项目最不能犯的错。
     """
     b = {r.assertion_id: r for r in before.results}
     a = {r.assertion_id: r for r in after.results}
 
     fixed: list[str] = []
     still: list[str] = []
+    unverified_after: list[str] = []
     new_violation: list[str] = []
     new_error: list[str] = []
     changed: list[dict[str, str]] = []
@@ -435,10 +455,16 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
                 still.append(aid)
             continue
 
-        if rb.verdict == Verdict.FAIL and ra.verdict != Verdict.FAIL:
-            fixed.append(aid)
-            if ra.verdict != Verdict.PASS:
-                changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+        if rb.verdict == Verdict.FAIL:
+            if ra.verdict == Verdict.PASS:
+                fixed.append(aid)
+            elif ra.verdict == Verdict.FAIL:
+                still.append(aid)
+            else:
+                unverified_after.append(aid)
+                changed.append(
+                    {"id": aid, "before": rb.verdict.value, "after": ra.verdict.value}
+                )
             continue
 
         if ra.verdict == Verdict.FAIL:
@@ -453,11 +479,12 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
 
         changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
 
-    passed = not new_violation and not new_error
+    passed = not new_violation and not new_error and not unverified_after
     return {
         "passed": passed,
         "fixed": fixed,
         "still_violated": still,
+        "unverified_after": unverified_after,
         "new_violation": new_violation,
         "new_error": new_error,
         "verdict_changed": changed,
@@ -470,13 +497,24 @@ def run_repair_study(
     case_dir: str,
     work_dir: str,
     assertion_file: str | None = None,
+    refresh_runtime: bool = False,
 ) -> dict[str, Any]:
-    """完整流程：出提案 → 应用到副本 → 重跑 → 对比。源案例只读。"""
+    """完整流程：出提案 → 应用到副本 → 重跑 → 对比。源案例只读。
+
+    `refresh_runtime=True` 时会在**副本**上重新采集运行时证据：
+    补丁改了工程文件后，源案例的归档证据对副本已失效，
+    不重新采集就会让运行时断言降级为 UNVERIFIABLE，回归也就失去意义。
+    默认**不**采集（不临时拉起编辑器，单元测试与无 CLI 环境行为一致）；
+    CLI 不可用或未采集时，回归会如实把这些项列进 `unverified_after`，
+    **不会**把它们算作已修复。
+    """
     before = run_case(case_dir, assertion_file)
     proposals = build_proposals(case_dir, assertion_file, report=before)
 
     dst = os.path.join(work_dir, "repaired")
     applied = apply_to_copy(case_dir, dst, proposals)
+
+    runtime_refresh = _refresh_runtime_evidence(dst) if refresh_runtime else None
     after = run_case(dst, os.path.join(dst, "assertions.json"))
 
     regression = compare_reports(before, after)
@@ -484,7 +522,44 @@ def run_repair_study(
         "case": before.case,
         "proposals": [p.to_dict() for p in proposals],
         "applied": [p.assertion_id for p in applied],
+        "runtime_refresh": runtime_refresh,
         "regression": regression,
+    }
+
+
+def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
+    """在副本上重新采集运行时证据并覆盖归档。失败时如实记录，不抛异常。"""
+    from .evidence import runtime as rt
+
+    archive = os.path.join(case_dir, "runtime", "evidence.json")
+    if not rt.cli_available():
+        return {
+            "refreshed": False,
+            "reason": f"{rt.cli_path()} 不可用：副本上的运行时断言将降级为 UNVERIFIABLE",
+        }
+    try:
+        netlist = _netlist_path(case_dir)
+        ids = sorted(
+            {
+                c.supplier_part
+                for c in load_netlist(netlist).components.values()
+                if c.supplier_part
+            }
+        )
+    except Exception as exc:  # 网表坏了不影响采集其它证据
+        ids = []
+        netlist = f"(网表不可读：{type(exc).__name__})"
+
+    ev = rt.collect(case_dir, lcsc_ids=ids)
+    if not ev.available:
+        return {"refreshed": False, "reason": ev.reason}
+    rt.save_archived(ev, archive)
+    return {
+        "refreshed": True,
+        "cli_version": ev.cli_version,
+        "collected_at": ev.collected_at,
+        "project_sha256": ev.project_sha256[:16],
+        "archive": os.path.relpath(archive, case_dir).replace("\\", "/"),
     }
 
 
@@ -551,6 +626,18 @@ def render_markdown(study: dict[str, Any]) -> str:
 
     lines.append(f"已应用提案：{', '.join(study['applied']) or '无'}")
     lines.append("")
+
+    rr = study.get("runtime_refresh")
+    if rr is not None:
+        if rr.get("refreshed"):
+            lines.append(
+                f"副本上的运行时证据已重新采集（CLI {rr.get('cli_version')}，"
+                f"{rr.get('collected_at')}，工程清单哈希 {rr.get('project_sha256')}）。"
+            )
+        else:
+            lines.append(f"副本上的运行时证据**未**重新采集：{rr.get('reason')}")
+        lines.append("")
+
     lines.append("| 项 | 修复前 | 修复后 |")
     lines.append("|---|---|---|")
     bs, as_ = reg["before_summary"], reg["after_summary"]
@@ -559,8 +646,11 @@ def render_markdown(study: dict[str, Any]) -> str:
     lines.append("")
     lines.append("| 分类 | 断言 |")
     lines.append("|---|---|")
-    lines.append(f"| 已修复 | {', '.join(reg['fixed']) or '无'} |")
+    lines.append(f"| 已修复（FAIL→PASS） | {', '.join(reg['fixed']) or '无'} |")
     lines.append(f"| 仍违反 | {', '.join(reg['still_violated']) or '无'} |")
+    lines.append(
+        f"| **修复后无法验证**（不得算已修复） | {', '.join(reg.get('unverified_after') or []) or '无'} |"
+    )
     lines.append(f"| **新增违反** | {', '.join(reg['new_violation']) or '无'} |")
     lines.append(f"| 新增求值错误 | {', '.join(reg['new_error']) or '无'} |")
     lines.append("")
@@ -576,14 +666,20 @@ def render_markdown(study: dict[str, Any]) -> str:
     lines.append("## 三、结论")
     lines.append("")
     if reg["passed"]:
-        lines.append("**回归通过**：无新增违反、无新增求值错误。")
+        lines.append("**回归通过**：无新增违反、无新增求值错误，且没有「修复后无法验证」的项。")
     else:
         lines.append(
-            "**回归未通过**：出现新增违反 / 新增求值错误，"
+            "**回归未通过**：出现新增违反 / 新增求值错误 / 修复后无法验证的项，"
             "说明只应用属性级提案会引入新的不一致，**不得单独写回**。"
         )
         if reg["new_violation"]:
             lines.append("")
             lines.append(f"新增违反：{', '.join(reg['new_violation'])}")
+        if reg.get("unverified_after"):
+            lines.append("")
+            lines.append(
+                f"修复后无法验证（证据缺失或取证失败，**不算已修复**）："
+                f"{', '.join(reg['unverified_after'])}"
+            )
     lines.append("")
     return "\n".join(lines)

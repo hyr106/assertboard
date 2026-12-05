@@ -191,3 +191,90 @@ J1 / J2 的封装一致性**仍属需人工核对**，这一点写在断言描�
   按「无意图依据不加断言」的纪律不加（由 `tests/test_power_supply.py::TestCaseUsage` 锁住）。
 - **没有用「VCC 必须等于某电压」这类断言**：意图没有规定电压值。
 
+---
+
+# 第三部分：B1-10（器件无重叠）+ B1-27（换值/换封装必须重新选型）
+
+> 修订日期：2026-12-05（同日第三次修订）
+> 修订性质：**补意图依据 + 首次把运行时取证（`lceda-pro` CLI + `eda.sch_*` / `eda.lib_*`）用于案例断言集**。
+> 两条交付要求均由**设计方明确确认**后才加，引擎不代写意图。
+
+## 15. 修订前后
+
+| | 断言数 | PASS | FAIL | UNVERIFIABLE | 退出码 |
+|---|---|---|---|---|---|
+| 修订前 | 51 | 37 | 8 | 6 | 1 |
+| 修订后 | **53** | **38** | **9** | 6 | 1 |
+
+| 文件 | 修订前 SHA-256 | 修订后 SHA-256 |
+|---|---|---|
+| `assertions.json` | `48d071083cc4014c2b8b1f320417008074536330693c255cdf71b0c35e6acb4f` | `8250795c8aa76bab68d10fe9e9f57e8ed133851d7af8ab1e6afe71924bdfdaa6` |
+| `intent.md` | `100ee3c6b2218185f0703bd79c27823630321db1507a01ce1589aa52cb4a01ee` | `2e809abbe5353718c1d6bb997d83269e3835637e27251952f3c1ddaf7035a0a5` |
+
+**工程文件（`.eprj3` / `.esch2` / `.epcb2` / `export/*`）仍然一个字节都没改。**
+新增的 `cases/breath-led/runtime/evidence.json` 是**只读取证归档**，不是工程改动。
+
+## 16. 意图依据（设计方确认，2026-12-05）
+
+| 设计方确认的交付要求 | 对应断言 | 意图原文是否已有 |
+|---|---|---|
+| 原理图上器件不得重叠 | `B1-10`（`sch_component_no_overlap`） | 无 → 补条目「补充三（设计方确认）」 |
+| 换值 / 换封装后立创编号必须重新选型 | `B1-27`（`lcsc_reselection`） | 无 → 补条目「补充三（设计方确认）」 |
+
+## 17. 新增断言
+
+```json
+{ "id": "B1-10", "kind": "sch_component_no_overlap", "params": {} },
+{ "id": "B1-27", "kind": "lcsc_reselection", "params": {} }
+```
+
+两条都依赖**运行时证据**：`B1-10` 取自 `eda.sch_Document.checkComponentOverlaps`，
+`B1-27` 取自 `LIB_Device.getByLcscIds`（系统库属性）与网表属性的比对。
+默认模式 `archived`：只读归档证据并校验工程文件清单哈希（`fef5386db8fc1a20`），
+哈希对不上即 `UNVERIFIABLE`——**绝不拿过期证据判定**。
+
+## 18. 实测结果
+
+| 断言 | 判定 | 证据 |
+|---|---|---|
+| `B1-10` | **FAIL** | U3 × U1 `relation=partial`；交集 x[359.5,390.5] y[272.5,327.5]；重叠 31×55，方向 right；`checkedCount=20`、`uncheckedComponents=[]` |
+| `B1-27` | PASS | 12/12 立创编号在系统库命中，工程属性与库属性**零差异**（未改动板上零误报） |
+
+`B1-10` 的口径必须如实说明：该接口是**画布轴对齐包围盒的视觉初筛**，
+不等同于符号本体轮廓碰撞，也不是 DRC 结论。违反项里已写明这一点。
+
+## 19. 注入实验与修复回归的连带变化
+
+- **注入变体现在会复制工程源文件（`.eprj3` / `panel` / `.ecfg`）与 `runtime/` 归档**。
+  原因：变体若缺 `.eprj3`，清单哈希必然对不上，运行时断言会全部降级为 `UNVERIFIABLE`，
+  注入实验就完全测不到它们。注入器本身不改这些文件，因此不会掩盖任何缺陷；
+  改了 `.epcb2` / `.esch2` 的变体哈希会变，运行时断言**如实降级**。
+- 注入实验仍 **13 / 13 检出、对照组零误报**；`B1-27` 在 `D01`（改值不换料号）与
+  `D02`（改封装不换料号）上各多出一条**预期命中**，两个缺陷的 `expected` 已同步加入 `B1-27`。
+- 修复回归：9 条提案 = 3 条 `mechanical` + 6 条 `needs_design`；
+  新增违反由 `B1-15c` 一条变为 **`B1-15c` + `B1-27`**；
+  **同步 BOM 后回归依然未通过**（新增违反 `B1-27`）——第二部分之后被记为「断言集盲区」的
+  「编号与值/封装不自洽」现在被检出了。
+
+## 20. 刻意没做的
+
+- **没有把 ERC / PCB DRC / 图元越界 / 叠层加进案例 1 的断言集**：`intent.md` 原文没有这些要求。
+  这四类**引擎能力已实现**（`sch_erc_clean`、`pcb_drc_gate`、`pcb_drc_detailed_clean`、`pcb_stackup`）
+  并有真实 CLI 能力验证实验归档（`docs/runtime-evidence/`），但按「无意图依据不加断言」的纪律不进案例。
+  是否补意图依据需设计方决定。
+- **没有承诺「贴片库有货」**：`LIB_Device.getByLcscIds` 返回的 `otherProperty` 里没有库存字段，
+  无 API 可取证，只能如实标 `UNVERIFIABLE`。
+- **没有改板子**：`B1-10` 的修法是在编辑器里挪动器件，属 `needs_design`；引擎只读。
+- **没有重跑案例 1 的多模型交叉验证**：`B1-10` 是 FAIL 项，会进入 `--scope non-pass` 范围，
+  现有 `docs/crosscheck-runs/` 的记录**尚未包含** `B1-10` / `B1-27`——这一条如实留作未做项。
+
+## 21. 回归
+
+- 全量测试 **602 项全绿**；`tests/test_runtime.py` 56 项。
+- 案例 3（35 = 32 / 0 / 3）与案例 4（53 = 49 / 0 / 4）基线未变化。
+- 固化的数字同步更新：`tests/test_mcp.py`（53 / 38 / 9 / 6）、`tests/test_crosscheck.py`（复核范围 15）、
+  `tests/test_injection.py`（基线 FAIL 9 条、D01/D02 命中 `B1-27`、变体上运行时断言可判定）、
+  `tests/test_repair.py`（9 条提案、`B1-27` 必须被回归拦住、FAIL→UNVERIFIABLE 绝不算已修复）、
+  `docs/baselines/signatures-breath-led.json`（新增 `K6` 签名、D01/D02 的 `expected_assertions`）、
+  `docs/defect-injection/`、`docs/repair/`、验收表 D17 节。
+

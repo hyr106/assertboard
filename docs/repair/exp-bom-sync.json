@@ -85,33 +85,43 @@
     }
   ],
   "regression": {
-    "passed": true,
+    "passed": false,
     "fixed": [
       "B1-3",
       "B1-4a",
       "B1-4b"
     ],
     "still_violated": [
+      "B1-10",
       "B1-19",
       "B1-21",
       "B1-26",
       "B1-4c",
       "B1-4d"
     ],
-    "new_violation": [],
+    "unverified_after": [],
+    "new_violation": [
+      "B1-27"
+    ],
     "new_error": [],
-    "verdict_changed": [],
+    "verdict_changed": [
+      {
+        "id": "B1-27",
+        "before": "PASS",
+        "after": "FAIL"
+      }
+    ],
     "before_summary": {
-      "total": 51,
-      "pass": 37,
-      "fail": 8,
+      "total": 53,
+      "pass": 38,
+      "fail": 9,
       "unverifiable": 6,
       "error": 0
     },
     "after_summary": {
-      "total": 51,
+      "total": 53,
       "pass": 40,
-      "fail": 5,
+      "fail": 7,
       "unverifiable": 6,
       "error": 0
     }
@@ -121,9 +131,42 @@
     "R6": [],
     "R7": []
   },
-  "uncovered_side_effects": [
-    "R5: 立创编号仍为旧料（未重新选型），该位号的 component_lcsc 断言数 = 0",
-    "R6: 立创编号仍为旧料（未重新选型），该位号的 component_lcsc 断言数 = 0",
-    "R7: 立创编号仍为旧料（未重新选型），该位号的 component_lcsc 断言数 = 0"
+  "reselection_assertions": [
+    "B1-27"
+  ],
+  "reselection_verdicts_after": {
+    "B1-27": "FAIL"
+  },
+  "side_effect_coverage": [
+    {
+      "designator": "R5",
+      "side_effect": "立创编号需重新选型",
+      "covered_by": [
+        "B1-27"
+      ],
+      "verdict_after": {
+        "B1-27": "FAIL"
+      }
+    },
+    {
+      "designator": "R6",
+      "side_effect": "立创编号需重新选型",
+      "covered_by": [
+        "B1-27"
+      ],
+      "verdict_after": {
+        "B1-27": "FAIL"
+      }
+    },
+    {
+      "designator": "R7",
+      "side_effect": "立创编号需重新选型",
+      "covered_by": [
+        "B1-27"
+      ],
+      "verdict_after": {
+        "B1-27": "FAIL"
+      }
+    }
   ]
 }

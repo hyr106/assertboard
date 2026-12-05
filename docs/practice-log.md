@@ -2159,3 +2159,109 @@ v1 中 `deepseek-flash` 在 `B1-19` 上理由写「支持违反结论」却填 `
 - 交叉验证仍只覆盖非 PASS 项；模型断言集未按含 PCB 的规格重新生成。
 - 其余既有缺口未变：4 层板未覆盖、铺铜 `POURED.pourFill` 几何未解释、案例 3 的 `ATTRMATCHCODE` ERC warning 未消除、
   第三方画板 Agent 产出（4(c)）按用户指示不做、两把 API key 建议赛后轮换。
+
+---
+
+## 2026-12-05（续十五）运行时取证：`lceda-pro` CLI + `invoke` 调 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*`
+
+### 起因：项目简述第 3 节承诺过，但此前一条断言都没真正调用过 EDA 扩展 API
+
+简述第 3 节写的是「`invoke` 在编辑器内执行 JS 调用 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*` / `eda.dmt_*` 取证」。
+而此前引擎只解析导出文件与 `.epcb2` / `.esch2`——**ERC、DRC、叠层、器件重叠、立创编号与系统库属性的一致性，
+全都没有任何断言能判**。本轮把它补上。
+
+同时设计方确认两条新的交付要求：①原理图上器件不得重叠；②换值/换封装后立创编号必须重新选型（按 VCC 那条的流程处理）。
+
+### 探针阶段：全部靠实测，不靠猜
+
+| 发现 | 结论 |
+|---|---|
+| `open --path` 传目录 | `INVALID_ARGS: unsupported file type`——只接受 `.eprj3` **文件** |
+| 工程载入是异步的 | `open` 约 0.4s 返回，但 `eda.dmt_Project.waitForReady()` 前 3–9 次返回 `false`；立刻读列表会拿到空工程树（`project=null`、`schematics=null`）。方案：环境探针内**以官方屏障为准有限次重试**（最多 40 次、间隔 500ms），始终不就绪即判取证失败，**绝不在空工程树上继续** |
+| 图页列表来源 | `getAllSchematicsInfo()` 里每个原理图的 `page` 数组；`getAllSchematicPagesInfo()` 可能返回不可迭代值，弃用 |
+| `LIB_Device.getByLcscIds` | **只接受单个 C 编号字符串**（复数名有误导），且必须传 `libraryUuid`（`lib_LibrariesList.getSystemLibraryUuid()`，本机 `0819f05c…`）才命中；返回的 `otherProperty` **没有库存字段** → 「贴片库有货」无法取证 |
+| 叠层 `zIndex` | 自顶向下递增（实测 TOP=1000 / SUBSTRATE=1001 / BOTTOM=9000），铜层序列按 `zIndex` 升序即「从顶层到底层」 |
+| 已验证的死路（不再重复试） | `lceda-pro --version`（`UNKNOWN_FLAG`）；`doc api --search stock`（0 命中）；DFM（非私有化构建 `NOT_PRIVATE`）；`getAutoJobStatus`（需 `startAutoRouting` 的 jobId，会改板）→ 布通率不做运行时断言 |
+
+会话纪律：每轮取证后 `session close --destroy`，`session list` 核对无残留；取证只在**工程副本**上做。
+
+### 实现
+
+- `src/assertboard/evidence/runtime.py`：`collect` / `obtain` / `load_archived` / `save_archived` /
+  `project_manifest_sha256` + 4 段只读探针 JS + `RuntimeEvidence` / `RuntimeStep`。
+- 6 类新求值器（断言类型 29 → **35**）：`sch_erc_clean`、`sch_component_no_overlap`、`pcb_drc_gate`、
+  `pcb_drc_detailed_clean`、`pcb_stackup`、`lcsc_reselection`；
+  `NETLIST_DEPENDENT_KINDS` 加入 `lcsc_reselection`；`llm/prompt.py` 的 `PARAM_TYPES` / `KIND_SPECS` 同步（导入期自校验要求全覆盖）。
+- **证据模式**：`ASSERTBOARD_RUNTIME` = `archived`（**默认**）/ `fresh` / `auto` / `off`。
+  默认只读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`。
+  选 `archived` 为默认的理由：结果可复现、评审环境不必临时拉起编辑器、且**工程改动后不会拿过期证据判定**。
+- 官方接口「不得视为通过」的情形逐条落到判定里：`checkDetailed` 抛 `INCOMPLETE_RESULT`、`failedItems>0`、
+  `uncheckedComponents` 非空、`waitForAllDocsConsistent` 返回 `ok=false & timeout=false`（接口不可用，非超时）、
+  门禁 false 但详细结果 passed 且 0 违规（自相矛盾）→ 一律 `UNVERIFIABLE`。
+- 过程中发现并修掉**自己的一个口径缺陷**：修复回归原先把「修复前 FAIL、修复后不再是 FAIL」一律算 `fixed`。
+  补丁改了工程文件后归档证据失效，运行时断言会降级为 UNVERIFIABLE，于是「验证不了」会被谎报成「修好了」。
+  现改为：`fixed` 只收 FAIL→PASS，新增 `unverified_after`，且 `passed` 要求无新增违反、无新增错误**且无 `unverified_after`**；
+  `run_repair_study` 增加 `refresh_runtime`（CLI 侧 `--refresh-runtime`）。
+
+### 能力验证实验（真实 CLI `4.1.126`，`HALF_OFFLINE`，`doctor` 报 `connected=true` / `versionMatch=true`）
+
+`tools/exp_runtime_evidence.py` → `docs/runtime-evidence/breath-led.{json,md}`：
+
+| 断言类型 | 未改动工程上的判定 |
+|---|---|
+| `sch_erc_clean` | PASS（0 error / 0 fatalError / 2 warn：`ATTRMATCHCODE` C4/C5/C6；`CHECKFLOATPIN` J1 的 B8/B7/A6/A7/B6/A8 与 U3 的 7、6 脚） |
+| `sch_component_no_overlap` | **FAIL**（U3 × U1，`relation=partial`，交集 x[359.5,390.5] y[272.5,327.5]，重叠 31×55，方向 right，`checkedCount=20`、`uncheckedComponents=[]`） |
+| `pcb_drc_gate` | PASS |
+| `pcb_drc_detailed_clean` | PASS（`state=passed` / `totalCount=0` / `failedItems=0`，8 个类别计数全 0） |
+| `pcb_stackup` | PASS（铜层 2、叠层 9 层、总厚 62.994 mil） |
+| `lcsc_reselection` | PASS（12/12 编号库命中，工程属性与库属性零差异） |
+
+- 翻转验证：把 C1（`C19702`）的值改成「10uF（改值未换料号）」→ `lcsc_reselection` 由 PASS 翻成 FAIL。
+- 降级验证：`ASSERTBOARD_RUNTIME=off` → 6 类全部 `UNVERIFIABLE`，无一伪装成 PASS。
+
+### 案例 1 的采用（只加有意图依据的两条）
+
+| 项 | 结果 |
+|---|---|
+| `intent.md` | 「补充三（设计方确认）」：器件不得重叠；换值/换封装必须重新选型 |
+| `assertions.json` | 51 → **53** 条，新增 `B1-10`（`sch_component_no_overlap`）与 `B1-27`（`lcsc_reselection`）；SHA-256 `48d07108…` → `8250795c…` |
+| 归档证据 | `cases/breath-led/runtime/evidence.json`（CLI 4.1.126，图页 1 / PCB 1，库命中 12/12，工程清单哈希 `fef5386db8fc1a20`） |
+| 基线 | **53 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE**，退出码 1；`B1-10` FAIL、`B1-27` PASS |
+| 注入实验 | 仍 **13/13**、对照组零误报；`B1-27` 在 D01 / D02 上各多一条**预期命中**（已写进两个缺陷的 `expected`） |
+| 修复回归 | 9 条提案 = 3 `mechanical` + 6 `needs_design`；新增违反 `B1-15c` **+ `B1-27`**；`unverified_after` 为空；**同步 BOM 后依然未通过** |
+
+**注入变体必须带上工程源文件与 `runtime/` 归档**——这是本轮踩到的一个实验设计问题：
+`make_variant` 原先只复制 `export` / `pcb` / `sch`，变体缺 `.eprj3`，清单哈希必然对不上，
+于是所有变体的运行时断言都是 `UNVERIFIABLE`，注入实验根本测不到新断言。
+现已复制 `.eprj3` / `panel` / `.ecfg` 与 `runtime/`（注入器本身不改这些文件，不会掩盖任何缺陷）；
+改了 `.epcb2` / `.esch2` 的变体哈希会变，运行时断言**如实降级**。
+
+**原「断言集盲区」被堵上**：上一轮如实记录的「立创编号未重新选型没有任何断言能检出」，
+在设计方确认交付要求后由 `B1-27` 覆盖，因此 `docs/repair/experiment.md` 第三节的结论
+从「同步 BOM 后回归通过」改为「**依然未通过**，新增违反 `B1-27`」。
+
+### 刻意没做的
+
+- **ERC / PCB DRC / 图元越界 / 叠层没有进案例 1 的断言集**：`intent.md` 原文无此要求，按纪律不加
+  （这四类引擎能力已实现并有真实 CLI 实验归档）。是否补意图依据需设计方决定。
+- **不承诺「贴片库有货」**：无 API 可取证，只能 `UNVERIFIABLE`。
+- **不改板子**：`B1-10` 的修法是在编辑器里挪器件，属 `needs_design`。
+- **未重跑案例 1 的多模型交叉验证**：`B1-10` 是 FAIL 项、会进入 `--scope non-pass`，
+  现有 `docs/crosscheck-runs/` 记录尚未包含 `B1-10` / `B1-27`，如实留作未做项。
+
+### 回归
+
+- 全量测试 **602 项全绿**；`tests/test_runtime.py` 56 项。
+- 案例 3 = 35 = 32 / 0 / 3、案例 4 = 53 = 49 / 0 / 4，未变。
+- 源案例只读（哈希由测试固化）；**案例 1 的板子一个字节都没改**。
+
+### 本轮没有解决什么
+
+- **官方四层板案例（4(a)）仍未做**：官方教程的参考工程在
+  `github.com/easyeda/using-easyeda-cli-to-design-pcb-with-ai`（`board/rev3-4layer/prompt-badge-4layer.eprj3`），
+  该仓库**没有 LICENSE**，因此按固定 commit 拉取、只把验收报告与哈希写进本仓库，不搬运其工程文件。
+- 人工核对基线仍未完成（等真人评审员填 14 份盲评表单）。
+- 演示视频仍未录制（音色已选 A，脚本/字幕/语速校验/实跑素材就绪）。
+- 交叉验证仍只覆盖非 PASS 项；模型断言集未按含 PCB 的规格重新生成。
+- 其余既有缺口未变：铺铜 `POURED.pourFill` 几何未解释、引脚级图页坐标仍缺、案例 3 的 `ATTRMATCHCODE` warning 未消除、
+  第三方画板 Agent 产出（4(c)）按用户指示不做、两把 API key 建议赛后轮换。

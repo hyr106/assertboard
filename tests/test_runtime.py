@@ -769,6 +769,32 @@ class TestArchive(unittest.TestCase):
             else:
                 os.environ["ASSERTBOARD_RUNTIME"] = old
 
+    def test_default_mode_requires_archive(self):
+        """默认模式不临时拉起编辑器：没有归档就如实不可用。"""
+        old = os.environ.pop("ASSERTBOARD_RUNTIME", None)
+        try:
+            got = rt.obtain(self._project())
+            self.assertFalse(got.available)
+            self.assertIn("assertboard runtime", got.reason)
+        finally:
+            if old is not None:
+                os.environ["ASSERTBOARD_RUNTIME"] = old
+
+    def test_default_mode_uses_archive_when_hash_matches(self):
+        p = self._project()
+        ev = evidence()
+        ev.project_sha256 = rt.project_manifest_sha256(p)
+        path = os.path.join(p, "runtime", "evidence.json")
+        rt.save_archived(ev, path)
+        old = os.environ.pop("ASSERTBOARD_RUNTIME", None)
+        try:
+            got = rt.obtain(p, archive_path=path)
+            self.assertTrue(got.available)
+            self.assertEqual(got.source, "archived")
+        finally:
+            if old is not None:
+                os.environ["ASSERTBOARD_RUNTIME"] = old
+
     def test_obtain_fresh_without_cli(self):
         old_mode = os.environ.get("ASSERTBOARD_RUNTIME")
         old_cli = os.environ.get("ASSERTBOARD_LCEDA_CLI")
@@ -777,7 +803,7 @@ class TestArchive(unittest.TestCase):
         try:
             got = rt.obtain(self._project())
             self.assertFalse(got.available)
-            self.assertIn("不可用", got.reason)
+            self.assertIn("不在 PATH 中", got.reason)
         finally:
             for k, v in (("ASSERTBOARD_RUNTIME", old_mode), ("ASSERTBOARD_LCEDA_CLI", old_cli)):
                 if v is None:

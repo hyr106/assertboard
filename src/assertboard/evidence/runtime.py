@@ -29,11 +29,15 @@
 现场采集的证据会写入 `runtime/evidence.json`（含 CLI 版本、采集时间、
 工程文件清单哈希）。求值时：
 
-- CLI 可用 → 现场采集（`fresh`）；
-- CLI 不可用 → 读归档证据，但**必须**校验工程文件清单哈希与归档一致，
+- 默认（`archived`）只读归档证据，并**必须**校验工程文件清单哈希与归档一致；
   不一致即降级为 `UNVERIFIABLE`（归档证据已过期，不得用于当前工程）。
+  这样同一次验收的结果可复现，也不会在评审环境里临时拉起编辑器。
+- `fresh` 强制现场采集（需要 CLI）；`auto` 先用归档、不可用时现场采集；
+  `off` 完全不用运行时证据（纯文件解析回归）。
 
-环境变量 `ASSERTBOARD_RUNTIME`：`auto`（默认）/ `fresh` / `archived` / `off`。
+环境变量 `ASSERTBOARD_RUNTIME`：`archived`（默认）/ `auto` / `fresh` / `off`。
+工程改动后必须重新执行 `assertboard runtime <case>` 采集，否则相关断言
+会如实降级为 `UNVERIFIABLE`，不会伪装成 PASS。
 """
 
 from __future__ import annotations
@@ -65,9 +69,12 @@ def cli_available() -> bool:
     return shutil.which(cli_path()) is not None
 
 
+DEFAULT_MODE = "archived"
+
+
 def runtime_mode() -> str:
-    mode = os.environ.get("ASSERTBOARD_RUNTIME", "auto").strip().lower()
-    return mode if mode in {"auto", "fresh", "archived", "off"} else "auto"
+    mode = os.environ.get("ASSERTBOARD_RUNTIME", DEFAULT_MODE).strip().lower()
+    return mode if mode in {"auto", "fresh", "archived", "off"} else DEFAULT_MODE
 
 
 # --------------------------------------------------------------------------
@@ -582,26 +589,35 @@ def obtain(
 ) -> RuntimeEvidence:
     """按 `ASSERTBOARD_RUNTIME` 模式取得运行时证据。
 
-    - `off`      一律不可用（用于纯文件解析回归）
-    - `fresh`    必须现场采集；CLI 不可用即不可用
-    - `archived` 只读归档（校验工程哈希），不发起 CLI 调用
-    - `auto`     CLI 可用则现场采集，否则读归档
+    - `off`       一律不可用（用于纯文件解析回归）
+    - `fresh`     必须现场采集；CLI 不可用即不可用
+    - `archived`  默认。只读归档（校验工程哈希），不发起 CLI 调用
+    - `auto`      先读归档，不可用时现场采集
     """
     mode = runtime_mode()
+
     if mode == "off":
         return unavailable("ASSERTBOARD_RUNTIME=off：本次不执行运行时取证")
 
-    if mode in {"auto", "fresh"} and cli_available():
+    if mode == "fresh":
         return collect(project_dir, lcsc_ids=lcsc_ids)
 
-    if mode == "fresh":
-        return unavailable(f"ASSERTBOARD_RUNTIME=fresh 但 {cli_path()} 不可用")
+    archived = load_archived(archive_path, project_dir) if archive_path else None
+    if archived is not None and archived.available:
+        return archived
 
-    if archive_path:
-        ev = load_archived(archive_path, project_dir)
-        if ev.available or mode == "archived":
-            return ev
-        # auto 模式下归档不可用：如实返回原因（多半是哈希不一致）
-        return ev
+    if mode == "archived":
+        if archived is not None:
+            # 原因已写在 reason 里：缺失 / 不可读 / 与当前工程哈希不一致
+            return archived
+        return unavailable(
+            "没有归档运行时证据：请先执行 `assertboard runtime <case>` 采集，"
+            "或设 ASSERTBOARD_RUNTIME=fresh 现场采集"
+        )
 
-    return unavailable("没有可用的运行时证据：CLI 不可用且未提供归档证据")
+    # auto：归档不可用时现场采集
+    if cli_available():
+        return collect(project_dir, lcsc_ids=lcsc_ids)
+    if archived is not None:
+        return archived
+    return unavailable("没有可用的运行时证据：归档不可用且 CLI 不可用")
