@@ -96,6 +96,11 @@ def build_context(
         export_dir=export_dir,
         pcb_path=pcb_path,
         sch_dir=sch_dir,
+        # 运行时取证要打开工程副本，必须知道 .eprj3 所在目录。
+        # 缺省用断言集所在目录；工程放在子目录时用 project.project_dir 指定。
+        project_dir=(
+            _resolve(base, str(project["project_dir"])) if project.get("project_dir") else base
+        ),
     )
     return meta, assertions, ctx
 

@@ -87,6 +87,13 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
         "allow_same_net": "bool",
     },
     "manual_confirm": {"reason": "str", "method": "str"},
+    # ---- 运行时取证类（需 lceda-pro CLI 在编辑器内取证） ----
+    "sch_erc_clean": {"fail_on_warning": "bool"},
+    "sch_component_no_overlap": {},
+    "pcb_drc_gate": {},
+    "pcb_drc_detailed_clean": {},
+    "pcb_stackup": {"copper_layers": "int", "copper_types": "array"},
+    "lcsc_reselection": {"designators": "array", "fields": "array"},
 }
 
 
@@ -502,6 +509,89 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
                     }
                 },
             },
+        },
+    },
+    # ---- 运行时取证类断言 ----
+    # 这些 kind 依赖 lceda-pro CLI 在编辑器内取证（ERC/DRC 官方结论、画布几何、
+    # 物理叠层、系统库属性）。CLI 不可用或证据缺失时一律 UNVERIFIABLE，不得当作通过。
+    "sch_erc_clean": {
+        "summary": "原理图 ERC 不得有 error / fatalError（运行时取证，需 lceda-pro CLI）",
+        "params": {
+            "fail_on_warning": "选填。布尔，默认 false；true 表示连 warning 也不允许",
+        },
+        "example": {
+            "id": "R-1",
+            "kind": "sch_erc_clean",
+            "description": "原理图 ERC 不得有错误",
+            "params": {},
+        },
+    },
+    "sch_component_no_overlap": {
+        "summary": "原理图同一图页内器件的画布包围盒不得相交（运行时取证，需 lceda-pro CLI）",
+        "params": {},
+        "example": {
+            "id": "R-2",
+            "kind": "sch_component_no_overlap",
+            "description": "原理图器件不得相互重叠",
+            "params": {},
+        },
+    },
+    "pcb_drc_gate": {
+        "summary": "PCB DRC 门禁必须通过（运行时取证，需 lceda-pro CLI）",
+        "params": {},
+        "example": {
+            "id": "R-3",
+            "kind": "pcb_drc_gate",
+            "description": "PCB DRC 门禁必须通过",
+            "params": {},
+        },
+    },
+    "pcb_drc_detailed_clean": {
+        "summary": "PCB DRC 详细结果零违规，含各类别分组计数（运行时取证，需 lceda-pro CLI）",
+        "params": {},
+        "example": {
+            "id": "R-4",
+            "kind": "pcb_drc_detailed_clean",
+            "description": "PCB DRC 各类别违规数之和必须为 0",
+            "params": {},
+        },
+    },
+    "pcb_stackup": {
+        "summary": "铜层数与铜层类型序列符合物理叠层要求（运行时取证，需 lceda-pro CLI）",
+        "params": {
+            "copper_layers": "必填。正整数，期望的铜层数",
+            "copper_types": (
+                "选填。字符串数组，按 zIndex 从顶层到底层的铜层 layerType 序列，"
+                '如 ["TOP", "INNER1", "INNER2", "BOTTOM"]'
+            ),
+        },
+        "example": {
+            "id": "R-5",
+            "kind": "pcb_stackup",
+            "description": "必须是 4 层板，叠层为 L1 信号 / In1 地 / In2 电源 / L4 信号",
+            "params": {
+                "copper_layers": 4,
+                "copper_types": ["TOP", "INNER1", "INNER2", "BOTTOM"],
+            },
+        },
+    },
+    "lcsc_reselection": {
+        "summary": (
+            "器件的立创编号必须与其实测值 / 封装自洽——换值或换封装后必须重新选型"
+            "（运行时取证，需 lceda-pro CLI）"
+        ),
+        "params": {
+            "designators": "选填。字符串数组，只核对这些位号；缺省核对全部器件",
+            "fields": (
+                "选填。字符串数组，默认 "
+                '["Value", "Supplier Footprint", "Manufacturer Part"]'
+            ),
+        },
+        "example": {
+            "id": "R-6",
+            "kind": "lcsc_reselection",
+            "description": "所有器件的立创编号必须与其实测值和封装自洽",
+            "params": {},
         },
     },
     "manual_confirm": {

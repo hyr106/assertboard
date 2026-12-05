@@ -68,6 +68,7 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "component_lcsc",
         "component_value",
         "cpl_netlist_match",
+        "lcsc_reselection",
         "net_connectivity",
         "net_exists",
         "pcb_component_footprint",
@@ -91,10 +92,14 @@ class Context:
         export_dir: str,
         pcb_path: str = "",
         sch_dir: str = "",
+        project_dir: str = "",
     ):
         self.case_dir = case_dir
         self.export_dir = export_dir
         self.netlist_path = netlist_path
+        # 工程目录（含 .eprj3）：运行时取证只会在它的**副本**上打开工程。
+        # 缺省等于案例目录；工程放在子目录时由断言集 project.project_dir 指定。
+        self.project_dir = project_dir or case_dir
         # 网表加载失败（文件非 JSON / 顶层结构不符）不能直接抛异常：
         # 那样「导出文件损坏」这类缺陷永远检不出来，只能看到引擎崩溃。
         # 失败时退化为空网表并记录 netlist_error，由 evaluate() 把依赖网表的
@@ -118,6 +123,8 @@ class Context:
         self._topo = None
         self._sch = None
         self._sch_loaded = False
+        self._runtime = None
+        self._runtime_loaded = False
 
     def _find_export(self, pattern: str) -> str:
         """按文件名模式在导出目录中定位文件。
@@ -190,6 +197,28 @@ class Context:
         if self._topo is None:
             self._topo = build_topology(self.netlist)
         return self._topo
+
+    # ---------- 运行时证据（lceda-pro CLI + 编辑器扩展 API） ----------
+
+    def runtime(self):
+        """运行时取证结果（惰性获取，一次验收只取一次）。
+
+        取证在**工程副本**上进行（编辑器与文件夹工程双向同步，绝不能直接打开
+        仓库里的案例工程）；CLI 不可用时读归档证据并校验工程文件清单哈希，
+        仍不可用则返回 `available=False`，由求值器降级为 UNVERIFIABLE。
+        """
+        if self._runtime_loaded:
+            return self._runtime
+
+        from .evidence import runtime as rt
+
+        ids = sorted(
+            {c.supplier_part for c in self.netlist.components.values() if c.supplier_part}
+        )
+        archive = os.path.join(self.case_dir, "runtime", "evidence.json")
+        self._runtime = rt.obtain(self.project_dir, lcsc_ids=ids, archive_path=archive)
+        self._runtime_loaded = True
+        return self._runtime
 
 
 def _ok(a: Assertion, evidence: str, note: str = "") -> Result:
@@ -2101,6 +2130,605 @@ def eval_power_net_supply_source(a: Assertion, ctx: Context) -> Result:
         "且这些器件落在该网络上的引脚都不是电源输出"
     )
     return _fail(a, violations, ev)
+
+
+# --------------------------------------------------------------------------
+# 运行时取证类断言（lceda-pro CLI + 编辑器扩展 API）
+#
+# 共同纪律：
+# - 运行时证据不可用（CLI 缺失 / 超时 / 输出不可解析 / 工程树未就绪）→ UNVERIFIABLE，
+#   绝不当作通过；
+# - 官方接口明确「不得视为通过」的情形（checkDetailed 抛 INCOMPLETE_RESULT、
+#   failedItems > 0、uncheckedComponents 非空、屏障 ok=false）一律降级；
+# - 布尔门禁在 strict 模式下把 warning 计为不通过，判定口径必须与断言语义一致。
+# --------------------------------------------------------------------------
+
+
+def _runtime_or_unverifiable(a: Assertion, ctx: Context):
+    """取运行时证据；不可用时返回 (None, UNVERIFIABLE 结果)。"""
+    ev = ctx.runtime()
+    if not ev.available:
+        return None, _unverifiable(
+            a,
+            f"未取得运行时证据：{ev.reason}。"
+            "运行时断言依赖 lceda-pro CLI 在编辑器内取证，证据缺失时不得当作通过",
+        )
+    return ev, None
+
+
+def _sch_pages(a: Assertion, ev):
+    """取出可用于判定的图页记录；不可判定时返回 (None, 结果)。"""
+    pages = (ev.sch or {}).get("pages") or []
+    if not pages:
+        return None, _unverifiable(a, "运行时证据里没有原理图图页记录，无法判定")
+
+    for p in pages:
+        name = p.get("name") or p.get("uuid")
+        if not p.get("ready"):
+            return None, _unverifiable(
+                a, f"图页 {name} 未就绪（openDocument / waitForDocumentReady 未通过），不得判定"
+            )
+        wait = p.get("wait")
+        if isinstance(wait, dict) and "__error" in wait:
+            return None, _unverifiable(a, f"图页 {name} 的一致性屏障调用失败：{wait['__error']}")
+        if isinstance(wait, dict):
+            if wait.get("timeout"):
+                return None, _unverifiable(
+                    a, f"图页 {name} 的一致性屏障超时，画布可能未落稳，不得判定"
+                )
+            if not wait.get("ok"):
+                # ok=false 且 timeout=false 表示接口不可用（如原理图编辑器未激活），不是超时
+                return None, _unverifiable(
+                    a, f"图页 {name} 的一致性屏障不可用（ok=false, timeout=false），不得判定"
+                )
+    return pages, None
+
+
+def _pcb_records(a: Assertion, ev):
+    """取出可用于判定的 PCB 记录；不可判定时返回 (None, 结果)。"""
+    pcbs = (ev.pcb or {}).get("pcbs") or []
+    if not pcbs:
+        return None, _unverifiable(a, "运行时证据里没有 PCB 记录，无法判定")
+    for b in pcbs:
+        if not b.get("ready"):
+            return None, _unverifiable(
+                a,
+                f"PCB {b.get('name') or b.get('uuid')} 未就绪"
+                "（openDocument / waitForDocumentReady 未通过），不得判定",
+            )
+    return pcbs, None
+
+
+@evaluator("sch_erc_clean")
+def eval_sch_erc_clean(a: Assertion, ctx: Context) -> Result:
+    """原理图 ERC 不得有 error / fatalError。
+
+    判定口径：**只把 error / fatalError 计为违反**。官方 `sch_Drc.check` 的布尔门禁
+    在 `strict=true` 时把 warning 也算作不通过，但断言语义是「ERC 无错误」，
+    因此以详细模式（`includeVerboseError=true`）按 `type` 过滤判定，warning 列进证据。
+
+    params:
+      fail_on_warning  bool，默认 false。交付要求若规定「连 warning 也不允许」，
+                       置 true 后 warning 也计为违反。
+    """
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pages, res = _sch_pages(a, ev)
+    if pages is None:
+        return res
+
+    fail_on_warning = bool((a.params or {}).get("fail_on_warning", False))
+
+    violations: list[Violation] = []
+    warns: list[str] = []
+    errors = 0
+    fatal = 0
+
+    for p in pages:
+        name = p.get("name") or p.get("uuid")
+        d = p.get("ercDetail")
+        if isinstance(d, dict) and "__error" in d:
+            return _unverifiable(a, f"图页 {name} 的 ERC 详细结果调用失败：{d['__error']}")
+        if not isinstance(d, list):
+            return _unverifiable(
+                a, f"图页 {name} 的 ERC 详细结果不是数组（{type(d).__name__}），不得判定"
+            )
+
+        for item in d:
+            if not isinstance(item, dict):
+                continue
+            t = str(item.get("type", ""))
+            rule = str(item.get("rule", ""))
+            names: list[str] = []
+            for pr in item.get("primitives") or []:
+                if not isinstance(pr, dict):
+                    continue
+                nm = str(pr.get("designator") or pr.get("name") or pr.get("primitiveId") or "")
+                if nm:
+                    names.append(nm)
+            shown = ", ".join(names[:8]) + (" …" if len(names) > 8 else "")
+            desc = f"ERC {t} / {rule}：{shown}" if shown else f"ERC {t} / {rule}"
+            if t in {"error", "fatalError"}:
+                if t == "fatalError":
+                    fatal += 1
+                else:
+                    errors += 1
+                violations.append(
+                    Violation(
+                        designator=(names[0].split("(")[0] if names else ""),
+                        expected="ERC 无 error / fatalError",
+                        actual=desc,
+                        detail=f"图页 {name}（{p.get('uuid')}）",
+                    )
+                )
+            else:
+                warns.append(desc)
+
+    ev_text = (
+        f"运行时 ERC：error {errors} / fatalError {fatal} / warning {len(warns)}；"
+        f"图页 {len(pages)} 张；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if warns:
+        ev_text += "；warning：" + "；".join(warns[:6]) + (" …" if len(warns) > 6 else "")
+
+    if violations:
+        return _fail(a, violations, ev_text)
+
+    if fail_on_warning and warns:
+        return _fail(
+            a,
+            [
+                Violation(
+                    expected="ERC 无 warning（fail_on_warning=true）",
+                    actual=w,
+                    detail="交付要求规定连 warning 也不允许",
+                )
+                for w in warns
+            ],
+            ev_text,
+        )
+
+    note = ""
+    if warns:
+        note = (
+            "存在 warning 但未计为违反：官方布尔门禁在 strict 模式下会把 warning 算作不通过，"
+            "本断言口径是「无 error / fatalError」，warning 已列在证据里，需人工确认是否可接受。"
+            "若交付要求是「连 warning 也不允许」，请在断言里加 fail_on_warning=true"
+        )
+    return _ok(a, ev_text, note)
+
+
+@evaluator("sch_component_no_overlap")
+def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
+    """原理图同一图页内器件的画布包围盒不得相交。
+
+    依据官方 `sch_Document.checkComponentOverlaps` 的三条硬约束：
+    - `uncheckedComponents` 非空时，即使 `overlaps` 为空也**不能**判定整页无疑似重叠；
+    - `checkedCount` 为 0 时没有可检查对象，不得判「无重叠」；
+    - 该接口是画布轴对齐包围盒的**视觉初筛**，不等同于符号轮廓碰撞或 DRC 结论
+      （违反项里必须写明这一点，避免把初筛结果读成 DRC 结论）。
+    """
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pages, res = _sch_pages(a, ev)
+    if pages is None:
+        return res
+
+    violations: list[Violation] = []
+    checked_total = 0
+
+    for p in pages:
+        name = p.get("name") or p.get("uuid")
+        r = p.get("overlaps")
+        if isinstance(r, dict) and "__error" in r:
+            return _unverifiable(a, f"图页 {name} 的器件重叠检查调用失败：{r['__error']}")
+        if not isinstance(r, dict):
+            return _unverifiable(a, f"图页 {name} 的器件重叠结果不是对象，不得判定")
+
+        unchecked = r.get("uncheckedComponents") or []
+        if unchecked:
+            names = [
+                str(u.get("designator") or u.get("primitiveId") or u)
+                for u in unchecked
+                if u
+            ]
+            return _unverifiable(
+                a,
+                f"图页 {name} 有 {len(unchecked)} 个器件未取得有效包围盒"
+                f"（{', '.join(names[:8])}）；官方文档明确：uncheckedComponents 非空时"
+                "不得判定整页无疑似重叠",
+            )
+
+        checked = r.get("checkedCount")
+        if not isinstance(checked, int) or checked <= 0:
+            return _unverifiable(
+                a, f"图页 {name} 的 checkedCount={checked!r}，没有可检查的器件，不得判「无重叠」"
+            )
+        checked_total += checked
+
+        for o in r.get("overlaps") or []:
+            if not isinstance(o, dict):
+                continue
+            ca = o.get("componentA") or {}
+            cb = o.get("componentB") or {}
+            da = str(ca.get("designator") or ca.get("primitiveId") or "")
+            db = str(cb.get("designator") or cb.get("primitiveId") or "")
+            inter = o.get("intersection") or {}
+            violations.append(
+                Violation(
+                    designator=da,
+                    expected=f"{da} 与 {db} 的画布包围盒不得相交",
+                    actual=(
+                        f"{da} × {db} relation={o.get('relation')}；"
+                        f"交集 x[{inter.get('minX')},{inter.get('maxX')}] "
+                        f"y[{inter.get('minY')},{inter.get('maxY')}]；"
+                        f"重叠 {o.get('overlapWidth')}×{o.get('overlapHeight')}，"
+                        f"方向 {o.get('direction')}"
+                    ),
+                    detail=(
+                        f"图页 {name}；本接口是画布轴对齐包围盒的视觉初筛，"
+                        "不等同于符号本体轮廓碰撞或 DRC 结论"
+                    ),
+                )
+            )
+
+    ev_text = (
+        f"运行时器件重叠检查：检查器件 {checked_total} 个，疑似重叠 {len(violations)} 对；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(
+        a,
+        ev_text,
+        "全部器件都取得了有效包围盒（uncheckedComponents 为空），因此「无重叠」结论成立",
+    )
+
+
+@evaluator("pcb_drc_gate")
+def eval_pcb_drc_gate(a: Assertion, ctx: Context) -> Result:
+    """PCB DRC 门禁必须通过（`pcb_Drc.check(strict, false, false) === true`）。
+
+    门禁为 false 但详细结果为 passed 且 0 违规时**不判 FAIL**：两者矛盾
+    （strict 模式把 warning 计为不通过），必须升级为人工确认。
+    """
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pcbs, res = _pcb_records(a, ev)
+    if pcbs is None:
+        return res
+
+    violations: list[Violation] = []
+    parts: list[str] = []
+
+    for b in pcbs:
+        name = b.get("name") or b.get("uuid")
+        gate = b.get("drcGate")
+        if isinstance(gate, dict) and "__error" in gate:
+            return _unverifiable(a, f"PCB {name} 的 DRC 门禁调用失败：{gate['__error']}")
+        if not isinstance(gate, bool):
+            return _unverifiable(
+                a, f"PCB {name} 的 DRC 门禁返回值不是布尔（{gate!r}），不得判定"
+            )
+
+        cd = b.get("checkDetailed")
+        cd_ok = isinstance(cd, dict) and "__error" not in cd
+        cd_text = ""
+        if cd_ok:
+            cd_text = (
+                f"；checkDetailed state={cd.get('state')} "
+                f"totalCount={cd.get('totalCount')} failedItems={cd.get('failedItems')}"
+            )
+        parts.append(f"PCB {name} 门禁={gate}{cd_text}")
+
+        if gate is False:
+            if (
+                cd_ok
+                and str(cd.get("state")) == "passed"
+                and int(cd.get("totalCount") or 0) == 0
+                and int(cd.get("failedItems") or 0) == 0
+            ):
+                return _unverifiable(
+                    a,
+                    f"PCB {name} 的 DRC 门禁为 false，但详细结果为 passed 且 0 违规——两者矛盾，"
+                    "需人工确认（strict 模式下门禁会把 warning 计为不通过）",
+                )
+            violations.append(
+                Violation(
+                    expected="PCB DRC 门禁通过（true）",
+                    actual=f"门禁返回 false{cd_text}",
+                    detail=f"PCB {name}（{b.get('uuid')}）",
+                )
+            )
+
+    ev_text = f"运行时 PCB DRC 门禁：{'；'.join(parts)}；来源 {ev.source}（CLI {ev.cli_version}）"
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+@evaluator("pcb_drc_detailed_clean")
+def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
+    """PCB DRC 详细结果必须零违规（`checkDetailed({includeGroups:true})`）。
+
+    官方接口的三条硬约束：
+    - 存在检查失败的规则时以 `INCOMPLETE_RESULT` 抛出，**不得视为检查通过**；
+    - `failedItems > 0` 表示结果不完整，不得判通过；
+    - `state` 不是 `passed` 且无违规明细时无法判定。
+    """
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pcbs, res = _pcb_records(a, ev)
+    if pcbs is None:
+        return res
+
+    violations: list[Violation] = []
+    parts: list[str] = []
+
+    for b in pcbs:
+        name = b.get("name") or b.get("uuid")
+        cd = b.get("checkDetailed")
+        if isinstance(cd, dict) and "__error" in cd:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 checkDetailed 失败：{cd['__error']}。"
+                "官方文档明确：存在检查失败的规则时以 INCOMPLETE_RESULT 抛出，不得视为检查通过",
+            )
+        if not isinstance(cd, dict):
+            return _unverifiable(a, f"PCB {name} 的 checkDetailed 结果不是对象，不得判定")
+
+        failed_items = int(cd.get("failedItems") or 0)
+        state = str(cd.get("state") or "")
+        total = int(cd.get("totalCount") or 0)
+        groups = cd.get("groups") or []
+        gtext = "、".join(
+            f"{g.get('name')}={g.get('count')}" for g in groups if isinstance(g, dict)
+        )
+        parts.append(
+            f"PCB {name} state={state} totalCount={total} failedItems={failed_items}"
+            + (f"；分组 {gtext}" if gtext else "")
+        )
+
+        if failed_items > 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 有 {failed_items} 条规则检查失败（failedItems>0），"
+                "结果不完整，不得判定为通过",
+            )
+
+        detail_list = [v for v in (cd.get("violations") or []) if isinstance(v, dict)]
+        if state != "passed" and not detail_list and total <= 0:
+            # 既不是 passed 又没有任何违规信息 → 无从判定
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC 状态为 {state!r}（不是 passed）且无违规明细，无法判定",
+            )
+
+        for v in detail_list:
+            pos = v.get("position") or {}
+            violations.append(
+                Violation(
+                    expected="PCB DRC 各类别违规数之和为 0",
+                    actual=f"{v.get('ruleName')} / {v.get('errorType')}：{v.get('explanation')}",
+                    detail=(
+                        f"对象 {v.get('obj1')}({v.get('obj1Type')})"
+                        + (f" × {v.get('obj2')}({v.get('obj2Type')})" if v.get("obj2") else "")
+                        + f"；图层 {v.get('layerIds')}；位置 mil({pos.get('x')},{pos.get('y')})"
+                        + f"；PCB {name}"
+                    ),
+                )
+            )
+        if not detail_list and total > 0:
+            violations.append(
+                Violation(
+                    expected="totalCount = 0",
+                    actual=f"totalCount = {total}（但 violations 明细为空）",
+                    detail=f"PCB {name}；明细缺失，需人工核对",
+                )
+            )
+
+    ev_text = f"运行时 PCB DRC 详细结果：{'；'.join(parts)}；来源 {ev.source}（CLI {ev.cli_version}）"
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+@evaluator("pcb_stackup")
+def eval_pcb_stackup(a: Assertion, ctx: Context) -> Result:
+    """铜层数与铜层类型序列（物理叠层）。
+
+    params:
+      copper_layers  int，必填。期望的铜层数。
+      copper_types   list[str]，可选。按 zIndex 从顶层到底层的铜层 layerType 序列，
+                     如 ["TOP", "INNER1", "INNER2", "BOTTOM"]。
+    """
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pcbs, res = _pcb_records(a, ev)
+    if pcbs is None:
+        return res
+
+    params = a.params or {}
+    want = params.get("copper_layers")
+    if not isinstance(want, int) or isinstance(want, bool) or want <= 0:
+        return _error(a, "params.copper_layers 必须为正整数")
+    want_types = params.get("copper_types")
+    if want_types is not None and not (
+        isinstance(want_types, list) and all(isinstance(x, str) for x in want_types)
+    ):
+        return _error(a, "params.copper_types 必须为字符串数组")
+
+    violations: list[Violation] = []
+    parts: list[str] = []
+
+    for b in pcbs:
+        name = b.get("name") or b.get("uuid")
+        n = b.get("copperLayerCount")
+        if isinstance(n, dict) and "__error" in n:
+            return _unverifiable(a, f"PCB {name} 的铜层数读取失败：{n['__error']}")
+        if not isinstance(n, int) or isinstance(n, bool):
+            return _unverifiable(a, f"PCB {name} 的铜层数不是整数（{n!r}），不得判定")
+
+        st = b.get("stackup")
+        if isinstance(st, dict) and "__error" in st:
+            return _unverifiable(a, f"PCB {name} 的叠层读取失败：{st['__error']}")
+        if not isinstance(st, dict):
+            return _unverifiable(a, f"PCB {name} 的叠层结果不是对象，不得判定")
+
+        layers = [l for l in (st.get("layers") or []) if isinstance(l, dict)]
+        copper = [l for l in layers if str(l.get("kind")) == "copper"]
+        copper.sort(key=lambda l: l.get("zIndex", 0))
+        types = [str(l.get("layerType") or l.get("layerName") or "") for l in copper]
+
+        parts.append(
+            f"PCB {name} 铜层数={n}，铜层序列={types}，"
+            f"总厚 {st.get('totalThickness')} {st.get('unit')}"
+        )
+
+        if n != want:
+            violations.append(
+                Violation(
+                    expected=f"铜层数 = {want}",
+                    actual=f"铜层数 = {n}",
+                    detail=f"PCB {name}（{b.get('uuid')}）",
+                )
+            )
+        if want_types is not None and types != list(want_types):
+            violations.append(
+                Violation(
+                    expected=f"铜层类型序列 = {list(want_types)}",
+                    actual=f"实际 = {types}",
+                    detail=f"PCB {name}（{b.get('uuid')}）",
+                )
+            )
+
+    ev_text = f"运行时叠层：{'；'.join(parts)}；来源 {ev.source}（CLI {ev.cli_version}）"
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+def _norm_attr(s: str) -> str:
+    """属性比对归一化：去空白 + 小写。
+
+    只做最小归一化——不做单位换算、不做同义词映射，避免把真实差异抹掉。
+    """
+    return "".join(str(s or "").split()).lower()
+
+
+@evaluator("lcsc_reselection")
+def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
+    """器件的立创编号必须与其实测值 / 封装自洽（换值或换封装后必须重新选型）。
+
+    为什么必须靠运行时取证：工程里的器件属性与立创编号**同源**（都来自库快照），
+    文件解析无法自证「值被改了但编号没换」。只有拿立创编号去系统库重新查一次，
+    才能发现工程属性与该编号当前库属性不一致。
+
+    params:
+      designators  list[str]，可选。限定核对范围；缺省核对全部器件。
+      fields       list[str]，可选。默认 ["Value", "Supplier Footprint", "Manufacturer Part"]。
+                   支持字段：Value / Supplier Footprint / Manufacturer Part。
+    """
+    params = a.params or {}
+    fields = params.get("fields") or ["Value", "Supplier Footprint", "Manufacturer Part"]
+    if not isinstance(fields, list) or not fields or not all(isinstance(f, str) for f in fields):
+        return _error(a, "params.fields 必须为非空字符串数组")
+
+    only = params.get("designators")
+    if only is not None and not (
+        isinstance(only, list) and all(isinstance(x, str) for x in only)
+    ):
+        return _error(a, "params.designators 必须为字符串数组")
+
+    proj_getters = {
+        "Value": lambda c: c.value,
+        "Supplier Footprint": lambda c: c.supplier_footprint,
+        "Manufacturer Part": lambda c: c.manufacturer_part,
+    }
+    unknown = [f for f in fields if f not in proj_getters]
+    if unknown:
+        return _error(a, f"params.fields 含不支持的字段：{unknown}；支持：{sorted(proj_getters)}")
+
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+
+    devs = (ev.library or {}).get("devices") or {}
+    lib_errors = (ev.library or {}).get("errors") or {}
+
+    comps = [c for c in ctx.netlist.components.values() if c.designator]
+    if only:
+        want = set(only)
+        present = {c.designator for c in comps}
+        missing = sorted(want - present)
+        if missing:
+            return _error(a, f"params.designators 里的位号在工程中不存在：{missing}")
+        comps = [c for c in comps if c.designator in want]
+    if not comps:
+        return _error(a, "没有可核对的器件（断言范围为空）")
+
+    violations: list[Violation] = []
+    unverifiable_notes: list[str] = []
+
+    for c in sorted(comps, key=lambda x: x.designator):
+        if not c.supplier_part:
+            unverifiable_notes.append(f"{c.designator}：工程内无立创编号，无法核对")
+            continue
+        dev = devs.get(c.supplier_part)
+        if not dev:
+            err = lib_errors.get(c.supplier_part, "")
+            unverifiable_notes.append(
+                f"{c.designator}（{c.supplier_part}）：系统库未查到该编号"
+                + (f"，{err}" if err else "")
+            )
+            continue
+
+        lib_props = dev.get("otherProperty") or {}
+        diffs: list[tuple[str, str, str]] = []
+        compared_fields = 0
+        for f in fields:
+            p = proj_getters[f](c)
+            l = lib_props.get(f, "")
+            if not p or not l:
+                continue
+            compared_fields += 1
+            if _norm_attr(p) != _norm_attr(l):
+                diffs.append((f, str(p), str(l)))
+
+        if diffs:
+            for f, p, l in diffs:
+                violations.append(
+                    Violation(
+                        designator=c.designator,
+                        expected=f"库内 {c.supplier_part} 的 {f} = {l!r}",
+                        actual=f"工程内 {f} = {p!r}",
+                        detail=(
+                            "值或封装与立创编号不自洽：可能是改了值/封装却沿用旧料号"
+                            "（未重新选型），也可能是库属性已更新而工程未同步；需人工确认原因"
+                        ),
+                    )
+                )
+        elif compared_fields == 0:
+            unverifiable_notes.append(
+                f"{c.designator}（{c.supplier_part}）：工程与库在 {fields} 上没有可比字段"
+            )
+
+    ev_text = (
+        f"运行时库核对：范围 {len(comps)} 个器件，"
+        f"可核对 {len(comps) - len(unverifiable_notes)} 个，字段 {fields}；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    if unverifiable_notes:
+        tail = f" …（共 {len(unverifiable_notes)} 条）" if len(unverifiable_notes) > 8 else ""
+        return _unverifiable(a, "部分器件无法核对：" + "；".join(unverifiable_notes[:8]) + tail)
+    return _ok(a, ev_text)
 
 
 def evaluate(assertion: Assertion, ctx: Context) -> Result:

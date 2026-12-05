@@ -1,0 +1,790 @@
+"""运行时取证（`lceda-pro` CLI）与 6 类运行时断言的测试。
+
+为什么不依赖真实 CLI
+--------------------
+断言判定的正确性取决于「证据结构 → 结论」的映射，与 CLI 是否可用无关。
+因此这里全部注入伪造证据，覆盖每一条**必须降级**的边界：
+
+- 证据不可用（CLI 缺失 / 工程树未就绪）→ UNVERIFIABLE，绝不能 PASS；
+- 官方接口明确「不得视为通过」的情形（`INCOMPLETE_RESULT`、`failedItems>0`、
+  `uncheckedComponents` 非空、屏障 `ok=false`）→ UNVERIFIABLE；
+- 门禁与详细结果矛盾 → UNVERIFIABLE（不是 FAIL）；
+- 归档证据与当前工程哈希不一致 → 不可用（不得用过期证据判定）。
+
+真实 CLI 的端到端能力由 `tools/verify_runtime_capability.py` 验证，不进单元测试。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
+from assertboard.evidence import runtime as rt  # noqa: E402
+from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
+
+RUNTIME_KINDS = [
+    "sch_erc_clean",
+    "sch_component_no_overlap",
+    "pcb_drc_gate",
+    "pcb_drc_detailed_clean",
+    "pcb_stackup",
+    "lcsc_reselection",
+]
+
+
+# --------------------------------------------------------------------------
+# 构造器
+# --------------------------------------------------------------------------
+
+
+def assertion(kind: str, params: dict | None = None) -> Assertion:
+    return Assertion.from_dict(
+        {"id": "T-RT", "kind": kind, "description": "测试", "params": params or {}}
+    )
+
+
+def reason_of(r) -> str:
+    """UNVERIFIABLE / ERROR 的原因按引擎约定写在 note 里。"""
+    return r.note or r.evidence
+
+
+def netlist_data(components: list[dict]) -> dict:
+    """按 JLCEDA 网表结构造最小网表。"""
+    data: dict = {"version": "5", "projectId": "test", "components": {}}
+    for i, c in enumerate(components):
+        props = {
+            "Designator": c["designator"],
+            "Value": c.get("value", ""),
+            "Supplier Part": c.get("lcsc", ""),
+            "Supplier Footprint": c.get("footprint", ""),
+            "Manufacturer Part": c.get("mpn", ""),
+        }
+        data["components"][f"gge{i}"] = {"props": props, "pinInfoMap": {}}
+    return data
+
+
+def make_ctx(components: list[dict] | None = None, evidence=None) -> Context:
+    tmp = tempfile.mkdtemp(prefix="assertboard-rt-")
+    path = os.path.join(tmp, "net.net")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(netlist_data(components or []), f, ensure_ascii=False)
+    ctx = Context(case_dir=tmp, netlist_path=path, export_dir=tmp)
+    if evidence is not None:
+        ctx._runtime = evidence
+        ctx._runtime_loaded = True
+    return ctx
+
+
+def evidence(sch_pages=None, pcbs=None, library=None, available=True, reason="") -> rt.RuntimeEvidence:
+    return rt.RuntimeEvidence(
+        available=available,
+        reason=reason,
+        source="fresh",
+        cli="lceda-pro",
+        cli_version="4.1.126",
+        session_id="s-1",
+        project_dir="x",
+        project_sha256="hash",
+        collected_at="2026-12-05T00:00:00",
+        sch={"pages": sch_pages or []},
+        pcb={"pcbs": pcbs or []},
+        library=library or {"systemLib": "L", "devices": {}, "errors": {}},
+    )
+
+
+def page(
+    name="P1",
+    ready=True,
+    wait=None,
+    erc_gate=False,
+    erc_detail=None,
+    overlaps=None,
+) -> dict:
+    return {
+        "uuid": f"u-{name}",
+        "name": name,
+        "schematic": "Schematic1",
+        "ready": ready,
+        "wait": {"ok": True, "timeout": False} if wait is None else wait,
+        "ercGate": erc_gate,
+        "ercDetail": [] if erc_detail is None else erc_detail,
+        "overlaps": (
+            {"checkedCount": 3, "overlaps": [], "uncheckedComponents": []}
+            if overlaps is None
+            else overlaps
+        ),
+    }
+
+
+def pcb(
+    name="PCB1",
+    ready=True,
+    gate=True,
+    tree=None,
+    detailed=None,
+    copper=2,
+    stackup=None,
+    dfm=None,
+) -> dict:
+    return {
+        "uuid": f"u-{name}",
+        "name": name,
+        "ready": ready,
+        "drcGate": gate,
+        "drcTree": [] if tree is None else tree,
+        "checkDetailed": (
+            {
+                "state": "passed",
+                "totalCount": 0,
+                "failedItems": 0,
+                "violations": [],
+                "checkedAt": 1,
+                "groups": [{"name": "Clearance Error", "count": 0}],
+            }
+            if detailed is None
+            else detailed
+        ),
+        "copperLayerCount": copper,
+        "stackup": (
+            {
+                # zIndex 自顶向下递增（实测：TOP=1000 / SUBSTRATE=1001 / BOTTOM=9000）
+                "layers": [
+                    {"layerType": "TOP", "kind": "copper", "zIndex": 1000},
+                    {"layerType": "SUBSTRATE", "kind": "dielectric", "zIndex": 1001},
+                    {"layerType": "BOTTOM", "kind": "copper", "zIndex": 9000},
+                ],
+                "totalThickness": 62.994,
+                "unit": "mil",
+            }
+            if stackup is None
+            else stackup
+        ),
+        "dfm": {"available": False, "reason": "NOT_PRIVATE"} if dfm is None else dfm,
+    }
+
+
+def lib_device(value="", footprint="", mpn="") -> dict:
+    return {
+        "otherProperty": {
+            "Value": value,
+            "Supplier Footprint": footprint,
+            "Manufacturer Part": mpn,
+        }
+    }
+
+
+# --------------------------------------------------------------------------
+# 注册与规格
+# --------------------------------------------------------------------------
+
+
+class TestRegistration(unittest.TestCase):
+    def test_six_kinds_registered(self):
+        kinds = set(available_kinds())
+        for k in RUNTIME_KINDS:
+            self.assertIn(k, kinds)
+
+    def test_specs_and_param_types_cover(self):
+        for k in RUNTIME_KINDS:
+            self.assertIn(k, KIND_SPECS, f"{k} 缺少规格")
+            self.assertIn(k, PARAM_TYPES, f"{k} 缺少参数类型约束")
+
+    def test_spec_examples_pass_type_check(self):
+        for k in RUNTIME_KINDS:
+            ex = KIND_SPECS[k]["example"]
+            self.assertEqual(check_param_types(k, ex.get("params") or {}), [], k)
+
+    def test_param_type_check_catches_wrong_types(self):
+        errs = check_param_types("pcb_stackup", {"copper_layers": "4"})
+        self.assertTrue(errs)
+        errs = check_param_types("sch_erc_clean", {"fail_on_warning": "yes"})
+        self.assertTrue(errs)
+
+
+# --------------------------------------------------------------------------
+# 证据不可用
+# --------------------------------------------------------------------------
+
+
+class TestEvidenceUnavailable(unittest.TestCase):
+    def test_unavailable_evidence_never_passes(self):
+        ev = evidence(available=False, reason="lceda-pro 不在 PATH 中")
+        for kind in RUNTIME_KINDS:
+            params = {"copper_layers": 2} if kind == "pcb_stackup" else {}
+            r = evaluate(assertion(kind, params), make_ctx(evidence=ev))
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, kind)
+            self.assertIn("未取得运行时证据", reason_of(r), kind)
+
+    def test_off_mode_returns_unverifiable_without_touching_cli(self):
+        old = os.environ.get("ASSERTBOARD_RUNTIME")
+        os.environ["ASSERTBOARD_RUNTIME"] = "off"
+        try:
+            ctx = make_ctx([{"designator": "R1", "lcsc": "C1", "value": "1k"}])
+            r = evaluate(assertion("sch_erc_clean"), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("ASSERTBOARD_RUNTIME=off", reason_of(r))
+        finally:
+            if old is None:
+                os.environ.pop("ASSERTBOARD_RUNTIME", None)
+            else:
+                os.environ["ASSERTBOARD_RUNTIME"] = old
+
+
+# --------------------------------------------------------------------------
+# sch_erc_clean
+# --------------------------------------------------------------------------
+
+
+class TestSchErcClean(unittest.TestCase):
+    def test_pass_with_warnings_listed(self):
+        ev = evidence(
+            sch_pages=[
+                page(
+                    erc_detail=[
+                        {
+                            "type": "warn",
+                            "rule": "ATTRMATCHCODE",
+                            "primitives": [{"name": "C4($1I19)"}],
+                        }
+                    ]
+                )
+            ]
+        )
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("warning 1", r.evidence)
+        self.assertIn("ATTRMATCHCODE", r.evidence)
+        # warning 不计违反，但必须留下口径说明
+        self.assertIn("fail_on_warning", r.note)
+
+    def test_fail_on_error(self):
+        ev = evidence(
+            sch_pages=[
+                page(
+                    erc_detail=[
+                        {
+                            "type": "error",
+                            "rule": "NETUNCONNECTED",
+                            "primitives": [{"designator": "U1", "name": "3"}],
+                        }
+                    ]
+                )
+            ]
+        )
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].designator, "U1")
+        self.assertIn("NETUNCONNECTED", r.violations[0].actual)
+
+    def test_fail_on_fatal_error(self):
+        ev = evidence(
+            sch_pages=[page(erc_detail=[{"type": "fatalError", "rule": "X", "primitives": []}])]
+        )
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_fail_on_warning_when_requested(self):
+        ev = evidence(
+            sch_pages=[page(erc_detail=[{"type": "warn", "rule": "CHECKFLOATPIN", "primitives": []}])]
+        )
+        r = evaluate(assertion("sch_erc_clean", {"fail_on_warning": True}), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_unverifiable_when_barrier_unavailable(self):
+        ev = evidence(sch_pages=[page(wait={"ok": False, "timeout": False})])
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("屏障不可用", reason_of(r))
+
+    def test_unverifiable_when_barrier_timeout(self):
+        ev = evidence(sch_pages=[page(wait={"ok": False, "timeout": True})])
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("超时", reason_of(r))
+
+    def test_unverifiable_when_page_not_ready(self):
+        ev = evidence(sch_pages=[page(ready=False)])
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("未就绪", reason_of(r))
+
+    def test_unverifiable_when_no_pages(self):
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=evidence(sch_pages=[])))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_unverifiable_when_erc_call_failed(self):
+        ev = evidence(sch_pages=[page(erc_detail={"__error": "boom"})])
+        r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("boom", reason_of(r))
+
+
+# --------------------------------------------------------------------------
+# sch_component_no_overlap
+# --------------------------------------------------------------------------
+
+
+class TestSchComponentNoOverlap(unittest.TestCase):
+    def test_pass(self):
+        ev = evidence(sch_pages=[page(overlaps={"checkedCount": 20, "overlaps": [], "uncheckedComponents": []})])
+        r = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("检查器件 20 个", r.evidence)
+
+    def test_fail_pair(self):
+        ev = evidence(
+            sch_pages=[
+                page(
+                    overlaps={
+                        "checkedCount": 20,
+                        "uncheckedComponents": [],
+                        "overlaps": [
+                            {
+                                "componentA": {"designator": "U3"},
+                                "componentB": {"designator": "U1"},
+                                "relation": "partial",
+                                "intersection": {
+                                    "minX": 359.5,
+                                    "minY": 272.5,
+                                    "maxX": 390.5,
+                                    "maxY": 327.5,
+                                },
+                                "overlapWidth": 31,
+                                "overlapHeight": 55,
+                                "direction": "right",
+                            }
+                        ],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        v = r.violations[0]
+        self.assertEqual(v.designator, "U3")
+        self.assertIn("U1", v.actual)
+        # 必须写明这是包围盒初筛，不是 DRC 结论
+        self.assertIn("视觉初筛", v.detail)
+
+    def test_unverifiable_when_unchecked_components(self):
+        ev = evidence(
+            sch_pages=[
+                page(
+                    overlaps={
+                        "checkedCount": 18,
+                        "overlaps": [],
+                        "uncheckedComponents": [{"designator": "U2"}],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("未取得有效包围盒", reason_of(r))
+
+    def test_unverifiable_when_checked_count_zero(self):
+        ev = evidence(
+            sch_pages=[page(overlaps={"checkedCount": 0, "overlaps": [], "uncheckedComponents": []})]
+        )
+        r = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("没有可检查的器件", reason_of(r))
+
+    def test_unverifiable_when_call_failed(self):
+        ev = evidence(sch_pages=[page(overlaps={"__error": "canvas not ready"})])
+        r = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+# --------------------------------------------------------------------------
+# pcb_drc_gate / pcb_drc_detailed_clean
+# --------------------------------------------------------------------------
+
+
+class TestPcbDrc(unittest.TestCase):
+    def test_gate_pass(self):
+        r = evaluate(assertion("pcb_drc_gate"), make_ctx(evidence=evidence(pcbs=[pcb()])))
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_gate_fail(self):
+        ev = evidence(
+            pcbs=[
+                pcb(
+                    gate=False,
+                    detailed={
+                        "state": "failed",
+                        "totalCount": 2,
+                        "failedItems": 0,
+                        "violations": [],
+                        "groups": [],
+                    },
+                )
+            ]
+        )
+        r = evaluate(assertion("pcb_drc_gate"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_gate_contradiction_is_unverifiable(self):
+        # 门禁 false 但详细结果 passed 且 0 违规 → 矛盾，不得判 FAIL
+        ev = evidence(pcbs=[pcb(gate=False)])
+        r = evaluate(assertion("pcb_drc_gate"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("矛盾", reason_of(r))
+
+    def test_gate_non_bool_is_unverifiable(self):
+        ev = evidence(pcbs=[pcb(gate="yes")])
+        r = evaluate(assertion("pcb_drc_gate"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_detailed_pass_reports_groups(self):
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=evidence(pcbs=[pcb()])))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("Clearance Error=0", r.evidence)
+
+    def test_detailed_fail_with_violation(self):
+        ev = evidence(
+            pcbs=[
+                pcb(
+                    detailed={
+                        "state": "failed",
+                        "totalCount": 1,
+                        "failedItems": 0,
+                        "violations": [
+                            {
+                                "ruleName": "Clearance",
+                                "errorType": "Clearance Error",
+                                "layerIds": [1],
+                                "position": {"x": 100, "y": 200},
+                                "obj1": "Track1",
+                                "obj1Type": "Track",
+                                "obj2": "Pad2",
+                                "obj2Type": "Pad",
+                                "explanation": "间距不足",
+                                "globalIndex": "g1",
+                            }
+                        ],
+                        "groups": [{"name": "Clearance Error", "count": 1}],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("间距不足", r.violations[0].actual)
+        self.assertIn("mil(100,200)", r.violations[0].detail)
+
+    def test_detailed_incomplete_result_is_unverifiable(self):
+        ev = evidence(pcbs=[pcb(detailed={"__error": "INCOMPLETE_RESULT"})])
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("INCOMPLETE_RESULT", reason_of(r))
+        self.assertIn("不得视为检查通过", reason_of(r))
+
+    def test_detailed_failed_items_is_unverifiable(self):
+        ev = evidence(
+            pcbs=[
+                pcb(
+                    detailed={
+                        "state": "passed",
+                        "totalCount": 0,
+                        "failedItems": 3,
+                        "violations": [],
+                        "groups": [],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("结果不完整", reason_of(r))
+
+    def test_detailed_state_not_passed_without_detail_is_unverifiable(self):
+        ev = evidence(
+            pcbs=[
+                pcb(
+                    detailed={
+                        "state": "notChecked",
+                        "totalCount": 0,
+                        "failedItems": 0,
+                        "violations": [],
+                        "groups": [],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_detailed_total_without_violations_fails_for_human_check(self):
+        ev = evidence(
+            pcbs=[
+                pcb(
+                    detailed={
+                        "state": "failed",
+                        "totalCount": 4,
+                        "failedItems": 0,
+                        "violations": [],
+                        "groups": [],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("明细缺失", r.violations[0].detail)
+
+
+# --------------------------------------------------------------------------
+# pcb_stackup
+# --------------------------------------------------------------------------
+
+
+class TestPcbStackup(unittest.TestCase):
+    def test_pass(self):
+        r = evaluate(
+            assertion("pcb_stackup", {"copper_layers": 2, "copper_types": ["TOP", "BOTTOM"]}),
+            make_ctx(evidence=evidence(pcbs=[pcb()])),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_fail_copper_count(self):
+        r = evaluate(
+            assertion("pcb_stackup", {"copper_layers": 4}),
+            make_ctx(evidence=evidence(pcbs=[pcb(copper=2)])),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("铜层数 = 2", r.violations[0].actual)
+
+    def test_fail_copper_types(self):
+        r = evaluate(
+            assertion("pcb_stackup", {"copper_layers": 2, "copper_types": ["TOP", "INNER1", "BOTTOM"]}),
+            make_ctx(evidence=evidence(pcbs=[pcb()])),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_error_on_bad_params(self):
+        r = evaluate(assertion("pcb_stackup", {}), make_ctx(evidence=evidence(pcbs=[pcb()])))
+        self.assertEqual(r.verdict, Verdict.ERROR)
+        r = evaluate(
+            assertion("pcb_stackup", {"copper_layers": 2, "copper_types": "TOP"}),
+            make_ctx(evidence=evidence(pcbs=[pcb()])),
+        )
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
+    def test_unverifiable_when_copper_read_failed(self):
+        ev = evidence(pcbs=[pcb(copper={"__error": "not supported"})])
+        r = evaluate(
+            assertion("pcb_stackup", {"copper_layers": 2}), make_ctx(evidence=ev)
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_unverifiable_when_pcb_not_ready(self):
+        ev = evidence(pcbs=[pcb(ready=False)])
+        r = evaluate(assertion("pcb_stackup", {"copper_layers": 2}), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+# --------------------------------------------------------------------------
+# lcsc_reselection
+# --------------------------------------------------------------------------
+
+
+class TestLcscReselection(unittest.TestCase):
+    COMPS = [
+        {"designator": "R1", "lcsc": "C22775", "value": "100Ω", "footprint": "0603", "mpn": "M1"},
+        {"designator": "C1", "lcsc": "C14663", "value": "100nF", "footprint": "0603", "mpn": "M2"},
+    ]
+
+    def _library(self, r1_value="100Ω"):
+        return {
+            "systemLib": "L",
+            "devices": {
+                "C22775": lib_device(value=r1_value, footprint="0603", mpn="M1"),
+                "C14663": lib_device(value="100nF", footprint="0603", mpn="M2"),
+            },
+            "errors": {},
+        }
+
+    def test_pass_when_self_consistent(self):
+        ev = evidence(library=self._library())
+        r = evaluate(assertion("lcsc_reselection"), make_ctx(self.COMPS, ev))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("范围 2 个器件", r.evidence)
+
+    def test_fail_when_value_changed_without_reselection(self):
+        # 修复补丁把 R1 改成 220Ω 但沿用 C22775（库内是 100Ω）→ 必须 FAIL
+        comps = [dict(self.COMPS[0], value="220Ω"), self.COMPS[1]]
+        ev = evidence(library=self._library())
+        r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        v = r.violations[0]
+        self.assertEqual(v.designator, "R1")
+        self.assertIn("220Ω", v.actual)
+        self.assertIn("100Ω", v.expected)
+        self.assertIn("未重新选型", v.detail)
+
+    def test_fail_when_footprint_changed_without_reselection(self):
+        comps = [dict(self.COMPS[0], footprint="0402"), self.COMPS[1]]
+        ev = evidence(library=self._library())
+        r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("Supplier Footprint", r.violations[0].expected)
+
+    def test_unverifiable_when_library_miss(self):
+        lib = self._library()
+        del lib["devices"]["C22775"]
+        lib["errors"]["C22775"] = "not found"
+        r = evaluate(assertion("lcsc_reselection"), make_ctx(self.COMPS, evidence(library=lib)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("系统库未查到", reason_of(r))
+
+    def test_unverifiable_when_no_supplier_part(self):
+        comps = [{"designator": "R9", "lcsc": "", "value": "1k"}]
+        r = evaluate(
+            assertion("lcsc_reselection"), make_ctx(comps, evidence(library=self._library()))
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("无立创编号", reason_of(r))
+
+    def test_unverifiable_when_no_comparable_field(self):
+        comps = [{"designator": "J1", "lcsc": "C165948", "value": "", "footprint": "", "mpn": ""}]
+        lib = {"systemLib": "L", "devices": {"C165948": lib_device()}, "errors": {}}
+        r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, evidence(library=lib)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("没有可比字段", reason_of(r))
+
+    def test_designators_scope(self):
+        ev = evidence(library=self._library())
+        r = evaluate(
+            assertion("lcsc_reselection", {"designators": ["C1"]}),
+            make_ctx(self.COMPS, ev),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("范围 1 个器件", r.evidence)
+
+    def test_error_on_unknown_designator(self):
+        ev = evidence(library=self._library())
+        r = evaluate(
+            assertion("lcsc_reselection", {"designators": ["R99"]}),
+            make_ctx(self.COMPS, ev),
+        )
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
+    def test_error_on_unknown_field(self):
+        ev = evidence(library=self._library())
+        r = evaluate(
+            assertion("lcsc_reselection", {"fields": ["Resistance"]}),
+            make_ctx(self.COMPS, ev),
+        )
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
+    def test_normalization_ignores_whitespace_and_case(self):
+        comps = [dict(self.COMPS[0], value=" 100Ω "), self.COMPS[1]]
+        ev = evidence(library=self._library())
+        r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, ev))
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+
+# --------------------------------------------------------------------------
+# 归档与新鲜度
+# --------------------------------------------------------------------------
+
+
+class TestArchive(unittest.TestCase):
+    def _project(self) -> str:
+        tmp = tempfile.mkdtemp(prefix="assertboard-proj-")
+        with open(os.path.join(tmp, "p.eprj3"), "w", encoding="utf-8") as f:
+            f.write("{}")
+        os.makedirs(os.path.join(tmp, "sch"), exist_ok=True)
+        with open(os.path.join(tmp, "sch", "a.esch2"), "w", encoding="utf-8") as f:
+            f.write("[]")
+        return tmp
+
+    def test_manifest_hash_stable_and_sensitive(self):
+        p = self._project()
+        h1 = rt.project_manifest_sha256(p)
+        self.assertEqual(h1, rt.project_manifest_sha256(p))
+        with open(os.path.join(p, "sch", "a.esch2"), "w", encoding="utf-8") as f:
+            f.write('[{"x":1}]')
+        self.assertNotEqual(h1, rt.project_manifest_sha256(p))
+
+    def test_manifest_ignores_export_files(self):
+        p = self._project()
+        h1 = rt.project_manifest_sha256(p)
+        os.makedirs(os.path.join(p, "export"), exist_ok=True)
+        with open(os.path.join(p, "export", "bom.xlsx"), "w", encoding="utf-8") as f:
+            f.write("x")
+        self.assertEqual(h1, rt.project_manifest_sha256(p))
+
+    def test_archived_evidence_usable_when_hash_matches(self):
+        p = self._project()
+        ev = evidence()
+        ev.project_sha256 = rt.project_manifest_sha256(p)
+        path = os.path.join(p, "runtime", "evidence.json")
+        rt.save_archived(ev, path)
+        got = rt.load_archived(path, p)
+        self.assertTrue(got.available)
+        self.assertEqual(got.source, "archived")
+
+    def test_archived_evidence_rejected_when_project_changed(self):
+        p = self._project()
+        ev = evidence()
+        ev.project_sha256 = rt.project_manifest_sha256(p)
+        path = os.path.join(p, "runtime", "evidence.json")
+        rt.save_archived(ev, path)
+        with open(os.path.join(p, "sch", "a.esch2"), "w", encoding="utf-8") as f:
+            f.write('[{"changed":true}]')
+        got = rt.load_archived(path, p)
+        self.assertFalse(got.available)
+        self.assertIn("不一致", got.reason)
+
+    def test_missing_archive_is_unavailable(self):
+        p = self._project()
+        got = rt.load_archived(os.path.join(p, "nope.json"), p)
+        self.assertFalse(got.available)
+
+    def test_roundtrip(self):
+        ev = evidence(sch_pages=[page()], pcbs=[pcb()])
+        back = rt.RuntimeEvidence.from_dict(json.loads(json.dumps(ev.to_dict())))
+        self.assertEqual(back.cli_version, ev.cli_version)
+        self.assertEqual(len(back.sch["pages"]), 1)
+        self.assertEqual(len(back.steps), len(ev.steps))
+
+    def test_obtain_off_mode(self):
+        old = os.environ.get("ASSERTBOARD_RUNTIME")
+        os.environ["ASSERTBOARD_RUNTIME"] = "off"
+        try:
+            got = rt.obtain(self._project())
+            self.assertFalse(got.available)
+        finally:
+            if old is None:
+                os.environ.pop("ASSERTBOARD_RUNTIME", None)
+            else:
+                os.environ["ASSERTBOARD_RUNTIME"] = old
+
+    def test_obtain_fresh_without_cli(self):
+        old_mode = os.environ.get("ASSERTBOARD_RUNTIME")
+        old_cli = os.environ.get("ASSERTBOARD_LCEDA_CLI")
+        os.environ["ASSERTBOARD_RUNTIME"] = "fresh"
+        os.environ["ASSERTBOARD_LCEDA_CLI"] = "definitely-not-a-real-cli-xyz"
+        try:
+            got = rt.obtain(self._project())
+            self.assertFalse(got.available)
+            self.assertIn("不可用", got.reason)
+        finally:
+            for k, v in (("ASSERTBOARD_RUNTIME", old_mode), ("ASSERTBOARD_LCEDA_CLI", old_cli)):
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+
+if __name__ == "__main__":
+    unittest.main()

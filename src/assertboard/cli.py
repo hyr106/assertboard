@@ -634,6 +634,57 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     return 1 if props else 0
 
 
+def _cmd_runtime(args: argparse.Namespace) -> int:
+    """采集运行时证据（lceda-pro CLI）并写入归档。
+
+    只取证、不求值、不改工程：证据在工程**副本**上采集，会话用完即销毁。
+    """
+    from .evidence import load_netlist
+    from .evidence import runtime as rt
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+
+    project_dir = args.project or case_dir
+    ids: list[str] = []
+    net = args.netlist or _find_netlist(case_dir)
+    if net and os.path.exists(net):
+        try:
+            nl = load_netlist(net)
+            ids = sorted({c.supplier_part for c in nl.components.values() if c.supplier_part})
+        except Exception as exc:  # 网表坏了不应让运行时取证整体失败
+            print(
+                f"警告: 网表不可读，跳过器件库核对（{type(exc).__name__}: {exc}）",
+                file=sys.stderr,
+            )
+    else:
+        print("警告: 未找到网表，跳过器件库核对", file=sys.stderr)
+
+    ev = rt.collect(project_dir, lcsc_ids=ids)
+    for s in ev.steps:
+        print(f"  [{'OK ' if s.ok else 'FAIL'}] {s.name}: {s.detail}")
+
+    if not ev.available:
+        print(f"运行时取证失败：{ev.reason}", file=sys.stderr)
+        return 1
+
+    out = args.out or os.path.join(case_dir, "runtime", "evidence.json")
+    rt.save_archived(ev, out)
+    devices = ev.library.get("devices") or {}
+    print(f"已写入归档证据: {out}")
+    print(
+        f"  CLI {ev.cli_version} | 工程清单哈希 {ev.project_sha256[:16]} | 采集于 {ev.collected_at}"
+    )
+    print(
+        f"  图页 {len(ev.discovery.get('pages') or [])} | "
+        f"PCB {len(ev.discovery.get('pcbs') or [])} | "
+        f"库命中 {len(devices)}/{len(ids)}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assertboard",
@@ -651,6 +702,16 @@ def main(argv: list[str] | None = None) -> int:
 
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型")
     p_kinds.set_defaults(func=_cmd_kinds)
+
+    p_rt = sub.add_parser(
+        "runtime",
+        help="采集运行时证据（lceda-pro CLI：ERC/DRC/器件重叠/叠层/器件库）并写入归档",
+    )
+    p_rt.add_argument("case", help="案例目录路径，如 cases/breath-led")
+    p_rt.add_argument("--project", help="工程目录（含 .eprj3），默认同案例目录")
+    p_rt.add_argument("--netlist", help="网表路径（取立创编号做库核对），默认自动扫描")
+    p_rt.add_argument("--out", help="归档输出路径（默认 <case>/runtime/evidence.json）")
+    p_rt.set_defaults(func=_cmd_runtime)
 
     p_gen = sub.add_parser("generate", help="用模型把设计意图转成断言集")
     p_gen.add_argument("case", help="案例目录路径，如 cases/breath-led")
