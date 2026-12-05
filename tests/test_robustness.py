@@ -1,0 +1,196 @@
+"""引擎取证鲁棒性测试：证据缺失时不得崩溃，也不得伪装成通过或板子缺陷。
+
+背景（案例 4 缺陷注入实验暴露的两个缺口）
+------------------------------------------
+1. **网表文件损坏（非 JSON）时引擎会崩**：`Context` 构造时直接 `load_netlist`，
+   抛异常后整个验收跑不起来 —— 这类缺陷因此永远检不出来，只能看到「执行出错」。
+2. **网表为空（0 个器件）时 `all_components_lcsc` 真空通过**：
+   「核对 0 个器件」等于没核对，却判 PASS。
+
+本模块锁住修复后的口径：
+- 网表不可解析 → 不崩溃；依赖网表的断言一律 ERROR（取证失败），
+  与网表无关的断言（PCB 层、生产文件）照常求值；
+- 零器件核对立创编号 → ERROR，不判 PASS；
+- `NETLIST_DEPENDENT_KINDS` 必须覆盖所有会读网表的求值器 ——
+  防止新增断言类型时忘记登记，退化成「用空网表把证据缺失误报成板子缺陷」。
+"""
+
+from __future__ import annotations
+
+import inspect
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard import evaluators as E  # noqa: E402
+from assertboard.assertion import Verdict  # noqa: E402
+from assertboard.engine import run_case  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CASE4 = os.path.join(HERE, "..", "cases", "ldo-3v3-min")
+NETLIST_NAME = "ldo-3v3-min-netlist.net"
+
+CORRUPT = 'NETLIST EXPORT FAILED\n{"version":"JLCEDA","components":\n'
+EMPTY = '{"version":"JLCEDA","components":{}}'
+
+
+def _build_case(work: str, netlist_content: str | None, name: str = "case") -> str:
+    """造一个只换网表内容的案例 4 副本。
+
+    export 整目录复制（生产文件断言按 export_dir 定位网表），
+    pcb / sch 用绝对路径指向真实案例 4（只读，不复制）。
+    netlist_content 为 None 时故意不写网表文件，用来测「文件缺失」。
+    """
+    dst = os.path.join(work, name)
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    os.makedirs(dst)
+
+    export = os.path.join(dst, "export")
+    shutil.copytree(os.path.join(CASE4, "export"), export)
+
+    netlist_path = os.path.join(export, NETLIST_NAME)
+    if netlist_content is not None:
+        with open(netlist_path, "w", encoding="utf-8") as f:
+            f.write(netlist_content)
+    elif os.path.exists(netlist_path):
+        # 复制 export 时把原网表也带进来了，缺失场景必须真的删掉
+        os.remove(netlist_path)
+
+    with open(os.path.join(CASE4, "assertions.json"), encoding="utf-8") as f:
+        data = json.load(f)
+
+    proj = data["project"]
+    proj["netlist"] = netlist_path
+    proj["export_dir"] = export
+    proj["pcb"] = os.path.join(CASE4, "pcb", "PCB1.epcb2")
+    proj["sch_dir"] = os.path.join(CASE4, "sch", "Schematic1")
+    data["project"] = proj
+
+    with open(os.path.join(dst, "assertions.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+    return dst
+
+
+class TestNetlistDependentKinds(unittest.TestCase):
+    """依赖网表的断言类型清单必须与实现保持一致。"""
+
+    def test_set_only_contains_registered_kinds(self):
+        unknown = set(E.NETLIST_DEPENDENT_KINDS) - set(E.available_kinds())
+        self.assertEqual(unknown, set(), f"清单里有不存在的断言类型: {sorted(unknown)}")
+
+    def test_covers_every_evaluator_that_reads_netlist(self):
+        """任何直接读 ctx.netlist / ctx.topology() 的求值器都必须登记。
+
+        漏登记的后果：网表损坏时会用空网表继续求值，
+        把「证据缺失」误报成「板子缺陷」（例如器件总数 0 ≠ 7）。
+        """
+        missing = []
+        for kind in E.available_kinds():
+            src = inspect.getsource(E._EVALUATORS[kind])
+            reads_netlist = "ctx.netlist" in src or "ctx.topology(" in src
+            if reads_netlist and kind not in E.NETLIST_DEPENDENT_KINDS:
+                missing.append(kind)
+        self.assertEqual(missing, [], f"以下断言类型读网表但未登记为依赖网表: {missing}")
+
+
+class TestCorruptNetlist(unittest.TestCase):
+    """网表文件损坏（非 JSON）：不得崩溃，只能由生产文件断言检出。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="assertboard-test-corrupt-")
+        cls.case = _build_case(cls.work, CORRUPT, "corrupt")
+        cls.report = run_case(cls.case)  # 修复前这里直接抛异常
+        cls.by_id = {r.assertion_id: r for r in cls.report.results}
+        with open(os.path.join(cls.case, "assertions.json"), encoding="utf-8") as f:
+            cls.assertions = json.load(f)["assertions"]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_engine_does_not_crash(self):
+        self.assertEqual(len(self.report.results), len(self.assertions))
+
+    def test_no_evaluator_raises(self):
+        """不得有求值器因为空网表而抛异常（那说明它绕过了降级清单）。"""
+        crashed = [
+            r.assertion_id for r in self.report.results if "求值异常" in (r.note or "")
+        ]
+        self.assertEqual(crashed, [], f"以下断言在网表损坏时抛了异常: {crashed}")
+
+    def test_production_file_assertion_still_fails(self):
+        """网表本身坏了是真实缺陷：生产文件断言必须照常 FAIL。"""
+        self.assertEqual(self.by_id["D1-10b"].verdict, Verdict.FAIL)
+
+    def test_netlist_dependent_assertions_are_error(self):
+        """依赖网表的断言一律 ERROR（取证失败），不得判 FAIL 也不得判 PASS。"""
+        wrong = []
+        for a in self.assertions:
+            if a["kind"] not in E.NETLIST_DEPENDENT_KINDS:
+                continue
+            r = self.by_id[a["id"]]
+            if r.verdict != Verdict.ERROR:
+                wrong.append((a["id"], a["kind"], r.verdict.value))
+        self.assertEqual(wrong, [], f"以下依赖网表的断言没有降级为 ERROR: {wrong}")
+
+    def test_only_production_file_fails(self):
+        """新 FAIL 只能有网表文件这一条 —— 证据缺失不得被误报成板子缺陷。"""
+        fails = {r.assertion_id for r in self.report.results if r.verdict == Verdict.FAIL}
+        self.assertEqual(fails, {"D1-10b"})
+
+    def test_pcb_assertions_still_evaluated(self):
+        """与网表无关的断言照常求值：板框尺寸仍应 PASS。"""
+        self.assertEqual(self.by_id["D2-0"].verdict, Verdict.PASS)
+
+
+class TestEmptyNetlist(unittest.TestCase):
+    """网表为空（0 个器件）：合法 JSON，但没有任何器件可核对。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="assertboard-test-empty-")
+        cls.case = _build_case(cls.work, EMPTY, "empty")
+        cls.report = run_case(cls.case)
+        cls.by_id = {r.assertion_id: r for r in cls.report.results}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_all_components_lcsc_is_not_vacuous_pass(self):
+        """核对 0 个器件不得判 PASS（此前的真空通过盲区）。"""
+        self.assertEqual(self.by_id["D1-6h"].verdict, Verdict.ERROR)
+
+    def test_component_count_still_fails(self):
+        """空网表是真实缺陷：器件总数 0 ≠ 7 必须照常 FAIL。"""
+        self.assertEqual(self.by_id["D1-0"].verdict, Verdict.FAIL)
+
+    def test_production_file_still_fails(self):
+        self.assertEqual(self.by_id["D1-10b"].verdict, Verdict.FAIL)
+
+
+class TestMissingNetlist(unittest.TestCase):
+    """边界：断言集指向的网表文件根本不存在，属于案例配置错误，必须大声报错。"""
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp(prefix="assertboard-test-missing-")
+
+    def tearDown(self):
+        shutil.rmtree(self.work, ignore_errors=True)
+
+    def test_missing_netlist_still_raises(self):
+        case = _build_case(self.work, None, "missing")
+        with self.assertRaises(FileNotFoundError):
+            run_case(case)
+
+
+if __name__ == "__main__":
+    unittest.main()

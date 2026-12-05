@@ -1,11 +1,11 @@
 {
   "summary": {
     "baseline_fail_ids": [],
-    "variants": 26,
-    "injected": 25,
-    "detected": 25,
+    "variants": 27,
+    "injected": 26,
+    "detected": 26,
     "detection_rate": 1.0,
-    "expected_hit": 25,
+    "expected_hit": 26,
     "missed": [],
     "undetected": [],
     "false_alarm_in_control": []
@@ -572,7 +572,7 @@
         "D2-2"
       ],
       "detected": true,
-      "note": "副作用需如实记录：网表为空时 all_components_lcsc 会「零器件检查」而判 PASS，属该断言的真空通过盲区",
+      "note": "网表为空（0 个器件）时 all_components_lcsc 曾因「核对 0 个器件」真空通过；现已改为 ERROR（证据缺失），由 tests/test_robustness.py 守住",
       "error": ""
     },
     {
@@ -750,6 +750,29 @@
       "collateral": [],
       "detected": true,
       "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F26",
+      "name": "网表文件损坏（非 JSON）",
+      "layer": "netlist",
+      "description": "网表内容被写成非 JSON 的半截文本（导出中途被打断）",
+      "expected": [
+        "D1-10b"
+      ],
+      "fail_ids": [
+        "D1-10b"
+      ],
+      "new_fail_ids": [
+        "D1-10b"
+      ],
+      "hit": [
+        "D1-10b"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "此前该缺陷会让引擎直接崩溃（Context 构造时 load_netlist 抛异常），只能记为「执行出错」而无法检出；现已容错：依赖网表的断言降级为 ERROR，由生产文件断言 D1-10b 检出，且不得把证据缺失误报成板子缺陷",
       "error": ""
     }
   ]

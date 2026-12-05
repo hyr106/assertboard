@@ -957,6 +957,16 @@ def _f25(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
+def _f26(case: str) -> None:
+    """网表文件损坏：内容被写成非 JSON 的半截文本（导出中途被打断）。
+
+    与 F19 的区别：F19 仍是合法 JSON（空对象），F26 连 JSON 都不是。
+    首字节不是「{」，因此生产文件断言的 JSON 魔数校验也会失败。
+    """
+    with open(_netlist_path(case), "w", encoding="utf-8") as f:
+        f.write('NETLIST EXPORT FAILED\n{"version":"JLCEDA","components":\n')
+
+
 def _verify_pcb_board_width(case: str, want_mm: float) -> bool:
     from .evidence import load_pcb
 
@@ -972,6 +982,21 @@ def _verify_pcb_bad_records(case: str, want: int) -> bool:
 
 def _verify_netlist_truncated(case: str) -> bool:
     return os.path.getsize(_netlist_path(case)) < 1024
+
+
+def _verify_netlist_corrupted(case: str) -> bool:
+    """网表必须真的不可解析。
+
+    不能只看文件大小：那样会与 F19（空 JSON）混淆，
+    无法证明「非 JSON 损坏」这一类缺陷真的被注入进去了。
+    """
+    with open(_netlist_path(case), encoding="utf-8") as f:
+        text = f.read()
+    try:
+        json.loads(text)
+    except Exception:
+        return True
+    return False
 
 
 def _verify_pcb_via_hole(case: str, want_mil: float) -> bool:
@@ -1022,8 +1047,8 @@ LDO_DEFECTS_B2: list[Defect] = [
     Defect("F19", "网表导出被截断", "netlist",
            "网表文件内容替换为空 JSON（约 40 字节，远小于 1024 字节下限）", _f19,
            ["D1-10b"],
-           note="副作用需如实记录：网表为空时 all_components_lcsc 会「零器件检查」而判 PASS，"
-                "属该断言的真空通过盲区",
+           note="网表为空（0 个器件）时 all_components_lcsc 曾因「核对 0 个器件」真空通过；"
+                "现已改为 ERROR（证据缺失），由 tests/test_robustness.py 守住",
            verify=lambda c: _verify_netlist_truncated(c),
            case=LDO_CASE),
     Defect("F20", "输出电容未接", "netlist",
@@ -1057,6 +1082,14 @@ LDO_DEFECTS_B2: list[Defect] = [
            "启用内层铜层 Inner1（layerId=15），双面板变成 3 层", _f25,
            ["D2-1"],
            verify=lambda c: _verify_pcb_copper_layers(c, 3),
+           case=LDO_CASE),
+    Defect("F26", "网表文件损坏（非 JSON）", "netlist",
+           "网表内容被写成非 JSON 的半截文本（导出中途被打断）", _f26,
+           ["D1-10b"],
+           note="此前该缺陷会让引擎直接崩溃（Context 构造时 load_netlist 抛异常），"
+                "只能记为「执行出错」而无法检出；现已容错：依赖网表的断言降级为 ERROR，"
+                "由生产文件断言 D1-10b 检出，且不得把证据缺失误报成板子缺陷",
+           verify=lambda c: _verify_netlist_corrupted(c),
            case=LDO_CASE),
 ]
 

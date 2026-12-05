@@ -13,8 +13,8 @@
   板上封装被换成错误封装（此前一直没做的 E06 候选）
 - 断言**类别级**覆盖率必须达到「除 manual_confirm 外全部被触发」，
   避免用少数几类断言刷出 100% 检出率
-- 已知盲区必须用测试锁住并如实记录（网表为空时的真空 PASS），
-  而不是悄悄修掉或悄悄不提
+- 曾出现过的盲区必须用测试锁住：网表为空时 all_components_lcsc 的「真空 PASS」
+  已修复为 ERROR，测试改为锁住修复后的行为，避免有人把它改回真空通过
 - 对照组不得产生新 FAIL —— 这是唯一的误报判据
 """
 
@@ -30,6 +30,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
+from assertboard.assertion import Verdict  # noqa: E402
+from assertboard.engine import run_case  # noqa: E402
 from assertboard.inject import (  # noqa: E402
     DEFECTS,
     LDO_DEFECTS,
@@ -171,8 +173,8 @@ class TestCase4Detection(unittest.TestCase):
 
     def test_all_defects_detected(self):
         s = self.study["summary"]
-        self.assertEqual(s["injected"], 25)
-        self.assertEqual(s["detected"], 25)
+        self.assertEqual(s["injected"], 26)
+        self.assertEqual(s["detected"], 26)
         self.assertEqual(s["undetected"], [])
         self.assertEqual(s["missed"], [], "存在「有预期但未命中」的缺陷")
 
@@ -235,13 +237,28 @@ class TestCase4Detection(unittest.TestCase):
         for did, r in self.by_id.items():
             self.assertNotIn("D1-8d", r["new_fail_ids"], f"{did} 让 D1-8d 变成了 FAIL")
 
-    def test_empty_netlist_vacuous_pass_is_recorded(self):
-        """已知盲区：网表被截断成空 JSON 时，all_components_lcsc 零器件检查会判 PASS。
+    def test_empty_netlist_no_longer_passes_vacuously(self):
+        """网表被截断成空 JSON 时，all_components_lcsc 不得「核对 0 个器件」判 PASS。
 
-        这条断言锁住现状并要求如实记录；引擎若日后修复「真空通过」，
-        本测试应当随之更新（改为断言 D1-6h 出现在 F19 的新 FAIL 中）。
+        修复前这是真空通过盲区（当时由本测试锁住现状并要求如实记录）；
+        现已改为 ERROR（证据缺失）。这里锁住修复后的行为，防止被改回真空通过。
         """
+        report = run_case(os.path.join(self.work, "F19"))
+        by_id = {r.assertion_id: r for r in report.results}
+        self.assertEqual(by_id["D1-6h"].verdict, Verdict.ERROR)
+        # ERROR 不是板子缺陷：不得出现在新 FAIL 列表里
         self.assertNotIn("D1-6h", self.by_id["F19"]["new_fail_ids"])
+
+    def test_corrupt_netlist_detected_without_engine_crash(self):
+        """F26（非 JSON 网表）此前会让引擎直接崩溃，只能记成「执行出错」。
+
+        现在必须由生产文件断言 D1-10b 检出；依赖网表的断言降级为 ERROR，
+        因此新 FAIL 只能有 D1-10b 这一条——证据缺失不得被误报成板子缺陷。
+        """
+        r = self.by_id["F26"]
+        self.assertEqual(r["error"], "")
+        self.assertIn("D1-10b", r["hit"])
+        self.assertEqual(set(r["new_fail_ids"]), {"D1-10b"})
 
     def test_every_mechanical_kind_is_exercised(self):
         """类别级覆盖：除 manual_confirm 外，所有断言类别都必须至少被一种缺陷触发。"""

@@ -1,15 +1,16 @@
-# 案例 4 断言覆盖分析（缺陷注入实验的配套分析）
+# ldo-3v3-min 断言覆盖分析（缺陷注入实验的配套分析）
 
-> 本文件由脚本从 `docs/defect-injection-case4/result.json` 与
+> 本文件由 `tools/gen_case4_coverage.py` 从
+> `docs/defect-injection-case4/result.json` 与
 > `cases/ldo-3v3-min/assertions.json` 计算生成，数字未手工填写。
 > 复现口径见文末。
 
 ## 为什么要做覆盖分析
 
-「25 种注入缺陷 100% 检出」这个数字本身说明不了断言集的质量——
-如果 25 种缺陷全部只落在少数几类断言上，检出率再高也可能是**覆盖面很窄的巧合**。
+「26 种注入缺陷全部检出」这个数字本身说明不了断言集的质量——
+如果所有缺陷都只落在少数几类断言上，检出率再高也可能是**覆盖面很窄的巧合**。
 首轮实验（F01–F12）跑完后本分析显示：26 类断言中有 **9 类从未被任何缺陷触发**，
-因此补了第二批缺陷（F13–F25）专门覆盖这些盲区。本文件是补完之后的结果。
+因此补了第二批缺陷（F13–F26）专门覆盖这些盲区。本文件是补完之后的结果。
 
 ## 汇总
 
@@ -17,6 +18,7 @@
 |---|---|
 | 断言总数 | 53 |
 | 断言类别数 | 26 |
+| 注入缺陷数（不含对照组） | 26 |
 | 被至少一种缺陷触发的**类别** | 25 / 26 |
 | 未被触发的类别 | 无（`manual_confirm` 按设计不可机械触发） |
 | 被至少一种缺陷触发的**断言条目** | 32 / 53 |
@@ -86,7 +88,7 @@
 | D1-0 | `component_count` | F16, F19 |
 | D1-1 | `net_connectivity` | F01, F02, F03, F16, F19, F20, F21, F22 |
 | D1-10a | `production_file` | F11 |
-| D1-10b | `production_file` | F19 |
+| D1-10b | `production_file` | F19, F26 |
 | D1-2 | `pin_floating` | F01, F02, F19, F20, F21 |
 | D1-3 | `same_name_pins` | F02 |
 | D1-4a | `component_value` | F13 |
@@ -116,23 +118,19 @@
 | D2-9a | `pcb_component_footprint` | F24 |
 | D2-9e | `pcb_component_footprint` | F08 |
 
-## 已知盲区（如实记录，未修复）
+## 已知盲区与边界（如实记录）
 
-1. **`all_components_lcsc` 的真空通过**：F19 把网表截断成空 JSON 后，
-   该断言因「核对 0 个器件」而判 PASS。已由
-   `tests/test_case4_injection.py::test_empty_netlist_vacuous_pass_is_recorded` 锁住现状；
-   引擎若日后修复，本测试应随之更新。
-2. **D1-8d 无法被注入覆盖**：见上表说明。这是引擎的建模边界，不是板子缺陷。
-3. **条目级覆盖 32 / 53**：未触发的 21 条中，17 条是同类别的兄弟条目
-   （例如只对 R1 注入了值错误，未对 C1/C2 单独注入），
-   3 条是 `manual_confirm`，1 条是 D1-8d。**未为凑覆盖率而补缺陷**——
-   每种缺陷都必须对应本板可能真实发生的错误。
+1. **D1-8d 无法被注入覆盖**：见上表说明。这是引擎的建模边界，不是板子缺陷。
+2. **条目级覆盖 32 / 53**：未触发的 21 条中，17 条是同类别的兄弟条目（例如只对 R1 注入了值错误，未对 C1/C2 单独注入），3 条是 `manual_confirm`，1 条是 D1-8d。**未为凑覆盖率而补缺陷**——每种缺陷都必须对应本板可能真实发生的错误。
+3. **网表损坏类缺陷已可检出**：F26（非 JSON 网表）此前会让引擎直接崩溃，只能记为「执行出错」而无法检出；现已容错，由生产文件断言 D1-10b 检出，依赖网表的断言降级为 ERROR（取证失败），不误报为板子缺陷。
+4. **空网表不再真空通过**：F19 把网表截断成空 JSON 后，`all_components_lcsc` 曾因「核对 0 个器件」判 PASS；现改为 ERROR，由 `tests/test_robustness.py::TestEmptyNetlist` 锁住。
 
 ## 复现口径
 
 ```bash
 PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
     --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
+PYTHONPATH=src python tools/gen_case4_coverage.py
 ```
 
 计算方式：遍历 `result.json` 中所有 `layer != "control"` 的变体，

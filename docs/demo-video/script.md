@@ -36,7 +36,7 @@
 | 3 | 1:45–2:10 | 放大某一条违反项，演示双坐标系定位 | 报告里高亮 B1-3 一行 | 违反项含图页坐标 + PCB 坐标（mm）；带引脚的违反项取焊盘坐标 |
 | 4 | 2:10–2:55 | 换板：案例 4 的 PCB + 断言集文件 + 验收输出 | `python -m assertboard run cases/ldo-3v3-min` | 53 断言 = 49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；断言集画板前冻结哈希 |
 | 5 | 2:55–3:40 | 两条「不是板子缺陷」的 FAIL 如何处理 | 展示 `cases/ldo-3v3-min/assertions-amendments.md` 与 D1-8d 的 UNVERIFIABLE 证据 | 引擎缺陷 → 判 UNVERIFIABLE 而非 FAIL；断言过度规定 → 修订并留痕，板子未改 |
-| 6 | 3:40–4:25 | 缺陷注入对照实验输出 + 覆盖分析表 | `python -m assertboard inject cases/ldo-3v3-min ...`（**用已归档结果文件演示**，不必现场重跑） | 25/25 检出、对照组零误报、类别级覆盖 25/26、条目 32/53；案例 1 为 12/13（D02 盲区保留） |
+| 6 | 3:40–4:25 | 缺陷注入对照实验输出 + 覆盖分析表 | `python -m assertboard inject cases/ldo-3v3-min ...`（**用已归档结果文件演示**，不必现场重跑） | 26/26 检出、对照组零误报、类别级覆盖 25/26、条目 32/53；案例 1 为 12/13（D02 盲区保留） |
 | 7 | 4:25–4:55 | 多模型交叉验证报告 | 展示 `docs/crosscheck-runs/` 报告首页 | 2 厂商 4 模型、v2 64 次真实调用零失败、引擎判定零翻转、分歧项升级人工复核 |
 | 8 | 4:55–5:35 | 完成情况对照表（已实现 / 部分 / 未做）+ 复现命令 | 展示 README「当前完成度」与「后续开发计划」 | 缺口清单见第 6 节，**必须口头念出** |
 | 9 | 5:35–5:50 | 结尾：仓库地址 + 复现三行命令 + 话题 | 静态卡 | 复现：clone → `PYTHONPATH=src python -m assertboard kinds` → `run cases/breath-led` |
@@ -71,7 +71,7 @@
 
 **镜头 6（3:40–4:25）**
 检出能力怎么证明？往板子里注入已知缺陷，看能不能查出来。
-案例四注入了 25 种缺陷，25 种全部检出，对照组零误报。
+案例四注入了 26 种缺陷，26 种全部检出，对照组零误报。
 但只看检出率会骗人。第一轮 12 种缺陷跑完，我们做了覆盖分析，发现 26 类断言里有 9 类从来没被触发——所以补了第二批缺陷专门打这些盲区，类别覆盖才到 25 比 26。
 案例一是 13 种缺陷检出 12 种，唯一没检出的是 D02：意图本来就没规定 R8 的封装，我们没有为了凑检出率去补断言，这个盲区如实保留。
 
@@ -111,11 +111,11 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 | 违反项含图页坐标 + PCB 坐标（mm） | 报告行 `R5 \| 图页 P1(1120,180) \| PCB(20.701,21.463)mm` |
 | 案例 4：53 = 49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0 | `python -m assertboard run cases/ldo-3v3-min` |
 | 案例 4 断言集画板前冻结哈希、唯一一处修订 | `cases/ldo-3v3-min/assertions.sha256`、`assertions-amendments.md` |
-| 案例 4 注入：25/25 检出、对照组零误报 | `docs/defect-injection-case4/result.json` / `report.md` |
+| 案例 4 注入：26/26 检出、对照组零误报 | `docs/defect-injection-case4/result.json` / `report.md` |
 | 类别级覆盖 25/26、条目 32/53 | `docs/defect-injection-case4/coverage.md` |
 | 案例 1 注入：12/13，D02 未检出 | `docs/defect-injection/result.json` |
 | 交叉验证：2 厂商 4 模型、v2 64 次调用零失败、引擎判定零翻转 | `docs/crosscheck-runs/README.md` |
-| 测试 421 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
+| 测试 434 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
 | 交付形态：CLI + Skill + MCP | `pyproject.toml`、`skill/assertboard/SKILL.md`、`mcp/assertboard_mcp.py` |
 
 ## 6. 必须口头说明的限制（不得回避）
@@ -125,8 +125,8 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 3. **案例 1 的 D02 是断言集盲区**：意图未规定 R8 封装，无意图依据不加断言。
 4. **4 层板未覆盖**：PCB 断言只在 2 层板验证过。
 5. **铺铜几何只做降级**：不解释 `POURED` 铜皮，可能与该网络导通时判需人工确认而非通过或违反。
-6. **网表文件不可解析时引擎会崩**：该类缺陷目前无法检出；已知 `all_components_lcsc` 在网表为空时会「真空通过」。
-7. **未做人工核对基线**：只做了手写断言集与 4 份模型断言集的对比。
+6. **未做人工核对基线**：只做了手写断言集与 4 份模型断言集的对比。
+7. **只对网表做了取证容错**：PCB / BOM / CPL / Gerber 的取证失败仍按原方式降级，未统一改造。
 8. **演示视频本身**在录制完成前，README 中该项仍标为未完成。
 
 ## 7. 录制顺序建议

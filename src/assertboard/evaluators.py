@@ -24,6 +24,7 @@ from .evidence import (
     load_cpl,
     load_netlist,
     load_pcb,
+    parse_netlist,
 )
 from .evidence.topology import (
     build_topology,
@@ -51,6 +52,32 @@ def available_kinds() -> list[str]:
     return sorted(_EVALUATORS.keys())
 
 
+# 依赖网表证据的断言类型。网表加载失败时这些断言一律降级为 ERROR：
+# 用空网表继续求值会把「证据缺失」误报成「板子缺陷」（例如器件总数 0 ≠ 7）。
+# 清单必须覆盖所有会读 ctx.netlist / ctx.topology() 的求值器，
+# 由 tests/test_robustness.py::test_netlist_dependent_kinds_cover_all_users 守住。
+NETLIST_DEPENDENT_KINDS = frozenset(
+    {
+        "all_components_lcsc",
+        "bom_footprint_match",
+        "bom_netlist_match",
+        "component_count",
+        "component_footprint",
+        "component_lcsc",
+        "component_value",
+        "cpl_netlist_match",
+        "net_connectivity",
+        "net_exists",
+        "pcb_component_footprint",
+        "pcb_net_sync",
+        "pin_floating",
+        "same_name_pins",
+        "topology_isolated",
+        "topology_path",
+    }
+)
+
+
 class Context:
     """取证上下文：一次验收中加载的全部工程数据。"""
 
@@ -64,7 +91,20 @@ class Context:
     ):
         self.case_dir = case_dir
         self.export_dir = export_dir
-        self.netlist: Netlist = load_netlist(netlist_path)
+        self.netlist_path = netlist_path
+        # 网表加载失败（文件非 JSON / 顶层结构不符）不能直接抛异常：
+        # 那样「导出文件损坏」这类缺陷永远检不出来，只能看到引擎崩溃。
+        # 失败时退化为空网表并记录 netlist_error，由 evaluate() 把依赖网表的
+        # 断言降级为 ERROR（取证失败），避免把「证据缺失」误报成「板子缺陷」。
+        # 与网表无关的断言（PCB 层、生产文件魔数/JSON 校验）仍照常求值。
+        self.netlist_error = ""
+        try:
+            self.netlist: Netlist = load_netlist(netlist_path)
+        except Exception as exc:
+            self.netlist_error = (
+                f"网表不可用（{os.path.basename(netlist_path)}）: {type(exc).__name__}: {exc}"
+            )
+            self.netlist = parse_netlist({})
         self.pcb_path = pcb_path
         self.sch_dir = sch_dir
         self._bom: list | None = None
@@ -420,6 +460,12 @@ def eval_all_components_lcsc(a: Assertion, ctx: Context) -> Result:
                     detail=f"型号 {comp.device_name or '(未知)'}",
                 )
             )
+
+    if checked == 0:
+        # 核对 0 个器件等于没核对：不能判 PASS（此前的真空通过盲区）。
+        # 网表为空（被截断 / 导出失败）或 exclude 排除掉全部器件，都属于证据缺失，
+        # 按取证失败处理（ERROR），既不伪装成通过，也不算成板子缺陷。
+        return _error(a, "没有可核对的器件（网表为空或全部被 exclude 排除），不判为通过")
 
     ev = f"核对 {checked} 个器件的 otherProperty['Supplier Part']"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
@@ -1676,6 +1722,15 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             assertion.description,
             Verdict.ERROR,
             note=f"未知的断言类型 {assertion.kind!r}，可用类型: {', '.join(available_kinds())}",
+        )
+    if ctx.netlist_error and assertion.kind in NETLIST_DEPENDENT_KINDS:
+        # 网表不可用时不得用空网表求值：否则「证据缺失」会被误报成板子缺陷。
+        return Result(
+            assertion.id,
+            assertion.kind,
+            assertion.description,
+            Verdict.ERROR,
+            note=f"{ctx.netlist_error}；该断言依赖网表证据，无法求值",
         )
     try:
         result = fn(assertion, ctx)
