@@ -30,6 +30,7 @@
 | A14 | 违反项定位到图页与坐标（规划 2(4)） | 违反项含图页名 + 图页坐标 + PCB 坐标（mm）；定位失败不改变判定 | `tests/test_location.py` 20 项 | ✅ |
 | A15 | 缺陷注入覆盖案例 2 未含的类别 | I2C 上拉缺失 / 地址冲突成因 / 封装与 BOM 不匹配 | `docs/defect-injection-case3/` + `tests/test_case3_injection.py` 23 项 | ✅ |
 | A16 | 取证层自证之外另有独立实现印证（规划 3） | 用官方 `format validate` 反查本解析器的结构性计数 | `evidence/format_check.py` + `tests/test_format_crosscheck.py` 26 项（含真实 CLI 调用） | ✅ |
+| A17 | 多模型交叉验证的真实运行记录（规划 2(3)） | 至少 2 个复核员真实复核，分歧升级人工复核，引擎判定不被翻转 | `docs/crosscheck-runs/`：56 次真实调用零失败，3 条分歧全部升级 | ✅ |
 
 ---
 
@@ -476,7 +477,8 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分 | 已做手写 vs 4 份模型断言集；**未做人工核对基线**；注入缺陷已补齐「I2C 上拉缺失」「地址冲突成因」「封装与 BOM 不匹配」（见 D-5） |
 | 4(c) 第三方画板 Agent 现场产出 | 未做 | 即案例 4 |
 | 交付：演示视频 | 未做 | 赛事必需项 |
-| 多模型交叉验证的真实运行记录 | 未做 | `crosscheck` 已实现并测试，缺真实模型复核记录（需可用 API key） |
+| 多模型交叉验证的真实运行记录 | ✅ **已做** | 2 家厂商 / 4 个模型 / **56 次真实调用零失败**；3 条分歧全部升级人工复核，引擎判定零翻转；记录见 `docs/crosscheck-runs/` |
+| 由真实交叉验证产生的三项改进 | 未做 | ①「PCB 实际封装（`footprint_uuid`）vs 意图」断言；②修正 crosscheck 提示词语义歧义 + 记录加提示词版本；③「理由与结论疑似矛盾」标记。详见 `docs/crosscheck-runs/README.md` 第七节 |
 
 ---
 

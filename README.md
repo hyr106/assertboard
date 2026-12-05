@@ -26,7 +26,7 @@
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ⚠️ 已实现，缺真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 60 项测试；**真实模型复核记录待补**（需 API key） |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 60 项测试；**真实复核 56 次调用零失败**（2 家厂商 / 4 个模型），3 条分歧全部升级人工复核，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
@@ -51,6 +51,7 @@
 > 2026-12-05 追加违反项定位：图页名 + 图页坐标 + PCB 坐标（mm），带引脚的违反项取焊盘坐标。
 > 2026-12-05 追加第 25 类断言 `bom_footprint_match`（BOM 封装与网表封装一致性），并新增案例 3 的缺陷注入对照实验（5 种缺陷全部检出，对照组零误报）。
 > 2026-12-05 追加第 26 类断言 `pcb_format_crosscheck`：用官方 `lceda-pro format validate` 交叉验证本解析器的结构性计数（两个案例实测一致）。
+> 2026-12-05 补齐**多模型交叉验证的真实运行记录**：2 家厂商 / 4 个模型 / 56 次真实调用零失败，3 条分歧全部升级人工复核，并由此产出 3 项待办（见 `docs/crosscheck-runs/README.md`）。
 
 ## 二、项目定位
 
@@ -694,13 +695,13 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 > 教训：规格表与实现的漂移不会自己报错。参数类型校验（`str`）通过，
 > 不代表取值域正确——静默降级比报错危险得多。
 
-### 多模型交叉验证（已实现，缺真实运行记录）
+### 多模型交叉验证（已实现，已有真实运行记录）
 
 规划里的核心功能之一：**同一批判定结果由多个模型独立复核，分歧项自动升级为人工复核项**。
 
 ```bash
 PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
-    --reviewer deepseek/deepseek-chat \
+    --reviewer deepseek/deepseek-flash \
     --reviewer zeoapi/gpt-6.2-astra \
     --json out.json --md out.md --record record.json
 ```
@@ -722,13 +723,26 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 它能发现「判定与证据不一致」，发现不了取证层本身的盲区。报告末尾固定写明这一点，
 并写明「一致不等于正确」——案例 1 已证明多个模型会共享同一盲区（D02 全部漏检）。
 
-**如实说明当前状态**：
+**真实运行记录**（[`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)）：
 
-- 实现与测试已完成：60 项测试 + 6 项变异检验（把失败当同意、升级恒为 False、允许单复核员、
-  接受缺 reason 的响应、engine_verdict 被模型覆盖、分歧被失败掩盖）**全部被测试捕获**。
-- **尚无真实模型复核记录**：当前环境没有可用 API key（且已暴露的两个 key 待轮换）。
-  `--responses` 夹具模式的输出带 `mode=fixture` 与 `real_model_calls=0`，
-  报告开头有醒目警告，**不得作为模型运行记录提交**。补上真实记录是待办项。
+| 案例 | 复核条数 | 一致 | 分歧 | 失败 | 升级人工复核 | 真实调用 |
+|---|---|---|---|---|---|---|
+| `breath-led` | 11 | 9 | 2 | 0 | **2** | 44 |
+| `i2c-pullup-min` | 3 | 2 | 1 | 0 | **1** | 12 |
+
+2 家厂商 / 4 个模型（`gpt-6.2-astra`、`gpt-6.2-sol`、`deepseek-flash`、`deepseek-v4-pro`），
+**56 次真实调用零失败**，引擎判定一条都没被翻转。
+
+**三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型）：
+
+| 分歧 | 暴露的问题 | 处置 |
+|---|---|---|
+| `B1-4b` 封装 | `component_footprint` 判的是**器件库属性**，未比对 **PCB 实际封装**（`.epcb2` 里有 `footprint_uuid`，可取证） | 待办：新增「PCB 实际封装 vs 意图」断言 |
+| `B1-19` 成员数 | `deepseek-flash` 理由写「支持违反结论」却填 `PASS`——**结论与理由自相矛盾**，现有校验发现不了 | 待办：增加「理由与结论疑似矛盾」标记 |
+| `C2-3` 铺铜 | 3/4 模型把「**引擎这样判对不对**」当成「**断言是否成立**」——**我的提示词有语义歧义** | 待办：修正提示词 + 给记录加提示词版本标识 |
+
+`--responses` 夹具模式的输出带 `mode=fixture` 与 `real_model_calls=0`，
+报告开头有醒目警告，**不得作为模型运行记录提交**。
 
 ## 七、架构与目录结构
 
@@ -879,6 +893,7 @@ assertboard/
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
+│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（56 次调用）
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   └── assertion-quality/        断言集质量量化结果与报告
@@ -906,8 +921,9 @@ assertboard/
 按优先级排序：
 
 1. **演示视频**（赛事必需项，当前唯一未开始）：使用场景、真实操作、可核验结果、异常处理、限制说明。
-2. **交叉验证的真实模型运行记录**：`crosscheck` 已实现并测试，但缺真实调用记录。
-   补齐需要可用的 API key（现有两个 key 已暴露、待轮换）。
+2. **由真实交叉验证产生的三项待办**（见 `docs/crosscheck-runs/README.md` 第七节）：
+   新增「PCB 实际封装 vs 意图」断言；修正 `crosscheck` 提示词语义歧义并给记录加提示词版本标识；
+   增加「理由与结论疑似矛盾」标记。
 3. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
 4. **修复补丁与回归验证（规划 2(4)，尚未实现）**：违反项定位已实现（含图页坐标与 PCB 坐标），
    但**修复补丁生成与回归验证完全未做**——引擎只读不写。
@@ -917,6 +933,7 @@ assertboard/
    实际铜皮已确认可从文件获得，但解释不当会掩盖真实缺陷，需先有对抗用例再决定。
 8. **4 层板验证**：当前 PCB 断言只在 2 层板上验证过；4 层叠层（内电层）未覆盖。
 9. **案例 3 的 ERC warning**：`ATTRMATCHCODE`（C1）为库侧警告，可评估是否可通过更换器件消除。
+10. **密钥轮换**：本次真实运行使用的两个 API key 曾出现在对话记录中，建议赛后轮换。
 
 ## 九、许可
 
