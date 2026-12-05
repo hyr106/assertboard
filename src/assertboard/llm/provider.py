@@ -146,12 +146,17 @@ def chat(
     base_url: str | None = None,
     api_key: str | None = None,
     temperature: float = 0.0,
-    max_tokens: int = 4096,
+    max_tokens: int = 16384,
     timeout: float = 120.0,
 ) -> ChatResult:
     """调用 chat/completions。
 
     temperature 默认 0：断言生成是确定性任务，不需要发散。
+
+    max_tokens 默认 16384 而非 4096：推理模型（DeepSeek-V4 系列等）的
+    reasoning_tokens 计入 completion_tokens，4096 会在正文写到一半时
+    触发 finish_reason='length' 硬截断，实测 2324 reasoning tokens
+    就吃掉了 4096 预算的大半。断言集 JSON 本身也需要数千 token。
     """
     spec, final_base, final_model, key = resolve_config(provider, model, base_url, api_key)
 
@@ -220,14 +225,31 @@ def chat(
         raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
 
     msg = choices[0].get("message") or {}
+    finish_reason = str(choices[0].get("finish_reason") or "")
+    usage = data.get("usage") or {}
+
+    def _truncated() -> LLMError:
+        reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+        return LLMError(
+            f"模型输出被 max_tokens={max_tokens} 截断（finish_reason='length'）。"
+            f"已生成 {usage.get('completion_tokens')} tokens"
+            + (f"，其中 reasoning_tokens={reasoning}" if reasoning else "")
+            + "。\n推理模型的 reasoning_tokens 计入该预算，请调大 max_tokens 后重试。"
+        )
+
+    # 截断检查必须先于空内容检查：预算被 reasoning 耗尽时 content 为空，
+    # 若先判空内容，会把「预算不足」误导成「模型不支持此用法」。
+    if finish_reason == "length":
+        raise _truncated()
+
     content = msg.get("content")
     if content is None:
         # 推理模型可能把正文放在 reasoning_content
         content = msg.get("reasoning_content")
     if not isinstance(content, str) or not content.strip():
         raise LLMError(
-            f"模型返回空内容（finish_reason={choices[0].get('finish_reason')!r}）。"
-            "可能是 max_tokens 过小导致截断，或该模型不支持此用法。"
+            f"模型返回空内容（finish_reason={finish_reason!r}）。"
+            "该模型可能不支持此用法，或全部预算被 reasoning 占用。"
         )
 
     return ChatResult(
@@ -235,6 +257,6 @@ def chat(
         model=str(data.get("model") or final_model),
         provider=spec.name,
         elapsed_ms=elapsed_ms,
-        usage=data.get("usage") or {},
-        raw_finish_reason=str(choices[0].get("finish_reason") or ""),
+        usage=usage,
+        raw_finish_reason=finish_reason,
     )

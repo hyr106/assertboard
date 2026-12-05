@@ -194,6 +194,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             api_key=args.api_key,
             max_retries=args.max_retries,
             timeout=args.timeout,
+            max_tokens=args.max_tokens,
         )
     except (GenerationError, LLMError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -270,6 +271,12 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--api-key", help="API key（建议改用环境变量，避免留在命令历史里）")
     p_gen.add_argument("--max-retries", type=int, default=3, help="校验失败后的最大重试次数（默认 3）")
     p_gen.add_argument("--timeout", type=float, default=120.0, help="单次调用超时秒数（默认 120）")
+    p_gen.add_argument(
+        "--max-tokens",
+        type=int,
+        default=16384,
+        help="单次生成的最大 token（默认 16384；推理模型的 reasoning_tokens 计入该预算）",
+    )
     p_gen.add_argument("--force", action="store_true", help="覆盖已存在的输出文件")
     p_gen.add_argument("--verify", action="store_true", help="生成后立即用引擎试跑")
     p_gen.set_defaults(func=_cmd_generate)

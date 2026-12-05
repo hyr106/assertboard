@@ -14,6 +14,73 @@ from typing import Any
 
 from ..evaluators import available_kinds
 
+# kind -> 参数类型约束。用于生成阶段的类型校验。
+#
+# 起因：net_exists 的提示词规格曾把 members 写成「整数，精确成员数」，
+# 而求值器实际把它当字符串数组遍历。模型照规格生成了整数，
+# 引擎运行时报 TypeError: 'int' object is not iterable。
+#
+# 教训：仅校验 kind 已注册不足以防漂移，参数类型同样会漂移。
+# 本表与 KIND_SPECS 同处一个模块，便于人工对照；并由 _selfcheck 校验
+# 覆盖了全部已注册 kind。
+PARAM_TYPES: dict[str, dict[str, str]] = {
+    "net_connectivity": {"connections": "array"},
+    "pin_floating": {"expected": "array", "allow_extra": "bool"},
+    "same_name_pins": {"designator": "str", "pins": "array", "net": "str"},
+    "net_exists": {"net": "str", "min_members": "int", "members": "array"},
+    "component_value": {"designator": "str", "value": "str"},
+    "component_footprint": {"designator": "str", "footprint": "str"},
+    "component_lcsc": {"designator": "str", "lcsc": "str"},
+    "all_components_lcsc": {"exclude": "array"},
+    "component_count": {"count": "int"},
+    "production_file": {
+        "file": "str",
+        "magic": "str",
+        "min_size": "int",
+        "min_entries": "int",
+        "require_layers": "array",
+    },
+    "bom_netlist_match": {},
+    "cpl_netlist_match": {},
+    "manual_confirm": {"reason": "str", "method": "str"},
+}
+
+
+def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
+    """校验 params 的值类型是否符合该 kind 的约束。返回错误列表。
+
+    只校验 PARAM_TYPES 中声明的键；未声明的键不限制（避免过度约束模型）。
+    """
+    errors: list[str] = []
+    spec = PARAM_TYPES.get(kind, {})
+
+    for key, expect in spec.items():
+        if key not in params:
+            continue
+        val = params[key]
+        if val is None:
+            continue
+
+        if expect == "str":
+            ok = isinstance(val, str)
+        elif expect == "int":
+            ok = isinstance(val, int) and not isinstance(val, bool)
+        elif expect == "bool":
+            ok = isinstance(val, bool)
+        elif expect == "array":
+            ok = isinstance(val, list)
+        else:
+            ok = True
+
+        if not ok:
+            got = type(val).__name__
+            errors.append(
+                f"参数 {key!r} 类型错误（kind={kind}）：期望 {expect}，实际 {got}（{val!r}）"
+            )
+
+    return errors
+
+
 # kind -> 规格。params 字段必须与 evaluators.py 中实际读取的键一致。
 KIND_SPECS: dict[str, dict[str, Any]] = {
     "net_connectivity": {
@@ -60,7 +127,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         "params": {
             "net": "必填。网络名",
             "min_members": "选填。整数，最少成员数",
-            "members": "选填。整数，精确成员数",
+            "members": "选填。字符串数组，精确成员列表，元素形如 \"U1.4\"",
         },
         "example": {
             "id": "N-4",
@@ -179,24 +246,32 @@ class SpecDriftError(RuntimeError):
 
 
 def _selfcheck() -> None:
-    """校验 KIND_SPECS 与求值器注册表完全对应。
+    """校验 KIND_SPECS / PARAM_TYPES 与求值器注册表完全对应。
 
     新增求值器却忘了写规格（或反之），会在导入阶段立刻暴露，
     而不是等到模型生成断言、引擎加载失败才被发现。
+
+    PARAM_TYPES 覆盖全部已注册 kind——否则未覆盖的 kind 会静默跳过类型校验，
+    等于校验形同虚设。
     """
     registered = set(available_kinds())
     documented = set(KIND_SPECS)
+    typed = set(PARAM_TYPES)
 
     missing = registered - documented
     extra = documented - registered
+    untyped = registered - typed
     problems = []
     if missing:
         problems.append(f"求值器已注册但缺少规格: {sorted(missing)}")
     if extra:
         problems.append(f"规格表有但求值器未注册: {sorted(extra)}")
+    if untyped:
+        problems.append(f"求值器已注册但缺少参数类型约束: {sorted(untyped)}")
     if problems:
         raise SpecDriftError(
-            "prompt.KIND_SPECS 与 evaluators 注册表不一致：\n  " + "\n  ".join(problems)
+            "prompt.KIND_SPECS / PARAM_TYPES 与 evaluators 注册表不一致：\n  "
+            + "\n  ".join(problems)
         )
 
 

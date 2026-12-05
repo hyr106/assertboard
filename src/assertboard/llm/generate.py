@@ -25,7 +25,7 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..evidence import Netlist
-from .prompt import build_system_prompt, netlist_summary
+from .prompt import build_system_prompt, check_param_types, netlist_summary
 from .provider import ChatResult, LLMError, chat
 
 
@@ -215,6 +215,10 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
             continue
 
         errs.extend(_check_required_params(kind, params, f"{where} (id={aid})"))
+        errs.extend(
+            f"{where} (id={aid}): {e}"
+            for e in check_param_types(kind, params)
+        )
 
         # ---- 3. 语义：被测对象必须真实存在 ----
         if kind in ("net_connectivity", "pin_floating"):
@@ -304,6 +308,7 @@ def generate_assertions(
     api_key: str | None = None,
     max_retries: int = 3,
     temperature: float = 0.0,
+    max_tokens: int = 16384,
     timeout: float = 120.0,
     log=print,
 ) -> GenerationResult:
@@ -350,6 +355,7 @@ def generate_assertions(
                 base_url=base_url,
                 api_key=api_key,
                 temperature=temperature,
+                max_tokens=max_tokens,
                 timeout=timeout,
             )
         except LLMError as exc:
