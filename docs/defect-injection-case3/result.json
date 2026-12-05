@@ -1,11 +1,11 @@
 {
   "summary": {
     "baseline_fail_ids": [],
-    "variants": 6,
-    "injected": 5,
-    "detected": 5,
+    "variants": 7,
+    "injected": 6,
+    "detected": 6,
     "detection_rate": 1.0,
-    "expected_hit": 5,
+    "expected_hit": 6,
     "missed": [],
     "undetected": [],
     "false_alarm_in_control": []
@@ -160,6 +160,29 @@
       "collateral": [],
       "detected": true,
       "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E06",
+      "name": "板上封装错误（IC）",
+      "layer": "pcb",
+      "description": "U1 所用封装文档标题由 SOIC-8_... 改为 SOIC-16_...（焊盘几何未改）",
+      "expected": [
+        "C2-9"
+      ],
+      "fail_ids": [
+        "C2-9"
+      ],
+      "new_fail_ids": [
+        "C2-9"
+      ],
+      "hit": [
+        "C2-9"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "案例 3 此前只有库属性级封装断言 C1-4a，板上封装被换错检不出来；本条与案例 4 的 F24 同类，用于验证 C2-9 的检出能力",
       "error": ""
     }
   ]

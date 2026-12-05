@@ -58,6 +58,7 @@
 > 2026-12-05 追加**案例 4 `ldo-3v3-min`**（3.3V LDO 最小板）：先写意图与 53 条断言、再用 CLI 现场画板，零人工介入验收 49 PASS / 0 FAIL / 4 UNVERIFIABLE；真实运行暴露 1 处引擎缺陷（拓扑断言把「引擎无法穿越 IC」误报成板子缺陷）与 1 处断言过度规定（零孔板不生成钻孔文件），均已处理并如实留痕。
 > 2026-12-05 追加**案例 4 的缺陷注入对照实验**：26 种缺陷 100% 检出、对照组零误报、断言类别级覆盖 25 / 26；并补上了此前一直没做的「板上封装被换成错误封装」类缺陷。
 > 2026-12-05 修复注入实验暴露的**两个口径缺口**：网表文件损坏（非 JSON）不再让引擎崩溃——依赖网表的断言降级为 ERROR（取证失败），由生产文件断言检出且不误报成板子缺陷；空网表下 `all_components_lcsc` 不再「真空通过」。新增缺陷 F26 与 13 项回归测试，覆盖分析生成器入库为 `tools/gen_case4_coverage.py`。
+> 2026-12-05 案例 3 回补板上封装断言 `C2-9`（U1 板上封装须为 SOIC-8，意图依据 `intent.md`「板子做什么」）：断言集 34 → 35 条（32 PASS / 0 FAIL / 3 UNVERIFIABLE，工程文件未改）；并新增注入缺陷 `E06`「板上封装错误（IC）」，案例 3 注入实验 5 → 6 种、6 / 6 检出。
 
 ## 二、项目定位
 
@@ -159,7 +160,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（434 项，零依赖）
+# 运行测试套件（435 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -234,7 +235,7 @@ assertboard kinds
 |---|---|---|
 | 案例 1 `breath-led` | ✅ **可运行** | 49 断言：36 PASS / 7 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 12 种（92.3%），对照组零误报，退出码 0 |
-| 案例 3 `i2c-pullup-min` | ✅ **可运行** | 34 断言：31 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 5 种注入缺陷全部检出的对照实验 |
+| 案例 3 `i2c-pullup-min` | ✅ **可运行** | 35 断言：32 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 6 种注入缺陷全部检出的对照实验（含板上封装错误） |
 | 案例 4 `ldo-3v3-min` | ✅ **可运行** | 53 断言：49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；另有 26 种注入缺陷全部检出的对照实验（类别级覆盖 25 / 26）。**被测工程由本 Agent 自产自验，不是第三方画板 Agent 产出** |
 
 ## 四、测试案例 1：breath-led
@@ -341,12 +342,12 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard run cases/i2c-pullup-min
 ```
 
-实测结果：**34 条断言 / 31 PASS / 0 FAIL / 3 UNVERIFIABLE**，退出码 `0`。
+实测结果：**35 条断言 / 32 PASS / 0 FAIL / 3 UNVERIFIABLE**，退出码 `0`。
 
 | 断言组 | 条数 | 覆盖内容 |
 |---|---|---|
 | C1-0~C1-9b | 23 | 器件数、18 个引脚归属、零悬空、阻值/封装/立创编号、GND 成员数、4 条拓扑断言、BOM/CPL 交叉验证、**BOM 封装与网表封装一致性（C1-8c）**、生产文件 |
-| C2-0~C2-8 | 9 | 板框、铜层、焊盘同步、铜连通性、越框、坐标交叉验证、线宽、过孔、解析完整性 |
+| C2-0~C2-9 | 10 | 板框、铜层、焊盘同步、铜连通性、越框、坐标交叉验证、线宽、过孔、解析完整性、**板上封装（C2-9，只断言 U1）** |
 | C3-0~C3-1 | 2 | 上拉阻值匹配、GND 铺铜连通性（人工确认） |
 
 **本案例的核心价值不是"全部通过"，而是它证伪了两个此前无法检验的假设。**
@@ -484,7 +485,7 @@ PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
 |---|---|---|
 | 散热 tab 与 pin2 同名 VOUT，漏接 | F02 | D1-3 `same_name_pins` |
 | LED 极性反接 | F03 | **只有** D1-1 引脚归属（见下） |
-| 板上封装被换成错误封装（此前一直没做的 E06 候选） | F08 / F24 | D2-9e / D2-9a `pcb_component_footprint` |
+| 板上封装被换成错误封装（此前一直没做；案例 3 现已补 E06 / C2-9） | F08 / F24 | D2-9e / D2-9a `pcb_component_footprint` |
 | 不铺铜场景下的「网络未布通」 | F05 | D2-3 `pcb_net_routed`（**不铺铜场景首次拿到真实 PASS/FAIL 数据**；案例 3 只验证了铺铜 → UNVERIFIABLE） |
 | 零过孔板上的过孔工艺下限 | F23 | D2-7 `pcb_via_size`（本板原本 0 个过孔，只能靠「新增违规过孔」触发） |
 
@@ -494,7 +495,7 @@ PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
    原因是极性互换后 GND 与 LED_A 的成员数都不变（6→6、2→2）——
    **成员数代理指标对极性反接完全无效**，只有引脚归属断言能检出。
    已更正预期并在缺陷 note 中写明；板子与断言集均未改动。
-2. **F08 / F24 是简化注入**：只改封装文档标题（板上封装名），不改焊盘几何，报告中如实标注。
+2. **F08 / F24 是简化注入**：只改封装文档标题（板上封装名），不改焊盘几何，报告中如实标注。案例 3 的 `E06` 同为简化注入。
 3. **两个曾经的口径缺口已修复（用测试锁住修复后的行为）**：
    - F19 把网表截断成空 JSON 时，`all_components_lcsc` 曾因「核对 0 个器件」判 PASS（**真空通过**）
      → 现改为 **ERROR（证据缺失）**，由 `tests/test_robustness.py::TestEmptyNetlist` 锁住，防止被改回真空通过；
@@ -1018,7 +1019,8 @@ assertboard/
     │   ├── panel/Panel1.epan2    面板
     │   └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
     ├── i2c-pullup-min/           测试案例 3：最小 I2C 从机板（独立工程）
-    │   ├── assertions.json       断言集（34 条）
+    │   ├── assertions.json       断言集（35 条）
+    │   ├── assertions-amendments.md  断言集修订记录（回补 C2-9）
     │   ├── intent.md             设计意图（含两条「故意为之」的验证安排）
     │   ├── i2c-pullup-min.eprj3  工程主文件
     │   ├── sch/Schematic1/       原理图
@@ -1045,8 +1047,9 @@ assertboard/
 1. **演示视频**（赛事必需项，当前唯一未开始）：使用场景、真实操作、可核验结果、异常处理、限制说明。
 2. ~~由真实交叉验证产生的三项改进~~ **已完成**（v2 复跑验证，见 `docs/crosscheck-runs/README.md` 第五节）。
    由此产生两项新待办：
-   - 案例 3 补 `pcb_component_footprint`（意图只规定 U1 为 SOIC-8）——**仍未做**；
-     「板上封装被换成错误封装」的注入缺陷**已在案例 4 完成**（F08 / F24，均被 `pcb_component_footprint` 检出）；
+   - ~~案例 3 补 `pcb_component_footprint`~~ **已完成**（`C2-9`：U1 板上封装须为 SOIC-8；
+     意图只规定 U1，故阻容与连接器不加断言）。案例 3 注入实验同步新增 `E06`「板上封装错误（IC）」，
+     6 / 6 检出；案例 4 的 F08 / F24 是同类缺陷。修订留痕见 `cases/i2c-pullup-min/assertions-amendments.md`；
    - 案例 1 的 `D02`（R8 库属性封装 0603→0402）仍是**断言集盲区**：引擎已有 `bom_footprint_match` 能力，
      但意图未规定 R8 封装，无意图依据不加断言。
 3. ~~**案例 4**~~ **已完成**（`ldo-3v3-min`）：CLI 现场绘制 + 零人工介入验收 + 26 种缺陷注入对照实验。

@@ -163,8 +163,8 @@ class TestCase3Detection(unittest.TestCase):
 
     def test_all_defects_detected(self):
         s = self.study["summary"]
-        self.assertEqual(s["injected"], 5)
-        self.assertEqual(s["detected"], 5)
+        self.assertEqual(s["injected"], 6)
+        self.assertEqual(s["detected"], 6)
         self.assertEqual(s["undetected"], [])
 
     def test_no_injection_error(self):
@@ -190,6 +190,12 @@ class TestCase3Detection(unittest.TestCase):
         """网表层查不出的 PCB 缺陷必须由 PCB 层断言检出。"""
         self.assertIn("C2-3", self.by_id["E04"]["hit"])
         self.assertIn("C2-2", self.by_id["E05"]["hit"])
+
+    def test_board_footprint_swap_detected(self):
+        """板上封装被换成错误封装必须由 C2-9 检出，且不得产生连带误报。"""
+        r = self.by_id["E06"]
+        self.assertIn("C2-9", r["hit"])
+        self.assertEqual(r["collateral"], [])
 
     def test_netlist_edit_causes_real_pcb_collateral(self):
         """改网表必然导致 PCB 焊盘网络不一致 → C2-2 属真实连带影响。"""

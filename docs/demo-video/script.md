@@ -115,7 +115,7 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 | 类别级覆盖 25/26、条目 32/53 | `docs/defect-injection-case4/coverage.md` |
 | 案例 1 注入：12/13，D02 未检出 | `docs/defect-injection/result.json` |
 | 交叉验证：2 厂商 4 模型、v2 80 次调用零失败（案例 1/3/4）、引擎判定零翻转 | `docs/crosscheck-runs/README.md` |
-| 测试 434 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
+| 测试 435 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
 | 交付形态：CLI + Skill + MCP | `pyproject.toml`、`skill/assertboard/SKILL.md`、`mcp/assertboard_mcp.py` |
 
 ## 6. 必须口头说明的限制（不得回避）

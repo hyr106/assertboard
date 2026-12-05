@@ -533,6 +533,20 @@ def _e05(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
+def _e06(case: str) -> None:
+    """板上封装错误（IC）：U1 所用封装文档标题由 SOIC-8_... 改为 SOIC-16_...。"""
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    old = '"title":"SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL"'
+    new = '"title":"SOIC-16_L10.3-W3.9-P1.27-LS10.3-BL"'
+    hits = text.count(old)
+    if hits != 1:
+        raise InjectionError(f"U1 板上封装标题锚点应恰好命中 1 次，实际 {hits} 次")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.replace(old, new, 1))
+
+
 I2C_DEFECTS: list[Defect] = [
     Defect("E00", "对照：不注入任何缺陷", "control",
            "复制工程但不改任何文件，用于检验误报", lambda case: None, [],
@@ -564,6 +578,13 @@ I2C_DEFECTS: list[Defect] = [
     Defect("E05", "PCB 未与原理图同步", "pcb",
            "PCB 中 U1.5 焊盘网络由 SDA 改为 VCC，原理图未改", _e05, ["C2-2"],
            verify=lambda c: _verify_pcb_pad_net(c, "U1", "5", "VCC"),
+           case=I2C_CASE),
+    Defect("E06", "板上封装错误（IC）", "pcb",
+           "U1 所用封装文档标题由 SOIC-8_... 改为 SOIC-16_...（焊盘几何未改）", _e06,
+           ["C2-9"],
+           note="案例 3 此前只有库属性级封装断言 C1-4a，板上封装被换错检不出来；"
+                "本条与案例 4 的 F24 同类，用于验证 C2-9 的检出能力",
+           verify=lambda c: _verify_pcb_footprint_name(c, "U1", "SOIC-16_L10.3-W3.9-P1.27-LS10.3-BL"),
            case=I2C_CASE),
 ]
 

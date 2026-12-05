@@ -163,7 +163,7 @@ class TestListTools(unittest.TestCase):
         data = json.loads(tool_text(r))
         by_name = {c["case"]: c for c in data["cases"]}
         self.assertEqual(by_name["breath-led"]["assertion_count"], 49)
-        self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 34)
+        self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 35)
 
     def test_list_cases_bad_root_is_error(self):
         r = call_tool("list_cases", {"cases_root": os.path.join(REPO, "no-such-dir")})
@@ -396,7 +396,7 @@ class TestStdioSubprocess(unittest.TestCase):
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
         data = json.loads(result["content"][0]["text"])
-        self.assertEqual(data["summary"]["total"], 34)
+        self.assertEqual(data["summary"]["total"], 35)
         self.assertEqual(data["summary"]["fail"], 0)
 
 

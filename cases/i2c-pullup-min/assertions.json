@@ -447,6 +447,16 @@
       }
     },
     {
+      "id": "C2-9",
+      "kind": "pcb_component_footprint",
+      "description": "U1 在 PCB 上实际分配的封装必须为 SOIC-8（板上封装，非器件库属性）",
+      "source": "intent.md「板子做什么」：板载 AT24C02（24C02CT-I/SN，SOIC-8）；与 C1-4a 同源但取板上证据",
+      "params": {
+        "designator": "U1",
+        "footprint": "SOIC-8"
+      }
+    },
+    {
       "id": "C3-0",
       "kind": "manual_confirm",
       "description": "上拉电阻 4.7kΩ 是否与实际总线电容和速率匹配，需人工核算",
