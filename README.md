@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + 案例 1 可运行。**
+**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 案例 1 可运行。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
@@ -19,6 +19,7 @@
 | 目标验收表 | ✅ | [`docs/acceptance-table.md`](docs/acceptance-table.md) |
 | 真实、连续开发记录 | ✅ | 从 2026-12-04 立项起逐次提交，不临近截止才上传 |
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
+| PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；8 类 PCB 断言已实现并通过反向用例验证 |
 | ≥3 个可运行测试案例 | 🔨 1/4 | **案例 1 已可运行**（见第三节）；案例 2/3/4 待开发 |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
@@ -38,7 +39,8 @@
 详细分析、电气推演与我的验收盲区记录见 [`docs/model-runs/README.md`](docs/model-runs/README.md) 第五节。
 
 > 案例工程**保持原样不修改**——真实缺陷比"全部通过"的完美案例更有验证价值。
-> 已补入断言 B1-18/B1-19/B1-20/B2-6，手写断言集现在同样能检出该缺陷（33 条断言 → 4 FAIL）。
+> 已补入断言 B1-18/B1-19/B1-20/B2-6，手写断言集现在同样能检出该缺陷。
+> 2026-12-05 追加 PCB 层断言 B3-0~B3-8（板框、铜层、焊盘网络同步、铜连通性、越界、坐标交叉验证、线宽、过孔），断言集共 42 条。
 
 ## 二、项目定位
 
@@ -116,7 +118,7 @@ PYTHONPATH=src python -m assertboard run cases/breath-led --quiet --json report.
 # 列出全部断言类型
 PYTHONPATH=src python -m assertboard kinds
 
-# 运行测试套件（25 项，零依赖）
+# 运行测试套件（63 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -128,10 +130,11 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 ```
 案例: breath-led
-断言总数        29
-通过 PASS       22
-违反 FAIL       3
-需人工确认      4
+
+断言总数        42
+通过 PASS       32
+违反 FAIL       4
+需人工确认      6
 
 === 违反项 ===
 [FAIL] B1-3  R5（LED 限流）设计意图为 220Ω
@@ -143,22 +146,36 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 [FAIL] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
        R7 | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
 
+[FAIL] B1-19  U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）
+       net=N2_TH | 期望 '>=4 个成员' / 实际 '3 个'
+
 === 需人工确认 ===
 [UNVERIFIABLE] B2-1  LMC555 能正常起振
 [UNVERIFIABLE] B2-2  呼吸效果平滑（真 PWM 而非闪烁）
 [UNVERIFIABLE] B2-3  振荡频率 1.4Hz / 138Hz 是否符合意图
 [UNVERIFIABLE] B2-5  DFM 工艺问题
+[UNVERIFIABLE] B2-6  U2 缺 RB 导致 C5 无充电回路，LED 将常亮不呼吸
+[UNVERIFIABLE] B3-8  电源网络线宽 0.254mm 是否满足约 580mA 充电电流的载流要求
 ```
 
 退出码为 `1`（存在违反项）。
 
-**这 3 条违反项是本项目的核心实证**：R5 阻值与 R6/R7 封装与设计意图不符，但 ERC 0 error、DRC 0 项错误、网表连通性正常——**现有工具链查不出，只有意图断言能查出**。
+**这 4 条违反项是本项目的核心实证**：R5 阻值、R6/R7 封装与设计意图不符，U2 定时回路缺失；
+但 ERC 0 error、DRC 0 项错误、网表连通性正常——**现有工具链查不出，只有意图断言能查出**。
+
+**8 条 PCB 层断言（B3-0~B3-7）全部 PASS，且每条都有具体证据**：板框 40.005×29.997mm、2 个铜层、
+75 个焊盘网络与网表逐脚一致、16 个网络铜连通（198 段走线 + 11 个过孔）、75 个焊盘中心均在板框内、
+20 个器件坐标/层/角度与坐标文件一致（容差 0.05mm）、最小线宽 0.254mm ≥ 规则下限 0.127mm、
+过孔孔径 0.305mm ≥ 0.2mm。其中 198 段走线与练习记录中自动布线产出的导线数**独立吻合**。
+
+> PCB 层断言不是"再查一遍 DRC"。它直接解析 `.epcb2` 工程文件重建几何与网络，
+> 不依赖 DRC 报告（可能是缓存），因此能独立回答"焊盘网络是否与原理图同步""铜是否真的连上"。
 
 ### 各案例预期结果
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | ✅ **可运行** | 33 断言：24 PASS / 4 FAIL / 5 UNVERIFIABLE，退出码 1 |
+| 案例 1 `breath-led` | ✅ **可运行** | 42 断言：32 PASS / 4 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 `breath-led-defects` | ⬜ 待开发 | 注入 7 种缺陷，量化检出率与误报率 |
 | 案例 3 `i2c-pullup-min` | ⬜ 待开发 | 独立最小工程，验证跨工程通用性 |
 | 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
@@ -225,15 +242,37 @@ U1 完整（R1=RA、R2=RB、C1）；U2 缺 RB。
 
 | 断言类型 | 判定依据 | 可靠性 |
 |---|---|---|
-| 网表连通性 | `sch_Netlist.getNetlist('JLCEDA')` 解析 `pinInfoMap[pin].net` | 高（2 次独立交叉验证） |
+| 网表连通性 | 网表 `pinInfoMap[pin].net` | 高（2 次独立交叉验证） |
 | 引脚悬空 | 同上，`net` 为空 | 高 |
-| 器件值 / 封装 / 立创编号 | `lib_Device.getByLcscIds` 的 `otherProperty` | 高 |
+| 器件值 / 封装 / 立创编号 | 网表 `props` 的 `otherProperty` | 高 |
 | 电源地符号连接 | 同网表 | 高 |
-| 器件重叠 | 焊盘包围盒几何 / `sch_Document.checkComponentOverlaps` | 高 |
-| 图元越框 | `sch_Drc.check` 的 `OBJECTOUTSIDESHEET` | 高 |
-| PCB 间距 / 连接 | `pcb_Drc.check` 详细模式 | 高 |
-| 封装与 BOM 匹配 | BOM 导出 vs 器件属性 | 高 |
-| 布通率 | `getAutoJobStatus` 的 `routabitity` | 高 |
+| BOM / 坐标文件与网表一致 | xlsx 解析 vs 网表 | 高 |
+| 生产文件完整性 | 魔数 + zip 条目 + 层清单 | 高 |
+| **PCB 板框 / 铜层** | `.epcb2` 的 `POLY`(layerId=11) 与 `LAYER` 记录 | 高（与设计说明 40×30mm 吻合） |
+| **PCB 焊盘网络同步** | `.epcb2` 的 `PAD_NET` 记录 vs 网表逐脚比对 | 高（75/75 一致） |
+| **PCB 铜连通性** | 走线/过孔/焊盘几何重建，不采信 DRC 报告 | 高（注入缺陷全部检出，见下） |
+| **PCB 器件坐标 vs 坐标文件** | `COMPONENT` 记录 vs CPL，同时自校验坐标变换 | 高（20/20，误差 <0.01mm） |
+| **PCB 线宽 / 过孔尺寸** | `LINE.width`、`VIA.holeDiameter` | 高 |
+| 器件重叠 / 图元越框 / DRC 间距 | `sch_Drc.check`、`pcb_Drc.check`（需 CLI） | 高（案例 1 已在练习中实测） |
+| 布通率 | `getAutoJobStatus` 的 `routabitity`（需 CLI） | 高 |
+
+### PCB 层取证：为什么不采信 DRC 报告
+
+DRC 报告可能来自缓存，也可能只统计飞线数量。2026-12-05 起，AssertBoard 直接解析
+`.epcb2` 工程文件重建几何与网络，形成**独立于网表与生产文件的第三类证据**：
+
+| 能力 | 实现方式 | 对抗性验证 |
+|---|---|---|
+| 焊盘绝对坐标 | 器件坐标 + 旋转 · 封装内焊盘相对坐标 | 与坐标文件 20/20 器件零误差吻合 |
+| 铜连通性 | 同网络内走线/过孔/焊盘的铜皮重叠判定（并查集） | 删走线、改网络、换层三类注入缺陷**全部检出**；判定容差收紧 4 倍结论不变；焊盘判定收紧到内切圆结论不变 |
+| 层语义 | 贴片焊盘要求同层，通孔与过孔跨层 | 把无过孔网络的走线全部换层 → 7 个网络全部断开 |
+
+**已知局限（如实声明）**：
+
+- 不解析铺铜区域：靠铺铜连通的网络会被误判为未连通，需人工复核。
+- 焊盘用外接圆近似；弧形走线未建模（本案例无）。
+- 旋转方向与底层镜像在本案例**无法证伪**（20 个器件全在顶层且角度为 0），
+  因此由 `pcb_cpl_match` 断言用坐标文件反向校验——公式若错，该断言会 FAIL 而不是给出错误 PASS。
 
 ### 尚不可机械判定（验收表中已诚实标注为需人工确认）
 
@@ -261,7 +300,7 @@ U1 完整（R1=RA、R2=RB、C1）；U2 缺 RB。
 
 ## 六、模型接入（断言生成）
 
-把自然语言设计意图转成断言集。**代码已实现并通过 25 项测试，但尚未做真实模型调用**。
+把自然语言设计意图转成断言集。**代码已实现并通过 63 项测试，已完成 2 家厂商 4 个模型的真实调用。**
 
 ### 设计立场：模型输出不可信
 
@@ -365,8 +404,8 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 ### 架构
 
 ```
-断言集 (assertions.json)          工程导出文件
-   设计意图 → 可判定条件            网表 / BOM / 坐标 / Gerber
+断言集 (assertions.json)          工程文件
+   设计意图 → 可判定条件            网表 / BOM / 坐标 / Gerber / PCB(.epcb2)
           │                                │
           └──────────┬─────────────────────┘
                      ▼
@@ -375,7 +414,7 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  13 类断言，逐条判定
+            │ 求值器 evaluators │  21 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -390,7 +429,9 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 - **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号
 
-### 断言类型（13 类）
+### 断言类型（21 类）
+
+**网表 / 器件 / 生产文件（13 类）**
 
 | 类型 | 判定内容 |
 |---|---|
@@ -408,6 +449,19 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 | `production_file` | 生产文件必须存在、非空、魔数正确、含必要层 |
 | `manual_confirm` | 显式标注为需人工确认 |
 
+**PCB 物理实现（8 类）**
+
+| 类型 | 判定内容 |
+|---|---|
+| `pcb_board_size` | 板框尺寸必须等于设计意图（OUTLINE 层 POLY） |
+| `pcb_layer_count` | 已启用的铜层数必须等于预期 |
+| `pcb_net_sync` | PCB 焊盘网络必须与网表逐脚一致（检出原理图改了但 PCB 未同步） |
+| `pcb_net_routed` | 每个网络的全部焊盘必须被铜连通（几何重建，不依赖 DRC 报告） |
+| `pcb_component_inside_board` | 全部焊盘中心必须落在板框内 |
+| `pcb_cpl_match` | PCB 器件坐标/层/角度必须与坐标文件一致（同时自校验坐标变换） |
+| `pcb_track_width` | 走线宽度不得低于给定下限（可限定网络） |
+| `pcb_via_size` | 过孔孔径与外径不得低于工艺下限 |
+
 ### 目录结构
 
 ```
@@ -415,27 +469,32 @@ assertboard/
 ├── README.md                     本文件
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             13 类断言的求值器
+│   ├── evaluators.py             21 类断言的求值器
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate）
 │   ├── evidence/                 取证层（零依赖）
 │   │   ├── netlist.py            JLCEDA 网表解析
 │   │   ├── xlsx_reader.py        xlsx 读取（zip + XML）
-│   │   └── production.py         BOM / 坐标 / Gerber 取证
+│   │   ├── production.py         BOM / 坐标 / Gerber 取证
+│   │   ├── pcb.py                .epcb2 解析（板框/器件/焊盘/走线/过孔/规则）
+│   │   └── connectivity.py       铜连通性几何重建（并查集）
 │   └── llm/                      模型接入（零依赖，urllib）
 │       ├── provider.py           OpenAI 兼容接口调用
 │       ├── prompt.py             提示词与 kind 规格表（导入时交叉校验）
 │       └── generate.py           生成 + 四层校验 + 重试
 ├── tests/
-│   └── test_llm_validation.py    校验链路测试（25 项）
+│   ├── test_llm_validation.py    模型输出校验链路测试（38 项）
+│   └── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
-│   └── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
+│   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
+│   └── model-runs/               模型真实运行记录与生成断言集
 └── cases/
     └── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
-        ├── assertions.json       断言集（33 条）
+        ├── assertions.json       断言集（42 条）
+        ├── intent.md             设计意图（模型生成的输入）
         ├── breath-led.eprj3      工程主文件
         ├── sch/Schematic1/       原理图
         ├── pcb/PCB1.epcb2        PCB
@@ -448,14 +507,16 @@ assertboard/
 按优先级排序：
 
 1. **案例 2 `breath-led-defects`**（当前最优先）：向案例 1 注入 7 种缺陷，量化检出率、误报率、定位精度。
-   现已有一个天然缺陷样本（U2 缺 RB），可作为注入缺陷的对照基准——**真实缺陷 vs 人为注入**的检出对比。
-2. **断言生成质量的量化**：当前两个模型均首次通过校验，但 sol 生成了错误断言（G-18）。
-   需建立「生成断言正确性」评估集，量化不同厂商/模型的断言质量，而非只看校验通过率。
-3. **案例 3 `i2c-pullup-min`**：完全独立的最小 I2C 从机工程，验证断言引擎的跨工程通用性。
-4. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
+   现已有两个天然缺陷样本（R5 阻值、U2 缺 RB），可作为注入缺陷的对照基准——**真实缺陷 vs 人为注入**的检出对比。
+   PCB 层取证已就绪，注入缺陷可覆盖"PCB 未同步""网络未布通""器件越框"等网表层查不出的类别。
+2. **案例 3 `i2c-pullup-min`**：完全独立的最小 I2C 从机工程，验证断言引擎的跨工程通用性。
+   需用 CLI 重新画板；同时可验证 PCB 解析在"含底层器件 / 非零旋转"工程上的表现（案例 1 无法证伪的假设）。
+3. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
+4. **断言生成质量的量化**：四个模型校验通过率都是 100%，但只有一个检出 U2 缺 RB。
+   需建立「生成断言正确性」评估集，量化不同模型的断言质量，而非只看校验通过率。
 5. **拓扑类断言扩展**：U2 缺 RB 这类「拓扑不完整」缺陷，当前只能用 `net_exists` 成员数作代理指标。
    应新增显式的拓扑断言（如「引脚 A 与引脚 B 之间必须存在阻性通路」），提高定位精度。
-6. **PCB 层断言**：接入 `lceda-pro` CLI 读回焊盘坐标与 DRC，覆盖布局/间距/连通性断言。
+6. **连通性增强**：解析铺铜区域（POLY 铜皮）以消除当前"靠铺铜连通会被误判"的局限；支持弧形走线。
 7. **演示视频**：使用场景、真实操作、可核验结果、异常处理、限制说明。
 
 ## 九、许可
