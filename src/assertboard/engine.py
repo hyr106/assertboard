@@ -24,18 +24,22 @@ def _resolve(base: str, rel: str) -> str:
     """把断言集里的工程路径解析为实际路径。
 
     断言集里写的是相对仓库根的路径（如 cases/breath-led/export/x.net），
-    而断言文件位于 cases/<name>/ 下。解析策略：
+    而断言文件可能位于任意深度（cases/<name>/、docs/model-runs/ 等）。
+    解析策略：
     1. 若相对 base 直接存在，用它
     2. 否则取路径中案例目录名之后的部分，拼到 base 下
-    3. 都失败则原样返回（由调用方报错）
+    3. 否则从 base 逐级向上找仓库根，拼接 rel
+    4. 都失败则原样返回（由调用方报错）
     """
     if not rel:
         return ""
-    direct = os.path.join(base, rel)
+
+    rel_norm = rel.replace("\\", "/")
+    direct = os.path.join(base, rel_norm)
     if os.path.exists(direct):
         return direct
 
-    parts = rel.replace("\\", "/").split("/")
+    parts = rel_norm.split("/")
     base_name = os.path.basename(base.rstrip("/\\"))
     if base_name in parts:
         idx = parts.index(base_name)
@@ -44,6 +48,18 @@ def _resolve(base: str, rel: str) -> str:
             candidate = os.path.join(base, *tail)
             if os.path.exists(candidate):
                 return candidate
+
+    # 断言文件不在案例目录下时（如 docs/model-runs/），向上回溯找仓库根。
+    # 上限 8 层，避免异常路径导致无限回溯。
+    cur = os.path.abspath(base)
+    for _ in range(8):
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+        candidate = os.path.join(cur, *parts)
+        if os.path.exists(candidate):
+            return candidate
 
     return direct
 

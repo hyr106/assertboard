@@ -297,6 +297,7 @@ def generate_assertions(
     nl: Netlist,
     *,
     case_name: str = "generated",
+    project: dict[str, str] | None = None,
     provider: str | None = None,
     model: str | None = None,
     base_url: str | None = None,
@@ -308,8 +309,11 @@ def generate_assertions(
 ) -> GenerationResult:
     """把设计意图转成断言集。
 
-    intent: 自然语言描述的设计意图
-    nl:     真实网表，提供给模型作为唯一事实来源
+    intent:  自然语言描述的设计意图
+    nl:      真实网表，提供给模型作为唯一事实来源
+    project: 写入断言集的工程元信息（netlist / export_dir 等）。
+             缺省时生成的断言集不含 project 段，`assertboard run` 将无法
+             定位网表——因此调用方应尽量传入。
     """
     if not intent.strip():
         raise GenerationError("设计意图为空")
@@ -416,6 +420,9 @@ def generate_assertions(
 
         attempt.accepted = True
         data.setdefault("case", case_name)
+        if project:
+            # 模型不负责工程路径，由调用方注入，保证断言集自包含可复跑
+            data["project"] = dict(project)
         log(f"[生成] 校验通过，共 {len(assertions)} 条断言（第 {idx} 次尝试）")
         return GenerationResult(assertions=data, attempts=attempts, intent=intent)
 

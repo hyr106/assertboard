@@ -165,11 +165,29 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     print(f"器件 {len(nl.components)} 个 / 网络 {len(nl.net_names())} 个")
     print()
 
+    # 构造工程元信息写入断言集，使其自包含可复跑。
+    # 路径统一写成相对仓库根的形式：与手工断言集保持同一约定，
+    # 也便于归档到 docs/model-runs/ 后仍能被 `assertboard run` 解析。
+    export_dir = os.path.dirname(os.path.abspath(netlist_path))
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+    def _rel(p: str) -> str:
+        try:
+            return os.path.relpath(p, repo_root).replace("\\", "/")
+        except ValueError:
+            return p.replace("\\", "/")
+
+    project_meta = {
+        "netlist": _rel(os.path.abspath(netlist_path)),
+        "export_dir": _rel(export_dir),
+    }
+
     try:
         result = generate_assertions(
             intent,
             nl,
             case_name=os.path.basename(os.path.abspath(case_dir)),
+            project=project_meta,
             provider=args.provider,
             model=args.model,
             base_url=args.base_url,
@@ -243,7 +261,10 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--netlist", help="网表路径（默认自动扫描 <case>/export/*-netlist.net）")
     p_gen.add_argument("--out", help="输出断言集路径（默认 <case>/assertions.generated.json）")
     p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")
-    p_gen.add_argument("--provider", help="厂商: deepseek / dashscope / zhipu / moonshot / openai")
+    p_gen.add_argument(
+        "--provider",
+        help="厂商: deepseek / dashscope / zhipu / moonshot / openai / zeoapi",
+    )
     p_gen.add_argument("--model", help="模型名（默认用厂商预置）")
     p_gen.add_argument("--base-url", help="覆盖 API 端点")
     p_gen.add_argument("--api-key", help="API key（建议改用环境变量，避免留在命令历史里）")
