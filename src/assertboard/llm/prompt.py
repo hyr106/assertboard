@@ -50,6 +50,21 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_cpl_match": {"tolerance_mm": "number"},
     "pcb_track_width": {"min_width_mm": "number", "nets": "array"},
     "pcb_via_size": {"min_hole_mm": "number", "min_diameter_mm": "number"},
+    "topology_path": {
+        "from": "object",
+        "to": "object",
+        "via": "array",
+        "max_hops": "int",
+        "exclude_nets": "array",
+    },
+    "topology_isolated": {
+        "from": "object",
+        "to": "object",
+        "via": "array",
+        "max_hops": "int",
+        "exclude_nets": "array",
+        "allow_same_net": "bool",
+    },
     "manual_confirm": {"reason": "str", "method": "str"},
 }
 
@@ -77,6 +92,8 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             ok = isinstance(val, bool)
         elif expect == "array":
             ok = isinstance(val, list)
+        elif expect == "object":
+            ok = isinstance(val, dict)
         elif expect == "number":
             ok = isinstance(val, (int, float)) and not isinstance(val, bool)
         else:
@@ -323,6 +340,48 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "pcb_via_size",
             "description": "过孔孔径不小于 0.2mm",
             "params": {"min_hole_mm": 0.2, "min_diameter_mm": 0.4},
+        },
+    },
+    "topology_path": {
+        "summary": "两个端点之间必须存在仅经由指定类别器件的通路",
+        "params": {
+            "from": "必填。起点，{'designator': 'U2', 'pin': '7'} 或 {'net': 'N2_DC'}",
+            "to": "必填。终点，格式同 from",
+            "via": "必填。非空数组，允许穿越的器件类别前缀（如 'R'）或具体位号（如 'R2'）",
+            "max_hops": "选填。整数，最大跳数，默认 8",
+            "exclude_nets": "选填。字符串数组，不可作为中间节点的网络（常用于排除 VCC/GND）",
+        },
+        "example": {
+            "id": "T-1",
+            "kind": "topology_path",
+            "description": "U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻相连",
+            "params": {
+                "from": {"designator": "U2", "pin": "7"},
+                "to": {"designator": "U2", "pin": "6"},
+                "via": ["R"],
+                "exclude_nets": ["VCC", "GND"],
+            },
+        },
+    },
+    "topology_isolated": {
+        "summary": "两个端点之间不得存在经由指定类别器件的通路，也不得直接短接",
+        "params": {
+            "from": "必填。起点，{'designator': 'U2', 'pin': '7'} 或 {'net': 'N2_DC'}",
+            "to": "必填。终点，格式同 from",
+            "via": "必填。非空数组，允许穿越的器件类别前缀或具体位号",
+            "max_hops": "选填。整数，最大跳数，默认 8",
+            "exclude_nets": "选填。字符串数组，不可作为中间节点的网络",
+            "allow_same_net": "选填。布尔，默认 false；是否允许两端本就在同一网络",
+        },
+        "example": {
+            "id": "T-2",
+            "kind": "topology_isolated",
+            "description": "VBUS 与 VCC 不可混接",
+            "params": {
+                "from": {"net": "VBUS"},
+                "to": {"net": "VCC"},
+                "via": ["R", "C", "L", "D"],
+            },
         },
     },
     "manual_confirm": {

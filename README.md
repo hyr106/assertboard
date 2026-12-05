@@ -41,7 +41,8 @@
 
 > 案例工程**保持原样不修改**——真实缺陷比"全部通过"的完美案例更有验证价值。
 > 已补入断言 B1-18/B1-19/B1-20/B2-6，手写断言集现在同样能检出该缺陷。
-> 2026-12-05 追加 PCB 层断言 B3-0~B3-8（板框、铜层、焊盘网络同步、铜连通性、越界、坐标交叉验证、线宽、过孔），断言集共 42 条。
+> 2026-12-05 追加 PCB 层断言 B3-0~B3-8（板框、铜层、焊盘网络同步、铜连通性、越界、坐标交叉验证、线宽、过孔）。
+> 2026-12-05 追加拓扑断言 B1-21~B1-23（通路搜索，精确判定 U2 缺 RB），断言集共 46 条。
 
 ## 二、项目定位
 
@@ -127,7 +128,7 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
 
-# 运行测试套件（82 项，零依赖）
+# 运行测试套件（108 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -184,7 +185,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | ✅ **可运行** | 42 断言：32 PASS / 4 FAIL / 6 UNVERIFIABLE，退出码 1 |
+| 案例 1 `breath-led` | ✅ **可运行** | 46 断言：35 PASS / 5 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 12 种（92.3%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ⬜ 待开发 | 独立最小工程，验证跨工程通用性 |
 | 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
@@ -504,7 +505,7 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  21 类断言，逐条判定
+            │ 求值器 evaluators │  23 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -519,7 +520,7 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 - **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号
 
-### 断言类型（21 类）
+### 断言类型（23 类）
 
 **网表 / 器件 / 生产文件（13 类）**
 
@@ -552,6 +553,21 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 | `pcb_track_width` | 走线宽度不得低于给定下限（可限定网络） |
 | `pcb_via_size` | 过孔孔径与外径不得低于工艺下限 |
 
+**拓扑（2 类）**
+
+| 类型 | 判定内容 |
+|---|---|
+| `topology_path` | 两个端点之间必须存在仅经由指定类别器件的通路 |
+| `topology_isolated` | 两个端点之间不得存在经由指定类别器件的通路，也不得直接短接 |
+
+拓扑断言把「U2 缺 RB」这类缺陷从代理指标升级为精确判定。
+原 `net_exists min_members>=4` 只需在 `N2_TH` 上多接两个引脚即可骗过（已固化为测试），
+而 `topology_path` 直接搜索 pin7↔pin6 之间是否存在经电阻的通路，无法绕过。
+
+建模边界（已在代码与报告中声明）：只有二端器件可作为通路上的边。
+IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通关系，
+若允许穿越，U2 自身就跨接 `N2_DC` 与 `N2_TH`，缺陷会被完全掩盖。
+
 ### 目录结构
 
 ```
@@ -559,7 +575,7 @@ assertboard/
 ├── README.md                     本文件
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             21 类断言的求值器
+│   ├── evaluators.py             23 类断言的求值器
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject）
 │   ├── inject.py                 缺陷注入对照实验（案例 2）
@@ -569,7 +585,8 @@ assertboard/
 │   │   ├── xlsx_reader.py        xlsx 读取（zip + XML）
 │   │   ├── production.py         BOM / 坐标 / Gerber 取证
 │   │   ├── pcb.py                .epcb2 解析（板框/器件/焊盘/走线/过孔/规则）
-│   │   └── connectivity.py       铜连通性几何重建（并查集）
+│   │   ├── connectivity.py       铜连通性几何重建（并查集）
+│   │   └── topology.py           网表拓扑图与受限通路搜索
 │   └── llm/                      模型接入（零依赖，urllib）
 │       ├── provider.py           OpenAI 兼容接口调用
 │       ├── prompt.py             提示词与 kind 规格表（导入时交叉校验）
@@ -577,8 +594,9 @@ assertboard/
 ├── tests/
 │   ├── test_llm_validation.py    模型输出校验链路测试（38 项）
 │   ├── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
-│   └── test_injection.py         缺陷注入实验测试（12 项）
-│   └── test_evaluators.py        求值器不静默降级测试（7 项）
+│   ├── test_injection.py         缺陷注入实验测试（12 项）
+│   ├── test_evaluators.py        求值器不静默降级测试（7 项）
+│   └── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -589,7 +607,7 @@ assertboard/
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     └── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
-        ├── assertions.json       断言集（42 条）
+        ├── assertions.json       断言集（46 条）
         ├── intent.md             设计意图（模型生成的输入）
         ├── breath-led.eprj3      工程主文件
         ├── sch/Schematic1/       原理图

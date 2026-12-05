@@ -34,15 +34,17 @@
     {
       "name": "手写断言集",
       "path": "cases/breath-led\\assertions.json",
-      "assertion_count": 42,
+      "assertion_count": 46,
       "baseline_fail": [
         "B1-19",
+        "B1-21",
         "B1-3",
         "B1-4a",
         "B1-4b"
       ],
       "baseline_real_defect_related": [
         "B1-19",
+        "B1-21",
         "B1-3",
         "B1-4a",
         "B1-4b"
@@ -126,6 +128,7 @@
         ],
         "D06": [
           "B1-1b",
+          "B1-22",
           "B3-2"
         ],
         "D07": [

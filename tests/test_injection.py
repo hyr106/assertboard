@@ -110,10 +110,15 @@ class TestDetection(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.work, ignore_errors=True)
 
-    def test_baseline_is_the_four_real_defects(self):
+    def test_baseline_is_the_real_defects(self):
+        """基线 FAIL 必须恰好是真实缺陷。
+
+        B1-19 与 B1-21 指向同一缺陷（U2 缺 RB）的两种判定方式：
+        B1-19 是成员数代理指标（可被绕过），B1-21 是拓扑级精确判定。
+        """
         self.assertEqual(
             sorted(self.study["summary"]["baseline_fail_ids"]),
-            ["B1-19", "B1-3", "B1-4a", "B1-4b"],
+            ["B1-19", "B1-21", "B1-3", "B1-4a", "B1-4b"],
         )
 
     def test_control_has_no_false_alarm(self):

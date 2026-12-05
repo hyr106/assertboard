@@ -24,6 +24,7 @@ from .evidence import (
     load_netlist,
     load_pcb,
 )
+from .evidence.topology import build_topology, find_path, reachable
 
 # 求值器注册表：kind -> 函数
 _EVALUATORS: dict[str, Callable[[Assertion, "Context"], Result]] = {}
@@ -56,6 +57,7 @@ class Context:
         self._pcb = None
         self._pcb_loaded = False
         self._conn: dict | None = None
+        self._topo = None
 
     def _find_export(self, pattern: str) -> str:
         """按文件名模式在导出目录中定位文件。
@@ -104,6 +106,14 @@ class Context:
         if self._conn is None:
             self._conn = analyze_board(board)
         return self._conn
+
+    # ---------- 拓扑证据 ----------
+
+    def topology(self):
+        """网表拓扑图（惰性构建，只建一次）。"""
+        if self._topo is None:
+            self._topo = build_topology(self.netlist)
+        return self._topo
 
 
 def _ok(a: Assertion, evidence: str, note: str = "") -> Result:
@@ -523,6 +533,238 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
 
     ev = f"坐标文件 {len(cpl_des)} 个位号 vs 网表 {len(net_des)} 个位号"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+# --------------------------------------------------------------------------
+# 拓扑类断言（通路搜索，判定「两个引脚之间是否经某类器件相连」）
+# --------------------------------------------------------------------------
+
+
+def _topo_endpoint(ctx: Context, spec: Any, label: str):
+    """把 {designator, pin} 或 {net} 解析成网络名。
+
+    返回 (net, 错误信息)。net 为 None 表示该引脚悬空（无网络归属）。
+    """
+    if not isinstance(spec, dict):
+        return None, f"params.{label} 必须是对象，如 {{'designator': 'U2', 'pin': '7'}} 或 {{'net': 'N2_DC'}}"
+
+    if "net" in spec:
+        net = str(spec.get("net", "")).strip()
+        if not net:
+            return None, f"params.{label}.net 不能为空"
+        if net not in ctx.netlist.net_members():
+            return None, f"params.{label}.net 指定的网络 {net!r} 在网表中不存在"
+        return net, ""
+
+    des = str(spec.get("designator", "")).strip()
+    pin = str(spec.get("pin", "")).strip()
+    if not des or not pin:
+        return None, f"params.{label} 需要 designator 与 pin（或改用 net）"
+
+    comp = ctx.netlist.by_designator(des)
+    if comp is None:
+        return None, f"params.{label}.designator 指定的器件 {des!r} 在网表中不存在"
+    p = comp.pin(pin)
+    if p is None:
+        return None, f"器件 {des} 没有引脚 {pin!r}"
+    if p.is_floating:
+        return None, f"{des}.{pin} 悬空（无网络归属），无法参与拓扑判定"
+    return p.net, ""
+
+
+def _topo_common(a: Assertion, ctx: Context):
+    """解析拓扑断言的公共参数。返回 (dict, 错误 Result 或 None)。"""
+    topo = ctx.topology()
+
+    from_spec = a.params.get("from")
+    to_spec = a.params.get("to")
+    if from_spec is None or to_spec is None:
+        return None, _error(a, "params.from 与 params.to 均为必填")
+
+    from_net, err = _topo_endpoint(ctx, from_spec, "from")
+    if err:
+        return None, _error(a, err)
+    to_net, err = _topo_endpoint(ctx, to_spec, "to")
+    if err:
+        return None, _error(a, err)
+
+    via = a.params.get("via")
+    if not isinstance(via, list) or not via:
+        return None, _error(a, "params.via 必须是非空数组（允许穿越的器件类别或位号）")
+    via = [str(v) for v in via]
+
+    max_hops = a.params.get("max_hops", 8)
+    if not isinstance(max_hops, int) or isinstance(max_hops, bool) or max_hops < 1:
+        return None, _error(a, "params.max_hops 必须是 >= 1 的整数")
+
+    exclude = a.params.get("exclude_nets") or []
+    if not isinstance(exclude, list):
+        return None, _error(a, "params.exclude_nets 必须是网络名数组")
+
+    return {
+        "topo": topo,
+        "from_net": from_net,
+        "to_net": to_net,
+        "via": via,
+        "max_hops": max_hops,
+        "exclude": [str(x) for x in exclude],
+    }, None
+
+
+@evaluator("topology_path")
+def eval_topology_path(a: Assertion, ctx: Context) -> Result:
+    """两个端点之间必须存在仅经由指定类别器件的通路。
+
+    params:
+      from: {"designator": "U2", "pin": "7"}  或 {"net": "N2_DC"}
+      to:   {"designator": "U2", "pin": "6"}  或 {"net": "N2_TH"}
+      via:  ["R"]           允许穿越的器件类别前缀或具体位号
+      max_hops: 8           (可选) 最大跳数
+      exclude_nets: ["VCC", "GND"]  (可选) 不可作为中间节点的网络
+    """
+    cfg, res = _topo_common(a, ctx)
+    if cfg is None:
+        return res
+
+    topo = cfg["topo"]
+    search = find_path(
+        topo,
+        cfg["from_net"],
+        cfg["to_net"],
+        cfg["via"],
+        min_hops=1,
+        max_hops=cfg["max_hops"],
+        exclude_nets=cfg["exclude"],
+    )
+
+    if search.truncated:
+        return _unverifiable(
+            a,
+            f"通路搜索超过探索上限（已探索 {search.explored} 个状态）仍未穷尽，"
+            "不能据此断定通路不存在；请缩小 via 范围或增大 max_hops",
+        )
+
+    if search.found:
+        ev = (
+            f"{cfg['from_net']} → {cfg['to_net']} 经 {len(search.path)} 个器件连通："
+            f"{search.describe()}"
+        )
+        return _ok(a, ev)
+
+    # 诊断：说明为什么走不通，而不是只报「未找到」
+    reach = sorted(reachable(topo, cfg["from_net"], cfg["via"], cfg["max_hops"], cfg["exclude"]))
+    on_to = topo.components_on(cfg["to_net"], ctx.netlist)
+    on_to_desc = ", ".join(f"{d}({c})" for d, c in on_to) or "无器件"
+    detail = (
+        f"从 {cfg['from_net']} 经 {cfg['via']} 类器件可达 {reach}；"
+        f"{cfg['to_net']} 上的器件为 {on_to_desc}"
+    )
+    if cfg["exclude"]:
+        detail += f"；已排除网络 {cfg['exclude']}"
+    return _fail(
+        a,
+        [
+            Violation(
+                net=cfg["to_net"],
+                expected=f"{cfg['from_net']} 与 {cfg['to_net']} 之间存在经 {cfg['via']} 的通路",
+                actual="未找到通路",
+                detail=detail,
+            )
+        ],
+        f"拓扑图共 {len(topo.edges)} 条可穿越边，搜索 {search.explored} 个状态",
+    )
+
+
+@evaluator("topology_isolated")
+def eval_topology_isolated(a: Assertion, ctx: Context) -> Result:
+    """两个端点之间不得存在经由指定类别器件的通路（也不得直接短接）。
+
+    params 同 topology_path；另支持：
+      allow_same_net: false  (可选) 是否允许两端本就在同一网络
+    """
+    cfg, res = _topo_common(a, ctx)
+    if cfg is None:
+        return res
+
+    topo = cfg["topo"]
+    allow_same = bool(a.params.get("allow_same_net", False))
+
+    if cfg["from_net"] == cfg["to_net"]:
+        if allow_same:
+            return _ok(a, f"两端同属网络 {cfg['from_net']}（已允许）")
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=cfg["from_net"],
+                    expected=f"两端分属不同网络（不得短接）",
+                    actual=f"两端同属 {cfg['from_net']}",
+                    detail="直接短接，未经过任何器件",
+                )
+            ],
+            f"网表网络归属：两端均为 {cfg['from_net']}",
+        )
+
+    search = find_path(
+        topo,
+        cfg["from_net"],
+        cfg["to_net"],
+        cfg["via"],
+        min_hops=1,
+        max_hops=cfg["max_hops"],
+        exclude_nets=cfg["exclude"],
+    )
+
+    if search.truncated:
+        return _unverifiable(
+            a,
+            f"通路搜索超过探索上限（已探索 {search.explored} 个状态）仍未穷尽，"
+            "不能据此断定两端隔离；请缩小 via 范围或增大 max_hops",
+        )
+
+    if search.found:
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=cfg["to_net"],
+                    expected=f"{cfg['from_net']} 与 {cfg['to_net']} 之间无经 {cfg['via']} 的通路",
+                    actual=f"存在通路：{search.describe()}",
+                )
+            ],
+            f"拓扑图共 {len(topo.edges)} 条可穿越边",
+        )
+
+    ev = (
+        f"{cfg['from_net']} 与 {cfg['to_net']} 之间无经 {cfg['via']} 的通路"
+        f"（搜索 {search.explored} 个状态）"
+    )
+    return _ok(a, ev, note=_isolation_caveat(cfg, topo))
+
+
+def _isolation_caveat(cfg: dict, topo) -> str:
+    """隔离断言通过时，必须提示建模边界，防止把结论读过头。
+
+    不加这条提示，调用方很容易把「不经 via 类器件连通」误读成「电气上完全独立」。
+    实际上：排除网络只是让搜索不走它，并不代表该网络在电气上不存在；
+    任何两个网络都可能经电源/地网络间接相连。
+    """
+    excluded = [n for n in cfg["exclude"]]
+    reach = sorted(reachable(topo, cfg["from_net"], cfg["via"], cfg["max_hops"], cfg["exclude"]))
+    others = [n for n in reach if n != cfg["from_net"]]
+
+    parts = [
+        f"仅证明不经 {cfg['via']} 类器件连通，不等于电气上完全独立"
+    ]
+    if others:
+        parts.append(f"从 {cfg['from_net']} 仍可达 {others}")
+    if excluded:
+        parts.append(
+            f"已排除 {excluded} 不参与搜索，但这些网络在电气上依然存在，"
+            "可能构成间接通路"
+        )
+    parts.append("若要求电气隔离，需人工确认")
+    return "；".join(parts)
 
 
 # --------------------------------------------------------------------------

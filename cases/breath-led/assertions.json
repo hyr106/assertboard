@@ -605,6 +605,98 @@
         "reason": "载流能力取决于铜厚、温升上限与走线长度，IPC-2152 估算需人工确认；断言只能证明线宽数值，不能证明载流合格",
         "method": "按 1oz 铜厚、外层走线、允许温升 10K 核算 0.254mm 线宽的载流能力，与 580mA 充电电流及板内供电峰值电流比较"
       }
+    },
+    {
+      "id": "B1-21",
+      "kind": "topology_path",
+      "description": "U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）",
+      "source": "555 数据手册无稳态拓扑：VCC-[RA]-pin7-[RB]-pin6/2-[C]-GND；intent.md「TH 与 DC 不可直接短接，必须分别经定时电阻连接」",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "7"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "B1-22",
+      "kind": "topology_path",
+      "description": "U1 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻相连（与 B1-21 同构，作为该断言能 PASS 的对照）",
+      "source": "555 数据手册无稳态拓扑；U1 实测经 R2 连通",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "7"
+        },
+        "to": {
+          "designator": "U1",
+          "pin": "6"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "B1-23",
+      "kind": "topology_isolated",
+      "description": "VBUS 与 VCC 不可混接（不得直接短接，也不得经无源器件相连）",
+      "source": "intent.md「VBUS 网络来自 Type-C，VCC 是板内供电网络，两者不可混接」",
+      "params": {
+        "from": {
+          "net": "VBUS"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R",
+          "C",
+          "L",
+          "D"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "B1-25",
+      "kind": "topology_isolated",
+      "description": "U2 的 TH 与 DC 不可直接短接（必须分属不同网络）",
+      "source": "intent.md「555 的 TH（6 脚）与 DC（7 脚）不可直接短接」",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "7"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
     }
   ]
 }

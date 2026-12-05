@@ -29,7 +29,10 @@ __pycache__/
 .pytest_cache/
 
 # AssertBoard 运行产物
-report.json
-report.md
+# 注意：仅忽略仓库根目录的临时运行产物。
+# docs/ 下的 report.md / result.json 是实验结论的归档载体，必须提交——
+# README 与验收表直接链接到它们，被忽略会让公开仓库出现死链。
+/report.json
+/report.md
 .verify/
 assertions.generated.json
