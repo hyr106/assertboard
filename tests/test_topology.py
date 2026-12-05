@@ -35,6 +35,7 @@ from assertboard.evidence.topology import (  # noqa: E402
     find_path,
     matches_via,
     reachable,
+    via_blocked_by_multinet,
 )
 
 CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led")
@@ -373,6 +374,73 @@ class TestTopologyIsolatedEvaluator(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.PASS)
         self.assertIn("电气", r.note)
         self.assertIn("GND", r.note, "应点明被排除的网络在电气上依然存在")
+
+
+CASE4 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "ldo-3v3-min")
+NETLIST4 = os.path.join(CASE4, "export", "ldo-3v3-min-netlist.net")
+EXPORT4 = os.path.join(CASE4, "export")
+
+
+class TestViaThroughMultinetDevice(unittest.TestCase):
+    """via 只匹配到「跨接多个网络」的器件时，必须判 UNVERIFIABLE，不得判 FAIL。
+
+    案例 4（ldo-3v3-min）的真实数据：U1（AMS1117-3.3）跨接 GND / 3V3 / VIN 三个网络。
+    断言「VIN 必须经 U1 连到 3V3」在旧行为下会被判 FAIL——把「引擎无法穿越 IC」
+    误报成「板子没有这条通路」。本组测试锁死降级行为，同时守住两条边界：
+
+    - via 里只要还有可穿越的边，就不得降级（否则会掩盖真实缺陷）；
+    - via 完全匹配不到任何器件时，仍必须 FAIL（板上根本没有这类器件）。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = Context(case_dir=CASE4, netlist_path=NETLIST4, export_dir=EXPORT4)
+        cls.nl = load_netlist(NETLIST4)
+        cls.topo = build_topology(cls.nl)
+
+    def test_u1_is_recorded_as_multinet_and_not_an_edge(self):
+        self.assertIn("U1", self.topo.multinet)
+        self.assertEqual(self.topo.multinet["U1"], ["3V3", "GND", "VIN"])
+        self.assertNotIn("U1", {e.designator for e in self.topo.edges})
+        self.assertIn("U1", self.topo.untraversable)
+
+    def test_blocked_reason_only_for_multinet_via(self):
+        self.assertIsNotNone(via_blocked_by_multinet(self.topo, ["U1"]))
+        self.assertIsNone(via_blocked_by_multinet(self.topo, ["R"]))
+        self.assertIsNone(via_blocked_by_multinet(self.topo, ["C", "L", "D"]))
+
+    def test_path_via_ic_is_unverifiable(self):
+        r = evaluate(
+            assertion("topology_path", {"from": {"net": "VIN"}, "to": {"net": "3V3"}, "via": ["U1"]}),
+            self.ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("多引脚", r.note)
+        self.assertIn("U1", r.note)
+
+    def test_isolated_via_ic_is_unverifiable(self):
+        r = evaluate(
+            assertion("topology_isolated", {"from": {"net": "VIN"}, "to": {"net": "3V3"}, "via": ["U1"]}),
+            self.ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("多引脚", r.note)
+
+    def test_mixed_via_with_traversable_edges_still_fails(self):
+        """via 同时含可穿越器件时不得降级：R 边存在但走不通，必须 FAIL。"""
+        r = evaluate(
+            assertion("topology_path", {"from": {"net": "VIN"}, "to": {"net": "3V3"}, "via": ["R", "U1"]}),
+            self.ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_via_absent_device_still_fails(self):
+        """板上根本没有该类器件时必须 FAIL（不是无法判定）。"""
+        r = evaluate(
+            assertion("topology_path", {"from": {"net": "VIN"}, "to": {"net": "3V3"}, "via": ["L"]}),
+            self.ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
 
 
 if __name__ == "__main__":

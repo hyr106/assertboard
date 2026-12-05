@@ -567,6 +567,501 @@ I2C_DEFECTS: list[Defect] = [
            case=I2C_CASE),
 ]
 
+# --------------------------------------------------------------------------
+# 案例 4（ldo-3v3-min）专用缺陷
+#
+# 案例 4 由同一 Agent 用 EDA CLI 现场绘制并自验，独立性最弱，
+# 因此缺陷集必须覆盖本板特有的三类风险：
+#   - 带散热 tab 的 LDO：tab 漏接输出（同名多引脚）
+#   - 极性器件：LED 正负极反接
+#   - 板上封装名被改错（第 27 类断言 pcb_component_footprint 的检出能力；
+#     此前只有案例 1 的 R6/R7 真实数据，「板上封装被换成错误封装」类缺陷一直没做）
+# --------------------------------------------------------------------------
+
+LDO_CASE = "ldo-3v3-min"
+
+
+def _f01(case: str) -> None:
+    """输入电容未接：VIN 侧引脚悬空。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "C1")["pinInfoMap"]["1"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f02(case: str) -> None:
+    """散热 tab 未接输出：U1 pin4（与 pin2 同名 VOUT）悬空。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "U1")["pinInfoMap"]["4"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f03(case: str) -> None:
+    """LED 极性反接：D1 的 pin1/pin2 网络互换。"""
+
+    def fn(data: dict) -> None:
+        pins = _comp(data, "D1")["pinInfoMap"]
+        pins["1"]["net"] = "LED_A"
+        pins["2"]["net"] = "GND"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f04(case: str) -> None:
+    """封装与 BOM 不匹配：BOM 中 R1 的封装由 R0603 改为 R0402。"""
+    _xlsx_set_cell_text(_bom_path(case), lambda r: _des_in(r, "R1"), "E", "R0402")
+
+
+def _f05(case: str) -> None:
+    """PCB 未布通：删除 3V3 网络的全部走线。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and body.get("netName") == "3V3":
+            return "drop"
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _f06(case: str) -> None:
+    """PCB 未与原理图同步：U1.2 焊盘网络由 3V3 改为 GND。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") != "PAD_NET":
+            return None
+        rid = _parse_id(head.get("id"))
+        if len(rid) >= 4 and head.get("_designator") == "U1" and rid[2] == "2":
+            body["padNet"] = "GND"
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _f07(case: str) -> None:
+    """器件摆出板框：D1 的 x 由 982.68mil 改为 1500mil（板框宽 1181.1mil）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "COMPONENT" and head.get("_designator") == "D1":
+            body["x"] = 1500
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _f08(case: str) -> None:
+    """板上封装被换成错误封装：D1 所用封装文档标题由 LED0805-RD 改为 LED0603-RD。
+
+    只改封装文档标题（板上封装名），不改焊盘几何——如实标注为简化注入。
+    """
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    old = '"title":"LED0805-RD"'
+    new = '"title":"LED0603-RD"'
+    hits = text.count(old)
+    if hits != 1:
+        raise InjectionError(f"板上封装标题锚点应恰好命中 1 次，实际 {hits} 次")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.replace(old, new, 1))
+
+
+def _f09(case: str) -> None:
+    """线宽低于工艺下限：LED_A 走线宽度由 10mil 改为 3mil。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and body.get("netName") == "LED_A":
+            body["width"] = 3
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _f10(case: str) -> None:
+    """坐标文件位号错误：坐标文件中 D1 的位号改为 D11。"""
+    _xlsx_set_cell_text(_cpl_path(case), lambda r: _des_in(r, "D1"), "A", "D11")
+
+
+def _f11(case: str) -> None:
+    """生产文件损坏：Gerber zip 前 4 字节改为空 zip 魔数。"""
+    path = _gerber_path(case)
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+    data[0:4] = b"PK\x05\x06"
+    with open(path, "wb") as f:
+        f.write(bytes(data))
+
+
+def _f12(case: str) -> None:
+    """BOM 遗漏器件：删除 BOM 中 D1 所在行。"""
+    _xlsx_delete_row(_bom_path(case), lambda r: _des_in(r, "D1"))
+
+
+def _verify_netlist_prop(case: str, designator: str, key: str, want: str) -> bool:
+    with open(_netlist_path(case), encoding="utf-8") as f:
+        data = json.load(f)
+    for c in (data.get("components") or {}).values():
+        if (c.get("props") or {}).get("Designator") == designator:
+            return str((c.get("props") or {}).get(key, "")) == want
+    return False
+
+
+def _verify_netlist_missing(case: str, designator: str) -> bool:
+    with open(_netlist_path(case), encoding="utf-8") as f:
+        data = json.load(f)
+    for c in (data.get("components") or {}).values():
+        if (c.get("props") or {}).get("Designator") == designator:
+            return False
+    return True
+
+
+
+def _verify_pcb_footprint_name(case: str, designator: str, want: str) -> bool:
+    from .evidence import load_pcb
+
+    board = load_pcb(_pcb_path(case))
+    comp = board.components.get(designator)
+    if comp is None:
+        return False
+    return board.footprint_names.get(comp.footprint_uuid, "") == want
+
+
+LDO_DEFECTS: list[Defect] = [
+    Defect("F00", "对照：不注入任何缺陷", "control",
+           "复制工程但不改任何文件，用于检验误报", lambda case: None, [],
+           case=LDO_CASE),
+    Defect("F01", "输入电容未接", "netlist",
+           "C1 的 pin1（VIN 端）改为悬空，输入端失去旁路电容", _f01,
+           ["D1-7a", "D1-8a", "D1-1"],
+           note="D1-8a 是拓扑级判定（VIN↔GND 必须经电容）；D1-7a 是成员数代理指标",
+           verify=lambda c: _verify_netlist_pin(c, "C1", "1", ""),
+           case=LDO_CASE),
+    Defect("F02", "散热 tab 未接输出", "netlist",
+           "U1 的 pin4（与 pin2 同名 VOUT 的散热 tab）改为悬空", _f02,
+           ["D1-3", "D1-7c", "D1-1"],
+           note="本板刻意安排的场景：按 pinName 索引会漏掉同名引脚之一",
+           verify=lambda c: _verify_netlist_pin(c, "U1", "4", ""),
+           case=LDO_CASE),
+    Defect("F03", "LED 极性反接", "netlist",
+           "D1 的 pin1/pin2 网络互换（阳极接 GND、阴极接 LED_A）", _f03,
+           ["D1-1"],
+           note="极性反接不改变拓扑（仍是 3V3→R→LED→GND 一条链），"
+                "拓扑断言不会命中；成员数代理指标同样无效——"
+                "互换后 GND 与 LED_A 的成员数都不变（6→6、2→2），"
+                "只有引脚归属断言 D1-1 能检出。"
+                "首轮实验曾把 D1-7b 写进预期，实测未命中，属实验预期写错，已更正",
+           verify=lambda c: _verify_netlist_pin(c, "D1", "1", "LED_A"),
+           case=LDO_CASE),
+    Defect("F04", "封装与 BOM 不匹配", "bom",
+           "BOM 中 R1 的 Footprint 由 R0603 改为 R0402（网表与 PCB 未变）", _f04,
+           ["D1-9c"],
+           verify=lambda c: _verify_bom_footprint(c, "R1", "R0402"),
+           case=LDO_CASE),
+    Defect("F05", "PCB 网络未布通", "pcb",
+           "删除 3V3 网络的全部走线（只剩焊盘，无铜）", _f05,
+           ["D2-3"],
+           note="本板不铺铜，因此删除走线后该网络必然只剩孤立焊盘",
+           verify=lambda c: _verify_pcb_no_track(c, "3V3"),
+           case=LDO_CASE),
+    Defect("F06", "PCB 未与原理图同步", "pcb",
+           "PCB 中 U1.2 焊盘网络由 3V3 改为 GND，原理图未改", _f06,
+           ["D2-2"],
+           verify=lambda c: _verify_pcb_pad_net(c, "U1", "2", "GND"),
+           case=LDO_CASE),
+    Defect("F07", "器件摆出板框", "pcb",
+           "D1 的 x 由 982.68mil 改为 1500mil（板框宽 1181.1mil）", _f07,
+           ["D2-4", "D2-5"],
+           verify=lambda c: _verify_pcb_comp_x(c, "D1", 1500),
+           case=LDO_CASE),
+    Defect("F08", "板上封装被换成错误封装", "pcb",
+           "D1 所用封装文档的标题由 LED0805-RD 改为 LED0603-RD（焊盘几何未改）", _f08,
+           ["D2-9e"],
+           note="此前「板上封装被换成错误封装」类缺陷一直没做（E06 候选）；"
+                "此处为简化注入：只改板上封装名、不改焊盘几何，如实标注",
+           verify=lambda c: _verify_pcb_footprint_name(c, "D1", "LED0603-RD"),
+           case=LDO_CASE),
+    Defect("F09", "线宽低于工艺下限", "pcb",
+           "LED_A 走线宽度由 10mil 改为 3mil（工艺下限 5mil）", _f09,
+           ["D2-6"],
+           verify=lambda c: _verify_pcb_track_width(c, "LED_A", 3),
+           case=LDO_CASE),
+    Defect("F10", "坐标文件位号错误", "cpl",
+           "坐标文件中 D1 的位号改为 D11", _f10,
+           ["D1-9b", "D2-5"],
+           verify=lambda c: _verify_cpl_renamed(c, "D1", "D11"),
+           case=LDO_CASE),
+    Defect("F11", "生产文件损坏", "gerber",
+           "Gerber zip 前 4 字节改为空 zip 魔数 PK\\x05\\x06", _f11,
+           ["D1-10a"],
+           verify=lambda c: _verify_gerber_magic_broken(c),
+           case=LDO_CASE),
+    Defect("F12", "BOM 遗漏器件", "bom",
+           "删除 BOM 中 D1 所在行", _f12,
+           ["D1-9a"],
+           verify=lambda c: _verify_bom_missing(c, "D1"),
+           case=LDO_CASE),
+]
+
+
+# --------------------------------------------------------------------------
+# 案例 4 第二批缺陷（F13–F25）
+#
+# 首轮实验（F01–F12）跑完后做断言覆盖分析，发现 26 类断言里有 9 类从未被触发。
+# 第二批专门覆盖这些盲区，让「检出率 100%」不被少数几类断言刷出来。
+# --------------------------------------------------------------------------
+
+
+def _f13(case: str) -> None:
+    """器件值错误：R1 的 Value 由 1kΩ 改为 10kΩ。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["props"]["Value"] = "10kΩ"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f14(case: str) -> None:
+    """库属性封装错误：R1 的 Supplier Footprint 由 0603 改为 0402。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["props"]["Supplier Footprint"] = "0402"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f15(case: str) -> None:
+    """立创编号缺失：C2 的 Supplier Part 清空（无法下单）。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "C2")["props"]["Supplier Part"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f16(case: str) -> None:
+    """器件缺失：网表中删除 C2（PCB 与 BOM 未改）。"""
+
+    def fn(data: dict) -> None:
+        for uid, c in list((data.get("components") or {}).items()):
+            if (c.get("props") or {}).get("Designator") == "C2":
+                del data["components"][uid]
+                return
+        raise InjectionError("网表中找不到 C2，无法注入 F16")
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f17(case: str) -> None:
+    """板框尺寸错误：板框宽由 1181.1mil（30mm）改为 1300mil（33.02mm）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "POLY" and body.get("layerId") == 11:
+            body["path"] = [0, 0, "L", 0, 787.4, 1300, 787.4, 1300, 0, 0, 0]
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _f18(case: str) -> None:
+    """PCB 记录损坏：在板文档末尾追加一条 body 非 JSON 的记录。"""
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if not text.endswith("\n"):
+        text += "\n"
+    bad = '{"type":"LINE","ticket":9999,"id":"badbadbadbadbad0"}||{"broken": }|\n'
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text + bad)
+
+
+def _f19(case: str) -> None:
+    """网表导出被截断：网表文件内容替换为空 JSON（远小于 1024 字节）。"""
+    with open(_netlist_path(case), "w", encoding="utf-8") as f:
+        f.write('{"version":"JLCEDA","components":{}}')
+
+
+def _f20(case: str) -> None:
+    """输出电容未接：C2 的 pin1（3V3 端）改为悬空。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "C2")["pinInfoMap"]["1"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f21(case: str) -> None:
+    """指示灯链路断开：R1 的 pin2 改为悬空，LED_A 只剩 D1 一脚。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["pinInfoMap"]["2"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f22(case: str) -> None:
+    """输入电容错接：C1 的 pin2 由 GND 改为 3V3，VIN 与 3V3 经电容短接。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "C1")["pinInfoMap"]["2"]["net"] = "3V3"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f23(case: str) -> None:
+    """违规过孔：追加一个孔径 5mil（0.127mm）、外径 10mil 的过孔，低于工艺下限。"""
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if not text.endswith("\n"):
+        text += "\n"
+    via = (
+        '{"type":"VIA","ticket":9998,"id":"c0ffee00c0ffee01"}||'
+        '{"partitionId":"","groupId":0,"netName":"","ruleName":"","centerX":600,"centerY":400,'
+        '"holeDiameter":5,"viaDiameter":10,"viaType":"NORMAL","topSolderExpansion":null,'
+        '"bottomSolderExpansion":null,"locked":false,"unusedInnerLayers":[],"propagationDelay":0}|\n'
+    )
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text + via)
+
+
+def _f24(case: str) -> None:
+    """板上封装错误（IC）：U1 所用封装文档标题由 SOT-223-3_... 改为 SOT-89-3_...。"""
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    old = '"title":"SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR"'
+    new = '"title":"SOT-89-3_L4.5-W2.5-P1.50-LS4.0"'
+    hits = text.count(old)
+    if hits != 1:
+        raise InjectionError(f"U1 板上封装标题锚点应恰好命中 1 次，实际 {hits} 次")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.replace(old, new, 1))
+
+
+def _f25(case: str) -> None:
+    """铜层数错误：启用内层铜层 Inner1（layerId=15），双面板变成 3 层。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LAYER" and body.get("layerId") == 15:
+            body["use"] = True
+            body["show"] = True
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _verify_pcb_board_width(case: str, want_mm: float) -> bool:
+    from .evidence import load_pcb
+
+    board = load_pcb(_pcb_path(case))
+    return board.width_mm is not None and abs(board.width_mm - want_mm) < 0.2
+
+
+def _verify_pcb_bad_records(case: str, want: int) -> bool:
+    from .evidence import load_pcb
+
+    return load_pcb(_pcb_path(case)).parse_stats.bad_records >= want
+
+
+def _verify_netlist_truncated(case: str) -> bool:
+    return os.path.getsize(_netlist_path(case)) < 1024
+
+
+def _verify_pcb_via_hole(case: str, want_mil: float) -> bool:
+    from .evidence import load_pcb
+
+    vias = load_pcb(_pcb_path(case)).vias
+    return any(abs(v.hole_mil - want_mil) < 0.01 for v in vias)
+
+
+def _verify_pcb_copper_layers(case: str, want: int) -> bool:
+    from .evidence import load_pcb
+
+    return len(load_pcb(_pcb_path(case)).copper_layers) == want
+
+
+LDO_DEFECTS_B2: list[Defect] = [
+    Defect("F13", "器件值错误", "netlist",
+           "R1 的 Value 由 1kΩ 改为 10kΩ（LED 限流电阻偏大 10 倍）", _f13,
+           ["D1-4a"],
+           verify=lambda c: _verify_netlist_prop(c, "R1", "Value", "10kΩ"),
+           case=LDO_CASE),
+    Defect("F14", "库属性封装错误", "netlist",
+           "R1 的 Supplier Footprint 由 0603 改为 0402（板上封装与 BOM 未变）", _f14,
+           ["D1-5b"],
+           verify=lambda c: _verify_netlist_prop(c, "R1", "Supplier Footprint", "0402"),
+           case=LDO_CASE),
+    Defect("F15", "立创编号缺失", "netlist",
+           "C2 的 Supplier Part 清空，该料无法下单", _f15,
+           ["D1-6d", "D1-6h"],
+           verify=lambda c: _verify_netlist_prop(c, "C2", "Supplier Part", ""),
+           case=LDO_CASE),
+    Defect("F16", "器件缺失", "netlist",
+           "网表中删除 C2（PCB 与 BOM 仍保留该器件）", _f16,
+           ["D1-0"],
+           verify=lambda c: _verify_netlist_missing(c, "C2"),
+           case=LDO_CASE),
+    Defect("F17", "板框尺寸错误", "pcb",
+           "板框宽由 1181.1mil（30mm）改为 1300mil（33.02mm）", _f17,
+           ["D2-0"],
+           verify=lambda c: _verify_pcb_board_width(c, 33.02),
+           case=LDO_CASE),
+    Defect("F18", "PCB 记录损坏", "pcb",
+           "在板文档末尾追加一条 body 非 JSON 的记录", _f18,
+           ["D2-8"],
+           note="取证层自检：解析失败的记录会被静默丢弃，必须由 D2-8 守住",
+           verify=lambda c: _verify_pcb_bad_records(c, 1),
+           case=LDO_CASE),
+    Defect("F19", "网表导出被截断", "netlist",
+           "网表文件内容替换为空 JSON（约 40 字节，远小于 1024 字节下限）", _f19,
+           ["D1-10b"],
+           note="副作用需如实记录：网表为空时 all_components_lcsc 会「零器件检查」而判 PASS，"
+                "属该断言的真空通过盲区",
+           verify=lambda c: _verify_netlist_truncated(c),
+           case=LDO_CASE),
+    Defect("F20", "输出电容未接", "netlist",
+           "C2 的 pin1（3V3 端）改为悬空，输出端失去储能电容", _f20,
+           ["D1-8b", "D1-7c"],
+           verify=lambda c: _verify_netlist_pin(c, "C2", "1", ""),
+           case=LDO_CASE),
+    Defect("F21", "指示灯链路断开", "netlist",
+           "R1 的 pin2 改为悬空，LED_A 只剩 D1 一脚", _f21,
+           ["D1-8c", "D1-7d"],
+           verify=lambda c: _verify_netlist_pin(c, "R1", "2", ""),
+           case=LDO_CASE),
+    Defect("F22", "输入电容错接", "netlist",
+           "C1 的 pin2 由 GND 改为 3V3，VIN 与 3V3 经电容短接", _f22,
+           ["D1-8e", "D1-7b"],
+           verify=lambda c: _verify_netlist_pin(c, "C1", "2", "3V3"),
+           case=LDO_CASE),
+    Defect("F23", "违规过孔", "pcb",
+           "追加一个孔径 5mil（0.127mm）、外径 10mil（0.254mm）的过孔，低于工艺下限", _f23,
+           ["D2-7"],
+           note="本板原本零过孔，D2-7 只能靠「新增违规过孔」触发；过孔不归属任何网络",
+           verify=lambda c: _verify_pcb_via_hole(c, 5),
+           case=LDO_CASE),
+    Defect("F24", "板上封装错误（IC）", "pcb",
+           "U1 所用封装文档标题由 SOT-223-3_... 改为 SOT-89-3_...（焊盘几何未改）", _f24,
+           ["D2-9a"],
+           note="与 F08 同类的简化注入，额外验证 D2-9a 的 require_library_match 分支",
+           verify=lambda c: _verify_pcb_footprint_name(c, "U1", "SOT-89-3_L4.5-W2.5-P1.50-LS4.0"),
+           case=LDO_CASE),
+    Defect("F25", "铜层数错误", "pcb",
+           "启用内层铜层 Inner1（layerId=15），双面板变成 3 层", _f25,
+           ["D2-1"],
+           verify=lambda c: _verify_pcb_copper_layers(c, 3),
+           case=LDO_CASE),
+]
+
+
+
 
 DEFECTS: list[Defect] = [
     Defect("D00", "对照：不注入任何缺陷", "control",
@@ -632,6 +1127,8 @@ def defects_for(case: str | None) -> list[Defect]:
     name = os.path.basename(os.path.normpath(case)) if case else ""
     if name == I2C_CASE:
         return I2C_DEFECTS
+    if name == LDO_CASE:
+        return LDO_DEFECTS + LDO_DEFECTS_B2
     return DEFECTS
 
 

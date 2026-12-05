@@ -1,0 +1,96 @@
+{
+  "name": "ldo-3v3-min",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-05 17:54:17",
+  "updated_at": "2026-12-05 17:54:17",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "AssertBoard 案例4：3.3V LDO 最小板（30x20mm 双面板，全部网络走线连通、不铺铜）",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "417aa6eaff7f8c71",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "1a78a94d64d0bf0b": {
+        "uuid": "1a78a94d64d0bf0b",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "e3f17acf30ca2ae2": {
+        "uuid": "e3f17acf30ca2ae2",
+        "name": "Schematic1",
+        "board": "1a78a94d64d0bf0b",
+        "source": "",
+        "version": "1796464689674",
+        "updateTime": 1796464689674
+      }
+    },
+    "sheets": {
+      "52980288795cd211": {
+        "uuid": "52980288795cd211",
+        "title": "P1",
+        "schematic_uuid": "e3f17acf30ca2ae2",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796464689674",
+        "updateTime": 1796464689674
+      }
+    },
+    "pcbs": {
+      "15c9a6c17684a435": {
+        "uuid": "15c9a6c17684a435",
+        "title": "PCB1",
+        "board": "1a78a94d64d0bf0b",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796464955137",
+        "updateTime": 1796464955137
+      }
+    },
+    "panels": {
+      "d761e4713f1f91bc": {
+        "uuid": "d761e4713f1f91bc",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "417aa6eaff7f8c71",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}

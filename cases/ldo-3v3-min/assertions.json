@@ -1,0 +1,554 @@
+{
+  "case": "ldo-3v3-min",
+  "project": {
+    "eprj3": "cases/ldo-3v3-min/ldo-3v3-min.eprj3",
+    "netlist": "cases/ldo-3v3-min/export/ldo-3v3-min-netlist.net",
+    "export_dir": "cases/ldo-3v3-min/export",
+    "pcb": "cases/ldo-3v3-min/pcb/PCB1.epcb2",
+    "sch_dir": "cases/ldo-3v3-min/sch/Schematic1"
+  },
+  "assertions": [
+    {
+      "id": "D1-0",
+      "kind": "component_count",
+      "description": "器件总数应为 7（U1、J1、J2、C1、C2、R1、D1）",
+      "source": "intent.md「物理实现意图」",
+      "params": {
+        "count": 7
+      }
+    },
+    {
+      "id": "D1-1",
+      "kind": "net_connectivity",
+      "description": "全部 16 个有电气归属的引脚必须与意图一致（另 4 个机械焊盘见 D1-2）",
+      "source": "intent.md「电气意图」；引脚编号见 selection.md §2",
+      "params": {
+        "connections": [
+          { "designator": "J1", "pin": "1", "net": "VIN" },
+          { "designator": "J1", "pin": "2", "net": "GND" },
+          { "designator": "U1", "pin": "3", "net": "VIN" },
+          { "designator": "U1", "pin": "1", "net": "GND" },
+          { "designator": "U1", "pin": "2", "net": "3V3" },
+          { "designator": "U1", "pin": "4", "net": "3V3" },
+          { "designator": "C1", "pin": "1", "net": "VIN" },
+          { "designator": "C1", "pin": "2", "net": "GND" },
+          { "designator": "C2", "pin": "1", "net": "3V3" },
+          { "designator": "C2", "pin": "2", "net": "GND" },
+          { "designator": "R1", "pin": "1", "net": "3V3" },
+          { "designator": "R1", "pin": "2", "net": "LED_A" },
+          { "designator": "D1", "pin": "2", "net": "LED_A" },
+          { "designator": "D1", "pin": "1", "net": "GND" },
+          { "designator": "J2", "pin": "1", "net": "3V3" },
+          { "designator": "J2", "pin": "2", "net": "GND" }
+        ]
+      }
+    },
+    {
+      "id": "D1-2",
+      "kind": "pin_floating",
+      "description": "悬空引脚必须恰为 4 个：J1/J2 的机械固定焊盘（pin 3、4），这是意图要求而非遗漏",
+      "source": "intent.md「连接器机械焊盘」；selection.md §2",
+      "params": {
+        "expected": [
+          { "designator": "J1", "pin": "3" },
+          { "designator": "J1", "pin": "4" },
+          { "designator": "J2", "pin": "3" },
+          { "designator": "J2", "pin": "4" }
+        ],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "D1-3",
+      "kind": "same_name_pins",
+      "description": "U1 的两个同名引脚 VOUT（pin 2 与散热 tab pin 4）必须都接 3V3，不得有一个悬空",
+      "source": "intent.md「稳压」：散热片与输出同网络；selection.md §2（符号 pin2/pin4 同名 VOUT）",
+      "params": {
+        "designator": "U1",
+        "pins": ["2", "4"],
+        "net": "3V3"
+      }
+    },
+    {
+      "id": "D1-4a",
+      "kind": "component_value",
+      "description": "R1（LED 限流）必须为 1kΩ",
+      "source": "intent.md「电源指示」；selection.md §3（库 Value 字符串）",
+      "params": {
+        "designator": "R1",
+        "value": "1kΩ"
+      }
+    },
+    {
+      "id": "D1-4b",
+      "kind": "component_value",
+      "description": "C1（输入电容）必须为 10uF（库属性字符串为半角 u）",
+      "source": "intent.md「输入电容」；selection.md §3",
+      "params": {
+        "designator": "C1",
+        "value": "10uF"
+      }
+    },
+    {
+      "id": "D1-4c",
+      "kind": "component_value",
+      "description": "C2（输出电容）必须为 10uF",
+      "source": "intent.md「输出电容」；selection.md §3",
+      "params": {
+        "designator": "C2",
+        "value": "10uF"
+      }
+    },
+    {
+      "id": "D1-5a",
+      "kind": "component_footprint",
+      "description": "U1 库属性封装必须为 SOT-223",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "U1",
+        "footprint": "SOT-223"
+      }
+    },
+    {
+      "id": "D1-5b",
+      "kind": "component_footprint",
+      "description": "R1 库属性封装必须为 0603",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "R1",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "D1-5c",
+      "kind": "component_footprint",
+      "description": "C1 库属性封装必须为 0805",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "C1",
+        "footprint": "0805"
+      }
+    },
+    {
+      "id": "D1-5d",
+      "kind": "component_footprint",
+      "description": "C2 库属性封装必须为 0805",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "C2",
+        "footprint": "0805"
+      }
+    },
+    {
+      "id": "D1-5e",
+      "kind": "component_footprint",
+      "description": "D1 库属性封装必须为 0805",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "D1",
+        "footprint": "0805"
+      }
+    },
+    {
+      "id": "D1-5f",
+      "kind": "component_footprint",
+      "description": "J1 库属性封装必须为 XH2.54-2PSMD",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "J1",
+        "footprint": "XH2.54-2PSMD"
+      }
+    },
+    {
+      "id": "D1-5g",
+      "kind": "component_footprint",
+      "description": "J2 库属性封装必须为 XH2.54-2PSMD",
+      "source": "selection.md §1/§3",
+      "params": {
+        "designator": "J2",
+        "footprint": "XH2.54-2PSMD"
+      }
+    },
+    {
+      "id": "D1-6a",
+      "kind": "component_lcsc",
+      "description": "U1 立创编号必须为 C6186（AMS1117-3.3）",
+      "source": "selection.md §1",
+      "params": {
+        "designator": "U1",
+        "lcsc": "C6186"
+      }
+    },
+    {
+      "id": "D1-6b",
+      "kind": "component_lcsc",
+      "description": "R1 立创编号必须为 C21190（1kΩ ±1% 0603）",
+      "source": "selection.md §1",
+      "params": {
+        "designator": "R1",
+        "lcsc": "C21190"
+      }
+    },
+    {
+      "id": "D1-6c",
+      "kind": "component_lcsc",
+      "description": "C1 立创编号必须为 C15850（10µF 25V 0805）",
+      "source": "selection.md §1",
+      "params": {
+        "designator": "C1",
+        "lcsc": "C15850"
+      }
+    },
+    {
+      "id": "D1-6d",
+      "kind": "component_lcsc",
+      "description": "C2 立创编号必须为 C15850",
+      "source": "selection.md §1",
+      "params": {
+        "designator": "C2",
+        "lcsc": "C15850"
+      }
+    },
+    {
+      "id": "D1-6e",
+      "kind": "component_lcsc",
+      "description": "D1 立创编号必须为 C84256（NCD0805R1 红色 LED）",
+      "source": "selection.md §1/§4",
+      "params": {
+        "designator": "D1",
+        "lcsc": "C84256"
+      }
+    },
+    {
+      "id": "D1-6f",
+      "kind": "component_lcsc",
+      "description": "J1 立创编号必须为 C9900004348（XH2.54-2P）",
+      "source": "selection.md §1",
+      "params": {
+        "designator": "J1",
+        "lcsc": "C9900004348"
+      }
+    },
+    {
+      "id": "D1-6g",
+      "kind": "component_lcsc",
+      "description": "J2 立创编号必须为 C9900004348",
+      "source": "selection.md §1",
+      "params": {
+        "designator": "J2",
+        "lcsc": "C9900004348"
+      }
+    },
+    {
+      "id": "D1-6h",
+      "kind": "all_components_lcsc",
+      "description": "全部器件必须具备立创编号（可下单）",
+      "source": "交付要求",
+      "params": {}
+    },
+    {
+      "id": "D1-7a",
+      "kind": "net_exists",
+      "description": "VIN 网络成员数应为 3（J1.1、U1.3、C1.1）",
+      "source": "intent.md「输入接口」「稳压」「输入电容」",
+      "params": {
+        "net": "VIN",
+        "min_members": 3
+      }
+    },
+    {
+      "id": "D1-7b",
+      "kind": "net_exists",
+      "description": "GND 网络成员数应为 6（J1.2、U1.1、C1.2、C2.2、D1.1、J2.2）",
+      "source": "intent.md「电气意图」",
+      "params": {
+        "net": "GND",
+        "min_members": 6
+      }
+    },
+    {
+      "id": "D1-7c",
+      "kind": "net_exists",
+      "description": "3V3 网络成员数应为 5（U1.2、U1.4、C2.1、R1.1、J2.1）",
+      "source": "intent.md「稳压」「输出电容」「电源指示」「输出接口」",
+      "params": {
+        "net": "3V3",
+        "min_members": 5
+      }
+    },
+    {
+      "id": "D1-7d",
+      "kind": "net_exists",
+      "description": "LED_A 网络成员数应为 2（R1.2、D1.2）",
+      "source": "intent.md「电源指示」",
+      "params": {
+        "net": "LED_A",
+        "min_members": 2
+      }
+    },
+    {
+      "id": "D1-8a",
+      "kind": "topology_path",
+      "description": "VIN 与 GND 之间必须经电容连通（输入电容 C1）",
+      "source": "intent.md「输入电容」",
+      "params": {
+        "from": { "net": "VIN" },
+        "to": { "net": "GND" },
+        "via": ["C"]
+      }
+    },
+    {
+      "id": "D1-8b",
+      "kind": "topology_path",
+      "description": "3V3 与 GND 之间必须经电容连通（输出电容 C2）",
+      "source": "intent.md「输出电容」",
+      "params": {
+        "from": { "net": "3V3" },
+        "to": { "net": "GND" },
+        "via": ["C"]
+      }
+    },
+    {
+      "id": "D1-8c",
+      "kind": "topology_path",
+      "description": "3V3 必须经限流电阻与 LED 连到 GND（指示灯链路，不得只接电阻或只接 LED）",
+      "source": "intent.md「电源指示」",
+      "params": {
+        "from": { "net": "3V3" },
+        "to": { "net": "GND" },
+        "via": ["R", "D"]
+      }
+    },
+    {
+      "id": "D1-8d",
+      "kind": "topology_path",
+      "description": "VIN 必须经 U1 连到 3V3（稳压通路存在）",
+      "source": "intent.md「稳压」",
+      "params": {
+        "from": { "net": "VIN" },
+        "to": { "net": "3V3" },
+        "via": ["U1"]
+      }
+    },
+    {
+      "id": "D1-8e",
+      "kind": "topology_isolated",
+      "description": "VIN 与 3V3 不得经无源器件短接（排除 GND 后不得存在通路）",
+      "source": "intent.md「输入输出隔离」",
+      "params": {
+        "from": { "net": "VIN" },
+        "to": { "net": "3V3" },
+        "via": ["R", "C", "L", "D"],
+        "exclude_nets": ["GND"]
+      }
+    },
+    {
+      "id": "D1-9a",
+      "kind": "bom_netlist_match",
+      "description": "BOM 与网表器件集合必须一致",
+      "source": "交付要求：交叉验证",
+      "params": {}
+    },
+    {
+      "id": "D1-9b",
+      "kind": "cpl_netlist_match",
+      "description": "坐标文件与网表器件集合必须一致",
+      "source": "交付要求：交叉验证",
+      "params": {}
+    },
+    {
+      "id": "D1-9c",
+      "kind": "bom_footprint_match",
+      "description": "BOM 的封装必须与网表一致（仅比对可跨来源比较的 U1/R1/C1/C2/D1；连接器封装名两套体系均无可比较 token）",
+      "source": "交付要求：交叉验证；selection.md §4",
+      "params": {
+        "designators": ["U1", "R1", "C1", "C2", "D1"]
+      }
+    },
+    {
+      "id": "D1-10a",
+      "kind": "production_file",
+      "description": "Gerber 制版文件必须存在、非空、含必要层（本板零过孔零通孔，故不要求钻孔层；修订理由见 assertions-amendments.md）",
+      "source": "交付要求",
+      "params": {
+        "file": "ldo-3v3-min-gerber.zip",
+        "magic": "zip",
+        "min_size": 1024,
+        "min_entries": 10,
+        "require_layers": ["gtl", "gbl", "gko"]
+      }
+    },
+    {
+      "id": "D1-10b",
+      "kind": "production_file",
+      "description": "网表文件必须存在且为 JSON",
+      "source": "交付要求",
+      "params": {
+        "file": "ldo-3v3-min-netlist.net",
+        "magic": "json",
+        "min_size": 1024
+      }
+    },
+    {
+      "id": "D2-0",
+      "kind": "pcb_board_size",
+      "description": "板框应为 30×20mm",
+      "source": "intent.md「板框」",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    },
+    {
+      "id": "D2-1",
+      "kind": "pcb_layer_count",
+      "description": "应为双面板",
+      "source": "intent.md「层数」",
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "id": "D2-2",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络必须与网表逐脚一致",
+      "source": "交付要求：原理图与 PCB 独立解析比对",
+      "params": {}
+    },
+    {
+      "id": "D2-3",
+      "kind": "pcb_net_routed",
+      "description": "全部网络焊盘必须被铜连通；本板刻意不铺铜，因此这是「可判定为通过」路径的验证（案例 3 验证的是铺铜→不可判定路径）",
+      "source": "intent.md「连通方式」与「故意为之」第 1 条",
+      "params": {}
+    },
+    {
+      "id": "D2-4",
+      "kind": "pcb_component_inside_board",
+      "description": "全部焊盘中心必须落在板框内",
+      "source": "intent.md「器件位置」",
+      "params": {
+        "margin_mm": 0
+      }
+    },
+    {
+      "id": "D2-5",
+      "kind": "pcb_cpl_match",
+      "description": "PCB 器件坐标/层/角度必须与坐标文件一致（独立反向校验）",
+      "source": "交付要求：交叉验证",
+      "params": {
+        "tolerance_mm": 0.05
+      }
+    },
+    {
+      "id": "D2-6",
+      "kind": "pcb_track_width",
+      "description": "走线宽度不得低于工艺下限 5mil",
+      "source": "交付要求：嘉立创标准工艺下限（selection.md §6）",
+      "params": {
+        "min_width_mm": 0.127
+      }
+    },
+    {
+      "id": "D2-7",
+      "kind": "pcb_via_size",
+      "description": "过孔孔径与外径不得低于工艺下限",
+      "source": "交付要求：嘉立创标准工艺下限（selection.md §6）",
+      "params": {
+        "min_hole_mm": 0.2,
+        "min_diameter_mm": 0.4
+      }
+    },
+    {
+      "id": "D2-8",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 解析必须完整：不得有解析失败记录（墓碑记录不算失败）",
+      "source": "取证层可信前提",
+      "params": {
+        "max_bad_records": 0
+      }
+    },
+    {
+      "id": "D2-9a",
+      "kind": "pcb_component_footprint",
+      "description": "U1 在 PCB 上实际分配的封装必须为 SOT-223；并额外要求板上封装与库属性一致",
+      "source": "selection.md §1/§4；intent.md「故意为之」第 2 条",
+      "params": {
+        "designator": "U1",
+        "footprint": "SOT-223",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "D2-9b",
+      "kind": "pcb_component_footprint",
+      "description": "R1 在 PCB 上实际分配的封装必须为 0603",
+      "source": "selection.md §1/§4",
+      "params": {
+        "designator": "R1",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "D2-9c",
+      "kind": "pcb_component_footprint",
+      "description": "C1 在 PCB 上实际分配的封装必须为 0805",
+      "source": "selection.md §1/§4",
+      "params": {
+        "designator": "C1",
+        "footprint": "0805"
+      }
+    },
+    {
+      "id": "D2-9d",
+      "kind": "pcb_component_footprint",
+      "description": "C2 在 PCB 上实际分配的封装必须为 0805",
+      "source": "selection.md §1/§4",
+      "params": {
+        "designator": "C2",
+        "footprint": "0805"
+      }
+    },
+    {
+      "id": "D2-9e",
+      "kind": "pcb_component_footprint",
+      "description": "D1（极性器件）在 PCB 上实际分配的封装必须为 0805",
+      "source": "selection.md §1/§4；intent.md「故意为之」第 2 条",
+      "params": {
+        "designator": "D1",
+        "footprint": "0805"
+      }
+    },
+    {
+      "id": "D3-0",
+      "kind": "manual_confirm",
+      "description": "输出电流能力、LDO 温升与纹波是否满足实际负载，需人工核算",
+      "source": "intent.md「明确不要求」",
+      "params": {
+        "reason": "断言只能证明连接关系与器件值符合意图，不能证明热设计与纹波达标；AMS1117 的最大输出电流随输入输出压差与散热条件变化",
+        "method": "按数据手册的功耗 P=(VIN−VOUT)×Iout 与 SOT-223 的 θJA 估算结温，并核对 1A 额定值在 5V→3.3V 压差下的降额曲线"
+      }
+    },
+    {
+      "id": "D3-1",
+      "kind": "manual_confirm",
+      "description": "输出电容 10µF X5R 0805 的有效容值与 ESR 是否落在 AMS1117 的稳定窗口内，需人工核算",
+      "source": "intent.md「明确不要求」",
+      "params": {
+        "reason": "MLCC 的有效容值随直流偏压与温度显著下降，ESR 也不等于标称值；稳定性条件属数据手册的曲线判据，断言无法从网表/PCB 数据推出",
+        "method": "按厂商的直流偏压衰减曲线取 3.3V 偏压下的有效容值，并核对数据手册稳定性图（ESR 与容值范围）"
+      }
+    },
+    {
+      "id": "D3-2",
+      "kind": "manual_confirm",
+      "description": "电源指示 LED 的亮度是否合适，需人工确认",
+      "source": "intent.md「明确不要求」",
+      "params": {
+        "reason": "亮度无客观判据；断言只能证明限流电阻存在、阻值正确、极性正确",
+        "method": "按 I=(3.3V−Vf)/1kΩ 估算电流（Vf 取 1.6–2.6V），并对照 LED 的发光强度曲线确认可见性"
+      }
+    }
+  ]
+}

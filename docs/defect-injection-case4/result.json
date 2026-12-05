@@ -1,0 +1,756 @@
+{
+  "summary": {
+    "baseline_fail_ids": [],
+    "variants": 26,
+    "injected": 25,
+    "detected": 25,
+    "detection_rate": 1.0,
+    "expected_hit": 25,
+    "missed": [],
+    "undetected": [],
+    "false_alarm_in_control": []
+  },
+  "case": "ldo-3v3-min",
+  "results": [
+    {
+      "defect_id": "F00",
+      "name": "对照：不注入任何缺陷",
+      "layer": "control",
+      "description": "复制工程但不改任何文件，用于检验误报",
+      "expected": [],
+      "fail_ids": [],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F01",
+      "name": "输入电容未接",
+      "layer": "netlist",
+      "description": "C1 的 pin1（VIN 端）改为悬空，输入端失去旁路电容",
+      "expected": [
+        "D1-7a",
+        "D1-8a",
+        "D1-1"
+      ],
+      "fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-7a",
+        "D1-8a",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-7a",
+        "D1-8a",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-1",
+        "D1-7a",
+        "D1-8a"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-2",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "D1-8a 是拓扑级判定（VIN↔GND 必须经电容）；D1-7a 是成员数代理指标",
+      "error": ""
+    },
+    {
+      "defect_id": "F02",
+      "name": "散热 tab 未接输出",
+      "layer": "netlist",
+      "description": "U1 的 pin4（与 pin2 同名 VOUT 的散热 tab）改为悬空",
+      "expected": [
+        "D1-3",
+        "D1-7c",
+        "D1-1"
+      ],
+      "fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-3",
+        "D1-7c",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-3",
+        "D1-7c",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-1",
+        "D1-3",
+        "D1-7c"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-2",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "本板刻意安排的场景：按 pinName 索引会漏掉同名引脚之一",
+      "error": ""
+    },
+    {
+      "defect_id": "F03",
+      "name": "LED 极性反接",
+      "layer": "netlist",
+      "description": "D1 的 pin1/pin2 网络互换（阳极接 GND、阴极接 LED_A）",
+      "expected": [
+        "D1-1"
+      ],
+      "fail_ids": [
+        "D1-1",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-1",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-1"
+      ],
+      "missed": [],
+      "collateral": [
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "极性反接不改变拓扑（仍是 3V3→R→LED→GND 一条链），拓扑断言不会命中；成员数代理指标同样无效——互换后 GND 与 LED_A 的成员数都不变（6→6、2→2），只有引脚归属断言 D1-1 能检出。首轮实验曾把 D1-7b 写进预期，实测未命中，属实验预期写错，已更正",
+      "error": ""
+    },
+    {
+      "defect_id": "F04",
+      "name": "封装与 BOM 不匹配",
+      "layer": "bom",
+      "description": "BOM 中 R1 的 Footprint 由 R0603 改为 R0402（网表与 PCB 未变）",
+      "expected": [
+        "D1-9c"
+      ],
+      "fail_ids": [
+        "D1-9c"
+      ],
+      "new_fail_ids": [
+        "D1-9c"
+      ],
+      "hit": [
+        "D1-9c"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F05",
+      "name": "PCB 网络未布通",
+      "layer": "pcb",
+      "description": "删除 3V3 网络的全部走线（只剩焊盘，无铜）",
+      "expected": [
+        "D2-3"
+      ],
+      "fail_ids": [
+        "D2-3"
+      ],
+      "new_fail_ids": [
+        "D2-3"
+      ],
+      "hit": [
+        "D2-3"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "本板不铺铜，因此删除走线后该网络必然只剩孤立焊盘",
+      "error": ""
+    },
+    {
+      "defect_id": "F06",
+      "name": "PCB 未与原理图同步",
+      "layer": "pcb",
+      "description": "PCB 中 U1.2 焊盘网络由 3V3 改为 GND，原理图未改",
+      "expected": [
+        "D2-2"
+      ],
+      "fail_ids": [
+        "D2-2",
+        "D2-3"
+      ],
+      "new_fail_ids": [
+        "D2-2",
+        "D2-3"
+      ],
+      "hit": [
+        "D2-2"
+      ],
+      "missed": [],
+      "collateral": [
+        "D2-3"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F07",
+      "name": "器件摆出板框",
+      "layer": "pcb",
+      "description": "D1 的 x 由 982.68mil 改为 1500mil（板框宽 1181.1mil）",
+      "expected": [
+        "D2-4",
+        "D2-5"
+      ],
+      "fail_ids": [
+        "D2-3",
+        "D2-4",
+        "D2-5"
+      ],
+      "new_fail_ids": [
+        "D2-3",
+        "D2-4",
+        "D2-5"
+      ],
+      "hit": [
+        "D2-4",
+        "D2-5"
+      ],
+      "missed": [],
+      "collateral": [
+        "D2-3"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F08",
+      "name": "板上封装被换成错误封装",
+      "layer": "pcb",
+      "description": "D1 所用封装文档的标题由 LED0805-RD 改为 LED0603-RD（焊盘几何未改）",
+      "expected": [
+        "D2-9e"
+      ],
+      "fail_ids": [
+        "D2-9e"
+      ],
+      "new_fail_ids": [
+        "D2-9e"
+      ],
+      "hit": [
+        "D2-9e"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "此前「板上封装被换成错误封装」类缺陷一直没做（E06 候选）；此处为简化注入：只改板上封装名、不改焊盘几何，如实标注",
+      "error": ""
+    },
+    {
+      "defect_id": "F09",
+      "name": "线宽低于工艺下限",
+      "layer": "pcb",
+      "description": "LED_A 走线宽度由 10mil 改为 3mil（工艺下限 5mil）",
+      "expected": [
+        "D2-6"
+      ],
+      "fail_ids": [
+        "D2-6"
+      ],
+      "new_fail_ids": [
+        "D2-6"
+      ],
+      "hit": [
+        "D2-6"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F10",
+      "name": "坐标文件位号错误",
+      "layer": "cpl",
+      "description": "坐标文件中 D1 的位号改为 D11",
+      "expected": [
+        "D1-9b",
+        "D2-5"
+      ],
+      "fail_ids": [
+        "D1-9b",
+        "D2-5"
+      ],
+      "new_fail_ids": [
+        "D1-9b",
+        "D2-5"
+      ],
+      "hit": [
+        "D1-9b",
+        "D2-5"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F11",
+      "name": "生产文件损坏",
+      "layer": "gerber",
+      "description": "Gerber zip 前 4 字节改为空 zip 魔数 PK\\x05\\x06",
+      "expected": [
+        "D1-10a"
+      ],
+      "fail_ids": [
+        "D1-10a"
+      ],
+      "new_fail_ids": [
+        "D1-10a"
+      ],
+      "hit": [
+        "D1-10a"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F12",
+      "name": "BOM 遗漏器件",
+      "layer": "bom",
+      "description": "删除 BOM 中 D1 所在行",
+      "expected": [
+        "D1-9a"
+      ],
+      "fail_ids": [
+        "D1-9a"
+      ],
+      "new_fail_ids": [
+        "D1-9a"
+      ],
+      "hit": [
+        "D1-9a"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F13",
+      "name": "器件值错误",
+      "layer": "netlist",
+      "description": "R1 的 Value 由 1kΩ 改为 10kΩ（LED 限流电阻偏大 10 倍）",
+      "expected": [
+        "D1-4a"
+      ],
+      "fail_ids": [
+        "D1-4a"
+      ],
+      "new_fail_ids": [
+        "D1-4a"
+      ],
+      "hit": [
+        "D1-4a"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F14",
+      "name": "库属性封装错误",
+      "layer": "netlist",
+      "description": "R1 的 Supplier Footprint 由 0603 改为 0402（板上封装与 BOM 未变）",
+      "expected": [
+        "D1-5b"
+      ],
+      "fail_ids": [
+        "D1-5b",
+        "D1-9c"
+      ],
+      "new_fail_ids": [
+        "D1-5b",
+        "D1-9c"
+      ],
+      "hit": [
+        "D1-5b"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-9c"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F15",
+      "name": "立创编号缺失",
+      "layer": "netlist",
+      "description": "C2 的 Supplier Part 清空，该料无法下单",
+      "expected": [
+        "D1-6d",
+        "D1-6h"
+      ],
+      "fail_ids": [
+        "D1-6d",
+        "D1-6h"
+      ],
+      "new_fail_ids": [
+        "D1-6d",
+        "D1-6h"
+      ],
+      "hit": [
+        "D1-6d",
+        "D1-6h"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F16",
+      "name": "器件缺失",
+      "layer": "netlist",
+      "description": "网表中删除 C2（PCB 与 BOM 仍保留该器件）",
+      "expected": [
+        "D1-0"
+      ],
+      "fail_ids": [
+        "D1-0",
+        "D1-1",
+        "D1-7b",
+        "D1-7c",
+        "D1-8b",
+        "D1-9a",
+        "D1-9b",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-0",
+        "D1-1",
+        "D1-7b",
+        "D1-7c",
+        "D1-8b",
+        "D1-9a",
+        "D1-9b",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-0"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-1",
+        "D1-7b",
+        "D1-7c",
+        "D1-8b",
+        "D1-9a",
+        "D1-9b",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F17",
+      "name": "板框尺寸错误",
+      "layer": "pcb",
+      "description": "板框宽由 1181.1mil（30mm）改为 1300mil（33.02mm）",
+      "expected": [
+        "D2-0"
+      ],
+      "fail_ids": [
+        "D2-0"
+      ],
+      "new_fail_ids": [
+        "D2-0"
+      ],
+      "hit": [
+        "D2-0"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F18",
+      "name": "PCB 记录损坏",
+      "layer": "pcb",
+      "description": "在板文档末尾追加一条 body 非 JSON 的记录",
+      "expected": [
+        "D2-8"
+      ],
+      "fail_ids": [
+        "D2-8"
+      ],
+      "new_fail_ids": [
+        "D2-8"
+      ],
+      "hit": [
+        "D2-8"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "取证层自检：解析失败的记录会被静默丢弃，必须由 D2-8 守住",
+      "error": ""
+    },
+    {
+      "defect_id": "F19",
+      "name": "网表导出被截断",
+      "layer": "netlist",
+      "description": "网表文件内容替换为空 JSON（约 40 字节，远小于 1024 字节下限）",
+      "expected": [
+        "D1-10b"
+      ],
+      "fail_ids": [
+        "D1-0",
+        "D1-1",
+        "D1-10b",
+        "D1-2",
+        "D1-7a",
+        "D1-7b",
+        "D1-7c",
+        "D1-7d",
+        "D1-9a",
+        "D1-9b",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-0",
+        "D1-1",
+        "D1-10b",
+        "D1-2",
+        "D1-7a",
+        "D1-7b",
+        "D1-7c",
+        "D1-7d",
+        "D1-9a",
+        "D1-9b",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-10b"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-0",
+        "D1-1",
+        "D1-2",
+        "D1-7a",
+        "D1-7b",
+        "D1-7c",
+        "D1-7d",
+        "D1-9a",
+        "D1-9b",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "副作用需如实记录：网表为空时 all_components_lcsc 会「零器件检查」而判 PASS，属该断言的真空通过盲区",
+      "error": ""
+    },
+    {
+      "defect_id": "F20",
+      "name": "输出电容未接",
+      "layer": "netlist",
+      "description": "C2 的 pin1（3V3 端）改为悬空，输出端失去储能电容",
+      "expected": [
+        "D1-8b",
+        "D1-7c"
+      ],
+      "fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-7c",
+        "D1-8b",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-7c",
+        "D1-8b",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-7c",
+        "D1-8b"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-1",
+        "D1-2",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F21",
+      "name": "指示灯链路断开",
+      "layer": "netlist",
+      "description": "R1 的 pin2 改为悬空，LED_A 只剩 D1 一脚",
+      "expected": [
+        "D1-8c",
+        "D1-7d"
+      ],
+      "fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-7d",
+        "D1-8c",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-1",
+        "D1-2",
+        "D1-7d",
+        "D1-8c",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-7d",
+        "D1-8c"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-1",
+        "D1-2",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F22",
+      "name": "输入电容错接",
+      "layer": "netlist",
+      "description": "C1 的 pin2 由 GND 改为 3V3，VIN 与 3V3 经电容短接",
+      "expected": [
+        "D1-8e",
+        "D1-7b"
+      ],
+      "fail_ids": [
+        "D1-1",
+        "D1-7b",
+        "D1-8e",
+        "D2-2"
+      ],
+      "new_fail_ids": [
+        "D1-1",
+        "D1-7b",
+        "D1-8e",
+        "D2-2"
+      ],
+      "hit": [
+        "D1-7b",
+        "D1-8e"
+      ],
+      "missed": [],
+      "collateral": [
+        "D1-1",
+        "D2-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "F23",
+      "name": "违规过孔",
+      "layer": "pcb",
+      "description": "追加一个孔径 5mil（0.127mm）、外径 10mil（0.254mm）的过孔，低于工艺下限",
+      "expected": [
+        "D2-7"
+      ],
+      "fail_ids": [
+        "D2-7"
+      ],
+      "new_fail_ids": [
+        "D2-7"
+      ],
+      "hit": [
+        "D2-7"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "本板原本零过孔，D2-7 只能靠「新增违规过孔」触发；过孔不归属任何网络",
+      "error": ""
+    },
+    {
+      "defect_id": "F24",
+      "name": "板上封装错误（IC）",
+      "layer": "pcb",
+      "description": "U1 所用封装文档标题由 SOT-223-3_... 改为 SOT-89-3_...（焊盘几何未改）",
+      "expected": [
+        "D2-9a"
+      ],
+      "fail_ids": [
+        "D2-9a"
+      ],
+      "new_fail_ids": [
+        "D2-9a"
+      ],
+      "hit": [
+        "D2-9a"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "与 F08 同类的简化注入，额外验证 D2-9a 的 require_library_match 分支",
+      "error": ""
+    },
+    {
+      "defect_id": "F25",
+      "name": "铜层数错误",
+      "layer": "pcb",
+      "description": "启用内层铜层 Inner1（layerId=15），双面板变成 3 层",
+      "expected": [
+        "D2-1"
+      ],
+      "fail_ids": [
+        "D2-1"
+      ],
+      "new_fail_ids": [
+        "D2-1"
+      ],
+      "hit": [
+        "D2-1"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    }
+  ]
+}

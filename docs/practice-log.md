@@ -1400,3 +1400,71 @@ v1 中 `deepseek-flash` 在 `B1-19` 上理由写「支持违反结论」却填 `
   但无意图依据不加断言。
 - 测试基线同步更新：`test_mcp`（类型 26→27、案例 1 47→49 / FAIL 5→7）、
   `test_crosscheck`（案例 1 非 PASS 复核范围 11→13）、`test_injection`（基线 FAIL 集合 +2）。
+
+
+---
+
+## 2026-12-05（续五）案例 4：CLI 现场绘制 + 零人工介入验收 + 缺陷注入对照实验
+
+### 这一轮做了什么
+
+1. **先写意图与断言，再画板**：`cases/ldo-3v3-min/intent.md`、`selection.md` 与 53 条断言（26 类），
+   画板前冻结断言集哈希 `6219cff8e0fd3325a0d8bfec04c5b76f5029c64e4e5cfbb859fec994c83715d3`。
+   静态校验：ID 无重复、kind 全部已注册、参数键/类型符合 `PARAM_TYPES`、每条都有 description 与 source。
+2. **用 `lceda-pro` CLI 现场建板**：建工程 → 放 7 个器件（一次绑定 Device + Footprint）→
+   16 段引线 + 16 个网标签（相邻引脚用 30/60/90 差异化引线长度，避开「标签锚点邻近被判同一网络」的坑）→
+   `importChanges(undefined, true)` 导入 PCB → 画 30×20mm 板框 → 布局 → `startAutoRouting` 作业模型 →
+   导出 Gerber / BOM / CPL / 网表。
+3. **零人工介入验收**：53 = 49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0。
+4. **缺陷注入对照实验**：25 种缺陷 25 / 25 检出，对照组零误报，断言类别级覆盖 25 / 26。
+
+### 真实运行暴露的两个问题（都不是板子缺陷）
+
+| 问题 | 性质 | 处置 |
+|---|---|---|
+| `topology_path` / `topology_isolated` 把「引擎无法穿越多引脚器件」误报成 FAIL | **引擎缺陷** | `evidence/topology.py` 新增 `Topology.multinet` 与 `via_blocked_by_multinet()`；两个求值器在「via 只匹配到跨接多网络器件且无可穿越边」时判 UNVERIFIABLE 并给出原因。守住两条边界：via 中仍有可穿越边必须 FAIL；via 完全匹配不到器件必须 FAIL。新增 6 项测试（用案例 4 真实网表），全量测试 387 → 393，案例 1/3 基线不变 |
+| 断言 D1-10a 要求 Gerber 必须含 `drl` 层 | **断言过度规定** | 本板零过孔零通孔，客户端一键导出不生成钻孔文件（包内 12 条目，有 `Gerber_DrillDrawingLayer.GDD` 无 DRL）；意图未要求板上有孔。修订为 `["gtl","gbl","gko"]`，并新建 `assertions-amendments.md` 记录前后哈希与理由 |
+
+**我自己写的补丁脚本出过一次错**：`tmp/patch_multinet.py` 对同一文件的多处补丁按路径覆盖，
+只保留了最后一处，导致 7 failures + 2 errors；改用「按文件累积 + 锚点必须恰好命中 1 次」的
+`tmp/patch_multinet_fix.py` 后 393 项全绿。**多处补丁必须累积替换，否则会互相覆盖**——
+这条已在本轮后续所有补丁脚本中固化。
+
+### 这一轮新踩的坑（API / 工具侧）
+
+- `createProject` 后立即读确实没有文档（官方 remarks 正确），但**重开后客户端会自动创建**
+  Board1 / Schematic1 / P1 / PCB1 / Panel1；探测用会话应先关闭再用 `open --path` 重开。
+- `sch_Netlist.getNetlist('JLCEDA')` 在**图页未打开**时返回空串，必须先
+  `dmt_EditorControl.openDocument(pageUuid)` + `waitForDocumentReady`。
+- 网表 JSON 的 `components` 是**以 `ggeN` 为键的对象**（含 `props` + `pinInfoMap`），不是数组。
+- `sch_SourcePrimitiveComponent.add` 用系统库 uuid + 器件名可**一次绑定 Device + Footprint**（无需 `replace`）。
+- `getAutoJobStatus` 只返回 `{jobId, state, progress}`，未见到 `result` / `routabitity`。
+- 导出须把 File 转 base64 随 JSON 返回、宿主侧落盘；首次导出调用可能超时但会话未死，重试即可。
+- PowerShell 需 `| Out-String`，且首行常混入 crashpad ERROR 行会破坏 `ConvertFrom-Json`（取 `{"ok"` 那一行解析）。
+
+### 缺陷注入实验的两次自我更正（如实记录）
+
+1. **F03（LED 极性反接）的预期写错**：首轮把 D1-7b（GND 成员数 6）写进预期，实测未命中。
+   极性互换后 GND 与 LED_A 的成员数都不变（6→6、2→2）——**成员数代理指标对极性反接完全无效**，
+   只有引脚归属断言 D1-1 能检出。已更正预期并在缺陷 note 中写明；板子与断言集均未改动。
+2. **检出率 100% 不等于断言集合格**：首轮 12 种缺陷跑完做覆盖分析，发现 26 类断言中有 **9 类从未被触发**。
+   补了第二批 13 种缺陷（F13–F25）专门覆盖盲区后，类别级覆盖才达到 25 / 26。
+
+### 补上的既有缺口
+
+- **「板上封装被换成错误封装」类注入缺陷**（原 E06 候选）此前一直没做，本轮由 F08（D1 LED）与
+  F24（U1 IC）补上，均被第 27 类断言 `pcb_component_footprint` 检出。
+  注入方式是**简化注入**：只改封装文档标题（板上封装名），不改焊盘几何，报告中如实标注。
+- **不铺铜场景的 `pcb_net_routed` 真实数据**：案例 3 只验证了「铺铜 → UNVERIFIABLE」，
+  案例 4 零铺铜，首次拿到该断言的真实 PASS（F05 删除 3V3 走线后转 FAIL）。
+
+### 本轮没有解决什么
+
+- **案例 4 的独立性**：被测工程由本 Agent 自产自验，**第三方画板 Agent 的产出仍未验证**。
+  独立性只由缺陷注入弥补，没有第三方来源的板子。
+- **网表文件不可解析时引擎会崩**：`Context` 构造时直接 `load_netlist`，文件损坏会抛异常，
+  因此「网表损坏（非 JSON）」这类缺陷目前无法被检出。F19 用「截断成空 JSON」绕开，
+  同时暴露了 `all_components_lcsc` 的**真空通过**盲区（0 个器件也判 PASS），已用测试锁住并如实记录。
+- **D1-8d 无法被注入覆盖**：引擎建模边界所致，测试固化「任何注入都不得让它变成 FAIL」。
+- **案例 4 未做多模型交叉验证**；`pcb_format_crosscheck` 按一致原则刻意不入案例 4。
+- **演示视频**仍未开始（赛事必需项）。

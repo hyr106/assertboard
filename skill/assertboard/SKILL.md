@@ -42,6 +42,7 @@ python -m assertboard kinds  # 确认可用（应列出 27 类断言）
 # 1. 验收一个案例（最常用）
 python -m assertboard run cases/breath-led
 python -m assertboard run cases/breath-led --json out.json --md out.md
+python -m assertboard run cases/ldo-3v3-min   # 案例 4：3.3V LDO 最小板
 
 # 2. 缺陷注入对照实验：量化检出率与误报率（源案例只读）
 python -m assertboard inject cases/breath-led \
@@ -75,6 +76,15 @@ python -m assertboard generate cases/breath-led \
 | `UNVERIFIABLE` | 无法机械判定 | 如实转述为"需人工确认"，**不得说成通过** |
 | `ERROR` | 断言定义有误或取证失败 | 报告为工具问题，不要当成设计缺陷 |
 
+
+### 一个容易误读的地方：拓扑断言的 UNVERIFIABLE
+
+`topology_path` / `topology_isolated` 只把**二端器件**当作可穿越的边（IC、连接器等多引脚器件不可穿越，
+否则器件自身会掩盖缺陷）。因此当 `via` 只匹配到跨接多个网络的器件、且其中没有任何可穿越边时，
+引擎判 **UNVERIFIABLE 并写明原因**，而不是判 FAIL——「引擎无法穿越 IC」不等于「板子没有这条通路」。
+
+遇到这类 UNVERIFIABLE，请转述为「该通路需人工确认」，**不要当成板子缺陷，也不要当成通过**。
+
 ## 硬规则
 
 1. **不得为了让报告好看而补断言**。断言必须对应意图中的一条独立要求；
@@ -86,6 +96,9 @@ python -m assertboard generate cases/breath-led \
 4. **不得手改 `.eprj3` / `.epcb2` 等工程文件**。要改设计就用嘉立创 EDA 的 CLI
    （见 `easyeda-cli` skill），改完重新导出再验收。
 5. **失败要如实说**。断言集漏检、证据不足、工具报错都要写进结论，不要静默通过。
+6. **不得只看检出率**。缺陷注入实验跑完后要核对**断言类别覆盖**：
+   若 100% 检出率只由少数几类断言支撑，说明覆盖面窄
+   （案例 4 首轮实验即暴露 26 类断言中有 9 类从未被触发）。
 
 ## MCP 模式
 

@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 违反项定位（图页 + 双坐标系）已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程，含其自身的缺陷注入对照实验）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
+**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 违反项定位（图页 + 双坐标系）已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程，含其自身的缺陷注入对照实验）、案例 4（CLI 现场绘制 + 零人工介入验收 + 25 种缺陷的注入对照实验）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
@@ -20,7 +20,7 @@
 | 真实、连续开发记录 | ✅ | 从 2026-12-04 立项起逐次提交，不临近截止才上传 |
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
-| ≥3 个可运行测试案例 | 🔨 3/4 | **案例 1、案例 2、案例 3 已可运行**（见第三、四节）；案例 4 待开发 |
+| ≥3 个可运行测试案例 | ✅ 4/4 | **案例 1、案例 2、案例 3、案例 4 均已可运行**（见第三、四节）；案例 4 为 CLI 现场绘制 + 零人工介入验收，并含 25 种缺陷的注入对照实验 |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
@@ -54,6 +54,8 @@
 > 2026-12-05 追加第 26 类断言 `pcb_format_crosscheck`：用官方 `lceda-pro format validate` 交叉验证本解析器的结构性计数（两个案例实测一致）。
 > 2026-12-05 补齐**多模型交叉验证的真实运行记录**：2 家厂商 / 4 个模型 / 56 次真实调用零失败，3 条分歧全部升级人工复核，并由此产出 3 项待办（见 `docs/crosscheck-runs/README.md`）。
 > 2026-12-05 **实现这 3 项改进并用提示词 v2 复跑**：64 次真实调用零失败；板上封装证据让 B1-4c/B1-4d 获得 4/4 一致，提示词修正让 C2-3 由 3/4 误答变为 4/4 一致，矛盾检测在真实运行中命中 1 次。
+> 2026-12-05 追加**案例 4 `ldo-3v3-min`**（3.3V LDO 最小板）：先写意图与 53 条断言、再用 CLI 现场画板，零人工介入验收 49 PASS / 0 FAIL / 4 UNVERIFIABLE；真实运行暴露 1 处引擎缺陷（拓扑断言把「引擎无法穿越 IC」误报成板子缺陷）与 1 处断言过度规定（零孔板不生成钻孔文件），均已处理并如实留痕。
+> 2026-12-05 追加**案例 4 的缺陷注入对照实验**：25 种缺陷 100% 检出、对照组零误报、断言类别级覆盖 25 / 26；并补上了此前一直没做的「板上封装被换成错误封装」类缺陷。
 
 ## 二、项目定位
 
@@ -142,6 +144,10 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
     --json docs/defect-injection-case3/result.json --md docs/defect-injection-case3/report.md
 
+# 缺陷注入对照实验（案例 4：3.3V LDO 最小板）
+PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
+    --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
+
 # 断言集质量量化（同一批注入缺陷上比较手写与模型断言集）
 PYTHONPATH=src python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
@@ -151,7 +157,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（387 项，零依赖）
+# 运行测试套件（421 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -227,7 +233,7 @@ assertboard kinds
 | 案例 1 `breath-led` | ✅ **可运行** | 49 断言：36 PASS / 7 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 12 种（92.3%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ✅ **可运行** | 34 断言：31 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 5 种注入缺陷全部检出的对照实验 |
-| 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
+| 案例 4 `ldo-3v3-min` | ✅ **可运行** | 53 断言：49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；另有 25 种注入缺陷全部检出的对照实验（类别级覆盖 25 / 26）。**被测工程由本 Agent 自产自验，不是第三方画板 Agent 产出** |
 
 ## 四、测试案例 1：breath-led
 
@@ -420,6 +426,80 @@ PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
   此处注入的是地址冲突的**成因**（地址引脚配置错误），报告中原样标注。
 - **E03 的检出断言 C1-8c 并非为这条缺陷而补**——它的意图来源是「交付要求：交叉验证」，
   与 C1-8a 同源。补断言前 E03 实测未检出，这一缺口如实记录在案。
+
+### 案例 4：ldo-3v3-min（3.3V LDO 最小板，CLI 现场绘制 + 零人工介入验收）
+
+案例 4 由**同一个 Agent 用 `lceda-pro` CLI 现场绘制、并由同一 Agent 自行验收**——
+这一点必须如实标注：自产自验缺乏独立性，因此它的价值不在「通过了」，
+而在**它把引擎逼出了两个真实问题**，以及**缺陷注入给出了独立性证据**。
+
+板子：AMS1117-3.3 LDO + 2×10µF + 1kΩ + 红色 LED + 2 个 XH2.54-2P 接口，
+30×20mm 双面板，7 器件 / 5 网络 / 20 焊盘，42 段走线全在顶层、零过孔、零铺铜。
+纪律是**先写意图与断言、再画板**：53 条断言在画板前写好并冻结哈希。
+
+```bash
+PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
+```
+
+实测结果：**53 条断言 / 49 PASS / 0 FAIL / 4 UNVERIFIABLE**，退出码 `0`。
+
+4 条 UNVERIFIABLE：D1-8d（VIN 经 U1 到 3V3——引擎建模边界，见下）
++ D3-0 / D3-1 / D3-2（温升纹波、输出电容 ESR 稳定窗口、LED 亮度，需人工核算）。
+
+首次运行是 **48 PASS / 2 FAIL / 3 UNVERIFIABLE（退出码 1）**，两条 FAIL 都不是板子缺陷：
+
+| 首次 FAIL | 真实原因 | 处置 |
+|---|---|---|
+| D1-8d `topology_path` VIN→3V3 via `["U1"]` | **引擎缺陷**：拓扑模型按约定不把多引脚器件当可穿越边，旧实现把「引擎无法穿越 IC」误报成「板子没有这条通路」 | 改引擎：`via` 只匹配到跨接多网络器件且无可穿越边时判 **UNVERIFIABLE 并写明原因**；守住两条边界（via 中仍有可穿越边必须 FAIL；via 完全匹配不到器件必须 FAIL）；新增 6 项测试，案例 1/3 基线不变 |
+| D1-10a `production_file` 要求 Gerber 含 `drl` 层 | **断言过度规定**：本板零过孔零通孔，客户端一键导出不生成钻孔文件（包内 12 条目，有 `Gerber_DrillDrawingLayer.GDD` 无 DRL）；意图未要求板上有孔 | 修订 `require_layers` → `["gtl","gbl","gko"]`，写入 `cases/ldo-3v3-min/assertions-amendments.md`（记录画板前冻结哈希与修订后哈希；板子一个焊盘一条走线都没改） |
+
+**处置原则：不削弱断言，只修引擎缺陷与过度规定。**
+
+#### 案例 4 的缺陷注入对照实验（已实现）
+
+```bash
+PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
+    --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
+```
+
+| 指标 | 结果 |
+|---|---|
+| 注入缺陷数 | 25（F01–F25）+ 对照组 F00 |
+| 检出数 | **25 / 25 = 100%** |
+| 有预期断言但未命中 | 无 |
+| 对照组（F00，不注入）新 FAIL | **无（零误报）** |
+| 断言**类别**覆盖 | **25 / 26 类被触发**（仅 `manual_confirm` 按设计不可机械触发） |
+| 断言**条目**覆盖 | 32 / 53 条被触发 |
+
+第一批（F01–F12）跑完后做了覆盖分析，发现 26 类断言里有 **9 类从未被触发**，
+于是补了第二批（F13–F25）专门覆盖盲区——**100% 检出率如果只靠几类断言刷出来，没有意义**。
+
+本板特有风险与对应缺陷：
+
+| 本板特有风险 | 缺陷 | 检出断言 |
+|---|---|---|
+| 散热 tab 与 pin2 同名 VOUT，漏接 | F02 | D1-3 `same_name_pins` |
+| LED 极性反接 | F03 | **只有** D1-1 引脚归属（见下） |
+| 板上封装被换成错误封装（此前一直没做的 E06 候选） | F08 / F24 | D2-9e / D2-9a `pcb_component_footprint` |
+| 不铺铜场景下的「网络未布通」 | F05 | D2-3 `pcb_net_routed`（**不铺铜场景首次拿到真实 PASS/FAIL 数据**；案例 3 只验证了铺铜 → UNVERIFIABLE） |
+| 零过孔板上的过孔工艺下限 | F23 | D2-7 `pcb_via_size`（本板原本 0 个过孔，只能靠「新增违规过孔」触发） |
+
+三点如实记录：
+
+1. **F03 的预期我写错过一次**：首轮把 D1-7b（GND 成员数 6）写进预期，实测未命中。
+   原因是极性互换后 GND 与 LED_A 的成员数都不变（6→6、2→2）——
+   **成员数代理指标对极性反接完全无效**，只有引脚归属断言能检出。
+   已更正预期并在缺陷 note 中写明；板子与断言集均未改动。
+2. **F08 / F24 是简化注入**：只改封装文档标题（板上封装名），不改焊盘几何，报告中如实标注。
+3. **已知盲区（用测试锁住）**：F19 把网表截断成空 JSON 时，`all_components_lcsc` 因「核对 0 个器件」而判 PASS——
+   这是该断言的**真空通过**盲区，由 `tests/test_case4_injection.py::test_empty_netlist_vacuous_pass_is_recorded` 锁住现状并要求如实记录；
+   引擎若日后修复，本测试应随之更新。
+
+D1-8d 在任何注入下都**不会**变成 FAIL（`test_multinet_via_assertion_never_false_fails` 固化）——
+这正是引擎降级修复的回归防线。
+
+完整结果见 [`docs/defect-injection-case4/report.md`](docs/defect-injection-case4/report.md)，
+覆盖分析见 [`docs/defect-injection-case4/coverage.md`](docs/defect-injection-case4/coverage.md)。
 
 ## 五、技术底座结论（详见 `docs/practice-log.md`）
 
@@ -830,6 +910,12 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通关系，
 若允许穿越，U2 自身就跨接 `N2_DC` 与 `N2_TH`，缺陷会被完全掩盖。
 
+**多引脚器件边界的降级处理（案例 4 首次触发）**：当 `via` 只匹配到「跨接多个网络的器件」
+且其中没有任何可穿越边时，引擎判 **UNVERIFIABLE 并写明原因**，而不是判 FAIL——
+否则「引擎无法穿越 IC」会被误报成「板子没有这条通路」。两条边界由测试固化：
+`via` 中仍有可穿越边时必须 FAIL；`via` 完全匹配不到器件时必须 FAIL。
+案例 4 的 D1-8d（VIN 经 U1 到 3V3）走的就是这条降级路径，且在任何注入缺陷下都不会变成 FAIL。
+
 ### 交付形态：CLI / Skill / MCP
 
 | 形态 | 位置 | 用途 |
@@ -889,6 +975,7 @@ assertboard/
 │   ├── test_location.py          违反项定位测试（20 项，含「定位不得改变判定」与坐标不混用）
 │   ├── test_bom_footprint.py     BOM 封装一致性断言测试（18 项）
 │   ├── test_case3_injection.py   案例 3 缺陷注入测试（23 项，含注入生效回读校验）
+│   ├── test_case4_injection.py   案例 4 缺陷注入测试（28 项，含类别级覆盖与已知盲区锁定）
 │   ├── test_format_crosscheck.py 官方 format validate 交叉验证测试（26 项，含真实 CLI 调用与降级路径）
 │   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
 │   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（34 项，含否定语境不误报）
@@ -903,6 +990,7 @@ assertboard/
 │   ├── crosscheck-runs/          多模型交叉验证真实运行记录（v2 64 次调用；v1 归档在 prompt-v1/）
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
+│   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
@@ -913,12 +1001,23 @@ assertboard/
     │   ├── pcb/PCB1.epcb2        PCB
     │   ├── panel/Panel1.epan2    面板
     │   └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
-    └── i2c-pullup-min/           测试案例 3：最小 I2C 从机板（独立工程）
-        ├── assertions.json       断言集（34 条）
-        ├── intent.md             设计意图（含两条「故意为之」的验证安排）
-        ├── i2c-pullup-min.eprj3  工程主文件
+    ├── i2c-pullup-min/           测试案例 3：最小 I2C 从机板（独立工程）
+    │   ├── assertions.json       断言集（34 条）
+    │   ├── intent.md             设计意图（含两条「故意为之」的验证安排）
+    │   ├── i2c-pullup-min.eprj3  工程主文件
+    │   ├── sch/Schematic1/       原理图
+    │   ├── pcb/PCB1.epcb2        PCB（含底层 90° 器件与底层 GND 覆铜）
+    │   ├── panel/Panel1.epan2    面板
+    │   └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
+    └── ldo-3v3-min/              测试案例 4：3.3V LDO 最小板（CLI 现场绘制，自产自验）
+        ├── assertions.json       断言集（53 条，画板前冻结哈希）
+        ├── assertions.sha256     断言集哈希（画板前冻结 / 修订后）
+        ├── assertions-amendments.md  断言修订留痕（唯一一处：D1-10a）
+        ├── intent.md             设计意图
+        ├── selection.md          选型记录（立创编号）
+        ├── ldo-3v3-min.eprj3     工程主文件
         ├── sch/Schematic1/       原理图
-        ├── pcb/PCB1.epcb2        PCB（含底层 90° 器件与底层 GND 覆铜）
+        ├── pcb/PCB1.epcb2        PCB（零过孔、零铺铜）
         ├── panel/Panel1.epan2    面板
         └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
 ```
@@ -930,10 +1029,12 @@ assertboard/
 1. **演示视频**（赛事必需项，当前唯一未开始）：使用场景、真实操作、可核验结果、异常处理、限制说明。
 2. ~~由真实交叉验证产生的三项改进~~ **已完成**（v2 复跑验证，见 `docs/crosscheck-runs/README.md` 第五节）。
    由此产生两项新待办：
-   - 案例 3 补 `pcb_component_footprint`（意图只规定 U1 为 SOIC-8），并新增「板上封装被换成错误封装」的注入缺陷作对照；
+   - 案例 3 补 `pcb_component_footprint`（意图只规定 U1 为 SOIC-8）——**仍未做**；
+     「板上封装被换成错误封装」的注入缺陷**已在案例 4 完成**（F08 / F24，均被 `pcb_component_footprint` 检出）；
    - 案例 1 的 `D02`（R8 库属性封装 0603→0402）仍是**断言集盲区**：引擎已有 `bom_footprint_match` 能力，
      但意图未规定 R8 封装，无意图依据不加断言。
-3. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
+3. ~~**案例 4**~~ **已完成**（`ldo-3v3-min`）：CLI 现场绘制 + 零人工介入验收 + 25 种缺陷注入对照实验。
+   **但被测工程由本 Agent 自产自验，不是第三方画板 Agent 的产出——第三方产出仍未验证。**
 4. **修复补丁与回归验证（规划 2(4)，尚未实现）**：违反项定位已实现（含图页坐标与 PCB 坐标），
    但**修复补丁生成与回归验证完全未做**——引擎只读不写。
 5. **去耦距离等几何断言（规划 2(1) 的举例）**：如「电源引脚 100nF 去耦且距离 < 5mm」，目前只有拓扑级判定。

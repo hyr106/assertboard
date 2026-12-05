@@ -70,6 +70,8 @@ class Topology:
     untraversable: dict[str, str] = field(default_factory=dict)
     #: 两个引脚同属一个网络的器件（被短接，不构成边）
     shorted: list[str] = field(default_factory=list)
+    #: 跨接 >2 个网络的器件 -> 其网络列表（多引脚器件，内部导通关系未知）
+    multinet: dict[str, list[str]] = field(default_factory=dict)
 
     def edges_of(self, net: str) -> list[TopoEdge]:
         return [e for e in self.edges if e.net_a == net or e.net_b == net]
@@ -103,6 +105,7 @@ def build_topology(nl: Netlist) -> Topology:
                 f"跨接 {len(nets)} 个网络（{', '.join(sorted(nets))}），"
                 "多引脚器件内部导通关系未知，不可穿越"
             )
+            topo.multinet[comp.designator] = sorted(nets)
             continue
 
         pin_a, pin_b = connected[0], connected[1]
@@ -248,3 +251,28 @@ def reachable(
             break
         frontier = nxt_frontier
     return seen
+
+
+def via_blocked_by_multinet(topo: Topology, via: list[str]) -> str | None:
+    """via 匹配的器件是否**全部**因「跨接多个网络」而不可穿越。
+
+    命中时返回说明文本，调用方应判 UNVERIFIABLE 而不是 FAIL：
+    此时「未找到通路」只说明本引擎不把多引脚器件当作可穿越的边，
+    **并不说明板上不存在这条通路**——判 FAIL 会把引擎的建模边界误报成板子缺陷。
+
+    两条不得降级的边界：
+    - via 中只要还有可穿越的边（哪怕最终走不通），返回 None——否则会掩盖真实缺陷；
+    - via 完全匹配不到任何器件时返回 None——板上根本没有这类器件是真实缺陷，必须 FAIL。
+    """
+    if not via:
+        return None
+    blocked = {d: nets for d, nets in topo.multinet.items() if matches_via(d, via)}
+    if not blocked:
+        return None
+    if any(matches_via(e.designator, via) for e in topo.edges):
+        return None
+    parts = [
+        f"{d} 跨接 {len(nets)} 个网络（{', '.join(nets)}）"
+        for d, nets in sorted(blocked.items())
+    ]
+    return "；".join(parts)

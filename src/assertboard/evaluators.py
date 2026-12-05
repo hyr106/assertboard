@@ -25,7 +25,12 @@ from .evidence import (
     load_netlist,
     load_pcb,
 )
-from .evidence.topology import build_topology, find_path, reachable
+from .evidence.topology import (
+    build_topology,
+    find_path,
+    reachable,
+    via_blocked_by_multinet,
+)
 from .evidence.schematic import load_schematic
 
 # 求值器注册表：kind -> 函数
@@ -905,6 +910,18 @@ def eval_topology_path(a: Assertion, ctx: Context) -> Result:
         )
         return _ok(a, ev)
 
+    # via 只匹配到「跨接多个网络」的器件时，本引擎无法穿越 IC，
+    # 「未找到通路」不代表板子缺这条通路——必须判不可判定，不得判 FAIL。
+    blocked = via_blocked_by_multinet(topo, cfg["via"])
+    if blocked:
+        return _unverifiable(
+            a,
+            f"经 {cfg['via']} 的通路无法判定：{blocked}；"
+            "本引擎不把多引脚器件当作可穿越的边（网表不描述其内部导通关系），"
+            "因此「未找到通路」不成立。请改用 net_connectivity / same_name_pins "
+            "判定各引脚的网络归属，或人工确认",
+        )
+
     # 诊断：说明为什么走不通，而不是只报「未找到」
     reach = sorted(reachable(topo, cfg["from_net"], cfg["via"], cfg["max_hops"], cfg["exclude"]))
     on_to = topo.components_on(cfg["to_net"], ctx.netlist)
@@ -987,6 +1004,17 @@ def eval_topology_isolated(a: Assertion, ctx: Context) -> Result:
                 )
             ],
             f"拓扑图共 {len(topo.edges)} 条可穿越边",
+        )
+
+    # via 只匹配到「跨接多个网络」的器件时，「无通路」是引擎建模边界而非证据，
+    # 不能据此判隔离成立——必须判不可判定。
+    blocked = via_blocked_by_multinet(topo, cfg["via"])
+    if blocked:
+        return _unverifiable(
+            a,
+            f"经 {cfg['via']} 的隔离无法判定：{blocked}；"
+            "本引擎不把多引脚器件当作可穿越的边，"
+            "因此「无通路」不能证明隔离成立。请改用 net_connectivity 判定引脚归属，或人工确认",
         )
 
     ev = (
