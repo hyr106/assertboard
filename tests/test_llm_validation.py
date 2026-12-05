@@ -1,0 +1,309 @@
+"""模型接入模块的校验链路测试。
+
+零依赖，仅用标准库 unittest。运行：
+
+    PYTHONPATH=src python -m unittest discover -s tests -v
+
+重点验证「模型输出不可信」这一设计立场：
+幻觉位号、幻觉引脚、未注册 kind、重复 id、缺参数都必须被拦下。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.evidence import load_netlist  # noqa: E402
+from assertboard.llm import (  # noqa: E402
+    GenerationError,
+    extract_json,
+    generate_assertions,
+    validate_assertions,
+)
+from assertboard.llm.prompt import KIND_SPECS  # noqa: E402
+from assertboard.llm.provider import ChatResult  # noqa: E402
+from assertboard.evaluators import available_kinds  # noqa: E402
+
+CASE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led"
+)
+NETLIST = os.path.join(CASE, "export", "breath-led-netlist.net")
+
+GOOD = json.dumps(
+    {
+        "case": "t",
+        "assertions": [
+            {
+                "id": "G-1",
+                "kind": "component_value",
+                "description": "R5 为 220Ω",
+                "source": "意图",
+                "params": {"designator": "R5", "value": "220Ω"},
+            },
+            {
+                "id": "G-2",
+                "kind": "net_connectivity",
+                "description": "U1 8 脚接 VCC",
+                "source": "意图",
+                "params": {
+                    "connections": [{"designator": "U1", "pin": "8", "net": "VCC"}]
+                },
+            },
+        ],
+    },
+    ensure_ascii=False,
+)
+
+HALLUCINATED = json.dumps(
+    {
+        "assertions": [
+            {
+                "id": "G-1",
+                "kind": "component_value",
+                "description": "R99 为 1k",
+                "params": {"designator": "R99", "value": "1k"},
+            },
+            {
+                "id": "G-2",
+                "kind": "magic_kind",
+                "description": "x",
+                "params": {},
+            },
+        ]
+    },
+    ensure_ascii=False,
+)
+
+
+class SpecConsistencyTest(unittest.TestCase):
+    """规格表必须与求值器注册表完全对应，否则模型会生成引擎加载不了的断言。"""
+
+    def test_specs_match_registry(self):
+        self.assertEqual(set(KIND_SPECS), set(available_kinds()))
+
+    def test_every_spec_has_example(self):
+        for kind, spec in KIND_SPECS.items():
+            self.assertIn("example", spec, f"{kind} 缺少示例")
+            self.assertEqual(spec["example"]["kind"], kind)
+
+
+class ExtractJsonTest(unittest.TestCase):
+    def test_plain_json(self):
+        self.assertEqual(extract_json('{"assertions": []}'), {"assertions": []})
+
+    def test_markdown_fence(self):
+        text = '好的：\n```json\n{"assertions": []}\n```\n希望有帮助'
+        self.assertEqual(extract_json(text), {"assertions": []})
+
+    def test_fence_without_language(self):
+        self.assertEqual(extract_json('```\n{"a": 1}\n```'), {"a": 1})
+
+    def test_surrounding_prose(self):
+        self.assertEqual(extract_json('分析。{"a": 1} 以上。'), {"a": 1})
+
+    def test_nested_objects_preserved(self):
+        d = extract_json('{"a": {"b": {"c": 1}}}')
+        self.assertEqual(d, {"a": {"b": {"c": 1}}})
+
+    def test_no_json_raises(self):
+        with self.assertRaises(GenerationError):
+            extract_json("抱歉，我无法完成这个任务。")
+
+    def test_array_is_not_accepted(self):
+        with self.assertRaises(GenerationError):
+            extract_json("[1, 2, 3]")
+
+
+class ValidateAssertionsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.nl = load_netlist(NETLIST)
+
+    def _v(self, data):
+        return validate_assertions(data, self.nl)
+
+    def test_valid_passes(self):
+        self.assertEqual(self._v(json.loads(GOOD)), [])
+
+    def test_unknown_designator_rejected(self):
+        errs = self._v(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "component_value",
+                        "description": "x",
+                        "params": {"designator": "R99", "value": "1k"},
+                    }
+                ]
+            }
+        )
+        self.assertTrue(errs)
+        self.assertIn("R99", errs[0])
+
+    def test_unknown_pin_rejected(self):
+        errs = self._v(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "net_connectivity",
+                        "description": "x",
+                        "params": {
+                            "connections": [
+                                {"designator": "U1", "pin": "99", "net": "VCC"}
+                            ]
+                        },
+                    }
+                ]
+            }
+        )
+        self.assertTrue(errs)
+        self.assertIn("99", errs[0])
+
+    def test_known_pin_accepted(self):
+        errs = self._v(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "net_connectivity",
+                        "description": "x",
+                        "params": {
+                            "connections": [
+                                {"designator": "U1", "pin": "8", "net": "VCC"}
+                            ]
+                        },
+                    }
+                ]
+            }
+        )
+        self.assertEqual(errs, [])
+
+    def test_unregistered_kind_rejected(self):
+        errs = self._v(
+            {"assertions": [{"id": "G-1", "kind": "magic", "description": "x", "params": {}}]}
+        )
+        self.assertTrue(errs)
+
+    def test_duplicate_id_rejected(self):
+        item = {
+            "id": "G-1",
+            "kind": "component_count",
+            "description": "x",
+            "params": {"count": 20},
+        }
+        errs = self._v({"assertions": [item, dict(item)]})
+        self.assertTrue(any("重复" in e for e in errs))
+
+    def test_missing_required_param_rejected(self):
+        errs = self._v(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "component_value",
+                        "description": "x",
+                        "params": {"designator": "R5"},
+                    }
+                ]
+            }
+        )
+        self.assertTrue(any("value" in e for e in errs))
+
+    def test_empty_assertions_rejected(self):
+        self.assertTrue(self._v({"assertions": []}))
+
+    def test_missing_assertions_key_rejected(self):
+        self.assertTrue(self._v({"foo": 1}))
+
+    def test_non_integer_count_rejected(self):
+        errs = self._v(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "component_count",
+                        "description": "x",
+                        "params": {"count": "20"},
+                    }
+                ]
+            }
+        )
+        self.assertTrue(errs)
+
+    def test_absent_net_name_allowed(self):
+        """网络名是「期望值」，允许不存在——断言某网络未接入正是有效的缺陷检出。"""
+        errs = self._v(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "net_exists",
+                        "description": "x",
+                        "params": {"net": "NOT_EXIST", "min_members": 2},
+                    }
+                ]
+            }
+        )
+        self.assertEqual(errs, [])
+
+
+class GenerateRetryTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.nl = load_netlist(NETLIST)
+
+    def _run(self, responses):
+        queue = list(responses)
+
+        def fake_chat(messages, **kw):
+            return ChatResult(
+                content=queue.pop(0),
+                model="mock-model",
+                provider="mock",
+                elapsed_ms=10,
+                usage={"total_tokens": 100},
+            )
+
+        with mock.patch("assertboard.llm.generate.chat", side_effect=fake_chat):
+            return generate_assertions("测试意图", self.nl, log=lambda *a: None)
+
+    def test_accepts_first_valid_response(self):
+        r = self._run([GOOD])
+        self.assertEqual(len(r.attempts), 1)
+        self.assertTrue(r.attempts[0].accepted)
+        self.assertEqual(len(r.assertions["assertions"]), 2)
+
+    def test_retries_after_hallucination(self):
+        r = self._run([HALLUCINATED, GOOD])
+        self.assertEqual(len(r.attempts), 2)
+        self.assertFalse(r.attempts[0].accepted)
+        self.assertTrue(r.attempts[0].errors)
+        self.assertTrue(r.attempts[1].accepted)
+
+    def test_gives_up_after_max_retries(self):
+        with self.assertRaises(GenerationError):
+            self._run([HALLUCINATED] * 3)
+
+    def test_gives_up_on_non_json(self):
+        with self.assertRaises(GenerationError):
+            self._run(["无法完成。"] * 3)
+
+    def test_run_record_contains_model_info(self):
+        r = self._run([GOOD])
+        rec = r.to_record()
+        self.assertEqual(rec["total_attempts"], 1)
+        self.assertEqual(rec["accepted_on_attempt"], 1)
+        self.assertEqual(rec["model"]["provider"], "mock")
+        self.assertEqual(rec["model"]["model"], "mock-model")
+        self.assertEqual(rec["assertion_count"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

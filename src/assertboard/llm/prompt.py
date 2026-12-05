@@ -1,0 +1,306 @@
+"""断言生成提示词。
+
+设计要点：
+1. kind 规格表与求值器注册表在导入时交叉校验（见 _selfcheck）。
+   手写的规格清单必然随代码演进漂移，漂移后模型会生成引擎加载不了的断言。
+   与其等到运行时报错，不如在导入阶段就暴露不一致。
+2. 网表摘要由真实工程数据生成，模型不凭空猜测位号与网络名。
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from ..evaluators import available_kinds
+
+# kind -> 规格。params 字段必须与 evaluators.py 中实际读取的键一致。
+KIND_SPECS: dict[str, dict[str, Any]] = {
+    "net_connectivity": {
+        "summary": "指定引脚必须属于指定网络",
+        "params": {
+            "connections": "必填。数组，每项 {designator, pin, net}。pin 用引脚号（不是引脚名）",
+        },
+        "example": {
+            "id": "N-1",
+            "kind": "net_connectivity",
+            "description": "U1 的 8 脚必须接 VCC",
+            "params": {"connections": [{"designator": "U1", "pin": "8", "net": "VCC"}]},
+        },
+    },
+    "pin_floating": {
+        "summary": "悬空引脚集合必须等于预期集合",
+        "params": {
+            "expected": "必填。数组，每项 {designator, pin}，列出允许悬空的引脚",
+            "allow_extra": "选填。布尔，默认 false；true 表示允许出现未列出的悬空引脚",
+        },
+        "example": {
+            "id": "N-2",
+            "kind": "pin_floating",
+            "description": "仅 Type-C 的 DP/DN/SBU 允许悬空",
+            "params": {"expected": [{"designator": "J1", "pin": "A6"}], "allow_extra": False},
+        },
+    },
+    "same_name_pins": {
+        "summary": "同名多引脚必须全部接入网络",
+        "params": {
+            "designator": "必填。器件位号",
+            "pins": "必填。引脚号数组，按引脚号索引",
+            "net": "选填。期望网络名；省略则只要求非悬空",
+        },
+        "example": {
+            "id": "N-3",
+            "kind": "same_name_pins",
+            "description": "Type-C 两个 VBUS 引脚都必须接入 VBUS",
+            "params": {"designator": "J1", "pins": ["A4B9", "B4A9"], "net": "VBUS"},
+        },
+    },
+    "net_exists": {
+        "summary": "指定网络必须存在，且成员数符合预期",
+        "params": {
+            "net": "必填。网络名",
+            "min_members": "选填。整数，最少成员数",
+            "members": "选填。整数，精确成员数",
+        },
+        "example": {
+            "id": "N-4",
+            "kind": "net_exists",
+            "description": "GND 网络至少 8 个成员",
+            "params": {"net": "GND", "min_members": 8},
+        },
+    },
+    "component_value": {
+        "summary": "器件值必须等于设计意图",
+        "params": {"designator": "必填。器件位号", "value": "必填。期望值，如 '220Ω'"},
+        "example": {
+            "id": "N-5",
+            "kind": "component_value",
+            "description": "R5 为 220Ω",
+            "params": {"designator": "R5", "value": "220Ω"},
+        },
+    },
+    "component_footprint": {
+        "summary": "器件封装必须等于设计意图",
+        "params": {"designator": "必填。器件位号", "footprint": "必填。期望封装，如 '0603'"},
+        "example": {
+            "id": "N-6",
+            "kind": "component_footprint",
+            "description": "R6 封装为 0603",
+            "params": {"designator": "R6", "footprint": "0603"},
+        },
+    },
+    "component_lcsc": {
+        "summary": "器件必须有立创编号，且符合预期",
+        "params": {
+            "designator": "必填。器件位号",
+            "lcsc": "选填。期望立创编号，如 'C22775'；省略则只要求编号存在",
+        },
+        "example": {
+            "id": "N-7",
+            "kind": "component_lcsc",
+            "description": "U1 立创编号为 C7593",
+            "params": {"designator": "U1", "lcsc": "C7593"},
+        },
+    },
+    "all_components_lcsc": {
+        "summary": "全部器件必须有立创编号",
+        "params": {"exclude": "选填。位号数组，排除不参与核对的器件"},
+        "example": {
+            "id": "N-8",
+            "kind": "all_components_lcsc",
+            "description": "所有器件都有立创编号",
+            "params": {"exclude": []},
+        },
+    },
+    "component_count": {
+        "summary": "器件总数必须符合预期",
+        "params": {"count": "必填。整数，期望器件总数"},
+        "example": {
+            "id": "N-9",
+            "kind": "component_count",
+            "description": "共 20 个器件",
+            "params": {"count": 20},
+        },
+    },
+    "production_file": {
+        "summary": "生产文件必须存在、非空、魔数正确",
+        "params": {
+            "file": "必填。相对 export 目录的文件名",
+            "magic": "选填。期望魔数十六进制串，如 '504b0304'",
+            "min_size": "选填。整数，最小字节数",
+            "min_entries": "选填。整数，压缩包内最少条目数",
+            "require_layers": "选填。数组，压缩包内必须包含的层名",
+        },
+        "example": {
+            "id": "N-10",
+            "kind": "production_file",
+            "description": "Gerber 压缩包格式正确",
+            "params": {"file": "breath-led-gerber.zip", "magic": "504b0304", "min_entries": 5},
+        },
+    },
+    "bom_netlist_match": {
+        "summary": "BOM 与网表的器件集合必须一致",
+        "params": {},
+        "example": {
+            "id": "N-11",
+            "kind": "bom_netlist_match",
+            "description": "BOM 与网表器件集合一致",
+            "params": {},
+        },
+    },
+    "cpl_netlist_match": {
+        "summary": "贴片坐标文件与网表的器件集合必须一致",
+        "params": {},
+        "example": {
+            "id": "N-12",
+            "kind": "cpl_netlist_match",
+            "description": "坐标文件与网表器件集合一致",
+            "params": {},
+        },
+    },
+    "manual_confirm": {
+        "summary": "无法机械判定，需人工确认",
+        "params": {
+            "reason": "必填。为何无法机械判定",
+            "method": "必填。人工应如何确认",
+        },
+        "example": {
+            "id": "N-13",
+            "kind": "manual_confirm",
+            "description": "LED 限流电阻阻值是否合理需人工确认",
+            "params": {"reason": "需要供电电压与 LED 正向压降才能计算", "method": "核对设计说明中的电流预算"},
+        },
+    },
+}
+
+
+class SpecDriftError(RuntimeError):
+    """规格表与求值器注册表不一致。"""
+
+
+def _selfcheck() -> None:
+    """校验 KIND_SPECS 与求值器注册表完全对应。
+
+    新增求值器却忘了写规格（或反之），会在导入阶段立刻暴露，
+    而不是等到模型生成断言、引擎加载失败才被发现。
+    """
+    registered = set(available_kinds())
+    documented = set(KIND_SPECS)
+
+    missing = registered - documented
+    extra = documented - registered
+    problems = []
+    if missing:
+        problems.append(f"求值器已注册但缺少规格: {sorted(missing)}")
+    if extra:
+        problems.append(f"规格表有但求值器未注册: {sorted(extra)}")
+    if problems:
+        raise SpecDriftError(
+            "prompt.KIND_SPECS 与 evaluators 注册表不一致：\n  " + "\n  ".join(problems)
+        )
+
+
+_selfcheck()
+
+
+def build_system_prompt() -> str:
+    """构造系统提示词。kind 清单从规格表生成，不手写。"""
+    lines: list[str] = []
+    lines.append("你是硬件设计验收专家。你的任务是把「设计意图」转成可机械判定的断言集。")
+    lines.append("")
+    lines.append("## 铁律")
+    lines.append("")
+    lines.append("1. **只能使用下方列出的断言类型（kind）**，不得发明新类型。")
+    lines.append("2. **只能引用网表摘要中真实存在的位号、引脚号、网络名**。")
+    lines.append("   若意图涉及的器件在网表中不存在，就不要为它生成断言——")
+    lines.append("   凭空虚构位号会导致断言必然失败，这比不生成更糟。")
+    lines.append("3. **引脚一律用引脚号（pin number），不要用引脚名（pin name）**。")
+    lines.append("   同名多引脚（如 Type-C 的两个 VBUS）按引脚号才能区分。")
+    lines.append("4. 无法用现有类型机械判定的意图，用 `manual_confirm` 如实标注，")
+    lines.append("   **不要伪装成可判定断言**。")
+    lines.append("5. 断言要覆盖意图的实质，不要凑数。每条断言的 description 用中文说明它在验证什么。")
+    lines.append("")
+    lines.append("## 可用断言类型")
+    lines.append("")
+
+    for kind in sorted(KIND_SPECS):
+        spec = KIND_SPECS[kind]
+        lines.append(f"### `{kind}` — {spec['summary']}")
+        lines.append("")
+        params = spec.get("params") or {}
+        if params:
+            lines.append("参数：")
+            for k, v in params.items():
+                lines.append(f"- `{k}`：{v}")
+        else:
+            lines.append("参数：无（params 传空对象）")
+        lines.append("")
+        lines.append("示例：")
+        lines.append("```json")
+        lines.append(json.dumps(spec["example"], ensure_ascii=False, indent=2))
+        lines.append("```")
+        lines.append("")
+
+    lines.append("## 输出格式")
+    lines.append("")
+    lines.append("只输出一个 JSON 对象，不要任何解释文字、不要 markdown 标题。")
+    lines.append("对象结构：")
+    lines.append("```json")
+    lines.append(
+        '{\n  "case": "案例名",\n  "assertions": [\n    { "id": "...", "kind": "...", '
+        '"description": "...", "source": "意图来源", "params": {} }\n  ]\n}'
+    )
+    lines.append("```")
+    lines.append("")
+    lines.append("id 必须唯一，建议用 `G-1`、`G-2` 递增编号。")
+
+    return "\n".join(lines)
+
+
+def netlist_summary(nl) -> str:
+    """把网表压缩成模型可读的摘要。
+
+    只提供事实，不做推断。摘要必须足够完整，否则模型会因信息不足而虚构。
+    """
+    lines: list[str] = []
+    lines.append("## 工程网表摘要（真实数据，务必以此为准）")
+    lines.append("")
+    lines.append(f"器件总数：{len(nl.components)}")
+    lines.append(f"网络总数：{len(nl.net_names())}")
+    lines.append("")
+
+    lines.append("### 器件清单")
+    lines.append("")
+    lines.append("| 位号 | 值 | 封装 | 立创编号 | 型号 |")
+    lines.append("|---|---|---|---|---|")
+    for des in nl.designators():
+        c = nl.by_designator(des)
+        lines.append(
+            f"| {des} | {c.value or '-'} | {c.supplier_footprint or '-'} "
+            f"| {c.supplier_part or '-'} | {c.device_name or '-'} |"
+        )
+    lines.append("")
+
+    members_by_net = nl.net_members()
+    lines.append("### 网络与成员引脚")
+    lines.append("")
+    for net in nl.net_names():
+        members = members_by_net.get(net) or []
+        desc = ", ".join(f"{d}.{p}" for d, p in members) if members else "(无成员)"
+        lines.append(f"- **{net}**（{len(members)} 个引脚）：{desc}")
+    lines.append("")
+
+    floating = nl.floating_pins()
+    lines.append("### 悬空引脚（无网络归属）")
+    lines.append("")
+    if floating:
+        for des, pnum, pname in floating:
+            label = f"{des}.{pnum}"
+            if pname:
+                label += f"（引脚名 {pname}）"
+            lines.append(f"- {label}")
+    else:
+        lines.append("- 无")
+    lines.append("")
+
+    return "\n".join(lines)

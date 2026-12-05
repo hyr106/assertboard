@@ -1,0 +1,234 @@
+"""OpenAI 兼容模型接口。
+
+零依赖：仅用标准库 urllib，不引入 requests / openai SDK。
+这与取证层保持同一原则——评审复现只需 Python 3.9+。
+
+支持任意 OpenAI 兼容端点（DeepSeek / 通义千问 / 智谱 / Moonshot / OpenAI 官方），
+通过环境变量配置，不在代码里写死任何密钥。
+
+环境变量：
+    ASSERTBOARD_LLM_PROVIDER   厂商标识，见 PROVIDERS；缺省时按已有 key 自动推断
+    ASSERTBOARD_LLM_API_KEY    通用 key，优先级最高
+    ASSERTBOARD_LLM_BASE_URL   覆盖预置 base_url
+    ASSERTBOARD_LLM_MODEL      覆盖预置模型名
+
+厂商专用 key（ASSERTBOARD_LLM_API_KEY 未设置时生效）：
+    DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / MOONSHOT_API_KEY / OPENAI_API_KEY
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ProviderSpec:
+    """一家厂商的接入规格。"""
+
+    name: str
+    base_url: str
+    default_model: str
+    key_env: str
+
+
+PROVIDERS: dict[str, ProviderSpec] = {
+    "deepseek": ProviderSpec(
+        "deepseek", "https://api.deepseek.com/v1", "deepseek-chat", "DEEPSEEK_API_KEY"
+    ),
+    "dashscope": ProviderSpec(
+        "dashscope",
+        "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "qwen-plus",
+        "DASHSCOPE_API_KEY",
+    ),
+    "zhipu": ProviderSpec(
+        "zhipu", "https://open.bigmodel.cn/api/paas/v4", "glm-4-plus", "ZHIPU_API_KEY"
+    ),
+    "moonshot": ProviderSpec(
+        "moonshot", "https://api.moonshot.cn/v1", "moonshot-v1-8k", "MOONSHOT_API_KEY"
+    ),
+    "openai": ProviderSpec(
+        "openai", "https://api.openai.com/v1", "gpt-4o-mini", "OPENAI_API_KEY"
+    ),
+}
+
+
+class LLMError(RuntimeError):
+    """模型调用失败。消息面向用户，必须可读且可定位。"""
+
+
+@dataclass
+class ChatResult:
+    """一次模型调用的结果与计量。"""
+
+    content: str
+    model: str
+    provider: str
+    elapsed_ms: int
+    usage: dict[str, Any] = field(default_factory=dict)
+    raw_finish_reason: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "provider": self.provider,
+            "model": self.model,
+            "elapsed_ms": self.elapsed_ms,
+            "usage": self.usage,
+            "finish_reason": self.raw_finish_reason,
+        }
+
+
+def resolve_config(
+    provider: str | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
+) -> tuple[ProviderSpec, str, str, str]:
+    """解析最终配置。返回 (spec, base_url, model, api_key)。
+
+    优先级：显式参数 > 环境变量 > 预置规格。
+    """
+    provider = provider or os.environ.get("ASSERTBOARD_LLM_PROVIDER", "").strip()
+
+    spec: ProviderSpec | None = None
+    if provider:
+        if provider not in PROVIDERS:
+            raise LLMError(
+                f"未知厂商 {provider!r}。可选: {', '.join(sorted(PROVIDERS))}"
+            )
+        spec = PROVIDERS[provider]
+    else:
+        # 按已有 key 自动推断，避免用户必须显式指定厂商
+        generic = os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip()
+        if not generic:
+            for cand in PROVIDERS.values():
+                if os.environ.get(cand.key_env, "").strip():
+                    spec = cand
+                    break
+        if spec is None:
+            raise LLMError(
+                "未找到模型 API key。请设置以下任一环境变量：\n"
+                f"  ASSERTBOARD_LLM_API_KEY（通用）\n"
+                + "\n".join(f"  {p.key_env}（{p.name}）" for p in PROVIDERS.values())
+            )
+
+    key = (
+        api_key
+        or os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip()
+        or os.environ.get(spec.key_env, "").strip()
+    )
+    if not key:
+        raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
+
+    final_base = (base_url or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip() or spec.base_url).rstrip("/")
+    final_model = model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
+
+    return spec, final_base, final_model, key
+
+
+def chat(
+    messages: list[dict[str, str]],
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
+    temperature: float = 0.0,
+    max_tokens: int = 4096,
+    timeout: float = 120.0,
+) -> ChatResult:
+    """调用 chat/completions。
+
+    temperature 默认 0：断言生成是确定性任务，不需要发散。
+    """
+    spec, final_base, final_model, key = resolve_config(provider, model, base_url, api_key)
+
+    payload = {
+        "model": final_model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "stream": False,
+    }
+
+    url = f"{final_base}/chat/completions"
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {key}",
+            # 部分网关会拦截默认的 Python UA
+            "User-Agent": "assertboard/0.1 (+https://github.com/hyr106/assertboard)",
+        },
+    )
+
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:600]
+        except Exception:
+            pass
+        hint = {
+            401: "API key 无效或已过期",
+            402: "账户余额不足",
+            403: "无权访问该模型",
+            404: "模型名不存在或端点路径错误",
+            429: "触发限流，请稍后重试",
+        }.get(exc.code, "")
+        raise LLMError(
+            f"模型调用失败 HTTP {exc.code}（{spec.name} / {final_model}）"
+            + (f"：{hint}" if hint else "")
+            + (f"\n响应: {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise LLMError(
+            f"无法连接模型端点 {url}\n原因: {exc.reason}\n"
+            "若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
+        ) from exc
+    except TimeoutError as exc:
+        raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
+
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
+
+    choices = data.get("choices") or []
+    if not choices:
+        raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
+
+    msg = choices[0].get("message") or {}
+    content = msg.get("content")
+    if content is None:
+        # 推理模型可能把正文放在 reasoning_content
+        content = msg.get("reasoning_content")
+    if not isinstance(content, str) or not content.strip():
+        raise LLMError(
+            f"模型返回空内容（finish_reason={choices[0].get('finish_reason')!r}）。"
+            "可能是 max_tokens 过小导致截断，或该模型不支持此用法。"
+        )
+
+    return ChatResult(
+        content=content,
+        model=str(data.get("model") or final_model),
+        provider=spec.name,
+        elapsed_ms=elapsed_ms,
+        usage=data.get("usage") or {},
+        raw_finish_reason=str(choices[0].get("finish_reason") or ""),
+    )
