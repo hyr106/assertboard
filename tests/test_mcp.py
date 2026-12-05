@@ -139,16 +139,17 @@ class TestToolsList(unittest.TestCase):
 
 
 class TestListTools(unittest.TestCase):
-    def test_kinds_count_is_27(self):
+    def test_kinds_count_is_28(self):
         r = call_tool("list_assertion_kinds")
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["count"], 27)
+        self.assertEqual(data["count"], 28)
         self.assertIn("pcb_parse_integrity", data["kinds"])
         self.assertIn("topology_path", data["kinds"])
         self.assertIn("bom_footprint_match", data["kinds"])
         self.assertIn("pcb_format_crosscheck", data["kinds"])
         self.assertIn("pcb_component_footprint", data["kinds"])
+        self.assertIn("pcb_pad_distance", data["kinds"])
 
     def test_list_cases_finds_both_cases(self):
         r = call_tool("list_cases")

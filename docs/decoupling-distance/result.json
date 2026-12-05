@@ -1,0 +1,144 @@
+{
+  "experiment": "decoupling-distance-capability",
+  "kind": "pcb_pad_distance",
+  "thresholds_mm": [
+    5.0,
+    15.0
+  ],
+  "threshold_source": "实验设定的经验值（5mm 常见去耦布局经验 / 15mm 宽松界），不是任何案例的设计意图",
+  "added_to_any_case_assertions": false,
+  "distance_crosscheck": "求值器证据中的中心距与脚本内独立实现（min_dist）逐项比对，误差 ≤ 0.001mm",
+  "pairs": [
+    {
+      "case": "i2c-pullup-min",
+      "role": "去耦电容 C1 ↔ U1 电源引脚（VCC，pin8）",
+      "from": {
+        "designator": "C1"
+      },
+      "to": {
+        "designator": "U1",
+        "pin": "8"
+      },
+      "moved_designator": "C1",
+      "moved_to_mm": [
+        27.997,
+        2.0
+      ],
+      "control_distance_mm": 9.713,
+      "variant_distance_mm": 16.75,
+      "verdicts": [
+        {
+          "max_mm": 5.0,
+          "control_verdict": "FAIL",
+          "variant_verdict": "FAIL",
+          "control_evidence": "最近焊盘对 C1.2–U1.8，中心距 9.713mm（阈值 ≤ 5.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Bottom Layer/Top Layer；两层不同，2D 距离可能低估真实回路长度；坐标 (24.130, 10.860)mm 与 (14.605, 12.760)mm",
+          "variant_evidence": "最近焊盘对 C1.2–U1.8，中心距 16.750mm（阈值 ≤ 5.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Bottom Layer/Top Layer；两层不同，2D 距离可能低估真实回路长度；坐标 (27.997, 2.700)mm 与 (14.605, 12.760)mm"
+        },
+        {
+          "max_mm": 15.0,
+          "control_verdict": "PASS",
+          "variant_verdict": "FAIL",
+          "control_evidence": "最近焊盘对 C1.2–U1.8，中心距 9.713mm（阈值 ≤ 15.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Bottom Layer/Top Layer；两层不同，2D 距离可能低估真实回路长度；坐标 (24.130, 10.860)mm 与 (14.605, 12.760)mm",
+          "variant_evidence": "最近焊盘对 C1.2–U1.8，中心距 16.750mm（阈值 ≤ 15.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Bottom Layer/Top Layer；两层不同，2D 距离可能低估真实回路长度；坐标 (27.997, 2.700)mm 与 (14.605, 12.760)mm"
+        }
+      ],
+      "source_pcb_sha256": "f0305d3e13cda1cbd86331294674a5156bd96b90e1a01efad73bcb1d3127c37d",
+      "source_pcb_unmodified": true
+    },
+    {
+      "case": "ldo-3v3-min",
+      "role": "输入电容 C1 ↔ U1 VIN 引脚（pin3）",
+      "from": {
+        "designator": "C1"
+      },
+      "to": {
+        "designator": "U1",
+        "pin": "3"
+      },
+      "moved_designator": "C1",
+      "moved_to_mm": [
+        28.0,
+        2.0
+      ],
+      "control_distance_mm": 4.282,
+      "variant_distance_mm": 24.928,
+      "verdicts": [
+        {
+          "max_mm": 5.0,
+          "control_verdict": "PASS",
+          "variant_verdict": "FAIL",
+          "control_evidence": "最近焊盘对 C1.1–U1.3，中心距 4.282mm（阈值 ≤ 5.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (11.200, 15.340)mm 与 (7.588, 17.640)mm",
+          "variant_evidence": "最近焊盘对 C1.1–U1.3，中心距 24.928mm（阈值 ≤ 5.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (27.000, 2.000)mm 与 (7.588, 17.640)mm"
+        },
+        {
+          "max_mm": 15.0,
+          "control_verdict": "PASS",
+          "variant_verdict": "FAIL",
+          "control_evidence": "最近焊盘对 C1.1–U1.3，中心距 4.282mm（阈值 ≤ 15.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (11.200, 15.340)mm 与 (7.588, 17.640)mm",
+          "variant_evidence": "最近焊盘对 C1.1–U1.3，中心距 24.928mm（阈值 ≤ 15.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (27.000, 2.000)mm 与 (7.588, 17.640)mm"
+        }
+      ],
+      "source_pcb_sha256": "350638c9b80fd445e1f514df98cf9911d38400d0f221c13a32b3debf055dea52",
+      "source_pcb_unmodified": true
+    },
+    {
+      "case": "ldo-3v3-min",
+      "role": "输出电容 C2 ↔ U1 3V3 引脚（pin2）",
+      "from": {
+        "designator": "C2"
+      },
+      "to": {
+        "designator": "U1",
+        "pin": "2"
+      },
+      "moved_designator": "C2",
+      "moved_to_mm": [
+        28.0,
+        2.0
+      ],
+      "control_distance_mm": 8.183,
+      "variant_distance_mm": 23.554,
+      "verdicts": [
+        {
+          "max_mm": 5.0,
+          "control_verdict": "FAIL",
+          "variant_verdict": "FAIL",
+          "control_evidence": "最近焊盘对 C2.1–U1.2，中心距 8.183mm（阈值 ≤ 5.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (15.772, 15.340)mm 与 (7.588, 15.340)mm",
+          "variant_evidence": "最近焊盘对 C2.1–U1.2，中心距 23.554mm（阈值 ≤ 5.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (27.000, 2.000)mm 与 (7.588, 15.340)mm"
+        },
+        {
+          "max_mm": 15.0,
+          "control_verdict": "PASS",
+          "variant_verdict": "FAIL",
+          "control_evidence": "最近焊盘对 C2.1–U1.2，中心距 8.183mm（阈值 ≤ 15.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (15.772, 15.340)mm 与 (7.588, 15.340)mm",
+          "variant_evidence": "最近焊盘对 C2.1–U1.2，中心距 23.554mm（阈值 ≤ 15.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Top Layer/Top Layer；坐标 (27.000, 2.000)mm 与 (7.588, 15.340)mm"
+        }
+      ],
+      "source_pcb_sha256": "350638c9b80fd445e1f514df98cf9911d38400d0f221c13a32b3debf055dea52",
+      "source_pcb_unmodified": true
+    }
+  ],
+  "topology_context": [
+    {
+      "case": "i2c-pullup-min",
+      "id": "C1-7c",
+      "kind": "topology_path",
+      "verdict": "PASS",
+      "description": "VCC 与 GND 之间必须跨接去耦电容"
+    },
+    {
+      "case": "ldo-3v3-min",
+      "id": "D1-8a",
+      "kind": "topology_path",
+      "verdict": "PASS",
+      "description": "VIN 与 GND 之间必须经电容连通（输入电容 C1）"
+    },
+    {
+      "case": "ldo-3v3-min",
+      "id": "D1-8b",
+      "kind": "topology_path",
+      "verdict": "PASS",
+      "description": "3V3 与 GND 之间必须经电容连通（输出电容 C2）"
+    }
+  ]
+}

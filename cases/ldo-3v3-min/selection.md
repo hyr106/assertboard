@@ -153,8 +153,10 @@ U1 与阻容、LED 放在下半区（约 30 × 9.7 mm）。
 
 ## 7. 本案例断言集的类型覆盖计划
 
-计划使用 **26 类**断言（27 类中仅刻意不用 `pcb_format_crosscheck`——它依赖本机 CLI，
+计划使用 **26 类**断言（写本节时共 27 类，仅刻意不用 `pcb_format_crosscheck`——它依赖本机 CLI，
 会让预期结果随环境变化，与案例 1 / 案例 3 的处理一致）。
+（后续引擎新增第 28 类 `pcb_pad_distance`，本板意图未规定去耦距离阈值，同样刻意不用，
+见 `intent.md` 第 6 节。）
 
 其中 `same_name_pins` 与 `pcb_component_footprint` 是本案例新增覆盖的真实场景
 （案例 1 / 案例 3 均未用 `same_name_pins` 于带 tab 的 LDO；`pcb_component_footprint`

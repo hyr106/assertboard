@@ -50,6 +50,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
         "footprint": "str",
         "require_library_match": "bool",
     },
+    "pcb_pad_distance": {"from": "object", "to": "object", "max_mm": "number"},
     "cpl_netlist_match": {},
     "pcb_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
     "pcb_layer_count": {"count": "int"},
@@ -443,6 +444,24 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
                 "from": {"net": "VBUS"},
                 "to": {"net": "VCC"},
                 "via": ["R", "C", "L", "D"],
+            },
+        },
+    },
+    "pcb_pad_distance": {
+        "summary": "两组焊盘之间的最小中心距必须不超过阈值（几何断言，如去耦电容距电源引脚）",
+        "params": {
+            "from": "必填。对象 {\"designator\": 位号} 或 {\"designator\": 位号, \"pin\": 引脚号}；省略 pin 表示取该器件的全部焊盘",
+            "to": "必填。格式同 from",
+            "max_mm": "必填。数值，阈值（毫米）。**阈值必须来自设计意图原文**；意图没有规定距离就不要生成这条断言（凭经验设阈值属于过度规定）",
+        },
+        "example": {
+            "id": "P-9",
+            "kind": "pcb_pad_distance",
+            "description": "去耦电容 C1 距 U1 的 VCC 引脚不超过 5mm",
+            "params": {
+                "from": {"designator": "C1"},
+                "to": {"designator": "U1", "pin": "8"},
+                "max_mm": 5,
             },
         },
     },

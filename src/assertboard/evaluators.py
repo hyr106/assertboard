@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from typing import Any, Callable
@@ -1484,6 +1485,130 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
 
     ev = f"PCB 板框 {board.width_mm:.2f}×{board.height_mm:.2f}mm，核对 {len(board.pads)} 个焊盘中心"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_pad_distance")
+def eval_pcb_pad_distance(a: Assertion, ctx: Context) -> Result:
+    """两组焊盘之间的**最小中心距**必须不超过阈值（几何断言）。
+
+    典型用途：**去耦电容到电源引脚的距离**（如「C1 距 U1 的 VCC 引脚 ≤ 5mm」）。
+    拓扑断言只能证明「电容跨接在 VCC 与 GND 之间」，证明不了「电容离电源引脚够近」——
+    这条断言补的就是这一层几何证据。
+
+    params:
+      from: {"designator": "C1"}                必填。位号；可加 "pin" 只取一个焊盘
+      to:   {"designator": "U1", "pin": "8"}    必填。格式同 from
+      max_mm: 5                                 必填。阈值（毫米），**必须来自设计意图**
+
+    判定口径：
+    - 取 from 与 to 各自焊盘集合的**全部组合**，报告最小中心距（2D，忽略层）
+    - 最小距 ≤ max_mm → PASS；> max_mm → FAIL（违反项带最近焊盘对、层与坐标）
+    - 位号/引脚在板上找不到、器件没有焊盘记录、无 PCB → UNVERIFIABLE
+      （证据不足，不得伪装成 PASS，也不得误报成 FAIL）
+    - 参数缺失或类型错、阈值非正、from 与 to 指向同一焊盘集合 → ERROR（断言定义有误）
+
+    边界（如实说明）：
+    - 距离是**焊盘中心**的 2D 距离，不含焊盘尺寸、层间过孔与回路面积；
+      底层电容经 via 回到顶层时，2D 距离会**低估**真实回路长度——证据里会写明两层的层名。
+    - 阈值必须来自意图原文。没有意图依据就不要写这条断言：
+      凭经验设阈值属于「断言过度规定」（案例 4 的 D1-10a 已犯过一次）。
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    def _side(key: str):
+        v = a.params.get(key)
+        if not isinstance(v, dict):
+            return None, f"params.{key} 必须是对象 {{\"designator\": 位号, \"pin\": 引脚号(可选)}}"
+        des = str(v.get("designator", "")).strip()
+        if not des:
+            return None, f"params.{key}.designator 缺失"
+        raw_pin = v.get("pin")
+        pin = str(raw_pin).strip() if raw_pin is not None else ""
+        return (des, pin), ""
+
+    src, err = _side("from")
+    if err:
+        return _error(a, err)
+    dst, err = _side("to")
+    if err:
+        return _error(a, err)
+
+    raw_max = a.params.get("max_mm")
+    if raw_max is None or isinstance(raw_max, bool) or not isinstance(raw_max, (int, float)):
+        return _error(a, "params.max_mm 缺失或不是数值")
+    max_mm = float(raw_max)
+    if max_mm <= 0:
+        return _error(a, f"params.max_mm 必须为正数（实际 {max_mm}）")
+
+    if src == dst:
+        return _error(a, "params.from 与 params.to 指向同一焊盘集合，距离恒为 0，断言无意义")
+
+    def _pads(spec):
+        des, pin = spec
+        if des not in board.components:
+            return None, f"PCB 上找不到器件 {des}（未贴装，或位号与网表不一致）"
+        pads = board.pads_of(des)
+        if not pads:
+            return None, f"PCB 上器件 {des} 没有任何焊盘记录，无法取坐标"
+        if pin:
+            hit = [p for p in pads if p.pin == pin]
+            if not hit:
+                have = ", ".join(sorted({p.pin for p in pads})) or "(无)"
+                return None, f"PCB 上 {des} 没有引脚 {pin}（实际焊盘号: {have}）"
+            pads = hit
+        return pads, ""
+
+    pa, err = _pads(src)
+    if err:
+        return _unverifiable(a, err)
+    pb, err = _pads(dst)
+    if err:
+        return _unverifiable(a, err)
+
+    best = None
+    for x in pa:
+        for y in pb:
+            d = math.hypot(x.x_mil - y.x_mil, x.y_mil - y.y_mil) * 0.0254
+            if best is None or d < best[0]:
+                best = (d, x, y)
+    d, x, y = best
+
+    def _layer_name(pad) -> str:
+        return board.layer_names.get(pad.layer_id, f"layerId={pad.layer_id}")
+
+    def _xy(pad) -> str:
+        return f"({pad.x_mil * 0.0254:.3f}, {pad.y_mil * 0.0254:.3f})mm"
+
+    lx, ly = _layer_name(x), _layer_name(y)
+    cross = "" if x.layer_id == y.layer_id else "；两层不同，2D 距离可能低估真实回路长度"
+    ev = (
+        f"最近焊盘对 {x.designator}.{x.pin}–{y.designator}.{y.pin}，中心距 {d:.3f}mm"
+        f"（阈值 ≤ {max_mm}mm）；from {len(pa)} 个焊盘 × to {len(pb)} 个焊盘；"
+        f"层 {lx}/{ly}{cross}；坐标 {_xy(x)} 与 {_xy(y)}"
+    )
+
+    if d <= max_mm:
+        return _ok(a, ev)
+
+    return _fail(
+        a,
+        [
+            Violation(
+                designator=x.designator,
+                pin=x.pin,
+                net=x.net,
+                expected=f"与 {y.designator}.{y.pin} 的中心距 ≤ {max_mm}mm",
+                actual=f"{d:.3f}mm",
+                detail=f"最近焊盘对 {x.designator}.{x.pin}–{y.designator}.{y.pin}；"
+                f"层 {lx}/{ly}{cross}；坐标 {_xy(x)} 与 {_xy(y)}",
+                pcb_x_mm=f"{x.x_mil * 0.0254:.3f}",
+                pcb_y_mm=f"{x.y_mil * 0.0254:.3f}",
+            )
+        ],
+        ev,
+    )
 
 
 @evaluator("pcb_cpl_match")

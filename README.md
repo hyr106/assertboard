@@ -59,6 +59,7 @@
 > 2026-12-05 追加**案例 4 的缺陷注入对照实验**：26 种缺陷 100% 检出、对照组零误报、断言类别级覆盖 25 / 26；并补上了此前一直没做的「板上封装被换成错误封装」类缺陷。
 > 2026-12-05 修复注入实验暴露的**两个口径缺口**：网表文件损坏（非 JSON）不再让引擎崩溃——依赖网表的断言降级为 ERROR（取证失败），由生产文件断言检出且不误报成板子缺陷；空网表下 `all_components_lcsc` 不再「真空通过」。新增缺陷 F26 与 13 项回归测试，覆盖分析生成器入库为 `tools/gen_case4_coverage.py`。
 > 2026-12-05 案例 3 回补板上封装断言 `C2-9`（U1 板上封装须为 SOIC-8，意图依据 `intent.md`「板子做什么」）：断言集 34 → 35 条（32 PASS / 0 FAIL / 3 UNVERIFIABLE，工程文件未改）；并新增注入缺陷 `E06`「板上封装错误（IC）」，案例 3 注入实验 5 → 6 种、6 / 6 检出。
+> 2026-12-05 新增第 28 类断言 `pcb_pad_distance`（两组焊盘最小中心距 ≤ 阈值）。**三个案例的意图都没有规定去耦距离阈值**，按「无意图依据不加断言」的纪律，它**不进任何案例的断言集**（由 `test_not_used_by_any_case` 锁住）；改为做真实文件级能力验证实验：把去耦电容挪到板框内最远一角，15mm 阈值下判定由 PASS 翻转为 FAIL。实测按 5mm 经验值，案例 3 的 C1（9.713mm）与案例 4 的 C2（8.183mm）都不达标——这是拓扑断言完全看不见的信息。报告见 [`docs/decoupling-distance/report.md`](docs/decoupling-distance/report.md)。
 
 ## 二、项目定位
 
@@ -160,7 +161,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（435 项，零依赖）
+# 运行测试套件（462 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -854,7 +855,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  27 类断言，逐条判定
+            │ 求值器 evaluators │  28 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -872,7 +873,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 - **零对象不算核对过**——`all_components_lcsc` 在没有可核对器件时返回 `ERROR`，不判 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号，以及图页坐标与 PCB 坐标
 
-### 断言类型（27 类）
+### 断言类型（28 类）
 
 **网表 / 器件 / 生产文件（14 类）**
 
@@ -893,7 +894,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 | `production_file` | 生产文件必须存在、非空、魔数正确、含必要层 |
 | `manual_confirm` | 显式标注为需人工确认 |
 
-**PCB 物理实现（11 类）**
+**PCB 物理实现（12 类）**
 
 | 类型 | 判定内容 |
 |---|---|
@@ -908,6 +909,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 | `pcb_parse_integrity` | PCB 解析必须完整：不得有解析失败记录（守住取证层可信的前提） |
 | `pcb_format_crosscheck` | 本解析器的**文件记录数 / 文档数 / PCB 文档记录数**必须与官方 `lceda-pro format validate` 一致（两个独立实现互相印证；CLI 不可用时降级为需人工确认，绝不当作通过） |
 | `pcb_component_footprint` | **PCB 板上实际分配**的封装必须等于设计意图（取器件 `footprint_uuid` 指向的封装文档，而非器件库属性；取不到板上封装时返回需人工确认，绝不用库属性顶替） |
+| `pcb_pad_distance` | 两组焊盘之间的**最小中心距**不得超过阈值（几何断言，如去耦电容距电源引脚）。**阈值必须来自设计意图原文**；意图没有规定距离就不生成这条断言（凭经验设阈值属于过度规定）。距离为 2D 中心距，不含焊盘尺寸与过孔回路，跨层时会低估真实回路长度（证据里写明两层） |
 
 **拓扑（2 类）**
 
@@ -955,7 +957,7 @@ assertboard/
 ├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             27 类断言的求值器 + 违反项定位补全
+│   ├── evaluators.py             28 类断言的求值器 + 违反项定位补全
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck）
 │   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
@@ -1056,7 +1058,12 @@ assertboard/
    **但被测工程由本 Agent 自产自验，不是第三方画板 Agent 的产出——第三方产出仍未验证。**
 4. **修复补丁与回归验证（规划 2(4)，尚未实现）**：违反项定位已实现（含图页坐标与 PCB 坐标），
    但**修复补丁生成与回归验证完全未做**——引擎只读不写。
-5. **去耦距离等几何断言（规划 2(1) 的举例）**：如「电源引脚 100nF 去耦且距离 < 5mm」，目前只有拓扑级判定。
+5. ~~去耦距离等几何断言（规划 2(1) 的举例）~~ **引擎能力已完成，但未进任何案例**：第 28 类断言
+   `pcb_pad_distance` 已实现并通过真实文件级能力验证实验（`docs/decoupling-distance/report.md`）。
+   **三个案例的意图都没有规定去耦距离阈值**（案例 4 的 `intent.md` 明写本板不含该断言），
+   因此按纪律不加进任何案例的断言集——若将来某个案例补上了距离要求，应同时更新该案例断言集与
+   `tests/test_pcb_pad_distance.py::test_not_used_by_any_case`。
+   遗留边界：距离为 2D 焊盘中心距，不含焊盘尺寸、过孔与回路面积；跨层时低估；4 层板未验证。
 6. **断言生成质量的口径对齐**：重新生成含 PCB + 拓扑 + 解析完整性规格的模型断言集，再跑同一标尺。
 7. **连通性增强**：待评估是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——
    实际铜皮已确认可从文件获得，但解释不当会掩盖真实缺陷，需先有对抗用例再决定。

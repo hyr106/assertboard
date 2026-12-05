@@ -51,7 +51,7 @@
 这块 555 呼吸灯板就是我们的第一个案例：ERC 零 error，DRC 零项错误，工具链全过。
 
 **镜头 2（0:55–1:45）**
-真实输入是设计意图，输出是可判定的断言集。引擎目前有 27 类断言，覆盖网表、器件属性、BOM 与坐标交叉验证、生产文件、PCB 物理实现和拓扑。
+真实输入是设计意图，输出是可判定的断言集。引擎目前有 28 类断言，覆盖网表、器件属性、BOM 与坐标交叉验证、生产文件、PCB 物理实现和拓扑。
 现在对案例一执行验收：49 条断言，36 条通过，**7 条违反**，6 条需人工确认。
 这 7 条是：R5 限流电阻意图 220 欧、实际 100 欧；R6、R7 的 CC 下拉电阻意图 0603、实际 0402，而且板上实际分配的封装也是 0402；以及最严重的一条——U2 缺定时电阻，C5 没有充电回路，板子不会呼吸，LED 会常亮。
 这些 ERC 和 DRC 一条都查不出来。
@@ -104,7 +104,7 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 
 | 视频中的说法 | 出处（命令或文件） |
 |---|---|
-| 27 类断言 | `PYTHONPATH=src python -m assertboard kinds` |
+| 28 类断言 | `PYTHONPATH=src python -m assertboard kinds` |
 | 案例 1：49 = 36 PASS / 7 FAIL / 6 UNVERIFIABLE，退出码 1 | `python -m assertboard run cases/breath-led` |
 | 案例 1 的 7 条 FAIL：B1-3、B1-4a、B1-4b、B1-4c、B1-4d、B1-19、B1-21 | 同上（报告「违反项」段） |
 | 案例 1：ERC 0 error、DRC 门禁 true / 详细 0 项 | `docs/practice-log.md`、`README.md` 第四节「案例 1 实测基线」 |
@@ -115,7 +115,7 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 | 类别级覆盖 25/26、条目 32/53 | `docs/defect-injection-case4/coverage.md` |
 | 案例 1 注入：12/13，D02 未检出 | `docs/defect-injection/result.json` |
 | 交叉验证：2 厂商 4 模型、v2 80 次调用零失败（案例 1/3/4）、引擎判定零翻转 | `docs/crosscheck-runs/README.md` |
-| 测试 435 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
+| 测试 462 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
 | 交付形态：CLI + Skill + MCP | `pyproject.toml`、`skill/assertboard/SKILL.md`、`mcp/assertboard_mcp.py` |
 
 ## 6. 必须口头说明的限制（不得回避）

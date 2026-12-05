@@ -154,6 +154,7 @@ def _check_required_params(kind: str, params: dict[str, Any], where: str) -> lis
         "component_count": ["count"],
         "production_file": ["file"],
         "manual_confirm": ["reason", "method"],
+        "pcb_pad_distance": ["from", "to", "max_mm"],
     }
     for key in required.get(kind, []):
         if key not in params:
@@ -265,6 +266,26 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                                 f"{where} (id={aid}): {des} 不存在引脚号 {p!r}。"
                                 f"真实引脚号: {', '.join(sorted(comp.pins))}"
                             )
+
+        elif kind == "pcb_pad_distance":
+            for key in ("from", "to"):
+                spec = params.get(key)
+                if not isinstance(spec, dict):
+                    continue  # 结构/类型错误已由必填与类型校验报出
+                des = str(spec.get("designator", "")).strip()
+                if des and des not in designators:
+                    errs.append(
+                        f"{where} (id={aid}): params.{key} 引用了网表中不存在的位号 {des!r}。"
+                        f"真实位号: {', '.join(sorted(designators))}"
+                    )
+                    continue
+                comp = nl.by_designator(des) if des else None
+                pin = str(spec.get("pin", "")).strip()
+                if comp is not None and pin and comp.pin(pin) is None:
+                    errs.append(
+                        f"{where} (id={aid}): params.{key} 引用了 {des} 不存在的引脚号 {pin!r}。"
+                        f"{des} 的真实引脚号: {', '.join(sorted(comp.pins))}"
+                    )
 
         elif kind in ("component_value", "component_footprint", "component_lcsc"):
             des = str(params.get("designator", "")).strip()
