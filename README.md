@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-**阶段：立项完成 + 技术底座已验证 + 断言引擎已实现 + 案例 1 可运行。**
+**阶段：立项完成 + 断言引擎已实现 + 模型接入代码已完成并测试 + 案例 1 可运行。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
@@ -21,11 +21,15 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | ≥3 个可运行测试案例 | 🔨 1/4 | **案例 1 已可运行**（见第三节）；案例 2/3/4 待开发 |
 | 统一参赛话题 | ✅ | 本文件顶部 |
-| AI Agent 赛道接入模型 | ❌ 未实现 | 判定引擎已实现；断言生成待接入模型 |
-| 模型运行记录（厂商/版本/样例/命令） | ❌ 未实现 | 依赖上项 |
+| AI Agent 赛道接入模型 | 🔨 代码已完成 | 接入代码与校验链路已实现，25 项测试通过；**尚未做真实模型调用** |
+| 模型运行记录（厂商/版本/样例/命令） | ❌ 未产出 | 需要 API key 才能产生真实运行记录，见第五节 |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
+
+> **关于「接入模型」一项的如实说明**：模型调用与四层校验的代码已写完并通过测试，
+> 但本仓库**没有**任何真实模型的运行记录——因为尚未获得可用的 API key。
+> 提交作品前必须补上真实运行记录，否则该项不成立。
 
 ## 二、项目定位
 
@@ -99,6 +103,12 @@ PYTHONPATH=src python -m assertboard run cases/breath-led \
 
 # 静默模式（仅写文件，不打印摘要）
 PYTHONPATH=src python -m assertboard run cases/breath-led --quiet --json report.json
+
+# 列出全部断言类型
+PYTHONPATH=src python -m assertboard kinds
+
+# 运行测试套件（25 项，零依赖）
+PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
 **退出码**：`0` = 无违反项；`1` = 存在违反项或求值错误；`2` = 执行失败（路径不存在等）。可用于 CI 门禁。
@@ -224,7 +234,71 @@ PYTHONPATH=src python -m assertboard run cases/breath-led --quiet --json report.
 - `SCH_SourcePrimitiveComponent.add` 只绑定 Symbol 不绑定 Device，缺封装导致 DRC fatalError，但网表正常
 - 导线删除会级联删除其 NET 标签，清理时易误伤其他网络
 
-## 六、架构与目录结构
+## 六、模型接入（断言生成）
+
+把自然语言设计意图转成断言集。**代码已实现并通过 25 项测试，但尚未做真实模型调用**。
+
+### 设计立场：模型输出不可信
+
+模型生成的断言在写入文件前必须通过四层校验，任何一层不过就把具体错误回灌给模型要求修正：
+
+| 层 | 校验内容 | 拦下什么 |
+|---|---|---|
+| 1 结构 | 顶层是对象且含 `assertions` 数组 | 模型答非所问、输出解释文字 |
+| 2 字段 | `id`/`kind`/`description`/`params` 齐全，`id` 唯一，`kind` 已注册 | 发明不存在的断言类型 |
+| 3 语义 | 引用的位号与引脚号**必须真实存在于网表** | 模型幻觉出 `R99` 这类不存在的器件 |
+| 4 干跑 | 断言集能被引擎加载并逐条求值 | 表面合法但引擎无法处理 |
+
+连续 `max_retries` 次失败则报错退出，**绝不写入未经校验的断言集**。
+
+**第 3 层的边界判断**：位号与引脚号是「我在检查谁」，必须真实存在；网络名是「我期望它是什么」，允许不存在——断言某网络未接入正是有效的缺陷检出。这条边界由 `tests/test_llm_validation.py::test_absent_net_name_allowed` 固化。
+
+### 防漂移机制
+
+提示词里的断言类型规格表（`llm/prompt.py::KIND_SPECS`）与求值器注册表在**模块导入时交叉校验**。新增求值器却忘了写规格（或反之）会在导入阶段立刻抛 `SpecDriftError`，而不是等到模型生成断言、引擎加载失败才暴露。
+
+手写的清单必然随代码演进漂移，漂移后模型会生成引擎加载不了的断言——这道校验是针对这个具体风险的。
+
+### 零依赖
+
+模型调用只用标准库 `urllib`，不引入 `requests` 或 `openai` SDK。这与取证层保持同一原则：评审复现只需 Python 3.9+，无需 `pip install`。
+
+### 配置
+
+```bash
+# 任选一家，设置对应环境变量即可
+export DEEPSEEK_API_KEY="sk-..."        # 或
+export DASHSCOPE_API_KEY="sk-..."       # 通义千问
+export ZHIPU_API_KEY="..."              # 智谱
+export MOONSHOT_API_KEY="sk-..."        # Moonshot
+export OPENAI_API_KEY="sk-..."
+
+# 通用覆盖项（可选）
+export ASSERTBOARD_LLM_PROVIDER="deepseek"
+export ASSERTBOARD_LLM_MODEL="deepseek-chat"
+export ASSERTBOARD_LLM_BASE_URL="https://api.deepseek.com/v1"
+```
+
+未显式指定厂商时，按已设置的 key 自动推断。
+
+### 运行命令
+
+```bash
+PYTHONPATH=src python -m assertboard generate cases/breath-led \
+    --intent "Type-C 充电，TP4056 充电电流约 580mA，CC1/CC2 各接 5.1kΩ 下拉" \
+    --out cases/breath-led/assertions.generated.json \
+    --record docs/model-runs/deepseek-run-1.json \
+    --verify
+```
+
+`--record` 产出赛事要求的模型运行记录（厂商、模型、耗时、token 用量、每次尝试的错误与最终是否接受）。
+
+### 尚缺的运行记录
+
+**本仓库目前没有真实模型运行记录。** 代码路径已完整验证，但真实调用需要 API key。
+补上运行记录是提交作品前的必做项——没有它，「接入模型」这一项不成立。
+
+## 七、架构与目录结构
 
 ### 架构
 
@@ -281,11 +355,17 @@ assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
 │   ├── evaluators.py             13 类断言的求值器
 │   ├── engine.py                 验收调度与报告渲染
-│   ├── cli.py                    命令行入口
-│   └── evidence/                 取证层（零依赖）
-│       ├── netlist.py            JLCEDA 网表解析
-│       ├── xlsx_reader.py        xlsx 读取（zip + XML）
-│       └── production.py         BOM / 坐标 / Gerber 取证
+│   ├── cli.py                    命令行入口（run / kinds / generate）
+│   ├── evidence/                 取证层（零依赖）
+│   │   ├── netlist.py            JLCEDA 网表解析
+│   │   ├── xlsx_reader.py        xlsx 读取（zip + XML）
+│   │   └── production.py         BOM / 坐标 / Gerber 取证
+│   └── llm/                      模型接入（零依赖，urllib）
+│       ├── provider.py           OpenAI 兼容接口调用
+│       ├── prompt.py             提示词与 kind 规格表（导入时交叉校验）
+│       └── generate.py           生成 + 四层校验 + 重试
+├── tests/
+│   └── test_llm_validation.py    校验链路测试（25 项）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -301,17 +381,17 @@ assertboard/
         └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
 ```
 
-## 七、后续开发计划
+## 八、后续开发计划
 
 按优先级排序：
 
-1. **模型接入**（AI Agent 赛道硬要求）：接入大模型做断言生成——把自然语言需求 / 数据手册要点转为 `assertions.json`。需记录厂商、模型版本、测试样例、预期结果、运行命令。鼓励横向实测多家厂商。
+1. **补真实模型运行记录**（AI Agent 赛道硬要求，当前最优先）：接入代码已完成并通过测试，但缺少真实调用记录。取得 API key 后需产出 `docs/model-runs/` 下的厂商、模型版本、测试样例、预期结果、运行命令。鼓励横向实测多家厂商。
 2. **案例 2 `breath-led-defects`**：向案例 1 注入 7 种缺陷，量化检出率、误报率、定位精度，并与「人工核对」「单模型自查」两种基线对比。
 3. **案例 3 `i2c-pullup-min`**：完全独立的最小 I2C 从机工程，验证断言引擎的跨工程通用性。
 4. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
 5. **PCB 层断言**：当前断言基于导出文件；后续接入 `lceda-pro` CLI 读回焊盘坐标与 DRC，覆盖布局/间距/连通性断言。
 6. **演示视频**：使用场景、真实操作、可核验结果、异常处理、限制说明。
 
-## 八、许可
+## 九、许可
 
 待定。仓库内 `cases/breath-led` 为本项目自建工程。

@@ -23,7 +23,13 @@ tmp/
 *.eprj3.bak
 *.lock
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
 # AssertBoard 运行产物
 report.json
 report.md
 .verify/
+assertions.generated.json
