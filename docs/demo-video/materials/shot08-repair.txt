@@ -1,0 +1,36 @@
+# 镜头 8 · 修复提案（3 条 mechanical + 4 条 needs_design；有提案时退出码 1）
+
+命令：`PYTHONPATH=src python -m assertboard repair cases/breath-led`
+
+退出码：1（脚本期望 1）
+
+耗时：0.2s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+案例: breath-led
+提案条数        7
+  可机械执行       3
+  需人工判定       0
+  需人工设计       4
+
+[mechanical] B1-3  把 R5 的值由 '100Ω' 改为 '220Ω'（网表属性 Value）
+       连带：立创编号需重新选型：当前 C22775（型号 0603WAF1000T5E）对应的是旧值
+       连带：BOM 的值需同步：当前 BOM 值 '100Ω'
+[mechanical] B1-4a  把 R6 的封装由 '0402' 改为 '0603'（网表属性 Supplier Footprint）
+       连带：立创编号需重新选型：当前 C25905（型号 0402WGF5101TCE）对应的是旧封装
+       连带：BOM 的封装需同步：当前 BOM 封装 'R0402'
+       连带：PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）
+[mechanical] B1-4b  把 R7 的封装由 '0402' 改为 '0603'（网表属性 Supplier Footprint）
+       连带：立创编号需重新选型：当前 C25905（型号 0402WGF5101TCE）对应的是旧封装
+       连带：BOM 的封装需同步：当前 BOM 封装 'R0402'
+       连带：PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）
+[needs_design] B1-4c  需人工设计，引擎不给出具体改法
+[needs_design] B1-4d  需人工设计，引擎不给出具体改法
+[needs_design] B1-19  需人工设计，引擎不给出具体改法
+[needs_design] B1-21  需人工设计，引擎不给出具体改法
+```
+

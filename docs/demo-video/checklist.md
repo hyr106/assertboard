@@ -11,6 +11,8 @@
 - [ ] 终端字号 ≥ 18px、窗口宽度能完整显示一行违反项（避免换行遮挡关键信息）
 - [ ] 系统缩放 100%、分辨率 1920×1080、关闭通知与自动锁屏
 - [ ] 关闭终端历史中的敏感信息；**确认屏幕上不会出现任何 API key**（`keys.env` 在仓库外，不要打开）
+- [ ] 已跑 `PYTHONPATH=src python tools/prepare_demo_materials.py`，7 条命令的退出码全部与脚本一致
+- [ ] 已跑 `PYTHONPATH=src python tools/make_demo_subtitles.py`，`timing-check.md` 里没有「过快」的镜头
 
 ## 2. 逐段命令（可直接复制）
 
@@ -23,16 +25,23 @@ PYTHONPATH=src python -m assertboard run cases/breath-led
 PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
 
 # 镜头 6：缺陷注入（建议直接展示已归档结果，避免现场重跑耗时）
-PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
-    --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
+PYTHONPATH=src python -m assertboard inject cases/breath-led
 
-# 镜头 8：复现与测试
+# 镜头 8：修复提案与回归验证
+PYTHONPATH=src python -m assertboard repair cases/breath-led
+PYTHONPATH=src python -m assertboard repair cases/breath-led --regress
+
+# 镜头 8/9：测试与复现
 PYTHONPATH=src python -m unittest discover -s tests -q
 ```
 
 Windows PowerShell 把 `PYTHONPATH=src python` 换成 `$env:PYTHONPATH="src"; python`。
 
-> 若现场重跑 `inject`，注意它会重新生成 `docs/defect-injection-case4/*`；录制后请确认 `git status` 中这三个文件没有意外差异，否则以仓库已提交版本为准。
+> 若现场重跑 `inject`，注意它会重新生成结果文件；录制后请确认 `git status` 中这些文件没有意外差异，否则以仓库已提交版本为准。
+
+> 以上命令的**实跑输出**已归档在 `materials/`（`tools/prepare_demo_materials.py` 生成）。
+> 录制前先跑一遍该脚本：它会核对每条命令的退出码是否与脚本一致，不一致就直接报错——
+> 这能在开录前发现「仓库改了但脚本没改」的情况。
 
 ## 3. 画面与录制参数
 
@@ -40,7 +49,7 @@ Windows PowerShell 把 `PYTHONPATH=src python` 换成 `$env:PYTHONPATH="src"; py
 |---|---|
 | 画幅 | 横屏 16:9，1920×1080，30fps |
 | 格式 | MP4（H.264 + AAC），评审期间可正常播放 |
-| 时长 | 4–6 分钟（赛事未规定硬性时长，按「逐项可核验」组织） |
+| 时长 | **约 8 分 15 秒**（旁白 2253 字；逐镜头语速见 `timing-check.md`；压到 6 分钟的删减方案见 `script.md` 第 8 节） |
 | 录屏范围 | 终端 + EDA 窗口；避免录到无关桌面与聊天窗口 |
 | 关键操作标注 | 圈注 / 箭头 / 字幕均可（脚本已标出需要高亮的行） |
 | 加速 | 命令等待时间可裁剪，但**不要加速到看不清输出** |
@@ -49,8 +58,9 @@ Windows PowerShell 把 `PYTHONPATH=src python` 换成 `$env:PYTHONPATH="src"; py
 
 - 旁白稿见 `script.md` 第 3 节，可直接念
 - 真人配音或 AI 配音均可；**若用 AI 配音 / AI 字幕，在发布简介中标注**
-- 字幕建议覆盖全部旁白（评审可能静音观看）
-- 涉及数字时字幕与旁白必须一致（50 / 37 / 7 / 6、53 / 49 / 0 / 4、26/26、25/26、13/13、80 次、28 类、518 项、修复 3 机械 + 4 需设计、回归后 40 / 4 / 6、基线 10/13 与 12/13、基线调用 28 次）
+- 字幕**已生成**：`subtitles.srt`（145 条，覆盖全部旁白，评审静音也能看懂）；
+  改了旁白就重跑 `PYTHONPATH=src python tools/make_demo_subtitles.py`，它会同时重算语速表
+- 涉及数字时字幕与旁白必须一致（50 / 37 / 7 / 6、53 / 49 / 0 / 4、26/26、25/26、13/13、80 次、28 类、521 项、修复 3 机械 + 4 需设计、回归后 40 / 4 / 6、基线 10/13 与 12/13、基线调用 28 次）
 
 ## 5. 红线（不要踩）
 
@@ -70,7 +80,7 @@ Windows PowerShell 把 `PYTHONPATH=src python` 换成 `$env:PYTHONPATH="src"; py
 AssertBoard —— AI 画板之后、投板之前的独立验收层。
 把设计意图写成断言，用工程文件里的真实数据逐条判定：PASS / FAIL / 需人工确认。
 
-仓库（含 4 个可运行案例、518 项测试、缺陷注入对照实验、修复提案与回归验证记录、单模型自查基线实测、多模型交叉验证记录）：
+仓库（含 4 个可运行案例、521 项测试、缺陷注入对照实验、修复提案与回归验证记录、单模型自查基线实测、多模型交叉验证记录）：
 https://github.com/hyr106/assertboard
 
 #嘉立创EDA AI生态热身赛
@@ -84,7 +94,7 @@ https://github.com/hyr106/assertboard
 - [ ] 视频在评审期间可正常查看（平台链接可访问、未设为仅自己可见）
 - [ ] 简介含统一话题 `#嘉立创EDA AI生态热身赛`
 - [ ] 视频中出现的每个数字都能在仓库里找到出处（对照 `script.md` 第 5 节）
-- [ ] 限制与未实现项已在镜头 8 口头说明（对照 `script.md` 第 6 节）
+- [ ] 限制与未实现项已在镜头 9 口头说明（对照 `script.md` 第 6 节）
 - [ ] 未出现 API key 与夹具模式报告
 - [ ] EDA 客户端里的工程文件未被保存修改（`git status` 中 `cases/` 无改动）
 

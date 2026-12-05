@@ -1,0 +1,29 @@
+# 镜头 8 · 全量测试（零依赖）
+
+命令：`PYTHONPATH=src python -m unittest discover -s tests -q`
+
+退出码：0（脚本期望 0）
+
+耗时：22.2s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+
+```
+
+## stderr
+
+```
+错误: 案例目录不存在: cases/nope
+错误: 夹具文件不存在: no/such/file.json
+错误: 交叉验证至少需要 2 个复核员，当前只有 1 个。单模型属自查，不构成交叉验证。
+错误: 断言 ID 不存在于本次报告: ['Z-99']
+错误: 案例目录不存在: D:\WorkBudyy1\2026-12-04-22-13-55\assertboard\tests\..\cases\nope
+----------------------------------------------------------------------
+Ran 521 tests in 21.880s
+
+OK
+```

@@ -63,6 +63,8 @@
 > 2026-12-05 **案例 1 的 `D02` 盲区已解决**：实测发现它不需要知道 R8 的设计封装就能检出（BOM 与网表互相矛盾本身是交付物缺陷），缺的只是意图依据；**设计方确认交付要求包含「BOM 中的封装必须与网表一致」后**新增 `B1-15c`，案例 1 变 50 条 = 37 PASS / 7 FAIL / 6 UNVERIFIABLE，注入实验 12 / 13 → **13 / 13**、对照组零误报。补的是意图依据，不是凭经验补断言（修订留痕见 `cases/breath-led/assertions-amendments.md`）。
 > 2026-12-05 **实现修复提案（只读）与回归验证**（规划 2(4) 的后半段）：每条违反项给出分级提案——`mechanical`（属性级，目标值来自断言的意图依据）/ `needs_decision`（跨来源矛盾，不猜改哪一侧）/ `needs_design`（拓扑与几何，必须人工设计），并按真实工程数据列出**连带影响**。回归验证把机械提案应用到**案例副本**、重跑同一断言集逐条对比：**只改网表属性会引入新增违反 `B1-15c`（BOM 仍为 `R0402`），回归判未通过、退出码 3**；再同步 BOM 后回归通过（3 条已修复 / 4 条仍违反 / 无新增），并暴露一条**断言集盲区**——立创编号未重新选型没有任何断言能检出。**引擎不写回工程文件**（源案例哈希由测试固化）。见 [`docs/repair/experiment.md`](docs/repair/experiment.md)。
 > 2026-12-05 **补上「单模型自查」基线（规划 4(b)）**：模型只拿到「设计意图 + 工程数据摘要」（不接触断言集与任何判定），自行报缺陷，再用与注入实验同一批缺陷、同一套签名打分。实测 28 次真实调用零失败：`deepseek-chat` **10 / 13**（漏 D08 未布通、D10 线宽、D11 BOM 遗漏）、`gpt-6.2-astra` **12 / 13**（漏 D08），引擎为 **13 / 13**。过程中修掉一条会**低估基线误报**的打分漏洞并用归档响应重算（对照组误报 0 → 1）。基线还报出一条**引擎未覆盖的候选盲区**：VCC 网络 7 个成员里没有任何连接器引脚或稳压器输出，疑似无供电来源——**无意图依据不加断言**，待设计方确认。人工核对基线的盲评包与评分器已就绪，**尚未填写**。见 [`docs/baselines/README.md`](docs/baselines/README.md)。
+> 2026-12-05 **修正人工核对盲评包的一处不公平并加防呆**：单模型基线拿到的是「设计意图 + 数据摘要」，而盲评包原先只给评审员摘要——没有意图，人无法判断「与意图不符」，人工基线会被系统性低估；现已把 `intent.md` 与评审须知随包发出（固定种子下编号映射未变）。同时给评分器加了**未填完拒分**：空白表单与「确实没发现问题」在文件里长得一样，只要还有空白表单就拒绝生成结果文件（退出码 2），避免提前跑出一个「0 / 13」的假结果。新增 3 项测试，全量 **521 项全绿**。
+> 2026-12-05 **演示视频的录制前准备**（视频本身仍未录）：按赛事页「功能演示」要求逐条对齐脚本；新增 `tools/make_demo_subtitles.py` 生成字幕（145 条）并**校验语速**——首轮校验发现原脚本镜头 8 把 717 字塞进 40 秒（17.9 字/秒，根本念不完），已把该镜头拆成「完成情况」与「限制与复现」两个镜头并按实际字数重排时间轴，全片 2253 字 / 8 分 15 秒 / 4.6 字/秒；新增 `tools/prepare_demo_materials.py` 把 7 条要展示的命令**实跑**落盘并核对退出码（录制前若仓库与脚本不一致会直接报错）。见 [`docs/demo-video/`](docs/demo-video/)。
 
 ## 二、项目定位
 
@@ -168,7 +170,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（518 项，零依赖）
+# 运行测试套件（521 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -1033,7 +1035,9 @@ assertboard/
 │   ├── exp_decoupling_distance.py 去耦距离能力验证实验（pcb_pad_distance）
 │   ├── exp_repair_with_bom_sync.py 修复提案 + BOM 同步后的回归验证实验
 │   ├── exp_baseline_single_model.py 单模型自查基线实验（真实模型调用 / --rescore 重算）
-│   └── manual_baseline_pack.py   人工核对基线：生成盲评包 / 给填好的表单打分
+│   ├── manual_baseline_pack.py   人工核对基线：生成盲评包 / 给填好的表单打分（未填完拒分）
+│   ├── prepare_demo_materials.py 演示视频素材：实跑 7 条只读命令并核对退出码
+│   └── make_demo_subtitles.py    演示视频字幕生成 + 旁白语速校验
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -1046,6 +1050,7 @@ assertboard/
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）
 │   ├── repair/                   修复提案与回归验证（result.json / report.md / experiment.md / exp-bom-sync.json）
 │   ├── baselines/                基线对照（README / 签名 / 单模型自查实测 / 人工核对盲评包）
+│   ├── demo-video/               演示视频脚本、录制清单、字幕（subtitles.srt）、语速校验与实跑素材
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
@@ -1083,7 +1088,10 @@ assertboard/
 
 按优先级排序：
 
-1. **演示视频**（赛事必需项，当前唯一未开始）：使用场景、真实操作、可核验结果、异常处理、限制说明。
+1. **演示视频**（赛事必需项，**录制前准备已完成，成片未录**）：脚本与清单已按赛事页「功能演示」要求对齐；
+   字幕 `docs/demo-video/subtitles.srt`（145 条）与语速校验 `timing-check.md` 已生成；
+   7 条要展示的命令已实跑归档在 `docs/demo-video/materials/`。
+   **剩下的是录制 + 配音 + 发布**（发布简介须保留 `#嘉立创EDA AI生态热身赛`）。
 2. ~~由真实交叉验证产生的三项改进~~ **已完成**（v2 复跑验证，见 `docs/crosscheck-runs/README.md` 第五节）。
    由此产生两项新待办：
    - ~~案例 3 补 `pcb_component_footprint`~~ **已完成**（`C2-9`：U1 板上封装须为 SOIC-8；

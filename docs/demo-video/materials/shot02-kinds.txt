@@ -1,0 +1,44 @@
+# 镜头 2 · 28 类断言
+
+命令：`PYTHONPATH=src python -m assertboard kinds`
+
+退出码：0（脚本期望 0）
+
+耗时：0.1s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+可用的断言类型:
+  all_components_lcsc
+  bom_footprint_match
+  bom_netlist_match
+  component_count
+  component_footprint
+  component_lcsc
+  component_value
+  cpl_netlist_match
+  manual_confirm
+  net_connectivity
+  net_exists
+  pcb_board_size
+  pcb_component_footprint
+  pcb_component_inside_board
+  pcb_cpl_match
+  pcb_format_crosscheck
+  pcb_layer_count
+  pcb_net_routed
+  pcb_net_sync
+  pcb_pad_distance
+  pcb_parse_integrity
+  pcb_track_width
+  pcb_via_size
+  pin_floating
+  production_file
+  same_name_pins
+  topology_isolated
+  topology_path
+```
+

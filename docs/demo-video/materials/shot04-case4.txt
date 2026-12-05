@@ -1,0 +1,28 @@
+# 镜头 4 · 案例 4 验收（53 = 49 / 0 / 4，退出码 0）
+
+命令：`PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min`
+
+退出码：0（脚本期望 0）
+
+耗时：0.1s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+案例: ldo-3v3-min
+生成时间: 2026-12-05T21:23:32
+
+断言总数        53
+通过 PASS       49
+违反 FAIL       0
+需人工确认      4
+
+=== 需人工确认 ===
+[UNVERIFIABLE] D1-8d  VIN 必须经 U1 连到 3V3（稳压通路存在）
+[UNVERIFIABLE] D3-0  输出电流能力、LDO 温升与纹波是否满足实际负载，需人工核算
+[UNVERIFIABLE] D3-1  输出电容 10µF X5R 0805 的有效容值与 ESR 是否落在 AMS1117 的稳定窗口内，需人工核算
+[UNVERIFIABLE] D3-2  电源指示 LED 的亮度是否合适，需人工确认
+```
+
