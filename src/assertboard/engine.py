@@ -1,0 +1,146 @@
+"""验收引擎：加载断言集、逐条求值、产出报告。"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+
+from .assertion import Assertion, Report, Verdict
+from .evaluators import Context, evaluate
+
+
+def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
+    """加载断言集文件。返回 (case 元信息, 断言列表)。"""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+
+    meta = {k: v for k, v in data.items() if k != "assertions"}
+    assertions = [Assertion.from_dict(a) for a in (data.get("assertions") or [])]
+    return meta, assertions
+
+
+def _resolve(base: str, rel: str) -> str:
+    """把断言集里的工程路径解析为实际路径。
+
+    断言集里写的是相对仓库根的路径（如 cases/breath-led/export/x.net），
+    而断言文件位于 cases/<name>/ 下。解析策略：
+    1. 若相对 base 直接存在，用它
+    2. 否则取路径中案例目录名之后的部分，拼到 base 下
+    3. 都失败则原样返回（由调用方报错）
+    """
+    if not rel:
+        return ""
+    direct = os.path.join(base, rel)
+    if os.path.exists(direct):
+        return direct
+
+    parts = rel.replace("\\", "/").split("/")
+    base_name = os.path.basename(base.rstrip("/\\"))
+    if base_name in parts:
+        idx = parts.index(base_name)
+        tail = parts[idx + 1 :]
+        if tail:
+            candidate = os.path.join(base, *tail)
+            if os.path.exists(candidate):
+                return candidate
+
+    return direct
+
+
+def run_case(case_dir: str, assertion_file: str | None = None) -> Report:
+    """对一个案例执行完整验收。
+
+    case_dir: 案例根目录（含 assertions.json 与 export/）
+    """
+    if assertion_file is None:
+        assertion_file = os.path.join(case_dir, "assertions.json")
+
+    meta, assertions = load_assertions(assertion_file)
+
+    project = meta.get("project") or {}
+    base = os.path.dirname(os.path.abspath(assertion_file))
+
+    netlist_path = _resolve(base, str(project.get("netlist", "")))
+    export_dir = _resolve(base, str(project.get("export_dir", "")))
+
+    if not netlist_path or not os.path.exists(netlist_path):
+        raise FileNotFoundError(f"网表文件不存在: {netlist_path!r}（断言集 project.netlist={project.get('netlist')!r}）")
+    if not export_dir or not os.path.isdir(export_dir):
+        raise FileNotFoundError(f"导出目录不存在: {export_dir!r}（断言集 project.export_dir={project.get('export_dir')!r}）")
+
+    ctx = Context(case_dir=base, netlist_path=netlist_path, export_dir=export_dir)
+
+    report = Report(
+        case=str(meta.get("case", os.path.basename(base))),
+        generated_at=datetime.datetime.now().isoformat(timespec="seconds"),
+    )
+
+    for a in assertions:
+        report.add(evaluate(a, ctx))
+
+    return report
+
+
+def render_markdown(report: Report) -> str:
+    """渲染人可读的 Markdown 报告。"""
+    s = report.summary
+    lines: list[str] = []
+    lines.append(f"# 验收报告：{report.case}")
+    lines.append("")
+    lines.append(f"生成时间：{report.generated_at}")
+    lines.append("")
+    lines.append("## 汇总")
+    lines.append("")
+    lines.append("| 项 | 数量 |")
+    lines.append("|---|---|")
+    lines.append(f"| 断言总数 | {s['total']} |")
+    lines.append(f"| 通过 PASS | {s['pass']} |")
+    lines.append(f"| 违反 FAIL | {s['fail']} |")
+    lines.append(f"| 需人工确认 UNVERIFIABLE | {s['unverifiable']} |")
+    if s["error"]:
+        lines.append(f"| 求值错误 ERROR | {s['error']} |")
+    lines.append("")
+
+    fails = [r for r in report.results if r.verdict == Verdict.FAIL]
+    if fails:
+        lines.append("## 违反项（需修复）")
+        lines.append("")
+        for r in fails:
+            lines.append(f"### {r.assertion_id} — {r.description}")
+            lines.append("")
+            lines.append(f"- 断言类型：`{r.kind}`")
+            lines.append(f"- 取证来源：{r.evidence}")
+            for v in r.violations:
+                lines.append(f"- **违反**：{v.describe()}")
+            lines.append("")
+
+    unver = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
+    if unver:
+        lines.append("## 需人工确认（无法机械判定）")
+        lines.append("")
+        for r in unver:
+            lines.append(f"- **{r.assertion_id}** {r.description}")
+            if r.note:
+                lines.append(f"  - {r.note}")
+        lines.append("")
+
+    errors = [r for r in report.results if r.verdict == Verdict.ERROR]
+    if errors:
+        lines.append("## 求值错误")
+        lines.append("")
+        for r in errors:
+            lines.append(f"- **{r.assertion_id}** {r.description} — {r.note}")
+        lines.append("")
+
+    passes = [r for r in report.results if r.verdict == Verdict.PASS]
+    if passes:
+        lines.append("## 通过项")
+        lines.append("")
+        lines.append("| ID | 断言 | 取证 |")
+        lines.append("|---|---|---|")
+        for r in passes:
+            lines.append(f"| {r.assertion_id} | {r.description} | {r.evidence} |")
+        lines.append("")
+
+    return "\n".join(lines)

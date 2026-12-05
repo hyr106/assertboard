@@ -1,0 +1,158 @@
+"""断言定义与求值结果的数据模型。
+
+断言（Assertion）是 AssertBoard 的核心概念：把「设计意图」转成
+可机械判定的条件，再用工程真实数据逐条判定。
+
+三类判定结果：
+- PASS          断言成立
+- FAIL          断言被违反（附定位信息）
+- UNVERIFIABLE  无法机械判定，需人工确认
+
+第三类同样重要：把「无法验证」伪装成「通过」是验收工具最严重的失职。
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
+
+
+class Verdict(str, Enum):
+    PASS = "PASS"
+    FAIL = "FAIL"
+    UNVERIFIABLE = "UNVERIFIABLE"
+    ERROR = "ERROR"  # 断言本身定义有误或取证失败
+
+
+@dataclass
+class Violation:
+    """一条违反项的定位信息。
+
+    定位精度是验收工具可用性的关键：必须精确到位号 + 引脚 + 网络，
+    否则工程师无法据此修复。
+    """
+
+    designator: str = ""
+    pin: str = ""
+    net: str = ""
+    expected: str = ""
+    actual: str = ""
+    detail: str = ""
+
+    def to_dict(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for k in ("designator", "pin", "net", "expected", "actual", "detail"):
+            v = getattr(self, k)
+            if v:
+                out[k] = v
+        return out
+
+    def describe(self) -> str:
+        parts = []
+        if self.designator:
+            loc = self.designator
+            if self.pin:
+                loc += f".{self.pin}"
+            parts.append(loc)
+        if self.net:
+            parts.append(f"net={self.net}")
+        if self.expected or self.actual:
+            parts.append(f"期望 {self.expected!r} / 实际 {self.actual!r}")
+        if self.detail:
+            parts.append(self.detail)
+        return " | ".join(parts) if parts else "(无定位信息)"
+
+
+@dataclass
+class Result:
+    """单条断言的判定结果。"""
+
+    assertion_id: str
+    kind: str
+    description: str
+    verdict: Verdict
+    violations: list[Violation] = field(default_factory=list)
+    evidence: str = ""
+    note: str = ""
+
+    @property
+    def passed(self) -> bool:
+        return self.verdict == Verdict.PASS
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.assertion_id,
+            "kind": self.kind,
+            "description": self.description,
+            "verdict": self.verdict.value,
+            "violations": [v.to_dict() for v in self.violations],
+            "evidence": self.evidence,
+            "note": self.note,
+        }
+
+
+@dataclass
+class Assertion:
+    """一条断言定义。
+
+    字段：
+    - id          唯一标识，如 B1-3
+    - kind        断言类型，对应 evaluators 中的求值器
+    - description 人可读的意图描述
+    - params      求值参数，结构由 kind 决定
+    - source      断言来源（需求 / 数据手册 / checklist），用于追溯
+    """
+
+    id: str
+    kind: str
+    description: str
+    params: dict[str, Any] = field(default_factory=dict)
+    source: str = ""
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Assertion:
+        return cls(
+            id=str(d.get("id", "")),
+            kind=str(d.get("kind", "")),
+            description=str(d.get("description", "")),
+            params=dict(d.get("params") or {}),
+            source=str(d.get("source", "")),
+        )
+
+
+@dataclass
+class Report:
+    """一次验收的完整报告。"""
+
+    case: str
+    results: list[Result] = field(default_factory=list)
+    generated_at: str = ""
+
+    def add(self, r: Result) -> None:
+        self.results.append(r)
+
+    def count(self, v: Verdict) -> int:
+        return sum(1 for r in self.results if r.verdict == v)
+
+    @property
+    def summary(self) -> dict[str, int]:
+        return {
+            "total": len(self.results),
+            "pass": self.count(Verdict.PASS),
+            "fail": self.count(Verdict.FAIL),
+            "unverifiable": self.count(Verdict.UNVERIFIABLE),
+            "error": self.count(Verdict.ERROR),
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "case": self.case,
+            "generated_at": self.generated_at,
+            "summary": self.summary,
+            "results": [r.to_dict() for r in self.results],
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
