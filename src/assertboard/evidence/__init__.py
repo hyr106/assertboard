@@ -9,7 +9,9 @@ AssertBoard 的核心原则是「不信任生成过程，只信任工程文件�
 - production BOM / 贴片坐标 / Gerber 取证
 """
 
+from .connectivity import NetConnectivity, analyze_board, analyze_net
 from .netlist import Component, Netlist, Pin, load_netlist, parse_netlist
+from .pcb import PcbBoard, PcbComponent, PcbPad, PcbTrack, PcbVia, load_pcb
 from .production import (
     BomRow,
     CplRow,
@@ -36,4 +38,13 @@ __all__ = [
     "load_cpl",
     "read_xlsx_dicts",
     "read_xlsx_rows",
+    "PcbBoard",
+    "PcbComponent",
+    "PcbPad",
+    "PcbTrack",
+    "PcbVia",
+    "load_pcb",
+    "NetConnectivity",
+    "analyze_net",
+    "analyze_board",
 ]

@@ -42,6 +42,14 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     },
     "bom_netlist_match": {},
     "cpl_netlist_match": {},
+    "pcb_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
+    "pcb_layer_count": {"count": "int"},
+    "pcb_net_sync": {"nets": "array"},
+    "pcb_net_routed": {"nets": "array"},
+    "pcb_component_inside_board": {"margin_mm": "number"},
+    "pcb_cpl_match": {"tolerance_mm": "number"},
+    "pcb_track_width": {"min_width_mm": "number", "nets": "array"},
+    "pcb_via_size": {"min_hole_mm": "number", "min_diameter_mm": "number"},
     "manual_confirm": {"reason": "str", "method": "str"},
 }
 
@@ -69,6 +77,8 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             ok = isinstance(val, bool)
         elif expect == "array":
             ok = isinstance(val, list)
+        elif expect == "number":
+            ok = isinstance(val, (int, float)) and not isinstance(val, bool)
         else:
             ok = True
 
@@ -223,6 +233,96 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "cpl_netlist_match",
             "description": "坐标文件与网表器件集合一致",
             "params": {},
+        },
+    },
+    "pcb_board_size": {
+        "summary": "PCB 板框尺寸必须等于设计意图",
+        "params": {
+            "width_mm": "必填。数值，期望板宽（毫米）",
+            "height_mm": "必填。数值，期望板高（毫米）",
+            "tolerance_mm": "选填。数值，容差（毫米），默认 0.1",
+        },
+        "example": {
+            "id": "P-1",
+            "kind": "pcb_board_size",
+            "description": "板框为 40×30mm",
+            "params": {"width_mm": 40, "height_mm": 30, "tolerance_mm": 0.1},
+        },
+    },
+    "pcb_layer_count": {
+        "summary": "已启用的铜层数必须等于预期",
+        "params": {"count": "必填。整数，期望铜层数（双面板为 2）"},
+        "example": {
+            "id": "P-2",
+            "kind": "pcb_layer_count",
+            "description": "双面板，2 个铜层",
+            "params": {"count": 2},
+        },
+    },
+    "pcb_net_sync": {
+        "summary": "PCB 焊盘网络必须与网表一致（双向比对，检出原理图与 PCB 不同步）",
+        "params": {"nets": "选填。字符串数组，限定要核对的网络名；省略则核对全部"},
+        "example": {
+            "id": "P-3",
+            "kind": "pcb_net_sync",
+            "description": "PCB 焊盘网络与网表完全一致",
+            "params": {},
+        },
+    },
+    "pcb_net_routed": {
+        "summary": "每个网络的全部焊盘必须被铜连通（几何重建，不依赖 DRC 报告）",
+        "params": {"nets": "选填。字符串数组，限定网络；省略则检查全部网络"},
+        "example": {
+            "id": "P-4",
+            "kind": "pcb_net_routed",
+            "description": "所有网络均已布通",
+            "params": {},
+        },
+    },
+    "pcb_component_inside_board": {
+        "summary": "全部焊盘中心必须落在板框内",
+        "params": {"margin_mm": "选填。数值，要求距板边的最小距离（毫米），默认 0"},
+        "example": {
+            "id": "P-5",
+            "kind": "pcb_component_inside_board",
+            "description": "所有焊盘在板框内",
+            "params": {"margin_mm": 0},
+        },
+    },
+    "pcb_cpl_match": {
+        "summary": "PCB 器件坐标/层/角度必须与贴片坐标文件一致",
+        "params": {"tolerance_mm": "选填。数值，坐标容差（毫米），默认 0.05"},
+        "example": {
+            "id": "P-6",
+            "kind": "pcb_cpl_match",
+            "description": "PCB 器件位置与坐标文件一致",
+            "params": {"tolerance_mm": 0.05},
+        },
+    },
+    "pcb_track_width": {
+        "summary": "走线宽度不得低于给定下限",
+        "params": {
+            "min_width_mm": "必填。数值，最小线宽（毫米）",
+            "nets": "选填。字符串数组，限定网络（常用于电源网络加宽检查）",
+        },
+        "example": {
+            "id": "P-7",
+            "kind": "pcb_track_width",
+            "description": "电源网络线宽不小于 0.2mm",
+            "params": {"min_width_mm": 0.2, "nets": ["VBUS", "VCC", "GND"]},
+        },
+    },
+    "pcb_via_size": {
+        "summary": "过孔孔径与外径不得低于工艺下限",
+        "params": {
+            "min_hole_mm": "必填。数值，最小孔径（毫米）",
+            "min_diameter_mm": "选填。数值，最小外径（毫米）",
+        },
+        "example": {
+            "id": "P-8",
+            "kind": "pcb_via_size",
+            "description": "过孔孔径不小于 0.2mm",
+            "params": {"min_hole_mm": 0.2, "min_diameter_mm": 0.4},
         },
     },
     "manual_confirm": {

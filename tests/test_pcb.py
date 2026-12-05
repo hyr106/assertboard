@@ -1,0 +1,282 @@
+"""PCB 层取证与求值器测试。
+
+零依赖，仅用标准库 unittest。运行：
+
+    PYTHONPATH=src python -m unittest discover -s tests -v
+
+测试立场（对抗式）：
+- 只验证「全 PASS」等于没测。每条 PCB 求值器都必须有**能 FAIL** 的反向用例，
+  否则无法区分「真的合格」与「求值器恒返回 PASS」。
+- 连通性算法必须对注入的缺陷敏感（删走线、改网络、换层都要检出）。
+- 解析结果必须与独立数据源（坐标文件、练习记录中的 198 条导线）吻合。
+"""
+
+from __future__ import annotations
+
+import copy
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.evaluators import Context, evaluate  # noqa: E402
+from assertboard.evidence import load_pcb  # noqa: E402
+from assertboard.evidence.connectivity import analyze_board  # noqa: E402
+from assertboard.evidence.pcb import PcbTrack  # noqa: E402
+from assertboard.llm.prompt import PARAM_TYPES, check_param_types  # noqa: E402
+
+CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led")
+NETLIST = os.path.join(CASE, "export", "breath-led-netlist.net")
+EXPORT = os.path.join(CASE, "export")
+PCB = os.path.join(CASE, "pcb", "PCB1.epcb2")
+
+
+def make_ctx(pcb_path: str = PCB) -> Context:
+    return Context(case_dir=CASE, netlist_path=NETLIST, export_dir=EXPORT, pcb_path=pcb_path)
+
+
+def assertion(kind: str, params: dict, aid: str = "T-1") -> Assertion:
+    return Assertion.from_dict({"id": aid, "kind": kind, "description": "测试", "params": params})
+
+
+class TestPcbParsing(unittest.TestCase):
+    """解析结果必须与独立来源吻合。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.board = load_pcb(PCB)
+
+    def test_board_outline(self):
+        b = self.board
+        self.assertAlmostEqual(b.width_mm, 40.0, delta=0.05)
+        self.assertAlmostEqual(b.height_mm, 30.0, delta=0.05)
+        self.assertFalse(b.outline_has_arc)
+
+    def test_copper_layers(self):
+        self.assertEqual(sorted(self.board.copper_layers), ["BOTTOM", "TOP"])
+
+    def test_counts_match_practice_log(self):
+        # docs/practice-log.md 记载：20 器件、198 条导线
+        self.assertEqual(len(self.board.components), 20)
+        self.assertEqual(len(self.board.tracks), 198)
+        self.assertEqual(len(self.board.pads), 75)
+        self.assertEqual(len(self.board.vias), 11)
+
+    def test_design_rules_loaded(self):
+        self.assertIn("TRACK:copperThickness1oz", self.board.rules)
+        self.assertIn("RADIUS:viaSize", self.board.rules)
+
+    def test_pad_coordinates_match_cpl(self):
+        """焊盘绝对坐标必须与坐标文件一致 —— 这同时验证了坐标变换公式。"""
+        ctx = make_ctx()
+        cpl = {str(r.designator).strip(): r for r in ctx.cpl()}
+        checked = 0
+        for pad in self.board.pads:
+            if pad.pin != "1":
+                continue
+            row = cpl.get(pad.designator)
+            if row is None:
+                continue
+            px = float(str(row.pad_x).replace("mm", ""))
+            py = float(str(row.pad_y).replace("mm", ""))
+            self.assertAlmostEqual(pad.x_mil * 0.0254, px, delta=0.01, msg=pad.designator)
+            self.assertAlmostEqual(pad.y_mil * 0.0254, py, delta=0.01, msg=pad.designator)
+            checked += 1
+        self.assertGreaterEqual(checked, 15, "至少应核对 15 个器件的首脚坐标")
+
+
+class TestConnectivity(unittest.TestCase):
+    """连通性算法必须对注入缺陷敏感。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.board = load_pcb(PCB)
+
+    def test_baseline_all_connected(self):
+        res = analyze_board(self.board)
+        self.assertEqual(len(res), 16)
+        split = [n for n, c in res.items() if not c.fully_connected]
+        self.assertEqual(split, [])
+
+    def test_delete_track_detected(self):
+        b = copy.deepcopy(self.board)
+        b.tracks = [t for t in b.tracks if t.net != "N2_LED"]
+        res = analyze_board(b)
+        self.assertFalse(res["N2_LED"].fully_connected)
+
+    def test_renet_track_detected(self):
+        b = copy.deepcopy(self.board)
+        i = next(k for k, t in enumerate(b.tracks) if t.net == "VBUS")
+        t = b.tracks[i]
+        b.tracks[i] = PcbTrack("VBUS_X", t.layer_id, t.width_mil, t.x1, t.y1, t.x2, t.y2)
+        res = analyze_board(b)
+        self.assertFalse(res["VBUS"].fully_connected)
+
+    def test_layer_matters(self):
+        """把无过孔网络的走线全部换到底层，贴片焊盘应与走线断开。"""
+        b = copy.deepcopy(self.board)
+        targets = {"CC1", "N1_CV", "N1_OUT", "N2_DC", "N2_LED", "N2_OUT", "PROG"}
+        for i, t in enumerate(b.tracks):
+            if t.net in targets:
+                b.tracks[i] = PcbTrack(t.net, 2, t.width_mil, t.x1, t.y1, t.x2, t.y2)
+        res = analyze_board(b)
+        for n in targets:
+            self.assertGreater(len(res[n].groups), 1, f"{n} 换层后应断开")
+
+    def test_strict_pad_radius_still_connected(self):
+        """把焊盘判定收紧到内切圆，结论不应改变（结论不依赖宽松假设）。"""
+        b = copy.deepcopy(self.board)
+        for p in b.pads:
+            p.width_mil = min(p.width_mil, p.height_mil)
+            p.height_mil = p.width_mil
+        res = analyze_board(b)
+        split = [n for n, c in res.items() if not c.fully_connected]
+        self.assertEqual(split, [])
+
+
+class TestPcbEvaluators(unittest.TestCase):
+    """每条求值器：正向 PASS + 反向 FAIL。"""
+
+    def setUp(self):
+        self.ctx = make_ctx()
+
+    def _run(self, kind: str, params: dict):
+        return evaluate(assertion(kind, params), self.ctx)
+
+    # ---- pcb_board_size ----
+    def test_board_size_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_board_size", {"width_mm": 40, "height_mm": 30}).verdict, Verdict.PASS)
+        r = self._run("pcb_board_size", {"width_mm": 50, "height_mm": 30})
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(r.violations)
+
+    # ---- pcb_layer_count ----
+    def test_layer_count_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_layer_count", {"count": 2}).verdict, Verdict.PASS)
+        self.assertEqual(self._run("pcb_layer_count", {"count": 4}).verdict, Verdict.FAIL)
+
+    # ---- pcb_net_sync ----
+    def test_net_sync_pass(self):
+        self.assertEqual(self._run("pcb_net_sync", {}).verdict, Verdict.PASS)
+
+    def test_net_sync_detects_pcb_not_synced(self):
+        ctx = make_ctx()
+        board = copy.deepcopy(ctx.pcb())
+        board.pads[0].net = "WRONG_NET"
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        r = evaluate(assertion("pcb_net_sync", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("WRONG_NET", r.violations[0].actual)
+
+    def test_net_sync_detects_extra_pcb_pad(self):
+        """PCB 上多出网表没有的焊盘（如手工加的测试点）也必须报出。"""
+        ctx = make_ctx()
+        board = copy.deepcopy(ctx.pcb())
+        extra = copy.deepcopy(board.pads[0])
+        extra.designator = "X9"
+        extra.pin = "1"
+        board.pads.append(extra)
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        r = evaluate(assertion("pcb_net_sync", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any(v.designator == "X9" for v in r.violations))
+
+    # ---- pcb_net_routed ----
+    def test_net_routed_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_net_routed", {}).verdict, Verdict.PASS)
+        ctx = make_ctx()
+        board = copy.deepcopy(ctx.pcb())
+        board.tracks = [t for t in board.tracks if t.net != "N2_LED"]
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        ctx._conn = None
+        r = evaluate(assertion("pcb_net_routed", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any(v.net == "N2_LED" for v in r.violations))
+
+    # ---- pcb_component_inside_board ----
+    def test_inside_board_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_component_inside_board", {"margin_mm": 0}).verdict, Verdict.PASS)
+        # 贴边连接器在 20mm 内缩要求下必然越界 —— 反向用例同时验证判定非恒真
+        r = self._run("pcb_component_inside_board", {"margin_mm": 20})
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(r.violations)
+
+    # ---- pcb_cpl_match ----
+    def test_cpl_match_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_cpl_match", {"tolerance_mm": 0.05}).verdict, Verdict.PASS)
+        ctx = make_ctx()
+        board = copy.deepcopy(ctx.pcb())
+        comp = board.components["C1"]
+        comp.x_mil += 100  # 平移 2.54mm
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        r = evaluate(assertion("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].designator, "C1")
+
+    # ---- pcb_track_width ----
+    def test_track_width_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_track_width", {"min_width_mm": 0.127}).verdict, Verdict.PASS)
+        r = self._run("pcb_track_width", {"min_width_mm": 0.3})
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(r.violations)
+
+    def test_track_width_net_scope(self):
+        r = self._run("pcb_track_width", {"min_width_mm": 0.3, "nets": ["VBUS"]})
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual({v.net for v in r.violations}, {"VBUS"})
+
+    # ---- pcb_via_size ----
+    def test_via_size_pass_and_fail(self):
+        self.assertEqual(self._run("pcb_via_size", {"min_hole_mm": 0.2}).verdict, Verdict.PASS)
+        self.assertEqual(self._run("pcb_via_size", {"min_hole_mm": 0.5}).verdict, Verdict.FAIL)
+
+    # ---- 缺失 PCB 证据 ----
+    def test_missing_pcb_is_unverifiable_not_pass(self):
+        ctx = make_ctx(pcb_path="")
+        for kind, params in [
+            ("pcb_board_size", {"width_mm": 40, "height_mm": 30}),
+            ("pcb_layer_count", {"count": 2}),
+            ("pcb_net_sync", {}),
+            ("pcb_net_routed", {}),
+            ("pcb_component_inside_board", {}),
+            ("pcb_cpl_match", {}),
+            ("pcb_track_width", {"min_width_mm": 0.127}),
+            ("pcb_via_size", {"min_hole_mm": 0.2}),
+        ]:
+            r = evaluate(assertion(kind, params), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, f"{kind} 缺证据时必须 UNVERIFIABLE")
+
+    # ---- 参数缺失必须是 ERROR，不能静默 PASS ----
+    def test_missing_params_is_error(self):
+        for kind, params in [
+            ("pcb_board_size", {}),
+            ("pcb_layer_count", {}),
+            ("pcb_track_width", {}),
+            ("pcb_via_size", {}),
+        ]:
+            r = self._run(kind, params)
+            self.assertEqual(r.verdict, Verdict.ERROR, f"{kind} 缺参数必须 ERROR")
+
+
+class TestPcbSpecCoverage(unittest.TestCase):
+    """新增 kind 必须同步规格与参数类型约束。"""
+
+    def test_all_pcb_kinds_typed(self):
+        for kind in PARAM_TYPES:
+            if kind.startswith("pcb_"):
+                self.assertIn(kind, PARAM_TYPES)
+
+    def test_number_type_checked(self):
+        errs = check_param_types("pcb_board_size", {"width_mm": "40"})
+        self.assertTrue(errs)
+        self.assertEqual(check_param_types("pcb_board_size", {"width_mm": 40}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

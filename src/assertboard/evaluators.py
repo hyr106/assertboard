@@ -14,7 +14,16 @@ import os
 from typing import Any, Callable
 
 from .assertion import Assertion, Result, Verdict, Violation
-from .evidence import Netlist, check_file_magic, inspect_gerber, load_bom, load_cpl, load_netlist
+from .evidence import (
+    Netlist,
+    analyze_board,
+    check_file_magic,
+    inspect_gerber,
+    load_bom,
+    load_cpl,
+    load_netlist,
+    load_pcb,
+)
 
 # 求值器注册表：kind -> 函数
 _EVALUATORS: dict[str, Callable[[Assertion, "Context"], Result]] = {}
@@ -37,12 +46,16 @@ def available_kinds() -> list[str]:
 class Context:
     """取证上下文：一次验收中加载的全部工程数据。"""
 
-    def __init__(self, case_dir: str, netlist_path: str, export_dir: str):
+    def __init__(self, case_dir: str, netlist_path: str, export_dir: str, pcb_path: str = ""):
         self.case_dir = case_dir
         self.export_dir = export_dir
         self.netlist: Netlist = load_netlist(netlist_path)
+        self.pcb_path = pcb_path
         self._bom: list | None = None
         self._cpl: list | None = None
+        self._pcb = None
+        self._pcb_loaded = False
+        self._conn: dict | None = None
 
     def _find_export(self, pattern: str) -> str:
         """按文件名模式在导出目录中定位文件。
@@ -69,6 +82,28 @@ class Context:
 
     def export_path(self, name: str) -> str:
         return os.path.join(self.export_dir, name)
+
+    # ---------- PCB 证据 ----------
+
+    def pcb(self):
+        """加载 PCB 工程文件。未提供或加载失败时返回 None（由求值器给出 UNVERIFIABLE）。"""
+        if not self._pcb_loaded:
+            self._pcb_loaded = True
+            if self.pcb_path and os.path.exists(self.pcb_path):
+                try:
+                    self._pcb = load_pcb(self.pcb_path)
+                except Exception:
+                    self._pcb = None
+        return self._pcb
+
+    def connectivity(self):
+        """全网连通性分析结果（惰性计算，只算一次）。"""
+        board = self.pcb()
+        if board is None:
+            return {}
+        if self._conn is None:
+            self._conn = analyze_board(board)
+        return self._conn
 
 
 def _ok(a: Assertion, evidence: str, note: str = "") -> Result:
@@ -465,6 +500,379 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
         violations.append(Violation(designator=d, expected="在网表中", actual="缺失", detail="坐标文件有但网表无"))
 
     ev = f"坐标文件 {len(cpl_des)} 个位号 vs 网表 {len(net_des)} 个位号"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+# --------------------------------------------------------------------------
+# PCB 层断言（物理实现证据，独立于网表与生产文件）
+# --------------------------------------------------------------------------
+
+
+def _need_pcb(a: Assertion, ctx: Context):
+    """取 PCB 证据；缺失时返回 (None, UNVERIFIABLE 结果)。"""
+    board = ctx.pcb()
+    if board is None:
+        reason = (
+            "未提供 PCB 工程文件（断言集 project.pcb 未配置）"
+            if not ctx.pcb_path
+            else f"PCB 文件无法解析: {ctx.pcb_path}"
+        )
+        return None, _unverifiable(a, reason)
+    return board, None
+
+
+@evaluator("pcb_board_size")
+def eval_pcb_board_size(a: Assertion, ctx: Context) -> Result:
+    """板框尺寸必须等于设计意图。
+
+    证据：PCB 文件 OUTLINE 层（layerId=11）的 POLY 路径。
+    单位换算：内部 mil，1 mil = 0.0254 mm。
+
+    params:
+      width_mm: 40
+      height_mm: 30
+      tolerance_mm: 0.1  (可选，默认 0.1)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    want_w = a.params.get("width_mm")
+    want_h = a.params.get("height_mm")
+    if want_w is None or want_h is None:
+        return _error(a, "params.width_mm / height_mm 缺失")
+
+    tol = float(a.params.get("tolerance_mm", 0.1))
+    bbox = board.bbox_mil
+    if bbox is None:
+        return _unverifiable(a, "PCB 中未找到板框（OUTLINE 层无图元）")
+
+    act_w, act_h = board.width_mm, board.height_mm
+    violations: list[Violation] = []
+    if abs(act_w - float(want_w)) > tol:
+        violations.append(Violation(expected=f"宽 {want_w}mm ±{tol}", actual=f"{act_w:.3f}mm"))
+    if abs(act_h - float(want_h)) > tol:
+        violations.append(Violation(expected=f"高 {want_h}mm ±{tol}", actual=f"{act_h:.3f}mm"))
+
+    arc = "（板框含弧线，按外接矩形计）" if board.outline_has_arc else ""
+    ev = f"PCB OUTLINE 层 POLY 路径，板框 {act_w:.3f}×{act_h:.3f}mm{arc}"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_layer_count")
+def eval_pcb_layer_count(a: Assertion, ctx: Context) -> Result:
+    """已启用的铜层数必须等于预期。
+
+    params:
+      count: 2
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    want = a.params.get("count")
+    if want is None:
+        return _error(a, "params.count 缺失")
+
+    actual = len(board.copper_layers)
+    ev = f"PCB LAYER 记录中 use=true 的铜层: {', '.join(board.copper_layers) or '(无)'}"
+    if actual != int(want):
+        return _fail(a, [Violation(expected=f"{want} 层", actual=f"{actual} 层", detail=ev)], ev)
+    return _ok(a, ev)
+
+
+@evaluator("pcb_net_sync")
+def eval_pcb_net_sync(a: Assertion, ctx: Context) -> Result:
+    """PCB 焊盘网络必须与网表一致（双向比对）。
+
+    这是「原理图改了但 PCB 没同步」的唯一可靠检出方式：
+    网表自洽、PCB 自洽，只有两者比对才能发现不同步。
+
+    params:
+      nets: ["GND", ...]  (可选，限定网络)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    only = {str(n) for n in (a.params.get("nets") or [])}
+    pcb_nets = board.pad_nets()
+
+    violations: list[Violation] = []
+    checked = 0
+
+    for comp in ctx.netlist.components.values():
+        for pin in comp.pins.values():
+            if only and pin.net not in only:
+                continue
+            key = (comp.designator, pin.number)
+            checked += 1
+            if key not in pcb_nets:
+                violations.append(
+                    Violation(
+                        designator=comp.designator,
+                        pin=pin.number,
+                        net=pin.net,
+                        expected=f"PCB 中存在该焊盘（网络 {pin.net or '悬空'}）",
+                        actual="PCB 中无此焊盘",
+                    )
+                )
+                continue
+            pcb_net = pcb_nets[key] or ""
+            if pcb_net != pin.net:
+                violations.append(
+                    Violation(
+                        designator=comp.designator,
+                        pin=pin.number,
+                        expected=pin.net or "(悬空)",
+                        actual=pcb_net or "(悬空)",
+                        detail="网表与 PCB 焊盘网络不一致",
+                    )
+                )
+
+    netlist_keys = {
+        (c.designator, p.number) for c in ctx.netlist.components.values() for p in c.pins.values()
+    }
+    for (des, pin), net in sorted(pcb_nets.items()):
+        if only and net not in only:
+            continue
+        if (des, pin) not in netlist_keys:
+            violations.append(
+                Violation(
+                    designator=des,
+                    pin=pin,
+                    net=net,
+                    expected="网表中存在该引脚",
+                    actual="网表中无此引脚",
+                    detail="PCB 多出网表没有的焊盘",
+                )
+            )
+
+    ev = f"PCB PAD_NET 记录 {len(pcb_nets)} 个焊盘 vs 网表 {checked} 个引脚"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_net_routed")
+def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
+    """每个网络的全部焊盘必须被铜连通。
+
+    不依赖 DRC 报告：直接用几何关系重建连通性（走线/过孔/焊盘的铜皮重叠）。
+    局限：未建模铺铜区域；若某网络靠铺铜连通，本断言会误报，
+    报告中的分组坐标可用于人工复核。
+
+    params:
+      nets: ["GND", ...]  (可选，默认检查全部有焊盘的网络)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    conn = ctx.connectivity()
+    nets = [str(n) for n in (a.params.get("nets") or [])] or sorted(conn.keys())
+
+    violations: list[Violation] = []
+    for net in nets:
+        c = conn.get(net)
+        if c is None:
+            violations.append(Violation(net=net, expected="PCB 中存在该网络", actual="无焊盘"))
+            continue
+        if len(c.groups) > 1:
+            for g in c.groups[1:]:
+                members = ", ".join(f"{d}.{p}" for d, p in g)
+                violations.append(
+                    Violation(
+                        net=net,
+                        expected="全部焊盘铜连通",
+                        actual=f"孤立分组: {members}",
+                        detail=f"共 {len(c.groups)} 个连通分组，{c.track_count} 段走线 / {c.via_count} 个过孔",
+                    )
+                )
+
+    ev = f"几何连通性重建：核对 {len(nets)} 个网络（走线 {len(board.tracks)} 段、过孔 {len(board.vias)} 个）"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_component_inside_board")
+def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
+    """全部焊盘中心必须落在板框内。
+
+    params:
+      margin_mm: 0  (可选，要求距板边至少该距离；负值表示允许越界量)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    bbox = board.bbox_mil
+    if bbox is None:
+        return _unverifiable(a, "PCB 中未找到板框，无法判定器件是否越界")
+
+    margin_mil = float(a.params.get("margin_mm", 0)) / 0.0254
+    x0, y0, x1, y1 = bbox
+    violations: list[Violation] = []
+
+    for pad in board.pads:
+        if (
+            pad.x_mil < x0 + margin_mil
+            or pad.x_mil > x1 - margin_mil
+            or pad.y_mil < y0 + margin_mil
+            or pad.y_mil > y1 - margin_mil
+        ):
+            violations.append(
+                Violation(
+                    designator=pad.designator,
+                    pin=pad.pin,
+                    expected=f"焊盘中心在板框内（内缩 {margin_mil * 0.0254:.2f}mm）",
+                    actual=f"({pad.x_mil * 0.0254:.3f}, {pad.y_mil * 0.0254:.3f})mm",
+                    detail=f"板框 {x0 * 0.0254:.2f},{y0 * 0.0254:.2f} - {x1 * 0.0254:.2f},{y1 * 0.0254:.2f}mm",
+                )
+            )
+
+    ev = f"PCB 板框 {board.width_mm:.2f}×{board.height_mm:.2f}mm，核对 {len(board.pads)} 个焊盘中心"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_cpl_match")
+def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
+    """PCB 器件坐标/层/角度必须与贴片坐标文件一致。
+
+    交叉验证类断言，同时承担**自校验**职责：
+    PCB 解析中的坐标变换（旋转方向、底层镜像）在本案例无法从数据证伪，
+    若变换公式有误，本断言会 FAIL，而不是让其它 PCB 断言给出错误的 PASS。
+
+    params:
+      tolerance_mm: 0.05  (可选)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    cpl = ctx.cpl()
+    if not cpl:
+        return _unverifiable(a, "未找到贴片坐标文件（*-cpl.xlsx），无法交叉验证")
+
+    tol = float(a.params.get("tolerance_mm", 0.05))
+    by_des = {str(r.designator).strip(): r for r in cpl}
+
+    def _num(s: str) -> float | None:
+        try:
+            return float(str(s).replace("mm", "").replace("mil", "").strip())
+        except (TypeError, ValueError):
+            return None
+
+    violations: list[Violation] = []
+    checked = 0
+    for des, comp in sorted(board.components.items()):
+        row = by_des.get(des)
+        if row is None:
+            violations.append(Violation(designator=des, expected="在坐标文件中", actual="缺失"))
+            continue
+        checked += 1
+
+        mx, my = _num(row.mid_x), _num(row.mid_y)
+        if mx is None or my is None:
+            violations.append(Violation(designator=des, expected="可解析的 Mid X/Y", actual=f"{row.mid_x!r}/{row.mid_y!r}"))
+            continue
+        if abs(mx - comp.x_mm) > tol or abs(my - comp.y_mm) > tol:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected=f"({mx:.3f}, {my:.3f})mm",
+                    actual=f"({comp.x_mm:.3f}, {comp.y_mm:.3f})mm",
+                    detail="器件中心坐标不一致",
+                )
+            )
+
+        layer = str(row.layer).strip().upper()
+        if layer and layer.startswith("B") and comp.side != "BOTTOM":
+            violations.append(Violation(designator=des, expected="底层", actual="顶层", detail="所在层不一致"))
+        elif layer and layer.startswith("T") and comp.side != "TOP":
+            violations.append(Violation(designator=des, expected="顶层", actual="底层", detail="所在层不一致"))
+
+        rot = _num(row.rotation)
+        if rot is not None and abs((rot - comp.angle) % 360) > 0.5:
+            violations.append(
+                Violation(designator=des, expected=f"{rot}°", actual=f"{comp.angle}°", detail="旋转角度不一致")
+            )
+
+    ev = f"PCB COMPONENT 记录 vs 坐标文件，核对 {checked} 个器件（容差 {tol}mm）"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_track_width")
+def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
+    """走线宽度不得低于给定下限。
+
+    证据：PCB LINE 记录的 width 字段（mil）。可限定网络，用于电源线加宽检查。
+
+    params:
+      min_width_mm: 0.2
+      nets: ["VBUS", "VCC", "GND"]  (可选，默认全部网络)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    want = a.params.get("min_width_mm")
+    if want is None:
+        return _error(a, "params.min_width_mm 缺失")
+    min_mil = float(want) / 0.0254
+    nets = {str(n) for n in (a.params.get("nets") or [])}
+
+    widths = board.track_widths()
+    violations: list[Violation] = []
+    checked = 0
+    for net, ws in sorted(widths.items()):
+        if nets and net not in nets:
+            continue
+        checked += len(ws)
+        low = min(ws)
+        if low < min_mil - 1e-6:
+            violations.append(
+                Violation(
+                    net=net,
+                    expected=f">= {want}mm ({min_mil:.1f}mil)",
+                    actual=f"{low * 0.0254:.3f}mm ({low:.1f}mil)",
+                    detail=f"该网络 {len(ws)} 段走线",
+                )
+            )
+
+    scope = "、".join(sorted(nets)) if nets else "全部网络"
+    ev = f"PCB LINE 记录 width 字段，核对 {checked} 段走线（{scope}）"
+    return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_via_size")
+def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
+    """过孔孔径与外径不得低于工艺下限。
+
+    params:
+      min_hole_mm: 0.2
+      min_diameter_mm: 0.4  (可选)
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    min_hole = a.params.get("min_hole_mm")
+    if min_hole is None:
+        return _error(a, "params.min_hole_mm 缺失")
+    min_dia = a.params.get("min_diameter_mm")
+
+    violations: list[Violation] = []
+    for v in board.vias:
+        hole_mm = v.hole_mil * 0.0254
+        dia_mm = v.diameter_mil * 0.0254
+        if hole_mm < float(min_hole) - 1e-6:
+            violations.append(
+                Violation(net=v.net, expected=f"孔径 >= {min_hole}mm", actual=f"{hole_mm:.3f}mm")
+            )
+        if min_dia is not None and dia_mm < float(min_dia) - 1e-6:
+            violations.append(
+                Violation(net=v.net, expected=f"外径 >= {min_dia}mm", actual=f"{dia_mm:.3f}mm")
+            )
+
+    ev = f"PCB VIA 记录，核对 {len(board.vias)} 个过孔"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
 
 

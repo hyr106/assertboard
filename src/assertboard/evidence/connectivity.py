@@ -1,0 +1,197 @@
+"""PCB 铜连通性分析：独立验证"每个网络的焊盘是否真的被铜连起来"。
+
+为什么不用 DRC 结论
+------------------
+DRC 报告可能来自缓存，也可能只统计飞线数量。
+本模块直接用几何关系重建连通性：同一网络内，走线与走线、走线与焊盘、
+过孔与走线之间只要**铜皮重叠**就视为导通。
+
+判定规则（保守，宁可判为连通也不轻易报 FAIL）
+--------------------------------------------
+- 走线-走线：同层，且中心线最小距离 <= (w1 + w2) / 2
+- 走线-焊盘：中心线到焊盘中心距离 <= 焊盘外接圆半径 + w / 2，且层兼容
+- 走线-过孔：中心线到过孔中心距离 <= 过孔半径 + w / 2（通孔，任意层）
+- 过孔-焊盘：距离 <= 焊盘外接圆半径 + 过孔半径
+- 层兼容：焊盘为通孔（layer 12 或有孔）时任意层；贴片焊盘要求同层
+
+局限（必须如实声明）
+-------------------
+- 不解析铺铜（POLY 铜皮区域）：若某网络靠铺铜连通，本模块会误判为未连通。
+  遇到此类情况应结合证据判断，不能直接当作缺陷。
+- 焊盘用外接圆近似，旋转矩形焊盘会被略微放宽。
+- 弧形走线未建模（本案例无）。
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from .pcb import PcbBoard, PcbPad, PcbTrack, PcbVia
+
+MULTI_LAYER_ID = 12
+
+
+def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
+    """点到线段的距离。"""
+    dx, dy = x2 - x1, y2 - y1
+    l2 = dx * dx + dy * dy
+    if l2 == 0:
+        return math.hypot(px - x1, py - y1)
+    t = ((px - x1) * dx + (py - y1) * dy) / l2
+    t = max(0.0, min(1.0, t))
+    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
+def _segments_intersect(
+    ax1: float, ay1: float, ax2: float, ay2: float, bx1: float, by1: float, bx2: float, by2: float
+) -> bool:
+    def orient(px, py, qx, qy, rx, ry):
+        return (qx - px) * (ry - py) - (qy - py) * (rx - px)
+
+    d1 = orient(bx1, by1, bx2, by2, ax1, ay1)
+    d2 = orient(bx1, by1, bx2, by2, ax2, ay2)
+    d3 = orient(ax1, ay1, ax2, ay2, bx1, by1)
+    d4 = orient(ax1, ay1, ax2, ay2, bx2, by2)
+    return (d1 * d2 < 0) and (d3 * d4 < 0)
+
+
+def segment_to_segment(
+    ax1: float, ay1: float, ax2: float, ay2: float, bx1: float, by1: float, bx2: float, by2: float
+) -> float:
+    """线段-线段最小距离（相交为 0）。"""
+    if _segments_intersect(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2):
+        return 0.0
+    return min(
+        point_to_segment(ax1, ay1, bx1, by1, bx2, by2),
+        point_to_segment(ax2, ay2, bx1, by1, bx2, by2),
+        point_to_segment(bx1, by1, ax1, ay1, ax2, ay2),
+        point_to_segment(bx2, by2, ax1, ay1, ax2, ay2),
+    )
+
+
+class _UnionFind:
+    def __init__(self, n: int):
+        self.p = list(range(n))
+
+    def find(self, i: int) -> int:
+        while self.p[i] != i:
+            self.p[i] = self.p[self.p[i]]
+            i = self.p[i]
+        return i
+
+    def union(self, a: int, b: int) -> None:
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.p[rb] = ra
+
+
+@dataclass
+class NetConnectivity:
+    """单个网络的连通性结果。"""
+
+    net: str
+    pads: list[tuple[str, str]] = field(default_factory=list)
+    groups: list[list[tuple[str, str]]] = field(default_factory=list)
+    track_count: int = 0
+    via_count: int = 0
+
+    @property
+    def fully_connected(self) -> bool:
+        return len(self.groups) <= 1
+
+
+def _pad_layers(pad: PcbPad) -> set[int] | None:
+    """返回焊盘所在层集合；None 表示通孔（任意层）。"""
+    if pad.layer_id == MULTI_LAYER_ID or pad.hole_mil > 0:
+        return None
+    return {pad.layer_id}
+
+
+def _layer_ok(track_layer: int, pad: PcbPad) -> bool:
+    layers = _pad_layers(pad)
+    return layers is None or track_layer in layers
+
+
+def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
+    """分析单个网络的铜连通性。"""
+    pads = [p for p in board.pads if p.net == net]
+    tracks = board.tracks_of(net)
+    vias = board.vias_of(net)
+
+    result = NetConnectivity(
+        net=net,
+        pads=[(p.designator, p.pin) for p in pads],
+        track_count=len(tracks),
+        via_count=len(vias),
+    )
+    if not pads:
+        return result
+
+    # 节点编号：pads | tracks | vias
+    n_pad, n_track = len(pads), len(tracks)
+    uf = _UnionFind(n_pad + n_track + len(vias))
+
+    def pad_i(i: int) -> int:
+        return i
+
+    def track_i(i: int) -> int:
+        return n_pad + i
+
+    def via_i(i: int) -> int:
+        return n_pad + n_track + i
+
+    # 走线 - 焊盘
+    for ti, t in enumerate(tracks):
+        for pi, p in enumerate(pads):
+            if not _layer_ok(t.layer_id, p):
+                continue
+            d = point_to_segment(p.x_mil, p.y_mil, t.x1, t.y1, t.x2, t.y2)
+            if d <= p.radius_mil + t.width_mil / 2:
+                uf.union(pad_i(pi), track_i(ti))
+
+    # 走线 - 走线（同层）
+    for i in range(n_track):
+        for j in range(i + 1, n_track):
+            a, b = tracks[i], tracks[j]
+            if a.layer_id != b.layer_id:
+                continue
+            d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
+            if d <= (a.width_mil + b.width_mil) / 2:
+                uf.union(track_i(i), track_i(j))
+
+    # 走线 - 过孔
+    for ti, t in enumerate(tracks):
+        for vi, v in enumerate(vias):
+            d = point_to_segment(v.x_mil, v.y_mil, t.x1, t.y1, t.x2, t.y2)
+            if d <= v.diameter_mil / 2 + t.width_mil / 2:
+                uf.union(track_i(ti), via_i(vi))
+
+    # 过孔 - 焊盘
+    for vi, v in enumerate(vias):
+        for pi, p in enumerate(pads):
+            d = math.hypot(v.x_mil - p.x_mil, v.y_mil - p.y_mil)
+            if d <= p.radius_mil + v.diameter_mil / 2:
+                uf.union(pad_i(pi), via_i(vi))
+
+    # 过孔 - 过孔
+    for i in range(len(vias)):
+        for j in range(i + 1, len(vias)):
+            a, b = vias[i], vias[j]
+            d = math.hypot(a.x_mil - b.x_mil, a.y_mil - b.y_mil)
+            if d <= (a.diameter_mil + b.diameter_mil) / 2:
+                uf.union(via_i(i), via_i(j))
+
+    groups: dict[int, list[tuple[str, str]]] = {}
+    for pi, p in enumerate(pads):
+        groups.setdefault(uf.find(pad_i(pi)), []).append((p.designator, p.pin))
+
+    result.groups = sorted((sorted(g) for g in groups.values()), key=lambda g: (-len(g), g))
+    return result
+
+
+def analyze_board(board: PcbBoard, nets: list[str] | None = None) -> dict[str, NetConnectivity]:
+    """分析多个网络（默认全部有焊盘的网络）。"""
+    if nets is None:
+        nets = sorted({p.net for p in board.pads if p.net})
+    return {n: analyze_net(board, n) for n in nets}

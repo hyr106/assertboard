@@ -4,7 +4,8 @@
   "project": {
     "eprj3": "cases/breath-led/breath-led.eprj3",
     "netlist": "cases/breath-led/export/breath-led-netlist.net",
-    "export_dir": "cases/breath-led/export"
+    "export_dir": "cases/breath-led/export",
+    "pcb": "cases/breath-led/pcb/PCB1.epcb2"
   },
   "assertions": [
     {
@@ -522,6 +523,87 @@
       "params": {
         "reason": "断言只能证明 N2_TH 成员数不足，无法证明应补哪个具体位号与阻值",
         "method": "在原理图中于 U2 pin7 与 pin6/pin2 之间补接定时电阻 RB，重新导出网表后 B1-19 应转为 PASS"
+      }
+    },
+    {
+      "id": "B3-0",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 40×30mm",
+      "source": "docs/practice-log.md「板框绘制方式」；docs/project-brief.md 被测对象描述",
+      "params": {
+        "width_mm": 40,
+        "height_mm": 30,
+        "tolerance_mm": 0.1
+      }
+    },
+    {
+      "id": "B3-1",
+      "kind": "pcb_layer_count",
+      "description": "应为双面板（2 个铜层）",
+      "source": "docs/project-brief.md「40×30mm 双面板」",
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "id": "B3-2",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络必须与网表完全一致（检出原理图改过但 PCB 未同步）",
+      "source": "docs/acceptance-table.md「原理图与 PCB 网表独立解析比对一致」",
+      "params": {}
+    },
+    {
+      "id": "B3-3",
+      "kind": "pcb_net_routed",
+      "description": "全部网络的焊盘必须被铜连通（几何重建，独立复核 DRC 的布通率 100%）",
+      "source": "docs/practice-log.md「布通率 100%，生成 198 条导线」；不采信 DRC 缓存结论",
+      "params": {}
+    },
+    {
+      "id": "B3-4",
+      "kind": "pcb_component_inside_board",
+      "description": "全部焊盘中心必须落在板框内（不做自定边距，避免把贴边连接器误判为越界）",
+      "source": "docs/acceptance-table.md B1-14「器件不越板框」；docs/practice-log.md 坑 11",
+      "params": {
+        "margin_mm": 0
+      }
+    },
+    {
+      "id": "B3-5",
+      "kind": "pcb_cpl_match",
+      "description": "PCB 器件坐标/层/角度必须与贴片坐标文件一致（同时自校验 PCB 坐标变换公式）",
+      "source": "交付要求「坐标文件与网表一致」；PCB 解析的旋转与镜像假设需反向校验",
+      "params": {
+        "tolerance_mm": 0.05
+      }
+    },
+    {
+      "id": "B3-6",
+      "kind": "pcb_track_width",
+      "description": "走线宽度不得低于设计规则最小值 5mil（0.127mm）",
+      "source": "PCB 文件 RULE 记录 TRACK:copperThickness1oz stroMin=5mil",
+      "params": {
+        "min_width_mm": 0.127
+      }
+    },
+    {
+      "id": "B3-7",
+      "kind": "pcb_via_size",
+      "description": "过孔孔径不得低于 0.2mm 工艺下限",
+      "source": "嘉立创标准工艺最小孔径 0.2mm",
+      "params": {
+        "min_hole_mm": 0.2,
+        "min_diameter_mm": 0.4
+      }
+    },
+    {
+      "id": "B3-8",
+      "kind": "manual_confirm",
+      "description": "电源网络（VBUS/VCC/GND）线宽 0.254mm 是否满足 TP4056 约 580mA 充电电流的载流与温升要求，需人工核算",
+      "source": "intent.md「PROG 经 2kΩ 设定充电电流约 580mA」；PCB 实测全部走线 10mil",
+      "params": {
+        "reason": "载流能力取决于铜厚、温升上限与走线长度，IPC-2152 估算需人工确认；断言只能证明线宽数值，不能证明载流合格",
+        "method": "按 1oz 铜厚、外层走线、允许温升 10K 核算 0.254mm 线宽的载流能力，与 580mA 充电电流及板内供电峰值电流比较"
       }
     }
   ]
