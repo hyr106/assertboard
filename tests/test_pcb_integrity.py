@@ -166,7 +166,7 @@ class TestUnmodeledCopperDowngrade(unittest.TestCase):
 
     def test_same_net_pour_downgrades_to_unverifiable(self):
         b = split_board()
-        b.pours.append(PcbPour(net=SPLIT_NET, layer_id=1, points=[(0, 0), (10, 0), (10, 10)], has_arc=False))
+        b.pours.append(PcbPour(net=SPLIT_NET, layer_id=1, polygons=[[(0, 0), (10, 0), (10, 10)]], has_arc=False))
         ctx = ctx_with_board(b)
         r = evaluate(assertion("pcb_net_routed", {"nets": [SPLIT_NET]}), ctx)
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, "同网络铺铜必须降级，不能误报 FAIL")
@@ -176,7 +176,7 @@ class TestUnmodeledCopperDowngrade(unittest.TestCase):
     def test_unlabeled_pour_on_copper_downgrades(self):
         """未标注网络的铜层多边形无法排除与本网络导通，同样降级。"""
         b = split_board()
-        b.pours.append(PcbPour(net="", layer_id=1, points=[(0, 0), (10, 0), (10, 10)], has_arc=False))
+        b.pours.append(PcbPour(net="", layer_id=1, polygons=[[(0, 0), (10, 0), (10, 10)]], has_arc=False))
         r = evaluate(assertion("pcb_net_routed", {"nets": [SPLIT_NET]}), ctx_with_board(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
@@ -190,20 +190,20 @@ class TestUnmodeledCopperDowngrade(unittest.TestCase):
     def test_pour_of_other_net_does_not_downgrade(self):
         """其它网络的铺铜与本网络无关，不得降级——否则会掩盖真实缺陷。"""
         b = split_board()
-        b.pours.append(PcbPour(net="GND", layer_id=1, points=[(0, 0), (10, 0), (10, 10)], has_arc=False))
+        b.pours.append(PcbPour(net="GND", layer_id=1, polygons=[[(0, 0), (10, 0), (10, 10)]], has_arc=False))
         r = evaluate(assertion("pcb_net_routed", {"nets": [SPLIT_NET]}), ctx_with_board(b))
         self.assertEqual(r.verdict, Verdict.FAIL)
 
     def test_connected_net_with_pour_still_passes(self):
         """已连通的网络即使有铺铜也不降级（降级只针对分裂网络）。"""
         b = copy.deepcopy(load_pcb(PCB))
-        b.pours.append(PcbPour(net="GND", layer_id=1, points=[(0, 0), (10, 0), (10, 10)], has_arc=False))
+        b.pours.append(PcbPour(net="GND", layer_id=1, polygons=[[(0, 0), (10, 0), (10, 10)]], has_arc=False))
         r = evaluate(assertion("pcb_net_routed", {"nets": ["GND"]}), ctx_with_board(b))
         self.assertEqual(r.verdict, Verdict.PASS)
 
     def test_uncertain_flag_only_on_split_nets(self):
         b = split_board()
-        b.pours.append(PcbPour(net=SPLIT_NET, layer_id=1, points=[(0, 0), (10, 0), (10, 10)], has_arc=False))
+        b.pours.append(PcbPour(net=SPLIT_NET, layer_id=1, polygons=[[(0, 0), (10, 0), (10, 10)]], has_arc=False))
         res = analyze_board(b)
         self.assertTrue(res[SPLIT_NET].needs_manual_check)
         self.assertTrue(res[SPLIT_NET].uncertain)

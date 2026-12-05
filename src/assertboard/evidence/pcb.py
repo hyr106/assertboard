@@ -43,10 +43,16 @@ MIL_TO_MM = 0.0254
 # 铜层类型（LAYER.layerType）
 COPPER_LAYER_TYPES = {"TOP", "BOTTOM", "SIGNAL"}
 
+# 层 ID 常量（EPCB_LayerId）
+TOP_LAYER_ID = 1
+BOTTOM_LAYER_ID = 2
+MULTI_LAYER_ID = 12
+
 # 可能携带铜几何、但本模块未建模的记录类型。
 # 出现这些记录（且带网络名或落在铜层）时，连通性结论可能不完整，
 # 必须由 connectivity 降级为「不可判定」而不是直接报 FAIL。
-UNMODELED_COPPER_TYPES = {"ARC", "REGION", "POUR", "FILL", "SOLID", "POLYGON", "COPPER"}
+# 注：POUR / POURED 已单独识别（见 load_pcb），不在此列。
+UNMODELED_COPPER_TYPES = {"ARC", "REGION", "FILL", "SOLID", "POLYGON", "COPPER"}
 
 
 def mil_to_mm(v: float) -> float:
@@ -128,19 +134,29 @@ class PcbVia:
 
 @dataclass
 class PcbPour:
-    """铜层上的多边形铜皮（铺铜 / 铜皮区域）。
+    """铜层上的覆铜（POUR 记录）。
 
-    本模块**只识别、不参与连通性判定**：铺铜的实际形状由 EDA 在导出时
-    按规则裁剪（避让其它网络的焊盘与走线），文件中的 path 未必等于成品铜皮。
-    因此它只能作为「连通性结论可能不完整」的证据，不能用来证明导通。
+    实测（案例 3）：JLCEDA 的覆铜由**两条**记录组成——
+    - `POUR`：覆铜**边框**（`path` 为多边形列表），带 `netName` / `layerId` / `name`；
+    - `POURED`：按规则裁剪后的**实际铜皮**（`pourFill`），含 ARC 段。
+
+    本模块只识别边框、**不解释几何**：边框不等于实际铜皮（裁剪会避让其它网络），
+    而 `POURED.pourFill` 虽是实际铜皮，但含弧段与空洞，尚未实现解析。
+    因此覆铜只能作为「连通性结论可能不完整」的证据，不能用来证明导通。
     """
 
     net: str
     layer_id: int
-    points: list[tuple[float, float]]
-    has_arc: bool
-    poly_type: str = ""
+    polygons: list[list[tuple[float, float]]] = field(default_factory=list)
+    has_arc: bool = False
+    name: str = ""
+    pour_type: str = ""
     record_id: str = ""
+
+    @property
+    def points(self) -> list[tuple[float, float]]:
+        """首个多边形的点序列（便于粗略查看）。"""
+        return self.polygons[0] if self.polygons else []
 
 
 @dataclass
@@ -183,6 +199,7 @@ class PcbBoard:
     rules: dict[str, dict] = field(default_factory=dict)
     layer_names: dict[int, str] = field(default_factory=dict)
     pours: list[PcbPour] = field(default_factory=list)
+    poured: list[dict] = field(default_factory=list)
     unmodeled_copper: list[dict] = field(default_factory=list)
     parse_stats: ParseStats = field(default_factory=ParseStats)
 
@@ -326,6 +343,26 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
     return pts, has_arc
 
 
+def _parse_polygons(path) -> tuple[list[list[tuple[float, float]]], bool]:
+    """解析可能嵌套的多边形路径。
+
+    `POUR.path` 实测为 `[[x, y, "L", x, y, ...]]`（多边形列表），
+    而板框 `POLY.path` 是扁平的 `[x, y, "L", ...]`。两种都要支持。
+    """
+    if not isinstance(path, list) or not path:
+        return [], False
+    if isinstance(path[0], list):
+        out: list[list[tuple[float, float]]] = []
+        arc = False
+        for sub in path:
+            pts, a = _parse_path(sub)
+            out.append(pts)
+            arc = arc or a
+        return out, arc
+    pts, arc = _parse_path(path)
+    return ([pts] if pts else []), arc
+
+
 def _rotate(dx: float, dy: float, angle_deg: float) -> tuple[float, float]:
     """绕原点逆时针旋转（y 轴向上）。
 
@@ -357,6 +394,8 @@ def load_pcb(path: str) -> PcbBoard:
     # 层信息、规则、板框
     for h, b in board_doc:
         t = h.get("type")
+        if not b:
+            continue  # 墓碑记录（删除图元后残留的空 body），不参与解析
         if t == "LAYER":
             lid = b.get("layerId")
             ltype = str(b.get("layerType", ""))
@@ -376,21 +415,57 @@ def load_pcb(path: str) -> PcbBoard:
             board.outline_points = pts
             board.outline_has_arc = has_arc
 
-    # 铜层上的多边形铜皮（铺铜）与未建模的铜几何
+    # 覆铜（POUR / POURED）与未建模的铜几何
     for h, b in board_doc:
         t = str(h.get("type", ""))
+        if not b:
+            continue  # 墓碑记录
         lid = b.get("layerId")
         on_copper = isinstance(lid, int) and lid in board.copper_layer_ids
         net = str(b.get("netName", "") or "")
-        if t == "POLY" and on_copper:
-            pts, has_arc = _parse_path(b.get("path") or [])
+        if t == "POUR":
+            polys, has_arc = _parse_polygons(b.get("path"))
+            pt = b.get("pourType")
+            pour_type = ""
+            if isinstance(pt, dict):
+                pour_type = str(pt.get("pourType", "") or "")
+            elif pt is not None:
+                pour_type = str(pt)
+            if polys or net or on_copper:
+                board.pours.append(
+                    PcbPour(
+                        net=net,
+                        layer_id=int(lid) if isinstance(lid, int) else -1,
+                        polygons=polys,
+                        has_arc=has_arc,
+                        name=str(b.get("name", "") or ""),
+                        pour_type=pour_type,
+                        record_id=str(h.get("id", "")),
+                    )
+                )
+            else:
+                board.unmodeled_copper.append(
+                    {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
+                )
+        elif t == "POURED":
+            # 实际铜皮填充：存在但本模块不解释几何，仅记录以便报告说明
+            rid = _parse_id(h.get("id"))
+            fills = b.get("pourFill") or []
+            board.poured.append(
+                {
+                    "pour_id": rid[1] if len(rid) >= 2 else "",
+                    "fill_count": len(fills) if isinstance(fills, list) else 0,
+                }
+            )
+        elif t == "POLY" and on_copper:
+            polys, has_arc = _parse_polygons(b.get("path"))
             board.pours.append(
                 PcbPour(
                     net=net,
                     layer_id=int(lid),
-                    points=pts,
+                    polygons=polys,
                     has_arc=has_arc,
-                    poly_type=str(b.get("polyType", "") or ""),
+                    pour_type=str(b.get("polyType", "") or ""),
                     record_id=str(h.get("id", "")),
                 )
             )
@@ -406,6 +481,8 @@ def load_pcb(path: str) -> PcbBoard:
     device_of: dict[str, str] = {}
     for h, b in board_doc:
         t = h.get("type")
+        if not b:
+            continue  # 墓碑记录
         if t == "COMPONENT":
             comp_raw[str(h.get("id"))] = b
         elif t == "ATTR":
@@ -439,6 +516,8 @@ def load_pcb(path: str) -> PcbBoard:
     for h, b in board_doc:
         if h.get("type") != "PAD_NET":
             continue
+        if not b:
+            continue  # 墓碑记录：否则会凭空造出「空网络」焊盘
         rid = _parse_id(h.get("id"))
         if len(rid) < 4:
             continue
@@ -473,6 +552,19 @@ def load_pcb(path: str) -> PcbBoard:
         hole = geo.get("hole") or {}
         hole_w = float(hole.get("width", 0) or 0) if isinstance(hole, dict) else 0.0
 
+        # 焊盘实际所在层：
+        # - 通孔焊盘（有孔或 layerId=12）跨所有层，保持库定义；
+        # - 贴片焊盘的实际层由**器件所在面**决定。封装库里的 PAD 记录按顶层定义，
+        #   器件翻到底层后焊盘也在底层——直接沿用库里的 layerId 会把底层焊盘
+        #   误判为顶层，导致底层走线被判不导通（案例 3 实测暴露）。
+        geo_layer = geo.get("layerId")
+        if hole_w > 0 or geo_layer == MULTI_LAYER_ID:
+            pad_layer = int(geo_layer or MULTI_LAYER_ID)
+        elif comp.layer_id == BOTTOM_LAYER_ID:
+            pad_layer = BOTTOM_LAYER_ID
+        else:
+            pad_layer = int(geo_layer or comp.layer_id)
+
         board.pads.append(
             PcbPad(
                 designator=des,
@@ -482,7 +574,7 @@ def load_pcb(path: str) -> PcbBoard:
                 y_mil=comp.y_mil + ry,
                 width_mil=float(default_pad.get("width", 0) or 0),
                 height_mil=float(default_pad.get("height", 0) or 0),
-                layer_id=int(geo.get("layerId", comp.layer_id) or comp.layer_id),
+                layer_id=pad_layer,
                 hole_mil=hole_w,
             )
         )
@@ -490,6 +582,8 @@ def load_pcb(path: str) -> PcbBoard:
     # 走线与过孔
     for h, b in board_doc:
         t = h.get("type")
+        if not b:
+            continue  # 墓碑记录：空 body 的 VIA 会变成 (0,0)、孔径 0 的幽灵过孔
         if t == "LINE" and b.get("netName"):
             board.tracks.append(
                 PcbTrack(

@@ -115,26 +115,30 @@ def unmodeled_copper_reason(board: PcbBoard, net: str) -> str:
     """若该网络可能经未建模的铜几何连通，返回说明；否则返回空串。
 
     判定依据（保守，宁可降级为「不可判定」也不误报 FAIL）：
-    - 存在同网络的铺铜多边形；
-    - 存在未标注网络、但落在铜层的铺铜（无法排除与本网络导通）；
-    - 存在本模块未建模的铜几何记录（ARC/REGION/POUR/FILL/SOLID 等）。
+    - 存在同网络的覆铜（POUR）；
+    - 存在未标注网络、但落在铜层的覆铜（无法排除与本网络导通）；
+    - 存在本模块未建模的铜几何记录（ARC/REGION/FILL/SOLID 等）。
 
-    只看网络归属，不解释几何：铺铜成品形状由 EDA 按规则裁剪，
-    文件中的 path 未必等于实际铜皮，因此不能用它证明导通。
+    只看网络归属，不解释几何：POUR 的边框不等于实际铜皮（裁剪会避让其它网络），
+    而 POURED.pourFill 虽是实际铜皮但含弧段与空洞，尚未实现解析。
     """
     hits: list[str] = []
     for p in getattr(board, "pours", []) or []:
+        label = p.name or p.pour_type or "?"
         if p.net == net:
-            hits.append(f"同网络铺铜（layer {p.layer_id}, polyType={p.poly_type or '?'}）")
+            hits.append(f"同网络覆铜（layer {p.layer_id}, name={label}）")
         elif not p.net:
-            hits.append(f"未标注网络的铜层多边形（layer {p.layer_id}）")
+            hits.append(f"未标注网络的铜层覆铜（layer {p.layer_id}）")
     for u in getattr(board, "unmodeled_copper", []) or []:
         if u.get("net") == net or not u.get("net"):
             hits.append(f"未建模铜几何 {u.get('type')}")
     if not hits:
         return ""
     uniq = sorted(set(hits))
-    return "；".join(uniq)
+    note = "；".join(uniq)
+    if getattr(board, "poured", None):
+        note += "；实际铜皮记录 POURED 存在但本引擎未解释其几何"
+    return note
 
 
 def _pad_layers(pad: PcbPad) -> set[int] | None:
