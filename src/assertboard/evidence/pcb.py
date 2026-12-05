@@ -202,6 +202,11 @@ class PcbBoard:
     poured: list[dict] = field(default_factory=list)
     unmodeled_copper: list[dict] = field(default_factory=list)
     parse_stats: ParseStats = field(default_factory=ParseStats)
+    # 结构性计数：供官方 `format validate` 交叉验证（见 evidence/format_check.py）。
+    # 解析失败几乎从不报错，只会让数据静默变少；用官方独立实现的数量反查本解析器，
+    # 比「我的解析器没丢记录」这种自证更有说服力。
+    doc_count: int = 0
+    board_doc_records: int = 0
 
     # ---------- 板框 ----------
 
@@ -390,6 +395,8 @@ def load_pcb(path: str) -> PcbBoard:
                 break
 
     board = PcbBoard(path=path, parse_stats=stats)
+    board.doc_count = len(docs)
+    board.board_doc_records = len(board_doc)
 
     # 层信息、规则、板框
     for h, b in board_doc:

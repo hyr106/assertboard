@@ -1175,6 +1175,93 @@ def eval_pcb_parse_integrity(a: Assertion, ctx: Context) -> Result:
     return _fail(a, violations, ev) if violations else _ok(a, ev)
 
 
+@evaluator("pcb_format_crosscheck")
+def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
+    """用官方 `lceda-pro format validate` 交叉验证本项目解析器的结构性计数。
+
+    为什么需要：`pcb_parse_integrity` 只能证明「我的解析器没丢记录」，
+    无法证明「我的解析器读到的记录数是对的」。官方 format validate 是**独立实现**，
+    用它报告的记录数 / 文档数反查本解析器的统计，两个独立实现互相印证。
+
+    只比对**结构性事实**（三项）：
+      1. 文件记录数   官方 input.records        vs 本解析器 parse_stats.lines
+      2. 文档数       官方 docs 数量            vs 本解析器 doc_count
+      3. PCB 文档记录数 官方最后一个 PCB 文档的 records vs 本解析器 board_doc_records
+
+    不采纳它的字段级 error / warning：实测严格模式对**编辑器自己产出的正常工程**
+    也报 SCHEMA_REQUIRED（缺 preferenceConfig / display），当门禁会把正常工程判为损坏。
+
+    判定：
+      - 三项全部一致且官方无 error → PASS
+      - 任一项不一致               → FAIL（说明有一方读错了，必须人工查）
+      - 官方在 lenient 模式下仍报 error → UNVERIFIABLE（本工具不解释其字段级语义，
+        既不能判通过，也不敢判失败）
+      - CLI 不可用 / 超时 / 输出不可解析 → UNVERIFIABLE（**未做交叉验证**，不得当作通过）
+
+    params: 无。
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    from .evidence.format_check import cli_available, validate_file
+
+    if not cli_available():
+        return _unverifiable(
+            a,
+            "未做交叉验证：lceda-pro 不在 PATH 中。"
+            "本断言依赖官方 format validate，缺失时不得当作通过",
+        )
+
+    fv = validate_file(ctx.pcb_path, lenient=True)
+    if fv is None:
+        return _unverifiable(
+            a,
+            "未做交叉验证：format validate 未返回可解析结果（超时或输出异常）。"
+            "不得当作通过",
+        )
+
+    stats = board.parse_stats
+    comparisons = [
+        ("文件记录数", fv.records, stats.lines),
+        ("文档数", fv.docs, board.doc_count),
+        ("PCB 文档记录数", fv.pcb_records, board.board_doc_records),
+    ]
+
+    violations: list[Violation] = []
+    for name, official, ours in comparisons:
+        if official != ours:
+            violations.append(
+                Violation(
+                    expected=f"官方 format validate {name} = {official}",
+                    actual=f"本解析器 {name} = {ours}",
+                    detail=(
+                        "两个独立实现的结构性计数不一致，说明至少一方读错或漏读；"
+                        "在查清之前，本文件上的其他 PCB 断言结果都不可信"
+                    ),
+                )
+            )
+
+    ev = (
+        f"官方 format validate：记录 {fv.records} / 文档 {fv.docs} / PCB 文档记录 {fv.pcb_records}；"
+        f"本解析器：记录 {stats.lines} / 文档 {board.doc_count} / PCB 文档记录 {board.board_doc_records}；"
+        f"官方 error {fv.error_count}、warning {fv.warning_count}（字段级问题不采纳）"
+    )
+
+    if violations:
+        return _fail(a, violations, ev)
+
+    if fv.error_count > 0 or not fv.ok:
+        return _unverifiable(
+            a,
+            f"官方 format validate 在 lenient 模式下仍报 {fv.error_count} 条 error（ok={fv.ok}）；"
+            "结构性计数一致，但本工具不解释其字段级语义，需人工确认。"
+            f"（{ev}）",
+        )
+
+    return _ok(a, ev)
+
+
 @evaluator("pcb_component_inside_board")
 def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
     """全部焊盘中心必须落在板框内。

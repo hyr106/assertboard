@@ -51,6 +51,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_net_sync": {"nets": "array"},
     "pcb_net_routed": {"nets": "array"},
     "pcb_parse_integrity": {"max_bad_records": "number", "forbid_empty_types": "array"},
+    "pcb_format_crosscheck": {},
     "pcb_component_inside_board": {"margin_mm": "number"},
     "pcb_cpl_match": {"tolerance_mm": "number"},
     "pcb_track_width": {"min_width_mm": "number", "nets": "array"},
@@ -326,6 +327,16 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "pcb_parse_integrity",
             "description": "PCB 解析无失败记录",
             "params": {"max_bad_records": 0},
+        },
+    },
+    "pcb_format_crosscheck": {
+        "summary": "用官方 lceda-pro format validate 交叉验证本解析器的记录数/文档数（仅结构性比对）",
+        "params": {},
+        "example": {
+            "id": "P-10",
+            "kind": "pcb_format_crosscheck",
+            "description": "PCB 解析器的结构性计数与官方 format validate 一致",
+            "params": {},
         },
     },
     "pcb_component_inside_board": {

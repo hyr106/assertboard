@@ -1,0 +1,314 @@
+"""官方 `format validate` 交叉验证测试。
+
+本组测试守四件事：
+
+1. **真实 CLI 可用时必须真的跑一遍**：两个案例的三项结构性计数（文件记录数 / 文档数 /
+   PCB 文档记录数）必须与官方一致。不一致说明有一方读错，此时不能靠"看起来通过"。
+2. **CLI 不可用时绝不能当作通过**：必须降级为 UNVERIFIABLE 并写明「未做交叉验证」。
+3. **只比对结构性事实**：官方在 lenient 模式下对正常工程仍会报 warning
+   （SCHEMA_REQUIRED，缺 preferenceConfig / display），采纳它们会把正常工程判为损坏。
+4. **计数不一致必须 FAIL**，且官方报 error 时不得判 PASS（本工具不解释其字段级语义）。
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
+from assertboard.evidence import format_check  # noqa: E402
+from assertboard.evidence.format_check import FormatValidation  # noqa: E402
+from assertboard.evidence.pcb import load_pcb  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+CASE1 = os.path.join(ROOT, "cases", "breath-led")
+CASE3 = os.path.join(ROOT, "cases", "i2c-pullup-min")
+
+# 实测真值（2026-12-05，官方 format validate 与本解析器一致）
+EXPECTED = {
+    CASE1: {"records": 1580, "docs": 33, "pcb_records": 536},
+    CASE3: {"records": 703, "docs": 13, "pcb_records": 273},
+}
+
+
+def _ctx(case: str) -> Context:
+    name = os.path.basename(case)
+    return Context(
+        case_dir=case,
+        netlist_path=os.path.join(case, "export", f"{name}-netlist.net"),
+        export_dir=os.path.join(case, "export"),
+        pcb_path=os.path.join(case, "pcb", "PCB1.epcb2"),
+    )
+
+
+def _assertion() -> Assertion:
+    return Assertion.from_dict(
+        {
+            "id": "T-FMT",
+            "kind": "pcb_format_crosscheck",
+            "description": "解析器结构性计数与官方一致",
+            "params": {},
+        }
+    )
+
+
+class TestRegistration(unittest.TestCase):
+    def test_kind_registered(self):
+        self.assertIn("pcb_format_crosscheck", available_kinds())
+
+    def test_spec_tables_cover_kind(self):
+        from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES
+
+        self.assertIn("pcb_format_crosscheck", KIND_SPECS)
+        self.assertIn("pcb_format_crosscheck", PARAM_TYPES)
+        self.assertEqual(PARAM_TYPES["pcb_format_crosscheck"], {})
+
+
+class TestPcbStructuralCounts(unittest.TestCase):
+    """本解析器暴露的结构性计数（供交叉验证使用）。"""
+
+    def test_counts_match_measured_truth(self):
+        for case, exp in EXPECTED.items():
+            board = load_pcb(os.path.join(case, "pcb", "PCB1.epcb2"))
+            self.assertEqual(board.parse_stats.lines, exp["records"], case)
+            self.assertEqual(board.doc_count, exp["docs"], case)
+            self.assertEqual(board.board_doc_records, exp["pcb_records"], case)
+
+    def test_board_doc_is_last_doc(self):
+        """最后一块才是板子：board_doc_records 必须等于最后一个文档的记录数。"""
+        board = load_pcb(os.path.join(CASE3, "pcb", "PCB1.epcb2"))
+        self.assertGreater(board.doc_count, 1)
+        self.assertLess(board.board_doc_records, board.parse_stats.lines)
+
+
+class TestRealCli(unittest.TestCase):
+    """真实调用官方 CLI。CLI 不在 PATH 时整组跳过——不得伪造结果。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.available = format_check.cli_available()
+
+    def _skip_if_unavailable(self):
+        if not self.available:
+            self.skipTest("lceda-pro 不在 PATH 中，无法做真实交叉验证")
+
+    def test_both_cases_pass(self):
+        self._skip_if_unavailable()
+        for case in EXPECTED:
+            r = evaluate(_assertion(), _ctx(case))
+            self.assertEqual(r.verdict, Verdict.PASS, f"{case}: {r.note} {r.evidence}")
+            self.assertEqual(r.violations, [])
+
+    def test_evidence_carries_both_sides(self):
+        self._skip_if_unavailable()
+        r = evaluate(_assertion(), _ctx(CASE3))
+        self.assertIn("官方 format validate", r.evidence)
+        self.assertIn("本解析器", r.evidence)
+        self.assertIn("703", r.evidence)
+        self.assertIn("273", r.evidence)
+
+    def test_official_numbers_are_what_we_expect(self):
+        self._skip_if_unavailable()
+        for case, exp in EXPECTED.items():
+            fv = format_check.validate_file(os.path.join(case, "pcb", "PCB1.epcb2"))
+            self.assertIsNotNone(fv, case)
+            self.assertEqual(fv.records, exp["records"], case)
+            self.assertEqual(fv.docs, exp["docs"], case)
+            self.assertEqual(fv.pcb_records, exp["pcb_records"], case)
+
+
+class TestDegradation(unittest.TestCase):
+    """CLI 不可用 / 结果不可解析时必须降级为 UNVERIFIABLE。"""
+
+    def test_cli_missing_is_unverifiable(self):
+        orig = format_check.cli_available
+        format_check.cli_available = lambda: False
+        try:
+            r = evaluate(_assertion(), _ctx(CASE3))
+        finally:
+            format_check.cli_available = orig
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("未做交叉验证", r.note)
+
+    def test_validate_returns_none_is_unverifiable(self):
+        orig_v, orig_a = format_check.validate_file, format_check.cli_available
+        format_check.cli_available = lambda: True
+        format_check.validate_file = lambda path, lenient=True: None
+        try:
+            r = evaluate(_assertion(), _ctx(CASE3))
+        finally:
+            format_check.validate_file, format_check.cli_available = orig_v, orig_a
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("未做交叉验证", r.note)
+
+    def test_missing_pcb_is_unverifiable(self):
+        ctx = Context(
+            case_dir=CASE3,
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            pcb_path="",
+        )
+        r = evaluate(_assertion(), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestJudgement(unittest.TestCase):
+    """判定口径：计数不一致 FAIL；官方 error 不判 PASS；warning 不得导致 FAIL。"""
+
+    def _run_with(self, fv: FormatValidation | None):
+        orig_v, orig_a = format_check.validate_file, format_check.cli_available
+        format_check.cli_available = lambda: True
+        format_check.validate_file = lambda path, lenient=True: fv
+        try:
+            return evaluate(_assertion(), _ctx(CASE3))
+        finally:
+            format_check.validate_file, format_check.cli_available = orig_v, orig_a
+
+    def _matching(self, **over) -> FormatValidation:
+        base = dict(
+            ok=True,
+            records=703,
+            docs=13,
+            doc_types=["PCB"],
+            pcb_records=273,
+            error_count=0,
+            warning_count=5,
+            lenient=True,
+        )
+        base.update(over)
+        return FormatValidation(**base)
+
+    def test_matching_counts_pass_even_with_warnings(self):
+        """官方对正常工程报 warning（SCHEMA_REQUIRED）不得导致 FAIL。"""
+        r = self._run_with(self._matching(warning_count=5))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("warning 5", r.evidence)
+
+    def test_records_mismatch_fails(self):
+        r = self._run_with(self._matching(records=700))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(len(r.violations), 1)
+        self.assertIn("文件记录数", r.violations[0].expected)
+        self.assertIn("700", r.violations[0].expected)
+        self.assertIn("703", r.violations[0].actual)
+
+    def test_docs_mismatch_fails(self):
+        r = self._run_with(self._matching(docs=12))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("文档数", r.violations[0].expected)
+
+    def test_pcb_records_mismatch_fails(self):
+        r = self._run_with(self._matching(pcb_records=270))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("PCB 文档记录数", r.violations[0].expected)
+
+    def test_all_three_mismatch_reports_three_violations(self):
+        r = self._run_with(self._matching(records=1, docs=2, pcb_records=3))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(len(r.violations), 3)
+
+    def test_mismatch_wins_over_official_errors(self):
+        """计数不一致是硬事实，优先于「不解释字段级 error」。"""
+        r = self._run_with(self._matching(records=700, error_count=3, ok=False))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_official_errors_are_unverifiable_not_pass(self):
+        r = self._run_with(self._matching(error_count=2))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("不解释其字段级语义", r.note)
+
+    def test_official_not_ok_is_unverifiable(self):
+        r = self._run_with(self._matching(ok=False))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestValidateFileParsing(unittest.TestCase):
+    """format validate 输出的解析必须健壮：噪声行、缺字段、超时都要有确定行为。"""
+
+    def setUp(self):
+        self._orig_run = format_check.subprocess.run
+        self._orig_avail = format_check.cli_available
+        format_check.cli_available = lambda: True
+
+    def tearDown(self):
+        format_check.subprocess.run = self._orig_run
+        format_check.cli_available = self._orig_avail
+
+    def _fake(self, stdout: str):
+        class P:
+            pass
+
+        p = P()
+        p.stdout = stdout
+        p.returncode = 0
+        return lambda *a, **k: p
+
+    def test_electron_noise_before_json_is_tolerated(self):
+        payload = (
+            '{"ok":true,"value":{"ok":true,"input":{"records":703},'
+            '"docs":[{"docType":"SYMBOL","records":30},{"docType":"PCB","records":273}],'
+            '"summary":{"error":0,"warning":5}}}'
+        )
+        format_check.subprocess.run = self._fake(
+            "[1205/161046.872:ERROR:crashpad] TransactNamedPipe\n" + payload + "\n"
+        )
+        fv = format_check.validate_file("x.epcb2")
+        self.assertIsNotNone(fv)
+        self.assertEqual(fv.records, 703)
+        self.assertEqual(fv.docs, 2)
+        self.assertEqual(fv.pcb_records, 273)
+        self.assertEqual(fv.warning_count, 5)
+
+    def test_pcb_records_takes_last_pcb_doc(self):
+        payload = (
+            '{"ok":true,"value":{"ok":true,"input":{"records":10},'
+            '"docs":[{"docType":"PCB","records":4},{"docType":"PCB","records":6}],'
+            '"summary":{"error":0,"warning":0}}}'
+        )
+        format_check.subprocess.run = self._fake(payload)
+        fv = format_check.validate_file("x.epcb2")
+        self.assertEqual(fv.pcb_records, 6)
+
+    def test_no_pcb_doc_gives_zero(self):
+        payload = (
+            '{"ok":true,"value":{"ok":true,"input":{"records":10},'
+            '"docs":[{"docType":"SYMBOL","records":10}],"summary":{}}}'
+        )
+        format_check.subprocess.run = self._fake(payload)
+        fv = format_check.validate_file("x.epcb2")
+        self.assertEqual(fv.pcb_records, 0)
+
+    def test_no_json_returns_none(self):
+        format_check.subprocess.run = self._fake("全部是噪声，没有 JSON\n")
+        self.assertIsNone(format_check.validate_file("x.epcb2"))
+
+    def test_missing_records_field_returns_none(self):
+        payload = '{"ok":true,"value":{"ok":true,"input":{"bytes":1},"docs":[],"summary":{}}}'
+        format_check.subprocess.run = self._fake(payload)
+        self.assertIsNone(format_check.validate_file("x.epcb2"))
+
+    def test_timeout_returns_none(self):
+        def boom(*a, **k):
+            raise format_check.subprocess.TimeoutExpired(cmd="lceda-pro", timeout=1)
+
+        format_check.subprocess.run = boom
+        self.assertIsNone(format_check.validate_file("x.epcb2"))
+
+    def test_oserror_returns_none(self):
+        def boom(*a, **k):
+            raise OSError("拒绝访问")
+
+        format_check.subprocess.run = boom
+        self.assertIsNone(format_check.validate_file("x.epcb2"))
+
+    def test_to_dict_exposes_pcb_records(self):
+        fv = FormatValidation(ok=True, records=1, docs=1, pcb_records=7)
+        self.assertEqual(fv.to_dict()["pcb_records"], 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

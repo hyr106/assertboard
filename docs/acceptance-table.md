@@ -29,6 +29,7 @@
 | A13 | 交付形态：CLI + Skill + MCP（规划 3） | 独立 CLI 可安装、Skill 包可被宿主加载、MCP 可接入任意宿主 Agent | `pyproject.toml` / `skill/assertboard/SKILL.md` / `mcp/assertboard_mcp.py` + 34 项测试 | ✅ |
 | A14 | 违反项定位到图页与坐标（规划 2(4)） | 违反项含图页名 + 图页坐标 + PCB 坐标（mm）；定位失败不改变判定 | `tests/test_location.py` 20 项 | ✅ |
 | A15 | 缺陷注入覆盖案例 2 未含的类别 | I2C 上拉缺失 / 地址冲突成因 / 封装与 BOM 不匹配 | `docs/defect-injection-case3/` + `tests/test_case3_injection.py` 23 项 | ✅ |
+| A16 | 取证层自证之外另有独立实现印证（规划 3） | 用官方 `format validate` 反查本解析器的结构性计数 | `evidence/format_check.py` + `tests/test_format_crosscheck.py` 26 项（含真实 CLI 调用） | ✅ |
 
 ---
 
@@ -470,7 +471,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | 2(4) 缺陷定位：输出**图页**与**坐标** | ✅ **已实现** | 见 D7 节。仍缺**引脚级图页坐标**；纯网络级违反项不做定位 |
 | 2(4) 生成**可执行修复补丁**并回归验证 | 未做 | 引擎只读不写；无补丁生成、无回归验证 |
 | 2(1) 举例：去耦电容**距离 < 5mm** | 未做 | 只有拓扑级「VCC↔GND 必须跨接去耦电容」，无几何距离断言 |
-| 3 `doc format` / `format validate` | 未使用 | 练习与建板只用到了 `doc api` |
+| 3 `doc format` / `format validate` | ✅ **已接入** | 新增第 26 类断言 `pcb_format_crosscheck`（见 D8 节）：仅比对三项结构性计数，**不采纳字段级 error / warning**；默认不写进案例断言集 |
 | 4(a) 官方教程徽章 4 层板（294 器件） | 已改为自建 `breath-led` | 4 层叠层（内电层）、256 颗 LED 连通、贴片库有货均未覆盖；PCB 断言只在 2 层板验证过 |
 | 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分 | 已做手写 vs 4 份模型断言集；**未做人工核对基线**；注入缺陷已补齐「I2C 上拉缺失」「地址冲突成因」「封装与 BOM 不匹配」（见 D-5） |
 | 4(c) 第三方画板 Agent 现场产出 | 未做 | 即案例 4 |
@@ -502,6 +503,34 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 **如实说明边界**：
 - 纯网络级违反项（无位号，如 B1-19 / B1-21）**不做定位**——没有可指向的器件。
 - 原理图取证目前只取**器件级**图页坐标，未取**引脚级**图页坐标。
+
+---
+
+## D8. 官方 format validate 交叉验证（规划 3，已实现）
+
+**问题**：`pcb_parse_integrity` 只能证明「我的解析器没丢记录」，无法证明「我读到的记录数是对的」——
+解析器统计自己，属于自证。
+
+**做法**：新增第 26 类断言 `pcb_format_crosscheck`，用官方 `lceda-pro format validate`
+（独立实现）反查本解析器的三项结构性计数。
+
+| # | 验收项 | 判定条件 | 实测 | 状态 |
+|---|---|---|---|---|
+| D8-1 | 三项结构性计数一致 | 文件记录数 / 文档数 / PCB 文档记录数 | 案例 1：1580 / 33 / 536；案例 3：703 / 13 / 273，**两侧完全一致** | ✅ |
+| D8-2 | 只比对结构性事实 | 不采纳官方字段级 error / warning | 官方 lenient 模式对正常工程仍报 5 条 `SCHEMA_REQUIRED`（缺 `preferenceConfig` / `display`），未导致 FAIL | ✅ |
+| D8-3 | 计数不一致即 FAIL | 两个独立实现对不上必须暴露 | 三类不一致各 1 项测试，且不一致优先于「不解释字段级 error」 | ✅ |
+| D8-4 | 环境缺失不得当作通过 | CLI 不可用 / 超时 / 输出不可解析 | 一律降级为需人工确认，并写明「未做交叉验证」 | ✅ |
+| D8-5 | 官方报 error 时不判 PASS | 本工具不解释其字段级语义 | lenient 模式仍报 error 时返回需人工确认 | ✅ |
+| D8-6 | 输出解析健壮 | Electron 噪声行、缺字段、超时、OSError | 各 1 项测试，均有确定行为 | ✅ |
+
+**测试**：`tests/test_format_crosscheck.py` 26 项（CLI 可用时真跑两个案例；不可用时整组跳过，不伪造结果）。
+
+**如实说明边界**：
+
+- **默认不写进案例断言集**。这条断言依赖本机装有嘉立创EDA CLI；放进案例会让「预期结果」随环境变化
+  （无 CLI 时案例 3 会多出 1 条需人工确认项、退出码由 0 变 1）。启用方式见 README。
+- **只覆盖 `.epcb2`**。`.esch2` 的官方校验结果尚未接入交叉验证。
+- **不解释字段级 error / warning**。官方校验的字段语义本工具未建模，因此不据此判定。
 
 ---
 

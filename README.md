@@ -50,6 +50,7 @@
 > 2026-12-05 追加案例 3 `i2c-pullup-min`（独立工程，34 条断言），验证跨工程通用性。
 > 2026-12-05 追加违反项定位：图页名 + 图页坐标 + PCB 坐标（mm），带引脚的违反项取焊盘坐标。
 > 2026-12-05 追加第 25 类断言 `bom_footprint_match`（BOM 封装与网表封装一致性），并新增案例 3 的缺陷注入对照实验（5 种缺陷全部检出，对照组零误报）。
+> 2026-12-05 追加第 26 类断言 `pcb_format_crosscheck`：用官方 `lceda-pro format validate` 交叉验证本解析器的结构性计数（两个案例实测一致）。
 
 ## 二、项目定位
 
@@ -147,7 +148,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（307 项，零依赖）
+# 运行测试套件（333 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -458,6 +459,45 @@ PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
 原理图取证的两个坑（均由真实数据触发并固化为测试）：`.esch2` **最后一块才是图页本体**；
 没有位号的 `COMPONENT` 是**电源/地符号**，不得当成器件。
 
+### 解析器自证不够：与官方 format validate 交叉验证
+
+`pcb_parse_integrity` 只能证明「我的解析器没丢记录」，**无法证明「我读到的记录数是对的」**——
+解析器自己统计自己，天然有自证嫌疑。
+
+因此新增第 26 类断言 `pcb_format_crosscheck`，用官方 `lceda-pro format validate`
+（**独立实现**）反查本解析器的三项结构性计数：
+
+| 项 | 官方 | 本解析器 | 案例 1 | 案例 3 |
+|---|---|---|---|---|
+| 文件记录数 | `input.records` | `parse_stats.lines` | 1580 | 703 |
+| 文档数 | `docs` 数量 | `doc_count` | 33 | 13 |
+| PCB 文档记录数 | 最后一个 PCB 文档的 `records` | `board_doc_records` | 536 | 273 |
+
+两个案例实测**三项全部一致**（见 `tests/test_format_crosscheck.py`，CLI 可用时真跑）。
+
+三条边界，均由测试固化：
+
+1. **只比对结构性事实，不采纳字段级 error / warning**——实测官方在 lenient 模式下
+   对编辑器自己产出的正常工程仍报 5 条 `SCHEMA_REQUIRED`（缺 `preferenceConfig` / `display`）。
+   把它们当门禁会把正常工程判成损坏。
+2. **计数不一致即 FAIL**——两个独立实现对不上，说明至少一方读错或漏读；
+   在查清之前，该文件上的其他 PCB 断言结果都不可信。
+3. **CLI 不可用 / 超时 / 输出不可解析 → 需人工确认**——写明「未做交叉验证」，
+   **绝不当作通过**；官方在 lenient 模式下仍报 error 时同样不判 PASS（本工具不解释其字段级语义）。
+
+**默认不写进案例断言集**：这条断言依赖本机装有嘉立创EDA CLI。
+放进案例会让「预期结果」随环境变化（无 CLI 时案例 3 会多出 1 条需人工确认项、退出码由 0 变 1）。
+需要时在断言集中加一条即可：
+
+```json
+{
+  "id": "C2-9",
+  "kind": "pcb_format_crosscheck",
+  "description": "解析器结构性计数与官方 format validate 一致",
+  "params": {}
+}
+```
+
 ### PCB 层取证：为什么不采信 DRC 报告
 
 
@@ -705,7 +745,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  25 类断言，逐条判定
+            │ 求值器 evaluators │  26 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -720,7 +760,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 - **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号，以及图页坐标与 PCB 坐标
 
-### 断言类型（25 类）
+### 断言类型（26 类）
 
 **网表 / 器件 / 生产文件（14 类）**
 
@@ -741,7 +781,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `production_file` | 生产文件必须存在、非空、魔数正确、含必要层 |
 | `manual_confirm` | 显式标注为需人工确认 |
 
-**PCB 物理实现（9 类）**
+**PCB 物理实现（10 类）**
 
 | 类型 | 判定内容 |
 |---|---|
@@ -754,6 +794,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `pcb_track_width` | 走线宽度不得低于给定下限（可限定网络） |
 | `pcb_via_size` | 过孔孔径与外径不得低于工艺下限 |
 | `pcb_parse_integrity` | PCB 解析必须完整：不得有解析失败记录（守住取证层可信的前提） |
+| `pcb_format_crosscheck` | 本解析器的**文件记录数 / 文档数 / PCB 文档记录数**必须与官方 `lceda-pro format validate` 一致（两个独立实现互相印证；CLI 不可用时降级为需人工确认，绝不当作通过） |
 
 **拓扑（2 类）**
 
@@ -795,7 +836,7 @@ assertboard/
 ├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             25 类断言的求值器 + 违反项定位补全
+│   ├── evaluators.py             26 类断言的求值器 + 违反项定位补全
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck）
 │   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
@@ -807,6 +848,7 @@ assertboard/
 │   │   ├── production.py         BOM / 坐标 / Gerber 取证
 │   │   ├── pcb.py                .epcb2 解析（板框/器件/焊盘/走线/过孔/规则）
 │   │   ├── schematic.py          .esch2 解析（图页/器件位号/图页坐标）
+│   │   ├── format_check.py       官方 format validate 封装（结构性计数交叉验证）
 │   │   ├── connectivity.py       铜连通性几何重建（并查集）
 │   │   └── topology.py           网表拓扑图与受限通路搜索
 │   └── llm/                      模型接入（零依赖，urllib）
@@ -828,6 +870,7 @@ assertboard/
 │   ├── test_location.py          违反项定位测试（20 项，含「定位不得改变判定」与坐标不混用）
 │   ├── test_bom_footprint.py     BOM 封装一致性断言测试（18 项）
 │   ├── test_case3_injection.py   案例 3 缺陷注入测试（23 项，含注入生效回读校验）
+│   ├── test_format_crosscheck.py 官方 format validate 交叉验证测试（26 项，含真实 CLI 调用与降级路径）
 │   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
 │   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── docs/
