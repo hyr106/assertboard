@@ -1,0 +1,182 @@
+"""网表取证：解析嘉立创EDA 导出的 JLCEDA 格式网表。
+
+已实测的结构（breath-led 案例，netlist version 5）：
+{
+  "version": "5",
+  "projectId": "<uuid>",
+  "components": {
+    "gge15": {
+      "props": {
+        "Designator": "C1",
+        "Value": "10uF",
+        "Supplier Part": "C19702",
+        "Supplier Footprint": "0603",
+        "FootprintName": "C0603",
+        "DeviceName": "CL10A106KP8NNNC",
+        "Unique ID": "gge15",
+        ...
+      },
+      "pinInfoMap": {
+        "1": {"name": "", "number": "1", "net": "N1_TH", ...},
+        "2": {"name": "", "number": "2", "net": "GND", ...}
+      }
+    }
+  },
+  "designRule": {...}, "netClass": {}, ...
+}
+
+关键约定（来自练习实测）：
+- components 的键是 Source 层 Unique ID（ggeN），不是位号
+- 位号在 props["Designator"]
+- 引脚必须按 pinInfoMap 的键（即 pin number）索引，
+  不能按 pin name —— Type-C 有两个 VBUS / 两个 GND，同名会互相覆盖
+- net 为空字符串表示该引脚悬空
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Pin:
+    """单个引脚的取证结果。"""
+
+    number: str
+    name: str
+    net: str
+
+    @property
+    def is_floating(self) -> bool:
+        return self.net.strip() == ""
+
+
+@dataclass
+class Component:
+    """单个器件的取证结果。"""
+
+    unique_id: str
+    designator: str
+    value: str
+    supplier_part: str
+    supplier_footprint: str
+    footprint_name: str
+    device_name: str
+    manufacturer: str
+    manufacturer_part: str
+    part_class: str
+    pins: dict[str, Pin] = field(default_factory=dict)
+    raw_props: dict[str, str] = field(default_factory=dict)
+
+    def pin(self, number: str) -> Pin | None:
+        """按引脚编号取引脚。
+
+        必须用 number 而非 name —— 同名多引脚（Type-C 双 VBUS/双 GND）
+        按 name 索引会互相覆盖，导致漏检悬空引脚。
+        """
+        return self.pins.get(str(number))
+
+    def pins_by_name(self, name: str) -> list[Pin]:
+        """按引脚名取全部同名引脚（用于同名多引脚断言）。"""
+        return [p for p in self.pins.values() if p.name == name]
+
+
+@dataclass
+class Netlist:
+    """整份网表的取证结果。"""
+
+    version: str
+    project_id: str
+    components: dict[str, Component]
+    raw: dict
+
+    # ---------- 便捷查询 ----------
+
+    def by_designator(self, designator: str) -> Component | None:
+        for c in self.components.values():
+            if c.designator == designator:
+                return c
+        return None
+
+    def designators(self) -> list[str]:
+        return sorted(c.designator for c in self.components.values())
+
+    def all_pins(self) -> list[tuple[Component, Pin]]:
+        out: list[tuple[Component, Pin]] = []
+        for c in self.components.values():
+            for p in c.pins.values():
+                out.append((c, p))
+        return out
+
+    def net_members(self) -> dict[str, list[tuple[str, str]]]:
+        """网络 -> [(位号, 引脚号)] 列表。"""
+        nets: dict[str, list[tuple[str, str]]] = {}
+        for comp, pin in self.all_pins():
+            if pin.is_floating:
+                continue
+            nets.setdefault(pin.net, []).append((comp.designator, pin.number))
+        for v in nets.values():
+            v.sort()
+        return nets
+
+    def net_names(self) -> list[str]:
+        return sorted(self.net_members().keys())
+
+    def floating_pins(self) -> list[tuple[str, str, str]]:
+        """悬空引脚列表：[(位号, 引脚号, 引脚名)]。"""
+        out = []
+        for comp, pin in self.all_pins():
+            if pin.is_floating:
+                out.append((comp.designator, pin.number, pin.name))
+        return sorted(out)
+
+
+def _prop(props: dict, key: str) -> str:
+    v = props.get(key, "")
+    return v if isinstance(v, str) else str(v)
+
+
+def load_netlist(path: str) -> Netlist:
+    """从文件加载 JLCEDA 网表。"""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return parse_netlist(data)
+
+
+def parse_netlist(data: dict) -> Netlist:
+    """从已解析的 JSON 构造 Netlist。"""
+    components: dict[str, Component] = {}
+
+    for uid, cdata in (data.get("components") or {}).items():
+        props = cdata.get("props") or {}
+        pins: dict[str, Pin] = {}
+
+        for pnum, pinfo in (cdata.get("pinInfoMap") or {}).items():
+            pins[str(pnum)] = Pin(
+                number=str(pinfo.get("number", pnum)),
+                name=str(pinfo.get("name", "") or ""),
+                net=str(pinfo.get("net", "") or ""),
+            )
+
+        components[uid] = Component(
+            unique_id=uid,
+            designator=_prop(props, "Designator"),
+            value=_prop(props, "Value"),
+            supplier_part=_prop(props, "Supplier Part"),
+            supplier_footprint=_prop(props, "Supplier Footprint"),
+            footprint_name=_prop(props, "FootprintName"),
+            device_name=_prop(props, "DeviceName"),
+            manufacturer=_prop(props, "Manufacturer"),
+            manufacturer_part=_prop(props, "Manufacturer Part"),
+            part_class=_prop(props, "JLCPCB Part Class"),
+            pins=pins,
+            raw_props={k: _prop(props, k) for k in props},
+        )
+
+    return Netlist(
+        version=str(data.get("version", "")),
+        project_id=str(data.get("projectId", "")),
+        components=components,
+        raw=data,
+    )

@@ -1,0 +1,144 @@
+"""生产文件取证：BOM、贴片坐标、Gerber。
+
+已实测的格式特征（breath-led 案例）：
+- BOM / 坐标文件是 xlsx，用 xlsx_reader 解析
+- Gerber 是 zip，含 15 个条目（GTL/GBL/GTO/GBO/GTS/GBS/GTP/GKO/GDL/GDD + 3 DRL + 飞针 json + 下单必读）
+- 网表文件魔数 7b0a2020（JSON），xlsx/zip 魔数 504b0304
+
+注意（练习踩坑）：BOM / 坐标导出为 csv 时是 UTF-16LE，直接用 xlsx 最省事。
+"""
+
+from __future__ import annotations
+
+import os
+import zipfile
+from dataclasses import dataclass, field
+
+from .xlsx_reader import read_xlsx_dicts
+
+# 文件魔数，用于校验导出文件确实是预期格式
+MAGIC_ZIP = b"PK\x03\x04"
+MAGIC_JSON = b"{"
+
+
+@dataclass
+class BomRow:
+    """BOM 单行。字段名以嘉立创导出表头为准。"""
+
+    designator: str
+    value: str
+    footprint: str
+    supplier_part: str
+    manufacturer_part: str
+    quantity: str
+    raw: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class CplRow:
+    """贴片坐标单行。"""
+
+    designator: str
+    footprint: str
+    mid_x: str
+    mid_y: str
+    pad_x: str
+    pad_y: str
+    layer: str
+    rotation: str
+    raw: dict[str, str] = field(default_factory=dict)
+
+
+def _pick(row: dict[str, str], *names: str) -> str:
+    """按候选表头名取值，兼容不同版本导出字段命名。"""
+    for n in names:
+        if n in row:
+            return row[n]
+    return ""
+
+
+def load_bom(path: str) -> list[BomRow]:
+    """加载 BOM。"""
+    out: list[BomRow] = []
+    for row in read_xlsx_dicts(path):
+        out.append(
+            BomRow(
+                designator=_pick(row, "Designator", "位号", "Comment"),
+                value=_pick(row, "Value", "值", "Comment"),
+                footprint=_pick(row, "Footprint", "封装"),
+                supplier_part=_pick(row, "Supplier Part", "LCSC Part", "立创编号"),
+                manufacturer_part=_pick(row, "Manufacturer Part", "MPN"),
+                quantity=_pick(row, "Quantity", "数量"),
+                raw=row,
+            )
+        )
+    return out
+
+
+def load_cpl(path: str) -> list[CplRow]:
+    """加载贴片坐标文件。"""
+    out: list[CplRow] = []
+    for row in read_xlsx_dicts(path):
+        out.append(
+            CplRow(
+                designator=_pick(row, "Designator", "位号"),
+                footprint=_pick(row, "Footprint", "封装"),
+                mid_x=_pick(row, "Mid X"),
+                mid_y=_pick(row, "Mid Y"),
+                pad_x=_pick(row, "Pad X"),
+                pad_y=_pick(row, "Pad Y"),
+                layer=_pick(row, "Layer", "层"),
+                rotation=_pick(row, "Rotation", "旋转"),
+                raw=row,
+            )
+        )
+    return out
+
+
+@dataclass
+class GerberInfo:
+    """Gerber 压缩包取证结果。"""
+
+    path: str
+    size_bytes: int
+    magic_ok: bool
+    entries: list[str]
+
+    @property
+    def entry_count(self) -> int:
+        return len(self.entries)
+
+    def has_layer(self, ext: str) -> bool:
+        """检查是否含指定后缀的层文件（大小写不敏感）。"""
+        ext = ext.lower()
+        return any(e.lower().endswith(ext) for e in self.entries)
+
+
+def inspect_gerber(path: str) -> GerberInfo:
+    """检查 Gerber zip：大小、魔数、条目清单。"""
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        magic = f.read(4)
+    magic_ok = magic == MAGIC_ZIP
+
+    entries: list[str] = []
+    if magic_ok:
+        try:
+            with zipfile.ZipFile(path) as zf:
+                entries = sorted(zf.namelist())
+        except zipfile.BadZipFile:
+            magic_ok = False
+
+    return GerberInfo(
+        path=path,
+        size_bytes=size,
+        magic_ok=magic_ok,
+        entries=entries,
+    )
+
+
+def check_file_magic(path: str) -> tuple[bool, str]:
+    """校验文件魔数。返回 (是否通过, 实际魔数十六进制)。"""
+    with open(path, "rb") as f:
+        magic = f.read(4)
+    return magic == MAGIC_ZIP, magic.hex()

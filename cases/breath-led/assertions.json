@@ -1,0 +1,303 @@
+{
+  "case": "breath-led",
+  "description": "锂电池供电双 LMC555 呼吸灯板，Type-C 充电。40×30mm 双面板，20 器件 / 16 网络。",
+  "project": {
+    "eprj3": "cases/breath-led/breath-led.eprj3",
+    "netlist": "cases/breath-led/export/breath-led-netlist.net",
+    "export_dir": "cases/breath-led/export"
+  },
+  "assertions": [
+    {
+      "id": "B1-0",
+      "kind": "component_count",
+      "description": "器件总数应为 20",
+      "source": "设计说明",
+      "params": { "count": 20 }
+    },
+
+    {
+      "id": "B1-1a",
+      "kind": "net_connectivity",
+      "description": "U1 LMC555 电源与地必须正确接入",
+      "source": "数据手册 LMC555：pin4/pin8 为 VCC，pin1 为 GND",
+      "params": {
+        "connections": [
+          { "designator": "U1", "pin": "4", "net": "VCC" },
+          { "designator": "U1", "pin": "8", "net": "VCC" },
+          { "designator": "U1", "pin": "1", "net": "GND" }
+        ]
+      }
+    },
+    {
+      "id": "B1-1b",
+      "kind": "net_connectivity",
+      "description": "U1 振荡回路：TH 与 DC 必须经 R2 分开（不能短接）",
+      "source": "设计说明：无稳态振荡要求 TH/DC 经电阻分开",
+      "params": {
+        "connections": [
+          { "designator": "U1", "pin": "2", "net": "N1_TH" },
+          { "designator": "U1", "pin": "6", "net": "N1_TH" },
+          { "designator": "U1", "pin": "7", "net": "N1_DC" },
+          { "designator": "U1", "pin": "3", "net": "N1_OUT" }
+        ]
+      }
+    },
+    {
+      "id": "B1-1c",
+      "kind": "net_connectivity",
+      "description": "U1 输出必须经 R3 调制 U2 的 CV 脚（真 PWM 呼吸的关键）",
+      "source": "设计说明：U1 输出经 R3/C3 调制 U2 pin5",
+      "params": {
+        "connections": [
+          { "designator": "U1", "pin": "3", "net": "N1_OUT" },
+          { "designator": "R3", "pin": "1", "net": "N1_OUT" },
+          { "designator": "R3", "pin": "2", "net": "N2_CV" },
+          { "designator": "U2", "pin": "5", "net": "N2_CV" },
+          { "designator": "C3", "pin": "1", "net": "N2_CV" }
+        ]
+      }
+    },
+    {
+      "id": "B1-1d",
+      "kind": "net_connectivity",
+      "description": "U2 振荡回路与 LED 驱动链路",
+      "source": "设计说明",
+      "params": {
+        "connections": [
+          { "designator": "U2", "pin": "2", "net": "N2_TH" },
+          { "designator": "U2", "pin": "6", "net": "N2_TH" },
+          { "designator": "U2", "pin": "7", "net": "N2_DC" },
+          { "designator": "U2", "pin": "3", "net": "N2_OUT" },
+          { "designator": "R5", "pin": "1", "net": "N2_OUT" },
+          { "designator": "R5", "pin": "2", "net": "N2_LED" },
+          { "designator": "D1", "pin": "2", "net": "N2_LED" },
+          { "designator": "D1", "pin": "1", "net": "GND" }
+        ]
+      }
+    },
+    {
+      "id": "B1-1e",
+      "kind": "net_connectivity",
+      "description": "TP4056 充电链路：VBUS 输入、BAT 输出、PROG 设定电阻",
+      "source": "数据手册 TP4056：pin4 VCC，pin5 BAT，pin2 PROG",
+      "params": {
+        "connections": [
+          { "designator": "U3", "pin": "4", "net": "VBUS" },
+          { "designator": "U3", "pin": "5", "net": "BAT" },
+          { "designator": "U3", "pin": "2", "net": "PROG" },
+          { "designator": "U3", "pin": "8", "net": "VCC" },
+          { "designator": "R8", "pin": "1", "net": "PROG" },
+          { "designator": "R8", "pin": "2", "net": "GND" },
+          { "designator": "J2", "pin": "1", "net": "BAT" }
+        ]
+      }
+    },
+
+    {
+      "id": "B1-2",
+      "kind": "pin_floating",
+      "description": "悬空引脚必须为设计预期的 8 个（Type-C DP/DN/SBU ×6 + TP4056 STDBY/CHRG ×2）",
+      "source": "设计说明：本板不使用 USB 数据与充电状态指示",
+      "params": {
+        "expected": [
+          { "designator": "J1", "pin": "A6" },
+          { "designator": "J1", "pin": "A7" },
+          { "designator": "J1", "pin": "A8" },
+          { "designator": "J1", "pin": "B6" },
+          { "designator": "J1", "pin": "B7" },
+          { "designator": "J1", "pin": "B8" },
+          { "designator": "U3", "pin": "6" },
+          { "designator": "U3", "pin": "7" }
+        ],
+        "allow_extra": false
+      }
+    },
+
+    {
+      "id": "B1-7a",
+      "kind": "same_name_pins",
+      "description": "Type-C 双 VBUS 引脚必须全部接入 VBUS（按 pinNumber 索引，防同名覆盖）",
+      "source": "数据手册 TYPE-C-31-M-12：A4B9 与 B4A9 均为 VBUS",
+      "params": {
+        "designator": "J1",
+        "pins": ["A4B9", "B4A9"],
+        "net": "VBUS"
+      }
+    },
+    {
+      "id": "B1-7b",
+      "kind": "same_name_pins",
+      "description": "Type-C 双 GND 引脚必须全部接入 GND",
+      "source": "数据手册 TYPE-C-31-M-12：A1B12 与 B1A12 均为 GND",
+      "params": {
+        "designator": "J1",
+        "pins": ["A1B12", "B1A12"],
+        "net": "GND"
+      }
+    },
+
+    {
+      "id": "B1-3",
+      "kind": "component_value",
+      "description": "R5（LED 限流）设计意图为 220Ω",
+      "source": "设计说明：LED 限流电阻 220Ω",
+      "params": { "designator": "R5", "value": "220Ω" }
+    },
+    {
+      "id": "B1-4a",
+      "kind": "component_footprint",
+      "description": "R6（CC1 下拉）设计意图为 0603 封装",
+      "source": "设计说明：CC 下拉电阻 0603",
+      "params": { "designator": "R6", "footprint": "0603" }
+    },
+    {
+      "id": "B1-4b",
+      "kind": "component_footprint",
+      "description": "R7（CC2 下拉）设计意图为 0603 封装",
+      "source": "设计说明：CC 下拉电阻 0603",
+      "params": { "designator": "R7", "footprint": "0603" }
+    },
+    {
+      "id": "B1-3b",
+      "kind": "component_value",
+      "description": "R8（PROG 设定）应为 2kΩ，对应约 580mA 充电电流",
+      "source": "数据手册 TP4056：PROG 电阻决定充电电流",
+      "params": { "designator": "R8", "value": "2kΩ" }
+    },
+    {
+      "id": "B1-3c",
+      "kind": "component_value",
+      "description": "R6/R7（CC 下拉）应为 5.1kΩ，识别为 Type-C 受电设备",
+      "source": "Type-C 规范：Rd 下拉 5.1kΩ",
+      "params": { "designator": "R6", "value": "5.1kΩ" }
+    },
+
+    {
+      "id": "B1-5a",
+      "kind": "component_lcsc",
+      "description": "U1/U2 必须为 LMC555（立创编号 C90760），不能用 NE555",
+      "source": "NE555 工作电压 4.5–16V，单节锂电 3.0–4.2V 无法驱动",
+      "params": { "designator": "U1", "lcsc": "C90760" }
+    },
+    {
+      "id": "B1-5b",
+      "kind": "component_lcsc",
+      "description": "U2 必须为 LMC555（立创编号 C90760）",
+      "source": "同上",
+      "params": { "designator": "U2", "lcsc": "C90760" }
+    },
+    {
+      "id": "B1-5c",
+      "kind": "component_lcsc",
+      "description": "U3 必须为 TP4056（立创编号 C9900002169）",
+      "source": "设计说明：锂电充电管理",
+      "params": { "designator": "U3", "lcsc": "C9900002169" }
+    },
+    {
+      "id": "B1-5d",
+      "kind": "all_components_lcsc",
+      "description": "全部 20 个器件必须有立创编号",
+      "source": "赛事要求：每颗料有立创编号，否则无法下单",
+      "params": {}
+    },
+
+    {
+      "id": "B1-6",
+      "kind": "net_exists",
+      "description": "GND 网络必须包含足够成员（含 Type-C 双 GND + 4 屏蔽脚 + U3 散热焊盘）",
+      "source": "设计说明：GND 共 24 脚",
+      "params": { "net": "GND", "min_members": 20 }
+    },
+
+    {
+      "id": "B1-15",
+      "kind": "bom_netlist_match",
+      "description": "BOM 与网表的器件集合必须完全一致",
+      "source": "交叉验证：两个独立来源比对，防导入丢失",
+      "params": {}
+    },
+    {
+      "id": "B1-15b",
+      "kind": "cpl_netlist_match",
+      "description": "贴片坐标文件与网表的器件集合必须完全一致",
+      "source": "交叉验证",
+      "params": {}
+    },
+
+    {
+      "id": "B1-17a",
+      "kind": "production_file",
+      "description": "Gerber 制版文件必须存在、非空、格式正确且含必要层",
+      "source": "生产要求",
+      "params": {
+        "file": "breath-led-gerber.zip",
+        "magic": "zip",
+        "min_size": 1024,
+        "min_entries": 10,
+        "require_layers": ["gtl", "gbl", "gko", "drl"]
+      }
+    },
+    {
+      "id": "B1-17b",
+      "kind": "production_file",
+      "description": "BOM 文件必须存在且为有效 xlsx",
+      "source": "生产要求",
+      "params": { "file": "breath-led-bom.xlsx", "magic": "zip", "min_size": 1024 }
+    },
+    {
+      "id": "B1-17c",
+      "kind": "production_file",
+      "description": "贴片坐标文件必须存在且为有效 xlsx",
+      "source": "生产要求",
+      "params": { "file": "breath-led-cpl.xlsx", "magic": "zip", "min_size": 1024 }
+    },
+    {
+      "id": "B1-17d",
+      "kind": "production_file",
+      "description": "网表文件必须存在且为有效 JSON",
+      "source": "生产要求",
+      "params": { "file": "breath-led-netlist.net", "magic": "json", "min_size": 1024 }
+    },
+
+    {
+      "id": "B2-1",
+      "kind": "manual_confirm",
+      "description": "LMC555 能正常起振",
+      "source": "设计说明",
+      "params": {
+        "reason": "CLI 无 SPICE 仿真能力，无法机械判定电路是否起振",
+        "method": "上电实测 U1/U2 pin3 输出波形，或外部 SPICE 仿真"
+      }
+    },
+    {
+      "id": "B2-2",
+      "kind": "manual_confirm",
+      "description": "呼吸效果平滑（真 PWM 而非闪烁）",
+      "source": "设计说明",
+      "params": {
+        "reason": "LED 亮度曲线无客观判据",
+        "method": "示波器抓 U2 pin5（CV）波形，确认占空比平滑起伏"
+      }
+    },
+    {
+      "id": "B2-3",
+      "kind": "manual_confirm",
+      "description": "振荡频率 1.4Hz / 138Hz 是否符合意图",
+      "source": "设计说明",
+      "params": {
+        "reason": "频率可由 RC 计算，但「是否符合意图」需人确认",
+        "method": "按 f=1.44/((R1+2R2)C) 核算，与需求对比"
+      }
+    },
+    {
+      "id": "B2-5",
+      "kind": "manual_confirm",
+      "description": "DFM 工艺问题",
+      "source": "生产要求",
+      "params": {
+        "reason": "个人版 PCB_Dfm API 不可用（实测返回 SYS_ApiError: DFM 仅在私有化构建可用）",
+        "method": "私有化环境下可启用；个人版需人工检查或使用板厂 DFM 工具"
+      }
+    }
+  ]
+}

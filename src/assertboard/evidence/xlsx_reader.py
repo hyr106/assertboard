@@ -1,0 +1,121 @@
+"""零依赖 xlsx 读取器。
+
+嘉立创EDA 导出的 BOM / 坐标文件是标准 xlsx（zip + XML）。
+本模块仅使用 Python 标准库（zipfile + xml.etree），避免评审复现时需要 pip install。
+
+已实测的格式特征（breath-led 案例）：
+- 字符串存于 xl/sharedStrings.xml，单元格以 t="s" 引用下标
+- 数值单元格无 t 属性，直接存 <v>
+- 坐标文件为 18 列（A1:R21），BOM 为 10 列（A1:J14）
+"""
+
+from __future__ import annotations
+
+import re
+import zipfile
+from xml.etree import ElementTree as ET
+
+_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+# Excel 列字母 -> 0 基下标
+_COL_RE = re.compile(r"^([A-Z]+)(\d+)$")
+
+
+def _col_to_index(col: str) -> int:
+    idx = 0
+    for ch in col:
+        idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return idx - 1
+
+
+def _read_shared_strings(zf: zipfile.ZipFile) -> list[str]:
+    """读取 xl/sharedStrings.xml，返回按索引排列的字符串列表。"""
+    try:
+        raw = zf.read("xl/sharedStrings.xml")
+    except KeyError:
+        return []
+    root = ET.fromstring(raw)
+    out: list[str] = []
+    for si in root.findall(f"{_NS}si"):
+        # <si> 可能含多个 <r><t>（富文本），需拼接
+        parts = [t.text or "" for t in si.iter(f"{_NS}t")]
+        out.append("".join(parts))
+    return out
+
+
+def read_xlsx_rows(path: str) -> list[list[str]]:
+    """读取 xlsx 第一个工作表，返回二维字符串表格。
+
+    缺失单元格以空字符串填充，保证每行列数一致，便于按表头取列。
+    """
+    with zipfile.ZipFile(path) as zf:
+        shared = _read_shared_strings(zf)
+        sheet_xml = zf.read("xl/worksheets/sheet1.xml")
+
+    root = ET.fromstring(sheet_xml)
+    sheet_data = root.find(f"{_NS}sheetData")
+    if sheet_data is None:
+        return []
+
+    rows: list[list[str]] = []
+    max_width = 0
+    parsed: list[list[tuple[int, str]]] = []
+
+    for row in sheet_data.findall(f"{_NS}row"):
+        cells: list[tuple[int, str]] = []
+        for c in row.findall(f"{_NS}c"):
+            ref = c.get("r") or ""
+            m = _COL_RE.match(ref)
+            if not m:
+                continue
+            col_idx = _col_to_index(m.group(1))
+            ctype = c.get("t")
+
+            if ctype == "s":
+                v = c.find(f"{_NS}v")
+                text = ""
+                if v is not None and v.text is not None:
+                    idx = int(v.text)
+                    text = shared[idx] if 0 <= idx < len(shared) else ""
+            elif ctype == "inlineStr":
+                is_el = c.find(f"{_NS}is")
+                text = "".join(t.text or "" for t in is_el.iter(f"{_NS}t")) if is_el is not None else ""
+            else:
+                v = c.find(f"{_NS}v")
+                text = v.text if v is not None and v.text is not None else ""
+
+            cells.append((col_idx, text))
+            max_width = max(max_width, col_idx + 1)
+        parsed.append(cells)
+
+    for cells in parsed:
+        line = [""] * max_width
+        for col_idx, text in cells:
+            line[col_idx] = text
+        rows.append(line)
+
+    return rows
+
+
+def read_xlsx_dicts(path: str) -> list[dict[str, str]]:
+    """读取 xlsx，以首行为表头，返回字典列表。
+
+    空表头列会被跳过；重复表头保留首次出现的列。
+    """
+    rows = read_xlsx_rows(path)
+    if not rows:
+        return []
+    header = rows[0]
+    out: list[dict[str, str]] = []
+    for line in rows[1:]:
+        rec: dict[str, str] = {}
+        for i, name in enumerate(header):
+            if not name:
+                continue
+            if name in rec:
+                continue
+            rec[name] = line[i] if i < len(line) else ""
+        # 全空行跳过
+        if any(v.strip() for v in rec.values()):
+            out.append(rec)
+    return out
