@@ -10,18 +10,19 @@
 
 ## 一、当前完成度（据实说明）
 
-**阶段：立项完成 + 技术底座已验证 + 测试案例 1 工程就绪。Agent 主体与判定引擎尚未实现。**
+**阶段：立项完成 + 技术底座已验证 + 断言引擎已实现 + 案例 1 可运行。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
-| GitHub 公开仓库 | 进行中 | 本仓库，赛事期间新建 |
+| GitHub 公开仓库 | ✅ | 本仓库，赛事期间新建 |
 | 中文 README | ✅ | 本文件 |
 | 目标验收表 | ✅ | [`docs/acceptance-table.md`](docs/acceptance-table.md) |
 | 真实、连续开发记录 | ✅ | 从 2026-12-04 立项起逐次提交，不临近截止才上传 |
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
-| AI Agent 赛道接入模型 | ❌ 未实现 | 断言生成与判定引擎待开发 |
+| ≥3 个可运行测试案例 | 🔨 1/4 | **案例 1 已可运行**（见第三节）；案例 2/3/4 待开发 |
+| 统一参赛话题 | ✅ | 本文件顶部 |
+| AI Agent 赛道接入模型 | ❌ 未实现 | 判定引擎已实现；断言生成待接入模型 |
 | 模型运行记录（厂商/版本/样例/命令） | ❌ 未实现 | 依赖上项 |
-| ≥3 个可运行测试案例 | ⚠️ 1/3 | 案例 1 工程已就绪，判定脚本未实现；案例 2、3 待开发 |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -58,56 +59,90 @@ DFM 管**工艺可制造性**，本项目管**电气意图符合性**。两者�
 
 ### 环境要求
 
-| 项 | 要求 |
-|---|---|
-| 嘉立创EDA专业版 | `lceda-pro` **≥ 4.1.118**（低于此版本缺少等待屏障，判定结果不可信） |
-| 运行模式 | 半离线 `HALF_OFFLINE` |
-| 客户端状态 | 必须处于运行中（CLI 桥接服务由客户端进程提供） |
-| 工程位置 | 须位于客户端工程目录白名单下，默认 `Documents/LCEDA-Pro/projects` |
-| Node.js | 用于运行本仓库脚本 |
+**运行断言引擎（验收案例）只需 Python 3.9+，零第三方依赖。**
 
-> 版本是硬门槛：`waitForPersistReady`（4.1.106 引入）与 `waitForAllDocsConsistent`（4.1.118 引入）必须成对使用，缺一个就会读到旧数据。
+| 项 | 要求 | 必需性 |
+|---|---|---|
+| Python | ≥ 3.9（仅用标准库） | **必需** |
+| 嘉立创EDA专业版 | `lceda-pro` ≥ 4.1.118 | 仅重新生成工程时需要 |
+| Node.js | ≥ 18 | 仅用 CLI 画板时需要 |
+
+> 断言引擎直接解析已导出的工程文件（网表 JSON、BOM/坐标 xlsx、Gerber zip），**不需要启动 EDA 客户端**。这保证了评审复现的确定性——不依赖客户端版本、登录状态或桥接服务。
+>
+> 若要重新生成工程或扩展案例，才需要 EDA 客户端。版本是硬门槛：`waitForPersistReady`（4.1.106 引入）与 `waitForAllDocsConsistent`（4.1.118 引入）必须成对使用，缺一个就会读到旧数据。
 
 ### 安装步骤
 
 ```bash
-# 1. 安装最新版嘉立创EDA专业版并启动一次
-#    https://lceda.cn/page/download
-
-# 2. 克隆本仓库
-git clone https://github.com/<你的账号>/assertboard.git
+# 1. 克隆本仓库
+git clone https://github.com/hyr106/assertboard.git
 cd assertboard
 
-# 3. 安装嘉立创EDA CLI Skill（官方）
-#    https://github.com/easyeda/easyeda-cli-skill
+# 2. 无需安装任何依赖。验证环境：
+python --version          # 期望 >= 3.9
 
-# 4. 把测试案例工程复制到客户端工程目录白名单下
-cp -r cases/breath-led "<工程目录>/breath-led"
-
-# 5. 确认桥接正常
-lceda-pro doctor        # 期望 connected:true 且 versionMatch:true
+# 3. 列出可用的断言类型（验证安装成功）
+PYTHONPATH=src python -m assertboard kinds
 ```
+
+Windows PowerShell 下把 `PYTHONPATH=src python` 换成 `$env:PYTHONPATH="src"; python`。
 
 ### 运行命令
 
 ```bash
-# 打开工程并建立会话
-lceda-pro open --path "<工程目录>/breath-led/breath-led.eprj3"
+# 对案例 1 执行验收
+PYTHONPATH=src python -m assertboard run cases/breath-led
 
-# 在会话内执行取证脚本
-lceda-pro invoke --session <sessionId> --code-file <script.js>
+# 同时输出机器可核验的 JSON 与人可读的 Markdown 报告
+PYTHONPATH=src python -m assertboard run cases/breath-led \
+    --json report.json --md report.md
 
-# 用完销毁会话
-lceda-pro session close --destroy
+# 静默模式（仅写文件，不打印摘要）
+PYTHONPATH=src python -m assertboard run cases/breath-led --quiet --json report.json
 ```
+
+**退出码**：`0` = 无违反项；`1` = 存在违反项或求值错误；`2` = 执行失败（路径不存在等）。可用于 CI 门禁。
+
+### 案例 1 预期结果
+
+运行 `PYTHONPATH=src python -m assertboard run cases/breath-led` 应输出：
+
+```
+案例: breath-led
+断言总数        29
+通过 PASS       22
+违反 FAIL       3
+需人工确认      4
+
+=== 违反项 ===
+[FAIL] B1-3  R5（LED 限流）设计意图为 220Ω
+       R5 | 期望 '220Ω' / 实际 '100Ω' | 立创编号 C22775 / 型号 0603WAF1000T5E
+
+[FAIL] B1-4a  R6（CC1 下拉）设计意图为 0603 封装
+       R6 | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
+
+[FAIL] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
+       R7 | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
+
+=== 需人工确认 ===
+[UNVERIFIABLE] B2-1  LMC555 能正常起振
+[UNVERIFIABLE] B2-2  呼吸效果平滑（真 PWM 而非闪烁）
+[UNVERIFIABLE] B2-3  振荡频率 1.4Hz / 138Hz 是否符合意图
+[UNVERIFIABLE] B2-5  DFM 工艺问题
+```
+
+退出码为 `1`（存在违反项）。
+
+**这 3 条违反项是本项目的核心实证**：R5 阻值与 R6/R7 封装与设计意图不符，但 ERC 0 error、DRC 0 项错误、网表连通性正常——**现有工具链查不出，只有意图断言能查出**。
 
 ### 各案例预期结果
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | 工程就绪，判定脚本待实现 | 见下表「案例 1 实测基线」 |
-| 案例 2 缺陷注入对照工程 | 待开发 | 量化缺陷检出率与误报率 |
-| 案例 3 第三方画板 Agent 产出工程 | 待开发 | 零人工介入下产出可执行验收报告 |
+| 案例 1 `breath-led` | ✅ **可运行** | 29 断言：22 PASS / 3 FAIL / 4 UNVERIFIABLE，退出码 1 |
+| 案例 2 `breath-led-defects` | ⬜ 待开发 | 注入 7 种缺陷，量化检出率与误报率 |
+| 案例 3 `i2c-pullup-min` | ⬜ 待开发 | 独立最小工程，验证跨工程通用性 |
+| 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
 
 ## 四、测试案例 1：breath-led
 
@@ -189,11 +224,68 @@ lceda-pro session close --destroy
 - `SCH_SourcePrimitiveComponent.add` 只绑定 Symbol 不绑定 Device，缺封装导致 DRC fatalError，但网表正常
 - 导线删除会级联删除其 NET 标签，清理时易误伤其他网络
 
-## 六、目录结构
+## 六、架构与目录结构
+
+### 架构
+
+```
+断言集 (assertions.json)          工程导出文件
+   设计意图 → 可判定条件            网表 / BOM / 坐标 / Gerber
+          │                                │
+          └──────────┬─────────────────────┘
+                     ▼
+            ┌─────────────────┐
+            │  取证层 evidence │  零依赖解析，读回真实数据
+            └────────┬────────┘
+                     ▼
+            ┌─────────────────┐
+            │ 求值器 evaluators │  13 类断言，逐条判定
+            └────────┬────────┘
+                     ▼
+            ┌─────────────────┐
+            │  报告 Report      │  PASS / FAIL / UNVERIFIABLE
+            └─────────────────┘  JSON（机器可核验）+ Markdown（人可读）
+```
+
+**设计原则**：
+
+- **不采信生成过程，只采信工程文件**——所有判定依据来自导出文件，不依赖生成时的自述
+- **不可判定必须显式标注**——`UNVERIFIABLE` 是独立判定结果，不伪装成 `PASS`
+- **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
+- **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号
+
+### 断言类型（13 类）
+
+| 类型 | 判定内容 |
+|---|---|
+| `net_connectivity` | 指定引脚必须属于指定网络 |
+| `pin_floating` | 悬空引脚集合必须等于预期集合 |
+| `same_name_pins` | 同名多引脚必须全部接入（防 Type-C 双 VBUS/GND 漏接） |
+| `net_exists` | 网络必须存在且成员数符合预期 |
+| `component_value` | 器件值必须等于设计意图 |
+| `component_footprint` | 器件封装必须等于设计意图 |
+| `component_lcsc` | 指定器件的立创编号必须正确 |
+| `all_components_lcsc` | 全部器件必须有立创编号 |
+| `component_count` | 器件总数必须符合预期 |
+| `bom_netlist_match` | BOM 与网表器件集合必须一致（交叉验证） |
+| `cpl_netlist_match` | 坐标文件与网表器件集合必须一致（交叉验证） |
+| `production_file` | 生产文件必须存在、非空、魔数正确、含必要层 |
+| `manual_confirm` | 显式标注为需人工确认 |
+
+### 目录结构
 
 ```
 assertboard/
 ├── README.md                     本文件
+├── src/assertboard/
+│   ├── assertion.py              断言与判定结果的数据模型
+│   ├── evaluators.py             13 类断言的求值器
+│   ├── engine.py                 验收调度与报告渲染
+│   ├── cli.py                    命令行入口
+│   └── evidence/                 取证层（零依赖）
+│       ├── netlist.py            JLCEDA 网表解析
+│       ├── xlsx_reader.py        xlsx 读取（zip + XML）
+│       └── production.py         BOM / 坐标 / Gerber 取证
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -201,6 +293,7 @@ assertboard/
 │   └── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 └── cases/
     └── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
+        ├── assertions.json       断言集（29 条）
         ├── breath-led.eprj3      工程主文件
         ├── sch/Schematic1/       原理图
         ├── pcb/PCB1.epcb2        PCB
@@ -210,11 +303,14 @@ assertboard/
 
 ## 七、后续开发计划
 
-1. **判定引擎**：按 `docs/acceptance-table.md` 的断言定义，实现取证与判定脚本，使案例 1 成为可运行测试案例
-2. **模型接入**：接入大模型做断言生成，记录厂商、模型版本、测试样例、预期结果与运行命令
-3. **案例 2**：缺陷注入对照工程，量化检出率与误报率
-4. **案例 3**：第三方画板 Agent 现场产出的工程，零人工介入验收
-5. **演示视频**：使用场景、真实操作、可核验结果、异常处理、限制说明
+按优先级排序：
+
+1. **模型接入**（AI Agent 赛道硬要求）：接入大模型做断言生成——把自然语言需求 / 数据手册要点转为 `assertions.json`。需记录厂商、模型版本、测试样例、预期结果、运行命令。鼓励横向实测多家厂商。
+2. **案例 2 `breath-led-defects`**：向案例 1 注入 7 种缺陷，量化检出率、误报率、定位精度，并与「人工核对」「单模型自查」两种基线对比。
+3. **案例 3 `i2c-pullup-min`**：完全独立的最小 I2C 从机工程，验证断言引擎的跨工程通用性。
+4. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
+5. **PCB 层断言**：当前断言基于导出文件；后续接入 `lceda-pro` CLI 读回焊盘坐标与 DRC，覆盖布局/间距/连通性断言。
+6. **演示视频**：使用场景、真实操作、可核验结果、异常处理、限制说明。
 
 ## 八、许可
 

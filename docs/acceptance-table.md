@@ -19,8 +19,8 @@
 | A3 | 目标验收表 | 本文件 | `docs/acceptance-table.md` | ✅ |
 | A4 | 真实连续开发记录 | 自 2026-12-04 立项起有多次提交，非临近截止一次性上传 | `git log` | ✅ |
 | A5 | 实质接入嘉立创 EDA | 案例工程由 `lceda-pro` CLI 实际读写产出，非预设假结果 | `docs/practice-log.md` 全流程 JSON 留证 | ✅ |
-| A6 | 统一参赛话题 | README 与视频简介均含 `#嘉立创EDA AI生态热身赛` | 文本检索 | ✅（视频待补） || A7 | ≥3 个可运行测试案例 | 每个案例有安装步骤、运行命令、预期结果，且实际可跑 | 逐案例执行 | 🔨 1/3 |
-| A8 | 接入模型（AI Agent 赛道） | 至少验证一家厂商，注明模型名称与版本 | 模型运行记录 | ⬜ |
+| A6 | 统一参赛话题 | README 与视频简介均含 `#嘉立创EDA AI生态热身赛` | 文本检索 | ✅（视频待补） || A7 | ≥3 个可运行测试案例 | 每个案例有安装步骤、运行命令、预期结果，且实际可跑 | 逐案例执行 | 🔨 1/4（**案例 1 已可运行**） |
+| A8 | 接入模型（AI Agent 赛道） | 至少验证一家厂商，注明模型名称与版本 | 模型运行记录 | ⬜ 判定引擎已实现，断言生成待接入 |
 | A9 | 模型可复现运行记录 | 附测试样例、预期结果、运行命令 | `docs/model-runs/`（待建） | ⬜ |
 | A10 | 项目演示视频 | 评审期间可查看；含使用场景、真实操作、可核验结果、异常处理、完成情况与限制 | 视频链接 | ⬜ |
 | A11 | 原创且赛事期间新立项 | 仓库于赛事期间新建，非已有成品改名 | 首次提交时间 | ✅ |
@@ -33,25 +33,50 @@
 
 ### B1. 断言集（可机械判定）
 
+**当前状态**：29 条断言已实现并可运行。22 PASS / 3 FAIL / 4 UNVERIFIABLE。
+
 | # | 断言 | 判定条件 | 取证 API | 预期结果 | 状态 |
 |---|---|---|---|---|---|
-| B1-1 | 网表连通性：指定引脚必须属于指定网络 | `pinInfoMap[pin].net === 期望网络` | `sch_Netlist.getNetlist('JLCEDA')` | 16 网络全部符合设计表 | ⬜ |
-| B1-2 | 悬空引脚必须为设计预期 | `net` 为空的引脚集合 === 预期集合 | 同上 | 8 个：Type-C DP/DN/SBU ×6 + TP4056 STDBY/CHRG ×2 | ⬜ |
-| B1-3 | 器件值与设计意图一致 | `otherProperty['Value']` === 期望值 | `lib_Device.getByLcscIds` | **当前会失败**：R5 实际 100Ω ≠ 意图 220Ω | ⬜ |
-| B1-4 | 器件封装与设计意图一致 | `otherProperty['Supplier Footprint']` === 期望封装 | 同上 | **当前会失败**：R6/R7 实际 0402 ≠ 意图 0603 | ⬜ |
-| B1-5 | 立创编号存在且贴片库有货 | 编号可查且库存非零 | 同上 | 12 类物料全部命中 | ⬜ |
-| B1-6 | 电源/地符号已电气连接 | 符号关联引脚的 `net` 非空 | `sch_Netlist.getNetlist` | VCC/GND 网络成员数符合预期 | ⬜ |
-| B1-7 | 同名多引脚全部接入（如 Type-C 双 VBUS / 双 GND） | 按 `pinNumber` 索引，每个引脚均有网络 | 同上 | J1.A4B9 与 J1.B4A9 均在 VBUS；A1B12 与 B1A12 均在 GND | ⬜ |
-| B1-8 | 原理图 ERC 无错误 | `error === 0 && fatalError === 0` | `sch_Drc.check` | 0 / 0（2 条 warning 为预期悬空引脚） | ⬜ |
-| B1-9 | 图元未越出图框 | 无 `OBJECTOUTSIDESHEET` | 同上 | 0 项 | ⬜ |
-| B1-10 | 器件无重叠 | 焊盘包围盒两两不相交 | `sch_Document.checkComponentOverlaps` / 几何计算 | 0 项 | ⬜ |
-| B1-11 | PCB DRC 门禁通过 | 返回 `true` | `pcb_Drc.check(true,false,false)` | `true` | ⬜ |
-| B1-12 | PCB DRC 详细零错误 | 各类别 `count` 之和为 0 | `pcb_Drc.check(true,false,true)` | 0 项 | ⬜ |
-| B1-13 | 布通率 100% | `routabitity === 1` | `pcb_Document.getAutoJobStatus(jobId)` | 1（198 条导线） | ⬜ |
-| B1-14 | 器件不越板框 | 所有焊盘坐标在板框多边形内 | `pcb_PrimitiveComponent.getAllPins()` + 板框几何 | 0 项越界 | ⬜ |
-| B1-15 | 原理图与 PCB 网表一致 | 两侧独立解析后器件/网络/悬空引脚集合相等 | `sch_Netlist` + `pcb_ManufactureData.getNetlistFile` | 完全一致 | ⬜ |
-| B1-16 | 封装与 BOM 匹配 | BOM 导出行的封装 === 器件属性封装 | `pcb_ManufactureData.getBomFile` | 一致 | ⬜ |
-| B1-17 | 生产文件非空且格式正确 | 文件大小 > 0 且魔数正确 | `pcb_ManufactureData.*` + 魔数校验 | Gerber `504b0304` / BOM `504b0304` / 坐标 `504b0304` / 网表 `7b0a2020` | ⬜ |
+| B1-0 | 器件总数 | 器件数 === 20 | 网表 `components` | 20 | ✅ PASS |
+| B1-1a | U1 电源与地 | pin4/pin8 = VCC，pin1 = GND | 网表 `pinInfoMap[pin].net` | 符合 | ✅ PASS |
+| B1-1b | U1 振荡回路 | TH 与 DC 必须经 R2 分开 | 同上 | N1_TH / N1_DC 分离 | ✅ PASS |
+| B1-1c | U1 调制 U2 CV 脚 | U1.3 → R3 → U2.5 | 同上 | 链路完整 | ✅ PASS |
+| B1-1d | U2 振荡与 LED 驱动 | U2.3 → R5 → D1 | 同上 | 链路完整 | ✅ PASS |
+| B1-1e | TP4056 充电链路 | VBUS / BAT / PROG | 同上 | 链路完整 | ✅ PASS |
+| B1-2 | 悬空引脚必须为预期 | 悬空集合 === 预期 8 个 | 同上，`net` 为空 | 8 个：J1 DP/DN/SBU ×6 + U3 STDBY/CHRG ×2 | ✅ PASS |
+| B1-3 | R5 阻值 | `Value` === 220Ω | `otherProperty['Value']` | **实际 100Ω** | ❌ **FAIL** |
+| B1-3b | R8 阻值 | `Value` === 2kΩ | 同上 | 2kΩ（580mA） | ✅ PASS |
+| B1-3c | R6 阻值 | `Value` === 5.1kΩ | 同上 | 5.1kΩ | ✅ PASS |
+| B1-4a | R6 封装 | `Supplier Footprint` === 0603 | `otherProperty['Supplier Footprint']` | **实际 0402** | ❌ **FAIL** |
+| B1-4b | R7 封装 | `Supplier Footprint` === 0603 | 同上 | **实际 0402** | ❌ **FAIL** |
+| B1-5a | U1 必须为 LMC555 | `Supplier Part` === C90760 | `otherProperty['Supplier Part']` | C90760 | ✅ PASS |
+| B1-5b | U2 必须为 LMC555 | `Supplier Part` === C90760 | 同上 | C90760 | ✅ PASS |
+| B1-5c | U3 必须为 TP4056 | `Supplier Part` === C9900002169 | 同上 | C9900002169 | ✅ PASS |
+| B1-5d | 全部器件有立创编号 | 20 个器件 `Supplier Part` 非空 | 同上 | 20/20 | ✅ PASS |
+| B1-6 | GND 网络成员数 | `>= 20` | 网表网络成员 | 24 | ✅ PASS |
+| B1-7a | Type-C 双 VBUS | `A4B9` 与 `B4A9` 均在 VBUS | 按 `pinNumber` 索引 | 均接入 | ✅ PASS |
+| B1-7b | Type-C 双 GND | `A1B12` 与 `B1A12` 均在 GND | 按 `pinNumber` 索引 | 均接入 | ✅ PASS |
+| B1-15 | BOM 与网表一致 | 位号集合相等 | BOM xlsx vs 网表 | 一致 | ✅ PASS |
+| B1-15b | 坐标文件与网表一致 | 位号集合相等 | CPL xlsx vs 网表 | 一致 | ✅ PASS |
+| B1-17a | Gerber 完整性 | 存在、非空、ZIP 魔数、≥10 条目、含 GTL/GBL/GKO/DRL | zipfile + 魔数 | 15 条目 | ✅ PASS |
+| B1-17b | BOM 文件 | 存在、ZIP 魔数、≥1KB | 魔数校验 | 7633 B | ✅ PASS |
+| B1-17c | 坐标文件 | 存在、ZIP 魔数、≥1KB | 魔数校验 | 8833 B | ✅ PASS |
+| B1-17d | 网表文件 | 存在、JSON、≥1KB | 魔数校验 | 43451 B | ✅ PASS |
+
+**3 条 FAIL 是真实缺陷，不是引擎误报**：R5 阻值与 R6/R7 封装与设计意图不符。ERC 0 error、DRC 0 项错误、网表连通性正常——现有工具链查不出，只有意图断言能查出。
+
+**尚未实现的断言**（需 CLI 接入）：
+
+| # | 断言 | 判定条件 | 取证 API | 状态 |
+|---|---|---|---|---|
+| B1-8 | 原理图 ERC 无错误 | `error === 0 && fatalError === 0` | `sch_Drc.check` | ⬜ 需 CLI |
+| B1-9 | 图元未越出图框 | 无 `OBJECTOUTSIDESHEET` | 同上 | ⬜ 需 CLI |
+| B1-10 | 器件无重叠 | 焊盘包围盒两两不相交 | `sch_Document.checkComponentOverlaps` | ⬜ 需 CLI |
+| B1-11 | PCB DRC 门禁通过 | 返回 `true` | `pcb_Drc.check(true,false,false)` | ⬜ 需 CLI |
+| B1-12 | PCB DRC 详细零错误 | 各类别 `count` 之和为 0 | `pcb_Drc.check(true,false,true)` | ⬜ 需 CLI |
+| B1-13 | 布通率 100% | `routabitity === 1` | `pcb_Document.getAutoJobStatus` | ⬜ 需 CLI |
+| B1-14 | 器件不越板框 | 焊盘坐标在板框多边形内 | `pcb_PrimitiveComponent.getAllPins()` | ⬜ 需 CLI |
+| B1-16 | 封装与 BOM 匹配 | BOM 行封装 === 器件属性封装 | BOM vs `otherProperty` | ⬜ 待实现 |
 
 ### B2. 断言集（不可机械判定，需人工确认）
 
@@ -81,17 +106,48 @@
 
 **验收指标**：检出率、误报率、定位精度（是否精确到位号+引脚+网络）。
 
+**风险说明**：本案例派生自案例 1，评审可能视为非独立案例。因此另设案例 3 作为完全独立的工程。
+
 ---
 
-## D. 案例 3：第三方画板 Agent 产出工程（待开发）
+## D. 案例 3：独立最小工程 `i2c-pullup-min`（待开发）
+
+目的：验证断言引擎的**跨工程通用性**，避免「只对 breath-led 一块板有效」的质疑。
+
+| # | 验收项 | 判定条件 | 状态 |
+|---|---|---|---|
+| D1 | 工程与案例 1 无关 | 独立设计，非派生 | ⬜ |
+| D2 | 覆盖不同断言类型 | 至少覆盖案例 1 未涉及的断言（如 I2C 地址、上拉电阻值） | ⬜ |
+| D3 | 断言集可复用 | 同一套断言模板经参数化后适用于两个工程 | ⬜ |
+
+**设计意图**：约 10 器件的最小 I2C 从机电路，含 MCU、I2C 上拉、去耦电容、地址跳线。规模小但覆盖典型断言场景。
+
+---
+
+## D2. 案例 4：第三方画板 Agent 产出工程（待开发）
 
 目的：验证本工具在**零人工介入**下对真实第三方产出给出可执行验收报告。
 
 | # | 验收项 | 判定条件 | 状态 |
 |---|---|---|---|
-| D1 | 被测工程来源 | 由 `easyeda-agent` 等现有画板工具现场生成 | ⬜ |
-| D2 | 零人工介入 | 从打开工程到产出报告无人工输入 | ⬜ |
-| D3 | 报告可执行 | 每条违反项含图页、位号、引脚、网络、坐标、修复建议 | ⬜ |
+| D2-1 | 被测工程来源 | 由 `easyeda-agent` 等现有画板工具现场生成 | ⬜ |
+| D2-2 | 零人工介入 | 从打开工程到产出报告无人工输入 | ⬜ |
+| D2-3 | 报告可执行 | 每条违反项含图页、位号、引脚、网络、坐标、修复建议 | ⬜ |
+
+---
+
+## D3. 案例数量与独立性的说明
+
+官方要求「至少 3 个可运行的测试案例」。本项目设置 **4 个案例**，原因是案例 1 为官方指定练习题的产物（`breath-led`），案例 2 派生自案例 1，两者都可能不被计入「独立案例」。4 个案例可覆盖不同评审口径：
+
+| 评审口径 | 计入案例 | 数量 |
+|---|---|---|
+| 全部计入 | 1 + 2 + 3 + 4 | 4 |
+| 排除官方练习题产物 | 2 + 3 + 4 | 3 |
+| 排除派生案例 | 1 + 3 + 4 | 3 |
+| 同时排除练习题产物与派生案例 | 3 + 4 | 2 ⚠️ |
+
+最后一种极端口径下不足 3 个。缓解措施：案例 4 的被测工程若同样由第三方工具生成而非派生，则可再增加一个独立来源的案例。
 
 ---
 
