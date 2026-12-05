@@ -327,6 +327,50 @@ class ManualPackTest(unittest.TestCase):
         slot = result["summary"]["per_model"]["manual"]
         self.assertEqual(slot["detected"], ["D01"])
 
+    def test_pack_ships_design_intent(self):
+        """评审员必须拿到设计意图：单模型基线拿到的是「意图 + 摘要」，人工基线不能只给摘要。"""
+        out = os.path.join(self.tmp, "pack3")
+        info = prepare_manual_pack(
+            CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work3")
+        )
+        self.assertTrue(os.path.isfile(info["intent_path"]))
+        with open(info["intent_path"], encoding="utf-8") as f:
+            intent = f.read()
+        with open(os.path.join(CASE1, "intent.md"), encoding="utf-8") as f:
+            self.assertEqual(intent, f.read())
+        # 每份摘要都要指向意图，且不得泄露编号对应的缺陷
+        for label in info["labels"]:
+            with open(os.path.join(out, label, "digest.md"), encoding="utf-8") as f:
+                head = f.read().split("## 1.")[0]
+            self.assertIn("intent.md", head)
+            self.assertIn(label, head)
+
+    def test_blank_forms_are_reported_as_incomplete(self):
+        """空白表单与「确实没发现问题」在文件里一样，必须标为未填写，防止提前出一个 0/13。"""
+        out = os.path.join(self.tmp, "pack4")
+        prepare_manual_pack(CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work4"))
+        result = score_manual_pack(out, SIG)
+        self.assertTrue(result["incomplete"])
+        self.assertEqual(result["forms_filled"], 0)
+        self.assertEqual(len(result["unfilled_labels"]), result["forms_total"])
+
+    def test_incomplete_flag_clears_when_every_form_is_filled(self):
+        out = os.path.join(self.tmp, "pack5")
+        info = prepare_manual_pack(
+            CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work5")
+        )
+        for label in info["labels"]:
+            with open(os.path.join(out, label, "findings.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {"findings": [{"designator": "R8", "issue": "占位", "evidence": ""}]},
+                    f,
+                    ensure_ascii=False,
+                )
+        result = score_manual_pack(out, SIG)
+        self.assertFalse(result["incomplete"])
+        self.assertEqual(result["forms_filled"], result["forms_total"])
+        self.assertEqual(result["unfilled_labels"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,10 +12,11 @@
         --out docs/baselines/manual-pack
 
     # 2. 评审员逐个填写 <out>/V??/findings.json 后打分
+    #    （空白表单会被当成「没发现问题」，所以未填完时 score 直接拒绝出分）
     PYTHONPATH=src python tools/manual_baseline_pack.py score \
         --pack docs/baselines/manual-pack \
         --signatures docs/baselines/signatures-breath-led.json \
-        --out docs/baselines/manual-pack/result.json
+        --out docs/baselines/manual-pack-result.json
 """
 
 from __future__ import annotations
@@ -44,7 +45,12 @@ def main() -> int:
     s = sub.add_parser("score", help="给填好的盲评包打分")
     s.add_argument("--pack", default="docs/baselines/manual-pack")
     s.add_argument("--signatures", default="docs/baselines/signatures-breath-led.json")
-    s.add_argument("--out", default="docs/baselines/manual-pack/result.json")
+    s.add_argument("--out", default="docs/baselines/manual-pack-result.json")
+    s.add_argument(
+        "--allow-incomplete",
+        action="store_true",
+        help="仍有空白表单时也照常出分（仅用于调试；正式结果不得使用）",
+    )
 
     args = ap.parse_args()
 
@@ -54,12 +60,24 @@ def main() -> int:
         )
         print(f"盲评包已生成: {info['out_dir']}")
         print(f"编号: {', '.join(info['labels'])}")
+        print(f"设计意图（随包发出）: {info['intent_path']}")
+        print(f"评审须知（随包发出）: {info['guide_path']}")
         print(f"key 必须由实验方保管，不得交给评审员: {info['key_path']}")
         if info["errors"]:
             print(f"警告：{len(info['errors'])} 个变体生成失败")
         return 0
 
     result = score_manual_pack(args.pack, args.signatures)
+
+    if result["incomplete"] and not args.allow_incomplete:
+        print(
+            f"未出分：{len(result['unfilled_labels'])}/{result['forms_total']} 份表单仍是空白"
+            f"（{', '.join(result['unfilled_labels'])}）。"
+        )
+        print("空白表单会被当成「没发现问题」，因此不允许生成结果文件。")
+        print("请评审员填完后再跑；调试可加 --allow-incomplete。")
+        return 2
+
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
     slot = result["summary"]["per_model"].get("manual", {})
@@ -68,6 +86,8 @@ def main() -> int:
         f"，漏检 {slot.get('missed')}，对照组误报 {slot.get('control_false_positives')}"
     )
     print(f"结果: {args.out}")
+    if result["incomplete"]:
+        print("警告：本次结果含空白表单（--allow-incomplete），不得作为正式基线。")
     return 0
 
 

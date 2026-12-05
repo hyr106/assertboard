@@ -8,7 +8,7 @@
 | 基线 | 定义 | 状态 |
 |---|---|---|
 | **单模型自查** | **一个**模型拿到「设计意图 + 工程数据摘要」，不接触本引擎的断言集与任何判定结果，自行报出缺陷；再用与注入实验同一批缺陷、同一套签名规则打分 | ✅ 已实测（2 个模型各跑一遍，28 次真实调用） |
-| **人工核对** | 评审员在**盲评**条件下（不知道注入了什么、也不知道哪个是对照组）阅读同一份数据摘要并填写缺陷表单，用同一套签名规则打分 | ⚠️ **协议与评分器已就绪，尚未填写**（`manual-pack/` 已生成，等评审员） |
+| **人工核对** | 评审员在**盲评**条件下（不知道注入了什么、也不知道哪个是对照组）阅读同一份数据摘要并填写缺陷表单，用同一套签名规则打分 | ⚠️ **协议与评分器已就绪，尚未填写**（`manual-pack/` 已生成，含共用设计意图与评审须知，等评审员） |
 
 两条基线与引擎拿到的是**同一批工程事实**，差别只在于：引擎有可机械判定的断言，基线没有。
 
@@ -92,9 +92,21 @@
 编号顺序由固定种子打乱，**评审员不知道哪个变体注入了什么，也不知道哪个是对照组**；
 编号 → 缺陷的映射 `manual-pack-key.json` 放在**包外**，不得交给评审员。
 
+包根目录另有两份随包发出的材料：
+
+- `intent.md`：设计意图（所有变体共用）。**这是对齐输入的必要修正**——
+  单模型基线拿到的是「意图 + 摘要」，若只给评审员摘要，人根本无法判断「与意图不符」，
+  人工基线会被系统性低估。重新生成后编号映射未变（固定种子）。
+- `README.md`：评审须知（怎么填、填什么、几条纪律）。
+
 填写方式：把 `V??/findings.json` 填成
 `{"findings": [{"designator": "...", "issue": "...", "evidence": "..."}]}`，
 然后用 `tools/manual_baseline_pack.py score` 打分（与模型基线同一套签名规则）。
+
+**未填完不许出分**：空白表单与「确实没发现问题」在文件里长得一样，
+所以只要还有空白表单，评分器直接拒绝生成结果文件并以退出码 2 结束
+（调试可加 `--allow-incomplete`，结果里会带 `incomplete: true`）。
+这样可以避免有人提前跑一次，得到一份「0/13」的假结果。
 
 **当前状态：0 份表单已填写 → 人工核对基线仍未完成。**
 
@@ -135,7 +147,8 @@ PYTHONPATH=src python tools/manual_baseline_pack.py prepare \
     --out docs/baselines/manual-pack
 PYTHONPATH=src python tools/manual_baseline_pack.py score \
     --pack docs/baselines/manual-pack \
-    --signatures docs/baselines/signatures-breath-led.json
+    --signatures docs/baselines/signatures-breath-led.json \
+    --out docs/baselines/manual-pack-result.json
 ```
 
 ## 9. 刻意没做的
