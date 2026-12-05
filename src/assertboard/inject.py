@@ -1123,11 +1123,14 @@ DEFECTS: list[Defect] = [
     Defect("D01", "器件值与意图不符", "netlist",
            "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流由约 580mA 变为约 1.2A）", _d01, ["B1-3b"],
            verify=lambda c: _verify_netlist_prop(c, "R8", "Value", "1kΩ")),
-    Defect("D02", "封装与意图不符（断言集盲区候选）", "netlist",
-           "R8 的 Supplier Footprint 由 0603 改为 0402", _d02, [],
-           note="断言集只对 R6/R7 有封装断言，R8 无 —— 预期漏检，用于暴露盲区。"
-                "新增的 pcb_component_footprint 也不会命中：它比对的是 PCB 板上实际封装，"
-                "而本缺陷只改器件库属性，且 R8 在意图中没有封装要求",
+    Defect("D02", "器件库属性封装被改（BOM 与网表互相矛盾）", "netlist",
+           "R8 的 Supplier Footprint 由 0603 改为 0402", _d02, ["B1-15c"],
+           note="**曾经是有意保留的盲区**：断言集只对 R6/R7 有封装断言，R8 无，"
+                "而意图也没有规定 R8 的封装，因此长期检不出来。"
+                "2026-12-05 设计方确认交付要求包含「BOM 中的封装必须与网表一致」后，"
+                "案例 1 新增 B1-15c（bom_footprint_match，限定 18 个命名可比器件），本缺陷转为检出。"
+                "检出依据是**跨来源矛盾**（网表 0402 vs BOM R0603），不需要知道 R8 的设计封装；"
+                "pcb_component_footprint 仍不命中：它比对 PCB 板上实际封装，而本缺陷只改器件库属性",
            verify=lambda c: _verify_netlist_prop(c, "R8", "Supplier Footprint", "0402")),
     Defect("D03", "电源引脚漏接", "netlist",
            "U2 pin8（VCC）改为悬空", _d03, ["B1-2"],

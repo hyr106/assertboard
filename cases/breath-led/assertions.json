@@ -406,6 +406,19 @@
       "params": {}
     },
     {
+      "id": "B1-15c",
+      "kind": "bom_footprint_match",
+      "description": "BOM 的封装必须与网表的封装一致（限定到命名体系可比的 18 个器件；J1/J2 的连接器封装命名跨来源不可比，需人工核对）",
+      "source": "intent.md「交付要求」2026-12-05 由设计方确认补充的一条：BOM 中的封装必须与网表一致（命名体系不可比的连接器除外，需人工核对）",
+      "params": {
+        "designators": [
+          "C1", "C2", "C3", "C4", "C5", "C6", "D1",
+          "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8",
+          "U1", "U2", "U3"
+        ]
+      }
+    },
+    {
       "id": "B1-17a",
       "kind": "production_file",
       "description": "Gerber 制版文件必须存在、非空、格式正确且含必要层",

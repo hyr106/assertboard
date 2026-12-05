@@ -163,7 +163,7 @@ class TestListTools(unittest.TestCase):
         r = call_tool("list_cases")
         data = json.loads(tool_text(r))
         by_name = {c["case"]: c for c in data["cases"]}
-        self.assertEqual(by_name["breath-led"]["assertion_count"], 49)
+        self.assertEqual(by_name["breath-led"]["assertion_count"], 50)
         self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 35)
 
     def test_list_cases_bad_root_is_error(self):
@@ -177,8 +177,8 @@ class TestRunAcceptance(unittest.TestCase):
         r = call_tool("run_acceptance", {"case_dir": CASE1})
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["summary"]["total"], 49)
-        self.assertEqual(data["summary"]["pass"], 36)
+        self.assertEqual(data["summary"]["total"], 50)
+        self.assertEqual(data["summary"]["pass"], 37)
         self.assertEqual(data["summary"]["fail"], 7)
         self.assertEqual(data["summary"]["unverifiable"], 6)
         self.assertEqual(data["exit_code_would_be"], 1)
@@ -235,8 +235,8 @@ class TestRunDefectInjection(unittest.TestCase):
         data = json.loads(tool_text(r))
         s = data["summary"]
         self.assertEqual(s["injected"], 13)
-        self.assertEqual(s["detected"], 12)
-        self.assertEqual(s["undetected"], ["D02"])
+        self.assertEqual(s["detected"], 13)
+        self.assertEqual(s["undetected"], [])
         self.assertEqual(s["false_alarm_in_control"], [])
 
     def test_source_case_not_modified(self):

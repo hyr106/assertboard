@@ -9,8 +9,10 @@
   否则实验结论无效（D07 曾因 PAD_NET 取不到位号而静默失效）。
 - 注入不得修改源案例：源目录文件内容哈希前后一致。
 - 对照组（不注入）不得产生新 FAIL —— 这是唯一的误报判据。
-- 已知盲区（D02：意图未要求 R8 封装）必须如实记录为「未检出」，
-  不能为了让数字好看而补一条没有意图依据的断言。
+- 盲区必须如实记录：早期 D02（意图未要求 R8 封装）长期检不出来，被记为盲区；
+  2026-12-05 设计方确认交付要求包含「BOM 中的封装必须与网表一致」后，
+  案例 1 新增 B1-15c，D02 转为检出。**这次补的是意图依据 + 跨来源一致性断言，
+  不是凭经验补断言**——B1-15c 在未注入的工程上必须 PASS（零误报）。
 """
 
 from __future__ import annotations
@@ -131,19 +133,40 @@ class TestDetection(unittest.TestCase):
     def test_detection_rate(self):
         s = self.study["summary"]
         self.assertEqual(s["injected"], 13)
-        self.assertEqual(s["detected"], 12)
-        self.assertAlmostEqual(s["detection_rate"], 12 / 13, places=4)
+        self.assertEqual(s["detected"], 13)
+        self.assertAlmostEqual(s["detection_rate"], 13 / 13, places=4)
 
-    def test_known_blind_spot_is_recorded(self):
-        """D02 是有意保留的盲区：意图未要求 R8 封装，断言集不覆盖。"""
+    def test_d02_now_detected_by_cross_source_consistency(self):
+        """D02 曾是盲区，现由 B1-15c（BOM↔网表封装一致性）检出。
+
+        检出依据是**跨来源矛盾**（网表 0402 vs BOM R0603），不需要知道 R8 的设计封装；
+        因此断言集里依然没有「R8 封装必须是 0603」这种无意图依据的断言。
+        """
         r = self.by_id["D02"]
-        self.assertEqual(r["new_fail_ids"], [])
-        self.assertFalse(r["detected"])
+        self.assertEqual(r["new_fail_ids"], ["B1-15c"])
+        self.assertEqual(r["hit"], ["B1-15c"])
+        self.assertEqual(r["collateral"], [], "D02 不应连带其它断言")
+        self.assertTrue(r["detected"])
+
+    def test_b1_15c_passes_on_unmodified_project(self):
+        """B1-15c 在未注入的工程上必须 PASS。
+
+        限定到 18 个命名体系可比的器件（排除 J1/J2 两个连接器）是为了避免
+        「无法跨来源比较」把整条断言降级成 UNVERIFIABLE——那会让这条断言在
+        真实工程上失去判定能力。
+        """
+        from assertboard.engine import run_case
+
+        report = run_case(CASE)
+        by_id = {r.assertion_id: r for r in report.results}
+        self.assertIn("B1-15c", by_id)
+        self.assertEqual(by_id["B1-15c"].verdict.value, "PASS")
+        self.assertIn("18 个器件", by_id["B1-15c"].evidence)
 
     def test_expected_assertions_hit(self):
         """有预期断言的缺陷必须全部命中预期断言。"""
         for did, r in self.by_id.items():
-            if did in ("D00", "D02"):
+            if did == "D00":
                 continue
             self.assertTrue(r["hit"], f"{did} 未命中预期断言 {r['expected']}")
 
