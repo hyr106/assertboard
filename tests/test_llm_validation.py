@@ -305,5 +305,77 @@ class GenerateRetryTest(unittest.TestCase):
         self.assertEqual(rec["assertion_count"], 2)
 
 
+class TestPathResolution(unittest.TestCase):
+    """断言集路径解析必须能从任意深度的目录定位工程文件。
+
+    回归背景：模型生成的断言集归档在 docs/model-runs/ 下，
+    早期 _resolve 只支持「断言文件位于 cases/<name>/」一种布局，
+    导致 --verify 报「网表文件不存在」。
+    """
+
+    def test_resolve_from_repo_root(self):
+        from assertboard.engine import _resolve
+
+        base = os.path.abspath(".")
+        got = _resolve(base, "cases/breath-led/export/breath-led-netlist.net")
+        self.assertTrue(os.path.exists(got), f"未能解析: {got}")
+
+    def test_resolve_from_case_dir(self):
+        from assertboard.engine import _resolve
+
+        base = os.path.abspath("cases/breath-led")
+        got = _resolve(base, "cases/breath-led/export/breath-led-netlist.net")
+        self.assertTrue(os.path.exists(got), f"未能解析: {got}")
+
+    def test_resolve_from_nested_dir(self):
+        """docs/model-runs/ 这类非案例目录必须能向上回溯到仓库根。"""
+        from assertboard.engine import _resolve
+
+        base = os.path.abspath("docs/model-runs")
+        if not os.path.isdir(base):
+            self.skipTest("docs/model-runs 不存在")
+        got = _resolve(base, "cases/breath-led/export/breath-led-netlist.net")
+        self.assertTrue(os.path.exists(got), f"未能从嵌套目录解析: {got}")
+
+    def test_resolve_empty_returns_empty(self):
+        from assertboard.engine import _resolve
+
+        self.assertEqual(_resolve(".", ""), "")
+
+
+class TestGeneratedSetIsSelfContained(unittest.TestCase):
+    """生成器必须注入 project 元信息，否则生成的断言集无法被 run 消费。"""
+
+    def test_project_meta_injected(self):
+        from unittest import mock
+
+        from assertboard.llm import generate_assertions
+        from assertboard.llm.provider import ChatResult
+
+        nl = load_netlist(NETLIST)
+        good = json.dumps(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "component_count",
+                        "description": "20 个器件",
+                        "params": {"count": 20},
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        )
+        fake = ChatResult(
+            content=good, model="m", provider="p", elapsed_ms=1, usage={}
+        )
+        meta = {"netlist": "cases/x/export/x-netlist.net", "export_dir": "cases/x/export"}
+        with mock.patch("assertboard.llm.generate.chat", return_value=fake):
+            r = generate_assertions(
+                "意图", nl, project=meta, log=lambda *a: None
+            )
+        self.assertEqual(r.assertions.get("project"), meta)
+
+
 if __name__ == "__main__":
     unittest.main()
