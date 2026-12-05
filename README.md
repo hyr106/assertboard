@@ -26,7 +26,7 @@
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 60 项测试；**真实复核 56 次调用零失败**（2 家厂商 / 4 个模型），3 条分歧全部升级人工复核，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 94 项测试（60 + 34）；**v2 真实复核 64 次调用零失败**（2 家厂商 / 4 个模型），2 条分歧全部升级、1 条矛盾复核被自动标记，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`） |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
@@ -47,11 +47,13 @@
 > 2026-12-05 追加 PCB 层断言 B3-0~B3-8（板框、铜层、焊盘网络同步、铜连通性、越界、坐标交叉验证、线宽、过孔）。
 > 2026-12-05 追加拓扑断言 B1-21~B1-23（通路搜索，精确判定 U2 缺 RB）。
 > 2026-12-05 追加解析完整性断言 B3-9，并把「未建模铜皮」从误报风险改为降级为不可判定，断言集共 47 条。
+> 2026-12-05 追加第 27 类断言 `pcb_component_footprint`（B1-4c / B1-4d：PCB **板上实际封装** vs 设计意图），断言集共 49 条。
 > 2026-12-05 追加案例 3 `i2c-pullup-min`（独立工程，34 条断言），验证跨工程通用性。
 > 2026-12-05 追加违反项定位：图页名 + 图页坐标 + PCB 坐标（mm），带引脚的违反项取焊盘坐标。
 > 2026-12-05 追加第 25 类断言 `bom_footprint_match`（BOM 封装与网表封装一致性），并新增案例 3 的缺陷注入对照实验（5 种缺陷全部检出，对照组零误报）。
 > 2026-12-05 追加第 26 类断言 `pcb_format_crosscheck`：用官方 `lceda-pro format validate` 交叉验证本解析器的结构性计数（两个案例实测一致）。
 > 2026-12-05 补齐**多模型交叉验证的真实运行记录**：2 家厂商 / 4 个模型 / 56 次真实调用零失败，3 条分歧全部升级人工复核，并由此产出 3 项待办（见 `docs/crosscheck-runs/README.md`）。
+> 2026-12-05 **实现这 3 项改进并用提示词 v2 复跑**：64 次真实调用零失败；板上封装证据让 B1-4c/B1-4d 获得 4/4 一致，提示词修正让 C2-3 由 3/4 误答变为 4/4 一致，矛盾检测在真实运行中命中 1 次。
 
 ## 二、项目定位
 
@@ -149,7 +151,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（333 项，零依赖）
+# 运行测试套件（387 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -222,7 +224,7 @@ assertboard kinds
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | ✅ **可运行** | 47 断言：36 PASS / 5 FAIL / 6 UNVERIFIABLE，退出码 1 |
+| 案例 1 `breath-led` | ✅ **可运行** | 49 断言：36 PASS / 7 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 12 种（92.3%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ✅ **可运行** | 34 断言：31 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 5 种注入缺陷全部检出的对照实验 |
 | 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
@@ -723,23 +725,25 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 它能发现「判定与证据不一致」，发现不了取证层本身的盲区。报告末尾固定写明这一点，
 并写明「一致不等于正确」——案例 1 已证明多个模型会共享同一盲区（D02 全部漏检）。
 
-**真实运行记录**（[`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)）：
+**真实运行记录**（[`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)，当前为提示词 v2）：
 
-| 案例 | 复核条数 | 一致 | 分歧 | 失败 | 升级人工复核 | 真实调用 |
-|---|---|---|---|---|---|---|
-| `breath-led` | 11 | 9 | 2 | 0 | **2** | 44 |
-| `i2c-pullup-min` | 3 | 2 | 1 | 0 | **1** | 12 |
+| 案例 | 复核条数 | 一致 | 分歧 | 含矛盾复核条目 | 失败 | 升级人工复核 | 真实调用 | 退出码 |
+|---|---|---|---|---|---|---|---|---|
+| `breath-led` | 13 | 11 | 2 | **1** | 0 | **2** | 52 | 1 |
+| `i2c-pullup-min` | 3 | 3 | 0 | 0 | 0 | 0 | 12 | 0 |
 
 2 家厂商 / 4 个模型（`gpt-6.2-astra`、`gpt-6.2-sol`、`deepseek-flash`、`deepseek-v4-pro`），
-**56 次真实调用零失败**，引擎判定一条都没被翻转。
+**64 次真实调用零失败**，引擎判定一条都没被翻转。
 
-**三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型）：
+**v1 的三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型），**现已全部实现并复跑验证**：
 
-| 分歧 | 暴露的问题 | 处置 |
-|---|---|---|
-| `B1-4b` 封装 | `component_footprint` 判的是**器件库属性**，未比对 **PCB 实际封装**（`.epcb2` 里有 `footprint_uuid`，可取证） | 待办：新增「PCB 实际封装 vs 意图」断言 |
-| `B1-19` 成员数 | `deepseek-flash` 理由写「支持违反结论」却填 `PASS`——**结论与理由自相矛盾**，现有校验发现不了 | 待办：增加「理由与结论疑似矛盾」标记 |
-| `C2-3` 铺铜 | 3/4 模型把「**引擎这样判对不对**」当成「**断言是否成立**」——**我的提示词有语义歧义** | 待办：修正提示词 + 给记录加提示词版本标识 |
+| v1 分歧 | 暴露的问题 | 处置 | v2 实证 |
+|---|---|---|---|
+| `B1-4b` 封装 | `component_footprint` 判的是**器件库属性**，未比对 **PCB 实际封装**（`.epcb2` 里有 `footprint_uuid`，可取证） | ✅ 新增第 27 类断言 `pcb_component_footprint`（B1-4c / B1-4d） | 板上封装证据让两条新断言获得 **4/4 一致**；仅拿库属性的 `B1-4a` 仍被两个模型判 UNVERIFIABLE——**异议成立且已被回答** |
+| `B1-19` 成员数 | `deepseek-flash` 理由写「支持违反结论」却填 `PASS`——**结论与理由自相矛盾**，现有校验发现不了 | ✅ 新增 `detect_reason_conflict`（否定感知关键词匹配），命中即标记并升级 | v2 中 `deepseek-flash` **再次**自相矛盾，被自动标记（触发词「违反」） |
+| `C2-3` 铺铜 | 3/4 模型把「**引擎这样判对不对**」当成「**断言是否成立**」——**我的提示词有语义歧义** | ✅ 提示词 v2 + `PROMPT_VERSION` / 指纹写入记录 | `C2-3` 由「3/4 答 PASS」变为 **4/4 答 UNVERIFIABLE**（与引擎一致） |
+
+v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只留 v2 会掩盖问题是怎么发现的。
 
 `--responses` 夹具模式的输出带 `mode=fixture` 与 `real_model_calls=0`，
 报告开头有醒目警告，**不得作为模型运行记录提交**。
@@ -759,7 +763,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  26 类断言，逐条判定
+            │ 求值器 evaluators │  27 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -774,7 +778,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 - **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号，以及图页坐标与 PCB 坐标
 
-### 断言类型（26 类）
+### 断言类型（27 类）
 
 **网表 / 器件 / 生产文件（14 类）**
 
@@ -795,7 +799,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `production_file` | 生产文件必须存在、非空、魔数正确、含必要层 |
 | `manual_confirm` | 显式标注为需人工确认 |
 
-**PCB 物理实现（10 类）**
+**PCB 物理实现（11 类）**
 
 | 类型 | 判定内容 |
 |---|---|
@@ -809,6 +813,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `pcb_via_size` | 过孔孔径与外径不得低于工艺下限 |
 | `pcb_parse_integrity` | PCB 解析必须完整：不得有解析失败记录（守住取证层可信的前提） |
 | `pcb_format_crosscheck` | 本解析器的**文件记录数 / 文档数 / PCB 文档记录数**必须与官方 `lceda-pro format validate` 一致（两个独立实现互相印证；CLI 不可用时降级为需人工确认，绝不当作通过） |
+| `pcb_component_footprint` | **PCB 板上实际分配**的封装必须等于设计意图（取器件 `footprint_uuid` 指向的封装文档，而非器件库属性；取不到板上封装时返回需人工确认，绝不用库属性顶替） |
 
 **拓扑（2 类）**
 
@@ -850,7 +855,7 @@ assertboard/
 ├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             26 类断言的求值器 + 违反项定位补全
+│   ├── evaluators.py             27 类断言的求值器 + 违反项定位补全
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck）
 │   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
@@ -886,6 +891,8 @@ assertboard/
 │   ├── test_case3_injection.py   案例 3 缺陷注入测试（23 项，含注入生效回读校验）
 │   ├── test_format_crosscheck.py 官方 format validate 交叉验证测试（26 项，含真实 CLI 调用与降级路径）
 │   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
+│   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（34 项，含否定语境不误报）
+│   ├── test_pcb_footprint.py       PCB 板上实际封装断言测试（20 项，含「不得用库属性顶替」）
 │   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
@@ -893,13 +900,13 @@ assertboard/
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
-│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（56 次调用）
+│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（v2 64 次调用；v1 归档在 prompt-v1/）
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
-    │   ├── assertions.json       断言集（47 条）
+    │   ├── assertions.json       断言集（49 条）
     │   ├── intent.md             设计意图（模型生成的输入）
     │   ├── breath-led.eprj3      工程主文件
     │   ├── sch/Schematic1/       原理图
@@ -921,9 +928,11 @@ assertboard/
 按优先级排序：
 
 1. **演示视频**（赛事必需项，当前唯一未开始）：使用场景、真实操作、可核验结果、异常处理、限制说明。
-2. **由真实交叉验证产生的三项待办**（见 `docs/crosscheck-runs/README.md` 第七节）：
-   新增「PCB 实际封装 vs 意图」断言；修正 `crosscheck` 提示词语义歧义并给记录加提示词版本标识；
-   增加「理由与结论疑似矛盾」标记。
+2. ~~由真实交叉验证产生的三项改进~~ **已完成**（v2 复跑验证，见 `docs/crosscheck-runs/README.md` 第五节）。
+   由此产生两项新待办：
+   - 案例 3 补 `pcb_component_footprint`（意图只规定 U1 为 SOIC-8），并新增「板上封装被换成错误封装」的注入缺陷作对照；
+   - 案例 1 的 `D02`（R8 库属性封装 0603→0402）仍是**断言集盲区**：引擎已有 `bom_footprint_match` 能力，
+     但意图未规定 R8 封装，无意图依据不加断言。
 3. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
 4. **修复补丁与回归验证（规划 2(4)，尚未实现）**：违反项定位已实现（含图页坐标与 PCB 坐标），
    但**修复补丁生成与回归验证完全未做**——引擎只读不写。

@@ -305,6 +305,26 @@
       }
     },
     {
+      "id": "B1-4c",
+      "kind": "pcb_component_footprint",
+      "description": "R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口",
+      "params": {
+        "designator": "R6",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "B1-4d",
+      "kind": "pcb_component_footprint",
+      "description": "R7 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口",
+      "params": {
+        "designator": "R7",
+        "footprint": "0603"
+      }
+    },
+    {
       "id": "B1-3b",
       "kind": "component_value",
       "description": "R8（PROG 设定）应为 2kΩ，对应约 580mA 充电电流",

@@ -39,8 +39,16 @@ OUTCOME_DISPUTED = "disputed"
 OUTCOME_INCOMPLETE = "incomplete"
 OUTCOME_FAILED = "failed"
 OUTCOME_SKIPPED = "skipped"
+#: 复核员理由与结论疑似自相矛盾（启发式命中）。与"不完整即升级"同源：
+#: 自相矛盾的复核不能当作有效第二意见，因此不得计入 consensus。
+OUTCOME_SUSPECT = "suspect"
 
-ESCALATED_OUTCOMES = (OUTCOME_DISPUTED, OUTCOME_INCOMPLETE, OUTCOME_FAILED)
+ESCALATED_OUTCOMES = (
+    OUTCOME_DISPUTED,
+    OUTCOME_INCOMPLETE,
+    OUTCOME_FAILED,
+    OUTCOME_SUSPECT,
+)
 
 
 class CrosscheckError(RuntimeError):
@@ -103,10 +111,26 @@ def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
     return out
 
 
+#: 提示词版本。改动 SYSTEM_PROMPT 的语义（尤其判定口径）时必须递增，
+#: 运行记录里会写入版本与指纹，否则"同一份记录"无法证明用的是哪版提示词。
+#:
+#: v2 起因：真实交叉验证（docs/crosscheck-runs/）里 3/4 模型对 C2-3 答 PASS，
+#: 理由却是"引擎判为不可判定是对的"——它们回答的是"引擎判得对不对"，
+#: 而我要的是"这条断言本身是否成立"。v1 的"复核一条断言的判定是否成立"有歧义。
+PROMPT_VERSION = "crosscheck-prompt/2"
+
 SYSTEM_PROMPT = """你是一名板级验收复核员。
 
-你的任务：独立复核一条断言的判定是否成立。你**不重新取证**——
-你看不到工程文件，只能看到工具从工程文件里读出的证据。
+你的任务：依据给出的证据，独立判断**这条断言本身是否成立**。
+你**不重新取证**——你看不到工程文件，只能看到工具从工程文件里读出的证据。
+
+verdict 的含义（最容易答错的地方）：
+- 你的 verdict 是**你自己对这条断言的结论**，不是"工具判得对不对"。
+- 不要因为"工具这么判是合理的"就填 PASS。工具判 PASS 而你认为证据不足，
+  你必须填 UNVERIFIABLE；工具判 UNVERIFIABLE 而你认为证据已足以证明违反，
+  你必须填 FAIL。
+- 错误示例（真实发生过）：工具判 UNVERIFIABLE，你写"工具判为不可判定是合理的"，
+  然后填 PASS——这是把"评价工具"当成了"回答断言"，属于答错。
 
 判定口径：
 - PASS          证据支持"断言成立"
@@ -118,12 +142,21 @@ SYSTEM_PROMPT = """你是一名板级验收复核员。
 1. 只能依据给出的证据判断，不得引入证据之外的事实，不得凭"通常这样设计"推翻证据。
 2. 证据不足时必须选 UNVERIFIABLE，不得猜。
 3. 不要因为工具的判定与你不同就改口；也不要为了显得一致而附和。
-4. 重点检查两件事：判定与证据是否一致；证据是否足以支撑该结论。
+4. reason 必须与 verdict 一致：不能在 reason 里写"违反 / 不符 / 证据不足"
+   却填 PASS，也不能在 reason 里写"符合 / 一致 / 成立"却填 FAIL。
+5. 重点检查两件事：证据是否足以支撑你的结论；你的结论是否与证据一致。
 
 只输出一个 JSON 对象，不要输出解释文字，不要用代码块围栏：
 
 {"verdict": "PASS|FAIL|UNVERIFIABLE|ERROR", "reason": "一到三句中文理由", "confidence": "high|medium|low"}
 """
+
+
+def prompt_fingerprint() -> str:
+    """当前提示词的 SHA-256 前 12 位，写进运行记录以防"版本号忘了递增"。"""
+    import hashlib
+
+    return hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12]
 
 
 def build_messages(result: Result, assertion: Assertion | None) -> list[dict[str, str]]:
@@ -210,6 +243,92 @@ def parse_review(text: str) -> dict[str, str]:
     return {"verdict": verdict, "reason": reason, "confidence": confidence}
 
 
+# --------------------------------------------------------------------------
+# 理由与结论疑似矛盾检测（启发式）
+# --------------------------------------------------------------------------
+
+_NEGATION_CHARS = "不未无非勿没"
+_NEGATION_WINDOW = 6
+
+#: verdict=PASS 但理由出现这些（且未被否定）→ 疑似矛盾
+_PASS_CONFLICT_PHRASES = (
+    "违反",
+    "不符",
+    "不满足",
+    "未达到",
+    "不成立",
+    "不一致",
+    "冲突",
+    "证据不足",
+    "不可判定",
+    "无法判定",
+    "无法确认",
+    "不能判定",
+    "不足以",
+)
+
+#: verdict=FAIL 但理由出现这些（且未被否定）→ 疑似矛盾
+_FAIL_CONFLICT_PHRASES = ("符合", "满足", "一致", "成立", "通过", "无违反")
+
+
+def _is_negated(text: str, idx: int) -> bool:
+    """关键词前 _NEGATION_WINDOW 个字符内是否有否定词。"""
+    start = max(0, idx - _NEGATION_WINDOW)
+    return any(ch in _NEGATION_CHARS for ch in text[start:idx])
+
+
+def detect_reason_conflict(verdict: str, reason: str) -> str:
+    """返回触发疑似矛盾的短语；未命中返回空串。
+
+    只检测 PASS / FAIL：UNVERIFIABLE 的理由天然会同时提到"违反"与"符合"两种可能，
+    ERROR 的理由多为取证失败描述，都不适合套关键词规则。
+
+    这是**启发式，不是语义理解**：命中不等于模型一定答错，未命中也不保证自洽。
+    因此命中只做标记并升级人工复核——不改变引擎判定，也不把该复核记为失败。
+
+    真实起因：案例 1 的 B1-19 上，deepseek-flash 的 reason 写"支持违反结论"
+    却填了 PASS，而 parse_review 只校验 verdict 取值合法与 reason 非空，发现不了。
+    """
+    v = (verdict or "").strip().upper()
+    r = reason or ""
+    if v == "PASS":
+        phrases = _PASS_CONFLICT_PHRASES
+    elif v == "FAIL":
+        phrases = _FAIL_CONFLICT_PHRASES
+    else:
+        return ""
+
+    for phrase in phrases:
+        pos = r.find(phrase)
+        while pos != -1:
+            if not _is_negated(r, pos):
+                return phrase
+            pos = r.find(phrase, pos + 1)
+    return ""
+
+
+def _make_outcome(
+    reviewer: str,
+    parsed: dict[str, str],
+    *,
+    elapsed_ms: int = 0,
+    usage: dict[str, Any] | None = None,
+) -> "ReviewOutcome":
+    """由已校验的复核响应构造 ReviewOutcome（含矛盾检测）。"""
+    hint = detect_reason_conflict(parsed["verdict"], parsed["reason"])
+    return ReviewOutcome(
+        reviewer,
+        True,
+        verdict=parsed["verdict"],
+        reason=parsed["reason"],
+        confidence=parsed["confidence"],
+        reason_conflict=bool(hint),
+        conflict_hint=hint,
+        elapsed_ms=elapsed_ms,
+        usage=usage or {},
+    )
+
+
 @dataclass
 class ReviewOutcome:
     """单个复核员对单条断言的复核结果。"""
@@ -222,6 +341,10 @@ class ReviewOutcome:
     error: str = ""
     elapsed_ms: int = 0
     usage: dict[str, Any] = field(default_factory=dict)
+    #: reason 与 verdict 疑似自相矛盾（启发式命中）
+    reason_conflict: bool = False
+    #: 触发疑似矛盾的短语
+    conflict_hint: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
@@ -229,6 +352,9 @@ class ReviewOutcome:
             out["verdict"] = self.verdict
             out["reason"] = self.reason
             out["confidence"] = self.confidence
+            if self.reason_conflict:
+                out["reason_conflict"] = True
+                out["conflict_hint"] = self.conflict_hint
         else:
             out["error"] = self.error
         if self.elapsed_ms:
@@ -274,15 +400,7 @@ def review_one(
             except ReviewParseError as exc:
                 outcomes.append(ReviewOutcome(rv.name, False, error=str(exc)))
                 continue
-            outcomes.append(
-                ReviewOutcome(
-                    rv.name,
-                    True,
-                    verdict=parsed["verdict"],
-                    reason=parsed["reason"],
-                    confidence=parsed["confidence"],
-                )
-            )
+            outcomes.append(_make_outcome(rv.name, parsed))
             continue
 
         try:
@@ -318,15 +436,7 @@ def review_one(
             continue
 
         outcomes.append(
-            ReviewOutcome(
-                rv.name,
-                True,
-                verdict=parsed["verdict"],
-                reason=parsed["reason"],
-                confidence=parsed["confidence"],
-                elapsed_ms=res.elapsed_ms,
-                usage=res.usage,
-            )
+            _make_outcome(rv.name, parsed, elapsed_ms=res.elapsed_ms, usage=res.usage)
         )
 
     return outcomes
@@ -336,12 +446,13 @@ def summarize_item(result: Result, outcomes: list[ReviewOutcome]) -> dict[str, A
     """汇总一条断言的复核结果。
 
     outcome 判定顺序：ERROR 跳过 → 有分歧 disputed → 有人失败 incomplete
-    → 全部失败 failed → 全部一致 consensus。
+    → 全部失败 failed → 有复核员理由与结论疑似矛盾 suspect → 全部一致 consensus。
     """
     engine = result.verdict.value
     valid = [o for o in outcomes if o.ok]
     disagree = [o for o in valid if o.verdict != engine]
     failed = [o for o in outcomes if not o.ok]
+    suspect = [o for o in valid if o.reason_conflict]
 
     if result.verdict == Verdict.ERROR:
         outcome = OUTCOME_SKIPPED
@@ -351,6 +462,8 @@ def summarize_item(result: Result, outcomes: list[ReviewOutcome]) -> dict[str, A
         outcome = OUTCOME_INCOMPLETE
     elif failed:
         outcome = OUTCOME_FAILED
+    elif suspect:
+        outcome = OUTCOME_SUSPECT
     else:
         outcome = OUTCOME_CONSENSUS
 
@@ -362,6 +475,7 @@ def summarize_item(result: Result, outcomes: list[ReviewOutcome]) -> dict[str, A
         "outcome": outcome,
         "escalated": outcome in ESCALATED_OUTCOMES,
         "disagreeing": [o.reviewer for o in disagree],
+        "suspect_reviewers": [o.reviewer for o in suspect],
         "failed_reviewers": [o.reviewer for o in failed],
         "reviews": [o.to_dict() for o in outcomes],
     }
@@ -459,6 +573,8 @@ def run_crosscheck(
         "case": report.case,
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "mode": "fixture" if fixture is not None else "live",
+        "prompt_version": PROMPT_VERSION,
+        "prompt_sha256": prompt_fingerprint(),
         "real_model_calls": real_calls,
         "reviewers": [rv.name for rv in reviewers],
         "scope": "ids" if ids else scope,
@@ -467,6 +583,11 @@ def run_crosscheck(
             "reviewed": len(items),
             "consensus": _n(OUTCOME_CONSENSUS),
             "disputed": _n(OUTCOME_DISPUTED),
+            "suspect": _n(OUTCOME_SUSPECT),
+            # 条目级计数：只要有复核员被标记矛盾就计入，无论 outcome 落在哪一类
+            "suspect_flagged": sum(
+                1 for i in items if i.get("suspect_reviewers")
+            ),
             "incomplete": _n(OUTCOME_INCOMPLETE),
             "failed": _n(OUTCOME_FAILED),
             "skipped": _n(OUTCOME_SKIPPED),
@@ -490,6 +611,10 @@ def render_report(study: dict[str, Any]) -> str:
     lines.append(f"生成时间：{study['generated_at']}")
     lines.append(f"复核员：{'、'.join(study['reviewers'])}")
     lines.append(f"复核范围：{study['scope']}")
+    lines.append(
+        f"提示词版本：{study.get('prompt_version', '(未记录)')}"
+        f"（指纹 {study.get('prompt_sha256', '?')}）"
+    )
     lines.append("")
 
     if study["mode"] == "fixture":
@@ -506,6 +631,10 @@ def render_report(study: dict[str, Any]) -> str:
     lines.append(f"| 复核条数 | {s['reviewed']} |")
     lines.append(f"| 一致 consensus | {s['consensus']} |")
     lines.append(f"| 分歧 disputed | {s['disputed']} |")
+    lines.append(f"| 疑似自相矛盾 suspect | {s.get('suspect', 0)} |")
+    lines.append(
+        f"| 含疑似自相矛盾复核的条目 | {s.get('suspect_flagged', 0)} |"
+    )
     lines.append(f"| 不完整 incomplete | {s['incomplete']} |")
     lines.append(f"| 全部失败 failed | {s['failed']} |")
     lines.append(f"| 跳过 skipped | {s['skipped']} |")
@@ -525,12 +654,22 @@ def render_report(study: dict[str, Any]) -> str:
                 lines.append(f"- 分歧复核员：{'、'.join(it['disagreeing'])}")
             if it["failed_reviewers"]:
                 lines.append(f"- 失败复核员：{'、'.join(it['failed_reviewers'])}")
+            if it.get("suspect_reviewers"):
+                lines.append(
+                    f"- 疑似自相矛盾的复核员：{'、'.join(it['suspect_reviewers'])}"
+                )
             for rv in it["reviews"]:
                 if rv["ok"]:
                     mark = "≠ 引擎" if rv["verdict"] != it["engine_verdict"] else "= 引擎"
+                    warn = ""
+                    if rv.get("reason_conflict"):
+                        warn = (
+                            " ⚠️**理由与结论疑似矛盾**"
+                            f"（触发词：{rv.get('conflict_hint', '')}）"
+                        )
                     lines.append(
                         f"- `{rv['reviewer']}` → `{rv['verdict']}`（{mark}，"
-                        f"置信 {rv['confidence']}）：{_short(rv['reason'])}"
+                        f"置信 {rv['confidence']}）：{_short(rv['reason'])}{warn}"
                     )
                 else:
                     lines.append(f"- `{rv['reviewer']}` → **失败**：{_short(rv['error'])}")
@@ -571,5 +710,9 @@ def render_report(study: dict[str, Any]) -> str:
     lines.append("- 模型结论**不会翻转引擎判定**；分歧只触发人工复核，不自动改判。")
     lines.append("- 一致不等于正确：多个模型可能共享同一盲区（案例 1 已证明模型断言集存在共同漏检）。")
     lines.append("- 任一复核员失败即不计入一致，避免用更少的模型冒充更多的模型。")
+    lines.append(
+        "- 理由与结论疑似矛盾的复核会被标记并升级人工复核；"
+        "该检测是启发式关键词匹配，命中不等于模型答错，未命中也不保证自洽。"
+    )
     lines.append("")
     return "\n".join(lines)

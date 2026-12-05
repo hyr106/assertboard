@@ -1,0 +1,341 @@
+"""crosscheck 改进②③的测试：提示词版本标识 + 理由与结论矛盾标记。
+
+两项都由**真实交叉验证运行**（docs/crosscheck-runs/）暴露：
+
+② 提示词语义歧义
+   案例 3 的 C2-3 上，3/4 模型答 PASS，理由却都在说"引擎判为不可判定是对的"——
+   它们回答的是"引擎判得对不对"，我要的是"断言本身是否成立"。
+   v1 提示词写"复核一条断言的判定是否成立"，v2 明确 verdict 是自己的结论，
+   并加了 PROMPT_VERSION 与指纹写进运行记录。
+
+③ 理由与结论自相矛盾
+   案例 1 的 B1-19 上，deepseek-flash 的理由写"支持违反结论"却填 PASS。
+   parse_review 只校验 verdict 取值与 reason 非空，发现不了这类矛盾。
+
+测试立场
+--------
+- 矛盾检测必须同时有"命中"和"不误报"用例：只测命中等于把误报当不存在
+- 命中只升级人工复核，**不得**改变引擎判定，也**不得**把复核记为失败
+- 否定语境（"未发现违反"）不得误报——否则每个正常 PASS 都会被升级
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Result, Verdict  # noqa: E402
+from assertboard.crosscheck import (  # noqa: E402
+    ESCALATED_OUTCOMES,
+    OUTCOME_CONSENSUS,
+    OUTCOME_DISPUTED,
+    OUTCOME_SUSPECT,
+    PROMPT_VERSION,
+    SYSTEM_PROMPT,
+    ReviewOutcome,
+    Reviewer,
+    build_messages,
+    detect_reason_conflict,
+    parse_review,
+    prompt_fingerprint,
+    render_report,
+    review_one,
+    summarize_item,
+)
+
+R1 = Reviewer("deepseek", "deepseek-flash")
+R2 = Reviewer("zeoapi", "gpt-6.2-astra")
+
+
+def make_result(verdict: Verdict = Verdict.FAIL) -> Result:
+    return Result(
+        "T-1",
+        "component_value",
+        "R5 设计意图为 220Ω",
+        verdict,
+        evidence="网表 otherProperty['Value'] = '100Ω'",
+    )
+
+
+def resp(verdict: str, reason: str, confidence: str = "high") -> str:
+    return json.dumps(
+        {"verdict": verdict, "reason": reason, "confidence": confidence},
+        ensure_ascii=False,
+    )
+
+
+class TestPromptVersion(unittest.TestCase):
+    """提示词版本必须可追溯，且语义歧义必须真的被改掉。"""
+
+    def test_version_is_v2(self):
+        self.assertEqual(PROMPT_VERSION, "crosscheck-prompt/2")
+
+    def test_fingerprint_is_stable_and_short(self):
+        fp = prompt_fingerprint()
+        self.assertEqual(len(fp), 12)
+        self.assertEqual(fp, prompt_fingerprint())
+
+    def test_fingerprint_changes_with_prompt(self):
+        import assertboard.crosscheck as cc
+
+        original = cc.SYSTEM_PROMPT
+        try:
+            cc.SYSTEM_PROMPT = original + "\n（临时改动）"
+            self.assertNotEqual(prompt_fingerprint(), _fingerprint_of(original))
+        finally:
+            cc.SYSTEM_PROMPT = original
+
+    def test_prompt_states_verdict_is_own_conclusion(self):
+        """v2 必须明确"verdict 是你自己对断言的结论，不是评价引擎"。"""
+        self.assertIn("你自己对这条断言的结论", SYSTEM_PROMPT)
+        self.assertIn("不是", SYSTEM_PROMPT)
+
+    def test_prompt_keeps_evidence_only_rule(self):
+        self.assertIn("不得引入证据之外的事实", SYSTEM_PROMPT)
+        self.assertIn("UNVERIFIABLE", SYSTEM_PROMPT)
+
+    def test_prompt_requires_reason_verdict_consistency(self):
+        self.assertIn("reason 必须与 verdict 一致", SYSTEM_PROMPT)
+
+    def test_messages_carry_current_prompt(self):
+        msgs = build_messages(make_result(), None)
+        self.assertEqual(msgs[0]["content"], SYSTEM_PROMPT)
+
+
+def _fingerprint_of(text: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+class TestDetectReasonConflict(unittest.TestCase):
+    """启发式检测：命中 + 不误报两侧都要有。"""
+
+    # ---- 必须命中 ----
+
+    def test_real_case_b1_19_pass_but_reason_says_violated(self):
+        """真实案例：理由支持违反结论，却填 PASS。"""
+        hint = detect_reason_conflict("PASS", "证据显示成员数只有 3 个，支持违反结论")
+        self.assertEqual(hint, "违反")
+
+    def test_real_case_c2_3_pass_but_reason_says_unverifiable(self):
+        """真实案例：理由在评价引擎判为不可判定是否合理，却填 PASS。"""
+        hint = detect_reason_conflict(
+            "PASS", "引擎判为不可判定是合理的，因为靠铺铜连通"
+        )
+        self.assertEqual(hint, "不可判定")
+
+    def test_pass_with_insufficient_evidence(self):
+        self.assertTrue(detect_reason_conflict("PASS", "现有证据不足，无法下结论"))
+
+    def test_fail_but_reason_says_compliant(self):
+        self.assertTrue(detect_reason_conflict("FAIL", "证据显示阻值为 220Ω，符合意图"))
+
+    def test_fail_but_reason_says_assertion_holds(self):
+        self.assertTrue(detect_reason_conflict("FAIL", "该断言成立，引擎误判"))
+
+    # ---- 不得误报 ----
+
+    def test_negated_violation_is_not_conflict(self):
+        """'未发现违反' 是支持 PASS 的正常理由。"""
+        self.assertEqual(detect_reason_conflict("PASS", "证据显示阻值正确，未发现违反"), "")
+
+    def test_negated_compliance_is_not_conflict(self):
+        """'不符合' 是支持 FAIL 的正常理由。"""
+        self.assertEqual(detect_reason_conflict("FAIL", "实际 0402，与意图 0603 不符合"), "")
+
+    def test_far_negation_still_counts(self):
+        """否定词离关键词较远（'未发现与意图不一致之处'）也不得误报。"""
+        self.assertEqual(
+            detect_reason_conflict("PASS", "证据充分，未发现与意图不一致之处"), ""
+        )
+
+    def test_plain_pass_reason(self):
+        self.assertEqual(detect_reason_conflict("PASS", "网表显示阻值为 220Ω"), "")
+
+    def test_plain_fail_reason(self):
+        self.assertEqual(detect_reason_conflict("FAIL", "网表显示阻值为 100Ω"), "")
+
+    def test_unverifiable_is_not_checked(self):
+        """UNVERIFIABLE 的理由天然同时提到违反与符合，不套规则。"""
+        self.assertEqual(detect_reason_conflict("UNVERIFIABLE", "证据不足，无法判断是否违反"), "")
+        self.assertEqual(detect_reason_conflict("ERROR", "取证失败"), "")
+
+    def test_empty_reason(self):
+        self.assertEqual(detect_reason_conflict("PASS", ""), "")
+
+    def test_case_insensitive_verdict(self):
+        self.assertTrue(detect_reason_conflict("pass", "证据显示违反"))
+
+
+class TestOutcomePlumbing(unittest.TestCase):
+    """命中后必须升级人工复核，但不得改变引擎判定、也不得记为失败。"""
+
+    def _outcomes(self, r1: str, r2: str) -> list[ReviewOutcome]:
+        return review_one(
+            make_result(),
+            None,
+            [R1, R2],
+            fixture={R1.name: resp("FAIL", r1), R2.name: resp("FAIL", r2)},
+        )
+
+    def test_conflict_flagged_on_outcome(self):
+        """判 FAIL 却在理由里说"符合意图"——自相矛盾。"""
+        outs = self._outcomes("证据显示阻值为 220Ω，符合设计意图", "网表显示 100Ω")
+        bad = [o for o in outs if o.reviewer == R1.name][0]
+        self.assertTrue(bad.reason_conflict)
+        self.assertEqual(bad.conflict_hint, "符合")
+        self.assertTrue(bad.ok, "命中矛盾不得把复核记为失败")
+
+    def test_conflict_escalates_instead_of_consensus(self):
+        outs = self._outcomes("证据显示阻值为 220Ω，符合设计意图", "网表显示 100Ω")
+        item = summarize_item(make_result(), outs)
+        self.assertEqual(item["outcome"], OUTCOME_SUSPECT)
+        self.assertTrue(item["escalated"])
+        self.assertIn(R1.name, item["suspect_reviewers"])
+
+    def test_suspect_is_escalated_outcome(self):
+        self.assertIn(OUTCOME_SUSPECT, ESCALATED_OUTCOMES)
+
+    def test_engine_verdict_unchanged(self):
+        outs = self._outcomes("证据显示阻值为 220Ω，符合设计意图", "网表显示 100Ω")
+        item = summarize_item(make_result(), outs)
+        self.assertEqual(item["engine_verdict"], "FAIL")
+
+    def test_clean_reviews_still_consensus(self):
+        outs = self._outcomes("网表显示 100Ω，与意图不符", "网表显示 100Ω")
+        item = summarize_item(make_result(), outs)
+        self.assertEqual(item["outcome"], OUTCOME_CONSENSUS)
+        self.assertFalse(item["escalated"])
+        self.assertEqual(item["suspect_reviewers"], [])
+
+    def test_disagreement_wins_over_suspect(self):
+        """既分歧又自相矛盾时按 disputed 报，同时保留 suspect 名单。"""
+        outs = review_one(
+            make_result(),
+            None,
+            [R1, R2],
+            fixture={
+                R1.name: resp("PASS", "证据支持违反结论"),
+                R2.name: resp("FAIL", "网表显示 100Ω"),
+            },
+        )
+        item = summarize_item(make_result(), outs)
+        self.assertEqual(item["outcome"], OUTCOME_DISPUTED)
+        self.assertIn(R1.name, item["suspect_reviewers"])
+
+    def test_review_dict_exposes_conflict(self):
+        outs = self._outcomes("证据显示阻值为 220Ω，符合设计意图", "网表显示 100Ω")
+        d = [o for o in outs if o.reviewer == R1.name][0].to_dict()
+        self.assertTrue(d["reason_conflict"])
+        self.assertEqual(d["conflict_hint"], "符合")
+
+    def test_clean_review_dict_has_no_conflict_keys(self):
+        outs = self._outcomes("网表显示 100Ω", "网表显示 100Ω")
+        for o in outs:
+            self.assertNotIn("reason_conflict", o.to_dict())
+
+    def test_parse_review_still_accepts_conflicting_response(self):
+        """矛盾响应不是格式错误：必须能解析，矛盾由检测层标记。"""
+        p = parse_review(resp("PASS", "证据支持违反结论"))
+        self.assertEqual(p["verdict"], "PASS")
+
+
+class TestSummaryCounting(unittest.TestCase):
+    """汇总必须同时给出 outcome 计数与条目级矛盾计数。"""
+
+    def test_suspect_flagged_counts_items_with_conflicting_review(self):
+        """矛盾且分歧时 outcome=disputed，但条目级计数仍须为 1。"""
+        from assertboard.crosscheck import run_crosscheck
+
+        case = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led"
+        )
+        fixture = {
+            "B1-3": {
+                R1.name: resp("PASS", "证据支持违反结论"),
+                R2.name: resp("FAIL", "网表显示 100Ω"),
+            }
+        }
+        study = run_crosscheck(case, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture)
+        self.assertEqual(study["summary"]["disputed"], 1)
+        self.assertEqual(study["summary"]["suspect"], 0)
+        self.assertEqual(study["summary"]["suspect_flagged"], 1)
+        self.assertIn(R1.name, study["items"][0]["suspect_reviewers"])
+
+    def test_report_shows_item_level_count(self):
+        from assertboard.crosscheck import run_crosscheck
+
+        case = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led"
+        )
+        fixture = {
+            "B1-3": {
+                R1.name: resp("PASS", "证据支持违反结论"),
+                R2.name: resp("FAIL", "网表显示 100Ω"),
+            }
+        }
+        study = run_crosscheck(case, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture)
+        md = render_report(study)
+        self.assertIn("含疑似自相矛盾复核的条目", md)
+
+
+class TestReportRendering(unittest.TestCase):
+    """报告必须把矛盾与提示词版本显示出来，否则升级了也看不见。"""
+
+    def _study(self) -> dict:
+        outs = review_one(
+            make_result(),
+            None,
+            [R1, R2],
+            fixture={
+                R1.name: resp("PASS", "证据支持违反结论"),
+                R2.name: resp("PASS", "证据充分"),
+            },
+        )
+        item = summarize_item(make_result(), outs)
+        return {
+            "case": "unit-test",
+            "generated_at": "2026-12-05T00:00:00",
+            "mode": "fixture",
+            "prompt_version": PROMPT_VERSION,
+            "prompt_sha256": prompt_fingerprint(),
+            "real_model_calls": 0,
+            "reviewers": [R1.name, R2.name],
+            "scope": "ids",
+            "engine_summary": {},
+            "summary": {
+                "reviewed": 1,
+                "consensus": 0,
+                "disputed": 1,
+                "suspect": 1,
+                "incomplete": 0,
+                "failed": 0,
+                "skipped": 0,
+                "escalated": 1,
+            },
+            "items": [item],
+        }
+
+    def test_report_shows_prompt_version(self):
+        md = render_report(self._study())
+        self.assertIn(PROMPT_VERSION, md)
+        self.assertIn(prompt_fingerprint(), md)
+
+    def test_report_shows_suspect_row_and_warning(self):
+        md = render_report(self._study())
+        self.assertIn("疑似自相矛盾", md)
+        self.assertIn("理由与结论疑似矛盾", md)
+        self.assertIn(R1.name, md)
+
+    def test_report_states_heuristic_limitation(self):
+        md = render_report(self._study())
+        self.assertIn("启发式", md)
+
+
+if __name__ == "__main__":
+    unittest.main()

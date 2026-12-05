@@ -1,26 +1,30 @@
 {
   "case": "breath-led",
-  "generated_at": "2026-12-05T16:55:53",
+  "generated_at": "2026-12-05T17:31:26",
   "mode": "live",
-  "real_model_calls": 44,
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 52,
   "reviewers": [
-    "zeoapi/gpt-6.2-astra",
-    "zeoapi/gpt-6.2-sol",
     "deepseek/deepseek-flash",
-    "deepseek/deepseek-v4-pro"
+    "deepseek/deepseek-v4-pro",
+    "zeoapi/gpt-6.2-astra",
+    "zeoapi/gpt-6.2-sol"
   ],
   "scope": "non-pass",
   "engine_summary": {
-    "total": 47,
+    "total": 49,
     "pass": 36,
-    "fail": 5,
+    "fail": 7,
     "unverifiable": 6,
     "error": 0
   },
   "summary": {
-    "reviewed": 11,
-    "consensus": 9,
+    "reviewed": 13,
+    "consensus": 11,
     "disputed": 2,
+    "suspect": 0,
+    "suspect_flagged": 1,
     "incomplete": 0,
     "failed": 0,
     "skipped": 0,
@@ -35,19 +39,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 R5 的实际 Value 为 100Ω（型号 0603WAF1000T5E），与设计意图 220Ω 不符，直接支持断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1069,
+          "usage": {
+            "prompt_tokens": 708,
+            "completion_tokens": 222,
+            "total_tokens": 930,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 163
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 196
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示R5的实际Value为100Ω，与设计说明要求的220Ω不一致，因此该设计意图断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 3436,
+          "usage": {
+            "prompt_tokens": 761,
+            "completion_tokens": 204,
+            "total_tokens": 965,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 164
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 121
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "违规记录将读取到的 100Ω 明确对应至 R5，与设计说明要求的 220Ω 不符。",
+          "reason": "R5 的 Value 属性为 100Ω，与设计说明要求的 220Ω 不符。",
           "confidence": "high",
-          "elapsed_ms": 3260,
+          "elapsed_ms": 2917,
           "usage": {
-            "prompt_tokens": 548,
-            "completion_tokens": 43,
-            "total_tokens": 591,
+            "prompt_tokens": 766,
+            "completion_tokens": 37,
+            "total_tokens": 803,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -58,62 +105,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "证据显示 R5 的 Value 为 100Ω，而断言要求其为 220Ω，实际值与设计意图不一致。",
+          "reason": "证据显示 R5 的器件库 Value 字段为 100Ω，与设计要求的 220Ω 不符。",
           "confidence": "high",
-          "elapsed_ms": 10428,
+          "elapsed_ms": 2986,
           "usage": {
-            "prompt_tokens": 548,
-            "completion_tokens": 87,
-            "total_tokens": 673,
-            "completion_tokens_details": {
-              "reasoning_tokens": 38
-            },
+            "prompt_tokens": 766,
+            "completion_tokens": 43,
+            "total_tokens": 809,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示 R5 的 Value 属性为 100Ω，与设计意图 220Ω 不符，断言被违反。工具判定 FAIL 与证据一致，证据足以支撑该结论。",
-          "confidence": "high",
-          "elapsed_ms": 1916,
-          "usage": {
-            "prompt_tokens": 519,
-            "completion_tokens": 220,
-            "total_tokens": 739,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 160
-            },
-            "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 519
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示R5实际值为100Ω，与设计意图220Ω不符，支持断言被违反。",
-          "confidence": "high",
-          "elapsed_ms": 3664,
-          "usage": {
-            "prompt_tokens": 572,
-            "completion_tokens": 173,
-            "total_tokens": 745,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 138
-            },
-            "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 572
           }
         }
       ],
@@ -124,24 +126,70 @@
       "kind": "component_footprint",
       "description": "R6（CC1 下拉）设计意图为 0603 封装",
       "engine_verdict": "FAIL",
-      "outcome": "consensus",
-      "escalated": false,
-      "disagreeing": [],
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "zeoapi/gpt-6.2-astra",
+        "zeoapi/gpt-6.2-sol"
+      ],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
         {
-          "reviewer": "zeoapi/gpt-6.2-astra",
+          "reviewer": "deepseek/deepseek-flash",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "证据显示 R6 的 Supplier Footprint 为 0402，而断言要求其设计意图为 0603，实际值与预期不一致，支持断言被违反。",
+          "reason": "证据显示 R6 的 Supplier Footprint 属性为 0402，与设计意图的 0603 封装不符，违反断言。",
           "confidence": "high",
-          "elapsed_ms": 12435,
+          "elapsed_ms": 498,
           "usage": {
-            "prompt_tokens": 552,
-            "completion_tokens": 146,
-            "total_tokens": 785,
+            "prompt_tokens": 710,
+            "completion_tokens": 49,
+            "total_tokens": 759,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
             "completion_tokens_details": {
-              "reasoning_tokens": 87
+              "reasoning_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 198
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 R6 的 Supplier Footprint 为 0402，且型号 0402WGF5101TCE 也指向 0402 封装，与断言要求的 0603 不符。",
+          "confidence": "high",
+          "elapsed_ms": 3921,
+          "usage": {
+            "prompt_tokens": 763,
+            "completion_tokens": 268,
+            "total_tokens": 1031,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 210
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 123
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据仅表明 R6 的 Supplier Footprint 属性为 0402，未明确证明其实际分配的元件封装就是 0402。因而不足以确定其违反设计意图中的 0603 封装要求。",
+          "confidence": "high",
+          "elapsed_ms": 17024,
+          "usage": {
+            "prompt_tokens": 770,
+            "completion_tokens": 297,
+            "total_tokens": 1289,
+            "completion_tokens_details": {
+              "reasoning_tokens": 222
             },
             "prompt_tokens_details": {
               "cached_tokens": 0,
@@ -152,63 +200,21 @@
         {
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示 R6 的 Supplier Footprint 为 0402，与断言要求的 0603 不一致；所列器件型号和违规记录进一步支持该封装不符合设计意图。",
+          "verdict": "UNVERIFIABLE",
+          "reason": "设计说明将 0603 列为目标封装，但证据中的 0402 来自供应商属性，并非 R6 在 PCB 中实际绑定的封装。现有证据既不能确认实际封装为 0603，也不能证明它偏离了设计意图。",
           "confidence": "high",
-          "elapsed_ms": 14318,
+          "elapsed_ms": 10523,
           "usage": {
-            "prompt_tokens": 552,
-            "completion_tokens": 182,
-            "total_tokens": 854,
+            "prompt_tokens": 770,
+            "completion_tokens": 128,
+            "total_tokens": 942,
             "completion_tokens_details": {
-              "reasoning_tokens": 120
+              "reasoning_tokens": 44
             },
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示 R6 对应的立创编号 C25905、型号 0402WGF5101TCE，其 Supplier Footprint 为 0402，与设计意图要求的 0603 封装不符，因而断言被违反。工具判定为 FAIL 与证据一致，且该证据已包含型号与供应商封装字段，足以支撑结论。",
-          "confidence": "high",
-          "elapsed_ms": 4197,
-          "usage": {
-            "prompt_tokens": 521,
-            "completion_tokens": 776,
-            "total_tokens": 1297,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 683
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 393
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示R6的供应商封装属性为0402，型号为0402WGF5101TCE，与断言要求的0603封装不一致，违反了设计意图。",
-          "confidence": "high",
-          "elapsed_ms": 4201,
-          "usage": {
-            "prompt_tokens": 574,
-            "completion_tokens": 210,
-            "total_tokens": 784,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 161
-            },
-            "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 574
           }
         }
       ],
@@ -219,27 +225,65 @@
       "kind": "component_footprint",
       "description": "R7（CC2 下拉）设计意图为 0603 封装",
       "engine_verdict": "FAIL",
-      "outcome": "disputed",
-      "escalated": true,
-      "disagreeing": [
-        "zeoapi/gpt-6.2-sol"
-      ],
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 R7 的 Supplier Footprint 为 0402，其立创编号 C25905 对应型号 0402WGF5101TCE，也就是 0402 封装的电阻，这与设计意图要求的 0603 封装不符；因此该断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1453,
+          "usage": {
+            "prompt_tokens": 710,
+            "completion_tokens": 290,
+            "total_tokens": 1000,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 210
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 198
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 R7 的 Supplier Footprint 为 0402，且型号 0402WGF5101TCE 也指向 0402 封装，与设计意图 0603 不符，故断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 3601,
+          "usage": {
+            "prompt_tokens": 763,
+            "completion_tokens": 206,
+            "total_tokens": 969,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 143
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 123
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "设计说明要求 CC 下拉电阻采用 0603，而 R7 的 Supplier Footprint 明确标为 0402。所选器件的封装与设计要求不符。",
+          "reason": "设计说明要求 CC 下拉电阻使用 0603 封装，但 R7 的 Supplier Footprint 记录为 0402，与该要求不符。",
           "confidence": "high",
-          "elapsed_ms": 6343,
+          "elapsed_ms": 3019,
           "usage": {
-            "prompt_tokens": 552,
-            "completion_tokens": 100,
-            "total_tokens": 693,
-            "completion_tokens_details": {
-              "reasoning_tokens": 41
-            },
+            "prompt_tokens": 770,
+            "completion_tokens": 51,
+            "total_tokens": 821,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -249,17 +293,90 @@
         {
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "设计说明给出的目标封装为 0603，但取证仅显示 R7 的供应商封装属性为 0402，未显示其在 PCB 中实际分配的封装。两者的差异不足以确认 PCB 封装违反设计要求。",
+          "verdict": "FAIL",
+          "reason": "证据显示 R7 的实际 Supplier Footprint 为 0402，而断言要求其按设计意图采用 0603，实际封装与要求不一致。",
           "confidence": "high",
-          "elapsed_ms": 11953,
+          "elapsed_ms": 27004,
           "usage": {
-            "prompt_tokens": 552,
-            "completion_tokens": 114,
-            "total_tokens": 691,
+            "prompt_tokens": 770,
+            "completion_tokens": 571,
+            "total_tokens": 1857,
             "completion_tokens_details": {
-              "reasoning_tokens": 25
+              "reasoning_tokens": 516
             },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "设计说明：CC 下拉电阻 0603"
+    },
+    {
+      "id": "B1-4c",
+      "kind": "pcb_component_footprint",
+      "description": "R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 R6 板上实际分配的封装为 R0402，而断言要求板上封装为 0603，二者不符，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 825,
+          "usage": {
+            "prompt_tokens": 768,
+            "completion_tokens": 94,
+            "total_tokens": 862,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 44
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 256
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示R6在PCB上的实际封装为R0402，而非断言的0603，且设计意图为0603，因此R6板上封装应为0603这一断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 3255,
+          "usage": {
+            "prompt_tokens": 821,
+            "completion_tokens": 225,
+            "total_tokens": 1046,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 171
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 53
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "R6 在 PCB 上实际分配的封装为 R0402，尺寸码为 0402，不是断言要求的 0603。",
+          "confidence": "high",
+          "elapsed_ms": 4880,
+          "usage": {
+            "prompt_tokens": 842,
+            "completion_tokens": 49,
+            "total_tokens": 891,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -267,49 +384,120 @@
           }
         },
         {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据明确显示 R6 在 PCB 上实际分配的封装为 R0402，而断言要求板上封装为 0603。器件库属性同为 0402，不能改变板上实际封装与设计意图不符的结论。",
+          "confidence": "high",
+          "elapsed_ms": 10444,
+          "usage": {
+            "prompt_tokens": 842,
+            "completion_tokens": 121,
+            "total_tokens": 1006,
+            "completion_tokens_details": {
+              "reasoning_tokens": 43
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口"
+    },
+    {
+      "id": "B1-4d",
+      "kind": "pcb_component_footprint",
+      "description": "R7 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
           "reviewer": "deepseek/deepseek-flash",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "证据显示 R7 的供应商封装属性为 0402，型号 0402WGF5101TCE 也明确为 0402 料号，与设计意图的 0603 不符，断言被违反。",
+          "reason": "证据显示 R7 在板上实际分配的封装为 R0402（尺寸码 0402），而断言要求板上封装为 0603，因此断言被证据直接违反。",
           "confidence": "high",
-          "elapsed_ms": 2903,
+          "elapsed_ms": 828,
           "usage": {
-            "prompt_tokens": 521,
-            "completion_tokens": 548,
-            "total_tokens": 1069,
+            "prompt_tokens": 768,
+            "completion_tokens": 119,
+            "total_tokens": 887,
             "prompt_tokens_details": {
-              "cached_tokens": 128
+              "cached_tokens": 512
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 480
+              "reasoning_tokens": 62
             },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 393
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 256
           }
         },
         {
           "reviewer": "deepseek/deepseek-v4-pro",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "证据显示R7的供应商封装为0402，与断言的0603不符，且违规详情明确记录actual为0402。",
+          "reason": "证据显示R7在PCB上的实际封装为R0402，并非断言要求的0603，且设计意图也为0603，构成不符。",
           "confidence": "high",
-          "elapsed_ms": 3663,
+          "elapsed_ms": 3255,
           "usage": {
-            "prompt_tokens": 574,
-            "completion_tokens": 194,
-            "total_tokens": 768,
+            "prompt_tokens": 821,
+            "completion_tokens": 225,
+            "total_tokens": 1046,
             "prompt_tokens_details": {
-              "cached_tokens": 256
+              "cached_tokens": 768
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 152
+              "reasoning_tokens": 181
             },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 318
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 53
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "R7 在 PCB 上实际分配的封装为 R0402（footprint_uuid=37fd8afee699e8ba），其尺寸码为 0402，不符合断言要求的 0603。",
+          "confidence": "high",
+          "elapsed_ms": 10101,
+          "usage": {
+            "prompt_tokens": 842,
+            "completion_tokens": 64,
+            "total_tokens": 906,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据明确显示 R7 在 PCB 上实际分配的封装为 R0402，而断言要求为 0603。板上实际封装与设计意图不符，因此断言不成立。",
+          "confidence": "high",
+          "elapsed_ms": 10161,
+          "usage": {
+            "prompt_tokens": 842,
+            "completion_tokens": 100,
+            "total_tokens": 978,
+            "completion_tokens_details": {
+              "reasoning_tokens": 36
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
           }
         }
       ],
-      "intent_source": "设计说明：CC 下拉电阻 0603"
+      "intent_source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口"
     },
     {
       "id": "B2-1",
@@ -319,19 +507,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，没有任何波形、仿真或实测数据支撑 LMC555 是否能正常起振，无法机械判定该断言成立或被违反。",
+          "confidence": "high",
+          "elapsed_ms": 886,
+          "usage": {
+            "prompt_tokens": 648,
+            "completion_tokens": 85,
+            "total_tokens": 733,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 33
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 136
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，无法从工程文件中获知LMC555是否正常起振，因此不足以支撑成立或违反的结论。",
+          "confidence": "high",
+          "elapsed_ms": 3019,
+          "usage": {
+            "prompt_tokens": 701,
+            "completion_tokens": 146,
+            "total_tokens": 847,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 98
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 61
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供上电实测波形或外部SPICE仿真等证据，无法确认LMC555是否正常起振。工具判定与现有证据一致。",
+          "reason": "未提供 U1/U2 的 3 脚上电输出波形或 SPICE 仿真结果，无法判断 LMC555 是否正常起振。",
           "confidence": "high",
-          "elapsed_ms": 8610,
+          "elapsed_ms": 3757,
           "usage": {
-            "prompt_tokens": 498,
-            "completion_tokens": 60,
-            "total_tokens": 558,
+            "prompt_tokens": 716,
+            "completion_tokens": 55,
+            "total_tokens": 771,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -342,59 +573,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供上电实测波形或外部 SPICE 仿真结果，现有信息既不能确认 LMC555 正常起振，也不能确认其未起振。",
+          "reason": "未提供上电实测波形或外部 SPICE 仿真等证据，无法确认 LMC555 是否正常起振。现有证据也不足以证明该断言被违反。",
           "confidence": "high",
-          "elapsed_ms": 8724,
+          "elapsed_ms": 8932,
           "usage": {
-            "prompt_tokens": 498,
-            "completion_tokens": 59,
-            "total_tokens": 557,
+            "prompt_tokens": 716,
+            "completion_tokens": 64,
+            "total_tokens": 780,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，既无实测波形也无 SPICE 仿真结果，无法判断 LMC555 是否起振；该断言为需人工确认类型，机械取证本就不适用，故只能给出无法判定。",
-          "confidence": "high",
-          "elapsed_ms": 1049,
-          "usage": {
-            "prompt_tokens": 459,
-            "completion_tokens": 126,
-            "total_tokens": 585,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 60
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 331
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，无法支持LMC555能正常起振成立或违反，且取证工具明确说明无SPICE仿真能力，不能机械判定。",
-          "confidence": "high",
-          "elapsed_ms": 3389,
-          "usage": {
-            "prompt_tokens": 512,
-            "completion_tokens": 170,
-            "total_tokens": 682,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 122
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 256
           }
         }
       ],
@@ -408,19 +597,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，没有任何波形、占空比或亮度曲线的实测数据支撑，无法判定呼吸效果是否平滑；该断言本身依赖人工示波器实测确认，当前证据不足以支撑任何确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 1080,
+          "usage": {
+            "prompt_tokens": 632,
+            "completion_tokens": 141,
+            "total_tokens": 773,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 77
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 248
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，既无示波器波形也无其他实测记录，无法判断呼吸效果是否平滑或是否为真PWM。",
+          "confidence": "high",
+          "elapsed_ms": 6964,
+          "usage": {
+            "prompt_tokens": 685,
+            "completion_tokens": 464,
+            "total_tokens": 1149,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 421
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 45
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "仅给出了示波器验证建议，没有实测波形或亮度观测结果，无法判断 LED 是否通过平滑变化的 PWM 占空比产生呼吸效果。",
+          "reason": "未提供任何实际测量或波形证据，无法确认 U2 pin5（CV）的占空比是否平滑起伏，因此不能判断呼吸效果是否为真 PWM 而非闪烁。",
           "confidence": "high",
-          "elapsed_ms": 3648,
+          "elapsed_ms": 8560,
           "usage": {
-            "prompt_tokens": 492,
-            "completion_tokens": 59,
-            "total_tokens": 551,
+            "prompt_tokens": 710,
+            "completion_tokens": 66,
+            "total_tokens": 776,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -431,59 +663,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供任何实际测量或工程证据，仅给出建议使用示波器验证的方法，无法确认呼吸效果是否平滑或为真 PWM。",
+          "reason": "未提供示波器波形或其他能够证明 PWM 占空比平滑起伏的证据，无法确认呼吸效果是否平滑且非闪烁。",
           "confidence": "high",
-          "elapsed_ms": 8989,
+          "elapsed_ms": 8721,
           "usage": {
-            "prompt_tokens": 492,
-            "completion_tokens": 54,
-            "total_tokens": 546,
+            "prompt_tokens": 710,
+            "completion_tokens": 58,
+            "total_tokens": 768,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，没有任何波形或亮度曲线证据可判断呼吸效果是否平滑。该断言依赖示波器测量或目视确认，当前证据不足以支撑成立或违反的结论。",
-          "confidence": "high",
-          "elapsed_ms": 1226,
-          "usage": {
-            "prompt_tokens": 443,
-            "completion_tokens": 131,
-            "total_tokens": 574,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 70
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 315
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，未提供任何波形或测试数据，无法确认呼吸效果是否平滑或为真PWM；仅凭建议的示波器验证方法不能构成证据。",
-          "confidence": "high",
-          "elapsed_ms": 5588,
-          "usage": {
-            "prompt_tokens": 496,
-            "completion_tokens": 421,
-            "total_tokens": 917,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 363
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 240
           }
         }
       ],
@@ -497,19 +687,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，没有任何频率实测值、RC 参数或设计说明中的目标频率可供比对，无法判断 1.4Hz / 138Hz 是否符合意图；该断言本身也要求人工确认，缺少可核验证据时只能判为不可判定。",
+          "confidence": "high",
+          "elapsed_ms": 1484,
+          "usage": {
+            "prompt_tokens": 654,
+            "completion_tokens": 221,
+            "total_tokens": 875,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 143
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 142
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，未提供振荡频率、RC参数或设计意图，无法判断1.4Hz/138Hz是否符合意图。",
+          "confidence": "high",
+          "elapsed_ms": 3820,
+          "usage": {
+            "prompt_tokens": 707,
+            "completion_tokens": 265,
+            "total_tokens": 972,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 222
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 67
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "断言要求确认1.4Hz/138Hz是否符合设计意图，但未提供设计说明、RC参数或计算结果等证据，无法判断成立或违反。",
+          "reason": "未提供 RC 参数或实测结果，无法核实 1.4 Hz 和 138 Hz；也未给出设计说明中的频率要求，无法判断这两个频率是否符合设计意图。",
           "confidence": "high",
-          "elapsed_ms": 9155,
+          "elapsed_ms": 3994,
           "usage": {
-            "prompt_tokens": 510,
-            "completion_tokens": 57,
-            "total_tokens": 567,
+            "prompt_tokens": 728,
+            "completion_tokens": 65,
+            "total_tokens": 793,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -520,59 +753,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供设计说明中的目标频率或人工确认结果。所列公式仅是核算方法，不能据此判断 1.4 Hz 和 138 Hz 是否符合设计意图。",
+          "reason": "未提供R1、R2、C的取值，也未提供设计说明中对1.4Hz/138Hz的明确要求或对比结果，无法判断该振荡频率是否符合意图。",
           "confidence": "high",
-          "elapsed_ms": 3237,
+          "elapsed_ms": 14599,
           "usage": {
-            "prompt_tokens": 510,
-            "completion_tokens": 61,
-            "total_tokens": 571,
+            "prompt_tokens": 728,
+            "completion_tokens": 66,
+            "total_tokens": 794,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，既没有 RC 参数值也没有设计说明中的目标频率，无法核算 1.4Hz/138Hz 是否成立，也无法判断是否符合意图。该断言本身属于需人工确认的类型，现有证据不足以支撑任何确定结论，故维持 UNVERIFIABLE。",
-          "confidence": "unknown",
-          "elapsed_ms": 1186,
-          "usage": {
-            "prompt_tokens": 465,
-            "completion_tokens": 218,
-            "total_tokens": 683,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 142
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 337
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，未提供频率计算结果或设计需求，无法判断1.4Hz/138Hz是否符合意图。",
-          "confidence": "high",
-          "elapsed_ms": 4042,
-          "usage": {
-            "prompt_tokens": 518,
-            "completion_tokens": 231,
-            "total_tokens": 749,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 186
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 262
           }
         }
       ],
@@ -586,21 +777,64 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，既无 DFM 检查结果也无 API 调用记录，无法判断该 DFM 工艺确认项是否成立；仅凭断言中的说明文字不能作为结论依据。",
+          "confidence": "high",
+          "elapsed_ms": 1657,
+          "usage": {
+            "prompt_tokens": 664,
+            "completion_tokens": 243,
+            "total_tokens": 907,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 181
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 152
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，且仅说明个人版DFM API不可用及建议人工检查，无法支撑断言成立或违反。",
+          "confidence": "high",
+          "elapsed_ms": 12593,
+          "usage": {
+            "prompt_tokens": 717,
+            "completion_tokens": 894,
+            "total_tokens": 1611,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 852
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 77
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供任何具体证据，无法判断是否存在或已解决 DFM 工艺问题。说明仅涉及 API 可用性和建议方法，不能支撑该断言成立或被违反。",
+          "reason": "未提供任何证据，无法确认是否存在或不存在 DFM 工艺问题。给出的内容仅说明 DFM API 的可用性及建议检查方法，不足以证明该断言成立或被违反。",
           "confidence": "high",
-          "elapsed_ms": 14158,
+          "elapsed_ms": 12983,
           "usage": {
-            "prompt_tokens": 521,
-            "completion_tokens": 195,
-            "total_tokens": 847,
+            "prompt_tokens": 739,
+            "completion_tokens": 160,
+            "total_tokens": 991,
             "completion_tokens_details": {
-              "reasoning_tokens": 131
+              "reasoning_tokens": 92
             },
             "prompt_tokens_details": {
               "cached_tokens": 0,
@@ -612,62 +846,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，工具备注仅说明 PCB_Dfm API 不可用及替代检查方式，未提供实际检查结果，无法判断是否存在 DFM 工艺问题。",
+          "reason": "工具说明仅表明个人版无法通过 PCB_Dfm API 执行检查，未提供人工检查或板厂 DFM 检测结果，无法判断该板是否存在 DFM 工艺问题。",
           "confidence": "high",
-          "elapsed_ms": 3522,
+          "elapsed_ms": 3149,
           "usage": {
-            "prompt_tokens": 521,
-            "completion_tokens": 90,
-            "total_tokens": 633,
-            "completion_tokens_details": {
-              "reasoning_tokens": 22
-            },
+            "prompt_tokens": 739,
+            "completion_tokens": 64,
+            "total_tokens": 803,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "该断言是人工确认类（DFM 工艺问题），但证据字段为空，未提供任何可用于判断 DFM 检查结论的材料，证据不足以支持成立或违反。工具判定与证据一致，因此维持 UNVERIFIABLE。",
-          "confidence": "unknown",
-          "elapsed_ms": 1487,
-          "usage": {
-            "prompt_tokens": 475,
-            "completion_tokens": 263,
-            "total_tokens": 738,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 197
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 347
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，且断言本身为需人工确认的 DFM 工艺问题，现有材料无法支持成立或违反的结论。",
-          "confidence": "high",
-          "elapsed_ms": 3914,
-          "usage": {
-            "prompt_tokens": 528,
-            "completion_tokens": 199,
-            "total_tokens": 727,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 155
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 272
           }
         }
       ],
@@ -683,19 +872,69 @@
       "disagreeing": [
         "deepseek/deepseek-flash"
       ],
+      "suspect_reviewers": [
+        "deepseek/deepseek-flash"
+      ],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示网络 N2_TH 实际仅有 3 个成员，低于 min_members=4 的要求，支持断言被违反，即定时电阻 RB 缺失。",
+          "confidence": "high",
+          "reason_conflict": true,
+          "conflict_hint": "违反",
+          "elapsed_ms": 861,
+          "usage": {
+            "prompt_tokens": 669,
+            "completion_tokens": 56,
+            "total_tokens": 725,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 157
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据表明N2_TH实际成员为3个，低于断言要求的最少4个成员，违反min_members约束。",
+          "confidence": "high",
+          "elapsed_ms": 19997,
+          "usage": {
+            "prompt_tokens": 722,
+            "completion_tokens": 1344,
+            "total_tokens": 2066,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1304
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 82
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "N2_TH 实测有 3 个成员，低于断言要求的至少 4 个，已违反成员数条件。仅凭成员数不能确定缺少的就是 RB，也不能断定 U2 不振荡。",
+          "reason": "证据显示 N2_TH 实际仅有 3 个成员，低于断言参数要求的至少 4 个成员，因此该节点不满足断言要求。",
           "confidence": "high",
-          "elapsed_ms": 17076,
+          "elapsed_ms": 22351,
           "usage": {
-            "prompt_tokens": 518,
-            "completion_tokens": 66,
-            "total_tokens": 584,
+            "prompt_tokens": 736,
+            "completion_tokens": 463,
+            "total_tokens": 1607,
+            "completion_tokens_details": {
+              "reasoning_tokens": 408
+            },
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -706,62 +945,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "证据显示 N2_TH 实际成员为3个，未达到断言要求的至少4个成员，支持该断言被违反。",
+          "reason": "N2_TH 实际仅有 3 个成员，低于断言明确要求的至少 4 个成员。该计数足以判定成员数条件不满足，但不能单独确认缺少的具体端点。",
           "confidence": "high",
-          "elapsed_ms": 9971,
+          "elapsed_ms": 3996,
           "usage": {
-            "prompt_tokens": 518,
-            "completion_tokens": 97,
-            "total_tokens": 662,
-            "completion_tokens_details": {
-              "reasoning_tokens": 47
-            },
+            "prompt_tokens": 736,
+            "completion_tokens": 66,
+            "total_tokens": 802,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "PASS",
-          "reason": "断言要求 N2_TH 至少含 4 个成员（pin7-pin6 之间需有 RB 等），证据显示实际仅 3 个成员，直接支持'N2_TH 缺 RB、网络成员不足'的违反结论，判定与证据一致。",
-          "confidence": "high",
-          "elapsed_ms": 661,
-          "usage": {
-            "prompt_tokens": 480,
-            "completion_tokens": 79,
-            "total_tokens": 559,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 0
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 352
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示 N2_TH 实际成员为 3 个，小于断言要求的至少 4 个，支持缺定时电阻端的违反结论。",
-          "confidence": "high",
-          "elapsed_ms": 8351,
-          "usage": {
-            "prompt_tokens": 533,
-            "completion_tokens": 562,
-            "total_tokens": 1095,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 517
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 277
           }
         }
       ],
@@ -775,22 +969,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，既无网表成员数、也无 U2 pin7/pin6/pin2 连接关系或 RB 位号阻值的任何数据支撑，无法判断该缺陷是否存在，也无法判断补 47kΩ RB 的设计意图是否成立。",
+          "confidence": "high",
+          "elapsed_ms": 1378,
+          "usage": {
+            "prompt_tokens": 757,
+            "completion_tokens": 206,
+            "total_tokens": 963,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 245
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，无法支持或反驳“U2缺RB导致C5无充电回路、需补47kΩ跨接”等具体事实。",
+          "confidence": "high",
+          "elapsed_ms": 13527,
+          "usage": {
+            "prompt_tokens": 810,
+            "completion_tokens": 907,
+            "total_tokens": 1717,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 859
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 42
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供任何工具证据，无法确认 U2 缺少 RB、C5 无充电回路或应补接 47kΩ 电阻。现有断言及建议方法本身不能证明该缺陷成立。",
+          "reason": "未给出原理图或网表连接明细。即使 N2_TH 成员数不足，也不能据此确认 C5 无充电回路、LED 会常亮不呼吸，或应在 N2_DC 与 N2_TH 之间补接 47 kΩ 的 RB。",
           "confidence": "high",
-          "elapsed_ms": 10604,
+          "elapsed_ms": 5369,
           "usage": {
-            "prompt_tokens": 618,
-            "completion_tokens": 115,
-            "total_tokens": 776,
-            "completion_tokens_details": {
-              "reasoning_tokens": 43
-            },
+            "prompt_tokens": 836,
+            "completion_tokens": 84,
+            "total_tokens": 920,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -801,59 +1035,20 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，其他断言的检出引用和建议验证方法不能替代实际取证。现有信息不足以确认 U2 是否缺少 RB、C5 是否无充电回路、LED 是否会常亮，也无法验证所提跨接位置及 47kΩ 阻值。",
+          "reason": "未提供任何原理图、网表或连接关系证据，无法确认 U2 确实缺少 RB、C5 无充电回路及 LED 常亮不呼吸。也无法据此证明应补接具体位号 RB 且阻值为 47kΩ。",
           "confidence": "high",
-          "elapsed_ms": 8500,
+          "elapsed_ms": 11634,
           "usage": {
-            "prompt_tokens": 618,
-            "completion_tokens": 96,
-            "total_tokens": 714,
+            "prompt_tokens": 836,
+            "completion_tokens": 147,
+            "total_tokens": 1044,
+            "completion_tokens_details": {
+              "reasoning_tokens": 61
+            },
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，没有任何网表或原理图证据可供复核，因此无法判断 U2 是否缺 RB、C5 是否无充电回路。断言本身要求人工在原理图中补接定时电阻，也无法仅凭现有证据确认应补的位号与阻值，结论只能停在无法验证。",
-          "confidence": "high",
-          "elapsed_ms": 2194,
-          "usage": {
-            "prompt_tokens": 568,
-            "completion_tokens": 343,
-            "total_tokens": 911,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 256
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 440
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，无法确认U2缺失RB、C5无充电回路或LED常亮等电路事实，也无法验证应补接的具体位号与阻值。因此不足以支撑任何确定结论。",
-          "confidence": "high",
-          "elapsed_ms": 5453,
-          "usage": {
-            "prompt_tokens": 621,
-            "completion_tokens": 329,
-            "total_tokens": 950,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 265
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 365
           }
         }
       ],
@@ -867,19 +1062,65 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据字段为空，既没有铜厚、走线长度、实际峰值电流等核算输入，也没有任何载流/温升计算结果，无法判断0.254mm线宽对580mA充电电流是否满足载流与温升要求；该断言的核算方法尚未执行，因此不足以支撑成立或被违反的确定结论。",
+          "confidence": "unknown",
+          "elapsed_ms": 1954,
+          "usage": {
+            "prompt_tokens": 805,
+            "completion_tokens": 185,
+            "total_tokens": 990,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 100
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 165
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，且载流与温升是否满足要求取决于铜厚、温升上限和走线长度等未提供参数，无法从现有证据得出确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 5858,
+          "usage": {
+            "prompt_tokens": 858,
+            "completion_tokens": 355,
+            "total_tokens": 1213,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 297
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 90
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "证据栏为空，所列条件只是建议的核算条件，并非核算结果。仅凭 0.254 mm 线宽，不能判定电源走线在约 580 mA 充电电流下是否满足载流与温升要求。",
+          "reason": "未提供任何证据，无法确认0.254mm线宽在铜厚、允许温升、走线长度及实际峰值电流条件下是否满足载流与温升要求。该断言需要按给定条件进行人工核算。",
           "confidence": "high",
-          "elapsed_ms": 21963,
+          "elapsed_ms": 18090,
           "usage": {
-            "prompt_tokens": 682,
-            "completion_tokens": 79,
-            "total_tokens": 761,
+            "prompt_tokens": 900,
+            "completion_tokens": 152,
+            "total_tokens": 1127,
+            "completion_tokens_details": {
+              "reasoning_tokens": 75
+            },
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -890,59 +1131,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，未提供载流核算或温升实测结果。仅凭标称线宽和充电电流，无法判定电源走线是否满足载流与温升要求。",
+          "reason": "给出的 0.254 mm 线宽和约 580 mA 充电电流不足以判定载流与温升是否达标。建议核算中的铜厚、走线层和允许温升是设定条件，未提供核算结果或板内供电峰值电流供比较。",
           "confidence": "high",
-          "elapsed_ms": 3108,
+          "elapsed_ms": 4958,
           "usage": {
-            "prompt_tokens": 682,
-            "completion_tokens": 66,
-            "total_tokens": 748,
+            "prompt_tokens": 900,
+            "completion_tokens": 90,
+            "total_tokens": 990,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，既无线宽、铜厚、温升等实测或核算数据，也无任何可支撑载流合格与否的量化信息。该断言本质为需人工核算的确认项，现有证据不足以支撑成立或违反的确定结论，工具判 UNVERIFIABLE 与证据状况一致。",
-          "confidence": "high",
-          "elapsed_ms": 1695,
-          "usage": {
-            "prompt_tokens": 616,
-            "completion_tokens": 199,
-            "total_tokens": 815,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 112
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 488
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，未提供铜厚、温升上限、走线长度等载流核算所需参数，无法验证0.254mm线宽是否满足580mA充电电流要求，故不足以判定成立或违反。",
-          "confidence": "high",
-          "elapsed_ms": 6359,
-          "usage": {
-            "prompt_tokens": 669,
-            "completion_tokens": 477,
-            "total_tokens": 1146,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 410
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 413
           }
         }
       ],
@@ -956,19 +1155,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示从 U2 的 DC 网络（N2_DC）经电阻类器件仅能到达自身，未找到通往 TH 网络（N2_TH）的经 R 通路，且 N2_TH 上仅接有 C5 和 U2，无定时电阻 RB，因此断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 3272,
+          "usage": {
+            "prompt_tokens": 833,
+            "completion_tokens": 635,
+            "total_tokens": 1468,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 548
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 193
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示从 N2_DC 经 R 类器件搜索不到到 N2_TH 的通路，且 N2_TH 上仅有 C5 和 U2，无定时电阻，说明 U2 的 7 脚与 6 脚之间未按断言要求经电阻相连。",
+          "confidence": "high",
+          "elapsed_ms": 17240,
+          "usage": {
+            "prompt_tokens": 886,
+            "completion_tokens": 1128,
+            "total_tokens": 2014,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1050
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 118
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "排除 VCC 和 GND 后，从 N2_DC 经 R 类器件可达的网络只有 N2_DC，不包括 N2_TH。N2_TH 上也只有 C5 和 U2，没有电阻端子，因此不满足断言要求的 RB 连接。",
+          "reason": "排除 VCC 和 GND 后，从 U2 的 7 脚网络 N2_DC 经电阻可达的网络只有 N2_DC。6 脚网络 N2_TH 上仅有 C5 和 U2，没有电阻接入，因此两脚之间不存在断言要求的 RB 通路。",
           "confidence": "high",
-          "elapsed_ms": 3652,
+          "elapsed_ms": 4261,
           "usage": {
-            "prompt_tokens": 682,
-            "completion_tokens": 75,
-            "total_tokens": 757,
+            "prompt_tokens": 900,
+            "completion_tokens": 84,
+            "total_tokens": 984,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -979,59 +1221,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "FAIL",
-          "reason": "取证结果显示，排除 VCC 和 GND 后，从 N2_DC 经电阻可达的网络仅有 N2_DC；N2_TH 上也只有 C5 和 U2，没有电阻端点。因此，U2 的 7 脚与 6 脚之间不存在断言要求的经 RB 通路。",
+          "reason": "在排除 VCC 和 GND 后，从 U2 的 7 脚所在网络 N2_DC 经电阻搜索，未能到达 6 脚所在网络 N2_TH。N2_TH 上仅有 C5 和 U2，没有接入断言要求的定时电阻 RB。",
           "confidence": "high",
-          "elapsed_ms": 16528,
+          "elapsed_ms": 11048,
           "usage": {
-            "prompt_tokens": 682,
-            "completion_tokens": 90,
-            "total_tokens": 772,
+            "prompt_tokens": 900,
+            "completion_tokens": 84,
+            "total_tokens": 984,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示从 N2_DC 经电阻类器件只能到达 N2_DC 自身，而 N2_TH 上的器件仅有 C5 与 U2、不含任何电阻，说明 DC 与 TH 之间不存在经 R 的通路，违反断言要求。",
-          "confidence": "high",
-          "elapsed_ms": 2220,
-          "usage": {
-            "prompt_tokens": 644,
-            "completion_tokens": 400,
-            "total_tokens": 1044,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 323
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 516
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "FAIL",
-          "reason": "证据显示 N2_DC 与 N2_TH 之间未找到经 R 类器件的通路，且 N2_TH 上仅有 C5 与 U2、无电阻，表明 U2 的 7 脚与 6 脚之间缺少所需定时电阻连接，违反断言。",
-          "confidence": "high",
-          "elapsed_ms": 22661,
-          "usage": {
-            "prompt_tokens": 697,
-            "completion_tokens": 1666,
-            "total_tokens": 2363,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 1583
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 441
           }
         }
       ],

@@ -45,6 +45,11 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
         "designators": "选填。字符串列表，只检查这些位号；缺省检查全部",
         "allow_uncomparable": "选填。布尔，默认 false",
     },
+    "pcb_component_footprint": {
+        "designator": "str",
+        "footprint": "str",
+        "require_library_match": "bool",
+    },
     "cpl_netlist_match": {},
     "pcb_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
     "pcb_layer_count": {"count": "int"},
@@ -270,6 +275,20 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "bom_footprint_match",
             "description": "BOM 封装与网表封装一致",
             "params": {"designators": ["R1", "R2", "C1", "U1"]},
+        },
+    },
+    "pcb_component_footprint": {
+        "summary": "PCB 上实际分配的封装必须等于设计意图（取 PCB 器件 footprint_uuid 指向的封装文档，而非器件库属性）",
+        "params": {
+            "designator": "必填。器件位号",
+            "footprint": "必填。设计意图封装，如 '0603' / 'SOIC-8'",
+            "require_library_match": "选填。布尔，默认 false；true 时额外要求板上封装与器件库属性一致",
+        },
+        "example": {
+            "id": "P-9",
+            "kind": "pcb_component_footprint",
+            "description": "R6 在 PCB 上实际使用 0603 封装",
+            "params": {"designator": "R6", "footprint": "0603"},
         },
     },
     "pcb_board_size": {

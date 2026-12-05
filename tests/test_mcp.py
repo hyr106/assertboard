@@ -139,15 +139,16 @@ class TestToolsList(unittest.TestCase):
 
 
 class TestListTools(unittest.TestCase):
-    def test_kinds_count_is_26(self):
+    def test_kinds_count_is_27(self):
         r = call_tool("list_assertion_kinds")
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["count"], 26)
+        self.assertEqual(data["count"], 27)
         self.assertIn("pcb_parse_integrity", data["kinds"])
         self.assertIn("topology_path", data["kinds"])
         self.assertIn("bom_footprint_match", data["kinds"])
         self.assertIn("pcb_format_crosscheck", data["kinds"])
+        self.assertIn("pcb_component_footprint", data["kinds"])
 
     def test_list_cases_finds_both_cases(self):
         r = call_tool("list_cases")
@@ -161,7 +162,7 @@ class TestListTools(unittest.TestCase):
         r = call_tool("list_cases")
         data = json.loads(tool_text(r))
         by_name = {c["case"]: c for c in data["cases"]}
-        self.assertEqual(by_name["breath-led"]["assertion_count"], 47)
+        self.assertEqual(by_name["breath-led"]["assertion_count"], 49)
         self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 34)
 
     def test_list_cases_bad_root_is_error(self):
@@ -175,9 +176,9 @@ class TestRunAcceptance(unittest.TestCase):
         r = call_tool("run_acceptance", {"case_dir": CASE1})
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["summary"]["total"], 47)
+        self.assertEqual(data["summary"]["total"], 49)
         self.assertEqual(data["summary"]["pass"], 36)
-        self.assertEqual(data["summary"]["fail"], 5)
+        self.assertEqual(data["summary"]["fail"], 7)
         self.assertEqual(data["summary"]["unverifiable"], 6)
         self.assertEqual(data["exit_code_would_be"], 1)
 

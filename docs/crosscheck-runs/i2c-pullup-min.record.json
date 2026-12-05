@@ -1,83 +1,49 @@
 {
   "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
   "real_model_calls": 12,
   "reviewers": [
-    "zeoapi/gpt-6.2-astra",
-    "zeoapi/gpt-6.2-sol",
     "deepseek/deepseek-flash",
-    "deepseek/deepseek-v4-pro"
+    "deepseek/deepseek-v4-pro",
+    "zeoapi/gpt-6.2-astra",
+    "zeoapi/gpt-6.2-sol"
   ],
   "case": "i2c-pullup-min",
-  "generated_at": "2026-12-05T16:58:20",
+  "generated_at": "2026-12-05T17:24:56",
   "scope": "non-pass",
   "summary": {
     "reviewed": 3,
-    "consensus": 2,
-    "disputed": 1,
+    "consensus": 3,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
     "incomplete": 0,
     "failed": 0,
     "skipped": 0,
-    "escalated": 1
+    "escalated": 0
   },
   "calls": [
     {
       "assertion_id": "C2-3",
-      "reviewer": "zeoapi/gpt-6.2-astra",
-      "ok": true,
-      "verdict": "PASS",
-      "elapsed_ms": 18396,
-      "usage": {
-        "prompt_tokens": 590,
-        "completion_tokens": 301,
-        "total_tokens": 1108,
-        "completion_tokens_details": {
-          "reasoning_tokens": 217
-        },
-        "prompt_tokens_details": {
-          "cached_tokens": 0,
-          "cache_write_tokens": 0
-        }
-      },
-      "error": ""
-    },
-    {
-      "assertion_id": "C2-3",
-      "reviewer": "zeoapi/gpt-6.2-sol",
-      "ok": true,
-      "verdict": "PASS",
-      "elapsed_ms": 11137,
-      "usage": {
-        "prompt_tokens": 590,
-        "completion_tokens": 171,
-        "total_tokens": 856,
-        "completion_tokens_details": {
-          "reasoning_tokens": 95
-        },
-        "prompt_tokens_details": {
-          "cached_tokens": 0,
-          "cache_write_tokens": 0
-        }
-      },
-      "error": ""
-    },
-    {
-      "assertion_id": "C2-3",
       "reviewer": "deepseek/deepseek-flash",
       "ok": true,
-      "verdict": "PASS",
-      "elapsed_ms": 2435,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1667,
       "usage": {
-        "prompt_tokens": 536,
-        "completion_tokens": 450,
-        "total_tokens": 986,
+        "prompt_tokens": 725,
+        "completion_tokens": 290,
+        "total_tokens": 1015,
         "prompt_tokens_details": {
-          "cached_tokens": 128
+          "cached_tokens": 512
         },
         "completion_tokens_details": {
-          "reasoning_tokens": 336
+          "reasoning_tokens": 199
         },
-        "prompt_cache_hit_tokens": 128,
-        "prompt_cache_miss_tokens": 408
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 213
       },
       "error": ""
     },
@@ -86,32 +52,36 @@
       "reviewer": "deepseek/deepseek-v4-pro",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 34660,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 16033,
       "usage": {
-        "prompt_tokens": 589,
-        "completion_tokens": 2477,
-        "total_tokens": 3066,
+        "prompt_tokens": 778,
+        "completion_tokens": 1186,
+        "total_tokens": 1964,
         "prompt_tokens_details": {
-          "cached_tokens": 256
+          "cached_tokens": 768
         },
         "completion_tokens_details": {
-          "reasoning_tokens": 2408
+          "reasoning_tokens": 1122
         },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 333
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 10
       },
       "error": ""
     },
     {
-      "assertion_id": "C3-0",
+      "assertion_id": "C2-3",
       "reviewer": "zeoapi/gpt-6.2-astra",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 9693,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10887,
       "usage": {
-        "prompt_tokens": 631,
-        "completion_tokens": 79,
-        "total_tokens": 710,
+        "prompt_tokens": 808,
+        "completion_tokens": 76,
+        "total_tokens": 884,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0
@@ -120,15 +90,17 @@
       "error": ""
     },
     {
-      "assertion_id": "C3-0",
+      "assertion_id": "C2-3",
       "reviewer": "zeoapi/gpt-6.2-sol",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 9255,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 9516,
       "usage": {
-        "prompt_tokens": 631,
-        "completion_tokens": 72,
-        "total_tokens": 703,
+        "prompt_tokens": 808,
+        "completion_tokens": 84,
+        "total_tokens": 892,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0
@@ -141,19 +113,21 @@
       "reviewer": "deepseek/deepseek-flash",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 1108,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1844,
       "usage": {
-        "prompt_tokens": 568,
-        "completion_tokens": 172,
-        "total_tokens": 740,
+        "prompt_tokens": 757,
+        "completion_tokens": 324,
+        "total_tokens": 1081,
         "prompt_tokens_details": {
-          "cached_tokens": 128
+          "cached_tokens": 512
         },
         "completion_tokens_details": {
-          "reasoning_tokens": 88
+          "reasoning_tokens": 255
         },
-        "prompt_cache_hit_tokens": 128,
-        "prompt_cache_miss_tokens": 440
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 245
       },
       "error": ""
     },
@@ -162,19 +136,105 @@
       "reviewer": "deepseek/deepseek-v4-pro",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 6157,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 7095,
       "usage": {
-        "prompt_tokens": 621,
-        "completion_tokens": 399,
-        "total_tokens": 1020,
+        "prompt_tokens": 810,
+        "completion_tokens": 453,
+        "total_tokens": 1263,
         "prompt_tokens_details": {
-          "cached_tokens": 256
+          "cached_tokens": 768
         },
         "completion_tokens_details": {
-          "reasoning_tokens": 357
+          "reasoning_tokens": 394
         },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 365
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 42
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-0",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4760,
+      "usage": {
+        "prompt_tokens": 849,
+        "completion_tokens": 74,
+        "total_tokens": 923,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-0",
+      "reviewer": "zeoapi/gpt-6.2-sol",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 15808,
+      "usage": {
+        "prompt_tokens": 849,
+        "completion_tokens": 69,
+        "total_tokens": 918,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "deepseek/deepseek-flash",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 523,
+      "usage": {
+        "prompt_tokens": 744,
+        "completion_tokens": 56,
+        "total_tokens": 800,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 232
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "deepseek/deepseek-v4-pro",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4077,
+      "usage": {
+        "prompt_tokens": 797,
+        "completion_tokens": 246,
+        "total_tokens": 1043,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 199
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 29
       },
       "error": ""
     },
@@ -183,13 +243,15 @@
       "reviewer": "zeoapi/gpt-6.2-astra",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 10694,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10543,
       "usage": {
-        "prompt_tokens": 609,
-        "completion_tokens": 117,
-        "total_tokens": 764,
+        "prompt_tokens": 827,
+        "completion_tokens": 107,
+        "total_tokens": 982,
         "completion_tokens_details": {
-          "reasoning_tokens": 38
+          "reasoning_tokens": 48
         },
         "prompt_tokens_details": {
           "cached_tokens": 0,
@@ -203,60 +265,20 @@
       "reviewer": "zeoapi/gpt-6.2-sol",
       "ok": true,
       "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 17736,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 14008,
       "usage": {
-        "prompt_tokens": 609,
-        "completion_tokens": 120,
-        "total_tokens": 770,
+        "prompt_tokens": 827,
+        "completion_tokens": 205,
+        "total_tokens": 1165,
         "completion_tokens_details": {
-          "reasoning_tokens": 41
+          "reasoning_tokens": 133
         },
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0
         }
-      },
-      "error": ""
-    },
-    {
-      "assertion_id": "C3-1",
-      "reviewer": "deepseek/deepseek-flash",
-      "ok": true,
-      "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 1217,
-      "usage": {
-        "prompt_tokens": 555,
-        "completion_tokens": 175,
-        "total_tokens": 730,
-        "prompt_tokens_details": {
-          "cached_tokens": 128
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 90
-        },
-        "prompt_cache_hit_tokens": 128,
-        "prompt_cache_miss_tokens": 427
-      },
-      "error": ""
-    },
-    {
-      "assertion_id": "C3-1",
-      "reviewer": "deepseek/deepseek-v4-pro",
-      "ok": true,
-      "verdict": "UNVERIFIABLE",
-      "elapsed_ms": 4241,
-      "usage": {
-        "prompt_tokens": 608,
-        "completion_tokens": 267,
-        "total_tokens": 875,
-        "prompt_tokens_details": {
-          "cached_tokens": 256
-        },
-        "completion_tokens_details": {
-          "reasoning_tokens": 209
-        },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 352
       },
       "error": ""
     }

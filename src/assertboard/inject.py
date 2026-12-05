@@ -576,7 +576,9 @@ DEFECTS: list[Defect] = [
            verify=lambda c: _verify_netlist_prop(c, "R8", "Value", "1kΩ")),
     Defect("D02", "封装与意图不符（断言集盲区候选）", "netlist",
            "R8 的 Supplier Footprint 由 0603 改为 0402", _d02, [],
-           note="断言集只对 R6/R7 有封装断言，R8 无 —— 预期漏检，用于暴露盲区",
+           note="断言集只对 R6/R7 有封装断言，R8 无 —— 预期漏检，用于暴露盲区。"
+                "新增的 pcb_component_footprint 也不会命中：它比对的是 PCB 板上实际封装，"
+                "而本缺陷只改器件库属性，且 R8 在意图中没有封装要求",
            verify=lambda c: _verify_netlist_prop(c, "R8", "Supplier Footprint", "0402")),
     Defect("D03", "电源引脚漏接", "netlist",
            "U2 pin8（VCC）改为悬空", _d03, ["B1-2"],

@@ -208,6 +208,11 @@ class PcbBoard:
     doc_count: int = 0
     board_doc_records: int = 0
 
+    # 封装库文档 uuid -> 封装名（FOOTPRINT 文档的 META.title，回退到 ATTR Footprint/Name）。
+    # 「PCB 上实际分配的封装」只能从这里取：器件的 COMPONENT 记录只给 footprint_uuid，
+    # 网表/BOM 里的封装是器件库属性，不等于板上真正用的封装。
+    footprint_names: dict[str, str] = field(default_factory=dict)
+
     # ---------- 板框 ----------
 
     @property
@@ -388,15 +393,38 @@ def load_pcb(path: str) -> PcbBoard:
 
     # 封装库：uuid -> 该封装文档内的 PAD 记录
     fp_docs: dict[str, list[tuple[dict, dict]]] = {}
+    footprint_names: dict[str, str] = {}
     for d in docs[:-1]:
+        uuid = ""
+        doc_type = ""
         for h, b in d:
             if h.get("type") == "DOCHEAD" and b.get("uuid"):
-                fp_docs[str(b["uuid"])] = d
+                uuid = str(b["uuid"])
+                doc_type = str(b.get("docType", "") or "")
                 break
+        if not uuid:
+            continue
+        fp_docs[uuid] = d
+        if doc_type != "FOOTPRINT":
+            continue
+        # 封装名：优先 META.title（实测为 `R0603` / `SOIC-8_L4.9-...` 这类封装库名），
+        # 回退到文档内 ATTR 的 Footprint / Name 键（部分封装只写了其中一个）。
+        name = ""
+        for h, b in d:
+            t = h.get("type")
+            if not b or name:
+                continue
+            if t == "META":
+                name = str(b.get("title", "") or "").strip()
+            elif t == "ATTR" and str(b.get("key", "") or "") in ("Footprint", "Name"):
+                name = str(b.get("value", "") or "").strip()
+        if name:
+            footprint_names[uuid] = name
 
     board = PcbBoard(path=path, parse_stats=stats)
     board.doc_count = len(docs)
     board.board_doc_records = len(board_doc)
+    board.footprint_names = footprint_names
 
     # 层信息、规则、板框
     for h, b in board_doc:

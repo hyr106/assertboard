@@ -1,13 +1,15 @@
 {
   "case": "i2c-pullup-min",
-  "generated_at": "2026-12-05T16:58:20",
+  "generated_at": "2026-12-05T17:24:56",
   "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
   "real_model_calls": 12,
   "reviewers": [
-    "zeoapi/gpt-6.2-astra",
-    "zeoapi/gpt-6.2-sol",
     "deepseek/deepseek-flash",
-    "deepseek/deepseek-v4-pro"
+    "deepseek/deepseek-v4-pro",
+    "zeoapi/gpt-6.2-astra",
+    "zeoapi/gpt-6.2-sol"
   ],
   "scope": "non-pass",
   "engine_summary": {
@@ -19,12 +21,14 @@
   },
   "summary": {
     "reviewed": 3,
-    "consensus": 2,
-    "disputed": 1,
+    "consensus": 3,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
     "incomplete": 0,
     "failed": 0,
     "skipped": 0,
-    "escalated": 1
+    "escalated": 0
   },
   "items": [
     {
@@ -32,29 +36,65 @@
       "kind": "pcb_net_routed",
       "description": "全部网络焊盘必须被铜连通；GND 靠铺铜连通时应判为不可判定而非违反",
       "engine_verdict": "UNVERIFIABLE",
-      "outcome": "disputed",
-      "escalated": true,
-      "disagreeing": [
-        "zeoapi/gpt-6.2-astra",
-        "zeoapi/gpt-6.2-sol",
-        "deepseek/deepseek-flash"
-      ],
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
         {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "GND 焊盘在已建模的走线中呈孤立分组，但板上存在引擎未建模的 GND_BOTTOM 铺铜几何，无法排除这些焊盘经铺铜连通。证据既不足以证明所有焊盘已连通，也不足以判定存在违反，因此按断言要求只能判为不可判定。",
+          "confidence": "high",
+          "elapsed_ms": 1667,
+          "usage": {
+            "prompt_tokens": 725,
+            "completion_tokens": 290,
+            "total_tokens": 1015,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 199
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 213
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据仅说明GND存在未建模铜几何、无法排除经铺铜导通，且未提供其他网络焊盘连通情况，无法确认“全部网络焊盘必须被铜连通”成立。",
+          "confidence": "high",
+          "elapsed_ms": 16033,
+          "usage": {
+            "prompt_tokens": 778,
+            "completion_tokens": 1186,
+            "total_tokens": 1964,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1122
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 10
+          }
+        },
+        {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
-          "verdict": "PASS",
-          "reason": "证据表明 GND 的焊盘分组可能通过未建模的覆铜连通，且实际存在 POURED 覆铜记录，无法据此确认分裂或连通。因此将该情况判为 UNVERIFIABLE，符合断言中对铺铜连通的要求。",
+          "verdict": "UNVERIFIABLE",
+          "reason": "已建模的铜几何中，GND 焊盘分属多个孤立组。虽有同网络覆铜 GND_BOTTOM 的 POURED 记录，但其几何未被解析，无法确认或排除覆铜将这些组连通。",
           "confidence": "high",
-          "elapsed_ms": 18396,
+          "elapsed_ms": 10887,
           "usage": {
-            "prompt_tokens": 590,
-            "completion_tokens": 301,
-            "total_tokens": 1108,
-            "completion_tokens_details": {
-              "reasoning_tokens": 217
-            },
+            "prompt_tokens": 808,
+            "completion_tokens": 76,
+            "total_tokens": 884,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -64,63 +104,18 @@
         {
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
-          "verdict": "PASS",
-          "reason": "证据明确显示 GND 焊盘被判为分裂，但存在未建模的同网络覆铜，无法排除通过铺铜连通。因此按断言要求应判为不可判定，工具给出的 UNVERIFIABLE 与证据一致。",
+          "verdict": "UNVERIFIABLE",
+          "reason": "GND 在已建模的铜几何中呈分裂，但同网络的底层铺铜几何未被解析，无法确认这些焊盘是否经铺铜连通。现有证据既不能证明全部网络焊盘均已连通，也不能确认存在断连。",
           "confidence": "high",
-          "elapsed_ms": 11137,
+          "elapsed_ms": 9516,
           "usage": {
-            "prompt_tokens": 590,
-            "completion_tokens": 171,
-            "total_tokens": 856,
-            "completion_tokens_details": {
-              "reasoning_tokens": 95
-            },
+            "prompt_tokens": 808,
+            "completion_tokens": 84,
+            "total_tokens": 892,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "PASS",
-          "reason": "断言明确要求 GND 靠铺铜连通时判为不可判定而非违反；引擎记录显示 GND 存在孤立分组，但同网络在 layer 2 有 GND_BOTTOM 覆铜且铜皮记录为 POURED、几何未被引擎建模，无法排除经铺铜导通的可能，故 UNVERIFIABLE 与证据一致。判定口径与断言自述完全吻合，证据也足以支撑这一不确定结论。",
-          "confidence": "high",
-          "elapsed_ms": 2435,
-          "usage": {
-            "prompt_tokens": 536,
-            "completion_tokens": 450,
-            "total_tokens": 986,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 336
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 408
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据仅显示GND被初步判为分裂，但存在未建模的GND_BOTTOM铺铜和POURED记录，无法排除经铺铜导通；其他网络亦无完整连通证据，因此无法认定断言成立或违反。",
-          "confidence": "high",
-          "elapsed_ms": 34660,
-          "usage": {
-            "prompt_tokens": 589,
-            "completion_tokens": 2477,
-            "total_tokens": 3066,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 2408
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 333
           }
         }
       ],
@@ -134,19 +129,62 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空：既没有总线电容、走线长度、速率等参数，也没有人工核算结论，无法判断 4.7kΩ 上拉是否与总线电容和速率匹配，因此不能得出任何确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 1844,
+          "usage": {
+            "prompt_tokens": 757,
+            "completion_tokens": 324,
+            "total_tokens": 1081,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 255
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 245
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，未提供总线电容、速率、供电电压或走线长度等参数，无法核算4.7kΩ上拉电阻是否与实际I2C总线匹配。",
+          "confidence": "high",
+          "elapsed_ms": 7095,
+          "usage": {
+            "prompt_tokens": 810,
+            "completion_tokens": 453,
+            "total_tokens": 1263,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 394
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 42
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，未提供实际总线电容、通信速率、供电电压或上升时间等核算所需数据，无法判断4.7kΩ是否匹配。该断言本身定义明确，取证不足而非断言错误。",
+          "reason": "未提供本板的实际总线电容、工作速率、供电电压或器件灌电流约束，无法核算上拉电阻的允许范围，也就不能判定 4.7 kΩ 是否匹配。",
           "confidence": "high",
-          "elapsed_ms": 9693,
+          "elapsed_ms": 4760,
           "usage": {
-            "prompt_tokens": 631,
-            "completion_tokens": 79,
-            "total_tokens": 710,
+            "prompt_tokens": 849,
+            "completion_tokens": 74,
+            "total_tokens": 923,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -157,59 +195,17 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，未提供实际总线电容、速率、供电电压或上升时间等参数，无法核算4.7kΩ是否匹配。该断言本身要求人工核算，并非定义错误。",
+          "reason": "断言要求依据实际总线电容、速率和供电电压核算 4.7kΩ 是否匹配，但当前未提供任何相关测量或设计证据，无法确认其满足或违反要求。",
           "confidence": "high",
-          "elapsed_ms": 9255,
+          "elapsed_ms": 15808,
           "usage": {
-            "prompt_tokens": 631,
-            "completion_tokens": 72,
-            "total_tokens": 703,
+            "prompt_tokens": 849,
+            "completion_tokens": 69,
+            "total_tokens": 918,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据字段为空，未提供任何总线电容、速率或供电电压数据，无法核算 4.7kΩ 上拉是否满足上升时间与灌电流约束。该断言本身为人工核算类，在缺少实测参数时只能判定为无法验证，工具结论与证据状况一致。",
-          "confidence": "high",
-          "elapsed_ms": 1108,
-          "usage": {
-            "prompt_tokens": 568,
-            "completion_tokens": 172,
-            "total_tokens": 740,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 88
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 440
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，该断言本身要求人工核算上拉电阻匹配性，现有证据不足以支撑成立或违反的结论。",
-          "confidence": "high",
-          "elapsed_ms": 6157,
-          "usage": {
-            "prompt_tokens": 621,
-            "completion_tokens": 399,
-            "total_tokens": 1020,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 357
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 365
           }
         }
       ],
@@ -223,21 +219,64 @@
       "outcome": "consensus",
       "escalated": false,
       "disagreeing": [],
+      "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，没有任何铺铜几何或 Gerber 铜皮覆盖范围的数据，无法判断 7 个 GND 焊盘是否被铺铜连通。",
+          "confidence": "high",
+          "elapsed_ms": 523,
+          "usage": {
+            "prompt_tokens": 744,
+            "completion_tokens": 56,
+            "total_tokens": 800,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 232
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，无法确认底层铺铜是否实际连通7个GND焊盘，需按人工方法在EDA或Gerber中核对。",
+          "confidence": "high",
+          "elapsed_ms": 4077,
+          "usage": {
+            "prompt_tokens": 797,
+            "completion_tokens": 246,
+            "total_tokens": 1043,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 199
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 29
+          }
+        },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "未提供任何实际铺铜或连通性证据，无法确认 7 个 GND 焊盘是否确实连通。该断言明确要求在 EDA 或 Gerber 中人工核对，因此现有证据不足以判定成立或违反。",
+          "reason": "未提供底层铺铜、Gerber 或人工核对结果，无法确认 7 个 GND 焊盘是否实际连通，也无法证明其未连通。",
           "confidence": "high",
-          "elapsed_ms": 10694,
+          "elapsed_ms": 10543,
           "usage": {
-            "prompt_tokens": 609,
-            "completion_tokens": 117,
-            "total_tokens": 764,
+            "prompt_tokens": 827,
+            "completion_tokens": 107,
+            "total_tokens": 982,
             "completion_tokens_details": {
-              "reasoning_tokens": 38
+              "reasoning_tokens": 48
             },
             "prompt_tokens_details": {
               "cached_tokens": 0,
@@ -249,62 +288,20 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "UNVERIFIABLE",
-          "reason": "现有证据为空，未提供底层铺铜或 Gerber 中 7 个 GND 焊盘连通情况。该断言要求人工检查，而工具仅说明无法解释铺铜几何，不能据此判定连通或不连通。",
+          "reason": "未提供任何实际铺铜或焊盘连通性的证据，无法确认 7 个 GND 焊盘是否确实连通。现有信息仅说明需要通过 EDA 或 Gerber 进行人工核对。",
           "confidence": "high",
-          "elapsed_ms": 17736,
+          "elapsed_ms": 14008,
           "usage": {
-            "prompt_tokens": 609,
-            "completion_tokens": 120,
-            "total_tokens": 770,
+            "prompt_tokens": 827,
+            "completion_tokens": 205,
+            "total_tokens": 1165,
             "completion_tokens_details": {
-              "reasoning_tokens": 41
+              "reasoning_tokens": 133
             },
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
             }
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-flash",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，没有任何关于底层铺铜实际覆盖范围或 GND 焊盘连通性的可读证据。该断言是人工确认项，需要查看铺铜几何或 Gerber 铜皮，现有证据不足以支撑成立或违反的任何结论，因而判为 UNVERIFIABLE 是恰当的。",
-          "confidence": "high",
-          "elapsed_ms": 1217,
-          "usage": {
-            "prompt_tokens": 555,
-            "completion_tokens": 175,
-            "total_tokens": 730,
-            "prompt_tokens_details": {
-              "cached_tokens": 128
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 90
-            },
-            "prompt_cache_hit_tokens": 128,
-            "prompt_cache_miss_tokens": 427
-          }
-        },
-        {
-          "reviewer": "deepseek/deepseek-v4-pro",
-          "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据为空，无法验证GND铺铜是否连通7个GND焊盘；引擎亦明确不解释铺铜几何，需人工或Gerber核对，故不足以支撑任何确定结论。",
-          "confidence": "high",
-          "elapsed_ms": 4241,
-          "usage": {
-            "prompt_tokens": 608,
-            "completion_tokens": 267,
-            "total_tokens": 875,
-            "prompt_tokens_details": {
-              "cached_tokens": 256
-            },
-            "completion_tokens_details": {
-              "reasoning_tokens": 209
-            },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 352
           }
         }
       ],

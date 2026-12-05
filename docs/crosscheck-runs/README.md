@@ -6,6 +6,11 @@
 > 每家通过验证的厂商须注明**模型名称及版本**，并附**测试样例、预期结果、运行命令**。
 > 本目录下的记录全部来自真实调用（`mode: live`），无夹具、无模拟响应。
 
+**当前记录为提示词 v2 的运行（`crosscheck-prompt/2`）**。
+v1 的记录完整保留在 [`prompt-v1/`](prompt-v1/) 作对照——它是"发现三个问题"的那次运行，
+本目录根下的文件是"修完三个问题后复跑"的那次运行。两版都不可互相替代：
+只留 v2 会掩盖问题是怎么发现的，只留 v1 会让人以为问题还没修。
+
 ## 一、接入信息（2 家厂商 / 4 个模型）
 
 | 厂商 | 端点 | 协议 | 模型 | 备注 |
@@ -16,8 +21,12 @@
 | DeepSeek | 同上 | OpenAI 兼容 | `deepseek-v4-pro`（V4-Pro） | 服务端回报模型名 `deepseek-v4-pro` |
 
 - 接入方式：标准库 `urllib`，零第三方依赖（`src/assertboard/llm/provider.py`）。
-- 复核参数：`temperature=0.0`、`max_tokens=4096`、`timeout=300s`。
+- v2 实际使用的复核参数：`temperature=0.0`、`max_tokens=4096`、`timeout=120s`（CLI 默认值）。
+  v1 使用的是 `--timeout 300`；两者差异如实记录，不影响判定口径。
 - **模型版本以服务端回报的 `model` 字段为准**，记录在 `*.record.json` 的每次调用里。
+- **提示词版本与指纹**写入每份结果与记录：`prompt_version = crosscheck-prompt/2`、
+  `prompt_sha256 = b044f22469ca`（`SYSTEM_PROMPT` 的 SHA-256 前 12 位）。
+  版本号可能忘记递增，指纹不会——改动提示词而没改版本号，记录会自相矛盾。
 - 复核员互相不可见：每个模型只看到断言、意图来源与引擎证据（`build_messages` 不含其他复核员结论）。
 
 ## 二、运行命令
@@ -27,28 +36,26 @@ export ZEOAPI_API_KEY="<key>"
 export DEEPSEEK_API_KEY="<key>"
 export PYTHONPATH=src
 
-# 案例 1（11 条非 PASS 项 × 4 复核员 = 44 次调用）
+# 案例 1（13 条非 PASS 项 × 4 复核员 = 52 次调用）
 python -m assertboard crosscheck cases/breath-led \
-    --reviewer zeoapi/gpt-6.2-astra --reviewer zeoapi/gpt-6.2-sol \
     --reviewer deepseek/deepseek-flash --reviewer deepseek/deepseek-v4-pro \
-    --scope non-pass \
+    --reviewer zeoapi/gpt-6.2-astra --reviewer zeoapi/gpt-6.2-sol \
+    --scope non-pass --max-tokens 4096 \
     --json docs/crosscheck-runs/breath-led.json \
     --md   docs/crosscheck-runs/breath-led.md \
-    --record docs/crosscheck-runs/breath-led.record.json \
-    --timeout 300 --max-tokens 4096
+    --record docs/crosscheck-runs/breath-led.record.json
 
 # 案例 3（3 条非 PASS 项 × 4 复核员 = 12 次调用）
 python -m assertboard crosscheck cases/i2c-pullup-min \
-    --reviewer zeoapi/gpt-6.2-astra --reviewer zeoapi/gpt-6.2-sol \
     --reviewer deepseek/deepseek-flash --reviewer deepseek/deepseek-v4-pro \
-    --scope non-pass \
+    --reviewer zeoapi/gpt-6.2-astra --reviewer zeoapi/gpt-6.2-sol \
+    --scope non-pass --max-tokens 4096 \
     --json docs/crosscheck-runs/i2c-pullup-min.json \
     --md   docs/crosscheck-runs/i2c-pullup-min.md \
-    --record docs/crosscheck-runs/i2c-pullup-min.record.json \
-    --timeout 300 --max-tokens 4096
+    --record docs/crosscheck-runs/i2c-pullup-min.record.json
 ```
 
-**退出码**：`1` 表示存在升级为人工复核的项（本次两个案例都是 `1`），符合设计——
+**退出码**：`1` 表示存在升级为人工复核的项（案例 1 为 `1`），`0` 表示全部一致（案例 3 为 `0`）。
 分歧不自动改判，只触发人工复核。
 
 ## 三、测试样例与预期结果
@@ -62,9 +69,10 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
 | 项 | 预期 |
 |---|---|
 | 引擎判定 | **不被模型结论翻转**（`engine_verdict` 恒等于 `assertboard run` 的判定） |
-| 复核范围 | 案例 1 共 11 条（5 FAIL + 6 UNVERIFIABLE）；案例 3 共 3 条（3 UNVERIFIABLE） |
+| 复核范围 | 案例 1 共 13 条（7 FAIL + 6 UNVERIFIABLE）；案例 3 共 3 条（3 UNVERIFIABLE） |
 | 失败处理 | 任一复核员失败即该项 `incomplete`，不得计入一致 |
-| 一致项 | 6 条 `UNVERIFIABLE`（B2-1/2/3/5/6、B3-8）与 4 条 `FAIL`（B1-3、B1-4a、B1-21 等）预期一致 |
+| 矛盾处理 | 理由与结论疑似矛盾的复核不得计入一致（`suspect` / `suspect_flagged`） |
+| 一致项 | 6 条 `UNVERIFIABLE`（B2-1/2/3/5/6、B3-8）与 `FAIL` 项（B1-3、B1-4c、B1-4d、B1-21）预期一致 |
 
 **先跑引擎即可复现预期基线**（不消耗 API 额度）：
 
@@ -73,102 +81,154 @@ PYTHONPATH=src python -m assertboard run cases/breath-led
 PYTHONPATH=src python -m assertboard run cases/i2c-pullup-min
 ```
 
-## 四、实测结果
+## 四、实测结果（v2）
 
-**合计 56 次真实调用，56 次成功，0 次失败、0 次响应不合法。**
+**合计 64 次真实调用，64 次成功，0 次失败、0 次响应不合法。引擎判定零翻转。**
 
-| 案例 | 复核条数 | 一致 | 分歧 | 不完整 | 全部失败 | 升级人工复核 | 真实调用 |
-|---|---|---|---|---|---|---|---|
-| `breath-led` | 11 | 9 | 2 | 0 | 0 | **2** | 44 |
-| `i2c-pullup-min` | 3 | 2 | 1 | 0 | 0 | **1** | 12 |
+| 案例 | 复核条数 | 一致 | 分歧 | 含矛盾复核条目 | 不完整 | 全部失败 | 升级人工复核 | 真实调用 | 退出码 |
+|---|---|---|---|---|---|---|---|---|---|
+| `breath-led` | 13 | 11 | 2 | **1** | 0 | 0 | **2** | 52 | 1 |
+| `i2c-pullup-min` | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 12 | 0 |
 
-按复核员统计（成功数 / 调用数 / 总耗时 / completion tokens）：
+按复核员统计（成功数 / 调用数 / 总耗时 / total tokens）：
 
 | 复核员 | 案例 1 | 案例 3 |
 |---|---|---|
-| `deepseek/deepseek-flash` | 11/11 · 20.7 s · 3,303 | 3/3 · 4.8 s · 797 |
-| `deepseek/deepseek-v4-pro` | 11/11 · 71.3 s · 4,632 | 3/3 · 45.1 s · 3,143 |
-| `zeoapi/gpt-6.2-astra` | 11/11 · 110.9 s · 995 | 3/3 · 38.8 s · 497 |
-| `zeoapi/gpt-6.2-sol` | 11/11 · 99.3 s · 996 | 3/3 · 38.1 s · 363 |
+| `deepseek/deepseek-flash` | 13/13 · 17.2 s · 11,872 | 3/3 · 4.0 s · 2,896 |
+| `deepseek/deepseek-v4-pro` | 13/13 · 100.5 s · 16,646 | 3/3 · 27.2 s · 4,270 |
+| `zeoapi/gpt-6.2-astra` | 13/13 · 117.3 s · 12,679 | 3/3 · 26.2 s · 2,789 |
+| `zeoapi/gpt-6.2-sol` | 13/13 · 128.2 s · 12,557 | 3/3 · 39.3 s · 2,975 |
 
-**一致项（11 条）**：案例 1 的 B1-3、B1-4a、B1-21（FAIL）与 B2-1、B2-2、B2-3、B2-5、B2-6、B3-8（UNVERIFIABLE）；
-案例 3 的 C3-0、C3-1（UNVERIFIABLE）。四个模型结论完全相同。
+**一致项（14 条）**：
 
-## 五、三条分歧——本次运行最有价值的产出
+- 案例 1（11 条）：`B1-3`、`B1-4b`、`B1-4c`、`B1-4d`、`B1-21`（FAIL）与
+  `B2-1`、`B2-2`、`B2-3`、`B2-5`、`B2-6`、`B3-8`（UNVERIFIABLE）——四个模型结论完全相同。
+- 案例 3（3 条）：`C2-3`、`C3-0`、`C3-1`（UNVERIFIABLE）——四个模型结论完全相同。
 
-分歧**没有**改变任何引擎判定，但暴露了三个真实问题。逐条如实记录：
+**分歧项（2 条，均在案例 1）**：
 
-### 分歧 1：`B1-4b`（R7 封装意图 0603 / 实际 0402）——**取证口径问题**
+| ID | 引擎 | 分歧复核员 | 分歧理由（摘要） |
+|---|---|---|---|
+| `B1-4a` R6 封装（库属性） | FAIL | `gpt-6.2-astra`、`gpt-6.2-sol` → UNVERIFIABLE | 0402 来自**供应商属性**，不能证明 R6 在 PCB 上**实际分配**的封装 |
+| `B1-19` N2_TH 成员数 | FAIL | `deepseek-flash` → PASS | 理由写"实际仅 3 个成员…**支持断言被违反**"，却填 `PASS`（**自相矛盾**） |
 
-| 复核员 | 结论 |
-|---|---|
-| `gpt-6.2-astra` / `deepseek-flash` / `deepseek-v4-pro` | FAIL（= 引擎） |
-| `gpt-6.2-sol` | **UNVERIFIABLE**（≠ 引擎） |
+`B1-19` 的矛盾复核被 `detect_reason_conflict` 命中（触发词「违反」），
+因此该条目同时计入 `suspect_flagged`；因它与引擎判定也分歧，`outcome` 记为 `disputed`。
 
-sol 的理由：证据只显示 R7 的**供应商封装属性**为 0402，**未显示其在 PCB 中实际分配的封装**，
-两者差异不足以确认 PCB 封装违规。
+## 五、v1 → v2 对照：三个问题是否真的被修掉
 
-**这个异议成立。** `component_footprint` 断言判定依据是器件库属性（`Supplier Footprint`），
-而 `.epcb2` 的 `COMPONENT` 记录里**确实存有 `footprint_uuid`**——即「PCB 实际用了哪个封装」是可取证的，
-但目前没有断言去比对它。
+v1 的三条分歧（原文见 [`prompt-v1/*.md`](prompt-v1/) 与本文件的 git 历史）
+指向三个问题，其中两个是我方缺陷。v2 是修完后的复跑，逐条对照：
 
-**处置**：引擎判定保持 FAIL 不变；**新增「PCB 实际封装 vs 设计意图」断言**列入待办（见第七节）。
+| 项 | v1（`crosscheck-prompt/1`） | v2（`crosscheck-prompt/2`） |
+|---|---|---|
+| 案例 1 断言数 | 47 | **49**（新增 `B1-4c` / `B1-4d`） |
+| 案例 1 复核条数 | 11 | 13 |
+| 案例 1 一致 / 分歧 | 9 / 2 | 11 / 2 |
+| 案例 3 一致 / 分歧 | 2 / 1 | **3 / 0** |
+| 理由与结论矛盾标记 | 无（矛盾靠人工发现） | 有，**真实命中 1 次** |
+| 合计真实调用 | 56 | 64 |
+| 调用失败 | 0 | 0 |
 
-### 分歧 2：`B1-19`（N2_TH 成员数 ≥ 4）——**模型结论与理由自相矛盾**
+### 改进①：新增「PCB 实际封装 vs 设计意图」断言（`pcb_component_footprint`）
 
-| 复核员 | 结论 |
-|---|---|
-| `gpt-6.2-astra` / `gpt-6.2-sol` / `deepseek-v4-pro` | FAIL（= 引擎） |
-| `deepseek-flash` | **PASS**（≠ 引擎） |
+**v1 的问题**：`component_footprint` 判的是器件库属性 `Supplier Footprint`（库声明），
+而板上真正用的封装由 PCB 器件记录的 `footprint_uuid` 指向的封装文档决定。
+`gpt-6.2-sol` 对 `B1-4b` 提的异议成立——**当时确实没有板上封装的证据**。
 
-`deepseek-flash` 给出的理由原文是「证据显示实际仅 3 个成员…**支持『N2_TH 缺 RB、网络成员不足』**」，
-却把 `verdict` 填成 `PASS`。**结论与自己的理由相互矛盾。**
+**做法**：`load_pcb` 把每个 `FOOTPRINT` 文档的 `META.title`（回退 `ATTR` 的 `Footprint` / `Name`）
+抽成 `PcbBoard.footprint_names`；新断言用 `footprint_uuid` 查到这个**板上实际封装名**，
+再与设计意图按可比较 token（尺寸码 / IC 封装族+引脚数）比对。
+取不到板上封装时返回 `UNVERIFIABLE`，**绝不用库属性顶替**（那正是它要修的口径问题）。
+可选 `require_library_match` 额外检查板上封装与库属性是否一致。
 
-**这说明**：`parse_review` 只能校验 `verdict` 取值合法与 `reason` 非空，
-**无法发现「理由与结论不一致」**。这类响应必须靠人工复核兜住——升级机制本次确实兜住了。
+**v2 实证**：
 
-**处置**：报告模板已把分歧项完整列出；**「理由与结论一致性」检查**列入待办。
+| 断言 | 取证口径 | 四个模型的结论 |
+|---|---|---|
+| `B1-4a` / `B1-4b` | 器件库属性（0402） | `B1-4a` 仍被两个模型判 UNVERIFIABLE；`B1-4b` 四个模型一致 FAIL |
+| `B1-4c` / `B1-4d` | **PCB 板上封装**（`R0402`） | **四个模型一致 FAIL** |
 
-### 分歧 3：`C2-3`（GND 靠铺铜连通 → 应判不可判定）——**我的提示词有语义歧义**
+即：模型提的异议是真的，而板上证据把它回答了——同一缺陷现在有库属性与板上封装两条独立证据，
+且两条证据结论一致（都是 0402）。`B1-4a` 保留分歧是**正确行为**：那条断言本身确实只拿了库属性。
 
-| 复核员 | 结论 |
-|---|---|
-| `gpt-6.2-astra` / `gpt-6.2-sol` / `deepseek-flash` | **PASS**（≠ 引擎） |
-| `deepseek-v4-pro` | UNVERIFIABLE（= 引擎） |
+**测试**：`tests/test_pcb_footprint.py` 20 项（含"取不到板上封装不得用库属性顶替"）；
+3 项变异检验全部被捕获（不抽封装名 / 用库属性顶替 / 去掉不一致判定）。
 
-三个模型的**理由都在说**「引擎判为不可判定是符合断言要求的」，却把 `verdict` 填成 `PASS`。
-它们回答的是「**引擎这样判对不对**」，而我要求的是「**这条断言本身是否成立**」。
+### 改进②：提示词去歧义 + 版本标识
 
-**根因在我的提示词**：`SYSTEM_PROMPT` 写的是「独立复核一条断言的判定是否成立」，
+**v1 的问题**：`SYSTEM_PROMPT` 写「独立复核一条断言的判定是否成立」，
 「判定是否成立」既可读作「断言是否成立」，也可读作「引擎判定是否成立」。
-3/4 的模型选了后者——**这是提示词设计缺陷，不是模型能力问题**。
+`C2-3` 上 3/4 模型选了后者——理由都在说"引擎判为不可判定是合理的"，却填 `PASS`。
 
-**处置**：修正提示词，明确 `verdict` 指的是**断言本身是否成立**（不是引擎判定是否合理），并补反例；
-同时给运行记录加**提示词版本标识**，避免新旧记录混用。列入待办（见第七节）。
+**做法**：v2 明确 `verdict` 是**复核员自己对断言的结论**，并写入真实反例；
+新增 `PROMPT_VERSION` 与 `prompt_fingerprint()`，写进每份结果、报告与运行记录。
+
+**v2 实证**：`C2-3` 由 v1 的「3/4 答 PASS」变为 **4/4 答 UNVERIFIABLE（与引擎一致）**，
+案例 3 因此从 1 条分歧变为 0 分歧、退出码由 1 变为 0。
+
+**测试**：`tests/test_crosscheck_guard.py` 中 7 项针对提示词版本与语义。
+
+### 改进③：理由与结论疑似矛盾标记
+
+**v1 的问题**：`B1-19` 上 `deepseek-flash` 的理由写「支持违反结论」却填 `PASS`，
+而 `parse_review` 只校验 `verdict` 取值合法与 `reason` 非空，**发现不了**。
+
+**做法**：`detect_reason_conflict(verdict, reason)` 做否定感知的关键词匹配
+（`PASS` 的理由出现「违反 / 不符 / 证据不足 / 不可判定」等，或 `FAIL` 的理由出现「符合 / 成立 / 通过」等，
+且关键词前 6 字内无否定词）。命中只**标记并升级人工复核**——不改引擎判定、不把该复核记为失败。
+汇总同时给出 `suspect`（按 outcome）与 `suspect_flagged`（按条目）两个计数：
+矛盾且分歧时 outcome 记为 `disputed`，只报 outcome 会低估矛盾数量。
+
+**v2 实证**：`B1-19` 上 `deepseek-flash` **再次**给出自相矛盾的响应，这次被自动标记
+（`conflict_hint = 违反`），无需人工从理由里读出来。
+
+**测试**：`tests/test_crosscheck_guard.py` 共 34 项（含"否定语境不得误报"）；
+4 项变异检验全部被捕获（否定检测失效 / 检测整体失效 / 命中不升级 / 命中把复核记为失败）。
 
 ## 六、这份记录能说明什么、不能说明什么
 
 **能说明**：
 
-- 交叉验证在真实环境可用：56 次调用零失败，三条硬规则（不翻转判定 / 不完整即升级 / 复核员互不可见）在真实数据上成立。
-- 升级机制有效：三条分歧全部被自动挑出并升级人工复核，引擎判定一条都没被改。
-- 模型复核能发现**取证口径与提示词层面的问题**——这三条分歧里，有两条指向我方实现，而非模型。
+- 交叉验证在真实环境可用：v2 的 64 次调用零失败，三条硬规则
+  （不翻转判定 / 不完整即升级 / 复核员互不可见）在真实数据上成立。
+- **改进是可验证的**：板上封装证据让 `B1-4c`/`B1-4d` 获得 4/4 一致；
+  提示词修正让 `C2-3` 从 3/4 误答变为 4/4 一致；矛盾检测在真实运行中命中 1 次。
+- 升级机制有效：v2 的 2 条分歧全部自动升级，引擎判定一条都没被改。
 
 **不能说明**：
 
-- **一致不等于正确**：11 条一致项只说明四个模型与引擎判断相同，不构成「判定正确」的证明。
+- **一致不等于正确**：一致项只说明四个模型与引擎判断相同，不构成「判定正确」的证明。
+- **模型复核有方差**：同一断言在不同次运行里结论可能不同
+  （`B1-4b` 在 v1 被判 UNVERIFIABLE、v2 两次运行里一次分歧一次一致；
+  `B1-19` 在两次 v2 运行里一次一致、一次分歧且矛盾）。这正是"分歧只升级、不改判"的理由。
 - 模型复核**不替代取证**：模型看不到工程文件，发现不了取证层盲区。
 - 本次只复核了**非 PASS 项**，未覆盖 PASS 项的漏检。
+- **矛盾检测是启发式**：关键词 + 否定窗口，不是语义理解。命中不等于模型一定答错，
+  未命中也不保证自洽——它只保证"可疑的会被看见"。
 
-## 七、待办（由本次真实运行产生）
+## 七、本次运行如实记录的三个过程性事实
 
-| # | 待办 | 来源 |
+1. **v2 首次跑案例 3 时用了默认 `max_tokens=2048`**，`deepseek-v4-pro` 在 `C2-3` 上
+   因 `finish_reason='length'` 被截断而失败，该项按「不完整即升级」处理。
+   随后改用 `--max-tokens 4096` 重跑，12 次调用全部成功。
+   **提交的是 4096 的记录**；那次失败运行的文件已被覆盖，未保留。
+2. **案例 1 在最终代码下重跑了一次**：因为汇总新增了 `suspect_flagged` 字段，
+   为保证两份记录由同一版代码产出。上面第四节是这次重跑的结果。
+3. **两次 v2 运行结论有波动**（见第六节），本文件只描述最终提交的那次，
+   不挑选"更好看"的一次——被覆盖的那次同样如实写在过程性事实里。
+
+## 八、仍未做 / 已知边界
+
+| # | 事项 | 性质 |
 |---|---|---|
-| 1 | 新增「PCB 实际封装（`footprint_uuid`）vs 设计意图」断言 | 分歧 1 |
-| 2 | 修正 `crosscheck` 提示词语义歧义，并给运行记录加提示词版本标识 | 分歧 3 |
-| 3 | 增加「理由与结论疑似矛盾」的标记（至少在报告中提示人工核对） | 分歧 2 |
+| 1 | 案例 3 未加 `pcb_component_footprint`：意图只规定 U1 为 SOIC-8，未规定阻容封装；且不改动已完成的案例 3 缺陷注入基线 | 断言集未覆盖（可补：给 U1 加板上封装断言 + 注入「板上封装被换成错误封装」作对照） |
+| 2 | 案例 1 的 `D02`（R8 库属性封装 0603→0402）仍完全未检出 | **断言集盲区**：意图未规定 R8 封装，也没有 BOM↔网表封装一致性断言。引擎**已有** `bom_footprint_match` 能力，但无意图依据不加断言 |
+| 3 | 矛盾检测未做语义级判断 | 启发式边界，已在报告与本文档声明 |
+| 4 | 未复核 PASS 项 | 成本与价值权衡，见第三节 |
+| 5 | `pcb_component_footprint` 只在 2 层板、两个自建工程上验证过 | 与其余 PCB 断言相同的边界 |
 
-## 八、复现方式
+## 九、复现方式
 
 ```bash
 # 1. 复现预期基线（不花钱）：引擎判定
@@ -180,20 +240,24 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --responses <夹具.json> --json out.json --md out.md
 # 夹具模式报告带 mode=fixture，不得当作模型运行记录
 
-# 3. 真实复跑（消耗 API 额度）：见第二节命令
+# 3. 复现矛盾检测与提示词版本（不花钱）
+python -m unittest tests.test_crosscheck_guard tests.test_pcb_footprint
+
+# 4. 真实复跑（消耗 API 额度）：见第二节命令
 ```
 
-## 九、文件清单
+## 十、文件清单
 
 | 文件 | 内容 |
 |---|---|
-| `breath-led.json` / `breath-led.md` | 案例 1 交叉验证结果与可读报告（11 条） |
-| `breath-led.record.json` | 案例 1 模型调用记录（44 次，含模型名、耗时、token 用量） |
-| `i2c-pullup-min.json` / `i2c-pullup-min.md` | 案例 3 交叉验证结果与可读报告（3 条） |
-| `i2c-pullup-min.record.json` | 案例 3 模型调用记录（12 次） |
+| `breath-led.json` / `breath-led.md` | 案例 1 v2 交叉验证结果与可读报告（13 条） |
+| `breath-led.record.json` | 案例 1 v2 模型调用记录（52 次，含模型名、耗时、token 用量、矛盾标记） |
+| `i2c-pullup-min.json` / `i2c-pullup-min.md` | 案例 3 v2 交叉验证结果与可读报告（3 条） |
+| `i2c-pullup-min.record.json` | 案例 3 v2 模型调用记录（12 次） |
+| `prompt-v1/` | **v1 归档**：`breath-led.*`（11 条 / 44 次）与 `i2c-pullup-min.*`（3 条 / 12 次），提示词 v1 |
 
-## 十、安全说明
+## 十一、安全说明
 
-- 运行记录中**不含 API key**：密钥仅通过环境变量传入，已对本目录全部文件扫描确认无 `sk-` 开头密钥串。
+- 运行记录中**不含 API key**：密钥仅通过环境变量传入，已对本目录（含 `prompt-v1/`）全部文件扫描确认无 `sk-` 开头密钥串。
 - 本次使用的两个密钥曾出现在对话记录中，**建议赛后轮换**（与 `docs/model-runs/README.md` 的处理一致）。
 - 仓库 `.gitignore` 已补 `.env` / `.env.*` / `*.key` 作为防御性规则；密钥实际存放在仓库之外。

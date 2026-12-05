@@ -679,6 +679,116 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     return _ok(a, ev)
 
 
+@evaluator("pcb_component_footprint")
+def eval_pcb_component_footprint(a: Assertion, ctx: Context) -> Result:
+    """PCB 上**实际分配**的封装必须等于设计意图。
+
+    与 `component_footprint` 的区别（真实交叉验证暴露的口径缺口）：
+    `component_footprint` 读网表里器件库的 `Supplier Footprint` 属性，那是**库声明**；
+    板上真正用的封装由 PCB 器件记录的 `footprint_uuid` 指向的封装文档决定。
+    两者可能不一致（换了封装没同步、改了库属性没重画板），只看库属性会漏掉这种错。
+
+    params:
+      designator: "R6"
+      footprint: "0603"               设计意图封装
+      require_library_match: false     选填。true 时额外要求板上封装与库属性一致
+
+    判定口径（沿用 bom_footprint_match 的可比较 token，避免跨命名体系误报）：
+    - 意图与板上封装都能提取同类 token 且不一致 → FAIL
+    - 一致 → PASS
+    - 任一侧提取不出可比较 token（如连接器）→ UNVERIFIABLE，不伪装成 PASS
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    des = str(a.params.get("designator", "")).strip()
+    want = str(a.params.get("footprint", "")).strip()
+    if not des or not want:
+        return _error(a, "params.designator / footprint 缺失")
+
+    comp = board.components.get(des)
+    if comp is None:
+        return _unverifiable(a, f"PCB 上找不到器件 {des}（未贴装，或位号与网表不一致）")
+
+    fp_uuid = str(comp.footprint_uuid or "")
+    actual = str(board.footprint_names.get(fp_uuid, "") or "").strip()
+    if not actual:
+        return _unverifiable(
+            a,
+            f"PCB 器件 {des} 的 footprint_uuid={fp_uuid or '(空)'} 在工程内找不到对应封装文档，"
+            "无法确定板上实际封装",
+        )
+
+    lib_fp = ""
+    ncomp = ctx.netlist.by_designator(des)
+    if ncomp is not None:
+        lib_fp = str(ncomp.supplier_footprint or "").strip()
+
+    want_sizes, want_ics = _footprint_tokens(want)
+    act_sizes, act_ics = _footprint_tokens(actual)
+
+    diffs: list[str] = []
+    if want_sizes and act_sizes and want_sizes != act_sizes:
+        diffs.append(f"尺寸码 意图={sorted(want_sizes)} 板上={sorted(act_sizes)}")
+    if want_ics and act_ics and want_ics != act_ics:
+        diffs.append(f"IC 封装 意图={sorted(want_ics)} 板上={sorted(act_ics)}")
+
+    ev = (
+        f"板上实际封装={actual!r}（footprint_uuid={fp_uuid}）；"
+        f"器件库属性={lib_fp or '(网表无此器件)'}；设计意图={want!r}"
+    )
+
+    if diffs:
+        return _fail(
+            a,
+            [
+                Violation(
+                    designator=des,
+                    expected=want,
+                    actual=actual,
+                    detail="；".join(diffs) + "（PCB 实际封装与设计意图不符）",
+                )
+            ],
+            ev,
+        )
+
+    if not ((want_sizes and act_sizes) or (want_ics and act_ics)):
+        return _unverifiable(
+            a,
+            f"设计意图 {want!r} 与板上封装 {actual!r} 提取不出同类可比 token，不能判定为一致。{ev}",
+        )
+
+    if bool(a.params.get("require_library_match", False)):
+        lib_sizes, lib_ics = _footprint_tokens(lib_fp)
+        lib_diffs: list[str] = []
+        if lib_sizes and act_sizes and lib_sizes != act_sizes:
+            lib_diffs.append(f"尺寸码 库属性={sorted(lib_sizes)} 板上={sorted(act_sizes)}")
+        if lib_ics and act_ics and lib_ics != act_ics:
+            lib_diffs.append(f"IC 封装 库属性={sorted(lib_ics)} 板上={sorted(act_ics)}")
+        if lib_diffs:
+            return _fail(
+                a,
+                [
+                    Violation(
+                        designator=des,
+                        expected=lib_fp,
+                        actual=actual,
+                        detail="；".join(lib_diffs) + "（板上封装与器件库属性不一致）",
+                    )
+                ],
+                ev,
+            )
+        if not ((lib_sizes and act_sizes) or (lib_ics and act_ics)):
+            return _unverifiable(
+                a,
+                f"器件库属性 {lib_fp!r} 与板上封装 {actual!r} 提取不出同类可比 token，"
+                f"无法判定二者一致。{ev}",
+            )
+
+    return _ok(a, ev)
+
+
 # --------------------------------------------------------------------------
 # 拓扑类断言（通路搜索，判定「两个引脚之间是否经某类器件相连」）
 # --------------------------------------------------------------------------

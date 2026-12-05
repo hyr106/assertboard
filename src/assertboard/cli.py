@@ -461,6 +461,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         _ensure_parent(args.record)
         record = {
             "mode": study["mode"],
+            "prompt_version": study.get("prompt_version", ""),
+            "prompt_sha256": study.get("prompt_sha256", ""),
             "real_model_calls": study["real_model_calls"],
             "reviewers": study["reviewers"],
             "case": study["case"],
@@ -473,6 +475,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "reviewer": rv["reviewer"],
                     "ok": rv["ok"],
                     "verdict": rv.get("verdict", ""),
+                    "reason_conflict": rv.get("reason_conflict", False),
+                    "conflict_hint": rv.get("conflict_hint", ""),
                     "elapsed_ms": rv.get("elapsed_ms", 0),
                     "usage": rv.get("usage", {}),
                     "error": rv.get("error", ""),
@@ -494,10 +498,16 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         print(f"案例: {study['case']}")
         print(f"复核员: {', '.join(study['reviewers'])}")
         print(f"复核范围: {study['scope']}")
+        print(
+            f"提示词版本: {study.get('prompt_version', '(未记录)')}"
+            f"（指纹 {study.get('prompt_sha256', '?')}）"
+        )
         print()
         print(f"复核条数        {s['reviewed']}")
         print(f"一致            {s['consensus']}")
         print(f"分歧            {s['disputed']}")
+        print(f"疑似自相矛盾    {s.get('suspect', 0)}")
+        print(f"含矛盾复核条目  {s.get('suspect_flagged', 0)}")
         print(f"不完整          {s['incomplete']}")
         print(f"全部失败        {s['failed']}")
         print(f"跳过            {s['skipped']}")
@@ -511,7 +521,15 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             for rv in it["reviews"]:
                 if rv["ok"]:
                     mark = "≠" if rv["verdict"] != it["engine_verdict"] else "="
-                    print(f"       {rv['reviewer']}: {rv['verdict']} {mark} 引擎 — {rv['reason'][:80]}")
+                    warn = (
+                        f" ⚠️理由与结论疑似矛盾（{rv.get('conflict_hint', '')}）"
+                        if rv.get("reason_conflict")
+                        else ""
+                    )
+                    print(
+                        f"       {rv['reviewer']}: {rv['verdict']} {mark} 引擎"
+                        f" — {rv['reason'][:80]}{warn}"
+                    )
                 else:
                     print(f"       {rv['reviewer']}: 失败 — {rv['error'][:80]}")
             print()
