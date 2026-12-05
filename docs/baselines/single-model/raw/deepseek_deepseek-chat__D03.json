@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D03",
+  "digest_sha256": "4b0a63b5d67ef70e9ab5882900ff0c1516fbd8b7c5afb516579c42d62ed856f6",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω\"}, {\"designator\": \"R6\", \"issue\": \"R6 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"R7\", \"issue\": \"R7 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"U2\", \"issue\": \"U2 的 8 脚（VCC）悬空，违反 U1/U2 的 VCC（8 脚）必须正确接电的要求\", \"evidence\": \"网表悬空引脚列表含 U2.8；VCC 网络成员为 R1.2, R4.2, U1.4, U1.8, U2.4, U3.8，不含 U2.8；PCB 焊盘网络 U2: 8=VCC 与网表矛盾，网表侧 U2.8 无网络\"}, {\"designator\": \"J2\", \"issue\": \"J2 封装命名与网表不一致（连接器属需人工核对项，但 BOM/CPL/PCB 均为 CONN-SMD_2P-P2.50-WT，网表为 XH2.54-2PSMD，型号标称 XH2.54-2P 与 2.50mm 间距命名矛盾）\", \"evidence\": \"网表 J2: 库封装=XH2.54-2PSMD | 型号=XH2.54-2P；BOM J2 封装=CONN-SMD_2P-P2.50-WT；CPL J2 封装=CONN-SMD_2P-P2.50-WT；PCB J2 板上封装=CONN-SMD_2P-P2.50-WT\"}]}"
+}

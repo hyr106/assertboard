@@ -1,0 +1,926 @@
+"""基线对照：单模型自查 / 人工核对。
+
+简述 4(b) 要求把引擎的缺陷检出率与误报率和「人工核对」「单模型自查」两种基线对比。
+本模块刻意**不碰引擎的断言与判定**，只做三件事：
+
+1. :func:`build_digest` —— 把工程导出数据整理成评审员（模型或人）可读的摘要。
+   只读 ``export/`` 与 ``pcb/``，**不读 ``assertions.json``、不读任何判定结果**。
+   评审员拿到的是「设计意图 + 原始工程数据」，与引擎拿到的是同一批事实，
+   差别只在于引擎有可机械判定的断言，评审员没有。
+2. :func:`parse_findings` —— 把评审员报出的缺陷列表解析成结构化条目。
+3. :func:`score_findings` —— 按**事先声明的签名规则**判定命中。
+
+打分规则（写死在本模块，报告里原样输出，便于复核）：
+
+- 一条 finding 的比对文本 = ``designator`` + ``issue`` + ``evidence`` 拼接；
+- 命中某签名 ⇔ 文本包含该签名 ``designators`` 中的任一位号
+  （签名未给 ``designators`` 时跳过这一条件，例如生产文件损坏类缺陷）
+  **且** 包含 ``keywords_any`` 中的任一关键词（大小写不敏感）；
+- **只把本变体实际注入的那个缺陷计入检出**：命中其它注入缺陷的签名只作参考记录，
+  避免「报了别的缺陷也算检出」的虚高；
+- 检出率 = 命中的注入缺陷数 / 注入缺陷总数；
+- **误报只在对照组上统计**：对照组上未命中任何「已知真实违反」签名的 finding 计为误报。
+  注入变体上的额外报告可能是该缺陷的真实连带影响，不计入误报率。
+  命中其它注入缺陷的签名**不构成豁免**（一个变体只注入一种缺陷）。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import shutil
+from dataclasses import dataclass
+from typing import Any, Callable, Iterable
+
+from .evidence.netlist import load_netlist
+from .evidence.pcb import load_pcb
+from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
+from .inject import Defect, InjectionError, defects_for, make_variant
+
+PROMPT_VERSION = "baseline-single-model/1"
+
+SYSTEM_PROMPT = """你是一名硬件评审工程师，正在做投板前的验收。
+
+你会收到两部分材料：
+1. 设计意图（自然语言需求）；
+2. 由工程导出文件解析得到的原始数据摘要（网表、BOM、贴片坐标、PCB、生产文件）。
+
+你的任务：找出**工程数据与设计意图不符**的地方。
+
+硬性要求：
+- 只依据给定材料判断，不要臆测材料里没有的事实；
+- 每条问题必须指明对象（器件位号 / 网络名 / 文件名）与引用的具体数据；
+- 没有把握的不要报，宁可少报也不要编造；
+- 不要输出任何修改建议以外的客套话。
+
+只输出一个 JSON 对象，格式严格如下，不要加任何解释文字或代码围栏：
+{"findings": [{"designator": "R8", "issue": "一句话说明问题", "evidence": "引用的具体数据"}]}
+
+designator 填器件位号；问题涉及网络时填网络名；涉及生产文件时填文件名；确实无法归到单一对象时填空字符串。"""
+
+
+class BaselineError(RuntimeError):
+    """基线实验失败。消息面向用户，必须可读且可定位。"""
+
+
+class BaselineParseError(BaselineError):
+    """评审员输出无法解析成 findings 列表。"""
+
+
+# --------------------------------------------------------------------------
+# 数据摘要
+# --------------------------------------------------------------------------
+
+
+def _find_one(case_dir: str, sub: str, suffix: str) -> str:
+    d = os.path.join(case_dir, sub)
+    if not os.path.isdir(d):
+        raise BaselineError(f"案例缺少目录: {d}")
+    hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
+    if len(hits) != 1:
+        raise BaselineError(f"{d} 中匹配 {suffix} 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
+    return os.path.join(d, hits[0])
+
+
+def _netlist_path(case_dir: str) -> str:
+    return _find_one(case_dir, "export", "-netlist.net")
+
+
+def _pcb_path(case_dir: str) -> str:
+    return _find_one(case_dir, "pcb", ".epcb2")
+
+
+def _bom_path(case_dir: str) -> str:
+    return _find_one(case_dir, "export", "-bom.xlsx")
+
+
+def _cpl_path(case_dir: str) -> str:
+    return _find_one(case_dir, "export", "-cpl.xlsx")
+
+
+def _gerber_path(case_dir: str) -> str:
+    return _find_one(case_dir, "export", "-gerber.zip")
+
+
+def build_digest(case_dir: str) -> str:
+    """把案例目录整理成评审员可读的数据摘要。
+
+    **不读 ``assertions.json``**，也不调用引擎求值：摘要里只有工程事实。
+    摘要末尾显式列出「未提供的数据」，避免评审员以为遗漏项等于不存在。
+    """
+    out: list[str] = []
+    out.append("# 工程数据摘要")
+    out.append("")
+    out.append("> 本摘要由导出文件与 PCB 文件解析得到，只含工程事实，不含任何判定结论。")
+
+    # ---------------- 网表 ----------------
+    nl_path = _netlist_path(case_dir)
+    nl = load_netlist(nl_path)
+    out.append("")
+    out.append(f"## 1. 网表（{os.path.basename(nl_path)}）")
+    out.append("")
+    out.append(f"器件 {len(nl.components)} 个，网络 {len(nl.net_names())} 个。")
+    out.append("")
+    out.append("### 1.1 器件属性（来自器件库属性）")
+    out.append("")
+    for c in sorted(nl.components.values(), key=lambda x: x.designator):
+        out.append(
+            f"- {c.designator}: Value={c.value or '(空)'}"
+            f" | 库封装={c.supplier_footprint or '(空)'}"
+            f" | 立创编号={c.supplier_part or '(空)'}"
+            f" | 型号={c.device_name or '(空)'}"
+        )
+    out.append("")
+    out.append("### 1.2 网络成员（位号.引脚号）")
+    out.append("")
+    for net, members in sorted(nl.net_members().items()):
+        joined = ", ".join(f"{d}.{p}" for d, p in members)
+        out.append(f"- {net}（{len(members)} 个成员）: {joined}")
+    out.append("")
+    out.append("### 1.3 悬空引脚（net 为空）")
+    out.append("")
+    floating = nl.floating_pins()
+    if floating:
+        for d, p, name in floating:
+            out.append(f"- {d}.{p}（引脚名 {name or '无'}）")
+    else:
+        out.append("- 无")
+
+    # ---------------- BOM ----------------
+    bom_path = _bom_path(case_dir)
+    bom = load_bom(bom_path)
+    out.append("")
+    out.append(f"## 2. BOM（{os.path.basename(bom_path)}）")
+    out.append("")
+    out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
+    out.append("|---|---|---|---|---|---|")
+    for r in bom:
+        out.append(
+            f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
+            f" | {r.manufacturer_part} | {r.quantity} |"
+        )
+
+    # ---------------- 贴片坐标 ----------------
+    cpl_path = _cpl_path(case_dir)
+    cpl = load_cpl(cpl_path)
+    out.append("")
+    out.append(f"## 3. 贴片坐标文件（{os.path.basename(cpl_path)}）")
+    out.append("")
+    out.append("| 位号 | 封装 | Mid X | Mid Y | 层 | 旋转 |")
+    out.append("|---|---|---|---|---|---|")
+    for r in cpl:
+        out.append(
+            f"| {r.designator} | {r.footprint} | {r.mid_x} | {r.mid_y} | {r.layer} | {r.rotation} |"
+        )
+
+    # ---------------- PCB ----------------
+    pcb_path = _pcb_path(case_dir)
+    board = load_pcb(pcb_path)
+    out.append("")
+    out.append(f"## 4. PCB（{os.path.basename(pcb_path)}）")
+    out.append("")
+    out.append(
+        f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
+        f"（含弧段: {'是' if board.outline_has_arc else '否'}）"
+    )
+    out.append(f"- 铜层: {', '.join(board.copper_layers) or '(未取到)'}")
+    out.append(f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
+               f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个")
+    if board.rules:
+        out.append("- 设计规则（节选自 PCB 文件）:")
+        for key in sorted(board.rules):
+            out.append(f"  - {key}: {json.dumps(board.rules[key], ensure_ascii=False)}")
+    out.append("")
+    out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
+    out.append("")
+    out.append("| 位号 | X | Y | 面 | 板上封装 |")
+    out.append("|---|---|---|---|---|")
+    for d in sorted(board.components):
+        comp = board.components[d]
+        fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
+        out.append(f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} | {fp} |")
+    out.append("")
+    out.append("### 4.2 板上焊盘网络（位号.引脚号=网络）")
+    out.append("")
+    pad_by_des: dict[str, list[str]] = {}
+    for p in board.pads:
+        pad_by_des.setdefault(p.designator, []).append(f"{p.pin}={p.net or '(空)'}")
+    for d in sorted(pad_by_des):
+        out.append(f"- {d}: " + ", ".join(sorted(pad_by_des[d])))
+
+    out.append("")
+    out.append("### 4.3 各网络铜（走线段数 / 线宽 mil / 过孔数）")
+    out.append("")
+    widths = board.track_widths()
+    nets = sorted(set(widths) | {v.net for v in board.vias if v.net})
+    if nets:
+        for net in nets:
+            ws = sorted(set(widths.get(net, [])))
+            wtxt = ", ".join(f"{w:g}" for w in ws) if ws else "(无走线)"
+            out.append(f"- {net}: 走线 {len(board.tracks_of(net))} 段，线宽 {wtxt}，"
+                       f"过孔 {len(board.vias_of(net))} 个")
+    else:
+        out.append("- 未取到任何走线或过孔记录")
+
+    if board.pours:
+        out.append("")
+        out.append("### 4.4 覆铜边框（仅边框，未含裁剪后的实际铜皮）")
+        out.append("")
+        for p in board.pours:
+            out.append(f"- 网络 {p.net or '(空)'}，层 {p.layer_id}，名称 {p.name or '(无)'}")
+
+    # ---------------- 生产文件 ----------------
+    out.append("")
+    out.append("## 5. 生产文件")
+    out.append("")
+    out.append("| 文件 | 大小（字节） | 文件头校验 |")
+    out.append("|---|---|---|")
+    for path, kind in ((nl_path, "json"), (bom_path, "zip"), (cpl_path, "zip")):
+        with open(path, "rb") as f:
+            head = f.read(4)
+        if kind == "json":
+            ok = head.lstrip()[:1] == b"{"
+            label = "JSON 起始" + ("正常" if ok else "异常（" + head.hex() + "）")
+        else:
+            ok, magic = check_file_magic(path)
+            label = "ZIP 魔数" + ("正常" if ok else "异常（" + magic + "）")
+        out.append(f"| {os.path.basename(path)} | {os.path.getsize(path)} | {label} |")
+    gerber_path = _gerber_path(case_dir)
+    g = inspect_gerber(gerber_path)
+    out.append(f"| {os.path.basename(gerber_path)} | {g.size_bytes} | "
+               f"ZIP 魔数{'正常' if g.magic_ok else '异常'} |")
+    out.append("")
+    out.append(f"Gerber 压缩包条目（{g.entry_count} 个）: {', '.join(g.entries) if g.entries else '(无法读取)'}")
+
+    # ---------------- 未提供的数据 ----------------
+    out.append("")
+    out.append("## 6. 本摘要未提供的数据（不得据此认为其不存在）")
+    out.append("")
+    out.append("- 原理图图页与图页坐标")
+    out.append("- ERC / DRC 检查报告")
+    out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框）")
+    out.append("- 器件数据手册内容")
+
+    return "\n".join(out) + "\n"
+
+
+def digest_fingerprint(digest: str) -> str:
+    return hashlib.sha256(digest.encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# 提示词
+# --------------------------------------------------------------------------
+
+
+def build_messages(intent: str, digest: str) -> list[dict[str, str]]:
+    user = (
+        "## 设计意图\n\n"
+        + intent.strip()
+        + "\n\n## 工程数据摘要\n\n"
+        + digest.strip()
+        + "\n\n请按系统提示的 JSON 格式输出你发现的问题列表。"
+    )
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
+
+
+def prompt_fingerprint() -> str:
+    """提示词版本指纹：系统提示 + 输出格式约定。"""
+    return hashlib.sha256(
+        (PROMPT_VERSION + "\n" + SYSTEM_PROMPT).encode("utf-8")
+    ).hexdigest()[:16]
+
+
+# --------------------------------------------------------------------------
+# 解析评审员输出
+# --------------------------------------------------------------------------
+
+
+def _strip_fence(text: str) -> str:
+    t = text.strip()
+    if t.startswith("```"):
+        lines = t.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        t = "\n".join(lines).strip()
+    return t
+
+
+def parse_findings(text: str) -> list[dict[str, str]]:
+    """解析评审员输出。接受 ``{"findings": [...]}`` 或裸数组。"""
+    if not isinstance(text, str) or not text.strip():
+        raise BaselineParseError("评审员输出为空")
+
+    raw = _strip_fence(text)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise BaselineParseError(f"评审员输出不是合法 JSON：{exc}") from exc
+
+    if isinstance(data, dict):
+        items = data.get("findings")
+    else:
+        items = data
+    if not isinstance(items, list):
+        raise BaselineParseError("评审员输出缺少 findings 数组")
+
+    out: list[dict[str, str]] = []
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise BaselineParseError(f"findings[{i}] 不是对象")
+        designator = str(item.get("designator", "") or "").strip()
+        issue = str(item.get("issue", "") or "").strip()
+        evidence = str(item.get("evidence", "") or "").strip()
+        if not issue:
+            raise BaselineParseError(f"findings[{i}] 缺少 issue")
+        out.append({"designator": designator, "issue": issue, "evidence": evidence})
+    return out
+
+
+# --------------------------------------------------------------------------
+# 签名与打分
+# --------------------------------------------------------------------------
+
+
+def load_signatures(path: str) -> dict[str, Any]:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    for key in ("case", "injected", "known_real"):
+        if key not in data:
+            raise BaselineError(f"签名文件缺少字段 {key}: {path}")
+    for group in ("injected", "known_real"):
+        for sid, sig in (data.get(group) or {}).items():
+            if not isinstance(sig, dict):
+                raise BaselineError(f"签名 {group}.{sid} 不是对象")
+            kws = sig.get("keywords_any")
+            if not isinstance(kws, list) or not kws:
+                raise BaselineError(f"签名 {group}.{sid} 缺少 keywords_any")
+    return data
+
+
+def finding_text(finding: dict[str, str]) -> str:
+    return " ".join(
+        [
+            str(finding.get("designator", "")),
+            str(finding.get("issue", "")),
+            str(finding.get("evidence", "")),
+        ]
+    )
+
+
+def match_signature(text: str, sig: dict[str, Any]) -> bool:
+    """签名命中规则：位号任一命中（若签名给了位号）且关键词任一命中。"""
+    low = text.lower()
+    designators = [str(d) for d in (sig.get("designators") or []) if str(d).strip()]
+    if designators and not any(d.lower() in low for d in designators):
+        return False
+    keywords = [str(k) for k in (sig.get("keywords_any") or []) if str(k).strip()]
+    return any(k.lower() in low for k in keywords)
+
+
+def score_findings(
+    findings: list[dict[str, str]],
+    signatures: dict[str, Any],
+    *,
+    control: bool,
+    defect_id: str | None = None,
+) -> dict[str, Any]:
+    """按签名规则打分。
+
+    只把**本变体实际注入的那个缺陷**计入检出：其它注入缺陷的签名即使被命中，
+    也只作为参考信息记录（避免「报了别的缺陷就算检出」的虚高）。
+
+    「未覆盖报告」（unmatched）= 既没命中本变体注入的缺陷、也没命中任何已知真实违反的条目。
+    **命中其它注入缺陷的签名不构成豁免**：一个变体只注入一种缺陷，
+    报出别的缺陷的样子同样是没有依据的报告（早期版本把它排除在外，
+    会让对照组的误报数被低估，已修正并由测试锁住）。
+    """
+    injected = signatures.get("injected") or {}
+    known = signatures.get("known_real") or {}
+    target = injected.get(defect_id) if (defect_id and not control) else None
+
+    matched_target: list[int] = []
+    matched_known: dict[str, list[int]] = {}
+    matched_other: dict[str, list[int]] = {}
+    unmatched: list[dict[str, Any]] = []
+
+    for idx, f in enumerate(findings):
+        text = finding_text(f)
+        hit_target = target is not None and match_signature(text, target)
+        if hit_target:
+            matched_target.append(idx)
+        kn = [sid for sid, sig in known.items() if match_signature(text, sig)]
+        for sid in kn:
+            matched_known.setdefault(sid, []).append(idx)
+        other = [
+            sid
+            for sid, sig in injected.items()
+            if sid != defect_id and match_signature(text, sig)
+        ]
+        for sid in other:
+            matched_other.setdefault(sid, []).append(idx)
+
+        if not hit_target and not kn:
+            unmatched.append(
+                {
+                    "index": idx,
+                    "designator": f.get("designator", ""),
+                    "issue": f.get("issue", ""),
+                }
+            )
+
+    return {
+        "n_findings": len(findings),
+        "target_defect": defect_id if target is not None else None,
+        "matched_target": matched_target,
+        "matched_known": matched_known,
+        "matched_other_injected": matched_other,
+        "unmatched": unmatched,
+        "detected": bool(matched_target),
+        # 误报只在对照组统计：未命中任何已知真实违反签名的条目
+        "false_positives": len(unmatched) if control else None,
+        "known_real_recall": len(matched_known) if control else None,
+    }
+
+
+# --------------------------------------------------------------------------
+# 变体与摘要
+# --------------------------------------------------------------------------
+
+
+@dataclass
+class VariantDigest:
+    defect_id: str
+    name: str
+    layer: str
+    description: str
+    case_dir: str
+    digest: str
+    digest_sha256: str
+    error: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "defect_id": self.defect_id,
+            "name": self.name,
+            "layer": self.layer,
+            "description": self.description,
+            "digest_sha256": self.digest_sha256,
+            "digest_chars": len(self.digest),
+            "error": self.error,
+        }
+
+
+def build_variant_digests(
+    src_case: str,
+    work_dir: str,
+    *,
+    keep: bool = False,
+    defects: Iterable[Defect] | None = None,
+) -> list[VariantDigest]:
+    """为每个注入缺陷生成变体与数据摘要。源案例只读。"""
+    os.makedirs(work_dir, exist_ok=True)
+    items = list(defects) if defects is not None else defects_for(src_case)
+    out: list[VariantDigest] = []
+
+    for d in items:
+        dst = os.path.join(work_dir, f"variant-{d.id}")
+        try:
+            make_variant(src_case, dst, d)
+            digest = build_digest(dst)
+        except (InjectionError, BaselineError, OSError, ValueError) as exc:
+            out.append(
+                VariantDigest(
+                    defect_id=d.id,
+                    name=d.name,
+                    layer=d.layer,
+                    description=d.description,
+                    case_dir=dst,
+                    digest="",
+                    digest_sha256="",
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+            )
+            if not keep and os.path.isdir(dst):
+                shutil.rmtree(dst, ignore_errors=True)
+            continue
+
+        out.append(
+            VariantDigest(
+                defect_id=d.id,
+                name=d.name,
+                layer=d.layer,
+                description=d.description,
+                case_dir=dst,
+                digest=digest,
+                digest_sha256=digest_fingerprint(digest),
+            )
+        )
+
+        if not keep and os.path.isdir(dst):
+            shutil.rmtree(dst, ignore_errors=True)
+
+    return out
+
+
+# --------------------------------------------------------------------------
+# 单模型自查基线
+# --------------------------------------------------------------------------
+
+
+def run_single_model_baseline(
+    src_case: str,
+    sig_path: str,
+    models: list[tuple[str, str]],
+    *,
+    call: Callable[..., Any],
+    work_dir: str,
+    keep: bool = False,
+    timeout: float = 180.0,
+    max_tokens: int = 4096,
+    intent_file: str | None = None,
+) -> dict[str, Any]:
+    """跑「单模型自查」基线。
+
+    每个模型独立构成一条基线（单模型自查的定义就是**只有一个模型**在看），
+    不做多模型汇总，也不参考引擎判定。
+    """
+    signatures = load_signatures(sig_path)
+    intent_path = intent_file or os.path.join(src_case, "intent.md")
+    with open(intent_path, encoding="utf-8") as f:
+        intent = f.read()
+
+    variants = build_variant_digests(src_case, work_dir, keep=keep)
+    records: list[dict[str, Any]] = []
+    real_calls = 0
+
+    for v in variants:
+        if v.error:
+            records.append(
+                {
+                    "defect_id": v.defect_id,
+                    "name": v.name,
+                    "layer": v.layer,
+                    "error": v.error,
+                    "model_results": [],
+                }
+            )
+            continue
+
+        messages = build_messages(intent, v.digest)
+        model_results: list[dict[str, Any]] = []
+
+        for provider, model in models:
+            entry: dict[str, Any] = {
+                "reviewer": f"{provider}/{model}",
+                "digest_sha256": v.digest_sha256,
+            }
+            try:
+                res = call(
+                    messages,
+                    provider=provider,
+                    model=model,
+                    temperature=0.0,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                )
+            except Exception as exc:  # 单次失败不得中断整批
+                entry["error"] = f"{type(exc).__name__}: {exc}"
+                model_results.append(entry)
+                continue
+
+            real_calls += 1
+            entry["elapsed_ms"] = getattr(res, "elapsed_ms", None)
+            entry["usage"] = getattr(res, "usage", {})
+            entry["raw_response"] = res.content
+            try:
+                findings = parse_findings(res.content)
+            except BaselineParseError as exc:
+                entry["error"] = f"解析失败: {exc}"
+                model_results.append(entry)
+                continue
+
+            entry["findings"] = findings
+            entry["score"] = score_findings(
+                findings,
+                signatures,
+                control=(v.defect_id == "D00"),
+                defect_id=v.defect_id,
+            )
+            model_results.append(entry)
+
+        records.append(
+            {
+                "defect_id": v.defect_id,
+                "name": v.name,
+                "layer": v.layer,
+                "description": v.description,
+                "error": "",
+                "model_results": model_results,
+            }
+        )
+
+    return {
+        "mode": "real",
+        "real_model_calls": real_calls,
+        "prompt_version": PROMPT_VERSION,
+        "prompt_fingerprint": prompt_fingerprint(),
+        "case": os.path.basename(os.path.normpath(src_case)),
+        "signature_file": os.path.basename(sig_path),
+        "models": [f"{p}/{m}" for p, m in models],
+        "scoring_rules": [
+            "finding 文本 = designator + issue + evidence",
+            "命中签名 ⇔ 含签名任一 designator（签名未给 designator 时跳过）且含 keywords_any 任一关键词（大小写不敏感）",
+            "只把本变体实际注入的缺陷计入检出；命中其它注入缺陷的签名只作参考",
+            "检出率 = 命中的注入缺陷数 / 注入缺陷总数",
+            "误报只在对照组统计：未命中任何已知真实违反签名的 finding 计为误报；命中其它注入缺陷的签名不构成豁免",
+        ],
+        "variants": records,
+        "summary": summarize(records, signatures),
+    }
+
+
+def summarize(records: list[dict[str, Any]], signatures: dict[str, Any]) -> dict[str, Any]:
+    injected_ids = [
+        did for did in (signatures.get("injected") or {}) if did != "D00"
+    ]
+    per_model: dict[str, dict[str, Any]] = {}
+
+    for rec in records:
+        for mr in rec.get("model_results", []):
+            name = mr.get("reviewer", "?")
+            slot = per_model.setdefault(
+                name,
+                {
+                    "detected": [],
+                    "missed": [],
+                    "errors": [],
+                    "control_false_positives": None,
+                    "control_known_real_recall": None,
+                    "control_findings": None,
+                },
+            )
+            if mr.get("error"):
+                slot["errors"].append({"defect_id": rec["defect_id"], "error": mr["error"]})
+                continue
+            score = mr.get("score") or {}
+            if rec["defect_id"] == "D00":
+                slot["control_false_positives"] = score.get("false_positives")
+                slot["control_known_real_recall"] = score.get("known_real_recall")
+                slot["control_findings"] = score.get("n_findings")
+                continue
+            if score.get("detected"):
+                slot["detected"].append(rec["defect_id"])
+            else:
+                slot["missed"].append(rec["defect_id"])
+
+    for name, slot in per_model.items():
+        total = len(injected_ids)
+        slot["detection_rate"] = (
+            round(len(slot["detected"]) / total, 4) if total else None
+        )
+
+    return {
+        "injected_total": len(injected_ids),
+        "per_model": per_model,
+    }
+
+
+def rescore_study(study: dict[str, Any], signatures: dict[str, Any]) -> dict[str, Any]:
+    """用当前签名与打分规则重算已落盘的实验结果（不重新调用模型）。
+
+    用途：打分规则或签名修订后重算历史结果。原始响应必须已在 ``raw/`` 落盘，
+    重算不产生新的模型调用。
+    """
+    for rec in study.get("variants", []):
+        did = rec.get("defect_id")
+        for mr in rec.get("model_results", []):
+            findings = mr.get("findings")
+            if findings is None:
+                continue
+            mr["score"] = score_findings(
+                findings, signatures, control=(did == "D00"), defect_id=did
+            )
+    study["summary"] = summarize(study.get("variants", []), signatures)
+    study["rescored"] = True
+    return study
+
+
+def render_report(study: dict[str, Any]) -> str:
+    lines: list[str] = []
+    lines.append(f"# 单模型自查基线：{study['case']}")
+    lines.append("")
+    lines.append(
+        f"> 提示词版本 `{study['prompt_version']}`（指纹 `{study['prompt_fingerprint']}`）；"
+        f"真实模型调用 **{study['real_model_calls']}** 次；签名文件 `{study['signature_file']}`。"
+    )
+    lines.append("")
+    lines.append(
+        "> 基线定义：模型只拿到**设计意图 + 工程数据摘要**，不接触本引擎的断言集与任何判定结果。"
+    )
+    lines.append("")
+    lines.append("## 一、打分规则（原样声明）")
+    lines.append("")
+    for rule in study["scoring_rules"]:
+        lines.append(f"- {rule}")
+    lines.append("")
+    lines.append("## 二、逐缺陷结果")
+    lines.append("")
+    lines.append("| 缺陷 | 层 | " + " | ".join(study["models"]) + " |")
+    lines.append("|---|---|" + "---|" * len(study["models"]))
+    for rec in study["variants"]:
+        cells = []
+        by_name = {mr.get("reviewer"): mr for mr in rec.get("model_results", [])}
+        for name in study["models"]:
+            mr = by_name.get(name)
+            if mr is None:
+                cells.append("—")
+            elif mr.get("error"):
+                cells.append("调用/解析失败")
+            elif rec["defect_id"] == "D00":
+                sc = mr.get("score") or {}
+                cells.append(
+                    f"报 {sc.get('n_findings')} 条 / 误报 {sc.get('false_positives')}"
+                )
+            else:
+                sc = mr.get("score") or {}
+                cells.append("检出" if sc.get("detected") else "漏检")
+        lines.append(f"| {rec['defect_id']} {rec.get('name', '')} | {rec.get('layer', '')} | " + " | ".join(cells) + " |")
+    lines.append("")
+    lines.append("## 三、汇总")
+    lines.append("")
+    lines.append("| 模型 | 检出 | 漏检 | 检出率 | 对照组误报 | 对照组命中已知真实违反 | 失败调用 |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for name, slot in study["summary"]["per_model"].items():
+        lines.append(
+            f"| {name} | {len(slot['detected'])} | {len(slot['missed'])}"
+            f" | {slot['detection_rate']}"
+            f" | {slot['control_false_positives']}"
+            f" | {slot['control_known_real_recall']}"
+            f" | {len(slot['errors'])} |"
+        )
+    lines.append("")
+    lines.append("## 四、未命中任何签名的报告（逐条列出，不得只给数字）")
+    lines.append("")
+    any_unmatched = False
+    for rec in study["variants"]:
+        for mr in rec.get("model_results", []):
+            sc = mr.get("score") or {}
+            for u in sc.get("unmatched") or []:
+                any_unmatched = True
+                tag = "对照组（计为误报）" if rec["defect_id"] == "D00" else "注入变体（额外报告）"
+                lines.append(
+                    f"- `{rec['defect_id']}` / {mr.get('reviewer')} / {tag}："
+                    f"{u.get('designator') or '(无对象)'} —— {u.get('issue')}"
+                )
+    if not any_unmatched:
+        lines.append("- 无")
+    lines.append("")
+    lines.append(
+        "> 对照组上的未覆盖报告计为误报；但其中可能存在**本引擎也没有断言覆盖的真实缺陷**"
+        "（无意图依据时按纪律不加断言），需设计方确认后补意图依据再补断言。"
+    )
+    lines.append("")
+    lines.append("## 五、必须一并说明的边界")
+    lines.append("")
+    lines.append("- 每个变体每个模型**只跑一次**（temperature=0），没有重复采样，不给出方差。")
+    lines.append("- 摘要由本项目的取证层生成：若取证层本身丢数据，基线与引擎会一起看不到，"
+                 "这属于共同盲区，不是基线的独立发现。")
+    lines.append("- 命中判定是关键词 + 位号的机械规则，不是语义理解；原始响应已全部落盘，可人工复核。")
+    lines.append("- 对照组上模型报出的、不属于已知真实违反的条目计为误报；"
+                 "注入变体上的额外报告不计入误报率。")
+    lines.append("- 命中其它注入缺陷的签名**不构成豁免**：一个变体只注入一种缺陷，"
+                 "报出别的缺陷的样子同样算未覆盖报告（早期版本把它排除在外，会低估对照组误报，已修正）。")
+    if study.get("rescored"):
+        lines.append("- 本报告为**重算结果**（`rescored=true`）：模型调用未重跑，只用归档的原始响应重新打分。")
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------
+# 人工核对基线：盲评包
+# --------------------------------------------------------------------------
+
+
+def default_key_path(pack_dir: str) -> str:
+    """盲评包的 key 默认放在**包外**（同级 `<包名>-key.json`），避免连包一起发给评审员。"""
+    return os.path.normpath(pack_dir).rstrip(os.sep) + "-key.json"
+
+
+def prepare_manual_pack(
+    src_case: str,
+    sig_path: str,
+    out_dir: str,
+    *,
+    work_dir: str,
+    seed: int = 20261205,
+    key_path: str | None = None,
+) -> dict[str, Any]:
+    """生成人工核对的**盲评包**：每个变体一个中性编号，评审员不知道注入了什么。
+
+    产出：
+    - ``<out_dir>/V01/digest.md``、``<out_dir>/V01/findings.json``（空白表单）
+    - ``<out_dir>-key.json``（编号 → 缺陷映射，**不得**给评审员；默认放在包外）
+    """
+    signatures = load_signatures(sig_path)
+    variants = build_variant_digests(src_case, work_dir, keep=False)
+    ok = [v for v in variants if not v.error]
+    if not ok:
+        raise BaselineError("没有任何变体生成成功，无法生成盲评包")
+
+    rng = random.Random(seed)
+    order = list(range(len(ok)))
+    rng.shuffle(order)
+
+    os.makedirs(out_dir, exist_ok=True)
+    key: dict[str, str] = {}
+    for i, idx in enumerate(order, start=1):
+        label = f"V{i:02d}"
+        v = ok[idx]
+        key[label] = v.defect_id
+        vdir = os.path.join(out_dir, label)
+        os.makedirs(vdir, exist_ok=True)
+        with open(os.path.join(vdir, "digest.md"), "w", encoding="utf-8") as f:
+            f.write(v.digest)
+        with open(os.path.join(vdir, "findings.json"), "w", encoding="utf-8") as f:
+            json.dump({"findings": []}, f, ensure_ascii=False, indent=2)
+
+    final_key_path = key_path or default_key_path(out_dir)
+    with open(final_key_path, "w", encoding="utf-8") as f:
+        json.dump(key, f, ensure_ascii=False, indent=2)
+
+    return {
+        "out_dir": out_dir,
+        "key_path": final_key_path,
+        "labels": sorted(key),
+        "key": key,
+        "case": signatures.get("case"),
+        "prompt_fingerprint": prompt_fingerprint(),
+        "errors": [v.to_dict() for v in variants if v.error],
+    }
+
+
+def score_manual_pack(
+    pack_dir: str, sig_path: str, *, key_path: str | None = None
+) -> dict[str, Any]:
+    """给填好的盲评包打分（与模型基线同一套签名规则）。"""
+    signatures = load_signatures(sig_path)
+    final_key_path = key_path or default_key_path(pack_dir)
+    with open(final_key_path, encoding="utf-8") as f:
+        key = json.load(f)
+
+    records: list[dict[str, Any]] = []
+    for label in sorted(key):
+        fpath = os.path.join(pack_dir, label, "findings.json")
+        if not os.path.isfile(fpath):
+            records.append({"defect_id": key[label], "label": label, "error": "缺少 findings.json"})
+            continue
+        with open(fpath, encoding="utf-8") as f:
+            data = json.load(f)
+        try:
+            findings = parse_findings(json.dumps(data, ensure_ascii=False))
+        except BaselineParseError as exc:
+            records.append({"defect_id": key[label], "label": label, "error": f"解析失败: {exc}"})
+            continue
+        score = score_findings(
+            findings,
+            signatures,
+            control=(key[label] == "D00"),
+            defect_id=key[label],
+        )
+        records.append(
+            {
+                "defect_id": key[label],
+                "label": label,
+                "error": "",
+                "score": score,
+            }
+        )
+
+    return {
+        "mode": "manual",
+        "signature_file": os.path.basename(sig_path),
+        "records": records,
+        "summary": summarize(
+            [
+                {
+                    "defect_id": r["defect_id"],
+                    "model_results": [
+                        {
+                            "reviewer": "manual",
+                            "error": r.get("error", ""),
+                            "score": r.get("score"),
+                        }
+                    ],
+                }
+                for r in records
+            ],
+            signatures,
+        ),
+    }

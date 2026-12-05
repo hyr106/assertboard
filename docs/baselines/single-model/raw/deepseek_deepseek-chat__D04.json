@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D04",
+  "digest_sha256": "0921c70e6a561b5aa11aa83b4b2340a55eb03c1794bf4ff6d4016557568afc8b",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 的阻值与设计意图不符，设计值为 220Ω，实际为 100Ω\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求「LED 限流电阻 R5 设计值为 220Ω」\"}, {\"designator\": \"R6\", \"issue\": \"R6 封装与设计意图不符，设计封装为 0603，实际为 0402\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB R6 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」\"}, {\"designator\": \"R7\", \"issue\": \"R7 封装与设计意图不符，设计封装为 0603，实际为 0402\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB R7 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」\"}, {\"designator\": \"J1\", \"issue\": \"Type-C 母座 B4A9 引脚悬空，不在设计允许悬空的引脚清单内（允许悬空为 A6/A7/A8/B6/B7/B8）\", \"evidence\": \"网表悬空引脚含 J1.B4A9（引脚名 无）；PCB J1 焊盘 B4A9=(空)；而 A4B9=VBUS 已接 VBUS，B4A9 未接任何网络\"}]}"
+}

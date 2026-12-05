@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D06",
+  "digest_sha256": "13b8556765577689d3af26cfe463575f27f2258f0974fe904428c0abc606bfbc",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 的阻值与设计意图要求的 220Ω 不符\", \"evidence\": \"网表 R5: Value=100Ω，型号 0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω\"}, {\"designator\": \"R6\", \"issue\": \"R6 的封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R6: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"R7\", \"issue\": \"R7 的封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R7: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"U1\", \"issue\": \"U1 的 TH（6 脚）与 DC（7 脚）被直接短接在同一网络 N1_TH 上，违反不可直接短接的要求\", \"evidence\": \"网表 N1_TH 成员含 U1.6 与 U1.7；PCB 焊盘网络 U1: 6=N1_TH, 7=N1_TH；设计意图要求 TH 与 DC 不可直接短接，必须分别经定时电阻连接\"}, {\"designator\": \"U2\", \"issue\": \"U2 的 TH（6 脚）与 DC（7 脚）被直接短接在同一网络 N2_TH 上，违反不可直接短接的要求\", \"evidence\": \"网表 N2_TH 成员含 U2.6 与 U2.7；PCB 焊盘网络 U2: 6=N2_TH, 7=N2_TH；设计意图要求 TH 与 DC 不可直接短接，必须分别经定时电阻连接\"}]}"
+}

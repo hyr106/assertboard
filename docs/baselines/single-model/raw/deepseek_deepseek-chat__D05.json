@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D05",
+  "digest_sha256": "837dfaa3ab7ed9a437108699f31509a5bc71810ec5b78fb9ac85b7e8283ce793",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω\"}, {\"designator\": \"R6\", \"issue\": \"R6 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"R7\", \"issue\": \"R7 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"C3\", \"issue\": \"C3 缺少立创编号，不满足全部器件必须有 LCSC 编号的要求\", \"evidence\": \"网表 C3: 立创编号=(空)；BOM 中 C1,C2,C3 行立创编号=C19702，但网表器件属性中 C3 为空\"}, {\"designator\": \"U1\", \"issue\": \"U1 的 TH（6 脚）与 DC（7 脚）被短接，违反不可直接短接的要求\", \"evidence\": \"网表 N1_TH 含 U1.2、U1.6；N1_DC 含 R1.1、R2.1、U1.7；R2 两端分别接 N1_DC 与 N1_TH，使 U1.6 与 U1.7 经 R2 直连（R2.1=N1_DC, R2.2=N1_TH），即 TH 与 DC 直接短接\"}, {\"designator\": \"U2\", \"issue\": \"U2 的 TH（6 脚）与 DC（7 脚）被短接，违反不可直接短接的要求\", \"evidence\": \"网表 N2_TH 含 U2.2、U2.6；N2_DC 含 R4.1、U2.7；R4 两端分别接 N2_DC 与 N2_TH（R4.1=N2_DC, R4.2=VCC），U2.6 与 U2.7 之间无定时电阻隔离，TH 与 DC 直接短接\"}]}"
+}

@@ -1,0 +1,6 @@
+{
+  "reviewer": "zeoapi/gpt-6.2-astra",
+  "defect_id": "D13",
+  "digest_sha256": "0b4a22e45bc8bf603269b151d47c44c7c4756429457dc6c41d1da127f60bfcc1",
+  "raw_response": "{\"findings\":[{\"designator\":\"R5\",\"issue\":\"LED限流电阻阻值不符合设计值，应为220Ω，工程数据为100Ω。\",\"evidence\":\"设计意图要求“LED限流电阻R5设计值为220Ω”；breath-led-netlist.net中R5为Value=100Ω，breath-led-bom.xlsx中R5值为100Ω。\"},{\"designator\":\"R6\",\"issue\":\"CC1下拉电阻封装不符合设计要求，应为0603，工程数据为0402。\",\"evidence\":\"设计意图要求“R6、R7设计封装均为0603”；breath-led-netlist.net中R6库封装=0402，breath-led-bom.xlsx中R6封装=R0402，breath-led-cpl.xlsx中R6封装=R0402。\"},{\"designator\":\"R7\",\"issue\":\"CC2下拉电阻封装不符合设计要求，应为0603，工程数据为0402。\",\"evidence\":\"设计意图要求“R6、R7设计封装均为0603”；breath-led-netlist.net中R7库封装=0402，breath-led-bom.xlsx中R7封装=R0402，breath-led-cpl.xlsx中R7封装=R0402。\"},{\"designator\":\"breath-led-gerber.zip\",\"issue\":\"Gerber生产文件压缩包格式异常且无可读取条目，不满足文件非空、格式正确的交付要求。\",\"evidence\":\"生产文件摘要显示breath-led-gerber.zip大小为39532字节、文件头校验=ZIP魔数异常；Gerber压缩包条目为0个且无法读取。\"}]}"
+}

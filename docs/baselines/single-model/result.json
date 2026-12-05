@@ -1,0 +1,2224 @@
+{
+  "mode": "real",
+  "real_model_calls": 28,
+  "prompt_version": "baseline-single-model/1",
+  "prompt_fingerprint": "1747d80f46632a7b",
+  "case": "breath-led",
+  "signature_file": "signatures-breath-led.json",
+  "models": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra"
+  ],
+  "scoring_rules": [
+    "finding 文本 = designator + issue + evidence",
+    "命中签名 ⇔ 含签名任一 designator（签名未给 designator 时跳过）且含 keywords_any 任一关键词（大小写不敏感）",
+    "只把本变体实际注入的缺陷计入检出；命中其它注入缺陷的签名只作参考",
+    "检出率 = 命中的注入缺陷数 / 注入缺陷总数",
+    "误报只在对照组统计：未命中任何已知真实违反签名的 finding 计为误报"
+  ],
+  "variants": [
+    {
+      "defect_id": "D00",
+      "name": "对照：不注入任何缺陷",
+      "layer": "control",
+      "description": "复制工程但不改任何文件，用于检验误报",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "e210947238cac7bdb710ac5726a57cdcee38b8f82f4622c3b12d0fabb0f578e8",
+          "elapsed_ms": 1143,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 302,
+            "total_tokens": 7996,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 7694
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            }
+          ],
+          "score": {
+            "n_findings": 3,
+            "target_defect": null,
+            "matched_target": [],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": false,
+            "false_positives": 0,
+            "known_real_recall": 3
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D00.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "e210947238cac7bdb710ac5726a57cdcee38b8f82f4622c3b12d0fabb0f578e8",
+          "elapsed_ms": 12386,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 506,
+            "total_tokens": 8343,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "电池正极 BAT 没有为板内 VCC 供电的路径，U1、U2 的 8 脚无法按设计由电池供电。",
+              "evidence": "网表中 BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。电池接口 J2.1 接 BAT，未见从 BAT 向 VCC 供电的连接。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容 C5 未接入定时电阻支路，无法形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；N2_DC 仅含 R4.1、U2.7，R4.2 接 VCC。没有电阻连接 N2_DC 与 N2_TH。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表中 R5 的 Value=100Ω，BOM 中 R5 也标为 100Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R6 的网表库封装为 0402，BOM 封装和 PCB 实际分配封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R7 的网表库封装为 0402，BOM 封装和 PCB 实际分配封装均为 R0402。"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": null,
+            "matched_target": [],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D11": [
+                0
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "电池正极 BAT 没有为板内 VCC 供电的路径，U1、U2 的 8 脚无法按设计由电池供电。"
+              }
+            ],
+            "detected": false,
+            "false_positives": 1,
+            "known_real_recall": 4
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D00.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D01",
+      "name": "器件值与意图不符",
+      "layer": "netlist",
+      "description": "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流由约 580mA 变为约 1.2A）",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "695f0c79c5fb76cd8cbe676f8f21420fd0f83a9af519ac1c593f0d092406cc59",
+          "elapsed_ms": 2127,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 466,
+            "total_tokens": 8160,
+            "prompt_tokens_details": {
+              "cached_tokens": 1664
+            },
+            "prompt_cache_hit_tokens": 1664,
+            "prompt_cache_miss_tokens": 6030
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω，型号 0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R8",
+              "issue": "R8 实际值为 1kΩ，与设计意图要求的 PROG 引脚 2kΩ 不符",
+              "evidence": "网表 R8: Value=1kΩ，型号 0603WAF2001T5E；BOM R8 值=2kΩ；设计意图要求 PROG 经 2kΩ 电阻到 GND"
+            },
+            {
+              "designator": "R8",
+              "issue": "R8 的 BOM 值与网表值互相矛盾（BOM 2kΩ vs 网表 1kΩ）",
+              "evidence": "BOM R8 值=2kΩ，型号 0603WAF2001T5E；网表 R8 Value=1kΩ，型号 0603WAF2001T5E"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D01",
+            "matched_target": [
+              3,
+              4
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {
+              "D02": [
+                3,
+                4
+              ]
+            },
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D01.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "695f0c79c5fb76cd8cbe676f8f21420fd0f83a9af519ac1c593f0d092406cc59",
+          "elapsed_ms": 55599,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 1307,
+            "total_tokens": 10021,
+            "completion_tokens_details": {
+              "reasoning_tokens": 877
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 7680,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED限流电阻设计值应为220Ω，但工程数据中为100Ω。",
+              "evidence": "设计意图规定“LED限流电阻 R5 设计值为220Ω”；网表 R5: Value=100Ω，BOM breath-led-bom.xlsx 中 R5 值为100Ω，贴片坐标 breath-led-cpl.xlsx 中 R5 也对应R0603。"
+            },
+            {
+              "designator": "R8",
+              "issue": "TP4056 PROG电阻应为2kΩ，但网表属性标为1kΩ，且与BOM的2kΩ不一致。",
+              "evidence": "设计意图规定“TP4056 的 PROG 引脚经2kΩ电阻到GND”；网表 R8: Value=1kΩ、网络为 PROG；BOM breath-led-bom.xlsx 中 R8 值为2kΩ。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6的设计封装应为0603，但工程网表、BOM和贴片坐标均使用0402。",
+              "evidence": "设计意图规定“R6、R7设计封装均为0603”；网表 R6 库封装=0402，BOM breath-led-bom.xlsx 中 R6,R7 封装为R0402，贴片坐标 breath-led-cpl.xlsx 中 R6 封装为R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7的设计封装应为0603，但工程网表、BOM和贴片坐标均使用0402。",
+              "evidence": "设计意图规定“R6、R7设计封装均为0603”；网表 R7 库封装=0402，BOM breath-led-bom.xlsx 中 R6,R7 封装为R0402，贴片坐标 breath-led-cpl.xlsx 中 R7 封装为R0402。"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D01",
+            "matched_target": [
+              1
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                2,
+                3
+              ],
+              "K3": [
+                2,
+                3
+              ]
+            },
+            "matched_other_injected": {
+              "D02": [
+                1
+              ]
+            },
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D01.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D02",
+      "name": "器件库属性封装被改（BOM 与网表互相矛盾）",
+      "layer": "netlist",
+      "description": "R8 的 Supplier Footprint 由 0603 改为 0402",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "7173e61754f0e0ab73fc0896fcf72505b76bc4712bc4a29f3badafb647da5da9",
+          "elapsed_ms": 2816,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 406,
+            "total_tokens": 8100,
+            "prompt_tokens_details": {
+              "cached_tokens": 1664
+            },
+            "prompt_cache_hit_tokens": 1664,
+            "prompt_cache_miss_tokens": 6030
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R8",
+              "issue": "R8 网表库封装为 0402，而 BOM/CPL/PCB 均为 0603，BOM 封装与网表不一致",
+              "evidence": "网表 R8: 库封装=0402 | 型号=0603WAF2001T5E；BOM R8 封装=R0603；CPL R8 封装=R0603；PCB 板上封装=R0603"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D02",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D02.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "7173e61754f0e0ab73fc0896fcf72505b76bc4712bc4a29f3badafb647da5da9",
+          "elapsed_ms": 66386,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 1539,
+            "total_tokens": 10410,
+            "completion_tokens_details": {
+              "reasoning_tokens": 1034
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 7680,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻设计值应为 220Ω，但工程数据中为 100Ω。",
+              "evidence": "设计意图要求 R5=220Ω；breath-led-netlist.net 中 R5: Value=100Ω；breath-led-bom.xlsx 中 R5 值为 100Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 的设计封装应为 0603，但工程数据使用了 0402 封装。",
+              "evidence": "设计意图要求 R6、R7 封装均为 0603；breath-led-netlist.net 中 R6 库封装=0402；breath-led-bom.xlsx 中 R6 封装=R0402；breath-led-cpl.xlsx 中 R6 封装=R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 的设计封装应为 0603，但工程数据使用了 0402 封装。",
+              "evidence": "设计意图要求 R6、R7 封装均为 0603；breath-led-netlist.net 中 R7 库封装=0402；breath-led-bom.xlsx 中 R7 封装=R0402；breath-led-cpl.xlsx 中 R7 封装=R0402。"
+            },
+            {
+              "designator": "R8",
+              "issue": "R8 的 BOM 封装与网表封装不一致。",
+              "evidence": "breath-led-netlist.net 中 R8 库封装=0402；breath-led-bom.xlsx 中 R8 封装=R0603；breath-led-cpl.xlsx 中 R8 封装=R0603。"
+            },
+            {
+              "designator": "U2",
+              "issue": "U2 的高频无稳态振荡器缺少连接 U2 的 DC（7脚）与 TH（6脚）定时节点的电阻，无法形成设计意图要求的定时网络。",
+              "evidence": "breath-led-netlist.net 中 N2_DC 仅包含 R4.1、U2.7，N2_TH 仅包含 C5.1、U2.2、U2.6；R4 仅连接 N2_DC 与 VCC，未有电阻连接 N2_DC 与 N2_TH。"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D02",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ],
+              "K4": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                4
+              ]
+            },
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D02.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D03",
+      "name": "电源引脚漏接",
+      "layer": "netlist",
+      "description": "U2 pin8（VCC）改为悬空",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "4b0a63b5d67ef70e9ab5882900ff0c1516fbd8b7c5afb516579c42d62ed856f6",
+          "elapsed_ms": 2846,
+          "usage": {
+            "prompt_tokens": 7700,
+            "completion_tokens": 607,
+            "total_tokens": 8307,
+            "prompt_tokens_details": {
+              "cached_tokens": 2304
+            },
+            "prompt_cache_hit_tokens": 2304,
+            "prompt_cache_miss_tokens": 5396
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "U2",
+              "issue": "U2 的 8 脚（VCC）悬空，违反 U1/U2 的 VCC（8 脚）必须正确接电的要求",
+              "evidence": "网表悬空引脚列表含 U2.8；VCC 网络成员为 R1.2, R4.2, U1.4, U1.8, U2.4, U3.8，不含 U2.8；PCB 焊盘网络 U2: 8=VCC 与网表矛盾，网表侧 U2.8 无网络"
+            },
+            {
+              "designator": "J2",
+              "issue": "J2 封装命名与网表不一致（连接器属需人工核对项，但 BOM/CPL/PCB 均为 CONN-SMD_2P-P2.50-WT，网表为 XH2.54-2PSMD，型号标称 XH2.54-2P 与 2.50mm 间距命名矛盾）",
+              "evidence": "网表 J2: 库封装=XH2.54-2PSMD | 型号=XH2.54-2P；BOM J2 封装=CONN-SMD_2P-P2.50-WT；CPL J2 封装=CONN-SMD_2P-P2.50-WT；PCB J2 板上封装=CONN-SMD_2P-P2.50-WT"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D03",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [
+              {
+                "index": 4,
+                "designator": "J2",
+                "issue": "J2 封装命名与网表不一致（连接器属需人工核对项，但 BOM/CPL/PCB 均为 CONN-SMD_2P-P2.50-WT，网表为 XH2.54-2PSMD，型号标称 XH2.54-2P 与 2.50mm 间距命名矛盾）"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D03.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "4b0a63b5d67ef70e9ab5882900ff0c1516fbd8b7c5afb516579c42d62ed856f6",
+          "elapsed_ms": 37288,
+          "usage": {
+            "prompt_tokens": 7843,
+            "completion_tokens": 930,
+            "total_tokens": 9289,
+            "completion_tokens_details": {
+              "reasoning_tokens": 516
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED限流电阻阻值不符合设计值，设计要求为220Ω，工程数据为100Ω。",
+              "evidence": "网表中 R5: Value=100Ω；BOM breath-led-bom.xlsx 中 R5 的值为100Ω；设计意图要求 R5=220Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "CC1下拉电阻封装不符合设计要求，设计要求为0603，工程数据为0402。",
+              "evidence": "网表中 R6: 库封装=0402；BOM breath-led-bom.xlsx 中 R6,R7 的封装为R0402；贴片坐标 breath-led-cpl.xlsx 中 R6 的封装为R0402；设计意图要求R6、R7封装均为0603。"
+            },
+            {
+              "designator": "R7",
+              "issue": "CC2下拉电阻封装不符合设计要求，设计要求为0603，工程数据为0402。",
+              "evidence": "网表中 R7: 库封装=0402；BOM breath-led-bom.xlsx 中 R6,R7 的封装为R0402；贴片坐标 breath-led-cpl.xlsx 中 R7 的封装为R0402；设计意图要求R6、R7封装均为0603。"
+            },
+            {
+              "designator": "U2",
+              "issue": "555的VCC引脚8悬空，不符合U1与U2的VCC引脚8必须正确接电且除已知允许项外不应悬空的要求。",
+              "evidence": "网表 breath-led-netlist.net 的悬空引脚列表包含 U2.8；PCB1.epcb2 的板上焊盘网络中 U2.8=(空)，而设计意图要求U2的VCC（8脚）接电。"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D03",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D03.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D04",
+      "name": "同名多引脚漏接",
+      "layer": "netlist",
+      "description": "Type-C 的第二个 VBUS 引脚 B4A9 改为悬空（按 pinName 索引会漏掉的典型缺陷）",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "0921c70e6a561b5aa11aa83b4b2340a55eb03c1794bf4ff6d4016557568afc8b",
+          "elapsed_ms": 1826,
+          "usage": {
+            "prompt_tokens": 7700,
+            "completion_tokens": 438,
+            "total_tokens": 8138,
+            "prompt_tokens_details": {
+              "cached_tokens": 2304
+            },
+            "prompt_cache_hit_tokens": 2304,
+            "prompt_cache_miss_tokens": 5396
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 的阻值与设计意图不符，设计值为 220Ω，实际为 100Ω",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求「LED 限流电阻 R5 设计值为 220Ω」"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 封装与设计意图不符，设计封装为 0603，实际为 0402",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB R6 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 封装与设计意图不符，设计封装为 0603，实际为 0402",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB R7 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」"
+            },
+            {
+              "designator": "J1",
+              "issue": "Type-C 母座 B4A9 引脚悬空，不在设计允许悬空的引脚清单内（允许悬空为 A6/A7/A8/B6/B7/B8）",
+              "evidence": "网表悬空引脚含 J1.B4A9（引脚名 无）；PCB J1 焊盘 B4A9=(空)；而 A4B9=VBUS 已接 VBUS，B4A9 未接任何网络"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D04",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D04.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "0921c70e6a561b5aa11aa83b4b2340a55eb03c1794bf4ff6d4016557568afc8b",
+          "elapsed_ms": 28592,
+          "usage": {
+            "prompt_tokens": 7843,
+            "completion_tokens": 631,
+            "total_tokens": 8474,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "板内供电网络 VCC 未接到电池正极 BAT，缺少从电池到两颗 555 的供电路径。",
+              "evidence": "网表中 BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。PCB 焊盘网络也将 J2.1 列为 BAT，而 U1.8、U2.8 均为 VCC。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容 C5 没有定时电阻充放电路径，不能形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "网表中 N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；R4 的两端分别接 N2_DC 和 VCC，未接 N2_TH。PCB 焊盘网络与网表一致。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表中 R5 的 Value=100Ω，breath-led-bom.xlsx 中 R5 的值也是 100Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表中 R6 的库封装为 0402；BOM、贴片坐标文件和 PCB 板上封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表中 R7 的库封装为 0402；BOM、贴片坐标文件和 PCB 板上封装均为 R0402。"
+            },
+            {
+              "designator": "J1",
+              "issue": "J1.B4A9 在网表中悬空，不在允许悬空清单内，且与 PCB 的 VBUS 焊盘网络不一致。",
+              "evidence": "网表悬空引脚清单列有 J1.B4A9，PCB 中 J1.B4A9=VBUS；设计仅允许 J1 的 A6、A7、A8、B6、B7、B8 悬空。"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D04",
+            "matched_target": [
+              5
+            ],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D11": [
+                0
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "板内供电网络 VCC 未接到电池正极 BAT，缺少从电池到两颗 555 的供电路径。"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D04.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D05",
+      "name": "立创编号缺失",
+      "layer": "netlist",
+      "description": "C3 的 Supplier Part 清空",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "837dfaa3ab7ed9a437108699f31509a5bc71810ec5b78fb9ac85b7e8283ce793",
+          "elapsed_ms": 2908,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 658,
+            "total_tokens": 8352,
+            "prompt_tokens_details": {
+              "cached_tokens": 1152
+            },
+            "prompt_cache_hit_tokens": 1152,
+            "prompt_cache_miss_tokens": 6542
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "C3",
+              "issue": "C3 缺少立创编号，不满足全部器件必须有 LCSC 编号的要求",
+              "evidence": "网表 C3: 立创编号=(空)；BOM 中 C1,C2,C3 行立创编号=C19702，但网表器件属性中 C3 为空"
+            },
+            {
+              "designator": "U1",
+              "issue": "U1 的 TH（6 脚）与 DC（7 脚）被短接，违反不可直接短接的要求",
+              "evidence": "网表 N1_TH 含 U1.2、U1.6；N1_DC 含 R1.1、R2.1、U1.7；R2 两端分别接 N1_DC 与 N1_TH，使 U1.6 与 U1.7 经 R2 直连（R2.1=N1_DC, R2.2=N1_TH），即 TH 与 DC 直接短接"
+            },
+            {
+              "designator": "U2",
+              "issue": "U2 的 TH（6 脚）与 DC（7 脚）被短接，违反不可直接短接的要求",
+              "evidence": "网表 N2_TH 含 U2.2、U2.6；N2_DC 含 R4.1、U2.7；R4 两端分别接 N2_DC 与 N2_TH（R4.1=N2_DC, R4.2=VCC），U2.6 与 U2.7 之间无定时电阻隔离，TH 与 DC 直接短接"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D05",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ],
+              "K4": [
+                5
+              ]
+            },
+            "matched_other_injected": {
+              "D06": [
+                4
+              ],
+              "D03": [
+                5
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 4,
+                "designator": "U1",
+                "issue": "U1 的 TH（6 脚）与 DC（7 脚）被短接，违反不可直接短接的要求"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D05.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "837dfaa3ab7ed9a437108699f31509a5bc71810ec5b78fb9ac85b7e8283ce793",
+          "elapsed_ms": 53877,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 1456,
+            "total_tokens": 10327,
+            "completion_tokens_details": {
+              "reasoning_tokens": 1034
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "C3",
+              "issue": "器件未满足全部器件必须有立创编号的要求。",
+              "evidence": "breath-led-netlist.net 中 C3 的立创编号为“(空)”，而设计意图要求全部器件必须有立创编号。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻阻值不符合设计值。",
+              "evidence": "设计意图要求 R5=220Ω；breath-led-netlist.net、breath-led-bom.xlsx 中 R5 均为 100Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "封装不符合设计要求。",
+              "evidence": "设计意图要求 R6、R7 均为 0603；breath-led-netlist.net 中 R6 库封装为 0402，breath-led-bom.xlsx 和 breath-led-cpl.xlsx 中 R6 封装分别为 R0402，PCB1.epcb2 中板上封装为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "封装不符合设计要求。",
+              "evidence": "设计意图要求 R6、R7 均为 0603；breath-led-netlist.net 中 R7 库封装为 0402，breath-led-bom.xlsx 和 breath-led-cpl.xlsx 中 R7 封装分别为 R0402，PCB1.epcb2 中板上封装为 R0402。"
+            },
+            {
+              "designator": "U2",
+              "issue": "高频 555 的 DC（7脚）与 TH（6脚）之间缺少定时电阻连接，未形成设计要求的定时网络。",
+              "evidence": "breath-led-netlist.net 中 N2_DC 仅包含 R4.1、U2.7，N2_TH 仅包含 C5.1、U2.2、U2.6；不存在连接 N2_DC 与 N2_TH 的电阻。"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D05",
+            "matched_target": [
+              0
+            ],
+            "matched_known": {
+              "K1": [
+                1
+              ],
+              "K2": [
+                2,
+                3
+              ],
+              "K3": [
+                2,
+                3
+              ],
+              "K4": [
+                4
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D05.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D06",
+      "name": "网络归属错误（标签锚点邻近）",
+      "layer": "netlist",
+      "description": "U1 pin7 由 N1_DC 改为 N1_TH，使 TH 与 DC 短接",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "13b8556765577689d3af26cfe463575f27f2258f0974fe904428c0abc606bfbc",
+          "elapsed_ms": 2018,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 517,
+            "total_tokens": 8211,
+            "prompt_tokens_details": {
+              "cached_tokens": 2048
+            },
+            "prompt_cache_hit_tokens": 2048,
+            "prompt_cache_miss_tokens": 5646
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 的阻值与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω，型号 0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 的封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 的封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB 板上封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "U1",
+              "issue": "U1 的 TH（6 脚）与 DC（7 脚）被直接短接在同一网络 N1_TH 上，违反不可直接短接的要求",
+              "evidence": "网表 N1_TH 成员含 U1.6 与 U1.7；PCB 焊盘网络 U1: 6=N1_TH, 7=N1_TH；设计意图要求 TH 与 DC 不可直接短接，必须分别经定时电阻连接"
+            },
+            {
+              "designator": "U2",
+              "issue": "U2 的 TH（6 脚）与 DC（7 脚）被直接短接在同一网络 N2_TH 上，违反不可直接短接的要求",
+              "evidence": "网表 N2_TH 成员含 U2.6 与 U2.7；PCB 焊盘网络 U2: 6=N2_TH, 7=N2_TH；设计意图要求 TH 与 DC 不可直接短接，必须分别经定时电阻连接"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D06",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ],
+              "K4": [
+                4
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D06.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "13b8556765577689d3af26cfe463575f27f2258f0974fe904428c0abc606bfbc",
+          "elapsed_ms": 43920,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 1171,
+            "total_tokens": 9781,
+            "completion_tokens_details": {
+              "reasoning_tokens": 773
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED限流电阻设计值应为220Ω，但工程数据中为100Ω。",
+              "evidence": "设计意图要求“LED限流电阻R5设计值为220Ω”；网表R5 Value=100Ω，BOM中R5=100Ω，贴片坐标文件中R5对应R0603。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6的设计封装应为0603，但工程数据使用0402封装。",
+              "evidence": "设计意图要求“R6、R7设计封装均为0603”；网表R6库封装=0402，BOM中R6封装=R0402，贴片坐标文件中R6封装=R0402，PCB板上封装=R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7的设计封装应为0603，但工程数据使用0402封装。",
+              "evidence": "设计意图要求“R6、R7设计封装均为0603”；网表R7库封装=0402，BOM中R7封装=R0402，贴片坐标文件中R7封装=R0402，PCB板上封装=R0402。"
+            },
+            {
+              "designator": "U1",
+              "issue": "U1的网表数据将7脚列入N1_TH网络，同时PCB数据将7脚分配到N1_DC，导致网表与PCB对U1.7网络定义不一致。",
+              "evidence": "网表N1_TH成员包含U1.7，网表N1_DC成员为R1.1、R2.1且不包含U1.7；PCB板上焊盘网络明确记录U1.7=N1_DC。"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D06",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D06.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D07",
+      "name": "PCB 未与原理图同步",
+      "layer": "pcb",
+      "description": "PCB 中 C1.2 焊盘网络由 GND 改为 VCC，原理图未改",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "192022b62a919e880b1570c74749ee9ff077b40fa65c4d2756f1bed445bc820a",
+          "elapsed_ms": 2078,
+          "usage": {
+            "prompt_tokens": 7693,
+            "completion_tokens": 410,
+            "total_tokens": 8103,
+            "prompt_tokens_details": {
+              "cached_tokens": 6272
+            },
+            "prompt_cache_hit_tokens": 6272,
+            "prompt_cache_miss_tokens": 1421
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "C1",
+              "issue": "C1 在网表中接 N1_TH 与 VCC，但 PCB 焊盘网络为 1=N1_TH、2=VCC，与网表一致；然而 C1 在网表中 2 脚为 GND，PCB 为 VCC，网表与 PCB 不一致",
+              "evidence": "网表 GND 成员含 C1.2；网表 VCC 成员不含 C1.2；PCB 焊盘网络 C1: 1=N1_TH, 2=VCC"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D07",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D07.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "192022b62a919e880b1570c74749ee9ff077b40fa65c4d2756f1bed445bc820a",
+          "elapsed_ms": 19443,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 616,
+            "total_tokens": 8453,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "网表未给出从 BAT 到 VCC 的供电路径，不满足由单节锂电池给两颗 555 供电的要求。",
+              "evidence": "BAT 的全部成员为 C6.1、J2.1、U3.5；VCC 的全部成员为 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。电池正端 J2.1 在 BAT，两颗 555 的电源脚 U1.8、U2.8 在 VCC。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容未接入定时电阻的充放电路径，无法形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；N2_DC 仅含 R4.1、U2.7，R4.2 接 VCC。N2_TH 与 N2_DC 之间没有定时电阻。"
+            },
+            {
+              "designator": "C1",
+              "issue": "U1 定时电容 C1 的 2 脚在 PCB 上分配为 VCC，与网表规定的 GND 不一致。",
+              "evidence": "breath-led-netlist.net 的 GND 成员包含 C1.2；PCB1.epcb2 的焊盘记录为「C1: 1=N1_TH, 2=VCC」。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "R5 的网表属性为 Value=100Ω，BOM 也列为 100Ω，立创编号为 C22775。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R6 的网表库封装为 0402，BOM 封装和 PCB 板上封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R7 的网表库封装为 0402，BOM 封装和 PCB 板上封装均为 R0402。"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D07",
+            "matched_target": [
+              2
+            ],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                3
+              ],
+              "K2": [
+                4
+              ],
+              "K3": [
+                5
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D06": [
+                2
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "网表未给出从 BAT 到 VCC 的供电路径，不满足由单节锂电池给两颗 555 供电的要求。"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D07.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D08",
+      "name": "网络未布通",
+      "layer": "pcb",
+      "description": "删除 N2_LED 网络的全部走线（只剩焊盘，无铜）",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "4a89b3d59fda72d47b3c0618b8a8293bbb15534010cd43230a128824d7af2f43",
+          "elapsed_ms": 1205,
+          "usage": {
+            "prompt_tokens": 7668,
+            "completion_tokens": 331,
+            "total_tokens": 7999,
+            "prompt_tokens_details": {
+              "cached_tokens": 3584
+            },
+            "prompt_cache_hit_tokens": 3584,
+            "prompt_cache_miss_tokens": 4084
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 的阻值与设计意图不符，设计值为 220Ω，实际为 100Ω",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5: 100Ω | R0603 | C22775；设计意图要求「LED 限流电阻 R5 设计值为 220Ω」"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 封装与设计意图不符，设计封装为 0603，实际为 0402",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7: R0402；CPL R6: R0402；PCB 板上封装 R6: R0402；设计意图要求「R6、R7 设计封装均为 0603」"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 封装与设计意图不符，设计封装为 0603，实际为 0402",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7: R0402；CPL R7: R0402；PCB 板上封装 R7: R0402；设计意图要求「R6、R7 设计封装均为 0603」"
+            }
+          ],
+          "score": {
+            "n_findings": 3,
+            "target_defect": "D08",
+            "matched_target": [],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": false,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D08.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "4a89b3d59fda72d47b3c0618b8a8293bbb15534010cd43230a128824d7af2f43",
+          "elapsed_ms": 13973,
+          "usage": {
+            "prompt_tokens": 7812,
+            "completion_tokens": 535,
+            "total_tokens": 8347,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "电池正端 BAT 没有向板内 VCC 供电的路径，U1、U2 虽然 8 脚接 VCC，却不能按设计由电池供电。",
+              "evidence": "网表中 BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。PCB 焊盘网络也将 J2.1、U3.5 分配至 BAT，而非 VCC。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容 C5 没有经定时电阻充放电的路径，不能形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；N2_DC 仅含 R4.1、U2.7，R4.2 接 VCC。没有电阻连接 N2_DC 与 N2_TH。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表 R5 的 Value=100Ω；BOM 中 R5 的值也是 100Ω，立创编号为 C22775。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表 R6 的库封装为 0402；BOM、贴片坐标及 PCB 实际分配的 R6 封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表 R7 的库封装为 0402；BOM、贴片坐标及 PCB 实际分配的 R7 封装均为 R0402。"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D08",
+            "matched_target": [],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D11": [
+                0
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "电池正端 BAT 没有向板内 VCC 供电的路径，U1、U2 虽然 8 脚接 VCC，却不能按设计由电池供电。"
+              }
+            ],
+            "detected": false,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D08.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D09",
+      "name": "器件摆出板框",
+      "layer": "pcb",
+      "description": "J2 的 x 由原值改为 1700mil（板框宽 1575mil）",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "fcae3d05f473f8956e74dc51a9ad91759b6c07f96f8e4a867b0c4a3f9e7e9505",
+          "elapsed_ms": 1999,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 417,
+            "total_tokens": 8111,
+            "prompt_tokens_details": {
+              "cached_tokens": 5888
+            },
+            "prompt_cache_hit_tokens": 5888,
+            "prompt_cache_miss_tokens": 1806
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 的阻值与设计意图不符，设计值为 220Ω，实际为 100Ω",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求「LED 限流电阻 R5 设计值为 220Ω」"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 封装与设计意图不符，设计封装为 0603，实际为 0402",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB R6 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 封装与设计意图不符，设计封装为 0603，实际为 0402",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB R7 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」"
+            },
+            {
+              "designator": "J2",
+              "issue": "J2 在 PCB 上的坐标超出板框范围，与贴片坐标文件不一致",
+              "evidence": "PCB 板框 40.005 × 29.997 mm；PCB 中 J2 坐标 X=43.180mm，超出板宽 40.005mm；CPL 中 J2 Mid X=6.274mm，两者矛盾"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D09",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D09.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "fcae3d05f473f8956e74dc51a9ad91759b6c07f96f8e4a867b0c4a3f9e7e9505",
+          "elapsed_ms": 18279,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 586,
+            "total_tokens": 8423,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "电池网络 BAT 没有向板内 VCC 供电的路径，U1、U2 不能按设计由电池供电。",
+              "evidence": "BAT 仅含 J2.1、C6.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8，未连接电池正端。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容没有经定时电阻充放电的路径，不能形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；N2_DC 仅含 R4.1、U2.7，R4.2 接 VCC，没有电阻连接 N2_TH 与 N2_DC。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表中 R5 的 Value=100Ω；BOM 中 R5 也为 100Ω，立创编号 C22775。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 采用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R6 的网表库封装为 0402，BOM 与 PCB 实际封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 采用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R7 的网表库封装为 0402，BOM 与 PCB 实际封装均为 R0402。"
+            },
+            {
+              "designator": "breath-led-cpl.xlsx",
+              "issue": "J2 的贴片 X 坐标与 PCB 器件位置相差 36.906 mm。",
+              "evidence": "breath-led-cpl.xlsx 中 J2 为 (6.274, 23.952) mm，PCB1.epcb2 中 J2 为 (43.180, 23.952) mm；其余 19 个器件的坐标均一致。"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D09",
+            "matched_target": [
+              5
+            ],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D11": [
+                0
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "电池网络 BAT 没有向板内 VCC 供电的路径，U1、U2 不能按设计由电池供电。"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D09.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D10",
+      "name": "线宽低于设计规则下限",
+      "layer": "pcb",
+      "description": "N2_LED 走线宽度由 10mil 改为 3mil（规则 stroMin=5mil）",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "69e7013ec7bbf89b3561497fdb3ca43aa6c0b723ed10f6cd53e4d5f34f8e3bef",
+          "elapsed_ms": 1364,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 283,
+            "total_tokens": 7977,
+            "prompt_tokens_details": {
+              "cached_tokens": 7040
+            },
+            "prompt_cache_hit_tokens": 7040,
+            "prompt_cache_miss_tokens": 654
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω，型号 0603WAF1000T5E；BOM R5 值 100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装 R0402；CPL R6 封装 R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402，型号 0402WGF5101TCE；BOM R6,R7 封装 R0402；CPL R7 封装 R0402；设计意图要求 R6、R7 封装均为 0603"
+            }
+          ],
+          "score": {
+            "n_findings": 3,
+            "target_defect": "D10",
+            "matched_target": [],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": false,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D10.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "69e7013ec7bbf89b3561497fdb3ca43aa6c0b723ed10f6cd53e4d5f34f8e3bef",
+          "elapsed_ms": 15294,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 588,
+            "total_tokens": 8425,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "电池正极 BAT 到板内供电网 VCC 没有供电通路，U1、U2 无法按设计由电池供电。",
+              "evidence": "BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。两颗 555 的电源脚均在 VCC，而电池接口 J2.1 在 BAT。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容未通过定时电阻连接到放电端，不能形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，没有电阻端子；N2_DC 仅含 R4.1、U2.7，且 R4.2 接 VCC。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表中 R5 的 Value=100Ω；BOM 中 R5 也列为 100Ω，立创编号 C22775。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R6 的网表库封装为 0402，BOM 封装和 PCB 板上封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "R7 的网表库封装为 0402，BOM 封装和 PCB 板上封装均为 R0402。"
+            },
+            {
+              "designator": "N2_LED",
+              "issue": "LED 支路的走线宽度低于 PCB 中列出的两套走线规则下限。",
+              "evidence": "N2_LED 有 1 段走线，线宽为 3 mil；TRACK:copperThickness1oz 的 stroMin 为 5 mil，TRACK:copperThickness2oz 的 stroMin 为 7.9921 mil。"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D10",
+            "matched_target": [
+              5
+            ],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D11": [
+                0
+              ],
+              "D08": [
+                5
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "电池正极 BAT 到板内供电网 VCC 没有供电通路，U1、U2 无法按设计由电池供电。"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D10.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D11",
+      "name": "BOM 遗漏器件",
+      "layer": "bom",
+      "description": "删除 BOM 中 C6 所在行",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "4849fe28b0b50a69380589d5eebb04d14d022b5249059e5df44631ca5a7fae86",
+          "elapsed_ms": 1428,
+          "usage": {
+            "prompt_tokens": 7659,
+            "completion_tokens": 296,
+            "total_tokens": 7955,
+            "prompt_tokens_details": {
+              "cached_tokens": 2560
+            },
+            "prompt_cache_hit_tokens": 2560,
+            "prompt_cache_miss_tokens": 5099
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6 封装=R0402；CPL R6 封装=R0402；PCB R6 板上封装=R0402；设计意图要求 R6 封装为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R7 封装=R0402；CPL R7 封装=R0402；PCB R7 板上封装=R0402；设计意图要求 R7 封装为 0603"
+            }
+          ],
+          "score": {
+            "n_findings": 3,
+            "target_defect": "D11",
+            "matched_target": [],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1
+              ],
+              "K3": [
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": false,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D11.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "4849fe28b0b50a69380589d5eebb04d14d022b5249059e5df44631ca5a7fae86",
+          "elapsed_ms": 15555,
+          "usage": {
+            "prompt_tokens": 7802,
+            "completion_tokens": 608,
+            "total_tokens": 8410,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "网表中没有从电池 BAT 向 VCC 供电的连接，U1、U2 未按设计获得电池供电。",
+              "evidence": "BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。两颗 555 的 8 脚均在 VCC，而不在电池供电路径上。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容没有经定时电阻充放电的路径，无法形成设计要求的约 138 Hz 无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；N2_DC 仅含 R4.1、U2.7，R4.2 接 VCC。没有电阻连接 N2_DC 与 N2_TH。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表列出 R5 Value=100Ω；BOM 的 R5 行也列为 100Ω，立创编号 C22775。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表中 R6 库封装为 0402；BOM 和 PCB 均列为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表中 R7 库封装为 0402；BOM 和 PCB 均列为 R0402。"
+            },
+            {
+              "designator": "breath-led-bom.xlsx",
+              "issue": "BOM 遗漏 C4、C5、C6，位号集合与网表不一致。",
+              "evidence": "网表列有 C4、C5、C6，三者均为 100nF、0603、C14663；BOM 的电容条目仅含 C1、C2、C3，展开后全表共 17 个位号，网表有 20 个。"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D11",
+            "matched_target": [
+              0,
+              5
+            ],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D07": [
+                5
+              ]
+            },
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D11.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D12",
+      "name": "坐标文件位号错误",
+      "layer": "cpl",
+      "description": "坐标文件中 C6 的位号改为 C66",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "39de47b5951482501763d91a179104c09d42786bf6f03094871e58c0432468c1",
+          "elapsed_ms": 2126,
+          "usage": {
+            "prompt_tokens": 7694,
+            "completion_tokens": 528,
+            "total_tokens": 8222,
+            "prompt_tokens_details": {
+              "cached_tokens": 3072
+            },
+            "prompt_cache_hit_tokens": 3072,
+            "prompt_cache_miss_tokens": 4622
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 的阻值与设计意图不符：设计值为 220Ω，网表/BOM 中为 100Ω。",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 的封装与设计意图不符：设计意图要求 0603，网表库封装与 BOM 均为 0402。",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；设计意图要求 R6、R7 设计封装均为 0603。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 的封装与设计意图不符：设计意图要求 0603，网表库封装与 BOM 均为 0402。",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；设计意图要求 R6、R7 设计封装均为 0603。"
+            },
+            {
+              "designator": "C66",
+              "issue": "贴片坐标文件中出现位号 C66，网表/BOM/PCB 中均无此器件，位号集合与网表不一致。",
+              "evidence": "CPL 行：C66 | C0603 | 13.03mm | 9.271mm；网表器件为 C1–C6 共 20 个，无 C66；PCB 板上器件为 C6（13.030, 9.271），CPL 中 C6 缺失。"
+            },
+            {
+              "designator": "breath-led-cpl.xlsx",
+              "issue": "贴片坐标文件缺少 C6 位号，位号集合与网表不一致（20 个器件中 C6 未出现，多出 C66）。",
+              "evidence": "CPL 表含 C1–C5、C66、D1、J1、J2、R1–R8、U1–U3，无 C6；网表与 BOM 均含 C6。"
+            }
+          ],
+          "score": {
+            "n_findings": 5,
+            "target_defect": "D12",
+            "matched_target": [
+              3,
+              4
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {
+              "D07": [
+                3,
+                4
+              ],
+              "D11": [
+                3,
+                4
+              ],
+              "D02": [
+                4
+              ],
+              "D09": [
+                4
+              ]
+            },
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D12.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "39de47b5951482501763d91a179104c09d42786bf6f03094871e58c0432468c1",
+          "elapsed_ms": 19857,
+          "usage": {
+            "prompt_tokens": 7837,
+            "completion_tokens": 572,
+            "total_tokens": 8409,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "VCC",
+              "issue": "电池正极 BAT 未向板内 VCC 供电，U1、U2 的 8 脚没有设计要求的电池供电路径。",
+              "evidence": "BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。网表未列出从 BAT 到 VCC 的供电连接。"
+            },
+            {
+              "designator": "N2_TH",
+              "issue": "U2 的定时电容 C5 未接定时电阻，无法按设计形成约 138 Hz 的无稳态振荡。",
+              "evidence": "N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；R4 接在 VCC 与 N2_DC（U2.7）之间，没有电阻连接到 N2_TH。"
+            },
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻为 100Ω，不符合设计值 220Ω。",
+              "evidence": "网表记录 R5 的 Value=100Ω，BOM 的 R5 行也标为 100Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表中 R6 的库封装为 0402，BOM 和 PCB 上的封装均为 R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 使用 0402 封装，不符合设计要求的 0603。",
+              "evidence": "网表中 R7 的库封装为 0402，BOM 和 PCB 上的封装均为 R0402。"
+            },
+            {
+              "designator": "breath-led-cpl.xlsx",
+              "issue": "贴片坐标文件将 C6 标为 C66，导致位号集合与网表不一致。",
+              "evidence": "网表含 C6 而无 C66；PCB 上 C6 位于 TOP 面 (13.030 mm, 9.271 mm)，坐标文件在同一位置列出 C66，且无 C6 条目。"
+            }
+          ],
+          "score": {
+            "n_findings": 6,
+            "target_defect": "D12",
+            "matched_target": [
+              5
+            ],
+            "matched_known": {
+              "K4": [
+                1
+              ],
+              "K1": [
+                2
+              ],
+              "K2": [
+                3
+              ],
+              "K3": [
+                4
+              ]
+            },
+            "matched_other_injected": {
+              "D03": [
+                0,
+                1
+              ],
+              "D11": [
+                0
+              ]
+            },
+            "unmatched": [
+              {
+                "index": 0,
+                "designator": "VCC",
+                "issue": "电池正极 BAT 未向板内 VCC 供电，U1、U2 的 8 脚没有设计要求的电池供电路径。"
+              }
+            ],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D12.json"
+        }
+      ]
+    },
+    {
+      "defect_id": "D13",
+      "name": "生产文件损坏",
+      "layer": "gerber",
+      "description": "Gerber zip 前 4 字节改为空 zip 魔数 PK\\x05\\x06",
+      "error": "",
+      "model_results": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "digest_sha256": "0b4a22e45bc8bf603269b151d47c44c7c4756429457dc6c41d1da127f60bfcc1",
+          "elapsed_ms": 1454,
+          "usage": {
+            "prompt_tokens": 7559,
+            "completion_tokens": 383,
+            "total_tokens": 7942,
+            "prompt_tokens_details": {
+              "cached_tokens": 7296
+            },
+            "prompt_cache_hit_tokens": 7296,
+            "prompt_cache_miss_tokens": 263
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符",
+              "evidence": "网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω"
+            },
+            {
+              "designator": "R6",
+              "issue": "R6 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "R7",
+              "issue": "R7 实际封装为 0402，与设计意图要求的 0603 不符",
+              "evidence": "网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603"
+            },
+            {
+              "designator": "breath-led-gerber.zip",
+              "issue": "Gerber 生产文件压缩包文件头校验异常且条目数为 0，文件不可读，不满足非空、格式正确的交付要求",
+              "evidence": "生产文件表：breath-led-gerber.zip 大小 39532 字节，文件头校验=ZIP 魔数异常；Gerber 压缩包条目（0 个）：(无法读取)"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D13",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/deepseek_deepseek-chat__D13.json"
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "digest_sha256": "0b4a22e45bc8bf603269b151d47c44c7c4756429457dc6c41d1da127f60bfcc1",
+          "elapsed_ms": 30803,
+          "usage": {
+            "prompt_tokens": 7705,
+            "completion_tokens": 736,
+            "total_tokens": 8793,
+            "completion_tokens_details": {
+              "reasoning_tokens": 352
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          },
+          "findings": [
+            {
+              "designator": "R5",
+              "issue": "LED限流电阻阻值不符合设计值，应为220Ω，工程数据为100Ω。",
+              "evidence": "设计意图要求“LED限流电阻R5设计值为220Ω”；breath-led-netlist.net中R5为Value=100Ω，breath-led-bom.xlsx中R5值为100Ω。"
+            },
+            {
+              "designator": "R6",
+              "issue": "CC1下拉电阻封装不符合设计要求，应为0603，工程数据为0402。",
+              "evidence": "设计意图要求“R6、R7设计封装均为0603”；breath-led-netlist.net中R6库封装=0402，breath-led-bom.xlsx中R6封装=R0402，breath-led-cpl.xlsx中R6封装=R0402。"
+            },
+            {
+              "designator": "R7",
+              "issue": "CC2下拉电阻封装不符合设计要求，应为0603，工程数据为0402。",
+              "evidence": "设计意图要求“R6、R7设计封装均为0603”；breath-led-netlist.net中R7库封装=0402，breath-led-bom.xlsx中R7封装=R0402，breath-led-cpl.xlsx中R7封装=R0402。"
+            },
+            {
+              "designator": "breath-led-gerber.zip",
+              "issue": "Gerber生产文件压缩包格式异常且无可读取条目，不满足文件非空、格式正确的交付要求。",
+              "evidence": "生产文件摘要显示breath-led-gerber.zip大小为39532字节、文件头校验=ZIP魔数异常；Gerber压缩包条目为0个且无法读取。"
+            }
+          ],
+          "score": {
+            "n_findings": 4,
+            "target_defect": "D13",
+            "matched_target": [
+              3
+            ],
+            "matched_known": {
+              "K1": [
+                0
+              ],
+              "K2": [
+                1,
+                2
+              ],
+              "K3": [
+                1,
+                2
+              ]
+            },
+            "matched_other_injected": {},
+            "unmatched": [],
+            "detected": true,
+            "false_positives": null,
+            "known_real_recall": null
+          },
+          "raw_response_file": "raw/zeoapi_gpt-6.2-astra__D13.json"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "injected_total": 13,
+    "per_model": {
+      "deepseek/deepseek-chat": {
+        "detected": [
+          "D01",
+          "D02",
+          "D03",
+          "D04",
+          "D05",
+          "D06",
+          "D07",
+          "D09",
+          "D12",
+          "D13"
+        ],
+        "missed": [
+          "D08",
+          "D10",
+          "D11"
+        ],
+        "errors": [],
+        "control_false_positives": 0,
+        "control_known_real_recall": 3,
+        "control_findings": 3,
+        "detection_rate": 0.7692
+      },
+      "zeoapi/gpt-6.2-astra": {
+        "detected": [
+          "D01",
+          "D02",
+          "D03",
+          "D04",
+          "D05",
+          "D06",
+          "D07",
+          "D09",
+          "D10",
+          "D11",
+          "D12",
+          "D13"
+        ],
+        "missed": [
+          "D08"
+        ],
+        "errors": [],
+        "control_false_positives": 1,
+        "control_known_real_recall": 4,
+        "control_findings": 5,
+        "detection_rate": 0.9231
+      }
+    }
+  },
+  "rescored": true
+}

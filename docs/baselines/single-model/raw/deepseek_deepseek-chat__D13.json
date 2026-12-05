@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D13",
+  "digest_sha256": "0b4a22e45bc8bf603269b151d47c44c7c4756429457dc6c41d1da127f60bfcc1",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω\"}, {\"designator\": \"R6\", \"issue\": \"R6 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"R7\", \"issue\": \"R7 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"breath-led-gerber.zip\", \"issue\": \"Gerber 生产文件压缩包文件头校验异常且条目数为 0，文件不可读，不满足非空、格式正确的交付要求\", \"evidence\": \"生产文件表：breath-led-gerber.zip 大小 39532 字节，文件头校验=ZIP 魔数异常；Gerber 压缩包条目（0 个）：(无法读取)\"}]}"
+}

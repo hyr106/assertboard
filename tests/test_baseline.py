@@ -1,0 +1,332 @@
+"""基线对照（单模型自查 / 人工核对）测试。
+
+零依赖，仅用标准库 unittest。运行：
+
+    PYTHONPATH=src python -m unittest discover -s tests -q
+
+测试立场：
+- **基线不得接触引擎的断言与判定**：数据摘要只读 export/ 与 pcb/，
+  不读 assertions.json，也不含任何判定结论或期望值（否则基线就不是基线）。
+- **签名必须覆盖全部注入缺陷**，且「已知真实违反」必须与引擎在原始案例上的
+  FAIL 集合一一对应——签名漏一个缺陷或编一个不存在的违反，实验就没法解读。
+- **只把本变体注入的缺陷计入检出**：报了别的缺陷不得算检出。
+- **误报只在对照组统计**。
+- 盲评包的中性编号里不得出现缺陷编号。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.baseline import (  # noqa: E402
+    BaselineParseError,
+    build_digest,
+    build_messages,
+    load_signatures,
+    match_signature,
+    parse_findings,
+    prepare_manual_pack,
+    prompt_fingerprint,
+    render_report,
+    run_single_model_baseline,
+    score_findings,
+    score_manual_pack,
+)
+from assertboard.engine import run_case  # noqa: E402
+from assertboard.assertion import Verdict  # noqa: E402
+from assertboard.inject import defects_for  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+CASE1 = os.path.join(ROOT, "cases", "breath-led")
+SIG = os.path.join(ROOT, "docs", "baselines", "signatures-breath-led.json")
+
+
+class DigestTest(unittest.TestCase):
+    def test_digest_has_engineering_facts(self):
+        d = build_digest(CASE1)
+        for token in ("网表", "BOM", "贴片坐标", "PCB", "生产文件", "未提供的数据"):
+            self.assertIn(token, d)
+
+    def test_digest_contains_net_members_and_bom(self):
+        d = build_digest(CASE1)
+        self.assertIn("N2_LED", d)
+        self.assertIn("R8", d)
+        self.assertIn("C22775", d)  # 立创编号来自真实 BOM/网表
+
+    def test_digest_never_leaks_assertions_or_verdicts(self):
+        d = build_digest(CASE1)
+        for token in ("B1-", "B3-", "assertions", "PASS", "FAIL", "UNVERIFIABLE"):
+            self.assertNotIn(token, d)
+
+    def test_digest_works_without_assertions_file(self):
+        """摘要只依赖 export/ 与 pcb/：把断言集删掉也必须能生成。"""
+        tmp = tempfile.mkdtemp()
+        try:
+            dst = os.path.join(tmp, "case")
+            os.makedirs(dst)
+            for sub in ("export", "pcb"):
+                shutil.copytree(os.path.join(CASE1, sub), os.path.join(dst, sub))
+            d = build_digest(dst)
+            self.assertIn("网表", d)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class ParseTest(unittest.TestCase):
+    def test_parse_object_form(self):
+        out = parse_findings('{"findings": [{"designator": "R8", "issue": "阻值不符", "evidence": "1kΩ"}]}')
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["designator"], "R8")
+
+    def test_parse_bare_array(self):
+        out = parse_findings('[{"designator": "R8", "issue": "x"}]')
+        self.assertEqual(len(out), 1)
+
+    def test_parse_strips_code_fence(self):
+        out = parse_findings('```json\n{"findings": [{"issue": "x"}]}\n```')
+        self.assertEqual(len(out), 1)
+
+    def test_parse_rejects_non_json(self):
+        with self.assertRaises(BaselineParseError):
+            parse_findings("我认为这块板有问题")
+
+    def test_parse_rejects_missing_issue(self):
+        with self.assertRaises(BaselineParseError):
+            parse_findings('{"findings": [{"designator": "R8"}]}')
+
+    def test_parse_rejects_empty(self):
+        with self.assertRaises(BaselineParseError):
+            parse_findings("   ")
+
+
+class SignatureTest(unittest.TestCase):
+    def test_match_requires_designator_and_keyword(self):
+        sig = {"designators": ["R8"], "keywords_any": ["阻值", "1k"]}
+        self.assertTrue(match_signature("R8 阻值与意图不符", sig))
+        self.assertFalse(match_signature("R5 阻值与意图不符", sig))
+        self.assertFalse(match_signature("R8 封装与 BOM 不一致", sig))
+
+    def test_match_without_designator_is_keyword_only(self):
+        sig = {"designators": [], "keywords_any": ["gerber", "损坏"]}
+        self.assertTrue(match_signature("Gerber 压缩包损坏", sig))
+        self.assertFalse(match_signature("BOM 缺行", sig))
+
+    def test_match_is_case_insensitive(self):
+        sig = {"designators": ["R8"], "keywords_any": ["Footprint"]}
+        self.assertTrue(match_signature("r8 footprint 不一致", sig))
+
+    def test_signatures_cover_every_injected_defect(self):
+        sig = load_signatures(SIG)
+        ids = {d.id for d in defects_for(CASE1) if d.id != "D00"}
+        self.assertEqual(set(sig["injected"]), ids)
+
+    def test_known_real_matches_engine_failures(self):
+        """已知真实违反必须与引擎在原始案例上的 FAIL 集合一致。"""
+        sig = load_signatures(SIG)
+        report = run_case(CASE1)
+        fails = {r.assertion_id for r in report.results if r.verdict == Verdict.FAIL}
+        covered = set()
+        for entry in sig["known_real"].values():
+            covered |= set(entry.get("assertion_ids") or [])
+        self.assertEqual(covered, fails)
+
+    def test_injected_expected_assertions_are_consistent(self):
+        sig = load_signatures(SIG)
+        by_id = {d.id: d for d in defects_for(CASE1)}
+        for did, entry in sig["injected"].items():
+            self.assertEqual(
+                sorted(entry.get("expected_assertions") or []),
+                sorted(by_id[did].expected),
+                f"{did} 的 expected_assertions 与注入器不一致",
+            )
+
+
+class ScoreTest(unittest.TestCase):
+    def setUp(self):
+        self.sig = load_signatures(SIG)
+
+    def test_only_target_defect_counts_as_detected(self):
+        findings = [
+            {"designator": "R5", "issue": "阻值与意图不符", "evidence": "100Ω vs 220Ω"},
+        ]
+        score = score_findings(findings, self.sig, control=False, defect_id="D01")
+        self.assertFalse(score["detected"])
+        self.assertIn("K1", score["matched_known"])
+
+    def test_target_defect_detected(self):
+        findings = [
+            {"designator": "R8", "issue": "阻值与意图不符", "evidence": "实际 1kΩ"},
+        ]
+        score = score_findings(findings, self.sig, control=False, defect_id="D01")
+        self.assertTrue(score["detected"])
+
+    def test_control_counts_unmatched_as_false_positive(self):
+        findings = [
+            {"designator": "R5", "issue": "阻值与意图不符", "evidence": "100Ω vs 220Ω"},
+            {"designator": "D1", "issue": "LED 颜色与描述不符", "evidence": "无依据"},
+        ]
+        score = score_findings(findings, self.sig, control=True, defect_id="D00")
+        self.assertEqual(score["false_positives"], 1)
+        self.assertEqual(score["known_real_recall"], 1)
+
+    def test_injected_variant_has_no_false_positive_number(self):
+        findings = [{"designator": "D1", "issue": "可疑", "evidence": ""}]
+        score = score_findings(findings, self.sig, control=False, defect_id="D01")
+        self.assertIsNone(score["false_positives"])
+
+    def test_matching_another_injected_signature_is_not_exempt(self):
+        """回归锁：命中别的注入缺陷签名不得从「未覆盖报告」里豁免。
+
+        一个变体只注入一种缺陷；对照组上更不该出现任何注入缺陷。
+        早期版本把它排除在外，会把对照组的误报数低估（实测中 zeoapi 在对照组报了
+        一条 VCC 供电路径问题，曾被 D03 的签名「豁免」掉）。
+        """
+        findings = [
+            {
+                "designator": "VCC",
+                "issue": "BAT 没有向 VCC 供电的路径，U1、U2 的 8 脚无法供电",
+                "evidence": "网表 VCC 成员…",
+            }
+        ]
+        score = score_findings(findings, self.sig, control=True, defect_id="D00")
+        self.assertIn("D03", score["matched_other_injected"])
+        self.assertEqual(score["false_positives"], 1)
+        self.assertEqual(len(score["unmatched"]), 1)
+
+
+class RunBaselineTest(unittest.TestCase):
+    """用假模型调用跑通编排：不得发起真实网络请求。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _fake_call(self, messages, **kwargs):
+        class R:
+            content = '{"findings": [{"designator": "R8", "issue": "阻值与意图不符", "evidence": "1kΩ"}]}'
+            elapsed_ms = 1
+            usage = {}
+
+        return R()
+
+    def test_run_with_fake_model_and_source_case_untouched(self):
+        import hashlib
+
+        def tree_hash(root):
+            h = hashlib.sha256()
+            for base, _dirs, files in os.walk(root):
+                for name in sorted(files):
+                    p = os.path.join(base, name)
+                    h.update(os.path.relpath(p, root).encode("utf-8"))
+                    with open(p, "rb") as f:
+                        h.update(f.read())
+            return h.hexdigest()
+
+        before = tree_hash(CASE1)
+        study = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=self._fake_call,
+            work_dir=os.path.join(self.tmp, "work"),
+            keep=False,
+        )
+        after = tree_hash(CASE1)
+        self.assertEqual(before, after)
+
+        self.assertEqual(study["mode"], "real")
+        self.assertEqual(study["prompt_fingerprint"], prompt_fingerprint())
+        ids = {rec["defect_id"] for rec in study["variants"]}
+        self.assertIn("D00", ids)
+        self.assertIn("D01", ids)
+        # 假模型对每个变体都报 R8 阻值问题：只有 D01 变体应判检出
+        slot = study["summary"]["per_model"]["fake/fake-model"]
+        self.assertEqual(slot["detected"], ["D01"])
+        self.assertEqual(len(slot["missed"]), study["summary"]["injected_total"] - 1)
+
+    def test_call_failure_is_recorded_not_fatal(self):
+        def boom(messages, **kwargs):
+            raise RuntimeError("模拟失败")
+
+        study = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=boom,
+            work_dir=os.path.join(self.tmp, "work2"),
+        )
+        self.assertEqual(study["real_model_calls"], 0)
+        slot = study["summary"]["per_model"]["fake/fake-model"]
+        self.assertTrue(slot["errors"])
+
+    def test_report_declares_rules_and_boundaries(self):
+        study = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=self._fake_call,
+            work_dir=os.path.join(self.tmp, "work3"),
+        )
+        text = render_report(study)
+        self.assertIn("误报只在对照组统计", text)
+        self.assertIn("只跑一次", text)
+        self.assertIn(study["prompt_fingerprint"], text)
+
+
+class ManualPackTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_pack_labels_do_not_leak_defect_ids(self):
+        out = os.path.join(self.tmp, "pack")
+        info = prepare_manual_pack(
+            CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work")
+        )
+        self.assertTrue(info["labels"])
+        for label in info["labels"]:
+            self.assertRegex(label, r"^V\d\d$")
+            vdir = os.path.join(out, label)
+            with open(os.path.join(vdir, "digest.md"), encoding="utf-8") as f:
+                digest = f.read()
+            self.assertNotIn("D0", digest.split("\n")[0])
+            with open(os.path.join(vdir, "findings.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"findings": []})
+        # key 覆盖全部变体（含对照组），且**不在包内**
+        self.assertIn("D00", info["key"].values())
+        self.assertEqual(len(info["key"]), len(info["labels"]))
+        self.assertFalse(os.path.exists(os.path.join(out, "key.json")))
+        self.assertTrue(os.path.isfile(info["key_path"]))
+        self.assertFalse(os.path.abspath(info["key_path"]).startswith(os.path.abspath(out) + os.sep))
+
+    def test_score_manual_pack(self):
+        out = os.path.join(self.tmp, "pack2")
+        info = prepare_manual_pack(
+            CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work2")
+        )
+        # 找到 D01 对应的编号，填一条命中
+        label = [k for k, v in info["key"].items() if v == "D01"][0]
+        with open(os.path.join(out, label, "findings.json"), "w", encoding="utf-8") as f:
+            json.dump(
+                {"findings": [{"designator": "R8", "issue": "阻值不符", "evidence": "1kΩ"}]},
+                f,
+                ensure_ascii=False,
+            )
+        result = score_manual_pack(out, SIG)
+        slot = result["summary"]["per_model"]["manual"]
+        self.assertEqual(slot["detected"], ["D01"])
+
+
+if __name__ == "__main__":
+    unittest.main()

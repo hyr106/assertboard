@@ -1,0 +1,6 @@
+{
+  "reviewer": "zeoapi/gpt-6.2-astra",
+  "defect_id": "D05",
+  "digest_sha256": "837dfaa3ab7ed9a437108699f31509a5bc71810ec5b78fb9ac85b7e8283ce793",
+  "raw_response": "{\"findings\":[{\"designator\":\"C3\",\"issue\":\"器件未满足全部器件必须有立创编号的要求。\",\"evidence\":\"breath-led-netlist.net 中 C3 的立创编号为“(空)”，而设计意图要求全部器件必须有立创编号。\"},{\"designator\":\"R5\",\"issue\":\"LED 限流电阻阻值不符合设计值。\",\"evidence\":\"设计意图要求 R5=220Ω；breath-led-netlist.net、breath-led-bom.xlsx 中 R5 均为 100Ω。\"},{\"designator\":\"R6\",\"issue\":\"封装不符合设计要求。\",\"evidence\":\"设计意图要求 R6、R7 均为 0603；breath-led-netlist.net 中 R6 库封装为 0402，breath-led-bom.xlsx 和 breath-led-cpl.xlsx 中 R6 封装分别为 R0402，PCB1.epcb2 中板上封装为 R0402。\"},{\"designator\":\"R7\",\"issue\":\"封装不符合设计要求。\",\"evidence\":\"设计意图要求 R6、R7 均为 0603；breath-led-netlist.net 中 R7 库封装为 0402，breath-led-bom.xlsx 和 breath-led-cpl.xlsx 中 R7 封装分别为 R0402，PCB1.epcb2 中板上封装为 R0402。\"},{\"designator\":\"U2\",\"issue\":\"高频 555 的 DC（7脚）与 TH（6脚）之间缺少定时电阻连接，未形成设计要求的定时网络。\",\"evidence\":\"breath-led-netlist.net 中 N2_DC 仅包含 R4.1、U2.7，N2_TH 仅包含 C5.1、U2.2、U2.6；不存在连接 N2_DC 与 N2_TH 的电阻。\"}]}"
+}

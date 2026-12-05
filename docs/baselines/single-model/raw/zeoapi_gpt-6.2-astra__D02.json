@@ -1,0 +1,6 @@
+{
+  "reviewer": "zeoapi/gpt-6.2-astra",
+  "defect_id": "D02",
+  "digest_sha256": "7173e61754f0e0ab73fc0896fcf72505b76bc4712bc4a29f3badafb647da5da9",
+  "raw_response": "{\"findings\":[{\"designator\":\"R5\",\"issue\":\"LED 限流电阻设计值应为 220Ω，但工程数据中为 100Ω。\",\"evidence\":\"设计意图要求 R5=220Ω；breath-led-netlist.net 中 R5: Value=100Ω；breath-led-bom.xlsx 中 R5 值为 100Ω。\"},{\"designator\":\"R6\",\"issue\":\"R6 的设计封装应为 0603，但工程数据使用了 0402 封装。\",\"evidence\":\"设计意图要求 R6、R7 封装均为 0603；breath-led-netlist.net 中 R6 库封装=0402；breath-led-bom.xlsx 中 R6 封装=R0402；breath-led-cpl.xlsx 中 R6 封装=R0402。\"},{\"designator\":\"R7\",\"issue\":\"R7 的设计封装应为 0603，但工程数据使用了 0402 封装。\",\"evidence\":\"设计意图要求 R6、R7 封装均为 0603；breath-led-netlist.net 中 R7 库封装=0402；breath-led-bom.xlsx 中 R7 封装=R0402；breath-led-cpl.xlsx 中 R7 封装=R0402。\"},{\"designator\":\"R8\",\"issue\":\"R8 的 BOM 封装与网表封装不一致。\",\"evidence\":\"breath-led-netlist.net 中 R8 库封装=0402；breath-led-bom.xlsx 中 R8 封装=R0603；breath-led-cpl.xlsx 中 R8 封装=R0603。\"},{\"designator\":\"U2\",\"issue\":\"U2 的高频无稳态振荡器缺少连接 U2 的 DC（7脚）与 TH（6脚）定时节点的电阻，无法形成设计意图要求的定时网络。\",\"evidence\":\"breath-led-netlist.net 中 N2_DC 仅包含 R4.1、U2.7，N2_TH 仅包含 C5.1、U2.2、U2.6；R4 仅连接 N2_DC 与 VCC，未有电阻连接 N2_DC 与 N2_TH。\"}]}"
+}

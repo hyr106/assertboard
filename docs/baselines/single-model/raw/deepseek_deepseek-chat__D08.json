@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D08",
+  "digest_sha256": "4a89b3d59fda72d47b3c0618b8a8293bbb15534010cd43230a128824d7af2f43",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 的阻值与设计意图不符，设计值为 220Ω，实际为 100Ω\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5: 100Ω | R0603 | C22775；设计意图要求「LED 限流电阻 R5 设计值为 220Ω」\"}, {\"designator\": \"R6\", \"issue\": \"R6 封装与设计意图不符，设计封装为 0603，实际为 0402\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7: R0402；CPL R6: R0402；PCB 板上封装 R6: R0402；设计意图要求「R6、R7 设计封装均为 0603」\"}, {\"designator\": \"R7\", \"issue\": \"R7 封装与设计意图不符，设计封装为 0603，实际为 0402\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7: R0402；CPL R7: R0402；PCB 板上封装 R7: R0402；设计意图要求「R6、R7 设计封装均为 0603」\"}]}"
+}

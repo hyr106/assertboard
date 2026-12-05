@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D09",
+  "digest_sha256": "fcae3d05f473f8956e74dc51a9ad91759b6c07f96f8e4a867b0c4a3f9e7e9505",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 的阻值与设计意图不符，设计值为 220Ω，实际为 100Ω\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求「LED 限流电阻 R5 设计值为 220Ω」\"}, {\"designator\": \"R6\", \"issue\": \"R6 封装与设计意图不符，设计封装为 0603，实际为 0402\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；PCB R6 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」\"}, {\"designator\": \"R7\", \"issue\": \"R7 封装与设计意图不符，设计封装为 0603，实际为 0402\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；PCB R7 板上封装=R0402；设计意图要求「R6、R7 设计封装均为 0603」\"}, {\"designator\": \"J2\", \"issue\": \"J2 在 PCB 上的坐标超出板框范围，与贴片坐标文件不一致\", \"evidence\": \"PCB 板框 40.005 × 29.997 mm；PCB 中 J2 坐标 X=43.180mm，超出板宽 40.005mm；CPL 中 J2 Mid X=6.274mm，两者矛盾\"}]}"
+}

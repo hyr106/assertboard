@@ -1,0 +1,6 @@
+{
+  "reviewer": "zeoapi/gpt-6.2-astra",
+  "defect_id": "D12",
+  "digest_sha256": "39de47b5951482501763d91a179104c09d42786bf6f03094871e58c0432468c1",
+  "raw_response": "{\n  \"findings\": [\n    {\n      \"designator\": \"VCC\",\n      \"issue\": \"电池正极 BAT 未向板内 VCC 供电，U1、U2 的 8 脚没有设计要求的电池供电路径。\",\n      \"evidence\": \"BAT 仅含 C6.1、J2.1、U3.5；VCC 仅含 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。网表未列出从 BAT 到 VCC 的供电连接。\"\n    },\n    {\n      \"designator\": \"N2_TH\",\n      \"issue\": \"U2 的定时电容 C5 未接定时电阻，无法按设计形成约 138 Hz 的无稳态振荡。\",\n      \"evidence\": \"N2_TH 仅含 C5.1、U2.2、U2.6，C5.2 接 GND；R4 接在 VCC 与 N2_DC（U2.7）之间，没有电阻连接到 N2_TH。\"\n    },\n    {\n      \"designator\": \"R5\",\n      \"issue\": \"LED 限流电阻为 100Ω，不符合设计值 220Ω。\",\n      \"evidence\": \"网表记录 R5 的 Value=100Ω，BOM 的 R5 行也标为 100Ω。\"\n    },\n    {\n      \"designator\": \"R6\",\n      \"issue\": \"R6 使用 0402 封装，不符合设计要求的 0603。\",\n      \"evidence\": \"网表中 R6 的库封装为 0402，BOM 和 PCB 上的封装均为 R0402。\"\n    },\n    {\n      \"designator\": \"R7\",\n      \"issue\": \"R7 使用 0402 封装，不符合设计要求的 0603。\",\n      \"evidence\": \"网表中 R7 的库封装为 0402，BOM 和 PCB 上的封装均为 R0402。\"\n    },\n    {\n      \"designator\": \"breath-led-cpl.xlsx\",\n      \"issue\": \"贴片坐标文件将 C6 标为 C66，导致位号集合与网表不一致。\",\n      \"evidence\": \"网表含 C6 而无 C66；PCB 上 C6 位于 TOP 面 (13.030 mm, 9.271 mm)，坐标文件在同一位置列出 C66，且无 C6 条目。\"\n    }\n  ]\n}"
+}

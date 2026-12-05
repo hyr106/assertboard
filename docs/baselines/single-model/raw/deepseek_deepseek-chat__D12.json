@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D12",
+  "digest_sha256": "39de47b5951482501763d91a179104c09d42786bf6f03094871e58c0432468c1",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 的阻值与设计意图不符：设计值为 220Ω，网表/BOM 中为 100Ω。\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω。\"}, {\"designator\": \"R6\", \"issue\": \"R6 的封装与设计意图不符：设计意图要求 0603，网表库封装与 BOM 均为 0402。\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；设计意图要求 R6、R7 设计封装均为 0603。\"}, {\"designator\": \"R7\", \"issue\": \"R7 的封装与设计意图不符：设计意图要求 0603，网表库封装与 BOM 均为 0402。\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；设计意图要求 R6、R7 设计封装均为 0603。\"}, {\"designator\": \"C66\", \"issue\": \"贴片坐标文件中出现位号 C66，网表/BOM/PCB 中均无此器件，位号集合与网表不一致。\", \"evidence\": \"CPL 行：C66 | C0603 | 13.03mm | 9.271mm；网表器件为 C1–C6 共 20 个，无 C66；PCB 板上器件为 C6（13.030, 9.271），CPL 中 C6 缺失。\"}, {\"designator\": \"breath-led-cpl.xlsx\", \"issue\": \"贴片坐标文件缺少 C6 位号，位号集合与网表不一致（20 个器件中 C6 未出现，多出 C66）。\", \"evidence\": \"CPL 表含 C1–C5、C66、D1、J1、J2、R1–R8、U1–U3，无 C6；网表与 BOM 均含 C6。\"}]}"
+}

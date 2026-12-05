@@ -1,0 +1,6 @@
+{
+  "reviewer": "zeoapi/gpt-6.2-astra",
+  "defect_id": "D01",
+  "digest_sha256": "695f0c79c5fb76cd8cbe676f8f21420fd0f83a9af519ac1c593f0d092406cc59",
+  "raw_response": "{\"findings\":[{\"designator\":\"R5\",\"issue\":\"LED限流电阻设计值应为220Ω，但工程数据中为100Ω。\",\"evidence\":\"设计意图规定“LED限流电阻 R5 设计值为220Ω”；网表 R5: Value=100Ω，BOM breath-led-bom.xlsx 中 R5 值为100Ω，贴片坐标 breath-led-cpl.xlsx 中 R5 也对应R0603。\"},{\"designator\":\"R8\",\"issue\":\"TP4056 PROG电阻应为2kΩ，但网表属性标为1kΩ，且与BOM的2kΩ不一致。\",\"evidence\":\"设计意图规定“TP4056 的 PROG 引脚经2kΩ电阻到GND”；网表 R8: Value=1kΩ、网络为 PROG；BOM breath-led-bom.xlsx 中 R8 值为2kΩ。\"},{\"designator\":\"R6\",\"issue\":\"R6的设计封装应为0603，但工程网表、BOM和贴片坐标均使用0402。\",\"evidence\":\"设计意图规定“R6、R7设计封装均为0603”；网表 R6 库封装=0402，BOM breath-led-bom.xlsx 中 R6,R7 封装为R0402，贴片坐标 breath-led-cpl.xlsx 中 R6 封装为R0402。\"},{\"designator\":\"R7\",\"issue\":\"R7的设计封装应为0603，但工程网表、BOM和贴片坐标均使用0402。\",\"evidence\":\"设计意图规定“R6、R7设计封装均为0603”；网表 R7 库封装=0402，BOM breath-led-bom.xlsx 中 R6,R7 封装为R0402，贴片坐标 breath-led-cpl.xlsx 中 R7 封装为R0402。\"}]}"
+}

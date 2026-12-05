@@ -1,0 +1,6 @@
+{
+  "reviewer": "zeoapi/gpt-6.2-astra",
+  "defect_id": "D03",
+  "digest_sha256": "4b0a63b5d67ef70e9ab5882900ff0c1516fbd8b7c5afb516579c42d62ed856f6",
+  "raw_response": "{\"findings\":[{\"designator\":\"R5\",\"issue\":\"LED限流电阻阻值不符合设计值，设计要求为220Ω，工程数据为100Ω。\",\"evidence\":\"网表中 R5: Value=100Ω；BOM breath-led-bom.xlsx 中 R5 的值为100Ω；设计意图要求 R5=220Ω。\"},{\"designator\":\"R6\",\"issue\":\"CC1下拉电阻封装不符合设计要求，设计要求为0603，工程数据为0402。\",\"evidence\":\"网表中 R6: 库封装=0402；BOM breath-led-bom.xlsx 中 R6,R7 的封装为R0402；贴片坐标 breath-led-cpl.xlsx 中 R6 的封装为R0402；设计意图要求R6、R7封装均为0603。\"},{\"designator\":\"R7\",\"issue\":\"CC2下拉电阻封装不符合设计要求，设计要求为0603，工程数据为0402。\",\"evidence\":\"网表中 R7: 库封装=0402；BOM breath-led-bom.xlsx 中 R6,R7 的封装为R0402；贴片坐标 breath-led-cpl.xlsx 中 R7 的封装为R0402；设计意图要求R6、R7封装均为0603。\"},{\"designator\":\"U2\",\"issue\":\"555的VCC引脚8悬空，不符合U1与U2的VCC引脚8必须正确接电且除已知允许项外不应悬空的要求。\",\"evidence\":\"网表 breath-led-netlist.net 的悬空引脚列表包含 U2.8；PCB1.epcb2 的板上焊盘网络中 U2.8=(空)，而设计意图要求U2的VCC（8脚）接电。\"}]}"
+}

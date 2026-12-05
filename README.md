@@ -62,6 +62,7 @@
 > 2026-12-05 新增第 28 类断言 `pcb_pad_distance`（两组焊盘最小中心距 ≤ 阈值）。**三个案例的意图都没有规定去耦距离阈值**，按「无意图依据不加断言」的纪律，它**不进任何案例的断言集**（由 `test_not_used_by_any_case` 锁住）；改为做真实文件级能力验证实验：把去耦电容挪到板框内最远一角，15mm 阈值下判定由 PASS 翻转为 FAIL。实测按 5mm 经验值，案例 3 的 C1（9.713mm）与案例 4 的 C2（8.183mm）都不达标——这是拓扑断言完全看不见的信息。报告见 [`docs/decoupling-distance/report.md`](docs/decoupling-distance/report.md)。
 > 2026-12-05 **案例 1 的 `D02` 盲区已解决**：实测发现它不需要知道 R8 的设计封装就能检出（BOM 与网表互相矛盾本身是交付物缺陷），缺的只是意图依据；**设计方确认交付要求包含「BOM 中的封装必须与网表一致」后**新增 `B1-15c`，案例 1 变 50 条 = 37 PASS / 7 FAIL / 6 UNVERIFIABLE，注入实验 12 / 13 → **13 / 13**、对照组零误报。补的是意图依据，不是凭经验补断言（修订留痕见 `cases/breath-led/assertions-amendments.md`）。
 > 2026-12-05 **实现修复提案（只读）与回归验证**（规划 2(4) 的后半段）：每条违反项给出分级提案——`mechanical`（属性级，目标值来自断言的意图依据）/ `needs_decision`（跨来源矛盾，不猜改哪一侧）/ `needs_design`（拓扑与几何，必须人工设计），并按真实工程数据列出**连带影响**。回归验证把机械提案应用到**案例副本**、重跑同一断言集逐条对比：**只改网表属性会引入新增违反 `B1-15c`（BOM 仍为 `R0402`），回归判未通过、退出码 3**；再同步 BOM 后回归通过（3 条已修复 / 4 条仍违反 / 无新增），并暴露一条**断言集盲区**——立创编号未重新选型没有任何断言能检出。**引擎不写回工程文件**（源案例哈希由测试固化）。见 [`docs/repair/experiment.md`](docs/repair/experiment.md)。
+> 2026-12-05 **补上「单模型自查」基线（规划 4(b)）**：模型只拿到「设计意图 + 工程数据摘要」（不接触断言集与任何判定），自行报缺陷，再用与注入实验同一批缺陷、同一套签名打分。实测 28 次真实调用零失败：`deepseek-chat` **10 / 13**（漏 D08 未布通、D10 线宽、D11 BOM 遗漏）、`gpt-6.2-astra` **12 / 13**（漏 D08），引擎为 **13 / 13**。过程中修掉一条会**低估基线误报**的打分漏洞并用归档响应重算（对照组误报 0 → 1）。基线还报出一条**引擎未覆盖的候选盲区**：VCC 网络 7 个成员里没有任何连接器引脚或稳压器输出，疑似无供电来源——**无意图依据不加断言**，待设计方确认。人工核对基线的盲评包与评分器已就绪，**尚未填写**。见 [`docs/baselines/README.md`](docs/baselines/README.md)。
 
 ## 二、项目定位
 
@@ -167,7 +168,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（492 项，零依赖）
+# 运行测试套件（518 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -987,6 +988,7 @@ assertboard/
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck / repair）
 │   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
 │   ├── repair.py                 修复提案（只读）+ 回归验证（副本上应用，逐条对比）
+│   ├── baseline.py               基线对照（单模型自查 / 人工核对盲评包 + 签名打分）
 │   ├── quality.py                断言集质量量化（同一批缺陷上比较检出能力）
 │   ├── crosscheck.py             多模型交叉验证（分歧项升级为人工复核）
 │   ├── evidence/                 取证层（零依赖）
@@ -1024,11 +1026,14 @@ assertboard/
 │   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（34 项，含否定语境不误报）
 │   ├── test_pcb_footprint.py       PCB 板上实际封装断言测试（20 项，含「不得用库属性顶替」）
 │   ├── test_repair.py            修复提案与回归验证测试（29 项，含「源案例只读」与「半截修复必须被拦」）
+│   ├── test_baseline.py          基线对照测试（26 项，含「摘要不得泄漏断言」与「打分豁免漏洞回归锁」）
 │   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── tools/
 │   ├── gen_case4_coverage.py     断言覆盖分析生成器（coverage.md 的数字全部由脚本计算）
 │   ├── exp_decoupling_distance.py 去耦距离能力验证实验（pcb_pad_distance）
-│   └── exp_repair_with_bom_sync.py 修复提案 + BOM 同步后的回归验证实验
+│   ├── exp_repair_with_bom_sync.py 修复提案 + BOM 同步后的回归验证实验
+│   ├── exp_baseline_single_model.py 单模型自查基线实验（真实模型调用 / --rescore 重算）
+│   └── manual_baseline_pack.py   人工核对基线：生成盲评包 / 给填好的表单打分
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -1040,6 +1045,7 @@ assertboard/
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）
 │   ├── repair/                   修复提案与回归验证（result.json / report.md / experiment.md / exp-bom-sync.json）
+│   ├── baselines/                基线对照（README / 签名 / 单模型自查实测 / 人工核对盲评包）
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
@@ -1105,12 +1111,22 @@ assertboard/
    因此按纪律不加进任何案例的断言集——若将来某个案例补上了距离要求，应同时更新该案例断言集与
    `tests/test_pcb_pad_distance.py::test_not_used_by_any_case`。
    遗留边界：距离为 2D 焊盘中心距，不含焊盘尺寸、过孔与回路面积；跨层时低估；4 层板未验证。
-6. **断言生成质量的口径对齐**：重新生成含 PCB + 拓扑 + 解析完整性规格的模型断言集，再跑同一标尺。
-7. **连通性增强**：待评估是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——
+6. ~~**与「人工核对」「单模型自查」两种基线对比（规划 4(b)）**~~ **单模型自查已完成，人工核对待填写**：
+   单模型自查已实测（`docs/baselines/`）：`deepseek-chat` 10 / 13、`gpt-6.2-astra` 12 / 13，引擎 13 / 13；
+   过程中修掉一条会低估基线误报的打分漏洞并重算。
+   **人工核对基线仍未完成**：盲评包（`docs/baselines/manual-pack/`，14 个变体、编号打乱、key 在包外）
+   与评分器已就绪，等真人评审员填写。
+   遗留边界：每个变体每个模型只跑一次（无方差）；命中判定是关键词 + 位号的机械规则；
+   摘要由本项目取证层生成，取证层的盲区是基线与引擎的共同盲区。
+7. **候选盲区待设计方确认**：基线报出「VCC 网络无供电来源」（7 个成员里没有连接器引脚或稳压器输出）。
+   意图未规定「板内供电网络必须有供电来源」，**按纪律不加断言**；确认这条交付要求后才补意图依据再补断言。
+   同类待确认的还有「换值 / 换封装后立创编号必须重新选型」（修复提案暴露）。
+8. **断言生成质量的口径对齐**：重新生成含 PCB + 拓扑 + 解析完整性规格的模型断言集，再跑同一标尺。
+9. **连通性增强**：待评估是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——
    实际铜皮已确认可从文件获得，但解释不当会掩盖真实缺陷，需先有对抗用例再决定。
-8. **4 层板验证**：当前 PCB 断言只在 2 层板上验证过；4 层叠层（内电层）未覆盖。
-9. **案例 3 的 ERC warning**：`ATTRMATCHCODE`（C1）为库侧警告，可评估是否可通过更换器件消除。
-10. **密钥轮换**：本次真实运行使用的两个 API key 曾出现在对话记录中，建议赛后轮换。
+10. **4 层板验证**：当前 PCB 断言只在 2 层板上验证过；4 层叠层（内电层）未覆盖。
+11. **案例 3 的 ERC warning**：`ATTRMATCHCODE`（C1）为库侧警告，可评估是否可通过更换器件消除。
+12. **密钥轮换**：本次真实运行使用的两个 API key 曾出现在对话记录中，建议赛后轮换。
 
 ## 九、许可
 

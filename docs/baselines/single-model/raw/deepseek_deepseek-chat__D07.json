@@ -1,0 +1,6 @@
+{
+  "reviewer": "deepseek/deepseek-chat",
+  "defect_id": "D07",
+  "digest_sha256": "192022b62a919e880b1570c74749ee9ff077b40fa65c4d2756f1bed445bc820a",
+  "raw_response": "{\"findings\": [{\"designator\": \"R5\", \"issue\": \"LED 限流电阻 R5 实际值为 100Ω，与设计意图要求的 220Ω 不符\", \"evidence\": \"网表 R5: Value=100Ω | 型号=0603WAF1000T5E；BOM R5 值=100Ω；设计意图要求 R5 设计值为 220Ω\"}, {\"designator\": \"R6\", \"issue\": \"R6 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R6: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R6 封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"R7\", \"issue\": \"R7 实际封装为 0402，与设计意图要求的 0603 不符\", \"evidence\": \"网表 R7: 库封装=0402 | 型号=0402WGF5101TCE；BOM R6,R7 封装=R0402；CPL R7 封装=R0402；设计意图要求 R6、R7 封装均为 0603\"}, {\"designator\": \"C1\", \"issue\": \"C1 在网表中接 N1_TH 与 VCC，但 PCB 焊盘网络为 1=N1_TH、2=VCC，与网表一致；然而 C1 在网表中 2 脚为 GND，PCB 为 VCC，网表与 PCB 不一致\", \"evidence\": \"网表 GND 成员含 C1.2；网表 VCC 成员不含 C1.2；PCB 焊盘网络 C1: 1=N1_TH, 2=VCC\"}]}"
+}
