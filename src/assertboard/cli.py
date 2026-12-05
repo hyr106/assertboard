@@ -237,6 +237,74 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_inject(args: argparse.Namespace) -> int:
+    """缺陷注入对照实验。"""
+    import json as _json
+    import shutil
+    import tempfile
+
+    from .inject import DEFECTS, render_report, run_study
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+
+    ids = [s.strip() for s in (args.defects or "").split(",") if s.strip()]
+    known = {d.id for d in DEFECTS}
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        print(f"错误: 未知的缺陷编号 {unknown}；可选: {sorted(known)}", file=sys.stderr)
+        return 2
+
+    work = args.work or tempfile.mkdtemp(prefix="assertboard-inject-")
+    os.makedirs(work, exist_ok=True)
+    try:
+        study = run_study(case_dir, work, ids or None)
+    except Exception as exc:
+        print(f"错误: 注入实验失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if not args.keep and not args.work:
+            shutil.rmtree(work, ignore_errors=True)
+
+    s = study["summary"]
+    if args.json:
+        _ensure_parent(args.json)
+        with open(args.json, "w", encoding="utf-8") as f:
+            _json.dump(study, f, ensure_ascii=False, indent=2)
+        print(f"实验结果已写入: {args.json}")
+    if args.md:
+        _ensure_parent(args.md)
+        with open(args.md, "w", encoding="utf-8") as f:
+            f.write(render_report(study))
+        print(f"实验报告已写入: {args.md}")
+
+    if not args.quiet:
+        print(f"基线 FAIL: {', '.join(s['baseline_fail_ids'])}")
+        print(f"注入 {s['injected']} 种缺陷，检出 {s['detected']} 种，检出率 {s['detection_rate'] * 100:.1f}%")
+        if s["missed"]:
+            print(f"有预期但未命中: {', '.join(s['missed'])}")
+        if s.get("undetected"):
+            print(f"完全未检出: {', '.join(s['undetected'])}")
+        fa = s.get("false_alarm_in_control")
+        if fa is not None:
+            print(f"对照组误报: {', '.join(fa) if fa else '无'}")
+        print()
+        for r in study["results"]:
+            print(f"[{r['defect_id']}] {r['name']}")
+            print(f"      新 FAIL: {', '.join(r['new_fail_ids']) or '无'}")
+            if r["hit"]:
+                print(f"      命中: {', '.join(r['hit'])}")
+            if r["missed"]:
+                print(f"      漏检: {', '.join(r['missed'])}")
+            if r["collateral"]:
+                print(f"      附带检出: {', '.join(r['collateral'])}")
+            if r["error"]:
+                print(f"      执行失败: {r['error']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assertboard",
@@ -280,6 +348,16 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--force", action="store_true", help="覆盖已存在的输出文件")
     p_gen.add_argument("--verify", action="store_true", help="生成后立即用引擎试跑")
     p_gen.set_defaults(func=_cmd_generate)
+
+    p_inj = sub.add_parser("inject", help="缺陷注入对照实验（案例 2）")
+    p_inj.add_argument("case", help="源案例目录路径，如 cases/breath-led")
+    p_inj.add_argument("--defects", help="逗号分隔的缺陷编号（默认全部，含对照组 D00）")
+    p_inj.add_argument("--work", help="变体工作目录（默认用临时目录，结束后清理）")
+    p_inj.add_argument("--keep", action="store_true", help="保留临时变体目录")
+    p_inj.add_argument("--json", help="把实验结果写入该路径（JSON）")
+    p_inj.add_argument("--md", help="把实验报告写入该路径（Markdown）")
+    p_inj.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
+    p_inj.set_defaults(func=_cmd_inject)
 
     args = parser.parse_args(argv)
     return args.func(args)

@@ -1,0 +1,162 @@
+"""缺陷注入对照实验测试（案例 2）。
+
+零依赖，仅用标准库 unittest。运行：
+
+    PYTHONPATH=src python -m unittest discover -s tests -v
+
+测试立场：
+- 注入必须**可验证生效**：每个缺陷注入后回读真实数据确认改变，
+  否则实验结论无效（D07 曾因 PAD_NET 取不到位号而静默失效）。
+- 注入不得修改源案例：源目录文件内容哈希前后一致。
+- 对照组（不注入）不得产生新 FAIL —— 这是唯一的误报判据。
+- 已知盲区（D02：意图未要求 R8 封装）必须如实记录为「未检出」，
+  不能为了让数字好看而补一条没有意图依据的断言。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.inject import (  # noqa: E402
+    DEFECTS,
+    InjectionError,
+    baseline_fail_ids,
+    defect_by_id,
+    evaluate_variant,
+    make_variant,
+    run_study,
+)
+
+CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led")
+
+
+def _digest(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        h.update(f.read())
+    return h.hexdigest()
+
+
+class TestInjectionIntegrity(unittest.TestCase):
+    """注入的正确性与安全性。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="assertboard-test-inject-")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_every_defect_has_verification(self):
+        """除对照组外，每个缺陷都必须有注入后回读校验。"""
+        for d in DEFECTS:
+            if d.id == "D00":
+                continue
+            self.assertIsNotNone(d.verify, f"{d.id} 缺少注入校验")
+
+    def test_injection_takes_effect(self):
+        """每个缺陷注入后，回读真实数据确认目标已改变。"""
+        for d in DEFECTS:
+            dst = os.path.join(self.work, f"verify-{d.id}")
+            make_variant(CASE, dst, d)  # 内部已调用 verify，失败会抛 InjectionError
+            self.assertTrue(os.path.isdir(dst))
+
+    def test_source_case_not_modified(self):
+        """注入只写变体目录，源案例文件哈希不变。"""
+        files = [
+            os.path.join(CASE, "export", "breath-led-netlist.net"),
+            os.path.join(CASE, "pcb", "PCB1.epcb2"),
+            os.path.join(CASE, "export", "breath-led-bom.xlsx"),
+            os.path.join(CASE, "export", "breath-led-cpl.xlsx"),
+            os.path.join(CASE, "export", "breath-led-gerber.zip"),
+            os.path.join(CASE, "assertions.json"),
+        ]
+        before = {f: _digest(f) for f in files}
+        make_variant(CASE, os.path.join(self.work, "src-check"), defect_by_id("D07"))
+        for f in files:
+            self.assertEqual(before[f], _digest(f), f"源文件被修改: {f}")
+
+    def test_verify_failure_raises(self):
+        """校验不通过的注入必须抛错，不能静默当成「未检出」。"""
+        bad = defect_by_id("D01")
+        broken = type(bad)(
+            id="DX", name="故意失效", layer="netlist", description="",
+            apply=lambda case: None,  # 什么都不做
+            expected=["B1-3b"],
+            verify=bad.verify,  # 但仍要求 R8 变成 1kΩ
+        )
+        with self.assertRaises(InjectionError):
+            make_variant(CASE, os.path.join(self.work, "broken"), broken)
+
+
+class TestDetection(unittest.TestCase):
+    """检出能力与误报。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="assertboard-test-study-")
+        cls.study = run_study(CASE, cls.work)
+        cls.by_id = {r["defect_id"]: r for r in cls.study["results"]}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_baseline_is_the_four_real_defects(self):
+        self.assertEqual(
+            sorted(self.study["summary"]["baseline_fail_ids"]),
+            ["B1-19", "B1-3", "B1-4a", "B1-4b"],
+        )
+
+    def test_control_has_no_false_alarm(self):
+        """对照组不注入任何缺陷，不得出现基线之外的新 FAIL。"""
+        self.assertEqual(self.by_id["D00"]["new_fail_ids"], [])
+
+    def test_detection_rate(self):
+        s = self.study["summary"]
+        self.assertEqual(s["injected"], 13)
+        self.assertEqual(s["detected"], 12)
+        self.assertAlmostEqual(s["detection_rate"], 12 / 13, places=4)
+
+    def test_known_blind_spot_is_recorded(self):
+        """D02 是有意保留的盲区：意图未要求 R8 封装，断言集不覆盖。"""
+        r = self.by_id["D02"]
+        self.assertEqual(r["new_fail_ids"], [])
+        self.assertFalse(r["detected"])
+
+    def test_expected_assertions_hit(self):
+        """有预期断言的缺陷必须全部命中预期断言。"""
+        for did, r in self.by_id.items():
+            if did in ("D00", "D02"):
+                continue
+            self.assertTrue(r["hit"], f"{did} 未命中预期断言 {r['expected']}")
+
+    def test_no_injection_error(self):
+        for did, r in self.by_id.items():
+            self.assertEqual(r["error"], "", f"{did} 执行出错: {r['error']}")
+
+    def test_pcb_only_defects_are_caught(self):
+        """网表层查不出的三类 PCB 缺陷必须被 PCB 层断言检出。"""
+        self.assertIn("B3-2", self.by_id["D07"]["hit"])  # PCB 未同步
+        self.assertIn("B3-3", self.by_id["D08"]["hit"])  # 未布通
+        self.assertIn("B3-4", self.by_id["D09"]["hit"])  # 越框
+
+    def test_collateral_is_real_consequence(self):
+        """附带检出必须是该缺陷的真实连带影响，而非误报。
+
+        改网表（D03/D04/D06）必然导致 PCB 焊盘网络与网表不一致 → B3-2。
+        """
+        for did in ("D03", "D04", "D06"):
+            self.assertIn("B3-2", self.by_id[did]["collateral"], did)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,734 @@
+"""缺陷注入对照实验（案例 2）。
+
+目的
+----
+量化断言集对**已知缺陷**的检出能力：检出率、定位精度、误报率，
+并暴露断言集自身的盲区。
+
+注入方式（必须如实声明）
+------------------------
+本模块**不操作 EDA 客户端**，而是复制案例 1 的工程文件后，用脚本精确改写
+导出文件与 PCB 文件（网表 JSON / .epcb2 / BOM xlsx / 坐标 xlsx / Gerber zip）。
+因此：
+- 注入的缺陷是「真实可能发生的缺陷类别」，但**不是**在 EDA 里重新画出来的；
+- 改写保持文件格式合法，解析器能正常读取（否则实验无效）；
+- 原始案例目录**只读**，绝不被修改。
+
+评估口径
+--------
+- 基线：原始案例的 FAIL 集合（案例 1 本身含 4 处真实缺陷）。
+- 检出：变体报告出现**基线之外的新 FAIL**。
+- 命中：新 FAIL 中包含该缺陷的预期断言（expected）。
+- 漏检：expected 中的断言未 FAIL —— 断言集盲区。
+- 附带检出：新 FAIL 中不在 expected 内。可能是该缺陷的真实连带影响
+  （如改网表会让 PCB 同步断言 FAIL），也可能是误报，**需人工判定**，不自动算误报。
+- 误报：只由 `D00-clean`（不注入任何缺陷的对照变体）检验——它不应产生任何新 FAIL。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import zipfile
+from dataclasses import dataclass, field
+from typing import Callable
+
+from .assertion import Verdict
+from .engine import run_case
+from .evidence.xlsx_reader import read_xlsx_dicts, read_xlsx_rows
+
+# --------------------------------------------------------------------------
+# 文件改写工具
+# --------------------------------------------------------------------------
+
+
+def _edit_netlist(path: str, fn: Callable[[dict], None]) -> None:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    fn(data)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def _comp(data: dict, designator: str) -> dict:
+    for c in (data.get("components") or {}).values():
+        if (c.get("props") or {}).get("Designator") == designator:
+            return c
+    raise KeyError(f"网表中找不到器件 {designator}")
+
+
+def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
+    """逐行改写 .epcb2。
+
+    fn(head, body) 返回：
+      None    保留原行
+      "drop"  删除该行
+      dict    用新 body 替换
+    """
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+
+    # 先建立 componentId -> 位号 映射（ATTR key=Designator 的 parentId）
+    designator_of: dict[str, str] = {}
+    for line in lines:
+        head_raw, _, rest = line.partition("||")
+        try:
+            head = json.loads(head_raw)
+            body = json.loads(rest.rstrip("|")) if rest.strip() else {}
+        except json.JSONDecodeError:
+            continue
+        if head.get("type") == "ATTR" and body.get("key") == "Designator":
+            designator_of[str(body.get("parentId", ""))] = str(body.get("value", ""))
+
+    out: list[str] = []
+    for line in lines:
+        if not line.strip():
+            out.append(line)
+            continue
+        head_raw, _, rest = line.partition("||")
+        try:
+            head = json.loads(head_raw)
+        except json.JSONDecodeError:
+            out.append(line)
+            continue
+        body_raw = rest.rstrip("|")
+        try:
+            body = json.loads(body_raw) if body_raw.strip() else {}
+        except json.JSONDecodeError:
+            out.append(line)
+            continue
+
+        # 把位号注入 head，便于 fn 使用。
+        # 注意：PAD_NET 的 id 是 JSON 数组字符串，位号要取其中的 componentId，
+        # 不能直接拿整个 id 去查（否则匹配不到，注入会静默失效）。
+        cid = str(head.get("id", ""))
+        if head.get("type") == "PAD_NET":
+            rid = _parse_id(head.get("id"))
+            if len(rid) >= 2:
+                cid = rid[1]
+        head["_designator"] = designator_of.get(cid, "")
+        res = fn(head, body)
+        head.pop("_designator", None)
+
+        if res is None:
+            out.append(line)
+        elif res == "drop":
+            continue
+        else:
+            out.append(
+                json.dumps(head, ensure_ascii=False, separators=(",", ":"))
+                + "||"
+                + json.dumps(res, ensure_ascii=False, separators=(",", ":"))
+                + "|"
+            )
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out))
+
+
+def _parse_id(raw) -> list[str]:
+    if isinstance(raw, list):
+        return [str(x) for x in raw]
+    if isinstance(raw, str) and raw.startswith("["):
+        try:
+            v = json.loads(raw)
+            if isinstance(v, list):
+                return [str(x) for x in v]
+        except json.JSONDecodeError:
+            pass
+    return []
+
+
+def _xlsx_rewrite(path: str, sheet_xml: str, shared_xml: str | None = None) -> None:
+    """把改写后的 sheet1.xml（及可选的 sharedStrings.xml）写回 xlsx。"""
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                data = sheet_xml.encode("utf-8")
+            elif shared_xml is not None and item.filename == "xl/sharedStrings.xml":
+                data = shared_xml.encode("utf-8")
+            dst.writestr(item, data)
+    os.replace(tmp, path)
+
+
+def _xlsx_row_numbers(path: str) -> list[int]:
+    """按出现顺序返回 sheet1 中每个 <row> 的 r 属性。"""
+    with zipfile.ZipFile(path) as zf:
+        xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    return [int(m) for m in re.findall(r'<row r="(\d+)"', xml)]
+
+
+def _xlsx_delete_row(path: str, predicate: Callable[[dict], bool]) -> int:
+    """删除第一个满足 predicate 的数据行。返回被删行号（0 表示未删除）。"""
+    dicts = read_xlsx_dicts(path)
+    row_numbers = _xlsx_row_numbers(path)
+    target_index = -1
+    for i, rec in enumerate(dicts):
+        if predicate(rec):
+            target_index = i
+            break
+    if target_index < 0:
+        return 0
+    # dicts[0] 对应 row_numbers[1]（首行是表头）
+    row_no = row_numbers[target_index + 1]
+
+    with zipfile.ZipFile(path) as zf:
+        xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    new_xml, n = re.subn(
+        rf'<row r="{row_no}"[^>]*>.*?</row>', "", xml, count=1, flags=re.DOTALL
+    )
+    if n != 1:
+        return 0
+    _xlsx_rewrite(path, new_xml)
+    return row_no
+
+
+def _xlsx_set_cell_text(path: str, row_predicate: Callable[[dict], bool], column: str, new_text: str) -> bool:
+    """把指定行的某列单元格文本改为 new_text。
+
+    不直接改 sharedStrings 既有条目（可能被其它单元格共享），
+    而是追加一个新条目并只改目标单元格的索引。
+    """
+    dicts = read_xlsx_dicts(path)
+    row_numbers = _xlsx_row_numbers(path)
+    target_index = -1
+    for i, rec in enumerate(dicts):
+        if row_predicate(rec):
+            target_index = i
+            break
+    if target_index < 0:
+        return False
+    row_no = row_numbers[target_index + 1]
+    cell_ref = f"{column}{row_no}"
+
+    with zipfile.ZipFile(path) as zf:
+        sheet_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        shared_xml = zf.read("xl/sharedStrings.xml").decode("utf-8")
+
+    new_index = len(re.findall(r"<si>", shared_xml))
+    shared_xml = shared_xml.replace("</sst>", f"<si><t>{new_text}</t></si></sst>")
+
+    pattern = rf'(<c r="{cell_ref}"[^>]*>\s*<v>)(\d+)(</v>)'
+    new_sheet, n = re.subn(pattern, rf"\g<1>{new_index}\g<3>", sheet_xml, count=1)
+    if n != 1:
+        return False
+    _xlsx_rewrite(path, new_sheet, shared_xml)
+    return True
+
+
+# --------------------------------------------------------------------------
+# 缺陷定义
+# --------------------------------------------------------------------------
+
+
+class InjectionError(RuntimeError):
+    """注入未生效或注入后文件不可解析。"""
+
+
+@dataclass
+class Defect:
+    """一种注入缺陷。"""
+
+    id: str
+    name: str
+    layer: str  # netlist / pcb / bom / cpl / gerber
+    description: str
+    apply: Callable[[str], None]  # 参数为变体案例目录
+    expected: list[str] = field(default_factory=list)
+    note: str = ""
+    verify: Callable[[str], bool] | None = None  # 注入后回读校验；None 表示无需校验
+
+
+def _netlist_path(case: str) -> str:
+    return os.path.join(case, "export", "breath-led-netlist.net")
+
+
+def _pcb_path(case: str) -> str:
+    return os.path.join(case, "pcb", "PCB1.epcb2")
+
+
+def _bom_path(case: str) -> str:
+    return os.path.join(case, "export", "breath-led-bom.xlsx")
+
+
+def _cpl_path(case: str) -> str:
+    return os.path.join(case, "export", "breath-led-cpl.xlsx")
+
+
+def _gerber_path(case: str) -> str:
+    return os.path.join(case, "export", "breath-led-gerber.zip")
+
+
+def _d01(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "R8")["props"]["Value"] = "1kΩ"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _d02(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "R8")["props"]["Supplier Footprint"] = "0402"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _d03(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "U2")["pinInfoMap"]["8"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _d04(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "J1")["pinInfoMap"]["B4A9"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _d05(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "C3")["props"]["Supplier Part"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _d06(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "U1")["pinInfoMap"]["7"]["net"] = "N1_TH"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _d07(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") != "PAD_NET":
+            return None
+        rid = _parse_id(head.get("id"))
+        if len(rid) >= 4 and head.get("_designator") == "C1" and rid[2] == "2":
+            body["padNet"] = "VCC"
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _d08(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and body.get("netName") == "N2_LED":
+            return "drop"
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _d09(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") == "COMPONENT" and head.get("_designator") == "J2":
+            body["x"] = 1700  # 板框宽 1575mil，移出板外
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _d10(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and body.get("netName") == "N2_LED":
+            body["width"] = 3  # 低于设计规则 stroMin=5mil
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _des_in(rec: dict, designator: str) -> bool:
+    """BOM 的 Designator 可能是 "C1,C2" 这类合并写法。"""
+    parts = [p.strip() for p in str(rec.get("Designator", "")).replace(";", ",").split(",")]
+    return designator in parts
+
+
+def _d11(case: str) -> None:
+    _xlsx_delete_row(_bom_path(case), lambda r: _des_in(r, "C6"))
+
+
+def _d12(case: str) -> None:
+    _xlsx_set_cell_text(_cpl_path(case), lambda r: _des_in(r, "C6"), "A", "C66")
+
+
+def _d13(case: str) -> None:
+    path = _gerber_path(case)
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+    data[0:4] = b"PK\x05\x06"  # 空 zip 的魔数，破坏 ZIP 结构
+    with open(path, "wb") as f:
+        f.write(bytes(data))
+
+
+# --------------------------------------------------------------------------
+# 注入后回读校验（不把「脚本跑完」当作「注入成功」）
+# --------------------------------------------------------------------------
+
+
+def _verify_netlist_prop(case: str, designator: str, prop: str, want: str) -> bool:
+    from .evidence import load_netlist
+
+    c = load_netlist(_netlist_path(case)).by_designator(designator)
+    if c is None:
+        return False
+    if prop == "Value":
+        return c.value == want
+    if prop == "Supplier Footprint":
+        return c.supplier_footprint == want
+    if prop == "Supplier Part":
+        return c.supplier_part == want
+    raise KeyError(prop)
+
+
+def _verify_netlist_pin(case: str, designator: str, pin: str, want_net: str) -> bool:
+    from .evidence import load_netlist
+
+    c = load_netlist(_netlist_path(case)).by_designator(designator)
+    p = c.pin(pin) if c else None
+    return p is not None and p.net == want_net
+
+
+def _verify_pcb_pad_net(case: str, designator: str, pin: str, want_net: str) -> bool:
+    from .evidence import load_pcb
+
+    pad = load_pcb(_pcb_path(case)).pad(designator, pin)
+    return pad is not None and pad.net == want_net
+
+
+def _verify_pcb_no_track(case: str, net: str) -> bool:
+    from .evidence import load_pcb
+
+    return len(load_pcb(_pcb_path(case)).tracks_of(net)) == 0
+
+
+def _verify_pcb_comp_x(case: str, designator: str, want_x: float) -> bool:
+    from .evidence import load_pcb
+
+    c = load_pcb(_pcb_path(case)).components.get(designator)
+    return c is not None and abs(c.x_mil - want_x) < 1e-6
+
+
+def _verify_pcb_track_width(case: str, net: str, want_width: float) -> bool:
+    from .evidence import load_pcb
+
+    ts = load_pcb(_pcb_path(case)).tracks_of(net)
+    return bool(ts) and all(abs(t.width_mil - want_width) < 1e-6 for t in ts)
+
+
+def _verify_bom_missing(case: str, designator: str) -> bool:
+    from .evidence import load_bom
+
+    for row in load_bom(_bom_path(case)):
+        parts = [p.strip() for p in str(row.designator).replace(";", ",").split(",")]
+        if designator in parts:
+            return False
+    return True
+
+
+def _verify_cpl_renamed(case: str, old: str, new: str) -> bool:
+    from .evidence import load_cpl
+
+    des = {str(r.designator).strip() for r in load_cpl(_cpl_path(case))}
+    return new in des and old not in des
+
+
+def _verify_gerber_magic_broken(case: str) -> bool:
+    from .evidence import check_file_magic
+
+    ok, _ = check_file_magic(_gerber_path(case))
+    return not ok
+
+
+DEFECTS: list[Defect] = [
+    Defect("D00", "对照：不注入任何缺陷", "control",
+           "复制工程但不改任何文件，用于检验误报", lambda case: None, []),
+    Defect("D01", "器件值与意图不符", "netlist",
+           "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流由约 580mA 变为约 1.2A）", _d01, ["B1-3b"],
+           verify=lambda c: _verify_netlist_prop(c, "R8", "Value", "1kΩ")),
+    Defect("D02", "封装与意图不符（断言集盲区候选）", "netlist",
+           "R8 的 Supplier Footprint 由 0603 改为 0402", _d02, [],
+           note="断言集只对 R6/R7 有封装断言，R8 无 —— 预期漏检，用于暴露盲区",
+           verify=lambda c: _verify_netlist_prop(c, "R8", "Supplier Footprint", "0402")),
+    Defect("D03", "电源引脚漏接", "netlist",
+           "U2 pin8（VCC）改为悬空", _d03, ["B1-2"],
+           verify=lambda c: _verify_netlist_pin(c, "U2", "8", "")),
+    Defect("D04", "同名多引脚漏接", "netlist",
+           "Type-C 的第二个 VBUS 引脚 B4A9 改为悬空（按 pinName 索引会漏掉的典型缺陷）", _d04, ["B1-7a", "B1-2"],
+           verify=lambda c: _verify_netlist_pin(c, "J1", "B4A9", "")),
+    Defect("D05", "立创编号缺失", "netlist",
+           "C3 的 Supplier Part 清空", _d05, ["B1-5d"],
+           verify=lambda c: _verify_netlist_prop(c, "C3", "Supplier Part", "")),
+    Defect("D06", "网络归属错误（标签锚点邻近）", "netlist",
+           "U1 pin7 由 N1_DC 改为 N1_TH，使 TH 与 DC 短接", _d06, ["B1-1b"],
+           verify=lambda c: _verify_netlist_pin(c, "U1", "7", "N1_TH")),
+    Defect("D07", "PCB 未与原理图同步", "pcb",
+           "PCB 中 C1.2 焊盘网络由 GND 改为 VCC，原理图未改", _d07, ["B3-2"],
+           verify=lambda c: _verify_pcb_pad_net(c, "C1", "2", "VCC")),
+    Defect("D08", "网络未布通", "pcb",
+           "删除 N2_LED 网络的全部走线（只剩焊盘，无铜）", _d08, ["B3-3"],
+           verify=lambda c: _verify_pcb_no_track(c, "N2_LED")),
+    Defect("D09", "器件摆出板框", "pcb",
+           "J2 的 x 由原值改为 1700mil（板框宽 1575mil）", _d09, ["B3-4", "B3-5"],
+           verify=lambda c: _verify_pcb_comp_x(c, "J2", 1700)),
+    Defect("D10", "线宽低于设计规则下限", "pcb",
+           "N2_LED 走线宽度由 10mil 改为 3mil（规则 stroMin=5mil）", _d10, ["B3-6"],
+           verify=lambda c: _verify_pcb_track_width(c, "N2_LED", 3)),
+    Defect("D11", "BOM 遗漏器件", "bom",
+           "删除 BOM 中 C6 所在行", _d11, ["B1-15"],
+           verify=lambda c: _verify_bom_missing(c, "C6")),
+    Defect("D12", "坐标文件位号错误", "cpl",
+           "坐标文件中 C6 的位号改为 C66", _d12, ["B1-15b", "B3-5"],
+           verify=lambda c: _verify_cpl_renamed(c, "C6", "C66")),
+    Defect("D13", "生产文件损坏", "gerber",
+           "Gerber zip 前 4 字节改为空 zip 魔数 PK\\x05\\x06", _d13, ["B1-17a"],
+           verify=lambda c: _verify_gerber_magic_broken(c)),
+]
+
+
+def defect_by_id(did: str) -> Defect:
+    for d in DEFECTS:
+        if d.id == did:
+            return d
+    raise KeyError(f"未知的缺陷编号: {did}")
+
+
+# --------------------------------------------------------------------------
+# 变体生成与评估
+# --------------------------------------------------------------------------
+
+
+def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
+    """从源案例派生一个注入缺陷的变体案例目录。
+
+    只复制引擎实际读取的目录（export / pcb）与断言集，不复制原理图与工程主文件。
+    断言集里的 project 路径改为变体内部相对路径，避免解析器回溯到原始案例。
+    """
+    if os.path.exists(dst_case):
+        shutil.rmtree(dst_case)
+    os.makedirs(dst_case)
+
+    for sub in ("export", "pcb"):
+        shutil.copytree(os.path.join(src_case, sub), os.path.join(dst_case, sub))
+
+    with open(os.path.join(src_case, "assertions.json"), encoding="utf-8") as f:
+        data = json.load(f)
+
+    def _base(p: str) -> str:
+        return os.path.basename(str(p).replace("\\", "/"))
+
+    proj = data.get("project") or {}
+    proj["netlist"] = os.path.join("export", _base(proj.get("netlist", "")))
+    proj["export_dir"] = "export"
+    if proj.get("pcb"):
+        proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
+    data["project"] = proj
+    data["case"] = f"{data.get('case', 'case')}+{defect.id}"
+
+    with open(os.path.join(dst_case, "assertions.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+    defect.apply(dst_case)
+
+    # 注入后必须回读校验：脚本跑完不等于注入生效。
+    # D07 曾因 PAD_NET 取不到位号而静默失效，靠这条校验才能发现。
+    if defect.verify is not None and not defect.verify(dst_case):
+        raise InjectionError(
+            f"{defect.id} 注入后回读校验失败：目标数据未改变或文件不可解析（{defect.name}）"
+        )
+
+    return dst_case
+
+
+@dataclass
+class VariantResult:
+    """单个变体的评估结果。"""
+
+    defect_id: str
+    name: str
+    layer: str
+    description: str
+    expected: list[str]
+    fail_ids: list[str]
+    new_fail_ids: list[str]
+    hit: list[str]
+    missed: list[str]
+    collateral: list[str]
+    detected: bool
+    note: str = ""
+    error: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "defect_id": self.defect_id,
+            "name": self.name,
+            "layer": self.layer,
+            "description": self.description,
+            "expected": self.expected,
+            "fail_ids": self.fail_ids,
+            "new_fail_ids": self.new_fail_ids,
+            "hit": self.hit,
+            "missed": self.missed,
+            "collateral": self.collateral,
+            "detected": self.detected,
+            "note": self.note,
+            "error": self.error,
+        }
+
+
+def baseline_fail_ids(src_case: str) -> set[str]:
+    report = run_case(src_case)
+    return {r.assertion_id for r in report.results if r.verdict == Verdict.FAIL}
+
+
+def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> VariantResult:
+    try:
+        report = run_case(case_dir)
+    except Exception as exc:  # 变体本身坏了也要记录，不能静默跳过
+        return VariantResult(
+            defect_id=defect.id, name=defect.name, layer=defect.layer,
+            description=defect.description, expected=list(defect.expected),
+            fail_ids=[], new_fail_ids=[], hit=[], missed=list(defect.expected),
+            collateral=[], detected=False, note=defect.note,
+            error=f"{type(exc).__name__}: {exc}",
+        )
+
+    fails = sorted(r.assertion_id for r in report.results if r.verdict == Verdict.FAIL)
+    new = sorted(set(fails) - base_fails)
+    expected = list(defect.expected)
+    hit = sorted(set(new) & set(expected))
+    missed = sorted(set(expected) - set(new))
+    collateral = sorted(set(new) - set(expected))
+
+    return VariantResult(
+        defect_id=defect.id,
+        name=defect.name,
+        layer=defect.layer,
+        description=defect.description,
+        expected=expected,
+        fail_ids=fails,
+        new_fail_ids=new,
+        hit=hit,
+        missed=missed,
+        collateral=collateral,
+        detected=bool(new),
+        note=defect.note,
+    )
+
+
+def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None) -> dict:
+    """执行完整注入实验，返回结果字典。"""
+    base = baseline_fail_ids(src_case)
+    defects = [d for d in DEFECTS if not defect_ids or d.id in defect_ids]
+
+    results: list[VariantResult] = []
+    for d in defects:
+        dst = os.path.join(work_dir, d.id)
+        try:
+            make_variant(src_case, dst, d)
+        except Exception as exc:
+            # 注入失败必须记录，不能静默跳过——否则会被算成「未检出」
+            results.append(
+                VariantResult(
+                    defect_id=d.id, name=d.name, layer=d.layer, description=d.description,
+                    expected=list(d.expected), fail_ids=[], new_fail_ids=[], hit=[],
+                    missed=list(d.expected), collateral=[], detected=False, note=d.note,
+                    error=f"注入失败: {type(exc).__name__}: {exc}",
+                )
+            )
+            continue
+        results.append(evaluate_variant(dst, d, base))
+
+    real = [r for r in results if r.defect_id != "D00"]
+    control = next((r for r in results if r.defect_id == "D00"), None)
+
+    summary = {
+        "baseline_fail_ids": sorted(base),
+        "variants": len(results),
+        "injected": len(real),
+        "detected": sum(1 for r in real if r.detected),
+        "detection_rate": round(sum(1 for r in real if r.detected) / len(real), 4) if real else 0.0,
+        "expected_hit": sum(1 for r in real if r.hit),
+        "missed": [r.defect_id for r in real if r.missed],
+        "undetected": [r.defect_id for r in real if not r.detected],
+        "false_alarm_in_control": sorted(control.new_fail_ids) if control else None,
+    }
+    return {"summary": summary, "results": [r.to_dict() for r in results]}
+
+
+def render_report(study: dict) -> str:
+    s = study["summary"]
+    lines: list[str] = []
+    lines.append("# 缺陷注入对照实验报告（案例 2）")
+    lines.append("")
+    lines.append("> 注入方式：复制案例 1 工程文件后，用脚本精确改写导出文件与 PCB 文件，**未操作 EDA 客户端**。")
+    lines.append("> 原始案例目录只读，未被修改。")
+    lines.append("")
+    lines.append("## 汇总")
+    lines.append("")
+    lines.append("| 项 | 值 |")
+    lines.append("|---|---|")
+    lines.append(f"| 基线 FAIL（案例 1 自带的真实缺陷） | {', '.join(s['baseline_fail_ids'])} |")
+    lines.append(f"| 注入缺陷数 | {s['injected']} |")
+    lines.append(f"| 检出数 | {s['detected']} |")
+    lines.append(f"| 检出率 | {s['detection_rate'] * 100:.1f}% |")
+    lines.append(f"| 预期断言命中 | {s['expected_hit']} |")
+    lines.append(f"| 有预期断言但未命中 | {', '.join(s['missed']) or '无'} |")
+    lines.append(f"| **完全未检出的缺陷** | {', '.join(s['undetected']) or '无'} |")
+    fa = s.get("false_alarm_in_control")
+    if fa is None:
+        lines.append("| 对照组误报 | 未运行对照组 |")
+    else:
+        lines.append(f"| 对照组（D00，不注入）新 FAIL | {', '.join(fa) or '无（零误报）'} |")
+    lines.append("")
+    lines.append(
+        "> **「未检出」不等于「引擎漏检」**：D02（R8 封装改为 0402）未检出，"
+        "原因是设计意图只规定了 R6/R7 的封装，未规定 R8——"
+        "断言集不覆盖意图之外的要求。如实保留该盲区，"
+        "而不是补一条没有意图依据的断言来抬高检出率。"
+    )
+    lines.append("")
+    lines.append("## 逐项结果")
+    lines.append("")
+    lines.append("| 编号 | 缺陷 | 层 | 预期断言 | 命中 | 漏检 | 附带检出 | 判定 |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    for r in study["results"]:
+        verdict = "—"
+        if r["defect_id"] == "D00":
+            verdict = "对照组" + ("零误报" if not r["new_fail_ids"] else "**有误报**")
+        elif r["error"]:
+            verdict = f"**执行失败**: {r['error']}"
+        elif not r["expected"]:
+            verdict = "检出（无预期断言）" if r["detected"] else "**盲区：未检出**"
+        elif r["hit"]:
+            verdict = "命中"
+        else:
+            verdict = "**漏检**"
+        lines.append(
+            f"| {r['defect_id']} | {r['name']} | {r['layer']} | "
+            f"{', '.join(r['expected']) or '—'} | {', '.join(r['hit']) or '—'} | "
+            f"{', '.join(r['missed']) or '—'} | {', '.join(r['collateral']) or '—'} | {verdict} |"
+        )
+    lines.append("")
+    lines.append("## 缺陷说明")
+    lines.append("")
+    for r in study["results"]:
+        lines.append(f"- **{r['defect_id']}** {r['name']}（{r['layer']}）：{r['description']}")
+        if r["note"]:
+            lines.append(f"  - 备注：{r['note']}")
+        if r["collateral"]:
+            lines.append(
+                f"  - 附带检出 {', '.join(r['collateral'])}：不在预期内，"
+                "可能是该缺陷的真实连带影响，也可能是误报，需人工判定"
+            )
+    lines.append("")
+    return "\n".join(lines)

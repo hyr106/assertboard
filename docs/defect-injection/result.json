@@ -1,0 +1,418 @@
+{
+  "summary": {
+    "baseline_fail_ids": [
+      "B1-19",
+      "B1-3",
+      "B1-4a",
+      "B1-4b"
+    ],
+    "variants": 14,
+    "injected": 13,
+    "detected": 12,
+    "detection_rate": 0.9231,
+    "expected_hit": 12,
+    "missed": [],
+    "undetected": [
+      "D02"
+    ],
+    "false_alarm_in_control": []
+  },
+  "results": [
+    {
+      "defect_id": "D00",
+      "name": "对照：不注入任何缺陷",
+      "layer": "control",
+      "description": "复制工程但不改任何文件，用于检验误报",
+      "expected": [],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b"
+      ],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D01",
+      "name": "器件值与意图不符",
+      "layer": "netlist",
+      "description": "R8 的 Value 由 2kΩ 改为 1kΩ（充电电流由约 580mA 变为约 1.2A）",
+      "expected": [
+        "B1-3b"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-3b",
+        "B1-4a",
+        "B1-4b"
+      ],
+      "new_fail_ids": [
+        "B1-3b"
+      ],
+      "hit": [
+        "B1-3b"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D02",
+      "name": "封装与意图不符（断言集盲区候选）",
+      "layer": "netlist",
+      "description": "R8 的 Supplier Footprint 由 0603 改为 0402",
+      "expected": [],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b"
+      ],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "断言集只对 R6/R7 有封装断言，R8 无 —— 预期漏检，用于暴露盲区",
+      "error": ""
+    },
+    {
+      "defect_id": "D03",
+      "name": "电源引脚漏接",
+      "layer": "netlist",
+      "description": "U2 pin8（VCC）改为悬空",
+      "expected": [
+        "B1-2"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-2",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-2"
+      ],
+      "new_fail_ids": [
+        "B1-2",
+        "B3-2"
+      ],
+      "hit": [
+        "B1-2"
+      ],
+      "missed": [],
+      "collateral": [
+        "B3-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D04",
+      "name": "同名多引脚漏接",
+      "layer": "netlist",
+      "description": "Type-C 的第二个 VBUS 引脚 B4A9 改为悬空（按 pinName 索引会漏掉的典型缺陷）",
+      "expected": [
+        "B1-7a",
+        "B1-2"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-2",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-7a",
+        "B3-2"
+      ],
+      "new_fail_ids": [
+        "B1-2",
+        "B1-7a",
+        "B3-2"
+      ],
+      "hit": [
+        "B1-2",
+        "B1-7a"
+      ],
+      "missed": [],
+      "collateral": [
+        "B3-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D05",
+      "name": "立创编号缺失",
+      "layer": "netlist",
+      "description": "C3 的 Supplier Part 清空",
+      "expected": [
+        "B1-5d"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-5d"
+      ],
+      "new_fail_ids": [
+        "B1-5d"
+      ],
+      "hit": [
+        "B1-5d"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D06",
+      "name": "网络归属错误（标签锚点邻近）",
+      "layer": "netlist",
+      "description": "U1 pin7 由 N1_DC 改为 N1_TH，使 TH 与 DC 短接",
+      "expected": [
+        "B1-1b"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-1b",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-2"
+      ],
+      "new_fail_ids": [
+        "B1-1b",
+        "B3-2"
+      ],
+      "hit": [
+        "B1-1b"
+      ],
+      "missed": [],
+      "collateral": [
+        "B3-2"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D07",
+      "name": "PCB 未与原理图同步",
+      "layer": "pcb",
+      "description": "PCB 中 C1.2 焊盘网络由 GND 改为 VCC，原理图未改",
+      "expected": [
+        "B3-2"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-2",
+        "B3-3"
+      ],
+      "new_fail_ids": [
+        "B3-2",
+        "B3-3"
+      ],
+      "hit": [
+        "B3-2"
+      ],
+      "missed": [],
+      "collateral": [
+        "B3-3"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D08",
+      "name": "网络未布通",
+      "layer": "pcb",
+      "description": "删除 N2_LED 网络的全部走线（只剩焊盘，无铜）",
+      "expected": [
+        "B3-3"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-3"
+      ],
+      "new_fail_ids": [
+        "B3-3"
+      ],
+      "hit": [
+        "B3-3"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D09",
+      "name": "器件摆出板框",
+      "layer": "pcb",
+      "description": "J2 的 x 由原值改为 1700mil（板框宽 1575mil）",
+      "expected": [
+        "B3-4",
+        "B3-5"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-3",
+        "B3-4",
+        "B3-5"
+      ],
+      "new_fail_ids": [
+        "B3-3",
+        "B3-4",
+        "B3-5"
+      ],
+      "hit": [
+        "B3-4",
+        "B3-5"
+      ],
+      "missed": [],
+      "collateral": [
+        "B3-3"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D10",
+      "name": "线宽低于设计规则下限",
+      "layer": "pcb",
+      "description": "N2_LED 走线宽度由 10mil 改为 3mil（规则 stroMin=5mil）",
+      "expected": [
+        "B3-6"
+      ],
+      "fail_ids": [
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-6"
+      ],
+      "new_fail_ids": [
+        "B3-6"
+      ],
+      "hit": [
+        "B3-6"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D11",
+      "name": "BOM 遗漏器件",
+      "layer": "bom",
+      "description": "删除 BOM 中 C6 所在行",
+      "expected": [
+        "B1-15"
+      ],
+      "fail_ids": [
+        "B1-15",
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b"
+      ],
+      "new_fail_ids": [
+        "B1-15"
+      ],
+      "hit": [
+        "B1-15"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D12",
+      "name": "坐标文件位号错误",
+      "layer": "cpl",
+      "description": "坐标文件中 C6 的位号改为 C66",
+      "expected": [
+        "B1-15b",
+        "B3-5"
+      ],
+      "fail_ids": [
+        "B1-15b",
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B3-5"
+      ],
+      "new_fail_ids": [
+        "B1-15b",
+        "B3-5"
+      ],
+      "hit": [
+        "B1-15b",
+        "B3-5"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "D13",
+      "name": "生产文件损坏",
+      "layer": "gerber",
+      "description": "Gerber zip 前 4 字节改为空 zip 魔数 PK\\x05\\x06",
+      "expected": [
+        "B1-17a"
+      ],
+      "fail_ids": [
+        "B1-17a",
+        "B1-19",
+        "B1-3",
+        "B1-4a",
+        "B1-4b"
+      ],
+      "new_fail_ids": [
+        "B1-17a"
+      ],
+      "hit": [
+        "B1-17a"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    }
+  ]
+}
