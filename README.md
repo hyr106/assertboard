@@ -24,6 +24,7 @@
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
+| 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -562,6 +563,7 @@ assertboard/
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject）
 │   ├── inject.py                 缺陷注入对照实验（案例 2）
+│   ├── quality.py                断言集质量量化（同一批缺陷上比较检出能力）
 │   ├── evidence/                 取证层（零依赖）
 │   │   ├── netlist.py            JLCEDA 网表解析
 │   │   ├── xlsx_reader.py        xlsx 读取（zip + XML）
@@ -576,13 +578,15 @@ assertboard/
 │   ├── test_llm_validation.py    模型输出校验链路测试（38 项）
 │   ├── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
 │   └── test_injection.py         缺陷注入实验测试（12 项）
+│   └── test_evaluators.py        求值器不静默降级测试（7 项）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
-│   └── defect-injection/         缺陷注入实验结果与报告（案例 2）
+│   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
+│   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     └── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
         ├── assertions.json       断言集（42 条）
@@ -602,10 +606,8 @@ assertboard/
    需用 CLI 重新画板；同时可验证 PCB 解析在"含底层器件 / 非零旋转"工程上的表现
    （案例 1 无法证伪的旋转方向与底层镜像假设）。
 2. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
-3. **断言生成质量的量化**：四个模型校验通过率都是 100%，但只有一个检出 U2 缺 RB。
-   需建立「生成断言正确性」评估集，量化不同模型的断言质量，而非只看校验通过率。
-   可复用案例 2 的注入缺陷集：把模型生成的断言集放到 13 个注入变体上跑，
-   直接量化"模型生成的断言能检出多少缺陷"——这比人工评判更客观。
+3. **断言生成质量的量化**（✅ 已完成，见第六节）：用案例 2 的注入缺陷集作标尺量化检出能力。
+   后续可扩展：重新生成含 PCB 断言规格的模型断言集，再跑同一标尺，得到口径一致的对比。
 4. **拓扑类断言扩展**：U2 缺 RB 这类「拓扑不完整」缺陷，当前只能用 `net_exists` 成员数作代理指标。
    应新增显式的拓扑断言（如「引脚 A 与引脚 B 之间必须存在阻性通路」），提高定位精度。
 5. **连通性增强**：解析铺铜区域（POLY 铜皮）以消除当前"靠铺铜连通会被误判"的局限；支持弧形走线。
