@@ -4,6 +4,8 @@
     python -m assertboard run cases/breath-led
     python -m assertboard run cases/breath-led --json out.json --md out.md
     python -m assertboard kinds
+    python -m assertboard crosscheck cases/breath-led \
+        --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra
 
 零依赖：仅使用 Python 标准库。
 """
@@ -373,6 +375,150 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_crosscheck(args: argparse.Namespace) -> int:
+    """多模型交叉验证：多个模型独立复核判定，分歧项升级为人工复核。"""
+    import json as _json
+
+    try:
+        from .crosscheck import (
+            CrosscheckError,
+            parse_reviewers,
+            render_report,
+            run_crosscheck,
+        )
+        from .llm.provider import LLMError
+    except Exception as exc:
+        print(f"错误: 交叉验证模块加载失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+
+    try:
+        reviewers = parse_reviewers(args.reviewer)
+    except CrosscheckError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    fixture = None
+    if args.responses:
+        if not os.path.exists(args.responses):
+            print(f"错误: 夹具文件不存在: {args.responses}", file=sys.stderr)
+            return 2
+        try:
+            with open(args.responses, encoding="utf-8") as f:
+                fixture = _json.load(f)
+        except _json.JSONDecodeError as exc:
+            print(f"错误: 夹具文件不是合法 JSON: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(fixture, dict):
+            print("错误: 夹具顶层必须是对象（断言ID → 复核员 → 响应）", file=sys.stderr)
+            return 2
+
+    ids = [s.strip() for s in (args.ids or "").split(",") if s.strip()]
+
+    try:
+        study = run_crosscheck(
+            case_dir,
+            assertion_file=args.assertions,
+            reviewers=reviewers,
+            scope=args.scope,
+            ids=ids or None,
+            timeout=args.timeout,
+            max_tokens=args.max_tokens,
+            fixture=fixture,
+        )
+    except CrosscheckError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    except LLMError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"错误: 交叉验证执行失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        _ensure_parent(args.json)
+        with open(args.json, "w", encoding="utf-8") as f:
+            _json.dump(study, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print(f"交叉验证结果已写入: {args.json}")
+
+    if args.md:
+        _ensure_parent(args.md)
+        with open(args.md, "w", encoding="utf-8") as f:
+            f.write(render_report(study))
+        print(f"交叉验证报告已写入: {args.md}")
+
+    if args.record:
+        _ensure_parent(args.record)
+        record = {
+            "mode": study["mode"],
+            "real_model_calls": study["real_model_calls"],
+            "reviewers": study["reviewers"],
+            "case": study["case"],
+            "generated_at": study["generated_at"],
+            "scope": study["scope"],
+            "summary": study["summary"],
+            "calls": [
+                {
+                    "assertion_id": it["id"],
+                    "reviewer": rv["reviewer"],
+                    "ok": rv["ok"],
+                    "verdict": rv.get("verdict", ""),
+                    "elapsed_ms": rv.get("elapsed_ms", 0),
+                    "usage": rv.get("usage", {}),
+                    "error": rv.get("error", ""),
+                }
+                for it in study["items"]
+                for rv in it["reviews"]
+            ],
+        }
+        with open(args.record, "w", encoding="utf-8") as f:
+            _json.dump(record, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print(f"运行记录已写入: {args.record}")
+
+    s = study["summary"]
+    if not args.quiet:
+        if study["mode"] == "fixture":
+            print("⚠️ 夹具模式：未调用任何模型，输出不得作为模型运行记录。")
+            print()
+        print(f"案例: {study['case']}")
+        print(f"复核员: {', '.join(study['reviewers'])}")
+        print(f"复核范围: {study['scope']}")
+        print()
+        print(f"复核条数        {s['reviewed']}")
+        print(f"一致            {s['consensus']}")
+        print(f"分歧            {s['disputed']}")
+        print(f"不完整          {s['incomplete']}")
+        print(f"全部失败        {s['failed']}")
+        print(f"跳过            {s['skipped']}")
+        print(f"升级人工复核    {s['escalated']}")
+        print()
+        for it in study["items"]:
+            if not it["escalated"]:
+                continue
+            print(f"[{it['outcome'].upper()}] {it['id']}  {it['description']}")
+            print(f"       引擎判定 {it['engine_verdict']}（不因模型结论改变）")
+            for rv in it["reviews"]:
+                if rv["ok"]:
+                    mark = "≠" if rv["verdict"] != it["engine_verdict"] else "="
+                    print(f"       {rv['reviewer']}: {rv['verdict']} {mark} 引擎 — {rv['reason'][:80]}")
+                else:
+                    print(f"       {rv['reviewer']}: 失败 — {rv['error'][:80]}")
+            print()
+
+    # 退出码：0 = 全部一致；1 = 存在需人工复核项；2 = 执行失败（上方已返回）
+    return 1 if s["escalated"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assertboard",
@@ -437,6 +583,35 @@ def main(argv: list[str] | None = None) -> int:
     p_q.add_argument("--md", help="把量化报告写入该路径（Markdown）")
     p_q.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_q.set_defaults(func=_cmd_quality)
+
+    p_cc = sub.add_parser(
+        "crosscheck", help="多模型交叉验证：多个模型独立复核判定，分歧项升级为人工复核"
+    )
+    p_cc.add_argument("case", help="案例目录路径，如 cases/breath-led")
+    p_cc.add_argument("--assertions", help="断言集文件路径（默认 <case>/assertions.json）")
+    p_cc.add_argument(
+        "--reviewer",
+        action="append",
+        help="复核员，形如 厂商/模型（可重复，至少 2 个；单模型属自查）",
+    )
+    p_cc.add_argument(
+        "--scope",
+        choices=["non-pass", "all"],
+        default="non-pass",
+        help="复核范围：non-pass（默认，只复核非 PASS 项）/ all",
+    )
+    p_cc.add_argument("--ids", help="只复核指定断言 ID（逗号分隔）")
+    p_cc.add_argument(
+        "--responses",
+        help="离线夹具 JSON（断言ID → 复核员 → 响应）；提供后不调用模型，报告标记 mode=fixture",
+    )
+    p_cc.add_argument("--json", help="把交叉验证结果写入该路径（JSON）")
+    p_cc.add_argument("--md", help="把交叉验证报告写入该路径（Markdown）")
+    p_cc.add_argument("--record", help="把模型调用记录写入该路径（JSON）")
+    p_cc.add_argument("--timeout", type=float, default=120.0, help="单次调用超时秒数（默认 120）")
+    p_cc.add_argument("--max-tokens", type=int, default=2048, help="单次复核的最大 token（默认 2048）")
+    p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
+    p_cc.set_defaults(func=_cmd_crosscheck)
 
     args = parser.parse_args(argv)
     return args.func(args)

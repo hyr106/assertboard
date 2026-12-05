@@ -1,0 +1,401 @@
+"""MCP server 测试。
+
+为什么单独一个文件
+------------------
+MCP 是给宿主 Agent 用的入口，风险与 CLI 不同：
+
+1. **不能暴露花钱或写盘的能力**：`crosscheck` / `generate` 会调用外部模型，
+   宿主 Agent 不该自行触发；所有工具都不得写案例目录。
+2. **stdout 只能有 JSON-RPC**：多打一行日志就会破坏协议帧，宿主直接解析失败。
+3. **工具失败要可读**：用 isError 返回文本，而不是让 server 崩掉或回协议级错误。
+
+测试立场：除了"能调通"，必须验证"不该暴露的没暴露""源案例没被改"。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS_DIR)
+MCP_PATH = os.path.join(REPO, "mcp", "assertboard_mcp.py")
+CASE1 = os.path.join(REPO, "cases", "breath-led")
+CASE3 = os.path.join(REPO, "cases", "i2c-pullup-min")
+
+sys.path.insert(0, os.path.join(REPO, "src"))
+
+_spec = importlib.util.spec_from_file_location("assertboard_mcp", MCP_PATH)
+assert _spec and _spec.loader
+mcp = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mcp)
+
+
+def call_tool(name: str, arguments: dict | None = None) -> dict:
+    """走一遍 tools/call，返回 result。"""
+    resp = mcp.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments or {}},
+        }
+    )
+    assert resp is not None
+    if "error" in resp:
+        return {"_protocol_error": resp["error"]}
+    return resp["result"]
+
+
+def tool_text(result: dict) -> str:
+    return result["content"][0]["text"]
+
+
+def dir_digest(root: str) -> str:
+    """案例目录全部文件的内容哈希，用于证明工具没有写盘。"""
+    h = hashlib.sha256()
+    for base, _dirs, files in os.walk(root):
+        for name in sorted(files):
+            path = os.path.join(base, name)
+            h.update(os.path.relpath(path, root).replace("\\", "/").encode())
+            with open(path, "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()
+
+
+class TestInitialize(unittest.TestCase):
+    def test_initialize_returns_server_info(self):
+        resp = mcp.handle_message(
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+        )
+        r = resp["result"]
+        self.assertEqual(r["serverInfo"]["name"], "assertboard")
+        self.assertIn("tools", r["capabilities"])
+        self.assertIn("protocolVersion", r)
+
+    def test_supported_protocol_echoed(self):
+        resp = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18"},
+            }
+        )
+        self.assertEqual(resp["result"]["protocolVersion"], "2025-06-18")
+
+    def test_unsupported_protocol_falls_back(self):
+        resp = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "1999-01-01"},
+            }
+        )
+        self.assertEqual(resp["result"]["protocolVersion"], mcp.DEFAULT_PROTOCOL)
+
+    def test_notification_returns_none(self):
+        self.assertIsNone(
+            mcp.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        )
+
+    def test_ping(self):
+        resp = mcp.handle_message({"jsonrpc": "2.0", "id": 9, "method": "ping"})
+        self.assertEqual(resp["result"], {})
+
+
+class TestToolsList(unittest.TestCase):
+    def setUp(self):
+        resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.tools = {t["name"]: t for t in resp["result"]["tools"]}
+
+    def test_expected_tools_present(self):
+        self.assertEqual(
+            set(self.tools),
+            {"list_assertion_kinds", "list_cases", "run_acceptance", "run_defect_injection"},
+        )
+
+    def test_model_calling_tools_not_exposed(self):
+        """crosscheck / generate 会花钱调用外部模型，不得暴露给宿主 Agent。"""
+        self.assertNotIn("crosscheck", self.tools)
+        self.assertNotIn("generate", self.tools)
+
+    def test_every_tool_has_schema_and_description(self):
+        for name, t in self.tools.items():
+            self.assertTrue(t["description"], name)
+            self.assertEqual(t["inputSchema"]["type"], "object", name)
+
+    def test_required_args_declared(self):
+        self.assertEqual(self.tools["run_acceptance"]["inputSchema"]["required"], ["case_dir"])
+        self.assertEqual(
+            self.tools["run_defect_injection"]["inputSchema"]["required"], ["case_dir"]
+        )
+
+
+class TestListTools(unittest.TestCase):
+    def test_kinds_count_is_24(self):
+        r = call_tool("list_assertion_kinds")
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        self.assertEqual(data["count"], 24)
+        self.assertIn("pcb_parse_integrity", data["kinds"])
+        self.assertIn("topology_path", data["kinds"])
+
+    def test_list_cases_finds_both_cases(self):
+        r = call_tool("list_cases")
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        names = {c["case"] for c in data["cases"]}
+        self.assertIn("breath-led", names)
+        self.assertIn("i2c-pullup-min", names)
+
+    def test_list_cases_reports_assertion_counts(self):
+        r = call_tool("list_cases")
+        data = json.loads(tool_text(r))
+        by_name = {c["case"]: c for c in data["cases"]}
+        self.assertEqual(by_name["breath-led"]["assertion_count"], 47)
+        self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 33)
+
+    def test_list_cases_bad_root_is_error(self):
+        r = call_tool("list_cases", {"cases_root": os.path.join(REPO, "no-such-dir")})
+        self.assertTrue(r["isError"])
+        self.assertIn("不存在", tool_text(r))
+
+
+class TestRunAcceptance(unittest.TestCase):
+    def test_case1_summary(self):
+        r = call_tool("run_acceptance", {"case_dir": CASE1})
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        self.assertEqual(data["summary"]["total"], 47)
+        self.assertEqual(data["summary"]["pass"], 36)
+        self.assertEqual(data["summary"]["fail"], 5)
+        self.assertEqual(data["summary"]["unverifiable"], 6)
+        self.assertEqual(data["exit_code_would_be"], 1)
+
+    def test_case1_failures_have_locator_fields(self):
+        r = call_tool("run_acceptance", {"case_dir": CASE1})
+        data = json.loads(tool_text(r))
+        ids = {f["id"] for f in data["failures"]}
+        self.assertIn("B1-3", ids)
+        b13 = next(f for f in data["failures"] if f["id"] == "B1-3")
+        v = b13["violations"][0]
+        self.assertEqual(v["designator"], "R5")
+        self.assertEqual(v["expected"], "220Ω")
+        self.assertEqual(v["actual"], "100Ω")
+
+    def test_case3_all_pass_no_fail(self):
+        r = call_tool("run_acceptance", {"case_dir": CASE3})
+        data = json.loads(tool_text(r))
+        self.assertEqual(data["summary"]["fail"], 0)
+        self.assertEqual(data["summary"]["unverifiable"], 3)
+        self.assertEqual(data["exit_code_would_be"], 0)
+
+    def test_markdown_included_on_request(self):
+        r = call_tool("run_acceptance", {"case_dir": CASE1, "include_markdown": True})
+        data = json.loads(tool_text(r))
+        self.assertIn("# 验收报告", data["markdown"])
+
+    def test_markdown_absent_by_default(self):
+        r = call_tool("run_acceptance", {"case_dir": CASE1})
+        self.assertNotIn("markdown", json.loads(tool_text(r)))
+
+    def test_missing_case_dir_arg_is_error(self):
+        r = call_tool("run_acceptance", {})
+        self.assertTrue(r["isError"])
+        self.assertIn("case_dir", tool_text(r))
+
+    def test_nonexistent_case_dir_is_error(self):
+        r = call_tool("run_acceptance", {"case_dir": os.path.join(REPO, "cases", "nope")})
+        self.assertTrue(r["isError"])
+        self.assertIn("不存在", tool_text(r))
+
+    def test_nonexistent_assertions_file_is_error(self):
+        r = call_tool(
+            "run_acceptance", {"case_dir": CASE1, "assertions_file": "no/such.json"}
+        )
+        self.assertTrue(r["isError"])
+        self.assertIn("断言集文件不存在", tool_text(r))
+
+
+class TestRunDefectInjection(unittest.TestCase):
+    def test_detection_summary(self):
+        r = call_tool("run_defect_injection", {"case_dir": CASE1})
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        s = data["summary"]
+        self.assertEqual(s["injected"], 13)
+        self.assertEqual(s["detected"], 12)
+        self.assertEqual(s["undetected"], ["D02"])
+        self.assertEqual(s["false_alarm_in_control"], [])
+
+    def test_source_case_not_modified(self):
+        """注入只作用于临时副本，源案例哈希必须不变。"""
+        before = dir_digest(CASE1)
+        call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "D01,D08"})
+        self.assertEqual(before, dir_digest(CASE1))
+
+    def test_subset_of_defects(self):
+        r = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "D01"})
+        data = json.loads(tool_text(r))
+        self.assertEqual(data["summary"]["injected"], 1)
+        self.assertEqual(data["summary"]["detected"], 1)
+
+    def test_unknown_defect_is_error(self):
+        r = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "D99"})
+        self.assertTrue(r["isError"])
+        self.assertIn("D99", tool_text(r))
+
+    def test_missing_case_dir_is_error(self):
+        r = call_tool("run_defect_injection", {})
+        self.assertTrue(r["isError"])
+
+    def test_no_temp_dirs_left_behind(self):
+        """临时副本用完即删，不能在系统临时目录里堆垃圾。"""
+        import glob
+        import tempfile
+
+        tmp = tempfile.gettempdir()
+        pattern = os.path.join(tmp, "assertboard-mcp-inject-*")
+        before = set(glob.glob(pattern))
+        call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "D01"})
+        after = set(glob.glob(pattern))
+        self.assertEqual(before, after)
+
+
+class TestProtocolErrors(unittest.TestCase):
+    def test_unknown_tool_is_protocol_error(self):
+        r = call_tool("crosscheck", {})
+        self.assertIn("_protocol_error", r)
+        self.assertEqual(r["_protocol_error"]["code"], -32602)
+        self.assertIn("crosscheck", r["_protocol_error"]["message"])
+
+    def test_unknown_method(self):
+        resp = mcp.handle_message({"jsonrpc": "2.0", "id": 3, "method": "resources/list"})
+        self.assertEqual(resp["error"]["code"], -32601)
+
+    def test_non_object_arguments(self):
+        resp = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "run_acceptance", "arguments": "cases/breath-led"},
+            }
+        )
+        self.assertEqual(resp["error"]["code"], -32602)
+
+    def test_tool_exception_becomes_readable_error(self):
+        """工具内部异常不得让 server 崩掉，必须变成 isError 文本。"""
+        import contextlib
+        import io
+
+        original = mcp.TOOLS["list_assertion_kinds"]["handler"]
+
+        def boom(_args):
+            raise RuntimeError("故意炸")
+
+        mcp.TOOLS["list_assertion_kinds"]["handler"] = boom
+        try:
+            # server 会把 traceback 打到 stderr，这里收掉以免污染测试输出
+            with contextlib.redirect_stderr(io.StringIO()):
+                r = call_tool("list_assertion_kinds")
+        finally:
+            mcp.TOOLS["list_assertion_kinds"]["handler"] = original
+        self.assertTrue(r["isError"])
+        self.assertIn("故意炸", tool_text(r))
+
+
+class TestServeLoop(unittest.TestCase):
+    def test_serve_writes_only_responses(self):
+        import io
+
+        lines = [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+            "",
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+            "这不是 JSON",
+            json.dumps(["batch", "not", "supported"]),
+        ]
+        out = io.StringIO()
+        mcp.serve(io.StringIO("\n".join(lines) + "\n"), out)
+        emitted = [l for l in out.getvalue().splitlines() if l.strip()]
+        # 2 个带 id 的请求 + 1 条解析错误 + 1 条结构错误；
+        # 通知与空行不产生输出。
+        self.assertEqual(len(emitted), 4)
+        for line in emitted:
+            json.loads(line)  # 每一行都必须是合法 JSON
+        ids = [json.loads(l).get("id") for l in emitted]
+        self.assertEqual(ids, [1, 2, None, None])
+        codes = [
+            json.loads(l).get("error", {}).get("code")
+            for l in emitted[2:]
+        ]
+        self.assertEqual(codes, [-32700, -32600])
+
+    def test_serve_ignores_notification(self):
+        import io
+
+        out = io.StringIO()
+        mcp.serve(
+            io.StringIO(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n"),
+            out,
+        )
+        self.assertEqual(out.getvalue().strip(), "")
+
+
+class TestStdioSubprocess(unittest.TestCase):
+    """真实子进程冒烟：确认 stdout 只有协议帧，且能完成一次验收。"""
+
+    def test_initialize_and_run_acceptance_over_stdio(self):
+        reqs = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "run_acceptance",
+                    "arguments": {"case_dir": CASE3},
+                },
+            },
+        ]
+        payload = "\n".join(json.dumps(r, ensure_ascii=False) for r in reqs) + "\n"
+
+        proc = subprocess.run(
+            [sys.executable, MCP_PATH],
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=REPO,
+            timeout=180,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+        lines = [l for l in proc.stdout.splitlines() if l.strip()]
+        self.assertEqual(len(lines), 3, proc.stdout)
+        msgs = [json.loads(l) for l in lines]
+        self.assertEqual([m["id"] for m in msgs], [1, 2, 3])
+
+        self.assertEqual(msgs[0]["result"]["serverInfo"]["name"], "assertboard")
+        self.assertEqual(len(msgs[1]["result"]["tools"]), 4)
+
+        result = msgs[2]["result"]
+        self.assertFalse(result["isError"])
+        data = json.loads(result["content"][0]["text"])
+        self.assertEqual(data["summary"]["total"], 33)
+        self.assertEqual(data["summary"]["fail"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

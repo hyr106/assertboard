@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程）均可运行。**
+**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
@@ -25,6 +25,8 @@
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
+| 多模型交叉验证 | ⚠️ 已实现，缺真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 60 项测试；**真实模型复核记录待补**（需 API key） |
+| 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -133,9 +135,23 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
 
-# 运行测试套件（152 项，零依赖）
+# 多模型交叉验证（分歧项升级为人工复核；需 API key）
+PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
+    --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
+    --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
+
+# 运行测试套件（246 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
+
+### 安装为独立 CLI（可选）
+
+```bash
+pip install -e .          # 零运行期依赖；之后可直接用 assertboard 命令
+assertboard kinds
+```
+
+不安装也完全可用：`PYTHONPATH=src python -m assertboard ...` 等价。
 
 **退出码**：`0` = 无违反项；`1` = 存在违反项或求值错误；`2` = 执行失败（路径不存在等）。可用于 CI 门禁。
 
@@ -571,6 +587,42 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 > 教训：规格表与实现的漂移不会自己报错。参数类型校验（`str`）通过，
 > 不代表取值域正确——静默降级比报错危险得多。
 
+### 多模型交叉验证（已实现，缺真实运行记录）
+
+规划里的核心功能之一：**同一批判定结果由多个模型独立复核，分歧项自动升级为人工复核项**。
+
+```bash
+PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
+    --reviewer deepseek/deepseek-chat \
+    --reviewer zeoapi/gpt-6.2-astra \
+    --json out.json --md out.md --record record.json
+```
+
+退出码：`0` 全部一致；`1` 存在需人工复核项；`2` 执行失败。
+
+**三条硬规则**（违反任何一条，交叉验证就退化成「多模型投票背书」）：
+
+| 规则 | 实现方式 | 对抗用例 |
+|---|---|---|
+| **模型票数不得翻转引擎判定** | 报告里 `engine_verdict` 恒为引擎原值，模型结论只影响 `outcome` 与是否升级 | 全部复核员反对时，`engine_verdict` 仍为 `FAIL`（`test_engine_verdict_never_flipped`） |
+| **不完整即升级** | 任一复核员失败或响应不合法，该项不得算作一致 | 1 个同意 + 1 个失败 → `incomplete` 并升级（`test_one_failure_with_one_agree_is_incomplete`） |
+| **复核员互相不可见** | 每个模型只看到断言、意图来源与引擎证据，提示词里不含其他复核员名称或结论 | `test_reviewer_independence` |
+
+判定状态：`consensus`（全部一致）/ `disputed`（有分歧）/ `incomplete`（有人失败）/ `failed`（全部失败）/ `skipped`（引擎判 ERROR，不调用模型）。
+除 `consensus` 外全部升级为人工复核。分歧优先于失败上报，避免「有人失败」掩盖真实分歧。
+
+**模型复核不替代取证**：模型看不到工程文件，只判断「判定与证据是否一致、证据是否充分」。
+它能发现「判定与证据不一致」，发现不了取证层本身的盲区。报告末尾固定写明这一点，
+并写明「一致不等于正确」——案例 1 已证明多个模型会共享同一盲区（D02 全部漏检）。
+
+**如实说明当前状态**：
+
+- 实现与测试已完成：60 项测试 + 6 项变异检验（把失败当同意、升级恒为 False、允许单复核员、
+  接受缺 reason 的响应、engine_verdict 被模型覆盖、分歧被失败掩盖）**全部被测试捕获**。
+- **尚无真实模型复核记录**：当前环境没有可用 API key（且已暴露的两个 key 待轮换）。
+  `--responses` 夹具模式的输出带 `mode=fixture` 与 `real_model_calls=0`，
+  报告开头有醒目警告，**不得作为模型运行记录提交**。补上真实记录是待办项。
+
 ## 七、架构与目录结构
 
 ### 架构
@@ -650,18 +702,37 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通关系，
 若允许穿越，U2 自身就跨接 `N2_DC` 与 `N2_TH`，缺陷会被完全掩盖。
 
+### 交付形态：CLI / Skill / MCP
+
+| 形态 | 位置 | 用途 |
+|---|---|---|
+| **独立 CLI** | `pyproject.toml` + `src/assertboard/cli.py` | `pip install -e .` 后得到 `assertboard` 命令；不安装也可 `PYTHONPATH=src python -m assertboard` |
+| **Skill 包** | [`skill/assertboard/SKILL.md`](skill/assertboard/SKILL.md) | 供宿主 Agent 按需加载：命令、报告读法、5 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说） |
+| **MCP 模式** | [`mcp/assertboard_mcp.py`](mcp/assertboard_mcp.py) | 零依赖 stdio JSON-RPC server，暴露 4 个只读工具 |
+
+MCP 工具：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_defect_injection`。
+
+**故意不暴露 `crosscheck` 与 `generate`**——它们会花钱调用外部模型，
+是否调用应由人决定，不该由宿主 Agent 自行触发。该约束由测试固化
+（`test_model_calling_tools_not_exposed`），变异检验中「偷偷加回 crosscheck」会导致 4 项测试失败。
+
+MCP 的其他约束：所有工具**只读**（缺陷注入只作用于临时副本，源案例哈希由测试校验前后一致，
+临时目录用完即删）；stdout 只写协议帧；工具失败用 `isError` 返回可读文本而非让 server 崩掉。
+
 ### 目录结构
 
 ```
 assertboard/
 ├── README.md                     本文件
+├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
 │   ├── evaluators.py             24 类断言的求值器
 │   ├── engine.py                 验收调度与报告渲染
-│   ├── cli.py                    命令行入口（run / kinds / generate / inject）
+│   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck）
 │   ├── inject.py                 缺陷注入对照实验（案例 2）
 │   ├── quality.py                断言集质量量化（同一批缺陷上比较检出能力）
+│   ├── crosscheck.py             多模型交叉验证（分歧项升级为人工复核）
 │   ├── evidence/                 取证层（零依赖）
 │   │   ├── netlist.py            JLCEDA 网表解析
 │   │   ├── xlsx_reader.py        xlsx 读取（zip + XML）
@@ -673,6 +744,10 @@ assertboard/
 │       ├── provider.py           OpenAI 兼容接口调用
 │       ├── prompt.py             提示词与 kind 规格表（导入时交叉校验）
 │       └── generate.py           生成 + 四层校验 + 重试
+├── mcp/
+│   └── assertboard_mcp.py        零依赖 stdio MCP server（4 个只读工具）
+├── skill/assertboard/
+│   └── SKILL.md                  宿主 Agent 用的 Skill 包
 ├── tests/
 │   ├── test_llm_validation.py    模型输出校验链路测试（38 项）
 │   ├── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
@@ -680,7 +755,9 @@ assertboard/
 │   ├── test_evaluators.py        求值器不静默降级测试（7 项）
 │   ├── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
 │   ├── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（20 项，含变异检验）
-│   └── test_case_i2c.py          案例 3 真实数据测试（24 项，含底层焊盘层、墓碑记录、旋转镜像假设、降级路径）
+│   ├── test_case_i2c.py          案例 3 真实数据测试（24 项，含底层焊盘层、墓碑记录、旋转镜像假设、降级路径）
+│   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
+│   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -712,15 +789,18 @@ assertboard/
 
 按优先级排序：
 
-1. **案例 4**（当前最优先）：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
-2. **断言生成质量的量化**（✅ 已完成，见第六节）：用案例 2 的注入缺陷集作标尺量化检出能力。
-   后续可扩展：重新生成含 PCB 断言规格的模型断言集，再跑同一标尺，得到口径一致的对比。
-3. **拓扑类断言扩展**（✅ 已完成，见第四、五节）：`topology_path` / `topology_isolated` 已实现。
-4. **连通性增强**：铺铜误报已通过「降级为不可判定」消除，并在案例 3 的真实覆铜数据上验证了该降级路径。
-   待评估：是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——实际铜皮已确认可从文件获得，
-   但解释不当会掩盖真实缺陷，需先有对抗用例再决定。
-5. **演示视频**：使用场景、真实操作、可核验结果、异常处理、限制说明。
-6. **案例 3 的 ERC warning**：`ATTRMATCHCODE`（C1）为库侧警告，可评估是否可通过更换器件消除。
+1. **演示视频**（赛事必需项，当前唯一未开始）：使用场景、真实操作、可核验结果、异常处理、限制说明。
+2. **交叉验证的真实模型运行记录**：`crosscheck` 已实现并测试，但缺真实调用记录。
+   补齐需要可用的 API key（现有两个 key 已暴露、待轮换）。
+3. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
+4. **缺陷定位与修复建议（规划 2(4)，尚未实现）**：当前违反项含位号 / 引脚 / 网络 / 期望 / 实际 / 立创编号，
+   **缺「图页」与「坐标」**；**修复补丁生成与回归验证完全未做**。
+5. **去耦距离等几何断言（规划 2(1) 的举例）**：如「电源引脚 100nF 去耦且距离 < 5mm」，目前只有拓扑级判定。
+6. **断言生成质量的口径对齐**：重新生成含 PCB + 拓扑 + 解析完整性规格的模型断言集，再跑同一标尺。
+7. **连通性增强**：待评估是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——
+   实际铜皮已确认可从文件获得，但解释不当会掩盖真实缺陷，需先有对抗用例再决定。
+8. **4 层板验证**：当前 PCB 断言只在 2 层板上验证过；4 层叠层（内电层）未覆盖。
+9. **案例 3 的 ERC warning**：`ATTRMATCHCODE`（C1）为库侧警告，可评估是否可通过更换器件消除。
 
 ## 九、许可
 

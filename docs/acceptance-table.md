@@ -25,6 +25,8 @@
 | A9 | 模型可复现运行记录 | 附测试样例、预期结果、运行命令 | `docs/model-runs/` | ✅ 2 次真实调用，含厂商/版本/tokens/耗时/命令 |
 | A10 | 项目演示视频 | 评审期间可查看；含使用场景、真实操作、可核验结果、异常处理、完成情况与限制 | 视频链接 | ⬜ |
 | A11 | 原创且赛事期间新立项 | 仓库于赛事期间新建，非已有成品改名 | 首次提交时间 | ✅ |
+| A12 | 多模型交叉验证（规划 2(3)） | 同一批判定由多个模型独立复核，分歧项自动升级为人工复核 | `crosscheck` 命令 + 60 项测试 + 6 项变异检验 | ⚠️ 已实现，**缺真实模型运行记录** |
+| A13 | 交付形态：CLI + Skill + MCP（规划 3） | 独立 CLI 可安装、Skill 包可被宿主加载、MCP 可接入任意宿主 Agent | `pyproject.toml` / `skill/assertboard/SKILL.md` / `mcp/assertboard_mcp.py` + 34 项测试 | ✅ |
 
 ---
 
@@ -359,6 +361,93 @@ D3 的「可复用」指**断言类型（求值器）可复用**，不是同一�
 
 ---
 
+## D4. 多模型交叉验证（规划 2(3)，已实现）
+
+目的：让多个模型对同一批判定**独立**复核，分歧项自动升级为人工复核，
+避免「单模型自查」与「多模型投票背书」两种伪验证。
+
+**运行命令**：
+
+```bash
+PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
+    --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
+    --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
+```
+
+**三条硬规则**（违反任一条，交叉验证即退化为投票背书）：
+
+| # | 规则 | 实现方式 | 对抗用例 |
+|---|---|---|---|
+| D4-1 | 模型票数不得翻转引擎判定 | `engine_verdict` 恒为引擎原值；模型结论只影响 `outcome` 与是否升级 | 全部复核员反对时 `engine_verdict` 仍为 `FAIL` |
+| D4-2 | 不完整即升级 | 任一复核员失败或响应不合法，该项不得算作一致 | 1 同意 + 1 失败 → `incomplete` 并升级 |
+| D4-3 | 复核员互相不可见 | 提示词只含断言、意图来源与引擎证据，不含其他复核员名称或结论 | `test_reviewer_independence` |
+
+**判定状态**：`consensus` / `disputed` / `incomplete` / `failed` / `skipped`（引擎判 ERROR 时不调用模型）。
+除 `consensus` 外全部升级为人工复核；分歧优先于失败上报，避免「有人失败」掩盖真实分歧。
+
+**能力边界（报告末尾固定写明）**：模型看不到工程文件，只判断「判定与证据是否一致、证据是否充分」。
+它能发现判定与证据不一致，**发现不了取证层本身的盲区**；且「一致不等于正确」——
+案例 1 已证明多个模型会共享同一盲区（D02 全部漏检）。
+
+**测试与变异检验**：
+
+| 项 | 结果 |
+|---|---|
+| 测试 | 60 项，全部通过 |
+| 变异：把失败当同意（删 incomplete 分支） | 被捕获 |
+| 变异：升级恒为 False | 8 项失败 |
+| 变异：允许单复核员 | 2 项失败 |
+| 变异：接受缺 reason 的响应 | 被捕获 |
+| 变异：engine_verdict 被模型覆盖 | 被捕获 |
+| 变异：分歧被失败掩盖 | 被捕获 |
+
+**⚠️ 尚未完成**：**无真实模型复核记录**。当前环境没有可用 API key
+（且已暴露的两个 key 待轮换）。`--responses` 夹具模式的输出带 `mode=fixture` 与
+`real_model_calls=0`，报告开头有醒目警告，**不得作为模型运行记录提交**。
+
+---
+
+## D5. 交付形态：CLI + Skill + MCP（规划 3，已实现）
+
+| 形态 | 位置 | 说明 |
+|---|---|---|
+| 独立 CLI | `pyproject.toml` + `src/assertboard/cli.py` | `pip install -e .` 得到 `assertboard` 命令；零运行期依赖；不安装亦可用 `PYTHONPATH=src python -m assertboard` |
+| Skill 包 | `skill/assertboard/SKILL.md` | 供宿主 Agent 加载：命令、报告读法、5 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说） |
+| MCP 模式 | `mcp/assertboard_mcp.py` | 零依赖 stdio JSON-RPC server，4 个只读工具 |
+
+**MCP 工具**：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_defect_injection`。
+
+**MCP 的安全约束（均由测试固化）**：
+
+| 约束 | 验证方式 |
+|---|---|
+| 不暴露 `crosscheck` / `generate`（会花钱调用外部模型） | `test_model_calling_tools_not_exposed`；变异「偷偷加回 crosscheck」→ 4 项失败 |
+| 不写案例目录 | 缺陷注入前后案例目录全文件哈希一致（`test_source_case_not_modified`） |
+| 临时副本用完即删 | 系统临时目录中 `assertboard-mcp-inject-*` 数量前后一致 |
+| stdout 只写协议帧 | 子进程 stdio 冒烟：3 条请求 → 3 行响应，每行均为合法 JSON |
+| 工具异常不得让 server 崩 | 变异「工具异常直接抛出」→ 测试报错 |
+
+**测试**：34 项，全部通过（含真实子进程 stdio 冒烟）。
+
+---
+
+## D6. 规划中仍未实现的部分（如实列出）
+
+对照项目简述（`docs/project-brief.md`），以下承诺**尚未兑现**：
+
+| 规划项 | 现状 | 缺口 |
+|---|---|---|
+| 2(4) 缺陷定位：输出**图页**与**坐标** | 部分 | `Violation` 字段只有位号 / 引脚 / 网络 / 期望 / 实际 / 立创编号，**无图页、无坐标** |
+| 2(4) 生成**可执行修复补丁**并回归验证 | 未做 | 引擎只读不写；无补丁生成、无回归验证 |
+| 2(1) 举例：去耦电容**距离 < 5mm** | 未做 | 只有拓扑级「VCC↔GND 必须跨接去耦电容」，无几何距离断言 |
+| 3 `doc format` / `format validate` | 未使用 | 练习与建板只用到了 `doc api` |
+| 4(a) 官方教程徽章 4 层板（294 器件） | 已改为自建 `breath-led` | 4 层叠层（内电层）、256 颗 LED 连通、贴片库有货均未覆盖；PCB 断言只在 2 层板验证过 |
+| 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分 | 已做手写 vs 4 份模型断言集；**未做人工核对基线**；注入缺陷未含「I2C 上拉缺失」「地址冲突」 |
+| 4(c) 第三方画板 Agent 现场产出 | 未做 | 即案例 4 |
+| 交付：演示视频 | 未做 | 赛事必需项 |
+
+---
+
 ## E. 明确不承诺的能力
 
 | 项 | 原因 |
@@ -367,6 +456,8 @@ D3 的「可复用」指**断言类型（求值器）可复用**，不是同一�
 | 电路功能仿真 | CLI 不提供 SPICE 仿真能力 |
 | 自动修复写回工程 | 修复补丁生成后须人工确认才写回，不做无人值守改板 |
 | 低于 4.1.118 客户端的支持 | 缺少 `waitForAllDocsConsistent`，读回数据可能为旧值，判定不可信 |
+| 模型复核替代取证 | 模型看不到工程文件，只判断判定与证据是否一致；一致不等于正确 |
+| MCP 触发模型调用 | `crosscheck` / `generate` 故意不暴露给宿主 Agent，避免未经人确认的花费 |
 
 ---
 

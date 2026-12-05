@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""AssertBoard MCP server（stdio，零依赖）。
+
+把断言引擎暴露为 MCP 工具，让任意宿主 Agent 都能在投板前调用验收，
+而不必自己拼命令行。
+
+设计约束
+--------
+1. **只读**：所有工具都不写案例目录。缺陷注入只在临时目录里改写副本，结束后清理。
+2. **不触发模型调用**：故意不暴露 `crosscheck` 与 `generate`。
+   这两个会花钱调用外部模型，是否调用应由人决定，不该由宿主 Agent 自行触发。
+3. **stdout 只写 JSON-RPC**：任何日志都走 stderr，否则会破坏协议帧。
+4. **工具执行失败用 isError 返回**，不用协议级错误——宿主需要看到可读的原因。
+
+用法：
+    python mcp/assertboard_mcp.py
+
+在宿主 Agent 的 MCP 配置中登记：
+    {"command": "python", "args": ["<仓库>/mcp/assertboard_mcp.py"]}
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import traceback
+from typing import Any, Callable
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(REPO_ROOT, "src")
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
+
+from assertboard.engine import render_markdown, run_case  # noqa: E402
+from assertboard.evaluators import available_kinds  # noqa: E402
+
+SERVER_NAME = "assertboard"
+SERVER_VERSION = "0.2.0"
+SUPPORTED_PROTOCOLS = ("2025-06-18", "2024-11-05")
+DEFAULT_PROTOCOL = "2024-11-05"
+
+
+# --------------------------------------------------------------------------
+# 工具实现：每个函数返回 (文本, is_error)
+# --------------------------------------------------------------------------
+
+
+def _tool_list_assertion_kinds(_args: dict[str, Any]) -> tuple[str, bool]:
+    kinds = available_kinds()
+    return json.dumps(
+        {
+            "count": len(kinds),
+            "kinds": kinds,
+            "note": "断言类型由求值器注册表决定；模型生成断言时只能使用这里列出的类型。",
+        },
+        ensure_ascii=False,
+        indent=2,
+    ), False
+
+
+def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
+    root = args.get("cases_root") or os.path.join(REPO_ROOT, "cases")
+    root = os.path.abspath(str(root))
+    if not os.path.isdir(root):
+        return f"案例根目录不存在: {root}", True
+
+    out = []
+    for name in sorted(os.listdir(root)):
+        apath = os.path.join(root, name, "assertions.json")
+        if not os.path.isfile(apath):
+            continue
+        try:
+            with open(apath, encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as exc:
+            out.append({"case": name, "error": f"{type(exc).__name__}: {exc}"})
+            continue
+        assertions = data.get("assertions") or []
+        out.append(
+            {
+                "case": data.get("case", name),
+                "dir": os.path.join(root, name),
+                "assertion_count": len(assertions),
+                "kinds_used": sorted({str(a.get("kind", "")) for a in assertions}),
+            }
+        )
+
+    if not out:
+        return f"在 {root} 下没有找到含 assertions.json 的案例", True
+    return json.dumps({"cases": out}, ensure_ascii=False, indent=2), False
+
+
+def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
+    case_dir = str(args.get("case_dir") or "")
+    if not case_dir:
+        return "缺少参数 case_dir", True
+    case_dir = os.path.abspath(case_dir)
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {case_dir}", True
+
+    assertion_file = args.get("assertions_file")
+    if assertion_file:
+        assertion_file = os.path.abspath(str(assertion_file))
+        if not os.path.isfile(assertion_file):
+            return f"断言集文件不存在: {assertion_file}", True
+
+    try:
+        report = run_case(case_dir, assertion_file)
+    except FileNotFoundError as exc:
+        return f"取证失败: {exc}", True
+    except Exception as exc:
+        return f"验收执行失败: {type(exc).__name__}: {exc}", True
+
+    fails = [r for r in report.results if r.verdict.value == "FAIL"]
+    unver = [r for r in report.results if r.verdict.value == "UNVERIFIABLE"]
+    errors = [r for r in report.results if r.verdict.value == "ERROR"]
+
+    payload: dict[str, Any] = {
+        "case": report.case,
+        "generated_at": report.generated_at,
+        "summary": report.summary,
+        "failures": [
+            {
+                "id": r.assertion_id,
+                "kind": r.kind,
+                "description": r.description,
+                "evidence": r.evidence,
+                "violations": [v.to_dict() for v in r.violations],
+            }
+            for r in fails
+        ],
+        "unverifiable": [
+            {"id": r.assertion_id, "description": r.description, "note": r.note}
+            for r in unver
+        ],
+        "errors": [{"id": r.assertion_id, "note": r.note} for r in errors],
+        "exit_code_would_be": 1 if (fails or errors) else 0,
+    }
+    if args.get("include_markdown"):
+        payload["markdown"] = render_markdown(report)
+
+    return json.dumps(payload, ensure_ascii=False, indent=2), False
+
+
+def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
+    case_dir = str(args.get("case_dir") or "")
+    if not case_dir:
+        return "缺少参数 case_dir", True
+    case_dir = os.path.abspath(case_dir)
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {case_dir}", True
+
+    from assertboard.inject import DEFECTS, run_study
+
+    raw = args.get("defects") or ""
+    if isinstance(raw, list):
+        ids = [str(x).strip() for x in raw if str(x).strip()]
+    else:
+        ids = [s.strip() for s in str(raw).split(",") if s.strip()]
+
+    known = {d.id for d in DEFECTS}
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        return f"未知的缺陷编号 {unknown}；可选: {sorted(known)}", True
+
+    work = tempfile.mkdtemp(prefix="assertboard-mcp-inject-")
+    try:
+        study = run_study(case_dir, work, ids or None)
+    except Exception as exc:
+        return f"注入实验失败: {type(exc).__name__}: {exc}", True
+    finally:
+        # 源案例只读；临时副本用完即删，不留垃圾目录。
+        shutil.rmtree(work, ignore_errors=True)
+
+    return json.dumps(
+        {
+            "summary": study["summary"],
+            "results": study["results"],
+            "note": "源案例目录未被修改（注入只作用于临时副本）。",
+        },
+        ensure_ascii=False,
+        indent=2,
+    ), False
+
+
+TOOLS: dict[str, dict[str, Any]] = {
+    "list_assertion_kinds": {
+        "handler": _tool_list_assertion_kinds,
+        "description": "列出 AssertBoard 支持的全部断言类型（24 类）。",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    "list_cases": {
+        "handler": _tool_list_cases,
+        "description": "列出仓库中可验收的案例及其断言条数、所用断言类型。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "cases_root": {
+                    "type": "string",
+                    "description": "案例根目录，默认仓库的 cases/",
+                }
+            },
+            "additionalProperties": False,
+        },
+    },
+    "run_acceptance": {
+        "handler": _tool_run_acceptance,
+        "description": (
+            "对一个案例执行断言式验收。只读工程文件，返回 PASS/FAIL/UNVERIFIABLE 汇总、"
+            "违反项定位（位号/引脚/网络/期望/实际）与需人工确认项。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径，如 cases/breath-led"},
+                "assertions_file": {
+                    "type": "string",
+                    "description": "断言集文件路径，默认 <case_dir>/assertions.json",
+                },
+                "include_markdown": {
+                    "type": "boolean",
+                    "description": "是否附带人可读的 Markdown 报告",
+                },
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "run_defect_injection": {
+        "handler": _tool_run_defect_injection,
+        "description": (
+            "在案例的临时副本上注入已知缺陷，量化断言集的检出率与误报率。"
+            "源案例目录不会被修改。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "源案例目录路径"},
+                "defects": {
+                    "type": "string",
+                    "description": "逗号分隔的缺陷编号（默认全部，含对照组 D00）",
+                },
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+def _tools_list_payload() -> list[dict[str, Any]]:
+    return [
+        {
+            "name": name,
+            "description": spec["description"],
+            "inputSchema": spec["inputSchema"],
+        }
+        for name, spec in TOOLS.items()
+    ]
+
+
+# --------------------------------------------------------------------------
+# JSON-RPC 循环
+# --------------------------------------------------------------------------
+
+
+def _result(msg_id: Any, result: Any) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+
+
+def _error(msg_id: Any, code: int, message: str) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+
+
+def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
+    """处理一条 JSON-RPC 消息。通知（无 id）返回 None。"""
+    method = str(msg.get("method") or "")
+    msg_id = msg.get("id")
+    params = msg.get("params") or {}
+
+    if msg_id is None:
+        # 通知（如 notifications/initialized）不需要响应
+        return None
+
+    if method == "initialize":
+        wanted = str(params.get("protocolVersion") or "")
+        version = wanted if wanted in SUPPORTED_PROTOCOLS else DEFAULT_PROTOCOL
+        return _result(
+            msg_id,
+            {
+                "protocolVersion": version,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                "instructions": (
+                    "AssertBoard 是投板前的独立验收层：只审计工程文件，不生成设计。"
+                    "本 server 不提供任何写回工程或触发模型调用的工具。"
+                ),
+            },
+        )
+
+    if method == "ping":
+        return _result(msg_id, {})
+
+    if method == "tools/list":
+        return _result(msg_id, {"tools": _tools_list_payload()})
+
+    if method == "tools/call":
+        name = str(params.get("name") or "")
+        spec = TOOLS.get(name)
+        if spec is None:
+            return _error(msg_id, -32602, f"未知工具: {name}（可用: {sorted(TOOLS)}）")
+        arguments = params.get("arguments") or {}
+        if not isinstance(arguments, dict):
+            return _error(msg_id, -32602, "arguments 必须是对象")
+        try:
+            text, is_error = spec["handler"](arguments)
+        except Exception as exc:
+            # 工具内部异常也要变成可读文本，不能让 server 崩掉
+            print(traceback.format_exc(), file=sys.stderr)
+            text, is_error = f"{type(exc).__name__}: {exc}", True
+        return _result(
+            msg_id,
+            {"content": [{"type": "text", "text": text}], "isError": is_error},
+        )
+
+    return _error(msg_id, -32601, f"未实现的方法: {method}")
+
+
+def serve(
+    stdin: Any = None,
+    stdout: Any = None,
+    *,
+    on_message: Callable[[dict[str, Any]], None] | None = None,
+) -> None:
+    """运行 stdio 循环：逐行读 JSON-RPC，逐行写响应。"""
+    inp = stdin if stdin is not None else sys.stdin
+    out = stdout if stdout is not None else sys.stdout
+
+    for line in inp:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            resp = _error(None, -32700, "解析失败：不是合法 JSON")
+            out.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            out.flush()
+            continue
+
+        if not isinstance(msg, dict):
+            resp = _error(None, -32600, "请求必须是对象")
+            out.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            out.flush()
+            continue
+
+        resp = handle_message(msg)
+        if on_message is not None:
+            on_message(msg)
+        if resp is None:
+            continue
+        out.write(json.dumps(resp, ensure_ascii=False) + "\n")
+        out.flush()
+
+
+if __name__ == "__main__":
+    serve()

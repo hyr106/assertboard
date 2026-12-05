@@ -1,0 +1,573 @@
+"""多模型交叉验证测试。
+
+为什么单独一个文件
+------------------
+交叉验证最容易被做成"多模型投票背书"：模型一致就当成结论更可信，
+模型分歧就悄悄取多数。这个文件守的是三条硬规则：
+
+1. **模型票数不得翻转引擎判定**——`engine_verdict` 永远不变，
+   模型结论只影响 outcome 与是否升级为人工复核。
+2. **不完整即升级**——任一复核员失败或响应不合法，该项不得算作"一致"。
+   把失败当同意，等于用更少的模型冒充更多的模型。
+3. **复核员互相不可见**——提示词里不得出现其他复核员的结论。
+
+测试立场：每条规则都要有**能违反它**的用例。只测"全部分歧"等于没测规则。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Report, Result, Verdict, Violation  # noqa: E402
+from assertboard.crosscheck import (  # noqa: E402
+    OUTCOME_CONSENSUS,
+    OUTCOME_DISPUTED,
+    OUTCOME_FAILED,
+    OUTCOME_INCOMPLETE,
+    OUTCOME_SKIPPED,
+    CrosscheckError,
+    ReviewParseError,
+    Reviewer,
+    ReviewOutcome,
+    build_messages,
+    parse_review,
+    parse_reviewers,
+    render_report,
+    review_one,
+    run_crosscheck,
+    select_results,
+    summarize_item,
+)
+from assertboard.llm.provider import ChatResult, LLMError  # noqa: E402
+
+CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led")
+
+R1 = Reviewer("deepseek", "deepseek-chat")
+R2 = Reviewer("zeoapi", "gpt-6.2-astra")
+
+
+def make_result(
+    aid: str = "T-1",
+    verdict: Verdict = Verdict.FAIL,
+    *,
+    kind: str = "component_value",
+    desc: str = "R5 阻值应为 220Ω",
+    evidence: str = "网表 otherProperty['Value']",
+    note: str = "",
+) -> Result:
+    violations = []
+    if verdict == Verdict.FAIL:
+        violations.append(
+            Violation(designator="R5", expected="220Ω", actual="100Ω")
+        )
+    return Result(
+        assertion_id=aid,
+        kind=kind,
+        description=desc,
+        verdict=verdict,
+        violations=violations,
+        evidence=evidence,
+        note=note,
+    )
+
+
+def ok_outcome(reviewer: str, verdict: str) -> ReviewOutcome:
+    return ReviewOutcome(reviewer, True, verdict=verdict, reason="理由", confidence="high")
+
+
+def bad_outcome(reviewer: str, error: str = "HTTP 429") -> ReviewOutcome:
+    return ReviewOutcome(reviewer, False, error=error)
+
+
+def resp(verdict: str, reason: str = "理由", confidence: str = "high") -> str:
+    return json.dumps(
+        {"verdict": verdict, "reason": reason, "confidence": confidence},
+        ensure_ascii=False,
+    )
+
+
+class TestParseReviewers(unittest.TestCase):
+    def test_two_reviewers_ok(self):
+        rs = parse_reviewers(["deepseek/deepseek-chat", "zeoapi/gpt-6.2-astra"])
+        self.assertEqual([r.name for r in rs], ["deepseek/deepseek-chat", "zeoapi/gpt-6.2-astra"])
+
+    def test_single_reviewer_rejected(self):
+        """单模型属自查，不构成交叉验证。"""
+        with self.assertRaises(CrosscheckError) as cm:
+            parse_reviewers(["deepseek/deepseek-chat"])
+        self.assertIn("至少需要 2 个", str(cm.exception))
+
+    def test_no_reviewer_rejected(self):
+        with self.assertRaises(CrosscheckError):
+            parse_reviewers(None)
+
+    def test_unknown_provider_rejected(self):
+        with self.assertRaises(CrosscheckError) as cm:
+            parse_reviewers(["nosuchvendor/m", "deepseek/deepseek-chat"])
+        self.assertIn("未知厂商", str(cm.exception))
+
+    def test_bad_format_rejected(self):
+        with self.assertRaises(CrosscheckError):
+            parse_reviewers(["deepseek", "zeoapi/gpt-6.2-astra"])
+
+    def test_empty_model_rejected(self):
+        with self.assertRaises(CrosscheckError):
+            parse_reviewers(["deepseek/", "zeoapi/gpt-6.2-astra"])
+
+    def test_duplicate_reviewer_rejected(self):
+        """同一模型复核两次不构成交叉验证。"""
+        with self.assertRaises(CrosscheckError) as cm:
+            parse_reviewers(["deepseek/deepseek-chat", "deepseek/deepseek-chat"])
+        self.assertIn("重复", str(cm.exception))
+
+    def test_same_provider_different_models_allowed(self):
+        rs = parse_reviewers(["deepseek/deepseek-chat", "deepseek/deepseek-reasoner"])
+        self.assertEqual(len(rs), 2)
+
+
+class TestParseReview(unittest.TestCase):
+    def test_plain_json(self):
+        p = parse_review(resp("FAIL"))
+        self.assertEqual(p["verdict"], "FAIL")
+        self.assertEqual(p["confidence"], "high")
+
+    def test_code_fence_stripped(self):
+        text = "```json\n" + resp("PASS") + "\n```"
+        self.assertEqual(parse_review(text)["verdict"], "PASS")
+
+    def test_surrounding_prose_tolerated(self):
+        text = "我的判断如下：\n" + resp("UNVERIFIABLE") + "\n以上。"
+        self.assertEqual(parse_review(text)["verdict"], "UNVERIFIABLE")
+
+    def test_verdict_case_insensitive(self):
+        self.assertEqual(parse_review(resp("fail"))["verdict"], "FAIL")
+
+    def test_invalid_verdict_rejected(self):
+        with self.assertRaises(ReviewParseError) as cm:
+            parse_review(json.dumps({"verdict": "MAYBE", "reason": "x"}))
+        self.assertIn("verdict", str(cm.exception))
+
+    def test_missing_reason_rejected(self):
+        """没有理由的判定不可审计，必须判为不合法。"""
+        with self.assertRaises(ReviewParseError) as cm:
+            parse_review(json.dumps({"verdict": "FAIL"}))
+        self.assertIn("reason", str(cm.exception))
+
+    def test_empty_response_rejected(self):
+        with self.assertRaises(ReviewParseError):
+            parse_review("   ")
+
+    def test_non_json_rejected(self):
+        with self.assertRaises(ReviewParseError):
+            parse_review("我认为这条断言不成立。")
+
+    def test_non_object_rejected(self):
+        with self.assertRaises(ReviewParseError):
+            parse_review('["FAIL"]')
+
+    def test_unknown_confidence_marked_unknown(self):
+        p = parse_review(json.dumps({"verdict": "FAIL", "reason": "x", "confidence": "极高"}))
+        self.assertEqual(p["confidence"], "unknown")
+
+
+class TestBuildMessages(unittest.TestCase):
+    def test_contains_intent_source_and_evidence(self):
+        a = Assertion.from_dict(
+            {"id": "T-1", "kind": "component_value", "description": "d", "source": "intent.md 第 2 节"}
+        )
+        msgs = build_messages(make_result(), a)
+        blob = json.dumps(msgs, ensure_ascii=False)
+        self.assertIn("intent.md 第 2 节", blob)
+        self.assertIn("网表 otherProperty", blob)
+        self.assertIn("220Ω", blob)
+
+    def test_reviewer_independence(self):
+        """提示词里不得出现其他复核员的名称或结论——独立性靠构造保证。"""
+        a = Assertion.from_dict({"id": "T-1", "kind": "component_value", "description": "d"})
+        blob = json.dumps(build_messages(make_result(), a), ensure_ascii=False)
+        self.assertNotIn(R1.name, blob)
+        self.assertNotIn(R2.name, blob)
+
+    def test_missing_assertion_still_builds(self):
+        msgs = build_messages(make_result(), None)
+        self.assertEqual(len(msgs), 2)
+        self.assertIn("T-1", msgs[1]["content"])
+
+    def test_system_prompt_forbids_inventing_facts(self):
+        blob = build_messages(make_result(), None)[0]["content"]
+        self.assertIn("不得引入证据之外的事实", blob)
+        self.assertIn("UNVERIFIABLE", blob)
+
+
+class TestSummarizeItem(unittest.TestCase):
+    def test_all_agree_is_consensus(self):
+        r = make_result(verdict=Verdict.FAIL)
+        item = summarize_item(r, [ok_outcome(R1.name, "FAIL"), ok_outcome(R2.name, "FAIL")])
+        self.assertEqual(item["outcome"], OUTCOME_CONSENSUS)
+        self.assertFalse(item["escalated"])
+
+    def test_one_disagrees_is_disputed_and_escalated(self):
+        r = make_result(verdict=Verdict.FAIL)
+        item = summarize_item(r, [ok_outcome(R1.name, "FAIL"), ok_outcome(R2.name, "UNVERIFIABLE")])
+        self.assertEqual(item["outcome"], OUTCOME_DISPUTED)
+        self.assertTrue(item["escalated"])
+        self.assertEqual(item["disagreeing"], [R2.name])
+
+    def test_engine_verdict_never_flipped(self):
+        """即使所有复核员都反对，引擎判定也不得改变。"""
+        r = make_result(verdict=Verdict.FAIL)
+        item = summarize_item(
+            r, [ok_outcome(R1.name, "PASS"), ok_outcome(R2.name, "PASS")]
+        )
+        self.assertEqual(item["engine_verdict"], "FAIL")
+        self.assertEqual(item["outcome"], OUTCOME_DISPUTED)
+        self.assertTrue(item["escalated"])
+
+    def test_one_failure_with_one_agree_is_incomplete(self):
+        """把失败当同意 = 用更少的模型冒充更多的模型，必须升级。"""
+        r = make_result(verdict=Verdict.FAIL)
+        item = summarize_item(r, [ok_outcome(R1.name, "FAIL"), bad_outcome(R2.name)])
+        self.assertEqual(item["outcome"], OUTCOME_INCOMPLETE)
+        self.assertTrue(item["escalated"])
+        self.assertEqual(item["failed_reviewers"], [R2.name])
+
+    def test_all_failed_is_failed(self):
+        r = make_result(verdict=Verdict.FAIL)
+        item = summarize_item(r, [bad_outcome(R1.name), bad_outcome(R2.name)])
+        self.assertEqual(item["outcome"], OUTCOME_FAILED)
+        self.assertTrue(item["escalated"])
+
+    def test_disagreement_wins_over_failure(self):
+        """有分歧时必须报分歧，而不是被"有人失败"掩盖。"""
+        r = make_result(verdict=Verdict.FAIL)
+        item = summarize_item(r, [ok_outcome(R1.name, "PASS"), bad_outcome(R2.name)])
+        self.assertEqual(item["outcome"], OUTCOME_DISPUTED)
+        self.assertEqual(item["disagreeing"], [R1.name])
+
+    def test_error_verdict_is_skipped(self):
+        r = make_result(verdict=Verdict.ERROR)
+        item = summarize_item(r, [])
+        self.assertEqual(item["outcome"], OUTCOME_SKIPPED)
+        self.assertFalse(item["escalated"])
+
+    def test_unverifiable_consensus_not_escalated(self):
+        r = make_result(verdict=Verdict.UNVERIFIABLE)
+        item = summarize_item(
+            r, [ok_outcome(R1.name, "UNVERIFIABLE"), ok_outcome(R2.name, "UNVERIFIABLE")]
+        )
+        self.assertEqual(item["outcome"], OUTCOME_CONSENSUS)
+
+
+class TestReviewOneFixture(unittest.TestCase):
+    def test_fixture_missing_response_is_failure(self):
+        outs = review_one(make_result(), None, [R1, R2], fixture={R1.name: resp("FAIL")})
+        self.assertTrue(outs[0].ok)
+        self.assertFalse(outs[1].ok)
+        self.assertIn("缺少", outs[1].error)
+
+    def test_fixture_error_entry_is_failure(self):
+        outs = review_one(
+            make_result(), None, [R1, R2],
+            fixture={R1.name: resp("FAIL"), R2.name: {"error": "HTTP 429"}},
+        )
+        self.assertFalse(outs[1].ok)
+        self.assertIn("429", outs[1].error)
+
+    def test_fixture_invalid_text_is_failure(self):
+        outs = review_one(
+            make_result(), None, [R1, R2],
+            fixture={R1.name: resp("FAIL"), R2.name: "我觉得没问题"},
+        )
+        self.assertFalse(outs[1].ok)
+
+    def test_fixture_dict_response_accepted(self):
+        outs = review_one(
+            make_result(), None, [R1, R2],
+            fixture={
+                R1.name: {"verdict": "FAIL", "reason": "x"},
+                R2.name: {"verdict": "FAIL", "reason": "y"},
+            },
+        )
+        self.assertTrue(all(o.ok for o in outs))
+
+
+class TestReviewOneLive(unittest.TestCase):
+    def _fake_call(self, contents, recorder=None):
+        def call(messages, **kw):
+            if recorder is not None:
+                recorder.append(kw)
+            idx = len(recorder) - 1 if recorder is not None else 0
+            return ChatResult(
+                content=contents[idx % len(contents)],
+                model=kw.get("model", ""),
+                provider=kw.get("provider", ""),
+                elapsed_ms=12,
+                usage={"total_tokens": 100},
+            )
+
+        return call
+
+    def test_call_receives_temperature_zero_and_model(self):
+        rec: list[dict] = []
+        call = self._fake_call([resp("FAIL")], rec)
+        review_one(make_result(), None, [R1, R2], call=call)
+        self.assertEqual(len(rec), 2)
+        self.assertEqual(rec[0]["temperature"], 0.0)
+        self.assertEqual(rec[0]["provider"], "deepseek")
+        self.assertEqual(rec[1]["model"], "gpt-6.2-astra")
+
+    def test_llm_error_recorded_not_raised(self):
+        def call(messages, **kw):
+            if kw["provider"] == "zeoapi":
+                raise LLMError("HTTP 401 API key 无效")
+            return ChatResult(resp("FAIL"), "m", "deepseek", 1, {})
+
+        outs = review_one(make_result(), None, [R1, R2], call=call)
+        self.assertTrue(outs[0].ok)
+        self.assertFalse(outs[1].ok)
+        self.assertIn("401", outs[1].error)
+
+    def test_unexpected_exception_recorded_not_raised(self):
+        def call(messages, **kw):
+            raise ValueError("解析器崩了")
+
+        outs = review_one(make_result(), None, [R1, R2], call=call)
+        self.assertTrue(all(not o.ok for o in outs))
+        self.assertIn("ValueError", outs[0].error)
+
+    def test_usage_and_elapsed_recorded(self):
+        call = self._fake_call([resp("FAIL")])
+        outs = review_one(make_result(), None, [R1, R2], call=call)
+        self.assertEqual(outs[0].elapsed_ms, 12)
+        self.assertEqual(outs[0].usage["total_tokens"], 100)
+
+    def test_invalid_response_records_error_with_usage(self):
+        call = self._fake_call(["不是 JSON"])
+        outs = review_one(make_result(), None, [R1, R2], call=call)
+        self.assertFalse(outs[0].ok)
+        self.assertEqual(outs[0].usage["total_tokens"], 100)
+
+
+class TestSelectResults(unittest.TestCase):
+    def setUp(self):
+        self.report = Report(case="t")
+        self.report.add(make_result("A-1", Verdict.PASS))
+        self.report.add(make_result("A-2", Verdict.FAIL))
+        self.report.add(make_result("A-3", Verdict.UNVERIFIABLE))
+
+    def test_default_scope_is_non_pass(self):
+        ids = [r.assertion_id for r in select_results(self.report)]
+        self.assertEqual(ids, ["A-2", "A-3"])
+
+    def test_scope_all(self):
+        self.assertEqual(len(select_results(self.report, scope="all")), 3)
+
+    def test_explicit_ids(self):
+        ids = [r.assertion_id for r in select_results(self.report, ids=["A-1"])]
+        self.assertEqual(ids, ["A-1"])
+
+    def test_unknown_id_rejected(self):
+        with self.assertRaises(CrosscheckError) as cm:
+            select_results(self.report, ids=["A-9"])
+        self.assertIn("A-9", str(cm.exception))
+
+    def test_unknown_scope_rejected(self):
+        with self.assertRaises(CrosscheckError):
+            select_results(self.report, scope="everything")
+
+
+class TestRunCrosscheck(unittest.TestCase):
+    def test_fixture_mode_marks_no_real_calls(self):
+        fixture = {
+            "B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")},
+        }
+        study = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture
+        )
+        self.assertEqual(study["mode"], "fixture")
+        self.assertEqual(study["real_model_calls"], 0)
+        self.assertEqual(study["summary"]["consensus"], 1)
+        self.assertEqual(study["summary"]["escalated"], 0)
+
+    def test_fixture_dispute_escalates(self):
+        fixture = {
+            "B1-3": {R1.name: resp("FAIL"), R2.name: resp("PASS", "属性可能来自替代料")},
+        }
+        study = run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture)
+        self.assertEqual(study["summary"]["disputed"], 1)
+        self.assertEqual(study["summary"]["escalated"], 1)
+        self.assertEqual(study["items"][0]["engine_verdict"], "FAIL")
+
+    def test_live_mode_counts_real_calls(self):
+        def call(messages, **kw):
+            return ChatResult(resp("FAIL"), kw.get("model", ""), kw.get("provider", ""), 1, {})
+
+        study = run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], call=call)
+        self.assertEqual(study["mode"], "live")
+        self.assertEqual(study["real_model_calls"], 2)
+
+    def test_error_assertion_skipped_without_calling_model(self):
+        """引擎判 ERROR 的项不得调用模型（模型同样拿不到可用证据）。"""
+        called = []
+
+        def call(messages, **kw):
+            called.append(kw)
+            return ChatResult(resp("FAIL"), "m", "p", 1, {})
+
+        report = Report(case="t")
+        report.add(make_result("E-1", Verdict.ERROR))
+        study = run_crosscheck(
+            CASE, reviewers=[R1, R2], report=report, ids=["E-1"], call=call
+        )
+        self.assertEqual(called, [])
+        self.assertEqual(study["summary"]["skipped"], 1)
+        self.assertEqual(study["real_model_calls"], 0)
+
+    def test_intent_source_attached(self):
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        study = run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture)
+        self.assertTrue(study["items"][0]["intent_source"])
+
+    def test_default_scope_reviews_case1_non_pass(self):
+        """案例 1 的非 PASS 项应全部进入复核范围（5 FAIL + 6 UNVERIFIABLE）。"""
+        def call(messages, **kw):
+            return ChatResult(resp("FAIL"), "m", "p", 1, {})
+
+        study = run_crosscheck(CASE, reviewers=[R1, R2], call=call)
+        self.assertEqual(study["summary"]["reviewed"], 11)
+
+
+class TestRenderReport(unittest.TestCase):
+    def _study(self, mode="fixture"):
+        fixture = {
+            "B1-3": {R1.name: resp("FAIL"), R2.name: resp("PASS", "可能是替代料")},
+            "B2-5": {R1.name: resp("UNVERIFIABLE"), R2.name: {"error": "HTTP 429"}},
+        }
+        return run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3", "B2-5"], fixture=fixture
+        )
+
+    def test_fixture_warning_present(self):
+        md = render_report(self._study())
+        self.assertIn("夹具模式", md)
+        self.assertIn("不得作为模型运行记录", md)
+
+    def test_escalation_section_present(self):
+        md = render_report(self._study())
+        self.assertIn("升级为人工复核", md)
+        self.assertIn("不因模型结论改变", md)
+
+    def test_failed_reviewer_shown(self):
+        md = render_report(self._study())
+        self.assertIn("失败复核员", md)
+        self.assertIn("429", md)
+
+    def test_limits_section_present(self):
+        md = render_report(self._study())
+        self.assertIn("不替代取证", md)
+        self.assertIn("一致不等于正确", md)
+
+
+class TestCli(unittest.TestCase):
+    def _run(self, argv):
+        from assertboard.cli import main
+
+        return main(argv)
+
+    def test_single_reviewer_exits_2(self):
+        code = self._run(
+            ["crosscheck", CASE, "--reviewer", "deepseek/deepseek-chat", "--quiet"]
+        )
+        self.assertEqual(code, 2)
+
+    def test_missing_case_dir_exits_2(self):
+        code = self._run(
+            [
+                "crosscheck", "cases/nope",
+                "--reviewer", "deepseek/deepseek-chat",
+                "--reviewer", "zeoapi/gpt-6.2-astra",
+                "--quiet",
+            ]
+        )
+        self.assertEqual(code, 2)
+
+    def test_unknown_id_exits_2(self):
+        code = self._run(
+            [
+                "crosscheck", CASE,
+                "--reviewer", "deepseek/deepseek-chat",
+                "--reviewer", "zeoapi/gpt-6.2-astra",
+                "--ids", "Z-99",
+                "--quiet",
+            ]
+        )
+        self.assertEqual(code, 2)
+
+    def test_missing_fixture_file_exits_2(self):
+        code = self._run(
+            [
+                "crosscheck", CASE,
+                "--reviewer", "deepseek/deepseek-chat",
+                "--reviewer", "zeoapi/gpt-6.2-astra",
+                "--responses", "no/such/file.json",
+                "--quiet",
+            ]
+        )
+        self.assertEqual(code, 2)
+
+    def test_fixture_all_consensus_exits_0(self):
+        import tempfile
+
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".json", delete=False, encoding="utf-8"
+        ) as f:
+            json.dump(fixture, f, ensure_ascii=False)
+            path = f.name
+        try:
+            code = self._run(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", "deepseek/deepseek-chat",
+                    "--reviewer", "zeoapi/gpt-6.2-astra",
+                    "--responses", path,
+                    "--ids", "B1-3",
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 0)
+        finally:
+            os.unlink(path)
+
+    def test_fixture_escalation_exits_1(self):
+        import tempfile
+
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("PASS")}}
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".json", delete=False, encoding="utf-8"
+        ) as f:
+            json.dump(fixture, f, ensure_ascii=False)
+            path = f.name
+        try:
+            code = self._run(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", "deepseek/deepseek-chat",
+                    "--reviewer", "zeoapi/gpt-6.2-astra",
+                    "--responses", path,
+                    "--ids", "B1-3",
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 1)
+        finally:
+            os.unlink(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assertboard"
+version = "0.2.0"
+description = "断言式板级验收 Agent：投板前依据真实工程数据检查设计意图是否满足"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "待定" }
+keywords = ["eda", "pcb", "acceptance", "assertion", "jlceda", "easyeda"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+# 运行期零第三方依赖：取证层、模型调用、MCP server 全部只用标准库。
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/hyr106/assertboard"
+
+[project.scripts]
+assertboard = "assertboard.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
