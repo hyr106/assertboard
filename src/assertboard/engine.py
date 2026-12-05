@@ -80,13 +80,20 @@ def run_case(case_dir: str, assertion_file: str | None = None) -> Report:
     netlist_path = _resolve(base, str(project.get("netlist", "")))
     export_dir = _resolve(base, str(project.get("export_dir", "")))
     pcb_path = _resolve(base, str(project.get("pcb", ""))) if project.get("pcb") else ""
+    sch_dir = _resolve(base, str(project.get("sch_dir", ""))) if project.get("sch_dir") else ""
 
     if not netlist_path or not os.path.exists(netlist_path):
         raise FileNotFoundError(f"网表文件不存在: {netlist_path!r}（断言集 project.netlist={project.get('netlist')!r}）")
     if not export_dir or not os.path.isdir(export_dir):
         raise FileNotFoundError(f"导出目录不存在: {export_dir!r}（断言集 project.export_dir={project.get('export_dir')!r}）")
 
-    ctx = Context(case_dir=base, netlist_path=netlist_path, export_dir=export_dir, pcb_path=pcb_path)
+    ctx = Context(
+        case_dir=base,
+        netlist_path=netlist_path,
+        export_dir=export_dir,
+        pcb_path=pcb_path,
+        sch_dir=sch_dir,
+    )
 
     report = Report(
         case=str(meta.get("case", os.path.basename(base))),

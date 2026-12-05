@@ -235,32 +235,48 @@ class Defect:
 
     id: str
     name: str
-    layer: str  # netlist / pcb / bom / cpl / gerber
+    layer: str  # netlist / pcb / bom / cpl / gerber / control
     description: str
     apply: Callable[[str], None]  # 参数为变体案例目录
     expected: list[str] = field(default_factory=list)
     note: str = ""
     verify: Callable[[str], bool] | None = None  # 注入后回读校验；None 表示无需校验
+    case: str = "breath-led"  # 该缺陷适用的案例（位号与网络名是案例专属的）
+
+
+def _find_in(case: str, sub: str, suffix: str) -> str:
+    """在案例的某个子目录里找唯一匹配后缀的文件。
+
+    路径不写死案例名：案例 1 用 breath-led-*.xlsx，案例 3 用 i2c-pullup-min-*.xlsx，
+    写死会让注入器只对一块板有效。
+    """
+    d = os.path.join(case, sub)
+    if not os.path.isdir(d):
+        raise InjectionError(f"案例缺少目录: {d}")
+    hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
+    if len(hits) != 1:
+        raise InjectionError(f"{d} 中匹配 {suffix} 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
+    return os.path.join(d, hits[0])
 
 
 def _netlist_path(case: str) -> str:
-    return os.path.join(case, "export", "breath-led-netlist.net")
+    return _find_in(case, "export", "-netlist.net")
 
 
 def _pcb_path(case: str) -> str:
-    return os.path.join(case, "pcb", "PCB1.epcb2")
+    return _find_in(case, "pcb", ".epcb2")
 
 
 def _bom_path(case: str) -> str:
-    return os.path.join(case, "export", "breath-led-bom.xlsx")
+    return _find_in(case, "export", "-bom.xlsx")
 
 
 def _cpl_path(case: str) -> str:
-    return os.path.join(case, "export", "breath-led-cpl.xlsx")
+    return _find_in(case, "export", "-cpl.xlsx")
 
 
 def _gerber_path(case: str) -> str:
-    return os.path.join(case, "export", "breath-led-gerber.zip")
+    return _find_in(case, "export", "-gerber.zip")
 
 
 def _d01(case: str) -> None:
@@ -449,6 +465,109 @@ def _verify_gerber_magic_broken(case: str) -> bool:
     return not ok
 
 
+def _verify_bom_footprint(case: str, designator: str, want: str) -> bool:
+    for row in read_xlsx_dicts(_bom_path(case)):
+        parts = [p.strip() for p in str(row.get("Designator", "")).replace(";", ",").split(",")]
+        if designator in parts:
+            return str(row.get("Footprint", "")).strip() == want
+    return False
+
+
+# --------------------------------------------------------------------------
+# 案例 3（i2c-pullup-min）专用缺陷
+#
+# 规划点名的四类缺陷里，案例 1 已覆盖「电源引脚漏接」（D03）与「封装与意图不符」（D02），
+# 但「I2C 上拉缺失」「地址冲突」「封装与 BOM 不匹配」只在有 I2C 从机的板上才可能发生，
+# 因此放在案例 3。
+# --------------------------------------------------------------------------
+
+I2C_CASE = "i2c-pullup-min"
+
+
+def _e01(case: str) -> None:
+    """I2C 上拉缺失：R1 的 VCC 端悬空，SDA 失去上拉。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["pinInfoMap"]["2"]["net"] = ""
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _e02(case: str) -> None:
+    """地址引脚配置错误：U1 的 A0 由 GND 改为 VCC，从机地址由 0x50 变为 0x51。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "U1")["pinInfoMap"]["1"]["net"] = "VCC"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _e03(case: str) -> None:
+    """封装与 BOM 不匹配：BOM 中 R1/R2 的封装由 R0603 改为 R0402（网表与 PCB 未变）。"""
+    _xlsx_set_cell_text(_bom_path(case), lambda r: _des_in(r, "R1"), "E", "R0402")
+
+
+def _e04(case: str) -> None:
+    """PCB 未布通：删除 SDA 网络的全部走线。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and body.get("netName") == "SDA":
+            return "drop"
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e05(case: str) -> None:
+    """PCB 未与原理图同步：U1.5 焊盘网络由 SDA 改为 VCC。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") != "PAD_NET":
+            return None
+        rid = _parse_id(head.get("id"))
+        if len(rid) >= 4 and head.get("_designator") == "U1" and rid[2] == "5":
+            body["padNet"] = "VCC"
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+I2C_DEFECTS: list[Defect] = [
+    Defect("E00", "对照：不注入任何缺陷", "control",
+           "复制工程但不改任何文件，用于检验误报", lambda case: None, [],
+           case=I2C_CASE),
+    Defect("E01", "I2C 上拉缺失", "netlist",
+           "R1 的 pin2（VCC 端）改为悬空，SDA 失去上拉", _e01,
+           ["C1-7a", "C1-1", "C1-2"],
+           note="规划点名的缺陷类别；C1-7a 是拓扑级精确判定，C1-1/C1-2 是网表级归属判定",
+           verify=lambda c: _verify_netlist_pin(c, "R1", "2", ""),
+           case=I2C_CASE),
+    Defect("E02", "I2C 地址引脚配置错误", "netlist",
+           "U1 的 pin1（A0）由 GND 改为 VCC，从机地址由 0x50 变为 0x51", _e02,
+           ["C1-1", "C1-6"],
+           note="本板只有一个 I2C 从机，无法注入真正的「两个从机地址相同」冲突；"
+                "此处注入的是地址冲突的成因（地址引脚配置错误），如实标注",
+           verify=lambda c: _verify_netlist_pin(c, "U1", "1", "VCC"),
+           case=I2C_CASE),
+    Defect("E03", "封装与 BOM 不匹配", "bom",
+           "BOM 中 R1/R2 的 Footprint 由 R0603 改为 R0402（网表与 PCB 未变）", _e03, ["C1-8c"],
+           note="规划点名的缺陷类别。检出它的是 C1-8c（bom_footprint_match），"
+                "该断言的意图来源是「交付要求：交叉验证」，与 C1-8a 同源，"
+                "不是为这条缺陷补的——补断言前 E03 实测未检出，缺口如实记录在练习记录中",
+           verify=lambda c: _verify_bom_footprint(c, "R1", "R0402"),
+           case=I2C_CASE),
+    Defect("E04", "PCB 网络未布通", "pcb",
+           "删除 SDA 网络的全部走线（只剩焊盘，无铜）", _e04, ["C2-3"],
+           verify=lambda c: _verify_pcb_no_track(c, "SDA"),
+           case=I2C_CASE),
+    Defect("E05", "PCB 未与原理图同步", "pcb",
+           "PCB 中 U1.5 焊盘网络由 SDA 改为 VCC，原理图未改", _e05, ["C2-2"],
+           verify=lambda c: _verify_pcb_pad_net(c, "U1", "5", "VCC"),
+           case=I2C_CASE),
+]
+
+
 DEFECTS: list[Defect] = [
     Defect("D00", "对照：不注入任何缺陷", "control",
            "复制工程但不改任何文件，用于检验误报", lambda case: None, []),
@@ -495,11 +614,23 @@ DEFECTS: list[Defect] = [
 ]
 
 
-def defect_by_id(did: str) -> Defect:
-    for d in DEFECTS:
+def defect_by_id(did: str, case: str | None = None) -> Defect:
+    for d in defects_for(case):
         if d.id == did:
             return d
     raise KeyError(f"未知的缺陷编号: {did}")
+
+
+def defects_for(case: str | None) -> list[Defect]:
+    """返回适用于该案例的缺陷集。
+
+    位号与网络名是案例专属的，跨案例套用会注入失败或注入到错误对象上，
+    因此按案例名分流；未知案例名回落到案例 1 的缺陷集并保持旧行为。
+    """
+    name = os.path.basename(os.path.normpath(case)) if case else ""
+    if name == I2C_CASE:
+        return I2C_DEFECTS
+    return DEFECTS
 
 
 # --------------------------------------------------------------------------
@@ -510,15 +641,20 @@ def defect_by_id(did: str) -> Defect:
 def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     """从源案例派生一个注入缺陷的变体案例目录。
 
-    只复制引擎实际读取的目录（export / pcb）与断言集，不复制原理图与工程主文件。
+    只复制引擎实际读取的目录（export / pcb / sch）与断言集，不复制工程主文件。
     断言集里的 project 路径改为变体内部相对路径，避免解析器回溯到原始案例。
+
+    sch 必须一并复制：缺了它，变体里的违反项会丢失图页定位，
+    让注入实验的定位能力看起来比真实引擎弱。
     """
     if os.path.exists(dst_case):
         shutil.rmtree(dst_case)
     os.makedirs(dst_case)
 
-    for sub in ("export", "pcb"):
-        shutil.copytree(os.path.join(src_case, sub), os.path.join(dst_case, sub))
+    for sub in ("export", "pcb", "sch"):
+        src_sub = os.path.join(src_case, sub)
+        if os.path.isdir(src_sub):
+            shutil.copytree(src_sub, os.path.join(dst_case, sub))
 
     with open(os.path.join(src_case, "assertions.json"), encoding="utf-8") as f:
         data = json.load(f)
@@ -531,6 +667,13 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     proj["export_dir"] = "export"
     if proj.get("pcb"):
         proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
+    if proj.get("sch_dir"):
+        # sch_dir 指向 sch/<SheetName>，变体里保持同样的相对结构
+        tail = str(proj["sch_dir"]).replace("\\", "/").split("/")
+        if "sch" in tail:
+            proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
+        else:
+            proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
     data["project"] = proj
     data["case"] = f"{data.get('case', 'case')}+{defect.id}"
 
@@ -628,7 +771,8 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
 def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None) -> dict:
     """执行完整注入实验，返回结果字典。"""
     base = baseline_fail_ids(src_case)
-    defects = [d for d in DEFECTS if not defect_ids or d.id in defect_ids]
+    pool = defects_for(src_case)
+    defects = [d for d in pool if not defect_ids or d.id in defect_ids]
 
     results: list[VariantResult] = []
     for d in defects:
@@ -648,8 +792,8 @@ def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None)
             continue
         results.append(evaluate_variant(dst, d, base))
 
-    real = [r for r in results if r.defect_id != "D00"]
-    control = next((r for r in results if r.defect_id == "D00"), None)
+    real = [r for r in results if r.layer != "control"]
+    control = next((r for r in results if r.layer == "control"), None)
 
     summary = {
         "baseline_fail_ids": sorted(base),
@@ -662,22 +806,29 @@ def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None)
         "undetected": [r.defect_id for r in real if not r.detected],
         "false_alarm_in_control": sorted(control.new_fail_ids) if control else None,
     }
-    return {"summary": summary, "results": [r.to_dict() for r in results]}
+    return {
+        "summary": summary,
+        "case": os.path.basename(os.path.normpath(src_case)),
+        "results": [r.to_dict() for r in results],
+    }
 
 
 def render_report(study: dict) -> str:
     s = study["summary"]
+    case = study.get("case") or "未知案例"
+    control = next((r for r in study["results"] if r["layer"] == "control"), None)
+    control_id = control["defect_id"] if control else "对照组"
     lines: list[str] = []
-    lines.append("# 缺陷注入对照实验报告（案例 2）")
+    lines.append(f"# 缺陷注入对照实验报告（{case}）")
     lines.append("")
-    lines.append("> 注入方式：复制案例 1 工程文件后，用脚本精确改写导出文件与 PCB 文件，**未操作 EDA 客户端**。")
+    lines.append(f"> 注入方式：复制 {case} 工程文件后，用脚本精确改写导出文件与 PCB 文件，**未操作 EDA 客户端**。")
     lines.append("> 原始案例目录只读，未被修改。")
     lines.append("")
     lines.append("## 汇总")
     lines.append("")
     lines.append("| 项 | 值 |")
     lines.append("|---|---|")
-    lines.append(f"| 基线 FAIL（案例 1 自带的真实缺陷） | {', '.join(s['baseline_fail_ids'])} |")
+    lines.append(f"| 基线 FAIL（案例自带的真实缺陷） | {', '.join(s['baseline_fail_ids']) or '无'} |")
     lines.append(f"| 注入缺陷数 | {s['injected']} |")
     lines.append(f"| 检出数 | {s['detected']} |")
     lines.append(f"| 检出率 | {s['detection_rate'] * 100:.1f}% |")
@@ -688,22 +839,28 @@ def render_report(study: dict) -> str:
     if fa is None:
         lines.append("| 对照组误报 | 未运行对照组 |")
     else:
-        lines.append(f"| 对照组（D00，不注入）新 FAIL | {', '.join(fa) or '无（零误报）'} |")
+        lines.append(f"| 对照组（{control_id}，不注入）新 FAIL | {', '.join(fa) or '无（零误报）'} |")
     lines.append("")
-    lines.append(
-        "> **「未检出」不等于「引擎漏检」**：D02（R8 封装改为 0402）未检出，"
-        "原因是设计意图只规定了 R6/R7 的封装，未规定 R8——"
-        "断言集不覆盖意图之外的要求。如实保留该盲区，"
-        "而不是补一条没有意图依据的断言来抬高检出率。"
-    )
-    lines.append("")
+
+    # 未检出的缺陷逐条说明原因，不笼统归为「引擎漏检」
+    undetected = [r for r in study["results"] if r["layer"] != "control" and not r["detected"]]
+    if undetected:
+        lines.append("> **「未检出」不等于「引擎漏检」**，需逐条区分原因：")
+        lines.append(">")
+        for r in undetected:
+            why = r["note"] or "原因未记录——需人工判定，不得默认归为断言集盲区"
+            lines.append(f"> - **{r['defect_id']}**（{r['name']}）：{why}")
+        lines.append(">")
+        lines.append("> 如实保留盲区，不补没有意图依据的断言来抬高检出率。")
+        lines.append("")
+
     lines.append("## 逐项结果")
     lines.append("")
     lines.append("| 编号 | 缺陷 | 层 | 预期断言 | 命中 | 漏检 | 附带检出 | 判定 |")
     lines.append("|---|---|---|---|---|---|---|---|")
     for r in study["results"]:
         verdict = "—"
-        if r["defect_id"] == "D00":
+        if r["layer"] == "control":
             verdict = "对照组" + ("零误报" if not r["new_fail_ids"] else "**有误报**")
         elif r["error"]:
             verdict = f"**执行失败**: {r['error']}"

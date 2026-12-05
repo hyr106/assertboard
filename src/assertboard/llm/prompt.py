@@ -41,6 +41,10 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
         "require_layers": "array",
     },
     "bom_netlist_match": {},
+    "bom_footprint_match": {
+        "designators": "选填。字符串列表，只检查这些位号；缺省检查全部",
+        "allow_uncomparable": "选填。布尔，默认 false",
+    },
     "cpl_netlist_match": {},
     "pcb_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
     "pcb_layer_count": {"count": "int"},
@@ -251,6 +255,20 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "cpl_netlist_match",
             "description": "坐标文件与网表器件集合一致",
             "params": {},
+        },
+    },
+    "bom_footprint_match": {
+        "summary": "BOM 的封装必须与网表的封装一致（按尺寸码 / IC 封装族+引脚数比对）",
+        "params": {
+            "designators": "选填。字符串列表，只检查这些位号；缺省检查全部",
+            "allow_uncomparable": "选填。布尔，默认 false；"
+                                  "存在无法跨来源比较的封装时返回需人工确认而非通过",
+        },
+        "example": {
+            "id": "N-13",
+            "kind": "bom_footprint_match",
+            "description": "BOM 封装与网表封装一致",
+            "params": {"designators": ["R1", "R2", "C1", "U1"]},
         },
     },
     "pcb_board_size": {

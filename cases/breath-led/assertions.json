@@ -5,7 +5,8 @@
     "eprj3": "cases/breath-led/breath-led.eprj3",
     "netlist": "cases/breath-led/export/breath-led-netlist.net",
     "export_dir": "cases/breath-led/export",
-    "pcb": "cases/breath-led/pcb/PCB1.epcb2"
+    "pcb": "cases/breath-led/pcb/PCB1.epcb2",
+    "sch_dir": "cases/breath-led/sch/Schematic1"
   },
   "assertions": [
     {

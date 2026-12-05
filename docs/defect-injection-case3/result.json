@@ -1,0 +1,166 @@
+{
+  "summary": {
+    "baseline_fail_ids": [],
+    "variants": 6,
+    "injected": 5,
+    "detected": 5,
+    "detection_rate": 1.0,
+    "expected_hit": 5,
+    "missed": [],
+    "undetected": [],
+    "false_alarm_in_control": []
+  },
+  "case": "i2c-pullup-min",
+  "results": [
+    {
+      "defect_id": "E00",
+      "name": "对照：不注入任何缺陷",
+      "layer": "control",
+      "description": "复制工程但不改任何文件，用于检验误报",
+      "expected": [],
+      "fail_ids": [],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E01",
+      "name": "I2C 上拉缺失",
+      "layer": "netlist",
+      "description": "R1 的 pin2（VCC 端）改为悬空，SDA 失去上拉",
+      "expected": [
+        "C1-7a",
+        "C1-1",
+        "C1-2"
+      ],
+      "fail_ids": [
+        "C1-1",
+        "C1-2",
+        "C1-7a",
+        "C2-2"
+      ],
+      "new_fail_ids": [
+        "C1-1",
+        "C1-2",
+        "C1-7a",
+        "C2-2"
+      ],
+      "hit": [
+        "C1-1",
+        "C1-2",
+        "C1-7a"
+      ],
+      "missed": [],
+      "collateral": [
+        "C2-2"
+      ],
+      "detected": true,
+      "note": "规划点名的缺陷类别；C1-7a 是拓扑级精确判定，C1-1/C1-2 是网表级归属判定",
+      "error": ""
+    },
+    {
+      "defect_id": "E02",
+      "name": "I2C 地址引脚配置错误",
+      "layer": "netlist",
+      "description": "U1 的 pin1（A0）由 GND 改为 VCC，从机地址由 0x50 变为 0x51",
+      "expected": [
+        "C1-1",
+        "C1-6"
+      ],
+      "fail_ids": [
+        "C1-1",
+        "C1-6",
+        "C2-2"
+      ],
+      "new_fail_ids": [
+        "C1-1",
+        "C1-6",
+        "C2-2"
+      ],
+      "hit": [
+        "C1-1",
+        "C1-6"
+      ],
+      "missed": [],
+      "collateral": [
+        "C2-2"
+      ],
+      "detected": true,
+      "note": "本板只有一个 I2C 从机，无法注入真正的「两个从机地址相同」冲突；此处注入的是地址冲突的成因（地址引脚配置错误），如实标注",
+      "error": ""
+    },
+    {
+      "defect_id": "E03",
+      "name": "封装与 BOM 不匹配",
+      "layer": "bom",
+      "description": "BOM 中 R1/R2 的 Footprint 由 R0603 改为 R0402（网表与 PCB 未变）",
+      "expected": [
+        "C1-8c"
+      ],
+      "fail_ids": [
+        "C1-8c"
+      ],
+      "new_fail_ids": [
+        "C1-8c"
+      ],
+      "hit": [
+        "C1-8c"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "规划点名的缺陷类别。检出它的是 C1-8c（bom_footprint_match），该断言的意图来源是「交付要求：交叉验证」，与 C1-8a 同源，不是为这条缺陷补的——补断言前 E03 实测未检出，缺口如实记录在练习记录中",
+      "error": ""
+    },
+    {
+      "defect_id": "E04",
+      "name": "PCB 网络未布通",
+      "layer": "pcb",
+      "description": "删除 SDA 网络的全部走线（只剩焊盘，无铜）",
+      "expected": [
+        "C2-3"
+      ],
+      "fail_ids": [
+        "C2-3"
+      ],
+      "new_fail_ids": [
+        "C2-3"
+      ],
+      "hit": [
+        "C2-3"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E05",
+      "name": "PCB 未与原理图同步",
+      "layer": "pcb",
+      "description": "PCB 中 U1.5 焊盘网络由 SDA 改为 VCC，原理图未改",
+      "expected": [
+        "C2-2"
+      ],
+      "fail_ids": [
+        "C2-2"
+      ],
+      "new_fail_ids": [
+        "C2-2"
+      ],
+      "hit": [
+        "C2-2"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    }
+  ]
+}

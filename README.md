@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
+**阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 违反项定位（图页 + 双坐标系）已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程，含其自身的缺陷注入对照实验）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
@@ -21,6 +21,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | ≥3 个可运行测试案例 | 🔨 3/4 | **案例 1、案例 2、案例 3 已可运行**（见第三、四节）；案例 4 待开发 |
+| 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
@@ -46,7 +47,9 @@
 > 2026-12-05 追加 PCB 层断言 B3-0~B3-8（板框、铜层、焊盘网络同步、铜连通性、越界、坐标交叉验证、线宽、过孔）。
 > 2026-12-05 追加拓扑断言 B1-21~B1-23（通路搜索，精确判定 U2 缺 RB）。
 > 2026-12-05 追加解析完整性断言 B3-9，并把「未建模铜皮」从误报风险改为降级为不可判定，断言集共 47 条。
-> 2026-12-05 追加案例 3 `i2c-pullup-min`（独立工程，33 条断言），验证跨工程通用性。
+> 2026-12-05 追加案例 3 `i2c-pullup-min`（独立工程，34 条断言），验证跨工程通用性。
+> 2026-12-05 追加违反项定位：图页名 + 图页坐标 + PCB 坐标（mm），带引脚的违反项取焊盘坐标。
+> 2026-12-05 追加第 25 类断言 `bom_footprint_match`（BOM 封装与网表封装一致性），并新增案例 3 的缺陷注入对照实验（5 种缺陷全部检出，对照组零误报）。
 
 ## 二、项目定位
 
@@ -131,6 +134,10 @@ PYTHONPATH=src python -m assertboard kinds
 PYTHONPATH=src python -m assertboard inject cases/breath-led \
     --json docs/defect-injection/result.json --md docs/defect-injection/report.md
 
+# 缺陷注入对照实验（案例 3 独立工程）
+PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
+    --json docs/defect-injection-case3/result.json --md docs/defect-injection-case3/report.md
+
 # 断言集质量量化（同一批注入缺陷上比较手写与模型断言集）
 PYTHONPATH=src python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
@@ -140,7 +147,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（246 项，零依赖）
+# 运行测试套件（307 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -169,30 +176,34 @@ assertboard kinds
 
 === 违反项 ===
 [FAIL] B1-3  R5（LED 限流）设计意图为 220Ω
-       R5 | 期望 '220Ω' / 实际 '100Ω' | 立创编号 C22775 / 型号 0603WAF1000T5E
+       R5 | 图页 P1(1120,180) | PCB(20.701,21.463)mm | 期望 '220Ω' / 实际 '100Ω' | 立创编号 C22775 / 型号 0603WAF1000T5E
 
 [FAIL] B1-4a  R6（CC1 下拉）设计意图为 0603 封装
-       R6 | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
+       R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
 
 [FAIL] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
-       R7 | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
+       R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
 
 [FAIL] B1-19  U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）
        net=N2_TH | 期望 '>=4 个成员' / 实际 '3 个'
 
 [FAIL] B1-21  U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）
-       net=N2_TH | 期望 "N2_DC 与 N2_TH 之间存在经 ['R'] 的通路" / 实际 '未找到通路'
+       net=N2_TH | 期望 "N2_DC 与 N2_TH 之间存在经 ['R'] 的通路" / 实际 '未找到通路' | 从 N2_DC 经 ['R'] 类器件可达 ['N2_DC']；N2_TH 上的器件为 C5(C), U2(U)；已排除网络 ['VCC', 'GND']
 
 === 需人工确认 ===
 [UNVERIFIABLE] B2-1  LMC555 能正常起振
 [UNVERIFIABLE] B2-2  呼吸效果平滑（真 PWM 而非闪烁）
 [UNVERIFIABLE] B2-3  振荡频率 1.4Hz / 138Hz 是否符合意图
 [UNVERIFIABLE] B2-5  DFM 工艺问题
-[UNVERIFIABLE] B2-6  U2 缺 RB 导致 C5 无充电回路，LED 将常亮不呼吸
-[UNVERIFIABLE] B3-8  电源网络线宽 0.254mm 是否满足约 580mA 充电电流的载流要求
+[UNVERIFIABLE] B2-6  U2 缺 RB 导致 C5 无充电回路，LED 将常亮不呼吸。需在原理图中补一个 RB（设计意图为 47kΩ）跨接 N2_DC 与 N2_TH
+[UNVERIFIABLE] B3-8  电源网络（VBUS/VCC/GND）线宽 0.254mm 是否满足 TP4056 约 580mA 充电电流的载流与温升要求，需人工核算
 ```
 
 退出码为 `1`（存在违反项）。
+
+**违反项的定位粒度**：器件级违反项同时给出**图页坐标**（原理图单位，如 `图页 P1(1120,180)`）与
+**PCB 坐标**（毫米，如 `PCB(20.701,21.463)mm`）；带引脚的违反项取**焊盘坐标**而非器件原点。
+两个坐标系不可混用——PCB 坐标已与坐标文件（CPL）交叉核对一致（见 `tests/test_location.py`）。
 
 **这 5 条违反项是本项目的核心实证**：R5 阻值、R6/R7 封装与设计意图不符，U2 定时回路缺失；
 但 ERC 0 error、DRC 0 项错误、网表连通性正常——**现有工具链查不出，只有意图断言能查出**。
@@ -211,7 +222,7 @@ assertboard kinds
 |---|---|---|
 | 案例 1 `breath-led` | ✅ **可运行** | 47 断言：36 PASS / 5 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 12 种（92.3%），对照组零误报，退出码 0 |
-| 案例 3 `i2c-pullup-min` | ✅ **可运行** | 33 断言：30 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0 |
+| 案例 3 `i2c-pullup-min` | ✅ **可运行** | 34 断言：31 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 5 种注入缺陷全部检出的对照实验 |
 | 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
 
 ## 四、测试案例 1：breath-led
@@ -318,11 +329,11 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard run cases/i2c-pullup-min
 ```
 
-实测结果：**33 条断言 / 30 PASS / 0 FAIL / 3 UNVERIFIABLE**，退出码 `0`。
+实测结果：**34 条断言 / 31 PASS / 0 FAIL / 3 UNVERIFIABLE**，退出码 `0`。
 
 | 断言组 | 条数 | 覆盖内容 |
 |---|---|---|
-| C1-0~C1-9b | 22 | 器件数、18 个引脚归属、零悬空、阻值/封装/立创编号、GND 成员数、4 条拓扑断言、BOM/CPL 交叉验证、生产文件 |
+| C1-0~C1-9b | 23 | 器件数、18 个引脚归属、零悬空、阻值/封装/立创编号、GND 成员数、4 条拓扑断言、BOM/CPL 交叉验证、**BOM 封装与网表封装一致性（C1-8c）**、生产文件 |
 | C2-0~C2-8 | 9 | 板框、铜层、焊盘同步、铜连通性、越框、坐标交叉验证、线宽、过孔、解析完整性 |
 | C3-0~C3-1 | 2 | 上拉阻值匹配、GND 铺铜连通性（人工确认） |
 
@@ -371,7 +382,43 @@ A0 按意图就接 GND，而去耦电容 C1 使 GND↔VCC 之间存在通路。�
 该断言没有新增判定能力，已删除（断言数 34 → 33）。这与案例 1 的 B1-24 是同类错误：
 **断言必须对应意图中的一条独立要求，不能靠"看起来合理"来凑数**。
 
+### 案例 3 的缺陷注入对照实验（已实现）
+
+案例 2 的 13 种注入缺陷全部派生自案例 1。为验证断言集在**另一块独立工程**上同样有效，
+案例 3 另做了一组注入实验，完整结果见
+[`docs/defect-injection-case3/report.md`](docs/defect-injection-case3/report.md)。
+
+```bash
+PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
+    --json docs/defect-injection-case3/result.json --md docs/defect-injection-case3/report.md
+```
+
+| 指标 | 结果 |
+|---|---|
+| 注入缺陷数 | 5 |
+| 检出数 | **5 / 5 = 100%** |
+| 对照组（E00，不注入）新 FAIL | **无（零误报）** |
+| 源案例被修改 | 无（缺陷注入只作用于临时副本） |
+
+| 编号 | 缺陷 | 层 | 检出断言 |
+|---|---|---|---|
+| E01 | I2C 上拉缺失（R1 的 VCC 端悬空） | netlist | C1-7a（拓扑级）+ C1-1 / C1-2 |
+| E02 | I2C 地址引脚配置错误（A0 由 GND 改 VCC，地址 0x50→0x51） | netlist | C1-1 / C1-6 |
+| E03 | 封装与 BOM 不匹配（BOM 中 R1/R2 封装 0603→0402） | bom | C1-8c（`bom_footprint_match`） |
+| E04 | PCB 网络未布通（删除 SDA 全部走线） | pcb | C2-3 |
+| E05 | PCB 未与原理图同步（U1.5 焊盘网络 SDA→VCC） | pcb | C2-2 |
+
+这组实验补上了案例 2 未覆盖的三类缺陷：**I2C 上拉缺失、地址冲突成因、封装与 BOM 不匹配**。
+
+两点如实说明：
+
+- **E02 不是真正的「两个从机地址相同」冲突**——本板只有一个 I2C 从机，无法构造地址冲突；
+  此处注入的是地址冲突的**成因**（地址引脚配置错误），报告中原样标注。
+- **E03 的检出断言 C1-8c 并非为这条缺陷而补**——它的意图来源是「交付要求：交叉验证」，
+  与 C1-8a 同源。补断言前 E03 实测未检出，这一缺口如实记录在案。
+
 ## 五、技术底座结论（详见 `docs/practice-log.md`）
+
 
 ### 可机械判定的断言类型（均有实测依据）
 
@@ -392,7 +439,27 @@ A0 按意图就接 GND，而去耦电容 C1 使 GND↔VCC 之间存在通路。�
 | 器件重叠 / 图元越框 / DRC 间距 | `sch_Drc.check`、`pcb_Drc.check`（需 CLI） | 高（案例 1 已在练习中实测） |
 | 布通率 | `getAutoJobStatus` 的 `routabitity`（需 CLI） | 高 |
 
+### 违反项定位：图页 + 双坐标系
+
+违反项要能直接拿去改板，必须同时给出「在原理图哪儿」和「在板子上哪儿」。
+
+| 字段 | 含义 | 来源 |
+|---|---|---|
+| `sch_page` / `sch_x` / `sch_y` | 图页名与图页坐标（**原理图单位**） | 解析 `.esch2` |
+| `pcb_x_mm` / `pcb_y_mm` | 板内坐标（**毫米**） | 解析 `.epcb2`；带引脚时取**焊盘坐标**，否则取器件原点 |
+
+三条实现约束（均由测试固化）：
+
+1. **两个坐标系不可混用**——PCB 坐标与坐标文件（CPL）交叉核对一致，否则说明单位换算错了。
+2. **定位是呈现层，不得改变判定**——定位补全在 `evaluate` 出口统一做；
+   原理图缺失时判定原样返回，只是没有图页定位；补定位内部抛异常也不得让判定变成 `ERROR`。
+3. **只补空字段**——求值器已填的定位不被覆盖；没有位号的违反项（如纯网络级）不补。
+
+原理图取证的两个坑（均由真实数据触发并固化为测试）：`.esch2` **最后一块才是图页本体**；
+没有位号的 `COMPONENT` 是**电源/地符号**，不得当成器件。
+
 ### PCB 层取证：为什么不采信 DRC 报告
+
 
 DRC 报告可能来自缓存，也可能只统计飞线数量。2026-12-05 起，AssertBoard 直接解析
 `.epcb2` 工程文件重建几何与网络，形成**独立于网表与生产文件的第三类证据**：
@@ -638,7 +705,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  24 类断言，逐条判定
+            │ 求值器 evaluators │  25 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -651,11 +718,11 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 - **不采信生成过程，只采信工程文件**——所有判定依据来自导出文件，不依赖生成时的自述
 - **不可判定必须显式标注**——`UNVERIFIABLE` 是独立判定结果，不伪装成 `PASS`
 - **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
-- **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号
+- **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号，以及图页坐标与 PCB 坐标
 
-### 断言类型（24 类）
+### 断言类型（25 类）
 
-**网表 / 器件 / 生产文件（13 类）**
+**网表 / 器件 / 生产文件（14 类）**
 
 | 类型 | 判定内容 |
 |---|---|
@@ -669,6 +736,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `all_components_lcsc` | 全部器件必须有立创编号 |
 | `component_count` | 器件总数必须符合预期 |
 | `bom_netlist_match` | BOM 与网表器件集合必须一致（交叉验证） |
+| `bom_footprint_match` | BOM 的封装必须与网表的封装一致（按尺寸码 / IC 封装族+引脚数比对；无法跨来源比较时返回需人工确认，不伪装成通过） |
 | `cpl_netlist_match` | 坐标文件与网表器件集合必须一致（交叉验证） |
 | `production_file` | 生产文件必须存在、非空、魔数正确、含必要层 |
 | `manual_confirm` | 显式标注为需人工确认 |
@@ -727,10 +795,10 @@ assertboard/
 ├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             24 类断言的求值器
+│   ├── evaluators.py             25 类断言的求值器 + 违反项定位补全
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck）
-│   ├── inject.py                 缺陷注入对照实验（案例 2）
+│   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
 │   ├── quality.py                断言集质量量化（同一批缺陷上比较检出能力）
 │   ├── crosscheck.py             多模型交叉验证（分歧项升级为人工复核）
 │   ├── evidence/                 取证层（零依赖）
@@ -738,6 +806,7 @@ assertboard/
 │   │   ├── xlsx_reader.py        xlsx 读取（zip + XML）
 │   │   ├── production.py         BOM / 坐标 / Gerber 取证
 │   │   ├── pcb.py                .epcb2 解析（板框/器件/焊盘/走线/过孔/规则）
+│   │   ├── schematic.py          .esch2 解析（图页/器件位号/图页坐标）
 │   │   ├── connectivity.py       铜连通性几何重建（并查集）
 │   │   └── topology.py           网表拓扑图与受限通路搜索
 │   └── llm/                      模型接入（零依赖，urllib）
@@ -756,6 +825,9 @@ assertboard/
 │   ├── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
 │   ├── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（20 项，含变异检验）
 │   ├── test_case_i2c.py          案例 3 真实数据测试（24 项，含底层焊盘层、墓碑记录、旋转镜像假设、降级路径）
+│   ├── test_location.py          违反项定位测试（20 项，含「定位不得改变判定」与坐标不混用）
+│   ├── test_bom_footprint.py     BOM 封装一致性断言测试（18 项）
+│   ├── test_case3_injection.py   案例 3 缺陷注入测试（23 项，含注入生效回读校验）
 │   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
 │   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── docs/
@@ -765,6 +837,7 @@ assertboard/
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
+│   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
@@ -776,7 +849,7 @@ assertboard/
     │   ├── panel/Panel1.epan2    面板
     │   └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
     └── i2c-pullup-min/           测试案例 3：最小 I2C 从机板（独立工程）
-        ├── assertions.json       断言集（33 条）
+        ├── assertions.json       断言集（34 条）
         ├── intent.md             设计意图（含两条「故意为之」的验证安排）
         ├── i2c-pullup-min.eprj3  工程主文件
         ├── sch/Schematic1/       原理图
@@ -793,8 +866,8 @@ assertboard/
 2. **交叉验证的真实模型运行记录**：`crosscheck` 已实现并测试，但缺真实调用记录。
    补齐需要可用的 API key（现有两个 key 已暴露、待轮换）。
 3. **案例 4**：第三方画板 Agent 现场产出的工程，验证零人工介入验收。
-4. **缺陷定位与修复建议（规划 2(4)，尚未实现）**：当前违反项含位号 / 引脚 / 网络 / 期望 / 实际 / 立创编号，
-   **缺「图页」与「坐标」**；**修复补丁生成与回归验证完全未做**。
+4. **修复补丁与回归验证（规划 2(4)，尚未实现）**：违反项定位已实现（含图页坐标与 PCB 坐标），
+   但**修复补丁生成与回归验证完全未做**——引擎只读不写。
 5. **去耦距离等几何断言（规划 2(1) 的举例）**：如「电源引脚 100nF 去耦且距离 < 5mm」，目前只有拓扑级判定。
 6. **断言生成质量的口径对齐**：重新生成含 PCB + 拓扑 + 解析完整性规格的模型断言集，再跑同一标尺。
 7. **连通性增强**：待评估是否实现 `POURED.pourFill` 的几何解释（含 ARC 段与孤岛裁剪）——

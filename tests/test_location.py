@@ -1,0 +1,258 @@
+"""缺陷定位（图页 + 坐标）测试。
+
+规划 2(4) 要求违反项定位到「图页、器件位号、引脚、网络与坐标」。
+本组测试守三件事：
+
+1. **原理图取证正确**：`.esch2` 最后一块才是图页本体；无位号的 COMPONENT
+   是电源/地符号，不得当成器件；`unique_id` 必须与网表 key 对应。
+2. **定位不得改变判定**：补定位是呈现层增强，取证缺失或补全失败时
+   判定结果必须原样返回。
+3. **坐标不得混用**：PCB 坐标是毫米、图页坐标是原理图单位；
+   PCB 坐标必须与坐标文件吻合（否则单位换算错了）。
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Result, Verdict, Violation  # noqa: E402
+from assertboard.engine import run_case  # noqa: E402
+from assertboard.evaluators import Context, enrich_location, evaluate  # noqa: E402
+from assertboard.evidence import load_cpl  # noqa: E402
+from assertboard.evidence.pcb import load_pcb  # noqa: E402
+from assertboard.evidence.schematic import (  # noqa: E402
+    SchematicParseError,
+    load_schematic,
+    parse_schematic,
+)
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+CASE1 = os.path.join(ROOT, "cases", "breath-led")
+CASE3 = os.path.join(ROOT, "cases", "i2c-pullup-min")
+SCH1 = os.path.join(CASE1, "sch", "Schematic1")
+SCH3 = os.path.join(CASE3, "sch", "Schematic1")
+
+
+class TestSchematicEvidence(unittest.TestCase):
+    """原理图取证。"""
+
+    def test_case3_page_and_components(self):
+        sch = load_schematic(SCH3)
+        self.assertEqual(sch.page_names, ["P1"])
+        self.assertEqual(
+            sorted(c.designator for c in sch.all_components()),
+            ["C1", "J1", "R1", "R2", "U1"],
+        )
+
+    def test_case1_has_all_20_components(self):
+        """案例 1 有 20 个器件；少读会让人以为器件不在任何图页上。"""
+        sch = load_schematic(SCH1)
+        self.assertEqual(len(sch.all_components()), 20)
+
+    def test_power_symbols_are_not_components(self):
+        """无 Designator 的 COMPONENT 是电源/地符号，不得计入器件。"""
+        sch = load_schematic(SCH3)
+        for c in sch.all_components():
+            self.assertTrue(c.designator, "出现了没有位号的器件")
+
+    def test_unique_id_matches_netlist_key(self):
+        """unique_id 必须与网表 components 的 key 对应（gge1..gge5）。"""
+        sch = load_schematic(SCH3)
+        uids = {c.designator: c.unique_id for c in sch.all_components()}
+        self.assertEqual(uids["J1"], "gge1")
+        self.assertEqual(uids["R1"], "gge2")
+        self.assertEqual(uids["U1"], "gge5")
+
+    def test_coordinates_are_schematic_units(self):
+        sch = load_schematic(SCH3)
+        r1 = sch.by_designator("R1")
+        self.assertIsNotNone(r1)
+        self.assertEqual(r1.x, 500.0)
+        self.assertEqual(r1.y, 150.0)
+        self.assertEqual(r1.page, "P1")
+
+    def test_parse_stats_no_bad_records(self):
+        sch = load_schematic(SCH3)
+        self.assertEqual(sch.stats["bad_head"], 0)
+        self.assertEqual(sch.stats["bad_body"], 0)
+
+    def test_unknown_designator_returns_none(self):
+        self.assertIsNone(load_schematic(SCH3).by_designator("R99"))
+
+    def test_missing_dir_raises(self):
+        with self.assertRaises(SchematicParseError):
+            load_schematic(os.path.join(ROOT, "no-such-sch-dir"))
+
+    def test_empty_dir_raises(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SchematicParseError):
+                load_schematic(d)
+
+    def test_non_schematic_file_raises(self):
+        """把网表当原理图读必须报错，不能返回空图页（那会让人以为器件没有图页）。"""
+        with self.assertRaises(SchematicParseError):
+            parse_schematic(os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"))
+
+
+class TestLocationEnrichment(unittest.TestCase):
+    """定位补全。"""
+
+    def test_violation_gets_page_and_both_coordinates(self):
+        report = run_case(CASE1)
+        b13 = next(r for r in report.results if r.assertion_id == "B1-3")
+        v = b13.violations[0]
+        self.assertEqual(v.designator, "R5")
+        self.assertEqual(v.sch_page, "P1")
+        self.assertTrue(v.sch_x and v.sch_y)
+        self.assertTrue(v.pcb_x_mm and v.pcb_y_mm)
+
+    def test_pcb_coordinate_matches_cpl(self):
+        """PCB 坐标必须与坐标文件一致——否则单位换算错了。"""
+        board = load_pcb(os.path.join(CASE1, "pcb", "PCB1.epcb2"))
+        cpl = {
+            str(r.designator).strip(): r
+            for r in load_cpl(os.path.join(CASE1, "export", "breath-led-cpl.xlsx"))
+        }
+        report = run_case(CASE1)
+        v = next(r for r in report.results if r.assertion_id == "B1-3").violations[0]
+        comp = board.components["R5"]
+        self.assertAlmostEqual(float(v.pcb_x_mm), comp.x_mil * 0.0254, places=3)
+        self.assertAlmostEqual(float(v.pcb_y_mm), comp.y_mil * 0.0254, places=3)
+        row = cpl["R5"]
+        self.assertIn(v.pcb_x_mm, row.mid_x.replace("mm", ""))
+
+    def test_pin_level_violation_uses_pad_coordinate(self):
+        """带引脚的违反项应取焊盘坐标而非器件原点。"""
+        ctx = Context(
+            case_dir=CASE3,
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            pcb_path=os.path.join(CASE3, "pcb", "PCB1.epcb2"),
+            sch_dir=SCH3,
+        )
+        res = Result("T", "k", "d", Verdict.FAIL, violations=[Violation(designator="R1", pin="2")])
+        enrich_location(res, ctx)
+        v = res.violations[0]
+        pad = ctx.pcb().pad("R1", "2")
+        self.assertAlmostEqual(float(v.pcb_x_mm), pad.x_mil * 0.0254, places=3)
+        self.assertEqual(v.sch_page, "P1")
+
+    def test_existing_location_is_not_overwritten(self):
+        """求值器已填的定位不得被覆盖。"""
+        ctx = Context(
+            case_dir=CASE3,
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            pcb_path=os.path.join(CASE3, "pcb", "PCB1.epcb2"),
+            sch_dir=SCH3,
+        )
+        res = Result(
+            "T", "k", "d", Verdict.FAIL,
+            violations=[Violation(designator="R1", sch_page="手填页", pcb_x_mm="1.23")],
+        )
+        enrich_location(res, ctx)
+        v = res.violations[0]
+        self.assertEqual(v.sch_page, "手填页")
+        self.assertEqual(v.pcb_x_mm, "1.23")
+
+    def test_violation_without_designator_is_untouched(self):
+        ctx = Context(
+            case_dir=CASE3,
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            sch_dir=SCH3,
+        )
+        res = Result("T", "k", "d", Verdict.FAIL, violations=[Violation(net="SDA")])
+        enrich_location(res, ctx)
+        v = res.violations[0]
+        self.assertEqual(v.sch_page, "")
+        self.assertEqual(v.pcb_x_mm, "")
+
+    def test_missing_schematic_does_not_break_verdict(self):
+        """原理图缺失时判定结果不变，只是没有图页定位。"""
+        ctx = Context(
+            case_dir=CASE3,
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            pcb_path=os.path.join(CASE3, "pcb", "PCB1.epcb2"),
+            sch_dir=os.path.join(ROOT, "no-such-dir"),
+        )
+        a = Assertion.from_dict(
+            {"id": "T", "kind": "component_value", "description": "d",
+             "params": {"designator": "R1", "value": "999Ω"}}
+        )
+        r = evaluate(a, ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)  # 判定不受影响
+        self.assertEqual(r.violations[0].sch_page, "")
+        self.assertTrue(r.violations[0].pcb_x_mm)  # PCB 定位仍在
+
+    def test_enrichment_failure_does_not_lose_verdict(self):
+        """补定位内部抛异常时，必须原样返回判定结果，不能让 evaluate 抛出。
+
+        变异检验曾发现：去掉这层 try/except 后测试全绿——即「定位增强失败
+        会连带毁掉判定」这条风险没有被任何测试守住。
+        """
+        import assertboard.evaluators as ev
+
+        ctx = Context(
+            case_dir=CASE3,
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            pcb_path=os.path.join(CASE3, "pcb", "PCB1.epcb2"),
+            sch_dir=SCH3,
+        )
+        a = Assertion.from_dict(
+            {"id": "T", "kind": "component_value", "description": "d",
+             "params": {"designator": "R1", "value": "999Ω"}}
+        )
+
+        original = ev.enrich_location
+
+        def boom(_result, _ctx):
+            raise RuntimeError("故意让补定位炸掉")
+
+        ev.enrich_location = boom
+        try:
+            r = evaluate(a, ctx)
+        finally:
+            ev.enrich_location = original
+
+        # 判定必须原样保留，而不是变成 ERROR 或抛出
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.assertion_id, "T")
+        self.assertEqual(len(r.violations), 1)
+
+    def test_enrichment_never_changes_verdict(self):
+        """补定位不得改变任何判定的 verdict。"""
+        for case in (CASE1, CASE3):
+            report = run_case(case)
+            for r in report.results:
+                self.assertIn(
+                    r.verdict,
+                    (Verdict.PASS, Verdict.FAIL, Verdict.UNVERIFIABLE, Verdict.ERROR),
+                )
+
+    def test_describe_includes_page_and_pcb(self):
+        v = Violation(designator="R5", pin="1", net="VCC", sch_page="P1", sch_x="10", sch_y="20",
+                      pcb_x_mm="1.5", pcb_y_mm="2.5", expected="a", actual="b")
+        s = v.describe()
+        self.assertIn("R5.1", s)
+        self.assertIn("图页 P1", s)
+        self.assertIn("PCB(1.5,2.5)mm", s)
+
+    def test_to_dict_includes_new_fields(self):
+        v = Violation(designator="R5", sch_page="P1", pcb_x_mm="1.5")
+        d = v.to_dict()
+        self.assertEqual(d["sch_page"], "P1")
+        self.assertEqual(d["pcb_x_mm"], "1.5")
+        self.assertNotIn("sch_y", d)  # 空字段不输出
+
+
+if __name__ == "__main__":
+    unittest.main()

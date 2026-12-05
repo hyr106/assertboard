@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 
 from .assertion import Verdict
 from .engine import run_case
-from .inject import DEFECTS, make_variant
+from .inject import defects_for, make_variant
 
 # 案例 1 已知的真实缺陷特征，用于区分「检出真实缺陷」与「疑似误报」
 REAL_DEFECT_DESIGNATORS = {"R5", "R6", "R7"}
@@ -66,6 +66,15 @@ def _rewrite_project(data: dict, variant_dir: str) -> dict:
         proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
     else:
         proj.pop("pcb", None)
+
+    if proj.get("sch_dir"):
+        tail = str(proj["sch_dir"]).replace("\\", "/").split("/")
+        if "sch" in tail:
+            proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
+        else:
+            proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
+    else:
+        proj.pop("sch_dir", None)
 
     data["project"] = proj
     return data
@@ -130,17 +139,22 @@ def evaluate_set(
 ) -> SetResult:
     """评估一套断言集。
 
-    variants: 缺陷编号 -> 变体案例目录（含 D00 对照组）
-    layers:   缺陷编号 -> 所在层（netlist / pcb / bom / cpl / gerber）
+    variants: 缺陷编号 -> 变体案例目录（含对照组）
+    layers:   缺陷编号 -> 所在层（netlist / pcb / bom / cpl / gerber / control）
     """
     res = SetResult(name=name, path=src_path, layers=dict(layers or {}))
 
     with open(src_path, encoding="utf-8") as f:
         res.assertion_count = len(json.load(f).get("assertions") or [])
 
+    # 对照组编号随案例而变（案例 1 是 D00，案例 3 是 E00），按层识别而非写死编号
+    control_id = next((d for d, l in res.layers.items() if l == "control"), None)
+    if control_id is None:
+        raise ValueError("缺陷集缺少对照组（layer=control），无法建立基线")
+
     # 基线：原始案例
-    base_path = _prepare_assertion_file(src_path, variants["D00"], "base")
-    base_report = run_case(variants["D00"], base_path)
+    base_path = _prepare_assertion_file(src_path, variants[control_id], "base")
+    base_report = run_case(variants[control_id], base_path)
     base_fails = [r for r in base_report.results if r.verdict == Verdict.FAIL]
     res.baseline_fail = sorted(r.assertion_id for r in base_fails)
     res.baseline_real = sorted(r.assertion_id for r in base_fails if _is_real_defect_related(r))
@@ -148,7 +162,7 @@ def evaluate_set(
     base_ids = set(res.baseline_fail)
 
     for did, vdir in variants.items():
-        if did == "D00":
+        if did == control_id:
             continue
         try:
             af = _prepare_assertion_file(src_path, vdir, "run")
@@ -180,7 +194,7 @@ def run_quality(
     defect_ids: list[str] | None = None,
 ) -> dict:
     """生成变体并评估全部断言集。"""
-    defects = [d for d in DEFECTS if not defect_ids or d.id in defect_ids]
+    defects = [d for d in defects_for(src_case) if not defect_ids or d.id in defect_ids]
     variants: dict[str, str] = {}
     layers: dict[str, str] = {}
     for d in defects:
@@ -193,7 +207,7 @@ def run_quality(
         evaluate_set(name, path, src_case, variants, layers)
         for name, path in assertion_sets.items()
     ]
-    injected = [d.id for d in defects if d.id != "D00"]
+    injected = [d.id for d in defects if d.layer != "control"]
     return {
         "injected": injected,
         "layers": layers,

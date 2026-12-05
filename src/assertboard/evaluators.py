@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Callable
 
 from .assertion import Assertion, Result, Verdict, Violation
@@ -25,6 +26,7 @@ from .evidence import (
     load_pcb,
 )
 from .evidence.topology import build_topology, find_path, reachable
+from .evidence.schematic import load_schematic
 
 # 求值器注册表：kind -> 函数
 _EVALUATORS: dict[str, Callable[[Assertion, "Context"], Result]] = {}
@@ -47,17 +49,27 @@ def available_kinds() -> list[str]:
 class Context:
     """取证上下文：一次验收中加载的全部工程数据。"""
 
-    def __init__(self, case_dir: str, netlist_path: str, export_dir: str, pcb_path: str = ""):
+    def __init__(
+        self,
+        case_dir: str,
+        netlist_path: str,
+        export_dir: str,
+        pcb_path: str = "",
+        sch_dir: str = "",
+    ):
         self.case_dir = case_dir
         self.export_dir = export_dir
         self.netlist: Netlist = load_netlist(netlist_path)
         self.pcb_path = pcb_path
+        self.sch_dir = sch_dir
         self._bom: list | None = None
         self._cpl: list | None = None
         self._pcb = None
         self._pcb_loaded = False
         self._conn: dict | None = None
         self._topo = None
+        self._sch = None
+        self._sch_loaded = False
 
     def _find_export(self, pattern: str) -> str:
         """按文件名模式在导出目录中定位文件。
@@ -106,6 +118,22 @@ class Context:
         if self._conn is None:
             self._conn = analyze_board(board)
         return self._conn
+
+    # ---------- 原理图证据（图页归属与图页坐标） ----------
+
+    def schematic(self):
+        """加载原理图。未提供或加载失败时返回 None。
+
+        加载失败不抛错：图页定位是**增强信息**，缺失时违反项仍须能报出来。
+        """
+        if not self._sch_loaded:
+            self._sch_loaded = True
+            if self.sch_dir and os.path.isdir(self.sch_dir):
+                try:
+                    self._sch = load_schematic(self.sch_dir)
+                except Exception:
+                    self._sch = None
+        return self._sch
 
     # ---------- 拓扑证据 ----------
 
@@ -533,6 +561,122 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
 
     ev = f"坐标文件 {len(cpl_des)} 个位号 vs 网表 {len(net_des)} 个位号"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+# --------------------------------------------------------------------------
+# BOM 封装 vs 网表封装（跨来源交叉验证）
+# --------------------------------------------------------------------------
+
+# 片式元件尺寸码：0402 / 0603 / 0805 / 1206 等
+_SIZE_CODE_RE = re.compile(r"(?<!\d)(0201|0402|0603|0805|1206|1210|1812|2010|2512)(?!\d)")
+# IC 封装族 + 引脚数：SOIC-8 / ESOP-8 / SOT-23 / QFN-32 等
+_IC_PKG_RE = re.compile(
+    r"(?<![A-Z0-9])(SOIC|ESOP|SOP|MSOP|TSSOP|SOT|SOD|QFN|QFP|LQFP|BGA|LGA|DFN|TO)"
+    r"-?(\d{1,3})(?!\d)"
+)
+
+
+def _footprint_tokens(fp: str) -> tuple[set[str], set[str]]:
+    """从封装名中提取可跨来源比较的 token。
+
+    返回 (尺寸码集合, IC 封装族+引脚数集合)。
+
+    为什么不能直接比字符串：BOM 用封装库全名（如 `R0603`、`SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL`），
+    网表用简称（如 `0603`、`SOIC-8`）。直接比字符串会让每个器件都误报 FAIL。
+    因此只提取两套命名体系里**语义一致**的部分：尺寸码与 IC 封装族+引脚数。
+    """
+    s = (fp or "").upper()
+    sizes = set(_SIZE_CODE_RE.findall(s))
+    ics = {f"{m.group(1)}-{m.group(2)}" for m in _IC_PKG_RE.finditer(s)}
+    return sizes, ics
+
+
+@evaluator("bom_footprint_match")
+def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
+    """BOM 的封装必须与网表的封装一致（按可比较的封装 token 判定）。
+
+    params:
+      designators  选填。字符串列表，只检查这些位号；缺省检查全部
+      allow_uncomparable  选填。布尔，默认 false。
+                        false 时，只要存在无法比较的器件就返回 UNVERIFIABLE（不伪装成 PASS）
+
+    判定口径：
+    - 两侧都能提取出同类 token 且不一致 → FAIL
+    - 两侧都能提取出同类 token 且一致 → 该器件通过
+    - 任一侧提取不出可比较 token（如连接器 `CONN-TH_4P-P2.50` vs `插件,P=2.5mm`）
+      → 该器件「无法比较」；存在此类器件且无 FAIL 时返回 UNVERIFIABLE
+    """
+    bom = ctx.bom()
+    if not bom:
+        return _error(a, "BOM 文件不存在或解析为空")
+
+    only = a.params.get("designators")
+    if only is not None and not isinstance(only, list):
+        return _error(a, "params.designators 必须是字符串列表")
+    allow_uncomparable = bool(a.params.get("allow_uncomparable", False))
+
+    bom_fp: dict[str, str] = {}
+    for row in bom:
+        for part in str(row.designator).replace(";", ",").split(","):
+            part = part.strip()
+            if part:
+                bom_fp[part] = str(row.footprint).strip()
+
+    violations: list[Violation] = []
+    uncomparable: list[str] = []
+    compared = 0
+
+    for d in sorted(ctx.netlist.designators()):
+        if only is not None and d not in only:
+            continue
+        comp = ctx.netlist.by_designator(d)
+        if comp is None:
+            continue
+        net_fp = str(comp.supplier_footprint or "").strip()
+        bom_side = bom_fp.get(d, "")
+        if not bom_side:
+            # BOM 缺该位号属于 bom_netlist_match 的职责，此处不重复判定
+            continue
+
+        n_sizes, n_ics = _footprint_tokens(net_fp)
+        b_sizes, b_ics = _footprint_tokens(bom_side)
+
+        diffs: list[str] = []
+        if n_sizes and b_sizes and n_sizes != b_sizes:
+            diffs.append(f"尺寸码 网表={sorted(n_sizes)} BOM={sorted(b_sizes)}")
+        if n_ics and b_ics and n_ics != b_ics:
+            diffs.append(f"IC 封装 网表={sorted(n_ics)} BOM={sorted(b_ics)}")
+
+        if diffs:
+            violations.append(
+                Violation(
+                    designator=d,
+                    expected=net_fp,
+                    actual=bom_side,
+                    detail="；".join(diffs) + "（BOM 与网表封装不一致）",
+                )
+            )
+        elif (n_sizes and b_sizes) or (n_ics and b_ics):
+            compared += 1
+        else:
+            uncomparable.append(f"{d}（网表 {net_fp!r} / BOM {bom_side!r}）")
+
+    if violations:
+        ev = f"比对 {compared + len(violations)} 个器件，{len(violations)} 个封装不一致"
+        return _fail(a, violations, ev)
+
+    if uncomparable and not allow_uncomparable:
+        return _unverifiable(
+            a,
+            f"{len(uncomparable)} 个器件的封装命名无法跨来源比较，"
+            f"不能判定为一致：{'; '.join(uncomparable)}。"
+            "需人工核对，或用 params.designators 限定到可比较的器件",
+        )
+
+    ev = f"比对 {compared} 个器件封装一致" + (
+        f"；{len(uncomparable)} 个无法比较（已按 allow_uncomparable 放行）" if uncomparable else ""
+    )
+    return _ok(a, ev)
 
 
 # --------------------------------------------------------------------------
@@ -1244,6 +1388,59 @@ def eval_manual_confirm(a: Assertion, ctx: Context) -> Result:
 # --------------------------------------------------------------------------
 
 
+def _fmt_num(v: float) -> str:
+    """坐标格式化：去掉无意义的尾随零。"""
+    s = f"{v:.4f}".rstrip("0").rstrip(".")
+    return s or "0"
+
+
+def enrich_location(result: Result, ctx: Context) -> Result:
+    """给违反项补上图页与坐标定位。
+
+    在 `evaluate` 出口统一做，而不是改每个求值器：
+    定位是**呈现层**的增强，不该让 25 个求值器各自重复实现，
+    也避免某个求值器忘了补导致定位能力不一致。
+
+    只补空字段，不覆盖求值器已填的值。
+    取证缺失时保持原样——不得因为补定位失败而改变判定结果。
+    """
+    if not result.violations:
+        return result
+
+    sch = ctx.schematic()
+    board = ctx.pcb()
+
+    for v in result.violations:
+        if not v.designator:
+            continue
+
+        if sch is not None and not v.sch_page:
+            c = sch.by_designator(v.designator)
+            if c is not None:
+                v.sch_page = c.page
+                v.sch_x = _fmt_num(c.x)
+                v.sch_y = _fmt_num(c.y)
+
+        if board is not None and not (v.pcb_x_mm or v.pcb_y_mm):
+            # 优先按引脚取焊盘坐标；无引脚时退到器件原点
+            pad = None
+            if v.pin:
+                try:
+                    pad = board.pad(v.designator, v.pin)
+                except Exception:
+                    pad = None
+            if pad is not None:
+                v.pcb_x_mm = _fmt_num(pad.x_mil * 0.0254)
+                v.pcb_y_mm = _fmt_num(pad.y_mil * 0.0254)
+            else:
+                comp = board.components.get(v.designator)
+                if comp is not None:
+                    v.pcb_x_mm = _fmt_num(comp.x_mil * 0.0254)
+                    v.pcb_y_mm = _fmt_num(comp.y_mil * 0.0254)
+
+    return result
+
+
 def evaluate(assertion: Assertion, ctx: Context) -> Result:
     """对单条断言求值。"""
     fn = _EVALUATORS.get(assertion.kind)
@@ -1256,7 +1453,7 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             note=f"未知的断言类型 {assertion.kind!r}，可用类型: {', '.join(available_kinds())}",
         )
     try:
-        return fn(assertion, ctx)
+        result = fn(assertion, ctx)
     except Exception as exc:  # 取证失败不能静默成 PASS
         return Result(
             assertion.id,
@@ -1265,3 +1462,8 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             Verdict.ERROR,
             note=f"求值异常: {type(exc).__name__}: {exc}",
         )
+    try:
+        return enrich_location(result, ctx)
+    except Exception:
+        # 补定位失败不得影响判定结果
+        return result

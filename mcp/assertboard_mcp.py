@@ -189,7 +189,7 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
-        "description": "列出 AssertBoard 支持的全部断言类型（24 类）。",
+        "description": "列出 AssertBoard 支持的全部断言类型（25 类）。",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     "list_cases": {

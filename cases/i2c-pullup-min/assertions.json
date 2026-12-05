@@ -4,7 +4,8 @@
     "eprj3": "cases/i2c-pullup-min/i2c-pullup-min.eprj3",
     "netlist": "cases/i2c-pullup-min/export/i2c-pullup-min-netlist.net",
     "export_dir": "cases/i2c-pullup-min/export",
-    "pcb": "cases/i2c-pullup-min/pcb/PCB1.epcb2"
+    "pcb": "cases/i2c-pullup-min/pcb/PCB1.epcb2",
+    "sch_dir": "cases/i2c-pullup-min/sch/Schematic1"
   },
   "assertions": [
     {
@@ -321,6 +322,20 @@
       "description": "坐标文件与网表器件集合必须一致",
       "source": "交付要求：交叉验证",
       "params": {}
+    },
+    {
+      "id": "C1-8c",
+      "kind": "bom_footprint_match",
+      "description": "BOM 的封装必须与网表一致（仅比对可跨来源比较的 R1/R2/C1/U1）",
+      "source": "交付要求：交叉验证（与 C1-8a 同源）",
+      "params": {
+        "designators": [
+          "R1",
+          "R2",
+          "C1",
+          "U1"
+        ]
+      }
     },
     {
       "id": "C1-9a",

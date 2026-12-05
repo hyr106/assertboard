@@ -245,7 +245,7 @@ def _cmd_inject(args: argparse.Namespace) -> int:
     import shutil
     import tempfile
 
-    from .inject import DEFECTS, render_report, run_study
+    from .inject import defects_for, render_report, run_study
 
     case_dir = args.case
     if not os.path.isdir(case_dir):
@@ -253,10 +253,11 @@ def _cmd_inject(args: argparse.Namespace) -> int:
         return 2
 
     ids = [s.strip() for s in (args.defects or "").split(",") if s.strip()]
-    known = {d.id for d in DEFECTS}
+    pool = defects_for(case_dir)
+    known = {d.id for d in pool}
     unknown = [i for i in ids if i not in known]
     if unknown:
-        print(f"错误: 未知的缺陷编号 {unknown}；可选: {sorted(known)}", file=sys.stderr)
+        print(f"错误: 未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}", file=sys.stderr)
         return 2
 
     work = args.work or tempfile.mkdtemp(prefix="assertboard-inject-")

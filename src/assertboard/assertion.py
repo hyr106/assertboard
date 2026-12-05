@@ -32,6 +32,10 @@ class Violation:
 
     定位精度是验收工具可用性的关键：必须精确到位号 + 引脚 + 网络，
     否则工程师无法据此修复。
+
+    坐标有两个来源，**不可混用**：
+    - pcb_x_mm / pcb_y_mm     板内坐标（毫米），来自 PCB 取证
+    - sch_page / sch_x / sch_y 图页名与图页坐标（原理图单位），来自原理图取证
     """
 
     designator: str = ""
@@ -40,10 +44,18 @@ class Violation:
     expected: str = ""
     actual: str = ""
     detail: str = ""
+    pcb_x_mm: str = ""
+    pcb_y_mm: str = ""
+    sch_page: str = ""
+    sch_x: str = ""
+    sch_y: str = ""
 
     def to_dict(self) -> dict[str, str]:
         out: dict[str, str] = {}
-        for k in ("designator", "pin", "net", "expected", "actual", "detail"):
+        for k in (
+            "designator", "pin", "net", "expected", "actual", "detail",
+            "pcb_x_mm", "pcb_y_mm", "sch_page", "sch_x", "sch_y",
+        ):
             v = getattr(self, k)
             if v:
                 out[k] = v
@@ -58,6 +70,13 @@ class Violation:
             parts.append(loc)
         if self.net:
             parts.append(f"net={self.net}")
+        if self.sch_page:
+            loc = f"图页 {self.sch_page}"
+            if self.sch_x or self.sch_y:
+                loc += f"({self.sch_x},{self.sch_y})"
+            parts.append(loc)
+        if self.pcb_x_mm or self.pcb_y_mm:
+            parts.append(f"PCB({self.pcb_x_mm},{self.pcb_y_mm})mm")
         if self.expected or self.actual:
             parts.append(f"期望 {self.expected!r} / 实际 {self.actual!r}")
         if self.detail:

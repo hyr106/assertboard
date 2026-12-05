@@ -33,7 +33,7 @@ description: >-
 ```bash
 cd "$REPO"
 export PYTHONPATH=src        # Windows PowerShell: $env:PYTHONPATH="src"
-python -m assertboard kinds  # 确认可用（应列出 24 类断言）
+python -m assertboard kinds  # 确认可用（应列出 25 类断言）
 ```
 
 ## 核心命令
@@ -71,7 +71,7 @@ python -m assertboard generate cases/breath-led \
 | 判定 | 含义 | 你该怎么处理 |
 |---|---|---|
 | `PASS` | 断言成立 | 无需动作 |
-| `FAIL` | 断言被违反，附位号/引脚/网络/期望/实际 | 逐条报告给用户，**不要自行改板** |
+| `FAIL` | 断言被违反，附位号/引脚/网络/期望/实际，器件级违反项另附图页坐标与 PCB 坐标 | 逐条报告给用户，**不要自行改板** |
 | `UNVERIFIABLE` | 无法机械判定 | 如实转述为"需人工确认"，**不得说成通过** |
 | `ERROR` | 断言定义有误或取证失败 | 报告为工具问题，不要当成设计缺陷 |
 

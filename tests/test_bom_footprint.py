@@ -1,0 +1,156 @@
+"""BOM 封装 vs 网表封装交叉验证测试（bom_footprint_match）。
+
+为什么需要这个求值器
+--------------------
+规划点名的缺陷类别里有「封装与 BOM 不匹配」。案例 3 的注入实验（E03）实测
+**未检出**——引擎当时只有 `bom_netlist_match`（比器件集合），没有封装比对能力。
+这是引擎能力缺口，不是断言集盲区，因此补求值器而不是补断言。
+
+为什么不能直接比字符串
+----------------------
+BOM 用封装库全名（`R0603`、`SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL`），
+网表用简称（`0603`、`SOIC-8`）。直接比会让每个器件都误报 FAIL。
+因此只比对两套命名体系里语义一致的部分：尺寸码与 IC 封装族+引脚数。
+
+测试立场
+--------
+- 必须有能触发 FAIL 的用例（只测 PASS 等于没测判定逻辑）
+- 无法跨来源比较的器件**不得**被判为一致（默认 UNVERIFIABLE）
+- token 提取不得把不同封装误判成相同（0402 vs 0603 必须可区分）
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.evaluators import Context, _footprint_tokens, evaluate  # noqa: E402
+
+CASE3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "i2c-pullup-min")
+NETLIST3 = os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net")
+EXPORT3 = os.path.join(CASE3, "export")
+
+
+def make_ctx() -> Context:
+    return Context(case_dir=CASE3, netlist_path=NETLIST3, export_dir=EXPORT3)
+
+
+def assertion(params: dict, aid: str = "T-1") -> Assertion:
+    return Assertion.from_dict(
+        {"id": aid, "kind": "bom_footprint_match", "description": "测试", "params": params}
+    )
+
+
+class TestTokenExtraction(unittest.TestCase):
+    """token 提取必须只取语义一致的部分。"""
+
+    def test_size_code_from_library_full_name(self):
+        self.assertEqual(_footprint_tokens("R0603")[0], {"0603"})
+        self.assertEqual(_footprint_tokens("C0402")[0], {"0402"})
+
+    def test_size_code_from_short_name(self):
+        self.assertEqual(_footprint_tokens("0603")[0], {"0603"})
+
+    def test_ic_package_with_pin_count(self):
+        self.assertEqual(_footprint_tokens("SOIC-8")[1], {"SOIC-8"})
+        self.assertEqual(
+            _footprint_tokens("SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL")[1], {"SOIC-8"}
+        )
+
+    def test_different_sizes_are_distinguishable(self):
+        """0402 与 0603 必须可区分——否则 E03 这类缺陷永远检不出。"""
+        self.assertNotEqual(_footprint_tokens("R0402")[0], _footprint_tokens("0603")[0])
+
+    def test_ic_pin_count_is_part_of_token(self):
+        """SOIC-8 与 SOIC-16 必须可区分。"""
+        self.assertNotEqual(_footprint_tokens("SOIC-8")[1], _footprint_tokens("SOIC-16")[1])
+
+    def test_connector_yields_no_comparable_token(self):
+        """连接器命名两套体系完全不同，不得硬凑出可比较 token。"""
+        sizes, ics = _footprint_tokens("CONN-TH_4P-P2.50-XH2.54-4P")
+        self.assertEqual(sizes, set())
+        self.assertEqual(ics, set())
+
+    def test_size_code_not_matched_inside_longer_digits(self):
+        """`1206` 不应从 `12065` 这类数字串里被误提取。"""
+        self.assertEqual(_footprint_tokens("X12065Y")[0], set())
+
+    def test_empty_footprint(self):
+        self.assertEqual(_footprint_tokens(""), (set(), set()))
+
+
+class TestBomFootprintMatch(unittest.TestCase):
+    """求值器判定行为。"""
+
+    def test_case3_comparable_parts_pass(self):
+        """案例 3 原始数据：R1/R2/C1/U1 封装一致。"""
+        r = evaluate(assertion({"designators": ["R1", "R2", "C1", "U1"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS, r.evidence)
+        self.assertIn("4", r.evidence)
+
+    def test_uncomparable_part_is_not_silently_passed(self):
+        """J1 的封装两套命名无法比较 → 不得判为一致。"""
+        r = evaluate(assertion({"designators": ["J1"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("J1", r.note)
+
+    def test_all_parts_default_is_unverifiable(self):
+        """缺省检查全部时含 J1，必须 UNVERIFIABLE 而非 PASS。"""
+        r = evaluate(assertion({}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("J1", r.note)
+
+    def test_allow_uncomparable_opt_in(self):
+        """显式放行后才是 PASS，且证据必须写明放行了几个。"""
+        r = evaluate(assertion({"allow_uncomparable": True}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("无法比较", r.evidence)
+
+    def test_mismatched_size_is_fail(self):
+        """把网表侧封装改成 0402，与 BOM 的 R0603 不一致 → FAIL。"""
+        ctx = make_ctx()
+        comp = ctx.netlist.by_designator("R1")
+        comp.supplier_footprint = "0402"
+        r = evaluate(assertion({"designators": ["R1"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(len(r.violations), 1)
+        v = r.violations[0]
+        self.assertEqual(v.designator, "R1")
+        self.assertIn("尺寸码", v.detail)
+
+    def test_mismatched_ic_package_is_fail(self):
+        """IC 封装引脚数不一致 → FAIL。"""
+        ctx = make_ctx()
+        ctx.netlist.by_designator("U1").supplier_footprint = "SOIC-16"
+        r = evaluate(assertion({"designators": ["U1"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("IC 封装", r.violations[0].detail)
+
+    def test_fail_takes_precedence_over_uncomparable(self):
+        """同时存在 FAIL 与无法比较的器件时，必须报 FAIL（不能被降级掩盖）。"""
+        ctx = make_ctx()
+        ctx.netlist.by_designator("R1").supplier_footprint = "0402"
+        r = evaluate(assertion({}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_designators_must_be_list(self):
+        r = evaluate(assertion({"designators": "R1"}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
+    def test_missing_bom_is_error(self):
+        ctx = Context(case_dir=CASE3, netlist_path=NETLIST3, export_dir="/nonexistent-dir")
+        r = evaluate(assertion({}), ctx)
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
+    def test_unknown_designator_is_ignored(self):
+        """指定了网表里不存在的位号，不得报错或误判。"""
+        r = evaluate(assertion({"designators": ["R99"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+
+if __name__ == "__main__":
+    unittest.main()
