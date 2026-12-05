@@ -409,10 +409,17 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
 
     params:
       file: "breath-led-gerber.zip"
-      magic: "zip" | "json"
+      magic: "zip" | "json" | 4 字节十六进制串（如 "504b0304"）
       min_size: 1024  (可选)
       min_entries: 10  (可选，仅 zip)
       require_layers: ["gtl","gbl"]  (可选，仅 zip)
+
+    关于 magic 的取值（曾因规格漂移出过一个真实缺陷）：
+    提示词规格一度写成「期望魔数十六进制串」，而实现只认 "zip" / "json"。
+    模型照规格生成了 magic="504b0304"，两个分支都不匹配，
+    于是**魔数与条目校验被静默跳过**，断言退化成「文件存在」检查——
+    损坏的 Gerber 也能 PASS。现已兼容十六进制写法，
+    并对无法识别的取值返回 ERROR，不再静默降级。
     """
     name = str(a.params.get("file", ""))
     path = ctx.export_path(name)
@@ -428,23 +435,38 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
     if min_size is not None and size < int(min_size):
         violations.append(Violation(expected=f">={min_size} 字节", actual=f"{size} 字节", detail=name))
 
-    if want_magic == "zip":
-        ok, magic_hex = check_file_magic(path)
-        if not ok:
-            violations.append(Violation(expected="504b0304 (ZIP)", actual=magic_hex, detail=name))
+    if not want_magic:
+        pass  # 未要求魔数校验
+    elif want_magic in ("zip", "json"):
+        if want_magic == "zip":
+            ok, magic_hex = check_file_magic(path)
+            if not ok:
+                violations.append(Violation(expected="504b0304 (ZIP)", actual=magic_hex, detail=name))
+            else:
+                info = inspect_gerber(path)
+                min_entries = a.params.get("min_entries")
+                if min_entries is not None and info.entry_count < int(min_entries):
+                    violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
+                for layer in a.params.get("require_layers") or []:
+                    if not info.has_layer(str(layer)):
+                        violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
         else:
-            info = inspect_gerber(path)
-            min_entries = a.params.get("min_entries")
-            if min_entries is not None and info.entry_count < int(min_entries):
-                violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
-            for layer in a.params.get("require_layers") or []:
-                if not info.has_layer(str(layer)):
-                    violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
-    elif want_magic == "json":
+            with open(path, "rb") as f:
+                head = f.read(1)
+            if head != b"{":
+                violations.append(Violation(expected="JSON 格式", actual=head.hex(), detail=name))
+    elif len(want_magic) == 8 and all(c in "0123456789abcdef" for c in want_magic):
         with open(path, "rb") as f:
-            head = f.read(1)
-        if head != b"{":
-            violations.append(Violation(expected="JSON 格式", actual=head.hex(), detail=name))
+            head = f.read(4)
+        if head.hex() != want_magic:
+            violations.append(Violation(expected=want_magic, actual=head.hex(), detail=name))
+    else:
+        return _error(
+            a,
+            f"params.magic 取值无法识别: {want_magic!r}。"
+            "可用 'zip' / 'json'，或 4 字节十六进制魔数串（如 '504b0304'）。"
+            "拒绝静默跳过魔数校验。",
+        )
 
     ev = f"{name} 大小 {size} 字节"
     return _fail(a, violations, ev) if violations else _ok(a, ev)

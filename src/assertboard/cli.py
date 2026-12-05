@@ -305,6 +305,74 @@ def _cmd_inject(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_quality(args: argparse.Namespace) -> int:
+    """断言集质量量化：同一批注入缺陷上比较不同断言集的检出能力。"""
+    import json as _json
+    import shutil
+    import tempfile
+
+    from .quality import default_sets, render_report, run_quality
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    sets: dict[str, str] = {}
+    if not args.no_default:
+        sets.update(default_sets(case_dir, repo_root))
+    for item in args.set or []:
+        if "=" not in item:
+            print(f"错误: --set 需形如 名称=路径，收到 {item!r}", file=sys.stderr)
+            return 2
+        name, path = item.split("=", 1)
+        if not os.path.exists(path):
+            print(f"错误: 断言集文件不存在: {path}", file=sys.stderr)
+            return 2
+        sets[name.strip()] = path
+
+    if not sets:
+        print("错误: 没有可比较的断言集", file=sys.stderr)
+        return 2
+
+    work = args.work or tempfile.mkdtemp(prefix="assertboard-quality-")
+    os.makedirs(work, exist_ok=True)
+    try:
+        study = run_quality(case_dir, work, sets)
+    except Exception as exc:
+        print(f"错误: 质量量化失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if not args.keep and not args.work:
+            shutil.rmtree(work, ignore_errors=True)
+
+    if args.json:
+        _ensure_parent(args.json)
+        with open(args.json, "w", encoding="utf-8") as f:
+            _json.dump(study, f, ensure_ascii=False, indent=2)
+        print(f"量化结果已写入: {args.json}")
+    if args.md:
+        _ensure_parent(args.md)
+        with open(args.md, "w", encoding="utf-8") as f:
+            f.write(render_report(study))
+        print(f"量化报告已写入: {args.md}")
+
+    if not args.quiet:
+        for r in study["results"]:
+            total = len(r["detected"]) + len(r["missed"])
+            bl = r.get("by_layer") or {}
+            non_pcb_det = sum(len(v["detected"]) for k, v in bl.items() if k != "pcb")
+            non_pcb_tot = sum(len(v["detected"]) + len(v["missed"]) for k, v in bl.items() if k != "pcb")
+            pcb_det = len(bl.get("pcb", {}).get("detected", []))
+            pcb_tot = len(bl.get("pcb", {}).get("detected", [])) + len(bl.get("pcb", {}).get("missed", []))
+            print(
+                f"{r['name']:16} 断言 {r['assertion_count']:3} | 基线 FAIL {len(r['baseline_fail'])} "
+                f"| 检出 {len(r['detected'])}/{total} | 非PCB {non_pcb_det}/{non_pcb_tot} | PCB {pcb_det}/{pcb_tot}"
+            )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assertboard",
@@ -358,6 +426,17 @@ def main(argv: list[str] | None = None) -> int:
     p_inj.add_argument("--md", help="把实验报告写入该路径（Markdown）")
     p_inj.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_inj.set_defaults(func=_cmd_inject)
+
+    p_q = sub.add_parser("quality", help="断言集质量量化（同一批注入缺陷上比较检出能力）")
+    p_q.add_argument("case", help="源案例目录路径，如 cases/breath-led")
+    p_q.add_argument("--set", action="append", help="追加比较集，形如 名称=断言集路径（可重复）")
+    p_q.add_argument("--no-default", action="store_true", help="不使用默认集合（手写 + 已归档模型断言集）")
+    p_q.add_argument("--work", help="变体工作目录（默认用临时目录，结束后清理）")
+    p_q.add_argument("--keep", action="store_true", help="保留临时变体目录")
+    p_q.add_argument("--json", help="把量化结果写入该路径（JSON）")
+    p_q.add_argument("--md", help="把量化报告写入该路径（Markdown）")
+    p_q.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
+    p_q.set_defaults(func=_cmd_quality)
 
     args = parser.parse_args(argv)
     return args.func(args)

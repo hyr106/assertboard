@@ -203,7 +203,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         "summary": "生产文件必须存在、非空、魔数正确",
         "params": {
             "file": "必填。相对 export 目录的文件名",
-            "magic": "选填。期望魔数十六进制串，如 '504b0304'",
+            "magic": "选填。'zip' / 'json'，或 4 字节十六进制魔数串（如 '504b0304'）；不填则不校验魔数",
             "min_size": "选填。整数，最小字节数",
             "min_entries": "选填。整数，压缩包内最少条目数",
             "require_layers": "选填。数组，压缩包内必须包含的层名",

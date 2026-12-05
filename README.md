@@ -122,7 +122,11 @@ PYTHONPATH=src python -m assertboard kinds
 PYTHONPATH=src python -m assertboard inject cases/breath-led \
     --json docs/defect-injection/result.json --md docs/defect-injection/report.md
 
-# 运行测试套件（75 项，零依赖）
+# 断言集质量量化（同一批注入缺陷上比较手写与模型断言集）
+PYTHONPATH=src python -m assertboard quality cases/breath-led \
+    --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
+
+# 运行测试套件（82 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -440,6 +444,49 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 
 **结论**：模型生成的断言集必须经人工复核。把「模型生成 + 引擎校验通过」
 当成验收完成，会漏掉 astra 检出而其他模型漏掉的那类缺陷。
+
+### 断言集质量的量化（已完成）
+
+「校验通过率」只说明断言能被引擎执行，不说明能检出缺陷。
+用案例 2 的 13 种注入缺陷作标尺，把手写断言集与 4 份模型断言集放在同一批变体上比较：
+
+| 断言集 | 断言数 | 基线 FAIL | 非 PCB 层检出 | PCB 层检出 | 总检出 |
+|---|---|---|---|---|---|
+| 手写断言集 | 42 | 4 | **8 / 9** | **4 / 4** | 12 / 13 |
+| `gpt-6.2-astra` | 30 | 4 | 8 / 9 | 0 / 4 | 8 / 13 |
+| `gpt-6.2-sol` | 22 | 3 | 6 / 9 | 0 / 4 | 6 / 13 |
+| `deepseek-flash` | 30 | 3 | 8 / 9 | 0 / 4 | 8 / 13 |
+| `deepseek-v4-pro` | 30 | 3 | 8 / 9 | 0 / 4 | 8 / 13 |
+
+完整结果见 [`docs/assertion-quality/report.md`](docs/assertion-quality/report.md)。
+
+**三项结论**：
+
+1. **非 PCB 层能力相当**：三个模型与手写断言集同为 8/9；`gpt-6.2-sol` 因缺少
+   `production_file` 与器件值覆盖，只有 6/9。
+2. **PCB 层全为 0 是口径差异，不是能力结论**：已归档的模型断言集生成于 PCB 层断言加入之前，
+   规格表里没有 `pcb_*` 类型。要评估模型在含 PCB 规格下的表现，必须重新生成。
+3. **模型断言集的问题是漏检，不是误报**：所有断言集在案例 1 上的 FAIL 都指向真实缺陷
+   （R5/R6/R7/N2_TH），没有「在无缺陷处报 FAIL」。模型生成的断言多为「必要但不充分」，
+   例如把「TH 与 DC 未短接」当成「拓扑正确」。
+
+**所有断言集共同漏检 D02**（R8 封装改为 0402）：设计意图只规定了 R6/R7 的封装，
+未规定 R8。断言由意图驱动，意图没覆盖的要求不该靠补断言来凑检出率。
+
+### 这次量化暴露并修复了一个真实缺陷
+
+模型生成的 `production_file` 断言使用 `magic="504b0304"`（十六进制串），
+而求值器当时只认 `"zip"` / `"json"`——两个分支都不匹配，
+于是**魔数与条目校验被静默跳过**，断言退化成「文件存在」检查，损坏的 Gerber 也能 PASS。
+
+这类失败不报错、不出现在报告里，只有把断言放到注入缺陷上跑才会暴露。
+修复后 D13 恢复检出（模型检出率 7/13 → 8/13），并加了两条防线：
+
+- 求值器兼容 4 字节十六进制魔数串；
+- **无法识别的 `magic` 取值返回 `ERROR`，不再静默降级**。
+
+> 教训：规格表与实现的漂移不会自己报错。参数类型校验（`str`）通过，
+> 不代表取值域正确——静默降级比报错危险得多。
 
 ## 七、架构与目录结构
 
