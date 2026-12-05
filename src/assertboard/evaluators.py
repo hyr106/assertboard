@@ -44,16 +44,27 @@ class Context:
         self._bom: list | None = None
         self._cpl: list | None = None
 
+    def _find_export(self, pattern: str) -> str:
+        """按文件名模式在导出目录中定位文件。
+
+        不能硬编码具体文件名——每个工程导出的 BOM/坐标文件都带工程名前缀
+        （如 breath-led-bom.xlsx）。硬编码会让案例 2/3/4 全部失效。
+        """
+        import glob
+
+        hits = sorted(glob.glob(os.path.join(self.export_dir, pattern)))
+        return hits[0] if hits else ""
+
     def bom(self):
         if self._bom is None:
-            path = os.path.join(self.export_dir, "breath-led-bom.xlsx")
-            self._bom = load_bom(path) if os.path.exists(path) else []
+            path = self._find_export("*-bom.xlsx")
+            self._bom = load_bom(path) if path else []
         return self._bom
 
     def cpl(self):
         if self._cpl is None:
-            path = os.path.join(self.export_dir, "breath-led-cpl.xlsx")
-            self._cpl = load_cpl(path) if os.path.exists(path) else []
+            path = self._find_export("*-cpl.xlsx")
+            self._cpl = load_cpl(path) if path else []
         return self._cpl
 
     def export_path(self, name: str) -> str:

@@ -19,6 +19,16 @@ from .engine import render_markdown, run_case
 from .evaluators import available_kinds
 
 
+def _ensure_parent(path: str) -> None:
+    """确保输出文件的父目录存在。
+
+    否则 --json .verify/report.json 在目录不存在时会抛出难以理解的堆栈。
+    """
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     case_dir = args.case
     if not os.path.isdir(case_dir):
@@ -37,11 +47,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
     s = report.summary
 
     if args.json:
+        _ensure_parent(args.json)
         with open(args.json, "w", encoding="utf-8") as f:
             f.write(report.to_json())
         print(f"JSON 报告已写入: {args.json}")
 
     if args.md:
+        _ensure_parent(args.md)
         with open(args.md, "w", encoding="utf-8") as f:
             f.write(render_markdown(report))
         print(f"Markdown 报告已写入: {args.md}")
@@ -94,6 +106,118 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
     return 0
 
 
+def _find_netlist(case_dir: str) -> str:
+    """在案例目录中定位网表文件。
+
+    生成断言时案例可能还没有 assertions.json，因此直接扫描 export 目录。
+    """
+    import glob
+
+    patterns = [
+        os.path.join(case_dir, "export", "*-netlist.net"),
+        os.path.join(case_dir, "export", "*.net"),
+    ]
+    for pat in patterns:
+        hits = sorted(glob.glob(pat))
+        if hits:
+            return hits[0]
+    return ""
+
+
+def _cmd_generate(args: argparse.Namespace) -> int:
+    # 延迟导入：llm 模块依赖 urllib，但不导入则 run/kinds 无需加载
+    try:
+        from .llm import GenerationError, generate_assertions
+        from .llm.provider import LLMError
+    except Exception as exc:
+        print(f"错误: 模型接入模块加载失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+
+    netlist_path = args.netlist or _find_netlist(case_dir)
+    if not netlist_path or not os.path.exists(netlist_path):
+        print(
+            f"错误: 在 {case_dir}/export 下找不到网表文件（*-netlist.net）。"
+            "请用 --netlist 显式指定。",
+            file=sys.stderr,
+        )
+        return 2
+
+    intent = args.intent or ""
+    if not intent.strip() and args.intent_file:
+        if not os.path.exists(args.intent_file):
+            print(f"错误: 意图文件不存在: {args.intent_file}", file=sys.stderr)
+            return 2
+        with open(args.intent_file, encoding="utf-8") as f:
+            intent = f.read()
+    if not intent.strip():
+        print("错误: 必须提供 --intent 或 --intent-file", file=sys.stderr)
+        return 2
+
+    from .evidence import load_netlist
+
+    nl = load_netlist(netlist_path)
+    print(f"网表: {netlist_path}")
+    print(f"器件 {len(nl.components)} 个 / 网络 {len(nl.net_names())} 个")
+    print()
+
+    try:
+        result = generate_assertions(
+            intent,
+            nl,
+            case_name=os.path.basename(os.path.abspath(case_dir)),
+            provider=args.provider,
+            model=args.model,
+            base_url=args.base_url,
+            api_key=args.api_key,
+            max_retries=args.max_retries,
+            timeout=args.timeout,
+        )
+    except (GenerationError, LLMError) as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    out_path = args.out or os.path.join(case_dir, "assertions.generated.json")
+    if os.path.exists(out_path) and not args.force:
+        print(
+            f"错误: {out_path} 已存在。确认要覆盖请加 --force。",
+            file=sys.stderr,
+        )
+        return 2
+
+    _ensure_parent(out_path)
+    import json as _json
+
+    with open(out_path, "w", encoding="utf-8") as f:
+        _json.dump(result.assertions, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print(f"\n断言集已写入: {out_path}")
+
+    if args.record:
+        _ensure_parent(args.record)
+        with open(args.record, "w", encoding="utf-8") as f:
+            _json.dump(result.to_record(), f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print(f"模型运行记录已写入: {args.record}")
+
+    if args.verify:
+        print("\n=== 用生成的断言集试跑 ===")
+        try:
+            report = run_case(case_dir, out_path)
+            s = report.summary
+            print(f"断言 {s['total']} 条：PASS {s['pass']} / FAIL {s['fail']} / "
+                  f"UNVERIFIABLE {s['unverifiable']} / ERROR {s['error']}")
+        except Exception as exc:
+            print(f"试跑失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
+
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assertboard",
@@ -111,6 +235,23 @@ def main(argv: list[str] | None = None) -> int:
 
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型")
     p_kinds.set_defaults(func=_cmd_kinds)
+
+    p_gen = sub.add_parser("generate", help="用模型把设计意图转成断言集")
+    p_gen.add_argument("case", help="案例目录路径，如 cases/breath-led")
+    p_gen.add_argument("--intent", help="设计意图（自然语言）")
+    p_gen.add_argument("--intent-file", help="从文件读取设计意图")
+    p_gen.add_argument("--netlist", help="网表路径（默认自动扫描 <case>/export/*-netlist.net）")
+    p_gen.add_argument("--out", help="输出断言集路径（默认 <case>/assertions.generated.json）")
+    p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")
+    p_gen.add_argument("--provider", help="厂商: deepseek / dashscope / zhipu / moonshot / openai")
+    p_gen.add_argument("--model", help="模型名（默认用厂商预置）")
+    p_gen.add_argument("--base-url", help="覆盖 API 端点")
+    p_gen.add_argument("--api-key", help="API key（建议改用环境变量，避免留在命令历史里）")
+    p_gen.add_argument("--max-retries", type=int, default=3, help="校验失败后的最大重试次数（默认 3）")
+    p_gen.add_argument("--timeout", type=float, default=120.0, help="单次调用超时秒数（默认 120）")
+    p_gen.add_argument("--force", action="store_true", help="覆盖已存在的输出文件")
+    p_gen.add_argument("--verify", action="store_true", help="生成后立即用引擎试跑")
+    p_gen.set_defaults(func=_cmd_generate)
 
     args = parser.parse_args(argv)
     return args.func(args)
