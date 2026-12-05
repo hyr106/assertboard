@@ -21,8 +21,8 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | ≥3 个可运行测试案例 | 🔨 1/4 | **案例 1 已可运行**（见第三节）；案例 2/3/4 待开发 |
 | 统一参赛话题 | ✅ | 本文件顶部 |
-| AI Agent 赛道接入模型 | ✅ | zeoapi（OpenAI 兼容），实测 `gpt-6.2-astra` 与 `gpt-6.2-sol` |
-| 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，2 次真实调用 |
+| AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
+| 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -322,43 +322,43 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 
 **完整记录见 [`docs/model-runs/README.md`](docs/model-runs/README.md)。**
 
-厂商 zeoapi（OpenAI 兼容网关），实测两个模型，**均首次即通过四层校验**：
+实测 **2 家厂商 4 个模型**，均首次即通过四层校验：
 
-| 项 | gpt-6.2-astra | gpt-6.2-sol |
-|---|---|---|
-| 生成断言数 | 30 | 22 |
-| 通过校验 | 第 1 次尝试 | 第 1 次尝试 |
-| 耗时 | 92,972 ms | 102,908 ms |
-| tokens | 8,507 | 8,048 |
-| 试跑结果 | 22 PASS / 4 FAIL / 4 UNVERIFIABLE | 17 PASS / 3 FAIL / 2 UNVERIFIABLE |
+| 模型 | 厂商 | 断言数 | 耗时 | tokens | reasoning |
+|---|---|---|---|---|---|
+| `gpt-6.2-astra` | zeoapi | 30 | 92,972 ms | 8,507 | 71 |
+| `gpt-6.2-sol` | zeoapi | 22 | 102,908 ms | 8,048 | 516 |
+| `deepseek-flash` | deepseek | 30 | 21,319 ms | 11,026 | 2,398 |
+| `deepseek-v4-pro` | deepseek | 30 | 118,648 ms | 18,780 | 11,243 |
 
 ```bash
-export ZEOAPI_API_KEY="<你的 key>"
-export ASSERTBOARD_LLM_PROVIDER=zeoapi
+export DEEPSEEK_API_KEY="<key>"
+export ASSERTBOARD_LLM_PROVIDER=deepseek
 
 PYTHONPATH=src python -m assertboard generate cases/breath-led \
-    --intent-file cases/breath-led/intent.md \
-    --model gpt-6.2-astra \
-    --out docs/model-runs/breath-led.generated.json \
-    --record docs/model-runs/breath-led.zeoapi-gpt-6.2-astra.json \
-    --verify --force --timeout 300
+    --intent-file cases/breath-led/intent.md --model deepseek-flash \
+    --out docs/model-runs/breath-led.generated.deepseek-flash.json \
+    --record docs/model-runs/breath-led.deepseek-flash.json \
+    --verify --force --timeout 600
 ```
 
-### 关键实证：模型补上了手写断言的盲区
+### 关键实证：校验通过率 ≠ 断言质量
 
-两个模型都独立检出了 R5/R6/R7 三处选型偏差（与手写断言集一致）。
-但只有 `gpt-6.2-astra` 检出了 **U2 定时回路缺失**——它从 U1 的正确拓扑
-（`N1_TH` 有 4 个成员）反推出「定时节点必须含电阻端」，用成员数这一可机械判定的
-代理指标定位了缺陷。
+| 模型 | R5=100Ω | R6/R7=0402 | **U2 缺 RB** |
+|---|---|---|---|
+| `gpt-6.2-astra` | ✅ | ✅ | ✅ **唯一检出** |
+| `gpt-6.2-sol` | ✅ | ✅ | ❌ |
+| `deepseek-flash` | ✅ | ✅ | ❌ |
+| `deepseek-v4-pro` | ✅ | ✅ | ❌ |
 
-`gpt-6.2-sol` 生成的 G-18 是「TH 与 DC 不直接短接」——**这条断言在当前工程上通过了，
-但它是错的**。「未短接」只是必要条件，排除不了「该接的电阻没接」。
-我练习时正是用这条错误断言"验证"过 U2。
+三处选型偏差四个模型全部检出。但 **U2 缺定时电阻只有 astra 检出**——
+另外三个模型都生成了「TH 与 DC 不直接短接」这条**错误断言**，且在当前工程上通过了。
 
-**双向结论**：
-- 模型生成能补上手写断言的遗漏（astra 的 G-17）
-- 模型生成的断言也可能是错的（sol 的 G-18）
-- 所以模型输出必须经引擎校验 + 人工复核，两者缺一不可
+**四个模型校验通过率都是 100%，但只有一个生成了能检出真实功能缺陷的断言。**
+另外三个的盲区与我练习时的盲区完全一致：把「未短接」当成「拓扑正确」。
+
+**结论**：模型生成的断言集必须经人工复核。把「模型生成 + 引擎校验通过」
+当成验收完成，会漏掉 astra 检出而其他模型漏掉的那类缺陷。
 
 ## 七、架构与目录结构
 

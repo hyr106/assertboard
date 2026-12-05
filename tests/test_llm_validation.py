@@ -305,6 +305,82 @@ class GenerateRetryTest(unittest.TestCase):
         self.assertEqual(rec["assertion_count"], 2)
 
 
+class TestParamTypes(unittest.TestCase):
+    """参数类型校验必须拦住会导致引擎运行期崩溃的断言。
+
+    回归背景：net_exists 的提示词规格曾把 members 写成「整数，精确成员数」，
+    而求值器把它当字符串数组遍历。模型照规格生成了整数，
+    引擎报 TypeError: 'int' object is not iterable。
+    根因是规格与实现漂移——仅校验 kind 已注册不足以防止。
+    """
+
+    def test_int_where_array_expected(self):
+        from assertboard.llm.prompt import check_param_types
+
+        errs = check_param_types("net_exists", {"net": "VBUS", "members": 4})
+        self.assertTrue(errs)
+        self.assertIn("members", errs[0])
+
+    def test_array_accepted(self):
+        from assertboard.llm.prompt import check_param_types
+
+        self.assertEqual(
+            check_param_types("net_exists", {"net": "VBUS", "members": ["J1.A4B9"]}),
+            [],
+        )
+
+    def test_str_where_int_expected(self):
+        from assertboard.llm.prompt import check_param_types
+
+        errs = check_param_types("component_count", {"count": "20"})
+        self.assertTrue(errs)
+
+    def test_bool_is_not_accepted_as_int(self):
+        """Python 中 bool 是 int 子类，必须显式排除，否则 True 会被当 1 通过。"""
+        from assertboard.llm.prompt import check_param_types
+
+        errs = check_param_types("component_count", {"count": True})
+        self.assertTrue(errs, "count=True 不应被当作合法整数")
+
+    def test_undeclared_key_not_constrained(self):
+        from assertboard.llm.prompt import check_param_types
+
+        self.assertEqual(check_param_types("net_exists", {"net": "V", "x": 1}), [])
+
+    def test_none_skipped(self):
+        from assertboard.llm.prompt import check_param_types
+
+        self.assertEqual(check_param_types("net_exists", {"net": "V", "members": None}), [])
+
+    def test_all_kinds_have_type_constraints(self):
+        """未覆盖的 kind 会静默跳过类型校验，等于校验形同虚设。"""
+        from assertboard.evaluators import available_kinds
+        from assertboard.llm.prompt import PARAM_TYPES
+
+        self.assertEqual(set(available_kinds()), set(PARAM_TYPES))
+
+    def test_validate_catches_type_error(self):
+        """类型错误必须在生成阶段被拦下，而不是留到引擎运行期。"""
+        from assertboard.llm import validate_assertions
+
+        nl = load_netlist(NETLIST)
+        errs = validate_assertions(
+            {
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "net_exists",
+                        "description": "x",
+                        "params": {"net": "VBUS", "members": 4},
+                    }
+                ]
+            },
+            nl,
+        )
+        self.assertTrue(errs)
+        self.assertIn("members", errs[0])
+
+
 class TestPathResolution(unittest.TestCase):
     """断言集路径解析必须能从任意深度的目录定位工程文件。
 
