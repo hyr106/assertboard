@@ -1,0 +1,556 @@
+"""修复补丁提案（只读）与回归验证。
+
+为什么是「提案」而不是「补丁写回」
+--------------------------------
+本模块**绝不写回工程文件**。原因有三条，都来自实测而不是谨慎：
+
+1. 断言只证明「现状与意图不符」，不证明「改哪一个字段就对了」。
+   属性级改动（值 / 封装 / 立创编号）在真实 EDA 里等于**换料**，
+   连带 BOM、板上封装、坐标都要跟着变，引擎无法替设计方决定。
+2. 跨来源矛盾（BOM 与网表不一致）没有机械答案：改哪一侧取决于哪一侧才是意图，
+   引擎只能指出矛盾，不能替人判定。
+3. 拓扑 / 几何类违反（缺上拉、缺回路、封装放错）必须由人重新设计。
+
+因此本模块只产出两类东西：
+- **提案**：每条违反项对应的修复方向、可机械执行的字段级改动、以及**连带影响**清单；
+- **回归验证**：把「可机械执行的提案」应用到**案例副本**上，重跑同一断言集，
+  逐条对比修复前后，要求**无新增违反**才算通过。
+
+回归验证是本模块最有价值的部分：它会暴露「只改网表属性会引入新的跨来源矛盾」，
+从而把「必须连带同步 BOM / PCB」从口头提醒变成可判定的结论。
+
+安全边界（由测试固化）
+----------------------
+- 源案例目录只读：任何写入都发生在副本目录（默认临时目录）。
+- 应用提案后必须**回读校验**改动确实生效（脚本跑完不等于改成功）。
+- 只应用 `mechanical` 级提案；`needs_decision` / `needs_design` 一律不自动应用。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from typing import Any
+
+from .assertion import Assertion, Report, Result, Verdict, Violation
+from .engine import build_context, run_case
+
+# 提案级别
+LEVEL_MECHANICAL = "mechanical"  # 属性级单值替换，可机械执行（仍需人工确认后才写回工程）
+LEVEL_NEEDS_DECISION = "needs_decision"  # 需人工判定（跨来源矛盾 / 没有目标值）
+LEVEL_NEEDS_DESIGN = "needs_design"  # 需人工设计（拓扑 / 几何 / 生产文件）
+
+# 可机械执行的属性级断言：kind -> (网表属性名, 展示名)
+MECHANICAL_FIELDS: dict[str, tuple[str, str]] = {
+    "component_value": ("Value", "值"),
+    "component_footprint": ("Supplier Footprint", "封装"),
+    "component_lcsc": ("Supplier Part", "立创编号"),
+}
+
+# 需人工设计的断言类别 -> 原因说明
+_DESIGN_REASONS: dict[str, str] = {
+    "net_connectivity": "缺连接：必须由人决定接哪个引脚、是否加器件",
+    "net_exists": "网络成员不足：必须由人补接器件或改网络，引擎无法决定补什么",
+    "topology_path": "缺通路：必须由人补器件或改连线",
+    "topology_isolated": "本应隔离的网络被连通：必须由人拆线或换器件",
+    "pin_floating": "引脚悬空：必须由人决定接哪个网络",
+    "same_name_pins": "同名引脚处理：必须由人确认接法",
+    "component_count": "器件数量不符：必须由人增删器件",
+    "pcb_component_footprint": "板上实际封装错误：换封装等于重新布局，必须人工设计",
+    "pcb_component_inside_board": "器件越出板框：必须由人重新布局",
+    "pcb_net_routed": "网络未布通：必须由人布线",
+    "pcb_net_sync": "PCB 与原理图网表不同步：必须由人同步工程",
+    "pcb_track_width": "线宽不符：改线宽涉及载流与工艺，必须人工确认",
+    "pcb_via_size": "过孔尺寸不符：必须人工确认",
+    "pcb_board_size": "板框尺寸不符：必须人工改板框",
+    "pcb_layer_count": "层数不符：必须人工改叠层",
+    "pcb_pad_distance": "焊盘距离不符：必须由人重新布局",
+    "pcb_cpl_match": "坐标文件与 PCB 不一致：必须由人重新导出或改板",
+    "pcb_parse_integrity": "PCB 解析完整性异常：先查文件是否损坏，再谈修复",
+    "production_file": "生产文件缺失或损坏：必须由人重新导出",
+    "bom_netlist_match": "BOM 与网表器件集合不一致：必须由人核对导入/导出",
+    "cpl_netlist_match": "坐标文件与网表器件集合不一致：必须由人核对导出",
+    "manual_confirm": "本就标注为人工确认项",
+}
+
+
+@dataclass
+class Proposal:
+    """一条违反项对应的修复提案。"""
+
+    assertion_id: str
+    kind: str
+    description: str
+    source: str
+    level: str
+    designator: str = ""
+    action: str = ""
+    field_name: str = ""  # 网表属性名（仅 mechanical）
+    from_value: str = ""
+    to_value: str = ""
+    side_effects: list[str] = field(default_factory=list)
+    reason: str = ""
+    location: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "assertion_id": self.assertion_id,
+            "kind": self.kind,
+            "description": self.description,
+            "source": self.source,
+            "level": self.level,
+            "designator": self.designator,
+            "action": self.action,
+            "field": self.field_name,
+            "from": self.from_value,
+            "to": self.to_value,
+            "side_effects": self.side_effects,
+            "reason": self.reason,
+            "location": self.location,
+        }
+
+
+# --------------------------------------------------------------------------
+# 提案生成
+# --------------------------------------------------------------------------
+
+
+def _bom_index(ctx) -> dict[str, Any]:
+    """位号 -> BOM 行（展开合并写法）。BOM 不可用时返回空表。"""
+    out: dict[str, Any] = {}
+    try:
+        rows = ctx.bom()
+    except Exception:
+        return out
+    for row in rows or []:
+        for part in str(getattr(row, "designator", "")).replace(";", ",").split(","):
+            part = part.strip()
+            if part:
+                out[part] = row
+    return out
+
+
+def _side_effects_for_field(ctx, designator: str, kind: str, bom_rows: dict) -> list[str]:
+    """按实际工程数据算出连带影响，不写死文案。
+
+    连带影响是本模块的核心价值：属性级改动在真实工程里几乎总会牵连其它数据源，
+    而这些牵连**本身就是新违反的来源**（回归验证会证实这一点）。
+    """
+    effects: list[str] = []
+    comp = ctx.netlist.by_designator(designator) if designator else None
+    row = bom_rows.get(designator)
+
+    if kind in ("component_value", "component_footprint"):
+        if comp is not None and comp.supplier_part:
+            effects.append(
+                f"立创编号需重新选型：当前 {comp.supplier_part}"
+                f"（型号 {comp.device_name or '未知'}）对应的是旧{'值' if kind == 'component_value' else '封装'}"
+            )
+        else:
+            effects.append("立创编号需重新选型（当前为空）")
+
+    if kind == "component_value":
+        bom_val = str(getattr(row, "value", "") or "") if row is not None else ""
+        if row is not None:
+            effects.append(f"BOM 的值需同步：当前 BOM 值 {bom_val!r}")
+        else:
+            effects.append("BOM 中该位号缺失，需先核对 BOM")
+    elif kind == "component_footprint":
+        bom_fp = str(getattr(row, "footprint", "") or "") if row is not None else ""
+        if row is not None:
+            effects.append(f"BOM 的封装需同步：当前 BOM 封装 {bom_fp!r}")
+        else:
+            effects.append("BOM 中该位号缺失，需先核对 BOM")
+        effects.append("PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）")
+    elif kind == "component_lcsc":
+        effects.append("换料后值 / 封装 / 型号可能随之变化，需重跑同一断言集复核")
+
+    return effects
+
+
+def _mechanical_target(assertion: Assertion, v: Violation) -> tuple[str, str] | None:
+    """返回 (属性名, 目标值)；没有明确目标值时返回 None。"""
+    kind = assertion.kind
+    if kind not in MECHANICAL_FIELDS:
+        return None
+    prop, _label = MECHANICAL_FIELDS[kind]
+
+    if kind == "component_value":
+        want = str(assertion.params.get("value", "") or v.expected)
+    elif kind == "component_footprint":
+        want = str(assertion.params.get("footprint", "") or v.expected)
+    else:  # component_lcsc
+        want = assertion.params.get("lcsc")
+        want = str(want) if want else ""
+    if not want:
+        return None
+    return prop, want
+
+
+def build_proposals(
+    case_dir: str,
+    assertion_file: str | None = None,
+    report: Report | None = None,
+) -> list[Proposal]:
+    """把报告里的违反项转成修复提案（只读，不改任何文件）。
+
+    只处理 FAIL；UNVERIFIABLE / ERROR 不产生提案（它们不是「违反」，
+    强行给提案会把「无法判定」伪装成「可修复」）。
+    """
+    meta, assertions, ctx = build_context(case_dir, assertion_file)
+    if report is None:
+        report = run_case(case_dir, assertion_file)
+
+    by_id = {a.id: a for a in assertions}
+    bom_rows = _bom_index(ctx)
+    proposals: list[Proposal] = []
+
+    for r in report.results:
+        if r.verdict != Verdict.FAIL:
+            continue
+        a = by_id.get(r.assertion_id)
+        if a is None:
+            # 报告来自别处（例如归档的模型断言集）时仍要给出方向，不能静默丢弃。
+            a = Assertion(id=r.assertion_id, kind=r.kind, description=r.description)
+
+        for v in r.violations or [Violation()]:
+            proposals.append(_proposal_for(a, r, v, ctx, bom_rows, assertions))
+
+    return proposals
+
+
+def _proposal_for(
+    a: Assertion,
+    r: Result,
+    v: Violation,
+    ctx,
+    bom_rows: dict,
+    assertions: list[Assertion],
+) -> Proposal:
+    base = Proposal(
+        assertion_id=r.assertion_id,
+        kind=r.kind,
+        description=r.description,
+        source=a.source,
+        level=LEVEL_NEEDS_DESIGN,
+        designator=v.designator,
+        location=v.describe(),
+    )
+
+    target = _mechanical_target(a, v)
+    if target is not None:
+        prop, want = target
+        label = MECHANICAL_FIELDS[a.kind][1]
+        base.level = LEVEL_MECHANICAL
+        base.field_name = prop
+        base.from_value = v.actual
+        base.to_value = want
+        base.action = f"把 {v.designator} 的{label}由 {v.actual!r} 改为 {want!r}（网表属性 {prop}）"
+        base.side_effects = _side_effects_for_field(ctx, v.designator, a.kind, bom_rows)
+        base.reason = "属性级单值替换：目标值由断言的意图依据给出，可机械执行"
+        return base
+
+    if a.kind in MECHANICAL_FIELDS:
+        # 该类断言 FAIL 但没有目标值（如只要求「立创编号非空」）
+        base.level = LEVEL_NEEDS_DECISION
+        base.action = f"为 {v.designator} 选定{MECHANICAL_FIELDS[a.kind][1]}（引擎不给具体值）"
+        base.reason = "断言只要求非空 / 未给出目标值，选型必须由人决定"
+        base.side_effects = ["换料后值 / 封装 / 型号可能变化，需重跑同一断言集复核"]
+        return base
+
+    if a.kind == "bom_footprint_match":
+        base.level = LEVEL_NEEDS_DECISION
+        base.action = (
+            f"判定 {v.designator} 的封装以哪一侧为准（网表 {v.expected!r} / BOM {v.actual!r}），"
+            "再同步另一侧"
+        )
+        base.reason = "跨来源矛盾没有机械答案：改哪一侧取决于哪一侧才符合意图"
+        # 若意图已规定该器件封装，指出应以意图为准（仍不自动改 BOM 命名）。
+        hints = [
+            f"{x.id} 规定 {x.params.get('designator')} 封装为 {x.params.get('footprint')!r}"
+            for x in assertions
+            if x.kind == "component_footprint"
+            and str(x.params.get("designator", "")) == v.designator
+        ]
+        if hints:
+            base.reason += "；该器件的意图依据：" + "；".join(hints)
+        base.side_effects = [
+            "改网表侧会与 BOM 冲突，改 BOM 侧会与网表冲突——只改一侧必然留下新违反",
+            "BOM 用封装库全名、网表用简称，命名映射需人工确认，不能机械拼接",
+        ]
+        return base
+
+    base.level = LEVEL_NEEDS_DESIGN
+    base.action = "需人工设计，引擎不给出具体改法"
+    base.reason = _DESIGN_REASONS.get(
+        a.kind, "该类断言的违反无法归因为单字段改动，必须由人重新设计"
+    )
+    return base
+
+
+# --------------------------------------------------------------------------
+# 应用到副本（绝不写回源案例）
+# --------------------------------------------------------------------------
+
+
+class RepairError(RuntimeError):
+    """提案应用失败或回读校验失败。"""
+
+
+def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> list[Proposal]:
+    """把 mechanical 提案应用到案例副本，返回实际应用的提案。
+
+    只改**网表属性**（Value / Supplier Footprint / Supplier Part）。
+    BOM / PCB 的连带同步**不做**：那是需要人工确认的连带影响，
+    自动改会让「回归验证」失去意义（它正是用来暴露这些连带矛盾的）。
+    """
+    from .inject import Defect, make_variant  # 同包复用，避免两套复制逻辑漂移
+
+    applied = [p for p in proposals if p.level == LEVEL_MECHANICAL and p.field_name and p.designator]
+
+    def _apply(case: str) -> None:
+        netlist = _netlist_path(case)
+        with open(netlist, encoding="utf-8") as f:
+            data = json.load(f)
+        for p in applied:
+            comp = _find_comp(data, p.designator)
+            props = comp.setdefault("props", {})
+            props[p.field_name] = p.to_value
+        with open(netlist, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+
+    def _verify(case: str) -> bool:
+        netlist = _netlist_path(case)
+        with open(netlist, encoding="utf-8") as f:
+            data = json.load(f)
+        for p in applied:
+            comp = _find_comp(data, p.designator)
+            if str((comp.get("props") or {}).get(p.field_name, "")) != p.to_value:
+                return False
+        return True
+
+    defect = Defect(
+        id="REPAIR",
+        name="应用机械修复提案（仅网表属性）",
+        layer="netlist",
+        description="把 mechanical 级提案写入副本的网表属性，用于回归验证",
+        apply=_apply,
+        expected=[p.assertion_id for p in applied],
+        verify=_verify if applied else None,
+    )
+    make_variant(src_case, dst_case, defect)
+    return applied
+
+
+def _netlist_path(case: str) -> str:
+    d = os.path.join(case, "export")
+    if not os.path.isdir(d):
+        raise RepairError(f"案例缺少目录: {d}")
+    hits = sorted(f for f in os.listdir(d) if f.endswith("-netlist.net"))
+    if len(hits) != 1:
+        raise RepairError(f"{d} 中匹配 -netlist.net 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
+    return os.path.join(d, hits[0])
+
+
+def _find_comp(data: dict, designator: str) -> dict:
+    for c in (data.get("components") or {}).values():
+        if (c.get("props") or {}).get("Designator") == designator:
+            return c
+    raise RepairError(f"网表中找不到器件 {designator}")
+
+
+# --------------------------------------------------------------------------
+# 回归验证
+# --------------------------------------------------------------------------
+
+
+def compare_reports(before: Report, after: Report) -> dict[str, Any]:
+    """逐条对比修复前后的判定。
+
+    分类：
+    - fixed            修复前 FAIL，修复后不再是 FAIL
+    - still_violated   修复前 FAIL，修复后仍 FAIL
+    - new_violation    修复前非 FAIL，修复后 FAIL  ← 阻断项
+    - new_error        修复前非 ERROR，修复后 ERROR ← 阻断项
+    - verdict_changed  其它判定变化（需人工复核，不阻断）
+    """
+    b = {r.assertion_id: r for r in before.results}
+    a = {r.assertion_id: r for r in after.results}
+
+    fixed: list[str] = []
+    still: list[str] = []
+    new_violation: list[str] = []
+    new_error: list[str] = []
+    changed: list[dict[str, str]] = []
+
+    for aid in sorted(set(b) | set(a)):
+        rb = b.get(aid)
+        ra = a.get(aid)
+        if rb is None or ra is None:
+            changed.append(
+                {
+                    "id": aid,
+                    "before": rb.verdict.value if rb else "(缺失)",
+                    "after": ra.verdict.value if ra else "(缺失)",
+                }
+            )
+            continue
+
+        if rb.verdict == ra.verdict:
+            if rb.verdict == Verdict.FAIL:
+                still.append(aid)
+            continue
+
+        if rb.verdict == Verdict.FAIL and ra.verdict != Verdict.FAIL:
+            fixed.append(aid)
+            if ra.verdict != Verdict.PASS:
+                changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+            continue
+
+        if ra.verdict == Verdict.FAIL:
+            new_violation.append(aid)
+            changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+            continue
+
+        if ra.verdict == Verdict.ERROR:
+            new_error.append(aid)
+            changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+            continue
+
+        changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+
+    passed = not new_violation and not new_error
+    return {
+        "passed": passed,
+        "fixed": fixed,
+        "still_violated": still,
+        "new_violation": new_violation,
+        "new_error": new_error,
+        "verdict_changed": changed,
+        "before_summary": before.summary,
+        "after_summary": after.summary,
+    }
+
+
+def run_repair_study(
+    case_dir: str,
+    work_dir: str,
+    assertion_file: str | None = None,
+) -> dict[str, Any]:
+    """完整流程：出提案 → 应用到副本 → 重跑 → 对比。源案例只读。"""
+    before = run_case(case_dir, assertion_file)
+    proposals = build_proposals(case_dir, assertion_file, report=before)
+
+    dst = os.path.join(work_dir, "repaired")
+    applied = apply_to_copy(case_dir, dst, proposals)
+    after = run_case(dst, os.path.join(dst, "assertions.json"))
+
+    regression = compare_reports(before, after)
+    return {
+        "case": before.case,
+        "proposals": [p.to_dict() for p in proposals],
+        "applied": [p.assertion_id for p in applied],
+        "regression": regression,
+    }
+
+
+# --------------------------------------------------------------------------
+# 渲染
+# --------------------------------------------------------------------------
+
+_LEVEL_LABEL = {
+    LEVEL_MECHANICAL: "可机械执行（须人工确认后写回）",
+    LEVEL_NEEDS_DECISION: "需人工判定",
+    LEVEL_NEEDS_DESIGN: "需人工设计",
+}
+
+
+def render_markdown(study: dict[str, Any]) -> str:
+    lines: list[str] = []
+    lines.append(f"# 修复提案与回归验证：{study['case']}")
+    lines.append("")
+    lines.append("> 本报告**不写回工程文件**。可机械执行的提案只应用到案例副本，用于回归验证。")
+    lines.append("")
+
+    props = study["proposals"]
+    lines.append("## 一、修复提案")
+    lines.append("")
+    if not props:
+        lines.append("无违反项，无需修复。")
+        lines.append("")
+    else:
+        counts: dict[str, int] = {}
+        for p in props:
+            counts[p["level"]] = counts.get(p["level"], 0) + 1
+        lines.append("| 级别 | 条数 |")
+        lines.append("|---|---|")
+        for lvl in (LEVEL_MECHANICAL, LEVEL_NEEDS_DECISION, LEVEL_NEEDS_DESIGN):
+            if counts.get(lvl):
+                lines.append(f"| {_LEVEL_LABEL[lvl]} | {counts[lvl]} |")
+        lines.append("")
+
+        for p in props:
+            lines.append(f"### {p['assertion_id']} — {p['description']}")
+            lines.append("")
+            lines.append(f"- 断言类型：`{p['kind']}`")
+            lines.append(f"- 级别：**{_LEVEL_LABEL.get(p['level'], p['level'])}**")
+            if p["designator"]:
+                lines.append(f"- 位号：{p['designator']}")
+            lines.append(f"- 现状：{p['location']}")
+            lines.append(f"- 提案：{p['action']}")
+            lines.append(f"- 理由：{p['reason']}")
+            if p["source"]:
+                lines.append(f"- 意图依据：{p['source']}")
+            if p["side_effects"]:
+                lines.append("- **连带影响（必须同时处理）**：")
+                for s in p["side_effects"]:
+                    lines.append(f"  - {s}")
+            lines.append("")
+
+    reg = study.get("regression")
+    lines.append("## 二、回归验证")
+    lines.append("")
+    if reg is None:
+        lines.append("未执行（加 `--regress` 才会把提案应用到副本并重跑）。")
+        lines.append("")
+        return "\n".join(lines)
+
+    lines.append(f"已应用提案：{', '.join(study['applied']) or '无'}")
+    lines.append("")
+    lines.append("| 项 | 修复前 | 修复后 |")
+    lines.append("|---|---|---|")
+    bs, as_ = reg["before_summary"], reg["after_summary"]
+    for key, label in (("total", "断言总数"), ("pass", "PASS"), ("fail", "FAIL"), ("unverifiable", "UNVERIFIABLE"), ("error", "ERROR")):
+        lines.append(f"| {label} | {bs.get(key, 0)} | {as_.get(key, 0)} |")
+    lines.append("")
+    lines.append("| 分类 | 断言 |")
+    lines.append("|---|---|")
+    lines.append(f"| 已修复 | {', '.join(reg['fixed']) or '无'} |")
+    lines.append(f"| 仍违反 | {', '.join(reg['still_violated']) or '无'} |")
+    lines.append(f"| **新增违反** | {', '.join(reg['new_violation']) or '无'} |")
+    lines.append(f"| 新增求值错误 | {', '.join(reg['new_error']) or '无'} |")
+    lines.append("")
+    if reg["verdict_changed"]:
+        lines.append("判定变化明细：")
+        lines.append("")
+        lines.append("| 断言 | 修复前 | 修复后 |")
+        lines.append("|---|---|---|")
+        for c in reg["verdict_changed"]:
+            lines.append(f"| {c['id']} | {c['before']} | {c['after']} |")
+        lines.append("")
+
+    lines.append("## 三、结论")
+    lines.append("")
+    if reg["passed"]:
+        lines.append("**回归通过**：无新增违反、无新增求值错误。")
+    else:
+        lines.append(
+            "**回归未通过**：出现新增违反 / 新增求值错误，"
+            "说明只应用属性级提案会引入新的不一致，**不得单独写回**。"
+        )
+        if reg["new_violation"]:
+            lines.append("")
+            lines.append(f"新增违反：{', '.join(reg['new_violation'])}")
+    lines.append("")
+    return "\n".join(lines)

@@ -1,0 +1,128 @@
+{
+  "case": "breath-led",
+  "experiment": "属性级提案 + BOM 同步后的回归验证",
+  "assumptions": [
+    "BOM 封装库名按「保留前缀、替换尺寸码」映射（R0402 → R0603），须人工确认",
+    "立创编号（Supplier Part）不改动，重新选型须人工完成",
+    "PCB 板上封装不改动（换封装等于重新布局）"
+  ],
+  "applied_proposals": [
+    {
+      "assertion_id": "B1-3",
+      "kind": "component_value",
+      "description": "R5（LED 限流）设计意图为 220Ω",
+      "source": "设计说明：LED 限流电阻 220Ω",
+      "level": "mechanical",
+      "designator": "R5",
+      "action": "把 R5 的值由 '100Ω' 改为 '220Ω'（网表属性 Value）",
+      "field": "Value",
+      "from": "100Ω",
+      "to": "220Ω",
+      "side_effects": [
+        "立创编号需重新选型：当前 C22775（型号 0603WAF1000T5E）对应的是旧值",
+        "BOM 的值需同步：当前 BOM 值 '100Ω'"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R5 | 图页 P1(1120,180) | PCB(20.701,21.463)mm | 期望 '220Ω' / 实际 '100Ω' | 立创编号 C22775 / 型号 0603WAF1000T5E"
+    },
+    {
+      "assertion_id": "B1-4a",
+      "kind": "component_footprint",
+      "description": "R6（CC1 下拉）设计意图为 0603 封装",
+      "source": "设计说明：CC 下拉电阻 0603",
+      "level": "mechanical",
+      "designator": "R6",
+      "action": "把 R6 的封装由 '0402' 改为 '0603'（网表属性 Supplier Footprint）",
+      "field": "Supplier Footprint",
+      "from": "0402",
+      "to": "0603",
+      "side_effects": [
+        "立创编号需重新选型：当前 C25905（型号 0402WGF5101TCE）对应的是旧封装",
+        "BOM 的封装需同步：当前 BOM 封装 'R0402'",
+        "PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE"
+    },
+    {
+      "assertion_id": "B1-4b",
+      "kind": "component_footprint",
+      "description": "R7（CC2 下拉）设计意图为 0603 封装",
+      "source": "设计说明：CC 下拉电阻 0603",
+      "level": "mechanical",
+      "designator": "R7",
+      "action": "把 R7 的封装由 '0402' 改为 '0603'（网表属性 Supplier Footprint）",
+      "field": "Supplier Footprint",
+      "from": "0402",
+      "to": "0603",
+      "side_effects": [
+        "立创编号需重新选型：当前 C25905（型号 0402WGF5101TCE）对应的是旧封装",
+        "BOM 的封装需同步：当前 BOM 封装 'R0402'",
+        "PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE"
+    }
+  ],
+  "bom_changes": [
+    {
+      "designator": "R5",
+      "field": "Value",
+      "from": "100Ω",
+      "to": "220Ω"
+    },
+    {
+      "designator": "R6",
+      "field": "Footprint",
+      "from": "R0402",
+      "to": "R0603"
+    },
+    {
+      "designator": "R7",
+      "field": "Footprint",
+      "from": "R0402",
+      "to": "R0603"
+    }
+  ],
+  "regression": {
+    "passed": true,
+    "fixed": [
+      "B1-3",
+      "B1-4a",
+      "B1-4b"
+    ],
+    "still_violated": [
+      "B1-19",
+      "B1-21",
+      "B1-4c",
+      "B1-4d"
+    ],
+    "new_violation": [],
+    "new_error": [],
+    "verdict_changed": [],
+    "before_summary": {
+      "total": 50,
+      "pass": 37,
+      "fail": 7,
+      "unverifiable": 6,
+      "error": 0
+    },
+    "after_summary": {
+      "total": 50,
+      "pass": 40,
+      "fail": 4,
+      "unverifiable": 6,
+      "error": 0
+    }
+  },
+  "lcsc_assertion_coverage": {
+    "R5": [],
+    "R6": [],
+    "R7": []
+  },
+  "uncovered_side_effects": [
+    "R5: 立创编号仍为旧料（未重新选型），该位号的 component_lcsc 断言数 = 0",
+    "R6: 立创编号仍为旧料（未重新选型），该位号的 component_lcsc 断言数 = 0",
+    "R7: 立创编号仍为旧料（未重新选型），该位号的 component_lcsc 断言数 = 0"
+  ]
+}

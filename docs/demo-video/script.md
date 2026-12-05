@@ -79,8 +79,9 @@
 还有一层复核：同一批判定交给多个模型独立复核。我们接了两家厂商四个模型，最新一轮 80 次真实调用零失败，覆盖三个案例，引擎判定一条都没被翻转，分歧项全部升级为人工复核。模型只判断「判定和证据是否一致」，它看不到工程文件，也发现不了取证层本身的盲区。
 
 **镜头 8（4:55–5:35）**
-完成情况对照立项目标：断言引擎、PCB 层取证、违反项定位、缺陷注入、多模型交叉验证、CLI 加 Skill 加 MCP 三个交付形态，都已实现并有实测记录。
-限制也直说：修复补丁和回归验证没做，引擎只读不写；第三方画板 Agent 的产出还没有验证过；四层板没覆盖；铺铜几何目前只做降级处理，不解释铜皮；模型断言集还是按旧规格生成的，没有按新增的 PCB 规格重跑。
+完成情况对照立项目标：断言引擎、PCB 层取证、违反项定位、缺陷注入、多模型交叉验证、修复提案与回归验证、CLI 加 Skill 加 MCP 三个交付形态，都已实现并有实测记录。
+修复这一段值得单独说一句：引擎给的是**分级提案**，机械级的目标值只取自断言里的意图依据，需要人决策的只列连带影响、不猜值；回归验证在副本上应用机械提案再逐条对比。案例一实测就拦下了一个半截修复——只改网表属性会新造出一条 BOM 与网表互相矛盾的违反项，回归判未通过、退出码 3；把 BOM 一起同步之后才通过。所以结论是：属性级补丁不得单独写回。
+限制也直说：修复提案**只读不写回**，写回由人在 EDA 里完成，BOM 和 PCB 的同步刻意不自动执行；「换值换封装后立创编号没重新选型」这一条目前没有任何断言能检出，因为意图里没这条要求；第三方画板 Agent 的产出还没有验证过；四层板没覆盖；铺铜几何目前只做降级处理，不解释铜皮；模型断言集还是按旧规格生成的，没有按新增的 PCB 规格重跑。
 复现方法：克隆仓库，不用装任何依赖，`PYTHONPATH=src python -m assertboard run cases/breath-led` 就能得到和视频里一样的结果，退出码可以当 CI 门禁。
 
 **镜头 9（5:35–5:50）**
@@ -98,6 +99,7 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 | 缺陷注入报告与覆盖分析 | `docs/defect-injection-case4/report.md`、`coverage.md` | 镜头 6 |
 | 案例 1 注入报告 | `docs/defect-injection/report.md` | 镜头 6 |
 | 交叉验证报告 | `docs/crosscheck-runs/README.md` | 镜头 7 |
+| 修复提案与回归报告 | `docs/repair/report.md`、`docs/repair/experiment.md`（现场跑 `repair --regress` 亦可） | 镜头 8 |
 | 完成度与缺口 | `README.md` 第一节、第八节 | 镜头 8 |
 
 ## 5. 事实核对表（录制前逐条复核）
@@ -115,13 +117,18 @@ AssertBoard，AI 画板之后、投板之前的那一道关。仓库地址在屏
 | 类别级覆盖 25/26、条目 32/53 | `docs/defect-injection-case4/coverage.md` |
 | 案例 1 注入：13/13 检出、对照组零误报；D02 由 `B1-15c` 检出且零连带 | `docs/defect-injection/result.json`、`cases/breath-led/assertions-amendments.md` |
 | 交叉验证：2 厂商 4 模型、v2 80 次调用零失败（案例 1/3/4）、引擎判定零翻转 | `docs/crosscheck-runs/README.md` |
-| 测试 463 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
+| 修复提案：案例 1 的 7 条违反 = 3 条 `mechanical` + 4 条 `needs_design` | `python -m assertboard repair cases/breath-led` |
+| 只改网表属性 → 新增违反 `B1-15c`、回归未通过、退出码 3 | `python -m assertboard repair cases/breath-led --regress`（`docs/repair/result.json`） |
+| 同步 BOM 后 40 PASS / 4 FAIL / 6 UNVERIFIABLE、无新增违反 | `python tools/exp_repair_with_bom_sync.py`（`docs/repair/exp-bom-sync.json`） |
+| 测试 492 项全绿 | `PYTHONPATH=src python -m unittest discover -s tests -q` |
 | 交付形态：CLI + Skill + MCP | `pyproject.toml`、`skill/assertboard/SKILL.md`、`mcp/assertboard_mcp.py` |
 
 ## 6. 必须口头说明的限制（不得回避）
 
 1. **案例 4 是自产自验**，不是第三方画板 Agent 的产出；独立性只由缺陷注入弥补。
-2. **修复补丁与回归验证未做**：引擎只读不写。
+2. **修复提案只读、不写回**：写回由人在 EDA 里完成；BOM / PCB / 立创编号的同步**刻意不自动执行**
+   （命名映射是假设，须人工确认）。回归通过也不等于板子没问题——同步 BOM 后仍违反 4 条。
+   「换值换封装后立创编号未重新选型」这一连带影响**没有任何断言能检出**（意图里没这条要求，未补断言）。
 3. **D02 是补了意图依据才检出的**：设计方确认「BOM 封装必须与网表一致」后新增 `B1-15c`；
    仍然**没有**加「R8 封装必须是 0603」这种无意图依据的断言。J1 / J2 两个连接器的封装跨来源不可比，
    仍需人工核对。

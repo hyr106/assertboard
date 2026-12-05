@@ -538,6 +538,98 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
     return 1 if s["escalated"] else 0
 
 
+def _cmd_repair(args: argparse.Namespace) -> int:
+    """修复提案（只读）与回归验证。
+
+    退出码：0 = 无违反项；1 = 有违反项（提案已生成）；2 = 执行失败；
+    3 = 回归验证未通过（出现新增违反 / 新增求值错误）。
+    """
+    import json as _json
+    import shutil
+    import tempfile
+
+    from .repair import (
+        LEVEL_MECHANICAL,
+        LEVEL_NEEDS_DECISION,
+        LEVEL_NEEDS_DESIGN,
+        build_proposals,
+        render_markdown as render_repair_markdown,
+        run_repair_study,
+    )
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+
+    work = ""
+    try:
+        if args.regress:
+            work = args.work or tempfile.mkdtemp(prefix="assertboard-repair-")
+            os.makedirs(work, exist_ok=True)
+            study = run_repair_study(case_dir, work, args.assertions)
+        else:
+            from .engine import run_case
+
+            report = run_case(case_dir, args.assertions)
+            proposals = build_proposals(case_dir, args.assertions, report=report)
+            study = {
+                "case": report.case,
+                "proposals": [p.to_dict() for p in proposals],
+                "applied": [],
+                "regression": None,
+            }
+    except Exception as exc:
+        print(f"错误: 修复提案生成失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if work and not args.keep and not args.work:
+            shutil.rmtree(work, ignore_errors=True)
+
+    if args.json:
+        _ensure_parent(args.json)
+        with open(args.json, "w", encoding="utf-8") as f:
+            _json.dump(study, f, ensure_ascii=False, indent=2)
+        print(f"提案与回归结果已写入: {args.json}")
+    if args.md:
+        _ensure_parent(args.md)
+        with open(args.md, "w", encoding="utf-8") as f:
+            f.write(render_repair_markdown(study))
+        print(f"提案与回归报告已写入: {args.md}")
+
+    props = study["proposals"]
+    reg = study.get("regression")
+
+    if not args.quiet:
+        print(f"案例: {study['case']}")
+        print(f"提案条数        {len(props)}")
+        for lvl, label in (
+            (LEVEL_MECHANICAL, "可机械执行"),
+            (LEVEL_NEEDS_DECISION, "需人工判定"),
+            (LEVEL_NEEDS_DESIGN, "需人工设计"),
+        ):
+            n = sum(1 for p in props if p["level"] == lvl)
+            print(f"  {label:<12}{n}")
+        print()
+        for p in props:
+            print(f"[{p['level']}] {p['assertion_id']}  {p['action']}")
+            for s in p["side_effects"]:
+                print(f"       连带：{s}")
+        print()
+        if reg is not None:
+            print(f"已应用提案      {', '.join(study['applied']) or '无'}")
+            print(f"已修复          {', '.join(reg['fixed']) or '无'}")
+            print(f"仍违反          {', '.join(reg['still_violated']) or '无'}")
+            print(f"新增违反        {', '.join(reg['new_violation']) or '无'}")
+            print(f"新增求值错误    {', '.join(reg['new_error']) or '无'}")
+            print(f"回归结论        {'通过' if reg['passed'] else '未通过（不得单独写回）'}")
+            print()
+
+    if reg is not None and not reg["passed"]:
+        return 3
+    return 1 if props else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assertboard",
@@ -631,6 +723,24 @@ def main(argv: list[str] | None = None) -> int:
     p_cc.add_argument("--max-tokens", type=int, default=2048, help="单次复核的最大 token（默认 2048）")
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)
+
+    p_rep = sub.add_parser(
+        "repair",
+        help="生成修复提案（只读，不写回工程）并可选做回归验证",
+    )
+    p_rep.add_argument("case", help="案例目录路径，如 cases/breath-led")
+    p_rep.add_argument("--assertions", help="断言集文件路径（默认 <case>/assertions.json）")
+    p_rep.add_argument(
+        "--regress",
+        action="store_true",
+        help="把可机械执行的提案应用到案例副本并重跑同一断言集，逐条对比修复前后",
+    )
+    p_rep.add_argument("--work", help="副本工作目录（默认用临时目录，结束后清理）")
+    p_rep.add_argument("--keep", action="store_true", help="保留临时副本目录")
+    p_rep.add_argument("--json", help="把提案与回归结果写入该路径（JSON）")
+    p_rep.add_argument("--md", help="把提案与回归报告写入该路径（Markdown）")
+    p_rep.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
+    p_rep.set_defaults(func=_cmd_repair)
 
     args = parser.parse_args(argv)
     return args.func(args)

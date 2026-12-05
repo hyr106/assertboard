@@ -64,10 +64,13 @@ def _resolve(base: str, rel: str) -> str:
     return direct
 
 
-def run_case(case_dir: str, assertion_file: str | None = None) -> Report:
-    """对一个案例执行完整验收。
+def build_context(
+    case_dir: str, assertion_file: str | None = None
+) -> tuple[dict, list[Assertion], Context]:
+    """加载断言集并构造取证上下文。
 
-    case_dir: 案例根目录（含 assertions.json 与 export/）
+    拆出来是为了让「只读提案」类模块（repair）能复用同一套路径解析与取证，
+    避免各自实现一份而导致口径漂移。run_case 也走这里，行为不变。
     """
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
@@ -94,6 +97,16 @@ def run_case(case_dir: str, assertion_file: str | None = None) -> Report:
         pcb_path=pcb_path,
         sch_dir=sch_dir,
     )
+    return meta, assertions, ctx
+
+
+def run_case(case_dir: str, assertion_file: str | None = None) -> Report:
+    """对一个案例执行完整验收。
+
+    case_dir: 案例根目录（含 assertions.json 与 export/）
+    """
+    meta, assertions, ctx = build_context(case_dir, assertion_file)
+    base = ctx.case_dir
 
     report = Report(
         case=str(meta.get("case", os.path.basename(base))),

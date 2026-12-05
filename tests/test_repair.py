@@ -1,0 +1,385 @@
+"""修复提案与回归验证测试。
+
+零依赖，仅用标准库 unittest。运行：
+
+    PYTHONPATH=src python -m unittest discover -s tests -v
+
+测试立场：
+- **源案例只读**：提案与回归验证都不得改动源案例任何文件（哈希前后一致）。
+- **不得给出没有意图依据的具体值**：机械提案的目标值必须来自断言参数，
+  引擎自己猜的值（尤其是跨来源矛盾时改哪一侧）必须降级为「需人工判定」。
+- **回归必须能拦住「只改一半」**：属性级补丁单独应用会引入新的跨来源矛盾，
+  回归验证必须把它判为未通过——这是本模块存在的理由，不能被测试放宽。
+- 提案只覆盖 FAIL；UNVERIFIABLE / ERROR 不得产生提案（那会把「无法判定」
+  伪装成「可修复」）。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Report, Result, Verdict, Violation  # noqa: E402
+from assertboard.evaluators import available_kinds  # noqa: E402
+from assertboard.repair import (  # noqa: E402
+    LEVEL_MECHANICAL,
+    LEVEL_NEEDS_DECISION,
+    LEVEL_NEEDS_DESIGN,
+    MECHANICAL_FIELDS,
+    Proposal,
+    _proposal_for,
+    apply_to_copy,
+    build_proposals,
+    compare_reports,
+    run_repair_study,
+)
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+CASE1 = os.path.join(ROOT, "cases", "breath-led")
+CASE3 = os.path.join(ROOT, "cases", "i2c-pullup-min")
+
+
+def _digest(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        h.update(f.read())
+    return h.hexdigest()
+
+
+def _case_digest(case_dir: str) -> dict[str, str]:
+    """案例目录下所有文件的内容哈希（用于证明源案例未被改动）。"""
+    out: dict[str, str] = {}
+    for base, _dirs, files in os.walk(case_dir):
+        for name in files:
+            p = os.path.join(base, name)
+            out[os.path.relpath(p, case_dir)] = _digest(p)
+    return out
+
+
+class _FakeCtx:
+    """最小取证上下文：只用于分类逻辑，不需要真实工程。"""
+
+    def __init__(self):
+        self.netlist = self  # repair 通过 ctx.netlist.by_designator 取器件
+
+    def by_designator(self, designator: str):
+        return None
+
+    def bom(self):
+        return []
+
+
+def _result(aid: str, kind: str, verdict: Verdict, **kw) -> Result:
+    return Result(aid, kind, kw.pop("description", aid), verdict, **kw)
+
+
+class TestProposalLevels(unittest.TestCase):
+    """案例 1 的违反项必须被正确分级。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.proposals = build_proposals(CASE1)
+        cls.by_id = {p.assertion_id: p for p in cls.proposals}
+
+    def test_every_fail_gets_a_proposal(self):
+        # 案例 1 基线：7 条 FAIL，每条至少一条提案
+        self.assertEqual(
+            sorted(self.by_id),
+            ["B1-19", "B1-21", "B1-3", "B1-4a", "B1-4b", "B1-4c", "B1-4d"],
+        )
+
+    def test_attribute_level_violations_are_mechanical(self):
+        for aid in ("B1-3", "B1-4a", "B1-4b"):
+            self.assertEqual(self.by_id[aid].level, LEVEL_MECHANICAL, aid)
+
+    def test_design_level_violations_are_not_mechanical(self):
+        for aid in ("B1-4c", "B1-4d", "B1-19", "B1-21"):
+            self.assertEqual(self.by_id[aid].level, LEVEL_NEEDS_DESIGN, aid)
+
+    def test_mechanical_target_comes_from_assertion_params(self):
+        # 目标值必须来自断言参数（意图依据），不是引擎推断
+        self.assertEqual(self.by_id["B1-3"].to_value, "220Ω")
+        self.assertEqual(self.by_id["B1-4a"].to_value, "0603")
+        self.assertEqual(self.by_id["B1-3"].field_name, "Value")
+        self.assertEqual(self.by_id["B1-4a"].field_name, "Supplier Footprint")
+
+    def test_mechanical_proposals_carry_side_effects(self):
+        # 连带影响是本模块的核心：换值/换封装必然牵连 BOM 与板上封装
+        r6 = self.by_id["B1-4a"]
+        joined = " ".join(r6.side_effects)
+        self.assertIn("立创编号", joined)
+        self.assertIn("BOM", joined)
+        self.assertIn("PCB", joined)
+        self.assertTrue(self.by_id["B1-3"].side_effects)
+
+    def test_proposals_carry_intent_source(self):
+        for p in self.proposals:
+            self.assertTrue(p.source, f"{p.assertion_id} 缺少意图依据")
+
+    def test_no_proposal_for_unverifiable_or_pass(self):
+        # 案例 1 有 6 条 UNVERIFIABLE，不得出现在提案里
+        ids = set(self.by_id)
+        self.assertNotIn("B2-2", ids)
+        self.assertNotIn("B2-5", ids)
+        for p in self.proposals:
+            self.assertNotIn(p.assertion_id, {"B2-2", "B2-3", "B2-5", "B2-6", "B3-8"})
+
+
+class TestClassificationBoundaries(unittest.TestCase):
+    """不得给出没有依据的具体值。"""
+
+    def _classify(self, assertion: Assertion, violation: Violation, all_assertions=None):
+        return _proposal_for(
+            assertion,
+            _result(assertion.id, assertion.kind, Verdict.FAIL, violations=[violation]),
+            violation,
+            _FakeCtx(),
+            {},
+            all_assertions or [assertion],
+        )
+
+    def test_bom_footprint_mismatch_needs_decision(self):
+        a = Assertion(id="X-1", kind="bom_footprint_match", description="BOM 与网表封装一致")
+        v = Violation(designator="R8", expected="0402", actual="R0603")
+        p = self._classify(a, v)
+        self.assertEqual(p.level, LEVEL_NEEDS_DECISION)
+        # 不得给出「改哪一侧」的具体值
+        self.assertEqual(p.to_value, "")
+        self.assertEqual(p.field_name, "")
+
+    def test_bom_mismatch_points_at_intent_when_available(self):
+        a = Assertion(id="X-1", kind="bom_footprint_match", description="BOM 与网表封装一致")
+        intent = Assertion(
+            id="X-2",
+            kind="component_footprint",
+            description="R8 应为 0603",
+            params={"designator": "R8", "footprint": "0603"},
+        )
+        v = Violation(designator="R8", expected="0402", actual="R0603")
+        p = self._classify(a, v, [a, intent])
+        self.assertEqual(p.level, LEVEL_NEEDS_DECISION)
+        self.assertIn("0603", p.reason)
+
+    def test_lcsc_without_target_value_needs_decision(self):
+        a = Assertion(id="X-3", kind="component_lcsc", description="必须有立创编号")
+        v = Violation(designator="C3", expected="立创编号非空", actual="空")
+        p = self._classify(a, v)
+        self.assertEqual(p.level, LEVEL_NEEDS_DECISION)
+        self.assertEqual(p.to_value, "")
+
+    def test_every_registered_kind_is_classified(self):
+        """所有已注册断言类型都必须有明确分级，不得静默落到「可机械执行」。"""
+        unclassified = []
+        for kind in available_kinds():
+            a = Assertion(id="K-1", kind=kind, description=kind)
+            v = Violation(designator="R1", expected="E", actual="A")
+            p = self._classify(a, v)
+            if p.level == LEVEL_MECHANICAL and kind not in MECHANICAL_FIELDS:
+                unclassified.append(kind)
+            if p.level not in (LEVEL_MECHANICAL, LEVEL_NEEDS_DECISION, LEVEL_NEEDS_DESIGN):
+                unclassified.append(kind)
+        self.assertEqual(unclassified, [], f"这些类型被错误地判为可机械执行: {unclassified}")
+
+
+class TestSourceCaseUntouched(unittest.TestCase):
+    """提案与回归验证都不得写回源案例。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="assertboard-test-repair-")
+        cls.before = _case_digest(CASE1)
+        cls.study = run_repair_study(CASE1, cls.work)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_source_case_hashes_unchanged(self):
+        after = _case_digest(CASE1)
+        self.assertEqual(self.before, after, "源案例文件被改动——修复模块必须只读")
+
+    def test_copy_is_separate_from_source(self):
+        self.assertTrue(os.path.isdir(os.path.join(self.work, "repaired")))
+        self.assertNotEqual(
+            os.path.abspath(os.path.join(self.work, "repaired")), os.path.abspath(CASE1)
+        )
+
+    def test_apply_to_copy_only_touches_netlist_props(self):
+        # 副本里只有网表被改；BOM / PCB / 原理图必须与源案例一致
+        dst = os.path.join(self.work, "repaired")
+        for rel in ("export/breath-led-bom.xlsx", "pcb/PCB1.epcb2"):
+            self.assertEqual(
+                _digest(os.path.join(dst, rel)),
+                _digest(os.path.join(CASE1, rel)),
+                f"{rel} 不应被修复提案改动",
+            )
+
+
+class TestRegressionCatchesPartialFix(unittest.TestCase):
+    """回归验证必须拦住「只改网表属性」的半截修复。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp(prefix="assertboard-test-regress-")
+        cls.study = run_repair_study(CASE1, cls.work)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_regression_fails_because_of_new_violation(self):
+        reg = self.study["regression"]
+        self.assertFalse(reg["passed"], "只改网表属性必然与 BOM 冲突，回归不得判通过")
+        self.assertIn("B1-15c", reg["new_violation"])
+
+    def test_fixed_and_still_violated_are_reported(self):
+        reg = self.study["regression"]
+        self.assertEqual(sorted(reg["fixed"]), ["B1-3", "B1-4a", "B1-4b"])
+        self.assertEqual(sorted(reg["still_violated"]), ["B1-19", "B1-21", "B1-4c", "B1-4d"])
+
+    def test_only_mechanical_proposals_are_applied(self):
+        self.assertEqual(sorted(self.study["applied"]), ["B1-3", "B1-4a", "B1-4b"])
+        levels = {p["assertion_id"]: p["level"] for p in self.study["proposals"]}
+        for aid in self.study["applied"]:
+            self.assertEqual(levels[aid], LEVEL_MECHANICAL)
+
+    def test_clean_case_has_no_proposals(self):
+        # 案例 3 基线 0 FAIL：不得凭空产生提案
+        props = build_proposals(CASE3)
+        self.assertEqual(props, [])
+
+
+class TestCompareSemantics(unittest.TestCase):
+    """对比口径：新增违反 / 新增错误必须阻断。"""
+
+    def _reports(self, before_spec, after_spec):
+        b = Report(case="t")
+        a = Report(case="t")
+        for aid, verdict in before_spec:
+            b.add(_result(aid, "component_value", verdict))
+        for aid, verdict in after_spec:
+            a.add(_result(aid, "component_value", verdict))
+        return b, a
+
+    def test_new_violation_blocks(self):
+        b, a = self._reports(
+            [("A-1", Verdict.PASS), ("A-2", Verdict.FAIL)],
+            [("A-1", Verdict.FAIL), ("A-2", Verdict.PASS)],
+        )
+        reg = compare_reports(b, a)
+        self.assertFalse(reg["passed"])
+        self.assertEqual(reg["new_violation"], ["A-1"])
+        self.assertEqual(reg["fixed"], ["A-2"])
+
+    def test_new_error_blocks(self):
+        b, a = self._reports(
+            [("A-1", Verdict.PASS)],
+            [("A-1", Verdict.ERROR)],
+        )
+        reg = compare_reports(b, a)
+        self.assertFalse(reg["passed"])
+        self.assertEqual(reg["new_error"], ["A-1"])
+
+    def test_pure_fix_passes(self):
+        b, a = self._reports(
+            [("A-1", Verdict.FAIL), ("A-2", Verdict.PASS)],
+            [("A-1", Verdict.PASS), ("A-2", Verdict.PASS)],
+        )
+        reg = compare_reports(b, a)
+        self.assertTrue(reg["passed"])
+        self.assertEqual(reg["fixed"], ["A-1"])
+        self.assertEqual(reg["new_violation"], [])
+
+    def test_verdict_change_without_violation_is_reported_but_not_blocking(self):
+        b, a = self._reports(
+            [("A-1", Verdict.PASS)],
+            [("A-1", Verdict.UNVERIFIABLE)],
+        )
+        reg = compare_reports(b, a)
+        self.assertTrue(reg["passed"])
+        self.assertEqual(reg["verdict_changed"], [{"id": "A-1", "before": "PASS", "after": "UNVERIFIABLE"}])
+
+    def test_fail_to_unverifiable_counts_as_fixed_but_flagged(self):
+        b, a = self._reports(
+            [("A-1", Verdict.FAIL)],
+            [("A-1", Verdict.UNVERIFIABLE)],
+        )
+        reg = compare_reports(b, a)
+        self.assertIn("A-1", reg["fixed"])
+        self.assertEqual(reg["verdict_changed"], [{"id": "A-1", "before": "FAIL", "after": "UNVERIFIABLE"}])
+
+
+class TestCliExitCodes(unittest.TestCase):
+    """退出码必须能当门禁用。"""
+
+    def test_violations_without_regress_returns_1(self):
+        from assertboard.cli import main
+
+        self.assertEqual(main(["repair", CASE1, "--quiet"]), 1)
+
+    def test_regression_failure_returns_3(self):
+        from assertboard.cli import main
+
+        self.assertEqual(main(["repair", CASE1, "--regress", "--quiet"]), 3)
+
+    def test_clean_case_returns_0(self):
+        from assertboard.cli import main
+
+        self.assertEqual(main(["repair", CASE3, "--quiet"]), 0)
+
+    def test_missing_case_returns_2(self):
+        from assertboard.cli import main
+
+        self.assertEqual(main(["repair", os.path.join(ROOT, "cases", "nope"), "--quiet"]), 2)
+
+
+class TestApplyVerification(unittest.TestCase):
+    """应用提案后必须回读校验，改动没生效要报错而不是静默通过。"""
+
+    def test_unknown_designator_raises(self):
+        from assertboard.repair import RepairError
+
+        work = tempfile.mkdtemp(prefix="assertboard-test-apply-")
+        try:
+            bogus = Proposal(
+                assertion_id="Z-1",
+                kind="component_value",
+                description="不存在的位置号",
+                source="test",
+                level=LEVEL_MECHANICAL,
+                designator="R999",
+                field_name="Value",
+                from_value="1",
+                to_value="2",
+            )
+            with self.assertRaises(RepairError):
+                apply_to_copy(CASE1, os.path.join(work, "x"), [bogus])
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def test_apply_is_idempotent_on_source(self):
+        work = tempfile.mkdtemp(prefix="assertboard-test-apply2-")
+        try:
+            before = _case_digest(CASE1)
+            props = build_proposals(CASE1)
+            apply_to_copy(CASE1, os.path.join(work, "a"), props)
+            apply_to_copy(CASE1, os.path.join(work, "b"), props)
+            self.assertEqual(before, _case_digest(CASE1))
+            # 两次副本内容一致：说明应用是确定性的
+            self.assertEqual(
+                _digest(os.path.join(work, "a", "export", "breath-led-netlist.net")),
+                _digest(os.path.join(work, "b", "export", "breath-led-netlist.net")),
+            )
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

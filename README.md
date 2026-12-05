@@ -61,6 +61,7 @@
 > 2026-12-05 案例 3 回补板上封装断言 `C2-9`（U1 板上封装须为 SOIC-8，意图依据 `intent.md`「板子做什么」）：断言集 34 → 35 条（32 PASS / 0 FAIL / 3 UNVERIFIABLE，工程文件未改）；并新增注入缺陷 `E06`「板上封装错误（IC）」，案例 3 注入实验 5 → 6 种、6 / 6 检出。
 > 2026-12-05 新增第 28 类断言 `pcb_pad_distance`（两组焊盘最小中心距 ≤ 阈值）。**三个案例的意图都没有规定去耦距离阈值**，按「无意图依据不加断言」的纪律，它**不进任何案例的断言集**（由 `test_not_used_by_any_case` 锁住）；改为做真实文件级能力验证实验：把去耦电容挪到板框内最远一角，15mm 阈值下判定由 PASS 翻转为 FAIL。实测按 5mm 经验值，案例 3 的 C1（9.713mm）与案例 4 的 C2（8.183mm）都不达标——这是拓扑断言完全看不见的信息。报告见 [`docs/decoupling-distance/report.md`](docs/decoupling-distance/report.md)。
 > 2026-12-05 **案例 1 的 `D02` 盲区已解决**：实测发现它不需要知道 R8 的设计封装就能检出（BOM 与网表互相矛盾本身是交付物缺陷），缺的只是意图依据；**设计方确认交付要求包含「BOM 中的封装必须与网表一致」后**新增 `B1-15c`，案例 1 变 50 条 = 37 PASS / 7 FAIL / 6 UNVERIFIABLE，注入实验 12 / 13 → **13 / 13**、对照组零误报。补的是意图依据，不是凭经验补断言（修订留痕见 `cases/breath-led/assertions-amendments.md`）。
+> 2026-12-05 **实现修复提案（只读）与回归验证**（规划 2(4) 的后半段）：每条违反项给出分级提案——`mechanical`（属性级，目标值来自断言的意图依据）/ `needs_decision`（跨来源矛盾，不猜改哪一侧）/ `needs_design`（拓扑与几何，必须人工设计），并按真实工程数据列出**连带影响**。回归验证把机械提案应用到**案例副本**、重跑同一断言集逐条对比：**只改网表属性会引入新增违反 `B1-15c`（BOM 仍为 `R0402`），回归判未通过、退出码 3**；再同步 BOM 后回归通过（3 条已修复 / 4 条仍违反 / 无新增），并暴露一条**断言集盲区**——立创编号未重新选型没有任何断言能检出。**引擎不写回工程文件**（源案例哈希由测试固化）。见 [`docs/repair/experiment.md`](docs/repair/experiment.md)。
 
 ## 二、项目定位
 
@@ -162,7 +163,11 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
     --json crosscheck.json --md crosscheck.md --record crosscheck-record.json
 
-# 运行测试套件（463 项，零依赖）
+# 修复提案（只读，不写回工程）+ 回归验证
+PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
+    --json docs/repair/result.json --md docs/repair/report.md
+
+# 运行测试套件（492 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -175,7 +180,8 @@ assertboard kinds
 
 不安装也完全可用：`PYTHONPATH=src python -m assertboard ...` 等价。
 
-**退出码**：`0` = 无违反项；`1` = 存在违反项或求值错误；`2` = 执行失败（路径不存在等）。可用于 CI 门禁。
+**退出码**：`run` / `repair` 均为 `0` = 无违反项；`1` = 存在违反项或求值错误；`2` = 执行失败（路径不存在等）。
+`repair --regress` 另有 `3` = **回归验证未通过**（出现新增违反或新增求值错误），可用于 CI 门禁。
 
 ### 案例 1 预期结果
 
@@ -978,8 +984,9 @@ assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
 │   ├── evaluators.py             28 类断言的求值器 + 违反项定位补全
 │   ├── engine.py                 验收调度与报告渲染
-│   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck）
+│   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck / repair）
 │   ├── inject.py                 缺陷注入对照实验（按案例选择缺陷池）
+│   ├── repair.py                 修复提案（只读）+ 回归验证（副本上应用，逐条对比）
 │   ├── quality.py                断言集质量量化（同一批缺陷上比较检出能力）
 │   ├── crosscheck.py             多模型交叉验证（分歧项升级为人工复核）
 │   ├── evidence/                 取证层（零依赖）
@@ -1016,9 +1023,12 @@ assertboard/
 │   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
 │   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（34 项，含否定语境不误报）
 │   ├── test_pcb_footprint.py       PCB 板上实际封装断言测试（20 项，含「不得用库属性顶替」）
+│   ├── test_repair.py            修复提案与回归验证测试（29 项，含「源案例只读」与「半截修复必须被拦」）
 │   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── tools/
-│   └── gen_case4_coverage.py     断言覆盖分析生成器（coverage.md 的数字全部由脚本计算）
+│   ├── gen_case4_coverage.py     断言覆盖分析生成器（coverage.md 的数字全部由脚本计算）
+│   ├── exp_decoupling_distance.py 去耦距离能力验证实验（pcb_pad_distance）
+│   └── exp_repair_with_bom_sync.py 修复提案 + BOM 同步后的回归验证实验
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -1029,6 +1039,7 @@ assertboard/
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）
+│   ├── repair/                   修复提案与回归验证（result.json / report.md / experiment.md / exp-bom-sync.json）
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     ├── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
@@ -1080,8 +1091,14 @@ assertboard/
      刻意没做的：没有加「R8 封装必须是 0603」这类无意图依据的断言。
 3. ~~**案例 4**~~ **已完成**（`ldo-3v3-min`）：CLI 现场绘制 + 零人工介入验收 + 26 种缺陷注入对照实验。
    **但被测工程由本 Agent 自产自验，不是第三方画板 Agent 的产出——第三方产出仍未验证。**
-4. **修复补丁与回归验证（规划 2(4)，尚未实现）**：违反项定位已实现（含图页坐标与 PCB 坐标），
-   但**修复补丁生成与回归验证完全未做**——引擎只读不写。
+4. ~~**修复补丁与回归验证（规划 2(4)）~~ **已完成（只读提案 + 副本回归验证）**：违反项定位、
+   分级修复提案、连带影响清单、回归验证均已实现（`assertboard repair [--regress]`，
+   见 `docs/repair/experiment.md`）。**引擎仍然只读不写**：提案不写回工程文件，
+   回归验证只在案例副本上应用机械提案。
+   实测结论：只改网表属性会引入新增违反 `B1-15c`（回归未通过、退出码 3）；
+   同步 BOM 后回归通过，但**仍违反 4 条**（板上封装 2 条 + 缺定时电阻 2 条），
+   且「立创编号未重新选型」这一连带影响**没有任何断言能检出**（断言集盲区，未补断言——无意图依据）。
+   遗留边界：不提供写回开关；BOM / PCB 同步刻意不自动执行；MCP 未暴露 repair 工具。
 5. ~~去耦距离等几何断言（规划 2(1) 的举例）~~ **引擎能力已完成，但未进任何案例**：第 28 类断言
    `pcb_pad_distance` 已实现并通过真实文件级能力验证实验（`docs/decoupling-distance/report.md`）。
    **三个案例的意图都没有规定去耦距离阈值**（案例 4 的 `intent.md` 明写本板不含该断言），

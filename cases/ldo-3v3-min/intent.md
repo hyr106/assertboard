@@ -82,4 +82,6 @@
   但**本板意图没有规定距离阈值**，按「无意图依据不加断言」仍不入本案例断言集
   （由 `tests/test_pcb_pad_distance.py::test_not_used_by_any_case` 锁住）。
   实验实测（阈值由实验设定、非本板意图）：`C1↔U1.3(VIN)` = 4.282mm、`C2↔U1.2(3V3)` = 8.183mm。
-- 修复补丁与回归验证属既有缺口，本案例不涉及（引擎只读不写）。
+- 修复提案与回归验证（`assertboard repair`）**本案例不涉及**：本板断言集 0 条违反项（49 PASS / 0 FAIL / 4 UNVERIFIABLE），
+  `repair` 只对 `FAIL` 出提案，故本案例无提案可出。该能力已于 2026-12-05 实现并只读——**引擎仍不写回工程文件**，
+  写回由人在 EDA 完成（见 `docs/repair/experiment.md`）。

@@ -1,0 +1,165 @@
+{
+  "case": "breath-led",
+  "proposals": [
+    {
+      "assertion_id": "B1-3",
+      "kind": "component_value",
+      "description": "R5（LED 限流）设计意图为 220Ω",
+      "source": "设计说明：LED 限流电阻 220Ω",
+      "level": "mechanical",
+      "designator": "R5",
+      "action": "把 R5 的值由 '100Ω' 改为 '220Ω'（网表属性 Value）",
+      "field": "Value",
+      "from": "100Ω",
+      "to": "220Ω",
+      "side_effects": [
+        "立创编号需重新选型：当前 C22775（型号 0603WAF1000T5E）对应的是旧值",
+        "BOM 的值需同步：当前 BOM 值 '100Ω'"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R5 | 图页 P1(1120,180) | PCB(20.701,21.463)mm | 期望 '220Ω' / 实际 '100Ω' | 立创编号 C22775 / 型号 0603WAF1000T5E"
+    },
+    {
+      "assertion_id": "B1-4a",
+      "kind": "component_footprint",
+      "description": "R6（CC1 下拉）设计意图为 0603 封装",
+      "source": "设计说明：CC 下拉电阻 0603",
+      "level": "mechanical",
+      "designator": "R6",
+      "action": "把 R6 的封装由 '0402' 改为 '0603'（网表属性 Supplier Footprint）",
+      "field": "Supplier Footprint",
+      "from": "0402",
+      "to": "0603",
+      "side_effects": [
+        "立创编号需重新选型：当前 C25905（型号 0402WGF5101TCE）对应的是旧封装",
+        "BOM 的封装需同步：当前 BOM 封装 'R0402'",
+        "PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE"
+    },
+    {
+      "assertion_id": "B1-4b",
+      "kind": "component_footprint",
+      "description": "R7（CC2 下拉）设计意图为 0603 封装",
+      "source": "设计说明：CC 下拉电阻 0603",
+      "level": "mechanical",
+      "designator": "R7",
+      "action": "把 R7 的封装由 '0402' 改为 '0603'（网表属性 Supplier Footprint）",
+      "field": "Supplier Footprint",
+      "from": "0402",
+      "to": "0603",
+      "side_effects": [
+        "立创编号需重新选型：当前 C25905（型号 0402WGF5101TCE）对应的是旧封装",
+        "BOM 的封装需同步：当前 BOM 封装 'R0402'",
+        "PCB 板上实际分配的封装需同步（换封装等于重新布局，须人工完成）"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE"
+    },
+    {
+      "assertion_id": "B1-4c",
+      "kind": "pcb_component_footprint",
+      "description": "R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口",
+      "level": "needs_design",
+      "designator": "R6",
+      "action": "需人工设计，引擎不给出具体改法",
+      "field": "",
+      "from": "",
+      "to": "",
+      "side_effects": [],
+      "reason": "板上实际封装错误：换封装等于重新布局，必须人工设计",
+      "location": "R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 'R0402' | 尺寸码 意图=['0603'] 板上=['0402']（PCB 实际封装与设计意图不符）"
+    },
+    {
+      "assertion_id": "B1-4d",
+      "kind": "pcb_component_footprint",
+      "description": "R7 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口",
+      "level": "needs_design",
+      "designator": "R7",
+      "action": "需人工设计，引擎不给出具体改法",
+      "field": "",
+      "from": "",
+      "to": "",
+      "side_effects": [],
+      "reason": "板上实际封装错误：换封装等于重新布局，必须人工设计",
+      "location": "R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 'R0402' | 尺寸码 意图=['0603'] 板上=['0402']（PCB 实际封装与设计意图不符）"
+    },
+    {
+      "assertion_id": "B1-19",
+      "kind": "net_exists",
+      "description": "U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）",
+      "source": "555 数据手册无稳态拓扑；本条为真实缺陷：U2 缺 RB，C5 无充电回路，U2 不振荡",
+      "level": "needs_design",
+      "designator": "",
+      "action": "需人工设计，引擎不给出具体改法",
+      "field": "",
+      "from": "",
+      "to": "",
+      "side_effects": [],
+      "reason": "网络成员不足：必须由人补接器件或改网络，引擎无法决定补什么",
+      "location": "net=N2_TH | 期望 '>=4 个成员' / 实际 '3 个'"
+    },
+    {
+      "assertion_id": "B1-21",
+      "kind": "topology_path",
+      "description": "U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）",
+      "source": "555 数据手册无稳态拓扑：VCC-[RA]-pin7-[RB]-pin6/2-[C]-GND；intent.md「TH 与 DC 不可直接短接，必须分别经定时电阻连接」",
+      "level": "needs_design",
+      "designator": "",
+      "action": "需人工设计，引擎不给出具体改法",
+      "field": "",
+      "from": "",
+      "to": "",
+      "side_effects": [],
+      "reason": "缺通路：必须由人补器件或改连线",
+      "location": "net=N2_TH | 期望 \"N2_DC 与 N2_TH 之间存在经 ['R'] 的通路\" / 实际 '未找到通路' | 从 N2_DC 经 ['R'] 类器件可达 ['N2_DC']；N2_TH 上的器件为 C5(C), U2(U)；已排除网络 ['VCC', 'GND']"
+    }
+  ],
+  "applied": [
+    "B1-3",
+    "B1-4a",
+    "B1-4b"
+  ],
+  "regression": {
+    "passed": false,
+    "fixed": [
+      "B1-3",
+      "B1-4a",
+      "B1-4b"
+    ],
+    "still_violated": [
+      "B1-19",
+      "B1-21",
+      "B1-4c",
+      "B1-4d"
+    ],
+    "new_violation": [
+      "B1-15c"
+    ],
+    "new_error": [],
+    "verdict_changed": [
+      {
+        "id": "B1-15c",
+        "before": "PASS",
+        "after": "FAIL"
+      }
+    ],
+    "before_summary": {
+      "total": 50,
+      "pass": 37,
+      "fail": 7,
+      "unverifiable": 6,
+      "error": 0
+    },
+    "after_summary": {
+      "total": 50,
+      "pass": 39,
+      "fail": 5,
+      "unverifiable": 6,
+      "error": 0
+    }
+  }
+}
