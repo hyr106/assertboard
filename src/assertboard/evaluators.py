@@ -921,8 +921,10 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     """每个网络的全部焊盘必须被铜连通。
 
     不依赖 DRC 报告：直接用几何关系重建连通性（走线/过孔/焊盘的铜皮重叠）。
-    局限：未建模铺铜区域；若某网络靠铺铜连通，本断言会误报，
-    报告中的分组坐标可用于人工复核。
+
+    铺铜不参与判定：若某网络被判为分裂、但板上存在可能与它导通的未建模铜几何
+    （同网络铺铜、未标注网络的铜层多边形、ARC/REGION 等未建模记录），
+    返回 **UNVERIFIABLE** 而不是 FAIL——避免把建模边界误报成设计缺陷。
 
     params:
       nets: ["GND", ...]  (可选，默认检查全部有焊盘的网络)
@@ -935,24 +937,97 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     nets = [str(n) for n in (a.params.get("nets") or [])] or sorted(conn.keys())
 
     violations: list[Violation] = []
+    uncertain: list[str] = []
     for net in nets:
         c = conn.get(net)
         if c is None:
             violations.append(Violation(net=net, expected="PCB 中存在该网络", actual="无焊盘"))
             continue
-        if len(c.groups) > 1:
-            for g in c.groups[1:]:
-                members = ", ".join(f"{d}.{p}" for d, p in g)
-                violations.append(
-                    Violation(
-                        net=net,
-                        expected="全部焊盘铜连通",
-                        actual=f"孤立分组: {members}",
-                        detail=f"共 {len(c.groups)} 个连通分组，{c.track_count} 段走线 / {c.via_count} 个过孔",
-                    )
+        if len(c.groups) <= 1:
+            continue
+        if getattr(c, "uncertain", ""):
+            members = "; ".join(
+                ", ".join(f"{d}.{p}" for d, p in g) for g in c.groups[1:]
+            )
+            uncertain.append(f"{net}（孤立分组: {members}）未建模铜几何: {c.uncertain}")
+            continue
+        for g in c.groups[1:]:
+            members = ", ".join(f"{d}.{p}" for d, p in g)
+            violations.append(
+                Violation(
+                    net=net,
+                    expected="全部焊盘铜连通",
+                    actual=f"孤立分组: {members}",
+                    detail=f"共 {len(c.groups)} 个连通分组，{c.track_count} 段走线 / {c.via_count} 个过孔",
                 )
+            )
 
     ev = f"几何连通性重建：核对 {len(nets)} 个网络（走线 {len(board.tracks)} 段、过孔 {len(board.vias)} 个）"
+    if violations:
+        return _fail(a, violations, ev)
+    if uncertain:
+        return _unverifiable(
+            a,
+            "以下网络被判为分裂，但板上存在本引擎未建模的铜几何，无法排除经铺铜导通："
+            + " | ".join(uncertain)
+            + "。人工确认方法：在 EDA 中查看该网络的铺铜区域与孤立焊盘是否相连，"
+            "或导出 Gerber 后核对铜皮覆盖范围。",
+        )
+    return _ok(a, ev)
+
+
+@evaluator("pcb_parse_integrity")
+def eval_pcb_parse_integrity(a: Assertion, ctx: Context) -> Result:
+    """PCB 文件解析必须完整，不得静默丢记录。
+
+    为什么需要：解析失败几乎从不报错，只会让数据变少
+    （例如 PAD_NET 的 id 未 json.loads 时焊盘数为 0，所有 PCB 断言空转）。
+    这条断言守住「取证层本身可信」这一前提。
+
+    params:
+      max_bad_records: 允许的解析失败记录数（head/body 非 JSON），默认 0
+      forbid_empty_types: 不允许出现空 body 的记录类型列表（可选）
+    """
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    stats = board.parse_stats
+    max_bad = a.params.get("max_bad_records", 0)
+    if max_bad is None:
+        max_bad = 0
+    try:
+        max_bad = int(max_bad)
+    except (TypeError, ValueError):
+        return _error(a, f"max_bad_records 必须是数字，实际为 {a.params.get('max_bad_records')!r}")
+
+    violations: list[Violation] = []
+    if stats.bad_records > max_bad:
+        violations.append(
+            Violation(
+                expected=f"解析失败记录数 <= {max_bad}",
+                actual=f"{stats.bad_records} 条（head 非 JSON {stats.bad_head} / body 非 JSON {stats.bad_body}）",
+                detail="解析失败的记录会被静默丢弃，可能导致断言在残缺数据上判定",
+            )
+        )
+
+    forbid = [str(t) for t in (a.params.get("forbid_empty_types") or [])]
+    for t in forbid:
+        n = stats.empty_body.get(t, 0)
+        if n:
+            violations.append(
+                Violation(
+                    expected=f"{t} 记录均有 body",
+                    actual=f"{n} 条 {t} 记录 body 为空",
+                    detail="空 body 记录无法参与判定，可能掩盖真实数据",
+                )
+            )
+
+    ev = (
+        f"共 {stats.lines} 行记录；解析失败 {stats.bad_records} 条；"
+        f"空 body {stats.empty_total} 条"
+        + (f"（{stats.empty_body}）" if stats.empty_body else "")
+    )
     return _fail(a, violations, ev) if violations else _ok(a, ev)
 
 

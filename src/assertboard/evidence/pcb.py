@@ -43,6 +43,11 @@ MIL_TO_MM = 0.0254
 # 铜层类型（LAYER.layerType）
 COPPER_LAYER_TYPES = {"TOP", "BOTTOM", "SIGNAL"}
 
+# 可能携带铜几何、但本模块未建模的记录类型。
+# 出现这些记录（且带网络名或落在铜层）时，连通性结论可能不完整，
+# 必须由 connectivity 降级为「不可判定」而不是直接报 FAIL。
+UNMODELED_COPPER_TYPES = {"ARC", "REGION", "POUR", "FILL", "SOLID", "POLYGON", "COPPER"}
+
 
 def mil_to_mm(v: float) -> float:
     return v * MIL_TO_MM
@@ -122,6 +127,47 @@ class PcbVia:
 
 
 @dataclass
+class PcbPour:
+    """铜层上的多边形铜皮（铺铜 / 铜皮区域）。
+
+    本模块**只识别、不参与连通性判定**：铺铜的实际形状由 EDA 在导出时
+    按规则裁剪（避让其它网络的焊盘与走线），文件中的 path 未必等于成品铜皮。
+    因此它只能作为「连通性结论可能不完整」的证据，不能用来证明导通。
+    """
+
+    net: str
+    layer_id: int
+    points: list[tuple[float, float]]
+    has_arc: bool
+    poly_type: str = ""
+    record_id: str = ""
+
+
+@dataclass
+class ParseStats:
+    """解析完整性统计。
+
+    为什么要统计：解析失败几乎从不报错，只会让数据静默变少
+    （例如 PAD_NET 的 id 未 json.loads 时焊盘数变 0、断言全部空转）。
+    把失败计数暴露出来，才能用断言守住这条防线。
+    """
+
+    lines: int = 0
+    bad_head: int = 0
+    bad_body: int = 0
+    empty_body: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def bad_records(self) -> int:
+        """真正解析失败的记录数（空 body 不算失败，但会被单独统计）。"""
+        return self.bad_head + self.bad_body
+
+    @property
+    def empty_total(self) -> int:
+        return sum(self.empty_body.values())
+
+
+@dataclass
 class PcbBoard:
     """整块 PCB 的取证结果。"""
 
@@ -133,8 +179,12 @@ class PcbBoard:
     tracks: list[PcbTrack] = field(default_factory=list)
     vias: list[PcbVia] = field(default_factory=list)
     copper_layers: list[str] = field(default_factory=list)
+    copper_layer_ids: set[int] = field(default_factory=set)
     rules: dict[str, dict] = field(default_factory=dict)
     layer_names: dict[int, str] = field(default_factory=dict)
+    pours: list[PcbPour] = field(default_factory=list)
+    unmodeled_copper: list[dict] = field(default_factory=list)
+    parse_stats: ParseStats = field(default_factory=ParseStats)
 
     # ---------- 板框 ----------
 
@@ -195,18 +245,24 @@ class PcbBoard:
 # --------------------------------------------------------------------------
 
 
-def _read_records(path: str) -> list[tuple[dict, dict]]:
-    """读取全部记录：(head, body)。坏行跳过但计数由调用方关注。"""
+def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
+    """读取全部记录：(head, body) 与解析完整性统计。
+
+    坏行不抛异常但**必须计数**：静默丢弃会让后续断言在空数据上"通过"。
+    """
     recs: list[tuple[dict, dict]] = []
+    stats = ParseStats()
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
                 continue
+            stats.lines += 1
             head_raw, _, rest = line.partition("||")
             try:
                 head = json.loads(head_raw)
             except json.JSONDecodeError:
+                stats.bad_head += 1
                 continue
             body_raw = rest.rstrip("|").strip()
             body: dict = {}
@@ -214,9 +270,13 @@ def _read_records(path: str) -> list[tuple[dict, dict]]:
                 try:
                     body = json.loads(body_raw)
                 except json.JSONDecodeError:
+                    stats.bad_body += 1
                     body = {}
+            else:
+                t = str(head.get("type", "?"))
+                stats.empty_body[t] = stats.empty_body.get(t, 0) + 1
             recs.append((head, body))
-    return recs
+    return recs, stats
 
 
 def _split_docs(recs: list[tuple[dict, dict]]) -> list[list[tuple[dict, dict]]]:
@@ -277,7 +337,7 @@ def _rotate(dx: float, dy: float, angle_deg: float) -> tuple[float, float]:
 
 def load_pcb(path: str) -> PcbBoard:
     """解析 .epcb2 文件，返回 PCB 取证结果。"""
-    recs = _read_records(path)
+    recs, stats = _read_records(path)
     docs = _split_docs(recs)
     if not docs:
         raise ValueError(f"未找到任何文档块: {path}")
@@ -292,7 +352,7 @@ def load_pcb(path: str) -> PcbBoard:
                 fp_docs[str(b["uuid"])] = d
                 break
 
-    board = PcbBoard(path=path)
+    board = PcbBoard(path=path, parse_stats=stats)
 
     # 层信息、规则、板框
     for h, b in board_doc:
@@ -302,7 +362,10 @@ def load_pcb(path: str) -> PcbBoard:
             ltype = str(b.get("layerType", ""))
             if isinstance(lid, int):
                 board.layer_names[lid] = str(b.get("layerName", ltype))
+                # 只统计**已启用**的铜层：未启用的内层（Inner1..Inner32）上即使
+                # 残留多边形也不构成成品铜皮，计入会导致误判。
                 if ltype in COPPER_LAYER_TYPES and b.get("use"):
+                    board.copper_layer_ids.add(lid)
                     board.copper_layers.append(ltype)
         elif t == "RULE":
             rid = _parse_id(h.get("id"))
@@ -312,6 +375,29 @@ def load_pcb(path: str) -> PcbBoard:
             pts, has_arc = _parse_path(b.get("path") or [])
             board.outline_points = pts
             board.outline_has_arc = has_arc
+
+    # 铜层上的多边形铜皮（铺铜）与未建模的铜几何
+    for h, b in board_doc:
+        t = str(h.get("type", ""))
+        lid = b.get("layerId")
+        on_copper = isinstance(lid, int) and lid in board.copper_layer_ids
+        net = str(b.get("netName", "") or "")
+        if t == "POLY" and on_copper:
+            pts, has_arc = _parse_path(b.get("path") or [])
+            board.pours.append(
+                PcbPour(
+                    net=net,
+                    layer_id=int(lid),
+                    points=pts,
+                    has_arc=has_arc,
+                    poly_type=str(b.get("polyType", "") or ""),
+                    record_id=str(h.get("id", "")),
+                )
+            )
+        elif t in UNMODELED_COPPER_TYPES and (on_copper or net):
+            board.unmodeled_copper.append(
+                {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
+            )
 
     # 器件实例与属性
     comp_raw: dict[str, dict] = {}

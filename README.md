@@ -42,7 +42,8 @@
 > 案例工程**保持原样不修改**——真实缺陷比"全部通过"的完美案例更有验证价值。
 > 已补入断言 B1-18/B1-19/B1-20/B2-6，手写断言集现在同样能检出该缺陷。
 > 2026-12-05 追加 PCB 层断言 B3-0~B3-8（板框、铜层、焊盘网络同步、铜连通性、越界、坐标交叉验证、线宽、过孔）。
-> 2026-12-05 追加拓扑断言 B1-21~B1-23（通路搜索，精确判定 U2 缺 RB），断言集共 46 条。
+> 2026-12-05 追加拓扑断言 B1-21~B1-23（通路搜索，精确判定 U2 缺 RB）。
+> 2026-12-05 追加解析完整性断言 B3-9，并把「未建模铜皮」从误报风险改为降级为不可判定，断言集共 47 条。
 
 ## 二、项目定位
 
@@ -128,7 +129,7 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
 
-# 运行测试套件（108 项，零依赖）
+# 运行测试套件（128 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
@@ -185,7 +186,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | ✅ **可运行** | 46 断言：35 PASS / 5 FAIL / 6 UNVERIFIABLE，退出码 1 |
+| 案例 1 `breath-led` | ✅ **可运行** | 47 断言：36 PASS / 5 FAIL / 6 UNVERIFIABLE，退出码 1 |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 12 种（92.3%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ⬜ 待开发 | 独立最小工程，验证跨工程通用性 |
 | 案例 4 第三方画板 Agent 产出 | ⬜ 待开发 | 零人工介入下产出可执行验收报告 |
@@ -317,7 +318,10 @@ DRC 报告可能来自缓存，也可能只统计飞线数量。2026-12-05 起�
 
 **已知局限（如实声明）**：
 
-- 不解析铺铜区域：靠铺铜连通的网络会被误判为未连通，需人工复核。
+- **铺铜不参与连通性判定，但也不会被误报**：铜层 POLY 铜皮与 ARC/REGION 等未建模铜几何只被识别、不被解释
+  （成品铜皮由 EDA 按规则裁剪，文件中的 path 未必等于实际形状，用它证明导通会掩盖真实缺陷）。
+  若某网络被判分裂、而板上存在可能与它导通的未建模铜几何，`pcb_net_routed` 返回 **UNVERIFIABLE 而非 FAIL**。
+  案例 1 实测**无任何铺铜**，因此铺铜解析无实测数据可验证——这是不做几何解释、只做降级的原因。
 - 焊盘用外接圆近似；弧形走线未建模（本案例无）。
 - 旋转方向与底层镜像在本案例**无法证伪**（20 个器件全在顶层且角度为 0），
   因此由 `pcb_cpl_match` 断言用坐标文件反向校验——公式若错，该断言会 FAIL 而不是给出错误 PASS。
@@ -505,7 +509,7 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
-            │ 求值器 evaluators │  23 类断言，逐条判定
+            │ 求值器 evaluators │  24 类断言，逐条判定
             └────────┬────────┘
                      ▼
             ┌─────────────────┐
@@ -520,7 +524,7 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 - **取证失败不静默通过**——求值异常返回 `ERROR`，不会变成 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号
 
-### 断言类型（23 类）
+### 断言类型（24 类）
 
 **网表 / 器件 / 生产文件（13 类）**
 
@@ -552,6 +556,7 @@ PYTHONPATH=src python -m assertboard generate cases/breath-led \
 | `pcb_cpl_match` | PCB 器件坐标/层/角度必须与坐标文件一致（同时自校验坐标变换） |
 | `pcb_track_width` | 走线宽度不得低于给定下限（可限定网络） |
 | `pcb_via_size` | 过孔孔径与外径不得低于工艺下限 |
+| `pcb_parse_integrity` | PCB 解析必须完整：不得有解析失败记录（守住取证层可信的前提） |
 
 **拓扑（2 类）**
 
@@ -575,7 +580,7 @@ assertboard/
 ├── README.md                     本文件
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             23 类断言的求值器
+│   ├── evaluators.py             24 类断言的求值器
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject）
 │   ├── inject.py                 缺陷注入对照实验（案例 2）
@@ -596,7 +601,8 @@ assertboard/
 │   ├── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
 │   ├── test_injection.py         缺陷注入实验测试（12 项）
 │   ├── test_evaluators.py        求值器不静默降级测试（7 项）
-│   └── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
+│   ├── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
+│   └── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（20 项，含变异检验）
 ├── docs/
 │   ├── acceptance-table.md       目标验收表（赛事要求）
 │   ├── project-brief.md          项目目标简述（报名立项表单可直接引用）
@@ -607,7 +613,7 @@ assertboard/
 │   └── assertion-quality/        断言集质量量化结果与报告
 └── cases/
     └── breath-led/               测试案例 1：555 呼吸灯板（真实工程）
-        ├── assertions.json       断言集（46 条）
+        ├── assertions.json       断言集（47 条）
         ├── intent.md             设计意图（模型生成的输入）
         ├── breath-led.eprj3      工程主文件
         ├── sch/Schematic1/       原理图
@@ -628,7 +634,8 @@ assertboard/
    后续可扩展：重新生成含 PCB 断言规格的模型断言集，再跑同一标尺，得到口径一致的对比。
 4. **拓扑类断言扩展**：U2 缺 RB 这类「拓扑不完整」缺陷，当前只能用 `net_exists` 成员数作代理指标。
    应新增显式的拓扑断言（如「引脚 A 与引脚 B 之间必须存在阻性通路」），提高定位精度。
-5. **连通性增强**：解析铺铜区域（POLY 铜皮）以消除当前"靠铺铜连通会被误判"的局限；支持弧形走线。
+5. **连通性增强**：铺铜误报已通过「降级为不可判定」消除；仍需在含铺铜的真实工程上验证该降级路径，
+   并评估是否可安全地做铺铜几何解释（当前不做——成品铜皮由 EDA 裁剪，文件 path 不可信）。
 6. **演示视频**：使用场景、真实操作、可核验结果、异常处理、限制说明。
 
 ## 九、许可

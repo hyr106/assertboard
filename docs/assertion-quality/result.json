@@ -34,7 +34,7 @@
     {
       "name": "手写断言集",
       "path": "cases/breath-led\\assertions.json",
-      "assertion_count": 46,
+      "assertion_count": 47,
       "baseline_fail": [
         "B1-19",
         "B1-21",

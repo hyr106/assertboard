@@ -46,6 +46,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_layer_count": {"count": "int"},
     "pcb_net_sync": {"nets": "array"},
     "pcb_net_routed": {"nets": "array"},
+    "pcb_parse_integrity": {"max_bad_records": "number", "forbid_empty_types": "array"},
     "pcb_component_inside_board": {"margin_mm": "number"},
     "pcb_cpl_match": {"tolerance_mm": "number"},
     "pcb_track_width": {"min_width_mm": "number", "nets": "array"},
@@ -294,6 +295,19 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "pcb_net_routed",
             "description": "所有网络均已布通",
             "params": {},
+        },
+    },
+    "pcb_parse_integrity": {
+        "summary": "PCB 文件解析必须完整，不得静默丢记录（守住取证层可信的前提）",
+        "params": {
+            "max_bad_records": "选填。数值，允许的解析失败记录数，默认 0",
+            "forbid_empty_types": "选填。字符串数组，不允许出现空 body 的记录类型，如 ['POLY']",
+        },
+        "example": {
+            "id": "P-9",
+            "kind": "pcb_parse_integrity",
+            "description": "PCB 解析无失败记录",
+            "params": {"max_bad_records": 0},
         },
     },
     "pcb_component_inside_board": {

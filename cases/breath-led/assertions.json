@@ -697,6 +697,15 @@
           "GND"
         ]
       }
+    },
+    {
+      "id": "B3-9",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 文件解析必须完整：不得有解析失败的记录（守住取证层可信的前提）",
+      "source": "解析失败从不报错、只会让数据静默变少（已踩过两次：PAD_NET 的 id 未 json.loads 导致焊盘数 0；magic 取值漂移导致校验被跳过）",
+      "params": {
+        "max_bad_records": 0
+      }
     }
   ]
 }
