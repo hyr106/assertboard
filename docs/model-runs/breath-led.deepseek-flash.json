@@ -1,0 +1,51 @@
+{
+  "intent": "# breath-led 设计意图\n\n> 本文件是 AssertBoard 模型接入的**输入样例**。\n> 内容取自 `docs/practice-log.md` 记录的该板真实设计意图，未做美化或事后调整。\n> 用途：`assertboard generate` 把这段自然语言转成可执行断言集。\n\n## 板子用途\n\n一块用单节锂电池供电、可通过 Type-C 充电的 555 呼吸灯板。LED 亮度应平滑起伏，\n而不是闪烁或常亮。\n\n## 供电与充电\n\n- 单节锂电池（3.7V 标称）经 Type-C 母座充电，充电管理用 TP4056。\n- Type-C 的 CC1 与 CC2 必须各自接一个 5.1kΩ 下拉电阻到 GND，否则充电器不识别为受电设备。\n- TP4056 的 PROG 引脚经 2kΩ 电阻到 GND，把充电电流设定在约 580mA。\n- VBUS 网络来自 Type-C，VCC 是板内供电网络，两者不可混接。\n- 电池网络命名为 BAT。\n\n## 呼吸效果实现\n\n采用双 555 方案：\n\n- U1（LMC555）构成低频无稳态振荡器，频率约 1.4Hz，产生缓慢变化的电压。\n- U2（LMC555）构成高频无稳态振荡器，频率约 138Hz。\n- U1 的输出经 R3 与 C3 调制 U2 的 CV（控制电压）引脚，从而把低频变化转成\n  高频方波的占空比变化，形成真正的 PWM 呼吸效果。\n- U1 与 U2 的 VCC（8 脚）与 GND（1 脚）必须正确接电。\n- 555 的 TH（6 脚）与 DC（7 脚）不可直接短接，必须分别经定时电阻连接。\n\n## LED 驱动\n\n- LMC555 为 CMOS 输出，可直接经限流电阻驱动 LED，不需要 MOSFET。\n- LED 限流电阻 R5 设计值为 **220Ω**。\n- R6、R7 设计封装均为 **0603**。\n\n## 器件要求\n\n- 全部器件必须有立创编号（LCSC），便于采购与贴片。\n- 板上有 20 个器件。\n\n## 已知且可接受的悬空引脚\n\nType-C 母座的 DP/DN/SBU 引脚（A6、A7、A8、B6、B7、B8）本板不使用，允许悬空。\nTP4056 的 STDBY（6 脚）与 CHRG（7 脚）本板不接指示灯，允许悬空。\n除此之外不应有悬空引脚。\n\n## 交付要求\n\n- 需导出 Gerber、BOM、贴片坐标、网表四类生产文件，且文件非空、格式正确。\n- BOM 与坐标文件中的位号集合必须与网表一致。\n",
+  "accepted_on_attempt": 1,
+  "total_attempts": 1,
+  "model": {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "elapsed_ms": 21319,
+    "usage": {
+      "prompt_tokens": 3770,
+      "completion_tokens": 7256,
+      "total_tokens": 11026,
+      "prompt_tokens_details": {
+        "cached_tokens": 1024
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 2398
+      },
+      "prompt_cache_hit_tokens": 1024,
+      "prompt_cache_miss_tokens": 2746
+    },
+    "finish_reason": "stop"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "accepted": true,
+      "errors": [],
+      "chat": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "elapsed_ms": 21319,
+        "usage": {
+          "prompt_tokens": 3770,
+          "completion_tokens": 7256,
+          "total_tokens": 11026,
+          "prompt_tokens_details": {
+            "cached_tokens": 1024
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 2398
+          },
+          "prompt_cache_hit_tokens": 1024,
+          "prompt_cache_miss_tokens": 2746
+        },
+        "finish_reason": "stop"
+      }
+    }
+  ],
+  "assertion_count": 30
+}
