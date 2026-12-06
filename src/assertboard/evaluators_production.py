@@ -29,6 +29,7 @@ from .evaluators import (
     _norm_attr,
     _ok,
     _pcb_records,
+    _reselection_evidence_text,
     _runtime_or_unverifiable,
     _unverifiable,
     evaluator,
@@ -1091,6 +1092,11 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     notes: list[str] = []
+    compared_per_device: list[tuple[str, int]] = []
+    field_coverage: dict[str, int] = {f: 0 for f in fields}
+    field_not_applicable: dict[str, int] = {f: 0 for f in fields}
+    field_one_side: dict[str, int] = {f: 0 for f in fields}
+    missing_per_device: dict[str, tuple[tuple[str, str], ...]] = {}
 
     for des in sorted(names):
         comp = table[des]
@@ -1107,14 +1113,25 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
         lib_props = dev.get("otherProperty") or {}
         diffs: list[tuple[str, str, str]] = []
         compared = 0
+        missing: list[tuple[str, str]] = []
         for f in fields:
             p = str(comp.get(col_of[f]) or "")
             l = str(lib_props.get(f, "") or "")
             if not p or not l:
+                if not p and not l:
+                    field_not_applicable[f] += 1
+                    missing.append((f, "na"))
+                else:
+                    field_one_side[f] += 1
+                    missing.append((f, "proj_only" if p else "lib_only"))
                 continue
             compared += 1
+            field_coverage[f] += 1
             if _norm_attr(p) != _norm_attr(l):
                 diffs.append((f, p, l))
+        compared_per_device.append((des, compared))
+        if missing:
+            missing_per_device[des] = tuple(missing)
 
         if diffs:
             for f, p, l in diffs:
@@ -1132,9 +1149,18 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
         elif compared == 0:
             notes.append(f"{des}（{lcsc}）：工程与库在 {fields} 上没有可比字段")
 
-    ev_text = (
-        f"运行时库核对：范围 {len(names)} 个器件，可核对 {len(names) - len(notes)} 个，"
-        f"字段 {fields}；来源 {ev.source}（CLI {ev.cli_version}）"
+    ev_text = _reselection_evidence_text(
+        scope_count=len(names),
+        checkable_count=len(names) - len(notes),
+        fields=fields,
+        source=ev.source,
+        cli_version=ev.cli_version,
+        compared_per_device=compared_per_device,
+        diff_count=len(violations),
+        field_coverage=field_coverage,
+        field_not_applicable=field_not_applicable,
+        field_one_side=field_one_side,
+        missing_per_device=missing_per_device,
     )
     if violations:
         return _fail(a, violations, ev_text)

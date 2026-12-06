@@ -669,6 +669,44 @@ class TestRuntimeReselection(unittest.TestCase):
         r = evaluate(assertion("runtime_lcsc_reselection", {"designators": ["R9"]}), self._ctx(table, {}))
         self.assertEqual(r.verdict, Verdict.ERROR)
 
+    # ---- 2026-12-06：PASS 项证据加细（与 lcsc_reselection 同一口径）----
+
+    def test_pass_evidence_reports_verifiable_counts(self):
+        table = {"R1": {"value": "10kΩ", "footprint": "0603", "mpn": "RC0603", "lcsc": "C1"}}
+        devices = {
+            "C1": {
+                "otherProperty": {
+                    "Value": "10kΩ",
+                    "Supplier Footprint": "0603",
+                    "Manufacturer Part": "RC0603",
+                }
+            }
+        }
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("比对字段合计 3", r.evidence)
+        self.assertIn("差异 0 项", r.evidence)
+        self.assertIn("逐器件比中字段数：R1=3", r.evidence)
+        # 计数事实，不含属性原值
+        self.assertNotIn("10kΩ", r.evidence)
+        self.assertNotIn("RC0603", r.evidence)
+
+    def test_detail_omitted_when_over_threshold(self):
+        table = {}
+        devices = {}
+        for i in range(31):
+            des = f"R{i:02d}"
+            lcsc = f"C{i:04d}"
+            table[des] = {"value": "1k", "footprint": "0603", "mpn": "M", "lcsc": lcsc}
+            devices[lcsc] = {
+                "otherProperty": {"Value": "1k", "Supplier Footprint": "0603", "Manufacturer Part": "M"}
+            }
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("比对字段合计 93", r.evidence)
+        self.assertIn("逐器件明细未附", r.evidence)
+        self.assertNotIn("逐器件比中字段数：", r.evidence)
+
 
 # --------------------------------------------------------------------------
 # 外部工程与 runtime_only

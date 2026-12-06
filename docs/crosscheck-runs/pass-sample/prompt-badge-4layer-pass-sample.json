@@ -1,0 +1,398 @@
+{
+  "case": "prompt-badge-4layer",
+  "generated_at": "2026-12-06T18:11:28",
+  "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 16,
+  "reviewers": [
+    "deepseek/deepseek-flash",
+    "deepseek/deepseek-v4-pro",
+    "zeoapi/gpt-6.2-astra",
+    "zeoapi/gpt-6.2-sol"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 21,
+    "pass": 18,
+    "fail": 2,
+    "unverifiable": 1,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 4,
+    "consensus": 4,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "items": [
+    {
+      "id": "PB-9",
+      "kind": "netlist_source_consistency",
+      "description": "除只放在 PCB 上的 U6 外，原理图与 PCB 网表必须同源（器件集合一致、引脚级网络差异 0 条）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表比对结果显示：仅原理图 0 个、仅 PCB 1 个、引脚级差异 0 条；仅 PCB 的 1 个器件属于豁免列表中的 U6。因此，在豁免后器件集合一致，引脚级网络差异为 0 条，满足断言要求。",
+          "confidence": "medium",
+          "elapsed_ms": 3505,
+          "usage": {
+            "prompt_tokens": 691,
+            "completion_tokens": 698,
+            "total_tokens": 1389,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 611
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 435
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "引脚级差异为0条，仅PCB多出的1个器件已按U6豁免，符合断言的同源与豁免要求。",
+          "confidence": "high",
+          "elapsed_ms": 21507,
+          "usage": {
+            "prompt_tokens": 744,
+            "completion_tokens": 1854,
+            "total_tokens": 2598,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1805
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 232
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表比对未发现仅在原理图中的器件，PCB 独有的唯一器件为获准豁免的 U6。排除 U6 后，两侧器件集合一致，引脚级网络差异为 0 条，满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 4516,
+          "usage": {
+            "prompt_tokens": 762,
+            "completion_tokens": 77,
+            "total_tokens": 839,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "原理图无独有器件，PCB 唯一独有器件为断言明确豁免的 U6。豁免后器件集合一致，且引脚级网络差异为 0 条，满足断言。",
+          "confidence": "high",
+          "elapsed_ms": 3007,
+          "usage": {
+            "prompt_tokens": 762,
+            "completion_tokens": 70,
+            "total_tokens": 832,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「人工核对网表是否正确；AI 生成的原理图可能有连接错误」；U6 豁免依据官方自述"
+    },
+    {
+      "id": "PB-11",
+      "kind": "led_matrix_connectivity",
+      "description": "256 颗 LED 必须组成 8×32 矩阵：每颗两脚都接行列网络，(行,列) 组合无缺无重",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 256 颗 LED 均为 2 脚，行号 8 种、列号 32 种，(行,列) 组合共 256 个且重复 0 组，正好支持 8×32 全矩阵无缺无重。",
+          "confidence": "high",
+          "elapsed_ms": 838,
+          "usage": {
+            "prompt_tokens": 742,
+            "completion_tokens": 146,
+            "total_tokens": 888,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 66
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 486
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据表明256颗LED每颗2脚，行号8种、列号32种，且(行,列)组合共256个、重复0组，正好覆盖8×32矩阵的全部交点，支持无缺无重。",
+          "confidence": "high",
+          "elapsed_ms": 8658,
+          "usage": {
+            "prompt_tokens": 795,
+            "completion_tokens": 677,
+            "total_tokens": 1472,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 612
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 283
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "256 颗 LED 各有两脚，共形成 256 个互不重复的行列组合。8 个行号与 32 个列号恰有 256 个可能交点，因此每个交点都由一颗 LED 连接，无缺无重。",
+          "confidence": "high",
+          "elapsed_ms": 4074,
+          "usage": {
+            "prompt_tokens": 808,
+            "completion_tokens": 75,
+            "total_tokens": 883,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示共有256颗LED且每颗2脚，行网络覆盖8种、列网络覆盖32种，并形成256个无重复的行列组合。8×32正好为256，因此支持每个行列交点均被唯一覆盖。",
+          "confidence": "high",
+          "elapsed_ms": 14896,
+          "usage": {
+            "prompt_tokens": 808,
+            "completion_tokens": 235,
+            "total_tokens": 1204,
+            "completion_tokens_details": {
+              "reasoning_tokens": 161
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「256 颗 LED 网表连通」；本项目把「连通」收紧为行列交点全覆盖且不重复"
+    },
+    {
+      "id": "PB-14",
+      "kind": "bom_quantity_matches_components",
+      "description": "PCB BOM 的数量合计必须等于 PCB 网表器件数（295）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 pcbBom 数量合计为 295，pcb 侧网表器件数亦为 295，两者在容差 0 下一致，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 826,
+          "usage": {
+            "prompt_tokens": 669,
+            "completion_tokens": 107,
+            "total_tokens": 776,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 48
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 413
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示PCB BOM数量合计为295，pcb侧网表器件数也为295，两者相等且容差为0，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 2719,
+          "usage": {
+            "prompt_tokens": 722,
+            "completion_tokens": 205,
+            "total_tokens": 927,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 159
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 210
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB BOM 按分组计为19行，但数量合计为295，且 PCB 侧网表器件数也是295，满足数量合计相等的断言。",
+          "confidence": "high",
+          "elapsed_ms": 8275,
+          "usage": {
+            "prompt_tokens": 723,
+            "completion_tokens": 59,
+            "total_tokens": 782,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB BOM 数量合计为295，且PCB侧网表器件数为295，满足数量合计相等且容差为0的断言。",
+          "confidence": "high",
+          "elapsed_ms": 14088,
+          "usage": {
+            "prompt_tokens": 723,
+            "completion_tokens": 55,
+            "total_tokens": 778,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「BOM 导出 295 行」；CLI 只能导出按物料分组的 BOM，因此比数量合计而非行数"
+    },
+    {
+      "id": "PB-21",
+      "kind": "runtime_lcsc_reselection",
+      "description": "换值或换封装后必须重新选型：器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据汇总显示 294 个器件全部可核对，Value、Supplier Footprint、Manufacturer Part 共 615 个比对字段差异为 0；其中 267 个器件的 Value 两侧均无属性，按不适用处理。该结果支持立创编号与工程内值/封装/型号自洽的断言。",
+          "confidence": "medium",
+          "elapsed_ms": 31306,
+          "usage": {
+            "prompt_tokens": 743,
+            "completion_tokens": 6676,
+            "total_tokens": 7419,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 6584
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 487
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "294个器件全部可核对，Value、Supplier Footprint、Manufacturer Part 合计615个比对字段差异为0，且封装与型号字段全覆盖，证据支持立创编号与工程属性自洽。",
+          "confidence": "high",
+          "elapsed_ms": 8431,
+          "usage": {
+            "prompt_tokens": 796,
+            "completion_tokens": 630,
+            "total_tokens": 1426,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 566
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 284
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "294 个器件的封装和制造商型号均已与对应立创编号的库记录核对。27 个器件的 Value 也已核对，其余 267 个器件两侧均无该属性；全部 615 项适用字段比对均无差异。",
+          "confidence": "high",
+          "elapsed_ms": 4200,
+          "usage": {
+            "prompt_tokens": 814,
+            "completion_tokens": 80,
+            "total_tokens": 894,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "294 个器件均可核对，封装和型号字段全覆盖；Value 在 27 个适用器件上完成比对，其余 267 个器件在两侧均无该属性。615 项适用字段比对均无差异，支持立创编号与工程器件属性自洽。",
+          "confidence": "high",
+          "elapsed_ms": 4163,
+          "usage": {
+            "prompt_tokens": 814,
+            "completion_tokens": 96,
+            "total_tokens": 910,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认。判据同 lcsc_reselection，证据取自运行时器件属性表"
+    }
+  ]
+}

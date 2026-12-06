@@ -2636,6 +2636,95 @@ def _norm_attr(s: str) -> str:
     return "".join(str(s or "").split()).lower()
 
 
+_RESELECTION_DETAIL_LIMIT = 30
+
+
+def _reselection_evidence_text(
+    *,
+    scope_count: int,
+    checkable_count: int,
+    fields: list[str],
+    source: str,
+    cli_version: str,
+    compared_per_device: list[tuple[str, int]],
+    diff_count: int,
+    field_coverage: dict[str, int] | None = None,
+    field_not_applicable: dict[str, int] | None = None,
+    field_one_side: dict[str, int] | None = None,
+    missing_per_device: dict[str, tuple[tuple[str, str], ...]] | None = None,
+) -> str:
+    """构造 `lcsc_reselection` / `runtime_lcsc_reselection` 的证据文本。
+
+    2026-12-06 起在原摘要后追加**可复核的中间事实**，共三轮加细，每次都由
+    PASS 项抽样交叉验证（`--ids B1-27`）的模型异议推动：
+
+    1. 只给摘要时，模型看到的只有「范围 N 个、可核对 M 个、字段 [...]」加空的
+       `violations`，**无法复核「零差异」**（`gpt-6.2-sol` 判 `UNVERIFIABLE`）。
+       → 追加比对字段合计、差异项数、每器件比中字段数区间。
+    2. 有了计数，两个模型仍判 `UNVERIFIABLE`，理由一致且成立：「6 个器件只比中了
+       三个候选字段中的两个，证据未说明具体是哪两个」。
+       → 追加**按字段覆盖**与**逐器件未比中的字段名**。
+    3. 有了字段名，异议变成「Value 只覆盖 14/20，无法确认这 6 个器件的值」。
+       核查后发现：这 6 个器件（LED / Type-C / XH2.54 / LMC555 / TP4056）
+       **库侧与工程侧都没有 `Value` 属性**——连接器、IC、LED 本来就没有「值」。
+       此时写「未比中 Value」是**误导**（读起来像漏核对）。→ 区分两种情况：
+       「两侧均无该属性（不适用）」与「仅单侧有该属性（无法比对）」。
+
+    加细的是**计数与字段名**，**不含属性原值**：原值在违反项里已经给出，
+    PASS 时不把几十上百个器件的属性堆进证据（报告可读性）。
+    `compared_per_device` 只含**进入字段比对**的器件（工程内有立创编号且系统库查得到）；
+    无编号 / 库未命中的器件不在其中，它们各自进 `unverifiable_notes`。
+    """
+    head = (
+        f"运行时库核对：范围 {scope_count} 个器件，可核对 {checkable_count} 个，"
+        f"字段 {fields}；来源 {source}（CLI {cli_version}）"
+    )
+    total = sum(n for _, n in compared_per_device)
+    if compared_per_device:
+        counts = [n for _, n in compared_per_device]
+        span = f"{min(counts)}~{max(counts)}"
+    else:
+        span = "0~0"
+    parts = [
+        head,
+        f"比对字段合计 {total}、差异 {diff_count} 项、每器件比中字段数 {span}",
+    ]
+    dev_n = len(compared_per_device)
+    if field_coverage:
+        cov = "、".join(f"{f} {field_coverage.get(f, 0)}/{dev_n}" for f in fields)
+        parts.append(f"按字段覆盖：{cov}")
+    na = field_not_applicable or {}
+    one = field_one_side or {}
+    na_txt = "、".join(f"{f} {na[f]} 个" for f in fields if na.get(f))
+    one_txt = "、".join(f"{f} {one[f]} 个" for f in fields if one.get(f))
+    if na_txt:
+        parts.append(f"两侧均无该属性（不适用）：{na_txt}")
+    if one_txt:
+        parts.append(f"仅单侧有该属性（无法比对）：{one_txt}")
+    if dev_n <= _RESELECTION_DETAIL_LIMIT:
+        miss_map = missing_per_device or {}
+        label = {
+            "na": "两侧均无",
+            "proj_only": "仅工程侧有",
+            "lib_only": "仅库侧有",
+        }
+
+        def _one(d: str, n: int) -> str:
+            miss = miss_map.get(d)
+            if not miss:
+                return f"{d}={n}"
+            inner = "、".join(f"{f} {label.get(k, k)}" for f, k in miss)
+            return f"{d}={n}（{inner}）"
+
+        detail = "、".join(_one(d, n) for d, n in compared_per_device)
+        parts.append(f"逐器件比中字段数：{detail}")
+    else:
+        parts.append(
+            f"逐器件明细未附（{dev_n} 个器件 > 阈值 {_RESELECTION_DETAIL_LIMIT}）"
+        )
+    return "；".join(parts)
+
+
 @evaluator("lcsc_reselection")
 def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     """器件的立创编号必须与其实测值 / 封装自洽（换值或换封装后必须重新选型）。
@@ -2689,6 +2778,11 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     unverifiable_notes: list[str] = []
+    compared_per_device: list[tuple[str, int]] = []
+    field_coverage: dict[str, int] = {f: 0 for f in fields}
+    field_not_applicable: dict[str, int] = {f: 0 for f in fields}
+    field_one_side: dict[str, int] = {f: 0 for f in fields}
+    missing_per_device: dict[str, tuple[tuple[str, str], ...]] = {}
 
     for c in sorted(comps, key=lambda x: x.designator):
         if not c.supplier_part:
@@ -2706,14 +2800,25 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
         lib_props = dev.get("otherProperty") or {}
         diffs: list[tuple[str, str, str]] = []
         compared_fields = 0
+        missing: list[tuple[str, str]] = []
         for f in fields:
             p = proj_getters[f](c)
             l = lib_props.get(f, "")
             if not p or not l:
+                if not p and not l:
+                    field_not_applicable[f] += 1
+                    missing.append((f, "na"))
+                else:
+                    field_one_side[f] += 1
+                    missing.append((f, "proj_only" if p else "lib_only"))
                 continue
             compared_fields += 1
+            field_coverage[f] += 1
             if _norm_attr(p) != _norm_attr(l):
                 diffs.append((f, str(p), str(l)))
+        compared_per_device.append((c.designator, compared_fields))
+        if missing:
+            missing_per_device[c.designator] = tuple(missing)
 
         if diffs:
             for f, p, l in diffs:
@@ -2733,10 +2838,18 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
                 f"{c.designator}（{c.supplier_part}）：工程与库在 {fields} 上没有可比字段"
             )
 
-    ev_text = (
-        f"运行时库核对：范围 {len(comps)} 个器件，"
-        f"可核对 {len(comps) - len(unverifiable_notes)} 个，字段 {fields}；"
-        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    ev_text = _reselection_evidence_text(
+        scope_count=len(comps),
+        checkable_count=len(comps) - len(unverifiable_notes),
+        fields=fields,
+        source=ev.source,
+        cli_version=ev.cli_version,
+        compared_per_device=compared_per_device,
+        diff_count=len(violations),
+        field_coverage=field_coverage,
+        field_not_applicable=field_not_applicable,
+        field_one_side=field_one_side,
+        missing_per_device=missing_per_device,
     )
     if violations:
         return _fail(a, violations, ev_text)

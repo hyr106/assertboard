@@ -231,6 +231,37 @@ class TestDetectReasonConflict(unittest.TestCase):
             detect_reason_conflict("PASS", "证据充分，未发现与意图不一致之处"), ""
         )
 
+    # ---- 2026-12-06：第三处误报——否定动词短语离关键词超过 6 字窗口 ----
+
+    def test_real_fp_negation_verb_far_from_keyword(self):
+        """真实误报句：B1-27 重跑里 deepseek-v4-pro 判 PASS、理由支持 PASS。"""
+        real = (
+            "证据显示20个器件均经运行时库核对，Value、Supplier Footprint、"
+            "Manufacturer Part合计54项比对差异为0，未发现立创编号与实际值、封装不一致，支持断言成立。"
+        )
+        self.assertEqual(detect_reason_conflict("PASS", real), "")
+
+    def test_negation_verb_does_not_cross_clause_boundary(self):
+        """否定动词不得跨分句豁免：「未发现 A，但 B 违反」里的「违反」仍须命中。"""
+        self.assertEqual(
+            detect_reason_conflict("PASS", "未发现封装不一致，但阻值违反意图"), "违反"
+        )
+
+    def test_negation_verb_also_applies_to_fail_side(self):
+        """FAIL 侧同理：「未发现…一致」是支持 FAIL 的正常理由。"""
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "未发现立创编号与实际值、封装一致"), ""
+        )
+
+    def test_negation_verb_absent_still_flags(self):
+        """没有否定动词时，真实矛盾仍须命中（不得因为新规则整体变松）。"""
+        self.assertTrue(detect_reason_conflict("PASS", "立创编号与实际值、封装不一致"))
+        self.assertTrue(detect_reason_conflict("PASS", "证据显示成员数只有 3 个，支持违反结论"))
+
+    def test_negation_verb_variants(self):
+        for text in ("并未发现任何违反", "未见违反", "未检出冲突", "不存在违反项"):
+            self.assertEqual(detect_reason_conflict("PASS", text), "", text)
+
     def test_plain_pass_reason(self):
         self.assertEqual(detect_reason_conflict("PASS", "网表显示阻值为 220Ω"), "")
 

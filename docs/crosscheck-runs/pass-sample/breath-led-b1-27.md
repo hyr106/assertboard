@@ -1,6 +1,6 @@
 # 多模型交叉验证报告：breath-led
 
-生成时间：2026-12-06T13:51:26
+生成时间：2026-12-06T18:07:23
 复核员：deepseek/deepseek-flash、deepseek/deepseek-v4-pro、zeoapi/gpt-6.2-astra、zeoapi/gpt-6.2-sol
 复核范围：ids
 提示词版本：crosscheck-prompt/2（指纹 b044f22469ca）
@@ -10,26 +10,20 @@
 | 项 | 数量 |
 |---|---|
 | 复核条数 | 1 |
-| 一致 consensus | 0 |
-| 分歧 disputed | 1 |
+| 一致 consensus | 1 |
+| 分歧 disputed | 0 |
 | 疑似自相矛盾 suspect | 0 |
 | 含疑似自相矛盾复核的条目 | 0 |
 | 不完整 incomplete | 0 |
 | 全部失败 failed | 0 |
 | 跳过 skipped | 0 |
-| **升级为人工复核** | **1** |
+| **升级为人工复核** | **0** |
 
-## 升级为人工复核（分歧或不完整）
+## 一致项
 
-### B1-27 — 换值或换封装后必须重新选型：器件的立创编号必须与它实际使用的值、封装自洽（工程属性与该立创编号在系统库中的属性一致）
-
-- 引擎判定：`PASS`（**不因模型结论改变**）
-- 复核状态：`disputed`
-- 分歧复核员：zeoapi/gpt-6.2-sol
-- `deepseek/deepseek-flash` → `PASS`（= 引擎，置信 high）：证据显示对全部 20 个器件均通过运行时立创器件库按立创编号核对了 Value、Supplier Footprint、Manufacturer Part，且未发现任何不一致项，足以支持换值/换封装后器件编号与实际值、封装自洽的断言。
-- `deepseek/deepseek-v4-pro` → `PASS`（= 引擎，置信 high）：证据显示范围内20个器件均经运行时库核对，Value、封装及厂商料号字段无违反项，表明立创编号与工程属性自洽。
-- `zeoapi/gpt-6.2-astra` → `PASS`（= 引擎，置信 high）：运行时库核对覆盖了范围内全部 20 个器件，按立创编号比对了 Value、Supplier Footprint 和 Manufacturer Part，未发现不一致。
-- `zeoapi/gpt-6.2-sol` → `UNVERIFIABLE`（≠ 引擎，置信 high）：证据只说明 20 个器件均可核对，并列出了核对字段；空违规列表未提供实际比对结果，无法确认各器件的工程值和封装均与对应立创编号的库属性一致。
+| ID | 引擎判定 | 复核员 | 理由摘要 |
+|---|---|---|---|
+| B1-27 | `PASS` | 4 个 | deepseek/deepseek-flash: 运行时库核对覆盖 20 个可核对器件，共比对 54 个字段、差异 0 项；Supplier Footprint 与 M…；deepseek/deepseek-v4-pro: 证据显示20个器件均可核对，Value、Supplier Footprint、Manufacturer Part等字段…；zeoapi/gpt-6.2-astra: 20 个器件的工程属性均已按立创编号与系统库核对，封装和制造商料号全部一致。14 个有 Value 属性的器件取值全部…；zeoapi/gpt-6.2-sol: 20 个器件均已按立创编号与运行时库核对，封装和制造商料号全部匹配。有 Value 属性的 14 个器件取值均匹配，其… |
 
 ## 这份报告能说明什么、不能说明什么
 

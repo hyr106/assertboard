@@ -1,6 +1,6 @@
 {
   "case": "prompt-badge-4layer",
-  "generated_at": "2026-12-06T13:07:43",
+  "generated_at": "2026-12-06T18:06:52",
   "summary": {
     "total": 21,
     "pass": 18,
@@ -208,7 +208,7 @@
       "description": "换值或换封装后必须重新选型：器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽",
       "verdict": "PASS",
       "violations": [],
-      "evidence": "运行时库核对：范围 294 个器件，可核对 294 个，字段 ['Value', 'Supplier Footprint', 'Manufacturer Part']；来源 archived（CLI 4.1.126）",
+      "evidence": "运行时库核对：范围 294 个器件，可核对 294 个，字段 ['Value', 'Supplier Footprint', 'Manufacturer Part']；来源 archived（CLI 4.1.126）；比对字段合计 615、差异 0 项、每器件比中字段数 2~3；按字段覆盖：Value 27/294、Supplier Footprint 294/294、Manufacturer Part 294/294；两侧均无该属性（不适用）：Value 267 个；逐器件明细未附（294 个器件 > 阈值 30）",
       "note": ""
     }
   ]

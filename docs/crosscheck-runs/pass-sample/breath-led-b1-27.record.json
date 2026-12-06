@@ -10,18 +10,18 @@
     "zeoapi/gpt-6.2-sol"
   ],
   "case": "breath-led",
-  "generated_at": "2026-12-06T13:51:26",
+  "generated_at": "2026-12-06T18:07:23",
   "scope": "ids",
   "summary": {
     "reviewed": 1,
-    "consensus": 0,
-    "disputed": 1,
+    "consensus": 1,
+    "disputed": 0,
     "suspect": 0,
     "suspect_flagged": 0,
     "incomplete": 0,
     "failed": 0,
     "skipped": 0,
-    "escalated": 1
+    "escalated": 0
   },
   "calls": [
     {
@@ -31,19 +31,19 @@
       "verdict": "PASS",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 2688,
+      "elapsed_ms": 2022,
       "usage": {
-        "prompt_tokens": 695,
-        "completion_tokens": 547,
-        "total_tokens": 1242,
+        "prompt_tokens": 902,
+        "completion_tokens": 360,
+        "total_tokens": 1262,
         "prompt_tokens_details": {
-          "cached_tokens": 256
+          "cached_tokens": 512
         },
         "completion_tokens_details": {
-          "reasoning_tokens": 469
+          "reasoning_tokens": 250
         },
-        "prompt_cache_hit_tokens": 256,
-        "prompt_cache_miss_tokens": 439
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 390
       },
       "error": ""
     },
@@ -54,19 +54,19 @@
       "verdict": "PASS",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 18173,
+      "elapsed_ms": 5974,
       "usage": {
-        "prompt_tokens": 748,
-        "completion_tokens": 1454,
-        "total_tokens": 2202,
+        "prompt_tokens": 955,
+        "completion_tokens": 499,
+        "total_tokens": 1454,
         "prompt_tokens_details": {
-          "cached_tokens": 512
+          "cached_tokens": 640
         },
         "completion_tokens_details": {
-          "reasoning_tokens": 1400
+          "reasoning_tokens": 449
         },
-        "prompt_cache_hit_tokens": 512,
-        "prompt_cache_miss_tokens": 236
+        "prompt_cache_hit_tokens": 640,
+        "prompt_cache_miss_tokens": 315
       },
       "error": ""
     },
@@ -77,14 +77,11 @@
       "verdict": "PASS",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 5833,
+      "elapsed_ms": 3885,
       "usage": {
-        "prompt_tokens": 763,
-        "completion_tokens": 69,
-        "total_tokens": 845,
-        "completion_tokens_details": {
-          "reasoning_tokens": 13
-        },
+        "prompt_tokens": 974,
+        "completion_tokens": 85,
+        "total_tokens": 1059,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0
@@ -96,17 +93,14 @@
       "assertion_id": "B1-27",
       "reviewer": "zeoapi/gpt-6.2-sol",
       "ok": true,
-      "verdict": "UNVERIFIABLE",
+      "verdict": "PASS",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 17034,
+      "elapsed_ms": 13057,
       "usage": {
-        "prompt_tokens": 763,
-        "completion_tokens": 178,
-        "total_tokens": 1045,
-        "completion_tokens_details": {
-          "reasoning_tokens": 104
-        },
+        "prompt_tokens": 974,
+        "completion_tokens": 83,
+        "total_tokens": 1057,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0

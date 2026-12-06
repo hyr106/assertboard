@@ -250,6 +250,30 @@ def parse_review(text: str) -> dict[str, str]:
 _NEGATION_CHARS = "不未无非勿没"
 _NEGATION_WINDOW = 6
 
+#: 否定**动词短语**：它们管辖后面的「违反 / 不一致 / 一致 / 符合…」。
+#: 但宾语一长，否定词就离关键词超过 `_NEGATION_WINDOW`（6 字），被漏掉否定。
+#: 2026-12-06 实测（B1-27 加细证据后的重跑）：`deepseek-v4-pro` 判 `PASS`，
+#: 理由写「…合计 54 项比对差异为 0，**未发现**立创编号与实际值、封装**不一致**，支持断言成立」，
+#: 被 `PASS` 侧关键词「不一致」误标为「理由与结论疑似矛盾」——「未发现」离关键词 13 字。
+#: 修法不是放宽规则：只认明确的否定动词短语，且**中间不得跨分句边界**
+#: （「未发现封装不一致，但阻值违反意图」里的「违反」仍须命中）。
+_NEGATION_VERBS = (
+    "未发现",
+    "未见",
+    "未检出",
+    "未检测到",
+    "未观察到",
+    "未出现",
+    "未报告",
+    "没有发现",
+    "并未发现",
+    "没有出现",
+    "不存在",
+    "并无",
+)
+_NEGATION_VERB_WINDOW = 30
+_CLAUSE_BOUNDARIES = "，,；;。.！!？?\n"
+
 #: verdict=PASS 但理由出现这些（且未被否定）→ 疑似矛盾
 _PASS_CONFLICT_PHRASES = (
     "违反",
@@ -316,6 +340,25 @@ def _agrees_with_violation(text: str, idx: int) -> bool:
     return any(w in seg for w in _VIOLATION_CONTEXT)
 
 
+def _is_negated_by_verb(text: str, idx: int) -> bool:
+    """关键词前是否有**否定动词短语**管辖它（且中间不跨分句边界）。
+
+    与 `_is_negated` 的区别：后者按**单字**否定词 + 6 字窗口，
+    宾语一长就够不着；这里按否定动词短语 + 30 字窗口，但要求中间没有分句边界，
+    以免把「未发现 A，但 B 违反」里的「违反」一起豁免掉。
+    """
+    start = max(0, idx - _NEGATION_VERB_WINDOW)
+    seg = text[start:idx]
+    for verb in _NEGATION_VERBS:
+        pos = seg.find(verb)
+        if pos == -1:
+            continue
+        if any(ch in _CLAUSE_BOUNDARIES for ch in seg[pos + len(verb) :]):
+            continue
+        return True
+    return False
+
+
 def detect_reason_conflict(verdict: str, reason: str) -> str:
     """返回触发疑似矛盾的短语；未命中返回空串。
 
@@ -341,7 +384,11 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
         pos = r.find(phrase)
         while pos != -1:
             nxt = r[pos + len(phrase) : pos + len(phrase) + 1]
-            exempted = nxt in _FALSE_POSITIVE_NEXT.get(phrase, ()) or _is_negated(r, pos)
+            exempted = (
+                nxt in _FALSE_POSITIVE_NEXT.get(phrase, ())
+                or _is_negated(r, pos)
+                or _is_negated_by_verb(r, pos)
+            )
             if not exempted and v == "FAIL" and phrase in _AGREEMENT_PHRASES:
                 exempted = _agrees_with_violation(r, pos)
             if not exempted:
