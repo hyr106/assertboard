@@ -27,7 +27,7 @@
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 101 项测试（60 + 41）；**正式记录累计 208 次真实调用零失败、零不完整**（2 家厂商 / 4 个模型）：v2 80 次（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16）、v3 56 次、**v4 60 次（案例 1 现行 15 条，首次覆盖 `B1-10`）**、**案例 5 12 次（3 条 4/4 一致、零升级）**；分歧全部自动升级、矛盾复核被自动标记，**引擎判定零翻转**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`；案例 5 首次运行暴露检测器误报的那次归档在 `prompt-badge-4layer-detector-fp/`） |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 101 项测试（60 + 41）；**正式记录累计 212 次真实调用零失败、零不完整**（2 家厂商 / 4 个模型）：v2 80 次（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16）、v3 56 次、**v4 60 次（案例 1 现行 15 条，首次覆盖 `B1-10`）**、**案例 5 12 次（3 条 4/4 一致、零升级）**、**PASS 项抽样 4 次（`--ids B1-27`：3 一致 / 1 分歧，暴露 PASS 项证据粒度问题）**；分歧全部自动升级、矛盾复核被自动标记，**引擎判定零翻转**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`；案例 5 首次运行暴露检测器误报的那次归档在 `prompt-badge-4layer-detector-fp/`） |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
@@ -71,6 +71,7 @@
 > 2026-12-05 **补上运行时取证（`lceda-pro` CLI + `invoke` 调 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*`）并首次用于案例 1**：此前引擎只解析导出文件与 `.epcb2` / `.esch2`，**没有任何断言真正调用过 EDA 扩展 API**。本轮实现取证层 `evidence/runtime.py` 与 6 类新断言（`sch_erc_clean`、`sch_component_no_overlap`、`pcb_drc_gate`、`pcb_drc_detailed_clean`、`pcb_stackup`、`lcsc_reselection`，断言类型 29 → **35**），并在真实 CLI 4.1.126 上做能力验证实验（`docs/runtime-evidence/`）：未改动工程上 ERC PASS、**器件重叠 FAIL（U3×U1）**、DRC 门禁与详细结果 PASS、叠层 PASS、重新选型 PASS；把 C1 改成「10uF（改值未换料号）」后重新选型由 PASS 翻成 FAIL；`ASSERTBOARD_RUNTIME=off` 时 6 类全部 `UNVERIFIABLE`，无一伪装成 PASS。**设计方确认两条交付要求后**加进案例 1：`B1-10`（器件不得重叠，**FAIL**）与 `B1-27`（换值/换封装必须重新选型，PASS）；**ERC / DRC / 叠层仍只是引擎能力，未进断言集**（意图无此要求，按纪律不加）。案例 1 变 **53 条 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE**；注入实验仍 **13 / 13**、对照组零误报，且 `B1-27` 在 D01 / D02 上各多出一条预期命中；**修复回归的新增违反由 `B1-15c` 一条变为 `B1-15c` + `B1-27`，同步 BOM 后回归依然未通过**——原先那条「立创编号未重新选型无断言覆盖」的盲区已被堵上。证据默认读归档并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；`tests/test_runtime.py` 56 项，全量 **602 项全绿**。见 `cases/breath-led/assertions-amendments.md` 第三部分与验收表 D17 节。
 > 2026-12-06 **把项目简述 4(a)「官方教程四层板工程」落进仓库，新增案例 5 `prompt-badge-4layer`**（外部工程，`runtime_only`）：上游 `easyeda/using-easyeda-cli-to-design-pcb-with-ai` 的 `board/rev3-4layer`，按固定 commit `84560a0` 拉取；**该仓库无 LICENSE，因此只归档验收报告、派生事实与逐文件 SHA-256，不搬运其工程文件**（`tools/fetch_official_4layer.py` 可一键复现并核对哈希）。取证扩展到**生产数据**（两侧网表构件表与摘要、原理图↔PCB 差异、Gerber/BOM/坐标导出记录、板尺寸、覆铜网络、叠层），**新增 12 类断言（35 → 47）**：`runtime_board_size`、`runtime_component_count`、`netlist_source_consistency`、`led_matrix_connectivity`、`pcb_pour_net`、`manufacture_files_nonempty`、`bom_quantity_matches_components`、`key_part_present`、`lcsc_coverage`、`nets_all_routed`、`pcb_drc_groups`、`runtime_lcsc_reselection`。现场取证实测 **21 条断言 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE**：FAIL 是 `PB-3`（PCB DRC 严格口径，实测 1 条 `Import Changes / Netlist Error`，根因 `U6` 是嘉立创二维码封装）与 `PB-18`（PCB 侧严格立创编号口径，`U6` 编号为空）；两条豁免口径（`PB-4` 豁免 `Netlist Error`、`PB-19` 豁免 `U6`）均 PASS，**豁免写在断言参数里、不掩盖严格口径**；UNVERIFIABLE 是 `PB-20`（贴片库有货无 API 可取证）。板尺寸实测 3800×1950 mil = **96.52×49.53 mm**，铜层 4，覆铜 L1/In1=GND、In2=5V、L4=GND，**256 颗 LED（行 `LROW0-7`/`RROW0-7` × 列 `COL0-31`）256 个行列交点无缺无重**，74 个网络未布线 0，294 个共有器件引脚级差异 0，18 个唯一立创编号全部命中系统库。**踩到并修掉一个真实误报**：`pcb_Layer.getAllLayers()` 是图层清单（列出未使用的 Inner3+ 且对内外层一律报 `SIGNAL`），首次运行把 `In2` 错解析成底层铜层而误报 FAIL；现改为**以 `getStackup()` 为权威**解析 L1/In{n}/L4 别名，图层清单仅作补充，解析不出即 `UNVERIFIABLE`（不误报 FAIL）。`tests/test_runtime_production.py` 56 项，全量 **658 项全绿**。见 [`docs/official-4layer/report.md`](docs/official-4layer/report.md) 与验收表 D18 节。
 > 2026-12-06 **补上案例 5 与案例 1 的多模型交叉验证（先做第三项，演示视频留到最后）**：同一提示词 v2（指纹 `b044f22469ca`）、同一组参数（`--scope non-pass --max-tokens 8192 --timeout 240`）。**案例 1 v4**：15 条非 PASS 项 × 4 复核员 = **60 次真实调用零失败、零不完整**，13 一致 / 2 分歧 / 1 条含矛盾复核 / 2 条升级人工复核，**引擎判定零翻转**——`B1-10`（器件不得重叠）**首次进入交叉验证覆盖**，v3 记录的这个缺口补上了；`B1-10` 上 `deepseek-flash` 判 `PASS` 而理由写「交集 31×55 直接支持断言被违反」→ 真实自相矛盾，被 `PASS` 侧关键词「违反」正确标记；`B1-4a` 上 `gpt-6.2-sol` 仍判 `UNVERIFIABLE`（该断言只拿库属性，异议成立）；v3 里的 `B1-4b` 分歧与 `B1-26` 的矛盾这次没再出现——同一断言、同一提示词两次结论不同，正是「分歧只升级、不改判」的理由。**案例 5**：3 条非 PASS 项（`PB-3` / `PB-18` FAIL、`PB-20` UNVERIFIABLE）× 4 复核员 = **12 次真实调用、4/4 与引擎一致、0 分歧、0 升级**。**首次运行暴露矛盾检测器的第二处误报**：`PB-18` 上 `deepseek-flash` 判 FAIL 且理由支持违反，却因「取证数据与违反项**一致**」被 `FAIL` 侧关键词「一致」误标成自相矛盾；修法不是放宽规则——`FAIL` 侧「一致 / 符合 / 满足」在前 10 字窗口内出现违反类词时判为「证据与违反结论一致」、不再标记，只作用于这三个词，`PASS` 侧与否定窗口未动；新增 4 项测试（该文件 37 → **41 项全绿**），首次运行原样归档在 `prompt-badge-4layer-detector-fp/`，修完重跑后 **0 疑似矛盾**。另写脚本用新检测器按条目级标记重算两份记录：**v4 零差异（记录继续有效、不重跑）**，案例 5 仅 `PB-18` 的误标消失。全量 **662 项全绿**（658 → 662）。见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之三。
+> 2026-12-06 **PASS 项抽样交叉验证（`--ids B1-27`，4 次真实调用）**：此前所有记录都只复核非 PASS 项，PASS 项的「漏检」从未被模型侧看过。选 `B1-27`（换值/换封装必须重新选型）——它在原始工程上是 PASS 项，且 PASS 来自运行时器件库查询，是引擎**逐器件比对**后的结论。结果：3 个模型判 `PASS`（= 引擎），`zeoapi/gpt-6.2-sol` 判 `UNVERIFIABLE` → **1 条分歧、升级人工复核、退出码 1、引擎判定不翻转**。**这条分歧指向证据粒度而非引擎判定**：`eval_lcsc_reselection` 确实逐器件、逐字段比对了 `Value` / `Supplier Footprint` / `Manufacturer Part`（`PASS` = 20 个器件都至少比中一个字段且零差异），但**写进报告、给到模型的证据只有一行摘要**（范围 / 可核对数 / 字段名 / 来源）加空的 `violations`——逐器件比对结果不在证据里，模型无法独立复核「零差异」，只能相信引擎摘要或判不可判定。**结论：PASS 项交叉验证的瓶颈是证据粒度，不只是成本**；是否把中间事实（每器件比中的字段数、差异计数）写进证据属于**口径变更**（会改变证据文本、影响既有记录与测试），**本轮不做、留作待决策项**。未为「让它看起来一致」而重跑或换模型。记录归档在 `docs/crosscheck-runs/pass-sample/`，见该目录 README 第四节之四与第八节第 10 项。
 
 ## 二、项目定位
 
@@ -961,13 +962,20 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `breath-led` | v3 | 14 | 11 | 3 | **1** | 0 | **3** | 56 | 1 |
 | `breath-led` | **v4（现行）** | 15 | 13 | 2 | **1** | 0 | **2** | **60** | 1 |
 | `prompt-badge-4layer`（案例 5） | **正式** | 3 | **3** | 0 | 0 | 0 | **0** | **12** | 0 |
+| `breath-led`（**PASS 项抽样**） | `pass-sample/`（`--ids B1-27`） | 1 | 0 | **1** | 0 | 0 | **1** | **4** | 1 |
 
 2 家厂商 / 4 个模型（`gpt-6.2-astra`、`gpt-6.2-sol`、`deepseek-flash`、`deepseek-v4-pro`），
-正式记录累计 **208 次真实调用零失败、零不完整**，引擎判定一条都没被翻转。
+正式记录累计 **212 次真实调用零失败、零不完整**，引擎判定一条都没被翻转。
 
 案例 4 的 4 条全是 `UNVERIFIABLE`：其中 `D1-8d`（VIN 经 U1 到 3V3）正是上一轮「把引擎无法穿越 IC 从 FAIL 降级为 UNVERIFIABLE」的那条，4 个模型独立给出 4/4 一致的 UNVERIFIABLE。
 
 **2026-12-06 的两条新记录**：案例 1 **v4** 首次覆盖运行时取证断言 `B1-10`（`deepseek-flash` 判 `PASS` 而理由支持违反 → 真实自相矛盾，被自动标记）；案例 5 的 3 条非 PASS 项 **4/4 与引擎一致**。案例 5 的首次运行还暴露了矛盾检测器的**第二处误报**（`FAIL` 侧「一致」在违反类语境下被误标），已修 + 4 项测试，首次运行原样归档在 `prompt-badge-4layer-detector-fp/`。详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之三。
+
+**PASS 项抽样（`--ids B1-27`）**：3 个模型判 `PASS`（= 引擎），`gpt-6.2-sol` 判 `UNVERIFIABLE` → 1 条分歧、升级人工复核。
+**这条分歧指向证据粒度而非引擎判定**：引擎确实逐器件比对了 `Value` / `Supplier Footprint` / `Manufacturer Part`，
+但给到模型的证据只有一行摘要（范围 / 可核对数 / 字段名 / 来源）加空的 `violations`——模型无法独立复核「零差异」。
+即 **PASS 项交叉验证的瓶颈是证据粒度，不只是成本**；是否加细证据属口径变更，本轮不做、留作待决策项。
+详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之四。
 
 **v1 的三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型），**现已全部实现并复跑验证**：
 
@@ -1206,7 +1214,7 @@ assertboard/
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
-│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（正式记录累计 208 次调用：v2 80 次覆盖案例 1/3/4、v3 56 次、v4 60 次、案例 5 12 次；v1 归档在 prompt-v1/）
+│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（正式记录累计 212 次调用：v2 80 次覆盖案例 1/3/4、v3 56 次、v4 60 次、案例 5 12 次、PASS 项抽样 4 次；v1 归档在 prompt-v1/）
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）
