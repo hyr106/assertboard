@@ -1,0 +1,314 @@
+{
+  "case": "prompt-badge-4layer",
+  "generated_at": "2026-12-06T13:43:01",
+  "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 12,
+  "reviewers": [
+    "deepseek/deepseek-flash",
+    "deepseek/deepseek-v4-pro",
+    "zeoapi/gpt-6.2-astra",
+    "zeoapi/gpt-6.2-sol"
+  ],
+  "scope": "non-pass",
+  "engine_summary": {
+    "total": 21,
+    "pass": 18,
+    "fail": 2,
+    "unverifiable": 1,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 3,
+    "consensus": 3,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "items": [
+    {
+      "id": "PB-3",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB DRC 必须 0 违规（严格口径，不做任何豁免）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB1 的 DRC 运行结果为 state=failed、totalCount=1，其中 Netlist Error=1（PCB 与原理图网表不一致），即存在 1 个违规。断言要求严格 0 违规、不做任何豁免，因此该断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1466,
+          "usage": {
+            "prompt_tokens": 764,
+            "completion_tokens": 219,
+            "total_tokens": 983,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 138
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 252
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示PCB DRC存在1个Netlist Error（PCB与原理图网表不匹配），总违规数为1，不符合“0违规”的严格口径。",
+          "confidence": "high",
+          "elapsed_ms": 3323,
+          "usage": {
+            "prompt_tokens": 817,
+            "completion_tokens": 248,
+            "total_tokens": 1065,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 199
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 49
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB DRC 存在 1 个 Netlist Error，且报告状态为 failed；这违反了严格要求各类别违规数之和为 0 的断言。",
+          "confidence": "high",
+          "elapsed_ms": 9508,
+          "usage": {
+            "prompt_tokens": 832,
+            "completion_tokens": 97,
+            "total_tokens": 967,
+            "completion_tokens_details": {
+              "reasoning_tokens": 38
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB DRC 存在 1 项 Netlist Error，且 PCB 与原理图网络表不匹配。严格要求各类别违规数之和为 0 未满足。",
+          "confidence": "high",
+          "elapsed_ms": 9379,
+          "usage": {
+            "prompt_tokens": 832,
+            "completion_tokens": 93,
+            "total_tokens": 957,
+            "completion_tokens_details": {
+              "reasoning_tokens": 32
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「打开 PCB 跑一遍设计规则检查，报告应为 0 个错误」"
+    },
+    {
+      "id": "PB-18",
+      "kind": "lcsc_coverage",
+      "description": "PCB 侧每颗料都必须有立创编号（严格口径，不豁免 U6）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 pcb 侧存在 1 颗器件（U6）立创编号为空，违反「每颗料都必须有立创编号（不豁免 U6）」的严格口径，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 956,
+          "usage": {
+            "prompt_tokens": 746,
+            "completion_tokens": 153,
+            "total_tokens": 899,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 89
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 234
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据明确显示PCB侧存在1个缺立创编号的器件（U6，编号为空），不满足“每颗料都必须有立创编号”的严格口径，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 2952,
+          "usage": {
+            "prompt_tokens": 799,
+            "completion_tokens": 195,
+            "total_tokens": 994,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 140
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 31
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB 侧 295 个器件中，U6 的立创编号为空。严格口径不豁免 U6，因此即使其余器件使用的 18 个唯一编号均命中系统库，也未满足“每颗料都有立创编号”的要求。",
+          "confidence": "high",
+          "elapsed_ms": 3543,
+          "usage": {
+            "prompt_tokens": 810,
+            "completion_tokens": 77,
+            "total_tokens": 887,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB 侧器件 U6 的立创编号为空，且严格口径不豁免 U6。已有的 18 个唯一编号虽全部命中系统库，但仍未满足每颗器件都有立创编号的要求。",
+          "confidence": "high",
+          "elapsed_ms": 14925,
+          "usage": {
+            "prompt_tokens": 810,
+            "completion_tokens": 69,
+            "total_tokens": 879,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「每颗料都有立创编号」；U6 是官方自述的例外，严格口径下如实判违反"
+    },
+    {
+      "id": "PB-20",
+      "kind": "manual_confirm",
+      "description": "18 个立创编号在嘉立创贴片库是否都有货，需人工确认",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-flash",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，没有提供任何关于这 18 个立创编号库存状态的取证结果；断言称需人工确认，而当前既无证据支持其成立，也无证据表明被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1071,
+          "usage": {
+            "prompt_tokens": 876,
+            "completion_tokens": 182,
+            "total_tokens": 1058,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 119
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 236
+          }
+        },
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，且工具说明接口无库存字段，无法核实18个编号是否都有货，故无法得出确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 2823,
+          "usage": {
+            "prompt_tokens": 929,
+            "completion_tokens": 183,
+            "total_tokens": 1112,
+            "prompt_tokens_details": {
+              "cached_tokens": 896
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 140
+            },
+            "prompt_cache_hit_tokens": 896,
+            "prompt_cache_miss_tokens": 33
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "未提供这18个立创编号逐一核对库存的结果，也没有库存字段或其他库存证据，无法判断是否全部有货。现有证据仅说明需要人工确认。",
+          "confidence": "high",
+          "elapsed_ms": 14914,
+          "usage": {
+            "prompt_tokens": 939,
+            "completion_tokens": 243,
+            "total_tokens": 1361,
+            "completion_tokens_details": {
+              "reasoning_tokens": 179
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-sol",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "现有取证结果不含库存字段，且未提供这 18 个编号在嘉立创贴片库的人工核对记录，无法确认是否全部有货。",
+          "confidence": "high",
+          "elapsed_ms": 3072,
+          "usage": {
+            "prompt_tokens": 939,
+            "completion_tokens": 67,
+            "total_tokens": 1006,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「并且嘉立创贴片库有货」；客户端 API 的 otherProperty 不含任何库存字段，无法机械取证"
+    }
+  ]
+}

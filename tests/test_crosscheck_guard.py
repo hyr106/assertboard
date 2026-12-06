@@ -179,6 +179,44 @@ class TestDetectReasonConflict(unittest.TestCase):
         """「一致性」不是「一致」。"""
         self.assertEqual(detect_reason_conflict("FAIL", "网表与 BOM 的一致性无法保证"), "")
 
+    def test_agreement_with_violation_is_not_conflict(self):
+        """2026-12-06 实测误报（案例 5 的 PB-18）：4/4 模型都判 FAIL、理由也支持违反，
+        却因「取证数据与**违反项**一致，足以支撑 FAIL 结论」里的「一致」被误标。
+        这类句式的宾语是违反结论，不是断言或意图。
+        """
+        real = (
+            "证据显示 pcb 侧 295 个器件中有 1 个（U6）编号为空，严格口径下不豁免 U6，"
+            "因此「每颗料都必须有立创编号」被违反。取证数据与违反项一致，足以支撑 FAIL 结论。"
+        )
+        self.assertEqual(detect_reason_conflict("FAIL", real), "")
+        for text in (
+            "证据与违规事实一致",
+            "实测结果与 FAIL 结论一致",
+            "数据与违反项符合",
+            "取证结果与冲突项一致",
+        ):
+            self.assertEqual(detect_reason_conflict("FAIL", text), "", text)
+
+    def test_agreement_with_intent_is_still_conflict(self):
+        """豁免只针对「与违反结论一致」；与意图/断言一致仍必须命中。"""
+        for text in (
+            "证据显示 R6 的封装与设计意图一致",
+            "实际值与意图符合",
+            "实测结果满足断言要求",
+            "网表与设计要求一致",
+        ):
+            self.assertTrue(detect_reason_conflict("FAIL", text), text)
+
+    def test_assertion_holds_still_conflict_even_near_violation_word(self):
+        """豁免只作用于「一致 / 符合 / 满足」，不扩大到「成立」等词。"""
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "证据显示不满足要求，却说断言成立"), "成立"
+        )
+
+    def test_pass_side_agreement_exemption_not_applied(self):
+        """PASS 侧不受影响：「与违反一致」在 PASS 下本来就是矛盾。"""
+        self.assertTrue(detect_reason_conflict("PASS", "证据与违反项一致"))
+
     def test_negated_violation_is_not_conflict(self):
         """'未发现违反' 是支持 PASS 的正常理由。"""
         self.assertEqual(detect_reason_conflict("PASS", "证据显示阻值正确，未发现违反"), "")

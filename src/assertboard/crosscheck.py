@@ -294,11 +294,26 @@ _FALSE_POSITIVE_NEXT = {
     "一致": ("性",),  # 「一致性」不是「一致」
 }
 
+#: FAIL 侧的「一致 / 符合 / 满足」在说**证据与违反结论一致**时不算矛盾。
+#: 2026-12-06 实测（案例 5 的 PB-18）：4/4 模型都判 FAIL、理由也支持违反，
+#: 却因「取证数据与**违反项**一致，足以支撑 FAIL 结论」里的「一致」被误标。
+#: 这类句式的宾语是「违反项 / 违规事实 / FAIL 结论」，不是断言或意图。
+_AGREEMENT_PHRASES = ("一致", "符合", "满足")
+_VIOLATION_CONTEXT = ("违反", "违规", "不符", "不满足", "不一致", "冲突", "失败", "FAIL", "fail")
+_AGREEMENT_WINDOW = 10
+
 
 def _is_negated(text: str, idx: int) -> bool:
     """关键词前 _NEGATION_WINDOW 个字符内是否有否定词。"""
     start = max(0, idx - _NEGATION_WINDOW)
     return any(ch in _NEGATION_CHARS for ch in text[start:idx])
+
+
+def _agrees_with_violation(text: str, idx: int) -> bool:
+    """关键词前的窗口里是否有「违反类」词——有则说明它在说「证据与违反结论一致」。"""
+    start = max(0, idx - _AGREEMENT_WINDOW)
+    seg = text[start:idx]
+    return any(w in seg for w in _VIOLATION_CONTEXT)
 
 
 def detect_reason_conflict(verdict: str, reason: str) -> str:
@@ -326,7 +341,10 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
         pos = r.find(phrase)
         while pos != -1:
             nxt = r[pos + len(phrase) : pos + len(phrase) + 1]
-            if nxt not in _FALSE_POSITIVE_NEXT.get(phrase, ()) and not _is_negated(r, pos):
+            exempted = nxt in _FALSE_POSITIVE_NEXT.get(phrase, ()) or _is_negated(r, pos)
+            if not exempted and v == "FAIL" and phrase in _AGREEMENT_PHRASES:
+                exempted = _agrees_with_violation(r, pos)
+            if not exempted:
                 return phrase
             pos = r.find(phrase, pos + 1)
     return ""
