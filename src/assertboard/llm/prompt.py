@@ -94,6 +94,36 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_drc_detailed_clean": {},
     "pcb_stackup": {"copper_layers": "int", "copper_types": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
+    # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
+    "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
+    "runtime_component_count": {"side": "str", "count": "int", "tolerance": "int"},
+    "netlist_source_consistency": {
+        "allow_pcb_only": "array",
+        "allow_schematic_only": "array",
+        "max_pin_diffs": "int",
+    },
+    "led_matrix_connectivity": {
+        "prefix": "str",
+        "count": "int",
+        "pins_per_led": "int",
+        "row_net_regex": "str",
+        "col_net_regex": "str",
+        "rows": "int",
+        "cols": "int",
+    },
+    "pcb_pour_net": {"expect": "array"},
+    "manufacture_files_nonempty": {"required": "array", "min_bytes": "int"},
+    "bom_quantity_matches_components": {"bom": "str", "side": "str", "tolerance": "int"},
+    "key_part_present": {"parts": "array"},
+    "lcsc_coverage": {
+        "side": "str",
+        "require_all": "bool",
+        "ignore_designators": "array",
+        "require_in_library": "bool",
+    },
+    "nets_all_routed": {"max_unrouted": "int", "expected_nets": "int"},
+    "pcb_drc_groups": {"ignore_groups": "array", "max_count": "int"},
+    "runtime_lcsc_reselection": {"designators": "array", "fields": "array"},
 }
 
 
@@ -605,6 +635,214 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "manual_confirm",
             "description": "LED 限流电阻阻值是否合理需人工确认",
             "params": {"reason": "需要供电电压与 LED 正向压降才能计算", "method": "核对设计说明中的电流预算"},
+        },
+    },
+    # ---- 生产数据与网表类（运行时取证） ----
+    "runtime_board_size": {
+        "summary": "板子外形尺寸必须等于设计意图（取自 PCB 板信息文件，运行时取证）",
+        "params": {
+            "width_mm": "必填。期望宽（mm）",
+            "height_mm": "必填。期望高（mm）",
+            "tolerance_mm": "选填。容差，默认 0.05",
+        },
+        "example": {
+            "id": "P-1",
+            "kind": "runtime_board_size",
+            "description": "板子尺寸 96.5 × 49.5 mm",
+            "params": {"width_mm": 96.5, "height_mm": 49.5, "tolerance_mm": 0.05},
+        },
+    },
+    "runtime_component_count": {
+        "summary": "网表里的器件数量必须等于设计意图（运行时取证）",
+        "params": {
+            "side": '选填。"schematic"（默认）或 "pcb"',
+            "count": "必填。期望数量",
+            "tolerance": "选填。容差，默认 0",
+        },
+        "example": {
+            "id": "P-2",
+            "kind": "runtime_component_count",
+            "description": "原理图网表应为 294 个器件",
+            "params": {"side": "schematic", "count": 294},
+        },
+    },
+    "netlist_source_consistency": {
+        "summary": (
+            "原理图网表与 PCB 网表必须同源：除显式豁免的「只放在 PCB 上」的器件外，"
+            "两侧器件集合与引脚级网络必须一致（运行时取证）"
+        ),
+        "params": {
+            "allow_pcb_only": '选填。允许只出现在 PCB 上的位号，如 ["U6"]',
+            "allow_schematic_only": "选填。允许只出现在原理图上的位号",
+            "max_pin_diffs": "选填。允许的引脚级网络差异条数，默认 0",
+        },
+        "example": {
+            "id": "P-3",
+            "kind": "netlist_source_consistency",
+            "description": "除只放在 PCB 上的二维码 U6 外，原理图与 PCB 网表必须一致",
+            "params": {"allow_pcb_only": ["U6"], "max_pin_diffs": 0},
+        },
+    },
+    "led_matrix_connectivity": {
+        "summary": (
+            "LED 矩阵每颗灯必须两脚都接进行列网络，且 (行,列) 组合无缺无重"
+            "（运行时取证；需在 project.production_detail_prefixes 里声明前缀）"
+        ),
+        "params": {
+            "prefix": '必填。位号前缀，如 "LED"',
+            "count": "必填。期望颗数",
+            "pins_per_led": "选填。每颗引脚数，默认 2",
+            "row_net_regex": "必填。行网络正则，第一个捕获组为行号",
+            "col_net_regex": "必填。列网络正则，第一个捕获组为列号",
+            "rows": "必填。行数",
+            "cols": "必填。列数",
+        },
+        "example": {
+            "id": "P-4",
+            "kind": "led_matrix_connectivity",
+            "description": "256 颗 LED 必须组成 8×32 矩阵，每颗两脚都接行列网络",
+            "params": {
+                "prefix": "LED",
+                "count": 256,
+                "pins_per_led": 2,
+                "row_net_regex": "^(?:L|R)?ROW(\\d+)$",
+                "col_net_regex": "^COL(\\d+)$",
+                "rows": 8,
+                "cols": 32,
+            },
+        },
+    },
+    "pcb_pour_net": {
+        "summary": "指定图层上的覆铜必须接在指定网络上（运行时取证）",
+        "params": {
+            "expect": '必填。数组，每项 {layer, net}，layer 用图层名（如 "In1"）',
+        },
+        "example": {
+            "id": "P-5",
+            "kind": "pcb_pour_net",
+            "description": "In1 层覆铜必须是 GND，In2 层覆铜必须是 5V",
+            "params": {"expect": [{"layer": "In1", "net": "GND"}, {"layer": "In2", "net": "5V"}]},
+        },
+    },
+    "manufacture_files_nonempty": {
+        "summary": "生产导出文件必须存在且非空（运行时取证）",
+        "params": {
+            "required": (
+                "必填。字符串数组，文件键可选：gerber / pnp / pcbBom / schBom / "
+                "schNetlist / pcbNetlist / pcbInfo"
+            ),
+            "min_bytes": "选填。最小字节数，默认 1",
+        },
+        "example": {
+            "id": "P-6",
+            "kind": "manufacture_files_nonempty",
+            "description": "Gerber、BOM 与坐标文件都必须导出且非空",
+            "params": {"required": ["gerber", "pcbBom", "pnp"], "min_bytes": 1},
+        },
+    },
+    "bom_quantity_matches_components": {
+        "summary": (
+            "BOM 的数量合计必须等于网表里的器件数（运行时取证）。"
+            "注意 CLI 导出的 BOM 按物料分组，比的是数量合计而不是行数"
+        ),
+        "params": {
+            "bom": '选填。"pcbBom"（默认）或 "schBom"',
+            "side": '选填。"pcb"（默认）或 "schematic"',
+            "tolerance": "选填。容差，默认 0",
+        },
+        "example": {
+            "id": "P-7",
+            "kind": "bom_quantity_matches_components",
+            "description": "PCB BOM 的数量合计必须等于 PCB 网表器件数 295",
+            "params": {"bom": "pcbBom", "side": "pcb"},
+        },
+    },
+    "key_part_present": {
+        "summary": "关键器件必须在原理图网表里，且型号 / 立创编号 / 封装符合设计意图（运行时取证）",
+        "params": {
+            "parts": "必填。数组，每项 {designator, mpn, lcsc, footprint, value}，后四项可省略",
+        },
+        "example": {
+            "id": "P-8",
+            "kind": "key_part_present",
+            "description": "主控必须是 CH32V203C8T6（LQFP-48，C3001172）",
+            "params": {
+                "parts": [
+                    {"designator": "U1", "mpn": "CH32V203C8T6", "lcsc": "C3001172", "footprint": "LQFP-48"}
+                ]
+            },
+        },
+    },
+    "lcsc_coverage": {
+        "summary": (
+            "每颗料都必须有立创编号（可按位号豁免），并可要求编号命中系统库（运行时取证）。"
+            "「贴片库有货」在客户端 API 里没有可取证字段，库存必须人工确认"
+        ),
+        "params": {
+            "side": '选填。"schematic"（默认）或 "pcb"',
+            "require_all": "选填。布尔，默认 true",
+            "ignore_designators": "选填。豁免位号数组",
+            "require_in_library": "选填。布尔，默认 false；true 时要求编号能在系统库查到属性",
+        },
+        "example": {
+            "id": "P-9",
+            "kind": "lcsc_coverage",
+            "description": "除只放在 PCB 上的二维码 U6 外，每颗料都要有立创编号且命中系统库",
+            "params": {
+                "side": "pcb",
+                "require_all": True,
+                "ignore_designators": ["U6"],
+                "require_in_library": True,
+            },
+        },
+    },
+    "nets_all_routed": {
+        "summary": "PCB 上的网络必须全部完成布线（取自板信息文件，运行时取证）",
+        "params": {
+            "max_unrouted": "选填。允许的未布线网络数，默认 0",
+            "expected_nets": "选填。期望网络总数",
+        },
+        "example": {
+            "id": "P-10",
+            "kind": "nets_all_routed",
+            "description": "74 个网络必须全部布线",
+            "params": {"max_unrouted": 0, "expected_nets": 74},
+        },
+    },
+    "pcb_drc_groups": {
+        "summary": (
+            "PCB DRC 除显式豁免的分组外必须为 0（运行时取证）。"
+            "豁免口径写在 ignore_groups 里，让口径差暴露在断言集中"
+        ),
+        "params": {
+            "ignore_groups": '选填。豁免的 DRC 分组名数组，如 ["Netlist Error"]',
+            "max_count": "选填。每个非豁免分组允许的违规数，默认 0",
+        },
+        "example": {
+            "id": "P-11",
+            "kind": "pcb_drc_groups",
+            "description": "除网表一致性（U6 二维码导致）外，DRC 必须为 0",
+            "params": {"ignore_groups": ["Netlist Error"], "max_count": 0},
+        },
+    },
+    "runtime_lcsc_reselection": {
+        "summary": (
+            "器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽——换值或换封装后必须重新选型"
+            "（运行时取证；判据同 lcsc_reselection，但证据来自运行时器件属性表，"
+            "可用于工程不随仓库分发的外部案例）"
+        ),
+        "params": {
+            "designators": "选填。字符串数组，只核对这些位号；缺省核对全部器件",
+            "fields": (
+                "选填。字符串数组，默认 "
+                '["Value", "Supplier Footprint", "Manufacturer Part"]'
+            ),
+        },
+        "example": {
+            "id": "P-12",
+            "kind": "runtime_lcsc_reselection",
+            "description": "所有器件的立创编号必须与其实测值和封装自洽",
+            "params": {},
         },
     },
 }

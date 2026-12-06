@@ -55,6 +55,9 @@ CLI_NAME = "lceda-pro"
 CMD_TIMEOUT_SEC = 180
 # invoke 的 --timeout（毫秒），需与 CMD_TIMEOUT_SEC 匹配并略小
 INVOKE_TIMEOUT_MS = 170_000
+# 生产数据探针要导出两侧网表、BOM、坐标与 Gerber，294 器件的板子会明显更慢，
+# 因此单独给一个更长的预算（实测需要数分钟）。
+PRODUCTION_TIMEOUT_MS = 600_000
 
 # 参与「工程文件清单哈希」的后缀：只取编辑器会同步的工程源文件
 _PROJECT_SUFFIXES = (".eprj3", ".esch2", ".epcb2", ".epan2", ".ecfg")
@@ -188,6 +191,297 @@ return out;
 """
 
 
+# 生产数据与网表探针：把「文件解析拿不到、但验收必须看」的数据一次取回。
+#
+# 为什么需要它：外部工程（不随仓库分发）没有 export/ 下的网表与 BOM，
+# 文件解析类断言全部无从下手；而官方清单里的「网表连通 / 器件数 / 立创编号 /
+# 导出文件非空 / 板尺寸 / 内层覆铜网络」都只能从编辑器里取。
+#
+# 纪律：
+# - 只读：只用查询与导出类接口（getNetlistFile / getBomFile / getGerberFile /
+#   getPickAndPlaceFile / getPcbInfoFile / getAll / getAllNetsName），不写工程；
+# - 逐项 try/catch：单项失败只记 errors，不得让整段探针抛错；
+# - 只对**第一张就绪的图页 / 第一块就绪的板**取数（网表与 BOM 是整份文档级的，
+#   逐页重复取会重复计数），并在证据里写明 usedPage / usedPcb；
+# - 原始产物**不落盘、不进仓库**：只回传结构化摘要与文件大小，
+#   避免把无 LICENSE 的第三方工程数据复制进本仓库。
+PROBE_PRODUCTION = """
+const pages = __PAGES__;
+const pcbs = __PCBS__;
+const detailPrefixes = __DETAIL_PREFIXES__;
+const out = {
+  warnings: [], errors: {}, files: {}, board: {},
+  sch: null, pcb: null, diff: null,
+  usedPage: null, usedPcb: null
+};
+const err = (e) => String(e && e.message ? e.message : e);
+
+async function readText(file) {
+  const buf = await file.arrayBuffer();
+  const u8 = new Uint8Array(buf);
+  if (u8.length >= 2 && u8[0] === 0xff && u8[1] === 0xfe) return new TextDecoder("utf-16le").decode(u8);
+  if (u8.length >= 2 && u8[0] === 0xfe && u8[1] === 0xff) return new TextDecoder("utf-16be").decode(u8);
+  return new TextDecoder("utf-8").decode(u8);
+}
+
+function indexNetlist(text) {
+  const d = JSON.parse(text);
+  const comps = d.components || {};
+  const table = {};
+  for (const key of Object.keys(comps)) {
+    const c = comps[key] || {};
+    const p = c.props || {};
+    const des = p["Designator"] || key;
+    const pins = {};
+    const pim = c.pinInfoMap || {};
+    for (const k of Object.keys(pim)) {
+      const pi = pim[k] || {};
+      pins[String(pi.number || k)] = pi.net || "";
+    }
+    table[des] = {
+      device: p["DeviceName"] || "",
+      mpn: p["Manufacturer Part"] || "",
+      lcsc: p["Supplier Part"] || "",
+      footprint: p["Supplier Footprint"] || "",
+      value: p["Value"] || "",
+      partClass: p["JLCPCB Part Class"] || "",
+      pins: pins
+    };
+  }
+  return table;
+}
+
+// 引脚级明细只保留「断言声明需要」的位号前缀：
+// 归档证据里不落整份网表（外部工程无 LICENSE，不搬运工程数据），
+// 只留 BOM 级属性 + 声明前缀的引脚明细 + 原理图↔PCB 差异摘要。
+function stripPins(table, prefixes) {
+  const out = {};
+  for (const d of Object.keys(table)) {
+    const t = table[d];
+    const keep = (prefixes || []).some((p) => d.startsWith(p));
+    if (keep) {
+      out[d] = t;
+    } else {
+      out[d] = {
+        device: t.device, mpn: t.mpn, lcsc: t.lcsc, footprint: t.footprint,
+        value: t.value, partClass: t.partClass, pinCount: Object.keys(t.pins || {}).length,
+        pinDetail: false
+      };
+    }
+  }
+  return out;
+}
+
+function summarize(table) {
+  const des = Object.keys(table);
+  const missingLcsc = des.filter((d) => !table[d].lcsc).sort();
+  const lcsc = new Set();
+  const nets = new Set();
+  const emptyNetPins = {};
+  let pins = 0;
+  for (const d of des) {
+    const t = table[d];
+    if (t.lcsc) lcsc.add(t.lcsc);
+    const nums = Object.keys(t.pins || {});
+    const empties = [];
+    for (const n of nums) {
+      pins += 1;
+      const net = t.pins[n];
+      if (net) nets.add(net); else empties.push(n);
+    }
+    if (empties.length) emptyNetPins[d] = empties.sort();
+  }
+  return {
+    components: des.length,
+    pins: pins,
+    nets: nets.size,
+    missingLcsc: missingLcsc,
+    uniqueLcsc: Array.from(lcsc).sort(),
+    emptyNetPins: emptyNetPins
+  };
+}
+
+function diffTables(a, b) {
+  const onlyA = Object.keys(a).filter((d) => !(d in b)).sort();
+  const onlyB = Object.keys(b).filter((d) => !(d in a)).sort();
+  const pinDiffs = [];
+  let pinDiffCount = 0;
+  for (const d of Object.keys(a)) {
+    if (!(d in b)) continue;
+    const pa = a[d].pins || {};
+    const pb = b[d].pins || {};
+    const ka = Object.keys(pa).sort();
+    const kb = Object.keys(pb).sort();
+    if (ka.join("|") !== kb.join("|")) {
+      pinDiffCount += 1;
+      if (pinDiffs.length < 60) pinDiffs.push({ designator: d, kind: "pin_set", sch: ka, pcb: kb });
+      continue;
+    }
+    for (const n of ka) {
+      if ((pa[n] || "") !== (pb[n] || "")) {
+        pinDiffCount += 1;
+        if (pinDiffs.length < 60) {
+          pinDiffs.push({ designator: d, kind: "net", pin: n, sch: pa[n] || "", pcb: pb[n] || "" });
+        }
+      }
+    }
+  }
+  return { onlyInSchematic: onlyA, onlyInPcb: onlyB, pinDiffCount: pinDiffCount, pinDiffs: pinDiffs };
+}
+
+function parseTsv(text) {
+  const lines = text.split(/\\r?\\n/).filter((l) => l.length > 0);
+  if (!lines.length) return { header: [], rows: [] };
+  const cell = (s) => {
+    const t = s.trim();
+    if (t.length >= 2 && t[0] === "\\"" && t[t.length - 1] === "\\"") return t.slice(1, -1);
+    return t;
+  };
+  return {
+    header: lines[0].split("\\t").map(cell),
+    rows: lines.slice(1).map((l) => l.split("\\t").map(cell))
+  };
+}
+
+function tsvStats(parsed) {
+  const header = parsed.header;
+  const rows = parsed.rows;
+  const res = { header: header, dataRows: rows.length };
+  const qi = header.indexOf("Quantity");
+  if (qi >= 0) {
+    let sum = 0;
+    for (const r of rows) {
+      const v = (r[qi] || "").trim();
+      if (/^\\d+$/.test(v)) sum += parseInt(v, 10);
+    }
+    res.quantitySum = sum;
+  }
+  const si = header.indexOf("Supplier Part");
+  const di = header.indexOf("Designator");
+  if (si >= 0) {
+    const miss = [];
+    for (const r of rows) {
+      if (!((r[si] || "").trim())) miss.push(di >= 0 ? (r[di] || "") : "");
+    }
+    res.rowsMissingLcsc = miss;
+  }
+  return res;
+}
+
+// ---------- 原理图侧：网表 + BOM ----------
+let schTable = null;
+for (const p of pages) {
+  const tabId = await eda.dmt_EditorControl.openDocument(p.uuid);
+  const ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
+  if (!ready) { out.errors["sch_page_" + p.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
+  out.usedPage = { uuid: p.uuid, name: p.name };
+  try { await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 120000 }); }
+  catch (e) { out.errors["sch_wait_" + p.uuid] = err(e); }
+  try {
+    const f = await eda.sch_ManufactureData.getNetlistFile("assertboard_sch_netlist", "JLCEDA");
+    if (!f) { out.errors.schNetlist = "getNetlistFile 返回 undefined"; }
+    else {
+      const t = await readText(f);
+      schTable = indexNetlist(t);
+      out.files.schNetlist = { name: f.name, size: f.size };
+    }
+  } catch (e) { out.errors.schNetlist = err(e); }
+  try {
+    const f = await eda.sch_ManufactureData.getBomFile("assertboard_sch_bom", "csv");
+    if (!f) { out.errors.schBom = "getBomFile 返回 undefined"; }
+    else {
+      out.files.schBom = Object.assign({ name: f.name, size: f.size }, tsvStats(parseTsv(await readText(f))));
+    }
+  } catch (e) { out.errors.schBom = err(e); }
+  break;
+}
+
+// ---------- PCB 侧：网表 + 板信息 + 导出文件 + 覆铜 / 图层 / 网络 ----------
+let pcbTable = null;
+for (const b of pcbs) {
+  const tabId = await eda.dmt_EditorControl.openDocument(b.uuid);
+  const ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
+  if (!ready) { out.errors["pcb_" + b.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
+  out.usedPcb = { uuid: b.uuid, name: b.name };
+  try {
+    const f = await eda.pcb_ManufactureData.getNetlistFile("assertboard_pcb_netlist", "JLCEDA");
+    if (!f) { out.errors.pcbNetlist = "getNetlistFile 返回 undefined"; }
+    else {
+      pcbTable = indexNetlist(await readText(f));
+      out.files.pcbNetlist = { name: f.name, size: f.size };
+    }
+  } catch (e) { out.errors.pcbNetlist = err(e); }
+  try {
+    const f = await eda.pcb_ManufactureData.getPcbInfoFile("assertboard_pcbinfo");
+    if (!f) { out.errors.pcbInfo = "getPcbInfoFile 返回 undefined"; }
+    else {
+      out.board.pcbInfoText = await readText(f);
+      out.files.pcbInfo = { name: f.name, size: f.size };
+    }
+  } catch (e) { out.errors.pcbInfo = err(e); }
+  try {
+    const f = await eda.pcb_ManufactureData.getGerberFile("assertboard_gerber");
+    out.files.gerber = f ? { name: f.name, size: f.size } : null;
+    if (!f) out.errors.gerber = "getGerberFile 返回 undefined";
+  } catch (e) { out.errors.gerber = err(e); }
+  try {
+    const f = await eda.pcb_ManufactureData.getPickAndPlaceFile("assertboard_pnp", "csv", "mm");
+    if (!f) { out.errors.pnp = "getPickAndPlaceFile 返回 undefined"; }
+    else { out.files.pnp = Object.assign({ name: f.name, size: f.size }, tsvStats(parseTsv(await readText(f)))); }
+  } catch (e) { out.errors.pnp = err(e); }
+  try {
+    const f = await eda.pcb_ManufactureData.getBomFile("assertboard_pcb_bom", "csv");
+    if (!f) { out.errors.pcbBom = "getBomFile 返回 undefined"; }
+    else { out.files.pcbBom = Object.assign({ name: f.name, size: f.size }, tsvStats(parseTsv(await readText(f)))); }
+  } catch (e) { out.errors.pcbBom = err(e); }
+  try {
+    const pours = await eda.pcb_PrimitivePour.getAll();
+    out.board.pours = (pours || []).map((p) => ({
+      layer: p.layer, net: p.net || "", pourName: p.pourName || "", fill: p.pourFillMethod || ""
+    }));
+  } catch (e) { out.errors.pours = err(e); }
+  try {
+    const layers = await eda.pcb_Layer.getAllLayers();
+    out.board.layers = (layers || []).map((l) => ({ id: l.id, name: l.name, type: l.type }));
+  } catch (e) { out.errors.layers = err(e); }
+  try { out.board.netNames = await eda.pcb_Net.getAllNetsName(); }
+  catch (e) { out.errors.netNames = err(e); }
+  try {
+    const all = await eda.pcb_PrimitiveComponent.getAll();
+    const arr = all || [];
+    out.board.pcbComponentPrimitives = arr.length;
+    const extra = {};
+    for (const c of arr) {
+      const des = c.designator || "";
+      if (des && schTable && !(des in schTable)) {
+        const op = c.otherProperty || {};
+        extra[des] = {
+          layer: c.layer,
+          footprint: ((c.footprint || {}).name) || "",
+          componentName: (((c.component || {}).uuid) || {}).name || "",
+          pads: (c.pads || []).length,
+          lcsc: op["Supplier Part"] || ""
+        };
+      }
+    }
+    out.board.pcbOnlyComponents = extra;
+  } catch (e) { out.errors.pcbComponents = err(e); }
+  break;
+}
+
+if (schTable) {
+  out.sch = {
+    summary: summarize(schTable),
+    table: stripPins(schTable, detailPrefixes),
+    detailPrefixes: detailPrefixes || []
+  };
+}
+if (pcbTable) out.pcb = { summary: summarize(pcbTable) };
+if (schTable && pcbTable) out.diff = diffTables(schTable, pcbTable);
+return out;
+"""
+
+
 # --------------------------------------------------------------------------
 # 结果模型
 # --------------------------------------------------------------------------
@@ -227,24 +521,36 @@ class RuntimeEvidence:
     sch: dict = field(default_factory=dict)  # {pages: [...]}
     pcb: dict = field(default_factory=dict)  # {pcbs: [...]}
     library: dict = field(default_factory=dict)  # {systemLib, devices, errors}
+    # 生产数据与网表摘要（PROBE_PRODUCTION）：{sch, pcb, diff, files, board, errors}
+    production: dict = field(default_factory=dict)
+    # 外部工程：工程文件不随本仓库分发（无 LICENSE），只归档报告与哈希。
+    external_project: bool = False
+    upstream: dict = field(default_factory=dict)  # {repo, commit, path}
+    project_files: dict = field(default_factory=dict)  # {相对路径: sha256}
+    note: str = ""
     steps: list[RuntimeStep] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
             "available": self.available,
             "reason": self.reason,
+            "note": self.note,
             "source": self.source,
             "cli": self.cli,
             "cli_version": self.cli_version,
             "session_id": self.session_id,
             "project_dir": self.project_dir,
             "project_sha256": self.project_sha256,
+            "project_files": self.project_files,
+            "external_project": self.external_project,
+            "upstream": self.upstream,
             "collected_at": self.collected_at,
             "env": self.env,
             "discovery": self.discovery,
             "sch": self.sch,
             "pcb": self.pcb,
             "library": self.library,
+            "production": self.production,
             "steps": [s.to_dict() for s in self.steps],
         }
 
@@ -253,18 +559,23 @@ class RuntimeEvidence:
         return cls(
             available=bool(d.get("available")),
             reason=str(d.get("reason", "")),
+            note=str(d.get("note", "")),
             source=str(d.get("source", "")),
             cli=str(d.get("cli", "")),
             cli_version=str(d.get("cli_version", "")),
             session_id=str(d.get("session_id", "")),
             project_dir=str(d.get("project_dir", "")),
             project_sha256=str(d.get("project_sha256", "")),
+            project_files=dict(d.get("project_files") or {}),
+            external_project=bool(d.get("external_project")),
+            upstream=dict(d.get("upstream") or {}),
             collected_at=str(d.get("collected_at", "")),
             env=dict(d.get("env") or {}),
             discovery=dict(d.get("discovery") or {}),
             sch=dict(d.get("sch") or {}),
             pcb=dict(d.get("pcb") or {}),
             library=dict(d.get("library") or {}),
+            production=dict(d.get("production") or {}),
             steps=[RuntimeStep(**s) for s in (d.get("steps") or []) if isinstance(s, dict)],
         )
 
@@ -276,6 +587,30 @@ def unavailable(reason: str, steps: list[RuntimeStep] | None = None) -> RuntimeE
 # --------------------------------------------------------------------------
 # 工程文件清单哈希（用于判断归档证据是否仍对应当前工程）
 # --------------------------------------------------------------------------
+
+
+def project_files_sha256(project_dir: str) -> dict[str, str]:
+    """逐个工程源文件的 sha256（按相对路径排序）。
+
+    外部工程（不随仓库分发）靠它做可复现核对：评审方按 `upstream.commit` 拉取工程后，
+    可以逐文件比对，确认自己手上的工程与归档证据取证时是同一份。
+
+    与 `project_manifest_sha256` 的关系：后者是这些条目的整体哈希，
+    **算法保持不变**（已归档证据里的哈希不能因为重构而失效）。
+    """
+    out: dict[str, str] = {}
+    for root, _dirs, files in os.walk(project_dir):
+        for fn in files:
+            if not fn.lower().endswith(_PROJECT_SUFFIXES):
+                continue
+            full = os.path.join(root, fn)
+            rel = os.path.relpath(full, project_dir).replace("\\", "/")
+            try:
+                with open(full, "rb") as f:
+                    out[rel] = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                continue
+    return dict(sorted(out.items()))
 
 
 def project_manifest_sha256(project_dir: str) -> str:
@@ -339,8 +674,18 @@ def _run(cmd: list[str], timeout: int = CMD_TIMEOUT_SEC) -> tuple[dict | None, s
     return payload, ""
 
 
-def _invoke(session_id: str, code: str, workdir: str, name: str) -> tuple[dict | None, str]:
-    """在会话内执行一段 JS，返回 (value, 错误描述)。"""
+def _invoke(
+    session_id: str,
+    code: str,
+    workdir: str,
+    name: str,
+    timeout_ms: int = INVOKE_TIMEOUT_MS,
+) -> tuple[dict | None, str]:
+    """在会话内执行一段 JS，返回 (value, 错误描述)。
+
+    `timeout_ms` 是交给 CLI 的 `--timeout`；外层 subprocess 超时再多留 30 秒，
+    让 CLI 有机会自己返回 REQUEST_TIMEOUT（而不是被我们先杀掉，导致无法判断执行状态）。
+    """
     path = os.path.join(workdir, f"probe-{name}.js")
     with open(path, "w", encoding="utf-8") as f:
         f.write(code)
@@ -353,8 +698,9 @@ def _invoke(session_id: str, code: str, workdir: str, name: str) -> tuple[dict |
             "--code-file",
             path,
             "--timeout",
-            str(INVOKE_TIMEOUT_MS),
-        ]
+            str(timeout_ms),
+        ],
+        timeout=int(timeout_ms / 1000) + 30,
     )
     if payload is None:
         return None, err
@@ -376,13 +722,22 @@ def collect(
     project_dir: str,
     lcsc_ids: list[str] | None = None,
     keep_copy: bool = False,
+    external_project: bool = False,
+    upstream: dict | None = None,
+    with_production: bool = True,
+    detail_prefixes: list[str] | None = None,
 ) -> RuntimeEvidence:
     """对工程副本执行一次完整的运行时取证。
 
     参数：
     - project_dir  含 `.eprj3` 的工程目录（**只读**，内部会先复制副本）
-    - lcsc_ids     需要查询库属性的立创编号；None 表示跳过库查询
+    - lcsc_ids     需要查询库属性的立创编号；None 表示从网表摘要里自动推导
     - keep_copy    True 时保留临时副本（调试用）
+    - external_project  工程不随本仓库分发（无 LICENSE），归档里记录来源与逐文件哈希
+    - upstream     外部工程来源 {repo, commit, path}
+    - with_production  是否执行「生产数据与网表」探针
+    - detail_prefixes  需要保留引脚级明细的位号前缀（如 ["LED"]）；
+                       其余器件只留 BOM 级属性，避免把整份网表落进归档
 
     返回 `RuntimeEvidence`；任何一步失败都返回 `available=False` 并写明原因。
     """
@@ -443,6 +798,9 @@ def collect(
             session_id=session_id,
             project_dir=os.path.abspath(project_dir),
             project_sha256=manifest,
+            project_files=project_files_sha256(project_dir),
+            external_project=bool(external_project),
+            upstream=dict(upstream or {}),
             collected_at=datetime.datetime.now().isoformat(timespec="seconds"),
         )
         # 后续 step() 继续往同一个 list 追加，因此必须共享引用
@@ -506,8 +864,45 @@ def collect(
         ev.pcb = pcb_value
         step("probe_pcb", True, f"PCB {len(pcb_value.get('pcbs') or [])} 块")
 
-        if lcsc_ids:
-            ids = sorted({str(i).strip() for i in lcsc_ids if str(i).strip()})
+        if with_production:
+            prod_code = (
+                PROBE_PRODUCTION.replace("__PAGES__", json.dumps(pages, ensure_ascii=False))
+                .replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
+                .replace(
+                    "__DETAIL_PREFIXES__",
+                    json.dumps(list(detail_prefixes or []), ensure_ascii=False),
+                )
+            )
+            prod_value, err = _invoke(
+                session_id, prod_code, tmp_root, "production", timeout_ms=PRODUCTION_TIMEOUT_MS
+            )
+            if prod_value is None:
+                # 生产数据探针失败不影响已取到的 ERC/DRC/叠层证据：只记失败。
+                step("probe_production", False, err)
+                ev.production = {"errors": {"__probe__": err}}
+            else:
+                ev.production = prod_value
+                sch_sum = ((prod_value.get("sch") or {}).get("summary") or {})
+                pcb_sum = ((prod_value.get("pcb") or {}).get("summary") or {})
+                diff = prod_value.get("diff") or {}
+                step(
+                    "probe_production",
+                    True,
+                    f"原理图器件 {sch_sum.get('components')} / PCB 器件 {pcb_sum.get('components')}；"
+                    f"仅 PCB {len(diff.get('onlyInPcb') or [])} 个；"
+                    f"引脚级差异 {diff.get('pinDiffCount')} 条；"
+                    f"导出文件 {sorted((prod_value.get('files') or {}).keys())}",
+                )
+
+        ids = lcsc_ids
+        if ids is None:
+            # 未显式给编号时，从网表摘要里推导（外部工程没有 export/ 网表文件）
+            ids = sorted(
+                set(((ev.production.get("sch") or {}).get("summary") or {}).get("uniqueLcsc") or [])
+            )
+
+        if ids:
+            ids = sorted({str(i).strip() for i in ids if str(i).strip()})
             code = PROBE_LIBRARY.replace("__IDS__", json.dumps(ids, ensure_ascii=False))
             lib_value, err = _invoke(session_id, code, tmp_root, "library")
             if lib_value is None:
@@ -571,6 +966,23 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     if not ev.available:
         return unavailable(f"归档证据本身标记为不可用：{ev.reason}")
 
+    has_local_project = bool(project_dir) and os.path.isdir(project_dir) and any(
+        fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir)
+    )
+    if ev.external_project and not has_local_project:
+        # 外部工程（无 LICENSE，不随仓库分发）：本地没有工程文件时无从校验哈希。
+        # 这时归档证据仍然是「取证当时那份工程」的记录，可用于判定，
+        # 但必须在 note 里写明「未校验工程一致性」并给出复现方式。
+        ev.source = "archived"
+        up = ev.upstream or {}
+        where = f"{up.get('repo', '')}@{up.get('commit', '')}/{up.get('path', '')}".strip("@/")
+        ev.note = (
+            "外部工程：工程文件不随本仓库分发，本地未取到工程，"
+            "因此跳过工程文件清单哈希核对；"
+            f"复现取证请按 {where or 'upstream 记录'} 拉取工程后逐文件比对 project_files"
+        )
+        return ev
+
     current = project_manifest_sha256(project_dir)
     if ev.project_sha256 != current:
         return unavailable(
@@ -586,6 +998,10 @@ def obtain(
     project_dir: str,
     lcsc_ids: list[str] | None = None,
     archive_path: str = "",
+    external_project: bool = False,
+    upstream: dict | None = None,
+    with_production: bool = True,
+    detail_prefixes: list[str] | None = None,
 ) -> RuntimeEvidence:
     """按 `ASSERTBOARD_RUNTIME` 模式取得运行时证据。
 
@@ -593,6 +1009,9 @@ def obtain(
     - `fresh`     必须现场采集；CLI 不可用即不可用
     - `archived`  默认。只读归档（校验工程哈希），不发起 CLI 调用
     - `auto`      先读归档，不可用时现场采集
+
+    `external_project` / `upstream` / `with_production` / `detail_prefixes`
+    只在需要现场采集时生效。
     """
     mode = runtime_mode()
 
@@ -600,7 +1019,14 @@ def obtain(
         return unavailable("ASSERTBOARD_RUNTIME=off：本次不执行运行时取证")
 
     if mode == "fresh":
-        return collect(project_dir, lcsc_ids=lcsc_ids)
+        return collect(
+            project_dir,
+            lcsc_ids=lcsc_ids,
+            external_project=external_project,
+            upstream=upstream,
+            with_production=with_production,
+            detail_prefixes=detail_prefixes,
+        )
 
     archived = load_archived(archive_path, project_dir) if archive_path else None
     if archived is not None and archived.available:
@@ -617,7 +1043,14 @@ def obtain(
 
     # auto：归档不可用时现场采集
     if cli_available():
-        return collect(project_dir, lcsc_ids=lcsc_ids)
+        return collect(
+            project_dir,
+            lcsc_ids=lcsc_ids,
+            external_project=external_project,
+            upstream=upstream,
+            with_production=with_production,
+            detail_prefixes=detail_prefixes,
+        )
     if archived is not None:
         return archived
     return unavailable("没有可用的运行时证据：归档不可用且 CLI 不可用")

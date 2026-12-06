@@ -100,6 +100,13 @@ class Context:
         # 工程目录（含 .eprj3）：运行时取证只会在它的**副本**上打开工程。
         # 缺省等于案例目录；工程放在子目录时由断言集 project.project_dir 指定。
         self.project_dir = project_dir or case_dir
+        # 外部工程标记（由 engine 从断言集 project 块写入）：
+        # 工程不随本仓库分发时，运行时归档证据在本地无工程的情况下仍然可用，
+        # 但必须记录来源（upstream）与逐文件哈希，便于复现核对。
+        self.runtime_external = False
+        self.runtime_upstream: dict = {}
+        # 需要保留引脚级明细的位号前缀（由断言集 project.production_detail_prefixes 指定）
+        self.runtime_detail_prefixes: list[str] = []
         # 网表加载失败（文件非 JSON / 顶层结构不符）不能直接抛异常：
         # 那样「导出文件损坏」这类缺陷永远检不出来，只能看到引擎崩溃。
         # 失败时退化为空网表并记录 netlist_error，由 evaluate() 把依赖网表的
@@ -216,7 +223,15 @@ class Context:
             {c.supplier_part for c in self.netlist.components.values() if c.supplier_part}
         )
         archive = os.path.join(self.case_dir, "runtime", "evidence.json")
-        self._runtime = rt.obtain(self.project_dir, lcsc_ids=ids, archive_path=archive)
+        self._runtime = rt.obtain(
+            self.project_dir,
+            # 无网表（外部工程 / 仅运行时证据的案例）时交给生产探针推导编号
+            lcsc_ids=ids or None,
+            archive_path=archive,
+            external_project=self.runtime_external,
+            upstream=self.runtime_upstream,
+            detail_prefixes=list(self.runtime_detail_prefixes or []),
+        )
         self._runtime_loaded = True
         return self._runtime
 
@@ -2766,3 +2781,8 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
     except Exception:
         # 补定位失败不得影响判定结果
         return result
+
+
+# 生产数据与网表类断言单独成模块（只读运行时证据，不依赖仓库里的网表文件）。
+# 必须放在本模块全部定义之后导入：evaluators_production 要从这里取装饰器与辅助函数。
+from . import evaluators_production  # noqa: E402,F401  (注册求值器)

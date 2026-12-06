@@ -20,7 +20,7 @@
 | A4 | 真实连续开发记录 | 自 2026-12-04 立项起有多次提交，非临近截止一次性上传 | `git log` | ✅ |
 | A5 | 实质接入嘉立创 EDA | 案例工程由 `lceda-pro` CLI 实际读写产出，非预设假结果 | `docs/practice-log.md` 全流程 JSON 留证 | ✅ |
 | A6 | 统一参赛话题 | README 与视频简介均含 `#嘉立创EDA AI生态热身赛` | 文本检索 | ✅（视频待补） |
-| A7 | ≥3 个可运行测试案例 | 每个案例有安装步骤、运行命令、预期结果，且实际可跑 | 逐案例执行 | ✅ 4/4（**案例 1、案例 2、案例 3、案例 4 均已可运行**） |
+| A7 | ≥3 个可运行测试案例 | 每个案例有安装步骤、运行命令、预期结果，且实际可跑 | 逐案例执行 | ✅ 5/5（**案例 1、案例 2、案例 3、案例 4、案例 5 均已可运行**；案例 5 为官方教程四层板，外部工程只归档证据，见 D18 节） |
 | A8 | 接入模型（AI Agent 赛道） | 至少验证一家厂商，注明模型名称与版本 | 模型运行记录 | ✅ zeoapi，实测 `gpt-6.2-astra` 与 `gpt-6.2-sol` |
 | A9 | 模型可复现运行记录 | 附测试样例、预期结果、运行命令 | `docs/model-runs/` | ✅ 2 次真实调用，含厂商/版本/tokens/耗时/命令 |
 | A10 | 项目演示视频 | 评审期间可查看；含使用场景、真实操作、可核验结果、异常处理、完成情况与限制 | 视频链接 | ⬜ **成片未录**；脚本、清单、字幕（159 条）、语速校验与实跑素材已就绪（见 D15） |
@@ -37,7 +37,8 @@
 | A21 | 修复提案与回归验证（规划 2(4) 后半段） | 每条违反项给出分级提案与**连带影响**；回归验证在**副本**上应用机械提案并逐条对比，出现新增违反即判未通过；**不得写回工程文件** | `assertboard repair [--regress]`（`src/assertboard/repair.py`）+ `tests/test_repair.py`；实测：只改网表属性 → 新增违反 `B1-15c` **与 `B1-27`**、退出码 3；**同步 BOM 后回归依然未通过**（新增违反 `B1-27`：换了值/封装却没重新选型），见 D13 节 | ✅ 提案与回归已完成；**不写回**（写回由人在 EDA 完成） |
 | A22 | 与「单模型自查」基线对比（规划 4(b)） | 基线不得接触引擎的断言与判定；同一批注入缺陷、同一套签名规则打分；检出率与误报率可复现 | `src/assertboard/baseline.py` + `tools/exp_baseline_single_model.py` + `tests/test_baseline.py`；实测 28 次真实调用零失败：`deepseek-chat` **10 / 13**、`gpt-6.2-astra` **12 / 13**、引擎 **13 / 13**；对照组误报 **0 / 0**（2026-12-05 新增 K5 签名后重算：`gpt-6.2-astra` 那条 VCC 报告由误报转为命中已知真实违反，命中 4 → 5），见 D14 节 | ✅ 单模型自查已完成；**人工核对基线未完成**（盲评包与评分器已就绪） |
 | A23 | 板内供电网络必须有供电来源（由基线报出的候选盲区转正） | 供电来源必须能追溯到意图声明的入口网络；**多引脚器件不可穿越**；无数据手册声明时只能判 `UNVERIFIABLE` | 第 29 类断言 `power_net_supply_source`（`tests/test_power_supply.py` 18 项）+ 案例 1 新增 `B1-26`：当时基线 51 = 37 / **8** / 6；注入实验仍 13 / 13、对照组零误报、零连带；设计方确认意图依据，修订留痕见 `cases/breath-led/assertions-amendments.md` 第二部分与 D16 节 | ✅ 引擎与案例均已完成；**未改板子**（引擎只读） |
-| A24 | 运行时取证（规划 3 的 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*` 链路） | 断言判定只依据编辑器内取到的真实工程数据；证据缺失或过期一律 `UNVERIFIABLE`，不得伪装成 PASS | `src/assertboard/evidence/runtime.py` + 6 类新求值器 + `tests/test_runtime.py`；真实 CLI（4.1.126）能力验证实验归档在 `docs/runtime-evidence/`；案例 1 采用 `B1-10` / `B1-27`，现行基线 **53 = 38 / 9 / 6**；注入实验仍 **13 / 13**、对照组零误报，见 D17 节 | ✅ 已实现；案例 1 只采用有意图依据的两条 |
+| A24 | 运行时取证（规划 3 的 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*` 链路） | 断言判定只依据编辑器内取到的真实工程数据；证据缺失或过期一律 `UNVERIFIABLE`，不得伪装成 PASS | `src/assertboard/evidence/runtime.py` + 6 类新求值器 + `tests/test_runtime.py`；真实 CLI（4.1.126）能力验证实验归档在 `docs/runtime-evidence/`；案例 1 采用 `B1-10` / `B1-27`，现行基线 **53 = 38 / 9 / 6**；注入实验仍 **13 / 13**、对照组零误报，见 D17 节。**2026-12-06 扩展到生产数据取证（12 类，35 → 47）并落地官方四层板案例 5，见 D18 节** | ✅ 已实现；案例 1 只采用有意图依据的两条 |
+| A25 | 官方教程四层板验收（规划 4(a)） | 官方公开检查清单逐条可判定；外部工程不搬运文件、只归档报告/派生事实/逐文件哈希；证据缺失不伪装成通过 | 案例 5 `cases/prompt-badge-4layer/`（`runtime_only`）+ `tools/fetch_official_4layer.py`（固定 commit 拉取 + 逐文件 SHA-256 核对）+ `tests/test_runtime_production.py` 56 项；实测 **21 条 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE**，见 D18 节 | ✅ 已完成（2 条严格口径 FAIL 与 1 条人工确认项如实保留） |
 
 ---
 
@@ -451,21 +452,24 @@ PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
 
 ## D3. 案例数量与独立性的说明
 
-官方要求「至少 3 个可运行的测试案例」。本项目设置 **4 个案例**，原因是案例 1 为官方指定练习题的产物（`breath-led`），案例 2 派生自案例 1，两者都可能不被计入「独立案例」。4 个案例可覆盖不同评审口径：
+官方要求「至少 3 个可运行的测试案例」。本项目设置 **5 个案例**，原因是案例 1 为官方指定练习题的产物（`breath-led`），案例 2 派生自案例 1，两者都可能不被计入「独立案例」。5 个案例可覆盖不同评审口径：
 
 | 评审口径 | 计入案例 | 数量 |
 |---|---|---|
-| 全部计入 | 1 + 2 + 3 + 4 | 4 |
-| 排除官方练习题产物 | 2 + 3 + 4 | 3 |
-| 排除派生案例 | 1 + 3 + 4 | 3 |
-| 同时排除练习题产物与派生案例 | 3 + 4 | 2 ⚠️ |
+| 全部计入 | 1 + 2 + 3 + 4 + 5 | 5 |
+| 排除官方练习题产物 | 2 + 3 + 4 + 5 | 4 |
+| 排除派生案例 | 1 + 3 + 4 + 5 | 4 |
+| 同时排除练习题产物与派生案例 | 3 + 4 + 5 | 3 ✅ |
 
-最后一种极端口径下不足 3 个。缓解措施：案例 4 的被测工程若同样由第三方工具生成而非派生，则可再增加一个独立来源的案例。
+**2026-12-06 新增案例 5 解决了最后一种极端口径下不足 3 个的问题**：案例 5 `prompt-badge-4layer`
+既不是官方练习题产物、也不是任何案例的派生——它是**官方教程的参考工程**（外部来源，固定 commit），
+由本工具在**零人工介入**下验收（见 D18 节）。
 
 **案例 4 的独立性必须如实标注**：案例 4（`ldo-3v3-min`）由**本项目的同一个 Agent** 用 EDA CLI 现场绘制，
 并由同一 Agent 自行验收——它验证的是「零人工介入的验收流程可执行」，**不是**「第三方画板 Agent 的产出可被验收」。
 其独立性由**缺陷注入对照实验**弥补（26 种缺陷 100% 检出、对照组零误报、断言类别级覆盖 25 / 26），
-而不是靠「板子不是自己画的」来声称。第三方画板 Agent 产出仍未验证。
+而不是靠「板子不是自己画的」来声称。第三方画板 Agent 产出仍未验证（案例 5 的板子由**官方教程流程**产出，
+不是第三方画板 Agent 的现场产出）。
 
 ---
 
@@ -557,10 +561,10 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 |---|---|---|
 | 2(4) 缺陷定位：输出**图页**与**坐标** | ✅ **已实现** | 见 D7 节。仍缺**引脚级图页坐标**；纯网络级违反项不做定位 |
 | 2(4) 生成**可执行修复补丁**并回归验证 | ✅ **已实现（只读提案 + 副本回归验证）** | `assertboard repair [--regress]`，见 D13 节。**不写回工程文件**（写回由人在 EDA 完成）；BOM / PCB 同步刻意不自动执行；「立创编号未重新选型」这条连带影响**已由 `B1-27` 覆盖**（2026-12-05 设计方确认交付要求后新增），因此同步 BOM 后回归**依然不通过**——如实记录 |
-| 3 运行时取证（`lceda-pro` CLI + `invoke` 调 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*`） | ✅ **已实现** | `src/assertboard/evidence/runtime.py` + 6 类求值器，见 D17 节。遗留缺口：「贴片库有货」无 API 可取证（只能 `UNVERIFIABLE`）；布通率接口需会改板的 jobId → 刻意不做；DFM 在非私有化构建不可用；案例 1 只采用有意图依据的两条（`B1-10` / `B1-27`） |
+| 3 运行时取证（`lceda-pro` CLI + `invoke` 调 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*`） | ✅ **已实现** | `src/assertboard/evidence/runtime.py` + 6 类求值器，见 D17 节；**2026-12-06 扩展到生产数据取证（12 类，35 → 47），见 D18 节**。遗留缺口：「贴片库有货」无 API 可取证（只能 `UNVERIFIABLE`）；布通率接口需会改板的 jobId → 刻意不做；DFM 在非私有化构建不可用；案例 1 只采用有意图依据的两条（`B1-10` / `B1-27`） |
 | 2(1) 举例：去耦电容**距离 < 5mm** | ✅ **引擎能力已实现，案例未采用** | 第 28 类断言 `pcb_pad_distance` + 真实文件级能力验证实验，见 D11 节。**三个案例的意图都没有规定距离阈值**，按纪律不加进任何案例的断言集；遗留边界：2D 焊盘中心距、不含过孔与回路面积、跨层低估、4 层板未验证 |
 | 3 `doc format` / `format validate` | ✅ **已接入** | 新增第 26 类断言 `pcb_format_crosscheck`（见 D8 节）：仅比对三项结构性计数，**不采纳字段级 error / warning**；默认不写进案例断言集 |
-| 4(a) 官方教程徽章 4 层板（294 器件） | 已改为自建 `breath-led` | 4 层叠层（内电层）、256 颗 LED 连通、贴片库有货均未覆盖；PCB 断言只在 2 层板验证过 |
+| 4(a) 官方教程徽章 4 层板（294 器件） | ✅ **2026-12-06 已完成** | 案例 5 `prompt-badge-4layer`（`runtime_only` 外部工程）：4 层叠层、内电层覆铜、256 颗 LED 连通、Gerber/BOM/坐标非空均已实测；「贴片库有货」无 API 可取证（`PB-20` 人工确认）；官方「BOM 295 行」CLI 复现不了（只能 19 行分组 BOM）。见 D18 节 |
 | 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分（**单模型自查已做**） | **单模型自查基线已实测**：`deepseek-chat` 10 / 13、`gpt-6.2-astra` 12 / 13、引擎 13 / 13，对照组误报 0 / 1 / 0（见 D14 节）；**人工核对基线仍未做**：盲评包与评分器已就绪，等真人评审员填写。注入缺陷已补齐「I2C 上拉缺失」「地址冲突成因」「封装与 BOM 不匹配」（见 D-5） |
 | 4(c) 第三方画板 Agent 现场产出 | ❌ **仍未做** | 案例 4 已完成，但被测工程由本 Agent 自产自验（见 D2 节），不是第三方画板 Agent 的产出 |
 | 交付：演示视频 | 未做（**录制前准备已完成**） | 赛事必需项。脚本已按赛事页「功能演示」逐条对齐；字幕 `subtitles.srt`、语速校验 `timing-check.md`、7 条命令的实跑素材 `materials/` 均已生成（见 D15）；成片仍需录制 + 配音 + 发布 |
@@ -1084,9 +1088,106 @@ BOM 与网表互相矛盾本身就是交付物缺陷，而引擎的 `bom_footpri
 - **布通率不做运行时断言**（接口需会改板的 jobId）；已由 `B3-3` 几何重建独立复核。
 - **DFM 在非私有化构建不可用**，不列入承诺。
 - **工程改动后必须重新执行 `assertboard runtime <case>`** 重新采集，否则运行时断言降级为 `UNVERIFIABLE`。
-- **官方四层板案例（4(a)）仍未做**：官方教程的参考工程在
+- **官方四层板案例（4(a)）已做**（2026-12-06）：官方教程的参考工程在
   `github.com/easyeda/using-easyeda-cli-to-design-pcb-with-ai`（`board/rev3-4layer/prompt-badge-4layer.eprj3`），
-  该仓库**没有 LICENSE**，因此按固定 commit 拉取、只把验收报告与哈希写进本仓库，不搬运其工程文件。
+  该仓库**没有 LICENSE**，因此按固定 commit 拉取、只把验收报告、派生事实与逐文件哈希写进本仓库，不搬运其工程文件。
+  落地过程与实测见 D18 节。
+
+---
+
+## D18. 案例 5：官方教程四层板 `prompt-badge-4layer`（规划 4(a)，2026-12-06 已完成）
+
+目的：把项目简述 4(a) 承诺的「官方教程提示符徽章 4 层板工程」真正落进仓库——
+**外部工程、零人工介入、验收项对齐官方公开检查清单**，同时补上此前完全没覆盖的数据形态
+（4 层叠层、内电层覆铜、256 颗 LED 点阵、生产数据导出）。
+
+### 交付边界（先说清楚不做什么）
+
+| 项 | 处置 | 原因 |
+|---|---|---|
+| 工程文件是否搬进仓库 | **不搬** | 上游仓库**无 LICENSE**；只归档验收报告、派生事实与逐文件 SHA-256 |
+| 复现方式 | `tools/fetch_official_4layer.py --dest <目录>` | 按固定 commit `84560a02a06ae3804fc7fb548f816f890463e947` 拉取 `board/rev3-4layer`，并与归档的 `project_files` 逐文件核对 SHA-256，**不一致即退出 1** |
+| 运行时取证在哪做 | **工程副本**上做（`copy` → `open` → 探针 → `session close --destroy` → `cleanup`） | `.eprj3` 与编辑器双向同步，不手改工程文件 |
+| 案例目录里有什么 | `intent.md` / `assertions.json` / `runtime/evidence.json` | **没有**导出网表、BOM、坐标与 PCB 文件 → 案例是 `runtime_only` |
+| `runtime_only` 会不会削弱判定 | 不会 | `engine.build_context()` 在 `project.runtime_only=true` 时不因缺网表报错，并把外部工程来源写进上下文；**非 `runtime_only` 的既有行为不变**（缺网表仍抛 `FileNotFoundError`，由测试锁住） |
+| 归档证据要不要校验工程哈希 | 外部工程在 `archived` 模式且本地无 `.eprj3` 时**跳过**哈希核对，并在 `note` 写明复现方式 | 否则评审环境（无工程、无编辑器）根本跑不了这个案例 |
+
+### 新增的 12 类生产数据断言（35 → 47）
+
+`runtime_board_size`、`runtime_component_count`、`netlist_source_consistency`、`led_matrix_connectivity`、
+`pcb_pour_net`、`manufacture_files_nonempty`、`bom_quantity_matches_components`、`key_part_present`、
+`lcsc_coverage`、`nets_all_routed`、`pcb_drc_groups`、`runtime_lcsc_reselection`。
+
+**纪律**：这 12 类**全部只读运行时证据**（模块内不出现 `ctx.netlist` / `ctx.topology(`，由源码扫描测试锁住），
+因此对外部工程同样有效；证据缺失一律 `UNVERIFIABLE`，绝不当作通过。
+
+### 实测基线：21 条断言 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE（退出码 1）
+
+**采集过程**（真实 CLI `lceda-pro` 4.1.126）：`copy` → `open`（sessionId `bff1e609…`）→ `probe_env`
+（编辑器 4.1.126，第 5 次屏障就绪，图页 1 / PCB 1）→ `probe_sch` → `probe_pcb` → `probe_production`
+→ `probe_library`（18/18 命中）→ `session_close` → `cleanup`；工程清单哈希 `f3da60a2263ecb8d`，
+采集于 2026-12-06T13:03:24，逐文件哈希 5 个。
+
+| 断言 | 官方验收项 | 实测 | 状态 |
+|---|---|---|---|
+| `PB-1` `runtime_board_size` | 外形 96.5×49.5mm | 3800×1950 mil = **96.52×49.53 mm**（容差 ±0.05mm） | ✅ PASS |
+| `PB-2` `pcb_stackup` | 4 层板 | 铜层数 4，铜层序列 `['TOP','SIGNAL','SIGNAL','BOTTOM']`，总厚 66.68 mil | ✅ PASS |
+| `PB-3` `pcb_drc_detailed_clean` | DRC 为 0（**严格口径**） | `state=failed totalCount=1 failedItems=0`；8 分组仅 `Netlist Error=1`（`Import Changes`：PCB 与原理图网表不一致） | ❌ **FAIL** |
+| `PB-4` `pcb_drc_groups` | DRC 为 0（**豁免 `Netlist Error`**） | 其余 7 组全 0；**报告注明「需评审方确认」** | ✅ PASS |
+| `PB-5` `sch_erc_clean` | ERC 无错误 | 0 error / 0 fatalError + 2 warning（`ATTRMATCHCODE` U1、`CHECKFLOATPIN`） | ✅ PASS |
+| `PB-6` `sch_component_no_overlap` | 器件不得重叠 | 检查器件 294 个，疑似重叠 **0 对** | ✅ PASS |
+| `PB-7` `runtime_component_count` | 原理图 294 器件 | 器件 294 / 引脚 717 / 网络 74 | ✅ PASS |
+| `PB-8` `runtime_component_count` | PCB 295 器件（294 + 只在 PCB 的 U6） | 器件 295 / 引脚 717 / 网络 74 | ✅ PASS |
+| `PB-9` `netlist_source_consistency` | 网表同源 | 仅 PCB 1 个（`U6`，已豁免）；**引脚级差异 0 条** | ✅ PASS |
+| `PB-10` `pcb_pour_net` | 叠层 L1/In1-GND、In2-5V、L4 | 覆铜 4 块：L1(id=1)=GND、In1(id=15)=GND、**In2(id=16)=5V**、L4(id=2)=GND | ✅ PASS |
+| `PB-11` `led_matrix_connectivity` | 256 颗 LED 网表连通 | 256 颗（每颗 2 脚）；行号 8 种 / 列号 32 种；**(行,列) 组合 256 个、重复 0 组** | ✅ PASS |
+| `PB-12` `nets_all_routed` | 网络全部布通 | 网络总计 74，**未布线 0** | ✅ PASS |
+| `PB-13` `manufacture_files_nonempty` | Gerber/BOM/坐标/网表非空 | Gerber 513,020 B、PCB BOM 6,586 B、原理图 BOM 6,510 B、坐标 127,988 B、原理图网表 985,038 B、PCB 网表 741,590 B | ✅ PASS |
+| `PB-14` `bom_quantity_matches_components` | PCB BOM 合计 = PCB 器件数 | 19 行（**分组**）、数量合计 **295** = PCB 网表 295 | ✅ PASS |
+| `PB-15` `bom_quantity_matches_components` | 原理图 BOM 合计 = 原理图器件数 | 18 行（分组）、数量合计 **294** = 原理图网表 294 | ✅ PASS |
+| `PB-16` `key_part_present` | 关键器件在位 | 核对 12 个关键器件，**命中 12 个**（U1 CH32V203C8T6 `C3001172` LQFP-48(7x7)、U2/U3 HT16K33A-28SOP `C5444737`、U4 ME6211 `C82942`、U5 LSM6DS3TR-C `C967633`、J1 TYPE-C `C2765186`、J2 `C32713270`、Y1 12MHz `C9002`、F1 `C135339`、SW1-3 `C720477`） | ✅ PASS |
+| `PB-17` `lcsc_coverage`（原理图侧 + 库命中） | 每颗料有立创编号 | 器件 294、唯一编号 18、**缺编号 0**；系统库 `0819f05c…` **命中 18/18** | ✅ PASS |
+| `PB-18` `lcsc_coverage`（PCB 侧**严格**） | 每颗料有立创编号 | `U6` 编号为空（库命中仍 18/18） | ❌ **FAIL** |
+| `PB-19` `lcsc_coverage`（PCB 侧**豁免 `U6`**） | 每颗料有立创编号 | 器件 295、缺编号 0（已豁免 `U6`）；库命中 18/18 | ✅ PASS |
+| `PB-20` `manual_confirm` | 贴片库有货 | `otherProperty` **无任何库存字段**；`doc api --search stock` 0 命中 | ⚠️ **UNVERIFIABLE** |
+| `PB-21` `runtime_lcsc_reselection` | 换值/换封装必须重新选型 | 范围 294 个器件、**可核对 294 个**（字段 `Value` / `Supplier Footprint` / `Manufacturer Part`） | ✅ PASS |
+
+**两条 FAIL 是真实口径差，不是引擎误报**——`U6` 是嘉立创二维码封装 `JLC-QRCODE-5x5`（0 焊盘、无立创编号），
+它只存在于 PCB 侧，因此既让 DRC 报 `Import Changes / Netlist Error`，也让 PCB 侧编号覆盖不完整。
+处理方式是**严格口径如实 FAIL + 豁免口径并存**，豁免写在断言参数里、报告注明需评审方确认，不掩盖严格结论。
+
+### 踩到并修掉的一个真实误报（必须留痕）
+
+`pcb_pour_net` 首次运行把 `In2` **错解析成底层铜层**（id=2），导致覆铜网络断言误报 FAIL。根因：
+
+- `pcb_Layer.getAllLayers()` 返回的是**图层清单**：包含**未使用**的 `Inner3..InnerN`，且对内外层**一律**报 `type: "SIGNAL"`；
+- 只有 `pcb_Layer.getStackup()` 带 `kind: copper` / `layerType`（`TOP` / `SIGNAL` / `BOTTOM`）/ `zIndex`。
+
+修复：**以叠层为权威来源**解析 `L1` / `In{n}` / `L4` 别名，图层清单仅作补充；
+解析不出、或图层只存在于清单而不在叠层里（未使用），一律 `UNVERIFIABLE`——**不误报 FAIL**。
+该行为由 `tests/test_runtime_production.py` 的
+`test_alias_resolves_via_stackup_not_palette` / `test_unused_palette_layer_is_unverifiable` 锁住。
+
+### 取证与归档的工程细节
+
+| 项 | 做法 | 边界 |
+|---|---|---|
+| 生产探针 | 逐项 `try/catch`；只对第一张就绪图页 / 第一块就绪板取数；失败只记 `errors.__probe__`，不影响已有证据 | 生产探针超时单独放宽（`PRODUCTION_TIMEOUT_MS = 600_000`） |
+| 引脚级明细 | 只对 `production_detail_prefixes` 声明的前缀（本案例 `LED`）保留引脚明细；其余只留 BOM 级属性 + `pinCount` + `pinDetail:false` | 避免把整份网表落进归档；**未保留明细时 LED 断言判 `UNVERIFIABLE`，不猜** |
+| 工程文件哈希 | `project_files_sha256()` 逐文件哈希；**`project_manifest_sha256` 算法保持不变** | 已归档哈希不失效（测试锁住） |
+| TSV 解析 | 去引号 | 导出文件带引号时不会把引号算进字段 |
+
+### 如实说明边界
+
+- **官方「BOM 导出 295 行」CLI 复现不了**：`getBomFile` 只能导出 19 行**分组** BOM（数量合计 295），已在 `intent.md` 记录。
+- **「贴片库有货」无 API 可取证** → `PB-20` 人工确认；是否接受这一处理需评审方确认。
+- **严格口径的 2 条 FAIL 是否可豁免需评审方确认**；本工具不替评审方做决定，两条口径都给出。
+- **文件层 `.epcb2` 解析器仍未在四层板上验证**：案例 5 是 `runtime_only`，不含工程文件。
+- **未对案例 5 做缺陷注入对照实验**：外部工程只归档证据、不含可改写的导出文件，注入器无从下手；
+  其检出能力由 12 类断言的对抗性测试（`tests/test_runtime_production.py` 56 项，含每类必须 FAIL 的反向用例）承担。
+
+**测试**：`tests/test_runtime_production.py` 56 项（含「证据缺失必须 UNVERIFIABLE」「不得读仓库网表」「外部工程归档可无本地工程运行」）。
+**回归**：全量 **658 项全绿**（602 → 658）；案例 1（53 = 38 / 9 / 6）、案例 3（35 = 32 / 0 / 3）、案例 4（53 = 49 / 0 / 4）基线未变。
 
 ---
 

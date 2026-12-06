@@ -2265,3 +2265,121 @@ v1 中 `deepseek-flash` 在 `B1-19` 上理由写「支持违反结论」却填 `
 - 交叉验证仍只覆盖非 PASS 项；模型断言集未按含 PCB 的规格重新生成。
 - 其余既有缺口未变：铺铜 `POURED.pourFill` 几何未解释、引脚级图页坐标仍缺、案例 3 的 `ATTRMATCHCODE` warning 未消除、
   第三方画板 Agent 产出（4(c)）按用户指示不做、两把 API key 建议赛后轮换。
+
+---
+
+## 续十六（2026-12-06）：官方教程四层板工程落进仓库（规划 4(a)）
+
+**目标**：把项目简述 4(a) 承诺的「官方教程提示符徽章 4 层板工程」真正落进仓库——
+外部工程、零人工介入、验收项对齐官方公开检查清单，并补上此前完全没覆盖的数据形态
+（4 层叠层、内电层覆铜、256 颗 LED 点阵、生产数据导出）。
+
+### 一、交付边界（先说清楚不做什么）
+
+| 项 | 处置 | 原因 |
+|---|---|---|
+| 工程文件是否搬进仓库 | **不搬** | 上游仓库 `easyeda/using-easyeda-cli-to-design-pcb-with-ai` **无 LICENSE** |
+| 复现方式 | `tools/fetch_official_4layer.py --dest <目录> [--verify-only]` | 固定 commit `84560a02a06ae3804fc7fb548f816f890463e947` 拉取 `board/rev3-4layer`，并与归档 `project_files` 逐文件核对 SHA-256，**不一致即退出 1** |
+| 现场取证在哪做 | **工程副本**上做 | `.eprj3` 与编辑器双向同步，不手改工程文件 |
+| 案例目录内容 | `intent.md` / `assertions.json` / `runtime/evidence.json` | 没有导出网表 / BOM / 坐标 / PCB 文件 → 案例是 `runtime_only` |
+| `runtime_only` 的风险 | 已守住 | `engine.build_context()` 在 `project.runtime_only=true` 时不因缺网表报错，并把外部工程来源写进 `ctx.runtime_*`；**非 `runtime_only` 的既有行为不变**（`test_missing_netlist_still_raises` 仍通过） |
+| 归档证据是否校验工程哈希 | 外部工程 + `archived` 模式 + 本地无 `.eprj3` → **跳过**，并在 `note` 写明复现方式 | 否则评审环境（无工程、无编辑器）根本跑不了这个案例 |
+
+### 二、取证层扩展（`evidence/runtime.py`）
+
+新增 `PROBE_PRODUCTION`（只读；逐项 `try/catch`；只对第一张就绪图页 / 第一块就绪板取数；超时单独放宽到 `600_000 ms`）：
+
+- 两侧网表 `getNetlistFile('JLCEDA')` → 构件表 `designator → {device, mpn, lcsc, footprint, value, partClass, pins}` + summary
+  （components / pins / nets / missingLcsc / uniqueLcsc / emptyNetPins）；
+- 原理图↔PCB 差异（onlyInSchematic / onlyInPcb / pinDiffCount / pinDiffs≤60）；
+- 导出文件信息（gerber / pnp / pcbBom / schBom / schNetlist / pcbNetlist / pcbInfo 的名称、大小、TSV 行数、数量合计、缺编号行）；
+- `board`（pcbInfoText、pours、layers、netNames、pcbComponentPrimitives、pcbOnlyComponents）。
+
+配套改动：
+
+- `stripPins`：**只对 `production_detail_prefixes` 声明的前缀保留引脚级明细**，其余只留 BOM 级属性 + `pinCount` + `pinDetail:false`
+  ——避免把整份网表落进归档；**未保留明细时 LED 断言判 `UNVERIFIABLE`，不猜**。
+- `project_files_sha256()`：逐文件哈希；**`project_manifest_sha256` 算法保持不变**，避免已归档哈希失效。
+- `parseTsv` 去引号。
+- 生产探针失败只记 `errors.__probe__`，**不影响已有证据**；`collect()` / `obtain()` / `load_archived()` 新增外部工程与明细前缀参数。
+
+### 三、新增 12 类生产数据断言（35 → 47）
+
+`runtime_board_size`、`runtime_component_count`、`netlist_source_consistency`、`led_matrix_connectivity`、
+`pcb_pour_net`、`manufacture_files_nonempty`、`bom_quantity_matches_components`、`key_part_present`、
+`lcsc_coverage`、`nets_all_routed`、`pcb_drc_groups`、`runtime_lcsc_reselection`。
+
+**纪律**：这 12 类**全部只读运行时证据**——`evaluators_production.py` 内不出现 `ctx.netlist` / `ctx.topology(`，
+由源码扫描测试锁住（`test_no_production_kind_reads_repo_netlist`）；证据缺失一律 `UNVERIFIABLE`，绝不当作通过。
+`llm/prompt.py` 的 `PARAM_TYPES` 与 `KIND_SPECS` 同步新增 12 项（`_selfcheck` 通过，47/47）。
+
+### 四、现场取证与实测
+
+采集过程（真实 CLI `lceda-pro` 4.1.126，后台任务）：`copy` → `open`（sessionId `bff1e609-6c3e-4630-9566-7140962d0180`）
+→ `probe_env`（编辑器 4.1.126，第 5 次屏障就绪，图页 1 / PCB 1）→ `probe_sch` → `probe_pcb` → `probe_production`
+（原理图 294 / PCB 295、仅 PCB 1 个、引脚级差异 0、导出 7 个文件）→ `probe_library`（18/18 命中）
+→ `session_close` → `cleanup`；工程清单哈希 `f3da60a2263ecb8d`，采集于 2026-12-06T13:03:24，逐文件哈希 5 个。
+
+**实测基线：21 条断言 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE（退出码 1）**
+
+| 断言 | 实测 | 状态 |
+|---|---|---|
+| `PB-1` 板尺寸 | 3800×1950 mil = **96.52×49.53 mm** | ✅ |
+| `PB-2` 铜层 | 4 层，序列 `TOP/SIGNAL/SIGNAL/BOTTOM`，总厚 66.68 mil | ✅ |
+| `PB-3` DRC 严格口径 | `state=failed totalCount=1 failedItems=0`；8 分组仅 `Netlist Error=1`（`Import Changes`） | ❌ **FAIL** |
+| `PB-4` DRC 豁免 `Netlist Error` | 其余 7 组全 0，报告注明需评审方确认 | ✅ |
+| `PB-5` ERC | 0 error / 0 fatalError + 2 warning（`ATTRMATCHCODE` U1、`CHECKFLOATPIN`） | ✅ |
+| `PB-6` 器件重叠 | 检查 294 个器件，疑似重叠 0 对 | ✅ |
+| `PB-7` / `PB-8` 器件数 | 原理图 294 / PCB 295（引脚均 717、网络均 74） | ✅ |
+| `PB-9` 网表同源 | 仅 PCB 多 `U6`（已豁免），引脚级差异 0 | ✅ |
+| `PB-10` 覆铜 | L1(id1)=GND、In1(id15)=GND、**In2(id16)=5V**、L4(id2)=GND | ✅ |
+| `PB-11` LED 矩阵 | 256 颗 × 2 脚；行 8 种 / 列 32 种；(行,列) 组合 256 个、重复 0 组 | ✅ |
+| `PB-12` 布线 | 网络 74、未布线 0 | ✅ |
+| `PB-13` 生产文件 | Gerber 513,020 B、PCB BOM 6,586 B、原理图 BOM 6,510 B、坐标 127,988 B、两侧网表 985,038 / 741,590 B | ✅ |
+| `PB-14` / `PB-15` BOM 合计 | PCB BOM 19 行（分组）合计 295 = PCB 295；原理图 BOM 18 行合计 294 = 原理图 294 | ✅ |
+| `PB-16` 关键器件 | 核对 12 个，命中 12 个 | ✅ |
+| `PB-17` 编号（原理图侧） | 缺编号 0；库命中 18/18 | ✅ |
+| `PB-18` 编号（PCB 侧严格） | `U6` 编号为空 | ❌ **FAIL** |
+| `PB-19` 编号（PCB 侧豁免 `U6`） | 缺编号 0；库命中 18/18 | ✅ |
+| `PB-20` 贴片库有货 | `otherProperty` 无库存字段；`doc api --search stock` 0 命中 | ⚠️ **UNVERIFIABLE** |
+| `PB-21` 重新选型 | 范围 294 个器件、可核对 294 个 | ✅ |
+
+**两条 FAIL 是真实口径差，不是引擎误报**：`U6` 是嘉立创二维码封装 `JLC-QRCODE-5x5`（0 焊盘、无立创编号），
+只存在于 PCB 侧，因此既让 DRC 报 `Import Changes / Netlist Error`，也让 PCB 侧编号覆盖不完整。
+处理方式是**严格口径如实 FAIL + 豁免口径并存**，豁免写在断言参数里、报告注明需评审方确认。
+
+### 五、踩到并修掉的一个真实误报（必须留痕）
+
+`pcb_pour_net` 首次运行把 `In2` **错解析成底层铜层**（id=2），覆铜断言误报 FAIL。根因：
+
+- `pcb_Layer.getAllLayers()` 返回的是**图层清单**：包含**未使用**的 `Inner3..InnerN`，且对内外层**一律**报 `type: "SIGNAL"`；
+- 只有 `pcb_Layer.getStackup()` 带 `kind: copper` / `layerType`（`TOP` / `SIGNAL` / `BOTTOM`）/ `zIndex`。
+
+修复：**以叠层为权威来源**解析 `L1` / `In{n}` / `L4` 别名，图层清单仅作补充；
+解析不出、或图层只存在于清单而不在叠层里（未使用），一律 `UNVERIFIABLE`——**不误报 FAIL**。
+该行为由 `tests/test_runtime_production.py` 的 `test_alias_resolves_via_stackup_not_palette` /
+`test_unused_palette_layer_is_unverifiable` 锁住。
+
+### 六、如实说明边界
+
+- **官方「BOM 导出 295 行」CLI 复现不了**：`getBomFile` 只能导出 19 行**分组** BOM（数量合计 295），已在 `intent.md` 记录。
+- **「贴片库有货」无 API 可取证** → `PB-20` 人工确认；是否接受这一处理需评审方确认。
+- **严格口径的 2 条 FAIL 是否可豁免需评审方确认**；本工具不替评审方做决定，两条口径都给出。
+- **文件层 `.epcb2` 解析器仍未在四层板上验证**：案例 5 是 `runtime_only`，不含工程文件。
+- **未对案例 5 做缺陷注入对照实验**：外部工程只归档证据、不含可改写的导出文件，注入器无从下手；
+  检出能力由 12 类断言的对抗性测试承担（每类都有必须 FAIL 的反向用例）。
+
+### 七、回归
+
+- 新增 `tests/test_runtime_production.py` **56 项**（含「证据缺失必须 UNVERIFIABLE」「不得读仓库网表」「外部工程归档可无本地工程运行」）。
+- 全量测试 **658 项全绿**（602 → 658）。
+- 案例 1 = 53 = 38 / 9 / 6、案例 3 = 35 = 32 / 0 / 3、案例 4 = 53 = 49 / 0 / 4，基线未变。
+- 案例 5 报告归档：`docs/official-4layer/{result.json,report.md}`（由 `assertboard run --json/--md` 生成，数字不手写）。
+
+### 八、本轮没有解决什么
+
+- 人工核对基线仍未完成（等真人评审员填 14 份盲评表单）。
+- 演示视频仍未录制（音色已选 A；脚本 / 字幕 / 语速校验 / 实跑素材就绪）。
+- 案例 5 未做多模型交叉验证；案例 1 的交叉验证记录仍不覆盖 `B1-10` / `B1-27`。
+- 其余既有缺口未变：铺铜 `POURED.pourFill` 几何未解释、引脚级图页坐标仍缺、案例 3 的 `ATTRMATCHCODE` warning 未消除、
+  第三方画板 Agent 产出（4(c)）按用户指示不做、两把 API key 建议赛后轮换。

@@ -139,11 +139,12 @@ class TestToolsList(unittest.TestCase):
 
 
 class TestListTools(unittest.TestCase):
-    def test_kinds_count_is_35(self):
+    def test_kinds_count_is_47(self):
         r = call_tool("list_assertion_kinds")
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["count"], 35)
+        # 47 = 原有 35 + 生产数据与网表类 12（evaluators_production.py）
+        self.assertEqual(data["count"], 47)
         self.assertIn("pcb_parse_integrity", data["kinds"])
         self.assertIn("topology_path", data["kinds"])
         self.assertIn("bom_footprint_match", data["kinds"])
@@ -404,3 +405,4 @@ class TestStdioSubprocess(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

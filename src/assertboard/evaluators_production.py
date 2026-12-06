@@ -1,0 +1,1163 @@
+"""生产数据与网表类断言（PROBE_PRODUCTION 取证）。
+
+为什么单独一个模块
+------------------
+这些断言判定的是「文件解析拿不到、只能在编辑器里取」的事实：
+板尺寸、网络是否全部布线、内层覆铜接的是哪个网络、导出文件是否非空、
+BOM 数量与实际器件数是否一致、原理图与 PCB 网表是否同源、
+LED 矩阵每颗灯是否真的接进行列网络。
+
+它们全部只读 `ctx.runtime()` 拿到的**运行时证据**，不读仓库里的网表文件，
+因此可以用于「工程不随仓库分发」的外部工程案例。
+
+判定纪律（与既有运行时断言一致）
+--------------------------------
+- 证据缺失一律 UNVERIFIABLE，**绝不当作通过**；
+- 接口报错（如 checkDetailed 抛错、导出返回 undefined）一律 UNVERIFIABLE 并写明原因；
+- 违反项必须给到可定位的信息（位号 / 引脚 / 网络 / 图层 / 文件名）。
+"""
+
+from __future__ import annotations
+
+import re
+
+from .assertion import Assertion, Result, Verdict, Violation
+from .evaluators import (
+    Context,
+    _error,
+    _fail,
+    _norm_attr,
+    _ok,
+    _pcb_records,
+    _runtime_or_unverifiable,
+    _unverifiable,
+    evaluator,
+)
+
+MIL_TO_MM = 0.0254
+
+_BOARD_SIZE_RE = re.compile(r"板子尺寸[:：]\s*([\d.]+)\s*mil\s*[xX×]\s*([\d.]+)\s*mil")
+_NET_ROUTE_RE = re.compile(r"网络[:：]\s*总计\s*(\d+)\s*[,，]\s*未布线\s*(\d+)")
+_COPPER_LAYER_RE = re.compile(r"层[:：]\s*总计\s*(\d+)\s*[,，]\s*铜箔层\s*(\d+)")
+
+
+def _production(a: Assertion, ctx: Context):
+    """取生产数据证据。返回 (运行时证据, 生产数据, 需直接返回的结果)。"""
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return None, None, res
+    prod = ev.production or {}
+    errs = prod.get("errors") or {}
+    if not prod or "__probe__" in errs:
+        why = errs.get("__probe__") or "探针未执行"
+        return (
+            ev,
+            None,
+            _unverifiable(
+                a,
+                f"运行时证据里没有生产数据（PROBE_PRODUCTION：{why}），无法判定。"
+                "这类断言必须现场取证，证据缺失时不得当作通过",
+            ),
+        )
+    return ev, prod, None
+
+
+def _summary(prod: dict, side: str):
+    node = prod.get("sch") if side == "schematic" else prod.get("pcb")
+    return (node or {}).get("summary") or {}
+
+
+def _files(prod: dict) -> dict:
+    return prod.get("files") or {}
+
+
+def _board(prod: dict) -> dict:
+    return prod.get("board") or {}
+
+
+def _norm_layer_name(s: str) -> str:
+    return "".join(str(s or "").split()).lower()
+
+
+def _layer_index(ev, board: dict) -> dict:
+    """建立图层索引，供覆铜断言把「图层写法」解析成图层 id。
+
+    权威来源是 **叠层**（`pcb_Layer.getStackup()`）：只有它带 `kind: copper`、
+    `layerType`（TOP / SIGNAL / BOTTOM）与 `zIndex`，能区分「顶层 / 内层 / 底层」。
+
+    `pcb_Layer.getAllLayers()` 只作为补充：它列的是**图层清单**（含未使用的
+    Inner3..InnerN），并且对内外层一律报 `type: SIGNAL`，不能用来判断内外层 —— 实测
+    正是这一点把 In2 错解析成了底层铜层。
+    """
+    stackup_layers: list[dict] = []
+    for b in (ev.pcb or {}).get("pcbs") or []:
+        st = b.get("stackup")
+        if isinstance(st, dict):
+            for layer in st.get("layers") or []:
+                if isinstance(layer, dict):
+                    stackup_layers.append(layer)
+
+    by_id: dict[str, dict] = {}
+    by_name: dict[str, object] = {}
+    copper: list[dict] = []
+    for layer in stackup_layers:
+        lid = layer.get("layerId", layer.get("id"))
+        nm = str(layer.get("layerName") or layer.get("name") or "")
+        tp = str(layer.get("layerType") or layer.get("type") or "")
+        kind = str(layer.get("kind") or "")
+        rec = {"id": lid, "name": nm, "type": tp, "kind": kind, "z": layer.get("zIndex", 0)}
+        if lid is not None:
+            by_id[str(lid)] = rec
+        if nm:
+            by_name[_norm_layer_name(nm)] = lid
+        if kind == "copper":
+            copper.append(rec)
+    copper.sort(key=lambda r: r.get("z") or 0)
+
+    palette_by_name: dict[str, object] = {}
+    palette_by_id: set[str] = set()
+    for layer in board.get("layers") or []:
+        if not isinstance(layer, dict):
+            continue
+        lid = layer.get("id", layer.get("layerId"))
+        nm = str(layer.get("name") or layer.get("layerName") or "")
+        if nm:
+            palette_by_name[_norm_layer_name(nm)] = lid
+        if lid is not None:
+            palette_by_id.add(str(lid))
+
+    return {
+        "by_id": by_id,
+        "by_name": by_name,
+        "copper": copper,
+        "has_stackup": bool(stackup_layers),
+        "palette_by_name": palette_by_name,
+        "palette_by_id": palette_by_id,
+    }
+
+
+def _resolve_layer(want: str, index: dict) -> tuple[object, str]:
+    """把图层写法解析成图层 id。返回 (id, 失败原因)；成功时原因为空串。"""
+    raw = str(want or "").strip()
+    if not raw:
+        return None, "图层写法为空"
+
+    if index["has_stackup"]:
+        if raw in index["by_id"]:
+            return index["by_id"][raw]["id"], ""
+        norm = _norm_layer_name(raw)
+        if norm in index["by_name"]:
+            return index["by_name"][norm], ""
+
+        # 名称只在图层清单里、不在叠层里：该层未使用，不能按覆铜判 FAIL
+        if norm in index["palette_by_name"] or raw in index["palette_by_id"]:
+            return (
+                None,
+                f"图层 {raw!r} 在图层清单里存在，但不在当前叠层里（该层未使用），无法按覆铜判定",
+            )
+
+        copper = index["copper"]
+        upper = raw.upper()
+        if upper in {"L1", "TOP"}:
+            for r in copper:
+                if str(r.get("type", "")).upper() == "TOP":
+                    return r["id"], ""
+        if upper in {"L4", "L8", "BOTTOM", "BOT", "LB"}:
+            for r in copper:
+                if str(r.get("type", "")).upper() == "BOTTOM":
+                    return r["id"], ""
+        m = re.match(r"^(?:in|inner)(\d+)$", norm)
+        if m:
+            inner = [r for r in copper if str(r.get("type", "")).upper() not in {"TOP", "BOTTOM"}]
+            n = int(m.group(1))
+            if 1 <= n <= len(inner):
+                return inner[n - 1]["id"], ""
+            return None, f"当前叠层只有 {len(inner)} 个内层铜层，写法 {raw!r} 指向不存在的内层"
+        return None, f"无法把 {raw!r} 解析成叠层里的图层；可用图层：{sorted(index['by_name'])}"
+
+    # 没有叠层数据：只能按 id / 名称在图层清单里解析
+    if raw in index["palette_by_id"]:
+        return raw, ""
+    norm = _norm_layer_name(raw)
+    if norm in index["palette_by_name"]:
+        return index["palette_by_name"][norm], ""
+    return None, "没有叠层数据，且无法在图层清单里解析该写法"
+
+
+# --------------------------------------------------------------------------
+# 1. 板尺寸
+# --------------------------------------------------------------------------
+
+
+@evaluator("runtime_board_size")
+def eval_runtime_board_size(a: Assertion, ctx: Context) -> Result:
+    """板子外形尺寸必须等于设计意图（取自 PCB 板信息文件）。
+
+    params:
+      width_mm      期望宽（mm）
+      height_mm     期望高（mm）
+      tolerance_mm  容差，默认 0.05
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    text = str(_board(prod).get("pcbInfoText") or "")
+    m = _BOARD_SIZE_RE.search(text)
+    if not m:
+        return _unverifiable(a, "板信息文件里没有「板子尺寸」行，无法判定")
+
+    w_mil, h_mil = float(m.group(1)), float(m.group(2))
+    w_mm, h_mm = round(w_mil * MIL_TO_MM, 3), round(h_mil * MIL_TO_MM, 3)
+
+    want_w = float(a.params.get("width_mm", 0) or 0)
+    want_h = float(a.params.get("height_mm", 0) or 0)
+    tol = float(a.params.get("tolerance_mm", 0.05) or 0.05)
+
+    ev_text = (
+        f"板信息文件：{w_mil:g}mil x {h_mil:g}mil = {w_mm}mm x {h_mm}mm；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+
+    bad = []
+    if want_w and abs(w_mm - want_w) > tol:
+        bad.append(("宽", f"{want_w}mm", f"{w_mm}mm"))
+    if want_h and abs(h_mm - want_h) > tol:
+        bad.append(("高", f"{want_h}mm", f"{h_mm}mm"))
+    if not bad:
+        return _ok(a, ev_text)
+
+    violations = [
+        Violation(
+            expected=f"{want_w}mm x {want_h}mm（容差 ±{tol}mm）",
+            actual=f"{w_mm}mm x {h_mm}mm",
+            detail=f"{name}不符；板信息原文「板子尺寸: {w_mil:g}mil x {h_mil:g}mil」",
+        )
+        for name, _want, _got in bad
+    ]
+    return _fail(a, violations, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 2. 器件数量（原理图 / PCB 网表）
+# --------------------------------------------------------------------------
+
+
+@evaluator("runtime_component_count")
+def eval_runtime_component_count(a: Assertion, ctx: Context) -> Result:
+    """网表里的器件数量必须等于设计意图。
+
+    params:
+      side       "schematic"（默认）或 "pcb"
+      count      期望数量
+      tolerance  容差，默认 0
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    side = str(a.params.get("side", "schematic") or "schematic")
+    summary = _summary(prod, side)
+    if not summary:
+        return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
+
+    actual = summary.get("components")
+    want = int(a.params.get("count", 0) or 0)
+    tol = int(a.params.get("tolerance", 0) or 0)
+
+    where = "原理图网表" if side == "schematic" else "PCB 网表"
+    ev_text = (
+        f"{where}：器件 {actual} 个 / 引脚 {summary.get('pins')} 个 / 网络 {summary.get('nets')} 个；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if actual is None:
+        return _unverifiable(a, f"{where}摘要里没有器件数量，无法判定")
+    if abs(int(actual) - want) <= tol:
+        return _ok(a, ev_text)
+    return _fail(
+        a,
+        [
+            Violation(
+                expected=f"{want} 个（容差 ±{tol}）",
+                actual=f"{actual} 个",
+                detail=f"{where}与设计意图不符",
+            )
+        ],
+        ev_text,
+    )
+
+
+# --------------------------------------------------------------------------
+# 3. 原理图 ↔ PCB 网表同源
+# --------------------------------------------------------------------------
+
+
+@evaluator("netlist_source_consistency")
+def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
+    """原理图网表与 PCB 网表必须同源（除显式豁免的「只放在 PCB 上」的器件）。
+
+    这是官方清单里「人工核对网表」那一项的机械化版本：
+    AI 生成的原理图与 PCB 可能各自成一套网表，DRC 只能报「不一致」，
+    但说不清差在哪一个器件的哪一个引脚。
+
+    params:
+      allow_pcb_only         允许只出现在 PCB 上的位号（如 ["U6"]）
+      allow_schematic_only   允许只出现在原理图上的位号
+      max_pin_diffs          允许的引脚级网络差异条数，默认 0
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    diff = prod.get("diff")
+    if not diff:
+        return _unverifiable(a, "生产数据里没有原理图↔PCB 网表差异（两侧网表至少一侧未取到），无法判定")
+
+    allow_pcb = {str(x) for x in (a.params.get("allow_pcb_only") or [])}
+    allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
+    max_pin = int(a.params.get("max_pin_diffs", 0) or 0)
+
+    only_sch = [str(x) for x in (diff.get("onlyInSchematic") or [])]
+    only_pcb = [str(x) for x in (diff.get("onlyInPcb") or [])]
+    pin_diff_count = int(diff.get("pinDiffCount") or 0)
+
+    violations: list[Violation] = []
+    for d in only_sch:
+        if d in allow_sch:
+            continue
+        violations.append(
+            Violation(
+                designator=d,
+                expected="原理图与 PCB 都有该器件",
+                actual="只在原理图网表里",
+                detail="PCB 上没有对应器件，贴片坐标与 BOM 都不会包含它",
+            )
+        )
+    for d in only_pcb:
+        if d in allow_pcb:
+            continue
+        violations.append(
+            Violation(
+                designator=d,
+                expected="原理图与 PCB 都有该器件",
+                actual="只在 PCB 网表里",
+                detail="原理图源文件里没有该器件，DRC 会报网表不一致",
+            )
+        )
+    if pin_diff_count > max_pin:
+        for item in (diff.get("pinDiffs") or [])[:20]:
+            kind = item.get("kind")
+            if kind == "pin_set":
+                violations.append(
+                    Violation(
+                        designator=str(item.get("designator", "")),
+                        expected=f"引脚集合一致（原理图 {item.get('sch')}）",
+                        actual=f"PCB 引脚集合 {item.get('pcb')}",
+                        detail="两侧引脚编号集合不同",
+                    )
+                )
+            else:
+                violations.append(
+                    Violation(
+                        designator=str(item.get("designator", "")),
+                        pin=str(item.get("pin", "")),
+                        expected=str(item.get("sch", "")),
+                        actual=str(item.get("pcb", "")),
+                        detail="同一引脚在两侧网表里属于不同网络",
+                    )
+                )
+        if not violations:
+            violations.append(
+                Violation(
+                    expected=f"引脚级差异 ≤ {max_pin} 条",
+                    actual=f"{pin_diff_count} 条",
+                    detail="差异明细未随证据保留，需人工核对网表",
+                )
+            )
+
+    exempt = sorted((set(only_pcb) & allow_pcb) | (set(only_sch) & allow_sch))
+    ev_text = (
+        f"原理图↔PCB 网表差异：仅原理图 {len(only_sch)} 个、仅 PCB {len(only_pcb)} 个、"
+        f"引脚级差异 {pin_diff_count} 条"
+        + (f"；已豁免 {exempt}" if exempt else "")
+        + f"；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 4. LED 矩阵连通性
+# --------------------------------------------------------------------------
+
+
+@evaluator("led_matrix_connectivity")
+def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
+    """LED 矩阵每颗灯必须两脚都接进行列网络，且 (行,列) 组合无缺无重。
+
+    官方清单要求「256 颗 LED 网表连通」。只看「每颗灯都接了网络」是不够的：
+    两颗灯接到同一格、某一行或某一列整条漏接，板子照样能过 DRC。
+
+    params:
+      prefix         位号前缀，如 "LED"
+      count          期望颗数
+      pins_per_led   每颗引脚数，默认 2
+      row_net_regex  行网络正则（第一个捕获组为行号）
+      col_net_regex  列网络正则（第一个捕获组为列号）
+      rows / cols    期望的行数 / 列数
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    table = ((prod.get("sch") or {}).get("table")) or {}
+    prefix = str(a.params.get("prefix", "LED") or "LED")
+    want_count = int(a.params.get("count", 0) or 0)
+    pins_per = int(a.params.get("pins_per_led", 2) or 2)
+    rows_n = int(a.params.get("rows", 0) or 0)
+    cols_n = int(a.params.get("cols", 0) or 0)
+
+    try:
+        row_re = re.compile(str(a.params.get("row_net_regex", r"^(?:L|R)?ROW(\d+)$")))
+        col_re = re.compile(str(a.params.get("col_net_regex", r"^COL(\d+)$")))
+    except re.error as exc:
+        return _error(a, f"行/列网络正则不合法：{exc}")
+
+    leds = {d: t for d, t in table.items() if d.startswith(prefix)}
+    if not leds:
+        return _unverifiable(
+            a,
+            f"原理图器件表里没有以 {prefix!r} 开头的器件，无法判定"
+            "（若网表摘要里有而表里没有，说明引脚明细未保留："
+            "需在断言集 project.production_detail_prefixes 里声明该前缀）",
+        )
+    missing_detail = [d for d, t in leds.items() if not isinstance(t.get("pins"), dict)]
+    if missing_detail:
+        return _unverifiable(
+            a,
+            f"{len(missing_detail)} 颗 {prefix} 没有保留引脚明细（如 {missing_detail[:5]}），"
+            "无法判定连通性；请在 project.production_detail_prefixes 里声明该前缀后重新取证",
+        )
+
+    violations: list[Violation] = []
+    combos: dict[tuple[int, int], list[str]] = {}
+    rows_seen: set[int] = set()
+    cols_seen: set[int] = set()
+
+    for des in sorted(leds):
+        pins = leds[des].get("pins") or {}
+        if len(pins) != pins_per:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected=f"{pins_per} 个引脚",
+                    actual=f"{len(pins)} 个引脚",
+                    detail="引脚数与矩阵灯不符",
+                )
+            )
+            continue
+        empty = sorted(p for p, n in pins.items() if not n)
+        if empty:
+            violations.append(
+                Violation(
+                    designator=des,
+                    pin=",".join(empty),
+                    expected="两脚都接入网络",
+                    actual="悬空",
+                    detail="LED 有一脚没有接网络，点不亮",
+                )
+            )
+            continue
+        nets = [str(n) for n in pins.values()]
+        row_hits = [(n, row_re.match(n)) for n in nets]
+        col_hits = [(n, col_re.match(n)) for n in nets]
+        rows = [(n, m.group(1)) for n, m in row_hits if m]
+        cols = [(n, m.group(1)) for n, m in col_hits if m]
+        if len(rows) != 1 or len(cols) != 1:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected="一脚接行网络、一脚接列网络",
+                    actual=" / ".join(nets),
+                    detail=f"行网络命中 {len(rows)} 个、列网络命中 {len(cols)} 个",
+                )
+            )
+            continue
+        r_idx, c_idx = int(rows[0][1]), int(cols[0][1])
+        rows_seen.add(r_idx)
+        cols_seen.add(c_idx)
+        combos.setdefault((r_idx, c_idx), []).append(des)
+
+    for (r_idx, c_idx), des_list in sorted(combos.items()):
+        if len(des_list) > 1:
+            violations.append(
+                Violation(
+                    designator=",".join(des_list[:6]),
+                    expected=f"(行{r_idx},列{c_idx}) 只对应一颗灯",
+                    actual=f"{len(des_list)} 颗灯共用同一格",
+                    detail="多颗灯接在同一行列交点，显示会串",
+                )
+            )
+
+    if rows_n and cols_n:
+        expected = {(r, c) for r in range(rows_n) for c in range(cols_n)}
+        missing = sorted(expected - set(combos))
+        if missing:
+            shown = "、".join(f"(行{r},列{c})" for r, c in missing[:10])
+            violations.append(
+                Violation(
+                    expected=f"{rows_n}×{cols_n} = {rows_n * cols_n} 个行列交点全都有灯",
+                    actual=f"缺 {len(missing)} 个",
+                    detail=f"缺失交点：{shown}" + (" …" if len(missing) > 10 else ""),
+                )
+            )
+
+    if want_count and len(leds) != want_count:
+        violations.append(
+            Violation(
+                expected=f"{want_count} 颗 {prefix}",
+                actual=f"{len(leds)} 颗",
+                detail="LED 颗数与设计意图不符",
+            )
+        )
+
+    ev_text = (
+        f"{len(leds)} 颗 {prefix}（每颗 {pins_per} 脚）；"
+        f"行号 {len(rows_seen)} 种 / 列号 {len(cols_seen)} 种；"
+        f"(行,列) 组合 {len(combos)} 个"
+        + (f"，重复 {sum(1 for v in combos.values() if len(v) > 1)} 组" if combos else "")
+        + f"；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 5. 覆铜网络
+# --------------------------------------------------------------------------
+
+
+@evaluator("pcb_pour_net")
+def eval_pcb_pour_net(a: Assertion, ctx: Context) -> Result:
+    """指定图层上的覆铜必须接在指定网络上。
+
+    「内层是 GND / 5V 平面」是四层板的核心意图：叠层对但覆铜接错网络，
+    板子会直接短路或掉电，而 DRC 只看间距与连通，不会报这个。
+
+    图层写法支持三种（按顺序解析）：
+    - 图层 id（如 "15"）
+    - 图层名（如 "Inner1" / "Top Layer"）
+    - 官方习惯别名：L1 = 顶层铜、L4 = 底层铜、In1/In2 = 第 n 个内层铜
+
+    params:
+      expect: [{"layer": "In1", "net": "GND"}, ...]
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    board = _board(prod)
+    pours = board.get("pours")
+    if pours is None:
+        return _unverifiable(a, "生产数据里没有覆铜记录（pcb_PrimitivePour.getAll 未成功），无法判定")
+
+    expect = a.params.get("expect") or []
+    if not expect:
+        return _error(a, "params.expect 为空")
+
+    index = _layer_index(ev, board)
+    violations: list[Violation] = []
+    parts: list[str] = []
+
+    for item in expect:
+        want_layer = str(item.get("layer", ""))
+        want_net = str(item.get("net", ""))
+        layer_id, why = _resolve_layer(want_layer, index)
+        if layer_id is None:
+            return _unverifiable(
+                a,
+                f"无法判定图层 {want_layer!r} 的覆铜：{why}。"
+                "请改用叠层里的图层名或图层 id",
+            )
+        hits = [p for p in pours if str(p.get("layer")) == str(layer_id)]
+        if not hits:
+            violations.append(
+                Violation(
+                    expected=f"{want_layer} 层有覆铜且接 {want_net}",
+                    actual=f"{want_layer} 层没有覆铜",
+                    detail=f"图层 {want_layer}（id={layer_id}）上未取到任何覆铜",
+                )
+            )
+            parts.append(f"{want_layer}(id={layer_id}):无覆铜")
+            continue
+        nets = sorted({str(p.get("net") or "") for p in hits})
+        parts.append(f"{want_layer}(id={layer_id}):{'/'.join(nets) or '(空)'}")
+        for p in hits:
+            got = str(p.get("net") or "")
+            if got != want_net:
+                violations.append(
+                    Violation(
+                        net=got,
+                        expected=f"{want_layer} 层覆铜接 {want_net}",
+                        actual=f"接 {got or '(未指定网络)'}",
+                        detail=f"覆铜 {p.get('pourName') or '(未命名)'}，图层 id={layer_id}",
+                    )
+                )
+
+    ev_text = (
+        f"覆铜 {len(pours)} 块；{'；'.join(parts)}；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 6. 导出文件非空
+# --------------------------------------------------------------------------
+
+
+@evaluator("manufacture_files_nonempty")
+def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
+    """生产导出文件必须存在且非空。
+
+    params:
+      required   必须存在的文件键，可选：
+                 gerber / pnp / pcbBom / schBom / schNetlist / pcbNetlist / pcbInfo
+      min_bytes  最小字节数，默认 1
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    required = [str(x) for x in (a.params.get("required") or [])]
+    if not required:
+        return _error(a, "params.required 为空")
+    min_bytes = int(a.params.get("min_bytes", 1) or 1)
+
+    files = _files(prod)
+    errs = prod.get("errors") or {}
+    violations: list[Violation] = []
+    parts: list[str] = []
+
+    for key in required:
+        info = files.get(key)
+        if not isinstance(info, dict):
+            why = errs.get(key) or "导出接口未返回文件"
+            violations.append(
+                Violation(
+                    expected=f"{key} 存在且 ≥ {min_bytes} 字节",
+                    actual="缺失",
+                    detail=f"导出失败：{why}",
+                )
+            )
+            parts.append(f"{key}:缺失")
+            continue
+        size = int(info.get("size") or 0)
+        parts.append(f"{key}:{info.get('name')}({size}B)")
+        if size < min_bytes:
+            violations.append(
+                Violation(
+                    expected=f"{key} ≥ {min_bytes} 字节",
+                    actual=f"{size} 字节",
+                    detail=f"文件 {info.get('name')} 为空或过小",
+                )
+            )
+
+    ev_text = f"导出文件：{'；'.join(parts)}；来源 {ev.source}（CLI {ev.cli_version}）"
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 7. BOM 数量与实际器件数一致
+# --------------------------------------------------------------------------
+
+
+@evaluator("bom_quantity_matches_components")
+def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
+    """BOM 的数量合计必须等于网表里的器件数。
+
+    官方清单写「参考工程 294 个器件；BOM 导出 295 行」，但 CLI 导出的 BOM 是
+    **按物料分组**的（19 行、数量合计 295），因此这里比的是「数量合计」而不是行数，
+    并在证据里同时给出两者，避免把口径差当成缺陷。
+
+    params:
+      bom        "pcbBom"（默认）或 "schBom"
+      side       "pcb"（默认）或 "schematic"
+      tolerance  容差，默认 0
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    bom_key = str(a.params.get("bom", "pcbBom") or "pcbBom")
+    side = str(a.params.get("side", "pcb") or "pcb")
+    tol = int(a.params.get("tolerance", 0) or 0)
+
+    info = _files(prod).get(bom_key)
+    if not isinstance(info, dict):
+        return _unverifiable(a, f"生产数据里没有 {bom_key} 导出记录，无法判定")
+    qty = info.get("quantitySum")
+    if qty is None:
+        return _unverifiable(a, f"{bom_key} 里没有可求和的 Quantity 列，无法判定")
+
+    summary = _summary(prod, side)
+    comps = summary.get("components")
+    if comps is None:
+        return _unverifiable(a, f"生产数据里没有 {side} 侧器件数量，无法判定")
+
+    ev_text = (
+        f"{bom_key}：{info.get('dataRows')} 行（分组）、数量合计 {qty}；"
+        f"{side} 侧网表器件 {comps} 个；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if abs(int(qty) - int(comps)) <= tol:
+        return _ok(a, ev_text)
+    return _fail(
+        a,
+        [
+            Violation(
+                expected=f"数量合计 = {comps}（容差 ±{tol}）",
+                actual=f"数量合计 {qty}",
+                detail=f"{bom_key} 与 {side} 侧网表器件数不一致，投产会多料或少料",
+            )
+        ],
+        ev_text,
+    )
+
+
+# --------------------------------------------------------------------------
+# 8. 关键器件在位
+# --------------------------------------------------------------------------
+
+
+@evaluator("key_part_present")
+def eval_key_part_present(a: Assertion, ctx: Context) -> Result:
+    """关键器件必须在网表里，且型号 / 立创编号 / 封装符合设计意图。
+
+    params:
+      parts: [{"designator": "U1", "mpn": "CH32V203C8T6",
+               "lcsc": "C3001172", "footprint": "LQFP-48"}, ...]
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    parts = a.params.get("parts") or []
+    if not parts:
+        return _error(a, "params.parts 为空")
+
+    table = ((prod.get("sch") or {}).get("table")) or {}
+    if not table:
+        return _unverifiable(a, "生产数据里没有原理图器件表，无法判定")
+
+    field_map = {
+        "mpn": "mpn",
+        "lcsc": "lcsc",
+        "footprint": "footprint",
+        "value": "value",
+        "device": "device",
+    }
+    violations: list[Violation] = []
+    checked = 0
+    for item in parts:
+        des = str(item.get("designator", ""))
+        got = table.get(des)
+        if got is None:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected="器件存在于原理图网表",
+                    actual="不存在",
+                    detail="关键器件缺失",
+                )
+            )
+            continue
+        checked += 1
+        for key, col in field_map.items():
+            want = item.get(key)
+            if want in (None, ""):
+                continue
+            have = str(got.get(col) or "")
+            if have != str(want):
+                violations.append(
+                    Violation(
+                        designator=des,
+                        expected=f"{key}={want}",
+                        actual=f"{key}={have or '(空)'}",
+                        detail="关键器件属性与设计意图不符",
+                    )
+                )
+
+    ev_text = (
+        f"核对关键器件 {len(parts)} 个（命中 {checked} 个）；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 9. 立创编号覆盖
+# --------------------------------------------------------------------------
+
+
+@evaluator("lcsc_coverage")
+def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
+    """每颗料都必须有立创编号（可按位号豁免），并可要求编号命中系统库。
+
+    「嘉立创贴片库有货」在客户端 API 里**没有可取证的字段**（`otherProperty`
+    不含任何库存信息），因此本断言只验「编号非空 + 编号能在系统库查到属性」，
+    库存必须由人工确认 —— 不得把「查不到库存」伪装成「有货」。
+
+    params:
+      side                "schematic"（默认）或 "pcb"
+      require_all         是否要求全部器件都有编号，默认 true
+      ignore_designators  豁免位号（如 ["U6"] 只放在 PCB 上的二维码）
+      require_in_library  是否要求编号命中系统库，默认 false
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    side = str(a.params.get("side", "schematic") or "schematic")
+    summary = _summary(prod, side)
+    if not summary:
+        return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
+
+    require_all = bool(a.params.get("require_all", True))
+    ignore = {str(x) for x in (a.params.get("ignore_designators") or [])}
+    require_lib = bool(a.params.get("require_in_library", False))
+
+    missing = [str(d) for d in (summary.get("missingLcsc") or []) if str(d) not in ignore]
+    violations: list[Violation] = []
+    if require_all:
+        for d in missing:
+            violations.append(
+                Violation(
+                    designator=d,
+                    expected="有立创编号",
+                    actual="编号为空",
+                    detail="无编号的器件无法在贴片时选料，投产会缺料",
+                )
+            )
+
+    lib_note = ""
+    if require_lib:
+        lib = ev.library or {}
+        devices = lib.get("devices") or {}
+        lib_errs = lib.get("errors") or {}
+        ids = [str(x) for x in (summary.get("uniqueLcsc") or [])]
+        if not ids:
+            return _unverifiable(a, "网表摘要里没有立创编号，无法核对系统库")
+        if not devices:
+            return _unverifiable(
+                a,
+                "运行时证据里没有器件库查询结果（lib_Device.getByLcscIds 未成功），"
+                "无法判定编号是否命中系统库",
+            )
+        miss_lib = [i for i in ids if not devices.get(i)]
+        for i in miss_lib:
+            violations.append(
+                Violation(
+                    expected=f"{i} 能在系统库查到属性",
+                    actual="未命中",
+                    detail=f"库查询错误：{lib_errs.get(i, '无记录')}",
+                )
+            )
+        lib_note = (
+            f"；系统库 {lib.get('systemLib')} 命中 {len(ids) - len(miss_lib)}/{len(ids)} 个编号"
+        )
+
+    ev_text = (
+        f"{side} 侧：器件 {summary.get('components')} 个、唯一立创编号 "
+        f"{len(summary.get('uniqueLcsc') or [])} 个、缺编号 {len(missing)} 个"
+        + (f"（已豁免 {sorted(ignore)}）" if ignore else "")
+        + lib_note
+        + f"；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 10. 网络全部布线
+# --------------------------------------------------------------------------
+
+
+@evaluator("nets_all_routed")
+def eval_nets_all_routed(a: Assertion, ctx: Context) -> Result:
+    """PCB 上的网络必须全部完成布线（取自板信息文件）。
+
+    params:
+      max_unrouted   允许的未布线网络数，默认 0
+      expected_nets  期望网络总数（可选）
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    text = str(_board(prod).get("pcbInfoText") or "")
+    m = _NET_ROUTE_RE.search(text)
+    if not m:
+        return _unverifiable(a, "板信息文件里没有「网络 / 未布线」行，无法判定")
+
+    total, unrouted = int(m.group(1)), int(m.group(2))
+    max_unrouted = int(a.params.get("max_unrouted", 0) or 0)
+    want_nets = a.params.get("expected_nets")
+
+    ev_text = (
+        f"板信息文件：网络总计 {total}，未布线 {unrouted}；"
+        f"来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    violations: list[Violation] = []
+    if unrouted > max_unrouted:
+        violations.append(
+            Violation(
+                expected=f"未布线网络 ≤ {max_unrouted}",
+                actual=f"未布线 {unrouted} 个",
+                detail="有网络没有走通，板子功能不完整",
+            )
+        )
+    if want_nets is not None and int(want_nets) != total:
+        violations.append(
+            Violation(
+                expected=f"网络总数 {want_nets}",
+                actual=f"网络总数 {total}",
+                detail="网络数与设计意图不符（可能漏接或多了悬空网络）",
+            )
+        )
+    if violations:
+        return _fail(a, violations, ev_text)
+    return _ok(a, ev_text)
+
+
+# --------------------------------------------------------------------------
+# 11. PCB DRC 分组口径
+# --------------------------------------------------------------------------
+
+
+@evaluator("pcb_drc_groups")
+def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
+    """PCB DRC 除显式豁免的分组外必须为 0。
+
+    为什么需要它：官方清单写「DRC 报告应为 0 个错误」，但参考工程实测有 1 条
+    `Netlist Error`（根因是只放在 PCB 上的二维码 U6）。这条断言把「豁免哪一组」
+    写成显式参数，让口径差暴露在断言集里，而不是靠人工口头说明。
+
+    params:
+      ignore_groups  豁免的 DRC 分组名（如 ["Netlist Error"]）
+      max_count      每个非豁免分组允许的违规数，默认 0
+    """
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pcbs, res = _pcb_records(a, ev)
+    if pcbs is None:
+        return res
+
+    ignore = {str(x) for x in (a.params.get("ignore_groups") or [])}
+    max_count = int(a.params.get("max_count", 0) or 0)
+
+    violations: list[Violation] = []
+    parts: list[str] = []
+    exempted: list[str] = []
+
+    for b in pcbs:
+        name = b.get("name") or b.get("uuid")
+        cd = b.get("checkDetailed")
+        if isinstance(cd, dict) and "__error" in cd:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 checkDetailed 失败：{cd['__error']}。"
+                "官方文档明确：存在检查失败的规则时以 INCOMPLETE_RESULT 抛出，不得视为检查通过",
+            )
+        if not isinstance(cd, dict):
+            return _unverifiable(a, f"PCB {name} 的 checkDetailed 结果不是对象，不得判定")
+
+        failed_items = int(cd.get("failedItems") or 0)
+        if failed_items > 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 有 {failed_items} 条规则检查失败（failedItems>0），结果不完整，不得判定",
+            )
+
+        groups = [g for g in (cd.get("groups") or []) if isinstance(g, dict)]
+        total = int(cd.get("totalCount") or 0)
+        if not groups and total > 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC totalCount={total} 但没有分组明细，无法判断违规属于哪一组",
+            )
+
+        gtext = []
+        for g in groups:
+            gname = str(g.get("name") or "")
+            cnt = int(g.get("count") or 0)
+            gtext.append(f"{gname}={cnt}")
+            if gname in ignore:
+                if cnt:
+                    exempted.append(f"{gname}={cnt}")
+                continue
+            if cnt > max_count:
+                violations.append(
+                    Violation(
+                        expected=f"{gname} ≤ {max_count}",
+                        actual=f"{gname} = {cnt}",
+                        detail=f"PCB {name}；DRC 分组 {gname} 有 {cnt} 条违规",
+                    )
+                )
+        parts.append(
+            f"PCB {name} state={cd.get('state')} totalCount={total}；分组 {'、'.join(gtext) or '(无)'}"
+        )
+
+    ev_text = (
+        f"运行时 PCB DRC 分组：{'；'.join(parts)}"
+        + (f"；已豁免 {exempted}" if exempted else "")
+        + f"；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    note = ""
+    if exempted:
+        note = (
+            "注意：本次判定豁免了 "
+            + "、".join(exempted)
+            + "；豁免口径写在断言参数 ignore_groups 里，需评审方确认"
+        )
+    return _ok(a, ev_text, note=note)
+
+
+# --------------------------------------------------------------------------
+# 12. 换值 / 换封装后必须重新选型（运行时版）
+# --------------------------------------------------------------------------
+
+
+@evaluator("runtime_lcsc_reselection")
+def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
+    """器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽。
+
+    与既有 `lcsc_reselection` 判据完全相同，区别只在证据来源：
+    这里读运行时探针取回的器件属性表，因此可以用于「工程不随仓库分发、
+    仓库里没有网表文件」的外部工程案例。
+
+    params:
+      designators  选填。字符串数组，只核对这些位号；缺省核对全部
+      fields       选填。默认 ["Value", "Supplier Footprint", "Manufacturer Part"]
+    """
+    ev, prod, res = _production(a, ctx)
+    if prod is None:
+        return res
+
+    fields = a.params.get("fields") or ["Value", "Supplier Footprint", "Manufacturer Part"]
+    if not isinstance(fields, list) or not fields or not all(isinstance(f, str) for f in fields):
+        return _error(a, "params.fields 必须为非空字符串数组")
+
+    table = ((prod.get("sch") or {}).get("table")) or {}
+    if not table:
+        return _unverifiable(a, "生产数据里没有原理图器件表，无法判定")
+
+    col_of = {
+        "Value": "value",
+        "Supplier Footprint": "footprint",
+        "Manufacturer Part": "mpn",
+    }
+    unknown = [f for f in fields if f not in col_of]
+    if unknown:
+        return _error(a, f"params.fields 含不支持的字段：{unknown}；支持：{sorted(col_of)}")
+
+    only = a.params.get("designators")
+    if only is not None:
+        if not isinstance(only, list) or not all(isinstance(x, str) for x in only):
+            return _error(a, "params.designators 必须为字符串数组")
+        missing = sorted(set(only) - set(table))
+        if missing:
+            return _error(a, f"params.designators 里的位号在工程中不存在：{missing}")
+        names = [d for d in table if d in set(only)]
+    else:
+        names = list(table)
+
+    if not names:
+        return _error(a, "没有可核对的器件（断言范围为空）")
+
+    devs = (ev.library or {}).get("devices") or {}
+    lib_errors = (ev.library or {}).get("errors") or {}
+
+    violations: list[Violation] = []
+    notes: list[str] = []
+
+    for des in sorted(names):
+        comp = table[des]
+        lcsc = str(comp.get("lcsc") or "")
+        if not lcsc:
+            notes.append(f"{des}：工程内无立创编号，无法核对")
+            continue
+        dev = devs.get(lcsc)
+        if not dev:
+            err = lib_errors.get(lcsc, "")
+            notes.append(f"{des}（{lcsc}）：系统库未查到该编号" + (f"，{err}" if err else ""))
+            continue
+
+        lib_props = dev.get("otherProperty") or {}
+        diffs: list[tuple[str, str, str]] = []
+        compared = 0
+        for f in fields:
+            p = str(comp.get(col_of[f]) or "")
+            l = str(lib_props.get(f, "") or "")
+            if not p or not l:
+                continue
+            compared += 1
+            if _norm_attr(p) != _norm_attr(l):
+                diffs.append((f, p, l))
+
+        if diffs:
+            for f, p, l in diffs:
+                violations.append(
+                    Violation(
+                        designator=des,
+                        expected=f"库内 {lcsc} 的 {f} = {l!r}",
+                        actual=f"工程内 {f} = {p!r}",
+                        detail=(
+                            "值或封装与立创编号不自洽：可能是改了值/封装却沿用旧料号"
+                            "（未重新选型），也可能是库属性已更新而工程未同步；需人工确认原因"
+                        ),
+                    )
+                )
+        elif compared == 0:
+            notes.append(f"{des}（{lcsc}）：工程与库在 {fields} 上没有可比字段")
+
+    ev_text = (
+        f"运行时库核对：范围 {len(names)} 个器件，可核对 {len(names) - len(notes)} 个，"
+        f"字段 {fields}；来源 {ev.source}（CLI {ev.cli_version}）"
+    )
+    if violations:
+        return _fail(a, violations, ev_text)
+    if notes:
+        tail = f" …（共 {len(notes)} 条）" if len(notes) > 8 else ""
+        return _unverifiable(a, "部分器件无法核对：" + "；".join(notes[:8]) + tail)
+    return _ok(a, ev_text)
+
+
+# 供测试与文档引用：这些 kind 全部只读运行时证据，不依赖仓库里的网表文件。
+PRODUCTION_KINDS = (
+    "runtime_board_size",
+    "runtime_component_count",
+    "netlist_source_consistency",
+    "led_matrix_connectivity",
+    "pcb_pour_net",
+    "manufacture_files_nonempty",
+    "bom_quantity_matches_components",
+    "key_part_present",
+    "lcsc_coverage",
+    "nets_all_routed",
+    "pcb_drc_groups",
+    "runtime_lcsc_reselection",
+)
+
+__all__ = ["PRODUCTION_KINDS", "Verdict"]

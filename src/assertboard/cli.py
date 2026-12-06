@@ -649,6 +649,22 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    # 断言集里的工程元信息是 provenance 的第一来源（外部工程 / 上游 commit / 明细前缀），
+    # 命令行参数只做覆盖，避免「证据里写的来源」与「案例声明的来源」两处漂移。
+    meta_project: dict = {}
+    apath = os.path.join(case_dir, "assertions.json")
+    if os.path.isfile(apath):
+        try:
+            import json as _json
+
+            with open(apath, encoding="utf-8") as f:
+                meta_project = (_json.load(f).get("project") or {})
+        except Exception as exc:
+            print(
+                f"警告: 断言集不可读，忽略其中的工程元信息（{type(exc).__name__}: {exc}）",
+                file=sys.stderr,
+            )
+
     project_dir = args.project or case_dir
     ids: list[str] = []
     net = args.netlist or _find_netlist(case_dir)
@@ -662,9 +678,29 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
     else:
-        print("警告: 未找到网表，跳过器件库核对", file=sys.stderr)
+        print("提示: 未找到网表文件，立创编号改由生产探针从网表摘要推导", file=sys.stderr)
 
-    ev = rt.collect(project_dir, lcsc_ids=ids)
+    external = bool(args.external_project or meta_project.get("external_project"))
+    upstream = dict(meta_project.get("upstream") or {})
+    if args.upstream_repo:
+        upstream["repo"] = args.upstream_repo
+    if args.upstream_commit:
+        upstream["commit"] = args.upstream_commit
+    if args.upstream_path:
+        upstream["path"] = args.upstream_path
+    prefixes = [str(p) for p in (meta_project.get("production_detail_prefixes") or [])]
+    for p in args.detail_prefix or []:
+        if p not in prefixes:
+            prefixes.append(p)
+
+    ev = rt.collect(
+        project_dir,
+        # 没有网表（外部工程）时交给生产探针推导立创编号
+        lcsc_ids=ids or None,
+        external_project=external,
+        upstream=upstream,
+        detail_prefixes=prefixes,
+    )
     for s in ev.steps:
         print(f"  [{'OK ' if s.ok else 'FAIL'}] {s.name}: {s.detail}")
 
@@ -675,6 +711,11 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
     out = args.out or os.path.join(case_dir, "runtime", "evidence.json")
     rt.save_archived(ev, out)
     devices = ev.library.get("devices") or {}
+    prod = ev.production or {}
+    sch_sum = ((prod.get("sch") or {}).get("summary") or {})
+    pcb_sum = ((prod.get("pcb") or {}).get("summary") or {})
+    diff = prod.get("diff") or {}
+    queried = ids or sorted(sch_sum.get("uniqueLcsc") or [])
     print(f"已写入归档证据: {out}")
     print(
         f"  CLI {ev.cli_version} | 工程清单哈希 {ev.project_sha256[:16]} | 采集于 {ev.collected_at}"
@@ -682,8 +723,24 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
     print(
         f"  图页 {len(ev.discovery.get('pages') or [])} | "
         f"PCB {len(ev.discovery.get('pcbs') or [])} | "
-        f"库命中 {len(devices)}/{len(ids)}"
+        f"库命中 {len(devices)}/{len(queried)}"
     )
+    if prod:
+        print(
+            f"  生产数据：原理图器件 {sch_sum.get('components')} / PCB 器件 {pcb_sum.get('components')} | "
+            f"仅 PCB {len(diff.get('onlyInPcb') or [])} 个 | "
+            f"引脚级差异 {diff.get('pinDiffCount')} 条 | "
+            f"导出 {sorted((prod.get('files') or {}).keys())}"
+        )
+    if ev.external_project:
+        up = ev.upstream or {}
+        print(
+            "  外部工程：工程文件不随本仓库分发；来源 "
+            f"{up.get('repo', '?')}@{up.get('commit', '?')}/{up.get('path', '?')}；"
+            f"逐文件哈希 {len(ev.project_files or {})} 个"
+        )
+    if prefixes:
+        print(f"  引脚明细前缀（仅这些位号保留引脚级明细）：{prefixes}")
     return 0
 
 
@@ -707,12 +764,25 @@ def main(argv: list[str] | None = None) -> int:
 
     p_rt = sub.add_parser(
         "runtime",
-        help="采集运行时证据（lceda-pro CLI：ERC/DRC/器件重叠/叠层/器件库）并写入归档",
+        help="采集运行时证据（lceda-pro CLI：ERC/DRC/器件重叠/叠层/器件库/生产数据）并写入归档",
     )
     p_rt.add_argument("case", help="案例目录路径，如 cases/breath-led")
     p_rt.add_argument("--project", help="工程目录（含 .eprj3），默认同案例目录")
     p_rt.add_argument("--netlist", help="网表路径（取立创编号做库核对），默认自动扫描")
     p_rt.add_argument("--out", help="归档输出路径（默认 <case>/runtime/evidence.json）")
+    p_rt.add_argument(
+        "--external-project",
+        action="store_true",
+        help="工程不随本仓库分发（无 LICENSE）：归档里只记录来源与逐文件哈希，不搬运工程数据",
+    )
+    p_rt.add_argument("--upstream-repo", help="外部工程来源仓库，如 https://github.com/...")
+    p_rt.add_argument("--upstream-commit", help="外部工程固定 commit")
+    p_rt.add_argument("--upstream-path", help="外部工程在来源仓库里的路径")
+    p_rt.add_argument(
+        "--detail-prefix",
+        action="append",
+        help="需要保留引脚级明细的位号前缀（可重复），如 LED",
+    )
     p_rt.set_defaults(func=_cmd_runtime)
 
     p_gen = sub.add_parser("generate", help="用模型把设计意图转成断言集")

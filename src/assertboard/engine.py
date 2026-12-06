@@ -80,15 +80,30 @@ def build_context(
     project = meta.get("project") or {}
     base = os.path.dirname(os.path.abspath(assertion_file))
 
+    # 「仅运行时证据」的案例：工程不随仓库分发（外部工程），仓库里没有网表与导出目录。
+    # 这时不得抛 FileNotFoundError —— 该案例的断言全部依赖运行时取证，
+    # 由求值器在证据缺失时如实降级为 UNVERIFIABLE。
+    runtime_only = bool(project.get("runtime_only"))
+
     netlist_path = _resolve(base, str(project.get("netlist", "")))
     export_dir = _resolve(base, str(project.get("export_dir", "")))
     pcb_path = _resolve(base, str(project.get("pcb", ""))) if project.get("pcb") else ""
     sch_dir = _resolve(base, str(project.get("sch_dir", ""))) if project.get("sch_dir") else ""
 
-    if not netlist_path or not os.path.exists(netlist_path):
-        raise FileNotFoundError(f"网表文件不存在: {netlist_path!r}（断言集 project.netlist={project.get('netlist')!r}）")
-    if not export_dir or not os.path.isdir(export_dir):
-        raise FileNotFoundError(f"导出目录不存在: {export_dir!r}（断言集 project.export_dir={project.get('export_dir')!r}）")
+    if runtime_only:
+        if not netlist_path or not os.path.exists(netlist_path):
+            netlist_path = ""
+        if not export_dir or not os.path.isdir(export_dir):
+            export_dir = ""
+    else:
+        if not netlist_path or not os.path.exists(netlist_path):
+            raise FileNotFoundError(
+                f"网表文件不存在: {netlist_path!r}（断言集 project.netlist={project.get('netlist')!r}）"
+            )
+        if not export_dir or not os.path.isdir(export_dir):
+            raise FileNotFoundError(
+                f"导出目录不存在: {export_dir!r}（断言集 project.export_dir={project.get('export_dir')!r}）"
+            )
 
     ctx = Context(
         case_dir=base,
@@ -102,6 +117,12 @@ def build_context(
             _resolve(base, str(project["project_dir"])) if project.get("project_dir") else base
         ),
     )
+    # 外部工程：本地通常没有工程文件，归档证据仍可用但要写明来源。
+    ctx.runtime_external = bool(project.get("external_project"))
+    ctx.runtime_upstream = dict(project.get("upstream") or {})
+    ctx.runtime_detail_prefixes = [
+        str(p) for p in (project.get("production_detail_prefixes") or [])
+    ]
     return meta, assertions, ctx
 
 

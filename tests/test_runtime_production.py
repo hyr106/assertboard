@@ -1,0 +1,748 @@
+"""生产数据与网表类断言（`evaluators_production.py`）的测试。
+
+为什么全部注入伪造证据
+----------------------
+断言判定的正确性取决于「证据结构 → 结论」的映射，与 CLI 是否可用无关。
+真实 CLI 的端到端能力由 `cases/prompt-badge-4layer` 的归档证据承担
+（该案例用 `assertboard runtime` 现场采集，证据随仓库归档）。
+
+本模块必须守住的三条纪律：
+1. **证据缺失一律 UNVERIFIABLE**，绝不当作通过 —— 包括探针失败、字段缺失、
+   明细未保留、接口报错、`failedItems>0`；
+2. **口径差必须显式表达**：豁免（U6 / Netlist Error）写在断言参数里，
+   严格口径与豁免口径两条断言并存；
+3. **图层解析以叠层为权威**：`getAllLayers` 对内外层一律报 `SIGNAL`，
+   不得用它判断内外层（实测曾把 In2 错解析成底层铜层）。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.engine import build_context, run_case  # noqa: E402
+from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
+from assertboard.evaluators_production import PRODUCTION_KINDS  # noqa: E402
+from assertboard.evidence import runtime as rt  # noqa: E402
+from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
+
+BOARD_INFO = (
+    "工程标题: \t\tprompt-badge-4layer\n"
+    "板子尺寸: \t\t3800mil x 1950mil\n"
+    "层: \t\t总计 24, 铜箔层 4\n"
+    "元件: \t\t总计 295,顶层 294,底层 1\n"
+    "网络: \t\t总计 74, 未布线 0\n"
+)
+
+
+# --------------------------------------------------------------------------
+# 构造器
+# --------------------------------------------------------------------------
+
+
+def assertion(kind: str, params: dict | None = None) -> Assertion:
+    return Assertion.from_dict(
+        {"id": "T-P", "kind": kind, "description": "测试", "params": params or {}}
+    )
+
+
+def stackup_layers() -> list[dict]:
+    """四层板叠层：Top / Inner1 / Inner2 / Bottom（zIndex 递增）。"""
+    return [
+        {"layerId": 3, "layerName": "Top Silkscreen Layer", "layerType": "TOP_SILK", "kind": "other", "zIndex": 1},
+        {"layerId": 1, "layerName": "Top Layer", "layerType": "TOP", "kind": "copper", "zIndex": 1000},
+        {"layerId": 15, "layerName": "Inner1", "layerType": "SIGNAL", "kind": "copper", "zIndex": 1001},
+        {"layerId": 16, "layerName": "Inner2", "layerType": "SIGNAL", "kind": "copper", "zIndex": 1003},
+        {"layerId": 2, "layerName": "Bottom Layer", "layerType": "BOTTOM", "kind": "copper", "zIndex": 9000},
+    ]
+
+
+def palette_layers() -> list[dict]:
+    """`getAllLayers()` 的真实形态：内外层一律 `type: SIGNAL`，且列出未使用的 Inner3+。"""
+    return [
+        {"id": 1, "name": "Top Layer", "type": "SIGNAL"},
+        {"id": 2, "name": "Bottom Layer", "type": "SIGNAL"},
+        {"id": 15, "name": "Inner1", "type": "SIGNAL"},
+        {"id": 16, "name": "Inner2", "type": "SIGNAL"},
+        {"id": 17, "name": "Inner3", "type": "SIGNAL"},
+    ]
+
+
+def pours() -> list[dict]:
+    return [
+        {"layer": 1, "net": "GND", "pourName": "AUTO_GND_L1", "fill": "solid"},
+        {"layer": 2, "net": "GND", "pourName": "AUTO_GND_L2", "fill": "solid"},
+        {"layer": 15, "net": "GND", "pourName": "AUTO_GND_L15", "fill": "solid"},
+        {"layer": 16, "net": "5V", "pourName": "AUTO_5V_L16", "fill": "solid"},
+    ]
+
+
+def led_table(rows: int, cols: int, prefix: str = "LED") -> dict:
+    """造 rows×cols 的 LED 器件表：1 脚接行网络、2 脚接列网络。"""
+    table: dict = {}
+    n = 1
+    for r in range(rows):
+        for c in range(cols):
+            table[f"{prefix}{n}"] = {
+                "device": "NCD0402R1",
+                "mpn": "NCD0402R1",
+                "lcsc": "C130719",
+                "footprint": "0402",
+                "value": "",
+                "partClass": "Extended Part",
+                "pins": {"1": f"LROW{r}", "2": f"COL{c}"},
+            }
+            n += 1
+    return table
+
+
+def production(**over) -> dict:
+    base = {
+        "errors": {},
+        "files": {
+            "schNetlist": {"name": "sch.enet", "size": 985038},
+            "pcbNetlist": {"name": "pcb.enet", "size": 741590},
+            "schBom": {
+                "name": "bom.csv",
+                "size": 6510,
+                "header": ["No.", "Quantity", "Designator", "Supplier Part"],
+                "dataRows": 18,
+                "quantitySum": 294,
+                "rowsMissingLcsc": [],
+            },
+            "pcbBom": {
+                "name": "pcbom.csv",
+                "size": 6586,
+                "header": ["No.", "Quantity", "Designator", "Supplier Part"],
+                "dataRows": 19,
+                "quantitySum": 295,
+                "rowsMissingLcsc": ["U6"],
+            },
+            "pnp": {"name": "pnp.csv", "size": 127988, "header": ["Designator"], "dataRows": 295},
+            "gerber": {"name": "gerber", "size": 513024},
+            "pcbInfo": {"name": "info", "size": 727},
+        },
+        "board": {
+            "pcbInfoText": BOARD_INFO,
+            "pours": pours(),
+            "layers": palette_layers(),
+            "netNames": ["GND", "5V"],
+            "pcbComponentPrimitives": 295,
+            "pcbOnlyComponents": {
+                "U6": {"layer": 2, "footprint": "JLC-QRCODE-5x5", "pads": 0, "lcsc": ""}
+            },
+        },
+        "sch": {
+            "summary": {
+                "components": 294,
+                "pins": 1000,
+                "nets": 74,
+                "missingLcsc": [],
+                "uniqueLcsc": ["C130719", "C3001172"],
+                "emptyNetPins": {},
+            },
+            "table": {},
+            "detailPrefixes": ["LED"],
+        },
+        "pcb": {
+            "summary": {
+                "components": 295,
+                "pins": 1000,
+                "nets": 74,
+                "missingLcsc": ["U6"],
+                "uniqueLcsc": ["C130719", "C3001172"],
+            }
+        },
+        "diff": {
+            "onlyInSchematic": [],
+            "onlyInPcb": ["U6"],
+            "pinDiffCount": 0,
+            "pinDiffs": [],
+        },
+    }
+    base.update(over)
+    return base
+
+
+def evidence(prod: dict | None = None, pcbs=None, library=None, available=True, reason=""):
+    return rt.RuntimeEvidence(
+        available=available,
+        reason=reason,
+        source="archived",
+        cli="lceda-pro",
+        cli_version="4.1.126",
+        session_id="s-1",
+        project_dir="x",
+        project_sha256="hash",
+        collected_at="2026-12-06T00:00:00",
+        sch={"pages": []},
+        pcb={"pcbs": pcbs if pcbs is not None else [{"uuid": "b", "name": "PCB1", "ready": True, "stackup": {"layers": stackup_layers(), "totalThickness": 66.68, "unit": "mil"}, "copperLayerCount": 4, "checkDetailed": {"state": "passed", "totalCount": 0, "failedItems": 0, "groups": [{"name": "Netlist Error", "count": 0}], "violations": []}}]},
+        library=library or {"systemLib": "L", "devices": {}, "errors": {}},
+        production=prod if prod is not None else production(),
+    )
+
+
+def make_ctx(ev=None) -> Context:
+    tmp = tempfile.mkdtemp(prefix="assertboard-prod-")
+    ctx = Context(case_dir=tmp, netlist_path="", export_dir=tmp)
+    ctx._runtime = ev if ev is not None else evidence()
+    ctx._runtime_loaded = True
+    return ctx
+
+
+def note_of(r) -> str:
+    return r.note or r.evidence
+
+
+# --------------------------------------------------------------------------
+# 注册与规格
+# --------------------------------------------------------------------------
+
+
+class TestRegistration(unittest.TestCase):
+    def test_all_production_kinds_registered(self):
+        kinds = set(available_kinds())
+        for k in PRODUCTION_KINDS:
+            self.assertIn(k, kinds)
+
+    def test_specs_and_param_types_cover(self):
+        for k in PRODUCTION_KINDS:
+            self.assertIn(k, KIND_SPECS, f"{k} 缺少规格")
+            self.assertIn(k, PARAM_TYPES, f"{k} 缺少参数类型约束")
+
+    def test_spec_examples_pass_type_check(self):
+        for k in PRODUCTION_KINDS:
+            ex = KIND_SPECS[k]["example"]
+            self.assertEqual(ex["kind"], k)
+            self.assertEqual(check_param_types(k, ex.get("params") or {}), [], k)
+
+    def test_no_production_kind_reads_repo_netlist(self):
+        """这些断言必须只读运行时证据：否则外部工程案例会误判。"""
+        import inspect
+
+        from assertboard import evaluators as E
+
+        for k in PRODUCTION_KINDS:
+            src = inspect.getsource(E._EVALUATORS[k])
+            self.assertNotIn("ctx.netlist", src, k)
+            self.assertNotIn("ctx.topology(", src, k)
+
+
+# --------------------------------------------------------------------------
+# 证据缺失 → UNVERIFIABLE（绝不能 PASS）
+# --------------------------------------------------------------------------
+
+
+MINIMAL_PARAMS = {
+    "runtime_board_size": {"width_mm": 96.5, "height_mm": 49.5},
+    "runtime_component_count": {"side": "schematic", "count": 294},
+    "netlist_source_consistency": {"allow_pcb_only": ["U6"]},
+    "led_matrix_connectivity": {
+        "prefix": "LED",
+        "count": 4,
+        "row_net_regex": r"^(?:L|R)?ROW(\d+)$",
+        "col_net_regex": r"^COL(\d+)$",
+        "rows": 2,
+        "cols": 2,
+    },
+    "pcb_pour_net": {"expect": [{"layer": "In1", "net": "GND"}]},
+    "manufacture_files_nonempty": {"required": ["gerber"]},
+    "bom_quantity_matches_components": {"bom": "pcbBom", "side": "pcb"},
+    "key_part_present": {"parts": [{"designator": "U1"}]},
+    "lcsc_coverage": {"side": "schematic"},
+    "nets_all_routed": {"max_unrouted": 0},
+    "pcb_drc_groups": {"ignore_groups": []},
+    "runtime_lcsc_reselection": {},
+}
+
+
+class TestEvidenceMissing(unittest.TestCase):
+    def test_runtime_unavailable_is_unverifiable(self):
+        ctx = make_ctx(evidence(available=False, reason="CLI 不在 PATH"))
+        for kind, params in MINIMAL_PARAMS.items():
+            r = evaluate(assertion(kind, params), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, kind)
+            self.assertIn("未取得运行时证据", note_of(r), kind)
+
+    def test_probe_failed_is_unverifiable(self):
+        prod = production()
+        prod["errors"] = {"__probe__": "invoke 超时"}
+        ctx = make_ctx(evidence(prod))
+        for kind, params in MINIMAL_PARAMS.items():
+            if kind == "pcb_drc_groups":
+                # 这一类只读 PCB 探针的 checkDetailed，与生产探针无关：不应被牵连
+                continue
+            r = evaluate(assertion(kind, params), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, kind)
+            self.assertIn("没有生产数据", note_of(r), kind)
+
+    def test_missing_sub_evidence_is_unverifiable(self):
+        """字段缺失（探针部分失败）时不得当作通过。"""
+        cases = {
+            "runtime_board_size": ({"board": {}}, "板子尺寸"),
+            "runtime_component_count": ({"sch": None}, "网表摘要"),
+            "netlist_source_consistency": ({"diff": None}, "差异"),
+            "pcb_pour_net": ({"board": {"pours": None}}, "覆铜"),
+            "bom_quantity_matches_components": ({"files": {}}, "导出记录"),
+            "key_part_present": ({"sch": {"summary": {}, "table": {}}}, "器件表"),
+            "lcsc_coverage": ({"sch": None}, "网表摘要"),
+            "nets_all_routed": ({"board": {"pcbInfoText": "没有尺寸行"}}, "未布线"),
+        }
+        for kind, (over, expect) in cases.items():
+            prod = production()
+            prod.update(over)
+            ctx = make_ctx(evidence(prod))
+            r = evaluate(assertion(kind, MINIMAL_PARAMS[kind]), ctx)
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, kind)
+            self.assertIn(expect, note_of(r), kind)
+
+    def test_led_without_pin_detail_is_unverifiable(self):
+        prod = production()
+        prod["sch"]["table"] = {
+            "LED1": {"lcsc": "C130719", "pinCount": 2, "pinDetail": False},
+            "LED2": {"lcsc": "C130719", "pinCount": 2, "pinDetail": False},
+        }
+        ctx = make_ctx(evidence(prod))
+        r = evaluate(assertion("led_matrix_connectivity", MINIMAL_PARAMS["led_matrix_connectivity"]), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("production_detail_prefixes", note_of(r))
+
+
+# --------------------------------------------------------------------------
+# 逐类判定
+# --------------------------------------------------------------------------
+
+
+class TestBoardSize(unittest.TestCase):
+    def test_pass_within_tolerance(self):
+        r = evaluate(assertion("runtime_board_size", {"width_mm": 96.5, "height_mm": 49.5, "tolerance_mm": 0.05}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("96.52mm x 49.53mm", r.evidence)
+
+    def test_fail_outside_tolerance(self):
+        r = evaluate(assertion("runtime_board_size", {"width_mm": 100.0, "height_mm": 49.5}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(r.violations)
+
+
+class TestComponentCount(unittest.TestCase):
+    def test_schematic_and_pcb(self):
+        ctx = make_ctx()
+        self.assertEqual(
+            evaluate(assertion("runtime_component_count", {"side": "schematic", "count": 294}), ctx).verdict,
+            Verdict.PASS,
+        )
+        self.assertEqual(
+            evaluate(assertion("runtime_component_count", {"side": "pcb", "count": 295}), ctx).verdict,
+            Verdict.PASS,
+        )
+        r = evaluate(assertion("runtime_component_count", {"side": "pcb", "count": 294}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+
+class TestNetlistSourceConsistency(unittest.TestCase):
+    def test_exempt_pcb_only_passes(self):
+        r = evaluate(assertion("netlist_source_consistency", {"allow_pcb_only": ["U6"], "max_pin_diffs": 0}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("已豁免 ['U6']", r.evidence)
+
+    def test_unexempt_pcb_only_fails(self):
+        r = evaluate(assertion("netlist_source_consistency", {"allow_pcb_only": [], "max_pin_diffs": 0}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].designator, "U6")
+
+    def test_pin_diff_fails_with_locator(self):
+        prod = production()
+        prod["diff"] = {
+            "onlyInSchematic": [],
+            "onlyInPcb": [],
+            "pinDiffCount": 1,
+            "pinDiffs": [{"designator": "R5", "kind": "net", "pin": "1", "sch": "VCC", "pcb": "GND"}],
+        }
+        r = evaluate(assertion("netlist_source_consistency", {"max_pin_diffs": 0}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        v = r.violations[0]
+        self.assertEqual((v.designator, v.pin, v.expected, v.actual), ("R5", "1", "VCC", "GND"))
+
+
+class TestLedMatrix(unittest.TestCase):
+    def _ctx(self, table: dict):
+        prod = production()
+        prod["sch"]["table"] = table
+        prod["sch"]["summary"]["components"] = len(table)
+        return make_ctx(evidence(prod))
+
+    def test_complete_matrix_passes(self):
+        r = evaluate(assertion("led_matrix_connectivity", MINIMAL_PARAMS["led_matrix_connectivity"]), self._ctx(led_table(2, 2)))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("组合 4 个", r.evidence)
+
+    def test_duplicate_cell_fails(self):
+        table = led_table(2, 2)
+        table["LED4"]["pins"] = {"1": "LROW0", "2": "COL0"}  # 与 LED1 同格
+        r = evaluate(assertion("led_matrix_connectivity", MINIMAL_PARAMS["led_matrix_connectivity"]), self._ctx(table))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any("只对应一颗灯" in v.expected for v in r.violations))
+        self.assertTrue(any("同一行列交点" in v.detail for v in r.violations))
+
+    def test_missing_cell_fails(self):
+        table = led_table(2, 2)
+        del table["LED4"]
+        r = evaluate(assertion("led_matrix_connectivity", MINIMAL_PARAMS["led_matrix_connectivity"]), self._ctx(table))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any("缺" in v.actual or "缺失" in v.detail for v in r.violations))
+
+    def test_floating_pin_fails(self):
+        table = led_table(2, 2)
+        table["LED1"]["pins"]["2"] = ""
+        r = evaluate(assertion("led_matrix_connectivity", MINIMAL_PARAMS["led_matrix_connectivity"]), self._ctx(table))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any(v.actual == "悬空" for v in r.violations))
+
+    def test_wrong_pin_count_fails(self):
+        table = led_table(2, 2)
+        table["LED1"]["pins"] = {"1": "LROW0"}
+        r = evaluate(assertion("led_matrix_connectivity", MINIMAL_PARAMS["led_matrix_connectivity"]), self._ctx(table))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any("引脚数" in v.detail for v in r.violations))
+
+
+class TestPourNet(unittest.TestCase):
+    def test_alias_resolves_via_stackup_not_palette(self):
+        """In2 必须解析到 Inner2（id=16），不能被 getAllLayers 的 SIGNAL 误导到底层。"""
+        r = evaluate(
+            assertion(
+                "pcb_pour_net",
+                {
+                    "expect": [
+                        {"layer": "L1", "net": "GND"},
+                        {"layer": "In1", "net": "GND"},
+                        {"layer": "In2", "net": "5V"},
+                        {"layer": "L4", "net": "GND"},
+                    ]
+                },
+            ),
+            make_ctx(),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS, r.evidence)
+        self.assertIn("In2(id=16):5V", r.evidence)
+
+    def test_wrong_net_fails(self):
+        r = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "In2", "net": "GND"}]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].net, "5V")
+
+    def test_layer_without_pour_fails(self):
+        prod = production()
+        prod["board"]["pours"] = [p for p in pours() if p["layer"] != 16]
+        r = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "In2", "net": "5V"}]}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("没有覆铜", r.violations[0].actual)
+
+    def test_unused_palette_layer_is_unverifiable(self):
+        """Inner3 在图层清单里但不在叠层里：不得判 FAIL（不是板子缺陷）。"""
+        r = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "Inner3", "net": "GND"}]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("不在当前叠层里", note_of(r))
+
+    def test_unknown_layer_is_unverifiable(self):
+        r = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "Nope", "net": "GND"}]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestManufactureFiles(unittest.TestCase):
+    def test_all_present_passes(self):
+        r = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber", "pcbBom", "pnp"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_missing_file_fails_with_reason(self):
+        prod = production()
+        prod["files"].pop("gerber")
+        prod["errors"]["gerber"] = "getGerberFile 返回 undefined"
+        r = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("getGerberFile", r.violations[0].detail)
+
+    def test_empty_file_fails(self):
+        prod = production()
+        prod["files"]["gerber"]["size"] = 0
+        r = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"], "min_bytes": 1}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+
+class TestBomQuantity(unittest.TestCase):
+    def test_grouped_bom_matches_component_count(self):
+        r = evaluate(assertion("bom_quantity_matches_components", {"bom": "pcbBom", "side": "pcb"}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("19 行（分组）", r.evidence)
+        self.assertIn("数量合计 295", r.evidence)
+
+    def test_mismatch_fails(self):
+        prod = production()
+        prod["files"]["pcbBom"]["quantitySum"] = 294
+        r = evaluate(assertion("bom_quantity_matches_components", {"bom": "pcbBom", "side": "pcb"}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_no_quantity_column_is_unverifiable(self):
+        prod = production()
+        prod["files"]["pcbBom"].pop("quantitySum")
+        r = evaluate(assertion("bom_quantity_matches_components", {"bom": "pcbBom", "side": "pcb"}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestKeyPart(unittest.TestCase):
+    def _ctx(self, table: dict):
+        prod = production()
+        prod["sch"]["table"] = table
+        return make_ctx(evidence(prod))
+
+    def test_match_passes(self):
+        table = {"U1": {"mpn": "CH32V203C8T6", "lcsc": "C3001172", "footprint": "LQFP-48(7x7)"}}
+        r = evaluate(
+            assertion("key_part_present", {"parts": [{"designator": "U1", "mpn": "CH32V203C8T6", "lcsc": "C3001172", "footprint": "LQFP-48(7x7)"}]}),
+            self._ctx(table),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_wrong_footprint_fails(self):
+        table = {"U1": {"mpn": "CH32V203C8T6", "lcsc": "C3001172", "footprint": "LQFP-64"}}
+        r = evaluate(
+            assertion("key_part_present", {"parts": [{"designator": "U1", "footprint": "LQFP-48(7x7)"}]}),
+            self._ctx(table),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("footprint", r.violations[0].expected)
+
+    def test_missing_part_fails(self):
+        table = {"U1": {"mpn": "CH32V203C8T6", "lcsc": "C3001172"}}
+        r = evaluate(assertion("key_part_present", {"parts": [{"designator": "U9"}]}), self._ctx(table))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].designator, "U9")
+
+    def test_empty_table_is_unverifiable(self):
+        """器件表整个缺失时不得判「关键器件缺失」——那是证据缺失，不是板子缺陷。"""
+        r = evaluate(assertion("key_part_present", {"parts": [{"designator": "U1"}]}), self._ctx({}))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestLcscCoverage(unittest.TestCase):
+    def test_schematic_all_covered_passes(self):
+        r = evaluate(assertion("lcsc_coverage", {"side": "schematic", "require_all": True}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_pcb_strict_fails_on_u6(self):
+        r = evaluate(assertion("lcsc_coverage", {"side": "pcb", "require_all": True}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].designator, "U6")
+
+    def test_pcb_exempt_passes(self):
+        r = evaluate(assertion("lcsc_coverage", {"side": "pcb", "require_all": True, "ignore_designators": ["U6"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("已豁免 ['U6']", r.evidence)
+
+    def test_library_hit_and_miss(self):
+        lib = {
+            "systemLib": "0819f05c",
+            "devices": {"C130719": {"otherProperty": {}}, "C3001172": {"otherProperty": {}}},
+            "errors": {},
+        }
+        r = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_in_library": True}),
+            make_ctx(evidence(library=lib)),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("命中 2/2", r.evidence)
+
+        lib["devices"].pop("C3001172")
+        lib["errors"]["C3001172"] = "NOT_FOUND"
+        r = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_in_library": True}),
+            make_ctx(evidence(library=lib)),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("NOT_FOUND", r.violations[0].detail)
+
+    def test_library_absent_is_unverifiable(self):
+        r = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_in_library": True}),
+            make_ctx(evidence(library={"systemLib": None, "devices": {}, "errors": {}})),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestNetsRouted(unittest.TestCase):
+    def test_all_routed_passes(self):
+        r = evaluate(assertion("nets_all_routed", {"max_unrouted": 0, "expected_nets": 74}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_unrouted_fails(self):
+        prod = production()
+        prod["board"]["pcbInfoText"] = BOARD_INFO.replace("未布线 0", "未布线 3")
+        r = evaluate(assertion("nets_all_routed", {"max_unrouted": 0}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+    def test_net_count_mismatch_fails(self):
+        r = evaluate(assertion("nets_all_routed", {"expected_nets": 80}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
+
+class TestDrcGroups(unittest.TestCase):
+    def _pcb(self, **cd):
+        base = {
+            "state": "failed",
+            "totalCount": 1,
+            "failedItems": 0,
+            "groups": [
+                {"name": "Clearance Error", "count": 0},
+                {"name": "Netlist Error", "count": 1},
+            ],
+            "violations": [{"ruleName": "Import Changes", "errorType": "Netlist Error", "explanation": "不一致"}],
+        }
+        base.update(cd)
+        return [{"uuid": "b", "name": "PCB1", "ready": True, "stackup": {"layers": stackup_layers()}, "copperLayerCount": 4, "checkDetailed": base}]
+
+    def test_exempt_group_passes_with_note(self):
+        ev = evidence(pcbs=self._pcb())
+        r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": ["Netlist Error"]}), make_ctx(ev))
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("已豁免", r.evidence)
+        self.assertIn("需评审方确认", r.note)
+
+    def test_non_exempt_group_fails(self):
+        ev = evidence(pcbs=self._pcb(groups=[{"name": "Clearance Error", "count": 2}, {"name": "Netlist Error", "count": 1}]))
+        r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": ["Netlist Error"]}), make_ctx(ev))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("Clearance Error", r.violations[0].actual)
+
+    def test_failed_items_is_unverifiable(self):
+        ev = evidence(pcbs=self._pcb(failedItems=2))
+        r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": ["Netlist Error"]}), make_ctx(ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("failedItems", note_of(r))
+
+    def test_api_error_is_unverifiable(self):
+        ev = evidence(pcbs=self._pcb(__error="INCOMPLETE_RESULT"))
+        r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": []}), make_ctx(ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("INCOMPLETE_RESULT", note_of(r))
+
+    def test_no_groups_but_total_is_unverifiable(self):
+        ev = evidence(pcbs=self._pcb(groups=[], totalCount=1))
+        r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": []}), make_ctx(ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestRuntimeReselection(unittest.TestCase):
+    def _ctx(self, table: dict, devices: dict, errors: dict | None = None):
+        prod = production()
+        prod["sch"]["table"] = table
+        lib = {"systemLib": "L", "devices": devices, "errors": errors or {}}
+        return make_ctx(evidence(prod, library=lib))
+
+    def test_consistent_passes(self):
+        table = {"R1": {"value": "10kΩ", "footprint": "0603", "mpn": "RC0603", "lcsc": "C1"}}
+        devices = {"C1": {"otherProperty": {"Value": "10kΩ", "Supplier Footprint": "0603", "Manufacturer Part": "RC0603"}}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.PASS)
+
+    def test_value_changed_without_reselection_fails(self):
+        table = {"R1": {"value": "220Ω", "footprint": "0603", "mpn": "RC0603", "lcsc": "C1"}}
+        devices = {"C1": {"otherProperty": {"Value": "10kΩ", "Supplier Footprint": "0603", "Manufacturer Part": "RC0603"}}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("未重新选型", r.violations[0].detail)
+
+    def test_library_miss_is_unverifiable(self):
+        table = {"R1": {"value": "10kΩ", "footprint": "0603", "mpn": "RC0603", "lcsc": "C1"}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, {}, {"C1": "NOT_FOUND"}))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("NOT_FOUND", note_of(r))
+
+    def test_unknown_designator_is_error(self):
+        table = {"R1": {"value": "10kΩ", "lcsc": "C1"}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {"designators": ["R9"]}), self._ctx(table, {}))
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
+
+# --------------------------------------------------------------------------
+# 外部工程与 runtime_only
+# --------------------------------------------------------------------------
+
+
+class TestExternalProject(unittest.TestCase):
+    def _project(self) -> str:
+        tmp = tempfile.mkdtemp(prefix="assertboard-ext-")
+        with open(os.path.join(tmp, "p.eprj3"), "w", encoding="utf-8") as f:
+            f.write("{}")
+        return tmp
+
+    def test_project_files_sha256_maps_each_file(self):
+        p = self._project()
+        os.makedirs(os.path.join(p, "sch"), exist_ok=True)
+        with open(os.path.join(p, "sch", "a.esch2"), "w", encoding="utf-8") as f:
+            f.write("[]")
+        files = rt.project_files_sha256(p)
+        self.assertEqual(set(files), {"p.eprj3", "sch/a.esch2"})
+        self.assertTrue(all(len(v) == 64 for v in files.values()))
+
+    def test_archived_external_evidence_usable_without_local_project(self):
+        p = self._project()
+        ev = evidence()
+        ev.external_project = True
+        ev.upstream = {"repo": "R", "commit": "C", "path": "board/x"}
+        ev.project_sha256 = "deadbeef" * 8
+        path = os.path.join(p, "evidence.json")
+        rt.save_archived(ev, path)
+
+        got = rt.load_archived(path, os.path.join(p, "no-such-dir"))
+        self.assertTrue(got.available)
+        self.assertIn("外部工程", got.note)
+        self.assertIn("R@C/board/x", got.note)
+
+    def test_archived_external_evidence_still_verified_when_project_present(self):
+        p = self._project()
+        ev = evidence()
+        ev.external_project = True
+        ev.project_sha256 = "deadbeef" * 8
+        path = os.path.join(p, "evidence.json")
+        rt.save_archived(ev, path)
+
+        got = rt.load_archived(path, p)
+        self.assertFalse(got.available)
+        self.assertIn("不一致", got.reason)
+
+    def test_runtime_only_case_builds_without_netlist(self):
+        tmp = tempfile.mkdtemp(prefix="assertboard-ro-")
+        data = {
+            "case": "x",
+            "project": {"runtime_only": True, "external_project": True},
+            "assertions": [
+                {"id": "X-1", "kind": "nets_all_routed", "description": "d", "params": {"max_unrouted": 0}}
+            ],
+        }
+        with open(os.path.join(tmp, "assertions.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+
+        meta, assertions, ctx = build_context(tmp)
+        self.assertTrue(ctx.runtime_external)
+        report = run_case(tmp)
+        # 没有归档证据 → 必须 UNVERIFIABLE，而不是 PASS
+        self.assertEqual(report.results[0].verdict, Verdict.UNVERIFIABLE)
+
+    def test_non_runtime_only_case_still_requires_netlist(self):
+        tmp = tempfile.mkdtemp(prefix="assertboard-ro2-")
+        data = {"case": "x", "project": {}, "assertions": []}
+        with open(os.path.join(tmp, "assertions.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        with self.assertRaises(FileNotFoundError):
+            build_context(tmp)
+
+
+if __name__ == "__main__":
+    unittest.main()

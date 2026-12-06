@@ -1,0 +1,204 @@
+{
+  "case": "prompt-badge-4layer",
+  "description": "官方四层板 AI 设计教程的参考工程（PROMPT BADGE rev3，32×8 LED 矩阵徽章）。96.5×49.5mm 四层板，原理图 294 器件 / PCB 295（多出只放在 PCB 上的二维码 U6），CH32V203C8T6 + 2×HT16K33A + LSM6DS3TR-C。工程不随本仓库分发（上游无 LICENSE），断言全部依据运行时取证。",
+  "project": {
+    "runtime_only": true,
+    "external_project": true,
+    "upstream": {
+      "repo": "https://github.com/easyeda/using-easyeda-cli-to-design-pcb-with-ai",
+      "commit": "84560a02a06ae3804fc7fb548f816f890463e947",
+      "path": "board/rev3-4layer"
+    },
+    "production_detail_prefixes": ["LED"]
+  },
+  "assertions": [
+    {
+      "id": "PB-1",
+      "kind": "runtime_board_size",
+      "description": "板子外形必须是 96.5 × 49.5 mm",
+      "source": "官方教程验收清单「外形 96.5 × 49.5 mm（3800 × 1950 mil）」",
+      "params": { "width_mm": 96.5, "height_mm": 49.5, "tolerance_mm": 0.05 }
+    },
+    {
+      "id": "PB-2",
+      "kind": "pcb_stackup",
+      "description": "必须是 4 层板（铜层数 = 4）",
+      "source": "官方教程验收清单「叠层 L1 信号 / In1 GND / In2 5V / L4 信号」；内层接哪个网络由 PB-10 用覆铜断言判定",
+      "params": { "copper_layers": 4 }
+    },
+    {
+      "id": "PB-3",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB DRC 必须 0 违规（严格口径，不做任何豁免）",
+      "source": "官方教程验收清单「打开 PCB 跑一遍设计规则检查，报告应为 0 个错误」",
+      "params": {}
+    },
+    {
+      "id": "PB-4",
+      "kind": "pcb_drc_groups",
+      "description": "除「网表一致性」这一组外，PCB DRC 其余分组必须为 0（豁免口径，豁免写在参数里）",
+      "source": "官方教程自述「BOM 导出 295 行，多出来的是只放在 PCB 上的 U6 嘉立创二维码」——该器件使 PCB 与原理图网表不一致，是官方清单「DRC 应为 0」与参考工程实测之间的口径差；豁免口径由本项目显式写出，需评审方确认",
+      "params": { "ignore_groups": ["Netlist Error"], "max_count": 0 }
+    },
+    {
+      "id": "PB-5",
+      "kind": "sch_erc_clean",
+      "description": "原理图 ERC 不得有 error / fatalError（warning 列入证据）",
+      "source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认",
+      "params": { "fail_on_warning": false }
+    },
+    {
+      "id": "PB-6",
+      "kind": "sch_component_no_overlap",
+      "description": "原理图器件不得重叠（画布包围盒判据）",
+      "source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认",
+      "params": {}
+    },
+    {
+      "id": "PB-7",
+      "kind": "runtime_component_count",
+      "description": "原理图网表必须是 294 个器件",
+      "source": "官方教程验收清单「参考工程是 294 个器件」",
+      "params": { "side": "schematic", "count": 294 }
+    },
+    {
+      "id": "PB-8",
+      "kind": "runtime_component_count",
+      "description": "PCB 网表必须是 295 个器件（294 + 只放在 PCB 上的 U6）",
+      "source": "官方教程验收清单「BOM 导出 295 行，多出来的是只放在 PCB 上的 U6 嘉立创二维码」",
+      "params": { "side": "pcb", "count": 295 }
+    },
+    {
+      "id": "PB-9",
+      "kind": "netlist_source_consistency",
+      "description": "除只放在 PCB 上的 U6 外，原理图与 PCB 网表必须同源（器件集合一致、引脚级网络差异 0 条）",
+      "source": "官方教程验收清单「人工核对网表是否正确；AI 生成的原理图可能有连接错误」；U6 豁免依据官方自述",
+      "params": { "allow_pcb_only": ["U6"], "max_pin_diffs": 0 }
+    },
+    {
+      "id": "PB-10",
+      "kind": "pcb_pour_net",
+      "description": "覆铜网络必须是 L1=GND / In1=GND / In2=5V / L4=GND",
+      "source": "官方教程验收清单「叠层 L1 信号 / In1 GND / In2 5V / L4 信号」",
+      "params": {
+        "expect": [
+          { "layer": "L1", "net": "GND" },
+          { "layer": "In1", "net": "GND" },
+          { "layer": "In2", "net": "5V" },
+          { "layer": "L4", "net": "GND" }
+        ]
+      }
+    },
+    {
+      "id": "PB-11",
+      "kind": "led_matrix_connectivity",
+      "description": "256 颗 LED 必须组成 8×32 矩阵：每颗两脚都接行列网络，(行,列) 组合无缺无重",
+      "source": "官方教程验收清单「256 颗 LED 网表连通」；本项目把「连通」收紧为行列交点全覆盖且不重复",
+      "params": {
+        "prefix": "LED",
+        "count": 256,
+        "pins_per_led": 2,
+        "row_net_regex": "^(?:L|R)?ROW(\\d+)$",
+        "col_net_regex": "^COL(\\d+)$",
+        "rows": 8,
+        "cols": 32
+      }
+    },
+    {
+      "id": "PB-12",
+      "kind": "nets_all_routed",
+      "description": "74 个网络必须全部完成布线（未布线 0）",
+      "source": "官方教程验收清单「人工核对网表是否正确」；网络总数取自 PCB 板信息文件实测值",
+      "params": { "max_unrouted": 0, "expected_nets": 74 }
+    },
+    {
+      "id": "PB-13",
+      "kind": "manufacture_files_nonempty",
+      "description": "Gerber、BOM（原理图与 PCB）、坐标文件与两侧网表都必须导出且非空",
+      "source": "官方教程验收清单「Gerber、BOM（CSV/XLSX）和坐标文件都要存在且非空」",
+      "params": {
+        "required": ["gerber", "pcbBom", "schBom", "pnp", "schNetlist", "pcbNetlist"],
+        "min_bytes": 1
+      }
+    },
+    {
+      "id": "PB-14",
+      "kind": "bom_quantity_matches_components",
+      "description": "PCB BOM 的数量合计必须等于 PCB 网表器件数（295）",
+      "source": "官方教程验收清单「BOM 导出 295 行」；CLI 只能导出按物料分组的 BOM，因此比数量合计而非行数",
+      "params": { "bom": "pcbBom", "side": "pcb", "tolerance": 0 }
+    },
+    {
+      "id": "PB-15",
+      "kind": "bom_quantity_matches_components",
+      "description": "原理图 BOM 的数量合计必须等于原理图网表器件数（294）",
+      "source": "官方教程验收清单「参考工程是 294 个器件」",
+      "params": { "bom": "schBom", "side": "schematic", "tolerance": 0 }
+    },
+    {
+      "id": "PB-16",
+      "kind": "key_part_present",
+      "description": "关键器件必须在位且型号 / 立创编号 / 封装符合设计意图",
+      "source": "官方教程验收清单「256 颗 LED、两颗 HT16K33A、CH32V203C8T6、12 MHz 晶振、USB-C、保险丝、ME6211、LSM6DS3TR-C、三个按键、1×4 SWD 排针」",
+      "params": {
+        "parts": [
+          { "designator": "U1", "mpn": "CH32V203C8T6", "lcsc": "C3001172", "footprint": "LQFP-48(7x7)" },
+          { "designator": "U2", "mpn": "HT16K33A-28SOP", "lcsc": "C5444737", "footprint": "SOP-28" },
+          { "designator": "U3", "mpn": "HT16K33A-28SOP", "lcsc": "C5444737", "footprint": "SOP-28" },
+          { "designator": "U4", "mpn": "ME6211C33M5G-N", "lcsc": "C82942", "footprint": "SOT-23-5" },
+          { "designator": "U5", "mpn": "LSM6DS3TR-C", "lcsc": "C967633", "footprint": "LGA-14(2.5x3)" },
+          { "designator": "J1", "mpn": "TYPE-C 16PIN 2MD(073)", "lcsc": "C2765186" },
+          { "designator": "J2", "mpn": "HX PZ2.54-1x4P ZZ", "lcsc": "C32713270" },
+          { "designator": "Y1", "mpn": "X322512MSB4SI", "lcsc": "C9002", "value": "12MHz" },
+          { "designator": "F1", "mpn": "ASMD1206-075", "lcsc": "C135339", "footprint": "1206" },
+          { "designator": "SW1", "mpn": "TS-1088-AR02016", "lcsc": "C720477", "footprint": "SMD,4x3mm" },
+          { "designator": "SW2", "mpn": "TS-1088-AR02016", "lcsc": "C720477", "footprint": "SMD,4x3mm" },
+          { "designator": "SW3", "mpn": "TS-1088-AR02016", "lcsc": "C720477", "footprint": "SMD,4x3mm" }
+        ]
+      }
+    },
+    {
+      "id": "PB-17",
+      "kind": "lcsc_coverage",
+      "description": "原理图侧每颗料都必须有立创编号，且编号能在系统库查到属性",
+      "source": "官方教程验收清单「每颗料都有立创编号，并且嘉立创贴片库有货」；库存无 API 可取证，见 PB-20",
+      "params": { "side": "schematic", "require_all": true, "require_in_library": true }
+    },
+    {
+      "id": "PB-18",
+      "kind": "lcsc_coverage",
+      "description": "PCB 侧每颗料都必须有立创编号（严格口径，不豁免 U6）",
+      "source": "官方教程验收清单「每颗料都有立创编号」；U6 是官方自述的例外，严格口径下如实判违反",
+      "params": { "side": "pcb", "require_all": true, "require_in_library": true }
+    },
+    {
+      "id": "PB-19",
+      "kind": "lcsc_coverage",
+      "description": "PCB 侧除 U6（二维码，无编号）外每颗料都必须有立创编号且命中系统库（豁免口径）",
+      "source": "官方教程自述「多出来的是只放在 PCB 上的 U6 嘉立创二维码」；豁免位号写在参数里",
+      "params": {
+        "side": "pcb",
+        "require_all": true,
+        "ignore_designators": ["U6"],
+        "require_in_library": true
+      }
+    },
+    {
+      "id": "PB-20",
+      "kind": "manual_confirm",
+      "description": "18 个立创编号在嘉立创贴片库是否都有货，需人工确认",
+      "source": "官方教程验收清单「并且嘉立创贴片库有货」；客户端 API 的 otherProperty 不含任何库存字段，无法机械取证",
+      "params": {
+        "reason": "lib_Device.getByLcscIds 返回的 otherProperty 里没有库存/可贴装字段，CLI 侧无任何可取证的库存接口",
+        "method": "在嘉立创商城或贴片库页面逐个核对 18 个编号（C130719、C135339、C1525、C1554、C19666、C25744、C25900、C25905、C2765186、C3001172、C32713270、C45783、C52923、C5444737、C720477、C82942、C9002、C967633）是否有货"
+      }
+    },
+    {
+      "id": "PB-21",
+      "kind": "runtime_lcsc_reselection",
+      "description": "换值或换封装后必须重新选型：器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽",
+      "source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认。判据同 lcsc_reselection，证据取自运行时器件属性表",
+      "params": {}
+    }
+  ]
+}
