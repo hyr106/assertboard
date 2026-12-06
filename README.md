@@ -27,7 +27,7 @@
 | AI Agent 赛道接入模型 | ✅ | 2 家厂商 4 个模型：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-flash` / `deepseek-v4-pro`） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md)，4 次真实调用 |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 106 项测试（60 + 46）；**正式记录累计 244 次真实调用零失败、零不完整**（2 家厂商 / 4 个模型）：v2 80 次（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16）、v3 56 次、**v4 60 次（案例 1 现行 15 条，首次覆盖 `B1-10`）**、**案例 5 12 次（3 条 4/4 一致、零升级）**、**PASS 项抽样 36 次**（`B1-27` 四次运行 16 次 + `B1-15c` 4 次 + 案例 5 四条 16 次；期间完成 PASS 项证据三轮加细，`B1-27` 由 1 分歧转为 4/4 一致，`B1-15c` 暴露同类证据粒度问题）；分歧全部自动升级、矛盾复核被自动标记，**引擎判定零翻转**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`；案例 5 首次运行暴露检测器误报的那次归档在 `prompt-badge-4layer-detector-fp/`） |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 106 项测试（60 + 46）；**正式记录累计 248 次真实调用零失败、零不完整**（2 家厂商 / 4 个模型）：v2 80 次（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16）、v3 56 次、**v4 60 次（案例 1 现行 15 条，首次覆盖 `B1-10`）**、**案例 5 12 次（3 条 4/4 一致、零升级）**、**PASS 项抽样 40 次**（`B1-27` 四次运行 16 次 + `B1-15c` 加细前后各 4 次共 8 次 + 案例 5 四条 16 次；期间完成 PASS 项证据加细，`B1-27` 由 1 分歧转为 4/4 一致，`B1-15c` 暴露同类证据粒度问题后加细重跑、同样转为 4/4 一致）；分歧全部自动升级、矛盾复核被自动标记，**引擎判定零翻转**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`；案例 5 首次运行暴露检测器误报的那次归档在 `prompt-badge-4layer-detector-fp/`） |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
 | 项目演示视频 | ❌ 未开始 | 作品提交前完成 |
 
@@ -73,6 +73,8 @@
 > 2026-12-06 **补上案例 5 与案例 1 的多模型交叉验证（先做第三项，演示视频留到最后）**：同一提示词 v2（指纹 `b044f22469ca`）、同一组参数（`--scope non-pass --max-tokens 8192 --timeout 240`）。**案例 1 v4**：15 条非 PASS 项 × 4 复核员 = **60 次真实调用零失败、零不完整**，13 一致 / 2 分歧 / 1 条含矛盾复核 / 2 条升级人工复核，**引擎判定零翻转**——`B1-10`（器件不得重叠）**首次进入交叉验证覆盖**，v3 记录的这个缺口补上了；`B1-10` 上 `deepseek-flash` 判 `PASS` 而理由写「交集 31×55 直接支持断言被违反」→ 真实自相矛盾，被 `PASS` 侧关键词「违反」正确标记；`B1-4a` 上 `gpt-6.2-sol` 仍判 `UNVERIFIABLE`（该断言只拿库属性，异议成立）；v3 里的 `B1-4b` 分歧与 `B1-26` 的矛盾这次没再出现——同一断言、同一提示词两次结论不同，正是「分歧只升级、不改判」的理由。**案例 5**：3 条非 PASS 项（`PB-3` / `PB-18` FAIL、`PB-20` UNVERIFIABLE）× 4 复核员 = **12 次真实调用、4/4 与引擎一致、0 分歧、0 升级**。**首次运行暴露矛盾检测器的第二处误报**：`PB-18` 上 `deepseek-flash` 判 FAIL 且理由支持违反，却因「取证数据与违反项**一致**」被 `FAIL` 侧关键词「一致」误标成自相矛盾；修法不是放宽规则——`FAIL` 侧「一致 / 符合 / 满足」在前 10 字窗口内出现违反类词时判为「证据与违反结论一致」、不再标记，只作用于这三个词，`PASS` 侧与否定窗口未动；新增 4 项测试（该文件 37 → **41 项全绿**），首次运行原样归档在 `prompt-badge-4layer-detector-fp/`，修完重跑后 **0 疑似矛盾**。另写脚本用新检测器按条目级标记重算两份记录：**v4 零差异（记录继续有效、不重跑）**，案例 5 仅 `PB-18` 的误标消失。全量 **662 项全绿**（658 → 662）。见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之三。
 > 2026-12-06 **PASS 项抽样交叉验证（`--ids B1-27`，4 次真实调用）**：此前所有记录都只复核非 PASS 项，PASS 项的「漏检」从未被模型侧看过。选 `B1-27`（换值/换封装必须重新选型）——它在原始工程上是 PASS 项，且 PASS 来自运行时器件库查询，是引擎**逐器件比对**后的结论。结果：3 个模型判 `PASS`（= 引擎），`zeoapi/gpt-6.2-sol` 判 `UNVERIFIABLE` → **1 条分歧、升级人工复核、退出码 1、引擎判定不翻转**。**这条分歧指向证据粒度而非引擎判定**：`eval_lcsc_reselection` 确实逐器件、逐字段比对了 `Value` / `Supplier Footprint` / `Manufacturer Part`（`PASS` = 20 个器件都至少比中一个字段且零差异），但**写进报告、给到模型的证据只有一行摘要**（范围 / 可核对数 / 字段名 / 来源）加空的 `violations`——逐器件比对结果不在证据里，模型无法独立复核「零差异」，只能相信引擎摘要或判不可判定。**结论：PASS 项交叉验证的瓶颈是证据粒度，不只是成本**；是否把中间事实（每器件比中的字段数、差异计数）写进证据属于**口径变更**（会改变证据文本、影响既有记录与测试），**本轮不做、留作待决策项**。未为「让它看起来一致」而重跑或换模型。记录归档在 `docs/crosscheck-runs/pass-sample/`，见该目录 README 第四节之四与第八节第 10 项。
 > 2026-12-06 **设计方批准「先做 A，B」：加细 PASS 项证据 + 扩大 PASS 项抽样（本轮 32 次真实调用，零失败零不完整）**。**A（证据加细）**：`lcsc_reselection` 与 `runtime_lcsc_reselection` 共用 `_reselection_evidence_text`，按「加细可复核的中间事实、**不含属性原值**」实现——比对字段合计、差异项数、每器件比中字段数区间、按字段覆盖、「两侧均无该属性（不适用）」与「仅单侧有该属性（无法比对）」两类计数，≤30 器件时附逐器件明细；新增 12 项测试，全量 662 → **679 项全绿**。**三轮加细各由一次成立的模型异议推动**，`B1-27` 因此重跑三次（v2 / v3 / v4，各 4 次调用，全部归档未覆盖）：① 只加计数 → 模型指出「6 个器件只比中 2 个字段，未说明是哪两个」；② 加按字段覆盖与未比中字段名 → 模型指出「`Value` 只覆盖 14/20」；③ 核查 `cases/breath-led/runtime/evidence.json` 确认那 6 个器件（LED / Type-C / XH2.54 / LMC555 / TP4056）**库侧与工程侧都没有 `Value` 属性**——连接器、IC、LED 本来就没有「值」，于是「未比中 `Value`」这个说法**本身不准确**，改为区分两种情况 → **4/4 一致、0 分歧、0 升级、退出码 0**，四个模型的理由都明确引用了这一区分。**判定口径未变**（≥1 个字段可比且零差异即 `PASS`）；是否改为「值与封装都必须比中」属口径变更，**未做、待决策**。同一改动在案例 5 的 `PB-21` 上暴露更明显：`Value` 只比中 **27/294**，其余 267 个器件两侧均无该属性，已如实写进证据。过程中修掉检测器**第三处误报**（`PASS` 侧「不一致」，否定动词「未发现」离关键词 13 字、超出 6 字否定窗口）：新增 `_is_negated_by_verb`——只认否定动词短语、窗口 30 字、**不得跨分句边界**，不是放宽规则（无否定动词时真实矛盾照样命中），新增 5 项测试（该文件 41 → 46）。**B（扩大抽样，5 条 / 20 次调用）**：案例 1 `B1-15c`（BOM↔网表封装一致）**1 条分歧**——两个 deepseek 模型判 `UNVERIFIABLE`，理由是证据只有「比对 18 个器件封装一致」一句、无两侧取值与逐器件明细，与 `B1-27` 第一次**完全同型**，说明「PASS 项证据粒度不足」是**系统性问题**而非个案；案例 5 的 `PB-9` / `PB-11` / `PB-14` / `PB-21` **4/4 一致、零升级**。`bom_footprint_match` 的证据加细属新口径变更，**本轮不做**。**边界**：一致 ≠ 该 `PASS` 被证明正确——模型复核的是「判定与证据是否自洽」，看不到工程文件与编辑器。见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之五与第八节第 10–12 项。
+
+> 2026-12-06 **设计方批准「要加细」：`bom_footprint_match` 的 PASS 证据加细 + `B1-15c` 重跑（4 次真实调用，1 一致 / 0 分歧 / 0 升级 / 退出码 0）**。上一轮 `B1-15c` 的分歧（两个 deepseek 模型判 `UNVERIFIABLE`：证据只有「比对 18 个器件封装一致」一句）与 `B1-27` 第一次**完全同型**。**这一类的加细口径与 `lcsc_reselection` 有意不同**：两侧封装取值**本身就是被比对的事实**，不写出来复核者无从判断，因此逐器件给出「网表值 / BOM 值 / 提取到的可比较 token」；同时**必须写明比对口径**「只比尺寸码与 IC 封装族+引脚数，**不直接比完整字符串**——两侧完整封装名不同属正常」，否则复核者看到 `D1` 网表 `LED0603` vs BOM `LED0603-R-RD` 会误判为不一致。证据结构（原摘要句逐字保留）：摘要 → `范围 / 可比对 / 一致 / 差异 / 无法比较` 计数 →（有则）`BOM 缺位号 X 个（属 bom_netlist_match 职责，此处不判定）` → `比对口径` → `逐器件明细`（`_FOOTPRINT_DETAIL_LIMIT = 30`，超出只给聚合；范围内无器件写「（无器件进入比对）」），`PASS` 与 `FAIL` 两路共用 `_bom_footprint_evidence_text`。重跑后四个模型置信度均为 high、理由都直接引用了逐器件明细与口径句；`astra` / `sol` 还明确指出 `J1` / `J2` 不在本断言的比对范围内（与 `params.designators` 一致）。**加细前记录原样归档**在 `pass-sample/breath-led-b1-15c-evidence-v1/`，未覆盖。**基线判定零翻转**：案例 1 53 = 38 / 9 / 6、案例 3 35 = 32 / 0 / 3、案例 4 53 = 49 / 0 / 4；`docs/defect-injection*/result.json` 只记录 `fail_ids` / `detected`、**不含证据文本**，无需重生成。新增 7 项测试（`tests/test_bom_footprint.py` 18 → 25），全量 **679 → 686 项全绿**；正式记录累计 244 → **248** 次真实调用。**顺带暴露一处既有行为（判定口径，未改）**：`params.designators` 指向网表里不存在的位号时 `compared = 0` 却判 `PASS`（真空通过）——加细后证据会如实写「范围 0 个器件 …（无器件进入比对）」，是否改为 `UNVERIFIABLE` 属口径变更，**未做、待决策**。见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之六与第八节第 11 / 13 项。
 
 ## 二、项目定位
 
@@ -181,7 +183,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（679 项，零依赖）
+# 运行测试套件（686 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集归档证据；需本机装有 lceda-pro CLI）
@@ -966,11 +968,12 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | `breath-led`（PASS 项抽样 v1，加细前） | `pass-sample/breath-led-b1-27-evidence-v1/` | 1 | 0 | **1** | 0 | 0 | **1** | **4** | 1 |
 | `breath-led`（PASS 项抽样 v2 / v3，加细中） | `pass-sample/…-evidence-v2-counts/`、`…-v3-coverage/` | 1 + 1 | 0 | **1 + 1** | 1 + 0 | 0 | **1 + 1** | **4 + 4** | 1 |
 | `breath-led`（**PASS 项抽样 v4，现行**） | `pass-sample/breath-led-b1-27.*` | 1 | **1** | 0 | 0 | 0 | **0** | **4** | 0 |
-| `breath-led`（**PASS 项抽样 `B1-15c`**） | `pass-sample/breath-led-b1-15c.*` | 1 | 0 | **1** | 0 | 0 | **1** | **4** | 1 |
+| `breath-led`（**PASS 项抽样 `B1-15c`，加细前**） | `pass-sample/breath-led-b1-15c-evidence-v1/` | 1 | 0 | **1** | 0 | 0 | **1** | **4** | 1 |
+| `breath-led`（**PASS 项抽样 `B1-15c`，加细后，现行**） | `pass-sample/breath-led-b1-15c.*` | 1 | **1** | 0 | 0 | 0 | **0** | **4** | 0 |
 | `prompt-badge-4layer`（**PASS 项抽样 4 条**） | `pass-sample/prompt-badge-4layer-pass-sample.*` | 4 | **4** | 0 | 0 | 0 | **0** | **16** | 0 |
 
 2 家厂商 / 4 个模型（`gpt-6.2-astra`、`gpt-6.2-sol`、`deepseek-flash`、`deepseek-v4-pro`），
-正式记录累计 **244 次真实调用零失败、零不完整**，引擎判定一条都没被翻转。
+正式记录累计 **248 次真实调用零失败、零不完整**，引擎判定一条都没被翻转。
 
 案例 4 的 4 条全是 `UNVERIFIABLE`：其中 `D1-8d`（VIN 经 U1 到 3V3）正是上一轮「把引擎无法穿越 IC 从 FAIL 降级为 UNVERIFIABLE」的那条，4 个模型独立给出 4/4 一致的 UNVERIFIABLE。
 
@@ -992,10 +995,19 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 - **扩大抽样**（5 条 / 20 次调用）：案例 1 `B1-15c` **1 条分歧**（两个 deepseek 模型判 `UNVERIFIABLE`：证据只有「比对 18 个器件封装一致」一句）；
   案例 5 的 `PB-9` / `PB-11` / `PB-14` / `PB-21` **4/4 一致**。
   `B1-15c` 复现了与 `B1-27` 第一次**完全同型**的问题，说明「PASS 项证据粒度不足」是**系统性问题**；
-  `bom_footprint_match` 的证据加细属新口径变更，**本轮不做**。
+  `bom_footprint_match` 的证据加细当时属新口径变更、未做——**同日设计方批准后已完成，见下一条**。
+- **`bom_footprint_match` 证据加细 + `B1-15c` 重跑（4 次调用，1 一致 / 0 分歧 / 0 升级 / 退出码 0）**：
+  这一类的两侧封装取值**本身就是被比对的事实**（与 `lcsc_reselection`「不含属性原值」的口径有意不同），
+  因此逐器件给出「网表值 / BOM 值 / 提取到的可比较 token」，并**写明比对口径**「只比尺寸码与 IC 封装族+引脚数、
+  不直接比完整字符串——两侧完整封装名不同属正常」，否则复核者会把 `LED0603` vs `LED0603-R-RD` 误判为不一致。
+  四个模型置信度均为 high、理由都引用了逐器件明细与口径句；`astra` / `sol` 还指出 `J1` / `J2` 不在本断言范围内。
+  加细前记录原样归档在 `pass-sample/breath-led-b1-15c-evidence-v1/`；三个案例基线判定零翻转；
+  新增 7 项测试（`tests/test_bom_footprint.py` 18 → 25），全量 **679 → 686** 项全绿。
+  **顺带暴露一处既有行为（判定口径，未改）**：`designators` 指向网表不存在的位号时 `compared = 0` 仍判 `PASS`（真空通过），
+  加细后证据如实写「范围 0 个器件 …（无器件进入比对）」，是否改为 `UNVERIFIABLE` 待决策。
 - 过程中还修掉检测器**第三处误报**（`PASS` 侧「不一致」，否定动词「未发现」离关键词 13 字、超出 6 字否定窗口）+ 5 项测试。
 - **边界**：一致 ≠ 该 `PASS` 被证明正确——模型复核的是「判定与证据是否自洽」，看不到工程文件与编辑器。
-  详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之四、第四节之五与第八节第 10–12 项。
+  详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之四、第四节之五、第四节之六与第八节第 10–13 项。
 
 **v1 的三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型），**现已全部实现并复跑验证**：
 
@@ -1205,7 +1217,7 @@ assertboard/
 │   ├── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（20 项，含变异检验）
 │   ├── test_case_i2c.py          案例 3 真实数据测试（24 项，含底层焊盘层、墓碑记录、旋转镜像假设、降级路径）
 │   ├── test_location.py          违反项定位测试（20 项，含「定位不得改变判定」与坐标不混用）
-│   ├── test_bom_footprint.py     BOM 封装一致性断言测试（18 项）
+│   ├── test_bom_footprint.py     BOM 封装一致性断言测试（25 项，含证据粒度）
 │   ├── test_case3_injection.py   案例 3 缺陷注入测试（23 项，含注入生效回读校验）
 │   ├── test_case4_injection.py   案例 4 缺陷注入测试（29 项，含类别级覆盖与 F26 崩溃回归）
 │   ├── test_robustness.py        取证鲁棒性测试（12 项，含网表损坏不崩溃、零器件不真空通过）

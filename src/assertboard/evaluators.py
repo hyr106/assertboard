@@ -689,6 +689,59 @@ def _footprint_tokens(fp: str) -> tuple[set[str], set[str]]:
     return sizes, ics
 
 
+_FOOTPRINT_DETAIL_LIMIT = 30
+
+
+def _bom_footprint_evidence_text(
+    *,
+    head: str,
+    scope_count: int,
+    bom_missing: list[str],
+    compared: int,
+    diff_count: int,
+    uncomparable_count: int,
+    detail_lines: list[str],
+) -> str:
+    """构造 `bom_footprint_match` 的证据文本（原摘要 + 可复核的中间事实）。
+
+    2026-12-06 加细，起因是 PASS 项抽样（`--ids B1-15c`）：两个 deepseek 模型判
+    `UNVERIFIABLE`，理由是「证据仅为一句『比对 18 个器件封装一致』，未给出 BOM 与网表
+    两侧的封装字段实际取值，也未列出逐器件的比对明细，无法据此独立确认断言成立」。
+
+    与 `lcsc_reselection` 的加细口径**有意不同**：那边刻意不写属性原值（几十个器件 ×
+    三个字段，原值在违反项里）；这里两侧封装取值**本身就是被比对的事实**，不写就无从复核，
+    因此逐器件给出「网表值 / BOM 值 / 提取到的可比较 token」。
+    同时必须写明**比对口径**：只比尺寸码与 IC 封装族+引脚数，不直接比完整字符串——
+    否则复核者看到 `LED0603` 与 `LED0603-R-RD` 会误以为不一致。
+
+    器件数超过 `_FOOTPRINT_DETAIL_LIMIT` 时只给聚合，不把逐器件明细堆进证据。
+    """
+    parts = [head]
+    parts.append(
+        f"范围 {scope_count} 个器件，可比对 {compared + diff_count} 个，"
+        f"一致 {compared} 个，差异 {diff_count} 项，无法比较 {uncomparable_count} 个"
+    )
+    if bom_missing:
+        shown = "、".join(bom_missing[:8])
+        tail = f" …（共 {len(bom_missing)} 个）" if len(bom_missing) > 8 else ""
+        parts.append(
+            f"BOM 缺位号 {len(bom_missing)} 个（属 bom_netlist_match 职责，此处不判定）：{shown}{tail}"
+        )
+    parts.append(
+        "比对口径：只比两侧命名体系语义一致的部分（尺寸码 / IC 封装族+引脚数），"
+        "不直接比完整字符串——两侧完整封装名不同属正常"
+    )
+    if detail_lines and len(detail_lines) <= _FOOTPRINT_DETAIL_LIMIT:
+        parts.append("逐器件明细：" + "；".join(detail_lines))
+    elif detail_lines:
+        parts.append(
+            f"逐器件明细未附（{len(detail_lines)} 个器件 > 阈值 {_FOOTPRINT_DETAIL_LIMIT}）"
+        )
+    else:
+        parts.append("逐器件明细：（无器件进入比对）")
+    return "；".join(parts)
+
+
 @evaluator("bom_footprint_match")
 def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     """BOM 的封装必须与网表的封装一致（按可比较的封装 token 判定）。
@@ -723,6 +776,9 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     uncomparable: list[str] = []
     compared = 0
+    scope_count = 0
+    bom_missing: list[str] = []
+    detail_lines: list[str] = []
 
     for d in sorted(ctx.netlist.designators()):
         if only is not None and d not in only:
@@ -730,10 +786,12 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
         comp = ctx.netlist.by_designator(d)
         if comp is None:
             continue
+        scope_count += 1
         net_fp = str(comp.supplier_footprint or "").strip()
         bom_side = bom_fp.get(d, "")
         if not bom_side:
             # BOM 缺该位号属于 bom_netlist_match 的职责，此处不重复判定
+            bom_missing.append(d)
             continue
 
         n_sizes, n_ics = _footprint_tokens(net_fp)
@@ -754,13 +812,28 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
                     detail="；".join(diffs) + "（BOM 与网表封装不一致）",
                 )
             )
+            detail_lines.append(f"{d} 网表{net_fp!r}/BOM{bom_side!r}→不一致（{'，'.join(diffs)}）")
         elif (n_sizes and b_sizes) or (n_ics and b_ics):
             compared += 1
+            matched: list[str] = []
+            if n_sizes and b_sizes:
+                matched.append(f"尺寸码 {'/'.join(sorted(n_sizes))} 一致")
+            if n_ics and b_ics:
+                matched.append(f"IC 封装 {'/'.join(sorted(n_ics))} 一致")
+            detail_lines.append(f"{d} 网表{net_fp!r}/BOM{bom_side!r}→{'、'.join(matched)}")
         else:
             uncomparable.append(f"{d}（网表 {net_fp!r} / BOM {bom_side!r}）")
 
     if violations:
-        ev = f"比对 {compared + len(violations)} 个器件，{len(violations)} 个封装不一致"
+        ev = _bom_footprint_evidence_text(
+            head=f"比对 {compared + len(violations)} 个器件，{len(violations)} 个封装不一致",
+            scope_count=scope_count,
+            bom_missing=bom_missing,
+            compared=compared,
+            diff_count=len(violations),
+            uncomparable_count=len(uncomparable),
+            detail_lines=detail_lines,
+        )
         return _fail(a, violations, ev)
 
     if uncomparable and not allow_uncomparable:
@@ -771,8 +844,15 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
             "需人工核对，或用 params.designators 限定到可比较的器件",
         )
 
-    ev = f"比对 {compared} 个器件封装一致" + (
-        f"；{len(uncomparable)} 个无法比较（已按 allow_uncomparable 放行）" if uncomparable else ""
+    ev = _bom_footprint_evidence_text(
+        head=f"比对 {compared} 个器件封装一致"
+        + (f"；{len(uncomparable)} 个无法比较（已按 allow_uncomparable 放行）" if uncomparable else ""),
+        scope_count=scope_count,
+        bom_missing=bom_missing,
+        compared=compared,
+        diff_count=0,
+        uncomparable_count=len(uncomparable),
+        detail_lines=detail_lines,
     )
     return _ok(a, ev)
 

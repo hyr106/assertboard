@@ -2621,3 +2621,80 @@ v2 重跑里 `deepseek-v4-pro` 判 `PASS`、理由「…合计 54 项比对差�
   铺铜 `POURED.pourFill` 几何未解释；引脚级图页坐标仍缺；案例 3 的 `ATTRMATCHCODE` warning 未消除；
   第三方画板 Agent 产出（4(c)）按设计方指示不做；两把 API key 建议赛后轮换。
 
+## 续二十（2026-12-06）：`bom_footprint_match` 证据加细 + `B1-15c` 重跑（设计方批准「要加细」）
+
+### 一、承接上一轮
+
+续十九的 B 抽样里，案例 1 的 `B1-15c` 得到 **1 条分歧**：两个 deepseek 模型判 `UNVERIFIABLE`，
+理由是证据只有「比对 18 个器件封装一致」一句，既没有 BOM 与网表两侧的封装实际取值，也没有逐器件明细。
+它与 `B1-27` 第一次**完全同型**，因此上一轮把它记为「PASS 项证据粒度不足是系统性问题」，
+并把 `bom_footprint_match` 的加细列为待决策项。**本轮设计方明确回复「要加细」**。
+
+### 二、这一类的加细口径与 `lcsc_reselection` 有意不同
+
+`lcsc_reselection` 加细时明确「**不含属性原值**」——那里的两侧属性值不是被比对的事实。
+而 `bom_footprint_match` 的两侧封装取值**本身就是被比对的事实**：不写出来，复核者无从判断「一致」是否成立。
+因此这一类逐器件给出「网表值 / BOM 值 / 提取到的可比较 token」。
+
+同时**必须写明比对口径**：只比尺寸码与 IC 封装族+引脚数，**不直接比完整字符串**。
+否则复核者看到 `D1` 网表 `LED0603` vs BOM `LED0603-R-RD` 会误判为不一致——两侧完整封装名不同属正常。
+
+### 三、实现
+
+`src/assertboard/evaluators.py`：
+
+- 新增模块级 `_FOOTPRINT_DETAIL_LIMIT = 30`。
+- 新增 `_bom_footprint_evidence_text(...)`，`PASS` 与 `FAIL` 两条路径共用。
+- `eval_bom_footprint_match` 新增 `scope_count` / `bom_missing` / `detail_lines` 采集。
+- **原摘要句逐字保留**为 `head`（`比对 N 个器件封装一致` / `比对 N 个器件，M 个封装不一致`），
+  既有引用（`cases/breath-led/intent.md`、`assertions-amendments.md`、`docs/baselines/manual-pack/intent.md`）因此仍准确。
+- `UNVERIFIABLE` 分支的 note **未改**（本来就已含两侧取值）。
+
+证据结构：摘要 → `范围 N 个器件，可比对 M 个，一致 K 个，差异 D 项，无法比较 U 个`
+→（有则）`BOM 缺位号 X 个（属 bom_netlist_match 职责，此处不判定）：…` → `比对口径：…`
+→ `逐器件明细：R1 网表'0603'/BOM'R0603'→尺寸码 0603 一致；…`
+（>30 器件只给聚合；范围内无器件写「（无器件进入比对）」）。
+
+### 四、重跑结果（4 次真实调用）
+
+加细前记录**先归档**到 `pass-sample/breath-led-b1-15c-evidence-v1/`（未覆盖），再重跑：
+
+| 项 | 加细前 | 加细后（现行） |
+|---|---|---|
+| 一致 / 分歧 / 升级 | 0 / **1** / 1 | **1 / 0 / 0** |
+| 退出码 | 1 | 0 |
+| 两个 deepseek 模型 | `UNVERIFIABLE`（无两侧取值、无逐器件明细） | `PASS`，理由引用逐器件明细与比对口径 |
+
+四个模型置信度均为 high；`astra` / `sol` 还明确指出 `J1` / `J2` 不在本断言的比对范围内
+（与 `params.designators` 限定的 18 个器件一致）。合计 6,756 tokens，0 失败 / 0 不完整，**引擎判定零翻转**；
+正式记录累计 **244 → 248** 次。
+
+### 五、核对过、确认不需要重生成的东西
+
+- 三个案例基线判定零翻转：案例 1 53 = 38 / 9 / 6、案例 3 35 = 32 / 0 / 3、案例 4 53 = 49 / 0 / 4
+  （`B1-15c` / `C1-8c` / `D1-9c` 仍为 `PASS`，仅证据文本变长）。
+- `docs/defect-injection*/result.json` 只记录 `fail_ids` / `detected` 等，**不含证据文本**，不受加细影响。
+- `docs/runtime-evidence/breath-led.{json,md}` 本就不含该断言，仍是历史快照、未重跑。
+
+### 六、测试
+
+新增 7 项测试（`tests/test_bom_footprint.py` 18 → 25），覆盖：逐器件明细含两侧取值与 token、比对口径句、
+计数句、`BOM 缺位号` 计数、>30 器件明细省略、`FAIL` 证据含「不一致」明细、范围 0 器件时的「（无器件进入比对）」。
+
+### 七、顺带暴露的既有行为（判定口径，未改）
+
+`params.designators` 指向网表里不存在的位号时，`compared = 0` 却判 **PASS**（真空通过）。
+加细后证据会如实写「范围 0 个器件 … 逐器件明细：（无器件进入比对）」，**判定未改**
+（行为由 `tests/test_bom_footprint.py::test_unknown_designator_is_ignored` 锁定）。
+改为 `UNVERIFIABLE` 属判定口径变更：现行三个案例的 `designators` 全部命中网表、**不影响任何现行基线**，
+但能让「位号写错」这类用户错误不再静默通过——**未做、待设计方拍板**。
+
+### 八、本轮没有解决什么
+
+- 「两侧均无该属性是否应判 `UNVERIFIABLE`」仍未决（`B1-27` 6 个器件 / `PB-21` 267 个器件无 `Value`）。
+- PASS 项仍只抽 6 条（案例 1 两条、案例 5 四条），未系统覆盖。
+- 其余既有缺口未变：人工核对基线 14 份盲评表单待真人填写；演示视频成片未录（留到最后）；
+  铺铜 `POURED.pourFill` 几何未解释；引脚级图页坐标仍缺；案例 3 的 `ATTRMATCHCODE` warning 未消除；
+  第三方画板 Agent 产出（4(c)）按设计方指示不做；两把 API key 建议赛后轮换。
+
+

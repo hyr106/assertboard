@@ -152,5 +152,85 @@ class TestBomFootprintMatch(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.PASS)
 
 
+class TestEvidenceGranularity(unittest.TestCase):
+    """2026-12-06：PASS 证据必须给出两侧取值与逐器件明细。
+
+    起因：PASS 项抽样（`--ids B1-15c`）里两个 deepseek 模型判 `UNVERIFIABLE`，
+    理由是「证据仅为一句『比对 18 个器件封装一致』，未给出 BOM 与网表两侧的封装字段
+    实际取值，也未列出逐器件的比对明细」。加细后必须能被独立复核。
+    """
+
+    def test_pass_evidence_lists_both_sides_per_device(self):
+        r = evaluate(assertion({"designators": ["R1", "R2", "C1", "U1"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("逐器件明细：", r.evidence)
+        self.assertIn("R1 网表'0603'/BOM'R0603'→尺寸码 0603 一致", r.evidence)
+        self.assertIn("C1 网表'0603'/BOM'C0603'→尺寸码 0603 一致", r.evidence)
+        self.assertIn(
+            "U1 网表'SOIC-8'/BOM'SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL'→IC 封装 SOIC-8 一致",
+            r.evidence,
+        )
+
+    def test_pass_evidence_states_comparison_basis(self):
+        """必须写明只比 token、不比完整字符串——否则复核者会把命名差异当成不一致。"""
+        r = evaluate(assertion({"designators": ["R1", "U1"]}), make_ctx())
+        self.assertIn("只比两侧命名体系语义一致的部分", r.evidence)
+        self.assertIn("不直接比完整字符串", r.evidence)
+
+    def test_pass_evidence_reports_counts(self):
+        r = evaluate(assertion({"designators": ["R1", "R2", "C1", "U1"]}), make_ctx())
+        self.assertIn("范围 4 个器件，可比对 4 个，一致 4 个，差异 0 项，无法比较 0 个", r.evidence)
+
+    def test_fail_evidence_marks_the_diff_device(self):
+        ctx = make_ctx()
+        ctx.netlist.by_designator("R1").supplier_footprint = "0402"
+        r = evaluate(assertion({"designators": ["R1"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("差异 1 项", r.evidence)
+        self.assertIn("R1 网表'0402'/BOM'R0603'→不一致", r.evidence)
+
+    def test_empty_scope_is_visible_in_evidence(self):
+        """范围内没有任何器件时，证据必须如实写明——不得看起来像「比对过且一致」。
+
+        判定口径未改（仍为 PASS），但真空通过的事实必须写在证据里。
+        """
+        r = evaluate(assertion({"designators": ["R99"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertIn("范围 0 个器件", r.evidence)
+        self.assertIn("逐器件明细：（无器件进入比对）", r.evidence)
+
+    def test_detail_omitted_when_over_threshold(self):
+        from assertboard.evaluators import _bom_footprint_evidence_text
+
+        lines = [f"R{i} 网表'0603'/BOM'R0603'→尺寸码 0603 一致" for i in range(31)]
+        ev = _bom_footprint_evidence_text(
+            head="比对 31 个器件封装一致",
+            scope_count=31,
+            bom_missing=[],
+            compared=31,
+            diff_count=0,
+            uncomparable_count=0,
+            detail_lines=lines,
+        )
+        self.assertIn("逐器件明细未附（31 个器件 > 阈值 30）", ev)
+        self.assertNotIn("逐器件明细：R0", ev)
+
+    def test_bom_missing_is_counted_not_silently_dropped(self):
+        from assertboard.evaluators import _bom_footprint_evidence_text
+
+        ev = _bom_footprint_evidence_text(
+            head="比对 1 个器件封装一致",
+            scope_count=3,
+            bom_missing=["J1", "J2"],
+            compared=1,
+            diff_count=0,
+            uncomparable_count=0,
+            detail_lines=["R1 网表'0603'/BOM'R0603'→尺寸码 0603 一致"],
+        )
+        self.assertIn("BOM 缺位号 2 个", ev)
+        self.assertIn("J1、J2", ev)
+        self.assertIn("属 bom_netlist_match 职责", ev)
+
+
 if __name__ == "__main__":
     unittest.main()

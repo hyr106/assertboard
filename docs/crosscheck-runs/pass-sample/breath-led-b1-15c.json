@@ -1,6 +1,6 @@
 {
   "case": "breath-led",
-  "generated_at": "2026-12-06T18:09:01",
+  "generated_at": "2026-12-06T19:31:01",
   "mode": "live",
   "prompt_version": "crosscheck-prompt/2",
   "prompt_sha256": "b044f22469ca",
@@ -21,14 +21,14 @@
   },
   "summary": {
     "reviewed": 1,
-    "consensus": 0,
-    "disputed": 1,
+    "consensus": 1,
+    "disputed": 0,
     "suspect": 0,
     "suspect_flagged": 0,
     "incomplete": 0,
     "failed": 0,
     "skipped": 0,
-    "escalated": 1
+    "escalated": 0
   },
   "items": [
     {
@@ -36,71 +36,65 @@
       "kind": "bom_footprint_match",
       "description": "BOM 的封装必须与网表的封装一致（限定到命名体系可比的 18 个器件；J1/J2 的连接器封装命名跨来源不可比，需人工核对）",
       "engine_verdict": "PASS",
-      "outcome": "disputed",
-      "escalated": true,
-      "disagreeing": [
-        "deepseek/deepseek-flash",
-        "deepseek/deepseek-v4-pro"
-      ],
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
       "suspect_reviewers": [],
       "failed_reviewers": [],
       "reviews": [
         {
           "reviewer": "deepseek/deepseek-flash",
           "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据仅为一句结论性陈述「比对 18 个器件封装一致」，未给出 BOM 与网表两侧的封装字段实际取值，也未列出逐器件的比对明细，无法据此独立确认断言成立。",
-          "confidence": "medium",
-          "elapsed_ms": 812,
+          "verdict": "PASS",
+          "reason": "证据逐器件列出 18 个可比器件的网表封装与 BOM 封装，按尺寸码/IC 封装族+引脚数口径比对，18 个全部一致、差异 0 项，支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 580,
           "usage": {
-            "prompt_tokens": 743,
-            "completion_tokens": 68,
-            "total_tokens": 811,
+            "prompt_tokens": 1345,
+            "completion_tokens": 70,
+            "total_tokens": 1415,
             "prompt_tokens_details": {
-              "cached_tokens": 256
+              "cached_tokens": 512
             },
             "completion_tokens_details": {
               "reasoning_tokens": 0
             },
-            "prompt_cache_hit_tokens": 256,
-            "prompt_cache_miss_tokens": 487
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 833
           }
         },
         {
           "reviewer": "deepseek/deepseek-v4-pro",
           "ok": true,
-          "verdict": "UNVERIFIABLE",
-          "reason": "证据仅为“比对18个器件封装一致”的总结性描述，缺少各器件BOM封装与网表封装的具体对比明细，无法独立验证，证据不足。",
-          "confidence": "low",
-          "elapsed_ms": 18355,
+          "verdict": "PASS",
+          "reason": "证据明确给出18个器件逐项封装比对结果，按可比口径（尺寸码/IC封装族+引脚数）全部一致，差异0项，足以支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 11845,
           "usage": {
-            "prompt_tokens": 796,
-            "completion_tokens": 1448,
-            "total_tokens": 2244,
+            "prompt_tokens": 1398,
+            "completion_tokens": 925,
+            "total_tokens": 2323,
             "prompt_tokens_details": {
-              "cached_tokens": 512
+              "cached_tokens": 768
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 1395
+              "reasoning_tokens": 872
             },
-            "prompt_cache_hit_tokens": 512,
-            "prompt_cache_miss_tokens": 284
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 630
           }
         },
         {
           "reviewer": "zeoapi/gpt-6.2-astra",
           "ok": true,
           "verdict": "PASS",
-          "reason": "证据明确表明限定的18个器件封装比对一致，支持BOM与网表封装一致的断言。",
+          "reason": "逐项明细显示，C1–C6、D1、R1–R8 的 BOM 与网表尺寸码均一致；U1、U2 两侧均为 SOIC-8，U3 两侧均为 ESOP-8，封装族和引脚数均一致。上述 18 个器件覆盖断言的全部比对范围，J1/J2 不计入本结论。",
           "confidence": "high",
-          "elapsed_ms": 10647,
+          "elapsed_ms": 5254,
           "usage": {
-            "prompt_tokens": 819,
-            "completion_tokens": 119,
-            "total_tokens": 1008,
-            "completion_tokens_details": {
-              "reasoning_tokens": 70
-            },
+            "prompt_tokens": 1409,
+            "completion_tokens": 108,
+            "total_tokens": 1517,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0
@@ -111,16 +105,13 @@
           "reviewer": "zeoapi/gpt-6.2-sol",
           "ok": true,
           "verdict": "PASS",
-          "reason": "证据显示，纳入断言范围的 18 个器件在 BOM 与网表中的封装均一致。J1/J2 不在本次判定范围内，仍需人工核对。",
+          "reason": "逐项证据显示，断言范围内的 18 个器件在两侧命名可比的封装信息上均一致：分立器件的尺寸码一致，IC 的封装族和引脚数一致。J1/J2 不在本断言的比对范围内。",
           "confidence": "high",
-          "elapsed_ms": 4802,
+          "elapsed_ms": 4330,
           "usage": {
-            "prompt_tokens": 819,
-            "completion_tokens": 162,
-            "total_tokens": 1079,
-            "completion_tokens_details": {
-              "reasoning_tokens": 98
-            },
+            "prompt_tokens": 1409,
+            "completion_tokens": 92,
+            "total_tokens": 1501,
             "prompt_tokens_details": {
               "cached_tokens": 0,
               "cache_write_tokens": 0

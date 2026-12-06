@@ -1,6 +1,6 @@
 # 多模型交叉验证报告：breath-led
 
-生成时间：2026-12-06T18:09:01
+生成时间：2026-12-06T19:31:01
 复核员：deepseek/deepseek-flash、deepseek/deepseek-v4-pro、zeoapi/gpt-6.2-astra、zeoapi/gpt-6.2-sol
 复核范围：ids
 提示词版本：crosscheck-prompt/2（指纹 b044f22469ca）
@@ -10,26 +10,20 @@
 | 项 | 数量 |
 |---|---|
 | 复核条数 | 1 |
-| 一致 consensus | 0 |
-| 分歧 disputed | 1 |
+| 一致 consensus | 1 |
+| 分歧 disputed | 0 |
 | 疑似自相矛盾 suspect | 0 |
 | 含疑似自相矛盾复核的条目 | 0 |
 | 不完整 incomplete | 0 |
 | 全部失败 failed | 0 |
 | 跳过 skipped | 0 |
-| **升级为人工复核** | **1** |
+| **升级为人工复核** | **0** |
 
-## 升级为人工复核（分歧或不完整）
+## 一致项
 
-### B1-15c — BOM 的封装必须与网表的封装一致（限定到命名体系可比的 18 个器件；J1/J2 的连接器封装命名跨来源不可比，需人工核对）
-
-- 引擎判定：`PASS`（**不因模型结论改变**）
-- 复核状态：`disputed`
-- 分歧复核员：deepseek/deepseek-flash、deepseek/deepseek-v4-pro
-- `deepseek/deepseek-flash` → `UNVERIFIABLE`（≠ 引擎，置信 medium）：证据仅为一句结论性陈述「比对 18 个器件封装一致」，未给出 BOM 与网表两侧的封装字段实际取值，也未列出逐器件的比对明细，无法据此独立确认断言成立。
-- `deepseek/deepseek-v4-pro` → `UNVERIFIABLE`（≠ 引擎，置信 low）：证据仅为“比对18个器件封装一致”的总结性描述，缺少各器件BOM封装与网表封装的具体对比明细，无法独立验证，证据不足。
-- `zeoapi/gpt-6.2-astra` → `PASS`（= 引擎，置信 high）：证据明确表明限定的18个器件封装比对一致，支持BOM与网表封装一致的断言。
-- `zeoapi/gpt-6.2-sol` → `PASS`（= 引擎，置信 high）：证据显示，纳入断言范围的 18 个器件在 BOM 与网表中的封装均一致。J1/J2 不在本次判定范围内，仍需人工核对。
+| ID | 引擎判定 | 复核员 | 理由摘要 |
+|---|---|---|---|
+| B1-15c | `PASS` | 4 个 | deepseek/deepseek-flash: 证据逐器件列出 18 个可比器件的网表封装与 BOM 封装，按尺寸码/IC 封装族+引脚数口径比对，18 个全部一致、…；deepseek/deepseek-v4-pro: 证据明确给出18个器件逐项封装比对结果，按可比口径（尺寸码/IC封装族+引脚数）全部一致，差异0项，足以支持断言成立。；zeoapi/gpt-6.2-astra: 逐项明细显示，C1–C6、D1、R1–R8 的 BOM 与网表尺寸码均一致；U1、U2 两侧均为 SOIC-8，U3 …；zeoapi/gpt-6.2-sol: 逐项证据显示，断言范围内的 18 个器件在两侧命名可比的封装信息上均一致：分立器件的尺寸码一致，IC 的封装族和引脚数… |
 
 ## 这份报告能说明什么、不能说明什么
 
