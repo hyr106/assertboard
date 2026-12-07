@@ -1181,6 +1181,23 @@ def defect_by_id(did: str, case: str | None = None) -> Defect:
     raise KeyError(f"未知的缺陷编号: {did}")
 
 
+def _i01(case: str) -> None:
+    def apply(data: dict) -> None:
+        address_pin = _comp(data, "U2")["pinInfoMap"]["1"]
+        if address_pin["net"] != "VCC":
+            raise InjectionError("I01 对照组中 U2 的 A0 必须接 VCC")
+        address_pin["net"] = "GND"
+
+    _edit_netlist(_netlist_path(case), apply)
+
+
+I2C_ADDRESS_DEFECTS = [
+    Defect("I00", "对照：两颗从机地址不同", "control", "U1 为 0x50，U2 为 0x51", lambda _: None, []),
+    Defect("I01", "同一 I²C 总线地址冲突", "netlist", "U2 的 A0 从 VCC 改到 GND，两颗从机均为 0x50",
+           _i01, ["I2C-ADDR"], verify=lambda case: _verify_netlist_pin(case, "U2", "1", "GND")),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -1190,6 +1207,8 @@ def defects_for(case: str | None) -> list[Defect]:
     name = os.path.basename(os.path.normpath(case)) if case else ""
     if name == I2C_CASE:
         return I2C_DEFECTS
+    if name == "i2c-address-shared":
+        return I2C_ADDRESS_DEFECTS
     if name == LDO_CASE:
         return LDO_DEFECTS + LDO_DEFECTS_B2
     return DEFECTS

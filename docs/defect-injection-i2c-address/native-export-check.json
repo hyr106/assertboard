@@ -1,0 +1,146 @@
+{
+  "case": "i2c-address-shared",
+  "evidence_source": "lceda-pro sch_Netlist material export",
+  "same_projection_as_fault_injection": true,
+  "variants": {
+    "control": {
+      "cli_version": "4.1.126",
+      "collected_at": "2026-12-07T19:40:20",
+      "manifest_sha256": "7e2bf241e4a97c7ff08326e84a168d629d3b01f3a16652f5a219426762de7af4",
+      "project_files": {
+        "i2c-address-shared.eprj3": "c69dc5d2cddbfa17e1ff1d9f67c9948000def75558f106f9b75e7a68db407ae0",
+        "sch/Schematic1/P1.esch2": "596e678d8e5b3d0367f82a9d36fc38a65db43bbcc09569fb9998c749fafdbf7d",
+        "sch/Schematic1/Schematic1.ecfg": "9f14184a8837753348cd04c0e7144b0523a920256cbd726fc5816adc7d9d1877"
+      },
+      "netlist_summary": {
+        "components": 7,
+        "pins": 28,
+        "nets": 4,
+        "missingLcsc": [
+          "C1",
+          "C2",
+          "J1",
+          "R1",
+          "R2",
+          "U1",
+          "U2"
+        ],
+        "uniqueLcsc": [],
+        "emptyNetPins": {}
+      },
+      "capture_file": {
+        "name": "assertboard_sch_netlist.enet",
+        "size": 16784
+      },
+      "pins": {
+        "U1": {
+          "1": "GND",
+          "2": "GND",
+          "3": "GND",
+          "4": "GND",
+          "5": "SDA",
+          "6": "SCL",
+          "7": "GND",
+          "8": "VCC"
+        },
+        "U2": {
+          "1": "VCC",
+          "2": "GND",
+          "3": "GND",
+          "4": "GND",
+          "5": "SDA",
+          "6": "SCL",
+          "7": "GND",
+          "8": "VCC"
+        }
+      },
+      "result": {
+        "id": "I2C-ADDR",
+        "kind": "i2c_address_unique",
+        "description": "U1 与 U2 在共用总线上使用唯一的 7 位 I²C 地址",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "SDA=SDA / SCL=SCL / 0x50: U1；SDA=SDA / SCL=SCL / 0x51: U2",
+        "note": ""
+      }
+    },
+    "conflict": {
+      "cli_version": "4.1.126",
+      "collected_at": "2026-12-07T19:41:43",
+      "manifest_sha256": "a3d9cd288fd24bce54472332eb73cb69a8d72db86c2703e67094523048c6eaf3",
+      "project_files": {
+        "i2c-address-shared.eprj3": "3dc71cf799a055ede80c36baf338f68246a6a3f98606c08487b7813443e57a7f",
+        "sch/Schematic1/P1.esch2": "cab8df9798bb18b2e174ac03b66351dbece4bf3145f3727bbec1967ac3263fab",
+        "sch/Schematic1/Schematic1.ecfg": "9177b5f6b395e2170c277f6d5551e35d01df831b4de371b9bfa1730df2b40438"
+      },
+      "netlist_summary": {
+        "components": 7,
+        "pins": 28,
+        "nets": 4,
+        "missingLcsc": [
+          "C1",
+          "C2",
+          "J1",
+          "R1",
+          "R2",
+          "U1",
+          "U2"
+        ],
+        "uniqueLcsc": [],
+        "emptyNetPins": {}
+      },
+      "capture_file": {
+        "name": "assertboard_sch_netlist.enet",
+        "size": 16784
+      },
+      "pins": {
+        "U1": {
+          "1": "GND",
+          "2": "GND",
+          "3": "GND",
+          "4": "GND",
+          "5": "SDA",
+          "6": "SCL",
+          "7": "GND",
+          "8": "VCC"
+        },
+        "U2": {
+          "1": "GND",
+          "2": "GND",
+          "3": "GND",
+          "4": "GND",
+          "5": "SDA",
+          "6": "SCL",
+          "7": "GND",
+          "8": "VCC"
+        }
+      },
+      "result": {
+        "id": "I2C-ADDR",
+        "kind": "i2c_address_unique",
+        "description": "U1 与 U2 在共用总线上使用唯一的 7 位 I²C 地址",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "designator": "U1",
+            "pin": "5",
+            "net": "SDA",
+            "expected": "总线上 7 位地址唯一",
+            "actual": "0x50 和 U1, U2 共用",
+            "detail": "SCL=SCL"
+          },
+          {
+            "designator": "U2",
+            "pin": "5",
+            "net": "SDA",
+            "expected": "总线上 7 位地址唯一",
+            "actual": "0x50 和 U1, U2 共用",
+            "detail": "SCL=SCL"
+          }
+        ],
+        "evidence": "SDA=SDA / SCL=SCL / 0x50: U1, U2",
+        "note": ""
+      }
+    }
+  }
+}

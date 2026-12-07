@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -58,6 +59,7 @@ class GenerationResult:
     assertions: dict[str, Any]
     attempts: list[Attempt]
     intent: str
+    system_prompt_sha256: str = ""
 
     @property
     def accepted_attempt(self) -> Attempt | None:
@@ -71,6 +73,7 @@ class GenerationResult:
         acc = self.accepted_attempt
         return {
             "intent": self.intent,
+            "system_prompt_sha256": self.system_prompt_sha256,
             "accepted_on_attempt": acc.index if acc else None,
             "total_attempts": len(self.attempts),
             "model": acc.chat if acc else {},
@@ -452,7 +455,12 @@ def generate_assertions(
             # 模型不负责工程路径，由调用方注入，保证断言集自包含可复跑
             data["project"] = dict(project)
         log(f"[生成] 校验通过，共 {len(assertions)} 条断言（第 {idx} 次尝试）")
-        return GenerationResult(assertions=data, attempts=attempts, intent=intent)
+        return GenerationResult(
+            assertions=data,
+            attempts=attempts,
+            intent=intent,
+            system_prompt_sha256=hashlib.sha256(system.encode("utf-8")).hexdigest(),
+        )
 
     raise GenerationError(
         f"连续 {max_retries} 次生成均未通过校验。最后一轮问题：\n"

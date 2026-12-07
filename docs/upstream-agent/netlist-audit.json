@@ -1,0 +1,200 @@
+{
+  "schema": "eprj3-netlist-audit/1",
+  "project": {
+    "dir": "<handoff>\\build-1",
+    "name": "upstream-rc-filter",
+    "designFile": "<handoff>\\design-1.json"
+  },
+  "spec": {
+    "name": "upstream-rc-filter",
+    "powers": {},
+    "parts": [
+      {
+        "id": "J1",
+        "ref": "J1",
+        "symbol": "RC_HEADER",
+        "value": "IN-OUT-GND",
+        "pins": {
+          "1": "IN",
+          "2": "OUT",
+          "3": "GND"
+        }
+      },
+      {
+        "id": "R1",
+        "ref": "R1",
+        "symbol": "RES",
+        "value": "10k",
+        "pins": {
+          "1": "IN",
+          "2": "OUT"
+        }
+      },
+      {
+        "id": "C1",
+        "ref": "C1",
+        "symbol": "CAP",
+        "value": "100nF",
+        "pins": {
+          "1": "OUT",
+          "2": "GND"
+        }
+      }
+    ],
+    "expect": null
+  },
+  "built": {
+    "sheets": [
+      {
+        "schematic": "Schematic1",
+        "sheet": "P1",
+        "pins": 7,
+        "nets": 3,
+        "unconnected": 0
+      }
+    ],
+    "nets": [
+      {
+        "name": "GND",
+        "pins": [
+          "C1.2",
+          "J1.3"
+        ],
+        "flags": 0,
+        "sheets": [
+          "Schematic1/P1"
+        ]
+      },
+      {
+        "name": "IN",
+        "pins": [
+          "J1.1",
+          "R1.1"
+        ],
+        "flags": 0,
+        "sheets": [
+          "Schematic1/P1"
+        ]
+      },
+      {
+        "name": "OUT",
+        "pins": [
+          "C1.1",
+          "J1.2",
+          "R1.2"
+        ],
+        "flags": 0,
+        "sheets": [
+          "Schematic1/P1"
+        ]
+      }
+    ],
+    "unconnected": [],
+    "pcb": [
+      {
+        "pcb": "PCB1",
+        "nets": [
+          {
+            "name": "GND",
+            "pads": [
+              "C1.2",
+              "J1.3"
+            ]
+          },
+          {
+            "name": "IN",
+            "pads": [
+              "J1.1",
+              "R1.1"
+            ]
+          },
+          {
+            "name": "OUT",
+            "pads": [
+              "C1.1",
+              "J1.2",
+              "R1.2"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "mechanical": {
+    "ok": true,
+    "specAvailable": true,
+    "netcheck": {
+      "match": true,
+      "summary": {
+        "schematic": {
+          "pins": 7,
+          "nets": 3,
+          "parts": 3
+        },
+        "pcb": [
+          {
+            "pcb": "PCB1",
+            "pads": 7
+          }
+        ],
+        "unconnected": 0
+      },
+      "issues": []
+    },
+    "diff": {
+      "ok": true,
+      "nets": []
+    },
+    "missingPins": [],
+    "pinTwice": {
+      "spec": [],
+      "built": []
+    },
+    "ncViolations": [],
+    "suspicions": [
+      {
+        "severity": "warn",
+        "code": "POWER_FLAG_MISSING",
+        "net": "GND",
+        "pins": [
+          "C1.2",
+          "J1.3"
+        ],
+        "msg": "supply-looking net \"GND\" has no power flag"
+      }
+    ]
+  },
+  "rubric": [
+    "Recompute the expected net groups from spec.parts yourself (pin number -> net name). Do not trust mechanical.diff; use it only to check your own work.",
+    "For every net name on either side, the set of \"REF.pin\" must be identical. A net that exists on one side only, or a pin missing/extra on a shared net, is NET_DIFF (severity error).",
+    "A pin must sit on exactly one net. The same REF.pin on two built nets is BUILT_PIN_TWICE; two spec nets claiming one pin is PIN_TWICE. Both are errors.",
+    "A pin whose spec net is NC/DNC* must not appear on any other net in built, and a pin with a real net in spec must not land on an NC net — NC_VIOLATION.",
+    "Every net named in spec.powers must exist in built with flags >= 1 (a power flag was actually drawn) — POWER_FLAG_MISSING.",
+    "Every pin mapped in spec.parts must exist in built (nets or unconnected). A pin that vanished means the symbol lacks it — PIN_MISSING.",
+    "built.unconnected must be empty — a floating pin is an error even when no net references it.",
+    "mechanical.netcheck.match must be true and its issues list must be empty — PCB_MISMATCH otherwise.",
+    "Advisory only (severity warn): a net with a single pin and no power flag, an auto-named N$ net, a supply-looking name with no power flag, a part whose every mapped pin sits on one net, or a spec that expects more than the built netlist can show.",
+    "If the package contradicts itself (a net in spec absent from built while mechanical.ok is true, a count that does not add up), report TAMPERED_OR_BROKEN_PACKAGE as an error.",
+    "Report only what the package proves. Never invent parts, pads, nets or values that are not in it."
+  ],
+  "verdictSchema": {
+    "output": "one JSON object, no prose and no markdown fence",
+    "shape": {
+      "ok": "boolean — true only when no finding has severity \"error\"",
+      "summary": "one sentence: what you checked and what you found",
+      "findings": [
+        {
+          "severity": "error | warn",
+          "code": "NET_DIFF | PIN_TWICE | BUILT_PIN_TWICE | NC_VIOLATION | PIN_MISSING | POWER_FLAG_MISSING | PCB_MISMATCH | SINGLE_PIN_NET | AUTO_NET | SHORT | TAMPERED_OR_BROKEN_PACKAGE",
+          "net": "net name or null",
+          "pins": [
+            "R1.2"
+          ],
+          "msg": "what is wrong, with the evidence",
+          "fix": "the exact design.json change that fixes it"
+        }
+      ]
+    },
+    "rule": "ok = no finding has severity \"error\". Warnings never change ok."
+  }
+}

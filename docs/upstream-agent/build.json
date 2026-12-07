@@ -1,0 +1,276 @@
+{
+  "dir": "<handoff>\\build-1",
+  "design": "<handoff>\\design-1.json",
+  "name": "upstream-rc-filter",
+  "schematic": {
+    "parts": 3,
+    "blocks": [],
+    "wiring": "ai-authored",
+    "segments": 7,
+    "flags": 0,
+    "ports": 0,
+    "layout": {
+      "strategy": "ai-authored"
+    }
+  },
+  "pcb": {
+    "parts": 3,
+    "mode": "routed",
+    "source": "record-emitter",
+    "layout": "ai-authored",
+    "tracks": 5,
+    "vias": 0,
+    "board": {
+      "width": 984,
+      "height": 787
+    },
+    "rats": 0
+  },
+  "bom": [
+    {
+      "ref": "J1",
+      "device": null,
+      "value": "IN-OUT-GND",
+      "footprint": "FP_RC_HEADER_3P",
+      "lcsc": null
+    },
+    {
+      "ref": "R1",
+      "device": null,
+      "value": "10k",
+      "footprint": "R0603",
+      "lcsc": null
+    },
+    {
+      "ref": "C1",
+      "device": null,
+      "value": "100nF",
+      "footprint": "C0603",
+      "lcsc": null
+    }
+  ],
+  "elapsed_ms": 61,
+  "generatedAt": "2026-12-07T11:38:08.023Z",
+  "issues": [],
+  "validate": {
+    "errors": [],
+    "warnings": []
+  },
+  "erc": {
+    "errors": [],
+    "warnings": [
+      {
+        "id": "W001",
+        "sheet": "Schematic1/P1",
+        "net": "GND",
+        "msg": "power net \"GND\" has no power flag (drawn as a plain wire)",
+        "fix": "declare \"GND\" in the design's \"powers\" (style \"up\" for supplies, \"down\" for ground)"
+      }
+    ],
+    "stats": {
+      "sheets": [
+        {
+          "sheet": "Schematic1/P1",
+          "components": 4,
+          "pins": 7,
+          "nets": 3,
+          "unconnected": 0
+        }
+      ],
+      "pcbs": [
+        {
+          "pcb": "PCB1",
+          "pads": 7,
+          "nets": 3
+        }
+      ]
+    }
+  },
+  "netcheck": {
+    "match": true,
+    "summary": {
+      "schematic": {
+        "pins": 7,
+        "nets": 3,
+        "parts": 3
+      },
+      "pcb": [
+        {
+          "pcb": "PCB1",
+          "pads": 7
+        }
+      ],
+      "unconnected": 0
+    },
+    "issues": []
+  },
+  "audit": {
+    "ok": true,
+    "specAvailable": true,
+    "netcheck": {
+      "match": true,
+      "summary": {
+        "schematic": {
+          "pins": 7,
+          "nets": 3,
+          "parts": 3
+        },
+        "pcb": [
+          {
+            "pcb": "PCB1",
+            "pads": 7
+          }
+        ],
+        "unconnected": 0
+      },
+      "issues": []
+    },
+    "diff": {
+      "ok": true,
+      "nets": []
+    },
+    "missingPins": [],
+    "pinTwice": {
+      "spec": [],
+      "built": []
+    },
+    "ncViolations": [],
+    "suspicions": [
+      {
+        "severity": "warn",
+        "code": "POWER_FLAG_MISSING",
+        "net": "GND",
+        "pins": [
+          "C1.2",
+          "J1.3"
+        ],
+        "msg": "supply-looking net \"GND\" has no power flag"
+      }
+    ]
+  },
+  "lint": {
+    "sheets": [
+      {
+        "sheet": "Schematic1/P1",
+        "file": "<handoff>\\build-1\\sch\\Schematic1\\P1.esch2",
+        "findings": [
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 110,145 touches nothing",
+            "at": "110,145"
+          },
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 210,160 touches nothing",
+            "at": "210,160"
+          },
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 110,175 touches nothing",
+            "at": "110,175"
+          },
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 250,160 touches nothing",
+            "at": "250,160"
+          },
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 350,160 touches nothing",
+            "at": "350,160"
+          },
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 390,160 touches nothing",
+            "at": "390,160"
+          },
+          {
+            "code": "L010",
+            "level": "warn",
+            "msg": "wire endpoint 490,160 touches nothing",
+            "at": "490,160"
+          }
+        ],
+        "score": 86,
+        "counts": {
+          "parts": 3,
+          "wires": 7
+        }
+      }
+    ],
+    "findings": [
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 110,145 touches nothing",
+        "at": "110,145"
+      },
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 210,160 touches nothing",
+        "at": "210,160"
+      },
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 110,175 touches nothing",
+        "at": "110,175"
+      },
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 250,160 touches nothing",
+        "at": "250,160"
+      },
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 350,160 touches nothing",
+        "at": "350,160"
+      },
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 390,160 touches nothing",
+        "at": "390,160"
+      },
+      {
+        "code": "L010",
+        "level": "warn",
+        "msg": "wire endpoint 490,160 touches nothing",
+        "at": "490,160"
+      }
+    ],
+    "errors": 0,
+    "warnings": 7,
+    "score": 86
+  },
+  "drc": {
+    "mode": "routed",
+    "skipped": [],
+    "findings": [
+      {
+        "code": "D006",
+        "level": "warn",
+        "msg": "no copper pour on the board (expected a ground plane)",
+        "fix": "add the ground pour in the EasyEDA client (this skill never pours); or record why a plane is not required"
+      }
+    ],
+    "errors": 0,
+    "warnings": 1,
+    "score": 96,
+    "counts": {
+      "pads": 7,
+      "tracks": 5,
+      "vias": 0,
+      "pours": 0
+    }
+  }
+}

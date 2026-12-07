@@ -14,7 +14,7 @@
 
 厂商专用 key（ASSERTBOARD_LLM_API_KEY 未设置时生效）：
     DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / MOONSHOT_API_KEY
-    / OPENAI_API_KEY / ZEOAPI_API_KEY
+    / OPENAI_API_KEY / ZEOAPI_API_KEY / MINIMAX_API_KEY
 """
 
 from __future__ import annotations
@@ -56,6 +56,9 @@ PROVIDERS: dict[str, ProviderSpec] = {
     ),
     "openai": ProviderSpec(
         "openai", "https://api.openai.com/v1", "gpt-4o-mini", "OPENAI_API_KEY"
+    ),
+    "minimax": ProviderSpec(
+        "minimax", "https://api.minimax.io/v1", "MiniMax-M4", "MINIMAX_API_KEY"
     ),
     # 第三方 OpenAI 兼容网关。登记为独立厂商而非借用 openai，
     # 否则运行记录里的 provider 字段会与实际调用的端点不符。

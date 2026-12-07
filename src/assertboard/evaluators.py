@@ -68,6 +68,7 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "component_lcsc",
         "component_value",
         "cpl_netlist_match",
+        "i2c_address_unique",
         "lcsc_reselection",
         "net_connectivity",
         "net_exists",
@@ -255,6 +256,75 @@ def _error(a: Assertion, msg: str) -> Result:
 # --------------------------------------------------------------------------
 # 网表类断言
 # --------------------------------------------------------------------------
+
+
+@evaluator("i2c_address_unique")
+def eval_i2c_address_unique(a: Assertion, ctx: Context) -> Result:
+    """Check declared 7-bit targets on the bus identified by their SDA and SCL nets."""
+    devices = a.params.get("devices")
+    low = a.params.get("low_net")
+    high = a.params.get("high_net")
+    if not isinstance(devices, list) or len(devices) < 2:
+        return _error(a, "devices 至少需要两个器件")
+    if not isinstance(low, str) or not isinstance(high, str) or not low or not high or low == high:
+        return _error(a, "low_net 与 high_net 必须是不同的非空网络名")
+
+    seen: set[str] = set()
+    members: dict[tuple[str, str, int], list[tuple[str, str]]] = {}
+    unavailable = []
+    for device in devices:
+        if not isinstance(device, dict):
+            return _error(a, "devices 的每项须为对象")
+        name, sda_pin, scl_pin = (device.get(key) for key in ("designator", "sda_pin", "scl_pin"))
+        straps = device.get("address_pins")
+        base = device.get("base_address")
+        if (
+            not all(isinstance(value, str) and value for value in (name, sda_pin, scl_pin))
+            or name in seen
+            or not isinstance(straps, list)
+            or len(straps) > 7
+            or not all(isinstance(pin, str) and pin for pin in straps)
+            or len({sda_pin, scl_pin, *straps}) != len(straps) + 2
+            or type(base) is not int
+            or not 0 <= base <= 0x7F
+            or base & ((1 << len(straps)) - 1)
+        ):
+            return _error(a, f"I²C 器件 {name!r} 的位号、引脚或 7 位地址配置无效")
+        seen.add(name)
+        component = ctx.netlist.by_designator(name)
+        if component is None:
+            unavailable.append(f"{name} 不在网表中")
+            continue
+        bus = [component.pin(number) for number in (sda_pin, scl_pin)]
+        if any(pin is None or pin.is_floating for pin in bus) or bus[0].net == bus[1].net:
+            unavailable.append(f"{name} 的 SDA/SCL 网络无法区分")
+            continue
+        address = base
+        for bit, number in enumerate(straps):
+            pin = component.pin(number)
+            if pin is None or pin.net not in (low, high):
+                unavailable.append(f"{name}.{number} 无可判定的地址电平")
+                break
+            address |= (pin.net == high) << bit
+        else:
+            members.setdefault((bus[0].net, bus[1].net, address), []).append((name, sda_pin))
+
+    observations = []
+    violations = []
+    for (sda, scl, address), endpoints in sorted(members.items()):
+        names = ", ".join(name for name, _ in endpoints)
+        observations.append(f"SDA={sda} / SCL={scl} / 0x{address:02X}: {names}")
+        if len(endpoints) > 1:
+            violations.extend(Violation(
+                designator=name, pin=pin, net=sda, expected="总线上 7 位地址唯一",
+                actual=f"0x{address:02X} 和 {names} 共用", detail=f"SCL={scl}",
+            ) for name, pin in endpoints)
+    evidence = "；".join(observations + unavailable)
+    if violations:
+        return _fail(a, violations, evidence)
+    if unavailable:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("net_connectivity")

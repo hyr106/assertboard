@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import os
 import sys
 
@@ -183,6 +184,15 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         "netlist": _rel(os.path.abspath(netlist_path)),
         "export_dir": _rel(export_dir),
     }
+    # Bind local design evidence without giving the model the hand-written assertions.
+    case_root = os.path.abspath(case_dir)
+    pcb_files = glob.glob(os.path.join(case_root, "pcb", "*.epcb2"))
+    if len(pcb_files) == 1:
+        project_meta["pcb"] = _rel(pcb_files[0])
+    sch_pages = glob.glob(os.path.join(case_root, "sch", "*", "*.esch2"))
+    sch_dirs = {os.path.dirname(page) for page in sch_pages}
+    if len(sch_dirs) == 1:
+        project_meta["sch_dir"] = _rel(sch_dirs.pop())
 
     try:
         result = generate_assertions(
@@ -794,7 +804,7 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")
     p_gen.add_argument(
         "--provider",
-        help="厂商: deepseek / dashscope / zhipu / moonshot / openai / zeoapi",
+        help="厂商: deepseek / dashscope / zhipu / moonshot / openai / zeoapi / minimax",
     )
     p_gen.add_argument("--model", help="模型名（默认用厂商预置）")
     p_gen.add_argument("--base-url", help="覆盖 API 端点")

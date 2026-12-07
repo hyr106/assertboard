@@ -1,0 +1,103 @@
+{
+  "case": "upstream-rc-filter",
+  "generated_at": "2026-12-07T19:39:46",
+  "summary": {
+    "total": 8,
+    "pass": 5,
+    "fail": 3,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "results": [
+    {
+      "id": "RC-1",
+      "kind": "net_connectivity",
+      "description": "接口、串联电阻及旁路电容遵循 RC 拓扑",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "sch_Netlist.getNetlist('JLCEDA')，核对 7/7 个引脚",
+      "note": ""
+    },
+    {
+      "id": "RC-2",
+      "kind": "component_value",
+      "description": "R1 为 10 kΩ",
+      "verdict": "FAIL",
+      "violations": [
+        {
+          "designator": "R1",
+          "expected": "10k",
+          "detail": "立创编号  / 型号 RES"
+        }
+      ],
+      "evidence": "lib_Device otherProperty['Value'] = ''",
+      "note": ""
+    },
+    {
+      "id": "RC-3",
+      "kind": "component_value",
+      "description": "C1 为 100 nF",
+      "verdict": "FAIL",
+      "violations": [
+        {
+          "designator": "C1",
+          "expected": "100nF",
+          "detail": "立创编号  / 型号 CAP"
+        }
+      ],
+      "evidence": "lib_Device otherProperty['Value'] = ''",
+      "note": ""
+    },
+    {
+      "id": "RC-4",
+      "kind": "runtime_board_size",
+      "description": "板框约为 25 × 20 mm",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "板信息文件：984mil x 787mil = 24.994mm x 19.99mm；来源 archived（CLI 4.1.126）",
+      "note": ""
+    },
+    {
+      "id": "RC-5",
+      "kind": "pcb_stackup",
+      "description": "铜层数为 2",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "运行时叠层：PCB PCB1 铜层数=2，铜层序列=['TOP', 'BOTTOM']，总厚 62.994 mil；来源 archived（CLI 4.1.126）",
+      "note": ""
+    },
+    {
+      "id": "RC-6",
+      "kind": "netlist_source_consistency",
+      "description": "图页与 PCB 网表器件及引脚网络一致",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "原理图↔PCB 网表差异：仅原理图 0 个、仅 PCB 0 个、引脚级差异 0 条；来源 archived（CLI 4.1.126）",
+      "note": ""
+    },
+    {
+      "id": "RC-7",
+      "kind": "nets_all_routed",
+      "description": "3 个网络全部布通",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "板信息文件：网络总计 3，未布线 0；来源 archived（CLI 4.1.126）",
+      "note": ""
+    },
+    {
+      "id": "RC-8",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB 客户端详细 DRC 无违反项",
+      "verdict": "FAIL",
+      "violations": [
+        {
+          "expected": "PCB DRC 各类别违规数之和为 0",
+          "actual": "Import Changes / Netlist Error：PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+          "detail": "对象 (Schematic Netlist)；图层 []；位置 mil(0,0)；PCB PCB1"
+        }
+      ],
+      "evidence": "运行时 PCB DRC 详细结果：PCB PCB1 state=failed totalCount=1 failedItems=0；分组 Clearance Error=0、Clearance Error in the same footprint=0、Physical Error=0、Differential Pair Error=0、Connection Error=0、Netlist Error=1、Panel Interference=0、Creepage Error=0；来源 archived（CLI 4.1.126）",
+      "note": ""
+    }
+  ]
+}

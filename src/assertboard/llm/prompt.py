@@ -25,6 +25,7 @@ from ..evaluators import available_kinds
 # 覆盖了全部已注册 kind。
 PARAM_TYPES: dict[str, dict[str, str]] = {
     "net_connectivity": {"connections": "array"},
+    "i2c_address_unique": {"devices": "array", "low_net": "str", "high_net": "str"},
     "pin_floating": {"expected": "array", "allow_extra": "bool"},
     "same_name_pins": {"designator": "str", "pins": "array", "net": "str"},
     "net_exists": {"net": "str", "min_members": "int", "members": "array"},
@@ -168,6 +169,24 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
 
 # kind -> 规格。params 字段必须与 evaluators.py 中实际读取的键一致。
 KIND_SPECS: dict[str, dict[str, Any]] = {
+    "i2c_address_unique": {
+        "summary": "同一 SDA/SCL 网络对上的已声明 I²C 从机，7 位地址必须唯一",
+        "params": {
+            "devices": "必填。至少两个对象，每项含 designator、sda_pin、scl_pin、base_address（7 位整数）与 address_pins（低位到高位的引脚号数组）。固定地址设备的 address_pins 为空。地址位及引脚必须有数据手册依据。",
+            "low_net": "必填。地址配置脚直接接入此网时，该位为 0",
+            "high_net": "必填。地址配置脚直接接入此网时，该位为 1",
+        },
+        "example": {
+            "id": "I2C-1",
+            "kind": "i2c_address_unique",
+            "description": "两颗 24C02C 在同一总线上使用不同的 7 位地址",
+            "source": "24C02C 数据手册及总线设计要求",
+            "params": {"low_net": "GND", "high_net": "VCC", "devices": [
+                {"designator": name, "sda_pin": "5", "scl_pin": "6", "base_address": 80, "address_pins": ["1", "2", "3"]}
+                for name in ("U1", "U2")
+            ]},
+        },
+    },
     "net_connectivity": {
         "summary": "指定引脚必须属于指定网络",
         "params": {

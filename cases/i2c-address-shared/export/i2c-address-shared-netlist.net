@@ -1,0 +1,194 @@
+{
+  "version": "5",
+  "components": {
+    "U1": {
+      "props": {
+        "Designator": "U1",
+        "Value": "",
+        "DeviceName": "24C02CT-I/SN",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "GND"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        },
+        "3": {
+          "number": "3",
+          "net": "GND"
+        },
+        "4": {
+          "number": "4",
+          "net": "GND"
+        },
+        "5": {
+          "number": "5",
+          "net": "SDA"
+        },
+        "6": {
+          "number": "6",
+          "net": "SCL"
+        },
+        "7": {
+          "number": "7",
+          "net": "GND"
+        },
+        "8": {
+          "number": "8",
+          "net": "VCC"
+        }
+      }
+    },
+    "U2": {
+      "props": {
+        "Designator": "U2",
+        "Value": "",
+        "DeviceName": "24C02CT-I/SN",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VCC"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        },
+        "3": {
+          "number": "3",
+          "net": "GND"
+        },
+        "4": {
+          "number": "4",
+          "net": "GND"
+        },
+        "5": {
+          "number": "5",
+          "net": "SDA"
+        },
+        "6": {
+          "number": "6",
+          "net": "SCL"
+        },
+        "7": {
+          "number": "7",
+          "net": "GND"
+        },
+        "8": {
+          "number": "8",
+          "net": "VCC"
+        }
+      }
+    },
+    "J1": {
+      "props": {
+        "Designator": "J1",
+        "Value": "",
+        "DeviceName": "I2C_HEADER",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VCC"
+        },
+        "2": {
+          "number": "2",
+          "net": "SDA"
+        },
+        "3": {
+          "number": "3",
+          "net": "SCL"
+        },
+        "4": {
+          "number": "4",
+          "net": "GND"
+        }
+      }
+    },
+    "R1": {
+      "props": {
+        "Designator": "R1",
+        "Value": "",
+        "DeviceName": "RES",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VCC"
+        },
+        "2": {
+          "number": "2",
+          "net": "SDA"
+        }
+      }
+    },
+    "R2": {
+      "props": {
+        "Designator": "R2",
+        "Value": "",
+        "DeviceName": "RES",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VCC"
+        },
+        "2": {
+          "number": "2",
+          "net": "SCL"
+        }
+      }
+    },
+    "C1": {
+      "props": {
+        "Designator": "C1",
+        "Value": "",
+        "DeviceName": "CAP",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VCC"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "C2": {
+      "props": {
+        "Designator": "C2",
+        "Value": "",
+        "DeviceName": "CAP",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VCC"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    }
+  }
+}

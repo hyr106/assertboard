@@ -1,0 +1,54 @@
+{
+  "summary": {
+    "baseline_fail_ids": [],
+    "variants": 2,
+    "injected": 1,
+    "detected": 1,
+    "detection_rate": 1.0,
+    "expected_hit": 1,
+    "missed": [],
+    "undetected": [],
+    "false_alarm_in_control": []
+  },
+  "case": "i2c-address-shared",
+  "results": [
+    {
+      "defect_id": "I00",
+      "name": "对照：两颗从机地址不同",
+      "layer": "control",
+      "description": "U1 为 0x50，U2 为 0x51",
+      "expected": [],
+      "fail_ids": [],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "I01",
+      "name": "同一 I²C 总线地址冲突",
+      "layer": "netlist",
+      "description": "U2 的 A0 从 VCC 改到 GND，两颗从机均为 0x50",
+      "expected": [
+        "I2C-ADDR"
+      ],
+      "fail_ids": [
+        "I2C-ADDR"
+      ],
+      "new_fail_ids": [
+        "I2C-ADDR"
+      ],
+      "hit": [
+        "I2C-ADDR"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    }
+  ]
+}

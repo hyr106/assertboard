@@ -15,13 +15,9 @@
 
 口径说明（必须如实声明）
 ------------------------
-- 已归档的模型断言集生成于 2026-12-05 PCB 层断言加入**之前**，
-  其 `project` 不含 `pcb` 字段，因此 PCB 层断言不适用——
-  D07/D08/D09 三类 PCB 缺陷对它们**天然不可检出**。这是时间口径差异，
-  不是模型能力结论；如需评估模型在含 PCB 断言规格下的表现，须重新生成。
-- 「基线 FAIL」= 断言集在原始案例上的 FAIL。案例 1 自带 4 处真实缺陷，
-  因此基线 FAIL 不等于误报：本模块按是否指向已知真实缺陷（R5 值、R6/R7 封装、
-  N2_TH 成员不足）区分「真实缺陷相关」与「其他（需人工判定）」。
+- 默认模型集为历史归档。用 `--no-default` 和多个 `--set` 指定新版模型集。
+- 「基线 FAIL」是断言集在原始案例上的 FAIL。案例 1 本身存在真实问题，
+  该计数不能直接用于计算误报。已知位号或网络仅用于初步筛选，仍需人工复核。
 """
 
 from __future__ import annotations
@@ -238,11 +234,11 @@ def render_report(study: dict) -> str:
     lines: list[str] = []
     lines.append("# 断言集质量量化报告")
     lines.append("")
-    lines.append("> 标尺：案例 2 的 13 种注入缺陷。同一批缺陷变体上比较不同断言集的检出能力。")
+    lines.append(f"> 同一批 {len(study['injected'])} 种注入缺陷，用于比较不同断言集的检出能力。")
     lines.append("")
     lines.append("## 汇总")
     lines.append("")
-    lines.append("| 断言集 | 断言数 | 基线 FAIL | 其中指向真实缺陷 | 需人工判定 | 注入检出 | 检出率 |")
+    lines.append("| 断言集 | 断言数 | 基线 FAIL | 命中已知位号或网络 | 其余基线 FAIL | 注入检出 | 检出率 |")
     lines.append("|---|---|---|---|---|---|---|")
     for r in study["results"]:
         total = len(r["detected"]) + len(r["missed"])
@@ -289,8 +285,6 @@ def render_report(study: dict) -> str:
         if common:
             lines.append(
                 f"- **所有断言集共同漏检**：{', '.join(sorted(common))}。"
-                "共同漏检通常说明设计意图本身没有覆盖该要求（断言由意图驱动），"
-                "而不是某一套断言集写得不好。"
             )
         else:
             lines.append("- 没有所有断言集共同漏检的缺陷。")
@@ -310,33 +304,14 @@ def render_report(study: dict) -> str:
             f"最低 {worst[0]}（{worst[1]}/{worst[2]}）。"
         )
 
-    lines.append(
-        "- **PCB 层全部为 0 不是模型能力结论**：已归档的模型断言集生成于 PCB 层断言加入之前，"
-        "规格表里没有 `pcb_*` 类型，模型无从生成。要评估模型在含 PCB 规格下的表现，必须重新生成。"
-    )
-    lines.append(
-        "- **基线 FAIL 全部指向真实缺陷**：所有断言集在案例 1 上的 FAIL 都涉及 R5/R6/R7 或 N2_TH，"
-        "没有出现「在无缺陷处报 FAIL」的误报型错误。模型断言集的问题集中在**漏检**"
-        "（断言必要但不充分），而不是误报。"
-    )
-    lines.append(
-        "- **本次量化暴露并修复了一个真实缺陷**：模型生成的 `production_file` 断言使用 "
-        "`magic=\"504b0304\"`（十六进制串），而求值器当时只认 `zip` / `json`——"
-        "两个分支都不匹配，魔数与条目校验被**静默跳过**，断言退化为「文件存在」检查，"
-        "损坏的 Gerber 也能 PASS。修复后 D13 恢复检出（模型检出率 7/13 → 8/13）。"
-        "现已兼容十六进制写法，且无法识别的取值返回 `ERROR` 而非静默降级。"
-    )
     lines.append("")
     lines.append("## 口径说明")
     lines.append("")
-    lines.append("- **基线 FAIL 不等于误报**：案例 1 自带 4 处真实缺陷（R5 值、R6/R7 封装、U2 缺 RB）。")
-    lines.append("  「指向真实缺陷」按违反项是否涉及 R5/R6/R7 或 N2_TH 判定；其余归入「需人工判定」。")
-    lines.append("- **已归档的模型断言集生成于 PCB 层断言加入之前**，其 `project` 不含 `pcb` 字段，")
-    lines.append("  因此 D07~D10 四类 PCB 缺陷对它们天然不可检出。这是时间口径差异，不是模型能力结论。")
-    lines.append("- 检出判定：变体报告出现该断言集**基线之外的新 FAIL**。")
+    lines.append("- 基线含原始工程的真实缺陷。R5、R6、R7 和 N2_TH 的命中用于初筛，误报率需另行复核。")
+    lines.append("- 检出按基线之外的新 FAIL 计数。逐缺陷表给出断言编号，可据此复核新 FAIL 是否确由注入引起。")
     lines.append("")
     for r in study["results"]:
         if r["errors"]:
             lines.append(f"- ⚠️ {r['name']} 执行出错：{r['errors']}")
     lines.append("")
-    return "\n".join(lines)
+    return "\n".join(lines).rstrip() + "\n"

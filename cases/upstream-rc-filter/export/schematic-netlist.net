@@ -1,0 +1,66 @@
+{
+  "version": "5",
+  "components": {
+    "J1": {
+      "props": {
+        "Designator": "J1",
+        "Value": "",
+        "DeviceName": "RC_HEADER",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "IN"
+        },
+        "2": {
+          "number": "2",
+          "net": "OUT"
+        },
+        "3": {
+          "number": "3",
+          "net": "GND"
+        }
+      }
+    },
+    "R1": {
+      "props": {
+        "Designator": "R1",
+        "Value": "",
+        "DeviceName": "RES",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "IN"
+        },
+        "2": {
+          "number": "2",
+          "net": "OUT"
+        }
+      }
+    },
+    "C1": {
+      "props": {
+        "Designator": "C1",
+        "Value": "",
+        "DeviceName": "CAP",
+        "Supplier Footprint": "",
+        "Supplier Part": ""
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "OUT"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    }
+  }
+}

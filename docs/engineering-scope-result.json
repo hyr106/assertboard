@@ -1,0 +1,41 @@
+{
+  "case": "breath-led",
+  "collected_at": "2026-12-07T15:31:40",
+  "cli_version": "4.1.126",
+  "project_manifest_sha256": "fef5386db8fc1a2073e6500c426a2a2a8d262db79cc23f9c1bcd1be1426a7356",
+  "dfm": {
+    "available": false,
+    "reason": "NOT_PRIVATE",
+    "buildType": "unknown"
+  },
+  "runtime_export_types": [
+    "gerber",
+    "pcbBom",
+    "pcbInfo",
+    "pcbNetlist",
+    "pnp",
+    "schBom",
+    "schNetlist"
+  ],
+  "repair": {
+    "exit_code": 3,
+    "fixed_in_variant": [
+      "B1-3",
+      "B1-4a",
+      "B1-4b"
+    ],
+    "still_violated": [
+      "B1-10",
+      "B1-19",
+      "B1-21",
+      "B1-26",
+      "B1-4c",
+      "B1-4d"
+    ],
+    "new_violations": [
+      "B1-15c",
+      "B1-27"
+    ],
+    "source_files_verified_unchanged": 13
+  }
+}
