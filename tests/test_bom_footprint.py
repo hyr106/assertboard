@@ -146,10 +146,21 @@ class TestBomFootprintMatch(unittest.TestCase):
         r = evaluate(assertion({}), ctx)
         self.assertEqual(r.verdict, Verdict.ERROR)
 
-    def test_unknown_designator_is_ignored(self):
-        """指定了网表里不存在的位号，不得报错或误判。"""
+    def test_unknown_designator_requires_confirmation(self):
         r = evaluate(assertion({"designators": ["R99"]}), make_ctx())
-        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("网表未找到指定器件：R99", r.note)
+
+    def test_partly_unknown_scope_requires_confirmation(self):
+        r = evaluate(assertion({"designators": ["R1", "R99"]}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("比对 1 个器件封装一致", r.note)
+        self.assertIn("R99", r.note)
+
+    def test_allow_uncomparable_requires_some_comparison(self):
+        r = evaluate(assertion({"designators": ["J1"], "allow_uncomparable": True}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("可比对 0 个", r.note)
 
 
 class TestEvidenceGranularity(unittest.TestCase):
@@ -190,14 +201,11 @@ class TestEvidenceGranularity(unittest.TestCase):
         self.assertIn("R1 网表'0402'/BOM'R0603'→不一致", r.evidence)
 
     def test_empty_scope_is_visible_in_evidence(self):
-        """范围内没有任何器件时，证据必须如实写明——不得看起来像「比对过且一致」。
-
-        判定口径未改（仍为 PASS），但真空通过的事实必须写在证据里。
-        """
-        r = evaluate(assertion({"designators": ["R99"]}), make_ctx())
-        self.assertEqual(r.verdict, Verdict.PASS)
-        self.assertIn("范围 0 个器件", r.evidence)
-        self.assertIn("逐器件明细：（无器件进入比对）", r.evidence)
+        """空范围需要人工确认，并在说明中列明实际比较数量。"""
+        r = evaluate(assertion({"designators": []}), make_ctx())
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("范围 0 个器件", r.note)
+        self.assertIn("逐器件明细：（无器件进入比对）", r.note)
 
     def test_detail_omitted_when_over_threshold(self):
         from assertboard.evaluators import _bom_footprint_evidence_text

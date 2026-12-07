@@ -12,7 +12,7 @@
 
 | 立项目标 | 本轮结果 | 可复核依据 |
 |---|---|---|
-| 2.1 模型断言与手写对照 | 同一套 48 类规格生成三套有效模型断言。手写检出 13/13，三套模型各 8/13。 | [新版对照](assertion-quality/current/README.md) |
+| 2.1 模型断言与手写对照 | 同一套 48 类规格。网表摘要条件下手写检出 13/13，三套模型各 8/13。补充工程取证摘要并更新生成提示后，已在同一批变体复跑。 | [网表摘要对照](assertion-quality/current/README.md) · [补充工程取证的复跑](assertion-quality/engineering-evidence/README.md) |
 | 2.2、2.4、3 DFM 与修复 | 公共客户端实测返回 `NOT_PRIVATE`。机械提案用副本回归，实际工程由设计人员在 EDA 编辑。 | [范围说明与实测记录](engineering-scope.md) |
 | 4b I²C 地址冲突 | 两颗 24C02C 共用两根总线，`0x50/0x51` 对照通过，`0x50/0x50` 冲突定位到 U1、U2。 | [同总线对照实验](defect-injection-i2c-address/report.md) |
 | 4b 人工核对基线 | 盲评包和评分器就绪，真人填写 0 份，人工项暂无实测。 | [基线记录](baselines/README.md#6-人工核对基线盲评包尚未填写) |

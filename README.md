@@ -12,6 +12,8 @@
 
 2026-12-07 新增 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)。现行断言类型共 **48** 类。
 
+断言生成现可选用 `--with-engineering-evidence`，把实际 PCB 及生产文件摘要一并提供给模型。封装断言需要至少一项有效比对，断言文件放在案例外也可以加载该案例的运行时证据。[补充工程证据后的复跑](docs/assertion-quality/engineering-evidence/README.md)
+
 **阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 违反项定位（图页 + 双坐标系）已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程，含其自身的缺陷注入对照实验）、案例 4（CLI 现场绘制 + 零人工介入验收 + 26 种缺陷的注入对照实验）、案例 5（官方教程四层板 `prompt-badge-4layer`，294 器件 / 256 颗 LED / 内电层覆铜）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
 
 | 赛事要求项 | 状态 | 说明 |

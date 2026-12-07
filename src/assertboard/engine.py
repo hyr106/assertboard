@@ -79,6 +79,12 @@ def build_context(
 
     project = meta.get("project") or {}
     base = os.path.dirname(os.path.abspath(assertion_file))
+    case_root = os.path.abspath(case_dir)
+    project_dir = case_root
+    if project.get("project_dir"):
+        project_dir = _resolve(base, str(project["project_dir"]))
+        if not os.path.isdir(project_dir):
+            project_dir = _resolve(case_root, str(project["project_dir"]))
 
     # 「仅运行时证据」的案例：工程不随仓库分发（外部工程），仓库里没有网表与导出目录。
     # 这时不得抛 FileNotFoundError —— 该案例的断言全部依赖运行时取证，
@@ -106,16 +112,14 @@ def build_context(
             )
 
     ctx = Context(
-        case_dir=base,
+        case_dir=case_root,
         netlist_path=netlist_path,
         export_dir=export_dir,
         pcb_path=pcb_path,
         sch_dir=sch_dir,
         # 运行时取证要打开工程副本，必须知道 .eprj3 所在目录。
-        # 缺省用断言集所在目录；工程放在子目录时用 project.project_dir 指定。
-        project_dir=(
-            _resolve(base, str(project["project_dir"])) if project.get("project_dir") else base
-        ),
+        # 归档的模型断言集可以放在案例之外，工程与其运行时证据仍由 case_dir 指定。
+        project_dir=project_dir,
     )
     # 外部工程：本地通常没有工程文件，归档证据仍可用但要写明来源。
     ctx.runtime_external = bool(project.get("external_project"))

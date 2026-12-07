@@ -194,12 +194,26 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     if len(sch_dirs) == 1:
         project_meta["sch_dir"] = _rel(sch_dirs.pop())
 
+    engineering_evidence = ""
+    if args.with_engineering_evidence:
+        from .baseline import BaselineError, build_digest
+
+        try:
+            standard_netlist = _find_netlist(case_dir)
+            if not standard_netlist or os.path.realpath(netlist_path) != os.path.realpath(standard_netlist):
+                raise BaselineError("网表必须是案例目录的标准导出，确保 PCB 和生产文件来自同一工程")
+            engineering_evidence = build_digest(case_dir)
+        except (BaselineError, OSError, ValueError) as exc:
+            print(f"错误: 无法生成工程证据摘要: {exc}", file=sys.stderr)
+            return 2
+
     try:
         result = generate_assertions(
             intent,
             nl,
             case_name=os.path.basename(os.path.abspath(case_dir)),
             project=project_meta,
+            engineering_evidence=engineering_evidence,
             provider=args.provider,
             model=args.model,
             base_url=args.base_url,
@@ -800,6 +814,10 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--intent", help="设计意图（自然语言）")
     p_gen.add_argument("--intent-file", help="从文件读取设计意图")
     p_gen.add_argument("--netlist", help="网表路径（默认自动扫描 <case>/export/*-netlist.net）")
+    p_gen.add_argument(
+        "--with-engineering-evidence", action="store_true",
+        help="向模型提供同一案例的 PCB、BOM、贴片坐标与生产文件事实摘要",
+    )
     p_gen.add_argument("--out", help="输出断言集路径（默认 <case>/assertions.generated.json）")
     p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")
     p_gen.add_argument(

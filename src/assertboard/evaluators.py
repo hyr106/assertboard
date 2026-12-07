@@ -819,22 +819,25 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     params:
       designators  选填。字符串列表，只检查这些位号；缺省检查全部
       allow_uncomparable  选填。布尔，默认 false。
-                        false 时，只要存在无法比较的器件就返回 UNVERIFIABLE（不伪装成 PASS）
+                        true 时跳过封装名称不可比的器件，但仍需要至少一项可比对。
 
     判定口径：
     - 两侧都能提取出同类 token 且不一致 → FAIL
     - 两侧都能提取出同类 token 且一致 → 该器件通过
     - 任一侧提取不出可比较 token（如连接器 `CONN-TH_4P-P2.50` vs `插件,P=2.5mm`）
-      → 该器件「无法比较」；存在此类器件且无 FAIL 时返回 UNVERIFIABLE
+      → 该器件「无法比较」；未显式放行且无 FAIL 时返回 UNVERIFIABLE
+    - 无有效比对或指定器件未出现在网表中，且无 FAIL → UNVERIFIABLE
     """
     bom = ctx.bom()
     if not bom:
         return _error(a, "BOM 文件不存在或解析为空")
 
     only = a.params.get("designators")
-    if only is not None and not isinstance(only, list):
+    if only is not None and (not isinstance(only, list) or any(not isinstance(d, str) for d in only)):
         return _error(a, "params.designators 必须是字符串列表")
     allow_uncomparable = bool(a.params.get("allow_uncomparable", False))
+    netlist_ids = ctx.netlist.designators()
+    absent = sorted(set(only or []) - set(netlist_ids))
 
     bom_fp: dict[str, str] = {}
     for row in bom:
@@ -850,7 +853,7 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     bom_missing: list[str] = []
     detail_lines: list[str] = []
 
-    for d in sorted(ctx.netlist.designators()):
+    for d in netlist_ids:
         if only is not None and d not in only:
             continue
         comp = ctx.netlist.by_designator(d)
@@ -915,8 +918,8 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
         )
 
     ev = _bom_footprint_evidence_text(
-        head=f"比对 {compared} 个器件封装一致"
-        + (f"；{len(uncomparable)} 个无法比较（已按 allow_uncomparable 放行）" if uncomparable else ""),
+        head=(f"比对 {compared} 个器件封装一致" if compared else "没有器件完成封装比对")
+        + (f"；{len(uncomparable)} 个无法比较（已按 allow_uncomparable 放行）" if uncomparable and compared else ""),
         scope_count=scope_count,
         bom_missing=bom_missing,
         compared=compared,
@@ -924,6 +927,10 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
         uncomparable_count=len(uncomparable),
         detail_lines=detail_lines,
     )
+    if absent or not compared:
+        if absent:
+            ev += "；网表未找到指定器件：" + "、".join(absent)
+        return _unverifiable(a, ev)
     return _ok(a, ev)
 
 

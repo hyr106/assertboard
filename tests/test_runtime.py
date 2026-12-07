@@ -21,10 +21,12 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.engine import run_case  # noqa: E402
 from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
 from assertboard.evidence import runtime as rt  # noqa: E402
 from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
@@ -37,6 +39,24 @@ RUNTIME_KINDS = [
     "pcb_stackup",
     "lcsc_reselection",
 ]
+
+
+class TestExternalAssertionFile(unittest.TestCase):
+    def test_runtime_archive_is_resolved_from_the_case(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        case = os.path.join(root, "cases", "breath-led")
+        with open(os.path.join(case, "assertions.json"), encoding="utf-8") as source:
+            data = json.load(source)
+        data["assertions"] = [item for item in data["assertions"] if item["id"] in {"B1-10", "B1-27"}]
+        for key in ("netlist", "export_dir", "pcb", "sch_dir"):
+            # Absolute evidence paths isolate the runtime archive lookup from file resolution.
+            data["project"][key] = os.path.join(root, data["project"][key])
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(os.environ, {"ASSERTBOARD_RUNTIME": "archived"}):
+            path = os.path.join(temp, "assertions.json")
+            with open(path, "w", encoding="utf-8") as output:
+                json.dump(data, output)
+            results = {item.assertion_id: item.verdict for item in run_case(case, path).results}
+        self.assertEqual(results, {"B1-10": Verdict.FAIL, "B1-27": Verdict.PASS})
 
 
 # --------------------------------------------------------------------------

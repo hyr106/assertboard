@@ -129,7 +129,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
 
 
 def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
-    """校验 params 的值类型是否符合该 kind 的约束。返回错误列表。
+    """校验 params 的类型与已声明的取值约束。返回错误列表。
 
     只校验 PARAM_TYPES 中声明的键；未声明的键不限制（避免过度约束模型）。
     """
@@ -140,6 +140,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         if key not in params:
             continue
         val = params[key]
+        if key == "max_hops":
+            if type(val) is not int or val < 1:
+                errors.append(f"参数 max_hops 取值错误（kind={kind}）：必须是大于等于 1 的整数")
+            continue
         if val is None:
             continue
 

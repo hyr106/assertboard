@@ -86,6 +86,7 @@ class SetResult:
     baseline_fail: list[str] = field(default_factory=list)
     baseline_real: list[str] = field(default_factory=list)
     baseline_other: list[str] = field(default_factory=list)
+    baseline_errors: dict[str, str] = field(default_factory=dict)
     detected: list[str] = field(default_factory=list)
     missed: list[str] = field(default_factory=list)
     per_defect: dict[str, list[str]] = field(default_factory=dict)
@@ -107,6 +108,7 @@ class SetResult:
             "baseline_fail": self.baseline_fail,
             "baseline_real_defect_related": self.baseline_real,
             "baseline_other": self.baseline_other,
+            "baseline_errors": self.baseline_errors,
             "detected": self.detected,
             "missed": self.missed,
             "detection_rate": round(len(self.detected) / total, 4) if total else 0.0,
@@ -155,6 +157,7 @@ def evaluate_set(
     res.baseline_fail = sorted(r.assertion_id for r in base_fails)
     res.baseline_real = sorted(r.assertion_id for r in base_fails if _is_real_defect_related(r))
     res.baseline_other = sorted(r.assertion_id for r in base_fails if not _is_real_defect_related(r))
+    res.baseline_errors = {r.assertion_id: r.note for r in base_report.results if r.verdict == Verdict.ERROR}
     base_ids = set(res.baseline_fail)
 
     for did, vdir in variants.items():
@@ -299,10 +302,13 @@ def render_report(study: dict) -> str:
     if non_pcb:
         best = max(non_pcb, key=lambda x: x[1])
         worst = min(non_pcb, key=lambda x: x[1])
-        lines.append(
-            f"- **非 PCB 层检出能力**：最高 {best[0]}（{best[1]}/{best[2]}），"
-            f"最低 {worst[0]}（{worst[1]}/{worst[2]}）。"
-        )
+        if best[1:] == worst[1:]:
+            lines.append(f"- 所有断言集的非 PCB 层检出均为 {best[1]}/{best[2]}。")
+        else:
+            lines.append(
+                f"- **非 PCB 层检出能力**：最高 {best[0]}（{best[1]}/{best[2]}），"
+                f"最低 {worst[0]}（{worst[1]}/{worst[2]}）。"
+            )
 
     lines.append("")
     lines.append("## 口径说明")
@@ -311,6 +317,8 @@ def render_report(study: dict) -> str:
     lines.append("- 检出按基线之外的新 FAIL 计数。逐缺陷表给出断言编号，可据此复核新 FAIL 是否确由注入引起。")
     lines.append("")
     for r in study["results"]:
+        for assertion_id, reason in r.get("baseline_errors", {}).items():
+            lines.append(f"- {r['name']} 在对照组的断言 `{assertion_id}` 求值出错：{reason}")
         if r["errors"]:
             lines.append(f"- ⚠️ {r['name']} 执行出错：{r['errors']}")
     lines.append("")

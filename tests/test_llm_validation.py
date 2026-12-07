@@ -304,6 +304,18 @@ class GenerateRetryTest(unittest.TestCase):
         self.assertEqual(rec["model"]["model"], "mock-model")
         self.assertEqual(rec["assertion_count"], 2)
 
+    def test_engineering_evidence_reaches_model_and_is_fingerprinted(self):
+        from hashlib import sha256
+
+        evidence = "PCB 板上器件：R5 的封装为 R0603"
+        response = ChatResult(content=GOOD, model="mock-model", provider="mock", elapsed_ms=10)
+        with mock.patch("assertboard.llm.generate.chat", return_value=response) as chat:
+            result = generate_assertions("测试意图", self.nl, engineering_evidence=evidence, log=lambda _: None)
+        user_message = chat.call_args.args[0][1]["content"]
+        self.assertIn(evidence, user_message)
+        self.assertIn("不要将观察值直接写成期望值", user_message)
+        self.assertEqual(result.to_record()["engineering_evidence_sha256"], sha256(evidence.encode()).hexdigest())
+
 
 class TestParamTypes(unittest.TestCase):
     """参数类型校验必须拦住会导致引擎运行期崩溃的断言。
@@ -320,6 +332,15 @@ class TestParamTypes(unittest.TestCase):
         errs = check_param_types("net_exists", {"net": "VBUS", "members": 4})
         self.assertTrue(errs)
         self.assertIn("members", errs[0])
+
+    def test_topology_max_hops_rejects_zero_and_null(self):
+        from assertboard.llm.prompt import check_param_types
+
+        for kind in ("topology_path", "topology_isolated", "power_net_supply_source"):
+            for value in (0, -1, None, False):
+                with self.subTest(kind=kind, value=value):
+                    self.assertTrue(check_param_types(kind, {"max_hops": value}))
+            self.assertEqual(check_param_types(kind, {"max_hops": 1}), [])
 
     def test_array_accepted(self):
         from assertboard.llm.prompt import check_param_types

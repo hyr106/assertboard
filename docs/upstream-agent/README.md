@@ -12,6 +12,8 @@
 
 [AssertBoard 报告](report.md) · [来源工程和归档取证](../../cases/upstream-rc-filter/)
 
+后续核对了生成链路。上游 [设计 JSON](design.json) 声明 `R1.value=10k` 和 `C1.value=100nF`，交接版本的 `.esch2` 与 `.epcb2` 源记录均未出现 `ATTR` 的 `Value` 属性，客户端网表回读值同样为空。因此本案例的两条值断言仍以实际工程证据判为违反。若修改构建器或库映射，需要重新生成工程并复采证据；当前参赛记录保留这次可复现的发现。[交接工程源文件](../../cases/upstream-rc-filter/project/)
+
 ## 复现
 
 从仓库根目录执行，安装有嘉立创 EDA 专业版的环境可重新做现场取证。评审也可直接用归档数据复跑判定。

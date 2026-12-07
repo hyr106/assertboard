@@ -6,7 +6,7 @@
 1. 结构  —— 顶层是对象，含 assertions 数组
 2. 字段  —— 每条断言 id/kind/description/params 齐全，id 唯一，kind 已注册
 3. 语义  —— 引用的位号与引脚号必须真实存在于网表（防模型幻觉）
-4. 干跑  —— 断言集必须能被引擎加载并逐条求值
+4. 加载  —— 断言集必须能加载为引擎使用的断言对象，CLI 的 `--verify` 可继续逐条求值
 
 任何一层不过，就把具体错误回灌给模型要求修正，最多重试 max_retries 次。
 全部尝试失败则报错退出，**绝不写入未经校验的断言集**。
@@ -60,6 +60,7 @@ class GenerationResult:
     attempts: list[Attempt]
     intent: str
     system_prompt_sha256: str = ""
+    engineering_evidence_sha256: str = ""
 
     @property
     def accepted_attempt(self) -> Attempt | None:
@@ -74,6 +75,7 @@ class GenerationResult:
         return {
             "intent": self.intent,
             "system_prompt_sha256": self.system_prompt_sha256,
+            "engineering_evidence_sha256": self.engineering_evidence_sha256,
             "accepted_on_attempt": acc.index if acc else None,
             "total_attempts": len(self.attempts),
             "model": acc.chat if acc else {},
@@ -327,6 +329,7 @@ def generate_assertions(
     *,
     case_name: str = "generated",
     project: dict[str, str] | None = None,
+    engineering_evidence: str = "",
     provider: str | None = None,
     model: str | None = None,
     base_url: str | None = None,
@@ -344,12 +347,24 @@ def generate_assertions(
     project: 写入断言集的工程元信息（netlist / export_dir 等）。
              缺省时生成的断言集不含 project 段，`assertboard run` 将无法
              定位网表——因此调用方应尽量传入。
+    engineering_evidence: 可选的 PCB 与导出文件事实摘要，不含已有验收结论。
     """
     if not intent.strip():
         raise GenerationError("设计意图为空")
 
     system = build_system_prompt()
-    summary = netlist_summary(nl)
+    summary = engineering_evidence or netlist_summary(nl)
+    guidance = "请据此生成断言集 JSON。"
+    if engineering_evidence:
+        guidance += (
+            "请分别考虑原理图电气意图、PCB 实现和生产文件。"
+            "如果需求规定某器件封装，分别检查器件属性与板上实际封装。"
+            "如果意图要求物理连通，分别检查网表与 PCB 焊盘网络一致以及必连网络的铜连通。"
+            "如果 PCB 文件声明了适用的最小线宽，可引用该规则作为断言来源。"
+            "如果要求有效 Gerber ZIP，应校验 ZIP 魔数等格式条件。"
+            "尺寸、线宽实测值等工程观察是证据；期望值必须来自设计意图、数据手册或工程声明的规则。"
+            "不要将观察值直接写成期望值。"
+        )
 
     messages: list[dict[str, str]] = [
         {"role": "system", "content": system},
@@ -359,7 +374,7 @@ def generate_assertions(
                 f"案例名：{case_name}\n\n"
                 f"## 设计意图\n\n{intent}\n\n"
                 f"{summary}\n\n"
-                "请据此生成断言集 JSON。"
+                f"{guidance}"
             ),
         },
     ]
@@ -430,9 +445,8 @@ def generate_assertions(
             )
             continue
 
-        # ---- 4. 干跑：能被引擎加载并求值 ----
+        # ---- 4. 加载为引擎使用的断言对象 ----
         from ..assertion import Assertion
-        from ..evaluators import Context, evaluate
 
         dry_errors: list[str] = []
         assertions = [Assertion.from_dict(a) for a in data["assertions"]]
@@ -460,6 +474,8 @@ def generate_assertions(
             attempts=attempts,
             intent=intent,
             system_prompt_sha256=hashlib.sha256(system.encode("utf-8")).hexdigest(),
+            engineering_evidence_sha256=hashlib.sha256(engineering_evidence.encode("utf-8")).hexdigest()
+            if engineering_evidence else "",
         )
 
     raise GenerationError(
