@@ -1,0 +1,171 @@
+{
+  "cli": "lceda-pro",
+  "cli_version": "4.1.126",
+  "collected_on": "2026-12-07",
+  "pcb_units": {
+    "rule_display": "mm",
+    "rule_dimensions": "mil",
+    "track_dimensions": "mil"
+  },
+  "cases": [
+    {
+      "case": "D00",
+      "project_sha256": "fef5386db8fc1a2073e6500c426a2a2a8d262db79cc23f9c1bcd1be1426a7356",
+      "runtime_available": true,
+      "drc_state": "passed",
+      "drc_total": 0,
+      "track_drc": [],
+      "track_rule_selectors": [],
+      "assertboard": {
+        "id": "B3-6",
+        "kind": "pcb_track_width",
+        "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "PCB LINE 与默认 TRACK 规则 copperThickness1oz，已核对 198/198 段直线走线",
+        "note": ""
+      }
+    },
+    {
+      "case": "D10",
+      "project_sha256": "c2932ad96aff15a9e195a40341df43ee2167d4354bddeb79468cefe7a63d127d",
+      "runtime_available": true,
+      "drc_state": "failed",
+      "drc_total": 1,
+      "track_drc": [
+        {
+          "rule": "copperThickness1oz",
+          "layer": "Top Layer",
+          "editor_parameters": {
+            "width": "3mil",
+            "shouldBe": "5mil ~ 100mil",
+            "obj1": "Object 1",
+            "type": "TrackError"
+          }
+        }
+      ],
+      "track_rule_selectors": [],
+      "assertboard": {
+        "id": "B3-6",
+        "kind": "pcb_track_width",
+        "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "net": "N2_LED",
+            "expected": ">= 5 mil (0.127 mm)",
+            "actual": "3 mil (0.0762 mm)",
+            "detail": "默认 TRACK 规则 copperThickness1oz，铜层 1",
+            "pcb_x_mm": "22.6071",
+            "pcb_y_mm": "21.4629"
+          }
+        ],
+        "evidence": "PCB LINE 与默认 TRACK 规则 copperThickness1oz，已核对 198/198 段直线走线",
+        "note": ""
+      }
+    },
+    {
+      "case": "bottom",
+      "project_sha256": "f4e8dda9aabc04ef5989a0c07b944280f8735190e588c7d64476b2ba9fe1dea2",
+      "runtime_available": true,
+      "drc_state": "failed",
+      "drc_total": 1,
+      "track_drc": [
+        {
+          "rule": "copperThickness1oz",
+          "layer": "Bottom Layer",
+          "editor_parameters": {
+            "width": "3mil",
+            "shouldBe": "5mil ~ 100mil",
+            "obj1": "Object 1",
+            "type": "TrackError"
+          }
+        }
+      ],
+      "track_rule_selectors": [],
+      "assertboard": {
+        "id": "B3-6",
+        "kind": "pcb_track_width",
+        "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "net": "GND",
+            "expected": ">= 5 mil (0.127 mm)",
+            "actual": "3 mil (0.0762 mm)",
+            "detail": "默认 TRACK 规则 copperThickness1oz，铜层 2",
+            "pcb_x_mm": "10.4211",
+            "pcb_y_mm": "14.1445"
+          }
+        ],
+        "evidence": "PCB LINE 与默认 TRACK 规则 copperThickness1oz，已核对 198/198 段直线走线",
+        "note": ""
+      }
+    },
+    {
+      "case": "6mil-default",
+      "project_sha256": "c12c3fa23e362ba651e90b0ffcb9a742fce523fa7cfa7a1f6f04d3aadaa12fd9",
+      "runtime_available": true,
+      "drc_state": "passed",
+      "drc_total": 0,
+      "track_drc": [],
+      "track_rule_selectors": [],
+      "assertboard": {
+        "id": "B3-6",
+        "kind": "pcb_track_width",
+        "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "PCB LINE 与默认 TRACK 规则 copperThickness1oz，已核对 198/198 段直线走线",
+        "note": ""
+      }
+    },
+    {
+      "case": "6mil-net-override",
+      "project_sha256": "5bad5ba02ef7e368e0b3406aad7c7141c267238d51a75eff90f28ab304defa3e",
+      "runtime_available": true,
+      "drc_state": "passed",
+      "drc_total": 0,
+      "track_drc": [],
+      "track_rule_selectors": [
+        {
+          "TRACK": "copperThickness2oz"
+        }
+      ],
+      "assertboard": {
+        "id": "B3-6",
+        "kind": "pcb_track_width",
+        "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+        "verdict": "UNVERIFIABLE",
+        "violations": [],
+        "evidence": "",
+        "note": "存在 TRACK 规则选择器，需确认实际生效规则"
+      }
+    },
+    {
+      "case": "6mil-net-before-layer",
+      "project_sha256": "4ee2f86b3cd5e4fb94ab727dae6d54a252dc0628f08aedbe36c32e0e9bbb2b63",
+      "runtime_available": true,
+      "drc_state": "passed",
+      "drc_total": 0,
+      "track_drc": [],
+      "track_rule_selectors": [
+        {
+          "TRACK": "copperThickness2oz"
+        },
+        {
+          "TRACK": "copperThickness1oz"
+        }
+      ],
+      "assertboard": {
+        "id": "B3-6",
+        "kind": "pcb_track_width",
+        "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+        "verdict": "UNVERIFIABLE",
+        "violations": [],
+        "evidence": "",
+        "note": "存在 TRACK 规则选择器，需确认实际生效规则"
+      }
+    }
+  ]
+}

@@ -37,6 +37,7 @@ from typing import Any, Callable, Iterable
 from .evidence.netlist import load_netlist
 from .evidence.pcb import load_pcb
 from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
+from .evidence.track_rules import track_rule_summary
 from .inject import Defect, InjectionError, defects_for, make_variant
 
 PROMPT_VERSION = "baseline-single-model/1"
@@ -104,7 +105,7 @@ def _gerber_path(case_dir: str) -> str:
     return _find_one(case_dir, "export", "-gerber.zip")
 
 
-def build_digest(case_dir: str) -> str:
+def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> str:
     """把案例目录整理成评审员可读的数据摘要。
 
     **不读 ``assertions.json``**，也不调用引擎求值：摘要里只有工程事实。
@@ -192,6 +193,8 @@ def build_digest(case_dir: str) -> str:
         out.append("- 设计规则（节选自 PCB 文件）:")
         for key in sorted(board.rules):
             out.append(f"  - {key}: {json.dumps(board.rules[key], ensure_ascii=False)}")
+    if include_track_rule_scope:
+        out.append(track_rule_summary(board))
     out.append("")
     out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
     out.append("")

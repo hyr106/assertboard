@@ -629,10 +629,10 @@
     {
       "id": "B3-6",
       "kind": "pcb_track_width",
-      "description": "走线宽度不得低于设计规则最小值 5mil（0.127mm）",
-      "source": "PCB 文件 RULE 记录 TRACK:copperThickness1oz stroMin=5mil",
+      "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+      "source": "PCB 文件中已启用的默认 TRACK 规则，当前为 copperThickness1oz，stroMin=5mil",
       "params": {
-        "min_width_mm": 0.127
+        "use_project_rules": true
       }
     },
     {

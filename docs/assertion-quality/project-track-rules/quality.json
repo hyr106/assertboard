@@ -1,0 +1,582 @@
+{
+  "injected": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "D10",
+    "D11",
+    "D12",
+    "D13"
+  ],
+  "layers": {
+    "D00": "control",
+    "D01": "netlist",
+    "D02": "netlist",
+    "D03": "netlist",
+    "D04": "netlist",
+    "D05": "netlist",
+    "D06": "netlist",
+    "D07": "pcb",
+    "D08": "pcb",
+    "D09": "pcb",
+    "D10": "pcb",
+    "D11": "bom",
+    "D12": "cpl",
+    "D13": "gerber"
+  },
+  "results": [
+    {
+      "name": "手写断言集",
+      "path": "cases/breath-led/assertions.json",
+      "assertion_count": 53,
+      "baseline_fail": [
+        "B1-10",
+        "B1-19",
+        "B1-21",
+        "B1-26",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-4c",
+        "B1-4d"
+      ],
+      "baseline_real_defect_related": [
+        "B1-19",
+        "B1-21",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-4c",
+        "B1-4d"
+      ],
+      "baseline_other": [
+        "B1-10",
+        "B1-26"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "B1-27",
+          "B1-3b"
+        ],
+        "D02": [
+          "B1-15c",
+          "B1-27"
+        ],
+        "D03": [
+          "B1-2",
+          "B3-2"
+        ],
+        "D04": [
+          "B1-2",
+          "B1-7a",
+          "B3-2"
+        ],
+        "D05": [
+          "B1-5d"
+        ],
+        "D06": [
+          "B1-1b",
+          "B1-22",
+          "B3-2"
+        ],
+        "D07": [
+          "B3-2",
+          "B3-3"
+        ],
+        "D08": [
+          "B3-3"
+        ],
+        "D09": [
+          "B3-3",
+          "B3-4",
+          "B3-5"
+        ],
+        "D10": [
+          "B3-6"
+        ],
+        "D11": [
+          "B1-15"
+        ],
+        "D12": [
+          "B1-15b",
+          "B3-5"
+        ],
+        "D13": [
+          "B1-17a"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gpt-6.2-sol 原摘要",
+      "path": "docs/assertion-quality/engineering-evidence/gpt-6.2-sol.assertions.json",
+      "assertion_count": 41,
+      "baseline_fail": [
+        "G-11",
+        "G-15",
+        "G-19",
+        "G-20",
+        "G-21",
+        "G-25",
+        "G-27",
+        "G-28"
+      ],
+      "baseline_real_defect_related": [
+        "G-15",
+        "G-19",
+        "G-20",
+        "G-21",
+        "G-27",
+        "G-28"
+      ],
+      "baseline_other": [
+        "G-11",
+        "G-25"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [
+        "D10"
+      ],
+      "detection_rate": 0.9231,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09"
+          ],
+          "missed": [
+            "D10"
+          ]
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-26",
+          "G-9"
+        ],
+        "D02": [
+          "G-26",
+          "G-40"
+        ],
+        "D03": [
+          "G-10",
+          "G-22",
+          "G-30"
+        ],
+        "D04": [
+          "G-22",
+          "G-3",
+          "G-30"
+        ],
+        "D05": [
+          "G-24"
+        ],
+        "D06": [
+          "G-13",
+          "G-14",
+          "G-30"
+        ],
+        "D07": [
+          "G-30",
+          "G-31"
+        ],
+        "D08": [
+          "G-31"
+        ],
+        "D09": [
+          "G-31"
+        ],
+        "D10": [],
+        "D11": [
+          "G-38"
+        ],
+        "D12": [
+          "G-39"
+        ],
+        "D13": [
+          "G-33"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gpt-6.2-sol 补规则证据",
+      "path": "docs/assertion-quality/project-track-rules/evidence-only/gpt-6.2-sol.assertions.json",
+      "assertion_count": 42,
+      "baseline_fail": [
+        "B1-10",
+        "B1-26",
+        "G-13",
+        "G-16",
+        "G-17",
+        "G-18",
+        "G-25",
+        "G-26"
+      ],
+      "baseline_real_defect_related": [
+        "G-16",
+        "G-17",
+        "G-18",
+        "G-25",
+        "G-26"
+      ],
+      "baseline_other": [
+        "B1-10",
+        "B1-26",
+        "G-13"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [
+        "D10"
+      ],
+      "detection_rate": 0.9231,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09"
+          ],
+          "missed": [
+            "D10"
+          ]
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "B1-27",
+          "G-8"
+        ],
+        "D02": [
+          "B1-15c",
+          "B1-27"
+        ],
+        "D03": [
+          "G-19",
+          "G-28",
+          "G-9"
+        ],
+        "D04": [
+          "G-19",
+          "G-2",
+          "G-28"
+        ],
+        "D05": [
+          "G-20"
+        ],
+        "D06": [
+          "G-10",
+          "G-11",
+          "G-28"
+        ],
+        "D07": [
+          "G-28",
+          "G-29"
+        ],
+        "D08": [
+          "G-29"
+        ],
+        "D09": [
+          "G-29"
+        ],
+        "D10": [],
+        "D11": [
+          "G-35"
+        ],
+        "D12": [
+          "G-36"
+        ],
+        "D13": [
+          "G-31"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gpt-6.2-sol 补规则证据与意图",
+      "path": "docs/assertion-quality/project-track-rules/gpt-6.2-sol.assertions.json",
+      "assertion_count": 42,
+      "baseline_fail": [
+        "G-10",
+        "G-16",
+        "G-19",
+        "G-22",
+        "G-23",
+        "G-24",
+        "G-25",
+        "G-30"
+      ],
+      "baseline_real_defect_related": [
+        "G-19",
+        "G-22",
+        "G-23",
+        "G-24",
+        "G-25"
+      ],
+      "baseline_other": [
+        "G-10",
+        "G-16",
+        "G-30"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-29",
+          "G-8"
+        ],
+        "D02": [
+          "G-29",
+          "G-36"
+        ],
+        "D03": [
+          "G-13",
+          "G-21",
+          "G-31"
+        ],
+        "D04": [
+          "G-2",
+          "G-21",
+          "G-31"
+        ],
+        "D05": [
+          "G-28"
+        ],
+        "D06": [
+          "G-14",
+          "G-31"
+        ],
+        "D07": [
+          "G-31",
+          "G-32"
+        ],
+        "D08": [
+          "G-32"
+        ],
+        "D09": [
+          "G-32"
+        ],
+        "D10": [
+          "G-33"
+        ],
+        "D11": [
+          "G-34"
+        ],
+        "D12": [
+          "G-35"
+        ],
+        "D13": [
+          "G-38"
+        ]
+      },
+      "errors": {}
+    }
+  ]
+}

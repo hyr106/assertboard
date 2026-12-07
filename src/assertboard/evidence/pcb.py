@@ -197,6 +197,7 @@ class PcbBoard:
     copper_layers: list[str] = field(default_factory=list)
     copper_layer_ids: set[int] = field(default_factory=set)
     rules: dict[str, dict] = field(default_factory=dict)
+    rule_selectors: list[dict] = field(default_factory=list)
     layer_names: dict[int, str] = field(default_factory=dict)
     pours: list[PcbPour] = field(default_factory=list)
     poured: list[dict] = field(default_factory=list)
@@ -445,6 +446,8 @@ def load_pcb(path: str) -> PcbBoard:
             rid = _parse_id(h.get("id"))
             if len(rid) >= 3:
                 board.rules[f"{rid[1]}:{rid[2]}"] = b
+        elif t == "RULE_SELECTOR":
+            board.rule_selectors.append(b)
         elif t == "POLY" and b.get("layerId") == 11:
             pts, has_arc = _parse_path(b.get("path") or [])
             board.outline_points = pts

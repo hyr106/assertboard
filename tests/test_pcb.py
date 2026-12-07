@@ -14,8 +14,11 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
+from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -230,6 +233,87 @@ class TestPcbEvaluators(unittest.TestCase):
         r = self._run("pcb_track_width", {"min_width_mm": 0.3, "nets": ["VBUS"]})
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertEqual({v.net for v in r.violations}, {"VBUS"})
+
+    def test_project_track_width_uses_default_for_both_outer_layers(self):
+        ctx = make_ctx()
+        board = ctx.pcb()
+        check = assertion("pcb_track_width", {"use_project_rules": True})
+        for layer in (1, 2):
+            next(track for track in board.tracks if track.layer_id == layer).width_mil = 6
+        result = evaluate(check, ctx)
+        self.assertEqual(result.verdict, Verdict.PASS)
+        self.assertIn("198/198", result.evidence)
+
+        for layer in (1, 2):
+            with self.subTest(layer=layer):
+                track = next(track for track in board.tracks if track.layer_id == layer)
+                track.width_mil = 3
+                result = evaluate(check, ctx)
+                self.assertEqual(result.verdict, Verdict.FAIL)
+                violation, = result.violations
+                self.assertEqual(violation.net, track.net)
+                self.assertIn("5 mil (0.127 mm)", violation.expected)
+                self.assertIn("3 mil (0.0762 mm)", violation.actual)
+                self.assertIn(f"铜层 {layer}", violation.detail)
+                self.assertTrue(violation.pcb_x_mm and violation.pcb_y_mm)
+                track.width_mil = 6
+
+        board.rules["TRACK:copperThickness1oz"]["ruleContext"]["track"]["content"][0]["stroMin"] = 7
+        result = evaluate(check, ctx)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertEqual(len(result.violations), 2)
+        self.assertTrue(all("7 mil (0.1778 mm)" in item.expected for item in result.violations))
+
+    def test_project_track_width_abstains_on_track_override_in_file(self):
+        check = assertion("pcb_track_width", {"use_project_rules": True})
+        header = {"type": "RULE_SELECTOR", "ticket": 2000,
+                  "id": json.dumps(["RULE_SELECTOR", ["NET", "N2_LED"]])}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "PCB1.epcb2"
+            base = Path(PCB).read_text(encoding="utf-8").rstrip()
+            for category, verdict in (("SAFE", Verdict.PASS), ("TRACK", Verdict.UNVERIFIABLE)):
+                with self.subTest(category=category):
+                    body = {"ruleOrder": 4, "ruleKeyValue": {category: "copperThickness2oz"}}
+                    header_text, body_text = json.dumps(header), json.dumps(body)
+                    # Keep the selector in the board document instead of an embedded footprint.
+                    source = base.splitlines(keepends=True)
+                    index = next(i for i, line in enumerate(source) if '"type":"RULE_SELECTOR"' in line)
+                    source[index + 1:index + 1] = [f"{header_text}||{body_text}|\n"]
+                    path.write_text("".join(source) + "\n", encoding="utf-8")
+                    self.assertEqual(evaluate(check, make_ctx(str(path))).verdict, verdict)
+
+    def test_project_track_width_abstains_on_empty_or_uncertain_evidence(self):
+        self.assertEqual(self._run("pcb_track_width", {"use_project_rules": True,
+                                                       "nets": ["MISSING"]}).verdict, Verdict.UNVERIFIABLE)
+        check = assertion("pcb_track_width", {"use_project_rules": True})
+        for invalid in ("missing", "two-defaults", "disabled", "bad-width", "unread-record", "inner-layer"):
+            with self.subTest(invalid=invalid):
+                ctx = make_ctx()
+                board = ctx.pcb()
+                default = board.rules["TRACK:copperThickness1oz"]
+                track_rule = default["ruleContext"]["track"]
+                if invalid == "missing":
+                    board.rules.clear()
+                elif invalid == "two-defaults":
+                    board.rules["TRACK:copperThickness2oz"]["ruleState"] = "DEFAULT"
+                elif invalid == "disabled":
+                    track_rule["isOpen"] = False
+                elif invalid == "bad-width":
+                    track_rule["content"][0]["stroMin"] = float("nan")
+                elif invalid == "unread-record":
+                    board.parse_stats.bad_body = 1
+                else:
+                    board.tracks[0].layer_id = 15
+                self.assertEqual(evaluate(check, ctx).verdict, Verdict.UNVERIFIABLE)
+
+    def test_project_track_width_requires_one_basis(self):
+        for params in ({"use_project_rules": True, "min_width_mm": 0.127},
+                       {"use_project_rules": "true"}, {"use_project_rules": False}):
+            with self.subTest(params=params):
+                self.assertTrue(check_param_types("pcb_track_width", params))
+                self.assertEqual(self._run("pcb_track_width", params).verdict, Verdict.ERROR)
+        for params in ({"use_project_rules": True}, {"min_width_mm": 0.127}):
+            self.assertEqual(check_param_types("pcb_track_width", params), [])
 
     # ---- pcb_via_size ----
     def test_via_size_pass_and_fail(self):

@@ -70,7 +70,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_format_crosscheck": {},
     "pcb_component_inside_board": {"margin_mm": "number"},
     "pcb_cpl_match": {"tolerance_mm": "number"},
-    "pcb_track_width": {"min_width_mm": "number", "nets": "array"},
+    "pcb_track_width": {"min_width_mm": "number", "use_project_rules": "bool", "nets": "array"},
     "pcb_via_size": {"min_hole_mm": "number", "min_diameter_mm": "number"},
     "topology_path": {
         "from": "object",
@@ -167,6 +167,12 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(
                 f"参数 {key!r} 类型错误（kind={kind}）：期望 {expect}，实际 {got}（{val!r}）"
             )
+
+    if kind == "pcb_track_width":
+        if (params.get("min_width_mm") is not None) == (params.get("use_project_rules") is True):
+            errors.append("必须在 min_width_mm 和 use_project_rules=true 中恰好选择一种线宽依据")
+        if "use_project_rules" in params and params["use_project_rules"] is None:
+            errors.append("use_project_rules 必须是布尔值")
 
     return errors
 
@@ -449,16 +455,17 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         },
     },
     "pcb_track_width": {
-        "summary": "走线宽度不得低于给定下限",
+        "summary": "直线走线宽度不得低于工程默认 TRACK 下限或明确给定的下限",
         "params": {
-            "min_width_mm": "必填。数值，最小线宽（毫米）",
+            "min_width_mm": "选填。数值，意图明确给出的最小线宽（毫米），与 use_project_rules 二选一",
+            "use_project_rules": "选填。设为 true 时由引擎读取工程默认 TRACK 规则，无法确定规则时需人工确认",
             "nets": "选填。字符串数组，限定网络（常用于电源网络加宽检查）",
         },
         "example": {
             "id": "P-7",
             "kind": "pcb_track_width",
-            "description": "电源网络线宽不小于 0.2mm",
-            "params": {"min_width_mm": 0.2, "nets": ["VBUS", "VCC", "GND"]},
+            "description": "直线走线满足工程默认 TRACK 最低线宽",
+            "params": {"use_project_rules": True},
         },
     },
     "pcb_via_size": {

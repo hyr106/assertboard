@@ -202,7 +202,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             standard_netlist = _find_netlist(case_dir)
             if not standard_netlist or os.path.realpath(netlist_path) != os.path.realpath(standard_netlist):
                 raise BaselineError("网表必须是案例目录的标准导出，确保 PCB 和生产文件来自同一工程")
-            engineering_evidence = build_digest(case_dir)
+            engineering_evidence = build_digest(case_dir, include_track_rule_scope=True)
         except (BaselineError, OSError, ValueError) as exc:
             print(f"错误: 无法生成工程证据摘要: {exc}", file=sys.stderr)
             return 2

@@ -12,7 +12,7 @@
 
 | 立项目标 | 本轮结果 | 可复核依据 |
 |---|---|---|
-| 2.1 模型断言与手写对照 | 同一套 48 类规格。网表摘要条件下手写检出 13/13，三套模型各 8/13。补充工程取证摘要并更新生成提示后，已在同一批变体复跑。 | [网表摘要对照](assertion-quality/current/README.md) · [补充工程取证的复跑](assertion-quality/engineering-evidence/README.md) |
+| 2.1 模型断言与手写对照 | 网表摘要条件下手写检出 13/13，三套模型各 8/13。为 `gpt-6.2-sol` 补充工程摘要后检出 12/13。进一步核实默认线宽规则并将已有 `B3-6` 要求同步至案例意图，模型检出 13/13。 | [网表摘要对照](assertion-quality/current/README.md) · [补充工程取证的复跑](assertion-quality/engineering-evidence/README.md) · [线宽规则与 D10 复验](assertion-quality/project-track-rules/README.md) |
 | 2.2、2.4、3 DFM 与修复 | 公共客户端实测返回 `NOT_PRIVATE`。机械提案用副本回归，实际工程由设计人员在 EDA 编辑。 | [范围说明与实测记录](engineering-scope.md) |
 | 4b I²C 地址冲突 | 两颗 24C02C 共用两根总线，`0x50/0x51` 对照通过，`0x50/0x50` 冲突定位到 U1、U2。 | [同总线对照实验](defect-injection-i2c-address/report.md) |
 | 4b 人工核对基线 | 盲评包和评分器就绪，真人填写 0 份，人工项暂无实测。 | [基线记录](baselines/README.md#6-人工核对基线盲评包尚未填写) |
@@ -143,7 +143,7 @@ PCB 文件是唯一的物理实现证据：板框、走线、过孔、焊盘网�
 | B3-3 | 铜连通性 | 每个网络全部焊盘铜连通 | 走线/过孔/焊盘几何重建（并查集） | 16/16 网络连通（198 段走线 + 11 过孔） | ✅ PASS |
 | B3-4 | 焊盘不越板框 | 焊盘中心在板框内 | 焊盘绝对坐标 vs 板框 bbox | 75/75 在框内 | ✅ PASS |
 | B3-5 | 器件坐标与坐标文件一致 | 坐标/层/角度一致（容差 0.05mm） | `COMPONENT` vs CPL | 20/20 一致 | ✅ PASS |
-| B3-6 | 最小线宽 | ≥ 0.127mm（规则 stroMin=5mil） | `LINE.width` | 全部 0.254mm | ✅ PASS |
+| B3-6 | 最小线宽 | 读取启用的默认 `TRACK` 下限，本工程为 5 mil（0.127 mm） | `RULE`、`RULE_SELECTOR`、`LINE.width` | 198 段带网名的顶层和底层直线走线符合下限。[DRC 复验](assertion-quality/project-track-rules/README.md) | ✅ PASS |
 | B3-7 | 过孔尺寸 | 孔径 ≥ 0.2mm、外径 ≥ 0.4mm | `VIA.holeDiameter` | 0.305 / 0.610mm | ✅ PASS |
 | B3-8 | 电源线载流 | 0.254mm 是否满足约 580mA | 需 IPC-2152 人工核算 | — | ⚠️ 人工确认 |
 | B3-9 | PCB 解析必须完整（不得静默丢记录） | 解析失败记录数 <= 0 | 逐行解析统计（`ParseStats`） | 1580 行、失败 0 条、空 body 3 条（POLY 2 / RULE_SELECTOR 1） | ✅ PASS |
@@ -424,9 +424,8 @@ PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
 目的：验证本工具在**零人工介入**下对现场绘制的工程给出可执行验收报告。
 
 > **独立性必须如实标注**：被测工程 `ldo-3v3-min` 由**本项目的同一个 Agent** 用 `lceda-pro` CLI 现场绘制，
-> 并由同一 Agent 自行验收。它验证的是「零人工介入的验收流程可执行」，
-> **不是**「第三方画板 Agent 的产出可被验收」——后者仍未验证（见 D6）。
-> 独立性由**缺陷注入对照实验**弥补，而不是靠「板子不是自己画的」来声称。
+> 并由同一 Agent 自动验收。该案例验证零人工介入的验收流程，缺陷注入实验提供检出能力的对照。
+> 独立上游产出与自动交接另见 [RC 低通案例](upstream-agent/README.md)。
 
 **运行命令**：
 
@@ -476,10 +475,8 @@ PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
 由本工具在**零人工介入**下验收（见 D18 节）。
 
 **案例 4 的独立性必须如实标注**：案例 4（`ldo-3v3-min`）由**本项目的同一个 Agent** 用 EDA CLI 现场绘制，
-并由同一 Agent 自行验收——它验证的是「零人工介入的验收流程可执行」，**不是**「第三方画板 Agent 的产出可被验收」。
-其独立性由**缺陷注入对照实验**弥补（26 种缺陷 100% 检出、对照组零误报、断言类别级覆盖 25 / 26），
-而不是靠「板子不是自己画的」来声称。第三方画板 Agent 产出仍未验证（案例 5 的板子由**官方教程流程**产出，
-不是第三方画板 Agent 的现场产出）。
+并由同一 Agent 自动验收。该案例的缺陷注入对照检出全部 26 种缺陷，对照组零误报，断言类别级覆盖 25 / 26。
+独立上游流程的现场交接数据见 [RC 低通案例](upstream-agent/README.md)。
 
 ---
 
@@ -655,7 +652,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | 3 `doc format` / `format validate` | ✅ **已接入** | 新增第 26 类断言 `pcb_format_crosscheck`（见 D8 节）：仅比对三项结构性计数，**不采纳字段级 error / warning**；默认不写进案例断言集 |
 | 4(a) 官方教程徽章 4 层板（294 器件） | ✅ **2026-12-06 已完成** | 案例 5 `prompt-badge-4layer`（`runtime_only` 外部工程）：4 层叠层、内电层覆铜、256 颗 LED 连通、Gerber/BOM/坐标非空均已实测；「贴片库有货」无 API 可取证（`PB-20` 人工确认）；官方「BOM 295 行」CLI 复现不了（只能 19 行分组 BOM）。**3 条非 PASS 项已由 2 家厂商 / 4 个模型交叉验证（12 次调用、4/4 一致、零升级）**。见 D18 节 |
 | 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分（**单模型自查已做**） | **单模型自查基线已实测**：`deepseek-chat` 10 / 13、`gpt-6.2-astra` 12 / 13、引擎 13 / 13，对照组误报 0 / 1 / 0（见 D14 节）；**人工核对基线仍未做**：盲评包与评分器已就绪，等真人评审员填写。注入缺陷已补齐「I2C 上拉缺失」「地址冲突成因」「封装与 BOM 不匹配」（见 D-5） |
-| 4(c) 第三方画板 Agent 现场产出 | ❌ **仍未做** | 案例 4 已完成，但被测工程由本 Agent 自产自验（见 D2 节），不是第三方画板 Agent 的产出 |
+| 4(c) 上游画板 Agent 现场产出 | ✅ 独立上游流程已联调 | `gpt-6.2-sol` 生成设计，嘉立创 `easyeda-eprj3` 构建工程，AssertBoard 独立取证。具名的社区 `easyeda-agent` 连接器尚未实跑。[现场交接记录](upstream-agent/README.md) |
 | 交付：演示视频 | 未做（**录制前准备已完成**） | 赛事必需项。脚本已按赛事页「功能演示」逐条对齐；字幕 `subtitles.srt`、语速校验 `timing-check.md`、7 条命令的实跑素材 `materials/` 均已生成（见 D15）；成片仍需录制 + 配音 + 发布 |
 | 多模型交叉验证的真实运行记录 | ✅ **已做** | 2 家厂商 / 4 个模型 / v2 **80 次真实调用零失败**（覆盖案例 1/3/4）；2 条分歧全部升级、1 条矛盾复核被自动标记，案例 3/4 全部一致，引擎判定零翻转；v1 归档在 `prompt-v1/`；记录见 `docs/crosscheck-runs/` |
 | 由真实交叉验证产生的三项改进 | ✅ **已做** | 见 D9 节。遗留边界：矛盾检测是启发式（关键词 + 否定窗口，非语义理解）；案例 3 的板上封装断言只覆盖 U1；案例 1 的 `D02` 盲区已于 2026-12-05 解决（见 D12） |

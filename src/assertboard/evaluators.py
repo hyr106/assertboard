@@ -34,6 +34,7 @@ from .evidence.topology import (
     reachable,
     via_blocked_by_multinet,
 )
+from .evidence.track_rules import project_track_minimum
 from .evidence.schematic import load_schematic
 
 # 求值器注册表：kind -> 函数
@@ -1889,6 +1890,7 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
 
     params:
       min_width_mm: 0.2
+      use_project_rules: true  (与 min_width_mm 二选一)
       nets: ["VBUS", "VCC", "GND"]  (可选，默认全部网络)
     """
     board, res = _need_pcb(a, ctx)
@@ -1896,10 +1898,44 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
         return res
 
     want = a.params.get("min_width_mm")
+    use_project_rules = a.params.get("use_project_rules", False)
+    if type(use_project_rules) is not bool:
+        return _error(a, "params.use_project_rules 必须是布尔值")
+    nets = {str(n) for n in (a.params.get("nets") or [])}
+    if use_project_rules:
+        if want is not None:
+            return _error(a, "params.use_project_rules 与 min_width_mm 只能选一项")
+        rule, min_mil, reason = project_track_minimum(board)
+        if min_mil is None:
+            return _unverifiable(a, reason)
+        tracks = [track for track in board.tracks if not nets or track.net in nets]
+        if not tracks:
+            return _unverifiable(a, "指定范围内未提取到 PCB LINE 走线")
+        checked = 0
+        violations = []
+        for track in tracks:
+            if track.layer_id not in (1, 2) or not math.isfinite(track.width_mil) or track.width_mil <= 0:
+                continue
+            checked += 1
+            if track.width_mil < min_mil - 1e-6:
+                violations.append(Violation(
+                    net=track.net,
+                    expected=f">= {min_mil:g} mil ({min_mil * 0.0254:.6g} mm)",
+                    actual=f"{track.width_mil:g} mil ({track.width_mil * 0.0254:.6g} mm)",
+                    detail=f"默认 TRACK 规则 {rule}，铜层 {track.layer_id}",
+                    pcb_x_mm=f"{(track.x1 + track.x2) * 0.0127:.4f}",
+                    pcb_y_mm=f"{(track.y1 + track.y2) * 0.0127:.4f}",
+                ))
+        ev = f"PCB LINE 与默认 TRACK 规则 {rule}，已核对 {checked}/{len(tracks)} 段直线走线"
+        if checked != len(tracks):
+            ev += "，其余走线所在层或线宽需人工确认"
+        if violations:
+            return _fail(a, violations, ev)
+        return _ok(a, ev) if checked == len(tracks) else _unverifiable(a, ev)
+
     if want is None:
         return _error(a, "params.min_width_mm 缺失")
     min_mil = float(want) / 0.0254
-    nets = {str(n) for n in (a.params.get("nets") or [])}
 
     widths = board.track_widths()
     violations: list[Violation] = []
