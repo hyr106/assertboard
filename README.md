@@ -1372,4 +1372,5 @@ assertboard/
 
 ## 九、许可
 
-待定。仓库内 `cases/breath-led` 为本项目自建工程。
+AssertBoard 自有代码、文档和自建示例采用 [MIT 许可证](LICENSE)。
+案例 5 使用的上游四层板工程及其导出产物遵循上游项目的授权，来源见 [案例 5 工程说明](cases/prompt-badge-4layer/intent.md)。
