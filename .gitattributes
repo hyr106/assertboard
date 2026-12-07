@@ -1,0 +1,6 @@
+# Preserve the exact EDA source bytes used to verify archived runtime evidence.
+cases/**/*.eprj3 -text
+cases/**/*.esch2 -text
+cases/**/*.epcb2 -text
+cases/**/*.epan2 -text
+cases/**/*.ecfg -text
