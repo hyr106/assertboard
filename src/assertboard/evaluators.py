@@ -40,7 +40,8 @@ from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.track_rules import project_track_minima
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, numeric_window, thickness_window, track_clearance_intent_error, track_width_intent_error,
+    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, pad_pair, thickness_window,
+    track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows,
 )
 
@@ -3110,6 +3111,80 @@ def eval_pcb_stackup(a: Assertion, ctx: Context) -> Result:
     if violations:
         return _fail(a, violations, ev_text)
     return _ok(a, ev_text)
+
+
+@evaluator("pcb_diff_pair_skew")
+def eval_pcb_diff_pair_skew(a: Assertion, ctx: Context) -> Result:
+    """Compare two explicitly named pad-to-pad measurements from the EDA editor."""
+    error = diff_pair_skew_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pcbs, res = _pcb_records(a, ev)
+    if pcbs is None:
+        return res
+
+    name = a.params["pad_pair_group"]
+    matches = []
+    for board in pcbs:
+        board_name = board.get("name") or board.get("uuid")
+        reading = board.get("padPairLengths")
+        if isinstance(reading, dict) and reading.get("__error"):
+            return _unverifiable(a, f"PCB {board_name} 无法读取焊盘对组：{reading['__error']}")
+        if not isinstance(reading, dict) or reading.get("unit") != "mil":
+            return _unverifiable(a, f"PCB {board_name} 缺少带单位的焊盘对长度证据")
+        groups = reading.get("groups")
+        if not isinstance(groups, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get("name"), str) for row in groups
+        ):
+            return _unverifiable(a, f"PCB {board_name} 缺少可用的焊盘对组清单")
+        matches.extend((board_name, row) for row in groups if row["name"] == name)
+    if len(matches) != 1:
+        return _unverifiable(a, f"未能在工程中唯一定位焊盘对组 {name}")
+
+    board_name, group = matches[0]
+    declared = group.get("padPairs")
+    measurements = group.get("measurements")
+    if not isinstance(declared, list) or not isinstance(measurements, list):
+        reason = group.get("error") or "缺少路径索引或测量结果"
+        return _unverifiable(a, f"PCB {board_name} 的焊盘对组 {name}：{reason}")
+    pairs = [pad_pair(pair) for pair in declared]
+    lengths = []
+    for field in ("positive_pads", "negative_pads"):
+        key = pad_pair(a.params[field])
+        rows = [
+            row.get("minWireLength") for row in measurements
+            if isinstance(row, dict) and pad_pair(row.get("padPair")) == key
+        ]
+        if pairs.count(key) != 1 or len(rows) != 1:
+            return _unverifiable(a, f"焊盘对组 {name} 缺少唯一测量 {' → '.join(a.params[field])}")
+        raw = rows[0]
+        try:
+            length = float(raw) if type(raw) in (int, float) else math.nan
+        except OverflowError:
+            length = math.nan
+        if not math.isfinite(length) or length <= 0:
+            return _unverifiable(a, f"焊盘对组 {name} 没有可判定的正长度 {' → '.join(a.params[field])}")
+        lengths.append(length)
+
+    positive, negative = lengths
+    skew = mil_to_mm(abs(positive - negative))
+    limit = a.params["max_skew_mm"]
+    pos_pads = " → ".join(a.params["positive_pads"])
+    neg_pads = " → ".join(a.params["negative_pads"])
+    evidence = (
+        f"PCB {board_name}，焊盘对组 {name}，正线 {pos_pads} = {mil_to_mm(positive):.6g} mm，"
+        f"负线 {neg_pads} = {mil_to_mm(negative):.6g} mm，差值 {skew:.6g} mm（CLI {ev.cli_version}）"
+    )
+    if skew > limit + 1e-9:
+        return _fail(a, [Violation(
+            expected=f"焊盘对路径长度差 ≤ {limit:g} mm",
+            actual=f"{skew:.6g} mm",
+            detail=f"PCB {board_name}，{name}，正线 {pos_pads}，负线 {neg_pads}",
+        )], evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_stackup_thickness")

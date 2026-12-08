@@ -157,11 +157,11 @@ class TestHandoffTool(unittest.TestCase):
 
 
 class TestListTools(unittest.TestCase):
-    def test_kinds_count_is_56(self):
+    def test_kinds_count_is_57(self):
         r = call_tool("list_assertion_kinds")
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["count"], 56)
+        self.assertEqual(data["count"], 57)
         self.assertIn("pcb_parse_integrity", data["kinds"])
         self.assertIn("topology_path", data["kinds"])
         self.assertIn("bom_footprint_match", data["kinds"])

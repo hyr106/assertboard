@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-08",
+  "cli_version": "4.1.126",
+  "assertion": "pcb_diff_pair_skew",
+  "four_layer_editor_net_totals_mil": {
+    "USB_DP": 1083.087761,
+    "USB_DM": 1136.790053
+  },
+  "four_layer_other_connector_branch": [
+    {
+      "padPair": [
+        "J1:B6",
+        "U1:33"
+      ],
+      "minWireLength": 1081.746783834129
+    },
+    {
+      "padPair": [
+        "J1:B7",
+        "U1:32"
+      ],
+      "minWireLength": 1068.2132092227707
+    }
+  ],
+  "cases": {
+    "rc-control": {
+      "entry": "collect",
+      "board": "rc",
+      "mode": "control",
+      "sha256": "ad7cdc61b4092f902f502f61b59078a0d80cd3c5953b6c299f9d3cb3dd09baf0",
+      "injected_mil": 0,
+      "params": {
+        "pad_pair_group": "AB_ROUTE",
+        "positive_pads": [
+          "J1:1",
+          "R1:1"
+        ],
+        "negative_pads": [
+          "J1:2",
+          "R1:2"
+        ],
+        "max_skew_mm": 1.2
+      },
+      "group": {
+        "name": "AB_ROUTE",
+        "padPairs": [
+          [
+            "J1:1",
+            "R1:1"
+          ],
+          [
+            "J1:2",
+            "R1:2"
+          ]
+        ],
+        "measurements": [
+          {
+            "padPair": [
+              "J1:1",
+              "R1:1"
+            ],
+            "minWireLength": 180
+          },
+          {
+            "padPair": [
+              "J1:2",
+              "R1:2"
+            ],
+            "minWireLength": 220.68000000000006
+          }
+        ]
+      },
+      "result": {
+        "id": "DIFF-1",
+        "kind": "pcb_diff_pair_skew",
+        "description": "",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "PCB PCB1，焊盘对组 AB_ROUTE，正线 J1:1 → R1:1 = 4.572 mm，负线 J1:2 → R1:2 = 5.60527 mm，差值 1.03327 mm（CLI 4.1.126）",
+        "note": ""
+      },
+      "source_unchanged": true,
+      "skew_mm": 1.0332720000000015
+    },
+    "rc-detour": {
+      "entry": "collect",
+      "board": "rc",
+      "mode": "detour",
+      "sha256": "8ddf5a7e3bfa98d6488a7b41a0c11bd6753ecadba0f6b486ed4a98e775f43b59",
+      "injected_mil": 100,
+      "params": {
+        "pad_pair_group": "AB_ROUTE",
+        "positive_pads": [
+          "J1:1",
+          "R1:1"
+        ],
+        "negative_pads": [
+          "J1:2",
+          "R1:2"
+        ],
+        "max_skew_mm": 1.2
+      },
+      "group": {
+        "name": "AB_ROUTE",
+        "padPairs": [
+          [
+            "J1:1",
+            "R1:1"
+          ],
+          [
+            "J1:2",
+            "R1:2"
+          ]
+        ],
+        "measurements": [
+          {
+            "padPair": [
+              "J1:1",
+              "R1:1"
+            ],
+            "minWireLength": 280
+          },
+          {
+            "padPair": [
+              "J1:2",
+              "R1:2"
+            ],
+            "minWireLength": 220.68000000000006
+          }
+        ]
+      },
+      "result": {
+        "id": "DIFF-1",
+        "kind": "pcb_diff_pair_skew",
+        "description": "",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "expected": "焊盘对路径长度差 ≤ 1.2 mm",
+            "actual": "1.50673 mm",
+            "detail": "PCB PCB1，AB_ROUTE，正线 J1:1 → R1:1，负线 J1:2 → R1:2"
+          }
+        ],
+        "evidence": "PCB PCB1，焊盘对组 AB_ROUTE，正线 J1:1 → R1:1 = 7.112 mm，负线 J1:2 → R1:2 = 5.60527 mm，差值 1.50673 mm（CLI 4.1.126）",
+        "note": ""
+      },
+      "source_unchanged": true,
+      "skew_mm": 1.5067279999999983
+    },
+    "four-control": {
+      "entry": "collect",
+      "board": "four",
+      "mode": "control",
+      "sha256": "6199501cc9bd0bb8efdffdb91feeb418770aa077691810d2238c4ca98039c967",
+      "injected_mil": 0,
+      "params": {
+        "pad_pair_group": "AB_ROUTE",
+        "positive_pads": [
+          "J1:A6",
+          "U1:33"
+        ],
+        "negative_pads": [
+          "J1:A7",
+          "U1:32"
+        ],
+        "max_skew_mm": 0.1
+      },
+      "group": {
+        "name": "AB_ROUTE",
+        "padPairs": [
+          [
+            "J1:A6",
+            "U1:33"
+          ],
+          [
+            "J1:A7",
+            "U1:32"
+          ]
+        ],
+        "measurements": [
+          {
+            "padPair": [
+              "J1:A6",
+              "U1:33"
+            ],
+            "minWireLength": 982.3665074489404
+          },
+          {
+            "padPair": [
+              "J1:A7",
+              "U1:32"
+            ],
+            "minWireLength": 982.3654103522986
+          }
+        ]
+      },
+      "result": {
+        "id": "DIFF-1",
+        "kind": "pcb_diff_pair_skew",
+        "description": "",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "PCB PCB1，焊盘对组 AB_ROUTE，正线 J1:A6 → U1:33 = 24.9521 mm，负线 J1:A7 → U1:32 = 24.9521 mm，差值 2.78663e-05 mm（CLI 4.1.126）",
+        "note": ""
+      },
+      "source_unchanged": true,
+      "skew_mm": 2.7866254702803415e-05
+    },
+    "four-detour": {
+      "entry": "handoff",
+      "board": "four",
+      "mode": "detour",
+      "sha256": "3c4b87ce82c1a32f310fd1a127c7a1d4a8d132425ecb3e1fa73ca02539fd4255",
+      "injected_mil": 16,
+      "params": {
+        "pad_pair_group": "AB_ROUTE",
+        "positive_pads": [
+          "J1:A6",
+          "U1:33"
+        ],
+        "negative_pads": [
+          "J1:A7",
+          "U1:32"
+        ],
+        "max_skew_mm": 0.1
+      },
+      "group": {
+        "name": "AB_ROUTE",
+        "padPairs": [
+          [
+            "J1:A6",
+            "U1:33"
+          ],
+          [
+            "J1:A7",
+            "U1:32"
+          ]
+        ],
+        "measurements": [
+          {
+            "padPair": [
+              "J1:A6",
+              "U1:33"
+            ],
+            "minWireLength": 998.3665074489406
+          },
+          {
+            "padPair": [
+              "J1:A7",
+              "U1:32"
+            ],
+            "minWireLength": 982.3654103522986
+          }
+        ]
+      },
+      "result": {
+        "id": "DIFF-1",
+        "kind": "pcb_diff_pair_skew",
+        "description": "",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "expected": "焊盘对路径长度差 ≤ 0.1 mm",
+            "actual": "0.406428 mm",
+            "detail": "PCB PCB1，AB_ROUTE，正线 J1:A6 → U1:33，负线 J1:A7 → U1:32"
+          }
+        ],
+        "evidence": "PCB PCB1，焊盘对组 AB_ROUTE，正线 J1:A6 → U1:33 = 25.3585 mm，负线 J1:A7 → U1:32 = 24.9521 mm，差值 0.406428 mm（CLI 4.1.126）",
+        "note": ""
+      },
+      "source_unchanged": true,
+      "skew_mm": 0.40642786625470856
+    }
+  },
+  "four_layer_detour_gate": {
+    "status": "rejected",
+    "stage": "complete",
+    "exit_code": 1,
+    "summary": {
+      "total": 1,
+      "pass": 0,
+      "fail": 1,
+      "unverifiable": 0,
+      "error": 0
+    }
+  },
+  "zero_length_cross_net_control": {
+    "verdict": "UNVERIFIABLE",
+    "note": "焊盘对组 AB_BAD 没有可判定的正长度 J1:1 → R1:2"
+  }
+}

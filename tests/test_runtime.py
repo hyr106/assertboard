@@ -714,6 +714,67 @@ class TestPcbStackup(unittest.TestCase):
         self.assertEqual(evaluate(assertion("pcb_stackup_thickness", valid), ctx).verdict, Verdict.UNVERIFIABLE)
 
 # --------------------------------------------------------------------------
+# pcb_diff_pair_skew
+# --------------------------------------------------------------------------
+
+
+class TestPcbDiffPairSkew(unittest.TestCase):
+    def setUp(self):
+        self.board = pcb()
+        self.params = {"pad_pair_group": "USB", "positive_pads": ["J1:A6", "U1:33"],
+                       "negative_pads": ["J1:A7", "U1:32"], "max_skew_mm": 0.1}
+        self.group = {
+            "name": "USB",
+            "padPairs": [["J1:A6", "U1:33"], ["J1:A7", "U1:32"], ["J1:B6", "U1:33"]],
+            "measurements": [
+                {"padPair": ["U1:33", "J1:A6"], "minWireLength": 400},
+                {"padPair": ["J1:B6", "U1:33"], "minWireLength": 499},
+                {"padPair": ["J1:A7", "U1:32"], "minWireLength": 402},
+            ],
+        }
+        self.board["padPairLengths"] = {"unit": "mil", "groups": [self.group]}
+
+    def check(self, pcbs=None):
+        ev = evidence(pcbs=[self.board] if pcbs is None else pcbs)
+        return evaluate(assertion("pcb_diff_pair_skew", self.params), make_ctx(evidence=ev))
+
+    def test_matches_explicit_pads_even_when_order_differs_and_a_branch_is_present(self):
+        result = self.check()
+        self.assertEqual(result.verdict, Verdict.PASS)
+        self.assertIn("差值 0.0508 mm", result.evidence)
+        self.params["positive_pads"] = ["J1:B6", "U1:33"]
+        result = self.check()
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertIn("J1:B6", result.violations[0].detail)
+        self.assertEqual(result.violations[0].actual, "2.4638 mm")
+
+    def test_missing_zero_malformed_or_ambiguous_measurements_are_unverifiable(self):
+        row = self.group["measurements"][0]
+        for length in (0, -1, None, True, "400", float("nan")):
+            with self.subTest(length=length):
+                row["minWireLength"] = length
+                self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        row["minWireLength"] = 400
+        self.group["measurements"].append(row.copy())
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        self.group["measurements"].pop()
+        self.assertEqual(self.check([self.board, self.board]).verdict, Verdict.UNVERIFIABLE)
+        self.group["padPairs"].pop(0)
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        del self.board["padPairLengths"]
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+
+    def test_generation_and_runtime_validate_design_parameters(self):
+        self.assertEqual(check_param_types("pcb_diff_pair_skew", self.params), [])
+        valid = self.params.copy()
+        for change in ({"max_skew_mm": -1}, {"pad_pair_group": ""}, {"negative_pads": ["J1:A6", "U1:32"]}):
+            with self.subTest(change=change):
+                self.params = {**valid, **change}
+                self.assertTrue(check_param_types("pcb_diff_pair_skew", self.params))
+                self.assertEqual(self.check().verdict, Verdict.ERROR)
+
+
+# --------------------------------------------------------------------------
 # lcsc_reselection
 # --------------------------------------------------------------------------
 

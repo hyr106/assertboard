@@ -176,6 +176,17 @@ for (const b of pcbs) {
     catch (e) { rec.copperLayerCount = { __error: err(e) }; }
     try { rec.stackup = await eda.pcb_Layer.getStackup(); }
     catch (e) { rec.stackup = { __error: err(e) }; }
+    try {
+      const groups = await eda.pcb_Drc.getAllPadPairGroups();
+      if (!Array.isArray(groups)) throw new Error("未取得焊盘对组清单");
+      rec.padPairLengths = { unit: "mil", groups: [] };
+      for (const group of groups) {
+        const row = { name: group.name, padPairs: group.padPairs };
+        try { row.measurements = await eda.pcb_Drc.getPadPairGroupMinWireLength(group.name); }
+        catch (e) { row.error = err(e); }
+        rec.padPairLengths.groups.push(row);
+      }
+    } catch (e) { rec.padPairLengths = { __error: err(e) }; }
     try { rec.dfm = await eda.pcb_Dfm.getDfmAvailability(); }
     catch (e) { rec.dfm = { __error: err(e) }; }
   }

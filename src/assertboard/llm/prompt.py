@@ -16,7 +16,8 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, numeric_window, thickness_window, track_clearance_intent_error, track_width_intent_error,
+    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, thickness_window,
+    track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows,
 )
 
@@ -107,6 +108,8 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_stackup": {"copper_layers": "int", "copper_types": "array"},
     "pcb_stackup_thickness": {"range_mm": "array", "layer_id": "int"},
     "pcb_net_track_layers": {"net": "str", "allowed_layer_ids": "array"},
+    "pcb_diff_pair_skew": {"pad_pair_group": "str", "positive_pads": "array",
+                          "negative_pads": "array", "max_skew_mm": "number"},
     "pcb_track_pair_clearance": {"nets": "array", "min_clearance_mm": "number", "layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
@@ -188,6 +191,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_track_pair_clearance":
         error = track_clearance_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_diff_pair_skew":
+        error = diff_pair_skew_intent_error(params)
         if error:
             errors.append(error)
 
@@ -733,6 +740,21 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         },
         "example": {"id": "R-5b", "kind": "pcb_stackup_thickness", "description": "设计要求叠层总厚为 1.50–1.70 mm",
                     "params": {"range_mm": [1.5, 1.7]}},
+    },
+    "pcb_diff_pair_skew": {
+        "summary": "按工程已有焊盘对组的路径长度，检查差分正负线的长度差",
+        "params": {
+            "pad_pair_group": "必填。嘉立创工程里已定义的焊盘对组名",
+            "positive_pads": "必填。正线两个实际端点，使用工程焊盘标识，例如 J1:A6",
+            "negative_pads": "必填。负线两个实际端点，使用工程焊盘标识，例如 J1:A7",
+            "max_skew_mm": "必填。设计意图给定的最大长度差（毫米），允许 0",
+        },
+        "example": {
+            "id": "R-5d", "kind": "pcb_diff_pair_skew",
+            "description": "明确两个端点的 USB 差分路径长度差不超过 0.10 mm",
+            "params": {"pad_pair_group": "USB_PORT_A", "positive_pads": ["J1:A6", "U1:33"],
+                       "negative_pads": ["J1:A7", "U1:32"], "max_skew_mm": 0.1},
+        },
     },
     "pcb_track_pair_clearance": {
         "summary": "核对两个指定网络在同一铜层上的直线走线铜边间距",

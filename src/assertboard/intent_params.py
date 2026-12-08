@@ -39,6 +39,30 @@ def positive_mm(value: object) -> bool:
         return False
 
 
+def pad_pair(value: object) -> tuple[str, str] | None:
+    if not (
+        isinstance(value, list) and len(value) == 2
+        and all(isinstance(pad, str) and pad.strip() for pad in value) and value[0] != value[1]
+    ):
+        return None
+    first, second = sorted(value)
+    return first, second
+
+
+def diff_pair_skew_intent_error(params: dict) -> str:
+    group = params.get("pad_pair_group")
+    if not isinstance(group, str) or not group.strip():
+        return "须指定工程已有的 pad_pair_group"
+    positive = pad_pair(params.get("positive_pads"))
+    negative = pad_pair(params.get("negative_pads"))
+    if positive is None or negative is None or not set(positive).isdisjoint(negative):
+        return "positive_pads 与 negative_pads 须各包含两个有效且互不重复的焊盘标识"
+    limit = params.get("max_skew_mm")
+    if not (type(limit) in (int, float) and limit == 0) and not positive_mm(limit):
+        return "max_skew_mm 须为有限非负数"
+    return ""
+
+
 def track_clearance_intent_error(params: dict) -> str:
     nets = params.get("nets")
     if not (
