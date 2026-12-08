@@ -1,0 +1,52 @@
+{
+  "connector_version": "1.25.0",
+  "checks": [
+    "RC-1",
+    "RC-4",
+    "RC-5",
+    "RC-6",
+    "RC-7"
+  ],
+  "revisions": [
+    {
+      "revision": "rev-1",
+      "connector_outline_ok": true,
+      "connector_save_ok": true,
+      "connector_board_width_mil": 945,
+      "saved_file_width_mm": 24.003,
+      "saved_pcb_sha256": "169b5fb9824b747142edc93b1d1c4b829b9291e78bfb732fb24ad4f16fec451c",
+      "project_sha256": "26ad3f8d8568a1c37412015985c8134b9e8f2b693061acecd86b099d2ce06b12",
+      "assertions_sha256": "786bfdd7aa0ed3e2e94f3fc48377dbadad0d2dd57ab3b0ac7bffb21d280f6ec0",
+      "status": "rejected",
+      "summary": {
+        "total": 5,
+        "pass": 4,
+        "fail": 1,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "failed": [
+        "RC-4"
+      ]
+    },
+    {
+      "revision": "rev-2",
+      "connector_outline_ok": true,
+      "connector_save_ok": true,
+      "connector_board_width_mil": 984,
+      "saved_file_width_mm": 24.9936,
+      "saved_pcb_sha256": "209f0a1fe6a55d368c0bfcef32df0a04a4da1f63a2e421b231792321c2c726f4",
+      "project_sha256": "4d8fd717bd60e46d5e61ad63ef5dd571104ee628d2d05eb7b6c2025f38455d29",
+      "assertions_sha256": "786bfdd7aa0ed3e2e94f3fc48377dbadad0d2dd57ab3b0ac7bffb21d280f6ec0",
+      "status": "passed",
+      "summary": {
+        "total": 5,
+        "pass": 5,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "failed": []
+    }
+  ]
+}

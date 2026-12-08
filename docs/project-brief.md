@@ -91,6 +91,8 @@ PCB_Dfm.getDfmRules()        → SYS_ApiError: DFM 仅在私有化构建可用
 
 独立上游使用 `gpt-6.2-sol` 和嘉立创 `easyeda-eprj3` 现场生成 RC 低通工程，自动交给 AssertBoard。8 条验收断言中 5 条通过、3 条违反，报告保留了工程回读值与客户端 DRC。具名的社区 `easyeda-agent` 连接器尚未实跑。[上游交接与验收记录](upstream-agent/README.md)
 
+2026-12-08 在嘉立创 EDA 4.1.126 中完成社区 `easyeda-agent v1.25.0` 现场连接，实测在新建 RC 测试板上保存首版与修正版，自动交给 AssertBoard 复验。[连接器实测](upstream-agent/community-connector-result.json)
+
 ## 2026-12-05 落地状态存档
 
 上文是立项时的承诺原文，此处如实记录兑现情况，不回改原文。

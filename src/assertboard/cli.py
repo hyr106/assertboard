@@ -19,6 +19,7 @@ import os
 import sys
 from pathlib import Path
 
+from . import __version__
 from .assertion import Verdict
 from .engine import render_markdown, run_case
 from .evaluators import available_kinds
@@ -807,6 +808,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="assertboard",
         description="AssertBoard — 断言式板级验收 Agent",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_run = sub.add_parser("run", help="对一个案例执行验收")

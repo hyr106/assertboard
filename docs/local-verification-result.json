@@ -1,0 +1,221 @@
+{
+  "archive": {
+    "breath-led": {
+      "total": 53,
+      "pass": 38,
+      "fail": 9,
+      "unverifiable": 6,
+      "error": 0
+    },
+    "i2c-address-shared": {
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "unverifiable": 0,
+      "error": 0
+    },
+    "i2c-pullup-min": {
+      "total": 35,
+      "pass": 32,
+      "fail": 0,
+      "unverifiable": 3,
+      "error": 0
+    },
+    "ldo-3v3-min": {
+      "total": 53,
+      "pass": 49,
+      "fail": 0,
+      "unverifiable": 4,
+      "error": 0
+    },
+    "prompt-badge-4layer": {
+      "total": 21,
+      "pass": 18,
+      "fail": 2,
+      "unverifiable": 1,
+      "error": 0
+    },
+    "upstream-rc-filter": {
+      "total": 8,
+      "pass": 5,
+      "fail": 3,
+      "unverifiable": 0,
+      "error": 0
+    }
+  },
+  "fresh": {
+    "breath-led": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "fef5386db8fc1a2073e6500c426a2a2a8d262db79cc23f9c1bcd1be1426a7356",
+      "source_unchanged": true,
+      "summary": {
+        "total": 53,
+        "pass": 38,
+        "fail": 9,
+        "unverifiable": 6,
+        "error": 0
+      },
+      "failed": [
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-4c",
+        "B1-4d",
+        "B1-19",
+        "B1-21",
+        "B1-26",
+        "B1-10"
+      ]
+    },
+    "i2c-address-shared-control": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "7e2bf241e4a97c7ff08326e84a168d629d3b01f3a16652f5a219426762de7af4",
+      "source_unchanged": true,
+      "summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "failed": []
+    },
+    "i2c-address-shared-conflict": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "a3d9cd288fd24bce54472332eb73cb69a8d72db86c2703e67094523048c6eaf3",
+      "source_unchanged": true,
+      "summary": {
+        "total": 1,
+        "pass": 0,
+        "fail": 1,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "failed": [
+        "I2C-ADDR"
+      ]
+    },
+    "i2c-pullup-min": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "426cff61645fba059134c8c1ef650741a95e06f6a080015ccf372f7fe795e9e7",
+      "source_unchanged": true,
+      "summary": {
+        "total": 35,
+        "pass": 32,
+        "fail": 0,
+        "unverifiable": 3,
+        "error": 0
+      },
+      "failed": []
+    },
+    "ldo-3v3-min": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "fe36fa2624ebe0944dceadb0bbb794832575abfaf1cf38237aeb79a4499dcbb3",
+      "source_unchanged": true,
+      "summary": {
+        "total": 53,
+        "pass": 49,
+        "fail": 0,
+        "unverifiable": 4,
+        "error": 0
+      },
+      "failed": []
+    },
+    "prompt-badge-4layer": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626",
+      "source_unchanged": true,
+      "summary": {
+        "total": 21,
+        "pass": 18,
+        "fail": 2,
+        "unverifiable": 1,
+        "error": 0
+      },
+      "failed": [
+        "PB-3",
+        "PB-18"
+      ]
+    },
+    "upstream-rc-filter": {
+      "available": true,
+      "cli_version": "4.1.126",
+      "project_sha256": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+      "source_unchanged": true,
+      "summary": {
+        "total": 8,
+        "pass": 5,
+        "fail": 3,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "failed": [
+        "RC-2",
+        "RC-3",
+        "RC-8"
+      ]
+    }
+  },
+  "injection": {
+    "breath-led": {
+      "baseline_fail_ids": [
+        "B1-10",
+        "B1-19",
+        "B1-21",
+        "B1-26",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-4c",
+        "B1-4d"
+      ],
+      "variants": 14,
+      "injected": 13,
+      "detected": 13,
+      "detection_rate": 1.0,
+      "expected_hit": 13,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": []
+    },
+    "i2c-pullup-min": {
+      "baseline_fail_ids": [],
+      "variants": 7,
+      "injected": 6,
+      "detected": 6,
+      "detection_rate": 1.0,
+      "expected_hit": 6,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": []
+    },
+    "ldo-3v3-min": {
+      "baseline_fail_ids": [],
+      "variants": 27,
+      "injected": 26,
+      "detected": 26,
+      "detection_rate": 1.0,
+      "expected_hit": 26,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": []
+    },
+    "i2c-address-shared": {
+      "baseline_fail_ids": [],
+      "variants": 2,
+      "injected": 1,
+      "detected": 1,
+      "detection_rate": 1.0,
+      "expected_hit": 1,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": []
+    }
+  }
+}

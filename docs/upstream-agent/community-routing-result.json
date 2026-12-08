@@ -1,0 +1,44 @@
+{
+  "connector_version": "1.25.0",
+  "initial_copper_tracks": 0,
+  "saved_copper_tracks": 5,
+  "routed_nets": [
+    "GND",
+    "IN",
+    "OUT"
+  ],
+  "first_gate": "blocked",
+  "first_gate_stage": "verify_version",
+  "files_changed_during_first_gate": [
+    "connector-route-90994752.eprj3"
+  ],
+  "stable_gate": "rejected",
+  "stable_summary": {
+    "total": 6,
+    "pass": 5,
+    "fail": 1,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "stable_failed": [
+    "RC-8"
+  ],
+  "stable_project_sha256": "9826fdd67e40b05063979f271d1da46a526243736b53cb4bd2c9deba245615f6",
+  "violation_report": [
+    {
+      "id": "RC-8",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB 客户端详细 DRC 无违反项",
+      "verdict": "FAIL",
+      "violations": [
+        {
+          "expected": "PCB DRC 各类别违规数之和为 0",
+          "actual": "Import Changes / Netlist Error：PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+          "detail": "对象 (Schematic Netlist)；图层 []；位置 mil(0,0)；PCB PCB1"
+        }
+      ],
+      "evidence": "运行时 PCB DRC 详细结果：PCB PCB1 state=failed totalCount=1 failedItems=0；分组 Clearance Error=0、Clearance Error in the same footprint=0、Physical Error=0、Differential Pair Error=0、Connection Error=0、Netlist Error=1、Panel Interference=0、Creepage Error=0；来源 fresh（CLI 4.1.126）",
+      "note": ""
+    }
+  ]
+}

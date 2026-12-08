@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from ..evaluators import available_kinds
+from ..intent_params import approved_part_pairs, valid_rail_windows, voltage_window
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
 #
@@ -29,12 +30,14 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "net_connectivity": {"connections": "array"},
     "i2c_address_unique": {"devices": "array", "low_net": "str", "high_net": "str"},
     "pin_floating": {"expected": "array", "allow_extra": "bool"},
+    "pin_voltage_window": {"designator": "str", "pin": "str", "allowed_v": "array", "rails_v": "object"},
     "same_name_pins": {"designator": "str", "pins": "array", "net": "str"},
     "net_exists": {"net": "str", "min_members": "int", "members": "array"},
     "net_forbidden_members": {"net": "str", "members": "array"},
     "component_value": {"designator": "str", "value": "str"},
     "component_value_range": {"designator": "str", "unit": "str", "min_si": "number", "max_si": "number"},
     "component_mpn_allowlist": {"designator": "str", "allowed_mpn": "array"},
+    "component_mpn_pcb_footprint_pair": {"designator": "str", "allowed_parts": "array"},
     "component_footprint": {"designator": "str", "footprint": "str"},
     "component_lcsc": {"designator": "str", "lcsc": "str"},
     "all_components_lcsc": {"exclude": "array"},
@@ -179,7 +182,15 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         if "use_project_rules" in params and params["use_project_rules"] is None:
             errors.append("use_project_rules 必须是布尔值")
 
-    if kind == "component_value_range":
+    if kind == "pin_voltage_window":
+        if (not params.get("designator") or not params.get("pin")
+                or voltage_window(params.get("allowed_v")) is None
+                or not valid_rail_windows(params.get("rails_v"))):
+            errors.append("电压网络与引脚限制均须给出有效的 [min_v, max_v]，并注明位号与引脚号")
+    elif kind == "component_mpn_pcb_footprint_pair":
+        if not params.get("designator") or approved_part_pairs(params.get("allowed_parts")) is None:
+            errors.append("须给出位号与经确认的 MPN / PCB 封装 UUID 组合")
+    elif kind == "component_value_range":
         low, high = params.get("min_si"), params.get("max_si")
         if (type(low) not in (int, float) or type(high) not in (int, float)
                 or any(type(x) is float and not math.isfinite(x) for x in (low, high))
@@ -231,6 +242,15 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "description": "U1 的 8 脚必须接 VCC",
             "params": {"connections": [{"designator": "U1", "pin": "8", "net": "VCC"}]},
         },
+    },
+    "pin_voltage_window": {
+        "summary": "引脚实际连接的电源网络，其声明电压区间必须完全落在引脚允许区间内",
+        "params": {"designator": "必填。位号", "pin": "必填。引脚号字符串",
+                   "allowed_v": "必填。数据手册或设计明确规定的 [最小值, 最大值]（V）",
+                   "rails_v": "必填。已知实际网络名到声明电压区间的映射，不允许从名称猜测"},
+        "example": {"id": "N-1b", "kind": "pin_voltage_window", "description": "U1.8 的供电范围必须在 3.0–3.6 V",
+                    "params": {"designator": "U1", "pin": "8", "allowed_v": [3.0, 3.6],
+                               "rails_v": {"3V3": [3.15, 3.45], "VBUS": [4.75, 5.25]}}},
     },
     "pin_floating": {
         "summary": "悬空引脚集合必须等于预期集合",
@@ -301,6 +321,14 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         "params": {"designator": "必填。位号", "allowed_mpn": "必填。一个或多个已批准的精确型号"},
         "example": {"id": "N-5c", "kind": "component_mpn_allowlist", "description": "U1 采用已批准的稳压器型号",
                     "params": {"designator": "U1", "allowed_mpn": ["TLV75533PDBVR"]}},
+    },
+    "component_mpn_pcb_footprint_pair": {
+        "summary": "网表厂商型号和 PCB 实际封装 UUID 必须是批准清单中同一项的组合",
+        "params": {"designator": "必填。位号",
+                   "allowed_parts": "必填。对象数组，每项含经批准的 mpn 和明确给出的 footprint_uuid"},
+        "example": {"id": "N-5d", "kind": "component_mpn_pcb_footprint_pair", "description": "U1 的料号和封装必须成对批准",
+                    "params": {"designator": "U1", "allowed_parts": [
+                        {"mpn": "EXAMPLE-A", "footprint_uuid": "0123456789abcdef0123456789abcdef"}]}},
     },
     "component_footprint": {
         "summary": "器件封装必须等于设计意图",

@@ -60,7 +60,42 @@ class TestIntentConstraints(unittest.TestCase):
             ("component_value_range", {"designator": "C1", "unit": "nF", "min_si": 2, "max_si": 1}),
             ("component_mpn_allowlist", {"designator": "U1", "allowed_mpn": [42]}),
             ("net_forbidden_members", {"net": "GND", "members": ["not-a-pin"]}),
+            ("pin_voltage_window", {"designator": "U1", "pin": "8", "allowed_v": [0, 3.6],
+                                    "rails_v": {"VCC": [5, 4]}}),
+            ("component_mpn_pcb_footprint_pair", {"designator": "U1", "allowed_parts": [{"mpn": "X"}]}),
         ):
             with self.subTest(kind=kind):
                 self.assertTrue(check_param_types(kind, params))
                 self.assertEqual(self.check(kind, **params).verdict, Verdict.ERROR)
+
+    def test_voltage_declared_for_actual_rail_including_worst_case(self):
+        config = {"designator": "U1", "pin": "8", "allowed_v": [3.0, 3.6],
+                  "rails_v": {"VCC": [3.15, 3.45], "VBUS": [4.75, 5.25], "MARGINAL": [3.3, 3.7]}}
+        kind = "pin_voltage_window"
+        self.assertEqual(check_param_types(kind, config), [])
+        self.assertEqual(self.check(kind, **config).verdict, Verdict.PASS)
+        terminal = self.ctx.netlist.by_designator("U1").pin("8")
+        for rail, expected in [("VBUS", Verdict.FAIL), ("MARGINAL", Verdict.FAIL), ("UNKNOWN", Verdict.UNVERIFIABLE)]:
+            with self.subTest(rail=rail):
+                terminal.net = rail
+                result = self.check(kind, **config)
+                self.assertEqual(result.verdict, expected)
+                if expected == Verdict.FAIL:
+                    self.assertEqual((result.violations[0].net, result.violations[0].pin), (rail, "8"))
+
+    def test_approved_part_and_footprint_must_come_from_same_entry(self):
+        board = self.ctx.pcb()
+        actual_uuid = board.components["U1"].footprint_uuid
+        alternate_uuid = board.components["R6"].footprint_uuid
+        config = {"designator": "U1", "allowed_parts": [
+            {"mpn": "LMC555CMX/NOPB", "footprint_uuid": actual_uuid},
+            {"mpn": "EXAMPLE-ALT", "footprint_uuid": alternate_uuid}]}
+        kind = "component_mpn_pcb_footprint_pair"
+        self.assertEqual(check_param_types(kind, config), [])
+        self.assertEqual(self.check(kind, **config).verdict, Verdict.PASS)
+        board.components["U1"].footprint_uuid = alternate_uuid
+        result = self.check(kind, **config)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertIn(alternate_uuid, result.violations[0].actual)
+        board.components["U1"].footprint_uuid = "unknown"
+        self.assertEqual(self.check(kind, **config).verdict, Verdict.UNVERIFIABLE)

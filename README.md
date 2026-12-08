@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-2026-12-07 新增 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)。现行断言共 **51** 类，新增标称值范围、批准型号清单和禁止引脚接入。[新增断言用法](docs/intent-constraints.md)
+2026-12-07 新增 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)。现行断言共 **53** 类，最近补充了引脚电压区间与批准料号和 PCB 封装的组合校验。[新增断言用法](docs/intent-constraints.md)
 
 断言生成现可选用 `--with-engineering-evidence`，把实际 PCB 及生产文件摘要一并提供给模型。封装断言需要至少一项有效比对，断言文件放在案例外也可以加载该案例的运行时证据。[补充工程证据后的复跑](docs/assertion-quality/engineering-evidence/README.md)
 
@@ -19,6 +19,8 @@
 上游可用 CLI `handoff` 或 MCP `run_handoff` 发起无人值守验收。一次调用完成工程快照、现场取证、断言执行和门禁报告，工作流按 `gate.json` 决定后续动作。[上游交接与门禁复现](docs/upstream-agent/README.md#无人值守门禁)
 
 上游也可发布已保存的工程版本到 `watch` 值守的收件目录。每个版本自动生成独立的审计报告，修正版继续使用同一批断言。[工程版本自动复验](docs/upstream-agent/README.md#工程版本自动复验)
+
+0.3.0 已在本机复跑全部案例与四组缺陷注入，并验证了干净环境安装、现场验收与 Codex 项目 Skill 发现。[本机验收记录](docs/local-verification.md)
 
 **阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 违反项定位（图页 + 双坐标系）已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程，含其自身的缺陷注入对照实验）、案例 4（CLI 现场绘制 + 零人工介入验收 + 26 种缺陷的注入对照实验）、案例 5（官方教程四层板 `prompt-badge-4layer`，294 器件 / 256 颗 LED / 内电层覆铜）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
 
@@ -123,12 +125,12 @@ DFM 管**工艺可制造性**，本项目管**电气意图符合性**。两者�
 | 项 | 要求 | 必需性 |
 |---|---|---|
 | Python | ≥ 3.9（仅用标准库） | **必需** |
-| 嘉立创EDA专业版 | `lceda-pro` ≥ 4.1.118 | 仅重新生成工程时需要 |
+| 嘉立创EDA专业版 | `lceda-pro` ≥ 4.1.118 | 现场采证、工程交接或重新生成工程时需要 |
 | Node.js | ≥ 18 | 仅用 CLI 画板时需要 |
 
 > 断言引擎直接解析已导出的工程文件（网表 JSON、BOM/坐标 xlsx、Gerber zip），**不需要启动 EDA 客户端**。这保证了评审复现的确定性——不依赖客户端版本、登录状态或桥接服务。
 >
-> 若要重新生成工程或扩展案例，才需要 EDA 客户端。版本是硬门槛：`waitForPersistReady`（4.1.106 引入）与 `waitForAllDocsConsistent`（4.1.118 引入）必须成对使用，缺一个就会读到旧数据。
+> 现场取证使用 `waitForPersistReady` 与 `waitForAllDocsConsistent` 等待项目保存和文档同步。仓库的归档案例可直接用 Python 检查。
 
 ### 安装步骤
 
@@ -215,6 +217,26 @@ assertboard kinds
 ```
 
 不安装也完全可用：`PYTHONPATH=src python -m assertboard ...` 等价。
+
+#### Windows 发布版快速验证
+
+```powershell
+git clone --branch v0.3.0 --depth 1 https://github.com/hyr106/assertboard.git
+Set-Location assertboard
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\assertboard.exe --version
+.\.venv\Scripts\assertboard.exe run cases/i2c-pullup-min
+```
+
+归档案例的预期结果为 35 条，32 通过、0 违反、3 需人工确认。要接入 Codex，在仓库根目录执行下面两条命令，再用 Codex 打开该仓库并选择 `assertboard` Skill。
+
+```powershell
+New-Item -ItemType Directory -Path .agents/skills -Force | Out-Null
+Copy-Item -LiteralPath skill/assertboard -Destination .agents/skills -Recurse
+```
+
+验收自己的工程时，使用 `assertboard handoff`，传入保存好的 `.eprj3`、设计方确认的断言集和新作业目录。返回状态保存在 `gate.json`。 [工程交接复现](docs/upstream-agent/README.md#无人值守门禁)
 
 **退出码**：`run` / `repair` 均为 `0` = 无违反项；`1` = 存在违反项或求值错误；`2` = 执行失败（路径不存在等）。
 `repair --regress` 另有 `3` = **回归验证未通过**（出现新增违反或新增求值错误），可用于 CI 门禁。

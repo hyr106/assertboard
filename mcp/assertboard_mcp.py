@@ -35,12 +35,13 @@ SRC = os.path.join(REPO_ROOT, "src")
 if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
+from assertboard import __version__  # noqa: E402
 from assertboard.engine import render_markdown, run_case  # noqa: E402
 from assertboard.evaluators import available_kinds  # noqa: E402
 from assertboard.handoff import run_handoff  # noqa: E402
 
 SERVER_NAME = "assertboard"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = __version__
 SUPPORTED_PROTOCOLS = ("2025-06-18", "2024-11-05")
 DEFAULT_PROTOCOL = "2024-11-05"
 

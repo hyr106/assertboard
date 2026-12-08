@@ -37,6 +37,7 @@ from .evidence.topology import (
 )
 from .evidence.track_rules import project_track_minimum
 from .evidence.nominal import nominal_si
+from .intent_params import approved_part_pairs, valid_rail_windows, voltage_window
 
 if TYPE_CHECKING:
     from .evidence.runtime import RuntimeEvidence
@@ -75,6 +76,7 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "component_value",
         "component_value_range",
         "component_mpn_allowlist",
+        "component_mpn_pcb_footprint_pair",
         "cpl_netlist_match",
         "i2c_address_unique",
         "lcsc_reselection",
@@ -84,6 +86,7 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "pcb_component_footprint",
         "pcb_net_sync",
         "pin_floating",
+        "pin_voltage_window",
         "power_net_supply_source",
         "same_name_pins",
         "topology_isolated",
@@ -374,6 +377,32 @@ def eval_net_connectivity(a: Assertion, ctx: Context) -> Result:
     return _fail(a, violations, ev) if violations else _ok(a, ev)
 
 
+@evaluator("pin_voltage_window")
+def eval_pin_voltage_window(a: Assertion, ctx: Context) -> Result:
+    """Compare the declared voltage interval of the pin's actual rail to its allowed interval."""
+    designator, pin = a.params.get("designator"), a.params.get("pin")
+    allowed = voltage_window(a.params.get("allowed_v"))
+    rails = a.params.get("rails_v")
+    if (not isinstance(designator, str) or not designator.strip() or not isinstance(pin, str) or not pin.strip()
+            or allowed is None or not valid_rail_windows(rails)):
+        return _error(a, "需要位号、引脚号及有效的 allowed_v 和 rails_v 电压范围")
+    component = ctx.netlist.by_designator(designator)
+    actual_pin = component.pin(pin) if component else None
+    if actual_pin is None:
+        return _unverifiable(a, f"原理图网表未取得 {designator}.{pin}")
+    actual = voltage_window(rails.get(actual_pin.net))
+    if actual is None:
+        return _unverifiable(a, f"{designator}.{pin} 的实际网络 {actual_pin.net or '(悬空)'} 缺少声明的电压范围")
+    actual_text = f"{actual[0]:g}–{actual[1]:g} V"
+    allowed_text = f"{allowed[0]:g}–{allowed[1]:g} V"
+    evidence = (f"原理图网表 {designator}.{pin} 接到 {actual_pin.net}，"
+                f"声明的供电区间 {actual_text}，引脚允许 {allowed_text}")
+    if allowed[0] <= actual[0] and actual[1] <= allowed[1]:
+        return _ok(a, evidence)
+    return _fail(a, [Violation(designator=designator, pin=pin, net=actual_pin.net,
+                               expected=allowed_text, actual=actual_text)], evidence)
+
+
 @evaluator("pin_floating")
 def eval_pin_floating(a: Assertion, ctx: Context) -> Result:
     """悬空引脚集合必须等于预期集合。
@@ -572,6 +601,33 @@ def eval_component_mpn_allowlist(a: Assertion, ctx: Context) -> Result:
     if actual in expected:
         return _ok(a, evidence)
     return _fail(a, [Violation(designator=des, expected=" / ".join(expected), actual=actual)], evidence)
+
+
+@evaluator("component_mpn_pcb_footprint_pair")
+def eval_component_mpn_pcb_footprint_pair(a: Assertion, ctx: Context) -> Result:
+    """Approve the actual manufacturer part and PCB footprint as a pair."""
+    designator = a.params.get("designator")
+    approved = approved_part_pairs(a.params.get("allowed_parts"))
+    if not isinstance(designator, str) or not designator.strip() or approved is None:
+        return _error(a, "需要 designator 及由 mpn、footprint_uuid 组成的非空 allowed_parts 列表")
+    component = ctx.netlist.by_designator(designator)
+    if component is None or not component.manufacturer_part.strip():
+        return _unverifiable(a, f"原理图网表未取得 {designator} 的 Manufacturer Part")
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    placed = board.components.get(designator)
+    footprint_uuid = placed.footprint_uuid if placed else ""
+    footprint_name = board.footprint_names.get(footprint_uuid)
+    if not footprint_name:
+        return _unverifiable(a, f"PCB 未取得 {designator} 的实际封装文档")
+    actual = (component.manufacturer_part.strip(), footprint_uuid)
+    evidence = f"原理图 MPN={actual[0]!r}，PCB 封装={footprint_name!r}（{footprint_uuid}）"
+    if actual in approved:
+        return _ok(a, evidence)
+    expected = "；".join(f"{mpn} + {uuid}" for mpn, uuid in approved)
+    return _fail(a, [Violation(designator=designator, expected=expected,
+                               actual=f"{actual[0]} + {footprint_name} ({footprint_uuid})")], evidence)
 
 
 @evaluator("component_footprint")

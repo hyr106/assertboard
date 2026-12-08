@@ -1,0 +1,134 @@
+{
+  "installed_version": "0.3.0",
+  "cli_version": "4.1.126",
+  "project_sha256": "fe36fa2624ebe0944dceadb0bbb794832575abfaf1cf38237aeb79a4499dcbb3",
+  "assertions": [
+    {
+      "id": "RAIL-1",
+      "kind": "pin_voltage_window",
+      "description": "C2.1 接受 3.0–3.6 V",
+      "source": "能力验证声明的供电区间",
+      "params": {
+        "designator": "C2",
+        "pin": "1",
+        "allowed_v": [
+          3,
+          3.6
+        ],
+        "rails_v": {
+          "3V3": [
+            3.15,
+            3.45
+          ],
+          "VIN": [
+            4.75,
+            5.25
+          ]
+        }
+      }
+    },
+    {
+      "id": "PAIR-1",
+      "kind": "component_mpn_pcb_footprint_pair",
+      "description": "U1 的型号和实际 PCB 封装属于同一批准组合",
+      "source": "能力验证的批准清单",
+      "params": {
+        "designator": "U1",
+        "allowed_parts": [
+          {
+            "mpn": "AMS1117-3.3",
+            "footprint_uuid": "f76ced004332e4ba"
+          },
+          {
+            "mpn": "TEST-ALTERNATE",
+            "footprint_uuid": "80458fe2fbc863e5"
+          }
+        ]
+      }
+    }
+  ],
+  "fresh_control": [
+    {
+      "id": "RAIL-1",
+      "kind": "pin_voltage_window",
+      "description": "C2.1 接受 3.0–3.6 V",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "原理图网表 C2.1 接到 3V3，声明的供电区间 3.15–3.45 V，引脚允许 3–3.6 V",
+      "note": ""
+    },
+    {
+      "id": "PAIR-1",
+      "kind": "component_mpn_pcb_footprint_pair",
+      "description": "U1 的型号和实际 PCB 封装属于同一批准组合",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "原理图 MPN='AMS1117-3.3'，PCB 封装='SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR'（f76ced004332e4ba）",
+      "note": ""
+    }
+  ],
+  "in_memory_fault_variants": [
+    {
+      "id": "RAIL-1",
+      "kind": "pin_voltage_window",
+      "description": "C2.1 接受 3.0–3.6 V",
+      "verdict": "FAIL",
+      "violations": [
+        {
+          "designator": "C2",
+          "pin": "1",
+          "net": "VIN",
+          "expected": "3–3.6 V",
+          "actual": "4.75–5.25 V",
+          "pcb_x_mm": "15.7719",
+          "pcb_y_mm": "15.3398",
+          "sch_page": "P1",
+          "sch_x": "650",
+          "sch_y": "450"
+        }
+      ],
+      "evidence": "原理图网表 C2.1 接到 VIN，声明的供电区间 4.75–5.25 V，引脚允许 3–3.6 V",
+      "note": ""
+    },
+    {
+      "id": "PAIR-1",
+      "kind": "component_mpn_pcb_footprint_pair",
+      "description": "U1 的型号和实际 PCB 封装属于同一批准组合",
+      "verdict": "FAIL",
+      "violations": [
+        {
+          "designator": "U1",
+          "expected": "AMS1117-3.3 + f76ced004332e4ba；TEST-ALTERNATE + 80458fe2fbc863e5",
+          "actual": "AMS1117-3.3 + R0603 (80458fe2fbc863e5)",
+          "pcb_x_mm": "4.6185",
+          "pcb_y_mm": "15.3403",
+          "sch_page": "P1",
+          "sch_x": "400",
+          "sch_y": "450"
+        }
+      ],
+      "evidence": "原理图 MPN='AMS1117-3.3'，PCB 封装='R0603'（80458fe2fbc863e5）",
+      "note": ""
+    }
+  ],
+  "missing_evidence_variants": [
+    {
+      "id": "RAIL-1",
+      "kind": "pin_voltage_window",
+      "description": "C2.1 接受 3.0–3.6 V",
+      "verdict": "UNVERIFIABLE",
+      "violations": [],
+      "evidence": "",
+      "note": "C2.1 的实际网络 UNDECLARED 缺少声明的电压范围"
+    },
+    {
+      "id": "PAIR-1",
+      "kind": "component_mpn_pcb_footprint_pair",
+      "description": "U1 的型号和实际 PCB 封装属于同一批准组合",
+      "verdict": "UNVERIFIABLE",
+      "violations": [],
+      "evidence": "",
+      "note": "PCB 未取得 U1 的实际封装文档"
+    }
+  ]
+}

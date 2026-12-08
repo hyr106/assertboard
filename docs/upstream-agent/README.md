@@ -57,7 +57,13 @@ python -m assertboard watch tmp/incoming --assertions docs/upstream-agent/accept
 python tools/exp_handoff_revisions.py --builder tmp/handoff-agent/easyeda-eprj3 --work tmp/rc-revision-test
 ```
 
-社区 `easyeda-agent v1.25.0` 的 Windows CLI 和连接器包已校验发布方 SHA-256，CLI 的临时 daemon 可启动，`health` 仍报告连接器未就绪。社区连接器的现场建板兼容性留待连接后验证。[社区工具的连接器安装说明](https://github.com/zhoushoujianwork/easyeda-agent/blob/v1.25.0/docs/quick-start.md)
+### 社区 `easyeda-agent` 现场交接
+
+在本机嘉立创 EDA 4.1.126 中启用社区连接器 `v1.25.0` 后，CLI 健康检查确认已连通。用官方构建器建立一个新的 RC 测试板，再让社区工具通过 `pcb outline-set` 和 `pcb save` 写入并保存两个板框版本。每次 `outline-get` 回读与磁盘上的 `.epcb2` 尺寸一致后，上游才发布工程。首版的目标板宽设为 945 mil，验收得到 `RC-4` 违反；上游脚本只在收到该项违反时提交预设的 984 mil 修正版，第二版用相同的断言文件通过 5/5。 [连接器实测、工程哈希与断言范围](community-connector-result.json)
+
+另从零走线的 RC 布置草稿调用社区 `pcb route-short`，实际写入并保存了 5 段铜线，覆盖 `GND`、`IN` 和 `OUT`。第一次交接时 `.eprj3` 清单仍在变化，门禁拦截。关闭写入会话后重新验收，三网布通项通过，嘉立创 DRC 仍报告 `Import Changes / Netlist Error`，因此完整门禁为 5 通过、1 违反。 [实际布线与严格 DRC 记录](community-routing-result.json)
+
+初始原理图与器件布局来自已有 RC 设计输入。社区工具从空白项目完成选型、原理图及布局的过程仍需单独验证。 [社区连接器安装与 CLI 文档](https://github.com/zhoushoujianwork/easyeda-agent/blob/v1.25.0/docs/quick-start.md)
 
 重新生成工程时，取得 [官方 eprj3 Skill](https://github.com/easyeda/easyeda-eprj3-skill) 的 `acb1ed3a8c25cd4365cff95198885e46902b054d`，并在同一目录下将 [官方格式资料](https://github.com/easyeda/easyeda-pro-format-skill) 检出为 `easyeda-pro-format`，版本 `fd1cfea3aa6c2bfcb98f13f3ea04a6ee94602704`。构建时可直接用本轮冻结的 `design.json`。需要重跑模型布局时，先配置 `ZEOAPI_API_KEY`，再执行以下命令。
 
