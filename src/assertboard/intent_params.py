@@ -96,6 +96,24 @@ def track_clearance_intent_error(params: dict) -> str:
     return ""
 
 
+def reference_plane_intent_error(params: dict) -> str:
+    nets = [params.get(key) for key in ("signal_net", "reference_net")]
+    if not all(isinstance(net, str) and net.strip() for net in nets) or nets[0] == nets[1]:
+        return "signal_net 与 reference_net 须为不同的非空网络名"
+    layers = [params.get(key) for key in ("signal_layer_id", "reference_layer_id")]
+    if layer_span(layers) is None:
+        return "signal_layer_id 与 reference_layer_id 须为不同的正整数铜层 ID"
+    limit = params.get("max_gap_mm")
+    if not (type(limit) in (int, float) and limit == 0) and not positive_mm(limit):
+        return "max_gap_mm 须为有限非负数"
+    if "track_ids" in params:
+        ids = params["track_ids"]
+        if not (isinstance(ids, list) and ids and all(isinstance(i, str) and i.strip() for i in ids)
+                and len(set(ids)) == len(ids)):
+            return "track_ids 须为非空且不重复的走线图元 ID 列表"
+    return ""
+
+
 def track_width_intent_error(params: dict) -> str:
     use_project = params.get("use_project_rules", False)
     explicit = params.get("min_width_mm")

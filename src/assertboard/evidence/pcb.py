@@ -148,9 +148,8 @@ class PcbPour:
     - `POUR`：覆铜**边框**（`path` 为多边形列表），带 `netName` / `layerId` / `name`；
     - `POURED`：按规则裁剪后的**实际铜皮**（`pourFill`），含 ARC 段。
 
-    本模块只识别边框、**不解释几何**：边框不等于实际铜皮（裁剪会避让其它网络），
-    而 `POURED.pourFill` 虽是实际铜皮，但含弧段与空洞，尚未实现解析。
-    因此覆铜只能作为「连通性结论可能不完整」的证据，不能用来证明导通。
+    `PcbPour` 记录边框，实际填充另存于 `PcbBoard.filled_pours`。
+    连通性求值仍将覆铜视为潜在导通，参考铜覆盖可以单独利用实际填充证据。
     """
 
     net: str
@@ -160,6 +159,7 @@ class PcbPour:
     name: str = ""
     pour_type: str = ""
     record_id: str = ""
+    has_fill_record: bool = False
 
     @property
     def points(self) -> list[tuple[float, float]]:
@@ -223,6 +223,7 @@ class PcbBoard:
     footprint_names: dict[str, str] = field(default_factory=dict)
     inner_copper_order: list[int] = field(default_factory=list)
     plane_layer_ids: set[int] = field(default_factory=set)
+    filled_pours: dict[str, list | None] = field(default_factory=dict)
 
     # ---------- 板框 ----------
 
@@ -468,8 +469,25 @@ def load_pcb(path: str) -> PcbBoard:
             board.outline_has_arc = has_arc
 
     # 覆铜（POUR / POURED）与未建模的铜几何
+    fill_versions: dict[str, int] = {}
+    invalid_fill_ids: set[str] = set()
     for h, b in board_doc:
         t = str(h.get("type", ""))
+        if t == "POURED":
+            rid = _parse_id(h.get("id"))
+            if len(rid) == 2 and rid[0] == "POURED" and rid[1]:
+                parent = rid[1]
+                version = h.get("ticket")
+                if type(version) is not int:
+                    invalid_fill_ids.add(parent)
+                    continue
+                latest = fill_versions.get(parent)
+                fills = b.get("pourFill")
+                if latest is None or version > latest:
+                    fill_versions[parent] = version
+                    board.filled_pours[parent] = fills if isinstance(fills, list) else None
+                elif version == latest and board.filled_pours[parent] != fills:
+                    board.filled_pours[parent] = None
         if not b:
             continue  # 墓碑记录
         lid = b.get("layerId")
@@ -493,6 +511,7 @@ def load_pcb(path: str) -> PcbBoard:
                         name=str(b.get("name", "") or ""),
                         pour_type=pour_type,
                         record_id=str(h.get("id", "")),
+                        has_fill_record=True,
                     )
                 )
             else:
@@ -500,7 +519,7 @@ def load_pcb(path: str) -> PcbBoard:
                     {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
                 )
         elif t == "POURED":
-            # 实际铜皮填充：存在但本模块不解释几何，仅记录以便报告说明
+            # 保留原有的取证计数，几何断言使用按父图元归并后的 filled_pours。
             rid = _parse_id(h.get("id"))
             fills = b.get("pourFill") or []
             board.poured.append(
@@ -527,6 +546,9 @@ def load_pcb(path: str) -> PcbBoard:
             board.unmodeled_copper.append(
                 {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
             )
+
+    for parent in invalid_fill_ids:
+        board.filled_pours[parent] = None
 
     # 器件实例与属性
     comp_raw: dict[str, dict] = {}

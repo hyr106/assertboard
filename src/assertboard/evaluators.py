@@ -37,11 +37,13 @@ from .evidence.topology import (
 )
 from .evidence.connectivity import segment_to_segment
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
+from .evidence.reference_plane import reference_gaps
 from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, diff_pair_skew_intent_error, layer_span, numeric_window, pad_pair, thickness_window,
+    approved_part_pairs, diff_pair_skew_intent_error, layer_span, numeric_window, pad_pair,
+    reference_plane_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error, valid_layer_ids, valid_rail_windows,
     via_span_intent_error,
 )
@@ -1652,6 +1654,79 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
             + "。可在 EDA 中查看该网络飞线、过孔起止层和铺铜连接。",
         )
     return _ok(a, ev)
+
+
+@evaluator("pcb_reference_plane_gap")
+def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
+    """Check the projection of each specified straight trace onto saved area pours."""
+    error = reference_plane_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    signal, reference = a.params["signal_net"], a.params["reference_net"]
+    signal_layer, reference_layer = a.params["signal_layer_id"], a.params["reference_layer_id"]
+    limit = a.params["max_gap_mm"]
+    selected = set(a.params.get("track_ids", []))
+    if board.parse_stats.bad_records or not {signal_layer, reference_layer} <= board.copper_layer_ids:
+        return _unverifiable(a, "PCB 记录不完整或指定铜层未启用")
+    if reference_layer in board.plane_layer_ids:
+        return _unverifiable(a, "负片内电层需要独立的参考铜几何证据")
+
+    parents = {p.record_id for p in board.pours if p.net == reference and p.layer_id == reference_layer
+               and p.has_fill_record}
+    if not parents or any(board.filled_pours.get(parent) is None for parent in parents):
+        return _unverifiable(a, f"缺少 {reference} 在铜层 {reference_layer} 的实际覆铜填充，请在 EDA 重铺铜并保存")
+    fills = [fill for parent in sorted(parents) for fill in board.filled_pours[parent]]
+    if any(not isinstance(fill, dict) or type(fill.get("fill")) is not bool for fill in fills):
+        return _unverifiable(a, "实际覆铜填充记录不完整")
+    paths = [fill.get("path") for fill in fills if fill["fill"]]
+
+    tracks = [t for t in board.tracks if t.net == signal and (not selected or t.record_id in selected)
+              and (not t.source_layer_known or t.layer_id == signal_layer)]
+    ids = {t.record_id for t in tracks}
+    if not tracks or selected - ids or len(ids) != len(tracks):
+        return _unverifiable(a, f"铜层 {signal_layer} 的 {signal} 直线走线未找到、缺失或图元 ID 重复")
+    uncertain = []
+    if not selected and any(
+        record["type"] == "ARC" and record["net"] == signal and record["layer_id"] in (signal_layer, None)
+        for record in board.unmodeled_copper
+    ):
+        uncertain.append("网络含弧线走线")
+    violations = []
+    longest = 0.0
+    for track in tracks:
+        if not track.source_layer_known or not track.source_geometry_known:
+            uncertain.append(f"图元 {track.record_id} 缺少有效铜层或坐标")
+            continue
+        try:
+            gaps = reference_gaps(track, paths)
+        except (ValueError, OverflowError) as exc:
+            uncertain.append(f"图元 {track.record_id} 无法计算覆盖范围（{exc}）")
+            continue
+        length = track.length_mil
+        for start, end in gaps:
+            gap_mm = mil_to_mm(end - start)
+            longest = max(longest, gap_mm)
+            if gap_mm <= limit + 1e-9:
+                continue
+            fraction = (start + end) / (2 * length)
+            x = track.x1 + fraction * (track.x2 - track.x1)
+            y = track.y1 + fraction * (track.y2 - track.y1)
+            violations.append(Violation(
+                net=signal, expected=f"单段走线连续缺铜长度 <= {limit:g} mm", actual=f"{gap_mm:.6g} mm",
+                detail=f"走线 {track.record_id}（铜层 {signal_layer}），参考 {reference}（铜层 {reference_layer}），"
+                       f"缺口距走线起点 {mil_to_mm(start):.6g}–{mil_to_mm(end):.6g} mm，坐标为缺口中点",
+                pcb_x_mm=f"{mil_to_mm(x):.6g}", pcb_y_mm=f"{mil_to_mm(y):.6g}",
+            ))
+    evidence = (f"已保存 POURED 面铜投影，{signal}（铜层 {signal_layer}）到 {reference}（铜层 {reference_layer}），"
+                f"最长已确认缺口 {longest:.6g} mm")
+    if uncertain:
+        evidence += "。需人工确认 " + "；".join(uncertain)
+    if violations:
+        return _fail(a, violations, evidence)
+    return _unverifiable(a, evidence) if uncertain else _ok(a, evidence)
 
 
 @evaluator("pcb_parse_integrity")

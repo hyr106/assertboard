@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-现行断言共 **58 类**。布通检查已结合通孔与盲埋孔的实际跨层范围，并用本机嘉立创的四层 USB 路径实测验证断路能够拦截。过孔跨层、差分路径长度、叠层和走线间距的验证见板级实测记录。[板级断言用法与实测](docs/board-checks.md)
+现行断言共 **59 类**。布通检查结合通孔与盲埋孔的实际跨层范围。参考铜断言使用已保存的实际铜皮轮廓，在本机四层板上拦截了 USB 信号线下方 1.224 mm 的参考铜缺口。过孔跨层、差分路径长度、叠层和走线间距的验证见板级实测记录。[板级断言用法与实测](docs/board-checks.md)
 
 2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 
@@ -1120,6 +1120,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 | `pcb_layer_count` | 已启用的铜层数必须等于预期 |
 | `pcb_net_sync` | PCB 焊盘网络必须与网表逐脚一致（检出原理图改了但 PCB 未同步） |
 | `pcb_net_routed` | 每个网络的全部焊盘必须被铜连通（几何重建，不依赖 DRC 报告） |
+| `pcb_reference_plane_gap` | 指定层直线走线中心线投影到参考层的实际面铜，检查每段连续缺铜长度；报告包含走线 ID、铜层与缺口中点。 |
 | `pcb_component_inside_board` | 全部焊盘中心必须落在板框内 |
 | `pcb_cpl_match` | PCB 器件坐标/层/角度必须与坐标文件一致（同时自校验坐标变换） |
 | `pcb_track_width` | 走线宽度不得低于给定下限（可限定网络） |

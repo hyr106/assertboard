@@ -16,7 +16,7 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, thickness_window,
+    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, reference_plane_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows, via_span_intent_error,
 )
@@ -112,6 +112,8 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
                           "negative_pads": "array", "max_skew_mm": "number"},
     "pcb_via_span": {"allowed_spans": "array", "nets": "array"},
     "pcb_track_pair_clearance": {"nets": "array", "min_clearance_mm": "number", "layer_ids": "array"},
+    "pcb_reference_plane_gap": {"signal_net": "str", "signal_layer_id": "int", "reference_net": "str",
+                                "reference_layer_id": "int", "max_gap_mm": "number", "track_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -196,6 +198,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_diff_pair_skew":
         error = diff_pair_skew_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_reference_plane_gap":
+        error = reference_plane_intent_error(params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -784,6 +790,23 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "id": "P-7b", "kind": "pcb_track_pair_clearance",
             "description": "Inner1 上的 CLK1 与 CLK2 直线走线至少间隔 0.20 mm",
             "params": {"nets": ["CLK1", "CLK2"], "min_clearance_mm": 0.2, "layer_ids": [15]},
+        },
+    },
+    "pcb_reference_plane_gap": {
+        "summary": "将每条指定直线走线的中心线投影到参考层，检查已保存的面铜缺口长度",
+        "params": {
+            "signal_net": "必填。设计意图中明确指定的信号网络名",
+            "signal_layer_id": "必填。工程的信号铜层 ID",
+            "reference_net": "必填。设计意图中明确指定的参考铜网络名",
+            "reference_layer_id": "必填。工程的参考铜层 ID，与信号铜层不同",
+            "max_gap_mm": "必填。意图给定的单段连续缺口长度上限，毫米，可为 0。缺少明确上限时不生成",
+            "track_ids": "选填。意图明确指定的实际走线图元 ID 列表。省略时检查信号层该网络的所有直线走线",
+        },
+        "example": {
+            "id": "PCB-REF-1", "kind": "pcb_reference_plane_gap",
+            "description": "顶层 USB_DP 投影到 Inner1 GND 时，每段直线的连续缺铜长度不得超过 0.3 mm",
+            "params": {"signal_net": "USB_DP", "signal_layer_id": 1, "reference_net": "GND",
+                       "reference_layer_id": 15, "max_gap_mm": 0.3},
         },
     },
     "pcb_net_track_layers": {

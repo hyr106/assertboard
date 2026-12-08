@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-08",
+  "editor": "JLCEDA Pro 4.1.126",
+  "source": {
+    "repository": "easyeda/using-easyeda-cli-to-design-pcb-with-ai",
+    "commit": "84560a02a06ae3804fc7fb548f816f890463e947",
+    "path": "board/rev3-4layer",
+    "project_manifest_sha256_before_and_after": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626"
+  },
+  "editor_steps": [
+    "Create independent disposable copies of the original project.",
+    "In the injected copy, create a region on layer 15 with NO_POURS and the specified rectangle.",
+    "Rebuild copper on layer 15 in both copies, read the actual fill with getState_PourFills, and save the copies through the editor persistence barrier.",
+    "Run assertboard handoff on each saved copy with the same single-assertion policy. Both pass the native format preflight."
+  ],
+  "policy_sha256": "965a3e1196c90a8b93078de27ea98b7fe45df787269159a154e35f770b874723",
+  "assertion": {
+    "kind": "pcb_reference_plane_gap",
+    "params": {
+      "signal_net": "USB_DP",
+      "signal_layer_id": 1,
+      "reference_net": "GND",
+      "reference_layer_id": 15,
+      "track_ids": ["fa042276fee05308"],
+      "max_gap_mm": 0.3
+    }
+  },
+  "trace_endpoints_mil": [[2192.3595, -1198.9764], [2192.3595, -1264.1676]],
+  "reference_pour_id": "286c67ee9f25c559",
+  "injected_keepout": {
+    "id": "e9d4fedd1792622f",
+    "rule": "NO_POURS",
+    "layer_id": 15,
+    "corners_mil": [[2130, -1211], [2260, -1211], [2260, -1251], [2130, -1251]]
+  },
+  "control": {
+    "project_sha256": "6f535d0823a86954012d7cc05bb07d36dd4f44ff5880d7e61a7583b6f9b74b78",
+    "native_fill_rings_in_area_part": 316,
+    "longest_gap_mm": 0,
+    "verdict": "PASS",
+    "handoff": {"stage": "complete", "status": "passed", "exit_code": 0}
+  },
+  "injected": {
+    "project_sha256": "4bd60984f9c80de4d9953b09763b162e64ef249ae3086ce7326879af8a3a1ca0",
+    "native_fill_rings_in_area_part": 315,
+    "longest_gap_mm": 1.22428,
+    "distance_along_trace_mm": [0.201259, 1.42554],
+    "gap_midpoint_mm": [55.6859, -31.2674],
+    "verdict": "FAIL",
+    "handoff": {"stage": "complete", "status": "rejected", "exit_code": 1}
+  }
+}
