@@ -1,0 +1,202 @@
+{
+  "cli_version": "4.1.126",
+  "assertions_sha256": "2f1197c57abced15ec4e0dc36703450cee41a18f8a29c7a50b7894a231e4333e",
+  "project_sha256": "fef5386db8fc1a2073e6500c426a2a2a8d262db79cc23f9c1bcd1be1426a7356",
+  "test_assertions": [
+    {
+      "id": "F-OK",
+      "kind": "component_value_range",
+      "description": "F-OK",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "designator": "C1",
+        "unit": "F",
+        "min_si": 9e-06,
+        "max_si": 1.1e-05
+      }
+    },
+    {
+      "id": "R-FAIL",
+      "kind": "component_value_range",
+      "description": "R-FAIL",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "designator": "R5",
+        "unit": "ohm",
+        "min_si": 200,
+        "max_si": 240
+      }
+    },
+    {
+      "id": "MPN-OK",
+      "kind": "component_mpn_allowlist",
+      "description": "MPN-OK",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "designator": "U1",
+        "allowed_mpn": [
+          "LMC555CMX/NOPB"
+        ]
+      }
+    },
+    {
+      "id": "MPN-FAIL",
+      "kind": "component_mpn_allowlist",
+      "description": "MPN-FAIL",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "designator": "U1",
+        "allowed_mpn": [
+          "LMC555CMX"
+        ]
+      }
+    },
+    {
+      "id": "NET-OK",
+      "kind": "net_forbidden_members",
+      "description": "NET-OK",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "net": "GND",
+        "members": [
+          "R5.2"
+        ]
+      }
+    },
+    {
+      "id": "NET-FAIL",
+      "kind": "net_forbidden_members",
+      "description": "NET-FAIL",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "net": "GND",
+        "members": [
+          "R6.2"
+        ]
+      }
+    },
+    {
+      "id": "NET-UNKNOWN",
+      "kind": "net_forbidden_members",
+      "description": "NET-UNKNOWN",
+      "source": "断言能力现场验证条件",
+      "params": {
+        "net": "GND",
+        "members": [
+          "R6.99"
+        ]
+      }
+    }
+  ],
+  "report": {
+    "case": "breath-led-intent-checks",
+    "generated_at": "2026-12-08T09:26:50",
+    "summary": {
+      "total": 7,
+      "pass": 3,
+      "fail": 3,
+      "unverifiable": 1,
+      "error": 0
+    },
+    "results": [
+      {
+        "id": "F-OK",
+        "kind": "component_value_range",
+        "description": "F-OK",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "原理图网表 C1 Value='10uF'，换算为 0.000010 F",
+        "note": ""
+      },
+      {
+        "id": "R-FAIL",
+        "kind": "component_value_range",
+        "description": "R-FAIL",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "designator": "R5",
+            "expected": "[200, 240] ohm",
+            "actual": "100 ohm",
+            "pcb_x_mm": "20.701",
+            "pcb_y_mm": "21.463",
+            "sch_page": "P1",
+            "sch_x": "1120",
+            "sch_y": "180"
+          }
+        ],
+        "evidence": "原理图网表 R5 Value='100Ω'，换算为 100 ohm",
+        "note": ""
+      },
+      {
+        "id": "MPN-OK",
+        "kind": "component_mpn_allowlist",
+        "description": "MPN-OK",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "原理图网表 U1 Manufacturer Part='LMC555CMX/NOPB'，立创编号 C90760",
+        "note": ""
+      },
+      {
+        "id": "MPN-FAIL",
+        "kind": "component_mpn_allowlist",
+        "description": "MPN-FAIL",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "designator": "U1",
+            "expected": "LMC555CMX",
+            "actual": "LMC555CMX/NOPB",
+            "pcb_x_mm": "22.606",
+            "pcb_y_mm": "7.0358",
+            "sch_page": "P1",
+            "sch_x": "400",
+            "sch_y": "300"
+          }
+        ],
+        "evidence": "原理图网表 U1 Manufacturer Part='LMC555CMX/NOPB'，立创编号 C90760",
+        "note": ""
+      },
+      {
+        "id": "NET-OK",
+        "kind": "net_forbidden_members",
+        "description": "NET-OK",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "原理图网表核对 GND 的禁止成员",
+        "note": ""
+      },
+      {
+        "id": "NET-FAIL",
+        "kind": "net_forbidden_members",
+        "description": "NET-FAIL",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "designator": "R6",
+            "pin": "2",
+            "net": "GND",
+            "expected": "不连接到 GND",
+            "actual": "GND",
+            "pcb_x_mm": "14.6568",
+            "pcb_y_mm": "20.32",
+            "sch_page": "P1",
+            "sch_x": "340",
+            "sch_y": "620"
+          }
+        ],
+        "evidence": "原理图网表核对 GND 的禁止成员",
+        "note": ""
+      },
+      {
+        "id": "NET-UNKNOWN",
+        "kind": "net_forbidden_members",
+        "description": "NET-UNKNOWN",
+        "verdict": "UNVERIFIABLE",
+        "violations": [],
+        "evidence": "",
+        "note": "原理图网表核对 GND 的禁止成员，缺少引脚证据：R6.99"
+      }
+    ]
+  }
+}

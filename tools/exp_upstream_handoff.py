@@ -29,7 +29,8 @@ def run(args: list[str], root: Path) -> subprocess.CompletedProcess:
     return subprocess.run(args, cwd=root, capture_output=True, encoding="utf-8", errors="replace", timeout=90)
 
 
-def upstream(root: Path, workspace: Path, requirements: str, provider: str, model: str, attempts: int) -> int:
+def upstream(root: Path, workspace: Path, requirements: str, provider: str, model: str, attempts: int,
+             *, publish_ready: bool = False) -> int:
     format_root = root.parent / "easyeda-pro-format"
     for folder, revision in ((root, EPRJ3_REV), (format_root, FORMAT_REV)):
         check = run(["git", "rev-parse", "HEAD"], folder)
@@ -110,6 +111,8 @@ def upstream(root: Path, workspace: Path, requirements: str, provider: str, mode
             row["project_created"] = True
             write_json(workspace / "record.json", record)
         if process.returncode == 0 and row.get("project_created"):
+            if publish_ready:
+                (output / ".ready").touch(exist_ok=False)
             return 0
         geometry = run(["node", "scripts/build.js", "--design", str(intent_file), "--dir", str(output), "--geometry"], root)
         feedback = (geometry.stdout + geometry.stderr).replace(str(workspace), "<handoff>").replace(str(root), "<builder>")
@@ -128,6 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("--provider", default="deepseek")
     parser.add_argument("--model", default="deepseek-flash")
     parser.add_argument("--attempts", type=int, default=4)
+    parser.add_argument("--publish-ready", action="store_true", help="构建保存完成后发布工程给 assertboard watch")
     args = parser.parse_args()
     raise SystemExit(upstream(args.builder.resolve(), args.output.resolve(), args.prompt.read_text(encoding="utf-8"),
-                              args.provider, args.model, args.attempts))
+                              args.provider, args.model, args.attempts, publish_ready=args.publish_ready))

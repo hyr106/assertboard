@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import os
 import re
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Callable
 
 from .assertion import Assertion, Result, Verdict, Violation
@@ -35,6 +36,7 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.track_rules import project_track_minimum
+from .evidence.nominal import nominal_si
 
 if TYPE_CHECKING:
     from .evidence.runtime import RuntimeEvidence
@@ -71,11 +73,14 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "component_footprint",
         "component_lcsc",
         "component_value",
+        "component_value_range",
+        "component_mpn_allowlist",
         "cpl_netlist_match",
         "i2c_address_unique",
         "lcsc_reselection",
         "net_connectivity",
         "net_exists",
+        "net_forbidden_members",
         "pcb_component_footprint",
         "pcb_net_sync",
         "pin_floating",
@@ -463,6 +468,35 @@ def eval_net_exists(a: Assertion, ctx: Context) -> Result:
     return _fail(a, violations, ev) if violations else _ok(a, ev)
 
 
+@evaluator("net_forbidden_members")
+def eval_net_forbidden_members(a: Assertion, ctx: Context) -> Result:
+    """Check that specific pins stay off an existing schematic net."""
+    net, members = a.params.get("net"), a.params.get("members")
+    if (not isinstance(net, str) or not net or not isinstance(members, list) or not members
+            or any(not isinstance(member, str) or not re.fullmatch(r"\S+\.[^.\s]+", member)
+                   for member in members)):
+        return _error(a, "需要 net 和非空的位号.引脚号成员数组")
+    if net not in ctx.netlist.net_members():
+        return _unverifiable(a, f"原理图网表未取得目标网络 {net}")
+    violations = []
+    missing = []
+    for member in dict.fromkeys(members):
+        designator, _, number = member.rpartition(".")
+        comp = ctx.netlist.by_designator(designator)
+        pin = comp.pin(number) if comp else None
+        if pin is None:
+            missing.append(member)
+        elif pin.net == net:
+            violations.append(Violation(designator=designator, pin=number, net=net,
+                                        expected=f"不连接到 {net}", actual=net))
+    evidence = f"原理图网表核对 {net} 的禁止成员"
+    if missing:
+        evidence += f"，缺少引脚证据：{', '.join(missing)}"
+    if violations:
+        return _fail(a, violations, evidence)
+    return _unverifiable(a, evidence) if missing else _ok(a, evidence)
+
+
 # --------------------------------------------------------------------------
 # 器件属性类断言
 # --------------------------------------------------------------------------
@@ -496,6 +530,48 @@ def eval_component_value(a: Assertion, ctx: Context) -> Result:
         return _fail(a, [v], f"lib_Device otherProperty['Value'] = {comp.value!r}")
 
     return _ok(a, f"Value = {comp.value!r}，立创编号 {comp.supplier_part}")
+
+
+@evaluator("component_value_range")
+def eval_component_value_range(a: Assertion, ctx: Context) -> Result:
+    """Compare a passive component's declared nominal against inclusive SI limits."""
+    des, unit = a.params.get("designator"), a.params.get("unit")
+    bounds = (a.params.get("min_si"), a.params.get("max_si"))
+    if (not isinstance(des, str) or not des or unit not in ("ohm", "F", "H")
+            or any(type(bound) not in (int, float) for bound in bounds)):
+        return _error(a, "需要位号、单位 ohm/F/H 和数值 min_si/max_si")
+    low, high = (Decimal(str(bound)) for bound in bounds)
+    if not (low.is_finite() and high.is_finite() and 0 <= low <= high):
+        return _error(a, "标称值范围须满足 0 ≤ min_si ≤ max_si，且两端为有限数值")
+    comp = ctx.netlist.by_designator(des)
+    if comp is None:
+        return _unverifiable(a, f"网表中未取得器件 {des}")
+    actual = nominal_si(comp.value, unit)
+    if actual is None:
+        return _unverifiable(a, f"无法将 {des} 的原始标称值 {comp.value!r} 解析为 {unit}")
+    evidence = f"原理图网表 {des} Value={comp.value!r}，换算为 {actual} {unit}"
+    if low <= actual <= high:
+        return _ok(a, evidence)
+    return _fail(a, [Violation(designator=des, expected=f"[{low}, {high}] {unit}",
+                               actual=f"{actual} {unit}")], evidence)
+
+
+@evaluator("component_mpn_allowlist")
+def eval_component_mpn_allowlist(a: Assertion, ctx: Context) -> Result:
+    """Check a fitted device against explicitly approved manufacturer part numbers."""
+    des, allowed = a.params.get("designator"), a.params.get("allowed_mpn")
+    if (not isinstance(des, str) or not des or not isinstance(allowed, list) or not allowed
+            or any(not isinstance(item, str) or not item.strip() for item in allowed)):
+        return _error(a, "需要位号及非空的已批准厂商型号数组 allowed_mpn")
+    comp = ctx.netlist.by_designator(des)
+    if comp is None or not comp.manufacturer_part.strip():
+        return _unverifiable(a, f"未取得 {des} 的 Manufacturer Part 字段")
+    actual = comp.manufacturer_part.strip()
+    expected = list(dict.fromkeys(item.strip() for item in allowed))
+    evidence = f"原理图网表 {des} Manufacturer Part={actual!r}，立创编号 {comp.supplier_part or '未知'}"
+    if actual in expected:
+        return _ok(a, evidence)
+    return _fail(a, [Violation(designator=des, expected=" / ".join(expected), actual=actual)], evidence)
 
 
 @evaluator("component_footprint")

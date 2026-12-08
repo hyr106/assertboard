@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import math
 import os
 import sys
 from pathlib import Path
@@ -114,6 +115,25 @@ def _cmd_handoff(args: argparse.Namespace) -> int:
         gate = {"status": "blocked", "exit_code": 2, "stage": "output", "reason": str(exc)}
     print(json.dumps(gate, ensure_ascii=True))
     return gate["exit_code"]
+
+
+def _cmd_watch(args: argparse.Namespace) -> int:
+    import json
+
+    from .handoff import watch_handoffs
+
+    if args.idle_timeout is not None and not (math.isfinite(args.idle_timeout) and args.idle_timeout >= 0):
+        print("错误: --idle-timeout 必须是非负秒数", file=sys.stderr)
+        return 2
+    try:
+        for gate in watch_handoffs(args.inbox, args.assertions, args.output, idle_timeout=args.idle_timeout):
+            print(json.dumps(gate, ensure_ascii=True), flush=True)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+    return 0
 
 
 def _cmd_kinds(args: argparse.Namespace) -> int:
@@ -802,6 +822,13 @@ def main(argv: list[str] | None = None) -> int:
     p_handoff.add_argument("--assertions", type=Path, required=True, help="独立验收断言集 JSON")
     p_handoff.add_argument("--out", dest="output", type=Path, required=True, help="独立且尚不存在的输出目录")
     p_handoff.set_defaults(func=_cmd_handoff)
+
+    p_watch = sub.add_parser("watch", help="持续验收已发布的工程版本")
+    p_watch.add_argument("inbox", type=Path, help="包含各工程版本目录的收件目录")
+    p_watch.add_argument("--assertions", type=Path, required=True, help="由验收方预设的断言集 JSON")
+    p_watch.add_argument("--out", dest="output", type=Path, required=True, help="作业输出根目录")
+    p_watch.add_argument("--idle-timeout", type=float, help="空闲自动退出秒数，0 表示只扫描一次")
+    p_watch.set_defaults(func=_cmd_watch)
 
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型")
     p_kinds.set_defaults(func=_cmd_kinds)

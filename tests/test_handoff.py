@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from assertboard.cli import main
 from assertboard.evidence.runtime import RuntimeEvidence, project_manifest_sha256
-from assertboard.handoff import run_handoff
+from assertboard.handoff import run_handoff, watch_handoffs
 
 
 class TestHandoff(unittest.TestCase):
@@ -99,3 +99,25 @@ class TestHandoff(unittest.TestCase):
         self.assertFalse((self.project / "reports").exists())
         with self.assertRaises(FileExistsError):
             run_handoff(self.project, self.assertions, self.root)
+
+    def test_inbox_waits_for_publication_and_rechecks_new_revisions(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        inbox = self.root / "inbox"
+        inbox.mkdir()
+        for name in ("rev-1", "rev-2"):
+            target = inbox / name
+            target.mkdir()
+            (target / self.manifest.name).write_text(name, encoding="utf-8")
+            (target / "board.epcb2").write_text("", encoding="utf-8")
+        output = self.root / "jobs"
+        (inbox / "rev-1" / ".ready").touch()
+        with patch("assertboard.handoff.collect", side_effect=self._capture) as capture:
+            first, = watch_handoffs(inbox, self.assertions, output, idle_timeout=0)
+            self.assertFalse((output / "rev-2").exists())
+            (inbox / "rev-2" / ".ready").touch()
+            second, = watch_handoffs(inbox, self.assertions, output, idle_timeout=0)
+            self.assertEqual(list(watch_handoffs(inbox, self.assertions, output, idle_timeout=0)), [])
+        self.assertEqual(capture.call_count, 2)
+        self.assertEqual((first["revision"], second["revision"]), ("rev-1", "rev-2"))
+        self.assertEqual(first["assertions_sha256"], second["assertions_sha256"])
+        self.assertNotEqual(first["project_sha256"], second["project_sha256"])

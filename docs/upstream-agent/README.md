@@ -42,6 +42,23 @@ MCP 宿主可调用 `run_handoff`，参数为 `project`、`assertions_file` 和 
 
 本机嘉立创 EDA 4.1.126 的 LDO 工程预设检查通过 5/5，覆盖网络连接、板框、层数、网表同步和 PCB 布通（`D1-1`、`D2-0` 至 `D2-3`）。RC 工程以 5 通过、3 违反返回 `rejected`。将 CLI 路径设为不存在后，同一 RC 交接在取证阶段返回 `blocked`，并留存失败证据。
 
+### 工程版本自动复验
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -m assertboard watch tmp/incoming --assertions docs/upstream-agent/acceptance.json --out tmp/jobs
+```
+
+每次保存完工程后，上游在收件目录内以新的版本名放好工程文件，最后在该版本目录创建 `.ready` 文件。官方构建器实验的 `--publish-ready` 参数会在成功构建后自动创建该标记。验收进程每个版本生成一个 `jobs/<版本>/gate.json`，在 stdout 输出一行对应的 JSON，可由上游用于流转。进程启动时载入一次断言集。同名版本已有作业目录时跳过，已中断的任务可用新版本目录重投。需要单次扫描时传 `--idle-timeout 0`。
+
+本机实验使用同一个冻结的 RC 设计输入，从官方构建器生成两版新工程。首版宽度 945 mil，五条固定检查中 `RC-4` 板框断言违反；预定修正版回到 984 mil，五条通过。上游实验脚本收到首版门禁结果后自动发布修正版，两次均由同一个后台验收进程接收。重启扫描没有重复消费已处理版本。完整 RC 验收中的值与 DRC 仍以该案例原报告为准。[实验结果与两版哈希](revisions-result.json)
+
+```powershell
+python tools/exp_handoff_revisions.py --builder tmp/handoff-agent/easyeda-eprj3 --work tmp/rc-revision-test
+```
+
+社区 `easyeda-agent v1.25.0` 的 Windows CLI 和连接器包已校验发布方 SHA-256，CLI 的临时 daemon 可启动，`health` 仍报告连接器未就绪。社区连接器的现场建板兼容性留待连接后验证。[社区工具的连接器安装说明](https://github.com/zhoushoujianwork/easyeda-agent/blob/v1.25.0/docs/quick-start.md)
+
 重新生成工程时，取得 [官方 eprj3 Skill](https://github.com/easyeda/easyeda-eprj3-skill) 的 `acb1ed3a8c25cd4365cff95198885e46902b054d`，并在同一目录下将 [官方格式资料](https://github.com/easyeda/easyeda-pro-format-skill) 检出为 `easyeda-pro-format`，版本 `fd1cfea3aa6c2bfcb98f13f3ea04a6ee94602704`。构建时可直接用本轮冻结的 `design.json`。需要重跑模型布局时，先配置 `ZEOAPI_API_KEY`，再执行以下命令。
 
 ```powershell

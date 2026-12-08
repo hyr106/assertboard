@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+import math
+import re
 from typing import Any
 
 from ..evaluators import available_kinds
@@ -29,7 +31,10 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pin_floating": {"expected": "array", "allow_extra": "bool"},
     "same_name_pins": {"designator": "str", "pins": "array", "net": "str"},
     "net_exists": {"net": "str", "min_members": "int", "members": "array"},
+    "net_forbidden_members": {"net": "str", "members": "array"},
     "component_value": {"designator": "str", "value": "str"},
+    "component_value_range": {"designator": "str", "unit": "str", "min_si": "number", "max_si": "number"},
+    "component_mpn_allowlist": {"designator": "str", "allowed_mpn": "array"},
     "component_footprint": {"designator": "str", "footprint": "str"},
     "component_lcsc": {"designator": "str", "lcsc": "str"},
     "all_components_lcsc": {"exclude": "array"},
@@ -174,6 +179,24 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         if "use_project_rules" in params and params["use_project_rules"] is None:
             errors.append("use_project_rules 必须是布尔值")
 
+    if kind == "component_value_range":
+        low, high = params.get("min_si"), params.get("max_si")
+        if (type(low) not in (int, float) or type(high) not in (int, float)
+                or any(type(x) is float and not math.isfinite(x) for x in (low, high))
+                or not 0 <= low <= high):
+            errors.append("须给出有限数值范围 0 ≤ min_si ≤ max_si")
+        if params.get("unit") not in ("ohm", "F", "H") or not params.get("designator"):
+            errors.append("须给出位号和明确单位 ohm/F/H")
+    elif kind in ("component_mpn_allowlist", "net_forbidden_members"):
+        field = "allowed_mpn" if kind == "component_mpn_allowlist" else "members"
+        subject = "designator" if kind == "component_mpn_allowlist" else "net"
+        values = params.get(field)
+        if (not params.get(subject) or not isinstance(values, list) or not values
+                or any(not isinstance(value, str) or not value.strip() for value in values)):
+            errors.append(f"须给出 {subject} 和非空字符串数组 {field}")
+        elif kind == "net_forbidden_members" and any(not re.fullmatch(r"\S+\.[^.\s]+", value) for value in values):
+            errors.append("members 元素必须使用位号.引脚号")
+
     return errors
 
 
@@ -250,6 +273,12 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "params": {"net": "GND", "min_members": 8},
         },
     },
+    "net_forbidden_members": {
+        "summary": "指定引脚不得接入指定原理图网络",
+        "params": {"net": "必填。被限制的网络", "members": "必填。非空位号.引脚号数组"},
+        "example": {"id": "N-4b", "kind": "net_forbidden_members", "description": "U1.3 不得接到 VBUS",
+                    "params": {"net": "VBUS", "members": ["U1.3"]}},
+    },
     "component_value": {
         "summary": "器件值必须等于设计意图",
         "params": {"designator": "必填。器件位号", "value": "必填。期望值，如 '220Ω'"},
@@ -259,6 +288,19 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "description": "R5 为 220Ω",
             "params": {"designator": "R5", "value": "220Ω"},
         },
+    },
+    "component_value_range": {
+        "summary": "电阻、电容或电感的工程标称值须在设计明确要求的范围内",
+        "params": {"designator": "必填。位号", "unit": "必填。ohm、F 或 H",
+                   "min_si": "必填。下限，基础单位", "max_si": "必填。上限，基础单位"},
+        "example": {"id": "N-5b", "kind": "component_value_range", "description": "R1 标称值 9.5–10.5 kΩ",
+                    "params": {"designator": "R1", "unit": "ohm", "min_si": 9500, "max_si": 10500}},
+    },
+    "component_mpn_allowlist": {
+        "summary": "原理图器件的厂商型号必须在设计方明确批准的型号列表中",
+        "params": {"designator": "必填。位号", "allowed_mpn": "必填。一个或多个已批准的精确型号"},
+        "example": {"id": "N-5c", "kind": "component_mpn_allowlist", "description": "U1 采用已批准的稳压器型号",
+                    "params": {"designator": "U1", "allowed_mpn": ["TLV75533PDBVR"]}},
     },
     "component_footprint": {
         "summary": "器件封装必须等于设计意图",

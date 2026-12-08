@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import time
+from collections.abc import Iterator
 
 from .engine import load_assertions, render_markdown, run_case
 from .evidence.runtime import collect, project_manifest_sha256, save_archived
@@ -42,6 +44,7 @@ def _project_netlist(production: dict) -> dict:
         components[name] = {
             "props": {"Designator": name, "Value": component.get("value", ""),
                       "DeviceName": component.get("device", ""),
+                      "Manufacturer Part": component.get("mpn", ""),
                       "Supplier Footprint": component.get("footprint", ""),
                       "Supplier Part": component.get("lcsc", "")},
             "pinInfoMap": {pin: {"number": pin, "net": net} for pin, net in pins.items()},
@@ -49,9 +52,9 @@ def _project_netlist(production: dict) -> dict:
     return {"version": "5", "components": components}
 
 
-def run_handoff(project: Path, assertions: Path, output: Path) -> dict:
+def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
     """Reserve a job output, capture fresh evidence, and publish a final gate record."""
-    project, assertions, output = project.resolve(), assertions.resolve(), output.resolve()
+    project, output = project.resolve(), output.resolve()
     folder = project.parent if project.suffix.lower() == ".eprj3" else project
     if output.is_relative_to(folder):
         raise ValueError("输出目录必须位于工程目录之外")
@@ -63,8 +66,9 @@ def run_handoff(project: Path, assertions: Path, output: Path) -> dict:
         if len(manifests) != 1 or (project != folder and project != manifests[0]):
             raise ValueError("交接目录须包含唯一一份 .eprj3 工程清单")
         submitted = output / "assertions.input.json"
-        submitted.write_bytes(assertions.read_bytes())
-        gate["assertions_sha256"] = hashlib.sha256(submitted.read_bytes()).hexdigest()
+        contents = assertions if isinstance(assertions, bytes) else assertions.read_bytes()
+        submitted.write_bytes(contents)
+        gate["assertions_sha256"] = hashlib.sha256(contents).hexdigest()
         meta, checks = load_assertions(str(submitted))
         if not checks or any(not check.id or not check.kind or not check.source.strip() for check in checks):
             raise ValueError("交接需要非空断言集，每条断言须包含 ID、类型和意图依据")
@@ -148,3 +152,40 @@ def run_handoff(project: Path, assertions: Path, output: Path) -> dict:
     _write_json(temporary, gate)
     temporary.replace(output / "gate.json")
     return gate
+
+
+def watch_handoffs(
+    inbox: Path, assertions: Path, output: Path, *, idle_timeout: float | None = None
+) -> Iterator[dict]:
+    """Audit each explicitly published directory once, using the same assertion bytes."""
+    inbox, output = inbox.resolve(), output.resolve()
+    if not inbox.is_dir():
+        raise ValueError("交接收件目录不存在")
+    if output.is_relative_to(inbox):
+        raise ValueError("作业输出根目录必须位于收件目录之外")
+    policy = assertions.read_bytes()
+    output.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + idle_timeout if idle_timeout is not None else None
+    while True:
+        for revision in sorted(inbox.iterdir()):
+            if (not revision.is_dir() or revision.resolve().parent != inbox
+                    or not (revision / ".ready").is_file()):
+                continue
+            job = output / revision.name
+            if job.exists():
+                continue
+            try:
+                gate = run_handoff(revision, policy, job)
+            except FileExistsError:
+                # Another worker already reserved this revision's output.
+                continue
+            yield {**gate, "revision": revision.name, "output_dir": str(job)}
+            if idle_timeout is not None:
+                deadline = time.monotonic() + idle_timeout
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(1.0, remaining))
+        else:
+            time.sleep(1.0)
