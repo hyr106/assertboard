@@ -41,6 +41,12 @@
 
 四层板正常交接报告核对了 4 个 `USB_DP` 过孔。允许三个实测层对的对照断言通过，限定只有通孔和顶层到 Inner1 的断言仅命中埋孔，定位到层对 15 ↔ 16 和坐标 `(32.0040, -24.8920) mm`。客户端对错误字段的副本把三个测试图元回读为普通通孔，AssertBoard 对其原始规则证据返回需人工确认。[本机逐过孔与钻孔坐标记录](via-span-native.json)
 
+### 盲埋孔参与布通判定
+
+`pcb_net_routed` 使用与 `pcb_via_span` 相同的规则解析。走线、焊盘和过孔之间只有在可接触的铜层上才建立连接，同层几何关系仍按铜边范围计算。跨多个内层的盲埋孔使用工程记录的物理层序。隐藏焊盘所在层不会用于证明连通。可能依赖未知过孔或尚未重建的负片内电层、弧线、覆铜的分组返回需人工确认。具有明确禁止区域类型的 `REGION` 作为设计约束处理。[嘉立创层顺序格式](https://prodocs.lceda.cn/cn/format/pcb/common/) · [嘉立创禁止区域](https://prodocs.lceda.cn/cn/pcb/place-prohibited-region/)
+
+在四层徽章板临时副本中，将 `USB_DP` 的一个顶到底通孔替换为顶层到 Inner1 的盲孔。走线、网络名和过孔坐标均保持相同。嘉立创测量的 `J1:A6 → U1:33` 路径从约 982.3665 mil 变为 0，另一条 USB 路径的测量保持一致。修复前几何断言在两份副本上均通过。修复后，通孔对照通过，盲孔副本报告孤立焊盘 `U1.33`，并给出过孔 ID、层对和坐标。[本机路径测量与交接记录](via-connectivity-native.json)
+
 ## 差分路径长度差
 
 在嘉立创 PCB 中为目标差分路径保存一个焊盘对组。交接断言填写工程里的组名和正负线各自的起止焊盘。运行时只读已有焊盘对组，并把每对焊盘的测量值留在归档证据中。[嘉立创焊盘对组管理](https://prodocs.lceda.cn/en/pcb/design-pad-pair-group-manager/) · [最短路径长度接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_drc.getpadpairgroupminwirelength.html)

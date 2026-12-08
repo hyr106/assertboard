@@ -10,8 +10,8 @@ DRC 报告可能来自缓存，也可能只统计飞线数量。
 --------------------------------------------
 - 走线-走线：同层，且中心线最小距离 <= (w1 + w2) / 2
 - 走线-焊盘：中心线到焊盘中心距离 <= 焊盘外接圆半径 + w / 2，且层兼容
-- 走线-过孔：中心线到过孔中心距离 <= 过孔半径 + w / 2（通孔，任意层）
-- 过孔-焊盘：距离 <= 焊盘外接圆半径 + 过孔半径
+- 走线-过孔、过孔-过孔、过孔-焊盘：实际可接触铜层相交，同时几何范围接触
+- 盲埋孔按工程的钻孔起止层限制铜层。隐藏的内层焊盘不用于证明连通
 - 层兼容：焊盘为通孔（layer 12 或有孔）时任意层；贴片焊盘要求同层
 
 局限（必须如实声明）
@@ -31,7 +31,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .pcb import PcbBoard, PcbPad, PcbTrack, PcbVia
+from .pcb import PcbBoard, PcbPad, mil_to_mm
+from .via_layers import OUTER_LAYERS, ViaLayers, load_via_layers
 
 MULTI_LAYER_ID = 12
 
@@ -100,6 +101,7 @@ class NetConnectivity:
     track_count: int = 0
     via_count: int = 0
     uncertain: str = ""
+    restricted_vias: list[str] = field(default_factory=list)
 
     @property
     def fully_connected(self) -> bool:
@@ -123,6 +125,8 @@ def unmodeled_copper_reason(board: PcbBoard, net: str) -> str:
     而 POURED.pourFill 虽是实际铜皮但含弧段与空洞，尚未实现解析。
     """
     hits: list[str] = []
+    if board.plane_layer_ids:
+        hits.append(f"内电层 {sorted(board.plane_layer_ids)} 的负片铜皮未重建")
     for p in getattr(board, "pours", []) or []:
         label = p.name or p.pour_type or "?"
         if p.net == net:
@@ -153,7 +157,7 @@ def _layer_ok(track_layer: int, pad: PcbPad) -> bool:
     return layers is None or track_layer in layers
 
 
-def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
+def analyze_net(board: PcbBoard, net: str, *, layer_layout: ViaLayers | None = None) -> NetConnectivity:
     """分析单个网络的铜连通性。"""
     pads = [p for p in board.pads if p.net == net]
     tracks = board.tracks_of(net)
@@ -167,6 +171,28 @@ def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
     )
     if not pads:
         return result
+    contacts: list[set[int]] = []
+    unverified = []
+    if vias:
+        layout = layer_layout if layer_layout is not None else load_via_layers(board)
+        for via in vias:
+            identity = via.record_id or "无图元 ID"
+            layers = layout.contact_layers(via)
+            if (layers is None or not via.source_position_known
+                    or not all(math.isfinite(x) for x in (via.x_mil, via.y_mil, via.diameter_mil))
+                    or via.diameter_mil <= 0):
+                contacts.append(set())
+                unverified.append(f"过孔 {identity} 的接触层或几何证据不足")
+                continue
+            contacts.append(layers)
+            if set(via.unused_inner_layers) & layout.active:
+                unverified.append(f"过孔 {identity} 有隐藏的内层焊盘")
+            span = layout.drill_span(via)
+            if span != OUTER_LAYERS:
+                result.restricted_vias.append(
+                    f"{identity}（铜层 {span[0]} ↔ {span[1]}，"
+                    f"{mil_to_mm(via.x_mil):.4f}, {mil_to_mm(via.y_mil):.4f} mm）"
+                )
 
     # 节点编号：pads | tracks | vias
     n_pad, n_track = len(pads), len(tracks)
@@ -203,6 +229,8 @@ def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
     # 走线 - 过孔
     for ti, t in enumerate(tracks):
         for vi, v in enumerate(vias):
+            if t.layer_id not in contacts[vi]:
+                continue
             d = point_to_segment(v.x_mil, v.y_mil, t.x1, t.y1, t.x2, t.y2)
             if d <= v.diameter_mil / 2 + t.width_mil / 2:
                 uf.union(track_i(ti), via_i(vi))
@@ -210,6 +238,9 @@ def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
     # 过孔 - 焊盘
     for vi, v in enumerate(vias):
         for pi, p in enumerate(pads):
+            layers = _pad_layers(p)
+            if not contacts[vi] or (layers is not None and contacts[vi].isdisjoint(layers)):
+                continue
             d = math.hypot(v.x_mil - p.x_mil, v.y_mil - p.y_mil)
             if d <= p.radius_mil + v.diameter_mil / 2:
                 uf.union(pad_i(pi), via_i(vi))
@@ -217,6 +248,8 @@ def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
     # 过孔 - 过孔
     for i in range(len(vias)):
         for j in range(i + 1, len(vias)):
+            if contacts[i].isdisjoint(contacts[j]):
+                continue
             a, b = vias[i], vias[j]
             d = math.hypot(a.x_mil - b.x_mil, a.y_mil - b.y_mil)
             if d <= (a.diameter_mil + b.diameter_mil) / 2:
@@ -228,7 +261,12 @@ def analyze_net(board: PcbBoard, net: str) -> NetConnectivity:
 
     result.groups = sorted((sorted(g) for g in groups.values()), key=lambda g: (-len(g), g))
     if len(result.groups) > 1:
-        result.uncertain = unmodeled_copper_reason(board, net)
+        if board.parse_stats.bad_records:
+            unverified.append("PCB 存在无法解析的源码记录")
+        copper = unmodeled_copper_reason(board, net)
+        if copper:
+            unverified.append(copper)
+        result.uncertain = "；".join(unverified)
     return result
 
 
@@ -236,4 +274,5 @@ def analyze_board(board: PcbBoard, nets: list[str] | None = None) -> dict[str, N
     """分析多个网络（默认全部有焊盘的网络）。"""
     if nets is None:
         nets = sorted({p.net for p in board.pads if p.net})
-    return {n: analyze_net(board, n) for n in nets}
+    layout = load_via_layers(board)
+    return {n: analyze_net(board, n, layer_layout=layout) for n in nets}

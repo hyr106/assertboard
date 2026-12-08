@@ -26,9 +26,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from assertboard.assertion import Assertion, Verdict  # noqa: E402
 from assertboard.evaluators import Context, evaluate  # noqa: E402
 from assertboard.evidence import load_pcb  # noqa: E402
-from assertboard.evidence.connectivity import analyze_board  # noqa: E402
-from assertboard.evidence.pcb import PcbTrack  # noqa: E402
-from assertboard.evidence.pcb import PcbVia  # noqa: E402
+from assertboard.evidence.connectivity import analyze_board, analyze_net  # noqa: E402
+from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbTrack, PcbVia  # noqa: E402
 from assertboard.llm.prompt import PARAM_TYPES, check_param_types  # noqa: E402
 
 CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led")
@@ -43,6 +42,65 @@ def make_ctx(pcb_path: str = PCB) -> Context:
 
 def assertion(kind: str, params: dict, aid: str = "T-1") -> Assertion:
     return Assertion.from_dict({"id": aid, "kind": kind, "description": "测试", "params": params})
+
+
+class TestLayerAwareConnectivity(unittest.TestCase):
+    def setUp(self):
+        self.board = PcbBoard(path="", copper_layer_ids={1, 2, 15, 16}, inner_copper_order=[15, 16])
+        self.board.rules["BLIND:blindVia"] = {
+            "ruleContext": {"blinds": {"content": [
+                {"name": "top-i1", "staLayerId": 1, "endLayerId": 15},
+                {"name": "i2-bottom", "staLayerId": 16, "endLayerId": 2},
+                {"name": "i1-bottom", "staLayerId": 15, "endLayerId": 2},
+            ]}}
+        }
+        self.board.pads = [
+            PcbPad("J1", "1", "A", 0, 0, 12, 12, 1),
+            PcbPad("U1", "1", "A", 100, 0, 12, 12, 2),
+        ]
+        self.board.tracks = [
+            PcbTrack("A", 1, 6, 0, 0, 50, 0),
+            PcbTrack("A", 2, 6, 50, 0, 100, 0),
+        ]
+        self.via = PcbVia("A", 50, 0, 10, 18, record_id="selected", via_type="NORMAL", rule_name="")
+        self.board.vias.append(self.via)
+
+    def test_replacing_through_via_with_blind_via_opens_bottom_trace(self):
+        self.assertTrue(analyze_net(self.board, "A").fully_connected)
+        self.via.via_type, self.via.rule_name = "BLIND", "top-i1"
+        result = analyze_net(self.board, "A")
+        self.assertFalse(result.fully_connected)
+        self.assertFalse(result.needs_manual_check)
+        self.assertIn("selected", result.restricted_vias[0])
+
+    def test_via_cannot_contact_a_pad_outside_its_span(self):
+        self.board.tracks.clear()
+        for pad in self.board.pads:
+            pad.x_mil = 50
+        self.via.via_type, self.via.rule_name = "BLIND", "top-i1"
+        self.assertFalse(analyze_net(self.board, "A").fully_connected)
+        self.board.pads[1].layer_id = 15
+        self.assertTrue(analyze_net(self.board, "A").fully_connected)
+
+    def test_overlapping_vias_connect_only_when_their_spans_share_copper(self):
+        self.via.via_type, self.via.rule_name = "BLIND", "top-i1"
+        second = PcbVia("A", 54, 0, 10, 18, via_type="BLIND", rule_name="i2-bottom")
+        self.board.vias.append(second)
+        self.assertFalse(analyze_net(self.board, "A").fully_connected)
+        second.rule_name = "i1-bottom"
+        self.assertTrue(analyze_net(self.board, "A").fully_connected)
+
+    def test_source_layer_order_and_unknown_or_hidden_via_contacts(self):
+        self.via.via_type, self.via.rule_name = "BLIND", "top-i1"
+        self.board.pads[1].layer_id = self.board.tracks[1].layer_id = 16
+        self.assertFalse(analyze_net(self.board, "A").fully_connected)
+        self.board.inner_copper_order.reverse()
+        self.assertTrue(analyze_net(self.board, "A").fully_connected)
+        self.via.unused_inner_layers = (16,)
+        self.assertTrue(analyze_net(self.board, "A").needs_manual_check)
+        self.via.unused_inner_layers = ()
+        self.via.rule_name = "missing"
+        self.assertIn("过孔 selected", analyze_net(self.board, "A").uncertain)
 
 
 class TestPcbViaSpan(unittest.TestCase):

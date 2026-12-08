@@ -503,7 +503,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         },
     },
     "pcb_net_routed": {
-        "summary": "每个网络的全部焊盘必须被铜连通（几何重建，不依赖 DRC 报告）",
+        "summary": "从 PCB 铜几何与过孔实际跨层范围重建连通性，核对指定网络的全部焊盘",
         "params": {"nets": "选填。字符串数组，限定网络；省略则检查全部网络"},
         "example": {
             "id": "P-4",

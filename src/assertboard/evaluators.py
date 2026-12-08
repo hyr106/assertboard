@@ -36,8 +36,9 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.connectivity import segment_to_segment
-from .evidence.pcb import BOTTOM_LAYER_ID, MIL_TO_MM, TOP_LAYER_ID, PcbTrack, mil_to_mm
+from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.track_rules import project_track_minima
+from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
     approved_part_pairs, diff_pair_skew_intent_error, layer_span, numeric_window, pad_pair, thickness_window,
@@ -1624,8 +1625,11 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
             members = "; ".join(
                 ", ".join(f"{d}.{p}" for d, p in g) for g in c.groups[1:]
             )
-            uncertain.append(f"{net}（孤立分组: {members}）未建模铜几何: {c.uncertain}")
+            uncertain.append(f"{net}（孤立分组: {members}）{c.uncertain}")
             continue
+        detail = f"共 {len(c.groups)} 个连通分组，{c.track_count} 段走线 / {c.via_count} 个过孔"
+        if c.restricted_vias:
+            detail += f"；跨层受限过孔：{'、'.join(c.restricted_vias[:8])}"
         for g in c.groups[1:]:
             members = ", ".join(f"{d}.{p}" for d, p in g)
             violations.append(
@@ -1633,7 +1637,7 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
                     net=net,
                     expected="全部焊盘铜连通",
                     actual=f"孤立分组: {members}",
-                    detail=f"共 {len(c.groups)} 个连通分组，{c.track_count} 段走线 / {c.via_count} 个过孔",
+                    detail=detail,
                 )
             )
 
@@ -1643,10 +1647,9 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     if uncertain:
         return _unverifiable(
             a,
-            "以下网络被判为分裂，但板上存在本引擎未建模的铜几何，无法排除经铺铜导通："
+            "以下网络的已知铜几何出现分组，剩余连通性需人工确认："
             + " | ".join(uncertain)
-            + "。人工确认方法：在 EDA 中查看该网络的铺铜区域与孤立焊盘是否相连，"
-            "或导出 Gerber 后核对铜皮覆盖范围。",
+            + "。可在 EDA 中查看该网络飞线、过孔起止层和铺铜连接。",
         )
     return _ok(a, ev)
 
@@ -2254,8 +2257,7 @@ def eval_pcb_via_span(a: Assertion, ctx: Context) -> Result:
         return res
     if board.parse_stats.bad_records:
         return _unverifiable(a, "过孔或盲埋孔规则的源码解析不完整")
-    through = (TOP_LAYER_ID, BOTTOM_LAYER_ID)
-    if not set(through).issubset(board.copper_layer_ids):
+    if not set(OUTER_LAYERS).issubset(board.copper_layer_ids):
         return _unverifiable(a, "未取得完整的外层铜层清单")
 
     allowed = {layer_span(row) for row in a.params["allowed_spans"]}
@@ -2263,24 +2265,7 @@ def eval_pcb_via_span(a: Assertion, ctx: Context) -> Result:
     if inactive:
         return _unverifiable(a, f"允许范围引用了未启用的铜层 {sorted(inactive)}")
 
-    rules = {}
-    malformed_rules = False
-    for key, rule in board.rules.items():
-        if not key.startswith("BLIND:"):
-            continue
-        context = rule.get("ruleContext")
-        blinds = context.get("blinds") if isinstance(context, dict) else None
-        rows = blinds.get("content") if isinstance(blinds, dict) else None
-        if not isinstance(rows, list):
-            malformed_rules = True
-            continue
-        for row in rows:
-            if not isinstance(row, dict) or not isinstance(row.get("name"), str):
-                malformed_rules = True
-                continue
-            span = layer_span([row.get("staLayerId"), row.get("endLayerId")])
-            rules.setdefault(row["name"], []).append(span)
-
+    via_layers = load_via_layers(board)
     nets = set(a.params.get("nets") or [])
     vias = [via for via in board.vias if not nets or via.net in nets]
     if not vias:
@@ -2291,13 +2276,7 @@ def eval_pcb_via_span(a: Assertion, ctx: Context) -> Result:
     pending = []
     violations = []
     for via in vias:
-        span = None
-        if via.via_type == "NORMAL" and via.rule_name == "":
-            span = through
-        elif via.via_type == "BLIND" and via.rule_name and not malformed_rules:
-            matches = rules.get(via.rule_name, [])
-            if len(matches) == 1 and matches[0] is not None and set(matches[0]).issubset(board.copper_layer_ids):
-                span = matches[0]
+        span = via_layers.drill_span(via)
         if span is None:
             pending.append(f"{via.record_id or '?'}（{via.via_type or '类型缺失'}，规则 {via.rule_name or '无'}）")
             continue

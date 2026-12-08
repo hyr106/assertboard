@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-08",
+  "fixture": "官方四层徽章板临时副本",
+  "changed_primitive_id": "8b3cf36bada5ca78",
+  "through_layer_span": [
+    1,
+    2
+  ],
+  "blind_layer_span": [
+    1,
+    15
+  ],
+  "copper_layer_order": [
+    1,
+    15,
+    16,
+    2
+  ],
+  "cases": {
+    "through": {
+      "old_groups": [
+        [
+          [
+            "J1",
+            "A6"
+          ],
+          [
+            "J1",
+            "B6"
+          ],
+          [
+            "U1",
+            "33"
+          ]
+        ]
+      ],
+      "group": {
+        "name": "AB_ROUTE",
+        "padPairs": [
+          [
+            "J1:A6",
+            "U1:33"
+          ],
+          [
+            "J1:A7",
+            "U1:32"
+          ]
+        ],
+        "measurements": [
+          {
+            "padPair": [
+              "J1:A6",
+              "U1:33"
+            ],
+            "minWireLength": 982.3665074489404
+          },
+          {
+            "padPair": [
+              "J1:A7",
+              "U1:32"
+            ],
+            "minWireLength": 982.3654103522986
+          }
+        ]
+      },
+      "cli_version": "4.1.126",
+      "project_sha256": "6199501cc9bd0bb8efdffdb91feeb418770aa077691810d2238c4ca98039c967",
+      "layer_count": 4,
+      "assertboard": {
+        "id": "ROUTE",
+        "kind": "pcb_net_routed",
+        "description": "",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "几何连通性重建：核对 1 个网络（走线 2475 段、过孔 380 个）",
+        "note": ""
+      },
+      "new_groups": [
+        [
+          [
+            "J1",
+            "A6"
+          ],
+          [
+            "J1",
+            "B6"
+          ],
+          [
+            "U1",
+            "33"
+          ]
+        ]
+      ]
+    },
+    "blind": {
+      "old_groups": [
+        [
+          [
+            "J1",
+            "A6"
+          ],
+          [
+            "J1",
+            "B6"
+          ],
+          [
+            "U1",
+            "33"
+          ]
+        ]
+      ],
+      "group": {
+        "name": "AB_ROUTE",
+        "padPairs": [
+          [
+            "J1:A6",
+            "U1:33"
+          ],
+          [
+            "J1:A7",
+            "U1:32"
+          ]
+        ],
+        "measurements": [
+          {
+            "padPair": [
+              "J1:A6",
+              "U1:33"
+            ],
+            "minWireLength": 0
+          },
+          {
+            "padPair": [
+              "J1:A7",
+              "U1:32"
+            ],
+            "minWireLength": 982.3654103522986
+          }
+        ]
+      },
+      "cli_version": "4.1.126",
+      "project_sha256": "abc2e9305a86d77db80b1d1d5e8ec4409912cc6c02cd28eb44fcd34c443a1b50",
+      "layer_count": 4,
+      "assertboard": {
+        "id": "ROUTE",
+        "kind": "pcb_net_routed",
+        "description": "",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "net": "USB_DP",
+            "expected": "全部焊盘铜连通",
+            "actual": "孤立分组: U1.33",
+            "detail": "共 2 个连通分组，42 段走线 / 2 个过孔；跨层受限过孔：8b3cf36bada5ca78（铜层 1 ↔ 15，47.9056, -41.1819 mm）"
+          }
+        ],
+        "evidence": "几何连通性重建：核对 1 个网络（走线 2475 段、过孔 380 个）",
+        "note": ""
+      },
+      "new_groups": [
+        [
+          [
+            "J1",
+            "A6"
+          ],
+          [
+            "J1",
+            "B6"
+          ]
+        ],
+        [
+          [
+            "U1",
+            "33"
+          ]
+        ]
+      ]
+    }
+  },
+  "blind_live_gate": {
+    "status": "rejected",
+    "stage": "complete",
+    "exit_code": 1,
+    "summary": {
+      "total": 1,
+      "pass": 0,
+      "fail": 1,
+      "unverifiable": 0,
+      "error": 0
+    }
+  }
+}

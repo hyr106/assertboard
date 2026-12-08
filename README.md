@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-现行断言共 **58 类**。新增的过孔跨层断言可检查设计允许的起止铜层，已用本机嘉立创的过孔回读和钻孔文件交叉核对。差分路径长度、叠层和走线间距也已在双层、四层工程上复验。[板级断言用法与实测](docs/board-checks.md)
+现行断言共 **58 类**。布通检查已结合通孔与盲埋孔的实际跨层范围，并用本机嘉立创的四层 USB 路径实测验证断路能够拦截。过孔跨层、差分路径长度、叠层和走线间距的验证见板级实测记录。[板级断言用法与实测](docs/board-checks.md)
 
 2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 

@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 MIL_TO_MM = 0.0254
 
 # 铜层类型（LAYER.layerType）
-COPPER_LAYER_TYPES = {"TOP", "BOTTOM", "SIGNAL"}
+COPPER_LAYER_TYPES = {"TOP", "BOTTOM", "SIGNAL", "PLANE"}
 
 # 层 ID 常量（EPCB_LayerId）
 TOP_LAYER_ID = 1
@@ -137,6 +137,7 @@ class PcbVia:
     via_type: str = ""
     rule_name: str | None = None
     source_position_known: bool = True
+    unused_inner_layers: tuple[int, ...] | None = ()
 
 
 @dataclass
@@ -220,6 +221,8 @@ class PcbBoard:
     # 「PCB 上实际分配的封装」只能从这里取：器件的 COMPONENT 记录只给 footprint_uuid，
     # 网表/BOM 里的封装是器件库属性，不等于板上真正用的封装。
     footprint_names: dict[str, str] = field(default_factory=dict)
+    inner_copper_order: list[int] = field(default_factory=list)
+    plane_layer_ids: set[int] = field(default_factory=set)
 
     # ---------- 板框 ----------
 
@@ -449,6 +452,10 @@ def load_pcb(path: str) -> PcbBoard:
                 if ltype in COPPER_LAYER_TYPES and b.get("use"):
                     board.copper_layer_ids.add(lid)
                     board.copper_layers.append(ltype)
+                    if ltype in ("SIGNAL", "PLANE"):
+                        board.inner_copper_order.append(lid)
+                    if ltype == "PLANE":
+                        board.plane_layer_ids.add(lid)
         elif t == "RULE":
             rid = _parse_id(h.get("id"))
             if len(rid) >= 3:
@@ -514,6 +521,8 @@ def load_pcb(path: str) -> PcbBoard:
                     record_id=str(h.get("id", "")),
                 )
             )
+        elif t == "REGION" and b.get("regionType") == "PROHIBIT":
+            continue  # A keepout constrains copper; it cannot connect two pads.
         elif t in UNMODELED_COPPER_TYPES and (on_copper or net):
             board.unmodeled_copper.append(
                 {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
@@ -629,7 +638,7 @@ def load_pcb(path: str) -> PcbBoard:
         t = h.get("type")
         if not b:
             continue  # 墓碑记录：空 body 的 VIA 会变成 (0,0)、孔径 0 的幽灵过孔
-        if t == "LINE" and b.get("netName"):
+        if t == "LINE" and b.get("netName") and b.get("layerId") not in board.plane_layer_ids:
             board.tracks.append(
                 PcbTrack(
                     net=str(b.get("netName")),
@@ -648,6 +657,7 @@ def load_pcb(path: str) -> PcbBoard:
                 )
             )
         elif t == "VIA":
+            hidden_layers = b.get("unusedInnerLayers", [])
             board.vias.append(
                 PcbVia(
                     net=str(b.get("netName", "") or ""),
@@ -659,6 +669,10 @@ def load_pcb(path: str) -> PcbBoard:
                     via_type=b["viaType"] if isinstance(b.get("viaType"), str) else "",
                     rule_name=b["ruleName"] if isinstance(b.get("ruleName"), str) else None,
                     source_position_known=all(type(b.get(key)) in (int, float) for key in ("centerX", "centerY")),
+                    unused_inner_layers=(
+                        tuple(hidden_layers) if isinstance(hidden_layers, list)
+                        and all(type(layer) is int and layer > 0 for layer in hidden_layers) else None
+                    ),
                 )
             )
 
