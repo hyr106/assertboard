@@ -28,6 +28,7 @@ from assertboard.evaluators import Context, evaluate  # noqa: E402
 from assertboard.evidence import load_pcb  # noqa: E402
 from assertboard.evidence.connectivity import analyze_board  # noqa: E402
 from assertboard.evidence.pcb import PcbTrack  # noqa: E402
+from assertboard.evidence.pcb import PcbVia  # noqa: E402
 from assertboard.llm.prompt import PARAM_TYPES, check_param_types  # noqa: E402
 
 CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "breath-led")
@@ -42,6 +43,66 @@ def make_ctx(pcb_path: str = PCB) -> Context:
 
 def assertion(kind: str, params: dict, aid: str = "T-1") -> Assertion:
     return Assertion.from_dict({"id": aid, "kind": kind, "description": "测试", "params": params})
+
+
+class TestPcbViaSpan(unittest.TestCase):
+    def setUp(self):
+        self.ctx = make_ctx()
+        self.board = self.ctx.pcb()
+        self.params = {"nets": ["VCC"], "allowed_spans": [[1, 2]]}
+
+    def check(self):
+        return evaluate(assertion("pcb_via_span", self.params), self.ctx)
+
+    def add_blind_via(self, span):
+        self.board.copper_layer_ids.update({15, 16})
+        rule = self.board.rules["BLIND:blindVia"]
+        content = rule["ruleContext"]["blinds"]["content"]
+        content.append({"name": "hd", "staLayerId": span[0], "endLayerId": span[1], "viaSizeRule": ""})
+        via = PcbVia("VCC", 1160, -980, 12, 20.5, record_id="via-hd", via_type="BLIND", rule_name="hd")
+        self.board.vias.append(via)
+        return content, via
+
+    def test_two_layer_through_holes_and_missing_net(self):
+        self.assertEqual(self.check().verdict, Verdict.PASS)
+        self.params["nets"] = ["VCC", "UNKNOWN"]
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+
+    def test_four_layer_blind_and_buried_vias(self):
+        self.add_blind_via((1, 15))
+        _, buried = self.add_blind_via((15, 16))
+        buried.rule_name = "internal"
+        buried.record_id = "via-buried"
+        self.board.rules["BLIND:blindVia"]["ruleContext"]["blinds"]["content"][-1]["name"] = "internal"
+        self.params["allowed_spans"].append([15, 1])
+        result = self.check()
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        violation, = result.violations
+        self.assertIn("via-buried", violation.detail)
+        self.assertIn("15 ↔ 16", violation.actual)
+        self.assertEqual(violation.pcb_x_mm, "29.4640")
+        self.params["allowed_spans"].append([16, 15])
+        self.assertEqual(self.check().verdict, Verdict.PASS)
+
+    def test_unverified_rule_and_invalid_layer_are_never_guessed_as_through(self):
+        rows, via = self.add_blind_via((1, 15))
+        rows[0]["startLayerId"] = rows[0].pop("staLayerId")
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        rows[0]["staLayerId"] = 1
+        rows.append(rows[0].copy())
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        rows.pop()
+        rows[0]["endLayerId"] = 999
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        via.via_type = "SUTURE"
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+
+    def test_wrong_intent_fails_parameter_validation(self):
+        kind = "pcb_via_span"
+        self.assertEqual(check_param_types(kind, self.params), [])
+        self.params["allowed_spans"] = [[1, 1]]
+        self.assertTrue(check_param_types(kind, self.params))
+        self.assertEqual(self.check().verdict, Verdict.ERROR)
 
 
 class TestPcbTrackPairClearance(unittest.TestCase):

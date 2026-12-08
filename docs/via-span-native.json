@@ -1,0 +1,130 @@
+{
+  "collected_on": "2026-12-08",
+  "cli_version": "4.1.126",
+  "two_layer": {
+    "result": {
+      "id": "TWO",
+      "kind": "pcb_via_span",
+      "description": "",
+      "verdict": "PASS",
+      "violations": [],
+      "evidence": "PCB VIA / BLIND RULE，已核对 4/4 个过孔，1 ↔ 2：4 个",
+      "note": ""
+    },
+    "native_vias": [
+      {
+        "id": "c14d4f0815367343",
+        "type": 0,
+        "rule": ""
+      },
+      {
+        "id": "ec3537b96dd3ce53",
+        "type": 0,
+        "rule": ""
+      },
+      {
+        "id": "6ca08f7e6efee2a7",
+        "type": 0,
+        "rule": ""
+      },
+      {
+        "id": "b0dc8c59b3eac392",
+        "type": 0,
+        "rule": ""
+      }
+    ]
+  },
+  "four_layer": {
+    "vias": [
+      {
+        "id": "0ab2000000000000",
+        "rule": "1-2",
+        "span": [
+          1,
+          15
+        ],
+        "x": 1160,
+        "y": -980,
+        "drill_file": "Drill_PTH_Top_to_Inner1.DRL",
+        "drill_position": "X29.464Y-24.892"
+      },
+      {
+        "id": "0ab2000000000001",
+        "rule": "2-3",
+        "span": [
+          15,
+          16
+        ],
+        "x": 1260,
+        "y": -980,
+        "drill_file": "Drill_PTH_Inner1_to_Inner2.DRL",
+        "drill_position": "X32.004Y-24.892"
+      }
+    ],
+    "results": [
+      {
+        "id": "FOUR-ALLOW",
+        "kind": "pcb_via_span",
+        "description": "",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "PCB VIA / BLIND RULE，已核对 4/4 个过孔，1 ↔ 2：2 个、1 ↔ 15：1 个、15 ↔ 16：1 个",
+        "note": ""
+      },
+      {
+        "id": "FOUR-REJECT",
+        "kind": "pcb_via_span",
+        "description": "",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "net": "USB_DP",
+            "expected": "起止铜层 ID 属于 [(1, 2), (1, 15)]",
+            "actual": "铜层 15 ↔ 16",
+            "detail": "过孔 0ab2000000000001，类型 BLIND，盲埋孔规则 2-3",
+            "pcb_x_mm": "32.0040",
+            "pcb_y_mm": "-24.8920"
+          }
+        ],
+        "evidence": "PCB VIA / BLIND RULE，已核对 4/4 个过孔，1 ↔ 2：2 个、1 ↔ 15：1 个、15 ↔ 16：1 个",
+        "note": ""
+      }
+    ],
+    "gate": {
+      "status": "rejected",
+      "stage": "complete",
+      "exit_code": 1,
+      "summary": {
+        "total": 2,
+        "pass": 1,
+        "fail": 1,
+        "unverifiable": 0,
+        "error": 0
+      }
+    },
+    "drill_files": [
+      "Drill_PTH_Through.DRL",
+      "Drill_NPTH_Through.DRL",
+      "Drill_PTH_Through_Via.DRL",
+      "Drill_PTH_Top_to_Inner1.DRL",
+      "Drill_PTH_Inner1_to_Inner2.DRL"
+    ]
+  },
+  "unrecognized_rule_control": {
+    "engine_verdict": "UNVERIFIABLE",
+    "reason": "PCB VIA / BLIND RULE，已核对 2/5 个过孔，1 ↔ 2：2 个，有 3 个过孔无法确定层对（0ab1000000000000（BLIND，规则 AB_Top_Inner1）、0ab1000000000001（BLIND，规则 AB_Inner1_Inner2）、0ab1000000000002（BLIND，规则 AB_Top_Inner2））",
+    "editor_types": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "editor_drill_files": [
+      "Gerber_DrillDrawingLayer.GDD",
+      "Drill_PTH_Through.DRL",
+      "Drill_NPTH_Through.DRL",
+      "Drill_PTH_Through_Via.DRL"
+    ]
+  }
+}

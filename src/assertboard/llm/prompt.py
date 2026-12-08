@@ -18,7 +18,7 @@ from ..evaluators import available_kinds
 from ..intent_params import (
     approved_part_pairs, diff_pair_skew_intent_error, numeric_window, thickness_window,
     track_clearance_intent_error, track_width_intent_error,
-    valid_layer_ids, valid_rail_windows,
+    valid_layer_ids, valid_rail_windows, via_span_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -110,6 +110,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_net_track_layers": {"net": "str", "allowed_layer_ids": "array"},
     "pcb_diff_pair_skew": {"pad_pair_group": "str", "positive_pads": "array",
                           "negative_pads": "array", "max_skew_mm": "number"},
+    "pcb_via_span": {"allowed_spans": "array", "nets": "array"},
     "pcb_track_pair_clearance": {"nets": "array", "min_clearance_mm": "number", "layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
@@ -195,6 +196,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_diff_pair_skew":
         error = diff_pair_skew_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_via_span":
+        error = via_span_intent_error(params)
         if error:
             errors.append(error)
 
@@ -563,6 +568,18 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "kind": "pcb_track_width",
             "description": "直线走线满足工程默认 TRACK 最低线宽",
             "params": {"use_project_rules": True},
+        },
+    },
+    "pcb_via_span": {
+        "summary": "核对实际 PCB 过孔的起止铜层 ID 是否在设计允许范围内",
+        "params": {
+            "allowed_spans": "必填。设计允许的层对列表，每对给出两个不同的实际铜层 ID，不以物理层序号替代图层 ID",
+            "nets": "选填。列出设计明确约束的网络，否则核查 PCB 中所有过孔",
+        },
+        "example": {
+            "id": "P-8a", "kind": "pcb_via_span",
+            "description": "CLK 的过孔只允许顶层到 Inner1（铜层 ID 1 和 15）",
+            "params": {"allowed_spans": [[1, 15]], "nets": ["CLK"]},
         },
     },
     "pcb_via_size": {

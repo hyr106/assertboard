@@ -36,13 +36,13 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.connectivity import segment_to_segment
-from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
+from .evidence.pcb import BOTTOM_LAYER_ID, MIL_TO_MM, TOP_LAYER_ID, PcbTrack, mil_to_mm
 from .evidence.track_rules import project_track_minima
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, pad_pair, thickness_window,
-    track_clearance_intent_error, track_width_intent_error,
-    valid_layer_ids, valid_rail_windows,
+    approved_part_pairs, diff_pair_skew_intent_error, layer_span, numeric_window, pad_pair, thickness_window,
+    track_clearance_intent_error, track_width_intent_error, valid_layer_ids, valid_rail_windows,
+    via_span_intent_error,
 )
 
 if TYPE_CHECKING:
@@ -2241,6 +2241,90 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
     if unknown or board.parse_stats.bad_records:
         return _unverifiable(a, evidence)
     return _ok(a, evidence)
+
+
+@evaluator("pcb_via_span")
+def eval_pcb_via_span(a: Assertion, ctx: Context) -> Result:
+    """Check actual drill layer endpoints for the vias in the specified networks."""
+    error = via_span_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, "过孔或盲埋孔规则的源码解析不完整")
+    through = (TOP_LAYER_ID, BOTTOM_LAYER_ID)
+    if not set(through).issubset(board.copper_layer_ids):
+        return _unverifiable(a, "未取得完整的外层铜层清单")
+
+    allowed = {layer_span(row) for row in a.params["allowed_spans"]}
+    inactive = {layer for pair in allowed for layer in pair if layer not in board.copper_layer_ids}
+    if inactive:
+        return _unverifiable(a, f"允许范围引用了未启用的铜层 {sorted(inactive)}")
+
+    rules = {}
+    malformed_rules = False
+    for key, rule in board.rules.items():
+        if not key.startswith("BLIND:"):
+            continue
+        context = rule.get("ruleContext")
+        blinds = context.get("blinds") if isinstance(context, dict) else None
+        rows = blinds.get("content") if isinstance(blinds, dict) else None
+        if not isinstance(rows, list):
+            malformed_rules = True
+            continue
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+                malformed_rules = True
+                continue
+            span = layer_span([row.get("staLayerId"), row.get("endLayerId")])
+            rules.setdefault(row["name"], []).append(span)
+
+    nets = set(a.params.get("nets") or [])
+    vias = [via for via in board.vias if not nets or via.net in nets]
+    if not vias:
+        return _unverifiable(a, "指定范围内未取得 PCB 过孔")
+
+    seen_nets = set()
+    counts = {}
+    pending = []
+    violations = []
+    for via in vias:
+        span = None
+        if via.via_type == "NORMAL" and via.rule_name == "":
+            span = through
+        elif via.via_type == "BLIND" and via.rule_name and not malformed_rules:
+            matches = rules.get(via.rule_name, [])
+            if len(matches) == 1 and matches[0] is not None and set(matches[0]).issubset(board.copper_layer_ids):
+                span = matches[0]
+        if span is None:
+            pending.append(f"{via.record_id or '?'}（{via.via_type or '类型缺失'}，规则 {via.rule_name or '无'}）")
+            continue
+        seen_nets.add(via.net)
+        counts[span] = counts.get(span, 0) + 1
+        if span not in allowed:
+            located = via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)
+            violations.append(Violation(
+                net=via.net,
+                expected=f"起止铜层 ID 属于 {sorted(allowed)}",
+                actual=f"铜层 {span[0]} ↔ {span[1]}",
+                detail=f"过孔 {via.record_id or '?'}，类型 {via.via_type}，盲埋孔规则 {via.rule_name or '无'}",
+                pcb_x_mm=f"{mil_to_mm(via.x_mil):.4f}" if located else "",
+                pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}" if located else "",
+            ))
+
+    summary = "、".join(f"{pair[0]} ↔ {pair[1]}：{count} 个" for pair, count in sorted(counts.items()))
+    evidence = f"PCB VIA / BLIND RULE，已核对 {len(vias) - len(pending)}/{len(vias)} 个过孔"
+    if summary:
+        evidence += f"，{summary}"
+    if pending:
+        evidence += f"，有 {len(pending)} 个过孔无法确定层对（{'、'.join(pending[:8])}）"
+    if nets - seen_nets:
+        evidence += f"，未取得网络 {sorted(nets - seen_nets)} 的可判定过孔"
+    if violations:
+        return _fail(a, violations, evidence)
+    return _unverifiable(a, evidence) if pending or nets - seen_nets else _ok(a, evidence)
 
 
 @evaluator("pcb_via_size")

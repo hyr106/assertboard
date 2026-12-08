@@ -133,6 +133,10 @@ class PcbVia:
     y_mil: float
     hole_mil: float
     diameter_mil: float
+    record_id: str = ""
+    via_type: str = ""
+    rule_name: str | None = None
+    source_position_known: bool = True
 
 
 @dataclass
@@ -651,6 +655,10 @@ def load_pcb(path: str) -> PcbBoard:
                     y_mil=float(b.get("centerY", 0) or 0),
                     hole_mil=float(b.get("holeDiameter", 0) or 0),
                     diameter_mil=float(b.get("viaDiameter", 0) or 0),
+                    record_id=str(h.get("id", "")),
+                    via_type=b["viaType"] if isinstance(b.get("viaType"), str) else "",
+                    rule_name=b["ruleName"] if isinstance(b.get("ruleName"), str) else None,
+                    source_position_known=all(type(b.get(key)) in (int, float) for key in ("centerX", "centerY")),
                 )
             )
 

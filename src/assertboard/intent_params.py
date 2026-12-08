@@ -32,6 +32,24 @@ def valid_layer_ids(value: object) -> bool:
     return isinstance(value, list) and bool(value) and all(type(item) is int and item > 0 for item in value)
 
 
+def layer_span(value: object) -> tuple[int, int] | None:
+    if not (valid_layer_ids(value) and len(value) == 2 and value[0] != value[1]):
+        return None
+    return min(value), max(value)
+
+
+def via_span_intent_error(params: dict) -> str:
+    spans = params.get("allowed_spans")
+    if not (isinstance(spans, list) and spans and all(layer_span(span) is not None for span in spans)):
+        return "allowed_spans 须为非空起止层列表，每对包含两个不同的正整数铜层 ID"
+    nets = params.get("nets")
+    if nets is not None and not (
+        isinstance(nets, list) and nets and all(isinstance(net, str) and net.strip() for net in nets)
+    ):
+        return "nets 须为非空网络名列表"
+    return ""
+
+
 def positive_mm(value: object) -> bool:
     try:
         return type(value) in (int, float) and value > 0 and math.isfinite(value / 0.0254)
