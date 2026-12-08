@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import os
 import re
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from .assertion import Assertion, Result, Verdict, Violation
 from .evidence import (
@@ -35,6 +35,9 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.track_rules import project_track_minimum
+
+if TYPE_CHECKING:
+    from .evidence.runtime import RuntimeEvidence
 from .evidence.schematic import load_schematic
 
 # 求值器注册表：kind -> 函数
@@ -95,6 +98,7 @@ class Context:
         pcb_path: str = "",
         sch_dir: str = "",
         project_dir: str = "",
+        runtime_evidence: RuntimeEvidence | None = None,
     ):
         self.case_dir = case_dir
         self.export_dir = export_dir
@@ -132,8 +136,8 @@ class Context:
         self._topo = None
         self._sch = None
         self._sch_loaded = False
-        self._runtime = None
-        self._runtime_loaded = False
+        self._runtime = runtime_evidence
+        self._runtime_loaded = runtime_evidence is not None
 
     def _find_export(self, pattern: str) -> str:
         """按文件名模式在导出目录中定位文件。

@@ -16,6 +16,8 @@
 
 `pcb_track_width` 可直接读取已启用的工程默认线宽下限。嘉立创 EDA DRC 已在顶层与底层确认 `copperThickness1oz` 下限为 5 mil，存在覆盖规则时需人工确认。补充规则证据并同步案例中已有的线宽验收要求后，`gpt-6.2-sol` 在同一批注入缺陷上检出 **13/13**，含此前漏检的 D10。[PCB 线宽与模型断言复验](docs/assertion-quality/project-track-rules/README.md)
 
+上游可用 CLI `handoff` 或 MCP `run_handoff` 发起无人值守验收。一次调用完成工程快照、现场取证、断言执行和门禁报告，工作流按 `gate.json` 决定后续动作。[上游交接与门禁复现](docs/upstream-agent/README.md#无人值守门禁)
+
 **阶段：立项完成 + 断言引擎已实现 + 模型接入已真实调用并产出运行记录 + PCB 层取证已实现 + 违反项定位（图页 + 双坐标系）已实现 + 案例 1、案例 2（缺陷注入对照实验）、案例 3（独立最小工程，含其自身的缺陷注入对照实验）、案例 4（CLI 现场绘制 + 零人工介入验收 + 26 种缺陷的注入对照实验）、案例 5（官方教程四层板 `prompt-badge-4layer`，294 器件 / 256 颗 LED / 内电层覆铜）均可运行 + 多模型交叉验证与 Skill / MCP 交付形态已实现。**
 
 | 赛事要求项 | 状态 | 说明 |
@@ -1168,9 +1170,9 @@ IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通
 |---|---|---|
 | **独立 CLI** | `pyproject.toml` + `src/assertboard/cli.py` | `pip install -e .` 后得到 `assertboard` 命令；不安装也可 `PYTHONPATH=src python -m assertboard` |
 | **Skill 包** | [`skill/assertboard/SKILL.md`](skill/assertboard/SKILL.md) | 供宿主 Agent 按需加载：命令、报告读法、5 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说） |
-| **MCP 模式** | [`mcp/assertboard_mcp.py`](mcp/assertboard_mcp.py) | 零依赖 stdio JSON-RPC server，暴露 4 个只读工具 |
+| **MCP 模式** | [`mcp/assertboard_mcp.py`](mcp/assertboard_mcp.py) | 零依赖 stdio JSON-RPC server，提供 5 个工具，交接只写新作业目录 |
 
-MCP 工具：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_defect_injection`。
+MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff` 和 `run_defect_injection`。
 
 **故意不暴露 `crosscheck` 与 `generate`**——它们会花钱调用外部模型，
 是否调用应由人决定，不该由宿主 Agent 自行触发。该约束由测试固化
@@ -1211,7 +1213,7 @@ assertboard/
 │       ├── prompt.py             提示词与 kind 规格表（导入时交叉校验）
 │       └── generate.py           生成 + 四层校验 + 重试
 ├── mcp/
-│   └── assertboard_mcp.py        零依赖 stdio MCP server（4 个只读工具）
+│   └── assertboard_mcp.py        零依赖 stdio MCP server
 ├── skill/assertboard/
 │   └── SKILL.md                  宿主 Agent 用的 Skill 包
 ├── tests/

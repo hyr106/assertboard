@@ -1,15 +1,10 @@
 ---
 name: assertboard
 description: >-
-  Run AssertBoard — an assertion-based board-level acceptance agent for
-  JLCEDA / EasyEDA Pro projects. Audits exported engineering data (netlist,
-  BOM, CPL, Gerber, .epcb2 PCB) against design intent before fabrication:
-  reports PASS / FAIL / UNVERIFIABLE with designator, pin, net, expected and
-  actual values. Also runs defect-injection studies, assertion-set quality
-  comparison, and multi-model cross-checking. Use when asked to verify a board
-  before fab, check whether a schematic matches intent, find missing pull-ups
-  or decoupling, cross-check BOM against netlist, or quantify assertion
-  coverage.
+  Run AssertBoard for pre-fabrication acceptance of JLCEDA / EasyEDA Pro
+  projects. Accept an upstream .eprj3 handoff unattended, or audit an existing
+  case against design intent. Use for schematic and PCB verification, export
+  consistency, defect location, assertion studies, and model cross-checks.
   Trigger on: "assertboard", "板级验收", "断言验收", "投板前检查", "投板前验收",
   "网表核对", "BOM 一致性", "PCB 连通性", "设计意图是否符合", "验收报告".
 ---
@@ -33,8 +28,18 @@ description: >-
 ```bash
 cd "$REPO"
 export PYTHONPATH=src        # Windows PowerShell: $env:PYTHONPATH="src"
-python -m assertboard kinds  # 确认可用（应列出 29 类断言）
+python -m assertboard kinds
 ```
+
+## 上游工程交接
+
+拿到上游已保存的 `.eprj3` 和验收方确认的断言集时，调用 MCP `run_handoff`，也可直接运行下列 CLI。两种入口共用同一条取证和判定链路，用本机 `lceda-pro` 打开工程副本。
+
+```bash
+python -m assertboard handoff path/to/board.eprj3 --assertions path/to/approved-assertions.json --out path/to/new-job
+```
+
+以该次输出目录的 `gate.json` 为准。只有 `passed`（退出 0）允许继续下游流程。`rejected`（1）回传报告中的违反项，`blocked`（2）回传执行或取证原因，`needs_review`（3）回传需确认项。缺少 `gate.json` 表示作业未完成。上游交付新版本时用新输出目录跑一次，历史报告绑定原项目哈希。若输入只是现成的含导出物案例，使用下文的 `run`。
 
 ## 核心命令
 
@@ -69,8 +74,7 @@ python -m assertboard repair cases/breath-led \
     --regress --json out.json --md out.md
 ```
 
-**退出码**：`0` 无违反项；`1` 存在违反项 / 需人工复核项；`2` 执行失败；
-`3`（仅 `repair --regress`）**回归未通过**——出现了新增违反项或新增求值错误。可直接用作 CI 门禁。
+普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。
 
 ## 报告怎么读
 
@@ -138,7 +142,7 @@ python -m assertboard repair cases/breath-led \
 {"command": "python", "args": ["<仓库>/mcp/assertboard_mcp.py"]}
 ```
 
-工具：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_defect_injection`。
+工具有 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff` 和 `run_defect_injection`。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
 
 **故意不暴露** `crosscheck` 与 `generate`——它们会花钱调用外部模型，
 是否调用应由人决定，不该由宿主 Agent 自行触发。

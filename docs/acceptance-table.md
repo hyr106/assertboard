@@ -18,6 +18,8 @@
 | 4b 人工核对基线 | 盲评包和评分器就绪，真人填写 0 份，人工项暂无实测。 | [基线记录](baselines/README.md#6-人工核对基线盲评包尚未填写) |
 | 4c 上游画板 Agent 联调 | 新生成 RC 工程并自动交接。客户端取证后，8 条断言中 5 通过、3 违反。 | [上游与下游证据](upstream-agent/README.md) |
 
+2026-12-08 将交接提升为正式 CLI 和 MCP 入口，Skill 可直接触发。只有提交的断言全部通过，门禁才放行当前工程版本。[无人值守门禁](upstream-agent/README.md#无人值守门禁)
+
 ---
 
 ## A. 作品级验收（对照赛事要求）
@@ -620,9 +622,9 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 |---|---|---|
 | 独立 CLI | `pyproject.toml` + `src/assertboard/cli.py` | `pip install -e .` 得到 `assertboard` 命令；零运行期依赖；不安装亦可用 `PYTHONPATH=src python -m assertboard` |
 | Skill 包 | `skill/assertboard/SKILL.md` | 供宿主 Agent 加载：命令、报告读法、7 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说、不得只看检出率、证据缺失不得当作通过或缺陷） |
-| MCP 模式 | `mcp/assertboard_mcp.py` | 零依赖 stdio JSON-RPC server，4 个只读工具 |
+| MCP 模式 | `mcp/assertboard_mcp.py` | 零依赖 stdio JSON-RPC server，支持已准备案例和新工程交接 |
 
-**MCP 工具**：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_defect_injection`。
+MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff` 和 `run_defect_injection`。
 
 **MCP 的安全约束（均由测试固化）**：
 

@@ -16,6 +16,7 @@ import argparse
 import glob
 import os
 import sys
+from pathlib import Path
 
 from .assertion import Verdict
 from .engine import render_markdown, run_case
@@ -100,6 +101,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if s["fail"] or s["error"]:
         return 1
     return 0
+
+
+def _cmd_handoff(args: argparse.Namespace) -> int:
+    import json
+
+    from .handoff import run_handoff
+
+    try:
+        gate = run_handoff(args.project, args.assertions, args.output)
+    except (OSError, ValueError, RuntimeError) as exc:
+        gate = {"status": "blocked", "exit_code": 2, "stage": "output", "reason": str(exc)}
+    print(json.dumps(gate, ensure_ascii=True))
+    return gate["exit_code"]
 
 
 def _cmd_kinds(args: argparse.Namespace) -> int:
@@ -782,6 +796,12 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--md", help="输出 Markdown 报告到指定路径")
     p_run.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_run.set_defaults(func=_cmd_run)
+
+    p_handoff = sub.add_parser("handoff", help="无人值守地接收 .eprj3、采集现场证据并生成验收门禁")
+    p_handoff.add_argument("project", type=Path, help=".eprj3 文件或含单个 .eprj3 的工程目录")
+    p_handoff.add_argument("--assertions", type=Path, required=True, help="独立验收断言集 JSON")
+    p_handoff.add_argument("--out", dest="output", type=Path, required=True, help="独立且尚不存在的输出目录")
+    p_handoff.set_defaults(func=_cmd_handoff)
 
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型")
     p_kinds.set_defaults(func=_cmd_kinds)

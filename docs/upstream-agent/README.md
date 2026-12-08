@@ -21,9 +21,26 @@
 ```powershell
 $env:PYTHONPATH = 'src'
 python -m assertboard run cases/upstream-rc-filter
-python tools/accept_upstream_handoff.py --project cases/upstream-rc-filter/project `
-  --output tmp/rc-verify --assertions docs/upstream-agent/acceptance.json
+python -m assertboard handoff cases/upstream-rc-filter/project/upstream-rc-filter.eprj3 `
+  --assertions docs/upstream-agent/acceptance.json --out tmp/rc-verify
 ```
+
+### 无人值守门禁
+
+上游保存工程后，流水线传入 `.eprj3` 与事先约定的断言集。`handoff` 复制工程、通过客户端现场采证并运行断言。当前入口接受一个原理图文档和一块 PCB。`gate.json` 记录结果、工程与断言集哈希、证据和报告路径。`snapshot-files.json` 保留交接目录的逐文件哈希，验收过程中的工程更新会触发拦截。每个作业应使用新的输出目录，方便复查前后版本。
+
+MCP 宿主可调用 `run_handoff`，参数为 `project`、`assertions_file` 和 `output_dir`。返回内容含门禁状态及作业目录，可直接用于上游流程分支。
+
+| `gate.json` 的 `status` | 退出码 | 后续动作 |
+| --- | --- | --- |
+| `passed` | 0 | 当前版本的提交断言全部通过，继续流水线 |
+| `rejected` | 1 | 将 `report.json` 中的违反项交回上游 |
+| `blocked` | 2 | 处理 `stage` 和 `reason` 记录的输入、取证、求值或版本问题 |
+| `needs_review` | 3 | 将无法机械判定的条目转人工确认 |
+
+进程被中断时，未写出 `gate.json` 的作业视为未完成。归档可用时仍可用 `run` 复查报告，放行以最新工程的 `handoff` 结果为准。项目断言可使用客户端取得的网表、原理图、PCB 和生产数据元信息。需要 XLSX 内容的断言应走准备好导出文件的 `run` 案例入口。
+
+本机嘉立创 EDA 4.1.126 的 LDO 工程预设检查通过 5/5，覆盖网络连接、板框、层数、网表同步和 PCB 布通（`D1-1`、`D2-0` 至 `D2-3`）。RC 工程以 5 通过、3 违反返回 `rejected`。将 CLI 路径设为不存在后，同一 RC 交接在取证阶段返回 `blocked`，并留存失败证据。
 
 重新生成工程时，取得 [官方 eprj3 Skill](https://github.com/easyeda/easyeda-eprj3-skill) 的 `acb1ed3a8c25cd4365cff95198885e46902b054d`，并在同一目录下将 [官方格式资料](https://github.com/easyeda/easyeda-pro-format-skill) 检出为 `easyeda-pro-format`，版本 `fd1cfea3aa6c2bfcb98f13f3ea04a6ee94602704`。构建时可直接用本轮冻结的 `design.json`。需要重跑模型布局时，先配置 `ZEOAPI_API_KEY`，再执行以下命令。
 

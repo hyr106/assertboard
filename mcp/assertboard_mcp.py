@@ -27,6 +27,7 @@ import shutil
 import sys
 import tempfile
 import traceback
+from pathlib import Path
 from typing import Any, Callable
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +37,7 @@ if SRC not in sys.path:
 
 from assertboard.engine import render_markdown, run_case  # noqa: E402
 from assertboard.evaluators import available_kinds  # noqa: E402
+from assertboard.handoff import run_handoff  # noqa: E402
 
 SERVER_NAME = "assertboard"
 SERVER_VERSION = "0.2.0"
@@ -145,6 +147,20 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
     return json.dumps(payload, ensure_ascii=False, indent=2), False
 
 
+def _tool_run_handoff(args: dict[str, Any]) -> tuple[str, bool]:
+    keys = ("project", "assertions_file", "output_dir")
+    for key in keys:
+        if not isinstance(args.get(key), str) or not args[key].strip():
+            return f"缺少有效路径参数 {key}", True
+    project, assertions, output = (Path(args[key]) for key in keys)
+    try:
+        output = output.resolve()
+        gate = run_handoff(project, assertions, output)
+    except (OSError, ValueError, RuntimeError) as exc:
+        return f"交接作业未完成: {exc}", True
+    return json.dumps({**gate, "output_dir": str(output)}, ensure_ascii=False, indent=2), False
+
+
 def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
     case_dir = str(args.get("case_dir") or "")
     if not case_dir:
@@ -189,7 +205,7 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
-        "description": "列出 AssertBoard 支持的全部断言类型（26 类）。",
+        "description": "列出 AssertBoard 当前支持的断言类型。",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     "list_cases": {
@@ -226,6 +242,23 @@ TOOLS: dict[str, dict[str, Any]] = {
                 },
             },
             "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "run_handoff": {
+        "handler": _tool_run_handoff,
+        "description": (
+            "接收已保存的 .eprj3 与已确认的断言集。通过本机嘉立创 EDA 在副本上取证，"
+            "将验收结果与证据写入新目录，并返回门禁状态。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": ".eprj3 文件或唯一工程的目录"},
+                "assertions_file": {"type": "string", "description": "已确认的断言集 JSON 路径"},
+                "output_dir": {"type": "string", "description": "工程外、尚不存在的作业目录"},
+            },
+            "required": ["project", "assertions_file", "output_dir"],
             "additionalProperties": False,
         },
     },

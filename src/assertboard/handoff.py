@@ -1,0 +1,150 @@
+"""Capture and audit a single incoming EasyEDA Pro project without interaction."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+
+from .engine import load_assertions, render_markdown, run_case
+from .evidence.runtime import collect, project_manifest_sha256, save_archived
+
+
+def _write_json(path: Path, data: dict) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _snapshot_manifest(folder: Path) -> dict[str, str]:
+    """Hash every delivered file, including variant data outside the runtime archive hash."""
+    files = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.resolve().is_relative_to(folder):
+            raise ValueError(f"工程内容指向目录之外：{path.relative_to(folder)}")
+        if path.is_file():
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            files[path.relative_to(folder).as_posix()] = digest.hexdigest()
+    return files
+
+
+def _project_netlist(production: dict) -> dict:
+    table = (production.get("sch") or {}).get("table")
+    if not isinstance(table, dict) or not table:
+        raise ValueError("客户端未返回原理图网表器件明细")
+    components = {}
+    for name, component in table.items():
+        pins = component.get("pins") if isinstance(component, dict) else None
+        if not isinstance(pins, dict):
+            raise ValueError(f"客户端未返回 {name} 的完整引脚明细")
+        components[name] = {
+            "props": {"Designator": name, "Value": component.get("value", ""),
+                      "DeviceName": component.get("device", ""),
+                      "Supplier Footprint": component.get("footprint", ""),
+                      "Supplier Part": component.get("lcsc", "")},
+            "pinInfoMap": {pin: {"number": pin, "net": net} for pin, net in pins.items()},
+        }
+    return {"version": "5", "components": components}
+
+
+def run_handoff(project: Path, assertions: Path, output: Path) -> dict:
+    """Reserve a job output, capture fresh evidence, and publish a final gate record."""
+    project, assertions, output = project.resolve(), assertions.resolve(), output.resolve()
+    folder = project.parent if project.suffix.lower() == ".eprj3" else project
+    if output.is_relative_to(folder):
+        raise ValueError("输出目录必须位于工程目录之外")
+    output.mkdir(parents=True, exist_ok=False)
+    gate = {"status": "blocked", "exit_code": 2, "stage": "input", "reason": ""}
+
+    try:
+        manifests = [path for path in folder.iterdir() if path.suffix.lower() == ".eprj3" and path.is_file()]
+        if len(manifests) != 1 or (project != folder and project != manifests[0]):
+            raise ValueError("交接目录须包含唯一一份 .eprj3 工程清单")
+        submitted = output / "assertions.input.json"
+        submitted.write_bytes(assertions.read_bytes())
+        gate["assertions_sha256"] = hashlib.sha256(submitted.read_bytes()).hexdigest()
+        meta, checks = load_assertions(str(submitted))
+        if not checks or any(not check.id or not check.kind or not check.source.strip() for check in checks):
+            raise ValueError("交接需要非空断言集，每条断言须包含 ID、类型和意图依据")
+        if len({check.id for check in checks}) != len(checks):
+            raise ValueError("断言 ID 必须唯一")
+
+        gate["stage"] = "snapshot"
+        manifest = _snapshot_manifest(folder)
+        if manifests[0].name not in manifest:
+            raise ValueError("无法读取 .eprj3 清单")
+        snapshot = output / "project"
+        for name in manifest:
+            source = folder / name
+            destination = snapshot / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+        if _snapshot_manifest(snapshot) != manifest:
+            raise ValueError("复制时工程发生变化，请在上游保存完成后重新交接")
+        fingerprint = project_manifest_sha256(str(snapshot))
+        gate["project_sha256"] = fingerprint
+        _write_json(output / "snapshot-files.json", manifest)
+        gate["snapshot_files"] = "snapshot-files.json"
+
+        gate["stage"] = "capture"
+        capture = collect(str(snapshot), detail_prefixes=[""])
+        capture.project_dir = "project"
+        evidence = output / "runtime" / "evidence.json"
+        save_archived(capture, str(evidence))
+        gate["evidence"] = "runtime/evidence.json"
+        if not capture.available:
+            raise ValueError(capture.reason or "客户端取证失败")
+        if capture.project_sha256 != fingerprint:
+            raise ValueError("取证版本与交接快照不一致")
+        if any(step.name == "session_close" and not step.ok for step in capture.steps):
+            raise ValueError("客户端未确认关闭取证会话")
+        pcbs = sorted(snapshot.rglob("*.epcb2"))
+        if len(pcbs) != 1 or len(capture.discovery.get("pcbs", [])) != 1:
+            raise ValueError("交接验收需要唯一且可读回的 PCB")
+        if len(capture.env.get("schematics", [])) != 1:
+            raise ValueError("交接验收需要唯一且可读回的原理图文档")
+        netlist = _project_netlist(capture.production)
+
+        gate["stage"] = "evaluate"
+        export = output / "export"
+        export.mkdir()
+        _write_json(export / "schematic-netlist.net", netlist)
+        schematics = {page.parent for page in snapshot.rglob("*.esch2")}
+        meta["case"] = meta.get("case") or manifests[0].stem
+        meta["project"] = {
+            "project_dir": "project", "netlist": "export/schematic-netlist.net", "export_dir": "export",
+            "pcb": pcbs[0].relative_to(output).as_posix(), "production_detail_prefixes": [""],
+        }
+        if len(schematics) == 1:
+            meta["project"]["sch_dir"] = next(iter(schematics)).relative_to(output).as_posix()
+        meta["assertions"] = [vars(check) for check in checks]
+        _write_json(output / "assertions.json", meta)
+        report = run_case(str(output), runtime_evidence=capture)
+        _write_json(output / "report.json", report.to_dict())
+        (output / "report.md").write_text(render_markdown(report), encoding="utf-8")
+        summary = report.summary
+        gate.update(report_json="report.json", report_md="report.md", summary=summary)
+
+        gate["stage"] = "verify_version"
+        if _snapshot_manifest(folder) != manifest:
+            raise ValueError("验收过程中上游工程已更新，当前报告对应交接快照")
+        if _snapshot_manifest(snapshot) != manifest:
+            raise ValueError("验收过程中工程快照发生变化")
+        gate["stage"] = "complete"
+        if summary["error"]:
+            gate.update(reason="存在取证或断言求值错误")
+        elif summary["fail"]:
+            gate.update(status="rejected", exit_code=1, reason="存在断言违反")
+        elif summary["unverifiable"]:
+            gate.update(status="needs_review", exit_code=3, reason="存在需人工确认的断言")
+        else:
+            gate.update(status="passed", exit_code=0, reason="提交的断言全部通过")
+    except (OSError, ValueError, RuntimeError, AttributeError, TypeError) as exc:
+        gate["reason"] = str(exc)
+
+    temporary = output / "gate.json.tmp"
+    _write_json(temporary, gate)
+    temporary.replace(output / "gate.json")
+    return gate

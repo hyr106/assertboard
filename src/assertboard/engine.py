@@ -5,9 +5,13 @@ from __future__ import annotations
 import datetime
 import json
 import os
+from typing import TYPE_CHECKING
 
 from .assertion import Assertion, Report, Verdict
 from .evaluators import Context, evaluate
+
+if TYPE_CHECKING:
+    from .evidence.runtime import RuntimeEvidence
 
 
 def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
@@ -65,7 +69,7 @@ def _resolve(base: str, rel: str) -> str:
 
 
 def build_context(
-    case_dir: str, assertion_file: str | None = None
+    case_dir: str, assertion_file: str | None = None, *, runtime_evidence: RuntimeEvidence | None = None
 ) -> tuple[dict, list[Assertion], Context]:
     """加载断言集并构造取证上下文。
 
@@ -120,6 +124,7 @@ def build_context(
         # 运行时取证要打开工程副本，必须知道 .eprj3 所在目录。
         # 归档的模型断言集可以放在案例之外，工程与其运行时证据仍由 case_dir 指定。
         project_dir=project_dir,
+        runtime_evidence=runtime_evidence,
     )
     # 外部工程：本地通常没有工程文件，归档证据仍可用但要写明来源。
     ctx.runtime_external = bool(project.get("external_project"))
@@ -130,12 +135,14 @@ def build_context(
     return meta, assertions, ctx
 
 
-def run_case(case_dir: str, assertion_file: str | None = None) -> Report:
+def run_case(
+    case_dir: str, assertion_file: str | None = None, *, runtime_evidence: RuntimeEvidence | None = None
+) -> Report:
     """对一个案例执行完整验收。
 
     case_dir: 案例根目录（含 assertions.json 与 export/）
     """
-    meta, assertions, ctx = build_context(case_dir, assertion_file)
+    meta, assertions, ctx = build_context(case_dir, assertion_file, runtime_evidence=runtime_evidence)
     base = ctx.case_dir
 
     report = Report(

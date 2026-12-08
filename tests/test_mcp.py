@@ -21,6 +21,8 @@ import os
 import subprocess
 import sys
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS_DIR)
@@ -118,7 +120,7 @@ class TestToolsList(unittest.TestCase):
     def test_expected_tools_present(self):
         self.assertEqual(
             set(self.tools),
-            {"list_assertion_kinds", "list_cases", "run_acceptance", "run_defect_injection"},
+            {"list_assertion_kinds", "list_cases", "run_acceptance", "run_handoff", "run_defect_injection"},
         )
 
     def test_model_calling_tools_not_exposed(self):
@@ -136,6 +138,22 @@ class TestToolsList(unittest.TestCase):
         self.assertEqual(
             self.tools["run_defect_injection"]["inputSchema"]["required"], ["case_dir"]
         )
+
+
+class TestHandoffTool(unittest.TestCase):
+    def test_returns_gate_states_as_completed_tool_calls(self):
+        args = {"project": "board.eprj3", "assertions_file": "checks.json", "output_dir": "new-job"}
+        gate = {"status": "needs_review", "exit_code": 3, "stage": "complete"}
+        with patch.object(mcp, "run_handoff", return_value=gate) as run:
+            result = call_tool("run_handoff", args)
+        self.assertFalse(result["isError"])
+        self.assertEqual(json.loads(tool_text(result))["status"], "needs_review")
+        run.assert_called_once_with(Path("board.eprj3"), Path("checks.json"), Path("new-job").resolve())
+
+    def test_missing_output_path_reports_tool_error(self):
+        result = call_tool("run_handoff", {"project": "board.eprj3", "assertions_file": "checks.json"})
+        self.assertTrue(result["isError"])
+        self.assertIn("output_dir", tool_text(result))
 
 
 class TestListTools(unittest.TestCase):
@@ -393,7 +411,7 @@ class TestStdioSubprocess(unittest.TestCase):
         self.assertEqual([m["id"] for m in msgs], [1, 2, 3])
 
         self.assertEqual(msgs[0]["result"]["serverInfo"]["name"], "assertboard")
-        self.assertEqual(len(msgs[1]["result"]["tools"]), 4)
+        self.assertEqual(len(msgs[1]["result"]["tools"]), 5)
 
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
