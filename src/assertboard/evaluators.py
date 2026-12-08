@@ -35,9 +35,13 @@ from .evidence.topology import (
     reachable,
     via_blocked_by_multinet,
 )
-from .evidence.track_rules import project_track_minimum
+from .evidence.pcb import MIL_TO_MM, mil_to_mm
+from .evidence.track_rules import project_track_minima
 from .evidence.nominal import nominal_si
-from .intent_params import approved_part_pairs, numeric_window, thickness_window, valid_layer_ids, valid_rail_windows
+from .intent_params import (
+    approved_part_pairs, numeric_window, thickness_window, track_width_intent_error,
+    valid_layer_ids, valid_rail_windows,
+)
 
 if TYPE_CHECKING:
     from .evidence.runtime import RuntimeEvidence
@@ -2020,80 +2024,77 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
 
 @evaluator("pcb_track_width")
 def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
-    """走线宽度不得低于给定下限。
-
-    证据：PCB LINE 记录的 width 字段（mil）。可限定网络，用于电源线加宽检查。
-
-    params:
-      min_width_mm: 0.2
-      use_project_rules: true  (与 min_width_mm 二选一)
-      nets: ["VBUS", "VCC", "GND"]  (可选，默认全部网络)
-    """
+    """核对 PCB LINE 走线的最小宽度，可按网络和已启用的铜层限定。"""
+    error = track_width_intent_error(a.params)
+    if error:
+        return _error(a, error)
     board, res = _need_pcb(a, ctx)
     if board is None:
         return res
 
-    want = a.params.get("min_width_mm")
-    use_project_rules = a.params.get("use_project_rules", False)
-    if type(use_project_rules) is not bool:
-        return _error(a, "params.use_project_rules 必须是布尔值")
-    nets = {str(n) for n in (a.params.get("nets") or [])}
-    if use_project_rules:
-        if want is not None:
-            return _error(a, "params.use_project_rules 与 min_width_mm 只能选一项")
-        rule, min_mil, reason = project_track_minimum(board)
-        if min_mil is None:
+    if a.params.get("use_project_rules"):
+        rule, minima, reason = project_track_minima(board)
+        if not minima:
             return _unverifiable(a, reason)
-        tracks = [track for track in board.tracks if not nets or track.net in nets]
-        if not tracks:
-            return _unverifiable(a, "指定范围内未提取到 PCB LINE 走线")
-        checked = 0
-        violations = []
-        for track in tracks:
-            if track.layer_id not in (1, 2) or not math.isfinite(track.width_mil) or track.width_mil <= 0:
-                continue
-            checked += 1
-            if track.width_mil < min_mil - 1e-6:
-                violations.append(Violation(
-                    net=track.net,
-                    expected=f">= {min_mil:g} mil ({min_mil * 0.0254:.6g} mm)",
-                    actual=f"{track.width_mil:g} mil ({track.width_mil * 0.0254:.6g} mm)",
-                    detail=f"默认 TRACK 规则 {rule}，铜层 {track.layer_id}",
-                    pcb_x_mm=f"{(track.x1 + track.x2) * 0.0127:.4f}",
-                    pcb_y_mm=f"{(track.y1 + track.y2) * 0.0127:.4f}",
-                ))
-        ev = f"PCB LINE 与默认 TRACK 规则 {rule}，已核对 {checked}/{len(tracks)} 段直线走线"
-        if checked != len(tracks):
-            ev += "，其余走线所在层或线宽需人工确认"
-        if violations:
-            return _fail(a, violations, ev)
-        return _ok(a, ev) if checked == len(tracks) else _unverifiable(a, ev)
+        basis = f"默认 TRACK 规则 {rule}"
+    else:
+        if not board.copper_layer_ids:
+            return _unverifiable(a, "未取得启用的铜层清单")
+        limit_mm = a.params["min_width_mm"]
+        minima = dict.fromkeys(board.copper_layer_ids, limit_mm / MIL_TO_MM)
+        basis = f"设计线宽下限 {limit_mm} mm"
 
-    if want is None:
-        return _error(a, "params.min_width_mm 缺失")
-    min_mil = float(want) / 0.0254
+    nets = set(a.params.get("nets") or [])
+    layers = set(a.params.get("layer_ids") or [])
+    tracks = [
+        track for track in board.tracks
+        if (not nets or track.net in nets)
+        and (not layers or not track.source_layer_known or track.layer_id in layers)
+    ]
+    if not tracks:
+        return _unverifiable(a, "指定范围内未提取到 PCB LINE 走线")
 
-    widths = board.track_widths()
     violations: list[Violation] = []
+    seen_nets: set[str] = set()
+    seen_layers: set[int] = set()
     checked = 0
-    for net, ws in sorted(widths.items()):
-        if nets and net not in nets:
+    for track in tracks:
+        minimum = minima.get(track.layer_id) if track.source_layer_known else None
+        if minimum is None or not math.isfinite(track.width_mil) or track.width_mil <= 0:
             continue
-        checked += len(ws)
-        low = min(ws)
-        if low < min_mil - 1e-6:
-            violations.append(
-                Violation(
-                    net=net,
-                    expected=f">= {want}mm ({min_mil:.1f}mil)",
-                    actual=f"{low * 0.0254:.3f}mm ({low:.1f}mil)",
-                    detail=f"该网络 {len(ws)} 段走线",
-                )
-            )
-
-    scope = "、".join(sorted(nets)) if nets else "全部网络"
-    ev = f"PCB LINE 记录 width 字段，核对 {checked} 段走线（{scope}）"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+        checked += 1
+        seen_nets.add(track.net)
+        seen_layers.add(track.layer_id)
+        if track.width_mil < minimum - 1e-6:
+            location = f"{basis}，铜层 {track.layer_id}"
+            if track.record_id:
+                location += f"，图元 {track.record_id}"
+            violations.append(Violation(
+                net=track.net,
+                expected=f">= {minimum:g} mil ({mil_to_mm(minimum):.6g} mm)",
+                actual=f"{track.width_mil:g} mil ({mil_to_mm(track.width_mil):.6g} mm)",
+                detail=location,
+                pcb_x_mm=f"{mil_to_mm((track.x1 + track.x2) / 2):.4f}",
+                pcb_y_mm=f"{mil_to_mm((track.y1 + track.y2) / 2):.4f}",
+            ))
+    evidence = f"PCB LINE 与{basis}，已核对 {checked}/{len(tracks)} 段直线走线"
+    if seen_layers:
+        limits = "、".join(f"{layer_id}={minima[layer_id]:g} mil" for layer_id in sorted(seen_layers))
+        evidence += f"，铜层下限 {limits}"
+    gaps = []
+    if checked != len(tracks):
+        gaps.append("部分走线缺少铜层、线宽或规则下限")
+    if nets - seen_nets:
+        gaps.append(f"网络未核对 {sorted(nets - seen_nets)}")
+    if layers - seen_layers:
+        gaps.append(f"铜层未核对 {sorted(layers - seen_layers)}")
+    if board.parse_stats.bad_records:
+        gaps.append(f"有 {board.parse_stats.bad_records} 条源码记录无法解析")
+    if gaps:
+        evidence += "，" + "，".join(gaps)
+    if violations:
+        return _fail(a, violations, evidence)
+    return _unverifiable(a, evidence) if gaps else _ok(a, evidence)
 
 
 @evaluator("pcb_net_track_layers")

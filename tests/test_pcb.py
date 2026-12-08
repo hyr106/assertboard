@@ -312,6 +312,43 @@ class TestPcbEvaluators(unittest.TestCase):
                     path.write_text("".join(source) + "\n", encoding="utf-8")
                     self.assertEqual(evaluate(check, make_ctx(str(path))).verdict, verdict)
 
+    def test_project_track_width_on_enabled_inner_layers_and_layer_scope(self):
+        ctx = make_ctx()
+        board = ctx.pcb()
+        board.copper_layer_ids.update([15, 16])
+        inner_one, inner_two = board.tracks[:2]
+        inner_one.layer_id, inner_one.width_mil = 15, 3
+        inner_two.layer_id, inner_two.width_mil = 16, 6
+
+        scoped = assertion("pcb_track_width", {"use_project_rules": True, "layer_ids": [15, 16]})
+        result = evaluate(scoped, ctx)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertIn("2/2", result.evidence)
+        hit, = result.violations
+        self.assertIn("铜层 15", hit.detail)
+        self.assertTrue(hit.pcb_x_mm and hit.pcb_y_mm)
+
+        scoped.params["layer_ids"] = [16]
+        self.assertEqual(evaluate(scoped, ctx).verdict, Verdict.PASS)
+        scoped.params["layer_ids"] = [16, 17]
+        self.assertEqual(evaluate(scoped, ctx).verdict, Verdict.UNVERIFIABLE)
+
+        rows = board.rules["TRACK:copperThickness1oz"]["ruleContext"]["track"]["content"]
+        rows.append({**rows[0], "layerId": 16, "stroMin": 8})
+        scoped.params["layer_ids"] = [16]
+        self.assertEqual(evaluate(scoped, ctx).verdict, Verdict.UNVERIFIABLE)
+        explicit = assertion("pcb_track_width", {"min_width_mm": 0.2, "layer_ids": [16]})
+        result = evaluate(explicit, ctx)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertIn("铜层 16", result.violations[0].detail)
+
+    def test_track_width_cannot_pass_missing_requested_network_or_layer(self):
+        for basis in ({"min_width_mm": 0.127}, {"use_project_rules": True}):
+            for scope in ({"nets": ["VBUS", "ABSENT"]}, {"layer_ids": [1, 15]}):
+                self.assertEqual(
+                    self._run("pcb_track_width", {**basis, **scope}).verdict, Verdict.UNVERIFIABLE
+                )
+
     def test_project_track_width_abstains_on_empty_or_uncertain_evidence(self):
         self.assertEqual(self._run("pcb_track_width", {"use_project_rules": True,
                                                        "nets": ["MISSING"]}).verdict, Verdict.UNVERIFIABLE)
@@ -338,7 +375,10 @@ class TestPcbEvaluators(unittest.TestCase):
 
     def test_project_track_width_requires_one_basis(self):
         for params in ({"use_project_rules": True, "min_width_mm": 0.127},
-                       {"use_project_rules": "true"}, {"use_project_rules": False}):
+                       {"use_project_rules": "true"}, {"use_project_rules": False},
+                       {"min_width_mm": float("nan")}, {"min_width_mm": 0},
+                       {"min_width_mm": 0.127, "nets": "VBUS"},
+                       {"use_project_rules": True, "layer_ids": [False]}):
             with self.subTest(params=params):
                 self.assertTrue(check_param_types("pcb_track_width", params))
                 self.assertEqual(self._run("pcb_track_width", params).verdict, Verdict.ERROR)

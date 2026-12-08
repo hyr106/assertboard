@@ -1,0 +1,259 @@
+{
+  "cli_version": "4.1.126",
+  "official_project_sha256": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626",
+  "native_probes": {
+    "uniform": {
+      "source_rule_minima_mil": {
+        "1": 5
+      },
+      "samples": [
+        {
+          "layer": 1,
+          "width_mil": 3,
+          "net": "3V3",
+          "native_track_violation": true,
+          "assertboard_violation": true,
+          "record_id": "a504ff45755b1022"
+        },
+        {
+          "layer": 1,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "5190a0eec492dfea"
+        },
+        {
+          "layer": 2,
+          "width_mil": 3,
+          "net": "3V3",
+          "native_track_violation": true,
+          "assertboard_violation": true,
+          "record_id": "8e24d3db45d80806"
+        },
+        {
+          "layer": 2,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "376448ae19021132"
+        },
+        {
+          "layer": 15,
+          "width_mil": 3,
+          "net": "3V3",
+          "native_track_violation": true,
+          "assertboard_violation": true,
+          "record_id": "773dd7678cd0625b"
+        },
+        {
+          "layer": 15,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "1db2e6a5f2ef8206"
+        },
+        {
+          "layer": 16,
+          "width_mil": 3,
+          "net": "3V3",
+          "native_track_violation": true,
+          "assertboard_violation": true,
+          "record_id": "976bc46c423e67ba"
+        },
+        {
+          "layer": 16,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "4686ee86a9f88b87"
+        }
+      ],
+      "result": "FAIL",
+      "project_sha256": "df6ff6b4549bcae30b5aeabed2235aa8f79e7f0ee7cbb997ebb8fccb2ed0f360"
+    },
+    "explicit": {
+      "source_rule_minima_mil": {
+        "1": 5,
+        "2": 7,
+        "15": 8,
+        "16": 9
+      },
+      "samples": [
+        {
+          "layer": 1,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "a504ff45755b1022"
+        },
+        {
+          "layer": 1,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "5190a0eec492dfea"
+        },
+        {
+          "layer": 2,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "8e24d3db45d80806"
+        },
+        {
+          "layer": 2,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "376448ae19021132"
+        },
+        {
+          "layer": 15,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "773dd7678cd0625b"
+        },
+        {
+          "layer": 15,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "1db2e6a5f2ef8206"
+        },
+        {
+          "layer": 16,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "976bc46c423e67ba"
+        },
+        {
+          "layer": 16,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "4686ee86a9f88b87"
+        }
+      ],
+      "result": "UNVERIFIABLE",
+      "project_sha256": "fd9fd988e1a7d8714a247b678e14c4e3d40d2170328b9e9228563bab071373cb",
+      "independent_intent_inner1": {
+        "params": {
+          "layer_ids": [
+            15
+          ],
+          "min_width_mm": 0.2
+        },
+        "verdict": "FAIL",
+        "violation": {
+          "net": "3V3",
+          "expected": ">= 7.87402 mil (0.2 mm)",
+          "actual": "6 mil (0.1524 mm)",
+          "detail": "设计线宽下限 0.2 mm，铜层 15，图元 773dd7678cd0625b",
+          "pcb_x_mm": "53.8349",
+          "pcb_y_mm": "-41.5069"
+        }
+      }
+    },
+    "partial": {
+      "source_rule_minima_mil": {
+        "1": 5,
+        "15": 8
+      },
+      "samples": [
+        {
+          "layer": 1,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "a504ff45755b1022"
+        },
+        {
+          "layer": 1,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "5190a0eec492dfea"
+        },
+        {
+          "layer": 2,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "8e24d3db45d80806"
+        },
+        {
+          "layer": 2,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "376448ae19021132"
+        },
+        {
+          "layer": 15,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "773dd7678cd0625b"
+        },
+        {
+          "layer": 15,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "1db2e6a5f2ef8206"
+        },
+        {
+          "layer": 16,
+          "width_mil": 6,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "976bc46c423e67ba"
+        },
+        {
+          "layer": 16,
+          "width_mil": 10,
+          "net": "3V3",
+          "native_track_violation": false,
+          "assertboard_violation": false,
+          "record_id": "4686ee86a9f88b87"
+        }
+      ],
+      "result": "UNVERIFIABLE",
+      "project_sha256": "429a3d20e8383cc2dd5375539742abf4f650644233ddb741fc89624ff8f777ad"
+    }
+  },
+  "controls": {
+    "4-layer": {
+      "result": "PASS",
+      "evidence": "PCB LINE 与默认 TRACK 规则 copperThickness1oz，已核对 2475/2475 段直线走线，铜层下限 1=5 mil、2=5 mil",
+      "project_sha256": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626"
+    },
+    "2-layer": {
+      "result": "PASS",
+      "evidence": "PCB LINE 与默认 TRACK 规则 copperThickness1oz，已核对 198/198 段直线走线，铜层下限 1=5 mil、2=5 mil",
+      "project_sha256": "fef5386db8fc1a2073e6500c426a2a2a8d262db79cc23f9c1bcd1be1426a7356"
+    }
+  },
+  "scope": "嘉立创 Track Error 与同一图元上的最小线宽断言"
+}

@@ -32,6 +32,31 @@ def valid_layer_ids(value: object) -> bool:
     return isinstance(value, list) and bool(value) and all(type(item) is int and item > 0 for item in value)
 
 
+def track_width_intent_error(params: dict) -> str:
+    use_project = params.get("use_project_rules", False)
+    explicit = params.get("min_width_mm")
+    if type(use_project) is not bool:
+        return "use_project_rules 必须是布尔值"
+    if (explicit is not None) == use_project:
+        return "须在 min_width_mm 和 use_project_rules=true 中恰好选择一种线宽依据"
+    if explicit is not None:
+        try:
+            valid_minimum = type(explicit) in (int, float) and explicit > 0 and math.isfinite(explicit / 0.0254)
+        except OverflowError:
+            valid_minimum = False
+        if not valid_minimum:
+            return "min_width_mm 必须是有限正数"
+    nets = params.get("nets")
+    if nets is not None and not (
+        isinstance(nets, list) and all(isinstance(net, str) and net.strip() for net in nets)
+    ):
+        return "nets 必须是非空网络名组成的列表"
+    layer_ids = params.get("layer_ids")
+    if layer_ids is not None and not valid_layer_ids(layer_ids):
+        return "layer_ids 必须包含至少一个正整数铜层 ID"
+    return ""
+
+
 def approved_part_pairs(value: object) -> list[tuple[str, str]] | None:
     if not isinstance(value, list) or not value:
         return None

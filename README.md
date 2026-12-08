@@ -16,7 +16,7 @@
 
 断言生成现可选用 `--with-engineering-evidence`，把实际 PCB 及生产文件摘要一并提供给模型。封装断言需要至少一项有效比对，断言文件放在案例外也可以加载该案例的运行时证据。[补充工程证据后的复跑](docs/assertion-quality/engineering-evidence/README.md)
 
-`pcb_track_width` 可直接读取已启用的工程默认线宽下限。嘉立创 EDA DRC 已在顶层与底层确认 `copperThickness1oz` 下限为 5 mil，存在覆盖规则时需人工确认。补充规则证据并同步案例中已有的线宽验收要求后，`gpt-6.2-sol` 在同一批注入缺陷上检出 **13/13**，含此前漏检的 D10。[PCB 线宽与模型断言复验](docs/assertion-quality/project-track-rules/README.md)
+`pcb_track_width` 已把实证的统一默认线宽规则覆盖到四层板的内层和外层。嘉立创 DRC 和 AssertBoard 均定位到四段低于 5 mil 的注入走线，也可用 `layer_ids` 检查设计方指定的独立阈值。补充规则证据并同步案例中已有的线宽验收要求后，`gpt-6.2-sol` 在同一批注入缺陷上检出 **13/13**，含此前漏检的 D10。[PCB 线宽与模型断言复验](docs/assertion-quality/project-track-rules/README.md)
 
 上游可用 CLI `handoff` 或 MCP `run_handoff` 发起无人值守验收。一次调用完成工程快照、源码格式预检、现场取证、断言执行和门禁报告，工作流按 `gate.json` 决定后续动作。[上游交接与门禁复现](docs/upstream-agent/README.md#无人值守门禁)
 

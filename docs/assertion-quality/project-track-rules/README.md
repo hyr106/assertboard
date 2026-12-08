@@ -1,6 +1,6 @@
 # PCB 工程线宽规则复验
 
-`pcb_track_width` 支持 `use_project_rules: true`。案例 1 的 `B3-6` 读取 `.epcb2` 中已启用的默认 `TRACK` 规则，再用 `LINE.width` 核查带网名的顶层和底层直线走线。违反项给出网络、铜层、线段中点及实测与下限。意图直接给定最小线宽时，仍使用 `min_width_mm`。
+`pcb_track_width` 支持 `use_project_rules: true`。案例 1 的 `B3-6` 读取 `.epcb2` 中已启用的默认 `TRACK` 规则，再用 `LINE.width` 核查带网名的直线走线。违反项给出网络、铜层、图元 ID、线段中点及实测与下限。意图直接给定最小线宽时使用 `min_width_mm`。可以用 `nets`、`layer_ids` 限定范围，范围内有指定网络或铜层未取得可判定的走线时返回需人工确认。
 
 ## 用嘉立创 EDA DRC 对照
 
@@ -13,7 +13,31 @@
 | 底层 `GND` 一段改为 3 mil | 同一规则报 1 项，允许 5–100 mil | 违反，定位到 `GND` 底层线段 |
 | 对照，顶层 `N2_LED` 一段改为 6 mil | 0 项 DRC 违反 | 通过 |
 
-在两个 6 mil 样本中另写入 `RULE_SELECTOR` 以验证覆盖规则。客户端均报 0 项违反，其中单独将该网络绑定到 2 oz 规则的临界样本也未提示违反，现有观察无法确认这些写入的绑定在客户端生效。AssertBoard 遇到 `TRACK` 选择器时返回 `UNVERIFIABLE`。内层段、无法确认的默认规则形式及空走线范围也需要人工确认。[规则与选择器格式](https://prodocs.easyeda.com/cn/format/pcb/rule/) · [原生 DRC 与 AssertBoard 判定记录](native-drc.json)
+在两个 6 mil 样本中另写入 `RULE_SELECTOR` 以验证覆盖规则。客户端均报 0 项违反，其中单独将该网络绑定到 2 oz 规则的临界样本也未提示违反，现有观察无法确认这些写入的绑定在客户端生效。AssertBoard 遇到 `TRACK` 选择器时返回 `UNVERIFIABLE`。[规则与选择器格式](https://prodocs.easyeda.com/cn/format/pcb/rule/) · [原生 DRC 与 AssertBoard 判定记录](native-drc.json)
+
+### 四层板内层线宽复验
+
+2026-12-08 在本机嘉立创 4.1.126 上打开官方徽章四层板的三个临时副本。每份副本从首批合适的电源网络直线段中选取八段，依次布置在顶层、底层、Inner1、Inner2，每层两段。以 DRC 返回的图元 ID 与断言逐段对照。局部移动走线还会产生连通性或间距诊断，本试验比较 `Track Error`。[四层实测 JSON](inner-layer-native.json)
+
+| 副本 | 源文件中设定的规则与走线 | 嘉立创 DRC | AssertBoard |
+| --- | --- | --- | --- |
+| 统一下限 | 保留默认单行 `layerId=1`、下限 5 mil，每层各放一段 3 mil 和 6 mil | 四段 3 mil 走线均报错，四段 6 mil 走线未报宽度错 | 与 DRC 命中相同的四个图元，覆盖两层内层 |
+| 多行下限 | 顶层、底层、Inner1、Inner2 分别写入 5、7、8、9 mil，每层各放一段 6 mil 和 10 mil | 未对预期临界段报告线宽错误 | 需人工确认规则实际生效口径 |
+| 部分分层 | 顶层写 5 mil、Inner1 写 8 mil，每层各放一段 6 mil 和 10 mil | 未对 Inner1 的 6 mil 段报告线宽错误 | 需人工确认规则实际生效口径 |
+
+保留默认单行规则时，原始双层呼吸灯的 198 段和原始四层徽章的 2475 段直线均通过。原始四层板的直线在两个外层，内层覆盖由上述实测副本给出。按设计方单独提供的阈值也能验收内层。例如对多行副本的 Inner1 给出 0.2 mm 下限，断言检出 6 mil 走线并提供图元和坐标。
+
+```json
+{
+  "id": "PCB-WIDTH-IN1",
+  "kind": "pcb_track_width",
+  "description": "Inner1 的直线走线至少 0.2 mm",
+  "source": "填写项目中规定该阈值的图纸或制造要求",
+  "params": { "min_width_mm": 0.2, "layer_ids": [15] }
+}
+```
+
+当前的工程规则模式覆盖经过原生 DRC 实证的统一下限。源中出现多行规则、规则选择器或无有效直线段时返回需人工确认。
 
 ## 用同一批 13 种注入缺陷比较断言集
 
