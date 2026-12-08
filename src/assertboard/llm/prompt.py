@@ -16,7 +16,7 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, numeric_window, thickness_window, track_width_intent_error,
+    approved_part_pairs, numeric_window, thickness_window, track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows,
 )
 
@@ -107,6 +107,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_stackup": {"copper_layers": "int", "copper_types": "array"},
     "pcb_stackup_thickness": {"range_mm": "array", "layer_id": "int"},
     "pcb_net_track_layers": {"net": "str", "allowed_layer_ids": "array"},
+    "pcb_track_pair_clearance": {"nets": "array", "min_clearance_mm": "number", "layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -183,6 +184,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
 
     if kind == "pcb_track_width":
         error = track_width_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_track_pair_clearance":
+        error = track_clearance_intent_error(params)
         if error:
             errors.append(error)
 
@@ -728,6 +733,19 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         },
         "example": {"id": "R-5b", "kind": "pcb_stackup_thickness", "description": "设计要求叠层总厚为 1.50–1.70 mm",
                     "params": {"range_mm": [1.5, 1.7]}},
+    },
+    "pcb_track_pair_clearance": {
+        "summary": "核对两个指定网络在同一铜层上的直线走线铜边间距",
+        "params": {
+            "nets": "必填。两个实际存在且互不相同的网络名",
+            "min_clearance_mm": "必填。由设计意图明确给出的最小铜边间距（毫米）",
+            "layer_ids": "选填。正整数铜层 ID 列表，省略时检查含两网直线的所有铜层",
+        },
+        "example": {
+            "id": "P-7b", "kind": "pcb_track_pair_clearance",
+            "description": "Inner1 上的 CLK1 与 CLK2 直线走线至少间隔 0.20 mm",
+            "params": {"nets": ["CLK1", "CLK2"], "min_clearance_mm": 0.2, "layer_ids": [15]},
+        },
     },
     "pcb_net_track_layers": {
         "summary": "指定网络的 PCB 直线和弧线走线只落在设计允许的铜层",

@@ -63,6 +63,7 @@ _DESIGN_REASONS: dict[str, str] = {
     "pcb_net_routed": "网络未布通：必须由人布线",
     "pcb_net_sync": "PCB 与原理图网表不同步：必须由人同步工程",
     "pcb_track_width": "线宽不符：改线宽涉及载流与工艺，必须人工确认",
+    "pcb_track_pair_clearance": "两网走线间距不足：复核报告中的铜层及图元，由设计者重新布线",
     "pcb_via_size": "过孔尺寸不符：必须人工确认",
     "pcb_board_size": "板框尺寸不符：必须人工改板框",
     "pcb_layer_count": "层数不符：必须人工改叠层",

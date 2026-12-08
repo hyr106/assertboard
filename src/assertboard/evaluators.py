@@ -35,11 +35,12 @@ from .evidence.topology import (
     reachable,
     via_blocked_by_multinet,
 )
-from .evidence.pcb import MIL_TO_MM, mil_to_mm
+from .evidence.connectivity import segment_to_segment
+from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.track_rules import project_track_minima
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, numeric_window, thickness_window, track_width_intent_error,
+    approved_part_pairs, numeric_window, thickness_window, track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows,
 )
 
@@ -2094,6 +2095,99 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
         evidence += "，" + "，".join(gaps)
     if violations:
         return _fail(a, violations, evidence)
+    return _unverifiable(a, evidence) if gaps else _ok(a, evidence)
+
+
+@evaluator("pcb_track_pair_clearance")
+def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
+    """Measure the copper edge gap between straight traces on each common active layer."""
+    error = track_clearance_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if not board.copper_layer_ids:
+        return _unverifiable(a, "未取得启用的铜层清单")
+
+    left, right = a.params["nets"]
+    selected = set(a.params.get("layer_ids") or [])
+    minimum_mm = a.params["min_clearance_mm"]
+    minimum_mil = minimum_mm / MIL_TO_MM
+    tracks: dict[int, dict[str, list[PcbTrack]]] = {}
+    unknown = 0
+    for track in board.tracks:
+        if track.net not in (left, right):
+            continue
+        if selected and track.source_layer_known and track.layer_id not in selected:
+            continue
+        values = (track.x1, track.y1, track.x2, track.y2, track.width_mil)
+        if (not track.source_layer_known or track.layer_id not in board.copper_layer_ids
+                or not track.source_geometry_known or not all(math.isfinite(v) for v in values)
+                or track.width_mil <= 0 or (track.x1, track.y1) == (track.x2, track.y2)):
+            unknown += 1
+            continue
+        tracks.setdefault(track.layer_id, {}).setdefault(track.net, []).append(track)
+
+    findings: list[Violation] = []
+    measurements = []
+    measured_layers = set()
+    for layer, nets in sorted(tracks.items()):
+        left_traces, right_traces = nets.get(left), nets.get(right)
+        if not left_traces or not right_traces:
+            continue
+        nearest = math.inf
+        for first in left_traces:
+            for second in right_traces:
+                distance = segment_to_segment(
+                    first.x1, first.y1, first.x2, first.y2, second.x1, second.y1, second.x2, second.y2
+                )
+                if not math.isfinite(distance):
+                    unknown += 1
+                    continue
+                gap = max(0.0, distance - first.width_mil / 2 - second.width_mil / 2)
+                if gap < nearest:
+                    nearest, closest = gap, (first, second)
+        if nearest == math.inf:
+            continue
+        measured_layers.add(layer)
+        measurements.append(
+            f"铜层 {layer} 最小 {mil_to_mm(nearest):.6g} mm（{len(left_traces) * len(right_traces)} 对）"
+        )
+        if nearest + 1e-6 < minimum_mil:
+            first, second = closest
+            findings.append(Violation(
+                net=f"{left} / {right}",
+                expected=f">= {minimum_mm:g} mm",
+                actual=f"{mil_to_mm(nearest):.6g} mm（{nearest:.6g} mil）",
+                detail=f"铜层 {layer}，图元 {first.record_id or '?'} / {second.record_id or '?'}，坐标为前一线段中点",
+                pcb_x_mm=f"{mil_to_mm((first.x1 + first.x2) / 2):.4f}",
+                pcb_y_mm=f"{mil_to_mm((first.y1 + first.y2) / 2):.4f}",
+            ))
+
+    evidence = f"{left} / {right} 同层 PCB 直线边缘间距"
+    if measurements:
+        evidence += "，" + "，".join(measurements)
+    gaps = []
+    if not measured_layers:
+        gaps.append("两网没有可配对的同层直线")
+    if selected - measured_layers:
+        gaps.append(f"指定铜层 {sorted(selected - measured_layers)} 缺少可用配对")
+    if unknown:
+        gaps.append(f"{unknown} 段直线缺少有效的层、端点或线宽")
+    if board.parse_stats.bad_records:
+        gaps.append(f"{board.parse_stats.bad_records} 条源码记录解析失败")
+    if any(
+        item.get("type") == "ARC" and item.get("net") in (left, right)
+        and (not selected or type(item.get("layer_id")) is not int
+             or item["layer_id"] not in board.copper_layer_ids or item["layer_id"] in selected)
+        for item in board.unmodeled_copper
+    ):
+        gaps.append("范围内含待复核的弧线走线")
+    if gaps:
+        evidence += "，" + "，".join(gaps)
+    if findings:
+        return _fail(a, findings, evidence)
     return _unverifiable(a, evidence) if gaps else _ok(a, evidence)
 
 

@@ -44,6 +44,65 @@ def assertion(kind: str, params: dict, aid: str = "T-1") -> Assertion:
     return Assertion.from_dict({"id": aid, "kind": kind, "description": "测试", "params": params})
 
 
+class TestPcbTrackPairClearance(unittest.TestCase):
+    def setUp(self):
+        self.ctx = make_ctx()
+        self.board = self.ctx.pcb()
+        self.board.copper_layer_ids.update({15, 16})
+        self.board.tracks = [
+            PcbTrack("A", 15, 6, 0, 0, 100, 0, record_id="trace-a"),
+            PcbTrack("B", 15, 10, 0, 20, 100, 20, record_id="trace-b"),
+        ]
+        self.params = {"nets": ["A", "B"], "layer_ids": [15], "min_clearance_mm": 0.2}
+
+    def check(self):
+        return evaluate(assertion("pcb_track_pair_clearance", self.params), self.ctx)
+
+    def test_clearance_uses_both_widths_and_reports_the_closest_pair(self):
+        self.assertEqual(self.check().verdict, Verdict.PASS)
+        self.params["min_clearance_mm"] = 0.3048
+        self.assertEqual(self.check().verdict, Verdict.PASS)
+        other = self.board.tracks[1]
+        other.y1 = other.y2 = 10
+        result = self.check()
+        violation, = result.violations
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertEqual(violation.actual, "0.0508 mm（2 mil）")
+        self.assertIn("铜层 15", violation.detail)
+        self.assertIn("trace-a / trace-b", violation.detail)
+        self.assertEqual(violation.pcb_x_mm, "1.2700")
+
+    def test_crossing_traces_are_zero_gap_only_on_same_layer(self):
+        other = self.board.tracks[1]
+        other.x1 = other.x2 = 50
+        other.y1, other.y2 = -20, 20
+        result = self.check()
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertIn("0 mm", result.violations[0].actual)
+        other.layer_id = 16
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+
+    def test_missing_geometry_or_arcs_cannot_pass(self):
+        self.board.tracks[1].source_geometry_known = False
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        self.board.tracks[1].source_geometry_known = True
+        self.board.unmodeled_copper = [{"type": "ARC", "layer_id": 15, "net": "A"}]
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+        self.board.unmodeled_copper[0]["layer_id"] = 16
+        self.assertEqual(self.check().verdict, Verdict.PASS)
+        self.params["layer_ids"] = [15, 16]
+        self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
+
+    def test_model_and_evaluator_reject_invalid_intent(self):
+        kind = "pcb_track_pair_clearance"
+        self.assertEqual(check_param_types(kind, self.params), [])
+        for change in ({"nets": ["A", "A"]}, {"min_clearance_mm": float("nan")}, {"layer_ids": [False]}):
+            self.assertTrue(check_param_types(kind, {**self.params, **change}))
+            self.assertEqual(
+                evaluate(assertion(kind, {**self.params, **change}), self.ctx).verdict, Verdict.ERROR
+            )
+
+
 class TestPcbNetTrackLayers(unittest.TestCase):
     def test_real_board_allowed_layers_violation_and_missing_net(self):
         ctx = make_ctx()

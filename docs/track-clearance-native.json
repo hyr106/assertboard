@@ -1,0 +1,188 @@
+{
+  "date": "2026-12-08",
+  "assertion": "pcb_track_pair_clearance",
+  "assertion_limit_mm": 0.2,
+  "scope": "每份临时工程副本中的指定网络、直线与铜层",
+  "cases": [
+    {
+      "case": "two-control",
+      "source": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+      "capture": "ddccf93527c03f888bc3c689fd38d20b514da58db196bfd34d24a2c0bc2b9863",
+      "version": "4.1.126",
+      "layers": 2,
+      "layer_id": 1,
+      "nets": [
+        "IN",
+        "OUT"
+      ],
+      "ids": [
+        "0c1ea00000000001",
+        "0c1ea00000000002"
+      ],
+      "centerline_gap_mil": 20,
+      "widths_mil": [
+        8,
+        8
+      ],
+      "native_pair_violations": [],
+      "assertboard": {
+        "id": "CLEAR-1",
+        "kind": "pcb_track_pair_clearance",
+        "description": "",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "IN / OUT 同层 PCB 直线边缘间距，铜层 1 最小 0.3048 mm（8 对）",
+        "note": ""
+      }
+    },
+    {
+      "case": "two-narrow",
+      "source": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+      "capture": "e3c431485085004e9eb3c6b3b7f18d68ff075dbce9c8541872d365deef0e551f",
+      "version": "4.1.126",
+      "layers": 2,
+      "layer_id": 1,
+      "nets": [
+        "IN",
+        "OUT"
+      ],
+      "ids": [
+        "0c1ea00000000001",
+        "0c1ea00000000002"
+      ],
+      "centerline_gap_mil": 10,
+      "widths_mil": [
+        8,
+        8
+      ],
+      "native_pair_violations": [
+        {
+          "ruleName": "copperThickness1oz",
+          "errorType": "Safe Spacing",
+          "layerIds": [
+            1
+          ],
+          "position": {
+            "x": 200,
+            "y": 600
+          },
+          "obj1": "0c1ea00000000002",
+          "obj1Type": "Track",
+          "obj2": "0c1ea00000000001",
+          "obj2Type": "Track",
+          "explanation": "copperThickness1oz",
+          "minDistance": 0.19999999999999996,
+          "clearance": 0.40157
+        }
+      ],
+      "assertboard": {
+        "id": "CLEAR-1",
+        "kind": "pcb_track_pair_clearance",
+        "description": "",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "net": "IN / OUT",
+            "expected": ">= 0.2 mm",
+            "actual": "0.0508 mm（2 mil）",
+            "detail": "铜层 1，图元 0c1ea00000000001 / 0c1ea00000000002，坐标为前一线段中点",
+            "pcb_x_mm": "6.7310",
+            "pcb_y_mm": "15.1130"
+          }
+        ],
+        "evidence": "IN / OUT 同层 PCB 直线边缘间距，铜层 1 最小 0.0508 mm（8 对）",
+        "note": ""
+      }
+    },
+    {
+      "case": "four-control",
+      "source": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626",
+      "capture": "f8e44a9a4351dc430463d4762b74bd74e7295438c28ff9daca58f4913f886402",
+      "version": "4.1.126",
+      "layers": 4,
+      "layer_id": 15,
+      "nets": [
+        "USB_DP",
+        "USB_DM"
+      ],
+      "ids": [
+        "0c1ea00000000001",
+        "0c1ea00000000002"
+      ],
+      "centerline_gap_mil": 20,
+      "widths_mil": [
+        8,
+        8
+      ],
+      "native_pair_violations": [],
+      "assertboard": {
+        "id": "CLEAR-1",
+        "kind": "pcb_track_pair_clearance",
+        "description": "",
+        "verdict": "PASS",
+        "violations": [],
+        "evidence": "USB_DP / USB_DM 同层 PCB 直线边缘间距，铜层 15 最小 0.3048 mm（1 对）",
+        "note": ""
+      }
+    },
+    {
+      "case": "four-narrow",
+      "source": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626",
+      "capture": "b64fcefda6b624dfb93c24178a3cb2e1be55d8081f102ed1105d8a29867c73e6",
+      "version": "4.1.126",
+      "layers": 4,
+      "layer_id": 15,
+      "nets": [
+        "USB_DP",
+        "USB_DM"
+      ],
+      "ids": [
+        "0c1ea00000000001",
+        "0c1ea00000000002"
+      ],
+      "centerline_gap_mil": 10,
+      "widths_mil": [
+        8,
+        8
+      ],
+      "native_pair_violations": [
+        {
+          "ruleName": "copperThickness1oz",
+          "errorType": "Safe Spacing",
+          "layerIds": [
+            15
+          ],
+          "position": {
+            "x": 2010,
+            "y": -1395
+          },
+          "obj1": "0c1ea00000000002",
+          "obj1Type": "Track",
+          "obj2": "0c1ea00000000001",
+          "obj2Type": "Track",
+          "explanation": "copperThickness1oz",
+          "minDistance": 0.19999999999999996,
+          "clearance": 0.40157
+        }
+      ],
+      "assertboard": {
+        "id": "CLEAR-1",
+        "kind": "pcb_track_pair_clearance",
+        "description": "",
+        "verdict": "FAIL",
+        "violations": [
+          {
+            "net": "USB_DP / USB_DM",
+            "expected": ">= 0.2 mm",
+            "actual": "0.0508 mm（2 mil）",
+            "detail": "铜层 15，图元 0c1ea00000000001 / 0c1ea00000000002，坐标为前一线段中点",
+            "pcb_x_mm": "52.4510",
+            "pcb_y_mm": "-35.5600"
+          }
+        ],
+        "evidence": "USB_DP / USB_DM 同层 PCB 直线边缘间距，铜层 15 最小 0.0508 mm（1 对）",
+        "note": ""
+      }
+    }
+  ]
+}
