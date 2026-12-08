@@ -15,7 +15,7 @@ import re
 from typing import Any
 
 from ..evaluators import available_kinds
-from ..intent_params import approved_part_pairs, valid_rail_windows, voltage_window
+from ..intent_params import approved_part_pairs, numeric_window, thickness_window, valid_layer_ids, valid_rail_windows
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
 #
@@ -102,6 +102,8 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_drc_gate": {},
     "pcb_drc_detailed_clean": {},
     "pcb_stackup": {"copper_layers": "int", "copper_types": "array"},
+    "pcb_stackup_thickness": {"range_mm": "array", "layer_id": "int"},
+    "pcb_net_track_layers": {"net": "str", "allowed_layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -184,9 +186,19 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
 
     if kind == "pin_voltage_window":
         if (not params.get("designator") or not params.get("pin")
-                or voltage_window(params.get("allowed_v")) is None
+                or numeric_window(params.get("allowed_v")) is None
                 or not valid_rail_windows(params.get("rails_v"))):
             errors.append("电压网络与引脚限制均须给出有效的 [min_v, max_v]，并注明位号与引脚号")
+    elif kind == "pcb_stackup_thickness":
+        layer = params.get("layer_id")
+        if thickness_window(params.get("range_mm")) is None or (
+            layer is not None and (type(layer) is not int or layer <= 0)
+        ):
+            errors.append("须给出正数范围 range_mm=[min,max]，可指定正整数 layer_id")
+    elif kind == "pcb_net_track_layers":
+        net = params.get("net")
+        if not isinstance(net, str) or not net.strip() or not valid_layer_ids(params.get("allowed_layer_ids")):
+            errors.append("须给出网络名和明确允许的铜层 ID（正整数列表）")
     elif kind == "component_mpn_pcb_footprint_pair":
         if not params.get("designator") or approved_part_pairs(params.get("allowed_parts")) is None:
             errors.append("须给出位号与经确认的 MPN / PCB 封装 UUID 组合")
@@ -692,18 +704,36 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "copper_layers": "必填。正整数，期望的铜层数",
             "copper_types": (
                 "选填。字符串数组，按 zIndex 从顶层到底层的铜层 layerType 序列，"
-                '如 ["TOP", "INNER1", "INNER2", "BOTTOM"]'
+                '如 ["TOP", "SIGNAL", "SIGNAL", "BOTTOM"]'
             ),
         },
         "example": {
             "id": "R-5",
             "kind": "pcb_stackup",
-            "description": "必须是 4 层板，叠层为 L1 信号 / In1 地 / In2 电源 / L4 信号",
+            "description": "必须是 4 层板，叠层铜层类型依次为 TOP、SIGNAL、SIGNAL、BOTTOM",
             "params": {
                 "copper_layers": 4,
-                "copper_types": ["TOP", "INNER1", "INNER2", "BOTTOM"],
+                "copper_types": ["TOP", "SIGNAL", "SIGNAL", "BOTTOM"],
             },
         },
+    },
+    "pcb_stackup_thickness": {
+        "summary": "编辑器叠层总厚或指定铜层、介质层厚度落在设计给定的毫米范围",
+        "params": {
+            "range_mm": "必填。正数闭区间 [最小厚度, 最大厚度]，单位毫米，须来自设计或制造规格",
+            "layer_id": "选填。取自现场叠层的正整数 ID，缺省时检查叠层总厚",
+        },
+        "example": {"id": "R-5b", "kind": "pcb_stackup_thickness", "description": "设计要求叠层总厚为 1.50–1.70 mm",
+                    "params": {"range_mm": [1.5, 1.7]}},
+    },
+    "pcb_net_track_layers": {
+        "summary": "指定网络的 PCB 直线和弧线走线只落在设计允许的铜层",
+        "params": {
+            "net": "必填。网表中的网络名",
+            "allowed_layer_ids": "必填。按实际 PCB 铜层 ID 写成正整数列表，须有明确的设计意图",
+        },
+        "example": {"id": "R-5c", "kind": "pcb_net_track_layers", "description": "CLK 只允许在顶层走线",
+                    "params": {"net": "CLK", "allowed_layer_ids": [1]}},
     },
     "lcsc_reselection": {
         "summary": (

@@ -27,7 +27,9 @@ python -m assertboard handoff cases/upstream-rc-filter/project/upstream-rc-filte
 
 ### 无人值守门禁
 
-上游保存工程后，流水线传入 `.eprj3` 与事先约定的断言集。`handoff` 复制工程、通过客户端现场采证并运行断言。当前入口接受一个原理图文档和一块 PCB。`gate.json` 记录结果、工程与断言集哈希、证据和报告路径。`snapshot-files.json` 保留交接目录的逐文件哈希，验收过程中的工程更新会触发拦截。每个作业应使用新的输出目录，方便复查前后版本。
+上游保存工程后，流水线传入 `.eprj3` 与事先约定的断言集。`handoff` 复制工程、预检源码格式、通过客户端现场采证并运行断言。当前入口接受一个原理图文档和一块 PCB。`gate.json` 记录结果、工程与断言集哈希、证据和报告路径。`snapshot-files.json` 保留交接目录的逐文件哈希，验收过程中的工程更新会触发拦截。每个作业应使用新的输出目录，方便复查前后版本。
+
+预检在打开嘉立创之前执行，逐文件诊断写入 `format-validation.json`。源码结构损坏、源码不足或未取得官方校验结果时返回 `blocked`。其他需要判断的官方错误返回 `needs_review`。两种情况下 `gate.json` 的 `stage` 都是 `format`。兼容性告警和已确认的库符号缺图诊断保存在预检报告中。[格式校验范围和实测](../board-checks.md#工程格式预检)
 
 取证前执行 `doctor` 并核对副本哈希。工程树就绪后检查 `waitForPersistReady`，原理图与生产数据探针须确认 `waitForAllDocsConsistent` 成功才读取网表。原理图未同步时会跳过依赖它的 PCB DRC，PCB 的叠层等独立证据仍可保留。未取得有效网表的交接会返回 `blocked`，原因与步骤保存在 `runtime/evidence.json`。 [本机屏障复验](../runtime-readiness.md)
 
@@ -37,12 +39,12 @@ MCP 宿主可调用 `run_handoff`，参数为 `project`、`assertions_file` 和 
 | --- | --- | --- |
 | `passed` | 0 | 当前版本的提交断言全部通过，继续流水线 |
 | `rejected` | 1 | 将 `report.json` 中的违反项交回上游 |
-| `blocked` | 2 | 处理 `stage` 和 `reason` 记录的输入、取证、求值或版本问题 |
+| `blocked` | 2 | 处理 `stage` 和 `reason` 记录的输入、格式、取证、求值或版本问题 |
 | `needs_review` | 3 | 将无法机械判定的条目转人工确认 |
 
 进程被中断时，未写出 `gate.json` 的作业视为未完成。归档可用时仍可用 `run` 复查报告，放行以最新工程的 `handoff` 结果为准。项目断言可使用客户端取得的网表、原理图、PCB 和生产数据元信息。需要 XLSX 内容的断言应走准备好导出文件的 `run` 案例入口。
 
-本机嘉立创 EDA 4.1.126 的 LDO 工程预设检查通过 5/5，覆盖网络连接、板框、层数、网表同步和 PCB 布通（`D1-1`、`D2-0` 至 `D2-3`）。RC 工程以 5 通过、3 违反返回 `rejected`。将 CLI 路径设为不存在后，同一 RC 交接在取证阶段返回 `blocked`，并留存失败证据。
+本机嘉立创 EDA 4.1.126 的 LDO 工程预设检查通过 5/5，覆盖网络连接、板框、层数、网表同步和 PCB 布通（`D1-1`、`D2-0` 至 `D2-3`）。RC 工程以 5 通过、3 违反返回 `rejected`。CLI 路径不可用时，交接会在格式预检阶段返回 `blocked`，并留存失败诊断。
 
 ### 工程版本自动复验
 

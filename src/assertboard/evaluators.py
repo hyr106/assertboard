@@ -37,7 +37,7 @@ from .evidence.topology import (
 )
 from .evidence.track_rules import project_track_minimum
 from .evidence.nominal import nominal_si
-from .intent_params import approved_part_pairs, valid_rail_windows, voltage_window
+from .intent_params import approved_part_pairs, numeric_window, thickness_window, valid_layer_ids, valid_rail_windows
 
 if TYPE_CHECKING:
     from .evidence.runtime import RuntimeEvidence
@@ -381,7 +381,7 @@ def eval_net_connectivity(a: Assertion, ctx: Context) -> Result:
 def eval_pin_voltage_window(a: Assertion, ctx: Context) -> Result:
     """Compare the declared voltage interval of the pin's actual rail to its allowed interval."""
     designator, pin = a.params.get("designator"), a.params.get("pin")
-    allowed = voltage_window(a.params.get("allowed_v"))
+    allowed = numeric_window(a.params.get("allowed_v"))
     rails = a.params.get("rails_v")
     if (not isinstance(designator, str) or not designator.strip() or not isinstance(pin, str) or not pin.strip()
             or allowed is None or not valid_rail_windows(rails)):
@@ -390,7 +390,7 @@ def eval_pin_voltage_window(a: Assertion, ctx: Context) -> Result:
     actual_pin = component.pin(pin) if component else None
     if actual_pin is None:
         return _unverifiable(a, f"原理图网表未取得 {designator}.{pin}")
-    actual = voltage_window(rails.get(actual_pin.net))
+    actual = numeric_window(rails.get(actual_pin.net))
     if actual is None:
         return _unverifiable(a, f"{designator}.{pin} 的实际网络 {actual_pin.net or '(悬空)'} 缺少声明的电压范围")
     actual_text = f"{actual[0]:g}–{actual[1]:g} V"
@@ -2096,6 +2096,57 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
     return _fail(a, violations, ev) if violations else _ok(a, ev)
 
 
+@evaluator("pcb_net_track_layers")
+def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
+    """按源工程中的 LINE/ARC 核对指定网络的走线层。"""
+    net = a.params.get("net")
+    layer_ids = a.params.get("allowed_layer_ids")
+    if not isinstance(net, str) or not net.strip() or not valid_layer_ids(layer_ids):
+        return _error(a, "须提供网络名和至少一个正整数 allowed_layer_ids")
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if not board.copper_layer_ids:
+        return _unverifiable(a, "源工程未提供启用的铜层清单")
+
+    lines = board.tracks_of(net)
+    arcs = [record for record in board.unmodeled_copper if record["type"] == "ARC" and record["net"] == net]
+    if not lines and not arcs:
+        return _unverifiable(a, f"源工程未读到网络 {net} 的 LINE 或 ARC 走线")
+
+    allowed = set(layer_ids)
+    expectation = f"仅走在铜层 ID {sorted(allowed)}"
+    violations = []
+    unknown = 0
+    for track in lines:
+        if not track.source_layer_known or track.layer_id not in board.copper_layer_ids:
+            unknown += 1
+        elif track.layer_id not in allowed:
+            violations.append(Violation(
+                net=net, expected=expectation, actual=f"铜层 ID {track.layer_id}",
+                detail=f"直线走线，{board.layer_names.get(track.layer_id, '')}",
+                pcb_x_mm=f"{(track.x1 + track.x2) * 0.0127:.4f}",
+                pcb_y_mm=f"{(track.y1 + track.y2) * 0.0127:.4f}",
+            ))
+    for arc in arcs:
+        layer_id = arc.get("layer_id")
+        if type(layer_id) is not int or layer_id not in board.copper_layer_ids:
+            unknown += 1
+        elif layer_id not in allowed:
+            violations.append(Violation(
+                net=net, expected=expectation, actual=f"铜层 ID {layer_id}",
+                detail=f"弧线走线 {arc['id']}，{board.layer_names.get(layer_id, '')}",
+            ))
+    evidence = f"PCB 源码网络 {net}，直线 {len(lines)} 段，弧线 {len(arcs)} 段"
+    if unknown or board.parse_stats.bad_records:
+        evidence += f"，{unknown} 段走线缺少有效铜层，{board.parse_stats.bad_records} 条源码记录解析失败"
+    if violations:
+        return _fail(a, violations, evidence)
+    if unknown or board.parse_stats.bad_records:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
+
+
 @evaluator("pcb_via_size")
 def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
     """过孔孔径与外径不得低于工艺下限。
@@ -2888,7 +2939,7 @@ def eval_pcb_stackup(a: Assertion, ctx: Context) -> Result:
     params:
       copper_layers  int，必填。期望的铜层数。
       copper_types   list[str]，可选。按 zIndex 从顶层到底层的铜层 layerType 序列，
-                     如 ["TOP", "INNER1", "INNER2", "BOTTOM"]。
+                     如 ["TOP", "SIGNAL", "SIGNAL", "BOTTOM"]。
     """
     ev, res = _runtime_or_unverifiable(a, ctx)
     if ev is None:
@@ -2924,10 +2975,19 @@ def eval_pcb_stackup(a: Assertion, ctx: Context) -> Result:
         if not isinstance(st, dict):
             return _unverifiable(a, f"PCB {name} 的叠层结果不是对象，不得判定")
 
-        layers = [l for l in (st.get("layers") or []) if isinstance(l, dict)]
-        copper = [l for l in layers if str(l.get("kind")) == "copper"]
-        copper.sort(key=lambda l: l.get("zIndex", 0))
-        types = [str(l.get("layerType") or l.get("layerName") or "") for l in copper]
+        layers = st.get("layers")
+        if not isinstance(layers, list) or any(not isinstance(layer, dict) for layer in layers):
+            return _unverifiable(a, f"PCB {name} 缺少完整叠层明细")
+        copper = [layer for layer in layers if layer.get("kind") == "copper"]
+        if len(copper) != n or not copper:
+            return _unverifiable(a, f"PCB {name} 铜层计数 {n} 与叠层明细 {len(copper)} 层不一致")
+        positions = [layer.get("zIndex") for layer in copper]
+        if any(type(position) is not int for position in positions) or len(set(positions)) != n:
+            return _unverifiable(a, f"PCB {name} 的铜层物理顺序无法唯一确定")
+        copper.sort(key=lambda layer: layer["zIndex"])
+        types = [str(layer.get("layerType") or layer.get("layerName") or "") for layer in copper]
+        if want_types is not None and not all(types):
+            return _unverifiable(a, f"PCB {name} 的铜层类型明细不完整")
 
         parts.append(
             f"PCB {name} 铜层数={n}，铜层序列={types}，"
@@ -2955,6 +3015,70 @@ def eval_pcb_stackup(a: Assertion, ctx: Context) -> Result:
     if violations:
         return _fail(a, violations, ev_text)
     return _ok(a, ev_text)
+
+
+@evaluator("pcb_stackup_thickness")
+def eval_pcb_stackup_thickness(a: Assertion, ctx: Context) -> Result:
+    """用编辑器叠层检查总厚，或用铜层/介质层 ID 检查单层厚度。"""
+    window = thickness_window(a.params.get("range_mm"))
+    layer_id = a.params.get("layer_id")
+    if window is None or (layer_id is not None and (type(layer_id) is not int or layer_id <= 0)):
+        return _error(a, "须提供正数厚度范围 range_mm，可指定正整数 layer_id")
+    ev, res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return res
+    pcbs, res = _pcb_records(a, ev)
+    if pcbs is None:
+        return res
+
+    low, high = window
+    violations = []
+    missing = []
+    readings = []
+    for board in pcbs:
+        name = board.get("name") or board.get("uuid")
+        stackup = board.get("stackup")
+        subject = "叠层总厚" if layer_id is None else f"层 ID {layer_id}"
+        if not isinstance(stackup, dict):
+            missing.append(f"PCB {name} 缺少叠层")
+            continue
+        thickness = stackup.get("totalThickness")
+        if layer_id is not None:
+            rows = stackup.get("layers")
+            if not isinstance(rows, list):
+                missing.append(f"PCB {name} 缺少分层明细")
+                continue
+            matches = [
+                row for row in rows
+                if isinstance(row, dict) and type(row.get("layerId")) is int and row["layerId"] == layer_id
+                and row.get("kind") in ("copper", "dielectric")
+            ]
+            if len(matches) != 1:
+                missing.append(f"PCB {name} 无法唯一定位 {subject}")
+                continue
+            layer = matches[0]
+            subject += f" {layer.get('layerName', '')}"
+            thickness = layer.get("thickness")
+        unit = stackup.get("unit")
+        if unit not in ("mil", "mm") or type(thickness) not in (int, float):
+            missing.append(f"PCB {name} 的 {subject} 缺少厚度或单位")
+            continue
+        if not math.isfinite(thickness) or thickness <= 0:
+            missing.append(f"PCB {name} 的 {subject} 厚度无效")
+            continue
+        thickness_mm = thickness * 0.0254 if unit == "mil" else thickness
+        detail = f"PCB {name}，{subject}"
+        actual = f"{thickness_mm:.6g} mm（源值 {thickness:.6g} {unit}）"
+        readings.append(f"{detail} = {actual}")
+        if not low - 1e-9 <= thickness_mm <= high + 1e-9:
+            violations.append(Violation(expected=f"[{low}, {high}] mm", actual=actual, detail=detail))
+
+    evidence = f"编辑器叠层（CLI {ev.cli_version}），" + "，".join(readings + missing)
+    if violations:
+        return _fail(a, violations, evidence)
+    if missing:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 def _norm_attr(s: str) -> str:

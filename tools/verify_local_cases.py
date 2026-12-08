@@ -9,6 +9,7 @@ from pathlib import Path
 from assertboard.assertion import Report
 from assertboard.engine import build_context, run_case
 from assertboard.evaluators import Context, evaluate
+from assertboard.evidence.format_check import validate_project
 from assertboard.evidence.runtime import collect, project_manifest_sha256, save_archived
 from assertboard.handoff import _project_netlist
 from assertboard.inject import run_study
@@ -29,7 +30,7 @@ def verify(work: Path, official: Path | None) -> tuple[dict, bool]:
     work.mkdir(parents=True)
     if official is not None and verify_official_project(str(official)) != 0:
         raise ValueError("官方四层板文件与归档哈希不一致")
-    results: dict = {"archive": {}, "fresh": {}, "injection": {}}
+    results: dict = {"archive": {}, "format": {}, "fresh": {}, "injection": {}}
     ok = True
     for case in sorted((ROOT / "cases").iterdir()):
         if not (case / "assertions.json").is_file():
@@ -48,6 +49,14 @@ def verify(work: Path, official: Path | None) -> tuple[dict, bool]:
                 results["fresh"][label] = {"available": False, "reason": "未提供官方四层板源工程"}
                 continue
             digest = project_manifest_sha256(str(project))
+            format_report = validate_project(project)
+            write_json(work / f"{label}.format.json", format_report)
+            results["format"][label] = {
+                "status": format_report["status"],
+                "reason": format_report["reason"],
+                "advisory_files": format_report.get("advisory_files", []),
+            }
+            ok = ok and format_report["status"] == "passed"
             print(f"现场取证 {label}", flush=True)
             capture = collect(str(project), detail_prefixes=ctx.runtime_detail_prefixes or [""])
             save_archived(capture, str(work / f"{label}.runtime.json"))

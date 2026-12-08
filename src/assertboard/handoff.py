@@ -10,6 +10,7 @@ import time
 from collections.abc import Iterator
 
 from .engine import load_assertions, render_markdown, run_case
+from .evidence.format_check import validate_project
 from .evidence.runtime import collect, project_manifest_sha256, save_archived
 
 
@@ -93,6 +94,20 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
         _write_json(output / "snapshot-files.json", manifest)
         gate["snapshot_files"] = "snapshot-files.json"
 
+        gate["stage"] = "format"
+        validation = validate_project(snapshot)
+        _write_json(output / "format-validation.json", validation)
+        gate["format_validation"] = "format-validation.json"
+        if validation["status"] != "passed":
+            if validation["status"] == "needs_review":
+                gate.update(status="needs_review", exit_code=3)
+            raise ValueError(validation["reason"])
+        sources = [snapshot / entry["path"] for entry in validation["files"]]
+        pcbs = [path for path in sources if path.suffix.lower() == ".epcb2"]
+        schematics = {path.parent for path in sources if path.suffix.lower() == ".esch2"}
+        if len(pcbs) != 1 or len(schematics) != 1:
+            raise ValueError("交接验收需要唯一一块 PCB 和一份原理图文档的源码")
+
         gate["stage"] = "capture"
         capture = collect(str(snapshot), detail_prefixes=[""])
         capture.project_dir = "project"
@@ -106,8 +121,7 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
         close = next((step for step in reversed(capture.steps) if step.name == "session_close"), None)
         if close is not None and not close.ok:
             raise ValueError("客户端未确认关闭取证会话")
-        pcbs = sorted(snapshot.rglob("*.epcb2"))
-        if len(pcbs) != 1 or len(capture.discovery.get("pcbs", [])) != 1:
+        if len(capture.discovery.get("pcbs", [])) != 1:
             raise ValueError("交接验收需要唯一且可读回的 PCB")
         if len(capture.env.get("schematics", [])) != 1:
             raise ValueError("交接验收需要唯一且可读回的原理图文档")
@@ -117,14 +131,12 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
         export = output / "export"
         export.mkdir()
         _write_json(export / "schematic-netlist.net", netlist)
-        schematics = {page.parent for page in snapshot.rglob("*.esch2")}
         meta["case"] = meta.get("case") or manifests[0].stem
         meta["project"] = {
             "project_dir": "project", "netlist": "export/schematic-netlist.net", "export_dir": "export",
             "pcb": pcbs[0].relative_to(output).as_posix(), "production_detail_prefixes": [""],
         }
-        if len(schematics) == 1:
-            meta["project"]["sch_dir"] = next(iter(schematics)).relative_to(output).as_posix()
+        meta["project"]["sch_dir"] = next(iter(schematics)).relative_to(output).as_posix()
         meta["assertions"] = [vars(check) for check in checks]
         _write_json(output / "assertions.json", meta)
         report = run_case(str(output), runtime_evidence=capture)

@@ -682,6 +682,36 @@ class TestPcbStackup(unittest.TestCase):
         r = evaluate(assertion("pcb_stackup", {"copper_layers": 2}), make_ctx(evidence=ev))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_no_pass_when_reported_count_and_stackup_disagree(self):
+        ev = evidence(pcbs=[pcb(copper=4)])
+        result = evaluate(assertion("pcb_stackup", {"copper_layers": 4}), make_ctx(evidence=ev))
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+
+    def test_total_and_single_layer_thickness(self):
+        b = pcb()
+        b["stackup"]["layers"][1].update(layerId=361, thickness=59.449, layerName="Dielectric1")
+        ctx = make_ctx(evidence=evidence(pcbs=[b]))
+        for params, want in [
+            ({"range_mm": [1.59, 1.61]}, Verdict.PASS),
+            ({"range_mm": [1.50, 1.52], "layer_id": 361}, Verdict.PASS),
+            ({"range_mm": [1.40, 1.50], "layer_id": 361}, Verdict.FAIL),
+            ({"range_mm": [1, 2], "layer_id": 362}, Verdict.UNVERIFIABLE),
+        ]:
+            with self.subTest(params=params):
+                result = evaluate(assertion("pcb_stackup_thickness", params), ctx)
+                self.assertEqual(result.verdict, want)
+                if want == Verdict.FAIL:
+                    self.assertIn("Dielectric1", result.violations[0].detail)
+
+    def test_bad_thickness_intent_and_unknown_unit_never_pass(self):
+        bad = {"range_mm": [1, float("inf")]}
+        self.assertTrue(check_param_types("pcb_stackup_thickness", bad))
+        b = pcb()
+        b["stackup"]["unit"] = "unknown"
+        ctx = make_ctx(evidence=evidence(pcbs=[b]))
+        self.assertEqual(evaluate(assertion("pcb_stackup_thickness", bad), ctx).verdict, Verdict.ERROR)
+        valid = {"range_mm": [1, 2]}
+        self.assertEqual(evaluate(assertion("pcb_stackup_thickness", valid), ctx).verdict, Verdict.UNVERIFIABLE)
 
 # --------------------------------------------------------------------------
 # lcsc_reselection

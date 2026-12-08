@@ -44,6 +44,36 @@ def assertion(kind: str, params: dict, aid: str = "T-1") -> Assertion:
     return Assertion.from_dict({"id": aid, "kind": kind, "description": "测试", "params": params})
 
 
+class TestPcbNetTrackLayers(unittest.TestCase):
+    def test_real_board_allowed_layers_violation_and_missing_net(self):
+        ctx = make_ctx()
+        for net, layers, want in [
+            ("VCC", [1, 2], Verdict.PASS),
+            ("VCC", [1], Verdict.FAIL),
+            ("MISSING_NET", [1], Verdict.UNVERIFIABLE),
+        ]:
+            with self.subTest(net=net, layers=layers):
+                params = {"net": net, "allowed_layer_ids": layers}
+                result = evaluate(assertion("pcb_net_track_layers", params), ctx)
+                self.assertEqual(result.verdict, want)
+                if want == Verdict.FAIL:
+                    self.assertTrue(result.violations[0].pcb_x_mm)
+                    self.assertEqual(result.violations[0].net, "VCC")
+
+    def test_arc_and_missing_source_layer(self):
+        ctx = make_ctx()
+        board = ctx.pcb()
+        board.unmodeled_copper.append({"type": "ARC", "net": "VBUS", "layer_id": 2, "id": "arc-test"})
+        params = {"net": "VBUS", "allowed_layer_ids": [1]}
+        result = evaluate(assertion("pcb_net_track_layers", params), ctx)
+        self.assertEqual(result.verdict, Verdict.FAIL)
+        self.assertIn("arc-test", result.violations[0].detail)
+        board.unmodeled_copper.pop()
+        board.tracks_of("VBUS")[0].source_layer_known = False
+        self.assertEqual(evaluate(assertion("pcb_net_track_layers", params), ctx).verdict, Verdict.UNVERIFIABLE)
+        self.assertTrue(check_param_types("pcb_net_track_layers", {"net": "VBUS", "allowed_layer_ids": [True]}))
+
+
 class TestPcbParsing(unittest.TestCase):
     """解析结果必须与独立来源吻合。"""
 

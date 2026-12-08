@@ -105,6 +105,24 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_format_check(args: argparse.Namespace) -> int:
+    import json
+
+    from .evidence.format_check import validate_project
+
+    try:
+        report = validate_project(args.project)
+        if args.json:
+            _ensure_parent(str(args.json))
+            with args.json.open("x", encoding="utf-8") as stream:
+                json.dump(report, stream, ensure_ascii=False, indent=2)
+                stream.write("\n")
+    except (OSError, ValueError, RuntimeError) as exc:
+        report = {"status": "unavailable", "reason": str(exc)}
+    print(json.dumps(report, ensure_ascii=True))
+    return {"passed": 0, "invalid": 1, "unavailable": 2, "needs_review": 3}[report["status"]]
+
+
 def _cmd_handoff(args: argparse.Namespace) -> int:
     import json
 
@@ -818,6 +836,11 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--md", help="输出 Markdown 报告到指定路径")
     p_run.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_run.set_defaults(func=_cmd_run)
+
+    p_format = sub.add_parser("format-check", help="用嘉立创官方校验器预检 .eprj3 的源文件")
+    p_format.add_argument("project", type=Path, help=".eprj3 文件或含单个 .eprj3 的工程目录")
+    p_format.add_argument("--json", type=Path, help="将逐文件诊断写入新建的 JSON 文件")
+    p_format.set_defaults(func=_cmd_format_check)
 
     p_handoff = sub.add_parser("handoff", help="无人值守地接收 .eprj3、采集现场证据并生成验收门禁")
     p_handoff.add_argument("project", type=Path, help=".eprj3 文件或含单个 .eprj3 的工程目录")

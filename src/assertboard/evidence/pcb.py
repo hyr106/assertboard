@@ -115,6 +115,7 @@ class PcbTrack:
     y1: float
     x2: float
     y2: float
+    source_layer_known: bool = True
 
     @property
     def length_mil(self) -> float:
@@ -632,6 +633,7 @@ def load_pcb(path: str) -> PcbBoard:
                     y1=float(b.get("startY", 0) or 0),
                     x2=float(b.get("endX", 0) or 0),
                     y2=float(b.get("endY", 0) or 0),
+                    source_layer_known=type(b.get("layerId")) is int and b["layerId"] > 0,
                 )
             )
         elif t == "VIA":

@@ -15,6 +15,9 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
@@ -308,6 +311,40 @@ class TestValidateFileParsing(unittest.TestCase):
     def test_to_dict_exposes_pcb_records(self):
         fv = FormatValidation(ok=True, records=1, docs=1, pcb_records=7)
         self.assertEqual(fv.to_dict()["pcb_records"], 7)
+
+
+class TestProjectFormat(unittest.TestCase):
+    def test_malformed_manifest_reports_its_line_without_using_log_validator(self):
+        with TemporaryDirectory() as folder:
+            manifest = Path(folder) / "board.eprj3"
+            manifest.write_text("{\n bad", encoding="utf-8")
+            with patch.object(format_check, "validate_file") as validator:
+                report = format_check.validate_project(manifest)
+            validator.assert_not_called()
+            self.assertEqual(report["status"], "invalid")
+            self.assertEqual(report["files"][0]["problems"][0]["fileLine"], 2)
+
+    def test_only_known_symbol_image_error_is_advisory(self):
+        problem = {"severity": "error", "code": "REF_DANGLING", "docType": "SYMBOL",
+                   "type": "OBJ", "field": "content", "value": "blob:abc", "fileLine": 19}
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "board.eprj3").write_text("{}", encoding="utf-8")
+            (root / "source.esch2").touch()
+            for diagnostic, count, status in [
+                (problem, 1, "passed"),
+                ({**problem, "field": "schematic"}, 1, "needs_review"),
+                (problem, 2, "needs_review"),
+            ]:
+                with self.subTest(diagnostic=diagnostic, count=count):
+                    fv = FormatValidation(False, 3, 2, ["SYMBOL", "SCH_PAGE"], error_count=count,
+                                          problems=[diagnostic])
+                    with patch.object(format_check, "validate_file", return_value=fv):
+                        report = format_check.validate_project(root)
+                    self.assertEqual(report["status"], status)
+                    self.assertEqual(report["files"][1]["problems"], [diagnostic])
+                    if status == "passed":
+                        self.assertEqual(report["advisory_files"], ["source.esch2"])
 
 
 if __name__ == "__main__":

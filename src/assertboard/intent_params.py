@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 
-def voltage_window(value: object) -> tuple[float, float] | None:
+def numeric_window(value: object) -> tuple[float, float] | None:
     if not isinstance(value, list) or len(value) != 2:
         return None
     if any(type(v) not in (int, float) for v in value):
@@ -18,9 +18,18 @@ def voltage_window(value: object) -> tuple[float, float] | None:
 
 def valid_rail_windows(rails: object) -> bool:
     return isinstance(rails, dict) and bool(rails) and all(
-        isinstance(net, str) and bool(net.strip()) and voltage_window(window) is not None
+        isinstance(net, str) and bool(net.strip()) and numeric_window(window) is not None
         for net, window in rails.items()
     )
+
+
+def thickness_window(value: object) -> tuple[float, float] | None:
+    window = numeric_window(value)
+    return window if window and window[0] > 0 else None
+
+
+def valid_layer_ids(value: object) -> bool:
+    return isinstance(value, list) and bool(value) and all(type(item) is int and item > 0 for item in value)
 
 
 def approved_part_pairs(value: object) -> list[tuple[str, str]] | None:

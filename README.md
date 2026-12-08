@@ -10,13 +10,15 @@
 
 ## 一、当前完成度（据实说明）
 
-2026-12-07 新增 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)。现行断言共 **53** 类，最近补充了引脚电压区间与批准料号和 PCB 封装的组合校验。[新增断言用法](docs/intent-constraints.md)
+现行断言共 **55 类**。2026-12-08 增加叠层总厚与分层厚度、指定网络走线层两类断言，并把官方工程格式预检接入无人值守交接。双层和四层均已在本机复验。[板级断言用法与实测](docs/board-checks.md)
+
+2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 
 断言生成现可选用 `--with-engineering-evidence`，把实际 PCB 及生产文件摘要一并提供给模型。封装断言需要至少一项有效比对，断言文件放在案例外也可以加载该案例的运行时证据。[补充工程证据后的复跑](docs/assertion-quality/engineering-evidence/README.md)
 
 `pcb_track_width` 可直接读取已启用的工程默认线宽下限。嘉立创 EDA DRC 已在顶层与底层确认 `copperThickness1oz` 下限为 5 mil，存在覆盖规则时需人工确认。补充规则证据并同步案例中已有的线宽验收要求后，`gpt-6.2-sol` 在同一批注入缺陷上检出 **13/13**，含此前漏检的 D10。[PCB 线宽与模型断言复验](docs/assertion-quality/project-track-rules/README.md)
 
-上游可用 CLI `handoff` 或 MCP `run_handoff` 发起无人值守验收。一次调用完成工程快照、现场取证、断言执行和门禁报告，工作流按 `gate.json` 决定后续动作。[上游交接与门禁复现](docs/upstream-agent/README.md#无人值守门禁)
+上游可用 CLI `handoff` 或 MCP `run_handoff` 发起无人值守验收。一次调用完成工程快照、源码格式预检、现场取证、断言执行和门禁报告，工作流按 `gate.json` 决定后续动作。[上游交接与门禁复现](docs/upstream-agent/README.md#无人值守门禁)
 
 上游也可发布已保存的工程版本到 `watch` 值守的收件目录。每个版本自动生成独立的审计报告，修正版继续使用同一批断言。[工程版本自动复验](docs/upstream-agent/README.md#工程版本自动复验)
 
@@ -1121,6 +1123,7 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 | `pcb_component_inside_board` | 全部焊盘中心必须落在板框内 |
 | `pcb_cpl_match` | PCB 器件坐标/层/角度必须与坐标文件一致（同时自校验坐标变换） |
 | `pcb_track_width` | 走线宽度不得低于给定下限（可限定网络） |
+| `pcb_net_track_layers` | 指定网络的直线和弧线走线仅出现在允许的铜层 |
 | `pcb_via_size` | 过孔孔径与外径不得低于工艺下限 |
 | `pcb_parse_integrity` | PCB 解析必须完整：不得有解析失败记录（守住取证层可信的前提） |
 | `pcb_format_crosscheck` | 本解析器的**文件记录数 / 文档数 / PCB 文档记录数**必须与官方 `lceda-pro format validate` 一致（两个独立实现互相印证；CLI 不可用时降级为需人工确认，绝不当作通过） |
@@ -1159,6 +1162,7 @@ IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通
 | `pcb_drc_gate` | PCB DRC 门禁必须返回 `true` |
 | `pcb_drc_detailed_clean` | `checkDetailed` 必须 passed 且 `failedItems === 0`、`uncheckedComponents` 为空；接口抛 `INCOMPLETE_RESULT` 或门禁与详细结果自相矛盾时判 `UNVERIFIABLE` |
 | `pcb_stackup` | 铜层序列与层数必须符合设计意图（按 `zIndex` 升序 = 从顶层到底层） |
+| `pcb_stackup_thickness` | 总厚度或指定铜层、介质层厚度落在设计给定的毫米范围 |
 | `lcsc_reselection` | 换值 / 换封装后**必须重新选型**：网表器件属性必须与系统库中立创编号对应器件的属性自洽（`LIB_Device.getByLcscIds`）。「贴片库有货」无 API 可取证，只能 `UNVERIFIABLE` |
 
 证据模式由 `ASSERTBOARD_RUNTIME` 控制：`archived`（**默认**，只读归档证据并校验工程文件清单哈希，
