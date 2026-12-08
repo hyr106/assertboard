@@ -1,0 +1,146 @@
+{
+  "normal": {
+    "editor_version": "4.1.126",
+    "status": "rejected",
+    "summary": {
+      "total": 8,
+      "pass": 5,
+      "fail": 3,
+      "unverifiable": 0,
+      "error": 0
+    },
+    "project_sha256": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+    "confirmed_steps": [
+      "doctor",
+      "copy",
+      "open",
+      "wait_persist",
+      "probe_env",
+      "probe_sch",
+      "wait_schematic",
+      "probe_pcb",
+      "probe_production",
+      "session_close",
+      "cleanup"
+    ],
+    "persist": {
+      "ok": true,
+      "value": {
+        "waitedMs": 0,
+        "pendingDocs": []
+      }
+    }
+  },
+  "controlled_barrier_faults": {
+    "persistence_timeout": {
+      "status": "blocked",
+      "stage": "capture",
+      "reason": "waitForPersistReady 未确认工程已持久化：{\"ok\": false, \"error\": {\"code\": \"PERSIST_TIMEOUT\", \"message\": \"controlled test response\"}}",
+      "production_artifacts": [],
+      "session_closed": true,
+      "editor_version": "4.1.126"
+    },
+    "production_resync_timeout": {
+      "status": "blocked",
+      "stage": "capture",
+      "reason": "原理图文档未同步，未读取生产数据",
+      "production_artifacts": [],
+      "session_closed": true,
+      "editor_version": "4.1.126"
+    }
+  },
+  "controlled_bridge_retry": {
+    "status": "rejected",
+    "summary": {
+      "total": 8,
+      "pass": 5,
+      "fail": 3,
+      "unverifiable": 0,
+      "error": 0
+    },
+    "project_sha256": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+    "new_sessions": 2,
+    "first_pcb_error": "SERVER_SHUTTING_DOWN",
+    "closed_sessions": 2,
+    "editor_version": "4.1.126"
+  },
+  "local_regression": {
+    "test_count": 720,
+    "case_count": 6,
+    "fresh_project_count": 7,
+    "source_unchanged": true,
+    "fresh": {
+      "breath-led": {
+        "total": 53,
+        "pass": 38,
+        "fail": 9,
+        "unverifiable": 6,
+        "error": 0
+      },
+      "i2c-address-shared-control": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "i2c-address-shared-conflict": {
+        "total": 1,
+        "pass": 0,
+        "fail": 1,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "i2c-pullup-min": {
+        "total": 35,
+        "pass": 32,
+        "fail": 0,
+        "unverifiable": 3,
+        "error": 0
+      },
+      "ldo-3v3-min": {
+        "total": 53,
+        "pass": 49,
+        "fail": 0,
+        "unverifiable": 4,
+        "error": 0
+      },
+      "prompt-badge-4layer": {
+        "total": 21,
+        "pass": 18,
+        "fail": 2,
+        "unverifiable": 1,
+        "error": 0
+      },
+      "upstream-rc-filter": {
+        "total": 8,
+        "pass": 5,
+        "fail": 3,
+        "unverifiable": 0,
+        "error": 0
+      }
+    },
+    "injection": {
+      "breath-led": {
+        "injected": 13,
+        "detected": 13,
+        "false_alarm_in_control": []
+      },
+      "i2c-pullup-min": {
+        "injected": 6,
+        "detected": 6,
+        "false_alarm_in_control": []
+      },
+      "ldo-3v3-min": {
+        "injected": 26,
+        "detected": 26,
+        "false_alarm_in_control": []
+      },
+      "i2c-address-shared": {
+        "injected": 1,
+        "detected": 1,
+        "false_alarm_in_control": []
+      }
+    }
+  }
+}

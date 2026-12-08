@@ -35,7 +35,8 @@ def _snapshot_manifest(folder: Path) -> dict[str, str]:
 def _project_netlist(production: dict) -> dict:
     table = (production.get("sch") or {}).get("table")
     if not isinstance(table, dict) or not table:
-        raise ValueError("客户端未返回原理图网表器件明细")
+        errors = production.get("errors") or {}
+        raise ValueError(errors.get("__probe__") or errors.get("schNetlist") or "客户端未返回原理图网表器件明细")
     components = {}
     for name, component in table.items():
         pins = component.get("pins") if isinstance(component, dict) else None
@@ -102,7 +103,8 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
             raise ValueError(capture.reason or "客户端取证失败")
         if capture.project_sha256 != fingerprint:
             raise ValueError("取证版本与交接快照不一致")
-        if any(step.name == "session_close" and not step.ok for step in capture.steps):
+        close = next((step for step in reversed(capture.steps) if step.name == "session_close"), None)
+        if close is not None and not close.ok:
             raise ValueError("客户端未确认关闭取证会话")
         pcbs = sorted(snapshot.rglob("*.epcb2"))
         if len(pcbs) != 1 or len(capture.discovery.get("pcbs", [])) != 1:

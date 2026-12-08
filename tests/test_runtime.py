@@ -21,6 +21,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -39,6 +40,77 @@ RUNTIME_KINDS = [
     "pcb_stackup",
     "lcsc_reselection",
 ]
+
+
+class TestCollectionBarriers(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.project = Path(folder.name)
+        (self.project / "Test.eprj3").write_text("{}", encoding="utf-8")
+        cli = mock.patch.object(rt, "cli_available", return_value=True)
+        cli.start()
+        self.addCleanup(cli.stop)
+        self.doctor = {"ok": True, "value": {"connected": False, "versionMatch": None}}
+        self.opened = {"ok": True, "value": {"sessionId": "test-session"}}
+        self.closed = {"ok": True}
+        self.env = {"ready": True, "env": {"version": "4.1.126"}, "persist": {"ok": True},
+                    "schematics": [{"page": [{"uuid": "P1"}, {"uuid": "P2"}]}],
+                    "pcbs": [{"uuid": "B1"}]}
+
+    def test_failed_doctor_does_not_attempt_to_open_an_editor(self):
+        with mock.patch.object(rt, "_run", return_value=({"ok": False, "error": {"code": "INIT"}}, "")) as runner:
+            evidence = rt.collect(str(self.project))
+        self.assertFalse(evidence.available)
+        self.assertIn("INIT", evidence.reason)
+        self.assertEqual([step.name for step in evidence.steps], ["doctor"])
+        runner.assert_called_once_with([rt.cli_path(), "doctor"], timeout=45)
+
+    def test_persist_failure_blocks_capture_and_closes_session(self):
+        self.env["persist"] = {"ok": False, "error": {"code": "PERSIST_TIMEOUT"}}
+        commands = [(self.doctor, ""), (self.opened, ""), (self.closed, "")]
+        with mock.patch.object(rt, "_run", side_effect=commands) as runner, \
+             mock.patch.object(rt, "_invoke", return_value=(self.env, "")) as invoke:
+            evidence = rt.collect(str(self.project))
+        self.assertFalse(evidence.available)
+        self.assertIn("PERSIST_TIMEOUT", evidence.reason)
+        self.assertFalse(next(step for step in evidence.steps if step.name == "wait_persist").ok)
+        self.assertTrue(next(step for step in evidence.steps if step.name == "session_close").ok)
+        self.assertEqual(invoke.call_count, 1)
+        self.assertEqual(invoke.call_args.args[-1], "env")
+        self.assertIn("--destroy", runner.call_args.args[0])
+
+    def test_failed_page_sync_blocks_drc_and_netlist_even_if_another_page_passed(self):
+        sch = {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True}},
+                         {"uuid": "P2", "ready": True, "wait": {"ok": False, "timeout": True}}]}
+        pcb = {"pcbs": [{"uuid": "B1", "ready": True}]}
+        commands = [(self.doctor, ""), (self.opened, ""), (self.closed, "")]
+        with mock.patch.object(rt, "_run", side_effect=commands), \
+             mock.patch.object(rt, "_invoke", side_effect=[(self.env, ""), (sch, ""), (pcb, "")]) as invoke:
+            evidence = rt.collect(str(self.project))
+        self.assertTrue(evidence.available)
+        self.assertEqual([c.args[-1] for c in invoke.call_args_list], ["env", "sch", "pcb"])
+        self.assertIn("const schematicSynced = false;", invoke.call_args.args[1])
+        self.assertIn("一致性屏障", evidence.production["errors"]["__probe__"])
+        self.assertFalse(next(step for step in evidence.steps if step.name == "wait_schematic").ok)
+
+    def test_failed_session_close_cannot_yield_available_evidence(self):
+        self.env["schematics"] = []
+        commands = [(self.doctor, ""), (self.opened, ""), (None, "关闭超时")]
+        outputs = [(self.env, ""), ({"pages": []}, ""), ({"pcbs": []}, "")]
+        with mock.patch.object(rt, "_run", side_effect=commands), mock.patch.object(rt, "_invoke", side_effect=outputs):
+            evidence = rt.collect(str(self.project), with_production=False)
+        self.assertFalse(evidence.available)
+        self.assertEqual(evidence.reason, "关闭超时")
+
+    def test_bridge_shutdown_retries_once_and_keeps_both_audit_trails(self):
+        first = rt.unavailable("invoke 返回 SERVER_SHUTTING_DOWN", [rt.RuntimeStep("probe_pcb", False)])
+        second = rt.RuntimeEvidence(available=True, steps=[rt.RuntimeStep("session_close", True)])
+        with mock.patch.object(rt, "_collect_once", side_effect=[first, second]) as capture:
+            evidence = rt.collect(str(self.project))
+        self.assertEqual(capture.call_count, 2)
+        self.assertTrue(evidence.available)
+        self.assertEqual([step.name for step in evidence.steps], ["probe_pcb", "retry_runtime", "session_close"])
 
 
 class TestExternalAssertionFile(unittest.TestCase):

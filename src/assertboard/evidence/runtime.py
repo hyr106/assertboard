@@ -16,10 +16,9 @@
   必须先把工程整目录复制到临时目录，再对副本执行 `open`。
 - **只读**：只调用查询类 API。不调用任何 Source API 写入，
   不调用 `startAutoRouting`（自动布线会改板）。
-- **等待屏障**：读 DRC / 网表这类依赖画布计算的接口前，必须
-  `openDocument` → `waitForDocumentReady` → `waitForAllDocsConsistent`。
-  屏障返回 `ok=false` 且 `timeout=false` 表示**接口不可用**（不是超时），
-  此时不得当作通过，也不得当作「已等待」。
+- **等待屏障**：工程树就绪后核对 `waitForPersistReady`。打开原理图页后，
+  需要文档就绪和 `waitForAllDocsConsistent` 返回 `ok=true`，才读取画布派生数据。
+  此一致性接口仅在原理图可用，进入 PCB 前先确认原理图同步，再等 PCB 文档就绪。
 - **会话即用即销**：`finally` 里必须 `session close --destroy`。
 - **证据缺失不得伪装成通过**：CLI 不可用 / 超时 / 输出不可解析时
   `available=False` 并写明原因，调用方必须降级为 `UNVERIFIABLE`。
@@ -107,6 +106,11 @@ out.env = {
 };
 try { out.project = await eda.dmt_Project.getCurrentProjectInfo(); }
 catch (e) { out.projectErr = err(e); }
+if (!out.ready || !out.project?.uuid) return out;
+try {
+  out.persist = await eda.sch_SourceDocument.waitForPersistReady({ projectId: out.project.uuid, timeoutMs: 60000 });
+} catch (e) { out.persist = { ok: false, __error: err(e) }; }
+if (out.persist?.ok !== true) return out;
 try { out.schematics = await eda.dmt_Schematic.getAllSchematicsInfo(); }
 catch (e) { out.schErr = err(e); }
 try { out.pcbs = await eda.dmt_Pcb.getAllPcbsInfo(); }
@@ -126,12 +130,11 @@ for (const p of pages) {
   const tabId = await eda.dmt_EditorControl.openDocument(p.uuid);
   rec.tabId = tabId || null;
   rec.ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
-  try {
-    rec.wait = await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
-  } catch (e) {
-    rec.wait = { __error: err(e) };
+  if (rec.ready === true) {
+    try { rec.wait = await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 }); }
+    catch (e) { rec.wait = { __error: err(e) }; }
   }
-  if (rec.ready) {
+  if (rec.ready === true && rec.wait?.ok === true && rec.wait.timeout !== true) {
     try { rec.ercGate = await eda.sch_Drc.check(true, false, false); }
     catch (e) { rec.ercGate = { __error: err(e) }; }
     try { rec.ercDetail = await eda.sch_Drc.check(true, false, true); }
@@ -147,6 +150,7 @@ return out;
 # PCB DRC / 叠层 / DFM 可用性：逐板执行（板列表由环境探针发现后注入）。
 PROBE_PCB = """
 const pcbs = __PCBS__;
+const schematicSynced = __SCH_SYNCED__;
 const out = { pcbs: [], warnings: [], pcbCount: pcbs.length };
 const err = (e) => String(e && e.message ? e.message : e);
 for (const b of pcbs) {
@@ -154,13 +158,20 @@ for (const b of pcbs) {
   const tabId = await eda.dmt_EditorControl.openDocument(b.uuid);
   rec.tabId = tabId || null;
   rec.ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
-  if (rec.ready) {
-    try { rec.drcGate = await eda.pcb_Drc.check(true, false, false); }
-    catch (e) { rec.drcGate = { __error: err(e) }; }
-    try { rec.drcTree = await eda.pcb_Drc.check(true, false, true); }
-    catch (e) { rec.drcTree = { __error: err(e) }; }
-    try { rec.checkDetailed = await eda.pcb_Drc.checkDetailed({ includeGroups: true }); }
-    catch (e) { rec.checkDetailed = { __error: err(e) }; }
+  if (rec.ready === true) {
+    if (schematicSynced) {
+      try { rec.drcGate = await eda.pcb_Drc.check(true, false, false); }
+      catch (e) { rec.drcGate = { __error: err(e) }; }
+      try { rec.drcTree = await eda.pcb_Drc.check(true, false, true); }
+      catch (e) { rec.drcTree = { __error: err(e) }; }
+      try { rec.checkDetailed = await eda.pcb_Drc.checkDetailed({ includeGroups: true }); }
+      catch (e) { rec.checkDetailed = { __error: err(e) }; }
+    } else {
+      const blocked = { __error: "原理图未通过一致性屏障，未执行 PCB DRC" };
+      rec.drcGate = blocked;
+      rec.drcTree = blocked;
+      rec.checkDetailed = blocked;
+    }
     try { rec.copperLayerCount = await eda.pcb_Layer.getTheNumberOfCopperLayers(); }
     catch (e) { rec.copperLayerCount = { __error: err(e) }; }
     try { rec.stackup = await eda.pcb_Layer.getStackup(); }
@@ -370,13 +381,20 @@ function tsvStats(parsed) {
 
 // ---------- 原理图侧：网表 + BOM ----------
 let schTable = null;
+let schematicReady = pages.length === 0;
 for (const p of pages) {
   const tabId = await eda.dmt_EditorControl.openDocument(p.uuid);
   const ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
-  if (!ready) { out.errors["sch_page_" + p.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
+  if (ready !== true) { out.errors["sch_page_" + p.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
+  try {
+    const wait = await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 120000 });
+    if (wait?.ok !== true || wait.timeout === true) {
+      out.errors["sch_wait_" + p.uuid] = "一致性屏障未通过：" + JSON.stringify(wait);
+      continue;
+    }
+  } catch (e) { out.errors["sch_wait_" + p.uuid] = err(e); continue; }
+  schematicReady = true;
   out.usedPage = { uuid: p.uuid, name: p.name };
-  try { await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 120000 }); }
-  catch (e) { out.errors["sch_wait_" + p.uuid] = err(e); }
   try {
     const f = await eda.sch_ManufactureData.getNetlistFile("assertboard_sch_netlist", "JLCEDA");
     if (!f) { out.errors.schNetlist = "getNetlistFile 返回 undefined"; }
@@ -398,10 +416,14 @@ for (const p of pages) {
 
 // ---------- PCB 侧：网表 + 板信息 + 导出文件 + 覆铜 / 图层 / 网络 ----------
 let pcbTable = null;
+if (!schematicReady) {
+  out.errors.__probe__ = "原理图文档未同步，未读取生产数据";
+  return out;
+}
 for (const b of pcbs) {
   const tabId = await eda.dmt_EditorControl.openDocument(b.uuid);
   const ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
-  if (!ready) { out.errors["pcb_" + b.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
+  if (ready !== true) { out.errors["pcb_" + b.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
   out.usedPcb = { uuid: b.uuid, name: b.name };
   try {
     const f = await eda.pcb_ManufactureData.getNetlistFile("assertboard_pcb_netlist", "JLCEDA");
@@ -713,6 +735,18 @@ def _invoke(
     return value, ""
 
 
+def _schematics_synced(pages: list[dict], evidence: dict) -> bool:
+    synced = set()
+    for page in evidence.get("pages") or []:
+        if not isinstance(page, dict):
+            continue
+        wait = page.get("wait")
+        if (page.get("ready") is True and isinstance(wait, dict) and wait.get("ok") is True
+                and wait.get("timeout") is not True and "__error" not in wait):
+            synced.add(page.get("uuid"))
+    return all(page["uuid"] in synced for page in pages)
+
+
 # --------------------------------------------------------------------------
 # 采集
 # --------------------------------------------------------------------------
@@ -727,6 +761,28 @@ def collect(
     with_production: bool = True,
     detail_prefixes: list[str] | None = None,
 ) -> RuntimeEvidence:
+    """Capture evidence, retrying once on an explicit bridge shutdown."""
+    options = dict(lcsc_ids=lcsc_ids, keep_copy=keep_copy, external_project=external_project,
+                   upstream=upstream, with_production=with_production, detail_prefixes=detail_prefixes)
+    first = _collect_once(project_dir, **options)
+    if first.available or "SERVER_SHUTTING_DOWN" not in first.reason:
+        return first
+
+    retry = _collect_once(project_dir, **options)
+    retry.steps = [*first.steps, RuntimeStep("retry_runtime", retry.available,
+                                            "桥接服务退出后使用新的工程副本和会话重试一次"), *retry.steps]
+    return retry
+
+
+def _collect_once(
+    project_dir: str,
+    lcsc_ids: list[str] | None,
+    keep_copy: bool,
+    external_project: bool,
+    upstream: dict | None,
+    with_production: bool,
+    detail_prefixes: list[str] | None,
+) -> RuntimeEvidence:
     """对工程副本执行一次完整的运行时取证。
 
     参数：
@@ -739,7 +795,7 @@ def collect(
     - detail_prefixes  需要保留引脚级明细的位号前缀（如 ["LED"]）；
                        其余器件只留 BOM 级属性，避免把整份网表落进归档
 
-    返回 `RuntimeEvidence`；任何一步失败都返回 `available=False` 并写明原因。
+    项目级屏障或会话失败返回 `available=False`，单通道失败保留其余证据与失败原因。
     """
     import datetime
 
@@ -760,13 +816,33 @@ def collect(
     if not eprj:
         return unavailable(f"工程目录下没有 .eprj3 文件: {project_dir}", steps)
 
+    doctor, err = _run([cli_path(), "doctor"], timeout=45)
+    if doctor is None or doctor.get("ok") is not True:
+        reason = err or str((doctor or {}).get("error") or "doctor 未返回 ok=true")
+        step("doctor", False, reason)
+        return unavailable(f"CLI 诊断失败：{reason}", steps)
+    endpoint = doctor.get("value")
+    if not isinstance(endpoint, dict):
+        reason = "doctor 未返回端点状态对象"
+        step("doctor", False, reason)
+        return unavailable(reason, steps)
+    if endpoint.get("connected") is True and endpoint.get("versionMatch") is False:
+        reason = "已连接的编辑器与 CLI 版本不匹配"
+        step("doctor", False, reason)
+        return unavailable(reason, steps)
+    step("doctor", True, f"connected={endpoint.get('connected')} / versionMatch={endpoint.get('versionMatch')}")
+
     manifest = project_manifest_sha256(project_dir)
 
     tmp_root = tempfile.mkdtemp(prefix="assertboard-runtime-")
     copy_dir = os.path.join(tmp_root, os.path.basename(os.path.abspath(project_dir)))
     session_id = ""
+    ev = None
     try:
         shutil.copytree(project_dir, copy_dir)
+        if project_manifest_sha256(copy_dir) != manifest:
+            step("copy", False, "复制后哈希与输入工程不一致")
+            return unavailable("复制时工程发生变化，请在保存稳定后重新取证", steps)
         step("copy", True, f"已复制工程副本到 {copy_dir}")
 
         payload, err = _run(
@@ -813,13 +889,28 @@ def collect(
         ev.env = env_value
         ev.cli_version = str((env_value.get("env") or {}).get("version") or "")
 
-        if not env_value.get("ready"):
+        if env_value.get("ready") is not True:
             step("probe_env", False, f"工程树始终未就绪（重试 {env_value.get('attempts')} 次）")
             return unavailable(
                 f"工程树未就绪：waitForReady 重试 {env_value.get('attempts')} 次仍为 false；"
                 "不得在空工程树上继续取证",
                 steps,
             )
+
+        persist = env_value.get("persist")
+        if not isinstance(persist, dict) or persist.get("ok") is not True:
+            reason = f"waitForPersistReady 未确认工程已持久化：{json.dumps(persist, ensure_ascii=False)}"
+            step("wait_persist", False, reason)
+            ev.available = False
+            ev.reason = reason
+            return ev
+        step("wait_persist", True, "waitForPersistReady 返回 ok=true")
+        if env_value.get("schErr") or env_value.get("pcbErr"):
+            reason = f"无法取得完整工程文档列表：{env_value.get('schErr') or env_value.get('pcbErr')}"
+            step("probe_env", False, reason)
+            ev.available = False
+            ev.reason = reason
+            return ev
 
         pages: list[dict] = []
         for s in env_value.get("schematics") or []:
@@ -855,8 +946,12 @@ def collect(
             return unavailable(f"原理图探针失败：{err}", steps)
         ev.sch = sch_value
         step("probe_sch", True, f"图页 {len(sch_value.get('pages') or [])} 张")
+        sch_synced = _schematics_synced(pages, sch_value)
+        if pages:
+            step("wait_schematic", sch_synced, "原理图一致性屏障已通过" if sch_synced else "至少一个原理图页未完成一致性等待")
 
-        pcb_code = PROBE_PCB.replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
+        pcb_code = (PROBE_PCB.replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
+                    .replace("__SCH_SYNCED__", json.dumps(sch_synced)))
         pcb_value, err = _invoke(session_id, pcb_code, tmp_root, "pcb")
         if pcb_value is None:
             step("probe_pcb", False, err)
@@ -864,7 +959,11 @@ def collect(
         ev.pcb = pcb_value
         step("probe_pcb", True, f"PCB {len(pcb_value.get('pcbs') or [])} 块")
 
-        if with_production:
+        if with_production and not sch_synced:
+            reason = "原理图文档未通过一致性屏障，未读取生产数据"
+            step("probe_production", False, reason)
+            ev.production = {"errors": {"__probe__": reason}}
+        elif with_production:
             prod_code = (
                 PROBE_PRODUCTION.replace("__PAGES__", json.dumps(pages, ensure_ascii=False))
                 .replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
@@ -880,6 +979,9 @@ def collect(
                 # 生产数据探针失败不影响已取到的 ERC/DRC/叠层证据：只记失败。
                 step("probe_production", False, err)
                 ev.production = {"errors": {"__probe__": err}}
+            elif (prod_value.get("errors") or {}).get("__probe__"):
+                ev.production = prod_value
+                step("probe_production", False, str(prod_value["errors"]["__probe__"]))
             else:
                 ev.production = prod_value
                 sch_sum = ((prod_value.get("sch") or {}).get("summary") or {})
@@ -927,9 +1029,11 @@ def collect(
             if payload is not None and payload.get("ok"):
                 steps.append(RuntimeStep("session_close", True, f"sessionId={session_id}"))
             else:
-                steps.append(
-                    RuntimeStep("session_close", False, err or "session close 未返回 ok=true")
-                )
+                reason = err or str((payload or {}).get("error") or "session close 未返回 ok=true")
+                step("session_close", False, reason)
+                if ev is not None and ev.available:
+                    ev.available = False
+                    ev.reason = reason
         if keep_copy:
             steps.append(RuntimeStep("cleanup", True, f"保留副本 {tmp_root}"))
         else:

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from assertboard.cli import main
-from assertboard.evidence.runtime import RuntimeEvidence, project_manifest_sha256
+from assertboard.evidence.runtime import RuntimeEvidence, RuntimeStep, project_manifest_sha256
 from assertboard.handoff import run_handoff, watch_handoffs
 
 
@@ -66,6 +66,35 @@ class TestHandoff(unittest.TestCase):
                          ("blocked", "capture", "CLI unavailable"))
         self.assertTrue((output / "runtime" / "evidence.json").is_file())
         self.assertFalse((output / "report.json").exists())
+
+    def test_missing_netlist_preserves_the_specific_synchronization_failure(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        output = self.root / "job"
+        reason = "原理图文档未通过一致性屏障，未读取生产数据"
+
+        def capture_without_netlist(folder, *, detail_prefixes):
+            ev = self._capture(folder, detail_prefixes=detail_prefixes)
+            ev.production = {"errors": {"__probe__": reason}}
+            return ev
+
+        with patch("assertboard.handoff.collect", side_effect=capture_without_netlist):
+            gate = run_handoff(self.project, self.assertions, output)
+        self.assertEqual((gate["status"], gate["stage"], gate["reason"]), ("blocked", "capture", reason))
+        self.assertFalse((output / "report.json").exists())
+
+    def test_handoff_uses_the_successful_retry_session(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        output = self.root / "job"
+
+        def retried_capture(folder, *, detail_prefixes):
+            ev = self._capture(folder, detail_prefixes=detail_prefixes)
+            ev.steps = [RuntimeStep("session_close", False), RuntimeStep("retry_runtime", True),
+                        RuntimeStep("session_close", True)]
+            return ev
+
+        with patch("assertboard.handoff.collect", side_effect=retried_capture):
+            gate = run_handoff(self.project, self.assertions, output)
+        self.assertEqual(gate["status"], "passed")
 
     def test_empty_and_duplicate_assertions_block_before_opening_eda(self):
         assertion = {"id": "T1", "kind": "manual_confirm", "source": "intent"}

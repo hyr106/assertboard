@@ -29,6 +29,8 @@ python -m assertboard handoff cases/upstream-rc-filter/project/upstream-rc-filte
 
 上游保存工程后，流水线传入 `.eprj3` 与事先约定的断言集。`handoff` 复制工程、通过客户端现场采证并运行断言。当前入口接受一个原理图文档和一块 PCB。`gate.json` 记录结果、工程与断言集哈希、证据和报告路径。`snapshot-files.json` 保留交接目录的逐文件哈希，验收过程中的工程更新会触发拦截。每个作业应使用新的输出目录，方便复查前后版本。
 
+取证前执行 `doctor` 并核对副本哈希。工程树就绪后检查 `waitForPersistReady`，原理图与生产数据探针须确认 `waitForAllDocsConsistent` 成功才读取网表。原理图未同步时会跳过依赖它的 PCB DRC，PCB 的叠层等独立证据仍可保留。未取得有效网表的交接会返回 `blocked`，原因与步骤保存在 `runtime/evidence.json`。 [本机屏障复验](../runtime-readiness.md)
+
 MCP 宿主可调用 `run_handoff`，参数为 `project`、`assertions_file` 和 `output_dir`。返回内容含门禁状态及作业目录，可直接用于上游流程分支。
 
 | `gate.json` 的 `status` | 退出码 | 后续动作 |
