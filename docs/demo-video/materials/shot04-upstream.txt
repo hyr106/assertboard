@@ -1,0 +1,32 @@
+# 镜头 4 · 上游画板 Agent 交接案例验收（8 = 5 / 3 / 0，退出码 1）
+
+命令：`PYTHONPATH=src python -m assertboard run cases/upstream-rc-filter`
+
+退出码：1（脚本期望 1）
+
+耗时：0.1s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+案例: upstream-rc-filter
+生成时间: 2026-12-09T10:53:04
+
+断言总数        8
+通过 PASS       5
+违反 FAIL       3
+需人工确认      0
+
+=== 违反项 ===
+[FAIL] RC-2  R1 为 10 kΩ
+       R1 | 期望 '10k' / 实际 '' | 立创编号  / 型号 RES
+
+[FAIL] RC-3  C1 为 100 nF
+       C1 | 期望 '100nF' / 实际 '' | 立创编号  / 型号 CAP
+
+[FAIL] RC-8  PCB 客户端详细 DRC 无违反项
+       期望 'PCB DRC 各类别违规数之和为 0' / 实际 'Import Changes / Netlist Error：PCB and schematic netlist does not match. You can click on the rule name "Import Changes" to view the difference.' | 对象 (Schematic Netlist)；图层 []；位置 mil(0,0)；PCB PCB1
+```
+

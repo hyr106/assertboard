@@ -1,0 +1,32 @@
+# 镜头 4 · 案例 5 官方教程四层板验收（21 = 18 / 2 / 1，退出码 1）
+
+命令：`PYTHONPATH=src python -m assertboard run cases/prompt-badge-4layer`
+
+退出码：1（脚本期望 1）
+
+耗时：0.1s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+案例: prompt-badge-4layer
+生成时间: 2026-12-09T10:53:04
+
+断言总数        21
+通过 PASS       18
+违反 FAIL       2
+需人工确认      1
+
+=== 违反项 ===
+[FAIL] PB-3  PCB DRC 必须 0 违规（严格口径，不做任何豁免）
+       期望 'PCB DRC 各类别违规数之和为 0' / 实际 'Import Changes / Netlist Error：PCB and schematic netlist does not match. You can click on the rule name "Import Changes" to view the difference.' | 对象 (Schematic Netlist)；图层 []；位置 mil(0,0)；PCB PCB1
+
+[FAIL] PB-18  PCB 侧每颗料都必须有立创编号（严格口径，不豁免 U6）
+       U6 | 期望 '有立创编号' / 实际 '编号为空' | 无编号的器件无法在贴片时选料，投产会缺料
+
+=== 需人工确认 ===
+[UNVERIFIABLE] PB-20  18 个立创编号在嘉立创贴片库是否都有货，需人工确认
+```
+

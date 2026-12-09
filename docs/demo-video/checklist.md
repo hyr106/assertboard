@@ -82,8 +82,10 @@ Windows PowerShell 把 `PYTHONPATH=src python` 换成 `$env:PYTHONPATH="src"; py
 AssertBoard —— AI 画板之后、投板之前的独立验收层。
 把设计意图写成断言，用工程文件里的真实数据逐条判定：PASS / FAIL / 需人工确认。
 
-仓库（含 4 个可运行案例、543 项测试、缺陷注入对照实验、修复提案与回归验证记录、单模型自查基线实测、多模型交叉验证记录）：
+仓库（64 类断言、6 个可运行案例含官方四层板与上游交接、798 项全量测试、4 组 46/46 缺陷注入、真盲审多模型交叉验证、人工确认 Source API 写回门禁与副本回归、CLI + Skill + 零依赖 MCP）：
 https://github.com/hyr106/assertboard
+
+注：本演示视频旁白采用 AI 神经网络配音（edge-tts）与自动对齐字幕，视频中展示的命令输出、PCB 几何与实验数据均来自仓库真实运行结果。
 
 #嘉立创EDA AI生态热身赛
 #嘉立创EDA CLI API AI硬件开发工具生态热身赛

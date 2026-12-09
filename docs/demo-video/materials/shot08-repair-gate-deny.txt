@@ -1,0 +1,21 @@
+# 镜头 8 · 人工确认 Source API 门禁（缺确认人直接拒绝，退出码 2）
+
+命令：`PYTHONPATH=src python -m assertboard repair cases/breath-led --apply-confirmed --confirm-proposal B1-3`
+
+退出码：2（脚本期望 2）
+
+耗时：0.1s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+
+```
+
+## stderr
+
+```
+人工确认门禁拒绝: 写回前必须人工确认：请通过 --confirmed-by <确认人> 明确记录确认人
+```

@@ -1,10 +1,10 @@
-# 镜头 2 · 28 类断言
+# 镜头 2 · 64 类断言
 
 命令：`PYTHONPATH=src python -m assertboard kinds`
 
 退出码：0（脚本期望 0）
 
-耗时：0.2s
+耗时：0.1s
 
 > 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
 
@@ -15,30 +15,65 @@
   all_components_lcsc
   bom_footprint_match
   bom_netlist_match
+  bom_quantity_matches_components
   component_count
   component_footprint
   component_lcsc
+  component_mpn_allowlist
+  component_mpn_pcb_footprint_pair
   component_value
+  component_value_range
   cpl_netlist_match
+  i2c_address_unique
+  key_part_present
+  lcsc_coverage
+  lcsc_reselection
+  led_matrix_connectivity
   manual_confirm
+  manufacture_files_nonempty
   net_connectivity
   net_exists
+  net_forbidden_members
+  netlist_source_consistency
+  nets_all_routed
   pcb_board_size
   pcb_component_footprint
   pcb_component_inside_board
+  pcb_copper_edge_clearance
   pcb_cpl_match
+  pcb_diff_pair_skew
+  pcb_diff_pair_via_symmetry
+  pcb_drc_detailed_clean
+  pcb_drc_gate
+  pcb_drc_groups
   pcb_format_crosscheck
   pcb_layer_count
+  pcb_net_length_window
   pcb_net_routed
   pcb_net_sync
+  pcb_net_track_layers
   pcb_pad_distance
   pcb_parse_integrity
+  pcb_pour_net
+  pcb_reference_plane_gap
+  pcb_return_via_proximity
+  pcb_stackup
+  pcb_stackup_thickness
+  pcb_track_pair_clearance
   pcb_track_width
+  pcb_via_annular_ring
   pcb_via_size
+  pcb_via_span
   pin_floating
+  pin_voltage_window
   power_net_supply_source
   production_file
+  runtime_board_size
+  runtime_component_count
+  runtime_lcsc_reselection
   same_name_pins
+  sch_component_no_overlap
+  sch_erc_clean
   topology_isolated
   topology_path
 ```

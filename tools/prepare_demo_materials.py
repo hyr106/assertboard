@@ -2,10 +2,10 @@
 
 用途：
 1. 录制前核对——脚本第 5 节「事实核对表」里的每个数字都能在素材里找到出处；
-2. 录制时兜底——现场跑命令失败或超时，可以直接展示素材文件（但要说明是归档输出）；
+2. 录制与成片——确保视频里展示的每一行输出都来自仓库当前版本的真实执行；
 3. 评审复现——素材里的命令与退出码就是 README 写的复现命令。
 
-只跑只读命令：不改案例工程、不写回 EDA、不调用模型。
+只跑只读命令：不改案例工程、不写回 EDA、不调用外部模型。
 
 用法（仓库根目录）：
 
@@ -27,11 +27,35 @@ OUT_DIR = os.path.join(ROOT, "docs", "demo-video", "materials")
 
 # (编号, 镜头, 标题, argv, 期望退出码)
 COMMANDS: list[tuple[str, str, str, list[str], int]] = [
-    ("shot02-kinds", "2", "28 类断言", ["-m", "assertboard", "kinds"], 0),
-    ("shot02-case1", "2", "案例 1 验收（50 = 37 / 7 / 6，退出码 1）",
-     ["-m", "assertboard", "run", "cases/breath-led"], 1),
-    ("shot04-case4", "4", "案例 4 验收（53 = 49 / 0 / 4，退出码 0）",
-     ["-m", "assertboard", "run", "cases/ldo-3v3-min"], 0),
+    ("shot02-kinds", "2", "64 类断言", ["-m", "assertboard", "kinds"], 0),
+    (
+        "shot02-case1",
+        "2",
+        "案例 1 验收（53 = 38 / 9 / 6，退出码 1）",
+        ["-m", "assertboard", "run", "cases/breath-led"],
+        1,
+    ),
+    (
+        "shot04-case4",
+        "4",
+        "案例 4 验收（53 = 49 / 0 / 4，退出码 0）",
+        ["-m", "assertboard", "run", "cases/ldo-3v3-min"],
+        0,
+    ),
+    (
+        "shot04-case5",
+        "4",
+        "案例 5 官方教程四层板验收（21 = 18 / 2 / 1，退出码 1）",
+        ["-m", "assertboard", "run", "cases/prompt-badge-4layer"],
+        1,
+    ),
+    (
+        "shot04-upstream",
+        "4",
+        "上游画板 Agent 交接案例验收（8 = 5 / 3 / 0，退出码 1）",
+        ["-m", "assertboard", "run", "cases/upstream-rc-filter"],
+        1,
+    ),
     (
         "shot06-inject-case1",
         "6",
@@ -42,21 +66,38 @@ COMMANDS: list[tuple[str, str, str, list[str], int]] = [
     (
         "shot08-repair",
         "8",
-        "修复提案（3 条 mechanical + 4 条 needs_design；有提案时退出码 1）",
+        "修复提案（3 条 mechanical + 6 条 needs_design；有提案时退出码 1）",
         ["-m", "assertboard", "repair", "cases/breath-led"],
         1,
     ),
     (
         "shot08-repair-regress",
         "8",
-        "回归验证（只改网表属性 → 新增 B1-15c，退出码 3）",
+        "回归验证（只改网表属性 → 新增 B1-15c 与 B1-27，退出码 3）",
         ["-m", "assertboard", "repair", "cases/breath-led", "--regress"],
         3,
     ),
     (
-        "verify-tests",
+        "shot08-repair-gate-deny",
         "8",
-        "全量测试（零依赖）",
+        "人工确认 Source API 门禁（缺确认人直接拒绝，退出码 2）",
+        ["-m", "assertboard", "repair", "cases/breath-led", "--apply-confirmed", "--confirm-proposal", "B1-3"],
+        2,
+    ),
+    (
+        "shot08-repair-gate-regress",
+        "8",
+        "人工确认 B1-3 在副本回归（触发 B1-27 未重新选型，退出码 3）",
+        [
+            "-m", "assertboard", "repair", "cases/breath-led",
+            "--apply-confirmed", "--confirm-proposal", "B1-3", "--confirmed-by", "engineer-demo",
+        ],
+        3,
+    ),
+    (
+        "verify-tests",
+        "9",
+        "全量测试（798 项零依赖单元测试与真实 CLI 格式交叉验证）",
         ["-m", "unittest", "discover", "-s", "tests", "-q"],
         0,
     ),

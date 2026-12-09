@@ -1,0 +1,23 @@
+# 镜头 8 · 人工确认 B1-3 在副本回归（触发 B1-27 未重新选型，退出码 3）
+
+命令：`PYTHONPATH=src python -m assertboard repair cases/breath-led --apply-confirmed --confirm-proposal B1-3 --confirmed-by engineer-demo`
+
+退出码：3（脚本期望 3）
+
+耗时：0.2s
+
+> 本文件由 `tools/prepare_demo_materials.py` 实跑生成，只读命令，未改动工程。
+
+## stdout
+
+```
+案例: breath-led
+执行模式: script_and_copy_regression
+确认人: engineer-demo
+确认提案: B1-3
+状态: regression_failed — 副本回归未通过（出现新增违反或新增求值错误），禁止写回主工程
+已修复: B1-3
+新增违反: B1-27
+新增求值错误: 无
+```
+
