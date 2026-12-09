@@ -19,7 +19,7 @@ from fetch_official_4layer import verify as verify_official_project
 ROOT = Path(__file__).resolve().parent.parent
 I2C = "i2c-address-shared"
 OFFICIAL = "prompt-badge-4layer"
-INJECTIONS = ("breath-led", "i2c-pullup-min", "ldo-3v3-min", I2C)
+INJECTIONS = ("breath-led", "i2c-pullup-min", "ldo-3v3-min", I2C, "six-layer-hs")
 
 
 def write_json(path: Path, data: dict) -> None:
