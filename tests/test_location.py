@@ -128,7 +128,7 @@ class TestLocationEnrichment(unittest.TestCase):
         self.assertIn(v.pcb_x_mm, row.mid_x.replace("mm", ""))
 
     def test_pin_level_violation_uses_pad_coordinate(self):
-        """带引脚的违反项应取焊盘坐标而非器件原点。"""
+        """带引脚的违反项应同时取 PCB 焊盘坐标与原理图引脚坐标而非器件原点。"""
         ctx = Context(
             case_dir=CASE3,
             netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
@@ -142,6 +142,47 @@ class TestLocationEnrichment(unittest.TestCase):
         pad = ctx.pcb().pad("R1", "2")
         self.assertAlmostEqual(float(v.pcb_x_mm), pad.x_mil * 0.0254, places=3)
         self.assertEqual(v.sch_page, "P1")
+        pin_pos = ctx.schematic().pin_position("R1", "2")
+        self.assertIsNotNone(pin_pos)
+        comp = ctx.schematic().by_designator("R1")
+        self.assertNotEqual((pin_pos[1], pin_pos[2]), (comp.x, comp.y))
+        self.assertAlmostEqual(float(v.sch_x), pin_pos[1], places=3)
+        self.assertAlmostEqual(float(v.sch_y), pin_pos[2], places=3)
+
+    def test_schematic_pin_coordinates_land_on_wires_and_respect_rotation(self):
+        """案例 1 全部非悬空引脚的原理图坐标必须精确落在真实连线端点上，且支持旋转换算。"""
+        import json
+        from assertboard.evidence.schematic import _transform_pin
+
+        sch = load_schematic(SCH1)
+        p1_path = os.path.join(SCH1, "P1.esch2")
+        line_pts = set()
+        with open(p1_path, encoding="utf-8") as f:
+            raw_lines = f.read().splitlines()
+        for raw in raw_lines:
+            if not raw.strip():
+                continue
+            head_raw, _, rest = raw.partition("||")
+            head = json.loads(head_raw)
+            if head.get("type") == "LINE":
+                body = json.loads(rest.rstrip("|") or "{}")
+                if "startX" in body:
+                    line_pts.add((round(float(body["startX"]), 2), round(float(body["startY"]), 2)))
+                    line_pts.add((round(float(body["endX"]), 2), round(float(body["endY"]), 2)))
+        total_pins = 0
+        on_wire = 0
+        for comp in sch.all_components():
+            for px, py in comp.pins.values():
+                total_pins += 1
+                if (round(px, 2), round(py, 2)) in line_pts:
+                    on_wire += 1
+        # 案例 1 共 75 个引脚，其中 8 个悬空、67 个接导线
+        self.assertEqual(total_pins, 75)
+        self.assertEqual(on_wire, 67)
+        # 270° 逆时针旋转校验（与官方四层板 C1 实测一致：(-20,0) -> (0,+20)）
+        self.assertEqual(_transform_pin(640.0, 1435.0, -20.0, 0.0, 270.0, False), (640.0, 1455.0))
+        self.assertEqual(_transform_pin(640.0, 1435.0, 20.0, 0.0, 270.0, False), (640.0, 1415.0))
+        self.assertEqual(_transform_pin(100.0, 100.0, 20.0, 0.0, 0.0, True), (80.0, 100.0))
 
     def test_existing_location_is_not_overwritten(self):
         """求值器已填的定位不得被覆盖。"""

@@ -345,23 +345,54 @@ def _parse_id(raw) -> list[str]:
 
 
 def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
-    """解析 POLY.path 为点序列。
+    """解析 POLY.path 为点序列，返回 (点集, 是否含圆弧/曲线)。
 
-    path 形如 [x, y, "L", x, y, x, y, ...]；遇到 "A"（弧）时无法精确还原，
-    只提取数字并标记 has_arc，由上层降级为外接矩形处理。
+    依据官方 `TPcbSinglePolygon` 规格：
+    - `["R", x, y, width, height, rot, cornerRadius]`：矩形（x/y 为左上角，y 轴向上）；
+      `cornerRadius > 0` 或非零旋转标记 `has_arc=True` 以避免几何近似误判。
+    - `["CIRCLE", cx, cy, r]`：整圆，标记 `has_arc=True`。
+    - 扁平指令序列：`x y L x y ...`、`ARC angle endX endY`、`CARC angle endX endY`、`C ...`。
     """
     pts: list[tuple[float, float]] = []
     has_arc = False
-    nums: list[float] = []
-    for item in path:
+    if not isinstance(path, list) or not path:
+        return pts, has_arc
+
+    first = path[0]
+    if isinstance(first, str):
+        tag = first.upper()
+        if tag == "R" and len(path) >= 5 and all(isinstance(v, (int, float)) for v in path[1:5]):
+            x, y, w, h = (float(v) for v in path[1:5])
+            rot = float(path[5]) if len(path) >= 6 and isinstance(path[5], (int, float)) else 0.0
+            radius = float(path[6]) if len(path) >= 7 and isinstance(path[6], (int, float)) else 0.0
+            pts = [(x, y), (x + w, y), (x + w, y - h), (x, y - h), (x, y)]
+            has_arc = (radius != 0.0) or (rot != 0.0)
+            return pts, has_arc
+        if tag == "CIRCLE" and len(path) >= 4 and all(isinstance(v, (int, float)) for v in path[1:4]):
+            cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
+            return [(cx - r, cy - r), (cx + r, cy + r)], True
+
+    i = 0
+    n = len(path)
+    while i < n:
+        item = path[i]
         if isinstance(item, str):
-            if item.upper() == "A":
+            cmd = item.upper()
+            if cmd in {"ARC", "CARC", "A"}:
                 has_arc = True
+                if cmd in {"ARC", "CARC"} and i + 3 < n and all(isinstance(path[k], (int, float)) for k in (i + 1, i + 2, i + 3)):
+                    pts.append((float(path[i + 2]), float(path[i + 3])))
+                    i += 4
+                    continue
+            elif cmd == "C":
+                has_arc = True
+            i += 1
             continue
-        if isinstance(item, (int, float)):
-            nums.append(float(item))
-    for i in range(0, len(nums) - 1, 2):
-        pts.append((nums[i], nums[i + 1]))
+        if isinstance(item, (int, float)) and i + 1 < n and isinstance(path[i + 1], (int, float)):
+            pts.append((float(item), float(path[i + 1])))
+            i += 2
+            continue
+        i += 1
     return pts, has_arc
 
 

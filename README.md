@@ -10,7 +10,7 @@
 
 ## 一、当前完成度（据实说明）
 
-现行断言共 **60 类**。新增 `pcb_return_via_proximity` 检查信号换层过孔附近的回流过孔距离与跨层桥接（含盲埋孔跨层不足与 `unusedInnerLayers` 隐藏内层焊盘检出），并修正了 `pcb_pour_net` 的多层板 `L1..L<N>` 物理叠层别名解析以支持六层及以上叠层。布通检查结合通孔与盲埋孔的实际跨层范围；参考铜断言使用已保存的实际铜皮轮廓，在本机四层板上拦截了 USB 信号线下方 1.224 mm 的参考铜缺口。过孔跨层、回流过孔、差分路径长度、叠层和走线间距的验证见板级实测记录。[板级断言用法与实测](docs/board-checks.md)
+现行断言共 **62 类**。新增 `pcb_return_via_proximity`（信号换层回流过孔距离与跨层桥接）、`pcb_diff_pair_via_symmetry`（差分对换层过孔对称配对与跨层一致）与 `pcb_copper_edge_clearance`（铜边到板框多边形净距）；升级 `pcb_reference_plane_gap` 支持跨共享端点多段走线的连续参考铜缺口合并，升级原理图定位至**引脚级图页坐标**（已按案例 1 67/67 非悬空引脚与官方四层板旋转器件实测校准），并修正了 `pcb_pour_net` 的多层板 `L1..L<N>` 叠层别名与 `pcb.py` 的官方 `["R", ...]`/`ARC` 路径解析。[板级断言用法与实测](docs/board-checks.md)
 
 2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 

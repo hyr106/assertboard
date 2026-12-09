@@ -35,14 +35,15 @@ from .evidence.topology import (
     reachable,
     via_blocked_by_multinet,
 )
-from .evidence.connectivity import segment_to_segment
+from .evidence.connectivity import point_to_segment, segment_to_segment
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
-from .evidence.reference_plane import reference_gaps
+from .evidence.reference_plane import merge_connected_gaps, reference_gaps
 from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, diff_pair_skew_intent_error, layer_span, numeric_window, pad_pair,
+    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_skew_intent_error,
+    diff_pair_via_symmetry_intent_error, layer_span, numeric_window, pad_pair,
     reference_plane_intent_error, return_via_proximity_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error, valid_layer_ids, valid_rail_windows,
     via_span_intent_error,
@@ -1696,6 +1697,7 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
         uncertain.append("网络含弧线走线")
     violations = []
     longest = 0.0
+    measured: list[tuple[PcbTrack, list[tuple[float, float]]]] = []
     for track in tracks:
         if not track.source_layer_known or not track.source_geometry_known:
             uncertain.append(f"图元 {track.record_id} 缺少有效铜层或坐标")
@@ -1705,20 +1707,29 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
         except (ValueError, OverflowError) as exc:
             uncertain.append(f"图元 {track.record_id} 无法计算覆盖范围（{exc}）")
             continue
-        length = track.length_mil
-        for start, end in gaps:
-            gap_mm = mil_to_mm(end - start)
-            longest = max(longest, gap_mm)
-            if gap_mm <= limit + 1e-9:
-                continue
-            fraction = (start + end) / (2 * length)
-            x = track.x1 + fraction * (track.x2 - track.x1)
-            y = track.y1 + fraction * (track.y2 - track.y1)
+        measured.append((track, gaps))
+    for gap in merge_connected_gaps(measured):
+        gap_mm = mil_to_mm(gap.length_mil)
+        longest = max(longest, gap_mm)
+        if gap_mm <= limit + 1e-9:
+            continue
+        mx, my = gap.midpoint_mil
+        if not gap.is_cross_segment:
+            seg = gap.segments[0]
             violations.append(Violation(
                 net=signal, expected=f"单段走线连续缺铜长度 <= {limit:g} mm", actual=f"{gap_mm:.6g} mm",
-                detail=f"走线 {track.record_id}（铜层 {signal_layer}），参考 {reference}（铜层 {reference_layer}），"
-                       f"缺口距走线起点 {mil_to_mm(start):.6g}–{mil_to_mm(end):.6g} mm，坐标为缺口中点",
-                pcb_x_mm=f"{mil_to_mm(x):.6g}", pcb_y_mm=f"{mil_to_mm(y):.6g}",
+                detail=f"走线 {seg.track.record_id}（铜层 {signal_layer}），参考 {reference}（铜层 {reference_layer}），"
+                       f"缺口距走线起点 {mil_to_mm(seg.start_mil):.6g}–{mil_to_mm(seg.end_mil):.6g} mm，坐标为缺口中点",
+                pcb_x_mm=f"{mil_to_mm(mx):.6g}", pcb_y_mm=f"{mil_to_mm(my):.6g}",
+            ))
+        else:
+            seg_ids = " → ".join(s.track.record_id or "?" for s in gap.segments)
+            parts = " + ".join(f"{s.track.record_id or '?'}({mil_to_mm(s.length_mil):.6g} mm)" for s in gap.segments)
+            violations.append(Violation(
+                net=signal, expected=f"连续走线缺铜长度 <= {limit:g} mm", actual=f"{gap_mm:.6g} mm",
+                detail=f"跨段连续缺口 [{seg_ids}]（铜层 {signal_layer}），参考 {reference}（铜层 {reference_layer}），"
+                       f"分段累计 {parts}，坐标为连续缺口中点",
+                pcb_x_mm=f"{mil_to_mm(mx):.6g}", pcb_y_mm=f"{mil_to_mm(my):.6g}",
             ))
     evidence = (f"已保存 POURED 面铜投影，{signal}（铜层 {signal_layer}）到 {reference}（铜层 {reference_layer}），"
                 f"最长已确认缺口 {longest:.6g} mm")
@@ -2516,6 +2527,337 @@ def eval_pcb_return_via_proximity(a: Assertion, ctx: Context) -> Result:
     return _ok(a, evidence)
 
 
+def _max_bipartite_match(n_left: int, adj: list[list[int]]) -> tuple[dict[int, int], dict[int, int]]:
+    """Exact maximum matching (Kuhn's algorithm) returning (left->right, right->left)."""
+    right_to_left: dict[int, int] = {}
+
+    def dfs(u: int, seen: set[int]) -> bool:
+        for v in adj[u]:
+            if v in seen:
+                continue
+            seen.add(v)
+            if v not in right_to_left or dfs(right_to_left[v], seen):
+                right_to_left[v] = u
+                return True
+        return False
+
+    for u in range(n_left):
+        dfs(u, set())
+    left_to_right = {u: v for v, u in right_to_left.items()}
+    return left_to_right, right_to_left
+
+
+@evaluator("pcb_diff_pair_via_symmetry")
+def eval_pcb_diff_pair_via_symmetry(a: Assertion, ctx: Context) -> Result:
+    """Check differential-pair transition via count symmetry, 1-to-1 spatial pairing, and drill-span match."""
+    error = diff_pair_via_symmetry_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, "过孔或盲埋孔规则的源码解析不完整")
+    if not set(OUTER_LAYERS).issubset(board.copper_layer_ids):
+        return _unverifiable(a, "未取得完整的外层铜层清单")
+
+    pos_net = a.params["positive_net"]
+    neg_net = a.params["negative_net"]
+    max_dist_mm = float(a.params["max_pair_distance_mm"])
+    max_vias = a.params.get("max_vias_per_net")
+    require_span = a.params.get("require_same_span", True)
+
+    p_vias = board.vias_of(pos_net)
+    n_vias = board.vias_of(neg_net)
+
+    board_nets = board.nets_with_copper() | {p.net for p in board.pads if p.net}
+    if not p_vias and not n_vias:
+        missing_nets = [n for n in (pos_net, neg_net) if n not in board_nets]
+        if missing_nets:
+            return _unverifiable(a, f"PCB 中未找到差分对网络 {missing_nets} 的铜皮或焊盘")
+        return _ok(a, f"差分对 {pos_net} / {neg_net} 均无换层过孔（0 对 0），满足对称要求")
+
+    via_layers = load_via_layers(board)
+    p_info = []
+    n_info = []
+    for side_label, vias, target in ((pos_net, p_vias, p_info), (neg_net, n_vias, n_info)):
+        for v in vias:
+            if not (v.source_position_known and math.isfinite(v.x_mil) and math.isfinite(v.y_mil)):
+                return _unverifiable(a, f"网络 {side_label} 的过孔 {v.record_id or '?'} 缺少有效坐标")
+            span = via_layers.drill_span(v) if require_span else None
+            contacts = via_layers.contact_layers(v) if require_span else None
+            if require_span and (span is None or contacts is None):
+                return _unverifiable(
+                    a, f"网络 {side_label} 的过孔 {v.record_id or '?'} 无法解析跨层范围或可接触铜层（规则 {v.rule_name or '无'}）"
+                )
+            target.append((v, span, contacts))
+
+    violations: list[Violation] = []
+    if max_vias is not None:
+        for side_net, vias in ((pos_net, p_vias), (neg_net, n_vias)):
+            if len(vias) > max_vias:
+                v0 = vias[0]
+                violations.append(Violation(
+                    net=side_net,
+                    expected=f"单边换层过孔数 <= {max_vias}",
+                    actual=f"{len(vias)} 个",
+                    detail=f"差分对 {pos_net}/{neg_net} 的 {side_net} 侧换层过孔数量超限",
+                    pcb_x_mm=f"{mil_to_mm(v0.x_mil):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(v0.y_mil):.4f}",
+                ))
+
+    if len(p_info) != len(n_info):
+        extra = p_vias[0] if len(p_info) > len(n_info) else n_vias[0]
+        violations.append(Violation(
+            net=f"{pos_net}/{neg_net}",
+            expected=f"{pos_net} 与 {neg_net} 换层过孔数相等",
+            actual=f"{pos_net} {len(p_info)} 个 vs {neg_net} {len(n_info)} 个",
+            detail="差分对两侧换层过孔数量不对称",
+            pcb_x_mm=f"{mil_to_mm(extra.x_mil):.4f}",
+            pcb_y_mm=f"{mil_to_mm(extra.y_mil):.4f}",
+        ))
+
+    # Build bipartite graph of valid symmetric pairs (within max_dist_mm and matching span/contacts)
+    adj: list[list[int]] = [[] for _ in range(len(p_info))]
+    dist_matrix: list[list[float]] = []
+    for i, (pv, p_span, p_contacts) in enumerate(p_info):
+        row = []
+        for j, (nv, n_span, n_contacts) in enumerate(n_info):
+            d_mm = mil_to_mm(math.hypot(pv.x_mil - nv.x_mil, pv.y_mil - nv.y_mil))
+            row.append(d_mm)
+            span_ok = (not require_span) or (p_span == n_span and p_contacts == n_contacts)
+            if d_mm <= max_dist_mm + 1e-9 and span_ok:
+                adj[i].append(j)
+        # Prefer closer matches first
+        adj[i].sort(key=lambda j: row[j])
+        dist_matrix.append(row)
+
+    l2r, r2l = _max_bipartite_match(len(p_info), adj)
+    matched_count = len(l2r)
+    worst_pair_mm = max((dist_matrix[i][j] for i, j in l2r.items()), default=0.0)
+
+    if len(p_info) == len(n_info) and matched_count < len(p_info):
+        for i, (pv, p_span, p_contacts) in enumerate(p_info):
+            if i in l2r:
+                continue
+            nearest_j = min(range(len(n_info)), key=lambda j: dist_matrix[i][j])
+            nv, n_span, n_contacts = n_info[nearest_j]
+            nearest_d = dist_matrix[i][nearest_j]
+            span_note = ""
+            if require_span and (p_span != n_span or p_contacts != n_contacts):
+                span_note = (
+                    f"；最近负线过孔 {nv.record_id or '?'}（距 {nearest_d:.6g} mm）"
+                    f"跨层为 {n_span} / 接触 {sorted(n_contacts)}，与正线 {p_span} / {sorted(p_contacts)} 不一致"
+                )
+            violations.append(Violation(
+                net=pos_net,
+                expected=f"在 {max_dist_mm:g} mm 内与 {neg_net} 形成跨层一致的一一配对过孔",
+                actual=f"未配对（最近 {neg_net} 过孔距 {nearest_d:.6g} mm，{nv.record_id or '?'}）",
+                detail=f"正线过孔 {pv.record_id or '?'} 无法与 {neg_net} 对称配对{span_note}",
+                pcb_x_mm=f"{mil_to_mm(pv.x_mil):.4f}",
+                pcb_y_mm=f"{mil_to_mm(pv.y_mil):.4f}",
+            ))
+
+    evidence = (
+        f"PCB VIA / BLIND RULE，差分对 {pos_net}（{len(p_info)} 孔）与 {neg_net}（{len(n_info)} 孔），"
+        f"要求配对中心距 <= {max_dist_mm:g} mm"
+        + (" 且跨层/可接触铜层一致" if require_span else "")
+        + f"；有效配对 {matched_count} 对"
+        + (f"，最大配对距 {worst_pair_mm:.6g} mm" if matched_count else "")
+    )
+    if violations:
+        return _fail(a, violations, evidence)
+    return _ok(a, evidence)
+
+
+def _point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > py) != (y2 > py):
+            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
+            if px < x_int:
+                inside = not inside
+    return inside
+
+
+def _outline_edges(points: list[tuple[float, float]]) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    cleaned = list(points)
+    if len(cleaned) >= 2 and math.dist(cleaned[0], cleaned[-1]) <= 1e-6:
+        cleaned.pop()
+    edges = []
+    n = len(cleaned)
+    for i in range(n):
+        a, b = cleaned[i], cleaned[(i + 1) % n]
+        if math.dist(a, b) > 1e-9:
+            edges.append((a, b))
+    return edges
+
+
+@evaluator("pcb_copper_edge_clearance")
+def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
+    """Check minimum clearance from copper edges (pads, vias, straight tracks) to the board outline polygon."""
+    error = copper_edge_clearance_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, "PCB 存在无法解析的记录，无法核对板边铜距")
+    if not board.outline_points or len(board.outline_points) < 3:
+        return _unverifiable(a, "PCB 缺少有效的板框多边形，无法核对板边铜距")
+    if board.outline_has_arc:
+        return _unverifiable(a, "板框含圆弧段，直线多边形板边铜距求值器暂不近似，需人工复核")
+
+    edges = _outline_edges(board.outline_points)
+    if len(edges) < 3:
+        return _unverifiable(a, "板框多边形退化，缺少有效边")
+    poly = [e[0] for e in edges]
+
+    min_clr_mm = float(a.params["min_clearance_mm"])
+    include = set(a.params.get("include") or ["pads", "vias", "tracks"])
+    nets_filter = set(a.params.get("nets") or [])
+    exclude_des = set(a.params.get("exclude_designators") or [])
+    layer_filter = set(a.params.get("layer_ids") or [])
+    if layer_filter and not layer_filter <= board.copper_layer_ids:
+        return _unverifiable(a, f"指定的铜层 {sorted(layer_filter - board.copper_layer_ids)} 未启用")
+
+    violations: list[Violation] = []
+    uncertain: list[str] = []
+    checked = 0
+    tightest_mm: float | None = None
+
+    def _record_clearance(clearance_mm: float, label: str, net: str, x_mil: float, y_mil: float, detail: str,
+                          designator: str = "", pin: str = "") -> None:
+        nonlocal checked, tightest_mm
+        checked += 1
+        if tightest_mm is None or clearance_mm < tightest_mm:
+            tightest_mm = clearance_mm
+        if clearance_mm + 1e-9 < min_clr_mm:
+            violations.append(Violation(
+                designator=designator,
+                pin=pin,
+                net=net,
+                expected=f"铜边到板框净距 >= {min_clr_mm:g} mm",
+                actual=f"{clearance_mm:.6g} mm（{label}）",
+                detail=detail,
+                pcb_x_mm=f"{mil_to_mm(x_mil):.4f}",
+                pcb_y_mm=f"{mil_to_mm(y_mil):.4f}",
+            ))
+
+    if "pads" in include:
+        for pad in board.pads:
+            if pad.designator in exclude_des:
+                continue
+            if nets_filter and pad.net not in nets_filter:
+                continue
+            if layer_filter and pad.layer_id != 12 and pad.layer_id not in layer_filter:
+                continue
+            if not all(math.isfinite(v) for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)):
+                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 缺少有效几何")
+                continue
+            edge_dist_mil = min(point_to_segment(pad.x_mil, pad.y_mil, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
+            half_extent = max(pad.width_mil, pad.height_mil) / 2.0
+            inside = _point_in_polygon(pad.x_mil, pad.y_mil, poly)
+            clr_mil = (edge_dist_mil - half_extent) if inside else (-edge_dist_mil - half_extent)
+            _record_clearance(
+                mil_to_mm(clr_mil),
+                f"焊盘 {pad.designator}.{pad.pin}",
+                pad.net,
+                pad.x_mil,
+                pad.y_mil,
+                f"焊盘 {pad.designator}.{pad.pin}（铜层 {pad.layer_id}，按 max(W,H)/2 扣除半尺寸"
+                + ("，中心已越出板框" if not inside else "")
+                + "）",
+                designator=pad.designator,
+                pin=pad.pin,
+            )
+
+    if "vias" in include:
+        via_layers = load_via_layers(board) if layer_filter else None
+        for via in board.vias:
+            if nets_filter and via.net not in nets_filter:
+                continue
+            if layer_filter:
+                contacts = via_layers.contact_layers(via) if via_layers else None
+                if contacts is None:
+                    uncertain.append(f"过孔 {via.record_id or '?'} 无法解析可接触铜层")
+                    continue
+                if contacts.isdisjoint(layer_filter):
+                    continue
+            if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)
+                    and math.isfinite(via.diameter_mil) and via.diameter_mil > 0):
+                uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
+                continue
+            edge_dist_mil = min(point_to_segment(via.x_mil, via.y_mil, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
+            inside = _point_in_polygon(via.x_mil, via.y_mil, poly)
+            clr_mil = (edge_dist_mil - via.diameter_mil / 2.0) if inside else (-edge_dist_mil - via.diameter_mil / 2.0)
+            _record_clearance(
+                mil_to_mm(clr_mil),
+                f"过孔 {via.record_id or '?'}",
+                via.net,
+                via.x_mil,
+                via.y_mil,
+                f"过孔 {via.record_id or '?'}（外径 {mil_to_mm(via.diameter_mil):.4g} mm"
+                + ("，中心已越出板框" if not inside else "")
+                + "）",
+            )
+
+    if "tracks" in include:
+        for rec in board.unmodeled_copper:
+            if rec.get("type") != "ARC":
+                continue
+            if nets_filter and rec.get("net") and rec.get("net") not in nets_filter:
+                continue
+            if layer_filter and rec.get("layer_id") not in (None, *layer_filter):
+                continue
+            uncertain.append(f"范围内存在未建模弧线走线（{rec.get('id') or '?'}）")
+            break
+        for track in board.tracks:
+            if nets_filter and track.net not in nets_filter:
+                continue
+            if layer_filter and track.source_layer_known and track.layer_id not in layer_filter:
+                continue
+            if not (track.source_layer_known and track.source_geometry_known and track.width_mil > 0):
+                uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层或几何")
+                continue
+            edge_dist_mil = min(
+                segment_to_segment(track.x1, track.y1, track.x2, track.y2, e[0][0], e[0][1], e[1][0], e[1][1])
+                for e in edges
+            )
+            mid_x, mid_y = (track.x1 + track.x2) / 2.0, (track.y1 + track.y2) / 2.0
+            inside = _point_in_polygon(mid_x, mid_y, poly) and _point_in_polygon(track.x1, track.y1, poly) and _point_in_polygon(track.x2, track.y2, poly)
+            clr_mil = (edge_dist_mil - track.width_mil / 2.0) if inside else (-edge_dist_mil - track.width_mil / 2.0)
+            _record_clearance(
+                mil_to_mm(clr_mil),
+                f"走线 {track.record_id or '?'}",
+                track.net,
+                mid_x,
+                mid_y,
+                f"走线 {track.record_id or '?'}（铜层 {track.layer_id}，线宽 {mil_to_mm(track.width_mil):.4g} mm"
+                + ("，部分已越出板框" if not inside else "")
+                + "）",
+            )
+
+    if checked == 0:
+        return _unverifiable(a, "指定范围内未找到可核对的铜皮图元" + ("；" + "；".join(uncertain[:4]) if uncertain else ""))
+
+    evidence = (
+        f"PCB 板框多边形净距检查（{sorted(include)}），已核对 {checked} 个铜皮图元，"
+        f"要求 >= {min_clr_mm:g} mm，最紧实测净距 {tightest_mm:.6g} mm"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
+
+
 @evaluator("pcb_via_size")
 def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
     """过孔孔径与外径不得低于工艺下限。
@@ -2609,8 +2951,13 @@ def enrich_location(result: Result, ctx: Context) -> Result:
             c = sch.by_designator(v.designator)
             if c is not None:
                 v.sch_page = c.page
-                v.sch_x = _fmt_num(c.x)
-                v.sch_y = _fmt_num(c.y)
+                pin_xy = c.pins.get(str(v.pin)) if v.pin else None
+                if pin_xy is not None:
+                    v.sch_x = _fmt_num(pin_xy[0])
+                    v.sch_y = _fmt_num(pin_xy[1])
+                else:
+                    v.sch_x = _fmt_num(c.x)
+                    v.sch_y = _fmt_num(c.y)
 
         if board is not None and not (v.pcb_x_mm or v.pcb_y_mm):
             # 优先按引脚取焊盘坐标；无引脚时退到器件原点

@@ -131,6 +131,40 @@ def return_via_proximity_intent_error(params: dict) -> str:
     return ""
 
 
+def diff_pair_via_symmetry_intent_error(params: dict) -> str:
+    nets = [params.get(key) for key in ("positive_net", "negative_net")]
+    if not all(isinstance(net, str) and net.strip() for net in nets) or nets[0] == nets[1]:
+        return "positive_net 与 negative_net 须为不同的非空网络名"
+    if not positive_mm(params.get("max_pair_distance_mm")):
+        return "max_pair_distance_mm 须为有限正数"
+    if "max_vias_per_net" in params:
+        limit = params["max_vias_per_net"]
+        if type(limit) is not int or limit < 0:
+            return "max_vias_per_net 须为非负整数"
+    if "require_same_span" in params and type(params["require_same_span"]) is not bool:
+        return "require_same_span 须为布尔值"
+    return ""
+
+
+def copper_edge_clearance_intent_error(params: dict) -> str:
+    if not positive_mm(params.get("min_clearance_mm")):
+        return "min_clearance_mm 须为有限正数"
+    if "include" in params:
+        inc = params["include"]
+        valid = {"pads", "vias", "tracks"}
+        if not (isinstance(inc, list) and inc and all(isinstance(x, str) and x in valid for x in inc)
+                and len(set(inc)) == len(inc)):
+            return "include 须为非空且不重复的列表，元素仅限 pads、vias、tracks"
+    for key, label in (("nets", "网络名"), ("exclude_designators", "器件位号")):
+        if key in params:
+            items = params[key]
+            if not (isinstance(items, list) and items and all(isinstance(x, str) and x.strip() for x in items)):
+                return f"{key} 须为非空{label}列表"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须包含至少一个正整数铜层 ID"
+    return ""
+
+
 def track_width_intent_error(params: dict) -> str:
     use_project = params.get("use_project_rules", False)
     explicit = params.get("min_width_mm")

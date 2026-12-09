@@ -97,3 +97,42 @@ class TestPcbReferencePlane(unittest.TestCase):
             )
             board = load_pcb(str(path))
         self.assertEqual(board.filled_pours, {"pour": None})
+
+    def test_cross_segment_gap_merges_across_shared_vertex(self):
+        """走线在缺口中间被折弯或分段打断时，跨段连续缺口必须合并判定，不能因为单段未超限而漏检。"""
+        # Cutout covers x=[40..60] mil, y=[-10..10] mil (in 10-mil units: 4..6, -1..1).
+        # Split trace into two connected straight segments meeting at (50, 0) mil inside the cutout:
+        # seg1: (0,0)->(50,0) has 10 mil (0.254 mm) uncovered at its end;
+        # seg2: (50,0)->(100,0) has 10 mil (0.254 mm) uncovered at its start;
+        # Combined continuous gap = 20 mil = 0.508 mm > 0.3 mm!
+        seg1 = PcbTrack("USB_DP", 1, 6, 0, 0, 50, 0, record_id="seg1")
+        seg2 = PcbTrack("USB_DP", 1, 6, 50, 0, 100, 0, record_id="seg2")
+        self.board.tracks = [seg1, seg2]
+        self.board.filled_pours["pour"][0]["path"].append(CUTOUT)
+        self.params["track_ids"] = ["seg1", "seg2"]
+        self.params["max_gap_mm"] = 0.3
+        res = self.result()
+        self.assertEqual(res.verdict, Verdict.FAIL)
+        self.assertEqual(len(res.violations), 1)
+        self.assertEqual(res.violations[0].actual, "0.508 mm")
+        self.assertIn("跨段连续缺口", res.violations[0].detail)
+        self.assertIn("seg1", res.violations[0].detail)
+        self.assertIn("seg2", res.violations[0].detail)
+        self.assertEqual(res.violations[0].pcb_x_mm, "1.27")
+        self.assertEqual(res.violations[0].pcb_y_mm, "0")
+
+        # 45-degree bend inside the same cutout also merges continuously
+        # seg2b goes from (50,0) to (60,10) (length 14.142 mil, all inside x[40..60], y[-10..10])
+        seg2b = PcbTrack("USB_DP", 1, 6, 50, 0, 60, 10, record_id="seg2b")
+        self.board.tracks = [seg1, seg2b]
+        self.params["track_ids"] = ["seg1", "seg2b"]
+        res_bend = self.result()
+        self.assertEqual(res_bend.verdict, Verdict.FAIL)
+        self.assertGreater(float(res_bend.violations[0].actual.split()[0]), 0.61)
+
+        # Disconnected segments (gap does not reach shared vertex) must NOT be falsely merged
+        seg_a = PcbTrack("USB_DP", 1, 6, 0, 0, 45, 0, record_id="seg_a")   # 5 mil uncovered
+        seg_b = PcbTrack("USB_DP", 1, 6, 55, 0, 100, 0, record_id="seg_b") # 5 mil uncovered, 10 mil away
+        self.board.tracks = [seg_a, seg_b]
+        self.params["track_ids"] = ["seg_a", "seg_b"]
+        self.assertEqual(self.result().verdict, Verdict.PASS)

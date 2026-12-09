@@ -72,6 +72,9 @@ python -m assertboard generate cases/breath-led \
 # 6. 修复提案（只读）+ 回归验证（在副本上应用机械提案，逐条对比）
 python -m assertboard repair cases/breath-led \
     --regress --json out.json --md out.md
+
+# 7. 工程源码格式预检（不打开编辑器，本地校验 .eprj3/.esch2/.epcb2 结构）
+python -m assertboard format-check cases/upstream-rc-filter/project --json out.json
 ```
 
 普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。
@@ -81,7 +84,7 @@ python -m assertboard repair cases/breath-led \
 | 判定 | 含义 | 你该怎么处理 |
 |---|---|---|
 | `PASS` | 断言成立 | 无需动作 |
-| `FAIL` | 断言被违反，附位号/引脚/网络/期望/实际，器件级违反项另附图页坐标与 PCB 坐标 | 逐条报告给用户，**不要自行改板** |
+| `FAIL` | 断言被违反，附位号/引脚/网络/期望/实际，器件与引脚级违反项另附原理图页精确坐标（引脚级优先）与 PCB 坐标（mm） | 逐条报告给用户，**不要自行改板** |
 | `UNVERIFIABLE` | 无法机械判定 | 如实转述为"需人工确认"，**不得说成通过** |
 | `ERROR` | 断言定义有误或取证失败 | 报告为工具问题，不要当成设计缺陷 |
 
@@ -96,7 +99,7 @@ python -m assertboard repair cases/breath-led \
 
 ### 另一个容易误读的地方：网表不可用时的 ERROR
 
-网表文件损坏（非 JSON）时引擎**不会崩溃**，但**依赖网表的 16 类断言会一律降级为 `ERROR`**，
+网表文件损坏（非 JSON）时引擎**不会崩溃**，但**依赖网表的 24 类断言会一律降级为 `ERROR`**，
 理由写明「网表不可用……该断言依赖网表证据，无法求值」。此时：
 
 - 坏掉的网表本身由生产文件断言（`production_file`，如 `D1-10b`）照常判 **FAIL** —— 那才是真实缺陷；

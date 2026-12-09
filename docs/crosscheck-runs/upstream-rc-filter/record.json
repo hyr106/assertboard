@@ -1,0 +1,156 @@
+{
+  "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 6,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra"
+  ],
+  "case": "upstream-rc-filter",
+  "generated_at": "2026-12-09T10:02:57",
+  "scope": "non-pass",
+  "summary": {
+    "reviewed": 3,
+    "consensus": 0,
+    "disputed": 2,
+    "suspect": 1,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 3
+  },
+  "calls": [
+    {
+      "assertion_id": "RC-2",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 2534,
+      "usage": {
+        "prompt_tokens": 597,
+        "completion_tokens": 68,
+        "total_tokens": 665,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 213
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "RC-2",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 47803,
+      "usage": {
+        "prompt_tokens": 681,
+        "completion_tokens": 259,
+        "total_tokens": 1149,
+        "completion_tokens_details": {
+          "reasoning_tokens": 209
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "RC-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 2882,
+      "usage": {
+        "prompt_tokens": 599,
+        "completion_tokens": 65,
+        "total_tokens": 664,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 215
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "RC-3",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 52225,
+      "usage": {
+        "prompt_tokens": 683,
+        "completion_tokens": 153,
+        "total_tokens": 930,
+        "completion_tokens_details": {
+          "reasoning_tokens": 94
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "RC-8",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": true,
+      "conflict_hint": "无违反",
+      "elapsed_ms": 4078,
+      "usage": {
+        "prompt_tokens": 717,
+        "completion_tokens": 64,
+        "total_tokens": 781,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 205
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "RC-8",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": true,
+      "conflict_hint": "无违反",
+      "elapsed_ms": 18302,
+      "usage": {
+        "prompt_tokens": 804,
+        "completion_tokens": 66,
+        "total_tokens": 870,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    }
+  ]
+}

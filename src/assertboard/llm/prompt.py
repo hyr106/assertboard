@@ -16,7 +16,8 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, reference_plane_intent_error,
+    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_skew_intent_error,
+    diff_pair_via_symmetry_intent_error, numeric_window, reference_plane_intent_error,
     return_via_proximity_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows, via_span_intent_error,
@@ -117,6 +118,10 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
                                 "reference_layer_id": "int", "max_gap_mm": "number", "track_ids": "array"},
     "pcb_return_via_proximity": {"signal_net": "str", "reference_net": "str", "reference_layer_ids": "array",
                                  "max_distance_mm": "number", "via_ids": "array"},
+    "pcb_diff_pair_via_symmetry": {"positive_net": "str", "negative_net": "str", "max_pair_distance_mm": "number",
+                                   "max_vias_per_net": "int", "require_same_span": "bool"},
+    "pcb_copper_edge_clearance": {"min_clearance_mm": "number", "include": "array", "nets": "array",
+                                  "exclude_designators": "array", "layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -209,6 +214,14 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_return_via_proximity":
         error = return_via_proximity_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_diff_pair_via_symmetry":
+        error = diff_pair_via_symmetry_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_copper_edge_clearance":
+        error = copper_edge_clearance_intent_error(params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -830,6 +843,37 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "description": "USB_DP 过孔 2.0 mm 内必须有桥接 Inner1 与 Inner2 的 GND 回流过孔",
             "params": {"signal_net": "USB_DP", "reference_net": "GND", "reference_layer_ids": [15, 16],
                        "max_distance_mm": 2.0},
+        },
+    },
+    "pcb_diff_pair_via_symmetry": {
+        "summary": "检查差分对正负网络的换层过孔数量对称、一一配对距离以及钻孔跨层一致性",
+        "params": {
+            "positive_net": "必填。差分正线网络名",
+            "negative_net": "必填。差分负线网络名，与 positive_net 不同",
+            "max_pair_distance_mm": "必填。意图给定的配对正负换层过孔中心距上限，毫米，正数",
+            "max_vias_per_net": "选填。单边允许的最大换层过孔数（非负整数）",
+            "require_same_span": "选填。布尔值，默认 true，要求配对过孔的钻孔跨层与可接触铜层完全一致",
+        },
+        "example": {
+            "id": "PCB-DPV-1", "kind": "pcb_diff_pair_via_symmetry",
+            "description": "USB_DP 与 USB_DM 换层过孔须成对对称，配对间距不超过 1.0 mm 且跨层一致",
+            "params": {"positive_net": "USB_DP", "negative_net": "USB_DM", "max_pair_distance_mm": 1.0,
+                       "max_vias_per_net": 2, "require_same_span": True},
+        },
+    },
+    "pcb_copper_edge_clearance": {
+        "summary": "检查焊盘、过孔和直线走线的铜边到板框多边形的最小安全净距",
+        "params": {
+            "min_clearance_mm": "必填。意图或制板规范给定的最小板边铜距，毫米，正数",
+            "include": "选填。检查范围列表，元素仅限 pads、vias、tracks，默认三类全查",
+            "nets": "选填。只检查指定网络的铜皮图元",
+            "exclude_designators": "选填。允许贴边或越边的器件位号（如板边 Type-C 连接器 J1）",
+            "layer_ids": "选填。只检查指定铜层 ID 的铜皮图元",
+        },
+        "example": {
+            "id": "PCB-EDGE-1", "kind": "pcb_copper_edge_clearance",
+            "description": "除板边连接器 J1 外，所有铜皮边缘距板框至少 0.3 mm",
+            "params": {"min_clearance_mm": 0.3, "exclude_designators": ["J1"]},
         },
     },
     "pcb_net_track_layers": {

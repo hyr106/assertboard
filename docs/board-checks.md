@@ -1,6 +1,6 @@
 # 双层、四层与多层板级验收
 
-2026-12-09 更新。断言规格现有 60 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
+2026-12-09 更新。断言规格现有 62 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
 
 | 断言 | 判定依据 | 参数 |
 | --- | --- | --- |
@@ -8,8 +8,10 @@
 | `pcb_net_track_layers` | PCB 源文件的 LINE、ARC 和已启用铜层。直线违反项附网络、层和中点坐标，弧线附网络、层和图元 ID。 | `net` 为网络名，`allowed_layer_ids` 为允许的铜层 ID 列表。 |
 | `pcb_track_pair_clearance` | 两网同层 LINE 的中心线距离扣除两段各自半线宽，取每个铜层的最小铜边间距。报告附网络、铜层、两个图元 ID 和第一段线的中点坐标。 | `nets` 为两个不同网络名，`min_clearance_mm` 为设计规定的最小间距，选填 `layer_ids`。 |
 | `pcb_diff_pair_skew` | 嘉立创编辑器已定义的焊盘对组及组内两对焊盘各自的最短布线路径长度。 | `pad_pair_group`、`positive_pads`、`negative_pads` 和 `max_skew_mm`。 |
-| `pcb_reference_plane_gap` | 已保存的 `POURED` 面铜。检查每条指定直线走线的中心线投影，报告超限缺口长度及位置。 | `signal_net`、`signal_layer_id`、`reference_net`、`reference_layer_id` 和 `max_gap_mm`，选填 `track_ids`。 |
+| `pcb_diff_pair_via_symmetry` | PCB 的 VIA 与 BLIND 规则。检查差分正负网络换层过孔数是否对称、能否在半径内一一配对且钻孔跨层与可接触铜层一致。 | `positive_net`、`negative_net`、`max_pair_distance_mm`，选填 `max_vias_per_net`、`require_same_span`。 |
+| `pcb_reference_plane_gap` | 已保存的 `POURED` 面铜。检查指定直线走线中心线投影及跨共享端点的连续缺口长度与中点坐标。 | `signal_net`、`signal_layer_id`、`reference_net`、`reference_layer_id` 和 `max_gap_mm`，选填 `track_ids`。 |
 | `pcb_return_via_proximity` | PCB 的 VIA、BLIND 规则与 `unusedInnerLayers`。检查每个指定信号过孔在给定半径内是否存在桥接全部 `reference_layer_ids` 的参考网络回流过孔。 | `signal_net`、`reference_net`、`reference_layer_ids`、`max_distance_mm`，选填 `via_ids`。 |
+| `pcb_copper_edge_clearance` | PCB 板框多边形（支持 `L` 与 `["R", x, y, w, h, rot, radius]`）到焊盘、过孔与直线走线铜边的最小净距。 | `min_clearance_mm`，选填 `include`、`nets`、`exclude_designators`、`layer_ids`。 |
 | `pcb_via_span` | PCB 的 VIA 记录，结合 BLIND 规则的起止铜层。违反项附网络、图元 ID、实际层对及坐标。 | `allowed_spans` 是设计允许的铜层 ID 对，`nets` 可选。 |
 
 `pcb_stackup` 继续检查层数和铜层类型顺序。铜层数与叠层明细相互矛盾、铜层物理顺序无法确定时返回需人工确认。新断言的厚度范围、允许走线层须有设计或制造依据。找不到指定层、缺少厚度单位、没有读到指定网络的走线时返回需人工确认。
@@ -51,6 +53,11 @@
 
 修复了 `pcb_pour_net` 图层别名解析的多层板隐患：原实现将 `L4` 硬编码映射到 `BOTTOM`，在六层板（`Top / Inner1 / Inner2 / Inner3 / Inner4 / Bottom`）上会误检底层而非第 4 层铜（`Inner3`），且无法解析 `L6`。现改为按叠层物理 `zIndex` 顺序解析 `L1..L<N>`，越界层号（如六层板写 `L8`）返回 `UNVERIFIABLE`。六层板级回归（`tests/test_six_layer_board.py`）已覆盖 6 层叠层、单层厚度、`L1/In1/L4/In4/L6` 覆铜网络、内层 `Inner2/Inner3` 走线层/线宽/间距、盲埋孔（`[1,16]`、`[16,17]`、`[1,17]`）跨层与布通、内层参考铜缺口及跨平面埋孔回流（`[15,18]`）的全部正常对照与注入缺陷；真实六层 `.eprj3` 工程在编辑器内的实时取证待 `pro.lceda.cn` 连通恢复后补采。
 
+## 差分过孔对称与板边铜距
+
+- **`pcb_diff_pair_via_symmetry`**：使用精确二分图最大匹配核对差分正负网络的换层过孔一一配对距离与跨层一致性（通孔/盲埋孔与 `unusedInnerLayers`）。在官方徽章四层板（`USB_DP` / `USB_DM`，`max_pair_distance_mm=1.0`）上验证：原始工程 2 对通孔分别相距 **0.7087 mm** 与 **0.8000 mm**（`PASS`）；删去 1 孔、拉远配对孔 60 mil（至 **2.324 mm**）或将一侧改为 `Top ↔ Inner1` 盲孔后均判 `FAIL`，全部变体通过 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）。
+- **`pcb_copper_edge_clearance`**：核对焊盘、过孔与直线走线铜边到板框多边形的最小安全净距，支持 `exclude_designators` 豁免板边连接器；遇到含圆弧板框或范围内弧线走线时返回 `UNVERIFIABLE`。同步修正了 `pcb.py` 对官方 `TPcbSinglePolygon` 矩形 `["R", x, y, w, h, rot, radius]` 及 `ARC`/`CARC` 指令的解析。在 RC 双层板实测：未改动对照通过（`min_clearance_mm=0.3`），距板边 `0.127 mm` 的注入走线被精准拦截。[差分过孔与板边铜距验证记录](diff-pair-via-and-edge-verification.json)
+
 ## 参考铜覆盖
 
 在编辑器中重铺目标参考层并保存，再提交工程给 `handoff`。断言根据设计意图指定信号网络、参考网络、各自铜层和可接受的单段最长缺口。取证按覆铜父图元查找 `POURED`，用实际面铜的边缘与空洞计算直线中心线覆盖区间。直线及圆弧轮廓都可参与计算。缺少保存的填充、遇到负片参考层或无法解释的轮廓时，返回需人工确认。选定整网时发现弧线走线也会标记需人工确认；明确超限的直线缺口仍会报违反。[嘉立创多边形格式](https://prodocs.lceda.cn/en/format/pcb/shape/) · [嘉立创实际填充读回接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivepoured.getstate_pourfills.html)
@@ -74,7 +81,7 @@
 
 本机在官方徽章四层板的两个副本中，用嘉立创重铺 Inner1 GND。对照副本的目标走线覆盖完整。注入副本在目标线段下方添加禁止覆铜区域，重铺后检出 **1.22428 mm** 缺口，定位中点为 **(55.6859, −31.2674) mm**。0.3 mm 用于本次对照实验，实际项目按设计意图独立设置。[本机对照与门禁结果](reference-plane-native.json)
 
-这条断言逐段计算直线中心线下的面铜覆盖。它只统计填充面，热焊盘连筋等细铜线不计入；跨走线段合并、过孔换层位置的回流连续性及阻抗需要另行取证。
+这条断言支持单段及**跨共享端点连续多段**（含折弯/分段打断）直线中心线下的面铜覆盖合并计算。它只统计填充面，热焊盘连筋等细铜线不计入；过孔换层回流已由 `pcb_return_via_proximity` 覆盖，阻抗与传播时延需要另行取证。
 
 ## 过孔跨层范围
 

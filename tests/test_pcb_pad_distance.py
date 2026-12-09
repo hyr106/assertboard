@@ -292,7 +292,7 @@ class TestSpecAndDiscipline(unittest.TestCase):
         self.assertIn("pcb_pad_distance", KIND_SPECS)
         self.assertIn("pcb_pad_distance", PARAM_TYPES)
         # 断言种类总数：新增求值器时必须同步更新这里（防止「悄悄少注册」）。
-        self.assertEqual(len(kinds), 60)
+        self.assertEqual(len(kinds), 62)
 
     def test_spec_example_passes_type_check(self):
         example = KIND_SPECS["pcb_pad_distance"]["example"]

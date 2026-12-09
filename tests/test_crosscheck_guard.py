@@ -347,6 +347,28 @@ class TestOutcomePlumbing(unittest.TestCase):
         for o in outs:
             self.assertNotIn("reason_conflict", o.to_dict())
 
+    def test_fail_quoted_assertion_refuted_after_quote_is_not_flagged(self):
+        """2026-12-09 实测（upstream-rc-filter RC-8）：引述“无违反项”并在引号前后否定该断言不算自相矛盾。"""
+        for real_reason in (
+            "证据显示 PCB DRC 详细结果 state=failed，Netlist Error=1，因此“无违反项”的断言被违反。",
+            "证据显示 PCB 详细 DRC 存在 1 项 Netlist Error，totalCount=1，违反“无违反项”的断言。",
+            "仅此一项就足以否定“无违反项”的断言。",
+        ):
+            self.assertEqual(detect_reason_conflict("FAIL", real_reason), "", real_reason)
+        # 引述后未否定或写“成立”仍须命中真实矛盾
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "证据显示“无违反项”的断言成立。"),
+            "成立",
+        )
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "证据显示“无违反项”得到确认。"),
+            "无违反",
+        )
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "证据显示无违反项，因此判 FAIL。"),
+            "无违反",
+        )
+
     def test_parse_review_still_accepts_conflicting_response(self):
         """矛盾响应不是格式错误：必须能解析，矛盾由检测层标记。"""
         p = parse_review(resp("PASS", "证据支持违反结论"))

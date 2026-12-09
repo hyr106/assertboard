@@ -325,6 +325,42 @@ _FALSE_POSITIVE_NEXT = {
 _AGREEMENT_PHRASES = ("一致", "符合", "满足")
 _VIOLATION_CONTEXT = ("违反", "违规", "不符", "不满足", "不一致", "冲突", "失败", "FAIL", "fail")
 _AGREEMENT_WINDOW = 10
+#: FAIL 侧复述带引号的断言原文并在右引号后立刻加以否定（如「因此“无违反项”的断言被违反」）
+_QUOTE_PAIRS = (("“", "”"), ("「", "」"), ("『", "』"), ('"', '"'))
+_REFUTATION_BEFORE_QUOTE = ("违反", "否定", "推翻", "打破", "不满足", "未满足", "不符合", "不通过", "未通过", "违背")
+_REFUTATION_AFTER_QUOTE = ("被违反", "不成立", "未满足", "不满足", "不符合", "不通过", "未通过", "被打破", "失效", "未达成")
+_REFUTATION_WINDOW = 16
+
+
+def _is_quoted_and_refuted(text: str, pos: int, length: int) -> bool:
+    """关键词落在引号引述内，且紧邻左引号前或右引号后的同一分句内明确否定了该引述断言。"""
+    end = pos + length
+    for open_q, close_q in _QUOTE_PAIRS:
+        l_idx = text.rfind(open_q, max(0, pos - 24), pos)
+        if l_idx == -1:
+            continue
+        if any(ch in _CLAUSE_BOUNDARIES for ch in text[l_idx:pos]):
+            continue
+        r_idx = text.find(close_q, end, min(len(text), end + 24))
+        if r_idx == -1:
+            continue
+        if any(ch in _CLAUSE_BOUNDARIES for ch in text[end:r_idx]):
+            continue
+        head = text[max(0, l_idx - _REFUTATION_WINDOW) : l_idx]
+        for ch in _CLAUSE_BOUNDARIES:
+            c_pos = head.rfind(ch)
+            if c_pos != -1:
+                head = head[c_pos + 1 :]
+        if any(ref in head for ref in _REFUTATION_BEFORE_QUOTE):
+            return True
+        tail = text[r_idx + 1 : min(len(text), r_idx + 1 + _REFUTATION_WINDOW)]
+        for ch in _CLAUSE_BOUNDARIES:
+            c_pos = tail.find(ch)
+            if c_pos != -1:
+                tail = tail[:c_pos]
+        if any(ref in tail for ref in _REFUTATION_AFTER_QUOTE):
+            return True
+    return False
 
 
 def _is_negated(text: str, idx: int) -> bool:
@@ -391,6 +427,8 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
             )
             if not exempted and v == "FAIL" and phrase in _AGREEMENT_PHRASES:
                 exempted = _agrees_with_violation(r, pos)
+            if not exempted and v == "FAIL":
+                exempted = _is_quoted_and_refuted(r, pos, len(phrase))
             if not exempted:
                 return phrase
             pos = r.find(phrase, pos + 1)

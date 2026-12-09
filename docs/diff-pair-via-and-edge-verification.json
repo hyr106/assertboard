@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-09",
+  "verification_channel": "real_source_plus_lceda_format_validate",
+  "diff_pair_via_symmetry_4layer": {
+    "source_manifest_sha256": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626",
+    "assertion": {
+      "id": "DPV-USB-1",
+      "kind": "pcb_diff_pair_via_symmetry",
+      "description": "USB_DP 与 USB_DM 换层过孔须成对对称，配对间距 <= 1.0 mm，单边 <= 2 孔且跨层一致",
+      "source": "官方四层徽章板源工程与对照变体的预设阈值",
+      "params": {
+        "positive_net": "USB_DP",
+        "negative_net": "USB_DM",
+        "max_pair_distance_mm": 1.0,
+        "max_vias_per_net": 2,
+        "require_same_span": true
+      }
+    },
+    "control_unmodified": {
+      "format_validate": {
+        "ok": true,
+        "records": 28631,
+        "docs": 55,
+        "error_count": 0,
+        "warning_count": 19
+      },
+      "verdict": "PASS",
+      "evidence": "PCB VIA / BLIND RULE，差分对 USB_DP（2 孔）与 USB_DM（2 孔），要求配对中心距 <= 1 mm 且跨层/可接触铜层一致；有效配对 2 对，最大配对距 0.799998 mm",
+      "violations": []
+    },
+    "injected_asymmetric_count": {
+      "format_validate": {
+        "ok": true,
+        "records": 28631,
+        "docs": 55,
+        "error_count": 0,
+        "warning_count": 19
+      },
+      "verdict": "FAIL",
+      "evidence": "PCB VIA / BLIND RULE，差分对 USB_DP（2 孔）与 USB_DM（1 孔），要求配对中心距 <= 1 mm 且跨层/可接触铜层一致；有效配对 1 对，最大配对距 0.70866 mm",
+      "violations": [
+        {
+          "designator": "",
+          "pin": "",
+          "net": "USB_DP/USB_DM",
+          "expected": "USB_DP 与 USB_DM 换层过孔数相等",
+          "actual": "USB_DP 2 个 vs USB_DM 1 个",
+          "detail": "差分对两侧换层过孔数量不对称",
+          "pcb_x_mm": "47.9056",
+          "pcb_y_mm": "-41.1819"
+        }
+      ]
+    },
+    "injected_far_partner": {
+      "format_validate": {
+        "ok": true,
+        "records": 28631,
+        "docs": 55,
+        "error_count": 0,
+        "warning_count": 19
+      },
+      "verdict": "FAIL",
+      "evidence": "PCB VIA / BLIND RULE，差分对 USB_DP（2 孔）与 USB_DM（2 孔），要求配对中心距 <= 1 mm 且跨层/可接触铜层一致；有效配对 1 对，最大配对距 0.70866 mm",
+      "violations": [
+        {
+          "designator": "",
+          "pin": "",
+          "net": "USB_DP",
+          "expected": "在 1 mm 内与 USB_DM 形成跨层一致的一一配对过孔",
+          "actual": "未配对（最近 USB_DM 过孔距 2.324 mm，b3802e3ac6392bb7）",
+          "detail": "正线过孔 f077a55a2c14e31f 无法与 USB_DM 对称配对",
+          "pcb_x_mm": "53.5599",
+          "pcb_y_mm": "-29.7819"
+        }
+      ]
+    },
+    "injected_mismatched_span": {
+      "format_validate": {
+        "ok": true,
+        "records": 28631,
+        "docs": 55,
+        "error_count": 0,
+        "warning_count": 19
+      },
+      "verdict": "FAIL",
+      "evidence": "PCB VIA / BLIND RULE，差分对 USB_DP（2 孔）与 USB_DM（2 孔），要求配对中心距 <= 1 mm 且跨层/可接触铜层一致；有效配对 1 对，最大配对距 0.70866 mm",
+      "violations": [
+        {
+          "designator": "",
+          "pin": "",
+          "net": "USB_DP",
+          "expected": "在 1 mm 内与 USB_DM 形成跨层一致的一一配对过孔",
+          "actual": "未配对（最近 USB_DM 过孔距 0.799998 mm，b3802e3ac6392bb7）",
+          "detail": "正线过孔 f077a55a2c14e31f 无法与 USB_DM 对称配对；最近负线过孔 b3802e3ac6392bb7（距 0.799998 mm）跨层为 (1, 15) / 接触 [1, 15]，与正线 (1, 2) / [1, 2, 15, 16] 不一致",
+          "pcb_x_mm": "53.5599",
+          "pcb_y_mm": "-29.7819"
+        }
+      ]
+    }
+  },
+  "copper_edge_clearance_rc_2layer": {
+    "source_manifest_sha256": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+    "assertion": {
+      "id": "EDGE-RC-1",
+      "kind": "pcb_copper_edge_clearance",
+      "description": "RC 双层板全部焊盘、过孔与走线铜边距板框至少 0.30 mm",
+      "source": "双层 RC 工程与注入变体的预设板边安全距",
+      "params": {
+        "min_clearance_mm": 0.3
+      }
+    },
+    "control_unmodified": {
+      "format_validate": {
+        "ok": true,
+        "records": 371,
+        "docs": 10,
+        "error_count": 0,
+        "warning_count": 5
+      },
+      "verdict": "PASS",
+      "evidence": "PCB 板框多边形净距检查（['pads', 'tracks', 'vias']），已核对 12 个铜皮图元，要求 >= 0.3 mm，最紧实测净距 3.302 mm",
+      "violations": []
+    },
+    "injected_edge_track": {
+      "format_validate": {
+        "ok": true,
+        "records": 372,
+        "docs": 10,
+        "error_count": 0,
+        "warning_count": 5
+      },
+      "verdict": "FAIL",
+      "evidence": "PCB 板框多边形净距检查（['pads', 'tracks', 'vias']），已核对 13 个铜皮图元，要求 >= 0.3 mm，最紧实测净距 0.127 mm",
+      "violations": [
+        {
+          "designator": "",
+          "pin": "",
+          "net": "GND",
+          "expected": "铜边到板框净距 >= 0.3 mm",
+          "actual": "0.127 mm（走线 ab00000000000099）",
+          "detail": "走线 ab00000000000099（铜层 1，线宽 0.254 mm）",
+          "pcb_x_mm": "7.6200",
+          "pcb_y_mm": "0.2540"
+        }
+      ]
+    }
+  }
+}

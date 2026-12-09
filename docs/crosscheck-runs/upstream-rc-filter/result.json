@@ -1,0 +1,204 @@
+{
+  "case": "upstream-rc-filter",
+  "generated_at": "2026-12-09T10:02:57",
+  "mode": "live",
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 6,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra"
+  ],
+  "scope": "non-pass",
+  "engine_summary": {
+    "total": 8,
+    "pass": 5,
+    "fail": 3,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 3,
+    "consensus": 0,
+    "disputed": 2,
+    "suspect": 1,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 3
+  },
+  "items": [
+    {
+      "id": "RC-2",
+      "kind": "component_value",
+      "description": "R1 为 10 kΩ",
+      "engine_verdict": "FAIL",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据仅显示 lib_Device 的 otherProperty['Value'] 为空字符串，未给出 R1 的实际阻值，无法据此判定 R1 是否为 10kΩ；工具判 FAIL 缺乏直接证据支撑。",
+          "confidence": "medium",
+          "elapsed_ms": 2534,
+          "usage": {
+            "prompt_tokens": 597,
+            "completion_tokens": 68,
+            "total_tokens": 665,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 213
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 R1 的 Value 属性为空字符串，而非“10k”，因此不满足“R1 为 10 kΩ”的断言。",
+          "confidence": "high",
+          "elapsed_ms": 47803,
+          "usage": {
+            "prompt_tokens": 681,
+            "completion_tokens": 259,
+            "total_tokens": 1149,
+            "completion_tokens_details": {
+              "reasoning_tokens": 209
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 阻值"
+    },
+    {
+      "id": "RC-3",
+      "kind": "component_value",
+      "description": "C1 为 100 nF",
+      "engine_verdict": "FAIL",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据仅显示 lib_Device 的 Value 属性为空字符串，未给出 C1 在原理图中的实际容值，无法据此判定 C1 是否为 100nF，也无法确认断言被违反。",
+          "confidence": "medium",
+          "elapsed_ms": 2882,
+          "usage": {
+            "prompt_tokens": 599,
+            "completion_tokens": 65,
+            "total_tokens": 664,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 215
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 C1 的 Value 字段为空，而非 100nF，且记录明确列出其期望值为 100nF，表明该断言未满足。",
+          "confidence": "high",
+          "elapsed_ms": 52225,
+          "usage": {
+            "prompt_tokens": 683,
+            "completion_tokens": 153,
+            "total_tokens": 930,
+            "completion_tokens_details": {
+              "reasoning_tokens": 94
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 容值"
+    },
+    {
+      "id": "RC-8",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB 客户端详细 DRC 无违反项",
+      "engine_verdict": "FAIL",
+      "outcome": "suspect",
+      "escalated": true,
+      "disagreeing": [],
+      "suspect_reviewers": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB 详细 DRC 存在 1 项 Netlist Error（原理图与 PCB 网表不匹配），totalCount=1，违反“无违反项”的断言，故断言不成立。",
+          "confidence": "high",
+          "reason_conflict": true,
+          "conflict_hint": "无违反",
+          "elapsed_ms": 4078,
+          "usage": {
+            "prompt_tokens": 717,
+            "completion_tokens": 64,
+            "total_tokens": 781,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 205
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB1 的详细 DRC 报告明确列出 1 项网表错误：PCB 网表与原理图网表不匹配。仅此一项就足以否定“无违反项”的断言。",
+          "confidence": "high",
+          "reason_conflict": true,
+          "conflict_hint": "无违反",
+          "elapsed_ms": 18302,
+          "usage": {
+            "prompt_tokens": 804,
+            "completion_tokens": 66,
+            "total_tokens": 870,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 布线检查要求"
+    }
+  ]
+}

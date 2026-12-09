@@ -3,13 +3,45 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from .pcb import PcbTrack
 
 EPS = 1e-7
+JUNCTION_TOL_MIL = 0.1
 POURED_TO_MIL = 10.0
 Point = tuple[float, float]
 Interval = tuple[float, float]
+
+
+@dataclass(frozen=True)
+class GapSegment:
+    """One uncovered interval along a single straight trace."""
+
+    track: PcbTrack
+    start_mil: float
+    end_mil: float
+    p_start: Point
+    p_end: Point
+    at_track_start: bool
+    at_track_end: bool
+
+    @property
+    def length_mil(self) -> float:
+        return self.end_mil - self.start_mil
+
+
+@dataclass(frozen=True)
+class MergedReferenceGap:
+    """A contiguous uncovered reference-plane gap, possibly spanning multiple connected trace segments."""
+
+    length_mil: float
+    segments: tuple[GapSegment, ...]
+    midpoint_mil: Point
+
+    @property
+    def is_cross_segment(self) -> bool:
+        return len(self.segments) > 1
 
 
 def _number(value: object) -> float:
@@ -148,3 +180,127 @@ def reference_gaps(track: PcbTrack, filled_paths: list[list]) -> list[Interval]:
         for start, end in outer:
             coverage.extend(_uncovered(cutouts, max(0.0, start), min(length, end)))
     return _uncovered(coverage, 0.0, length)
+
+
+def _point_along(track: PcbTrack, distance_mil: float, length_mil: float) -> Point:
+    frac = distance_mil / length_mil
+    return (
+        track.x1 + frac * (track.x2 - track.x1),
+        track.y1 + frac * (track.y2 - track.y1),
+    )
+
+
+def _chain_midpoint(chain: list[tuple[GapSegment, bool]]) -> Point:
+    """Midpoint along the cumulative arclength of an ordered chain of (GapSegment, reversed)."""
+    total = sum(seg.length_mil for seg, _ in chain)
+    half = total / 2.0
+    acc = 0.0
+    for seg, rev in chain:
+        seg_len = seg.length_mil
+        if acc + seg_len >= half - EPS:
+            offset = half - acc
+            frac = offset / seg_len if seg_len > EPS else 0.5
+            a, b = (seg.p_end, seg.p_start) if rev else (seg.p_start, seg.p_end)
+            return a[0] + frac * (b[0] - a[0]), a[1] + frac * (b[1] - a[1])
+        acc += seg_len
+    last_seg, rev = chain[-1]
+    return last_seg.p_start if rev else last_seg.p_end
+
+
+def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> list[MergedReferenceGap]:
+    """Merge uncovered gaps that meet at shared straight-trace endpoints into continuous chains."""
+    pieces: list[GapSegment] = []
+    for track, intervals in track_gaps:
+        length = track.length_mil
+        if length <= EPS:
+            continue
+        for start, end in intervals:
+            pieces.append(GapSegment(
+                track=track,
+                start_mil=start,
+                end_mil=end,
+                p_start=_point_along(track, start, length),
+                p_end=_point_along(track, end, length),
+                at_track_start=start <= EPS,
+                at_track_end=end >= length - EPS,
+            ))
+    if not pieces:
+        return []
+
+    # Adjacency by piece index and end index (0 = start end, 1 = end end):
+    # adj[(i, end_i)] -> list of (j, end_j) where piece i's end_i touches piece j's end_j at a track endpoint.
+    adj: dict[tuple[int, int], list[tuple[int, int]]] = {(i, e): [] for i in range(len(pieces)) for e in (0, 1)}
+    for i, a in enumerate(pieces):
+        ends_a = [(0, a.p_start) for _ in [0] if a.at_track_start] + [(1, a.p_end) for _ in [0] if a.at_track_end]
+        if not ends_a:
+            continue
+        for j in range(i + 1, len(pieces)):
+            b = pieces[j]
+            if a.track.record_id and a.track.record_id == b.track.record_id:
+                continue
+            ends_b = [(0, b.p_start) for _ in [0] if b.at_track_start] + [(1, b.p_end) for _ in [0] if b.at_track_end]
+            for ea, pa in ends_a:
+                for eb, pb in ends_b:
+                    if math.dist(pa, pb) <= JUNCTION_TOL_MIL:
+                        adj[(i, ea)].append((j, eb))
+                        adj[(j, eb)].append((i, ea))
+
+    visited_comp: set[int] = set()
+    merged: list[MergedReferenceGap] = []
+    for start_idx in range(len(pieces)):
+        if start_idx in visited_comp:
+            continue
+        # Discover connected component of gap pieces
+        comp: list[int] = []
+        stack = [start_idx]
+        visited_comp.add(start_idx)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for end_idx in (0, 1):
+                for nxt, _ in adj[(cur, end_idx)]:
+                    if nxt not in visited_comp:
+                        visited_comp.add(nxt)
+                        stack.append(nxt)
+        if len(comp) == 1:
+            seg = pieces[comp[0]]
+            mid = ((seg.p_start[0] + seg.p_end[0]) / 2.0, (seg.p_start[1] + seg.p_end[1]) / 2.0)
+            merged.append(MergedReferenceGap(seg.length_mil, (seg,), mid))
+            continue
+
+        # Find the longest simple path through the connected component of gap pieces.
+        # Enter piece u at entry_end (0 or 1), exit at 1 - entry_end.
+        best_len = -1.0
+        best_chain: list[tuple[GapSegment, bool]] = []
+        comp_sorted = sorted(comp)
+        max_depth = min(len(comp_sorted), 16)
+
+        def dfs(u: int, entry_end: int, used: set[int], chain: list[tuple[GapSegment, bool]], acc_len: float) -> None:
+            nonlocal best_len, best_chain
+            if acc_len > best_len + EPS:
+                best_len = acc_len
+                best_chain = list(chain)
+            if len(used) >= max_depth:
+                return
+            exit_end = 1 - entry_end
+            for v, v_entry in adj[(u, exit_end)]:
+                if v in used:
+                    continue
+                used.add(v)
+                seg_v = pieces[v]
+                chain.append((seg_v, v_entry == 1))
+                dfs(v, v_entry, used, chain, acc_len + seg_v.length_mil)
+                chain.pop()
+                used.remove(v)
+
+        for u in comp_sorted:
+            seg_u = pieces[u]
+            for entry_end in (0, 1):
+                dfs(u, entry_end, {u}, [(seg_u, entry_end == 1)], seg_u.length_mil)
+
+        merged.append(MergedReferenceGap(
+            length_mil=best_len,
+            segments=tuple(seg for seg, _ in best_chain),
+            midpoint_mil=_chain_midpoint(best_chain),
+        ))
+    return merged

@@ -17,14 +17,15 @@
 
 局限（如实声明）
 ----------------
-- 只解析图页块内的 `COMPONENT` 坐标，不解析引脚在图页上的绝对坐标
-  （引脚坐标需叠加符号库内的引脚相对坐标与镜像/旋转，本模块未实现）。
+- 引脚绝对坐标由符号库内 `PIN` 相对坐标经器件平移、旋转（逆时针）与水平镜像换算得到；
+  多单元（multi-part）符号若 `partId` 不一致且引脚号重名，则不猜测，退回器件原点坐标。
 - 图页坐标是原理图单位，不是毫米，也不是 PCB 坐标；两者不可混用。
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 
@@ -46,9 +47,11 @@ class SchComponent:
     mirror: bool = False
     unique_id: str = ""  # 与网表 components 的 key 对应（如 gge1）
     part_id: str = ""
+    symbol_uuid: str = ""
+    pins: dict[str, tuple[float, float]] = field(default_factory=dict)  # pin_number -> (sheet_x, sheet_y)
 
     def to_dict(self) -> dict:
-        return {
+        out = {
             "designator": self.designator,
             "page": self.page,
             "page_file": self.page_file,
@@ -58,6 +61,9 @@ class SchComponent:
             "mirror": self.mirror,
             "unique_id": self.unique_id,
         }
+        if self.pins:
+            out["pins"] = {pin: [xy[0], xy[1]] for pin, xy in sorted(self.pins.items())}
+        return out
 
 
 @dataclass
@@ -82,6 +88,16 @@ class Schematic:
             if c is not None:
                 return c
         return None
+
+    def pin_position(self, designator: str, pin: str) -> tuple[str, float, float] | None:
+        """返回指定器件引脚在图页上的 (page_name, x, y)，未解析出时返回 None。"""
+        c = self.by_designator(designator)
+        if c is None:
+            return None
+        xy = c.pins.get(str(pin))
+        if xy is None:
+            return None
+        return c.page, xy[0], xy[1]
 
     def all_components(self) -> list[SchComponent]:
         out: list[SchComponent] = []
@@ -131,21 +147,83 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
     return recs, stats
 
 
+def _transform_pin(
+    cx: float, cy: float, dx: float, dy: float, rotation_deg: float, mirror: bool
+) -> tuple[float, float]:
+    """将符号局部引脚坐标换算为图页绝对坐标（y 轴向上，正角度逆时针）。"""
+    if mirror:
+        dx = -dx
+    rad = math.radians(rotation_deg)
+    cos_a, sin_a = math.cos(rad), math.sin(rad)
+    px = cx + dx * cos_a - dy * sin_a
+    py = cy + dx * sin_a + dy * cos_a
+    return round(px, 4), round(py, 4)
+
+
+def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[tuple[str, float, float, str]]]:
+    """从前置 SYMBOL 文档块提取各符号的引脚局部坐标：symbol_uuid -> [(pin_number, x, y, part_id), ...]。"""
+    symbols: dict[str, list[tuple[str, float, float, str]]] = {}
+    for doc in docs:
+        dh = doc[0][1]
+        if dh.get("docType") != "SYMBOL":
+            continue
+        uid = str(dh.get("uuid") or "")
+        if not uid:
+            continue
+        raw_pins: dict[str, dict] = {}
+        pin_attrs: dict[str, dict[str, object]] = {}
+        for head, body in doc:
+            t = head.get("type")
+            if t == "PIN":
+                pid = str(head.get("id") or "")
+                if pid:
+                    if body:
+                        raw_pins[pid] = body
+                    else:
+                        raw_pins.pop(pid, None)
+            elif t == "ATTR" and body:
+                parent = str(body.get("parentId") or "")
+                key = body.get("key")
+                if parent and key:
+                    pin_attrs.setdefault(parent, {})[str(key)] = body.get("value")
+        entries: list[tuple[str, float, float, str]] = []
+        for pid, body in raw_pins.items():
+            pnum = pin_attrs.get(pid, {}).get("Pin Number")
+            if pnum is None or str(pnum).strip() == "":
+                continue
+            try:
+                px = float(body["x"])
+                py = float(body["y"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not (math.isfinite(px) and math.isfinite(py)):
+                continue
+            entries.append((str(pnum).strip(), px, py, str(body.get("partId") or "")))
+        if entries:
+            symbols[uid] = entries
+    return symbols
+
+
 def parse_schematic(path: str) -> Schematic:
     """解析单个 `.esch2` 图页文件。"""
     recs, stats = _read_records(path)
     if not recs:
         raise SchematicParseError(f"原理图文件无有效记录: {path}")
 
-    # 找到最后一个 DOCHEAD：它之后的内容是图页本体
-    last_doc = -1
-    for i, (head, body) in enumerate(recs):
+    # 按 DOCHEAD 分块：前置块含 SYMBOL 符号库，最后一块是图页本体
+    docs: list[list[tuple[dict, dict]]] = []
+    cur: list[tuple[dict, dict]] | None = None
+    for head, body in recs:
         if head.get("type") == "DOCHEAD":
-            last_doc = i
-    if last_doc < 0:
+            cur = []
+            docs.append(cur)
+        if cur is not None:
+            cur.append((head, body))
+    if not docs:
         raise SchematicParseError(f"原理图文件缺少 DOCHEAD: {path}")
 
-    page_recs = recs[last_doc:]
+    symbol_pins = _extract_symbol_pins(docs[:-1])
+    page_recs = docs[-1]
 
     page_name = ""
     raw_comps: dict[str, dict] = {}
@@ -180,6 +258,19 @@ def parse_schematic(path: str) -> Schematic:
             rot = float(body.get("rotation", 0) or 0)
         except (TypeError, ValueError):
             continue
+        mirror = bool(body.get("isMirror"))
+        part_id = str(body.get("partId") or "")
+        sym_uuid = str(a.get("Symbol") or "")
+        resolved_pins: dict[str, tuple[float, float]] = {}
+        raw_entries = symbol_pins.get(sym_uuid) or []
+        if raw_entries:
+            matched = [e for e in raw_entries if part_id and e[3] == part_id] or raw_entries
+            seen_counts: dict[str, int] = {}
+            for pnum, _, _, _ in matched:
+                seen_counts[pnum] = seen_counts.get(pnum, 0) + 1
+            for pnum, dx, dy, _ in matched:
+                if seen_counts[pnum] == 1:
+                    resolved_pins[pnum] = _transform_pin(x, y, dx, dy, rot, mirror)
         page.components[des] = SchComponent(
             designator=des,
             page=page_name,
@@ -187,9 +278,11 @@ def parse_schematic(path: str) -> Schematic:
             x=x,
             y=y,
             rotation=rot,
-            mirror=bool(body.get("isMirror")),
+            mirror=mirror,
             unique_id=str(a.get("Unique ID") or ""),
-            part_id=str(body.get("partId") or ""),
+            part_id=part_id,
+            symbol_uuid=sym_uuid,
+            pins=resolved_pins,
         )
 
     return Schematic(pages=[page], stats=stats)
