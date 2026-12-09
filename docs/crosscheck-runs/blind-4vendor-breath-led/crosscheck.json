@@ -1,0 +1,539 @@
+{
+  "case": "breath-led",
+  "generated_at": "2026-12-09T17:03:37",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 20,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 53,
+    "pass": 38,
+    "fail": 9,
+    "unverifiable": 6,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 5,
+    "consensus": 3,
+    "disputed": 2,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 2
+  },
+  "items": [
+    {
+      "id": "B1-3",
+      "kind": "component_value",
+      "description": "R5（LED 限流）设计意图为 220Ω",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表与BOM中R5的Value均为100Ω（型号0603WAF1000T5E，立创编号C22775），与设计意图220Ω不符，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1092,
+          "usage": {
+            "prompt_tokens": 7106,
+            "completion_tokens": 61,
+            "total_tokens": 7167,
+            "prompt_tokens_details": {
+              "cached_tokens": 4992
+            },
+            "prompt_cache_hit_tokens": 4992,
+            "prompt_cache_miss_tokens": 2114
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表和 BOM 均将 LED 限流电阻 R5 的阻值列为 100Ω，与设计说明要求的 220Ω 不符。",
+          "confidence": "high",
+          "elapsed_ms": 4594,
+          "usage": {
+            "prompt_tokens": 7152,
+            "completion_tokens": 51,
+            "total_tokens": 7203,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表器件属性与 BOM 均明确记录 R5 的值为 100Ω（型号 0603WAF1000T5E），且 R5.2 位于 N2_LED、与 D1.2 相连，未采用断言所述的 220Ω。",
+          "confidence": "high",
+          "elapsed_ms": 5545,
+          "usage": {
+            "prompt_tokens": 6463,
+            "completion_tokens": 272,
+            "total_tokens": 6735,
+            "prompt_tokens_details": {
+              "cached_tokens": 91,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "摘要中 R5 的 Value 为 100Ω（型号 0603WAF1000T5E，立创编号 C22775），BOM 中 R5 同样标注 100Ω，与断言要求的设计意图 220Ω 不符。因此 R5 的实际取值是 100Ω，并非 220Ω。",
+          "confidence": "high",
+          "elapsed_ms": 6435,
+          "usage": {
+            "completion_tokens": 213,
+            "completion_tokens_details": {
+              "reasoning_tokens": 122
+            },
+            "prompt_tokens": 7113,
+            "prompt_tokens_details": {
+              "cached_tokens": 42
+            },
+            "total_tokens": 7326
+          }
+        }
+      ],
+      "intent_source": "设计说明：LED 限流电阻 220Ω"
+    },
+    {
+      "id": "B1-4c",
+      "kind": "pcb_component_footprint",
+      "description": "R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB 摘要 4.1 节明确列出 R6 的板上封装为 R0402（坐标 14.224, 20.320），BOM 与网表库封装也均为 R0402/0402，而非断言要求的 0603，故断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1520,
+          "usage": {
+            "prompt_tokens": 7137,
+            "completion_tokens": 80,
+            "total_tokens": 7217,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7009
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "摘要第 4.1 节的 PCB 板上器件表明确记录，R6 实际分配的封装为 R0402，而非断言要求的 0603。",
+          "confidence": "high",
+          "elapsed_ms": 3973,
+          "usage": {
+            "prompt_tokens": 7191,
+            "completion_tokens": 59,
+            "total_tokens": 7250,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB 实际器件表明确显示 R6 的板上封装为 R0402，而非断言要求的 0603；贴片坐标文件中 R6 也标记为 R0402。",
+          "confidence": "high",
+          "elapsed_ms": 5042,
+          "usage": {
+            "prompt_tokens": 6491,
+            "completion_tokens": 115,
+            "total_tokens": 6606,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "摘要第 4.1 节「板上器件」明确列出 R6 的板上封装为 R0402（坐标 14.224/20.320，TOP 面），网表库封装、BOM 与贴片坐标文件也均为 R0402（立创编号 C25905，型号 0402WGF5101TCE），并非断言所要求的 0603，因此断言不成立。",
+          "confidence": "high",
+          "elapsed_ms": 9330,
+          "usage": {
+            "completion_tokens": 188,
+            "completion_tokens_details": {
+              "reasoning_tokens": 80
+            },
+            "prompt_tokens": 7144,
+            "prompt_tokens_details": {
+              "cached_tokens": 42
+            },
+            "total_tokens": 7332
+          }
+        }
+      ],
+      "intent_source": "设计说明：CC 下拉电阻 0603；真实交叉验证 B1-4b 分歧暴露的取证口径缺口"
+    },
+    {
+      "id": "B1-21",
+      "kind": "topology_path",
+      "description": "U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）",
+      "engine_verdict": "FAIL",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U2 的 7 脚接 N2_DC，6 脚接 N2_TH；N2_DC 网络成员为 R4.1 与 U2.7，N2_TH 网络成员为 C5.1、U2.2、U2.6，两网络不直接相连，仅通过电阻 R4（47kΩ，一端 N2_DC、另一端 VCC）与 R2 等路径关联；具体地，U2.7 经 R4 到 VCC，U2.6 经 R2（N1_DC/N1_TH 侧）等构成定时电阻链路，符合 555 无稳态拓扑中 DC 与 TH 不可直接短接、须经定时电阻相连的要求。",
+          "confidence": "unknown",
+          "elapsed_ms": 2017,
+          "usage": {
+            "prompt_tokens": 7234,
+            "completion_tokens": 176,
+            "total_tokens": 7410,
+            "prompt_tokens_details": {
+              "cached_tokens": 5120
+            },
+            "prompt_cache_hit_tokens": 5120,
+            "prompt_cache_miss_tokens": 2114
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U2.7 所在的 N2_DC 仅连接 R4.1，R4（47 kΩ）的另一端 R4.2 接 VCC，而非 N2_TH。U2.6 所在的 N2_TH 仅含 U2.6、U2.2 和 C5.1，没有电阻端子，因此 U2.7 与 U2.6 之间不存在所要求的定时电阻 RB。",
+          "confidence": "high",
+          "elapsed_ms": 5243,
+          "usage": {
+            "prompt_tokens": 7282,
+            "completion_tokens": 111,
+            "total_tokens": 7393,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U2.7 位于 N2_DC，经 R4（47kΩ，R4.1=N2_DC、R4.2=VCC）连接至 VCC；U2.6 位于 N2_TH，成员为 C5.1、U2.2、U2.6。摘要中不存在将 N2_DC 与 N2_TH 通过电阻相连的路径，定时电阻 R4 实际串在 VCC 与 N2_DC 之间。",
+          "confidence": "high",
+          "elapsed_ms": 9151,
+          "usage": {
+            "prompt_tokens": 6586,
+            "completion_tokens": 359,
+            "total_tokens": 6945,
+            "prompt_tokens_details": {
+              "cached_tokens": 137,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U2.7 属于网络 N2_DC，其成员仅为 R4.1 和 U2.7；U2.6 属于网络 N2_TH，其成员仅为 C5.1、U2.2、U2.6。两个网络之间没有任何电阻（RB）桥接：R4（47kΩ）一端接 N2_DC、另一端接 VCC（充当 RA），而 N2_TH 只挂接电容 C5 和 U2 自身引脚，U2 的 DC 与 TH 之间缺失定时电阻连接。对比 U1 侧存在 R2（1=N1_DC，2=N1_TH）完成该连接，U2 侧对应拓扑不成立。",
+          "confidence": "high",
+          "elapsed_ms": 12290,
+          "usage": {
+            "completion_tokens": 555,
+            "completion_tokens_details": {
+              "reasoning_tokens": 386
+            },
+            "prompt_tokens": 7488,
+            "prompt_tokens_details": {
+              "cached_tokens": 51
+            },
+            "total_tokens": 8043
+          }
+        }
+      ],
+      "intent_source": "555 数据手册无稳态拓扑：VCC-[RA]-pin7-[RB]-pin6/2-[C]-GND；intent.md「TH 与 DC 不可直接短接，必须分别经定时电阻连接」"
+    },
+    {
+      "id": "B1-26",
+      "kind": "power_net_supply_source",
+      "description": "板内供电网络 VCC 必须有供电来源：可直接接电池 BAT / Type-C 的 VBUS，或经电阻/电感等无源二端器件、或经器件的电源输出引脚接到入口网络；仅经 IC 的非电源输出引脚（如 TP4056 的 CE 使能脚）相连不算来源",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "VCC 网络成员为 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8，其中 U3.8 是 TP4056 的 CE 使能脚（非电源输出脚），R1/R4 另一端接 N1_DC/N2_DC 而非 BAT/VBUS，VCC 未通过任何电阻/电感或电源输出引脚连到 BAT 或 VBUS，故板内供电网络 VCC 无有效供电来源。",
+          "confidence": "unknown",
+          "elapsed_ms": 1311,
+          "usage": {
+            "prompt_tokens": 7379,
+            "completion_tokens": 131,
+            "total_tokens": 7510,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7251
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表与 PCB 焊盘均显示，VCC 未直连 BAT 或 VBUS；VCC 上的 R1（10kΩ）和 R4（47kΩ）分别接至 N1_DC 和 N2_DC，两条支路均无通往 BAT 或 VBUS 的电阻或电感路径。U3.5 接 BAT、U3.4 接 VBUS，但接 VCC 的 U3.8 是 TP4056 的 CE 使能脚，不是电源输出脚，因此 VCC 没有断言要求的供电来源。",
+          "confidence": "high",
+          "elapsed_ms": 6992,
+          "usage": {
+            "prompt_tokens": 7440,
+            "completion_tokens": 139,
+            "total_tokens": 7579,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "VCC网络仅连接R1.2、R4.2、U1.4/U1.8、U2.4/U2.8及U3.8（CE使能脚）；R1/R4另一侧分别通向N1_DC/N2_DC，未通过无源二端器件连接到BAT或VBUS。U3.4实际属于VBUS网络，U3.8为CE脚且U3无电源输出引脚，因此VCC没有符合要求的供电来源。",
+          "confidence": "high",
+          "elapsed_ms": 13601,
+          "usage": {
+            "prompt_tokens": 6730,
+            "completion_tokens": 509,
+            "total_tokens": 7239,
+            "prompt_tokens_details": {
+              "cached_tokens": 138,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "VCC 网络成员仅为 R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8。其中 R1、R4 的另一端分别接 N1_DC、N2_DC（仅连 555 的 7 脚与 R2），与 BAT、VBUS 均无通路；U3.8 按 TP4056 引脚定义是 CE 使能脚而非电源输出（supply_output_pins 为空），U1/U2 的 4、8 脚为 555 的电源输入脚，不能作为供电来源。BAT 网络仅含 C6.1、J2.1、U3.5，VBUS 仅含 C2.1、J1 的 A4B9/B4A9 与 U3.4，均未与 VCC 相连，VCC 无任何供电来源。",
+          "confidence": "high",
+          "elapsed_ms": 20817,
+          "usage": {
+            "completion_tokens": 558,
+            "completion_tokens_details": {
+              "reasoning_tokens": 335
+            },
+            "prompt_tokens": 7629,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_tokens": 8187
+          }
+        }
+      ],
+      "intent_source": "intent.md「交付要求」2026-12-05 由设计方确认补充的一条（板内供电网络必须有供电来源），依据意图原文「单节锂电池供电」「VCC 是板内供电网络」「U1 与 U2 的 VCC 必须正确接电」；引脚功能依据 intent.md「数据手册要点」中的 TP4056 引脚定义"
+    },
+    {
+      "id": "B1-10",
+      "kind": "sch_component_no_overlap",
+      "description": "原理图同一图页内的器件不得相互重叠：任一器件的画布包围盒都不得与另一器件相交",
+      "engine_verdict": "FAIL",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "断言要求判断原理图同一图页内器件画布包围盒是否相交，但摘要第6节明确标注未提供原理图图页与图页坐标，仅有 PCB 贴片坐标（如 U1 22.606/7.036、U2 31.496/7.036），无法据此计算原理图画布包围盒，故无法判定。",
+          "confidence": "unknown",
+          "elapsed_ms": 1539,
+          "usage": {
+            "prompt_tokens": 7154,
+            "completion_tokens": 93,
+            "total_tokens": 7247,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7026
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "U1 的坐标（22.606 mm，7.036 mm）是 PCB 贴片坐标，不能用于判断原理图符号是否重叠。摘要未提供原理图图页、各器件的画布包围盒或 checkComponentOverlaps 检查结果，无法核实同页器件的包围盒是否相交。",
+          "confidence": "high",
+          "elapsed_ms": 5134,
+          "usage": {
+            "prompt_tokens": 7220,
+            "completion_tokens": 100,
+            "total_tokens": 7320,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "断言要求核对同一原理图图页内各器件的画布轴对齐包围盒是否相交，但摘要明确未提供原理图图页与图页坐标。PCB器件坐标不能用于证明原理图器件无重叠，因此无法判定该断言。",
+          "confidence": "high",
+          "elapsed_ms": 10979,
+          "usage": {
+            "prompt_tokens": 6506,
+            "completion_tokens": 156,
+            "total_tokens": 6662,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "断言核查的是原理图同一图页内器件的画布包围盒是否相交，但摘要第 6 节明确列出「原理图图页与图页坐标」未提供，全文只有 PCB 贴片坐标（如 C1 32.080/1.778、U1 22.606/7.036）与网表、BOM，缺少原理图画布包围盒这一必要几何事实，无法判定 20 个器件（C1–C6、D1、J1、J2、R1–R8、U1–U3）是否存在重叠。",
+          "confidence": "high",
+          "elapsed_ms": 10900,
+          "usage": {
+            "completion_tokens": 213,
+            "completion_tokens_details": {
+              "reasoning_tokens": 64
+            },
+            "prompt_tokens": 7161,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_tokens": 7374
+          }
+        }
+      ],
+      "intent_source": "intent.md「交付要求」2026-12-05 由设计方确认补充的一条（器件不得重叠）；取证方式为运行时 eda.sch_Document.checkComponentOverlaps，属画布轴对齐包围盒的视觉初筛，不等同于符号轮廓碰撞或 DRC 结论"
+    }
+  ],
+  "digest_sha256": "427eb6f6218c3ba5"
+}

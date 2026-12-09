@@ -634,6 +634,25 @@ class TestCoverageBlindspotCritic(unittest.TestCase):
         self.assertEqual(reason, "stop")
         self.assertEqual(usage["total_tokens"], 42)
 
+    def test_provider_per_vendor_base_url_override(self):
+        import os
+        from assertboard.llm.provider import resolve_config
+
+        env = {
+            "MINIMAX_API_KEY": "dummy-minimax",
+            "DEEPSEEK_API_KEY": "dummy-deepseek",
+            "ASSERTBOARD_LLM_BASE_URL_MINIMAX": "https://custom-relay.example/v1/",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            _, mm_base, mm_model, mm_key = resolve_config(provider="minimax", model="minimax-m4")
+            _, ds_base, ds_model, ds_key = resolve_config(provider="deepseek", model="deepseek-chat")
+        self.assertEqual(mm_base, "https://custom-relay.example/v1")
+        self.assertEqual(mm_model, "minimax-m4")
+        self.assertEqual(mm_key, "dummy-minimax")
+        self.assertEqual(ds_base, "https://api.deepseek.com/v1")
+        self.assertEqual(ds_model, "deepseek-chat")
+        self.assertEqual(ds_key, "dummy-deepseek")
+
 
 if __name__ == "__main__":
     unittest.main()

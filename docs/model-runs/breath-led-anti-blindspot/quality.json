@@ -1029,6 +1029,282 @@
         ]
       },
       "errors": {}
+    },
+    {
+      "name": "minimax-m4-v2",
+      "path": "docs/model-runs/breath-led-anti-blindspot/minimax-m4.assertions.json",
+      "assertion_count": 54,
+      "baseline_fail": [
+        "G-10",
+        "G-11",
+        "G-12",
+        "G-13",
+        "G-18",
+        "G-26",
+        "G-27",
+        "G-31",
+        "G-42"
+      ],
+      "baseline_real_defect_related": [
+        "G-10",
+        "G-11",
+        "G-12",
+        "G-13",
+        "G-31"
+      ],
+      "baseline_other": [
+        "G-18",
+        "G-26",
+        "G-27",
+        "G-42"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-14",
+          "G-43"
+        ],
+        "D02": [
+          "G-43",
+          "G-47"
+        ],
+        "D03": [
+          "G-20",
+          "G-3"
+        ],
+        "D04": [
+          "G-3",
+          "G-4"
+        ],
+        "D05": [
+          "G-2"
+        ],
+        "D06": [
+          "G-19",
+          "G-21",
+          "G-22",
+          "G-37"
+        ],
+        "D07": [
+          "G-37",
+          "G-39"
+        ],
+        "D08": [
+          "G-39"
+        ],
+        "D09": [
+          "G-39"
+        ],
+        "D10": [
+          "G-41"
+        ],
+        "D11": [
+          "G-44"
+        ],
+        "D12": [
+          "G-45"
+        ],
+        "D13": [
+          "G-51"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "kimi-k3-v2",
+      "path": "docs/model-runs/breath-led-anti-blindspot/kimi-k3.assertions.json",
+      "assertion_count": 60,
+      "baseline_fail": [
+        "G-10",
+        "G-28",
+        "G-29",
+        "G-37",
+        "G-38",
+        "G-39",
+        "G-40",
+        "G-41",
+        "G-51"
+      ],
+      "baseline_real_defect_related": [
+        "G-37",
+        "G-38",
+        "G-39",
+        "G-40",
+        "G-41"
+      ],
+      "baseline_other": [
+        "G-10",
+        "G-28",
+        "G-29",
+        "G-51"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-18",
+          "G-52"
+        ],
+        "D02": [
+          "G-44",
+          "G-52"
+        ],
+        "D03": [
+          "G-20",
+          "G-3",
+          "G-47"
+        ],
+        "D04": [
+          "G-3",
+          "G-47",
+          "G-5"
+        ],
+        "D05": [
+          "G-2"
+        ],
+        "D06": [
+          "G-21",
+          "G-22",
+          "G-23",
+          "G-47"
+        ],
+        "D07": [
+          "G-47",
+          "G-48"
+        ],
+        "D08": [
+          "G-48"
+        ],
+        "D09": [
+          "G-48"
+        ],
+        "D10": [
+          "G-50"
+        ],
+        "D11": [
+          "G-42"
+        ],
+        "D12": [
+          "G-43"
+        ],
+        "D13": [
+          "G-53"
+        ]
+      },
+      "errors": {}
     }
   ]
 }

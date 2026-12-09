@@ -135,7 +135,8 @@ def resolve_config(
     if not key:
         raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
 
-    final_base = (base_url or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip() or spec.base_url).rstrip("/")
+    prov_base_env = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", "").strip()
+    final_base = (base_url or prov_base_env or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip() or spec.base_url).rstrip("/")
     final_model = model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
 
     return spec, final_base, final_model, key

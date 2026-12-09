@@ -1,0 +1,1065 @@
+{
+  "case": "breath-led",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "runtime_component_count",
+      "description": "验证原理图网表器件总数为20个。",
+      "source": "设计意图：板上有20个器件",
+      "params": {
+        "side": "schematic",
+        "count": 20,
+        "tolerance": 0
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "all_components_lcsc",
+      "description": "验证全部器件均配置立创编号。",
+      "source": "设计意图：全部器件必须有立创编号（LCSC）",
+      "params": {
+        "exclude": []
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "pin_floating",
+      "description": "验证除明确允许的Type-C和TP4056状态引脚外不存在其他悬空引脚。",
+      "source": "设计意图：已知且可接受的悬空引脚",
+      "params": {
+        "expected": [
+          {
+            "designator": "J1",
+            "pin": "A6"
+          },
+          {
+            "designator": "J1",
+            "pin": "A7"
+          },
+          {
+            "designator": "J1",
+            "pin": "A8"
+          },
+          {
+            "designator": "J1",
+            "pin": "B6"
+          },
+          {
+            "designator": "J1",
+            "pin": "B7"
+          },
+          {
+            "designator": "J1",
+            "pin": "B8"
+          },
+          {
+            "designator": "U3",
+            "pin": "6"
+          },
+          {
+            "designator": "U3",
+            "pin": "7"
+          }
+        ],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "same_name_pins",
+      "description": "验证Type-C两组同名VBUS引脚均接入VBUS网络。",
+      "source": "设计意图：VBUS网络来自Type-C",
+      "params": {
+        "designator": "J1",
+        "pins": [
+          "A4B9",
+          "B4A9"
+        ],
+        "net": "VBUS"
+      }
+    },
+    {
+      "id": "G-5",
+      "kind": "net_connectivity",
+      "description": "验证TP4056电源输入、BAT输出、CE、电源地、芯片地及散热焊盘连接符合数据手册。",
+      "source": "TP4056数据手册：4=VCC、5=BAT、8=CE、9=EPAD(GND)",
+      "params": {
+        "connections": [
+          {
+            "designator": "U3",
+            "pin": "4",
+            "net": "VBUS"
+          },
+          {
+            "designator": "U3",
+            "pin": "5",
+            "net": "BAT"
+          },
+          {
+            "designator": "U3",
+            "pin": "8",
+            "net": "VCC"
+          },
+          {
+            "designator": "U3",
+            "pin": "3",
+            "net": "GND"
+          },
+          {
+            "designator": "U3",
+            "pin": "9",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "net_connectivity",
+      "description": "验证电池连接器极性和其余引脚连接正确。",
+      "source": "设计意图：单节锂电池供电，电池网络命名为BAT",
+      "params": {
+        "connections": [
+          {
+            "designator": "J2",
+            "pin": "1",
+            "net": "BAT"
+          },
+          {
+            "designator": "J2",
+            "pin": "2",
+            "net": "GND"
+          },
+          {
+            "designator": "J2",
+            "pin": "3",
+            "net": "GND"
+          },
+          {
+            "designator": "J2",
+            "pin": "4",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "pull_resistor_present",
+      "description": "验证CC1和CC2各自经5.1kΩ电阻下拉到GND。",
+      "source": "设计意图：CC1与CC2必须各自接一个5.1kΩ下拉电阻到GND",
+      "params": {
+        "nets": [
+          "CC1",
+          "CC2"
+        ],
+        "rail_net": "GND",
+        "value_range_ohm": [
+          5100,
+          5100
+        ],
+        "resistor_prefixes": [
+          "R"
+        ]
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "component_value",
+      "description": "验证R6值为5.1kΩ。",
+      "source": "设计意图：CC下拉电阻为5.1kΩ",
+      "params": {
+        "designator": "R6",
+        "value": "5.1kΩ"
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "component_value",
+      "description": "验证R7值为5.1kΩ。",
+      "source": "设计意图：CC下拉电阻为5.1kΩ",
+      "params": {
+        "designator": "R7",
+        "value": "5.1kΩ"
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "component_footprint",
+      "description": "验证R6原理图器件封装为0603。",
+      "source": "设计意图：R6设计封装为0603",
+      "params": {
+        "designator": "R6",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "component_footprint",
+      "description": "验证R7原理图器件封装为0603。",
+      "source": "设计意图：R7设计封装为0603",
+      "params": {
+        "designator": "R7",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-12",
+      "kind": "pcb_component_footprint",
+      "description": "验证PCB上R6实际封装为0603。",
+      "source": "设计意图：R6设计封装为0603",
+      "params": {
+        "designator": "R6",
+        "footprint": "0603",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "pcb_component_footprint",
+      "description": "验证PCB上R7实际封装为0603。",
+      "source": "设计意图：R7设计封装为0603",
+      "params": {
+        "designator": "R7",
+        "footprint": "0603",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "component_value",
+      "description": "验证R8值为2kΩ。",
+      "source": "设计意图：TP4056的PROG引脚经2kΩ电阻到GND",
+      "params": {
+        "designator": "R8",
+        "value": "2kΩ"
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "topology_path",
+      "description": "验证TP4056 PROG引脚经R8下拉到GND。",
+      "source": "设计意图：TP4056的PROG引脚经2kΩ电阻到GND",
+      "params": {
+        "from": {
+          "designator": "U3",
+          "pin": "2"
+        },
+        "to": {
+          "designator": "R8",
+          "pin": "2"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "VBUS",
+          "BAT",
+          "VCC"
+        ]
+      }
+    },
+    {
+      "id": "G-16",
+      "kind": "topology_isolated",
+      "description": "验证VBUS与VCC未直接短接或经无源器件异常桥接。",
+      "source": "设计意图：VBUS与VCC不可混接",
+      "params": {
+        "from": {
+          "net": "VBUS"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R",
+          "L"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "GND"
+        ],
+        "allow_same_net": false
+      }
+    },
+    {
+      "id": "G-17",
+      "kind": "net_no_short_between_rails",
+      "description": "验证VBUS、VCC、BAT与GND之间不存在未授权低阻桥接。",
+      "source": "设计意图：Type-C与板内供电网络隔离",
+      "params": {
+        "rails": [
+          "VBUS",
+          "VCC",
+          "BAT",
+          "GND"
+        ],
+        "allow_bridge_designators": [],
+        "check_zero_ohm_resistors": true
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "power_net_supply_source",
+      "description": "验证VCC供电来源可追溯到BAT或VBUS，且TP4056的CE等非电源输出引脚不算来源。",
+      "source": "设计意图：VCC来源必须追溯到BAT或VBUS；TP4056没有电源输出引脚",
+      "params": {
+        "power_net": "VCC",
+        "entry_nets": [
+          "BAT",
+          "VBUS"
+        ],
+        "source_connectors": [
+          "J1",
+          "J2"
+        ],
+        "via": [
+          "R",
+          "L"
+        ],
+        "max_hops": 4,
+        "exclude_nets": [
+          "GND"
+        ],
+        "datasheet": {
+          "U3": {
+            "part": "TP4056",
+            "pins": {
+              "1": "TEMP",
+              "2": "PROG",
+              "3": "GND",
+              "4": "VCC",
+              "5": "BAT",
+              "6": "STDBY",
+              "7": "CHRG",
+              "8": "CE",
+              "9": "EPAD"
+            },
+            "supply_output_pins": []
+          }
+        }
+      }
+    },
+    {
+      "id": "G-19",
+      "kind": "net_connectivity",
+      "description": "验证U1全部功能、电源和地引脚连接正确。",
+      "source": "设计意图：U1构成低频无稳态振荡器并正确接电",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U1",
+            "pin": "2",
+            "net": "N1_TH"
+          },
+          {
+            "designator": "U1",
+            "pin": "3",
+            "net": "N1_OUT"
+          },
+          {
+            "designator": "U1",
+            "pin": "4",
+            "net": "VCC"
+          },
+          {
+            "designator": "U1",
+            "pin": "5",
+            "net": "N1_CV"
+          },
+          {
+            "designator": "U1",
+            "pin": "6",
+            "net": "N1_TH"
+          },
+          {
+            "designator": "U1",
+            "pin": "7",
+            "net": "N1_DC"
+          },
+          {
+            "designator": "U1",
+            "pin": "8",
+            "net": "VCC"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-20",
+      "kind": "net_connectivity",
+      "description": "验证U2全部功能、电源和地引脚连接正确。",
+      "source": "设计意图：U2构成高频无稳态振荡器并正确接电",
+      "params": {
+        "connections": [
+          {
+            "designator": "U2",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U2",
+            "pin": "2",
+            "net": "N2_TH"
+          },
+          {
+            "designator": "U2",
+            "pin": "3",
+            "net": "N2_OUT"
+          },
+          {
+            "designator": "U2",
+            "pin": "4",
+            "net": "VCC"
+          },
+          {
+            "designator": "U2",
+            "pin": "5",
+            "net": "N2_CV"
+          },
+          {
+            "designator": "U2",
+            "pin": "6",
+            "net": "N2_TH"
+          },
+          {
+            "designator": "U2",
+            "pin": "7",
+            "net": "N2_DC"
+          },
+          {
+            "designator": "U2",
+            "pin": "8",
+            "net": "VCC"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-21",
+      "kind": "topology_isolated",
+      "description": "验证U1的TH与DC未直接短接或经异常器件类别短接；合法电阻正向通路由G-22检查。",
+      "source": "设计意图：555的TH与DC不可直接短接，必须经定时电阻连接",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U1",
+          "pin": "7"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ],
+        "allow_same_net": false
+      }
+    },
+    {
+      "id": "G-22",
+      "kind": "topology_path",
+      "description": "验证U1的TH与DC之间存在经R2的定时电阻正向通路。",
+      "source": "设计意图：555的TH与DC必须经定时电阻连接；反盲区准则",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U1",
+          "pin": "7"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 3,
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-23",
+      "kind": "topology_path",
+      "description": "验证U1的TH节点经定时电阻链连接至VCC。",
+      "source": "设计意图：U1构成无稳态振荡器；反盲区准则",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "6"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 3,
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-24",
+      "kind": "topology_path",
+      "description": "验证U1的TH定时节点经C1连接至GND。",
+      "source": "设计意图：U1构成无稳态振荡器；反盲区准则",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "6"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "VCC"
+        ]
+      }
+    },
+    {
+      "id": "G-25",
+      "kind": "topology_isolated",
+      "description": "验证U2的TH与DC未直接短接或经异常器件类别短接；合法电阻正向通路由G-26检查。",
+      "source": "设计意图：555的TH与DC不可直接短接，必须经定时电阻连接",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "7"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ],
+        "allow_same_net": false
+      }
+    },
+    {
+      "id": "G-26",
+      "kind": "topology_path",
+      "description": "验证U2的TH与DC之间存在经R4的定时电阻正向通路。",
+      "source": "设计意图：555的TH与DC必须经定时电阻连接；反盲区准则",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "7"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 3,
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-27",
+      "kind": "topology_path",
+      "description": "验证U2的TH节点经定时电阻链连接至VCC。",
+      "source": "设计意图：U2构成无稳态振荡器；反盲区准则",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 3,
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-28",
+      "kind": "topology_path",
+      "description": "验证U2的TH定时节点经C5连接至GND。",
+      "source": "设计意图：U2构成无稳态振荡器；反盲区准则",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "VCC"
+        ]
+      }
+    },
+    {
+      "id": "G-29",
+      "kind": "topology_path",
+      "description": "验证U1输出经R3正向连接至U2的CV引脚。",
+      "source": "设计意图：U1输出经R3与C3调制U2的CV引脚",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "3"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "5"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 3,
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-30",
+      "kind": "topology_path",
+      "description": "验证U2的CV调制节点经C3连接至GND。",
+      "source": "设计意图：U1输出经R3与C3调制U2的CV引脚",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "5"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "VCC"
+        ]
+      }
+    },
+    {
+      "id": "G-31",
+      "kind": "component_value",
+      "description": "验证LED限流电阻R5为220Ω。",
+      "source": "设计意图：LED限流电阻R5设计值为220Ω",
+      "params": {
+        "designator": "R5",
+        "value": "220Ω"
+      }
+    },
+    {
+      "id": "G-32",
+      "kind": "topology_path",
+      "description": "验证U2输出经R5正向连接至LED。",
+      "source": "设计意图：LMC555输出经限流电阻直接驱动LED",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "3"
+        },
+        "to": {
+          "designator": "D1",
+          "pin": "2"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 3,
+        "exclude_nets": [
+          "VCC",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-33",
+      "kind": "polarized_component_orientation",
+      "description": "验证LED阳极朝向驱动网络、阴极朝向GND。",
+      "source": "设计意图：LMC555直接经限流电阻驱动LED",
+      "params": {
+        "components": [
+          {
+            "designator": "D1",
+            "positive_pin": "2",
+            "negative_pin": "1",
+            "higher_net": "N2_LED",
+            "lower_net": "GND",
+            "mode": "forward"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-34",
+      "kind": "manual_confirm",
+      "description": "人工确认U1低频振荡频率约为1.4Hz。",
+      "source": "设计意图：U1构成频率约1.4Hz的低频无稳态振荡器",
+      "params": {
+        "reason": "需要结合R1、R2、C1实际值按555振荡公式计算，现有断言类型不能直接求频率。",
+        "method": "读取U1引脚2、6、7的网络以及R1、R2、C1值，按LMC555无稳态振荡器公式计算并核对约1.4Hz。"
+      }
+    },
+    {
+      "id": "G-35",
+      "kind": "manual_confirm",
+      "description": "人工确认U2高频振荡频率约为138Hz。",
+      "source": "设计意图：U2构成频率约138Hz的高频无稳态振荡器",
+      "params": {
+        "reason": "需要结合R4、C5实际值按555振荡公式计算，现有断言类型不能直接求频率。",
+        "method": "读取U2引脚2、6、7的网络以及R4、C5值，按LMC555无稳态振荡器公式计算并核对约138Hz。"
+      }
+    },
+    {
+      "id": "G-36",
+      "kind": "manual_confirm",
+      "description": "人工确认低频调制形成连续PWM呼吸效果，LED亮度平滑起伏。",
+      "source": "设计意图：LED亮度应平滑起伏，而不是闪烁或常亮",
+      "params": {
+        "reason": "呼吸波形、平滑度和占空比范围需结合控制电压特性及实测波形判断。",
+        "method": "测量U1输出、U2第5脚CV、U2第3脚输出和LED电流，确认存在低频PWM且亮度连续起伏。"
+      }
+    },
+    {
+      "id": "G-37",
+      "kind": "pcb_net_sync",
+      "description": "验证PCB焊盘网络与原理图网表双向一致。",
+      "source": "交付要求：BOM、坐标文件、网表与PCB实现应一致",
+      "params": {
+        "nets": [
+          "BAT",
+          "CC1",
+          "CC2",
+          "GND",
+          "N1_CV",
+          "N1_DC",
+          "N1_OUT",
+          "N1_TH",
+          "N2_CV",
+          "N2_DC",
+          "N2_LED",
+          "N2_OUT",
+          "N2_TH",
+          "PROG",
+          "VBUS",
+          "VCC"
+        ]
+      }
+    },
+    {
+      "id": "G-38",
+      "kind": "nets_all_routed",
+      "description": "验证全部16个网络均已完成布线。",
+      "source": "设计意图及交付要求：物理实现应完整",
+      "params": {
+        "max_unrouted": 0,
+        "expected_nets": 16
+      }
+    },
+    {
+      "id": "G-39",
+      "kind": "pcb_net_routed",
+      "description": "根据PCB实际铜几何验证关键网络真实连通。",
+      "source": "设计意图：供电、充电、振荡调制和LED驱动均要求物理连通",
+      "params": {
+        "nets": [
+          "BAT",
+          "CC1",
+          "CC2",
+          "GND",
+          "N1_CV",
+          "N1_DC",
+          "N1_OUT",
+          "N1_TH",
+          "N2_CV",
+          "N2_DC",
+          "N2_LED",
+          "N2_OUT",
+          "N2_TH",
+          "PROG",
+          "VBUS",
+          "VCC"
+        ]
+      }
+    },
+    {
+      "id": "G-40",
+      "kind": "netlist_source_consistency",
+      "description": "验证原理图网表与PCB网表同源且无未声明差异。",
+      "source": "交付要求：BOM、贴片坐标、网表与PCB实现应一致",
+      "params": {
+        "allow_pcb_only": [],
+        "allow_schematic_only": [],
+        "max_pin_diffs": 0
+      }
+    },
+    {
+      "id": "G-41",
+      "kind": "pcb_track_width",
+      "description": "验证顶层与底层带网名直线走线满足PCB当前生效的默认TRACK规则。",
+      "source": "交付要求：顶层与底层带网名直线走线须满足工程默认TRACK规则；工程摘要明确支持use_project_rules=true",
+      "params": {
+        "use_project_rules": true,
+        "nets": [
+          "BAT",
+          "CC1",
+          "CC2",
+          "GND",
+          "N1_CV",
+          "N1_DC",
+          "N1_OUT",
+          "N1_TH",
+          "N2_CV",
+          "N2_DC",
+          "N2_LED",
+          "N2_OUT",
+          "N2_TH",
+          "PROG",
+          "VBUS",
+          "VCC"
+        ],
+        "layer_ids": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "G-42",
+      "kind": "sch_component_no_overlap",
+      "description": "验证原理图同页器件画布包围盒互不相交。",
+      "source": "交付要求：原理图同一图页内的器件不得相互重叠",
+      "params": {}
+    },
+    {
+      "id": "G-43",
+      "kind": "lcsc_reselection",
+      "description": "验证器件立创编号与实际值、封装及型号自洽。",
+      "source": "交付要求：换值或换封装后必须重新选型",
+      "params": {
+        "designators": [
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5",
+          "C6",
+          "D1",
+          "J1",
+          "J2",
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8",
+          "U1",
+          "U2",
+          "U3"
+        ],
+        "fields": [
+          "Manufacturer Part",
+          "Supplier Footprint",
+          "Value"
+        ]
+      }
+    },
+    {
+      "id": "G-44",
+      "kind": "bom_netlist_match",
+      "description": "验证BOM器件集合与网表一致。",
+      "source": "交付要求：BOM中的位号集合必须与网表一致",
+      "params": {}
+    },
+    {
+      "id": "G-45",
+      "kind": "cpl_netlist_match",
+      "description": "验证贴片坐标文件器件集合与网表一致。",
+      "source": "交付要求：坐标文件中的位号集合必须与网表一致",
+      "params": {}
+    },
+    {
+      "id": "G-46",
+      "kind": "bom_quantity_matches_components",
+      "description": "验证BOM物料数量合计等于网表器件总数20。",
+      "source": "设计意图：板上有20个器件；交付要求：BOM与网表一致",
+      "params": {
+        "bom": "pcbBom",
+        "side": "pcb",
+        "tolerance": 0
+      }
+    },
+    {
+      "id": "G-47",
+      "kind": "bom_footprint_match",
+      "description": "验证BOM封装与网表封装一致，并保留不可比连接器的人工核对口径。",
+      "source": "交付要求：BOM中的封装必须与网表一致，命名体系不可比的连接器除外",
+      "params": {
+        "designators": [
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5",
+          "C6",
+          "D1",
+          "J1",
+          "J2",
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8",
+          "U1",
+          "U2",
+          "U3"
+        ],
+        "allow_uncomparable": true
+      }
+    },
+    {
+      "id": "G-48",
+      "kind": "manual_confirm",
+      "description": "人工核对J1和J2的BOM、网表及PCB连接器封装是否为同一物理型号。",
+      "source": "交付要求：命名体系不可比的连接器封装需人工核对",
+      "params": {
+        "reason": "连接器封装命名体系无法仅靠字符串规则可靠证明焊盘数量、间距及端子定义完全等价。",
+        "method": "对照BOM、网表库和PCB封装文档，确认J1、J2的焊盘数量、间距、外形及端子定义一致。"
+      }
+    },
+    {
+      "id": "G-49",
+      "kind": "bom_dnp_and_value_sanity",
+      "description": "检查BOM不存在重复位号、未编号占位符、缺失封装或异常DNP标记。",
+      "source": "交付要求：BOM与网表一致；设计意图：全部器件具有立创编号",
+      "params": {
+        "forbid_dnp": true,
+        "expected_dnp": [],
+        "require_value": false,
+        "require_footprint": true,
+        "max_unique_parts": 20
+      }
+    },
+    {
+      "id": "G-50",
+      "kind": "manufacture_files_nonempty",
+      "description": "验证Gerber、BOM、贴片坐标和网表均存在且非空。",
+      "source": "交付要求：四类生产文件须存在且非空",
+      "params": {
+        "required": [
+          "gerber",
+          "pcbBom",
+          "cpl",
+          "netlist"
+        ],
+        "min_bytes": 1
+      }
+    },
+    {
+      "id": "G-51",
+      "kind": "production_file",
+      "description": "验证Gerber文件为有效非空ZIP并包含规定制造层。",
+      "source": "交付要求：Gerber文件须存在、非空且格式正确",
+      "params": {
+        "file": "breath-led-gerber.zip",
+        "magic": "zip",
+        "min_size": 1,
+        "min_entries": 5,
+        "require_layers": [
+          "Gerber_TopLayer.GTL",
+          "Gerber_BottomLayer.GBL",
+          "Gerber_TopSolderMaskLayer.GTS",
+          "Gerber_BottomSolderMaskLayer.GBS",
+          "Gerber_TopPasteMaskLayer.GTP",
+          "Gerber_BoardOutlineLayer.GKO",
+          "Drill_PTH_Through.DRL"
+        ]
+      }
+    },
+    {
+      "id": "G-52",
+      "kind": "production_file",
+      "description": "验证BOM文件为有效非空XLSX文件。",
+      "source": "交付要求：BOM文件须存在、非空且格式正确",
+      "params": {
+        "file": "breath-led-bom.xlsx",
+        "magic": "zip",
+        "min_size": 1,
+        "min_entries": 1,
+        "require_layers": []
+      }
+    },
+    {
+      "id": "G-53",
+      "kind": "production_file",
+      "description": "验证贴片坐标文件为有效非空XLSX文件。",
+      "source": "交付要求：贴片坐标文件须存在、非空且格式正确",
+      "params": {
+        "file": "breath-led-cpl.xlsx",
+        "magic": "zip",
+        "min_size": 1,
+        "min_entries": 1,
+        "require_layers": []
+      }
+    },
+    {
+      "id": "G-54",
+      "kind": "production_file",
+      "description": "验证网表文件为有效非空JSON文件。",
+      "source": "交付要求：网表文件须存在、非空且格式正确",
+      "params": {
+        "file": "breath-led-netlist.net",
+        "magic": "json",
+        "min_size": 1,
+        "min_entries": 1,
+        "require_layers": []
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/breath-led/export/breath-led-netlist.net",
+    "export_dir": "cases/breath-led/export",
+    "pcb": "cases/breath-led/pcb/PCB1.epcb2",
+    "sch_dir": "cases/breath-led/sch/Schematic1"
+  }
+}
