@@ -1,0 +1,113 @@
+{
+  "verified_at": "2026-12-09T10:44:14",
+  "checks": [
+    {
+      "board": "prompt-badge-4layer",
+      "via_count": 380,
+      "format_validate_orig_errors": 0,
+      "format_validate_mutated_errors": 0,
+      "annular_ring_pass": {
+        "verdict": "PASS",
+        "evidence": "PCB 过孔焊环检查，已核对 380 个过孔，要求 >= 0.075 mm，最紧实测焊环 0.1079 mm",
+        "note": "",
+        "violations": [],
+        "violation_count": 0
+      },
+      "annular_ring_mutated_fail": {
+        "verdict": "FAIL",
+        "evidence": "PCB 过孔焊环检查，已核对 380 个过孔，要求 >= 0.075 mm，最紧实测焊环 0.0508 mm",
+        "note": "",
+        "violations": [
+          {
+            "net": "3V3",
+            "expected": "过孔焊环 >= 0.075 mm",
+            "actual": "0.0508 mm（外径 0.4064 mm，孔径 0.3048 mm）",
+            "detail": "过孔 f089b4f6b702e8a4",
+            "pcb_x_mm": "54.5099",
+            "pcb_y_mm": "-30.8819"
+          }
+        ],
+        "violation_count": 1
+      },
+      "length_target_net": "3V3",
+      "length_actual_mm": 135.347,
+      "net_length_pass": {
+        "verdict": "PASS",
+        "evidence": "PCB 网络 3V3 直线走线总长：核对 107 段（铜层 [1, 2]），实测 135.3470 mm，要求 [134.347, 136.347] mm",
+        "note": "",
+        "violations": [],
+        "violation_count": 0
+      },
+      "net_length_fail": {
+        "verdict": "FAIL",
+        "evidence": "PCB 网络 3V3 直线走线总长：核对 107 段（铜层 [1, 2]），实测 135.3470 mm，要求 [0, 67.6735] mm",
+        "note": "",
+        "violations": [
+          {
+            "net": "3V3",
+            "expected": "走线总长在 [0, 67.6735] mm 内",
+            "actual": "135.3470 mm（超过上限 67.6735 mm）",
+            "detail": "共 107 段直线，铜层 [1, 2]，坐标为首段中点",
+            "pcb_x_mm": "54.2483",
+            "pcb_y_mm": "-40.3323"
+          }
+        ],
+        "violation_count": 1
+      }
+    },
+    {
+      "board": "breath-led",
+      "via_count": 11,
+      "format_validate_orig_errors": 0,
+      "format_validate_mutated_errors": 0,
+      "annular_ring_pass": {
+        "verdict": "PASS",
+        "evidence": "PCB 过孔焊环检查，已核对 11 个过孔，要求 >= 0.075 mm，最紧实测焊环 0.1525 mm",
+        "note": "",
+        "violations": [],
+        "violation_count": 0
+      },
+      "annular_ring_mutated_fail": {
+        "verdict": "FAIL",
+        "evidence": "PCB 过孔焊环检查，已核对 11 个过孔，要求 >= 0.075 mm，最紧实测焊环 0.0508 mm",
+        "note": "",
+        "violations": [
+          {
+            "net": "VCC",
+            "expected": "过孔焊环 >= 0.075 mm",
+            "actual": "0.0508 mm（外径 0.4067 mm，孔径 0.3051 mm）",
+            "detail": "过孔 c14d4f0815367343",
+            "pcb_x_mm": "24.9067",
+            "pcb_y_mm": "5.5293"
+          }
+        ],
+        "violation_count": 1
+      },
+      "length_target_net": "BAT",
+      "length_actual_mm": 28.2189,
+      "net_length_pass": {
+        "verdict": "PASS",
+        "evidence": "PCB 网络 BAT 直线走线总长：核对 10 段（铜层 [1, 2]），实测 28.2189 mm，要求 [27.2189, 29.2189] mm",
+        "note": "",
+        "violations": [],
+        "violation_count": 0
+      },
+      "net_length_fail": {
+        "verdict": "FAIL",
+        "evidence": "PCB 网络 BAT 直线走线总长：核对 10 段（铜层 [1, 2]），实测 28.2189 mm，要求 [0, 14.1095] mm",
+        "note": "",
+        "violations": [
+          {
+            "net": "BAT",
+            "expected": "走线总长在 [0, 14.1095] mm 内",
+            "actual": "28.2189 mm（超过上限 14.1095 mm）",
+            "detail": "共 10 段直线，铜层 [1, 2]，坐标为首段中点",
+            "pcb_x_mm": "11.6953",
+            "pcb_y_mm": "9.8178"
+          }
+        ],
+        "violation_count": 1
+      }
+    }
+  ]
+}

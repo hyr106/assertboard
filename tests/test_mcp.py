@@ -128,6 +128,11 @@ class TestToolsList(unittest.TestCase):
         self.assertNotIn("crosscheck", self.tools)
         self.assertNotIn("generate", self.tools)
 
+    def test_repair_write_back_tools_not_exposed(self):
+        """Source API 写回必须经人工确认，绝不暴露给 MCP 宿主 Agent。"""
+        for forbidden in ("repair", "apply_repair", "apply_confirmed", "repair_source", "write_back"):
+            self.assertNotIn(forbidden, self.tools)
+
     def test_every_tool_has_schema_and_description(self):
         for name, t in self.tools.items():
             self.assertTrue(t["description"], name)
@@ -157,11 +162,11 @@ class TestHandoffTool(unittest.TestCase):
 
 
 class TestListTools(unittest.TestCase):
-    def test_kinds_count_is_62(self):
+    def test_kinds_count_is_64(self):
         r = call_tool("list_assertion_kinds")
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["count"], 62)
+        self.assertEqual(data["count"], 64)
         self.assertIn("pcb_parse_integrity", data["kinds"])
         self.assertIn("topology_path", data["kinds"])
         self.assertIn("bom_footprint_match", data["kinds"])

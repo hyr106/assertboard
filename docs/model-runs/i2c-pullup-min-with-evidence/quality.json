@@ -1,0 +1,216 @@
+{
+  "injected": [
+    "E01",
+    "E02",
+    "E03",
+    "E04",
+    "E05",
+    "E06"
+  ],
+  "layers": {
+    "E00": "control",
+    "E01": "netlist",
+    "E02": "netlist",
+    "E03": "bom",
+    "E04": "pcb",
+    "E05": "pcb",
+    "E06": "pcb"
+  },
+  "results": [
+    {
+      "name": "handwritten",
+      "path": "cases/i2c-pullup-min/assertions.json",
+      "assertion_count": 35,
+      "baseline_fail": [],
+      "baseline_real_defect_related": [],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "E01",
+            "E02"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "E03"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "E04",
+            "E05",
+            "E06"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "C1-1",
+          "C1-2",
+          "C1-7a",
+          "C2-2"
+        ],
+        "E02": [
+          "C1-1",
+          "C1-6",
+          "C2-2"
+        ],
+        "E03": [
+          "C1-8c"
+        ],
+        "E04": [
+          "C2-3"
+        ],
+        "E05": [
+          "C2-2"
+        ],
+        "E06": [
+          "C2-9"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-with-evidence",
+      "path": "docs/model-runs/i2c-pullup-min-with-evidence/deepseek.assertions.json",
+      "assertion_count": 36,
+      "baseline_fail": [],
+      "baseline_real_defect_related": [],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E02",
+        "E05",
+        "E06"
+      ],
+      "missed": [
+        "E03",
+        "E04"
+      ],
+      "detection_rate": 0.6667,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "E01",
+            "E02"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "E05",
+            "E06"
+          ],
+          "missed": [
+            "E04"
+          ]
+        },
+        "bom": {
+          "detected": [],
+          "missed": [
+            "E03"
+          ]
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "G-13",
+          "G-24",
+          "G-7"
+        ],
+        "E02": [
+          "G-11",
+          "G-24"
+        ],
+        "E03": [],
+        "E04": [],
+        "E05": [
+          "G-24"
+        ],
+        "E06": [
+          "G-22"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "zeoapi-with-evidence",
+      "path": "docs/model-runs/i2c-pullup-min-with-evidence/zeoapi.assertions.json",
+      "assertion_count": 25,
+      "baseline_fail": [],
+      "baseline_real_defect_related": [],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E02",
+        "E04",
+        "E05",
+        "E06"
+      ],
+      "missed": [
+        "E03"
+      ],
+      "detection_rate": 0.8333,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "E01",
+            "E02"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "E04",
+            "E05",
+            "E06"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [],
+          "missed": [
+            "E03"
+          ]
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "G-5"
+        ],
+        "E02": [
+          "G-11",
+          "G-21"
+        ],
+        "E03": [],
+        "E04": [
+          "G-22"
+        ],
+        "E05": [
+          "G-21"
+        ],
+        "E06": [
+          "G-18"
+        ]
+      },
+      "errors": {}
+    }
+  ]
+}

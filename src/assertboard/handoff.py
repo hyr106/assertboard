@@ -109,11 +109,14 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
             raise ValueError("交接验收需要唯一一块 PCB 和一份原理图文档的源码")
 
         gate["stage"] = "capture"
-        capture = collect(str(snapshot), detail_prefixes=[""])
+        steps_dir = output / "runtime" / "steps"
+        capture = collect(str(snapshot), detail_prefixes=[""], audit_dir=str(steps_dir))
         capture.project_dir = "project"
         evidence = output / "runtime" / "evidence.json"
         save_archived(capture, str(evidence))
         gate["evidence"] = "runtime/evidence.json"
+        if steps_dir.is_dir() and any(steps_dir.glob("*.json")):
+            gate["runtime_steps_dir"] = "runtime/steps"
         if not capture.available:
             raise ValueError(capture.reason or "客户端取证失败")
         if capture.project_sha256 != fingerprint:

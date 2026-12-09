@@ -1,0 +1,460 @@
+{
+  "case": "i2c-pullup-min",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "component_count",
+      "description": "板上共 5 个器件：U1、J1、R1、R2、C1",
+      "source": "设计意图 §3 器件：5 个",
+      "params": {
+        "count": 5
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "net_connectivity",
+      "description": "U1 pin8 接 VCC、pin4(VSS) 接 GND，符合 24C02 电源引脚定义",
+      "source": "设计意图 §2 电源",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "8",
+            "net": "VCC"
+          },
+          {
+            "designator": "U1",
+            "pin": "4",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "net_connectivity",
+      "description": "U1 pin5(SDA)、pin6(SCL) 分别接到接口 J1 的 SDA/SCL 网络",
+      "source": "设计意图 §2 I2C 信号",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "5",
+            "net": "SDA"
+          },
+          {
+            "designator": "U1",
+            "pin": "6",
+            "net": "SCL"
+          },
+          {
+            "designator": "J1",
+            "pin": "2",
+            "net": "SDA"
+          },
+          {
+            "designator": "J1",
+            "pin": "3",
+            "net": "SCL"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "net_connectivity",
+      "description": "4 针接口 J1 的 pin1 接 VCC、pin4 接 GND",
+      "source": "设计意图 §1 接口 VCC/SDA/SCL/GND",
+      "params": {
+        "connections": [
+          {
+            "designator": "J1",
+            "pin": "1",
+            "net": "VCC"
+          },
+          {
+            "designator": "J1",
+            "pin": "4",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-5",
+      "kind": "component_value",
+      "description": "R1 为 4.7kΩ（SDA 上拉电阻）",
+      "source": "设计意图 §2 上拉：SDA 与 SCL 各经一只 4.7kΩ 电阻上拉到 VCC",
+      "params": {
+        "designator": "R1",
+        "value": "4.7kΩ"
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "component_value",
+      "description": "R2 为 4.7kΩ（SCL 上拉电阻）",
+      "source": "设计意图 §2 上拉：SDA 与 SCL 各经一只 4.7kΩ 电阻上拉到 VCC",
+      "params": {
+        "designator": "R2",
+        "value": "4.7kΩ"
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "topology_path",
+      "description": "SDA 网络经 R1 上拉到 VCC（R1 一端在 SDA、另一端在 VCC）",
+      "source": "设计意图 §2 上拉",
+      "params": {
+        "from": {
+          "net": "SDA"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R1"
+        ],
+        "max_hops": 2
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "topology_path",
+      "description": "SCL 网络经 R2 上拉到 VCC（R2 一端在 SCL、另一端在 VCC）",
+      "source": "设计意图 §2 上拉",
+      "params": {
+        "from": {
+          "net": "SCL"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R2"
+        ],
+        "max_hops": 2
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "component_value",
+      "description": "C1 为 100nF 去耦电容",
+      "source": "设计意图 §2 去耦：VCC 与 GND 之间跨接 100nF 电容",
+      "params": {
+        "designator": "C1",
+        "value": "100nF"
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "net_connectivity",
+      "description": "C1 跨接在 VCC 与 GND 之间（pin1=VCC，pin2=GND）",
+      "source": "设计意图 §2 去耦",
+      "params": {
+        "connections": [
+          {
+            "designator": "C1",
+            "pin": "1",
+            "net": "VCC"
+          },
+          {
+            "designator": "C1",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "net_connectivity",
+      "description": "地址脚 A0/A1/A2（U1 pin1/2/3）全部接 GND，7 位地址固定 0x50",
+      "source": "设计意图 §2 地址",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U1",
+            "pin": "2",
+            "net": "GND"
+          },
+          {
+            "designator": "U1",
+            "pin": "3",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-12",
+      "kind": "net_connectivity",
+      "description": "写保护 WP（U1 pin7）接 GND，允许写入",
+      "source": "设计意图 §2 写保护",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "7",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "pin_floating",
+      "description": "网表中无悬空引脚",
+      "source": "设计意图 §2 全部引脚均有明确连接",
+      "params": {
+        "expected": [],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "component_footprint",
+      "description": "U1 器件库封装为 SOIC-8",
+      "source": "设计意图 §1 板载 AT24C02（SOIC-8）",
+      "params": {
+        "designator": "U1",
+        "footprint": "SOIC-8"
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "component_lcsc",
+      "description": "U1 立创编号为 C2061172（24C02CT-I/SN）",
+      "source": "设计意图 §1 型号 24C02CT-I/SN",
+      "params": {
+        "designator": "U1",
+        "lcsc": "C2061172"
+      }
+    },
+    {
+      "id": "G-16",
+      "kind": "component_mpn_allowlist",
+      "description": "U1 采用已批准的 EEPROM 型号 24C02CT-I/SN",
+      "source": "设计意图 §1 型号 24C02CT-I/SN",
+      "params": {
+        "designator": "U1",
+        "allowed_mpn": [
+          "24C02CT-I/SN"
+        ]
+      }
+    },
+    {
+      "id": "G-17",
+      "kind": "pcb_board_size",
+      "description": "板框为 30 × 20 mm",
+      "source": "设计意图 §3 板框 30 × 20 mm",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "pcb_layer_count",
+      "description": "双面板，2 个铜层（TOP + BOTTOM）",
+      "source": "设计意图 §3 层数：双面板",
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "id": "G-19",
+      "kind": "pcb_component_footprint",
+      "description": "C1 在 PCB 上实际使用 C0603 封装",
+      "source": "设计意图 §3 器件 C1（0603 库封装）",
+      "params": {
+        "designator": "C1",
+        "footprint": "C0603"
+      }
+    },
+    {
+      "id": "G-20",
+      "kind": "pcb_component_footprint",
+      "description": "R1 在 PCB 上实际使用 R0603 封装",
+      "source": "设计意图 §3 器件 R1（0603 库封装）",
+      "params": {
+        "designator": "R1",
+        "footprint": "R0603"
+      }
+    },
+    {
+      "id": "G-21",
+      "kind": "pcb_component_footprint",
+      "description": "R2 在 PCB 上实际使用 R0603 封装",
+      "source": "设计意图 §3 器件 R2（0603 库封装）",
+      "params": {
+        "designator": "R2",
+        "footprint": "R0603"
+      }
+    },
+    {
+      "id": "G-22",
+      "kind": "pcb_component_footprint",
+      "description": "U1 在 PCB 上实际使用 SOIC-8 封装",
+      "source": "设计意图 §1 U1 为 SOIC-8",
+      "params": {
+        "designator": "U1",
+        "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL"
+      }
+    },
+    {
+      "id": "G-23",
+      "kind": "pcb_cpl_match",
+      "description": "PCB 器件坐标/层/角度与贴片坐标文件一致，独立反向校验 C1 底层 + 90° 旋转",
+      "source": "设计意图 §4 第 1 条：C1 放底层并旋转 90°，由 pcb_cpl_match 用贴片坐标文件独立反向校验",
+      "params": {
+        "tolerance_mm": 0.05
+      }
+    },
+    {
+      "id": "G-24",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络与网表完全一致（含 GND 各焊盘归属）",
+      "source": "设计意图 §2 电气意图 + §3 物理实现",
+      "params": {}
+    },
+    {
+      "id": "G-25",
+      "kind": "pcb_track_width",
+      "description": "直线走线满足工程默认 TRACK 最低线宽（copperThickness1oz 下限 5 mil）",
+      "source": "设计意图 §3 物理实现 + PCB 已配置 TRACK 规则",
+      "params": {
+        "use_project_rules": true
+      }
+    },
+    {
+      "id": "G-26",
+      "kind": "pcb_via_size",
+      "description": "过孔孔径不小于 0.2mm、外径不小于 0.4mm（工艺下限）",
+      "source": "设计意图 §3 物理实现（过孔用于 GND 下到底层）",
+      "params": {
+        "min_hole_mm": 0.2,
+        "min_diameter_mm": 0.4
+      }
+    },
+    {
+      "id": "G-27",
+      "kind": "pcb_pour_net",
+      "description": "底层覆铜必须接在 GND 网络上（GND 只靠底层铺铜连通）",
+      "source": "设计意图 §3 GND 连通方式：只靠底层铺铜连通",
+      "params": {
+        "expect": [
+          {
+            "layer": "BOTTOM",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-28",
+      "kind": "manual_confirm",
+      "description": "GND 网络仅靠底层铺铜连通，引擎不解释铺铜几何，必须判为 UNVERIFIABLE 并人工确认，不得误报未布通或谎称连通",
+      "source": "设计意图 §4 第 2 条：GND 只靠铺铜连通，必须判为 UNVERIFIABLE",
+      "params": {
+        "reason": "引擎不解释铺铜裁剪后的实际铜皮几何，无法机械判定 GND 是否真正连通",
+        "method": "在 EDA 中查看底层 GND 覆铜实际铜皮，确认 U1 各 GND 焊盘过孔与 J1.4、C1.2 均被同一块 GND 铜皮覆盖连通；或导出 Gerber 后用铜皮连通性工具核对"
+      }
+    },
+    {
+      "id": "G-29",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 解析必须完整，残留的 29 条空 body LINE 与 6 条空 body VIA 墓碑记录必须被忽略且不得算作解析失败",
+      "source": "设计意图 §5 已知遗留：墓碑记录不含数据，解析器必须忽略且不得算作解析失败",
+      "params": {
+        "max_bad_records": 0
+      }
+    },
+    {
+      "id": "G-30",
+      "kind": "sch_erc_clean",
+      "description": "原理图 ERC 不得有 error / fatalError（允许 1 条库侧 warning）",
+      "source": "设计意图 §5 已知遗留：ERC 有 1 条库侧 warning，无 error / fatalError",
+      "params": {
+        "fail_on_warning": false
+      }
+    },
+    {
+      "id": "G-31",
+      "kind": "bom_netlist_match",
+      "description": "BOM 与网表器件集合一致",
+      "source": "设计意图 §3 器件 5 个（BOM 与网表同源）",
+      "params": {}
+    },
+    {
+      "id": "G-32",
+      "kind": "bom_quantity_matches_components",
+      "description": "BOM 数量合计等于网表器件数 5",
+      "source": "设计意图 §3 器件 5 个",
+      "params": {
+        "bom": "pcbBom",
+        "side": "pcb"
+      }
+    },
+    {
+      "id": "G-33",
+      "kind": "cpl_netlist_match",
+      "description": "贴片坐标文件与网表器件集合一致",
+      "source": "设计意图 §3 器件 5 个",
+      "params": {}
+    },
+    {
+      "id": "G-34",
+      "kind": "lcsc_coverage",
+      "description": "每颗料都必须有立创编号",
+      "source": "设计意图 §1 器件属性均含立创编号",
+      "params": {
+        "side": "schematic",
+        "require_all": true
+      }
+    },
+    {
+      "id": "G-35",
+      "kind": "manufacture_files_nonempty",
+      "description": "Gerber、BOM、坐标文件、网表都必须导出且非空",
+      "source": "设计意图 §5 生产文件",
+      "params": {
+        "required": [
+          "gerber",
+          "pcbBom",
+          "pnp",
+          "pcbNetlist"
+        ],
+        "min_bytes": 1
+      }
+    },
+    {
+      "id": "G-36",
+      "kind": "production_file",
+      "description": "Gerber 压缩包格式正确（ZIP 魔数、至少 15 个条目、含顶层/底层/钻孔层）",
+      "source": "设计意图 §5 生产文件：Gerber 压缩包 15 个条目",
+      "params": {
+        "file": "i2c-pullup-min-gerber.zip",
+        "magic": "504b0304",
+        "min_entries": 15,
+        "require_layers": [
+          "Gerber_TopLayer.GTL",
+          "Gerber_BottomLayer.GBL",
+          "Drill_PTH_Through.DRL"
+        ]
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/i2c-pullup-min/export/i2c-pullup-min-netlist.net",
+    "export_dir": "cases/i2c-pullup-min/export",
+    "pcb": "cases/i2c-pullup-min/pcb/PCB1.epcb2",
+    "sch_dir": "cases/i2c-pullup-min/sch/Schematic1"
+  }
+}

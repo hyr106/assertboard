@@ -17,10 +17,10 @@ from typing import Any
 from ..evaluators import available_kinds
 from ..intent_params import (
     approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_skew_intent_error,
-    diff_pair_via_symmetry_intent_error, numeric_window, reference_plane_intent_error,
-    return_via_proximity_intent_error, thickness_window,
+    diff_pair_via_symmetry_intent_error, net_length_window_intent_error, numeric_window,
+    reference_plane_intent_error, return_via_proximity_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error,
-    valid_layer_ids, valid_rail_windows, via_span_intent_error,
+    valid_layer_ids, valid_rail_windows, via_annular_ring_intent_error, via_span_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -122,6 +122,8 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
                                    "max_vias_per_net": "int", "require_same_span": "bool"},
     "pcb_copper_edge_clearance": {"min_clearance_mm": "number", "include": "array", "nets": "array",
                                   "exclude_designators": "array", "layer_ids": "array"},
+    "pcb_via_annular_ring": {"min_ring_mm": "number", "nets": "array", "layer_ids": "array"},
+    "pcb_net_length_window": {"net": "str", "range_mm": "array", "layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -222,6 +224,14 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_copper_edge_clearance":
         error = copper_edge_clearance_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_via_annular_ring":
+        error = via_annular_ring_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_net_length_window":
+        error = net_length_window_intent_error(params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -874,6 +884,32 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "id": "PCB-EDGE-1", "kind": "pcb_copper_edge_clearance",
             "description": "除板边连接器 J1 外，所有铜皮边缘距板框至少 0.3 mm",
             "params": {"min_clearance_mm": 0.3, "exclude_designators": ["J1"]},
+        },
+    },
+    "pcb_via_annular_ring": {
+        "summary": "检查 PCB 过孔最小焊环宽度（(外径 - 孔径) / 2 >= min_ring_mm），防止制板破孔",
+        "params": {
+            "min_ring_mm": "必填。意图或板厂工艺要求的最小过孔焊环宽度，毫米，正数",
+            "nets": "选填。只检查指定网络的过孔",
+            "layer_ids": "选填。只检查接触指定铜层 ID 的过孔",
+        },
+        "example": {
+            "id": "PCB-RING-1", "kind": "pcb_via_annular_ring",
+            "description": "全板过孔焊环宽度不小于 0.10 mm",
+            "params": {"min_ring_mm": 0.1},
+        },
+    },
+    "pcb_net_length_window": {
+        "summary": "检查指定网络的 PCB 直线走线总长是否落在设计允许的 [min_mm, max_mm] 区间内",
+        "params": {
+            "net": "必填。需要检查总长的网络名",
+            "range_mm": "必填。允许的总长闭区间 [min_mm, max_mm]（毫米，0 <= min <= max 且 max > 0）",
+            "layer_ids": "选填。只统计指定铜层 ID 上的直线走线",
+        },
+        "example": {
+            "id": "PCB-LEN-1", "kind": "pcb_net_length_window",
+            "description": "晶振网络 XTAL_IN 直线走线总长不超过 15 mm",
+            "params": {"net": "XTAL_IN", "range_mm": [0, 15.0]},
         },
     },
     "pcb_net_track_layers": {

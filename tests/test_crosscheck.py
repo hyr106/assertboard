@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from assertboard.assertion import Assertion, Report, Result, Verdict, Violation  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
+    BLIND_PROMPT_VERSION,
     OUTCOME_CONSENSUS,
     OUTCOME_DISPUTED,
     OUTCOME_FAILED,
@@ -34,9 +35,12 @@ from assertboard.crosscheck import (  # noqa: E402
     ReviewParseError,
     Reviewer,
     ReviewOutcome,
+    build_blind_digest,
+    build_blind_messages,
     build_messages,
     parse_review,
     parse_reviewers,
+    prompt_fingerprint,
     render_report,
     review_one,
     run_crosscheck,
@@ -567,6 +571,110 @@ class TestCli(unittest.TestCase):
             self.assertEqual(code, 1)
         finally:
             os.unlink(path)
+
+
+class TestBlindCrosscheck(unittest.TestCase):
+    def test_blind_messages_never_leak_engine_verdict_violations_or_evidence(self):
+        a = Assertion.from_dict(
+            {
+                "id": "T-BLIND",
+                "kind": "component_value",
+                "description": "R5 阻值应为 220Ω",
+                "source": "intent.md 第 2 节",
+                "params": {"designator": "R5", "expected": "220Ω"},
+            }
+        )
+        r = make_result(
+            aid="T-BLIND",
+            verdict=Verdict.FAIL,
+            evidence="SECRET_ENGINE_EVIDENCE_MARKER",
+            note="SECRET_ENGINE_NOTE_MARKER",
+        )
+        r.violations.append(
+            Violation(designator="R5", expected="220Ω", actual="SECRET_VIOLATION_ACTUAL")
+        )
+        msgs = build_blind_messages(r, a, "# 工程数据摘要\n- R5: Value=100Ω")
+        blob = json.dumps(msgs, ensure_ascii=False)
+        self.assertIn("T-BLIND", blob)
+        self.assertIn("intent.md 第 2 节", blob)
+        self.assertIn("Value=100Ω", blob)
+        self.assertNotIn("engine_verdict", blob)
+        self.assertNotIn("SECRET_ENGINE_EVIDENCE_MARKER", blob)
+        self.assertNotIn("SECRET_ENGINE_NOTE_MARKER", blob)
+        self.assertNotIn("SECRET_VIOLATION_ACTUAL", blob)
+
+    def test_blind_run_sends_only_digest_and_never_flips_engine_verdict(self):
+        seen_prompts: list[str] = []
+
+        def fake_call(messages, *, provider, model, **kwargs):
+            seen_prompts.append(json.dumps(messages, ensure_ascii=False))
+            return ChatResult(
+                content=resp("PASS", "摘要显示满足要求"),
+                model=model,
+                provider=provider,
+                elapsed_ms=5,
+            )
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3"],
+            call=fake_call,
+            blind=True,
+        )
+        self.assertTrue(study["blind"])
+        self.assertEqual(study["prompt_version"], BLIND_PROMPT_VERSION)
+        self.assertEqual(study["prompt_sha256"], prompt_fingerprint(blind=True))
+        self.assertTrue(study.get("digest_sha256"))
+        self.assertEqual(len(seen_prompts), 2)
+        for blob in seen_prompts:
+            self.assertNotIn("engine_verdict", blob)
+            self.assertNotIn("violations", blob)
+            self.assertIn("# 工程数据摘要", blob)
+        # B1-3 is FAIL in breath-led; blind reviewers saying PASS must escalate without flipping engine verdict
+        item = study["items"][0]
+        self.assertEqual(item["engine_verdict"], "FAIL")
+        self.assertEqual(item["outcome"], OUTCOME_DISPUTED)
+        self.assertTrue(item["escalated"])
+        md = render_report(study)
+        self.assertIn("盲审模式：是", md)
+
+    def test_blind_digest_supports_partial_case_layout(self):
+        partial_case = os.path.join(os.path.dirname(CASE), "upstream-rc-filter")
+        with open(os.path.join(partial_case, "assertions.json"), encoding="utf-8") as f:
+            meta = json.load(f)
+        digest = build_blind_digest(partial_case, meta.get("project"))
+        self.assertIn("网表", digest)
+        self.assertIn("PCB", digest)
+        self.assertIn("未提供的数据", digest)
+
+    def test_cli_blind_flag_works_with_fixture(self):
+        import tempfile
+        from assertboard.cli import main
+
+        fixture = {"B1-3": {R1.name: resp("FAIL", "阻值不符"), R2.name: resp("FAIL", "阻值不符")}}
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = os.path.join(tmp, "fx.json")
+            out_json = os.path.join(tmp, "out.json")
+            with open(fx, "w", encoding="utf-8") as f:
+                json.dump(fixture, f, ensure_ascii=False)
+            code = main(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", R1.name,
+                    "--reviewer", R2.name,
+                    "--responses", fx,
+                    "--ids", "B1-3",
+                    "--blind",
+                    "--json", out_json,
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 0)
+            with open(out_json, encoding="utf-8") as f:
+                saved = json.load(f)
+            self.assertTrue(saved["blind"])
+            self.assertEqual(saved["prompt_version"], BLIND_PROMPT_VERSION)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,12 @@
 
 ## 一、当前完成度（据实说明）
 
-现行断言共 **62 类**。新增 `pcb_return_via_proximity`（信号换层回流过孔距离与跨层桥接）、`pcb_diff_pair_via_symmetry`（差分对换层过孔对称配对与跨层一致）与 `pcb_copper_edge_clearance`（铜边到板框多边形净距）；升级 `pcb_reference_plane_gap` 支持跨共享端点多段走线的连续参考铜缺口合并，升级原理图定位至**引脚级图页坐标**（已按案例 1 67/67 非悬空引脚与官方四层板旋转器件实测校准），并修正了 `pcb_pour_net` 的多层板 `L1..L<N>` 叠层别名与 `pcb.py` 的官方 `["R", ...]`/`ARC` 路径解析。[板级断言用法与实测](docs/board-checks.md)
+现行断言共 **64 类**。2026-12-09 完成全链路深度优化：
+- **断言能力扩展（59 → 64 类）**：新增 `pcb_return_via_proximity`（换层回流过孔距离与跨层桥接）、`pcb_diff_pair_via_symmetry`（差分对换层过孔对称配对与跨层一致）、`pcb_copper_edge_clearance`（铜边到板框多边形净距）、`pcb_via_annular_ring`（过孔最小焊环宽度）与 `pcb_net_length_window`（网络直线走线总长区间）；升级 `pcb_reference_plane_gap` 支持跨共享端点连续缺口合并，升级原理图定位至**引脚级图页坐标**（67/67 非悬空引脚与官方四层板旋转器件实测校准），并修复多层板 `L1..L<N>` 叠层别名与 `pcb.py` 官方 `["R", ...]`/`ARC` 路径解析。[板级断言用法与实测](docs/board-checks.md)
+- **For AI 每步原始 JSON 留证**：`evidence/runtime.py`、`handoff` 与 `runtime` 命令已将每一步 `lceda-pro` CLI 返回的原始 JSON 按序号落盘至 `runtime/steps/*.json`（重试自动加 `attempt2-` 前缀，不覆盖首次记录），`gate.json` 与 `RuntimeStep.audit_file` 双向索引。
+- **真盲审多模型交叉验证（`crosscheck --blind`）**：复核员不接触引擎判定、违反清单或引擎证据文本，仅凭断言规格与原始工程事实摘要独立判定，引擎判定仍零翻转。在 `cases/breath-led` 实跑 `deepseek/deepseek-chat` + `zeoapi/gpt-6.2-astra`（10 次真实调用零失败，4/5 独立一致，`B1-21` 同时捕获分歧与自相矛盾并升级人工复核）。[盲审交叉验证报告](docs/crosscheck-runs/blind-breath-led/crosscheck.md)
+- **经人工确认的 Source API 写回门禁（`repair --apply-confirmed`）**：新增 `repair_source.py`，强制要求 `--confirm-proposal <ID>` 与 `--confirmed-by <确认人>`，拒绝非 `mechanical` 提案，源工程严格只读，生成含官方 `waitForReady` / `waitForAllDocsConsistent` / `waitForPersistReady` 屏障与 `SCH_PrimitiveComponent.modify` + `get` 回读校验的脚本并在副本上做格式校验与全量回归（新增违反即退出码 3 阻断），且严格不暴露给 MCP 宿主。
+- **工程证据摘要增强与双模型生成实测**：`--with-engineering-evidence` 新增启用铜层 `layer_ids`、过孔最小孔径/焊环、盲埋孔规则与弧线网络摘要；在 `cases/i2c-pullup-min` 实跑双厂商均一次通过校验（`zeoapi` 25 条检出 5/6、PCB 3/3；`deepseek` 36 条检出 4/6）。[带工程证据生成质量对比](docs/model-runs/i2c-pullup-min-with-evidence/quality.md)
 
 2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 

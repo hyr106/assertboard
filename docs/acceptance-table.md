@@ -8,6 +8,16 @@
 >
 > **状态图例**：`✅ 已完成` · `🔨 开发中` · `⬜ 未开始` · `⚠️ 不可机械判定（需人工确认）`
 
+## 2026-12-09 新增验证（64 类断言 + For AI 留证 + 盲审交叉验证 + 人工确认 Source API 门禁）
+
+| 立项目标 | 本轮结果 | 可复核依据 |
+|---|---|---|
+| 2.1 工程证据摘要与双模型生成 | `--with-engineering-evidence` 补齐 `layer_ids`、过孔最小孔径/焊环、BLIND 规则与弧线网络摘要；`cases/i2c-pullup-min` 双厂商均第 1 次尝试过检（`zeoapi` 5/6、PCB 3/3；`deepseek` 4/6）。 | [质量量化报告](model-runs/i2c-pullup-min-with-evidence/quality.md) |
+| 2.2 / 3 每步 CLI 原始 JSON 留证 | `runtime.py` / `handoff` / `runtime` 将每步 `lceda-pro` CLI 原始返回 JSON 落盘至 `runtime/steps/*.json`（重试自动分片不覆盖），并在 `evidence.json` / `gate.json` 留索引。 | `tests/test_runtime.py` · `tests/test_handoff.py` |
+| 2.3 真盲审多模型交叉验证 | 新增 `crosscheck --blind`（零泄露引擎判定与违反清单），实跑 `breath-led` 10 次真实调用零失败：4/5 独立一致，`B1-21` 同时捕获分歧与自相矛盾并升级人工复核，引擎判定零翻转；另修掉矛盾检测器第 4 处引号引述误报。 | [盲审报告](crosscheck-runs/blind-breath-led/crosscheck.md) · [RC 滤波器实跑](crosscheck-runs/upstream-rc-filter/crosscheck.md) |
+| 2.4 / 3 经人工确认的 Source API 写回门禁 | 新增 `repair_source.py` 与 `repair --apply-confirmed`：强制 `--confirm-proposal` + `--confirmed-by`、拒非机械提案、锁定源工程只读、生成含官方 `modify`/`get`/`save`/`waitForAllDocsConsistent`/`waitForPersistReady` 脚本并在副本上回归阻断（新违反退出码 3）；严格不暴露给 MCP。 | `tests/test_repair_source.py` · `tests/test_mcp.py` |
+| 扩展板级断言（59 → 64 类）与引脚级定位 | 新增回流过孔、差分过孔对称、板边铜距、过孔最小焊环与网络走线总长区间 5 类断言，升级引脚级原理图坐标与跨段参考铜合并；全部在官方四层板等真实 `.epcb2` 上通过 `lceda-pro format validate --lenient true`（`error_count=0`）正反验证。 | [板级断言实测](board-checks.md) · [焊环与走线总长实测](via-annular-and-net-length-verification.json) |
+
 ## 2026-12-07 新增验证
 
 | 立项目标 | 本轮结果 | 可复核依据 |

@@ -112,6 +112,79 @@ class TestCollectionBarriers(unittest.TestCase):
         self.assertTrue(evidence.available)
         self.assertEqual([step.name for step in evidence.steps], ["probe_pcb", "retry_runtime", "session_close"])
 
+    def test_audit_dir_persists_per_step_raw_json_and_round_trips(self):
+        audit_dir = self.project.parent / "step-logs"
+        sch = {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True}},
+                         {"uuid": "P2", "ready": True, "wait": {"ok": True}}]}
+        pcb_out = {"pcbs": [{"uuid": "B1", "ready": True}]}
+        prod_out = {"sch": {"summary": {"components": 1, "uniqueLcsc": ["C22775"]}},
+                    "pcb": {"summary": {"components": 1}}, "diff": {"onlyInPcb": [], "pinDiffCount": 0}, "files": {}}
+        lib_out = {"systemLib": "SYS", "devices": {"C22775": {}}, "errors": {}}
+        raw_calls = [
+            (self.doctor, ""),
+            (self.opened, ""),
+            ({"ok": True, "value": self.env}, ""),
+            ({"ok": True, "value": sch}, ""),
+            ({"ok": True, "value": pcb_out}, ""),
+            ({"ok": True, "value": prod_out}, ""),
+            ({"ok": True, "value": lib_out}, ""),
+            (self.closed, ""),
+        ]
+        with mock.patch.object(rt, "_run", side_effect=raw_calls):
+            evidence = rt.collect(str(self.project), audit_dir=str(audit_dir))
+        self.assertTrue(evidence.available)
+        files = sorted(p.name for p in audit_dir.glob("*.json"))
+        self.assertEqual(
+            files,
+            [
+                "01-doctor.json",
+                "02-open.json",
+                "03-probe_env.json",
+                "04-probe_sch.json",
+                "05-probe_pcb.json",
+                "06-probe_production.json",
+                "07-probe_library.json",
+                "08-session_close.json",
+            ],
+        )
+        env_log = json.loads((audit_dir / "03-probe_env.json").read_text(encoding="utf-8"))
+        self.assertTrue(env_log["ok"])
+        self.assertEqual(env_log["step"], "probe_env")
+        self.assertEqual(env_log["payload"]["value"]["env"]["version"], "4.1.126")
+        restored = rt.RuntimeEvidence.from_dict(evidence.to_dict())
+        self.assertEqual(next(s for s in restored.steps if s.name == "doctor").audit_file, "01-doctor.json")
+        self.assertEqual(next(s for s in restored.steps if s.name == "session_close").audit_file, "08-session_close.json")
+
+    def test_audit_dir_persists_failure_and_retry_without_overwriting(self):
+        audit_dir = self.project.parent / "retry-logs"
+        shutdown = {"ok": False, "error": {"code": "SERVER_SHUTTING_DOWN", "message": "bye"}}
+        self.env["schematics"] = []
+        raw_calls = [
+            # attempt 1: open succeeds, probe_env hits SERVER_SHUTTING_DOWN, session_close runs
+            (self.doctor, ""),
+            (self.opened, ""),
+            (shutdown, ""),
+            (self.closed, ""),
+            # attempt 2: succeeds cleanly
+            (self.doctor, ""),
+            (self.opened, ""),
+            ({"ok": True, "value": self.env}, ""),
+            ({"ok": True, "value": {"pages": []}}, ""),
+            ({"ok": True, "value": {"pcbs": []}}, ""),
+            (self.closed, ""),
+        ]
+        with mock.patch.object(rt, "_run", side_effect=raw_calls):
+            evidence = rt.collect(str(self.project), with_production=False, audit_dir=str(audit_dir))
+        self.assertTrue(evidence.available)
+        files = sorted(p.name for p in audit_dir.glob("*.json"))
+        self.assertIn("03-probe_env.json", files)
+        self.assertIn("attempt2-03-probe_env.json", files)
+        first_fail = json.loads((audit_dir / "03-probe_env.json").read_text(encoding="utf-8"))
+        self.assertFalse(first_fail["ok"])
+        self.assertEqual(first_fail["payload"]["error"]["code"], "SERVER_SHUTTING_DOWN")
+        second_ok = json.loads((audit_dir / "attempt2-03-probe_env.json").read_text(encoding="utf-8"))
+        self.assertTrue(second_ok["ok"])
+
 
 class TestExternalAssertionFile(unittest.TestCase):
     def test_runtime_archive_is_resolved_from_the_case(self):

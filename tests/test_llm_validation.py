@@ -473,6 +473,16 @@ class TestGeneratedSetIsSelfContained(unittest.TestCase):
             )
         self.assertEqual(r.assertions.get("project"), meta)
 
+    def test_engineering_evidence_digest_exposes_layer_ids_and_via_geometry(self):
+        from assertboard.baseline import build_digest
+
+        plain = build_digest(CASE)
+        rich = build_digest(CASE, include_track_rule_scope=True)
+        self.assertNotIn("启用铜层 ID（layer_ids）", plain)
+        self.assertIn("启用铜层 ID（layer_ids）: [1, 2]", rich)
+        self.assertIn("过孔几何摘要:", rich)
+        self.assertIn("最小焊环", rich)
+
 
 if __name__ == "__main__":
     unittest.main()

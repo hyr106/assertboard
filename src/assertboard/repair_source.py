@@ -1,0 +1,529 @@
+"""经人工确认的 Source API 修复写回门禁与副本回归。
+
+设计纪律（严格对齐 For AI 约束与独立验收定位）：
+1. **绝不未经人工确认写回**：缺少 `--confirm-proposal <ID>` 或 `--confirmed-by <确认人>` 时
+   立即拒绝，返回退出码 2。
+2. **绝不自动写回非机械提案**：只允许 `mechanical` 级提案（单字段确定性替换）；
+   任何 `needs_decision` / `needs_design` 提案一律拒绝。
+3. **源工程严格只读**：所有写回、格式校验与回归验证均在独立副本目录执行，
+   执行前后校验源工程清单哈希不变。
+4. **官方 Source API 与等待屏障**：生成的编辑器脚本严格调用官方
+   `eda.sch_PrimitiveComponent.modify(...)` → `get(...)` 回读校验 →
+   `eda.sch_Document.save()` → `waitForAllDocsConsistent()` →
+   `waitForPersistReady()`，不用固定 sleep 替代屏障，每步 CLI 原始 JSON 落盘留证。
+5. **回归阻断**：副本上重跑完整断言集，一旦出现新增违反或新增求值错误即判回归未通过
+   （退出码 3），不得写回主工程。
+6. **不暴露给 MCP**：此模块仅由人工通过 CLI 触发，绝不暴露给宿主 Agent 自动调用。
+"""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from .assertion import Report
+from .engine import run_case
+from .evidence import runtime as rt
+from .evidence.format_check import validate_project
+from .repair import (
+    LEVEL_MECHANICAL,
+    Proposal,
+    RepairError,
+    apply_to_copy,
+    build_proposals,
+    compare_reports,
+    _netlist_path,
+)
+
+
+class ConfirmationGateError(ValueError):
+    """人工确认门禁拒绝执行（缺少确认人、缺少提案 ID、或尝试写回非机械提案）。"""
+
+
+def validate_confirmed_proposals(
+    proposals: list[Proposal],
+    confirm_ids: list[str] | None,
+    confirmed_by: str | None,
+) -> list[Proposal]:
+    """校验人工确认凭据与提案级别，返回允许执行的 mechanical 提案列表。"""
+    approver = (confirmed_by or "").strip()
+    if not approver:
+        raise ConfirmationGateError(
+            "写回前必须人工确认：请通过 --confirmed-by <确认人> 明确记录确认人"
+        )
+
+    wanted = [i.strip() for i in (confirm_ids or []) if i and i.strip()]
+    if not wanted:
+        raise ConfirmationGateError(
+            "写回前必须人工确认：请通过 --confirm-proposal <断言ID> 显式指定要应用的提案"
+        )
+
+    by_id: dict[str, list[Proposal]] = {}
+    for p in proposals:
+        by_id.setdefault(p.assertion_id, []).append(p)
+
+    selected: list[Proposal] = []
+    seen: set[str] = set()
+    for pid in wanted:
+        if pid in seen:
+            continue
+        seen.add(pid)
+        matches = by_id.get(pid)
+        if not matches:
+            raise ConfirmationGateError(
+                f"确认的提案 ID 不存在于本次违反提案中：{pid}（可选：{sorted(by_id)}）"
+            )
+        for p in matches:
+            if p.level != LEVEL_MECHANICAL:
+                raise ConfirmationGateError(
+                    f"提案 {p.assertion_id} 级别为 {p.level}（非 {LEVEL_MECHANICAL}），"
+                    "不得经 Source API 自动写回，必须由人工在编辑器中决策/设计"
+                )
+            if not (p.designator and p.field_name and p.to_value):
+                raise ConfirmationGateError(
+                    f"提案 {p.assertion_id} 缺少确定的目标器件/字段/目标值，拒绝写回"
+                )
+            selected.append(p)
+
+    return selected
+
+
+def build_source_api_patch_script(proposals: list[Proposal]) -> str:
+    """生成符合官方 JLCEDA Pro API 规范的原理图属性修复脚本。
+
+    只使用经 `lceda-pro doc api` 核验的官方接口：
+    - `eda.dmt_Project.waitForReady`
+    - `eda.sch_SourceDocument.waitForPersistReady`
+    - `eda.dmt_Schematic.getAllSchematicsInfo`
+    - `eda.dmt_EditorControl.openDocument` / `waitForDocumentReady`
+    - `eda.sch_Document.waitForAllDocsConsistent`
+    - `eda.sch_PrimitiveComponent.getAll` / `modify` / `get`
+    - `eda.sch_Document.save`
+    - `eda.sch_ManufactureData.getNetlistFile`
+    """
+    patches = [
+        {
+            "assertion_id": p.assertion_id,
+            "designator": p.designator,
+            "field": p.field_name,
+            "from_value": p.from_value,
+            "to_value": p.to_value,
+        }
+        for p in proposals
+    ]
+    patches_json = json.dumps(patches, ensure_ascii=False, indent=2)
+
+    return f"""// AssertBoard Source API 修复脚本（须经人工确认后仅在工程副本执行）
+const patches = {patches_json};
+const out = {{
+  ready: false,
+  attempts: 0,
+  persistBefore: null,
+  modified: [],
+  verified: [],
+  missing: [],
+  savedPages: [],
+  consistentAfter: null,
+  persistAfter: null,
+  netlistText: null,
+  errors: []
+}};
+const err = (e) => String(e && e.message ? e.message : e);
+
+for (let i = 0; i < 40; i++) {{
+  out.attempts = i + 1;
+  try {{ out.ready = await eda.dmt_Project.waitForReady(); }}
+  catch (e) {{ out.ready = false; out.errors.push("waitForReady: " + err(e)); }}
+  if (out.ready) break;
+  await new Promise((r) => setTimeout(r, 500));
+}}
+if (!out.ready) return out;
+
+const project = await eda.dmt_Project.getCurrentProjectInfo();
+if (!project?.uuid) {{
+  out.errors.push("未取得当前工程 UUID");
+  return out;
+}}
+out.persistBefore = await eda.sch_SourceDocument.waitForPersistReady({{
+  projectId: project.uuid,
+  timeoutMs: 60000
+}});
+if (out.persistBefore?.ok !== true) {{
+  out.errors.push("写回前 waitForPersistReady 未通过");
+  return out;
+}}
+
+const schematics = await eda.dmt_Schematic.getAllSchematicsInfo();
+const pages = [];
+for (const s of schematics || []) {{
+  for (const p of (s && s.page) || []) {{
+    if (p && p.uuid) pages.push({{ uuid: p.uuid, name: p.name || "" }});
+  }}
+}}
+
+const pending = new Map();
+for (const item of patches) {{
+  if (!pending.has(item.designator)) pending.set(item.designator, []);
+  pending.get(item.designator).push(item);
+}}
+const doneIds = new Set();
+
+for (const page of pages) {{
+  const tabId = await eda.dmt_EditorControl.openDocument(page.uuid);
+  const docReady = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
+  if (docReady !== true) {{
+    out.errors.push("图页未就绪: " + page.name);
+    continue;
+  }}
+  const syncBefore = await eda.sch_Document.waitForAllDocsConsistent({{ timeoutMs: 60000 }});
+  if (syncBefore?.ok !== true || syncBefore.timeout === true) {{
+    out.errors.push("修改前一致性屏障未通过: " + page.name);
+    continue;
+  }}
+
+  const comps = (await eda.sch_PrimitiveComponent.getAll()) || [];
+  let pageTouched = false;
+  for (const comp of comps) {{
+    const des = typeof comp.getState_Designator === "function" ? comp.getState_Designator() : "";
+    if (!des || !pending.has(des)) continue;
+    const compId = comp.getState_PrimitiveId();
+    const curProps = Object.assign({{}}, comp.getState_OtherProperty() || {{}});
+    const modOpts = {{ otherProperty: curProps }};
+    const items = pending.get(des);
+    for (const item of items) {{
+      curProps[item.field] = item.to_value;
+      if (item.field === "Supplier Part") {{
+        modOpts.supplierId = item.to_value;
+      }}
+    }}
+    await eda.sch_PrimitiveComponent.modify(compId, modOpts);
+    const refreshed = await eda.sch_PrimitiveComponent.get(compId);
+    const afterProps = (refreshed && typeof refreshed.getState_OtherProperty === "function")
+      ? (refreshed.getState_OtherProperty() || {{}})
+      : {{}};
+    pageTouched = true;
+    for (const item of items) {{
+      const actual = String(afterProps[item.field] ?? "");
+      out.modified.push({{
+        assertion_id: item.assertion_id,
+        designator: des,
+        primitiveId: compId,
+        page: page.name,
+        field: item.field,
+        to_value: item.to_value
+      }});
+      if (actual === item.to_value) {{
+        out.verified.push(item.assertion_id);
+        doneIds.add(item.assertion_id);
+      }} else {{
+        out.errors.push(
+          `回读不匹配: ${{des}}.${{item.field}} 期望 ${{item.to_value}} 实际 ${{actual}}`
+        );
+      }}
+    }}
+  }}
+
+  if (pageTouched) {{
+    const saved = await eda.sch_Document.save();
+    out.savedPages.push({{ page: page.name, uuid: page.uuid, saved: Boolean(saved) }});
+    if (!saved) out.errors.push("保存图页返回 false: " + page.name);
+  }}
+}}
+
+for (const item of patches) {{
+  if (!doneIds.has(item.assertion_id)) {{
+    out.missing.push(item.assertion_id);
+  }}
+}}
+
+out.consistentAfter = await eda.sch_Document.waitForAllDocsConsistent({{ timeoutMs: 60000 }});
+out.persistAfter = await eda.sch_SourceDocument.waitForPersistReady({{
+  projectId: project.uuid,
+  timeoutMs: 60000
+}});
+
+try {{
+  const f = await eda.sch_ManufactureData.getNetlistFile("assertboard_repaired_netlist", "JLCEDA");
+  if (f) {{
+    const buf = await f.arrayBuffer();
+    out.netlistText = new TextDecoder("utf-8").decode(new Uint8Array(buf));
+  }}
+}} catch (e) {{
+  out.errors.push("导出修复后网表失败: " + err(e));
+}}
+
+return out;
+"""
+
+
+def _case_fingerprint(case_dir: str) -> str:
+    """对案例目录所有文件计算整体哈希，用于证明源案例严格只读。"""
+    h = hashlib.sha256()
+    for root, _dirs, files in os.walk(case_dir):
+        for fn in sorted(files):
+            full = os.path.join(root, fn)
+            rel = os.path.relpath(full, case_dir).replace("\\", "/")
+            h.update(rel.encode("utf-8"))
+            with open(full, "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()
+
+
+def _find_eprj(case_dir: Path) -> Path | None:
+    hits = sorted(p for p in case_dir.iterdir() if p.is_file() and p.suffix.lower() == ".eprj3")
+    if hits:
+        return hits[0]
+    sub = case_dir / "project"
+    if sub.is_dir():
+        hits = sorted(p for p in sub.iterdir() if p.is_file() and p.suffix.lower() == ".eprj3")
+        if hits:
+            return hits[0]
+    return None
+
+
+def _execute_live_source_patch(
+    copy_dir: Path,
+    script_path: Path,
+    steps_dir: Path,
+    runner: Callable[..., tuple[dict | None, str]],
+) -> tuple[bool, str, dict[str, Any]]:
+    """通过 lceda-pro CLI 在副本上执行 Source API 脚本，每步原始 JSON 落盘留证。"""
+    eprj = _find_eprj(copy_dir)
+    if eprj is None:
+        return False, f"副本目录缺少 .eprj3 工程文件：{copy_dir}", {}
+
+    audit = rt._AuditWriter(str(steps_dir), attempt=1)
+    cli = rt.cli_path()
+
+    def run_step(step_name: str, cmd: list[str], timeout: int = rt.CMD_TIMEOUT_SEC) -> tuple[dict | None, str]:
+        t0 = time.monotonic()
+        payload, err = runner(cmd, timeout=timeout)
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        audit.record(step_name, cmd, payload, err, elapsed_ms)
+        return payload, err
+
+    doctor, err = run_step("doctor", [cli, "doctor"], timeout=45)
+    if doctor is None or doctor.get("ok") is not True:
+        return False, f"doctor 失败：{err or (doctor or {}).get('error')}", {}
+
+    opened, err = run_step(
+        "open",
+        [cli, "open", "--path", str(eprj), "--headless", "true"],
+    )
+    if opened is None or opened.get("ok") is not True:
+        return False, f"open 副本失败：{err or (opened or {}).get('error')}", {}
+
+    val = opened.get("value")
+    session_id = str(val.get("sessionId") or val.get("session") or "") if isinstance(val, dict) else str(val or "")
+    if not session_id:
+        return False, "open 未返回 sessionId", {}
+
+    invoke_value: dict[str, Any] = {}
+    ok = False
+    reason = ""
+    try:
+        invoked, err = run_step(
+            "invoke_source_patch",
+            [
+                cli,
+                "invoke",
+                "--session",
+                session_id,
+                "--code-file",
+                str(script_path),
+                "--timeout",
+                str(rt.INVOKE_TIMEOUT_MS),
+            ],
+            timeout=int(rt.INVOKE_TIMEOUT_MS / 1000) + 30,
+        )
+        if invoked is None or invoked.get("ok") is not True:
+            reason = f"invoke 执行失败：{err or (invoked or {}).get('error')}"
+        elif not isinstance(invoked.get("value"), dict):
+            reason = "invoke 返回值不是对象"
+        else:
+            invoke_value = invoked["value"]
+            errs = invoke_value.get("errors") or []
+            missing = invoke_value.get("missing") or []
+            consistent_ok = (invoke_value.get("consistentAfter") or {}).get("ok") is True
+            persist_ok = (invoke_value.get("persistAfter") or {}).get("ok") is True
+            if not invoke_value.get("ready"):
+                reason = "waitForReady 未就绪，未执行写回"
+            elif errs:
+                reason = "Source API 写回报错：" + "；".join(str(x) for x in errs)
+            elif missing:
+                reason = f"部分确认提案未能在原理图中定位并回读确认：{missing}"
+            elif not consistent_ok or not persist_ok:
+                reason = "写回后等待屏障未通过（waitForAllDocsConsistent / waitForPersistReady）"
+            else:
+                ok = True
+                netlist_text = invoke_value.get("netlistText")
+                if isinstance(netlist_text, str) and netlist_text.strip():
+                    try:
+                        nl_path = _netlist_path(str(copy_dir))
+                        with open(nl_path, "w", encoding="utf-8") as f:
+                            f.write(netlist_text)
+                    except RepairError:
+                        pass
+    finally:
+        closed, cerr = run_step(
+            "session_close",
+            [cli, "session", "close", "--session", session_id, "--destroy"],
+            timeout=60,
+        )
+        if closed is None or closed.get("ok") is not True:
+            ok = False
+            close_msg = f"session close 失败：{cerr or (closed or {}).get('error')}"
+            reason = f"{reason}；{close_msg}" if reason else close_msg
+
+    return ok, reason, invoke_value
+
+
+def apply_confirmed_via_source_api(
+    case_dir: str,
+    work_dir: str,
+    *,
+    assertion_file: str | None = None,
+    confirm_ids: list[str] | None,
+    confirmed_by: str | None,
+    execute_live: bool = False,
+    runner: Callable[..., tuple[dict | None, str]] | None = None,
+    format_validator: Callable[[Path], dict[str, Any]] | None = None,
+    case_runner: Callable[[str, str | None], Report] = run_case,
+) -> dict[str, Any]:
+    """人工确认门禁 + Source API 脚本生成/副本写回 + 格式校验 + 全量回归。"""
+    source_digest_before = _case_fingerprint(case_dir)
+
+    before = case_runner(case_dir, assertion_file)
+    proposals = build_proposals(case_dir, assertion_file, report=before)
+    selected = validate_confirmed_proposals(proposals, confirm_ids, confirmed_by)
+
+    work = Path(work_dir)
+    work.mkdir(parents=True, exist_ok=True)
+    script = build_source_api_patch_script(selected)
+    script_path = work / "source-api-patch.js"
+    script_path.write_text(script, encoding="utf-8")
+
+    confirmation = {
+        "confirmed_by": (confirmed_by or "").strip(),
+        "confirmed_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "confirmed_proposals": [p.assertion_id for p in selected],
+        "source_sha256_before": source_digest_before,
+        "script_sha256": hashlib.sha256(script.encode("utf-8")).hexdigest(),
+    }
+    audit_path = work / "confirmation-audit.json"
+    audit_path.write_text(json.dumps(confirmation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    copy_dir = work / "source-repair-copy"
+    steps_dir = work / "steps"
+    format_result: dict[str, Any] | None = None
+    live_detail: dict[str, Any] = {}
+    execution_mode = "live_source_api" if execute_live else "script_and_copy_regression"
+
+    if execute_live:
+        from .inject import Defect, make_variant
+
+        if copy_dir.exists():
+            shutil.rmtree(copy_dir)
+        make_variant(
+            case_dir,
+            str(copy_dir),
+            Defect(
+                id="COPY_FOR_LIVE_SOURCE",
+                name="准备 Source API 副本",
+                layer="project",
+                description="复制案例并重写副本 assertions.json 路径指向副本自身",
+                apply=lambda _d: None,
+                expected=[],
+            ),
+        )
+        ok, reason, live_detail = _execute_live_source_patch(
+            copy_dir,
+            script_path,
+            steps_dir,
+            runner or rt._run,
+        )
+        if not ok:
+            source_digest_after = _case_fingerprint(case_dir)
+            return {
+                "case": before.case,
+                "status": "blocked",
+                "exit_code": 2,
+                "reason": reason,
+                "execution_mode": execution_mode,
+                "confirmation": confirmation,
+                "applied": [p.assertion_id for p in selected],
+                "script_path": str(script_path),
+                "confirmation_audit_path": str(audit_path),
+                "steps_dir": str(steps_dir) if steps_dir.is_dir() else "",
+                "live_result": live_detail,
+                "format_validation": None,
+                "regression": None,
+                "source_immutable": source_digest_after == source_digest_before,
+            }
+
+        eprj = _find_eprj(copy_dir)
+        if eprj is not None:
+            validator = format_validator or validate_project
+            format_result = validator(eprj.parent)
+            if format_result.get("status") != "passed":
+                source_digest_after = _case_fingerprint(case_dir)
+                return {
+                    "case": before.case,
+                    "status": "blocked",
+                    "exit_code": 2,
+                    "reason": f"写回后官方格式校验未通过：{format_result.get('reason', format_result.get('status'))}",
+                    "execution_mode": execution_mode,
+                    "confirmation": confirmation,
+                    "applied": [p.assertion_id for p in selected],
+                    "script_path": str(script_path),
+                    "confirmation_audit_path": str(audit_path),
+                    "steps_dir": str(steps_dir) if steps_dir.is_dir() else "",
+                    "live_result": live_detail,
+                    "format_validation": format_result,
+                    "regression": None,
+                    "source_immutable": source_digest_after == source_digest_before,
+                }
+    else:
+        apply_to_copy(case_dir, str(copy_dir), selected)
+
+    # 回归重跑：保留与源案例相同的外部断言集（如有）
+    copy_assertion_file = None
+    if assertion_file is not None:
+        if os.path.abspath(assertion_file).startswith(os.path.abspath(case_dir) + os.sep):
+            rel = os.path.relpath(assertion_file, case_dir)
+            copy_assertion_file = str(copy_dir / rel)
+        else:
+            copy_assertion_file = assertion_file
+
+    after = case_runner(str(copy_dir), copy_assertion_file)
+    regression = compare_reports(before, after)
+    source_digest_after = _case_fingerprint(case_dir)
+    if source_digest_after != source_digest_before:
+        raise RepairError("严重安全异常：源案例目录在修复回归过程中发生变化")
+
+    status = "passed" if regression["passed"] else "regression_failed"
+    exit_code = 0 if regression["passed"] else 3
+    return {
+        "case": before.case,
+        "status": status,
+        "exit_code": exit_code,
+        "reason": "副本回归通过（无新增违反与求值错误）"
+        if regression["passed"]
+        else "副本回归未通过（出现新增违反或新增求值错误），禁止写回主工程",
+        "execution_mode": execution_mode,
+        "confirmation": confirmation,
+        "applied": [p.assertion_id for p in selected],
+        "script_path": str(script_path),
+        "confirmation_audit_path": str(audit_path),
+        "steps_dir": str(steps_dir) if steps_dir.is_dir() else "",
+        "live_result": live_detail,
+        "format_validation": format_result,
+        "regression": regression,
+        "source_immutable": True,
+    }

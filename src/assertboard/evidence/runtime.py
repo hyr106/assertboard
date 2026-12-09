@@ -41,12 +41,15 @@
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass, field
 
 CLI_NAME = "lceda-pro"
@@ -527,9 +530,13 @@ class RuntimeStep:
     name: str
     ok: bool
     detail: str = ""
+    audit_file: str = ""
 
     def to_dict(self) -> dict:
-        return {"name": self.name, "ok": self.ok, "detail": self.detail}
+        data = {"name": self.name, "ok": self.ok, "detail": self.detail}
+        if self.audit_file:
+            data["audit_file"] = self.audit_file
+        return data
 
 
 @dataclass
@@ -707,6 +714,50 @@ def _run(cmd: list[str], timeout: int = CMD_TIMEOUT_SEC) -> tuple[dict | None, s
     return payload, ""
 
 
+_LAST_INVOKE_RAW: dict | None = None
+
+
+class _AuditWriter:
+    """将每一步 CLI 返回的原始 JSON 落盘留证（遵循 For AI 硬性约束）。"""
+
+    def __init__(self, audit_dir: str | None, attempt: int = 1) -> None:
+        self.audit_dir = audit_dir or ""
+        self.attempt = attempt
+        self._seq = 0
+
+    def record(
+        self,
+        step_name: str,
+        command: list[str],
+        payload: dict | None,
+        error: str = "",
+        duration_ms: int = 0,
+    ) -> str:
+        if not self.audit_dir:
+            return ""
+        os.makedirs(self.audit_dir, exist_ok=True)
+        self._seq += 1
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", step_name).strip("_") or "step"
+        prefix = f"attempt{self.attempt}-" if self.attempt > 1 else ""
+        filename = f"{prefix}{self._seq:02d}-{slug}.json"
+        record = {
+            "seq": self._seq,
+            "attempt": self.attempt,
+            "step": step_name,
+            "command": list(command),
+            "ok": bool(payload.get("ok")) if isinstance(payload, dict) else False,
+            "error": error,
+            "duration_ms": duration_ms,
+            "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
+            "payload": payload,
+        }
+        full_path = os.path.join(self.audit_dir, filename)
+        with open(full_path, "w", encoding="utf-8") as f:
+            json.dump(record, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        return filename
+
+
 def _invoke(
     session_id: str,
     code: str,
@@ -719,6 +770,8 @@ def _invoke(
     `timeout_ms` 是交给 CLI 的 `--timeout`；外层 subprocess 超时再多留 30 秒，
     让 CLI 有机会自己返回 REQUEST_TIMEOUT（而不是被我们先杀掉，导致无法判断执行状态）。
     """
+    global _LAST_INVOKE_RAW
+    _LAST_INVOKE_RAW = None
     path = os.path.join(workdir, f"probe-{name}.js")
     with open(path, "w", encoding="utf-8") as f:
         f.write(code)
@@ -735,6 +788,7 @@ def _invoke(
         ],
         timeout=int(timeout_ms / 1000) + 30,
     )
+    _LAST_INVOKE_RAW = payload
     if payload is None:
         return None, err
     if not payload.get("ok"):
@@ -771,15 +825,17 @@ def collect(
     upstream: dict | None = None,
     with_production: bool = True,
     detail_prefixes: list[str] | None = None,
+    audit_dir: str | None = None,
 ) -> RuntimeEvidence:
     """Capture evidence, retrying once on an explicit bridge shutdown."""
     options = dict(lcsc_ids=lcsc_ids, keep_copy=keep_copy, external_project=external_project,
-                   upstream=upstream, with_production=with_production, detail_prefixes=detail_prefixes)
-    first = _collect_once(project_dir, **options)
+                   upstream=upstream, with_production=with_production, detail_prefixes=detail_prefixes,
+                   audit_dir=audit_dir)
+    first = _collect_once(project_dir, attempt=1, **options)
     if first.available or "SERVER_SHUTTING_DOWN" not in first.reason:
         return first
 
-    retry = _collect_once(project_dir, **options)
+    retry = _collect_once(project_dir, attempt=2, **options)
     retry.steps = [*first.steps, RuntimeStep("retry_runtime", retry.available,
                                             "桥接服务退出后使用新的工程副本和会话重试一次"), *retry.steps]
     return retry
@@ -793,6 +849,8 @@ def _collect_once(
     upstream: dict | None,
     with_production: bool,
     detail_prefixes: list[str] | None,
+    audit_dir: str | None = None,
+    attempt: int = 1,
 ) -> RuntimeEvidence:
     """对工程副本执行一次完整的运行时取证。
 
@@ -805,15 +863,51 @@ def _collect_once(
     - with_production  是否执行「生产数据与网表」探针
     - detail_prefixes  需要保留引脚级明细的位号前缀（如 ["LED"]）；
                        其余器件只留 BOM 级属性，避免把整份网表落进归档
+    - audit_dir    每步 CLI 返回的原始 JSON 落盘目录（None 则不落盘）
+    - attempt      第几次采集尝试（重试时为 2，避免覆盖首次留证文件）
 
     项目级屏障或会话失败返回 `available=False`，单通道失败保留其余证据与失败原因。
     """
-    import datetime
-
+    global _LAST_INVOKE_RAW
     steps: list[RuntimeStep] = []
+    audit = _AuditWriter(audit_dir, attempt=attempt)
 
-    def step(name: str, ok: bool, detail: str = "") -> None:
-        steps.append(RuntimeStep(name=name, ok=ok, detail=detail))
+    def step(name: str, ok: bool, detail: str = "", audit_file: str = "") -> None:
+        steps.append(RuntimeStep(name=name, ok=ok, detail=detail, audit_file=audit_file))
+
+    def run_audited(step_name: str, cmd: list[str], timeout: int = CMD_TIMEOUT_SEC) -> tuple[dict | None, str, str]:
+        t0 = time.monotonic()
+        payload, err = _run(cmd, timeout=timeout)
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        af = audit.record(step_name, cmd, payload, err, elapsed_ms)
+        return payload, err, af
+
+    def invoke_audited(
+        step_name: str,
+        session_id: str,
+        code: str,
+        workdir: str,
+        name: str,
+        timeout_ms: int = INVOKE_TIMEOUT_MS,
+    ) -> tuple[dict | None, str, str]:
+        global _LAST_INVOKE_RAW
+        _LAST_INVOKE_RAW = None
+        t0 = time.monotonic()
+        if timeout_ms == INVOKE_TIMEOUT_MS:
+            value, err = _invoke(session_id, code, workdir, name)
+        else:
+            value, err = _invoke(session_id, code, workdir, name, timeout_ms=timeout_ms)
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        raw_payload = _LAST_INVOKE_RAW
+        if raw_payload is None:
+            raw_payload = (
+                {"ok": True, "value": value}
+                if value is not None
+                else {"ok": False, "error": {"message": err}}
+            )
+        cmd = [cli_path(), "invoke", "--session", session_id, "--probe", name, "--timeout", str(timeout_ms)]
+        af = audit.record(step_name, cmd, raw_payload, err, elapsed_ms)
+        return value, err, af
 
     if not cli_available():
         return unavailable(f"{cli_path()} 不在 PATH 中，无法执行运行时取证", steps)
@@ -827,21 +921,21 @@ def _collect_once(
     if not eprj:
         return unavailable(f"工程目录下没有 .eprj3 文件: {project_dir}", steps)
 
-    doctor, err = _run([cli_path(), "doctor"], timeout=45)
+    doctor, err, doctor_af = run_audited("doctor", [cli_path(), "doctor"], timeout=45)
     if doctor is None or doctor.get("ok") is not True:
         reason = err or str((doctor or {}).get("error") or "doctor 未返回 ok=true")
-        step("doctor", False, reason)
+        step("doctor", False, reason, doctor_af)
         return unavailable(f"CLI 诊断失败：{reason}", steps)
     endpoint = doctor.get("value")
     if not isinstance(endpoint, dict):
         reason = "doctor 未返回端点状态对象"
-        step("doctor", False, reason)
+        step("doctor", False, reason, doctor_af)
         return unavailable(reason, steps)
     if endpoint.get("connected") is True and endpoint.get("versionMatch") is False:
         reason = "已连接的编辑器与 CLI 版本不匹配"
-        step("doctor", False, reason)
+        step("doctor", False, reason, doctor_af)
         return unavailable(reason, steps)
-    step("doctor", True, f"connected={endpoint.get('connected')} / versionMatch={endpoint.get('versionMatch')}")
+    step("doctor", True, f"connected={endpoint.get('connected')} / versionMatch={endpoint.get('versionMatch')}", doctor_af)
 
     manifest = project_manifest_sha256(project_dir)
 
@@ -856,16 +950,17 @@ def _collect_once(
             return unavailable("复制时工程发生变化，请在保存稳定后重新取证", steps)
         step("copy", True, f"已复制工程副本到 {copy_dir}")
 
-        payload, err = _run(
-            [cli_path(), "open", "--path", os.path.join(copy_dir, eprj[0]), "--headless", "true"]
+        payload, err, open_af = run_audited(
+            "open",
+            [cli_path(), "open", "--path", os.path.join(copy_dir, eprj[0]), "--headless", "true"],
         )
         if payload is None:
-            step("open", False, err)
+            step("open", False, err, open_af)
             return unavailable(f"打开工程副本失败：{err}", steps)
         if not payload.get("ok"):
             e = payload.get("error") or {}
             msg = f"{e.get('code', '')} {e.get('message', '')}".strip()
-            step("open", False, msg)
+            step("open", False, msg, open_af)
             return unavailable(f"打开工程副本失败：{msg}", steps)
 
         value = payload.get("value")
@@ -874,9 +969,9 @@ def _collect_once(
         elif isinstance(value, str):
             session_id = value
         if not session_id:
-            step("open", False, f"未取得 sessionId（value={value!r}）")
+            step("open", False, f"未取得 sessionId（value={value!r}）", open_af)
             return unavailable("打开工程副本后未取得 sessionId", steps)
-        step("open", True, f"sessionId={session_id}")
+        step("open", True, f"sessionId={session_id}", open_af)
 
         ev = RuntimeEvidence(
             available=True,
@@ -893,15 +988,15 @@ def _collect_once(
         # 后续 step() 继续往同一个 list 追加，因此必须共享引用
         ev.steps = steps
 
-        env_value, err = _invoke(session_id, PROBE_ENV, tmp_root, "env")
+        env_value, err, env_af = invoke_audited("probe_env", session_id, PROBE_ENV, tmp_root, "env")
         if env_value is None:
-            step("probe_env", False, err)
+            step("probe_env", False, err, env_af)
             return unavailable(f"环境探针失败：{err}", steps)
         ev.env = env_value
         ev.cli_version = str((env_value.get("env") or {}).get("version") or "")
 
         if env_value.get("ready") is not True:
-            step("probe_env", False, f"工程树始终未就绪（重试 {env_value.get('attempts')} 次）")
+            step("probe_env", False, f"工程树始终未就绪（重试 {env_value.get('attempts')} 次）", env_af)
             return unavailable(
                 f"工程树未就绪：waitForReady 重试 {env_value.get('attempts')} 次仍为 false；"
                 "不得在空工程树上继续取证",
@@ -911,14 +1006,14 @@ def _collect_once(
         persist = env_value.get("persist")
         if not isinstance(persist, dict) or persist.get("ok") is not True:
             reason = f"waitForPersistReady 未确认工程已持久化：{json.dumps(persist, ensure_ascii=False)}"
-            step("wait_persist", False, reason)
+            step("wait_persist", False, reason, env_af)
             ev.available = False
             ev.reason = reason
             return ev
-        step("wait_persist", True, "waitForPersistReady 返回 ok=true")
+        step("wait_persist", True, "waitForPersistReady 返回 ok=true", env_af)
         if env_value.get("schErr") or env_value.get("pcbErr"):
             reason = f"无法取得完整工程文档列表：{env_value.get('schErr') or env_value.get('pcbErr')}"
-            step("probe_env", False, reason)
+            step("probe_env", False, reason, env_af)
             ev.available = False
             ev.reason = reason
             return ev
@@ -948,27 +1043,28 @@ def _collect_once(
             True,
             f"编辑器 {ev.cli_version}，工程树就绪（第 {env_value.get('attempts')} 次屏障），"
             f"图页 {len(pages)} / PCB {len(pcbs)}",
+            env_af,
         )
 
         sch_code = PROBE_SCH.replace("__PAGES__", json.dumps(pages, ensure_ascii=False))
-        sch_value, err = _invoke(session_id, sch_code, tmp_root, "sch")
+        sch_value, err, sch_af = invoke_audited("probe_sch", session_id, sch_code, tmp_root, "sch")
         if sch_value is None:
-            step("probe_sch", False, err)
+            step("probe_sch", False, err, sch_af)
             return unavailable(f"原理图探针失败：{err}", steps)
         ev.sch = sch_value
-        step("probe_sch", True, f"图页 {len(sch_value.get('pages') or [])} 张")
+        step("probe_sch", True, f"图页 {len(sch_value.get('pages') or [])} 张", sch_af)
         sch_synced = _schematics_synced(pages, sch_value)
         if pages:
-            step("wait_schematic", sch_synced, "原理图一致性屏障已通过" if sch_synced else "至少一个原理图页未完成一致性等待")
+            step("wait_schematic", sch_synced, "原理图一致性屏障已通过" if sch_synced else "至少一个原理图页未完成一致性等待", sch_af)
 
         pcb_code = (PROBE_PCB.replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
                     .replace("__SCH_SYNCED__", json.dumps(sch_synced)))
-        pcb_value, err = _invoke(session_id, pcb_code, tmp_root, "pcb")
+        pcb_value, err, pcb_af = invoke_audited("probe_pcb", session_id, pcb_code, tmp_root, "pcb")
         if pcb_value is None:
-            step("probe_pcb", False, err)
+            step("probe_pcb", False, err, pcb_af)
             return unavailable(f"PCB 探针失败：{err}", steps)
         ev.pcb = pcb_value
-        step("probe_pcb", True, f"PCB {len(pcb_value.get('pcbs') or [])} 块")
+        step("probe_pcb", True, f"PCB {len(pcb_value.get('pcbs') or [])} 块", pcb_af)
 
         if with_production and not sch_synced:
             reason = "原理图文档未通过一致性屏障，未读取生产数据"
@@ -983,16 +1079,21 @@ def _collect_once(
                     json.dumps(list(detail_prefixes or []), ensure_ascii=False),
                 )
             )
-            prod_value, err = _invoke(
-                session_id, prod_code, tmp_root, "production", timeout_ms=PRODUCTION_TIMEOUT_MS
+            prod_value, err, prod_af = invoke_audited(
+                "probe_production",
+                session_id,
+                prod_code,
+                tmp_root,
+                "production",
+                timeout_ms=PRODUCTION_TIMEOUT_MS,
             )
             if prod_value is None:
                 # 生产数据探针失败不影响已取到的 ERC/DRC/叠层证据：只记失败。
-                step("probe_production", False, err)
+                step("probe_production", False, err, prod_af)
                 ev.production = {"errors": {"__probe__": err}}
             elif (prod_value.get("errors") or {}).get("__probe__"):
                 ev.production = prod_value
-                step("probe_production", False, str(prod_value["errors"]["__probe__"]))
+                step("probe_production", False, str(prod_value["errors"]["__probe__"]), prod_af)
             else:
                 ev.production = prod_value
                 sch_sum = ((prod_value.get("sch") or {}).get("summary") or {})
@@ -1005,6 +1106,7 @@ def _collect_once(
                     f"仅 PCB {len(diff.get('onlyInPcb') or [])} 个；"
                     f"引脚级差异 {diff.get('pinDiffCount')} 条；"
                     f"导出文件 {sorted((prod_value.get('files') or {}).keys())}",
+                    prod_af,
                 )
 
         ids = lcsc_ids
@@ -1017,10 +1119,10 @@ def _collect_once(
         if ids:
             ids = sorted({str(i).strip() for i in ids if str(i).strip()})
             code = PROBE_LIBRARY.replace("__IDS__", json.dumps(ids, ensure_ascii=False))
-            lib_value, err = _invoke(session_id, code, tmp_root, "library")
+            lib_value, err, lib_af = invoke_audited("probe_library", session_id, code, tmp_root, "library")
             if lib_value is None:
                 # 库查询失败不影响 ERC/DRC 证据：只把 library 留空并记录失败。
-                step("probe_library", False, err)
+                step("probe_library", False, err, lib_af)
                 ev.library = {"systemLib": None, "devices": {}, "errors": {"__probe__": err}}
             else:
                 ev.library = lib_value
@@ -1028,20 +1130,22 @@ def _collect_once(
                     "probe_library",
                     True,
                     f"查询 {len(ids)} 个编号，命中 {len(lib_value.get('devices') or {})} 个",
+                    lib_af,
                 )
 
         return ev
     finally:
         if session_id:
-            payload, err = _run(
+            payload, err, close_af = run_audited(
+                "session_close",
                 [cli_path(), "session", "close", "--session", session_id, "--destroy"],
                 timeout=60,
             )
             if payload is not None and payload.get("ok"):
-                steps.append(RuntimeStep("session_close", True, f"sessionId={session_id}"))
+                steps.append(RuntimeStep("session_close", True, f"sessionId={session_id}", close_af))
             else:
                 reason = err or str((payload or {}).get("error") or "session close 未返回 ok=true")
-                step("session_close", False, reason)
+                step("session_close", False, reason, close_af)
                 if ev is not None and ev.available:
                     ev.available = False
                     ev.reason = reason

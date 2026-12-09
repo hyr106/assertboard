@@ -1,0 +1,294 @@
+"""经人工确认的 Source API 修复写回门禁与副本回归测试。"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.cli import main  # noqa: E402
+from assertboard.repair import LEVEL_MECHANICAL, Proposal  # noqa: E402
+from assertboard.repair_source import (  # noqa: E402
+    ConfirmationGateError,
+    _case_fingerprint,
+    apply_confirmed_via_source_api,
+    build_source_api_patch_script,
+    validate_confirmed_proposals,
+)
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CASE1 = os.path.join(REPO, "cases", "breath-led")
+
+
+class TestConfirmationGate(unittest.TestCase):
+    def _sample_proposals(self) -> list[Proposal]:
+        return [
+            Proposal(
+                assertion_id="B1-3",
+                kind="component_value",
+                description="R5=220Ω",
+                source="intent",
+                level=LEVEL_MECHANICAL,
+                designator="R5",
+                field_name="Value",
+                from_value="100Ω",
+                to_value="220Ω",
+            ),
+            Proposal(
+                assertion_id="B1-21",
+                kind="topology_path",
+                description="U2 RB",
+                source="intent",
+                level="needs_design",
+                designator="U2",
+            ),
+        ]
+
+    def test_missing_approver_rejected(self):
+        with self.assertRaises(ConfirmationGateError) as cm:
+            validate_confirmed_proposals(self._sample_proposals(), ["B1-3"], "")
+        self.assertIn("--confirmed-by", str(cm.exception))
+
+    def test_missing_proposal_id_rejected(self):
+        with self.assertRaises(ConfirmationGateError) as cm:
+            validate_confirmed_proposals(self._sample_proposals(), [], "alice")
+        self.assertIn("--confirm-proposal", str(cm.exception))
+
+    def test_non_mechanical_proposal_rejected(self):
+        with self.assertRaises(ConfirmationGateError) as cm:
+            validate_confirmed_proposals(self._sample_proposals(), ["B1-21"], "alice")
+        self.assertIn("needs_design", str(cm.exception))
+
+    def test_unknown_proposal_id_rejected(self):
+        with self.assertRaises(ConfirmationGateError):
+            validate_confirmed_proposals(self._sample_proposals(), ["NO-SUCH"], "alice")
+
+    def test_valid_mechanical_proposal_passes_gate(self):
+        selected = validate_confirmed_proposals(self._sample_proposals(), ["B1-3"], "alice")
+        self.assertEqual([p.assertion_id for p in selected], ["B1-3"])
+
+
+class TestSourceApiScriptAndRegression(unittest.TestCase):
+    def test_generated_script_uses_official_source_api_and_wait_barriers(self):
+        p = Proposal(
+            assertion_id="B1-3",
+            kind="component_value",
+            description="R5=220Ω",
+            source="intent",
+            level=LEVEL_MECHANICAL,
+            designator="R5",
+            field_name="Value",
+            from_value="100Ω",
+            to_value="220Ω",
+        )
+        script = build_source_api_patch_script([p])
+        self.assertIn("eda.dmt_Project.waitForReady()", script)
+        self.assertIn("eda.sch_SourceDocument.waitForPersistReady", script)
+        self.assertIn("eda.sch_Document.waitForAllDocsConsistent", script)
+        self.assertIn("eda.sch_PrimitiveComponent.modify", script)
+        self.assertIn("eda.sch_PrimitiveComponent.get(compId)", script)
+        self.assertIn("eda.sch_Document.save()", script)
+        self.assertIn('"designator": "R5"', script)
+        self.assertIn('"to_value": "220Ω"', script)
+
+    def test_copy_regression_blocks_when_side_effect_causes_new_violation_and_keeps_source_immutable(self):
+        """只改 R6 封装（B1-4a）不改 BOM，必触发 B1-15c（bom_footprint_match）新增违反 → 退出码 3 且源目录不变。"""
+        before_hash = _case_fingerprint(CASE1)
+        with tempfile.TemporaryDirectory() as work:
+            res = apply_confirmed_via_source_api(
+                CASE1,
+                work,
+                confirm_ids=["B1-4a"],
+                confirmed_by="engineer-zhang",
+                execute_live=False,
+            )
+            self.assertEqual(res["status"], "regression_failed")
+            self.assertEqual(res["exit_code"], 3)
+            self.assertTrue(res["source_immutable"])
+            self.assertIn("B1-4a", res["regression"]["fixed"])
+            self.assertIn("B1-15c", res["regression"]["new_violation"])
+            self.assertTrue(Path(res["script_path"]).is_file())
+            self.assertTrue(Path(res["confirmation_audit_path"]).is_file())
+            audit = json.loads(Path(res["confirmation_audit_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(audit["confirmed_by"], "engineer-zhang")
+        self.assertEqual(_case_fingerprint(CASE1), before_hash)
+
+    def test_changing_value_without_reselection_triggers_lcsc_reselection_regression_block(self):
+        """R5 只改值（B1-3）不换立创编号 C22775，必触发 B1-27（lcsc_reselection）新增违反 → 退出码 3。"""
+        before_hash = _case_fingerprint(CASE1)
+        with tempfile.TemporaryDirectory() as work:
+            res = apply_confirmed_via_source_api(
+                CASE1,
+                work,
+                confirm_ids=["B1-3"],
+                confirmed_by="engineer-zhang",
+                execute_live=False,
+            )
+            self.assertEqual(res["status"], "regression_failed")
+            self.assertEqual(res["exit_code"], 3)
+            self.assertIn("B1-3", res["regression"]["fixed"])
+            self.assertIn("B1-27", res["regression"]["new_violation"])
+        self.assertEqual(_case_fingerprint(CASE1), before_hash)
+
+    def _make_clean_mechanical_case(self, root: Path) -> Path:
+        case = root / "mini-case"
+        (case / "export").mkdir(parents=True)
+        (case / "mini.eprj3").write_text("{}", encoding="utf-8")
+        nl = {
+            "version": "5",
+            "components": {
+                "gge1": {
+                    "props": {
+                        "Designator": "R1",
+                        "Value": "100Ω",
+                        "Supplier Footprint": "0603",
+                        "Supplier Part": "",
+                    },
+                    "pinInfoMap": {"1": {"number": "1", "net": "VCC"}, "2": {"number": "2", "net": "GND"}},
+                }
+            },
+        }
+        (case / "export" / "mini-netlist.net").write_text(json.dumps(nl, ensure_ascii=False), encoding="utf-8")
+        assertions = {
+            "case": "mini-case",
+            "project": {"netlist": "export/mini-netlist.net", "export_dir": "export"},
+            "assertions": [
+                {
+                    "id": "M-1",
+                    "kind": "component_value",
+                    "description": "R1 阻值应为 220Ω",
+                    "source": "intent",
+                    "params": {"designator": "R1", "value": "220Ω"},
+                }
+            ],
+        }
+        (case / "assertions.json").write_text(json.dumps(assertions, ensure_ascii=False), encoding="utf-8")
+        return case
+
+    def test_clean_confirmed_mechanical_fix_passes_copy_regression(self):
+        """无连带冲突的机械修复在副本上回归通过（退出码 0）且源目录哈希不变。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = self._make_clean_mechanical_case(root)
+            before_hash = _case_fingerprint(str(case))
+            res = apply_confirmed_via_source_api(
+                str(case),
+                str(root / "work"),
+                confirm_ids=["M-1"],
+                confirmed_by="engineer-zhang",
+                execute_live=False,
+            )
+            self.assertEqual(res["status"], "passed")
+            self.assertEqual(res["exit_code"], 0)
+            self.assertIn("M-1", res["regression"]["fixed"])
+            self.assertEqual(res["regression"]["new_violation"], [])
+            self.assertEqual(_case_fingerprint(str(case)), before_hash)
+
+    def test_live_source_api_mode_audits_all_cli_steps_and_validates_format(self):
+        """live 模式逐步骤落盘原始 JSON、调用官方格式校验并执行副本回归。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = self._make_clean_mechanical_case(root)
+            nl = json.loads((case / "export" / "mini-netlist.net").read_text(encoding="utf-8"))
+            nl["components"]["gge1"]["props"]["Value"] = "220Ω"
+            repaired_netlist_text = json.dumps(nl, ensure_ascii=False)
+
+            responses = [
+                ({"ok": True, "value": {"connected": False}}, ""),
+                ({"ok": True, "value": {"sessionId": "sid-repair"}}, ""),
+                (
+                    {
+                        "ok": True,
+                        "value": {
+                            "ready": True,
+                            "modified": [{"assertion_id": "M-1", "designator": "R1"}],
+                            "verified": ["M-1"],
+                            "missing": [],
+                            "savedPages": [{"page": "P1", "saved": True}],
+                            "consistentAfter": {"ok": True},
+                            "persistAfter": {"ok": True},
+                            "netlistText": repaired_netlist_text,
+                            "errors": [],
+                        },
+                    },
+                    "",
+                ),
+                ({"ok": True}, ""),
+            ]
+            calls: list[list[str]] = []
+
+            def fake_runner(cmd, timeout=180):
+                calls.append(cmd)
+                return responses.pop(0)
+
+            res = apply_confirmed_via_source_api(
+                str(case),
+                str(root / "work"),
+                confirm_ids=["M-1"],
+                confirmed_by="reviewer-li",
+                execute_live=True,
+                runner=fake_runner,
+                format_validator=lambda _p: {"status": "passed", "files": []},
+            )
+            self.assertEqual(res["execution_mode"], "live_source_api")
+            self.assertEqual(res["status"], "passed")
+            self.assertEqual(res["exit_code"], 0)
+            self.assertIn("M-1", res["regression"]["fixed"])
+            self.assertEqual(res["format_validation"]["status"], "passed")
+            steps = sorted(p.name for p in Path(res["steps_dir"]).glob("*.json"))
+            self.assertEqual(
+                steps,
+                [
+                    "01-doctor.json",
+                    "02-open.json",
+                    "03-invoke_source_patch.json",
+                    "04-session_close.json",
+                ],
+            )
+            self.assertIn("--destroy", calls[-1])
+
+    def test_cli_apply_confirmed_enforces_gate_and_exit_codes(self):
+        # Missing --confirmed-by -> exit 2
+        code_no_approver = main(
+            ["repair", CASE1, "--apply-confirmed", "--confirm-proposal", "B1-3", "--quiet"]
+        )
+        self.assertEqual(code_no_approver, 2)
+        # Confirmed B1-4a -> regression_failed (B1-15c new violation) -> exit 3
+        code_reg_fail = main(
+            [
+                "repair",
+                CASE1,
+                "--apply-confirmed",
+                "--confirm-proposal",
+                "B1-4a",
+                "--confirmed-by",
+                "alice",
+                "--quiet",
+            ]
+        )
+        self.assertEqual(code_reg_fail, 3)
+        # Clean mechanical case -> regression passed -> exit 0
+        with tempfile.TemporaryDirectory() as tmp:
+            case = self._make_clean_mechanical_case(Path(tmp))
+            code_ok = main(
+                [
+                    "repair",
+                    str(case),
+                    "--apply-confirmed",
+                    "--confirm-proposal",
+                    "M-1",
+                    "--confirmed-by",
+                    "alice",
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code_ok, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

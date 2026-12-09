@@ -70,6 +70,8 @@ _DESIGN_REASONS: dict[str, str] = {
     "pcb_track_pair_clearance": "两网走线间距不足：复核报告中的铜层及图元，由设计者重新布线",
     "pcb_diff_pair_skew": "差分路径长度差超限：由设计者根据两对焊盘检查走线并调整长度",
     "pcb_via_size": "过孔尺寸不符：必须人工确认",
+    "pcb_via_annular_ring": "过孔焊环宽度不足：须由设计者增大过孔外径或缩小钻孔并复核间距与板厂工艺下限",
+    "pcb_net_length_window": "网络走线总长超出设计区间：须由设计者调整走线拓扑、绕线长度或器件布局",
     "pcb_via_span": "过孔跨层范围不符：由设计者复核通孔或盲埋孔规则及相关走线",
     "pcb_board_size": "板框尺寸不符：必须人工改板框",
     "pcb_layer_count": "层数不符：必须人工改叠层",

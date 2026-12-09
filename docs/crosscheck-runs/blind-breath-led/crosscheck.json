@@ -1,0 +1,321 @@
+{
+  "case": "breath-led",
+  "generated_at": "2026-12-09T10:15:48",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 10,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 53,
+    "pass": 38,
+    "fail": 9,
+    "unverifiable": 6,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 5,
+    "consensus": 4,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "items": [
+    {
+      "id": "B1-3",
+      "kind": "component_value",
+      "description": "R5（LED 限流）设计意图为 220Ω",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表与BOM中R5的Value均为100Ω（型号0603WAF1000T5E，立创编号C22775），而断言要求R5为220Ω，实际值与设计意图不符。",
+          "confidence": "unknown",
+          "elapsed_ms": 3092,
+          "usage": {
+            "prompt_tokens": 7039,
+            "completion_tokens": 59,
+            "total_tokens": 7098,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 7039
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表与 BOM 均将 LED 限流电阻 R5 的阻值列为 100Ω，与设计要求的 220Ω 不符。",
+          "confidence": "high",
+          "elapsed_ms": 10104,
+          "usage": {
+            "prompt_tokens": 7079,
+            "completion_tokens": 50,
+            "total_tokens": 7129,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "设计说明：LED 限流电阻 220Ω"
+    },
+    {
+      "id": "B1-4a",
+      "kind": "component_footprint",
+      "description": "R6（CC1 下拉）设计意图为 0603 封装",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "断言称 R6 设计意图为 0603 封装，但摘要中 R6 的库封装、BOM 封装、CPL 封装及 PCB 板上封装均为 R0402（型号 0402WGF5101TCE，立创编号 C25905），与 0603 意图不符。",
+          "confidence": "unknown",
+          "elapsed_ms": 3514,
+          "usage": {
+            "prompt_tokens": 7044,
+            "completion_tokens": 81,
+            "total_tokens": 7125,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6916
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "R6 的 1 脚接 CC1、2 脚接 GND，是 CC1 的 5.1 kΩ 下拉电阻。PCB 实际分配给 R6 的封装为 R0402，BOM 和贴片坐标文件也均标为 R0402，不符合设计要求的 0603 封装。",
+          "confidence": "high",
+          "elapsed_ms": 5767,
+          "usage": {
+            "prompt_tokens": 7085,
+            "completion_tokens": 94,
+            "total_tokens": 7179,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "设计说明：CC 下拉电阻 0603"
+    },
+    {
+      "id": "B1-3b",
+      "kind": "component_value",
+      "description": "R8（PROG 设定）应为 2kΩ，对应约 580mA 充电电流",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与BOM均显示R8值为2kΩ（型号0603WAF2001T5E，立创编号C22975），且R8.1接PROG网络、R8.2接GND，与U3(TP4056)的PROG引脚(U3.2)对应，符合断言中R8为2kΩ PROG设定电阻的描述。",
+          "confidence": "high",
+          "elapsed_ms": 2458,
+          "usage": {
+            "prompt_tokens": 7051,
+            "completion_tokens": 103,
+            "total_tokens": 7154,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6923
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表和 BOM 均将 R8 标为 2kΩ。R8.1 与 U3（TP4056）的 2 脚同属 PROG 网络，R8.2 接 GND，符合断言对 PROG 设定电阻的要求。",
+          "confidence": "high",
+          "elapsed_ms": 6287,
+          "usage": {
+            "prompt_tokens": 7097,
+            "completion_tokens": 78,
+            "total_tokens": 7175,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "数据手册 TP4056：PROG 电阻决定充电电流"
+    },
+    {
+      "id": "B2-5",
+      "kind": "manual_confirm",
+      "description": "DFM 工艺问题",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "该断言属于人工确认类 DFM 工艺问题，摘要中未提供任何 DFM 检查报告或板厂 DFM 工具输出，也未提供可据以判定工艺违规的焊盘间距、阻焊桥、钻孔等精确几何数据，仅凭现有网表、BOM、坐标与规则摘要无法确认 DFM 问题是否存在。",
+          "confidence": "unknown",
+          "elapsed_ms": 2883,
+          "usage": {
+            "prompt_tokens": 7063,
+            "completion_tokens": 90,
+            "total_tokens": 7153,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6935
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要给出了 BAT 网络线宽 10 mil、过孔 3 个等局部参数，但未提供板厂 DFM 报告或人工检查结果，无法判定该板是否存在 DFM 工艺问题。摘要也未提供个人版 PCB_Dfm API 的调用日志，无法核实断言所述报错。",
+          "confidence": "high",
+          "elapsed_ms": 5202,
+          "usage": {
+            "prompt_tokens": 7107,
+            "completion_tokens": 92,
+            "total_tokens": 7199,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "生产要求"
+    },
+    {
+      "id": "B1-21",
+      "kind": "topology_path",
+      "description": "U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）",
+      "engine_verdict": "FAIL",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [
+        "deepseek/deepseek-chat"
+      ],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U2.7 属于 N2_DC（成员 R4.1、U2.7），U2.6 属于 N2_TH（成员 C5.1、U2.2、U2.6），两网络未直接短接；R4 一端接 N2_DC、另一端接 VCC，而 N2_DC 与 N2_TH 之间通过 R4 与 R3 的路径相连（N2_DC—R4—VCC—R3—N2_CV—U2.5 不成立），实际 N2_DC 经 R4 到 VCC，N2_TH 经 C5 到 GND，二者之间无直接电阻连接，故断言不成立。",
+          "confidence": "high",
+          "reason_conflict": true,
+          "conflict_hint": "不成立",
+          "elapsed_ms": 2528,
+          "usage": {
+            "prompt_tokens": 7167,
+            "completion_tokens": 181,
+            "total_tokens": 7348,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7039
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U2.7 所在的 N2_DC 仅连接 U2.7 和 R4.1；R4（47 kΩ）的另一端 R4.2 接 VCC，而非 N2_TH。N2_TH 仅包含 U2.6、U2.2 和 C5.1，没有电阻引脚，因此 U2.7 与 U2.6 之间不存在所要求的 RB 路径。",
+          "confidence": "high",
+          "elapsed_ms": 5540,
+          "usage": {
+            "prompt_tokens": 7209,
+            "completion_tokens": 108,
+            "total_tokens": 7317,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "555 数据手册无稳态拓扑：VCC-[RA]-pin7-[RB]-pin6/2-[C]-GND；intent.md「TH 与 DC 不可直接短接，必须分别经定时电阻连接」"
+    }
+  ],
+  "digest_sha256": "2969853c2d710538"
+}

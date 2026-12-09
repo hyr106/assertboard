@@ -119,6 +119,8 @@ def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
 #: 而我要的是"这条断言本身是否成立"。v1 的"复核一条断言的判定是否成立"有歧义。
 PROMPT_VERSION = "crosscheck-prompt/2"
 
+BLIND_PROMPT_VERSION = "crosscheck-blind-prompt/1"
+
 SYSTEM_PROMPT = """你是一名板级验收复核员。
 
 你的任务：依据给出的证据，独立判断**这条断言本身是否成立**。
@@ -151,12 +153,197 @@ verdict 的含义（最容易答错的地方）：
 {"verdict": "PASS|FAIL|UNVERIFIABLE|ERROR", "reason": "一到三句中文理由", "confidence": "high|medium|low"}
 """
 
+BLIND_SYSTEM_PROMPT = """你是一名独立的板级验收盲审复核员。
 
-def prompt_fingerprint() -> str:
+你的任务：仅依据给定的「原始工程数据摘要」与「待判定断言」，完全独立地判断**这条断言是否成立**。
+本次为**盲审模式**：你看不到引擎判定、看不到违反清单、也看不到其他模型的结论。
+
+判定口径：
+- PASS          原始工程数据摘要足以证明断言成立
+- FAIL          原始工程数据摘要足以证明断言被违反
+- UNVERIFIABLE  原始工程数据摘要缺少必要事实（例如未提供 ERC/DRC、未提供对应文件或坐标），无法确定
+- ERROR         断言本身参数或定义存在明显错误
+
+硬性要求：
+1. 只能依据给出的原始工程数据摘要判断，不得臆测摘要之外的事实。
+2. 若摘要明确标注缺少该项数据（或数据不足以做精确几何/电气计算），必须选 UNVERIFIABLE，不得猜测。
+3. reason 必须与 verdict 一致：不能在 reason 里写"违反 / 不符 / 证据不足"却填 PASS，也不能在 reason 里写"符合 / 一致 / 成立"却填 FAIL。
+4. reason 需引用摘要里的具体位号、网络、阻值、封装或参数。
+
+只输出一个 JSON 对象，不要输出解释文字，不要用代码块围栏：
+
+{"verdict": "PASS|FAIL|UNVERIFIABLE|ERROR", "reason": "一到三句中文理由", "confidence": "high|medium|low"}
+"""
+
+
+def prompt_fingerprint(*, blind: bool = False) -> str:
     """当前提示词的 SHA-256 前 12 位，写进运行记录以防"版本号忘了递增"。"""
     import hashlib
 
-    return hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:12]
+    prompt = BLIND_SYSTEM_PROMPT if blind else SYSTEM_PROMPT
+    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12]
+
+
+def _resolve_case_path(case_dir: str, raw: str) -> str:
+    if not raw:
+        return ""
+    if os.path.isabs(raw):
+        return raw
+    candidate = os.path.join(case_dir, raw)
+    if os.path.exists(candidate):
+        return candidate
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    candidate_repo = os.path.join(repo_root, raw)
+    if os.path.exists(candidate_repo):
+        return candidate_repo
+    return candidate
+
+
+def build_blind_digest(
+    case_dir: str,
+    project_meta: dict[str, Any] | None = None,
+) -> str:
+    """构造盲审模式使用的纯工程事实摘要（不含任何引擎判定或违反清单）。"""
+    from .baseline import BaselineError, build_digest
+
+    try:
+        return build_digest(case_dir, include_track_rule_scope=True)
+    except BaselineError:
+        pass
+
+    # 部分案例缺少 BOM/CPL/Gerber（如 upstream-rc-filter / i2c-address-shared），
+    # 按实际存在的文件做保守事实汇总，并显式列出缺失通道，避免模型猜测。
+    from .evidence.netlist import load_netlist
+    from .evidence.pcb import load_pcb
+    from .evidence.track_rules import track_rule_summary
+
+    meta = project_meta or {}
+    out: list[str] = [
+        "# 工程数据摘要（盲审）",
+        "",
+        "> 本摘要仅包含从工程文件解析得到的原始事实，不含任何引擎判定结论或违反清单。",
+    ]
+    missing: list[str] = []
+    has_any_fact = False
+
+    nl_path = _resolve_case_path(case_dir, str(meta.get("netlist") or ""))
+    if not nl_path or not os.path.isfile(nl_path):
+        export_dir = os.path.join(case_dir, "export")
+        if os.path.isdir(export_dir):
+            nets = sorted(f for f in os.listdir(export_dir) if f.endswith(".net"))
+            if nets:
+                nl_path = os.path.join(export_dir, nets[0])
+
+    if nl_path and os.path.isfile(nl_path):
+        nl = load_netlist(nl_path)
+        has_any_fact = True
+        out.append("")
+        out.append(f"## 1. 网表（{os.path.basename(nl_path)}）")
+        out.append("")
+        out.append(f"器件 {len(nl.components)} 个，网络 {len(nl.net_names())} 个。")
+        out.append("")
+        for c in sorted(nl.components.values(), key=lambda x: x.designator):
+            out.append(
+                f"- {c.designator}: Value={c.value or '(空)'}"
+                f" | 库封装={c.supplier_footprint or '(空)'}"
+                f" | 立创编号={c.supplier_part or '(空)'}"
+                f" | 型号={c.device_name or '(空)'}"
+            )
+        out.append("")
+        out.append("### 网络成员（位号.引脚号）")
+        out.append("")
+        for net, members in sorted(nl.net_members().items()):
+            joined = ", ".join(f"{d}.{p}" for d, p in members)
+            out.append(f"- {net}（{len(members)} 个成员）: {joined}")
+        out.append("")
+        out.append("### 悬空引脚")
+        out.append("")
+        floating = nl.floating_pins()
+        if floating:
+            for d, p, name in floating:
+                out.append(f"- {d}.{p}（引脚名 {name or '无'}）")
+        else:
+            out.append("- 无")
+    else:
+        missing.append("网表文件（.net）")
+
+    pcb_path = _resolve_case_path(case_dir, str(meta.get("pcb") or ""))
+    if pcb_path and os.path.isfile(pcb_path):
+        board = load_pcb(pcb_path)
+        has_any_fact = True
+        out.append("")
+        out.append(f"## 2. PCB（{os.path.basename(pcb_path)}）")
+        out.append("")
+        out.append(
+            f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
+            f"（含弧段: {'是' if board.outline_has_arc else '否'}）"
+        )
+        out.append(f"- 铜层: {', '.join(board.copper_layers) or '(未取到)'}")
+        out.append(
+            f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
+            f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个"
+        )
+        if board.rules:
+            out.append("- 设计规则:")
+            for key in sorted(board.rules):
+                out.append(f"  - {key}: {json.dumps(board.rules[key], ensure_ascii=False)}")
+        out.append(track_rule_summary(board))
+        out.append("")
+        out.append("### 板上器件")
+        out.append("")
+        for d in sorted(board.components):
+            comp = board.components[d]
+            fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
+            out.append(f"- {d}: ({comp.x_mm:.3f}, {comp.y_mm:.3f}) mm, 面={comp.side}, 封装={fp}")
+    else:
+        missing.append("PCB 文件（.epcb2）")
+
+    missing.extend([
+        "BOM / 贴片坐标 / Gerber 生产文件（当前摘要未包含）",
+        "原理图图页与图页坐标",
+        "ERC / DRC 运行时检查报告",
+        "器件数据手册与立创贴片库库存",
+    ])
+
+    if not has_any_fact:
+        raise CrosscheckError(
+            "盲审模式需要本地工程事实（网表或 PCB 文件），当前案例缺少可读取的工程数据"
+        )
+
+    out.append("")
+    out.append("## 本摘要未提供的数据（不得据此认为其不存在，涉及时须判 UNVERIFIABLE）")
+    out.append("")
+    for item in missing:
+        out.append(f"- {item}")
+    return "\n".join(out) + "\n"
+
+
+def build_blind_messages(
+    result: Result,
+    assertion: Assertion | None,
+    engineering_digest: str,
+) -> list[dict[str, str]]:
+    """构造盲审模式提示词：绝不包含引擎判定、违反清单或引擎证据文本。"""
+    payload = {
+        "assertion": {
+            "id": result.assertion_id,
+            "kind": result.kind,
+            "description": result.description,
+            "intent_source": assertion.source if assertion else "",
+            "params": assertion.params if assertion else {},
+        }
+    }
+    user = (
+        "## 待独立判定的断言\n\n"
+        + json.dumps(payload, ensure_ascii=False, indent=2)
+        + "\n\n## 原始工程数据摘要\n\n"
+        + engineering_digest.strip()
+        + "\n\n请仅依据上述原始工程数据摘要独立判断该断言是否成立，只输出一个 JSON 对象。"
+    )
+    return [
+        {"role": "system", "content": BLIND_SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
 
 
 def build_messages(result: Result, assertion: Assertion | None) -> list[dict[str, str]]:
@@ -501,15 +688,21 @@ def review_one(
     timeout: float = 120.0,
     max_tokens: int = 2048,
     fixture: dict[str, Any] | None = None,
+    blind: bool = False,
+    engineering_digest: str = "",
 ) -> list[ReviewOutcome]:
     """让每个复核员独立复核一条断言。
 
     fixture 非 None 时不调用模型，直接从夹具取响应：
     ``{reviewer_name: "原始文本" | {"error": "..."} | None}``。
     夹具模式用于离线测试与回归，产出的报告会被标记为 mode=fixture。
+    blind=True 时构造盲审提示词（不向模型透露引擎判定与违反清单）。
     """
     outcomes: list[ReviewOutcome] = []
-    messages = build_messages(result, assertion)
+    if blind:
+        messages = build_blind_messages(result, assertion, engineering_digest)
+    else:
+        messages = build_messages(result, assertion)
 
     for rv in reviewers:
         if fixture is not None:
@@ -647,20 +840,31 @@ def run_crosscheck(
     max_tokens: int = 2048,
     fixture: dict[str, Any] | None = None,
     report: Report | None = None,
+    blind: bool = False,
 ) -> dict[str, Any]:
     """执行交叉验证，返回可序列化的结果字典。
 
     fixture 非 None 时为离线夹具模式：real_model_calls 恒为 0，
     报告与运行记录都会带 mode=fixture，避免被当成真实模型运行记录。
+    blind=True 时采用真盲审：只给模型断言规格与原始工程数据摘要，
+    不透露引擎判定与违反清单；引擎判定仍不被模型票数翻转。
     """
+    import hashlib
+
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
 
     if report is None:
         report = run_case(case_dir, assertion_file)
 
-    _, assertions = load_assertions(assertion_file)
+    meta, assertions = load_assertions(assertion_file)
     amap = {a.id: a for a in assertions}
+
+    engineering_digest = ""
+    digest_sha256 = ""
+    if blind:
+        engineering_digest = build_blind_digest(case_dir, meta.get("project") if isinstance(meta, dict) else None)
+        digest_sha256 = hashlib.sha256(engineering_digest.encode("utf-8")).hexdigest()[:16]
 
     targets = select_results(report, scope=scope, ids=ids)
 
@@ -676,7 +880,12 @@ def run_crosscheck(
         if fixture is not None:
             item_fixture = fixture.get(r.assertion_id) or {}
             outcomes = review_one(
-                r, amap.get(r.assertion_id), reviewers, fixture=item_fixture
+                r,
+                amap.get(r.assertion_id),
+                reviewers,
+                fixture=item_fixture,
+                blind=blind,
+                engineering_digest=engineering_digest,
             )
         else:
             outcomes = review_one(
@@ -686,6 +895,8 @@ def run_crosscheck(
                 call=call,
                 timeout=timeout,
                 max_tokens=max_tokens,
+                blind=blind,
+                engineering_digest=engineering_digest,
             )
             real_calls += len(reviewers)
 
@@ -697,12 +908,13 @@ def run_crosscheck(
     def _n(outcome: str) -> int:
         return sum(1 for i in items if i["outcome"] == outcome)
 
-    return {
+    study: dict[str, Any] = {
         "case": report.case,
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "mode": "fixture" if fixture is not None else "live",
-        "prompt_version": PROMPT_VERSION,
-        "prompt_sha256": prompt_fingerprint(),
+        "blind": bool(blind),
+        "prompt_version": BLIND_PROMPT_VERSION if blind else PROMPT_VERSION,
+        "prompt_sha256": prompt_fingerprint(blind=blind),
         "real_model_calls": real_calls,
         "reviewers": [rv.name for rv in reviewers],
         "scope": "ids" if ids else scope,
@@ -723,6 +935,9 @@ def run_crosscheck(
         },
         "items": items,
     }
+    if blind:
+        study["digest_sha256"] = digest_sha256
+    return study
 
 
 def _short(text: str, limit: int = 160) -> str:
@@ -739,6 +954,10 @@ def render_report(study: dict[str, Any]) -> str:
     lines.append(f"生成时间：{study['generated_at']}")
     lines.append(f"复核员：{'、'.join(study['reviewers'])}")
     lines.append(f"复核范围：{study['scope']}")
+    if study.get("blind"):
+        lines.append(
+            f"盲审模式：是（复核员看不到引擎判定与违反清单，仅依据原始工程数据摘要独立判断；摘要指纹 {study.get('digest_sha256', '?')}）"
+        )
     lines.append(
         f"提示词版本：{study.get('prompt_version', '(未记录)')}"
         f"（指纹 {study.get('prompt_sha256', '?')}）"

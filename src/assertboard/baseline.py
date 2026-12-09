@@ -195,6 +195,31 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             out.append(f"  - {key}: {json.dumps(board.rules[key], ensure_ascii=False)}")
     if include_track_rule_scope:
         out.append(track_rule_summary(board))
+        if board.copper_layer_ids:
+            layer_ids_txt = ", ".join(str(lid) for lid in sorted(board.copper_layer_ids))
+            out.append(f"- 启用铜层 ID（layer_ids）: [{layer_ids_txt}]")
+        if board.vias:
+            holes = [v.hole_mil for v in board.vias if v.hole_mil > 0]
+            rings = [
+                (v.diameter_mil - v.hole_mil) / 2.0
+                for v in board.vias
+                if v.hole_mil > 0 and v.diameter_mil > 0
+            ]
+            if holes and rings:
+                out.append(
+                    f"- 过孔几何摘要: 最小孔径 {min(holes) * 0.0254:.3f} mm，"
+                    f"最小焊环 {min(rings) * 0.0254:.3f} mm（共 {len(board.vias)} 个过孔）"
+                )
+        blind_rules = {k: v for k, v in (board.rules or {}).items() if k.startswith("BLIND:")}
+        if blind_rules:
+            out.append(f"- 盲埋孔规则（BLIND）: {', '.join(sorted(blind_rules))}")
+        arc_nets = sorted({
+            str(item.get("net") or "")
+            for item in getattr(board, "unmodeled_copper", [])
+            if isinstance(item, dict) and item.get("type") == "ARC" and item.get("net")
+        })
+        if arc_nets:
+            out.append(f"- 含弧形走线的网络（直段长度不完整）: {', '.join(arc_nets)}")
     out.append("")
     out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
     out.append("")

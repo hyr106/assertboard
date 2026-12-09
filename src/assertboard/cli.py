@@ -507,6 +507,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             timeout=args.timeout,
             max_tokens=args.max_tokens,
             fixture=fixture,
+            blind=args.blind,
         )
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -538,6 +539,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         _ensure_parent(args.record)
         record = {
             "mode": study["mode"],
+            "blind": bool(study.get("blind")),
             "prompt_version": study.get("prompt_version", ""),
             "prompt_sha256": study.get("prompt_sha256", ""),
             "real_model_calls": study["real_model_calls"],
@@ -575,6 +577,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         print(f"案例: {study['case']}")
         print(f"复核员: {', '.join(study['reviewers'])}")
         print(f"复核范围: {study['scope']}")
+        if study.get("blind"):
+            print(f"盲审模式: 是（摘要指纹 {study.get('digest_sha256', '?')}）")
         print(
             f"提示词版本: {study.get('prompt_version', '(未记录)')}"
             f"（指纹 {study.get('prompt_sha256', '?')}）"
@@ -640,6 +644,49 @@ def _cmd_repair(args: argparse.Namespace) -> int:
         return 2
 
     work = ""
+    if args.apply_confirmed:
+        from .repair_source import ConfirmationGateError, apply_confirmed_via_source_api
+
+        try:
+            work = args.work or tempfile.mkdtemp(prefix="assertboard-repair-source-")
+            os.makedirs(work, exist_ok=True)
+            res = apply_confirmed_via_source_api(
+                case_dir,
+                work,
+                assertion_file=args.assertions,
+                confirm_ids=args.confirm_proposal or [],
+                confirmed_by=args.confirmed_by,
+                execute_live=args.live_source_api,
+            )
+        except ConfirmationGateError as exc:
+            print(f"人工确认门禁拒绝: {exc}", file=sys.stderr)
+            return 2
+        except Exception as exc:
+            print(f"错误: 经确认的修复写回失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
+        finally:
+            if work and not args.keep and not args.work:
+                shutil.rmtree(work, ignore_errors=True)
+
+        if args.json:
+            _ensure_parent(args.json)
+            with open(args.json, "w", encoding="utf-8") as f:
+                _json.dump(res, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+            print(f"经确认写回与回归结果已写入: {args.json}")
+        if not args.quiet:
+            print(f"案例: {res['case']}")
+            print(f"执行模式: {res['execution_mode']}")
+            print(f"确认人: {res['confirmation']['confirmed_by']}")
+            print(f"确认提案: {', '.join(res['applied'])}")
+            print(f"状态: {res['status']} — {res['reason']}")
+            reg = res.get("regression")
+            if reg is not None:
+                print(f"已修复: {', '.join(reg['fixed']) or '无'}")
+                print(f"新增违反: {', '.join(reg['new_violation']) or '无'}")
+                print(f"新增求值错误: {', '.join(reg['new_error']) or '无'}")
+        return int(res["exit_code"])
+
     try:
         if args.regress:
             work = args.work or tempfile.mkdtemp(prefix="assertboard-repair-")
@@ -770,6 +817,13 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         if p not in prefixes:
             prefixes.append(p)
 
+    out = args.out or os.path.join(case_dir, "runtime", "evidence.json")
+    audit_dir = (
+        None
+        if args.no_step_logs
+        else (args.audit_dir or os.path.join(os.path.dirname(os.path.abspath(out)), "steps"))
+    )
+
     ev = rt.collect(
         project_dir,
         # 没有网表（外部工程）时交给生产探针推导立创编号
@@ -777,16 +831,19 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         external_project=external,
         upstream=upstream,
         detail_prefixes=prefixes,
+        audit_dir=audit_dir,
     )
     for s in ev.steps:
-        print(f"  [{'OK ' if s.ok else 'FAIL'}] {s.name}: {s.detail}")
+        suffix = f" -> {s.audit_file}" if s.audit_file else ""
+        print(f"  [{'OK ' if s.ok else 'FAIL'}] {s.name}: {s.detail}{suffix}")
 
     if not ev.available:
         print(f"运行时取证失败：{ev.reason}", file=sys.stderr)
         return 1
 
-    out = args.out or os.path.join(case_dir, "runtime", "evidence.json")
     rt.save_archived(ev, out)
+    if audit_dir and os.path.isdir(audit_dir):
+        print(f"已落盘每步 CLI 原始 JSON: {audit_dir}")
     devices = ev.library.get("devices") or {}
     prod = ev.production or {}
     sch_sum = ((prod.get("sch") or {}).get("summary") or {})
@@ -866,6 +923,15 @@ def main(argv: list[str] | None = None) -> int:
     p_rt.add_argument("--project", help="工程目录（含 .eprj3），默认同案例目录")
     p_rt.add_argument("--netlist", help="网表路径（取立创编号做库核对），默认自动扫描")
     p_rt.add_argument("--out", help="归档输出路径（默认 <case>/runtime/evidence.json）")
+    p_rt.add_argument(
+        "--audit-dir",
+        help="每步 CLI 返回原始 JSON 的落盘目录（默认与 --out 同级的 steps/ 目录）",
+    )
+    p_rt.add_argument(
+        "--no-step-logs",
+        action="store_true",
+        help="禁用每步 CLI 原始 JSON 落盘",
+    )
     p_rt.add_argument(
         "--external-project",
         action="store_true",
@@ -958,6 +1024,11 @@ def main(argv: list[str] | None = None) -> int:
     p_cc.add_argument("--record", help="把模型调用记录写入该路径（JSON）")
     p_cc.add_argument("--timeout", type=float, default=120.0, help="单次调用超时秒数（默认 120）")
     p_cc.add_argument("--max-tokens", type=int, default=2048, help="单次复核的最大 token（默认 2048）")
+    p_cc.add_argument(
+        "--blind",
+        action="store_true",
+        help="盲审模式：不向复核员展示引擎判定、违反清单或引擎证据，仅提供断言规格与原始工程数据摘要",
+    )
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)
 
@@ -982,6 +1053,25 @@ def main(argv: list[str] | None = None) -> int:
             "补丁改了工程文件后源案例的归档证据即失效，不重新采集时运行时断言"
             "会降级为 UNVERIFIABLE，并被如实计入「修复后无法验证」而非「已修复」"
         ),
+    )
+    p_rep.add_argument(
+        "--apply-confirmed",
+        action="store_true",
+        help="经人工确认后生成官方 Source API 补丁并在副本执行回归（绝不修改源工程，须同时提供 --confirm-proposal 与 --confirmed-by）",
+    )
+    p_rep.add_argument(
+        "--confirm-proposal",
+        action="append",
+        help="人工明确确认要应用的 mechanical 提案断言 ID（可重复）",
+    )
+    p_rep.add_argument(
+        "--confirmed-by",
+        help="人工确认人标识（与 --apply-confirmed 搭配必填）",
+    )
+    p_rep.add_argument(
+        "--live-source-api",
+        action="store_true",
+        help="与 --apply-confirmed 搭配：通过 lceda-pro CLI 在工程副本上实际执行 Source API 写回与格式校验",
     )
     p_rep.add_argument("--json", help="把提案与回归结果写入该路径（JSON）")
     p_rep.add_argument("--md", help="把提案与回归报告写入该路径（Markdown）")

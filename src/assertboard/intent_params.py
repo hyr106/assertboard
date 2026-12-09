@@ -165,6 +165,30 @@ def copper_edge_clearance_intent_error(params: dict) -> str:
     return ""
 
 
+def via_annular_ring_intent_error(params: dict) -> str:
+    if not positive_mm(params.get("min_ring_mm")):
+        return "min_ring_mm 须为有限正数"
+    if "nets" in params:
+        nets = params["nets"]
+        if not (isinstance(nets, list) and nets and all(isinstance(n, str) and n.strip() for n in nets)):
+            return "nets 须为非空网络名列表"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须包含至少一个正整数铜层 ID"
+    return ""
+
+
+def net_length_window_intent_error(params: dict) -> str:
+    net = params.get("net")
+    if not isinstance(net, str) or not net.strip():
+        return "net 须为非空网络名"
+    window = numeric_window(params.get("range_mm"))
+    if window is None or window[0] < 0 or window[1] <= 0:
+        return "range_mm 须为非负有限区间 [min_mm, max_mm] 且 max_mm > 0"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须包含至少一个正整数铜层 ID"
+    return ""
+
+
 def track_width_intent_error(params: dict) -> str:
     use_project = params.get("use_project_rules", False)
     explicit = params.get("min_width_mm")

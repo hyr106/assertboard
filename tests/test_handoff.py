@@ -32,8 +32,12 @@ class TestHandoff(unittest.TestCase):
     def _write(self, checks):
         self.assertions.write_text(json.dumps({"assertions": checks}), encoding="utf-8")
 
-    def _capture(self, folder, *, detail_prefixes):
+    def _capture(self, folder, *, detail_prefixes, audit_dir=None):
         self.assertEqual(detail_prefixes, [""])
+        if audit_dir:
+            step_path = Path(audit_dir)
+            step_path.mkdir(parents=True, exist_ok=True)
+            (step_path / "01-doctor.json").write_text('{"seq": 1, "step": "doctor", "ok": true}\n', encoding="utf-8")
         return RuntimeEvidence(
             available=True, project_sha256=project_manifest_sha256(folder),
             env={"schematics": [{"name": "Schematic1"}]}, discovery={"pcbs": [{"name": "PCB1"}]},
@@ -55,13 +59,19 @@ class TestHandoff(unittest.TestCase):
                     with redirect_stdout(text):
                         code = main(["handoff", str(self.manifest), "--assertions", str(self.assertions),
                                      "--out", str(output)])
-                    capture.assert_called_once_with(str((output / "project").resolve()), detail_prefixes=[""])
+                    capture.assert_called_once_with(
+                        str((output / "project").resolve()),
+                        detail_prefixes=[""],
+                        audit_dir=str((output / "runtime" / "steps").resolve()),
+                    )
                 saved = json.loads((output / "gate.json").read_text(encoding="utf-8"))
                 self.assertEqual(code, exit_code)
                 self.assertEqual(saved["status"], status)
                 self.assertEqual(saved, json.loads(text.getvalue()))
                 self.assertTrue((output / saved["report_md"]).is_file())
                 self.assertTrue((output / saved["evidence"]).is_file())
+                self.assertEqual(saved.get("runtime_steps_dir"), "runtime/steps")
+                self.assertTrue((output / saved["runtime_steps_dir"] / "01-doctor.json").is_file())
                 self.assertTrue((output / saved["format_validation"]).is_file())
 
     def test_format_defects_and_missing_evidence_stop_before_editor(self):
@@ -101,8 +111,8 @@ class TestHandoff(unittest.TestCase):
         output = self.root / "job"
         reason = "原理图文档未通过一致性屏障，未读取生产数据"
 
-        def capture_without_netlist(folder, *, detail_prefixes):
-            ev = self._capture(folder, detail_prefixes=detail_prefixes)
+        def capture_without_netlist(folder, *, detail_prefixes, audit_dir=None):
+            ev = self._capture(folder, detail_prefixes=detail_prefixes, audit_dir=audit_dir)
             ev.production = {"errors": {"__probe__": reason}}
             return ev
 
@@ -115,8 +125,8 @@ class TestHandoff(unittest.TestCase):
         self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
         output = self.root / "job"
 
-        def retried_capture(folder, *, detail_prefixes):
-            ev = self._capture(folder, detail_prefixes=detail_prefixes)
+        def retried_capture(folder, *, detail_prefixes, audit_dir=None):
+            ev = self._capture(folder, detail_prefixes=detail_prefixes, audit_dir=audit_dir)
             ev.steps = [RuntimeStep("session_close", False), RuntimeStep("retry_runtime", True),
                         RuntimeStep("session_close", True)]
             return ev
@@ -140,8 +150,8 @@ class TestHandoff(unittest.TestCase):
         variant = self.project / "board.evar"
         variant.write_text("{}", encoding="utf-8")
 
-        def capture_and_change(folder, *, detail_prefixes):
-            ev = self._capture(folder, detail_prefixes=detail_prefixes)
+        def capture_and_change(folder, *, detail_prefixes, audit_dir=None):
+            ev = self._capture(folder, detail_prefixes=detail_prefixes, audit_dir=audit_dir)
             self.assertEqual((Path(folder) / variant.name).read_text(encoding="utf-8"), "{}")
             variant.write_text('{"updated": true}', encoding="utf-8")
             return ev

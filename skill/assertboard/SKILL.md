@@ -57,21 +57,24 @@ python -m assertboard inject cases/breath-led \
 python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
 
-# 4. 多模型交叉验证：分歧项自动升级为人工复核（会调用外部模型，需 API key）
+# 4. 多模型交叉验证：分歧项自动升级为人工复核（可加 --blind 启用真盲审，会调用外部模型）
 python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat \
     --reviewer zeoapi/gpt-6.2-astra \
-    --json out.json --md out.md --record record.json
+    --blind --json out.json --md out.md --record record.json
 
-# 5. 用模型把设计意图转成断言集（会调用外部模型，需 API key）
+# 5. 用模型把设计意图转成断言集（可加 --with-engineering-evidence 提供 PCB/BOM/规则摘要）
 python -m assertboard generate cases/breath-led \
     --intent-file cases/breath-led/intent.md \
+    --with-engineering-evidence \
     --out cases/breath-led/assertions.generated.json \
     --record docs/model-runs/run.json --verify
 
-# 6. 修复提案（只读）+ 回归验证（在副本上应用机械提案，逐条对比）
+# 6. 修复提案（只读）+ 副本回归验证；经人工确认后可生成 Source API 补丁并在副本回归
 python -m assertboard repair cases/breath-led \
     --regress --json out.json --md out.md
+python -m assertboard repair cases/breath-led \
+    --apply-confirmed --confirm-proposal B1-3 --confirmed-by <确认人> --json out.json
 
 # 7. 工程源码格式预检（不打开编辑器，本地校验 .eprj3/.esch2/.epcb2 结构）
 python -m assertboard format-check cases/upstream-rc-filter/project --json out.json
@@ -127,12 +130,10 @@ python -m assertboard format-check cases/upstream-rc-filter/project --json out.j
    （案例 4 首轮实验即暴露 26 类断言中有 9 类从未被触发）。
 7. **证据缺失不得当作通过，也不得当作缺陷**。网表不可解析时，依赖网表的断言一律降级为 `ERROR`；
    不得拿空网表继续求值把「证据缺失」误报成「板子缺陷」（案例 4 的 F26 是这条的回归防线）。
-8. **`repair` 只出提案、绝不写回**。提案分三级：`mechanical`（属性级单值替换，目标值**只取自断言的意图依据**）、
+8. **`repair` 默认只出提案、绝不自动写回**。提案分三级：`mechanical`（属性级单值替换，目标值**只取自断言的意图依据**）、
    `needs_decision`（跨来源矛盾或断言未给目标值——**不猜改哪一侧、不给具体值**）、
    `needs_design`（拓扑与几何，必须人工设计）。BOM / PCB / 立创编号的同步**刻意不自动执行**，
-   只作为连带影响列出。回归验证只在**案例副本**上应用（源案例哈希由测试固化）。
-   案例 1 实测：只改网表属性会新增违反 `B1-15c`（BOM 仍为 `R0402`）→ 回归未通过、退出码 3，
-   说明**属性级补丁不得单独写回**（见 `docs/repair/experiment.md`）。
+   只作为连带影响列出。`repair --apply-confirmed` 仅在人工显式提供 `--confirm-proposal` 与 `--confirmed-by` 时生成官方 Source API 补丁并**只在工程副本**执行回归与格式校验（拒绝非 `mechanical` 提案，源工程哈希严格不变，新增违反即退出码 3 阻断），且绝不暴露给 MCP 宿主。
 9. **回归通过 ≠ 板子没问题**。案例 1 同步 BOM 后回归通过，但仍违反 4 条
    （板上封装 2 条 + 缺定时电阻 2 条）；且「立创编号未随值/封装重新选型」这一连带影响
    **没有任何断言能检出**（无意图依据，故未补断言）——汇报时必须一并说明。

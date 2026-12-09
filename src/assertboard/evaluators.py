@@ -43,10 +43,11 @@ from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
     approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_skew_intent_error,
-    diff_pair_via_symmetry_intent_error, layer_span, numeric_window, pad_pair,
-    reference_plane_intent_error, return_via_proximity_intent_error, thickness_window,
+    diff_pair_via_symmetry_intent_error, layer_span, net_length_window_intent_error,
+    numeric_window, pad_pair, reference_plane_intent_error,
+    return_via_proximity_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error, valid_layer_ids, valid_rail_windows,
-    via_span_intent_error,
+    via_annular_ring_intent_error, via_span_intent_error,
 )
 
 if TYPE_CHECKING:
@@ -2890,6 +2891,208 @@ def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
 
     ev = f"PCB VIA 记录，核对 {len(board.vias)} 个过孔"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
+
+
+@evaluator("pcb_via_annular_ring")
+def eval_pcb_via_annular_ring(a: Assertion, ctx: Context) -> Result:
+    """检查 PCB 过孔最小焊环宽度：(外径 - 孔径) / 2 >= min_ring_mm。"""
+    error = via_annular_ring_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    min_ring_mm = float(a.params["min_ring_mm"])
+    nets_filter = set(a.params.get("nets") or [])
+    layer_filter = set(a.params.get("layer_ids") or [])
+
+    uncertain: list[str] = []
+    if board.parse_stats.bad_records:
+        uncertain.append(f"存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+
+    via_layer_map = None
+    if layer_filter:
+        if not board.copper_layer_ids:
+            return _unverifiable(a, "源工程未提供启用的铜层清单，无法按 layer_ids 筛选过孔")
+        inactive = sorted(layer_filter - set(board.copper_layer_ids))
+        if inactive:
+            uncertain.append(f"指定铜层 {inactive} 未在当前板启用")
+        via_layer_map = load_via_layers(board)
+
+    violations: list[Violation] = []
+    checked = 0
+    tightest_mm = math.inf
+
+    for via in board.vias:
+        if nets_filter and via.net not in nets_filter:
+            continue
+        span_note = ""
+        if layer_filter and via_layer_map is not None:
+            contacts = via_layer_map.contact_layers(via)
+            if contacts is None:
+                uncertain.append(f"过孔 {via.record_id or '?'} 无法解析可接触铜层")
+                continue
+            if not (contacts & layer_filter):
+                continue
+            span_note = f"，接触层 {sorted(contacts)}"
+
+        if (
+            not via.source_position_known
+            or not (math.isfinite(via.diameter_mil) and math.isfinite(via.hole_mil))
+            or via.diameter_mil <= 0
+            or via.hole_mil <= 0
+        ):
+            uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效的坐标、外径或孔径")
+            continue
+
+        checked += 1
+        ring_mm = mil_to_mm((via.diameter_mil - via.hole_mil) / 2.0)
+        if ring_mm < tightest_mm:
+            tightest_mm = ring_mm
+        if ring_mm + 1e-6 < min_ring_mm:
+            violations.append(
+                Violation(
+                    net=via.net,
+                    expected=f"过孔焊环 >= {min_ring_mm:g} mm",
+                    actual=(
+                        f"{ring_mm:.4f} mm（外径 {mil_to_mm(via.diameter_mil):.4f} mm，"
+                        f"孔径 {mil_to_mm(via.hole_mil):.4f} mm）"
+                    ),
+                    detail=f"过孔 {via.record_id or '?'}{span_note}",
+                    pcb_x_mm=f"{mil_to_mm(via.x_mil):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}",
+                )
+            )
+
+    if checked == 0:
+        suffix = "；" + "；".join(uncertain[:4]) if uncertain else ""
+        return _unverifiable(a, f"指定范围内未找到可核对的过孔{suffix}")
+
+    evidence = (
+        f"PCB 过孔焊环检查，已核对 {checked} 个过孔，"
+        f"要求 >= {min_ring_mm:g} mm，最紧实测焊环 {tightest_mm:.4f} mm"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
+
+
+@evaluator("pcb_net_length_window")
+def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
+    """检查指定网络的 PCB 直线走线总长是否落在 [min_mm, max_mm] 区间内。"""
+    error = net_length_window_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    net = a.params["net"].strip()
+    low_mm, high_mm = [float(x) for x in a.params["range_mm"]]
+    layer_filter = set(a.params.get("layer_ids") or [])
+
+    uncertain: list[str] = []
+    if board.parse_stats.bad_records:
+        uncertain.append(f"存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+    if layer_filter:
+        if not board.copper_layer_ids:
+            return _unverifiable(a, "源工程未提供启用的铜层清单，无法按 layer_ids 筛选走线")
+        inactive = sorted(layer_filter - set(board.copper_layer_ids))
+        if inactive:
+            uncertain.append(f"指定铜层 {inactive} 未在当前板启用")
+
+    for rec in board.unmodeled_copper:
+        if rec.get("type") != "ARC" or rec.get("net") != net:
+            continue
+        lid = rec.get("layer_id")
+        if layer_filter and type(lid) is int and lid in board.copper_layer_ids and lid not in layer_filter:
+            continue
+        uncertain.append(f"网络 {net} 在范围内含未建模弧线走线（{rec.get('id') or '?'}），总长未计入弧段")
+        break
+
+    total_mil = 0.0
+    checked = 0
+    layers_seen: set[int] = set()
+    anchor: PcbTrack | None = None
+
+    for track in board.tracks_of(net):
+        if layer_filter:
+            if not track.source_layer_known:
+                uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层")
+                continue
+            if track.layer_id not in layer_filter:
+                continue
+        values = (track.x1, track.y1, track.x2, track.y2)
+        if not track.source_geometry_known or not all(math.isfinite(v) for v in values):
+            uncertain.append(f"走线 {track.record_id or '?'} 缺少有效端点几何")
+            continue
+        seg_mil = track.length_mil
+        if not math.isfinite(seg_mil):
+            uncertain.append(f"走线 {track.record_id or '?'} 长度非有限数")
+            continue
+        total_mil += seg_mil
+        checked += 1
+        if track.source_layer_known:
+            layers_seen.add(track.layer_id)
+        if anchor is None:
+            anchor = track
+
+    total_mm = mil_to_mm(total_mil)
+    evidence = (
+        f"PCB 网络 {net} 直线走线总长：核对 {checked} 段"
+        f"（铜层 {sorted(layers_seen)}），实测 {total_mm:.4f} mm，要求 [{low_mm:g}, {high_mm:g}] mm"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+
+    # 仅直线段总长已超过上限时，即便有弧段或未解析记录也必然超限 -> 确定 FAIL
+    if checked > 0 and total_mm > high_mm + 1e-6:
+        assert anchor is not None
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=net,
+                    expected=f"走线总长在 [{low_mm:g}, {high_mm:g}] mm 内",
+                    actual=f"{total_mm:.4f} mm（超过上限 {high_mm:g} mm）",
+                    detail=f"共 {checked} 段直线，铜层 {sorted(layers_seen)}，坐标为首段中点",
+                    pcb_x_mm=f"{mil_to_mm((anchor.x1 + anchor.x2) / 2.0):.4f}",
+                    pcb_y_mm=f"{mil_to_mm((anchor.y1 + anchor.y2) / 2.0):.4f}",
+                )
+            ],
+            evidence,
+        )
+
+    if checked == 0:
+        return _unverifiable(
+            a,
+            f"指定范围内未找到网络 {net} 的可核对直线走线"
+            + ("；" + "；".join(uncertain[:4]) if uncertain else ""),
+        )
+    if uncertain:
+        return _unverifiable(a, evidence)
+    if total_mm + 1e-6 < low_mm:
+        assert anchor is not None
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=net,
+                    expected=f"走线总长在 [{low_mm:g}, {high_mm:g}] mm 内",
+                    actual=f"{total_mm:.4f} mm（低于下限 {low_mm:g} mm）",
+                    detail=f"共 {checked} 段直线，铜层 {sorted(layers_seen)}，坐标为首段中点",
+                    pcb_x_mm=f"{mil_to_mm((anchor.x1 + anchor.x2) / 2.0):.4f}",
+                    pcb_y_mm=f"{mil_to_mm((anchor.y1 + anchor.y2) / 2.0):.4f}",
+                )
+            ],
+            evidence,
+        )
+    return _ok(a, evidence)
 
 
 # --------------------------------------------------------------------------
