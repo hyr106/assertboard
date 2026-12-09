@@ -965,7 +965,7 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")
     p_gen.add_argument(
         "--provider",
-        help="厂商: deepseek / dashscope / zhipu / moonshot / openai / zeoapi / minimax",
+        help="厂商: deepseek / dashscope / zhipu / moonshot / openai / zeoapi / minimax / gemini",
     )
     p_gen.add_argument("--model", help="模型名（默认用厂商预置）")
     p_gen.add_argument("--base-url", help="覆盖 API 端点")

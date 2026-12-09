@@ -640,15 +640,21 @@ class TestCoverageBlindspotCritic(unittest.TestCase):
 
         env = {
             "MINIMAX_API_KEY": "dummy-minimax",
+            "GEMINI_API_KEY": "dummy-gemini",
             "DEEPSEEK_API_KEY": "dummy-deepseek",
             "ASSERTBOARD_LLM_BASE_URL_MINIMAX": "https://custom-relay.example/v1/",
+            "ASSERTBOARD_LLM_BASE_URL_GEMINI": "https://gemini-relay.example/v1/",
         }
         with mock.patch.dict(os.environ, env, clear=False):
             _, mm_base, mm_model, mm_key = resolve_config(provider="minimax", model="minimax-m4")
+            _, gm_base, gm_model, gm_key = resolve_config(provider="gemini", model="gemini-4-neon")
             _, ds_base, ds_model, ds_key = resolve_config(provider="deepseek", model="deepseek-chat")
         self.assertEqual(mm_base, "https://custom-relay.example/v1")
         self.assertEqual(mm_model, "minimax-m4")
         self.assertEqual(mm_key, "dummy-minimax")
+        self.assertEqual(gm_base, "https://gemini-relay.example/v1")
+        self.assertEqual(gm_model, "gemini-4-neon")
+        self.assertEqual(gm_key, "dummy-gemini")
         self.assertEqual(ds_base, "https://api.deepseek.com/v1")
         self.assertEqual(ds_model, "deepseek-chat")
         self.assertEqual(ds_key, "dummy-deepseek")

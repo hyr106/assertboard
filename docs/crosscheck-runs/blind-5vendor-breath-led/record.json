@@ -1,0 +1,572 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 25,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "breath-led",
+  "generated_at": "2026-12-09T17:38:49",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 5,
+    "consensus": 2,
+    "disputed": 2,
+    "suspect": 0,
+    "suspect_flagged": 1,
+    "incomplete": 1,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 3
+  },
+  "calls": [
+    {
+      "assertion_id": "B1-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1292,
+      "usage": {
+        "prompt_tokens": 7106,
+        "completion_tokens": 59,
+        "total_tokens": 7165,
+        "prompt_tokens_details": {
+          "cached_tokens": 6912
+        },
+        "prompt_cache_hit_tokens": 6912,
+        "prompt_cache_miss_tokens": 194
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-3",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4467,
+      "usage": {
+        "prompt_tokens": 7152,
+        "completion_tokens": 51,
+        "total_tokens": 7203,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-3",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8089,
+      "usage": {
+        "prompt_tokens": 6283,
+        "completion_tokens": 388,
+        "total_tokens": 6671,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-3",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 46654,
+      "usage": {
+        "completion_tokens": 349,
+        "completion_tokens_details": {
+          "reasoning_tokens": 259
+        },
+        "prompt_tokens": 7121,
+        "prompt_tokens_details": {
+          "cached_tokens": 51
+        },
+        "total_tokens": 7470
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-3",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 37529,
+      "usage": {
+        "prompt_tokens": 7595,
+        "completion_tokens": 122,
+        "total_tokens": 7717
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-4c",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1023,
+      "usage": {
+        "prompt_tokens": 7137,
+        "completion_tokens": 83,
+        "total_tokens": 7220,
+        "prompt_tokens_details": {
+          "cached_tokens": 6912
+        },
+        "prompt_cache_hit_tokens": 6912,
+        "prompt_cache_miss_tokens": 225
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-4c",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4799,
+      "usage": {
+        "prompt_tokens": 7191,
+        "completion_tokens": 54,
+        "total_tokens": 7245,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-4c",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 13457,
+      "usage": {
+        "prompt_tokens": 6491,
+        "completion_tokens": 116,
+        "total_tokens": 6607,
+        "prompt_tokens_details": {
+          "cached_tokens": 273,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-4c",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5854,
+      "usage": {
+        "completion_tokens": 126,
+        "completion_tokens_details": {
+          "reasoning_tokens": 33
+        },
+        "prompt_tokens": 7395,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 7521
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-4c",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "无法连接模型端点 https://a6api666.top/v1/chat/completions\n原因: [WinError 10054] 远程主机强迫关闭了一个现有的连接。\n若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
+    },
+    {
+      "assertion_id": "B1-21",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": true,
+      "conflict_hint": "不成立",
+      "elapsed_ms": 1867,
+      "usage": {
+        "prompt_tokens": 7234,
+        "completion_tokens": 241,
+        "total_tokens": 7475,
+        "prompt_tokens_details": {
+          "cached_tokens": 7040
+        },
+        "prompt_cache_hit_tokens": 7040,
+        "prompt_cache_miss_tokens": 194
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-21",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5374,
+      "usage": {
+        "prompt_tokens": 7282,
+        "completion_tokens": 122,
+        "total_tokens": 7404,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-21",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5997,
+      "usage": {
+        "prompt_tokens": 6586,
+        "completion_tokens": 349,
+        "total_tokens": 6935,
+        "prompt_tokens_details": {
+          "cached_tokens": 84,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-21",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 38038,
+      "usage": {
+        "completion_tokens": 838,
+        "completion_tokens_details": {
+          "reasoning_tokens": 690
+        },
+        "prompt_tokens": 7488,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 8326
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-21",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 35500,
+      "usage": {
+        "prompt_tokens": 7750,
+        "completion_tokens": 217,
+        "total_tokens": 7967,
+        "prompt_tokens_details": {
+          "cached_tokens": 670
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-26",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1164,
+      "usage": {
+        "prompt_tokens": 7379,
+        "completion_tokens": 128,
+        "total_tokens": 7507,
+        "prompt_tokens_details": {
+          "cached_tokens": 7168
+        },
+        "prompt_cache_hit_tokens": 7168,
+        "prompt_cache_miss_tokens": 211
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-26",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 6193,
+      "usage": {
+        "prompt_tokens": 7440,
+        "completion_tokens": 129,
+        "total_tokens": 7569,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-26",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8904,
+      "usage": {
+        "prompt_tokens": 6730,
+        "completion_tokens": 433,
+        "total_tokens": 7163,
+        "prompt_tokens_details": {
+          "cached_tokens": 91,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-26",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 12623,
+      "usage": {
+        "completion_tokens": 1161,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1009
+        },
+        "prompt_tokens": 7394,
+        "prompt_tokens_details": {
+          "cached_tokens": 51
+        },
+        "total_tokens": 8555
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-26",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 35885,
+      "usage": {
+        "prompt_tokens": 7910,
+        "completion_tokens": 251,
+        "total_tokens": 8161,
+        "prompt_tokens_details": {
+          "cached_tokens": 659
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-10",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1096,
+      "usage": {
+        "prompt_tokens": 7154,
+        "completion_tokens": 99,
+        "total_tokens": 7253,
+        "prompt_tokens_details": {
+          "cached_tokens": 6912
+        },
+        "prompt_cache_hit_tokens": 6912,
+        "prompt_cache_miss_tokens": 242
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-10",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5879,
+      "usage": {
+        "prompt_tokens": 7220,
+        "completion_tokens": 109,
+        "total_tokens": 7329,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-10",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3957,
+      "usage": {
+        "prompt_tokens": 6507,
+        "completion_tokens": 132,
+        "total_tokens": 6639,
+        "prompt_tokens_details": {
+          "cached_tokens": 84,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-10",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 16989,
+      "usage": {
+        "completion_tokens": 127,
+        "completion_tokens_details": {
+          "reasoning_tokens": 60
+        },
+        "prompt_tokens": 7410,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 7537
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "B1-10",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 19931,
+      "usage": {
+        "prompt_tokens": 7686,
+        "completion_tokens": 240,
+        "total_tokens": 7926
+      },
+      "error": ""
+    }
+  ]
+}

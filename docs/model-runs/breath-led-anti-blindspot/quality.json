@@ -1305,6 +1305,147 @@
         ]
       },
       "errors": {}
+    },
+    {
+      "name": "gemini-4-neon-v2",
+      "path": "docs/model-runs/breath-led-anti-blindspot/gemini-4-neon.assertions.json",
+      "assertion_count": 50,
+      "baseline_fail": [
+        "G-12",
+        "G-20",
+        "G-22",
+        "G-28",
+        "G-29",
+        "G-30",
+        "G-31",
+        "G-32",
+        "G-36"
+      ],
+      "baseline_real_defect_related": [
+        "G-28",
+        "G-29",
+        "G-30",
+        "G-31",
+        "G-32"
+      ],
+      "baseline_other": [
+        "G-12",
+        "G-20",
+        "G-22",
+        "G-36"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-37",
+          "G-8",
+          "G-9"
+        ],
+        "D02": [
+          "G-37",
+          "G-44"
+        ],
+        "D03": [
+          "G-13",
+          "G-35",
+          "G-38"
+        ],
+        "D04": [
+          "G-2",
+          "G-35",
+          "G-38"
+        ],
+        "D05": [
+          "G-33"
+        ],
+        "D06": [
+          "G-14",
+          "G-15",
+          "G-38"
+        ],
+        "D07": [
+          "G-38",
+          "G-39"
+        ],
+        "D08": [
+          "G-39"
+        ],
+        "D09": [
+          "G-39",
+          "G-41"
+        ],
+        "D10": [
+          "G-40"
+        ],
+        "D11": [
+          "G-42"
+        ],
+        "D12": [
+          "G-41",
+          "G-43"
+        ],
+        "D13": [
+          "G-45"
+        ]
+      },
+      "errors": {}
     }
   ]
 }
