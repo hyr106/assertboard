@@ -7,21 +7,21 @@
     "session",
     "close",
     "--session",
-    "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+    "d56eb30b-6f30-4ab7-942d-fc29c574be76",
     "--destroy"
   ],
   "ok": true,
   "error": "",
-  "duration_ms": 818,
-  "recorded_at": "2026-12-09T15:21:16",
+  "duration_ms": 984,
+  "recorded_at": "2026-12-09T22:19:18",
   "payload": {
     "ok": true,
     "value": {
-      "sessionId": "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+      "sessionId": "d56eb30b-6f30-4ab7-942d-fc29c574be76",
       "status": "closed",
       "headless": true
     },
     "logs": [],
-    "durationMs": 5
+    "durationMs": 4
   }
 }

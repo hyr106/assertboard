@@ -6,7 +6,7 @@
     "lceda-pro",
     "invoke",
     "--session",
-    "611a301c-1a69-4919-aabc-529444c5c8d6",
+    "43a2185c-77da-46cf-882f-b72197270b8c",
     "--probe",
     "sch",
     "--timeout",
@@ -14,8 +14,8 @@
   ],
   "ok": true,
   "error": "",
-  "duration_ms": 716,
-  "recorded_at": "2026-12-09T15:59:11",
+  "duration_ms": 890,
+  "recorded_at": "2026-12-09T22:19:28",
   "payload": {
     "ok": true,
     "value": {
@@ -24,6 +24,6 @@
       "pageCount": 0
     },
     "logs": [],
-    "durationMs": 1
+    "durationMs": 2
   }
 }

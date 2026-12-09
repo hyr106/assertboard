@@ -112,3 +112,13 @@ PCB_Dfm.getDfmRules()        → SYS_ApiError: DFM 仅在私有化构建可用
 | 4(c) | 第三方画板 Agent 现场产出 | ❌ **仍未做**：案例 4 已完成，但被测工程由本 Agent 用 EDA CLI 自产自验（零人工介入验收 + 26 种缺陷注入对照实验），**不是第三方画板 Agent 的产出** |
 
 完整缺口清单见 `docs/acceptance-table.md` 的 D6 节。
+
+---
+
+## 2026-12-09 最新落地与 `lceda-pro 4.1.128` 实测汇总
+
+- **断言引擎**：扩展至 **120 类**确定性断言（覆盖双/四/六/八层高速 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、电路拓扑、总线防呆、功率/模拟安全与运行时取证），支持 `TPcbArc` 圆弧与 `POURED.pourFill` 铜皮孤岛连通建模，全仓 **8 个可运行案例**（含官方四层徽章板、6 层与 8 层高速板）、6 组缺陷注入 **64/64（100%）检出、0 误报**。
+- **Agent 与模块化 Skill / MCP**：升级 120 类意图驱动 `kind` 路由、B1–B10 静态盲区审计、零定义 `ERROR` dry-run 闭环；`skill/assertboard/` 升级为含 120 类速查表、4 大流程、意图模板、`preflight.py` 与 `repair_preview.py` 的模块化 Skill 包；零依赖只读 MCP 扩展至 8 工具（`propose_repairs` 支持可选 `include_regression=true` 临时副本回归预览）。
+- **5 家厂商跨板型实测**：双层 `breath-led` **5 厂商 6 模型全线 13/13**；6 层 + 8 层高速板 **4 厂商全部 0 参数定义 ERROR**，跨三板型（31 种缺陷）累计检出 `gemini-4-neon` **31/31**、`kimi-k3` **31/31**、`minimax-m4` **30/31**、`deepseek-chat` **30/31**；5 厂商并行真盲审 25/25 零失败（42 秒，8.0× 加速）。
+- **交互式 HTML 可视化报告**：零依赖单文件支持**逐铜层独立开关**、**网表检索与双向高亮**及**打印 / 导出 PDF 浅色排版**。
+- **最新版 EDA 实测**：已在本机 **嘉立创 EDA Pro `4.1.128.eafc08c8`** 上完成 `assertboard doctor`、`format validate`（28/28 测试）、6/8 层运行时证据刷新与全量回归测试（**902 项全绿**），并接入 GitHub Actions CI（Python 3.10 & 3.12 全绿）。

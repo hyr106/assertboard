@@ -8,18 +8,18 @@
   ],
   "ok": true,
   "error": "",
-  "duration_ms": 648,
-  "recorded_at": "2026-12-09T15:20:57",
+  "duration_ms": 859,
+  "recorded_at": "2026-12-09T22:18:54",
   "payload": {
     "ok": true,
     "value": {
       "endpoint": "JLCEDAProd96dc040",
       "connected": true,
-      "bridgeVersion": "4.1.126.e878aa07",
+      "bridgeVersion": "4.1.128.eafc08c8",
       "versionMatch": true,
       "resultChannel": true
     },
     "logs": [],
-    "durationMs": 3
+    "durationMs": 5
   }
 }

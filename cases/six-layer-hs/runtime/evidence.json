@@ -4,8 +4,8 @@
   "note": "",
   "source": "fresh",
   "cli": "lceda-pro",
-  "cli_version": "4.1.126",
-  "session_id": "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+  "cli_version": "4.1.128",
+  "session_id": "d56eb30b-6f30-4ab7-942d-fc29c574be76",
   "project_dir": "C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\assertboard\\cases\\six-layer-hs",
   "project_sha256": "0887d820761bb13578a215e344e32fd1154d0d383c7d744171db2fc9cfae6419",
   "project_files": {
@@ -14,19 +14,19 @@
   },
   "external_project": false,
   "upstream": {},
-  "collected_at": "2026-12-09T15:20:58",
+  "collected_at": "2026-12-09T22:18:56",
   "env": {
     "warnings": [],
-    "attempts": 5,
+    "attempts": 6,
     "ready": true,
     "env": {
-      "version": "4.1.126",
+      "version": "4.1.128",
       "isClient": true,
       "isHalfOfflineMode": true
     },
     "project": {
       "itemType": "Project",
-      "uuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+      "uuid": "0dabf7c3c9d8d1690fdfca8d72db41109a1daeeac5fe20181a12bba61329a243",
       "friendlyName": "six-layer-hs",
       "name": "/six-layer-hs",
       "teamUuid": "5bd1917f1e03209bab880f497d0e0396",
@@ -41,9 +41,9 @@
             "name": "PCB1",
             "uuid": "0acf3c38ee20e4e5",
             "parentBoardName": "Board1",
-            "parentProjectUuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9"
+            "parentProjectUuid": "0dabf7c3c9d8d1690fdfca8d72db41109a1daeeac5fe20181a12bba61329a243"
           },
-          "parentProjectUuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9"
+          "parentProjectUuid": "0dabf7c3c9d8d1690fdfca8d72db41109a1daeeac5fe20181a12bba61329a243"
         }
       ]
     },
@@ -60,14 +60,14 @@
         "itemType": "PCB",
         "uuid": "0acf3c38ee20e4e5",
         "name": "PCB1",
-        "parentProjectUuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+        "parentProjectUuid": "0dabf7c3c9d8d1690fdfca8d72db41109a1daeeac5fe20181a12bba61329a243",
         "parentBoardName": "Board1"
       }
     ]
   },
   "discovery": {
     "ready": true,
-    "attempts": 5,
+    "attempts": 6,
     "pages": [],
     "pcbs": [
       {
@@ -86,7 +86,7 @@
       {
         "uuid": "0acf3c38ee20e4e5",
         "name": "PCB1",
-        "tabId": "0acf3c38ee20e4e5@e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+        "tabId": "0acf3c38ee20e4e5@0dabf7c3c9d8d1690fdfca8d72db41109a1daeeac5fe20181a12bba61329a243",
         "ready": true,
         "drcGate": false,
         "drcTree": [
@@ -1569,7 +1569,7 @@
               "globalIndex": "err65"
             }
           ],
-          "checkedAt": 1796800870878,
+          "checkedAt": 1796825953613,
           "groups": [
             {
               "name": "Clearance Error",
@@ -1970,7 +1970,7 @@
       },
       "gerber": {
         "name": "assertboard_gerber",
-        "size": 27115
+        "size": 27105
       },
       "pnp": {
         "name": "assertboard_pnp",
@@ -2021,7 +2021,7 @@
       }
     },
     "board": {
-      "pcbInfoText": "工程标题: \t\tsix-layer-hs\r\n板子标题: \t\tBoard1\r\nPCB 标题: \t\tPCB1\r\n时间: \t\t2026-12-09 15:21:12\r\n\r\n板子尺寸: \t\t1575mil x 1181mil\r\n板子面积: \t\t...\r\n铜箔面积: \t\t顶层 ... 利用率 ...\r\n露铜面积: \t\t总计 ... 利用率 ...\r\n层: \t\t总计 26, 铜箔层 6\r\n\r\n器件: \t\t2\r\n封装: \t\t2\r\n元件: \t\t总计 3,顶层 3,底层 0\r\n焊盘: \t\t总计 8, 顶面表贴 8,底面表贴 0,金属化孔 0, 非金属化孔 0\r\n网络: \t\t总计 3, 未布线 1\r\n测试点: \t\t网络总数 3, 有测试点的网络 0, 测试点覆盖率 0%\r\n \t\t总计 0, 顶面测试点 0, 底面测试点 0\r\n\r\n挖槽区域: \t\t0\r\n过孔: \t\t总计 14, 通孔 2, 盲埋孔 12\r\n铺铜区域: \t\t0\r\n导线长度: \t\t2362.2mil\r\n\r\n",
+      "pcbInfoText": "工程标题: \t\tsix-layer-hs\r\n板子标题: \t\tBoard1\r\nPCB 标题: \t\tPCB1\r\n时间: \t\t2026-12-09 22:19:15\r\n\r\n板子尺寸: \t\t1575mil x 1181mil\r\n板子面积: \t\t...\r\n铜箔面积: \t\t顶层 ... 利用率 ...\r\n露铜面积: \t\t总计 ... 利用率 ...\r\n层: \t\t总计 26, 铜箔层 6\r\n\r\n器件: \t\t2\r\n封装: \t\t2\r\n元件: \t\t总计 3,顶层 3,底层 0\r\n焊盘: \t\t总计 8, 顶面表贴 8,底面表贴 0,金属化孔 0, 非金属化孔 0\r\n网络: \t\t总计 3, 未布线 1\r\n测试点: \t\t网络总数 3, 有测试点的网络 0, 测试点覆盖率 0%\r\n \t\t总计 0, 顶面测试点 0, 底面测试点 0\r\n\r\n挖槽区域: \t\t0\r\n过孔: \t\t总计 14, 通孔 2, 盲埋孔 12\r\n铺铜区域: \t\t0\r\n导线长度: \t\t2362.2mil\r\n\r\n",
       "pours": [],
       "layers": [
         {
@@ -3385,12 +3385,12 @@
     {
       "name": "copy",
       "ok": true,
-      "detail": "已复制工程副本到 C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-280szogg\\six-layer-hs"
+      "detail": "已复制工程副本到 C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-nhoxzrdf\\six-layer-hs"
     },
     {
       "name": "open",
       "ok": true,
-      "detail": "sessionId=005a6bee-3137-47b9-9d1b-d76dbd79471b",
+      "detail": "sessionId=d56eb30b-6f30-4ab7-942d-fc29c574be76",
       "audit_file": "02-open.json"
     },
     {
@@ -3402,7 +3402,7 @@
     {
       "name": "probe_env",
       "ok": true,
-      "detail": "编辑器 4.1.126，工程树就绪（第 5 次屏障），图页 0 / PCB 1",
+      "detail": "编辑器 4.1.128，工程树就绪（第 6 次屏障），图页 0 / PCB 1",
       "audit_file": "03-probe_env.json"
     },
     {
@@ -3432,7 +3432,7 @@
     {
       "name": "session_close",
       "ok": true,
-      "detail": "sessionId=005a6bee-3137-47b9-9d1b-d76dbd79471b",
+      "detail": "sessionId=d56eb30b-6f30-4ab7-942d-fc29c574be76",
       "audit_file": "08-session_close.json"
     },
     {

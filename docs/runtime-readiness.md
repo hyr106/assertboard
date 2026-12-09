@@ -17,3 +17,10 @@ python -m assertboard handoff cases/upstream-rc-filter/project `
 ```
 
 `runtime/evidence.json` 中的 `steps` 会列出 `doctor`、`wait_persist`、`wait_schematic` 和 `session_close`。原理图网表因上述屏障无法取得时，`gate.json` 的 `reason` 会记录具体原因。
+
+## 2026-12-09 嘉立创 EDA Pro `4.1.128` 复验
+
+升级本机桌面端至 **`4.1.128.eafc08c8`** 后，复跑以下现场屏障与交接链路全部通过：
+- `assertboard doctor` 识别 `bridgeVersion=4.1.128.eafc08c8`、`connected=true`、`versionMatch=true`。
+- `cases/upstream-rc-filter/project` 现场 `handoff` 通过全部等待屏障，产出 `gate=rejected`（5 PASS / 3 FAIL）、`report.html`、`repair-proposals.json` 及 7 步原始 JSON。
+- `cases/six-layer-hs` 与 `cases/eight-layer-hs` 在 `4.1.128` 下现场刷新 8 步原始 CLI JSON 与 `runtime/evidence.json`，全部 `waitForPersistReady` / `probe_env` / `probe_pcb` / `probe_production` / `probe_library` / `session_close` 一次通过；全仓回归 **902/902 全绿**（874 离线 + 28 格式交叉验证）。

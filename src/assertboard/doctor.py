@@ -39,7 +39,7 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
     info: dict[str, Any] = {"checked": True, "available": True, "path": exe, "version": "", "doctor_ok": None}
     try:
         d = subprocess.run(
-            [exe, "doctor", "--json"],
+            [exe, "doctor"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -52,9 +52,12 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
         if start != -1 and end > start:
             parsed = json.loads(raw[start : end + 1])
             info["doctor_ok"] = bool(parsed.get("ok"))
-            data = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
+            data = parsed.get("value") if isinstance(parsed.get("value"), dict) else (
+                parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
+            )
             ver = (
-                data.get("cliVersion")
+                data.get("bridgeVersion")
+                or data.get("cliVersion")
                 or data.get("version")
                 or (data.get("client") or {}).get("version")
                 or parsed.get("version")
@@ -62,6 +65,10 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
             )
             if isinstance(ver, str):
                 info["version"] = ver.strip()
+            if "connected" in data:
+                info["connected"] = bool(data.get("connected"))
+            if "versionMatch" in data:
+                info["version_match"] = bool(data.get("versionMatch"))
             if "halfOfflineMode" in data or "isHalfOfflineMode" in data:
                 info["half_offline"] = bool(data.get("halfOfflineMode") or data.get("isHalfOfflineMode"))
         else:

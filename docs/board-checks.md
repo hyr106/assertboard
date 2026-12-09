@@ -1,6 +1,6 @@
 # 双层、四层与多层板级验收
 
-2026-12-09 更新。断言规格现有 90 类，以下板级/工程断言均可在交接断言集中引用，也可通过 MCP 查询全部 90 类规格。
+2026-12-09 更新。断言规格现有 **120 类**（覆盖双层/四层/六层/八层高速 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、电路拓扑、总线防呆、功率/模拟安全与运行时取证），以下板级/工程断言均可在交接断言集中引用，也可通过 MCP `list_assertion_kinds` 或 [`skill/assertboard/references/assertion-catalog-120.md`](../skill/assertboard/references/assertion-catalog-120.md) 查询全部 120 类规格。最新全量已在本机 **嘉立创 EDA Pro `4.1.128.eafc08c8`** 上完成 `format validate` 与现场运行时证据复验。
 
 | 断言 | 判定依据 | 参数 |
 | --- | --- | --- |
@@ -73,8 +73,9 @@
 
 修复了 `pcb_pour_net` 图层别名解析的多层板隐患：原实现将 `L4` 硬编码映射到 `BOTTOM`，在六层/八层板上会误检底层而非第 4 层铜，且无法解析 `L6`/`L8`。现改为按叠层物理 `zIndex` 顺序解析 `L1..L<N>`，越界层号返回 `UNVERIFIABLE`。
 
-- **六层高速案例 `cases/six-layer-hs`**：采用嘉立创标准 6 层 1.6 mm 物理叠层（`0.10 / 0.15 / 0.90 / 0.15 / 0.10 mm`），通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`，`records=403, docs=10, pcb_records=214`）并已由桌面端（半离线模式）现场采集 `runtime/evidence.json` 及 8 步原始 JSON：**24/24 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、0 误报**（[六层板缺陷注入报告](defect-injection-6layer/report.md)）。
-- **八层高速与工程 DFM/DFT 案例 `cases/eight-layer-hs`**：采用标准 8 层 1.6 mm 物理叠层（`Top / Inner1-GND / Inner2-SIG / Inner3-PWR / Inner4-GND / Inner5-SIG / Inner6-GND / Bottom`），集成真实 `TPcbArc` 180° 圆弧蛇形补偿、紧密差分耦合与参考面跨分割检查、内层 3W 串扰检查、6 孔 `VCC_3V3` 电源过孔载流阵列、4 孔防漏锡散热过孔阵列、顶层丝印 1 脚标识、5 路测试点覆盖与全层 `ANT_KEEPOUT` 禁布区。通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`，`records=465, docs=10, pcb_records=276`）并已现场采集真实运行时证据：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、0 误报**（[八层板缺陷注入报告](defect-injection-8layer/report.md)）。
+- **六层高速案例 `cases/six-layer-hs`**：采用嘉立创标准 6 层 1.6 mm 物理叠层（`0.10 / 0.15 / 0.90 / 0.15 / 0.10 mm`），先后通过 `lceda-pro 4.1.126` 与 **`4.1.128`** `format validate --lenient true`（`error_count=0`，`records=403, docs=10, pcb_records=214`），并已由最新 **`4.1.128`** 桌面端现场采集 `runtime/evidence.json` 及 8 步原始 JSON：**24/24 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、0 误报**（[六层板缺陷注入报告](defect-injection-6layer/report.md) · [4 厂商量化对照](model-runs/six-layer-hs/quality.md)）。
+- **八层高速与工程 DFM/DFT 案例 `cases/eight-layer-hs`**：采用标准 8 层 1.6 mm 物理叠层（`Top / Inner1-GND / Inner2-SIG / Inner3-PWR / Inner4-GND / Inner5-SIG / Inner6-GND / Bottom`），集成真实 `TPcbArc` 180° 圆弧蛇形补偿、紧密差分耦合与参考面跨分割检查、内层 3W 串扰检查、6 孔 `VCC_3V3` 电源过孔载流阵列、4 孔防漏锡散热过孔阵列、顶层丝印 1 脚标识、5 路测试点覆盖与全层 `ANT_KEEPOUT` 禁布区。先后通过 `lceda-pro 4.1.126` 与 **`4.1.128`** `format validate --lenient true`（`error_count=0`，`records=465, docs=10, pcb_records=276`），并已由最新 **`4.1.128`** 现场采集真实运行时证据：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、0 误报**（[八层板缺陷注入报告](defect-injection-8layer/report.md) · [4 厂商量化对照](model-runs/eight-layer-hs/quality.md)）。
+- **100 → 120 类扩展与 `POURED.pourFill` 实心铜皮孤岛连通**：`src/assertboard/evaluators_extended.py` 补充 20 类功率/模拟/高速接口/DFM/结构限高/孤立单脚网断言，`connectivity.py` 支持 `POURED.pourFill` 铜皮孤岛连通重建（`pcb_net_routed` 可选 `include_filled_pours: true`）。
 
 ## 差分过孔对称与板边铜距
 

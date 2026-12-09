@@ -2697,4 +2697,31 @@ v2 重跑里 `deepseek-v4-pro` 判 `PASS`、理由「…合计 54 项比对差�
   铺铜 `POURED.pourFill` 几何未解释；引脚级图页坐标仍缺；案例 3 的 `ATTRMATCHCODE` warning 未消除；
   第三方画板 Agent 产出（4(c)）按设计方指示不做；两把 API key 建议赛后轮换。
 
+---
+
+## 2026-12-09 连续开发记录：120 类全覆盖断言、Agent/Skill/HTML 深度升级、跨板型多厂商实测与嘉立创 EDA `4.1.128` 全链路复验
+
+### 一、断言引擎扩展至 120 类与几何建模升级
+- 通过模块化 `src/assertboard/evaluators_extended.py` 与 `src/assertboard/evaluators.py` 将注册断言类型从早期 47 类逐步扩展至 **120 类**，完整覆盖双/四/六/八层高速 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、电路拓扑、接口/总线/调试防呆、功率/模拟/电源/复位安全与运行时取证六大域；`KIND_SPECS == PARAM_TYPES == available_kinds() == 120` 由导入期自检与单元测试强制锁定。
+- `src/assertboard/evidence/connectivity.py` 升级支持合法 `TPcbArc`（`DOT` / `CENT`）圆弧走线与 `POURED.pourFill` 实心铜皮孤岛连通建模（`pcb_net_routed` 可选 `include_filled_pours: true`，默认保持保守降级不引入误报）。
+- 落地六层高速盲埋孔案例 `cases/six-layer-hs`（24/24 PASS，8/8 注入检出）与八层高速弧线蛇形/3W/过孔阵列/禁布区案例 `cases/eight-layer-hs`（25/25 PASS，10/10 注入检出）；全仓 6 组缺陷注入累计 **64/64（100%）检出、0 误报**。
+
+### 二、Agent、模块化 Skill、MCP 与交互式 HTML 报告升级
+- **Agent 升级**：新增零成本 120 类意图驱动 `kind` 路由（`recommend_kinds_for_intent`）、B1–B10 静态盲区覆盖自审（`audit_assertion_coverage`）及严格屏蔽 `PASS`/`FAIL`/`UNVERIFIABLE` 的零定义 `ERROR` dry-run 校验闭环（`_dry_run_definition_errors`）。
+- **模块化 Skill 包**：升级 `skill/assertboard/` 为渐进式结构，新增 `references/assertion-catalog-120.md`（120 类全目录速查）、`references/workflows.md`、`references/intent-templates.md` 及零依赖脚本 `scripts/preflight.py` 与只读副本回归预览脚本 `scripts/repair_preview.py`。
+- **8 工具只读 MCP**：`mcp/assertboard_mcp.py` 扩展至 8 个严格只读工具（`propose_repairs` 新增可选 `include_regression=true` 临时副本回归预览，`audit_assertions` 接入完整 B1–B10 工程摘要审计）。
+- **零依赖单文件交互式 HTML 报告**：`src/assertboard/html_report.py` 升级支持**按实际物理铜层逐层独立开关**（Top / Inner1..Inner6 / Bottom / 焊盘 / 过孔 / 禁布区 / 位号 / 缺陷钉 + 全选/重置）、**网表搜索与双向联动高亮**及 **`@media print` 打印/导出 PDF 浅色排版**；同步生成 `docs/demo-reports/{breath-led,six-layer-hs,eight-layer-hs}.html`。
+- **GitHub Actions CI**：新增 `.github/workflows/ci.yml`（Python 3.10 & 3.12 矩阵），每次推送自动执行全量离线回归、120 类防漂移校验与密钥防泄漏门禁。
+
+### 三、5 家厂商跨板型真实调用与并发盲审
+- **双层 `breath-led` 防盲区 v2**：5 家厂商 6 款模型（`gemini-4-neon`、`minimax-m4`、`kimi-k3`、`gpt-6.2-sol`、`deepseek-chat`、`deepseek-reasoner`）**全线 13/13（100%）检出且全部捕获 `U2 缺 RB`**。
+- **5 厂商并行真盲审**：`crosscheck --blind --workers` 在 42 秒内完成 25/25 真实调用（提速 8.0×），零失败、零不完整、零引擎翻转。
+- **6 层 + 8 层高速板 4 厂商跨板型实测**：8 次真实生成全部 **0 参数定义 ERROR**；三板型（31 种注入缺陷）累计检出：`gemini-4-neon` **31/31（100%）**、`kimi-k3` **31/31（100%）**、`minimax-m4` **30/31（96.8%）**、`deepseek-chat` **30/31（96.8%）**。
+
+### 四、本机升级嘉立创 EDA Pro `4.1.128.eafc08c8` 全链路复验
+- 升级 `src/assertboard/doctor.py` 正确解析 `lceda-pro doctor` 的 `value.bridgeVersion` 字段，实测输出 `v4.1.128.eafc08c8 | doctor=OK | READY`。
+- 在 **`4.1.128`** 上完成 `tests/test_format_crosscheck.py` **28/28 全绿**，现场刷新 `cases/six-layer-hs`（24/24 PASS）与 `cases/eight-layer-hs`（25/25 PASS）运行时证据与 8 步原始 JSON，并复验 `cases/upstream-rc-filter/project` 无人值守 `handoff`（`gate=rejected` + 自动产出 `report.html` 与 `repair-proposals.json`）。
+- 全仓最终回归：**874 项离线单测 + 28 项 `lceda-pro 4.1.128` 格式交叉验证 = 902/902 全绿**，全仓密钥扫描 `ZERO_SECRET_KEYS_FOUND`。
+
+
 

@@ -6,7 +6,7 @@
     "lceda-pro",
     "invoke",
     "--session",
-    "611a301c-1a69-4919-aabc-529444c5c8d6",
+    "43a2185c-77da-46cf-882f-b72197270b8c",
     "--probe",
     "production",
     "--timeout",
@@ -14,8 +14,8 @@
   ],
   "ok": true,
   "error": "",
-  "duration_ms": 1910,
-  "recorded_at": "2026-12-09T15:59:20",
+  "duration_ms": 2202,
+  "recorded_at": "2026-12-09T22:19:38",
   "payload": {
     "ok": true,
     "value": {
@@ -32,7 +32,7 @@
         },
         "gerber": {
           "name": "assertboard_gerber",
-          "size": 28726
+          "size": 28728
         },
         "pnp": {
           "name": "assertboard_pnp",
@@ -83,7 +83,7 @@
         }
       },
       "board": {
-        "pcbInfoText": "工程标题: \t\teight-layer-hs\r\n板子标题: \t\tBoard1\r\nPCB 标题: \t\tPCB1\r\n时间: \t\t2026-12-09 15:59:19\r\n\r\n板子尺寸: \t\t1968.5mil x 1574.8mil\r\n板子面积: \t\t...\r\n铜箔面积: \t\t顶层 ... 利用率 ...\r\n露铜面积: \t\t总计 ... 利用率 ...\r\n层: \t\t总计 28, 铜箔层 8\r\n\r\n器件: \t\t2\r\n封装: \t\t2\r\n元件: \t\t总计 10,顶层 10,底层 0\r\n焊盘: \t\t总计 24, 顶面表贴 24,底面表贴 0,金属化孔 0, 非金属化孔 0\r\n网络: \t\t总计 6, 未布线 6\r\n测试点: \t\t网络总数 6, 有测试点的网络 0, 测试点覆盖率 0%\r\n \t\t总计 0, 顶面测试点 0, 底面测试点 0\r\n\r\n挖槽区域: \t\t0\r\n过孔: \t\t总计 18, 通孔 4, 盲埋孔 14\r\n铺铜区域: \t\t0\r\n导线长度: \t\t3592mil\r\n\r\n",
+        "pcbInfoText": "工程标题: \t\teight-layer-hs\r\n板子标题: \t\tBoard1\r\nPCB 标题: \t\tPCB1\r\n时间: \t\t2026-12-09 22:19:37\r\n\r\n板子尺寸: \t\t1968.5mil x 1574.8mil\r\n板子面积: \t\t...\r\n铜箔面积: \t\t顶层 ... 利用率 ...\r\n露铜面积: \t\t总计 ... 利用率 ...\r\n层: \t\t总计 28, 铜箔层 8\r\n\r\n器件: \t\t2\r\n封装: \t\t2\r\n元件: \t\t总计 10,顶层 10,底层 0\r\n焊盘: \t\t总计 24, 顶面表贴 24,底面表贴 0,金属化孔 0, 非金属化孔 0\r\n网络: \t\t总计 6, 未布线 6\r\n测试点: \t\t网络总数 6, 有测试点的网络 0, 测试点覆盖率 0%\r\n \t\t总计 0, 顶面测试点 0, 底面测试点 0\r\n\r\n挖槽区域: \t\t0\r\n过孔: \t\t总计 18, 通孔 4, 盲埋孔 14\r\n铺铜区域: \t\t0\r\n导线长度: \t\t3592mil\r\n\r\n",
         "pours": [],
         "layers": [
           {
@@ -1458,6 +1458,6 @@
       }
     },
     "logs": [],
-    "durationMs": 1155
+    "durationMs": 1289
   }
 }

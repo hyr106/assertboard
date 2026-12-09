@@ -6,7 +6,7 @@
     "lceda-pro",
     "invoke",
     "--session",
-    "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+    "d56eb30b-6f30-4ab7-942d-fc29c574be76",
     "--probe",
     "pcb",
     "--timeout",
@@ -14,8 +14,8 @@
   ],
   "ok": true,
   "error": "",
-  "duration_ms": 6192,
-  "recorded_at": "2026-12-09T15:21:11",
+  "duration_ms": 9718,
+  "recorded_at": "2026-12-09T22:19:14",
   "payload": {
     "ok": true,
     "value": {
@@ -23,7 +23,7 @@
         {
           "uuid": "0acf3c38ee20e4e5",
           "name": "PCB1",
-          "tabId": "0acf3c38ee20e4e5@e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+          "tabId": "0acf3c38ee20e4e5@0dabf7c3c9d8d1690fdfca8d72db41109a1daeeac5fe20181a12bba61329a243",
           "ready": true,
           "drcGate": false,
           "drcTree": [
@@ -1506,7 +1506,7 @@
                 "globalIndex": "err65"
               }
             ],
-            "checkedAt": 1796800870878,
+            "checkedAt": 1796825953613,
             "groups": [
               {
                 "name": "Clearance Error",
@@ -1768,6 +1768,6 @@
       "pcbCount": 1
     },
     "logs": [],
-    "durationMs": 5469
+    "durationMs": 7972
   }
 }
