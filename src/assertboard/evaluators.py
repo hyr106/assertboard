@@ -97,8 +97,11 @@ def available_kinds() -> list[str]:
 NETLIST_DEPENDENT_KINDS = frozenset(
     {
         "all_components_lcsc",
+        "audio_rf_ac_coupling_cap",
+        "battery_charger_safety_network",
         "bom_footprint_match",
         "bom_netlist_match",
+        "buck_boost_inductor_and_diode",
         "can_rs485_termination_present",
         "component_count",
         "component_footprint",
@@ -110,24 +113,32 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "cpl_netlist_match",
         "crystal_load_network",
         "current_sense_kelvin_and_shunt",
+        "debug_swd_jtag_header_present",
         "decoupling_cap_present",
         "esd_tvs_protection_present",
+        "ethernet_usb_differential_termination",
         "i2c_address_unique",
+        "i2c_pullup_bus_integrity",
         "lcsc_reselection",
         "ldo_buck_in_out_caps",
+        "mosfet_gate_drive_network",
         "net_connectivity",
         "net_exists",
         "net_forbidden_members",
         "net_no_short_between_rails",
+        "net_single_pin_orphan_check",
+        "opamp_feedback_stability",
         "pcb_component_footprint",
         "pcb_net_sync",
         "pin_floating",
         "pin_voltage_window",
         "polarized_component_orientation",
         "power_net_supply_source",
+        "power_sequencing_enable_pull",
         "pull_resistor_present",
         "reset_rc_and_boot_strap",
         "same_name_pins",
+        "sd_emmc_bus_pullups",
         "spi_bus_integrity",
         "topology_isolated",
         "topology_path",
@@ -1645,7 +1656,11 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     if board is None:
         return res
 
-    conn = ctx.connectivity()
+    use_pours = bool(a.params.get("include_filled_pours", False))
+    if use_pours:
+        conn = analyze_board(board, include_filled_pours=True)
+    else:
+        conn = ctx.connectivity()
     nets = [str(n) for n in (a.params.get("nets") or [])] or sorted(conn.keys())
 
     violations: list[Violation] = []
@@ -8233,6 +8248,6 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
         return result
 
 
-# 生产数据与网表类断言单独成模块（只读运行时证据，不依赖仓库里的网表文件）。
-# 必须放在本模块全部定义之后导入：evaluators_production 要从这里取装饰器与辅助函数。
+# 生产数据与扩展类断言单独成模块，放在本模块全部定义之后导入以注册求值器。
 from . import evaluators_production  # noqa: E402,F401  (注册求值器)
+from . import evaluators_extended  # noqa: E402,F401  (注册 101-120 扩展求值器)

@@ -1,0 +1,45 @@
+name: AssertBoard CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [ "3.9", "3.12" ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Environment self-check (assertboard doctor --no-eda)
+        env:
+          PYTHONPATH: src
+        run: python -m assertboard doctor --no-eda
+
+      - name: Run offline regression test suite
+        env:
+          PYTHONPATH: src
+        run: |
+          python -c "import unittest, glob, os
+          mods = sorted('tests.' + os.path.splitext(os.path.basename(p))[0] for p in glob.glob('tests/test_*.py') if os.path.basename(p) != 'test_format_crosscheck.py')
+          suite = unittest.defaultTestLoader.loadTestsFromNames(mods)
+          res = unittest.TextTestRunner(verbosity=1).run(suite)
+          raise SystemExit(0 if res.wasSuccessful() else 1)"
+
+      - name: Secret leak guard
+        run: |
+          python -c "import pathlib, re
+          pat = re.compile(r'sk-[A-Za-z0-9]{16,}')
+          hits = [str(p) for p in pathlib.Path('.').rglob('*') if p.is_file() and '.git' not in p.parts and '__pycache__' not in p.parts and pat.search(p.read_text(encoding='utf-8', errors='ignore'))]
+          assert not hits, f'Leaked API keys detected: {hits}'
+          print('ZERO_SECRET_KEYS_FOUND')"

@@ -182,6 +182,36 @@ def reference_gaps(track: PcbTrack, filled_paths: list[list]) -> list[Interval]:
     return _uncovered(coverage, 0.0, length)
 
 
+def point_in_pour_island(x_mil: float, y_mil: float, path: list) -> bool:
+    """判断点 (x_mil, y_mil) 是否落在单个 POURED 铜皮孤岛 path=[outer, *holes] 内（含弧段边界）。"""
+    if not isinstance(path, list) or not path:
+        raise ValueError("覆铜填充缺少外轮廓")
+
+    def _test_at(py: float) -> bool:
+        def project(x, y):
+            px = _number(x) * POURED_TO_MIL - x_mil
+            py_rel = _number(y) * POURED_TO_MIL - py
+            if not math.isfinite(px) or not math.isfinite(py_rel):
+                raise ValueError("覆铜轮廓坐标超出可计算范围")
+            return px, py_rel
+
+        outer, *holes = [_ring_intervals(ring, project, 1.0) for ring in path]
+        in_outer = any(start - EPS <= 0.0 <= end + EPS for start, end in outer)
+        if not in_outer:
+            return False
+        for hole in holes:
+            if any(start + EPS < 0.0 < end - EPS for start, end in hole):
+                return False
+        return True
+
+    try:
+        return _test_at(y_mil)
+    except ValueError as exc:
+        if "共线" in str(exc) or "不成对" in str(exc):
+            return _test_at(y_mil + 1e-4)
+        raise
+
+
 def _point_along(track: PcbTrack, distance_mil: float, length_mil: float) -> Point:
     frac = distance_mil / length_mil
     return (
