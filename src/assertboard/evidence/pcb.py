@@ -70,6 +70,8 @@ class PcbComponent:
     layer_id: int
     footprint_uuid: str = ""
     device_uuid: str = ""
+    designator_visible: bool = True
+    designator_layer_id: int = 3
 
     @property
     def x_mm(self) -> float:
@@ -122,6 +124,76 @@ class PcbTrack:
     @property
     def length_mil(self) -> float:
         return math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+
+
+@dataclass
+class PcbArc:
+    """PCB 铜层圆弧走线（TPcbArc，支持 DOT / CENT 精确弧长）。"""
+
+    net: str
+    layer_id: int
+    width_mil: float
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    angle_deg: float
+    arc_type: str = "DOT"
+    source_layer_known: bool = True
+    record_id: str = ""
+    source_geometry_known: bool = True
+
+    @property
+    def length_mil(self) -> float:
+        vals = (self.x1, self.y1, self.x2, self.y2, self.angle_deg)
+        if not self.source_geometry_known or not all(math.isfinite(v) for v in vals):
+            return math.nan
+        ang = abs(self.angle_deg)
+        if ang <= 1e-9 or ang >= 360.0 - 1e-9:
+            return math.nan
+        theta = math.radians(ang)
+        chord = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+        if chord <= 1e-9:
+            return math.nan
+        if str(self.arc_type).upper() == "CENT":
+            # CENT: (x1, y1) 为圆心，(x2, y2) 为弧上起点，半径 = chord
+            return chord * theta
+        # DOT（默认）: 两点 + 圆心角，半径 R = chord / (2 * sin(theta / 2))
+        half_sin = math.sin(theta / 2.0)
+        if half_sin <= 1e-12:
+            return math.nan
+        return (chord / (2.0 * half_sin)) * theta
+
+    @property
+    def midpoint_mil(self) -> tuple[float, float]:
+        return ((self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0)
+
+
+@dataclass
+class PcbKeepout:
+    """PCB 禁止区域（REGION, regionType='PROHIBIT'）。"""
+
+    record_id: str
+    name: str
+    layer_id: int
+    prohibit_types: tuple[str, ...] = ()
+    polygons: list[list[tuple[float, float]]] = field(default_factory=list)
+    has_arc: bool = False
+    region_type: str = "PROHIBIT"
+
+
+@dataclass
+class PcbSilkMark:
+    """PCB 或封装丝印图元（顶层丝印 3 / 底层丝印 4）。"""
+
+    layer_id: int
+    kind: str  # "string" | "poly" | "line" | "arc"
+    x_mil: float
+    y_mil: float
+    text: str = ""
+    owner_designator: str = ""
+    record_id: str = ""
+    points: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass
@@ -224,6 +296,9 @@ class PcbBoard:
     inner_copper_order: list[int] = field(default_factory=list)
     plane_layer_ids: set[int] = field(default_factory=set)
     filled_pours: dict[str, list | None] = field(default_factory=dict)
+    arcs: list[PcbArc] = field(default_factory=list)
+    keepouts: list[PcbKeepout] = field(default_factory=list)
+    silk_marks: list[PcbSilkMark] = field(default_factory=list)
 
     # ---------- 板框 ----------
 
@@ -262,6 +337,9 @@ class PcbBoard:
 
     def tracks_of(self, net: str) -> list[PcbTrack]:
         return [t for t in self.tracks if t.net == net]
+
+    def arcs_of(self, net: str) -> list[PcbArc]:
+        return [a for a in self.arcs if a.net == net]
 
     def vias_of(self, net: str) -> list[PcbVia]:
         return [v for v in self.vias if v.net == net]
@@ -572,7 +650,53 @@ def load_pcb(path: str) -> PcbBoard:
                 )
             )
         elif t == "REGION" and b.get("regionType") == "PROHIBIT":
+            polys, has_arc = _parse_polygons(b.get("path"))
+            ptypes = b.get("prohibitType")
+            prohibit_tuple = tuple(str(x).upper() for x in ptypes if isinstance(x, str)) if isinstance(ptypes, list) else ()
+            board.keepouts.append(
+                PcbKeepout(
+                    record_id=str(h.get("id", "")),
+                    name=str(b.get("name", "") or ""),
+                    layer_id=int(lid) if isinstance(lid, int) else -1,
+                    prohibit_types=prohibit_tuple,
+                    polygons=polys,
+                    has_arc=has_arc,
+                    region_type="PROHIBIT",
+                )
+            )
             continue  # A keepout constrains copper; it cannot connect two pads.
+        elif t == "ARC" and (on_copper or net) and b.get("layerId") not in board.plane_layer_ids:
+            req_nums = ("startX", "startY", "endX", "endY", "angle", "width")
+            geom_ok = all(type(b.get(k)) in (int, float) and math.isfinite(float(b[k])) for k in req_nums)
+            angle_val = float(b.get("angle", 0) or 0) if geom_ok else 0.0
+            valid_arc = geom_ok and 1e-9 < abs(angle_val) < 360.0 - 1e-9
+            layer_known = type(lid) is int and lid > 0
+            arc_rec = PcbArc(
+                net=net,
+                layer_id=int(lid) if layer_known else 1,
+                width_mil=float(b.get("width", 0) or 0) if geom_ok else 0.0,
+                x1=float(b.get("startX", 0) or 0) if geom_ok else 0.0,
+                y1=float(b.get("startY", 0) or 0) if geom_ok else 0.0,
+                x2=float(b.get("endX", 0) or 0) if geom_ok else 0.0,
+                y2=float(b.get("endY", 0) or 0) if geom_ok else 0.0,
+                angle_deg=angle_val,
+                arc_type=str(b.get("arcType", "DOT") or "DOT"),
+                source_layer_known=layer_known,
+                record_id=str(h.get("id", "")),
+                source_geometry_known=valid_arc,
+            )
+            board.arcs.append(arc_rec)
+            # 保留 unmodeled_copper 记录供尚未建模圆弧连通性的求值器保守降级；
+            # 标记 modeled_arc 供走线总长/差分等长求值器直接使用精确弧长。
+            board.unmodeled_copper.append(
+                {
+                    "type": t,
+                    "net": net,
+                    "layer_id": lid,
+                    "id": str(h.get("id", "")),
+                    "modeled_arc": bool(valid_arc and math.isfinite(arc_rec.length_mil)),
+                }
+            )
         elif t in UNMODELED_COPPER_TYPES and (on_copper or net):
             board.unmodeled_copper.append(
                 {"type": t, "net": net, "layer_id": lid, "id": str(h.get("id", ""))}
@@ -584,6 +708,8 @@ def load_pcb(path: str) -> PcbBoard:
     # 器件实例与属性
     comp_raw: dict[str, dict] = {}
     designator_of: dict[str, str] = {}
+    designator_vis_of: dict[str, bool] = {}
+    designator_layer_of: dict[str, int] = {}
     footprint_of: dict[str, str] = {}
     device_of: dict[str, str] = {}
     for h, b in board_doc:
@@ -598,6 +724,9 @@ def load_pcb(path: str) -> PcbBoard:
             val = b.get("value")
             if key == "Designator":
                 designator_of[parent] = str(val)
+                designator_vis_of[parent] = bool(b.get("valueVisible", True))
+                dlid = b.get("layerId")
+                designator_layer_of[parent] = int(dlid) if isinstance(dlid, int) else 3
             elif key == "Footprint":
                 footprint_of[parent] = str(val)
             elif key == "Device":
@@ -616,6 +745,8 @@ def load_pcb(path: str) -> PcbBoard:
             layer_id=int(c.get("layerId", 1) or 1),
             footprint_uuid=footprint_of.get(cid, ""),
             device_uuid=device_of.get(cid, ""),
+            designator_visible=designator_vis_of.get(cid, True),
+            designator_layer_id=designator_layer_of.get(cid, 4 if int(c.get("layerId", 1) or 1) == BOTTOM_LAYER_ID else 3),
         )
 
     # 焊盘网络：id = ["PAD_NET", componentId, pinNumber, padId]
@@ -728,5 +859,85 @@ def load_pcb(path: str) -> PcbBoard:
                     ),
                 )
             )
+
+    # 丝印图元提取（PCB 顶/底层丝印 + 封装库内丝印变换到板坐标）
+    def _add_silk(rec_h: dict, rec_b: dict, comp: PcbComponent | None = None) -> None:
+        if not rec_b:
+            return
+        lid = rec_b.get("layerId")
+        if lid not in (3, 4):
+            return
+        eff_layer = lid
+        if comp is not None and comp.layer_id == BOTTOM_LAYER_ID:
+            eff_layer = 4 if lid == 3 else 3
+        owner = comp.designator if comp is not None else ""
+        rid = str(rec_h.get("id", ""))
+        rt = str(rec_h.get("type", ""))
+
+        def _xform(px: float, py: float) -> tuple[float, float]:
+            if comp is None:
+                return (px, py)
+            rx, ry = _rotate(px, py, comp.angle)
+            return (comp.x_mil + rx, comp.y_mil + ry)
+
+        if rt == "STRING":
+            xv, yv = rec_b.get("x"), rec_b.get("y")
+            if type(xv) in (int, float) and type(yv) in (int, float):
+                bx, by = _xform(float(xv), float(yv))
+                board.silk_marks.append(
+                    PcbSilkMark(
+                        layer_id=eff_layer,
+                        kind="string",
+                        x_mil=bx,
+                        y_mil=by,
+                        text=str(rec_b.get("text", "") or ""),
+                        owner_designator=owner,
+                        record_id=rid,
+                        points=((bx, by),),
+                    )
+                )
+        elif rt in ("LINE", "ARC"):
+            if all(type(rec_b.get(k)) in (int, float) for k in ("startX", "startY", "endX", "endY")):
+                p1 = _xform(float(rec_b["startX"]), float(rec_b["startY"]))
+                p2 = _xform(float(rec_b["endX"]), float(rec_b["endY"]))
+                board.silk_marks.append(
+                    PcbSilkMark(
+                        layer_id=eff_layer,
+                        kind=rt.lower(),
+                        x_mil=(p1[0] + p2[0]) / 2.0,
+                        y_mil=(p1[1] + p2[1]) / 2.0,
+                        owner_designator=owner,
+                        record_id=rid,
+                        points=(p1, p2),
+                    )
+                )
+        elif rt == "POLY":
+            pts, _ = _parse_path(rec_b.get("path") or [])
+            if pts:
+                xpts = tuple(_xform(px, py) for px, py in pts)
+                cx = sum(p[0] for p in xpts) / len(xpts)
+                cy = sum(p[1] for p in xpts) / len(xpts)
+                board.silk_marks.append(
+                    PcbSilkMark(
+                        layer_id=eff_layer,
+                        kind="poly",
+                        x_mil=cx,
+                        y_mil=cy,
+                        owner_designator=owner,
+                        record_id=rid,
+                        points=xpts,
+                    )
+                )
+
+    for h, b in board_doc:
+        if h.get("type") in ("STRING", "LINE", "ARC", "POLY"):
+            _add_silk(h, b, None)
+    for comp in board.components.values():
+        fp_d = fp_docs.get(comp.footprint_uuid)
+        if not fp_d:
+            continue
+        for h, b in fp_d:
+            if h.get("type") in ("STRING", "LINE", "ARC", "POLY"):
+                _add_silk(h, b, comp)
 
     return board

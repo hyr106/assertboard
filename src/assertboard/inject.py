@@ -1319,6 +1319,157 @@ SIX_LAYER_DEFECTS: list[Defect] = [
 ]
 
 
+EIGHT_LAYER_CASE = "eight-layer-hs"
+
+
+def _e01(case: str) -> None:
+    """八层退化为六层：停用 Inner5(19) 与 Inner6(20)。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LAYER" and body.get("layerId") in (19, 20):
+            body["use"] = False
+            body["show"] = False
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e02(case: str) -> None:
+    """圆弧蛇形等长失配：把 HS_P 的 180° 补偿圆弧压扁为 10° 微弧（失去约 0.40 mm 长度补偿）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "ARC" and head.get("id") == "arc_hsp_meander":
+            body["angle"] = 10.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e03(case: str) -> None:
+    """差分对内耦合间距超限：把 Inner2 的 HS_N 主干由 x=252 拉远至 x=275（铜边距 0.737 mm > 0.25 mm）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and head.get("id") == "tr_hsn_i2":
+            body["startX"] = 275.0
+            body["endX"] = 275.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e04(case: str) -> None:
+    """差分对跨参考平面分割：在 Inner1 GND 的 POURED 填充中挖出横跨 HS_P/HS_N 的 1.27 mm 分割缝。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "POURED" and head.get("id") == '["POURED","pour_gnd_l2"]':
+            fills = body.get("pourFill") or []
+            if fills and isinstance(fills[0], list):
+                # POURED 为 10-mil 单位：x=[20..30], y=[60..65] 挖空 50 mil (1.27 mm) 覆盖 x=240..252
+                fills[0].append([20.0, 60.0, "L", 30.0, 60.0, 30.0, 65.0, 20.0, 65.0, 20.0, 60.0])
+                return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e05(case: str) -> None:
+    """平行串扰违反 3W：把 Inner5 的 CLK_B 移至 x=1012（与 CLK_A 中心距 12 mil = 2W < 3W）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LINE" and head.get("id") == "tr_clkb_i5":
+            body["startX"] = 1012.0
+            body["endX"] = 1012.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e06(case: str) -> None:
+    """电源过孔阵列载流不足：将 U1 旁 2 个 VCC_3V3 电源过孔改为未接 Inner3 的无效盲孔（有效数 6 → 4）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") in ("via_pwr_5", "via_pwr_6"):
+            body["ruleName"] = "L1-L3"
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e07(case: str) -> None:
+    """热焊盘散热过孔孔径偏大：将 via_thrm_1 钻孔由 11.8 mil 扩至 18.0 mil（0.457 mm > 0.35 mm 防漏锡上限）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") == "via_thrm_1":
+            body["holeDiameter"] = 18.0
+            body["viaDiameter"] = 28.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e08(case: str) -> None:
+    """丝印位号隐藏且 1 脚标识缺失：隐藏 U1 位号丝印并移除 silk_p1_u1。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "ATTR" and head.get("id") == "comp_u1_des":
+            body["valueVisible"] = False
+            return body
+        if head.get("type") == "STRING" and head.get("id") == "silk_p1_u1":
+            return {}  # 墓碑清空
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e09(case: str) -> None:
+    """关键网络测试点缺失：将 TP5 焊盘网络由 CLK_A 改接 GND，测试点覆盖率跌至 80%（4/5）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "PAD_NET" and "comp_tp5" in str(head.get("id", "")):
+            body["padNet"] = "GND"
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _e10(case: str) -> None:
+    """禁布区 Keepout 侵入：在 ANT_KEEPOUT（x=[1560,1900], y=[1150,1500]）内违规布入一条 CLK_A 走线。"""
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if not text.endswith("\n"):
+        text += "\n"
+    intruder = (
+        '{"type":"LINE","ticket":9950,"id":"tr_keepout_intruder"}||'
+        '{"partitionId":"","groupId":0,"netName":"CLK_A","layerId":1,'
+        '"startX":1600,"startY":1250,"endX":1800,"endY":1250,"width":6,"locked":false,"zIndex":-1}|\n'
+    )
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text + intruder)
+
+
+EIGHT_LAYER_DEFECTS: list[Defect] = [
+    Defect("E00", "对照：八层高速与工程模板未改动", "control", "原始八层板，应零误报", lambda _: None, [], case=EIGHT_LAYER_CASE),
+    Defect("E01", "八层板退化为六层板", "pcb", "停用 Inner5(19) 与 Inner6(20)，8 层退化为 6 层", _e01, ["EL-5"], case=EIGHT_LAYER_CASE),
+    Defect("E02", "圆弧蛇形等长失配", "pcb", "HS_P 圆弧补偿角由 180° 压扁至 10°，失去约 0.40 mm 补偿长度", _e02, ["EL-10"], case=EIGHT_LAYER_CASE),
+    Defect("E03", "差分对内耦合间距超限", "pcb", "Inner2 上 HS_N 拉远至铜边距 0.737 mm（超出 [0.12, 0.25] mm）", _e03, ["EL-11"], case=EIGHT_LAYER_CASE),
+    Defect("E04", "差分对跨参考平面分割", "pcb", "Inner1 GND 铺铜在 HS_P/HS_N 下方挖出 1.27 mm 分割缝", _e04, ["EL-11"], case=EIGHT_LAYER_CASE),
+    Defect("E05", "内层平行时钟违反 3W 串扰间距", "pcb", "Inner5 上 CLK_B 移至距 CLK_A 仅 2W（< 3W，平行 15.24 mm）", _e05, ["EL-15"], case=EIGHT_LAYER_CASE),
+    Defect("E06", "电源过孔阵列数量与载流不足", "pcb", "U1 旁 2 个 VCC_3V3 过孔不再接触 Inner3，有效数 6→4（2.0 A < 3.0 A）", _e06, ["EL-16"], case=EIGHT_LAYER_CASE),
+    Defect("E07", "热焊盘散热过孔孔径超防漏锡上限", "pcb", "via_thrm_1 钻孔扩至 0.457 mm（> 0.35 mm）导致合格散热孔不足", _e07, ["EL-17"], case=EIGHT_LAYER_CASE),
+    Defect("E08", "器件丝印位号隐藏与 1 脚标识缺失", "pcb", "隐藏 U1 丝印位号并删除 1 脚丝印标识", _e08, ["EL-18"], case=EIGHT_LAYER_CASE),
+    Defect("E09", "关键网络测试点覆盖率不足", "pcb", "TP5 改接 GND 导致 CLK_A 无测试点（覆盖率 80% < 100%）", _e09, ["EL-19"], case=EIGHT_LAYER_CASE),
+    Defect("E10", "天线禁布区 Keepout 违规走线侵入", "pcb", "在 ANT_KEEPOUT 内布入 CLK_A 走线", _e10, ["EL-20"], case=EIGHT_LAYER_CASE),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -1334,6 +1485,8 @@ def defects_for(case: str | None) -> list[Defect]:
         return LDO_DEFECTS + LDO_DEFECTS_B2
     if name == SIX_LAYER_CASE:
         return SIX_LAYER_DEFECTS
+    if name == EIGHT_LAYER_CASE:
+        return EIGHT_LAYER_DEFECTS
     return DEFECTS
 
 

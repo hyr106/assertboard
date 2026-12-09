@@ -1,0 +1,225 @@
+{
+  "version": "1.0",
+  "components": {
+    "J1": {
+      "props": {
+        "Designator": "J1",
+        "Value": "CONN_3P",
+        "Supplier Footprint": "HDR-TH_3P-P2.54-V",
+        "Supplier Part": "C124375"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "HS_P",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "HS_N",
+          "net": "HS_N"
+        },
+        "3": {
+          "number": "3",
+          "name": "GND",
+          "net": "GND"
+        }
+      }
+    },
+    "J2": {
+      "props": {
+        "Designator": "J2",
+        "Value": "CONN_3P",
+        "Supplier Footprint": "HDR-TH_3P-P2.54-V",
+        "Supplier Part": "C124375"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "HS_P",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "HS_N",
+          "net": "HS_N"
+        },
+        "3": {
+          "number": "3",
+          "name": "GND",
+          "net": "GND"
+        }
+      }
+    },
+    "R1": {
+      "props": {
+        "Designator": "R1",
+        "Value": "100Ω",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "HS_N"
+        }
+      }
+    },
+    "U1": {
+      "props": {
+        "Designator": "U1",
+        "Value": "HS_DRV",
+        "Supplier Footprint": "HDR-TH_3P-P2.54-V",
+        "Supplier Part": "C124375"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "VCC",
+          "net": "VCC_3V3"
+        },
+        "2": {
+          "number": "2",
+          "name": "CLK_A",
+          "net": "CLK_A"
+        },
+        "3": {
+          "number": "3",
+          "name": "GND_EP",
+          "net": "GND"
+        }
+      }
+    },
+    "U2": {
+      "props": {
+        "Designator": "U2",
+        "Value": "HS_RCV",
+        "Supplier Footprint": "HDR-TH_3P-P2.54-V",
+        "Supplier Part": "C124375"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "VCC",
+          "net": "VCC_3V3"
+        },
+        "2": {
+          "number": "2",
+          "name": "CLK_B",
+          "net": "CLK_B"
+        },
+        "3": {
+          "number": "3",
+          "name": "GND",
+          "net": "GND"
+        }
+      }
+    },
+    "TP1": {
+      "props": {
+        "Designator": "TP1",
+        "Value": "TP",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "VCC_3V3"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "VCC_3V3"
+        }
+      }
+    },
+    "TP2": {
+      "props": {
+        "Designator": "TP2",
+        "Value": "TP",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "GND"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "TP3": {
+      "props": {
+        "Designator": "TP3",
+        "Value": "TP",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "HS_P"
+        }
+      }
+    },
+    "TP4": {
+      "props": {
+        "Designator": "TP4",
+        "Value": "TP",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "HS_N"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "HS_N"
+        }
+      }
+    },
+    "TP5": {
+      "props": {
+        "Designator": "TP5",
+        "Value": "TP",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "CLK_A"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "CLK_A"
+        }
+      }
+    }
+  }
+}

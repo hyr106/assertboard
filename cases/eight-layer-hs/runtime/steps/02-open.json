@@ -1,0 +1,28 @@
+{
+  "seq": 2,
+  "attempt": 1,
+  "step": "open",
+  "command": [
+    "lceda-pro",
+    "open",
+    "--path",
+    "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-svjr0q1_\\eight-layer-hs\\eight-layer-hs.eprj3",
+    "--headless",
+    "true"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 1478,
+  "recorded_at": "2026-12-09T15:59:05",
+  "payload": {
+    "ok": true,
+    "value": {
+      "sessionId": "611a301c-1a69-4919-aabc-529444c5c8d6",
+      "renderId": 12,
+      "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-svjr0q1_\\eight-layer-hs\\eight-layer-hs.eprj3",
+      "headless": true
+    },
+    "logs": [],
+    "durationMs": 750
+  }
+}

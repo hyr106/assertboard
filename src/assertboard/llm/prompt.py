@@ -16,10 +16,14 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_length_match_intent_error,
+    approved_part_pairs, copper_edge_clearance_intent_error,
+    diff_pair_coupling_and_split_intent_error, diff_pair_length_match_intent_error,
     diff_pair_skew_intent_error, diff_pair_via_symmetry_intent_error,
-    net_length_window_intent_error, numeric_window, reference_plane_intent_error,
-    return_via_proximity_intent_error, signal_layer_reference_adjacent_intent_error,
+    keepout_zone_clear_intent_error, net_length_window_intent_error, numeric_window,
+    parallel_crosstalk_3w_intent_error, power_via_array_intent_error,
+    reference_plane_intent_error, return_via_proximity_intent_error,
+    signal_layer_reference_adjacent_intent_error, silkscreen_pin1_marker_intent_error,
+    testpoint_coverage_intent_error, thermal_via_array_intent_error,
     thickness_window, track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows, via_annular_ring_intent_error, via_span_intent_error,
     via_stub_max_intent_error, via_track_clearance_intent_error,
@@ -130,6 +134,37 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_via_stub_max": {"net": "str", "max_stub_mm": "number", "via_ids": "array"},
     "pcb_signal_layer_reference_adjacent": {"signal_layer_ids": "array", "reference_nets": "array", "max_dielectric_mm": "number"},
     "pcb_via_track_clearance": {"via_net": "str", "track_net": "str", "min_clearance_mm": "number", "layer_ids": "array"},
+    "pcb_parallel_crosstalk_3w": {
+        "nets": "array", "min_parallel_run_mm": "number", "min_center_w_factor": "number",
+        "max_angle_deg": "number", "layer_ids": "array",
+    },
+    "pcb_diff_pair_coupling_and_split": {
+        "positive_net": "str", "negative_net": "str", "gap_range_mm": "array",
+        "min_parallel_run_mm": "number", "layer_ids": "array",
+        "reference_net": "str", "reference_layer_id": "int", "max_split_gap_mm": "number",
+    },
+    "pcb_power_via_array": {
+        "net": "str", "required_layer_ids": "array", "min_via_count": "int",
+        "min_hole_mm": "number", "around_designator": "str", "radius_mm": "number",
+        "current_per_via_a": "number", "min_total_current_a": "number",
+    },
+    "pcb_silkscreen_pin1_marker": {
+        "designators": "array", "require_refdes_visible": "bool", "require_pin1_marker": "bool",
+        "marker_max_distance_mm": "number", "marker_max_span_mm": "number", "pin1_name": "str",
+    },
+    "pcb_testpoint_coverage": {
+        "required_nets": "array", "min_coverage_ratio": "number", "min_per_net": "int",
+        "tp_prefixes": "array", "allow_outer_pad_diameter_mm": "number", "required_side": "str",
+    },
+    "pcb_thermal_via_array": {
+        "designator": "str", "thermal_net": "str", "min_via_count": "int",
+        "thermal_pad_pin": "str", "required_layer_ids": "array", "pad_margin_mm": "number",
+        "min_hole_mm": "number", "max_hole_mm": "number",
+    },
+    "pcb_keepout_zone_clear": {
+        "zone_names": "array", "zones": "array", "prohibit_types": "array",
+        "exempt_nets": "array", "exempt_designators": "array",
+    },
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -254,6 +289,34 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_via_track_clearance":
         error = via_track_clearance_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_parallel_crosstalk_3w":
+        error = parallel_crosstalk_3w_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_diff_pair_coupling_and_split":
+        error = diff_pair_coupling_and_split_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_power_via_array":
+        error = power_via_array_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_silkscreen_pin1_marker":
+        error = silkscreen_pin1_marker_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_testpoint_coverage":
+        error = testpoint_coverage_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_thermal_via_array":
+        error = thermal_via_array_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_keepout_zone_clear":
+        error = keepout_zone_clear_intent_error(params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -986,6 +1049,128 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "id": "PCB-VTC-1", "kind": "pcb_via_track_clearance",
             "description": "Inner2 上 GND 过孔与 HS_P 走线的铜边净距不小于 0.20 mm",
             "params": {"via_net": "GND", "track_net": "HS_P", "min_clearance_mm": 0.2, "layer_ids": [16]},
+        },
+    },
+    "pcb_parallel_crosstalk_3w": {
+        "summary": "检查两网络同层平行走线的 3W（或指定倍数）串扰间距规则，忽略短于 min_parallel_run_mm 的短交叠",
+        "params": {
+            "nets": "必填。两个不同的网络名",
+            "min_parallel_run_mm": "必填。触发 3W 规则的最小平行重叠长度（毫米，正数）",
+            "min_center_w_factor": "选填。中心距/最大线宽倍数，默认 3.0（即 3W 规则）",
+            "max_angle_deg": "选填。平行夹角容差（度，0~45），默认 5.0",
+            "layer_ids": "选填。只检查指定铜层 ID",
+        },
+        "example": {
+            "id": "PCB-3W-1", "kind": "pcb_parallel_crosstalk_3w",
+            "description": "Inner2 上 CLK 与 DATA 平行超过 2.0 mm 时中心距须 >= 3W",
+            "params": {"nets": ["CLK", "DATA"], "min_parallel_run_mm": 2.0, "min_center_w_factor": 3.0, "layer_ids": [16]},
+        },
+    },
+    "pcb_diff_pair_coupling_and_split": {
+        "summary": "检查差分对内平行耦合间距是否落在设计区间，并可选同步核对双线是否跨越指定参考平面分割缺口",
+        "params": {
+            "positive_net": "必填。差分正线网络名",
+            "negative_net": "必填。差分负线网络名",
+            "gap_range_mm": "必填。允许的差分对内铜边耦合间距闭区间 [min_mm, max_mm]",
+            "min_parallel_run_mm": "选填。纳入耦合检查的最小平行长度，默认 1.0 mm",
+            "layer_ids": "选填。只检查指定铜层 ID",
+            "reference_net": "选填。与 reference_layer_id 成对给出，同步检查参考平面跨分割",
+            "reference_layer_id": "选填。参考平面铜层 ID",
+            "max_split_gap_mm": "选填。允许的最大参考面连续缺口（毫米），默认 0.25",
+        },
+        "example": {
+            "id": "PCB-DPC-1", "kind": "pcb_diff_pair_coupling_and_split",
+            "description": "Inner2 上 HS_P/HS_N 对内耦合间距须在 0.12–0.25 mm 内，且不跨越 Inner1 GND 分割",
+            "params": {
+                "positive_net": "HS_P", "negative_net": "HS_N", "gap_range_mm": [0.12, 0.25],
+                "layer_ids": [16], "reference_net": "GND", "reference_layer_id": 15, "max_split_gap_mm": 0.2,
+            },
+        },
+    },
+    "pcb_power_via_array": {
+        "summary": "检查电源网络跨指定铜层的过孔阵列数量与载流预算（尊重盲埋孔跨层与隐藏内层焊盘）",
+        "params": {
+            "net": "必填。电源网络名",
+            "required_layer_ids": "必填。每个合格过孔必须同时接触的铜层 ID 列表（至少两个）",
+            "min_via_count": "必填。最少合格过孔数量（正整数）",
+            "min_hole_mm": "选填。单孔最小钻孔直径（毫米）",
+            "around_designator": "选填。与 radius_mm 成对给出，仅统计该器件附近区域过孔",
+            "radius_mm": "选填。统计半径（毫米）",
+            "current_per_via_a": "选填。与 min_total_current_a 成对给出，单孔载流预算（A）",
+            "min_total_current_a": "选填。过孔阵列总载流要求（A）",
+        },
+        "example": {
+            "id": "PCB-PVIA-1", "kind": "pcb_power_via_array",
+            "description": "VCC_3V3 在顶层到 Inner3 电源平面间至少有 6 个载流过孔（>= 3.0 A）",
+            "params": {
+                "net": "VCC_3V3", "required_layer_ids": [1, 17], "min_via_count": 6,
+                "current_per_via_a": 0.5, "min_total_current_a": 3.0,
+            },
+        },
+    },
+    "pcb_silkscreen_pin1_marker": {
+        "summary": "检查指定器件对应丝印层的位号可见性与 1 脚 / 极性丝印标识",
+        "params": {
+            "designators": "必填。需要核对的器件位号列表",
+            "require_refdes_visible": "选填。是否要求位号丝印可见且位于对应丝印层，默认 true",
+            "require_pin1_marker": "选填。是否要求 1 脚/极性焊盘附近有丝印标识，默认 true",
+            "marker_max_distance_mm": "选填。1 脚焊盘到最近丝印标记的最大距离（毫米），默认 2.5",
+            "marker_max_span_mm": "选填。排除大型外形框的最大标记跨度（毫米），默认 3.0",
+            "pin1_name": "选填。指定作为 1 脚/极性的引脚号，默认优先 1/A/K/+",
+        },
+        "example": {
+            "id": "PCB-SILK-1", "kind": "pcb_silkscreen_pin1_marker",
+            "description": "U1 与 J1 须有可见丝印位号及距 1 脚 <= 2.5 mm 的丝印极性标识",
+            "params": {"designators": ["U1", "J1"], "marker_max_distance_mm": 2.5},
+        },
+    },
+    "pcb_testpoint_coverage": {
+        "summary": "检查关键网络的测试点（DFT）覆盖率（识别 TP 前缀器件或满足直径要求的外层测试焊盘）",
+        "params": {
+            "required_nets": "必填。需要测试点覆盖的网络名列表",
+            "min_coverage_ratio": "选填。最低覆盖率 (0, 1.0]，默认 1.0",
+            "min_per_net": "选填。每个网络最少测试点数，默认 1",
+            "tp_prefixes": "选填。测试点位号前缀列表，默认 [\"TP\"]",
+            "allow_outer_pad_diameter_mm": "选填。允许直接探针探测的外层焊盘最小直径（毫米）",
+            "required_side": "选填。测试点允许所在面：TOP / BOTTOM / ANY，默认 ANY",
+        },
+        "example": {
+            "id": "PCB-TP-1", "kind": "pcb_testpoint_coverage",
+            "description": "电源与高速关键网络测试点覆盖率须达 100%",
+            "params": {"required_nets": ["VCC_3V3", "GND", "HS_P", "HS_N"], "min_coverage_ratio": 1.0},
+        },
+    },
+    "pcb_thermal_via_array": {
+        "summary": "检查功率/QFN 器件热焊盘下的散热过孔数量、导热跨层与防漏锡孔径区间",
+        "params": {
+            "designator": "必填。功率器件位号",
+            "thermal_net": "必填。热焊盘与散热过孔网络名（如 GND）",
+            "min_via_count": "必填。热焊盘下最少合格散热过孔数",
+            "thermal_pad_pin": "选填。热焊盘引脚号（如 EP/9）；省略时取该器件上接 thermal_net 的最大焊盘",
+            "required_layer_ids": "选填。散热过孔须桥接的铜层 ID，默认 [1, 2]",
+            "pad_margin_mm": "选填。热焊盘区域容差外扩（毫米），默认 0.15",
+            "min_hole_mm": "选填。散热过孔最小孔径（毫米）",
+            "max_hole_mm": "选填。散热过孔最大孔径（毫米，防回流焊漏锡）",
+        },
+        "example": {
+            "id": "PCB-THRM-1", "kind": "pcb_thermal_via_array",
+            "description": "U1 的 GND 热焊盘下须至少有 4 个顶到底散热过孔且孔径 <= 0.35 mm",
+            "params": {"designator": "U1", "thermal_net": "GND", "min_via_count": 4, "max_hole_mm": 0.35},
+        },
+    },
+    "pcb_keepout_zone_clear": {
+        "summary": "检查 PCB 禁布区（PROHIBIT REGION 或显式声明区域）内是否严禁存在器件、过孔、走线或覆铜",
+        "params": {
+            "zone_names": "选填。筛选工程内 PROHIBIT REGION 禁布区名称列表",
+            "zones": "选填。显式声明矩形禁布区列表 {name, x_min_mm, y_min_mm, x_max_mm, y_max_mm, layer_ids, prohibit}",
+            "prohibit_types": "选填。强制检查的禁止图元类型（COMPONENT/VIA/TRACK/COPPER/FILL/PLANE）",
+            "exempt_nets": "选填。豁免网络列表",
+            "exempt_designators": "选填。豁免器件位号列表",
+        },
+        "example": {
+            "id": "PCB-KO-1", "kind": "pcb_keepout_zone_clear",
+            "description": "天线禁布区 ANT_KEEPOUT 内严禁放置器件、走线、过孔与覆铜",
+            "params": {"zone_names": ["ANT_KEEPOUT"]},
         },
     },
     "pcb_net_track_layers": {

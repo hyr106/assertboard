@@ -1,0 +1,29 @@
+{
+  "seq": 4,
+  "attempt": 1,
+  "step": "probe_sch",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "611a301c-1a69-4919-aabc-529444c5c8d6",
+    "--probe",
+    "sch",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 716,
+  "recorded_at": "2026-12-09T15:59:11",
+  "payload": {
+    "ok": true,
+    "value": {
+      "pages": [],
+      "warnings": [],
+      "pageCount": 0
+    },
+    "logs": [],
+    "durationMs": 1
+  }
+}

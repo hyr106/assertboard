@@ -1,6 +1,6 @@
 # 双层、四层与多层板级验收
 
-2026-12-09 更新。断言规格现有 68 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
+2026-12-09 更新。断言规格现有 75 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
 
 | 断言 | 判定依据 | 参数 |
 | --- | --- | --- |
@@ -13,11 +13,18 @@
 | `pcb_return_via_proximity` | PCB 的 VIA、BLIND 规则与 `unusedInnerLayers`。检查每个指定信号过孔在给定半径内是否存在桥接全部 `reference_layer_ids` 的参考网络回流过孔。 | `signal_net`、`reference_net`、`reference_layer_ids`、`max_distance_mm`，选填 `via_ids`。 |
 | `pcb_copper_edge_clearance` | PCB 板框多边形（支持 `L` 与 `["R", x, y, w, h, rot, radius]`）到焊盘、过孔与直线走线铜边的最小净距。 | `min_clearance_mm`，选填 `include`、`nets`、`exclude_designators`、`layer_ids`。 |
 | `pcb_via_annular_ring` | PCB 的 VIA 与 BLIND 规则。检查 `(外径 - 孔径) / 2 >= min_ring_mm`，定位违规过孔 ID、网络与坐标。 | `min_ring_mm`，选填 `nets`、`layer_ids`。 |
-| `pcb_net_length_window` | PCB 源文件的直线走线总长（mm），检查是否落在 `[min_mm, max_mm]`；范围内有弧线时，直段已超上限仍判 FAIL，其余降级需人工确认。 | `net`、`range_mm`（`[min, max]`），选填 `layer_ids`。 |
-| `pcb_diff_pair_length_match` | PCB 源文件的差分正负网络直线走线总长差（mm），无需焊盘对组；遇弧线走线保守降级需人工确认。 | `positive_net`、`negative_net`、`max_skew_mm`，选填 `layer_ids`。 |
+| `pcb_net_length_window` | PCB 源文件的直线与 `TPcbArc` 圆弧/蛇形走线精确总长（mm），检查是否落在 `[min_mm, max_mm]`；未建模弧线直段已超上限仍判 FAIL，其余降级需人工确认。 | `net`、`range_mm`（`[min, max]`），选填 `layer_ids`。 |
+| `pcb_diff_pair_length_match` | PCB 源文件的差分正负网络直线 + `TPcbArc` 圆弧蛇形精确总长差（mm），无需焊盘对组；遇未建模弧线保守降级需人工确认。 | `positive_net`、`negative_net`、`max_skew_mm`，选填 `layer_ids`。 |
 | `pcb_via_stub_max` | 结合 `getStackup()` 物理层厚、过孔钻孔跨层与实际连接铜层，计算高速过孔未使用孔壁残桩长度（mm）。 | `net`、`max_stub_mm`，选填 `via_ids`。 |
 | `pcb_signal_layer_reference_adjacent` | 结合物理 `zIndex` 叠层与覆铜网络，检查高速信号层是否紧邻指定参考平面且介质厚度不超限。 | `signal_layer_ids`、`reference_nets`，选填 `max_dielectric_mm`。 |
 | `pcb_via_track_clearance` | 按过孔可接触铜层（尊重盲埋孔与 `unusedInnerLayers`）检查异网过孔到直线走线的同层铜边净距。 | `via_net`、`track_net`、`min_clearance_mm`，选填 `layer_ids`。 |
+| `pcb_parallel_crosstalk_3w` | 检查同层两网平行走线（重叠 >= `min_parallel_run_mm`）是否满足 3W 或指定倍数中心距，忽略短交叠与正交跨越。 | `nets`、`min_parallel_run_mm`，选填 `min_center_w_factor`、`max_angle_deg`、`layer_ids`。 |
+| `pcb_diff_pair_coupling_and_split` | 检查差分对内平行耦合铜边间距窗口，并可选结合 `POURED` 同步检查双线是否跨越参考平面分割缺口。 | `positive_net`、`negative_net`、`gap_range_mm`，选填 `layer_ids`、`reference_net`、`reference_layer_id`、`max_split_gap_mm`。 |
+| `pcb_power_via_array` | 检查电源网络桥接指定铜层的合格过孔数量与载流预算（尊重盲埋孔、孔径下限与器件周边半径）。 | `net`、`required_layer_ids`、`min_via_count`，选填 `min_hole_mm`、`around_designator`、`radius_mm`、`current_per_via_a`、`min_total_current_a`。 |
+| `pcb_silkscreen_pin1_marker` | 检查指定器件对应丝印层（3/4）的位号可见性与 1 脚/极性丝印标记（支持板级与封装库丝印变换，自动过滤大外形框）。 | `designators`，选填 `require_refdes_visible`、`require_pin1_marker`、`marker_max_distance_mm`、`pin1_name`。 |
+| `pcb_testpoint_coverage` | 检查关键网络的测试点（`TP*` 器件或达标外层探针焊盘）覆盖率与单面探测要求。 | `required_nets`，选填 `min_coverage_ratio`、`min_per_net`、`tp_prefixes`、`allow_outer_pad_diameter_mm`、`required_side`。 |
+| `pcb_thermal_via_array` | 检查功率/QFN 器件热焊盘下散热过孔数量、导热跨层与防回流焊漏锡的最大孔径限制。 | `designator`、`thermal_net`、`min_via_count`，选填 `thermal_pad_pin`、`required_layer_ids`、`pad_margin_mm`、`min_hole_mm`、`max_hole_mm`。 |
+| `pcb_keepout_zone_clear` | 检查 `.epcb2` `PROHIBIT REGION` 或显式矩形禁布区内是否违规存在器件、过孔、走线或覆铜。 | 选填 `zone_names`、`zones`、`prohibit_types`、`exempt_nets`、`exempt_designators`。 |
 | `pcb_via_span` | PCB 的 VIA 记录，结合 BLIND 规则的起止铜层。违反项附网络、图元 ID、实际层对及坐标。 | `allowed_spans` 是设计允许的铜层 ID 对，`nets` 可选。 |
 
 `pcb_stackup` 继续检查层数和铜层类型顺序。铜层数与叠层明细相互矛盾、铜层物理顺序无法确定时返回需人工确认。新断言的厚度范围、允许走线层须有设计或制造依据。找不到指定层、缺少厚度单位、没有读到指定网络的走线时返回需人工确认。
@@ -55,11 +62,12 @@
 
 在官方徽章四层板（`board/rev3-4layer`，清单哈希 `f3da60a2263ecb8d`）及三份源工程变体上验证，四份 `.epcb2` 均通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）：未改动基线的 `USB_DP` 过孔 `f077a55a2c14e31f` 最近有效 `GND` 过孔距 **2.03531 mm**（超 1.5 mm 判 `FAIL`，定位 `(53.5599, -29.7819) mm`）；在 `(2070, -1172.5) mil`（距 **0.981926 mm**）补放 `GND` 通孔后判 `PASS`；同坐标换成顶层到 Inner1 的盲孔或隐藏 Inner2 焊盘（`unusedInnerLayers=[16]`）后均判 `FAIL` 并定位原因。[四层回流过孔验证记录](return-via-4layer-verification.json)
 
-### 六层板多层验收、高速专属断言与独立案例（`cases/six-layer-hs`）
+### 六层/八层高速板与工程 DFM/DFT 独立案例（`cases/six-layer-hs`、`cases/eight-layer-hs`）
 
-修复了 `pcb_pour_net` 图层别名解析的多层板隐患：原实现将 `L4` 硬编码映射到 `BOTTOM`，在六层板（`Top / Inner1 / Inner2 / Inner3 / Inner4 / Bottom`）上会误检底层而非第 4 层铜（`Inner3`），且无法解析 `L6`。现改为按叠层物理 `zIndex` 顺序解析 `L1..L<N>`，越界层号（如六层板写 `L8`）返回 `UNVERIFIABLE`。
+修复了 `pcb_pour_net` 图层别名解析的多层板隐患：原实现将 `L4` 硬编码映射到 `BOTTOM`，在六层/八层板上会误检底层而非第 4 层铜，且无法解析 `L6`/`L8`。现改为按叠层物理 `zIndex` 顺序解析 `L1..L<N>`，越界层号返回 `UNVERIFIABLE`。
 
-进一步新增 4 类六层高速板专属断言（`pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`），并构建了采用嘉立创标准 6 层 1.6mm 物理叠层（`0.10 / 0.15 / 0.90 / 0.15 / 0.10 mm`）且通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`，`records=403, docs=10, pcb_records=214`）校验的完整六层可运行案例 `cases/six-layer-hs`（40×30mm、6 铜层、盲埋孔差分换层、双内层 GND 参考平面与跨平面回流过孔）。已通过本机嘉立创 EDA 桌面客户端（半离线模式）现场采集真实运行时证据 `runtime/evidence.json` 及 8 步原始 CLI JSON（`runtime/steps/*.json`），首次采集当场捕获了旧模板遗留的 `Dielectric1=1.51 mm` 问题，修正叠层并重采后 **24/24 条断言全部 PASS（0 FAIL / 0 UNVERIFIABLE）**；配套 8 种六层专属缺陷注入对照实验 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](defect-injection-6layer/report.md)）。
+- **六层高速案例 `cases/six-layer-hs`**：采用嘉立创标准 6 层 1.6 mm 物理叠层（`0.10 / 0.15 / 0.90 / 0.15 / 0.10 mm`），通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`，`records=403, docs=10, pcb_records=214`）并已由桌面端（半离线模式）现场采集 `runtime/evidence.json` 及 8 步原始 JSON：**24/24 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、0 误报**（[六层板缺陷注入报告](defect-injection-6layer/report.md)）。
+- **八层高速与工程 DFM/DFT 案例 `cases/eight-layer-hs`**：采用标准 8 层 1.6 mm 物理叠层（`Top / Inner1-GND / Inner2-SIG / Inner3-PWR / Inner4-GND / Inner5-SIG / Inner6-GND / Bottom`），集成真实 `TPcbArc` 180° 圆弧蛇形补偿、紧密差分耦合与参考面跨分割检查、内层 3W 串扰检查、6 孔 `VCC_3V3` 电源过孔载流阵列、4 孔防漏锡散热过孔阵列、顶层丝印 1 脚标识、5 路测试点覆盖与全层 `ANT_KEEPOUT` 禁布区。通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`，`records=465, docs=10, pcb_records=276`）并已现场采集真实运行时证据：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、0 误报**（[八层板缺陷注入报告](defect-injection-8layer/report.md)）。
 
 ## 差分过孔对称与板边铜距
 

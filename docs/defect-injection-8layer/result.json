@@ -1,0 +1,265 @@
+{
+  "summary": {
+    "baseline_fail_ids": [],
+    "variants": 11,
+    "injected": 10,
+    "detected": 10,
+    "detection_rate": 1.0,
+    "expected_hit": 10,
+    "missed": [],
+    "undetected": [],
+    "false_alarm_in_control": []
+  },
+  "case": "eight-layer-hs",
+  "results": [
+    {
+      "defect_id": "E00",
+      "name": "对照：八层高速与工程模板未改动",
+      "layer": "control",
+      "description": "原始八层板，应零误报",
+      "expected": [],
+      "fail_ids": [],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E01",
+      "name": "八层板退化为六层板",
+      "layer": "pcb",
+      "description": "停用 Inner5(19) 与 Inner6(20)，8 层退化为 6 层",
+      "expected": [
+        "EL-5"
+      ],
+      "fail_ids": [
+        "EL-5"
+      ],
+      "new_fail_ids": [
+        "EL-5"
+      ],
+      "hit": [
+        "EL-5"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E02",
+      "name": "圆弧蛇形等长失配",
+      "layer": "pcb",
+      "description": "HS_P 圆弧补偿角由 180° 压扁至 10°，失去约 0.40 mm 补偿长度",
+      "expected": [
+        "EL-10"
+      ],
+      "fail_ids": [
+        "EL-10"
+      ],
+      "new_fail_ids": [
+        "EL-10"
+      ],
+      "hit": [
+        "EL-10"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E03",
+      "name": "差分对内耦合间距超限",
+      "layer": "pcb",
+      "description": "Inner2 上 HS_N 拉远至铜边距 0.737 mm（超出 [0.12, 0.25] mm）",
+      "expected": [
+        "EL-11"
+      ],
+      "fail_ids": [
+        "EL-11"
+      ],
+      "new_fail_ids": [
+        "EL-11"
+      ],
+      "hit": [
+        "EL-11"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E04",
+      "name": "差分对跨参考平面分割",
+      "layer": "pcb",
+      "description": "Inner1 GND 铺铜在 HS_P/HS_N 下方挖出 1.27 mm 分割缝",
+      "expected": [
+        "EL-11"
+      ],
+      "fail_ids": [
+        "EL-11"
+      ],
+      "new_fail_ids": [
+        "EL-11"
+      ],
+      "hit": [
+        "EL-11"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E05",
+      "name": "内层平行时钟违反 3W 串扰间距",
+      "layer": "pcb",
+      "description": "Inner5 上 CLK_B 移至距 CLK_A 仅 2W（< 3W，平行 15.24 mm）",
+      "expected": [
+        "EL-15"
+      ],
+      "fail_ids": [
+        "EL-15"
+      ],
+      "new_fail_ids": [
+        "EL-15"
+      ],
+      "hit": [
+        "EL-15"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E06",
+      "name": "电源过孔阵列数量与载流不足",
+      "layer": "pcb",
+      "description": "U1 旁 2 个 VCC_3V3 过孔不再接触 Inner3，有效数 6→4（2.0 A < 3.0 A）",
+      "expected": [
+        "EL-16"
+      ],
+      "fail_ids": [
+        "EL-16"
+      ],
+      "new_fail_ids": [
+        "EL-16"
+      ],
+      "hit": [
+        "EL-16"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E07",
+      "name": "热焊盘散热过孔孔径超防漏锡上限",
+      "layer": "pcb",
+      "description": "via_thrm_1 钻孔扩至 0.457 mm（> 0.35 mm）导致合格散热孔不足",
+      "expected": [
+        "EL-17"
+      ],
+      "fail_ids": [
+        "EL-17"
+      ],
+      "new_fail_ids": [
+        "EL-17"
+      ],
+      "hit": [
+        "EL-17"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E08",
+      "name": "器件丝印位号隐藏与 1 脚标识缺失",
+      "layer": "pcb",
+      "description": "隐藏 U1 丝印位号并删除 1 脚丝印标识",
+      "expected": [
+        "EL-18"
+      ],
+      "fail_ids": [
+        "EL-18"
+      ],
+      "new_fail_ids": [
+        "EL-18"
+      ],
+      "hit": [
+        "EL-18"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E09",
+      "name": "关键网络测试点覆盖率不足",
+      "layer": "pcb",
+      "description": "TP5 改接 GND 导致 CLK_A 无测试点（覆盖率 80% < 100%）",
+      "expected": [
+        "EL-19"
+      ],
+      "fail_ids": [
+        "EL-19",
+        "EL-7"
+      ],
+      "new_fail_ids": [
+        "EL-19",
+        "EL-7"
+      ],
+      "hit": [
+        "EL-19"
+      ],
+      "missed": [],
+      "collateral": [
+        "EL-7"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "E10",
+      "name": "天线禁布区 Keepout 违规走线侵入",
+      "layer": "pcb",
+      "description": "在 ANT_KEEPOUT 内布入 CLK_A 走线",
+      "expected": [
+        "EL-20"
+      ],
+      "fail_ids": [
+        "EL-20"
+      ],
+      "new_fail_ids": [
+        "EL-20"
+      ],
+      "hit": [
+        "EL-20"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    }
+  ]
+}

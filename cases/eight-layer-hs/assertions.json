@@ -1,0 +1,238 @@
+{
+  "case": "eight-layer-hs",
+  "intent": "intent.md",
+  "project": {
+    "dir": ".",
+    "export_dir": "export",
+    "pcb": "pcb/PCB1.epcb2",
+    "netlist": "export/eight-layer-hs-netlist.net"
+  },
+  "assertions": [
+    {
+      "id": "EL-1",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 源码解析零坏行",
+      "source": "工程完整性基线",
+      "params": {"max_bad_records": 0}
+    },
+    {
+      "id": "EL-2",
+      "kind": "component_count",
+      "description": "网表器件总数为 10（J1/J2/R1/U1/U2 + TP1..TP5）",
+      "source": "intent.md 第 1 节",
+      "params": {"count": 10}
+    },
+    {
+      "id": "EL-3",
+      "kind": "all_components_lcsc",
+      "description": "全部器件均具备立创编号",
+      "source": "intent.md 第 1 节",
+      "params": {}
+    },
+    {
+      "id": "EL-4",
+      "kind": "pcb_board_size",
+      "description": "板框尺寸 50 × 40 mm（±0.5 mm）",
+      "source": "intent.md 第 1 节",
+      "params": {"width_mm": 50.0, "height_mm": 40.0, "tolerance_mm": 0.5}
+    },
+    {
+      "id": "EL-5",
+      "kind": "pcb_layer_count",
+      "description": "启用 8 个铜层（Top + Inner1..Inner6 + Bottom）",
+      "source": "intent.md 第 1 节",
+      "params": {"count": 8}
+    },
+    {
+      "id": "EL-6",
+      "kind": "pcb_component_inside_board",
+      "description": "所有器件均落在板框以内",
+      "source": "intent.md 第 1 节",
+      "params": {"margin_mm": 0.0}
+    },
+    {
+      "id": "EL-7",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络与原理图网表完全同步",
+      "source": "intent.md 第 1 节",
+      "params": {}
+    },
+    {
+      "id": "EL-8",
+      "kind": "pcb_net_track_layers",
+      "description": "高速差分 HS_P 仅允许在 Top(1) 与 Inner2(16) 走线",
+      "source": "intent.md 第 2 节",
+      "params": {"net": "HS_P", "allowed_layer_ids": [1, 16]}
+    },
+    {
+      "id": "EL-9",
+      "kind": "pcb_net_length_window",
+      "description": "HS_P 含圆弧蛇形绕线的总长落在 [28.0, 32.0] mm 区间内",
+      "source": "intent.md 第 2 节",
+      "params": {"net": "HS_P", "range_mm": [28.0, 32.0]}
+    },
+    {
+      "id": "EL-10",
+      "kind": "pcb_diff_pair_length_match",
+      "description": "HS_P（含圆弧蛇形）与 HS_N 总长差 <= 0.10 mm",
+      "source": "intent.md 第 2 节",
+      "params": {"positive_net": "HS_P", "negative_net": "HS_N", "max_skew_mm": 0.10}
+    },
+    {
+      "id": "EL-11",
+      "kind": "pcb_diff_pair_coupling_and_split",
+      "description": "Inner2 上 HS_P/HS_N 对内耦合铜边间距在 [0.12, 0.25] mm 且不跨越 Inner1 GND 分割",
+      "source": "intent.md 第 2 节",
+      "params": {
+        "positive_net": "HS_P",
+        "negative_net": "HS_N",
+        "gap_range_mm": [0.12, 0.25],
+        "layer_ids": [16],
+        "reference_net": "GND",
+        "reference_layer_id": 15,
+        "max_split_gap_mm": 0.20
+      }
+    },
+    {
+      "id": "EL-12",
+      "kind": "pcb_via_span",
+      "description": "HS_P / HS_N 换层过孔必须使用 L1–L3(1↔16) 盲孔",
+      "source": "intent.md 第 2 节",
+      "params": {"nets": ["HS_P", "HS_N"], "allowed_spans": [[1, 16]]}
+    },
+    {
+      "id": "EL-13",
+      "kind": "pcb_diff_pair_via_symmetry",
+      "description": "HS_P / HS_N 换层过孔成对对称（<= 0.50 mm）且跨层一致",
+      "source": "intent.md 第 2 节",
+      "params": {
+        "positive_net": "HS_P",
+        "negative_net": "HS_N",
+        "max_pair_distance_mm": 0.50,
+        "max_vias_per_net": 2,
+        "require_same_span": true
+      }
+    },
+    {
+      "id": "EL-14",
+      "kind": "pcb_return_via_proximity",
+      "description": "HS_P 换层过孔 1.20 mm 内须有桥接 Inner1(15) 与 Inner6(20) 的 GND 回流过孔",
+      "source": "intent.md 第 2 节",
+      "params": {
+        "signal_net": "HS_P",
+        "reference_net": "GND",
+        "reference_layer_ids": [15, 20],
+        "max_distance_mm": 1.20
+      }
+    },
+    {
+      "id": "EL-15",
+      "kind": "pcb_parallel_crosstalk_3w",
+      "description": "Inner5 上 CLK_A 与 CLK_B 平行 >= 2.0 mm 时须满足 3W 串扰间距",
+      "source": "intent.md 第 2 节",
+      "params": {
+        "nets": ["CLK_A", "CLK_B"],
+        "min_parallel_run_mm": 2.0,
+        "min_center_w_factor": 3.0,
+        "layer_ids": [19]
+      }
+    },
+    {
+      "id": "EL-16",
+      "kind": "pcb_power_via_array",
+      "description": "U1 周围 5.0 mm 内 VCC_3V3 至少有 6 个桥接 Top(1)–Inner3(17) 的电源过孔（>= 3.0 A）",
+      "source": "intent.md 第 3 节",
+      "params": {
+        "net": "VCC_3V3",
+        "required_layer_ids": [1, 17],
+        "min_via_count": 6,
+        "min_hole_mm": 0.25,
+        "around_designator": "U1",
+        "radius_mm": 5.0,
+        "current_per_via_a": 0.5,
+        "min_total_current_a": 3.0
+      }
+    },
+    {
+      "id": "EL-17",
+      "kind": "pcb_thermal_via_array",
+      "description": "U1 的 GND 热焊盘（pin 3）下至少有 4 个顶到底散热过孔且孔径 <= 0.35 mm",
+      "source": "intent.md 第 3 节",
+      "params": {
+        "designator": "U1",
+        "thermal_net": "GND",
+        "thermal_pad_pin": "3",
+        "min_via_count": 4,
+        "required_layer_ids": [1, 2],
+        "pad_margin_mm": 0.50,
+        "max_hole_mm": 0.35
+      }
+    },
+    {
+      "id": "EL-18",
+      "kind": "pcb_silkscreen_pin1_marker",
+      "description": "J1/J2/U1/U2 须有可见顶层位号丝印及距 1 脚 <= 2.0 mm 的 1 脚标识",
+      "source": "intent.md 第 3 节",
+      "params": {
+        "designators": ["J1", "J2", "U1", "U2"],
+        "require_refdes_visible": true,
+        "require_pin1_marker": true,
+        "marker_max_distance_mm": 2.0
+      }
+    },
+    {
+      "id": "EL-19",
+      "kind": "pcb_testpoint_coverage",
+      "description": "关键网络 VCC_3V3/GND/HS_P/HS_N/CLK_A 测试点覆盖率须达 100%",
+      "source": "intent.md 第 3 节",
+      "params": {
+        "required_nets": ["VCC_3V3", "GND", "HS_P", "HS_N", "CLK_A"],
+        "min_coverage_ratio": 1.0,
+        "min_per_net": 1,
+        "tp_prefixes": ["TP"]
+      }
+    },
+    {
+      "id": "EL-20",
+      "kind": "pcb_keepout_zone_clear",
+      "description": "天线禁布区 ANT_KEEPOUT 内严禁放置器件、过孔、走线或覆铜",
+      "source": "intent.md 第 3 节",
+      "params": {"zone_names": ["ANT_KEEPOUT"]}
+    },
+    {
+      "id": "EL-21",
+      "kind": "pcb_via_annular_ring",
+      "description": "全板过孔焊环宽度 >= 0.10 mm",
+      "source": "intent.md 第 3 节",
+      "params": {"min_ring_mm": 0.10}
+    },
+    {
+      "id": "EL-22",
+      "kind": "pcb_copper_edge_clearance",
+      "description": "全板铜边距板框至少 0.50 mm",
+      "source": "intent.md 第 3 节",
+      "params": {"min_clearance_mm": 0.50}
+    },
+    {
+      "id": "EL-23",
+      "kind": "pcb_via_stub_max",
+      "description": "八层板 HS_P 盲孔残桩 <= 0.10 mm（真实桌面端物理叠层）",
+      "source": "intent.md 第 2 节",
+      "params": {"net": "HS_P", "max_stub_mm": 0.10}
+    },
+    {
+      "id": "EL-24",
+      "kind": "pcb_signal_layer_reference_adjacent",
+      "description": "Top/Inner2/Inner5/Bottom 四个信号层均紧邻 GND 参考平面且介质 <= 0.20 mm（真实桌面端物理叠层）",
+      "source": "intent.md 第 1 节",
+      "params": {"signal_layer_ids": [1, 16, 19, 2], "reference_nets": ["GND"], "max_dielectric_mm": 0.20}
+    },
+    {
+      "id": "EL-25",
+      "kind": "pcb_stackup",
+      "description": "运行时物理叠层铜层数为 8",
+      "source": "intent.md 第 1 节",
+      "params": {"copper_layers": 8}
+    }
+  ]
+}

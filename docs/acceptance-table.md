@@ -8,11 +8,12 @@
 >
 > **状态图例**：`✅ 已完成` · `🔨 开发中` · `⬜ 未开始` · `⚠️ 不可机械判定（需人工确认）`
 
-## 2026-12-09 新增验证（68 类断言 + 六层高速板完整案例 + For AI 留证 + 盲审交叉验证 + 人工确认 Source API 门禁）
+## 2026-12-09 新增验证（75 类断言 + 6/8 层高速与工程案例 + 桌面端实采 + For AI 留证 + 盲审交叉验证 + Source API 门禁）
 
 | 立项目标 | 本轮结果 | 可复核依据 |
 |---|---|---|
-| 六层高速板完整案例与 4 类专属断言（64 → 68 类） | 新增 `pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`；构建标准 6 层 1.6mm 叠层并通过 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）的案例 `cases/six-layer-hs`，已用本机桌面端半离线模式现场采集真实 `runtime/evidence.json` 与 8 步原始 JSON，**24/24 PASS（0 FAIL / 0 UNVERIFIABLE）**；8 种六层缺陷注入 **8/8 检出、0 误报**（全仓累计 54/54）。 | [六层板缺陷注入报告](defect-injection-6layer/report.md) · `cases/six-layer-hs/runtime/evidence.json` · `tests/test_six_layer_highspeed.py` |
+| 八层高速模板 + 圆弧蛇形等长 + 工程 DFM/DFT 断言（68 → 75 类） | 升级 `pcb.py` 精确解析 `TPcbArc` 圆弧弧长、`PROHIBIT REGION` 禁布区与丝印标记；新增 `pcb_parallel_crosstalk_3w`、`pcb_diff_pair_coupling_and_split`、`pcb_power_via_array`、`pcb_silkscreen_pin1_marker`、`pcb_testpoint_coverage`、`pcb_thermal_via_array`、`pcb_keepout_zone_clear` 共 7 类断言；构建 8 层案例 `cases/eight-layer-hs`（本机 `format validate` `error_count=0`，桌面端半离线实采 **25/25 PASS**）及 10 种缺陷注入 **10/10 检出、0 误报**（全仓 6 组累计 **64/64**）。 | [八层板缺陷注入报告](defect-injection-8layer/report.md) · `cases/eight-layer-hs/runtime/evidence.json` · `tests/test_eight_layer_and_engineering.py` |
+| 六层高速板完整案例与 4 类专属断言（64 → 68 类） | 新增 `pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`；构建标准 6 层 1.6mm 叠层并通过 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）的案例 `cases/six-layer-hs`，已用本机桌面端半离线模式现场采集真实 `runtime/evidence.json` 与 8 步原始 JSON，**24/24 PASS（0 FAIL / 0 UNVERIFIABLE）**；8 种六层缺陷注入 **8/8 检出、0 误报**。 | [六层板缺陷注入报告](defect-injection-6layer/report.md) · `cases/six-layer-hs/runtime/evidence.json` · `tests/test_six_layer_highspeed.py` |
 | 2.1 工程证据摘要与双模型生成 | `--with-engineering-evidence` 补齐 `layer_ids`、过孔最小孔径/焊环、BLIND 规则与弧线网络摘要；`cases/i2c-pullup-min` 双厂商均第 1 次尝试过检（`zeoapi` 5/6、PCB 3/3；`deepseek` 4/6）。 | [质量量化报告](model-runs/i2c-pullup-min-with-evidence/quality.md) |
 | 2.2 / 3 每步 CLI 原始 JSON 留证 | `runtime.py` / `handoff` / `runtime` 将每步 `lceda-pro` CLI 原始返回 JSON 落盘至 `runtime/steps/*.json`（重试自动分片不覆盖），并在 `evidence.json` / `gate.json` 留索引。 | `tests/test_runtime.py` · `tests/test_handoff.py` |
 | 2.3 真盲审多模型交叉验证 | 新增 `crosscheck --blind`（零泄露引擎判定与违反清单），实跑 `breath-led` 10 次真实调用零失败：4/5 独立一致，`B1-21` 同时捕获分歧与自相矛盾并升级人工复核，引擎判定零翻转；另修掉矛盾检测器第 4 处引号引述误报。 | [盲审报告](crosscheck-runs/blind-breath-led/crosscheck.md) · [RC 滤波器实跑](crosscheck-runs/upstream-rc-filter/crosscheck.md) |
