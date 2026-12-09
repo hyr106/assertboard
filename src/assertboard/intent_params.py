@@ -155,11 +155,14 @@ def copper_edge_clearance_intent_error(params: dict) -> str:
         if not (isinstance(inc, list) and inc and all(isinstance(x, str) and x in valid for x in inc)
                 and len(set(inc)) == len(inc)):
             return "include 须为非空且不重复的列表，元素仅限 pads、vias、tracks"
-    for key, label in (("nets", "网络名"), ("exclude_designators", "器件位号")):
-        if key in params:
-            items = params[key]
-            if not (isinstance(items, list) and items and all(isinstance(x, str) and x.strip() for x in items)):
-                return f"{key} 须为非空{label}列表"
+    if "nets" in params:
+        items = params["nets"]
+        if not (isinstance(items, list) and items and all(isinstance(x, str) and x.strip() for x in items)):
+            return "nets 须为非空网络名列表"
+    if "exclude_designators" in params:
+        items = params["exclude_designators"]
+        if not (isinstance(items, list) and items and all(isinstance(x, str) and x.strip() for x in items)):
+            return "exclude_designators 若传入须为非空器件位号列表（无需排除时请省略该字段）"
     if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
         return "layer_ids 须包含至少一个正整数铜层 ID"
     return ""
@@ -404,7 +407,7 @@ def keepout_zone_clear_intent_error(params: dict) -> str:
     if "zones" in params:
         zs = params["zones"]
         if not (isinstance(zs, list) and zs and all(isinstance(z, dict) for z in zs)):
-            return "zones 须为非空禁布区定义字典列表"
+            return "zones 若传入须为非空矩形坐标字典列表（查工程自带 PROHIBIT REGION 请省略 zones，改用 zone_names）"
         for z in zs:
             for k in ("x_min_mm", "y_min_mm", "x_max_mm", "y_max_mm"):
                 if type(z.get(k)) not in (int, float) or not math.isfinite(float(z[k])):

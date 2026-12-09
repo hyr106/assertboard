@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 import json
 import os
@@ -410,7 +411,9 @@ def parse_review(text: str) -> dict[str, str]:
         try:
             data = json.loads(raw[start : end + 1])
         except json.JSONDecodeError:
-            raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
+            data = _recover_review_json_with_unescaped_quotes(raw[start : end + 1])
+            if data is None:
+                raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
 
     if not isinstance(data, dict):
         raise ReviewParseError("响应顶层不是对象")
@@ -582,6 +585,31 @@ def _is_negated_by_verb(text: str, idx: int) -> bool:
     return False
 
 
+def _recover_review_json_with_unescaped_quotes(blob: str) -> dict[str, Any] | None:
+    """仅当模型在 JSON 的 reason 中文字符串中夹入未转义 ASCII 双引号时做严格字段恢复。"""
+    import re
+
+    m_v = re.search(r'"verdict"\s*:\s*"([A-Za-z_]+)"', blob)
+    m_r = re.search(r'"reason"\s*:\s*"', blob)
+    if not m_v or not m_r:
+        return None
+    r_start = m_r.end()
+    m_c = re.search(r'"\s*,\s*"confidence"\s*:\s*"([A-Za-z_]+)"\s*\}', blob[r_start:])
+    if m_c:
+        reason = blob[r_start : r_start + m_c.start()]
+        confidence = m_c.group(1)
+    else:
+        m_end = re.search(r'"\s*\}', blob[r_start:])
+        if not m_end:
+            return None
+        reason = blob[r_start : r_start + m_end.start()]
+        m_c2 = re.search(r'"confidence"\s*:\s*"([A-Za-z_]+)"', blob)
+        confidence = m_c2.group(1) if m_c2 else ""
+    if not reason.strip():
+        return None
+    return {"verdict": m_v.group(1), "reason": reason, "confidence": confidence}
+
+
 def detect_reason_conflict(verdict: str, reason: str) -> str:
     """返回触发疑似矛盾的短语；未命中返回空串。
 
@@ -679,6 +707,43 @@ class ReviewOutcome:
         return out
 
 
+def _call_single_reviewer(
+    rv: Reviewer,
+    messages: list[dict[str, str]],
+    *,
+    call: Callable[..., Any],
+    timeout: float,
+    max_tokens: int,
+) -> ReviewOutcome:
+    """隔离调用单个复核员并解析结果，单员异常绝不中断其他复核员。"""
+    try:
+        res = call(
+            messages,
+            provider=rv.provider,
+            model=rv.model,
+            temperature=0.0,
+            max_tokens=max_tokens,
+            timeout=timeout,
+        )
+    except LLMError as exc:
+        return ReviewOutcome(rv.name, False, error=str(exc))
+    except Exception as exc:  # 复核员失败不得中断整批
+        return ReviewOutcome(rv.name, False, error=f"{type(exc).__name__}: {exc}")
+
+    try:
+        parsed = parse_review(res.content)
+    except ReviewParseError as exc:
+        return ReviewOutcome(
+            rv.name,
+            False,
+            error=str(exc),
+            elapsed_ms=res.elapsed_ms,
+            usage=res.usage,
+        )
+
+    return _make_outcome(rv.name, parsed, elapsed_ms=res.elapsed_ms, usage=res.usage)
+
+
 def review_one(
     result: Result,
     assertion: Assertion | None,
@@ -690,6 +755,7 @@ def review_one(
     fixture: dict[str, Any] | None = None,
     blind: bool = False,
     engineering_digest: str = "",
+    workers: int = 1,
 ) -> list[ReviewOutcome]:
     """让每个复核员独立复核一条断言。
 
@@ -697,15 +763,16 @@ def review_one(
     ``{reviewer_name: "原始文本" | {"error": "..."} | None}``。
     夹具模式用于离线测试与回归，产出的报告会被标记为 mode=fixture。
     blind=True 时构造盲审提示词（不向模型透露引擎判定与违反清单）。
+    workers > 1 时并发调用多位复核员，结果仍严格按 reviewers 原顺序返回。
     """
-    outcomes: list[ReviewOutcome] = []
     if blind:
         messages = build_blind_messages(result, assertion, engineering_digest)
     else:
         messages = build_messages(result, assertion)
 
-    for rv in reviewers:
-        if fixture is not None:
+    if fixture is not None:
+        outcomes: list[ReviewOutcome] = []
+        for rv in reviewers:
             raw = fixture.get(rv.name)
             if raw is None:
                 outcomes.append(
@@ -722,45 +789,30 @@ def review_one(
                 outcomes.append(ReviewOutcome(rv.name, False, error=str(exc)))
                 continue
             outcomes.append(_make_outcome(rv.name, parsed))
-            continue
+        return outcomes
 
-        try:
-            res = call(
+    n_workers = max(1, min(int(workers or 1), len(reviewers)))
+    if n_workers == 1:
+        return [
+            _call_single_reviewer(
+                rv, messages, call=call, timeout=timeout, max_tokens=max_tokens
+            )
+            for rv in reviewers
+        ]
+
+    with ThreadPoolExecutor(max_workers=n_workers) as pool:
+        futs = [
+            pool.submit(
+                _call_single_reviewer,
+                rv,
                 messages,
-                provider=rv.provider,
-                model=rv.model,
-                temperature=0.0,
-                max_tokens=max_tokens,
+                call=call,
                 timeout=timeout,
+                max_tokens=max_tokens,
             )
-        except LLMError as exc:
-            outcomes.append(ReviewOutcome(rv.name, False, error=str(exc)))
-            continue
-        except Exception as exc:  # 复核员失败不得中断整批
-            outcomes.append(
-                ReviewOutcome(rv.name, False, error=f"{type(exc).__name__}: {exc}")
-            )
-            continue
-
-        try:
-            parsed = parse_review(res.content)
-        except ReviewParseError as exc:
-            outcomes.append(
-                ReviewOutcome(
-                    rv.name,
-                    False,
-                    error=str(exc),
-                    elapsed_ms=res.elapsed_ms,
-                    usage=res.usage,
-                )
-            )
-            continue
-
-        outcomes.append(
-            _make_outcome(rv.name, parsed, elapsed_ms=res.elapsed_ms, usage=res.usage)
-        )
-
-    return outcomes
+            for rv in reviewers
+        ]
+        return [f.result() for f in futs]
 
 
 def summarize_item(result: Result, outcomes: list[ReviewOutcome]) -> dict[str, Any]:
@@ -841,6 +893,7 @@ def run_crosscheck(
     fixture: dict[str, Any] | None = None,
     report: Report | None = None,
     blind: bool = False,
+    workers: int = 1,
 ) -> dict[str, Any]:
     """执行交叉验证，返回可序列化的结果字典。
 
@@ -848,6 +901,7 @@ def run_crosscheck(
     报告与运行记录都会带 mode=fixture，避免被当成真实模型运行记录。
     blind=True 时采用真盲审：只给模型断言规格与原始工程数据摘要，
     不透露引擎判定与违反清单；引擎判定仍不被模型票数翻转。
+    workers > 1 时并发调度各 (断言, 复核员) 独立任务，输出顺序严格确定。
     """
     import hashlib
 
@@ -870,40 +924,89 @@ def run_crosscheck(
 
     items: list[dict[str, Any]] = []
     real_calls = 0
-    for r in targets:
-        if r.verdict == Verdict.ERROR:
-            # 引擎判定为 ERROR 说明取证或断言定义本身失败，
-            # 模型复核无意义（它同样拿不到可用证据）。直接跳过，不浪费调用。
-            items.append(summarize_item(r, []))
-            continue
+    eff_workers = 1 if fixture is not None else max(1, int(workers or 1))
 
-        if fixture is not None:
-            item_fixture = fixture.get(r.assertion_id) or {}
-            outcomes = review_one(
-                r,
-                amap.get(r.assertion_id),
-                reviewers,
-                fixture=item_fixture,
-                blind=blind,
-                engineering_digest=engineering_digest,
+    if eff_workers > 1 and fixture is None:
+        live_jobs: list[tuple[int, int, Result, Reviewer, list[dict[str, str]]]] = []
+        outcomes_by_idx: dict[int, list[ReviewOutcome | None]] = {}
+        for idx, r in enumerate(targets):
+            if r.verdict == Verdict.ERROR:
+                continue
+            a = amap.get(r.assertion_id)
+            msgs = (
+                build_blind_messages(r, a, engineering_digest)
+                if blind
+                else build_messages(r, a)
             )
-        else:
-            outcomes = review_one(
-                r,
-                amap.get(r.assertion_id),
-                reviewers,
-                call=call,
-                timeout=timeout,
-                max_tokens=max_tokens,
-                blind=blind,
-                engineering_digest=engineering_digest,
-            )
-            real_calls += len(reviewers)
+            outcomes_by_idx[idx] = [None] * len(reviewers)
+            for rv_idx, rv in enumerate(reviewers):
+                live_jobs.append((idx, rv_idx, r, rv, msgs))
+        real_calls = len(live_jobs)
 
-        item = summarize_item(r, outcomes)
-        a = amap.get(r.assertion_id)
-        item["intent_source"] = a.source if a else ""
-        items.append(item)
+        if live_jobs:
+            with ThreadPoolExecutor(max_workers=min(eff_workers, len(live_jobs))) as pool:
+                fut_map = [
+                    (
+                        idx,
+                        rv_idx,
+                        pool.submit(
+                            _call_single_reviewer,
+                            rv,
+                            msgs,
+                            call=call,
+                            timeout=timeout,
+                            max_tokens=max_tokens,
+                        ),
+                    )
+                    for idx, rv_idx, _r, rv, msgs in live_jobs
+                ]
+                for idx, rv_idx, fut in fut_map:
+                    outcomes_by_idx[idx][rv_idx] = fut.result()
+
+        for idx, r in enumerate(targets):
+            if r.verdict == Verdict.ERROR:
+                items.append(summarize_item(r, []))
+                continue
+            outcomes = [o for o in outcomes_by_idx[idx] if o is not None]
+            item = summarize_item(r, outcomes)
+            a = amap.get(r.assertion_id)
+            item["intent_source"] = a.source if a else ""
+            items.append(item)
+    else:
+        for r in targets:
+            if r.verdict == Verdict.ERROR:
+                # 引擎判定为 ERROR 说明取证或断言定义本身失败，
+                # 模型复核无意义（它同样拿不到可用证据）。直接跳过，不浪费调用。
+                items.append(summarize_item(r, []))
+                continue
+
+            if fixture is not None:
+                item_fixture = fixture.get(r.assertion_id) or {}
+                outcomes = review_one(
+                    r,
+                    amap.get(r.assertion_id),
+                    reviewers,
+                    fixture=item_fixture,
+                    blind=blind,
+                    engineering_digest=engineering_digest,
+                )
+            else:
+                outcomes = review_one(
+                    r,
+                    amap.get(r.assertion_id),
+                    reviewers,
+                    call=call,
+                    timeout=timeout,
+                    max_tokens=max_tokens,
+                    blind=blind,
+                    engineering_digest=engineering_digest,
+                )
+                real_calls += len(reviewers)
+
+            item = summarize_item(r, outcomes)
+            a = amap.get(r.assertion_id)
+            item["intent_source"] = a.source if a else ""
+            items.append(item)
 
     def _n(outcome: str) -> int:
         return sum(1 for i in items if i["outcome"] == outcome)

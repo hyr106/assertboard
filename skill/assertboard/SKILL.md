@@ -45,9 +45,9 @@ python -m assertboard handoff path/to/board.eprj3 --assertions path/to/approved-
 ## 核心命令
 
 ```bash
-# 1. 验收一个案例（最常用）
+# 1. 验收一个案例（最常用，可附 --html 生成零依赖单文件交互式 PCB 缺陷可视化报告）
 python -m assertboard run cases/breath-led
-python -m assertboard run cases/breath-led --json out.json --md out.md
+python -m assertboard run cases/breath-led --json out.json --md out.md --html out.html
 python -m assertboard run cases/ldo-3v3-min   # 案例 4：3.3V LDO 最小板
 
 # 2. 缺陷注入对照实验：量化检出率与误报率（源案例只读）
@@ -58,7 +58,7 @@ python -m assertboard inject cases/breath-led \
 python -m assertboard quality cases/breath-led \
     --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
 
-# 4. 多模型交叉验证：分歧项自动升级为人工复核（可加 --blind 启用真盲审，会调用外部模型）
+# 4. 多模型交叉验证：分歧项自动升级为人工复核（可加 --blind 启用真盲审，默认多线程并发 --workers，会调用外部模型）
 python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat \
     --reviewer zeoapi/gpt-6.2-astra \
@@ -157,7 +157,7 @@ python -m assertboard format-check cases/upstream-rc-filter/project --json out.j
 {"command": "python", "args": ["<仓库>/mcp/assertboard_mcp.py"]}
 ```
 
-工具有 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff` 和 `run_defect_injection`。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
+工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
 
 **故意不暴露** `crosscheck` 与 `generate`——它们会花钱调用外部模型，
 是否调用应由人决定，不该由宿主 Agent 自行触发。

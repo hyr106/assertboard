@@ -203,6 +203,125 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
     ), False
 
 
+def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
+    case_dir = str(args.get("case_dir") or "")
+    if not case_dir:
+        return "缺少参数 case_dir", True
+    case_dir = os.path.abspath(case_dir)
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {case_dir}", True
+
+    assertion_file = args.get("assertions_file")
+    if assertion_file:
+        assertion_file = os.path.abspath(str(assertion_file))
+        if not os.path.isfile(assertion_file):
+            return f"断言集文件不存在: {assertion_file}", True
+
+    from assertboard.repair import build_proposals
+
+    try:
+        report = run_case(case_dir, assertion_file)
+        proposals = build_proposals(case_dir, assertion_file, report=report)
+    except Exception as exc:
+        return f"生成修复提案失败: {type(exc).__name__}: {exc}", True
+
+    by_level: dict[str, int] = {}
+    for p in proposals:
+        by_level[p.level] = by_level.get(p.level, 0) + 1
+
+    return json.dumps(
+        {
+            "case": report.case,
+            "summary": report.summary,
+            "proposal_count": len(proposals),
+            "by_level": by_level,
+            "proposals": [p.to_dict() for p in proposals],
+            "note": "严格只读：仅输出分级修复建议与连带影响，不修改任何工程文件；写回工程必须由人工确认。",
+        },
+        ensure_ascii=False,
+        indent=2,
+    ), False
+
+
+def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
+    case_dir = str(args.get("case_dir") or "")
+    if not case_dir:
+        return "缺少参数 case_dir", True
+    case_dir = os.path.abspath(case_dir)
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {case_dir}", True
+
+    assertion_file = args.get("assertions_file") or os.path.join(case_dir, "assertions.json")
+    assertion_file = os.path.abspath(str(assertion_file))
+    if not os.path.isfile(assertion_file):
+        return f"断言集文件不存在: {assertion_file}", True
+
+    intent_text = str(args.get("intent_text") or "")
+    if not intent_text:
+        default_intent = os.path.join(case_dir, "intent.md")
+        if os.path.isfile(default_intent):
+            with open(default_intent, encoding="utf-8") as f:
+                intent_text = f.read()
+
+    from assertboard.cli import _find_netlist
+    from assertboard.evidence import load_netlist
+    from assertboard.llm.generate import audit_assertion_coverage, validate_assertions
+
+    try:
+        with open(assertion_file, encoding="utf-8") as f:
+            doc = json.load(f)
+        nl_path = _find_netlist(case_dir)
+        if not nl_path or not os.path.isfile(nl_path):
+            return "该案例缺少可解析网表，无法执行断言静态盲区审计", True
+        nl = load_netlist(nl_path)
+        schema_errors = validate_assertions(doc, nl)
+        coverage_warnings = (
+            audit_assertion_coverage(doc, nl, intent_text)
+            if isinstance(doc, dict) and not schema_errors
+            else []
+        )
+    except Exception as exc:
+        return f"断言审计失败: {type(exc).__name__}: {exc}", True
+
+    return json.dumps(
+        {
+            "assertions_file": assertion_file,
+            "valid": len(schema_errors) == 0,
+            "schema_errors": schema_errors,
+            "coverage_warnings": coverage_warnings,
+            "note": "零模型调用的 5 层确定性静态校验与盲区覆盖审计（可检出『未短接≠拓扑正确』等常见漏检）。",
+        },
+        ensure_ascii=False,
+        indent=2,
+    ), False
+
+
+def _tool_inspect_board_summary(args: dict[str, Any]) -> tuple[str, bool]:
+    case_dir = str(args.get("case_dir") or "")
+    if not case_dir:
+        return "缺少参数 case_dir", True
+    case_dir = os.path.abspath(case_dir)
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {case_dir}", True
+
+    from assertboard.baseline import build_digest
+
+    try:
+        digest = build_digest(case_dir, include_track_rule_scope=True)
+    except Exception as exc:
+        return f"读取工程事实摘要失败: {type(exc).__name__}: {exc}", True
+
+    return json.dumps(
+        {
+            "case_dir": case_dir,
+            "digest": digest,
+            "note": "仅读取工程导出与 .epcb2 真实数据，不修改源工程、不触发模型调用。",
+        },
+        ensure_ascii=False,
+        indent=2,
+    ), False
+
+
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
@@ -277,6 +396,63 @@ TOOLS: dict[str, dict[str, Any]] = {
                     "type": "string",
                     "description": "逗号分隔的缺陷编号（默认全部，含对照组 D00）",
                 },
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "propose_repairs": {
+        "handler": _tool_propose_repairs,
+        "description": (
+            "对案例的违反项生成分级修复提案（mechanical / needs_decision / needs_design）"
+            "与连带影响清单。严格只读，绝不写回工程文件。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径"},
+                "assertions_file": {
+                    "type": "string",
+                    "description": "断言集文件路径，默认 <case_dir>/assertions.json",
+                },
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "audit_assertions": {
+        "handler": _tool_audit_assertions,
+        "description": (
+            "对候选断言集执行零模型调用的 5 层确定性静态校验与覆盖盲区审计"
+            "（检查类型/参数/位号/网络，并捕获『只查隔离未查通路』等同型漏检盲区）。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径"},
+                "assertions_file": {
+                    "type": "string",
+                    "description": "待审计的断言集文件路径，默认 <case_dir>/assertions.json",
+                },
+                "intent_text": {
+                    "type": "string",
+                    "description": "可选设计意图文本；缺省自动读取 <case_dir>/intent.md",
+                },
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "inspect_board_summary": {
+        "handler": _tool_inspect_board_summary,
+        "description": (
+            "读取案例的真实工程事实摘要（网表、器件属性、PCB 叠层/规则/封装/走线/过孔、BOM 与坐标），"
+            "只读不改板、不调用模型。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径"},
             },
             "required": ["case_dir"],
             "additionalProperties": False,

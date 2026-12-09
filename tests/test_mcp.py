@@ -120,7 +120,16 @@ class TestToolsList(unittest.TestCase):
     def test_expected_tools_present(self):
         self.assertEqual(
             set(self.tools),
-            {"list_assertion_kinds", "list_cases", "run_acceptance", "run_handoff", "run_defect_injection"},
+            {
+                "list_assertion_kinds",
+                "list_cases",
+                "run_acceptance",
+                "run_handoff",
+                "run_defect_injection",
+                "propose_repairs",
+                "audit_assertions",
+                "inspect_board_summary",
+            },
         )
 
     def test_model_calling_tools_not_exposed(self):
@@ -416,13 +425,76 @@ class TestStdioSubprocess(unittest.TestCase):
         self.assertEqual([m["id"] for m in msgs], [1, 2, 3])
 
         self.assertEqual(msgs[0]["result"]["serverInfo"]["name"], "assertboard")
-        self.assertEqual(len(msgs[1]["result"]["tools"]), 5)
+        self.assertEqual(len(msgs[1]["result"]["tools"]), 8)
 
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
         data = json.loads(result["content"][0]["text"])
         self.assertEqual(data["summary"]["total"], 35)
         self.assertEqual(data["summary"]["fail"], 0)
+
+
+class TestNewReadOnlyTools(unittest.TestCase):
+    """新增的 3 个只读 MCP 工具：propose_repairs / audit_assertions / inspect_board_summary。"""
+
+    def test_propose_repairs_read_only_and_tiered(self):
+        before = dir_digest(CASE1)
+        res = call_tool("propose_repairs", {"case_dir": CASE1})
+        after = dir_digest(CASE1)
+        self.assertEqual(before, after)
+        self.assertFalse(res["isError"])
+        data = json.loads(tool_text(res))
+        self.assertGreaterEqual(data["proposal_count"], 5)
+        self.assertIn("mechanical", data["by_level"])
+        self.assertIn("needs_design", data["by_level"])
+
+    def test_audit_assertions_catches_blindspot_and_passes_gold(self):
+        before = dir_digest(CASE1)
+        res = call_tool("audit_assertions", {"case_dir": CASE1})
+        self.assertFalse(res["isError"])
+        data = json.loads(tool_text(res))
+        self.assertTrue(data["valid"])
+        self.assertEqual(data["schema_errors"], [])
+
+        # 用历史漏检 U2 缺 RB 的断言集验证盲区审计能静态抓出警告
+        import tempfile
+
+        bad_doc = {
+            "case": "breath-led",
+            "assertions": [
+                {
+                    "id": "A-1",
+                    "kind": "topology_isolated",
+                    "description": "U2 TH 与 DC 不可短接",
+                    "params": {
+                        "pin_a": {"designator": "U2", "pin": "6"},
+                        "pin_b": {"designator": "U2", "pin": "7"},
+                        "via": ["R*"],
+                        "exclude_nets": ["GND", "VCC"],
+                    },
+                    "source": "intent",
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "bad.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(bad_doc, f, ensure_ascii=False)
+            res2 = call_tool("audit_assertions", {"case_dir": CASE1, "assertions_file": p})
+        self.assertFalse(res2["isError"])
+        d2 = json.loads(tool_text(res2))
+        self.assertTrue(d2["valid"])
+        self.assertGreaterEqual(len(d2["coverage_warnings"]), 1)
+        self.assertEqual(before, dir_digest(CASE1))
+
+    def test_inspect_board_summary_read_only(self):
+        before = dir_digest(CASE1)
+        res = call_tool("inspect_board_summary", {"case_dir": CASE1})
+        self.assertFalse(res["isError"])
+        data = json.loads(tool_text(res))
+        self.assertIn("VCC", data["digest"])
+        self.assertIn("R6", data["digest"])
+        self.assertEqual(before, dir_digest(CASE1))
 
 
 if __name__ == "__main__":

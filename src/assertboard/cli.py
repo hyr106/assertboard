@@ -64,6 +64,14 @@ def _cmd_run(args: argparse.Namespace) -> int:
             f.write(render_markdown(report))
         print(f"Markdown 报告已写入: {args.md}")
 
+    if getattr(args, "html", None):
+        from .html_report import render_html
+
+        _ensure_parent(args.html)
+        with open(args.html, "w", encoding="utf-8") as f:
+            f.write(render_html(report, case_dir=args.case, assertion_file=args.assertions))
+        print(f"HTML 交互报告已写入: {args.html}")
+
     if not args.quiet:
         print(f"案例: {report.case}")
         print(f"生成时间: {report.generated_at}")
@@ -497,6 +505,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             return 2
 
     ids = [s.strip() for s in (args.ids or "").split(",") if s.strip()]
+    workers = args.workers if args.workers and args.workers > 0 else min(len(reviewers), 5)
 
     try:
         study = run_crosscheck(
@@ -509,6 +518,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             max_tokens=args.max_tokens,
             fixture=fixture,
             blind=args.blind,
+            workers=workers,
         )
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -892,6 +902,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--assertions", help="断言集文件路径（默认 <case>/assertions.json）")
     p_run.add_argument("--json", help="输出 JSON 报告到指定路径")
     p_run.add_argument("--md", help="输出 Markdown 报告到指定路径")
+    p_run.add_argument("--html", help="输出零依赖单文件交互式 HTML 可视化报告（含 2D PCB 缺陷定位）")
     p_run.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_run.set_defaults(func=_cmd_run)
 
@@ -1033,6 +1044,12 @@ def main(argv: list[str] | None = None) -> int:
         "--blind",
         action="store_true",
         help="盲审模式：不向复核员展示引擎判定、违反清单或引擎证据，仅提供断言规格与原始工程数据摘要",
+    )
+    p_cc.add_argument(
+        "--workers",
+        type=int,
+        default=0,
+        help="并发复核线程数（0=自动按复核员数并发，上限 5；1=顺序执行）",
     )
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)

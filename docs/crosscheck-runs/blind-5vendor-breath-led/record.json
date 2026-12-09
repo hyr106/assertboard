@@ -12,15 +12,15 @@
     "gemini/gemini-4-neon"
   ],
   "case": "breath-led",
-  "generated_at": "2026-12-09T17:38:49",
+  "generated_at": "2026-12-09T18:00:01",
   "scope": "ids",
   "summary": {
     "reviewed": 5,
     "consensus": 2,
     "disputed": 2,
-    "suspect": 0,
+    "suspect": 1,
     "suspect_flagged": 1,
-    "incomplete": 1,
+    "incomplete": 0,
     "failed": 0,
     "skipped": 0,
     "escalated": 3
@@ -33,16 +33,16 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 1292,
+      "elapsed_ms": 1466,
       "usage": {
-        "prompt_tokens": 7106,
-        "completion_tokens": 59,
-        "total_tokens": 7165,
+        "prompt_tokens": 7119,
+        "completion_tokens": 65,
+        "total_tokens": 7184,
         "prompt_tokens_details": {
           "cached_tokens": 6912
         },
         "prompt_cache_hit_tokens": 6912,
-        "prompt_cache_miss_tokens": 194
+        "prompt_cache_miss_tokens": 207
       },
       "error": ""
     },
@@ -53,11 +53,11 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 4467,
+      "elapsed_ms": 4317,
       "usage": {
-        "prompt_tokens": 7152,
-        "completion_tokens": 51,
-        "total_tokens": 7203,
+        "prompt_tokens": 7165,
+        "completion_tokens": 50,
+        "total_tokens": 7215,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0,
@@ -79,13 +79,13 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 8089,
+      "elapsed_ms": 6410,
       "usage": {
-        "prompt_tokens": 6283,
-        "completion_tokens": 388,
-        "total_tokens": 6671,
+        "prompt_tokens": 6486,
+        "completion_tokens": 407,
+        "total_tokens": 6893,
         "prompt_tokens_details": {
-          "cached_tokens": 0,
+          "cached_tokens": 137,
           "text_tokens": 0,
           "audio_tokens": 0,
           "image_tokens": 0
@@ -105,17 +105,17 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 46654,
+      "elapsed_ms": 7168,
       "usage": {
-        "completion_tokens": 349,
+        "completion_tokens": 106,
         "completion_tokens_details": {
-          "reasoning_tokens": 259
+          "reasoning_tokens": 37
         },
-        "prompt_tokens": 7121,
+        "prompt_tokens": 7377,
         "prompt_tokens_details": {
-          "cached_tokens": 51
+          "cached_tokens": 0
         },
-        "total_tokens": 7470
+        "total_tokens": 7483
       },
       "error": ""
     },
@@ -126,11 +126,11 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 37529,
+      "elapsed_ms": 8048,
       "usage": {
-        "prompt_tokens": 7595,
-        "completion_tokens": 122,
-        "total_tokens": 7717
+        "prompt_tokens": 17923,
+        "completion_tokens": 348,
+        "total_tokens": 18271
       },
       "error": ""
     },
@@ -141,16 +141,16 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 1023,
+      "elapsed_ms": 1380,
       "usage": {
-        "prompt_tokens": 7137,
-        "completion_tokens": 83,
-        "total_tokens": 7220,
+        "prompt_tokens": 7150,
+        "completion_tokens": 82,
+        "total_tokens": 7232,
         "prompt_tokens_details": {
           "cached_tokens": 6912
         },
         "prompt_cache_hit_tokens": 6912,
-        "prompt_cache_miss_tokens": 225
+        "prompt_cache_miss_tokens": 238
       },
       "error": ""
     },
@@ -161,11 +161,11 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 4799,
+      "elapsed_ms": 4689,
       "usage": {
-        "prompt_tokens": 7191,
-        "completion_tokens": 54,
-        "total_tokens": 7245,
+        "prompt_tokens": 7204,
+        "completion_tokens": 59,
+        "total_tokens": 7263,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0,
@@ -187,13 +187,13 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 13457,
+      "elapsed_ms": 4083,
       "usage": {
-        "prompt_tokens": 6491,
-        "completion_tokens": 116,
-        "total_tokens": 6607,
+        "prompt_tokens": 6503,
+        "completion_tokens": 155,
+        "total_tokens": 6658,
         "prompt_tokens_details": {
-          "cached_tokens": 273,
+          "cached_tokens": 2551,
           "text_tokens": 0,
           "audio_tokens": 0,
           "image_tokens": 0
@@ -213,48 +213,52 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 5854,
+      "elapsed_ms": 7211,
       "usage": {
-        "completion_tokens": 126,
+        "completion_tokens": 155,
         "completion_tokens_details": {
-          "reasoning_tokens": 33
+          "reasoning_tokens": 51
         },
-        "prompt_tokens": 7395,
+        "prompt_tokens": 7407,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
-        "total_tokens": 7521
+        "total_tokens": 7562
       },
       "error": ""
     },
     {
       "assertion_id": "B1-4c",
       "reviewer": "gemini/gemini-4-neon",
-      "ok": false,
-      "verdict": "",
-      "reason_conflict": false,
-      "conflict_hint": "",
-      "elapsed_ms": 0,
-      "usage": {},
-      "error": "无法连接模型端点 https://a6api666.top/v1/chat/completions\n原因: [WinError 10054] 远程主机强迫关闭了一个现有的连接。\n若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
+      "ok": true,
+      "verdict": "FAIL",
+      "reason_conflict": true,
+      "conflict_hint": "一致",
+      "elapsed_ms": 13955,
+      "usage": {
+        "prompt_tokens": 19176,
+        "completion_tokens": 456,
+        "total_tokens": 19632
+      },
+      "error": ""
     },
     {
       "assertion_id": "B1-21",
       "reviewer": "deepseek/deepseek-chat",
       "ok": true,
       "verdict": "PASS",
-      "reason_conflict": true,
-      "conflict_hint": "不成立",
-      "elapsed_ms": 1867,
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1369,
       "usage": {
-        "prompt_tokens": 7234,
-        "completion_tokens": 241,
-        "total_tokens": 7475,
+        "prompt_tokens": 7247,
+        "completion_tokens": 128,
+        "total_tokens": 7375,
         "prompt_tokens_details": {
           "cached_tokens": 7040
         },
         "prompt_cache_hit_tokens": 7040,
-        "prompt_cache_miss_tokens": 194
+        "prompt_cache_miss_tokens": 207
       },
       "error": ""
     },
@@ -265,13 +269,13 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 5374,
+      "elapsed_ms": 5068,
       "usage": {
-        "prompt_tokens": 7282,
-        "completion_tokens": 122,
-        "total_tokens": 7404,
+        "prompt_tokens": 7295,
+        "completion_tokens": 103,
+        "total_tokens": 7398,
         "prompt_tokens_details": {
-          "cached_tokens": 0,
+          "cached_tokens": 7168,
           "cache_write_tokens": 0,
           "cache_write_tokens_details": {
             "ttl_30m_tokens": 0,
@@ -291,13 +295,13 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 5997,
+      "elapsed_ms": 5141,
       "usage": {
-        "prompt_tokens": 6586,
-        "completion_tokens": 349,
-        "total_tokens": 6935,
+        "prompt_tokens": 6599,
+        "completion_tokens": 367,
+        "total_tokens": 6966,
         "prompt_tokens_details": {
-          "cached_tokens": 84,
+          "cached_tokens": 2639,
           "text_tokens": 0,
           "audio_tokens": 0,
           "image_tokens": 0
@@ -317,17 +321,17 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 38038,
+      "elapsed_ms": 9425,
       "usage": {
-        "completion_tokens": 838,
+        "completion_tokens": 353,
         "completion_tokens_details": {
-          "reasoning_tokens": 690
+          "reasoning_tokens": 201
         },
-        "prompt_tokens": 7488,
+        "prompt_tokens": 7500,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
-        "total_tokens": 8326
+        "total_tokens": 7853
       },
       "error": ""
     },
@@ -338,14 +342,11 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 35500,
+      "elapsed_ms": 11961,
       "usage": {
-        "prompt_tokens": 7750,
-        "completion_tokens": 217,
-        "total_tokens": 7967,
-        "prompt_tokens_details": {
-          "cached_tokens": 670
-        }
+        "prompt_tokens": 18086,
+        "completion_tokens": 1230,
+        "total_tokens": 19316
       },
       "error": ""
     },
@@ -356,16 +357,16 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 1164,
+      "elapsed_ms": 1377,
       "usage": {
-        "prompt_tokens": 7379,
-        "completion_tokens": 128,
-        "total_tokens": 7507,
+        "prompt_tokens": 7392,
+        "completion_tokens": 126,
+        "total_tokens": 7518,
         "prompt_tokens_details": {
           "cached_tokens": 7168
         },
         "prompt_cache_hit_tokens": 7168,
-        "prompt_cache_miss_tokens": 211
+        "prompt_cache_miss_tokens": 224
       },
       "error": ""
     },
@@ -376,11 +377,11 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 6193,
+      "elapsed_ms": 5372,
       "usage": {
-        "prompt_tokens": 7440,
-        "completion_tokens": 129,
-        "total_tokens": 7569,
+        "prompt_tokens": 7453,
+        "completion_tokens": 130,
+        "total_tokens": 7583,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0,
@@ -402,13 +403,13 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 8904,
+      "elapsed_ms": 5345,
       "usage": {
-        "prompt_tokens": 6730,
-        "completion_tokens": 433,
-        "total_tokens": 7163,
+        "prompt_tokens": 6743,
+        "completion_tokens": 349,
+        "total_tokens": 7092,
         "prompt_tokens_details": {
-          "cached_tokens": 91,
+          "cached_tokens": 2697,
           "text_tokens": 0,
           "audio_tokens": 0,
           "image_tokens": 0
@@ -428,17 +429,17 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 12623,
+      "elapsed_ms": 10299,
       "usage": {
-        "completion_tokens": 1161,
+        "completion_tokens": 437,
         "completion_tokens_details": {
-          "reasoning_tokens": 1009
+          "reasoning_tokens": 257
         },
-        "prompt_tokens": 7394,
+        "prompt_tokens": 7641,
         "prompt_tokens_details": {
-          "cached_tokens": 51
+          "cached_tokens": 0
         },
-        "total_tokens": 8555
+        "total_tokens": 8078
       },
       "error": ""
     },
@@ -449,13 +450,13 @@
       "verdict": "FAIL",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 35885,
+      "elapsed_ms": 14420,
       "usage": {
-        "prompt_tokens": 7910,
-        "completion_tokens": 251,
-        "total_tokens": 8161,
+        "prompt_tokens": 18025,
+        "completion_tokens": 1527,
+        "total_tokens": 19552,
         "prompt_tokens_details": {
-          "cached_tokens": 659
+          "cached_tokens": 8233
         }
       },
       "error": ""
@@ -467,16 +468,16 @@
       "verdict": "UNVERIFIABLE",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 1096,
+      "elapsed_ms": 1625,
       "usage": {
-        "prompt_tokens": 7154,
+        "prompt_tokens": 7167,
         "completion_tokens": 99,
-        "total_tokens": 7253,
+        "total_tokens": 7266,
         "prompt_tokens_details": {
           "cached_tokens": 6912
         },
         "prompt_cache_hit_tokens": 6912,
-        "prompt_cache_miss_tokens": 242
+        "prompt_cache_miss_tokens": 255
       },
       "error": ""
     },
@@ -487,11 +488,11 @@
       "verdict": "UNVERIFIABLE",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 5879,
+      "elapsed_ms": 5003,
       "usage": {
-        "prompt_tokens": 7220,
-        "completion_tokens": 109,
-        "total_tokens": 7329,
+        "prompt_tokens": 7233,
+        "completion_tokens": 85,
+        "total_tokens": 7318,
         "prompt_tokens_details": {
           "cached_tokens": 0,
           "cache_write_tokens": 0,
@@ -513,13 +514,13 @@
       "verdict": "UNVERIFIABLE",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 3957,
+      "elapsed_ms": 6677,
       "usage": {
-        "prompt_tokens": 6507,
-        "completion_tokens": 132,
-        "total_tokens": 6639,
+        "prompt_tokens": 6519,
+        "completion_tokens": 164,
+        "total_tokens": 6683,
         "prompt_tokens_details": {
-          "cached_tokens": 84,
+          "cached_tokens": 2608,
           "text_tokens": 0,
           "audio_tokens": 0,
           "image_tokens": 0
@@ -539,17 +540,17 @@
       "verdict": "UNVERIFIABLE",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 16989,
+      "elapsed_ms": 16538,
       "usage": {
-        "completion_tokens": 127,
+        "completion_tokens": 185,
         "completion_tokens_details": {
-          "reasoning_tokens": 60
+          "reasoning_tokens": 61
         },
-        "prompt_tokens": 7410,
+        "prompt_tokens": 7174,
         "prompt_tokens_details": {
           "cached_tokens": 0
         },
-        "total_tokens": 7537
+        "total_tokens": 7359
       },
       "error": ""
     },
@@ -560,11 +561,14 @@
       "verdict": "UNVERIFIABLE",
       "reason_conflict": false,
       "conflict_hint": "",
-      "elapsed_ms": 19931,
+      "elapsed_ms": 9198,
       "usage": {
-        "prompt_tokens": 7686,
-        "completion_tokens": 240,
-        "total_tokens": 7926
+        "prompt_tokens": 18753,
+        "completion_tokens": 872,
+        "total_tokens": 19625,
+        "prompt_tokens_details": {
+          "cached_tokens": 8683
+        }
       },
       "error": ""
     }

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssertBoard 验收报告 · eight-layer-hs</title>
+<style>
+:root {
+  --bg: #0b1120; --card: #111827; --card2: #1e293b; --border: #263247;
+  --text: #e2e8f0; --muted: #94a3b8; --pass: #10b981; --fail: #f43f5e;
+  --warn: #f59e0b; --err: #c084fc; --accent: #38bdf8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.5;
+}
+.wrap { max-width: 1320px; margin: 0 auto; }
+header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+}
+h1 { margin: 0; font-size: 24px; letter-spacing: 0.2px; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.gate {
+  padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 14px;
+}
+.gate-pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+.gate-fail { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.45); }
+.gate-warn { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpi {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  cursor: pointer; transition: border-color .15s, transform .15s;
+}
+.kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
+.kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+.kpi .val { font-size: 28px; font-weight: 800; margin-top: 4px; }
+.txt-pass { color: var(--pass); } .txt-fail { color: var(--fail); }
+.txt-warn { color: var(--warn); } .txt-err { color: var(--err); }
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 18px 20px; margin-bottom: 20px;
+}
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.card h2 { margin: 0; font-size: 17px; }
+.layer-toggles { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+.layer-toggles label { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.svg-wrap {
+  background: #060b16; border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; overflow: auto; max-height: 540px; text-align: center;
+}
+#pcb-svg { width: 100%; max-height: 500px; height: auto; }
+.defect-pin { cursor: pointer; }
+.pin-pulse { animation: pulse 1.8s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { 0% { opacity: .85; } 50% { opacity: .25; } 100% { opacity: .85; } }
+.hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.tab {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.tab.active { background: var(--accent); color: #0b1120; border-color: var(--accent); font-weight: 700; }
+.search {
+  flex: 1; min-width: 220px; background: #0f172a; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 600; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 11px 8px; border-bottom: 1px solid rgba(38,50,71,0.65); vertical-align: top; }
+tr.highlight { background: rgba(244,63,94,0.16); transition: background .4s; }
+.col-id { width: 165px; }
+.col-v { width: 125px; }
+.kind { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; margin-top: 2px; word-break: break-all; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+.b-pass { background: rgba(16,185,129,0.16); color: #34d399; }
+.b-fail { background: rgba(244,63,94,0.18); color: #fb7185; }
+.b-unver { background: rgba(245,158,11,0.18); color: #fbbf24; }
+.b-err { background: rgba(192,132,252,0.18); color: #d8b4fe; }
+.desc { font-weight: 600; }
+.ev { margin-top: 5px; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+.note { margin-top: 5px; font-size: 12px; color: #fbbf24; }
+.viol-list { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.viol-item { background: rgba(244,63,94,0.08); border-left: 3px solid var(--fail); padding: 6px 10px; border-radius: 6px; }
+.tag { display: inline-block; padding: 1px 6px; margin-right: 5px; border-radius: 4px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+.tag-des { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+.tag-net { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+.tag-pcb { background: rgba(244,63,94,0.18); color: #fda4af; }
+.tag-sch { background: rgba(16,185,129,0.18); color: #6ee7b7; }
+.kv { margin-top: 3px; font-size: 12px; }
+.kv code { background: #0f172a; padding: 1px 5px; border-radius: 4px; color: #f8fafc; }
+.det { margin-top: 2px; font-size: 12px; color: #cbd5e1; }
+.prop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+.prop-card {
+  background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; cursor: pointer;
+}
+.prop-card:hover { border-color: var(--accent); }
+.prop-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lvl { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
+.lvl-mech { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+.lvl-dec { background: rgba(245,158,11,0.18); color: #fbbf24; }
+.lvl-des { background: rgba(244,63,94,0.18); color: #fb7185; }
+.prop-summary { font-size: 13px; color: #e2e8f0; }
+.eff-list { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AssertBoard 板级验收报告 · eight-layer-hs</h1>
+      <p class="sub">生成时间：2026-12-09T17:53:20 · 只信任工程文件真实数据，不采信生成过程自述</p>
+    </div>
+    <div class="gate gate-pass">全部通过 · APPROVED</div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi" onclick="setFilter('ALL')"><div class="label">断言总数</div><div class="val">25</div></div>
+    <div class="kpi" onclick="setFilter('PASS')"><div class="label">通过 PASS</div><div class="val txt-pass">25</div></div>
+    <div class="kpi" onclick="setFilter('FAIL')"><div class="label">违反 FAIL</div><div class="val txt-fail">0</div></div>
+    <div class="kpi" onclick="setFilter('UNVERIFIABLE')"><div class="label">需人工确认</div><div class="val txt-warn">0</div></div>
+    <div class="kpi" onclick="setFilter('ERROR')"><div class="label">求值错误 ERROR</div><div class="val txt-err">0</div></div>
+  </section>
+
+  
+        <section class="card pcb-card">
+          <div class="card-head">
+            <div>
+              <h2>PCB 2D 几何与缺陷定位视图</h2>
+              <p class="sub">50.0×40.0 mm · 8 铜层 · 10 器件 · 13 走线 / 1 圆弧 · 18 过孔 · <strong class="txt-fail">0 处缺陷坐标钉</strong></p>
+            </div>
+            <div class="layer-toggles">
+              <label><input type="checkbox" checked onchange="toggleLayer('top', this.checked)"> 顶层</label>
+              <label><input type="checkbox" checked onchange="toggleLayer('bottom', this.checked)"> 底层</label>
+              <label><input type="checkbox" checked onchange="toggleLayer('inner', this.checked)"> 内层</label>
+              <label><input type="checkbox" checked onchange="toggleLayer('vias', this.checked)"> 过孔</label>
+              <label><input type="checkbox" checked onchange="toggleLayer('keepout', this.checked)"> 禁布区</label>
+              <label><input type="checkbox" checked onchange="toggleLayer('labels', this.checked)"> 位号</label>
+            </div>
+          </div>
+          <div class="svg-wrap"><svg id="pcb-svg" viewBox="0 0 61.000 51.000" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PCB 2D 视图"><defs><pattern id="pcb-grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="0.12"/></pattern></defs><rect x="0" y="0" width="61.000" height="51.000" fill="url(#pcb-grid)"/><polygon points="5.500,5.500 55.500,5.500 55.500,45.500 5.500,45.500 5.500,5.500" fill="rgba(15, 23, 42, 0.85)" stroke="#38bdf8" stroke-width="0.220"/><g class="layer-keepout"><polygon points="45.124,16.290 53.760,16.290 53.760,7.400 45.124,7.400 45.124,16.290" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-dasharray="0.8 0.5" stroke-width="0.160"><title>Keepout (ANT_KEEPOUT)</title></polygon></g><g class="layer-inner"><line x1="11.596" y1="37.372" x2="11.596" y2="23.656" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="22.945" x2="11.596" y2="15.528" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="37.372" x2="11.901" y2="15.528" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="30.900" y1="34.070" x2="30.900" y2="18.830" stroke="#06b6d4" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="31.510" y1="34.070" x2="31.510" y2="18.830" stroke="#06b6d4" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="23.656" x2="11.596" y2="22.945" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.82"/></g><g class="layer-top"><line x1="10.580" y1="40.420" x2="11.596" y2="40.420" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="40.420" x2="11.596" y2="37.372" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="13.120" y1="40.420" x2="11.901" y2="40.420" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="40.420" x2="11.901" y2="37.372" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="15.528" x2="11.596" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="12.480" x2="10.580" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="15.528" x2="11.901" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="12.480" x2="13.120" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/></g><g class="layer-pads"><rect x="9.818" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.1 (HS_P)</title></rect><rect x="12.358" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.2 (HS_N)</title></rect><rect x="14.898" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.3 (GND)</title></rect><rect x="9.818" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.1 (HS_P)</title></rect><rect x="12.358" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.2 (HS_N)</title></rect><rect x="14.898" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.3 (GND)</title></rect><rect x="10.693" y="14.588" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>R1.1 (HS_P)</title></rect><rect x="12.200" y="14.588" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>R1.2 (HS_N)</title></rect><rect x="27.598" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.1 (VCC_3V3)</title></rect><rect x="30.138" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.2 (CLK_A)</title></rect><rect x="32.678" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.3 (GND)</title></rect><rect x="27.598" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.1 (VCC_3V3)</title></rect><rect x="30.138" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.2 (CLK_B)</title></rect><rect x="32.678" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.3 (GND)</title></rect><rect x="20.853" y="38.718" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP1.1 (VCC_3V3)</title></rect><rect x="22.360" y="38.718" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP1.2 (VCC_3V3)</title></rect><rect x="20.853" y="36.178" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP2.1 (GND)</title></rect><rect x="22.360" y="36.178" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP2.2 (GND)</title></rect><rect x="20.853" y="33.638" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP3.1 (HS_P)</title></rect><rect x="22.360" y="33.638" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP3.2 (HS_P)</title></rect><rect x="20.853" y="31.098" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP4.1 (HS_N)</title></rect><rect x="22.360" y="31.098" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP4.2 (HS_N)</title></rect><rect x="20.853" y="28.558" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP5.1 (CLK_A)</title></rect><rect x="22.360" y="28.558" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP5.2 (CLK_A)</title></rect></g><g class="layer-vias"><circle cx="11.596" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.596" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=HS_P (0.25/0.51mm)</title></circle><circle cx="11.901" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.901" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=HS_N (0.25/0.51mm)</title></circle><circle cx="11.596" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.596" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=HS_P (0.25/0.51mm)</title></circle><circle cx="11.901" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.901" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=HS_N (0.25/0.51mm)</title></circle><circle cx="10.961" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="10.961" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="12.536" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="12.536" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="10.961" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="10.961" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="12.536" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="12.536" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="27.344" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="27.344" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="28.360" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="28.360" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="29.376" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="29.376" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="27.344" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="27.344" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="28.360" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="28.360" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="29.376" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="29.376" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="33.135" cy="35.645" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.135" cy="35.645" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle><circle cx="33.745" cy="35.645" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.745" cy="35.645" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle><circle cx="33.135" cy="35.035" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.135" cy="35.035" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle><circle cx="33.745" cy="35.035" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.745" cy="35.035" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle></g><g class="layer-labels"><text x="13.120" y="40.420" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">J1</text><text x="13.120" y="12.480" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">J2</text><text x="11.850" y="15.020" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">R1</text><text x="22.010" y="39.150" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP1</text><text x="22.010" y="36.610" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP2</text><text x="22.010" y="34.070" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP3</text><text x="22.010" y="31.530" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP4</text><text x="22.010" y="28.990" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP5</text><text x="30.900" y="35.340" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">U1</text><text x="30.900" y="17.560" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">U2</text></g><g class="layer-defects"></g></svg></div>
+          <p class="hint">点击图上红色脉动圆点可自动定位并高亮下方对应违反项；所有坐标直接取自 .epcb2 工程原文件。</p>
+        </section>
+        
+  
+
+  <section class="card">
+    <div class="card-head">
+      <h2>断言逐条判定明细</h2>
+      <span id="visible-count" class="sub">显示 25 / 25 条</span>
+    </div>
+    <div class="toolbar">
+      <button class="tab active" data-f="ALL" onclick="setFilter('ALL')">全部 (25)</button>
+      <button class="tab" data-f="FAIL" onclick="setFilter('FAIL')">违反 (0)</button>
+      <button class="tab" data-f="UNVERIFIABLE" onclick="setFilter('UNVERIFIABLE')">需人工确认 (0)</button>
+      <button class="tab" data-f="PASS" onclick="setFilter('PASS')">通过 (25)</button>
+      <button class="tab" data-f="ERROR" onclick="setFilter('ERROR')">错误 (0)</button>
+      <input id="q" class="search" type="search" placeholder="搜索位号、网络、断言 ID 或关键词…" oninput="applyFilters()">
+    </div>
+    <table>
+      <thead><tr><th>ID / 类别</th><th>判定</th><th>意图描述 · 双坐标定位 · 取证依据</th></tr></thead>
+      <tbody><tr id="row-EL-1" class="a-row" data-verdict="PASS" data-search="el-1 pcb_parse_integrity pcb 源码解析零坏行 共 465 行记录；解析失败 0 条；空 body 8 条（{&#x27;attr&#x27;: 8}）  "><td class="col-id"><strong>EL-1</strong><div class="kind">pcb_parse_integrity</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">PCB 源码解析零坏行</div><div class="ev">共 465 行记录；解析失败 0 条；空 body 8 条（{&#x27;ATTR&#x27;: 8}）</div></td></tr><tr id="row-EL-2" class="a-row" data-verdict="PASS" data-search="el-2 component_count 网表器件总数为 10（j1/j2/r1/u1/u2 + tp1..tp5） 实际 10 个器件  "><td class="col-id"><strong>EL-2</strong><div class="kind">component_count</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">网表器件总数为 10（J1/J2/R1/U1/U2 + TP1..TP5）</div><div class="ev">实际 10 个器件</div></td></tr><tr id="row-EL-3" class="a-row" data-verdict="PASS" data-search="el-3 all_components_lcsc 全部器件均具备立创编号 核对 10 个器件的 otherproperty[&#x27;supplier part&#x27;]  "><td class="col-id"><strong>EL-3</strong><div class="kind">all_components_lcsc</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">全部器件均具备立创编号</div><div class="ev">核对 10 个器件的 otherProperty[&#x27;Supplier Part&#x27;]</div></td></tr><tr id="row-EL-4" class="a-row" data-verdict="PASS" data-search="el-4 pcb_board_size 板框尺寸 50 × 40 mm（±0.5 mm） pcb outline 层 poly 路径，板框 50.000×40.000mm  "><td class="col-id"><strong>EL-4</strong><div class="kind">pcb_board_size</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">板框尺寸 50 × 40 mm（±0.5 mm）</div><div class="ev">PCB OUTLINE 层 POLY 路径，板框 50.000×40.000mm</div></td></tr><tr id="row-EL-5" class="a-row" data-verdict="PASS" data-search="el-5 pcb_layer_count 启用 8 个铜层（top + inner1..inner6 + bottom） pcb layer 记录中 use=true 的铜层: top, bottom, signal, signal, signal, signal, signal, signal  "><td class="col-id"><strong>EL-5</strong><div class="kind">pcb_layer_count</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">启用 8 个铜层（Top + Inner1..Inner6 + Bottom）</div><div class="ev">PCB LAYER 记录中 use=true 的铜层: TOP, BOTTOM, SIGNAL, SIGNAL, SIGNAL, SIGNAL, SIGNAL, SIGNAL</div></td></tr><tr id="row-EL-6" class="a-row" data-verdict="PASS" data-search="el-6 pcb_component_inside_board 所有器件均落在板框以内 pcb 板框 50.00×40.00mm，核对 24 个焊盘中心  "><td class="col-id"><strong>EL-6</strong><div class="kind">pcb_component_inside_board</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">所有器件均落在板框以内</div><div class="ev">PCB 板框 50.00×40.00mm，核对 24 个焊盘中心</div></td></tr><tr id="row-EL-7" class="a-row" data-verdict="PASS" data-search="el-7 pcb_net_sync pcb 焊盘网络与原理图网表完全同步 pcb pad_net 记录 24 个焊盘 vs 网表 24 个引脚  "><td class="col-id"><strong>EL-7</strong><div class="kind">pcb_net_sync</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">PCB 焊盘网络与原理图网表完全同步</div><div class="ev">PCB PAD_NET 记录 24 个焊盘 vs 网表 24 个引脚</div></td></tr><tr id="row-EL-8" class="a-row" data-verdict="PASS" data-search="el-8 pcb_net_track_layers 高速差分 hs_p 仅允许在 top(1) 与 inner2(16) 走线 pcb 源码网络 hs_p，直线 6 段，弧线 1 段  "><td class="col-id"><strong>EL-8</strong><div class="kind">pcb_net_track_layers</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">高速差分 HS_P 仅允许在 Top(1) 与 Inner2(16) 走线</div><div class="ev">PCB 源码网络 HS_P，直线 6 段，弧线 1 段</div></td></tr><tr id="row-EL-9" class="a-row" data-verdict="PASS" data-search="el-9 pcb_net_length_window hs_p 含圆弧蛇形绕线的总长落在 [28.0, 32.0] mm 区间内 pcb 网络 hs_p 走线总长：核对 7 段（含 1 段圆弧）（铜层 [1, 16]），实测 30.3780 mm，要求 [28, 32] mm  "><td class="col-id"><strong>EL-9</strong><div class="kind">pcb_net_length_window</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">HS_P 含圆弧蛇形绕线的总长落在 [28.0, 32.0] mm 区间内</div><div class="ev">PCB 网络 HS_P 走线总长：核对 7 段（含 1 段圆弧）（铜层 [1, 16]），实测 30.3780 mm，要求 [28, 32] mm</div></td></tr><tr id="row-EL-10" class="a-row" data-verdict="PASS" data-search="el-10 pcb_diff_pair_length_match hs_p（含圆弧蛇形）与 hs_n 总长差 &lt;= 0.10 mm pcb 差分走线等长：hs_p = 30.3780 mm（7 段（含 1 弧）），hs_n = 30.3784 mm（5 段），长度差 0.0004 mm，要求 &lt;= 0.1 mm  "><td class="col-id"><strong>EL-10</strong><div class="kind">pcb_diff_pair_length_match</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">HS_P（含圆弧蛇形）与 HS_N 总长差 &lt;= 0.10 mm</div><div class="ev">PCB 差分走线等长：HS_P = 30.3780 mm（7 段（含 1 弧）），HS_N = 30.3784 mm（5 段），长度差 0.0004 mm，要求 &lt;= 0.1 mm</div></td></tr><tr id="row-EL-11" class="a-row" data-verdict="PASS" data-search="el-11 pcb_diff_pair_coupling_and_split inner2 上 hs_p/hs_n 对内耦合铜边间距在 [0.12, 0.25] mm 且不跨越 inner1 gnd 分割 pcb 差分对耦合间距与跨分割（hs_p / hs_n，铜层 [16]）：核对 2 对平行耦合段，间距范围 [0.1524, 0.1524] mm（要求 [0.12, 0.25] mm）；参考层 15(gnd) 跨分割最大缺口 0.0000 mm（限值 &lt;= 0.2 mm）  "><td class="col-id"><strong>EL-11</strong><div class="kind">pcb_diff_pair_coupling_and_split</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">Inner2 上 HS_P/HS_N 对内耦合铜边间距在 [0.12, 0.25] mm 且不跨越 Inner1 GND 分割</div><div class="ev">PCB 差分对耦合间距与跨分割（HS_P / HS_N，铜层 [16]）：核对 2 对平行耦合段，间距范围 [0.1524, 0.1524] mm（要求 [0.12, 0.25] mm）；参考层 15(GND) 跨分割最大缺口 0.0000 mm（限值 &lt;= 0.2 mm）</div></td></tr><tr id="row-EL-12" class="a-row" data-verdict="PASS" data-search="el-12 pcb_via_span hs_p / hs_n 换层过孔必须使用 l1–l3(1↔16) 盲孔 pcb via / blind rule，已核对 4/4 个过孔，1 ↔ 16：4 个  "><td class="col-id"><strong>EL-12</strong><div class="kind">pcb_via_span</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">HS_P / HS_N 换层过孔必须使用 L1–L3(1↔16) 盲孔</div><div class="ev">PCB VIA / BLIND RULE，已核对 4/4 个过孔，1 ↔ 16：4 个</div></td></tr><tr id="row-EL-13" class="a-row" data-verdict="PASS" data-search="el-13 pcb_diff_pair_via_symmetry hs_p / hs_n 换层过孔成对对称（&lt;= 0.50 mm）且跨层一致 pcb via / blind rule，差分对 hs_p（2 孔）与 hs_n（2 孔），要求配对中心距 &lt;= 0.5 mm 且跨层/可接触铜层一致；有效配对 2 对，最大配对距 0.3048 mm  "><td class="col-id"><strong>EL-13</strong><div class="kind">pcb_diff_pair_via_symmetry</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">HS_P / HS_N 换层过孔成对对称（&lt;= 0.50 mm）且跨层一致</div><div class="ev">PCB VIA / BLIND RULE，差分对 HS_P（2 孔）与 HS_N（2 孔），要求配对中心距 &lt;= 0.5 mm 且跨层/可接触铜层一致；有效配对 2 对，最大配对距 0.3048 mm</div></td></tr><tr id="row-EL-14" class="a-row" data-verdict="PASS" data-search="el-14 pcb_return_via_proximity hs_p 换层过孔 1.20 mm 内须有桥接 inner1(15) 与 inner6(20) 的 gnd 回流过孔 pcb via / blind rule，核对 2 个 hs_p 过孔，要求 1.2 mm 内存在桥接铜层 [15, 20] 的 gnd 回流过孔（有效候选 8 个，通过 2 个，通过项最远回流距 0.635 mm）  "><td class="col-id"><strong>EL-14</strong><div class="kind">pcb_return_via_proximity</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">HS_P 换层过孔 1.20 mm 内须有桥接 Inner1(15) 与 Inner6(20) 的 GND 回流过孔</div><div class="ev">PCB VIA / BLIND RULE，核对 2 个 HS_P 过孔，要求 1.2 mm 内存在桥接铜层 [15, 20] 的 GND 回流过孔（有效候选 8 个，通过 2 个，通过项最远回流距 0.635 mm）</div></td></tr><tr id="row-EL-15" class="a-row" data-verdict="PASS" data-search="el-15 pcb_parallel_crosstalk_3w inner5 上 clk_a 与 clk_b 平行 &gt;= 2.0 mm 时须满足 3w 串扰间距 pcb 平行串扰 3w 检查（clk_a vs clk_b，铜层 [19]）：发现 1 对平行重叠 &gt;= 2 mm 的走线（最长平行 15.2400 mm，最紧中心距 4.00w）  "><td class="col-id"><strong>EL-15</strong><div class="kind">pcb_parallel_crosstalk_3w</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">Inner5 上 CLK_A 与 CLK_B 平行 &gt;= 2.0 mm 时须满足 3W 串扰间距</div><div class="ev">PCB 平行串扰 3W 检查（CLK_A vs CLK_B，铜层 [19]）：发现 1 对平行重叠 &gt;= 2 mm 的走线（最长平行 15.2400 mm，最紧中心距 4.00W）</div></td></tr><tr id="row-EL-16" class="a-row" data-verdict="PASS" data-search="el-16 pcb_power_via_array u1 周围 5.0 mm 内 vcc_3v3 至少有 6 个桥接 top(1)–inner3(17) 的电源过孔（&gt;= 3.0 a） pcb 电源过孔阵列检查（网络 vcc_3v3，要求桥接铜层 [1, 17]（距 u1 &lt;= 5 mm））：合格过孔 6 个（要求 &gt;= 6 个），估算载流 3.00 a（单孔 0.5 a，要求 &gt;= 3 a）  "><td class="col-id"><strong>EL-16</strong><div class="kind">pcb_power_via_array</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">U1 周围 5.0 mm 内 VCC_3V3 至少有 6 个桥接 Top(1)–Inner3(17) 的电源过孔（&gt;= 3.0 A）</div><div class="ev">PCB 电源过孔阵列检查（网络 VCC_3V3，要求桥接铜层 [1, 17]（距 U1 &lt;= 5 mm））：合格过孔 6 个（要求 &gt;= 6 个），估算载流 3.00 A（单孔 0.5 A，要求 &gt;= 3 A）</div></td></tr><tr id="row-EL-17" class="a-row" data-verdict="PASS" data-search="el-17 pcb_thermal_via_array u1 的 gnd 热焊盘（pin 3）下至少有 4 个顶到底散热过孔且孔径 &lt;= 0.35 mm pcb 热焊盘散热过孔检查（u1.3，网络 gnd，跨层 [1, 2]）：合格散热过孔 4 个（要求 &gt;= 4 个）  "><td class="col-id"><strong>EL-17</strong><div class="kind">pcb_thermal_via_array</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">U1 的 GND 热焊盘（pin 3）下至少有 4 个顶到底散热过孔且孔径 &lt;= 0.35 mm</div><div class="ev">PCB 热焊盘散热过孔检查（U1.3，网络 GND，跨层 [1, 2]）：合格散热过孔 4 个（要求 &gt;= 4 个）</div></td></tr><tr id="row-EL-18" class="a-row" data-verdict="PASS" data-search="el-18 pcb_silkscreen_pin1_marker j1/j2/u1/u2 须有可见顶层位号丝印及距 1 脚 &lt;= 2.0 mm 的 1 脚标识 pcb 丝印位号与 1 脚/极性标记检查：核对 4/4 个器件，命中标记：j1.1(string, 1.09mm), j2.1(string, 1.09mm), u1.1(string, 1.09mm), u2.1(string, 1.09mm)  "><td class="col-id"><strong>EL-18</strong><div class="kind">pcb_silkscreen_pin1_marker</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">J1/J2/U1/U2 须有可见顶层位号丝印及距 1 脚 &lt;= 2.0 mm 的 1 脚标识</div><div class="ev">PCB 丝印位号与 1 脚/极性标记检查：核对 4/4 个器件，命中标记：J1.1(string, 1.09mm), J2.1(string, 1.09mm), U1.1(string, 1.09mm), U2.1(string, 1.09mm)</div></td></tr><tr id="row-EL-19" class="a-row" data-verdict="PASS" data-search="el-19 pcb_testpoint_coverage 关键网络 vcc_3v3/gnd/hs_p/hs_n/clk_a 测试点覆盖率须达 100% pcb 测试点覆盖率检查（要求侧 any，每网 &gt;= 1 个）：已覆盖 5/5（100.0%），要求 &gt;= 100.0%  "><td class="col-id"><strong>EL-19</strong><div class="kind">pcb_testpoint_coverage</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">关键网络 VCC_3V3/GND/HS_P/HS_N/CLK_A 测试点覆盖率须达 100%</div><div class="ev">PCB 测试点覆盖率检查（要求侧 ANY，每网 &gt;= 1 个）：已覆盖 5/5（100.0%），要求 &gt;= 100.0%</div></td></tr><tr id="row-EL-20" class="a-row" data-verdict="PASS" data-search="el-20 pcb_keepout_zone_clear 天线禁布区 ant_keepout 内严禁放置器件、过孔、走线或覆铜 pcb 禁布区 keepout 检查：核对 1 个禁布区，发现 0 处侵入  "><td class="col-id"><strong>EL-20</strong><div class="kind">pcb_keepout_zone_clear</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">天线禁布区 ANT_KEEPOUT 内严禁放置器件、过孔、走线或覆铜</div><div class="ev">PCB 禁布区 Keepout 检查：核对 1 个禁布区，发现 0 处侵入</div></td></tr><tr id="row-EL-21" class="a-row" data-verdict="PASS" data-search="el-21 pcb_via_annular_ring 全板过孔焊环宽度 &gt;= 0.10 mm pcb 过孔焊环检查，已核对 18 个过孔，要求 &gt;= 0.1 mm，最紧实测焊环 0.1270 mm  "><td class="col-id"><strong>EL-21</strong><div class="kind">pcb_via_annular_ring</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">全板过孔焊环宽度 &gt;= 0.10 mm</div><div class="ev">PCB 过孔焊环检查，已核对 18 个过孔，要求 &gt;= 0.1 mm，最紧实测焊环 0.1270 mm</div></td></tr><tr id="row-EL-22" class="a-row" data-verdict="PASS" data-search="el-22 pcb_copper_edge_clearance 全板铜边距板框至少 0.50 mm pcb 板框多边形净距检查（[&#x27;pads&#x27;, &#x27;tracks&#x27;, &#x27;vias&#x27;]），已核对 56 个铜皮图元，要求 &gt;= 0.5 mm，最紧实测净距 4.318 mm  "><td class="col-id"><strong>EL-22</strong><div class="kind">pcb_copper_edge_clearance</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">全板铜边距板框至少 0.50 mm</div><div class="ev">PCB 板框多边形净距检查（[&#x27;pads&#x27;, &#x27;tracks&#x27;, &#x27;vias&#x27;]），已核对 56 个铜皮图元，要求 &gt;= 0.5 mm，最紧实测净距 4.318 mm</div></td></tr><tr id="row-EL-23" class="a-row" data-verdict="PASS" data-search="el-23 pcb_via_stub_max 八层板 hs_p 盲孔残桩 &lt;= 0.10 mm（真实桌面端物理叠层） pcb 过孔残桩检查（网络 hs_p，cli 4.1.126 叠层）：已核对 2 个过孔，要求 &lt;= 0.1 mm，最大实测残桩 0.0000 mm  "><td class="col-id"><strong>EL-23</strong><div class="kind">pcb_via_stub_max</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">八层板 HS_P 盲孔残桩 &lt;= 0.10 mm（真实桌面端物理叠层）</div><div class="ev">PCB 过孔残桩检查（网络 HS_P，CLI 4.1.126 叠层）：已核对 2 个过孔，要求 &lt;= 0.1 mm，最大实测残桩 0.0000 mm</div></td></tr><tr id="row-EL-24" class="a-row" data-verdict="PASS" data-search="el-24 pcb_signal_layer_reference_adjacent top/inner2/inner5/bottom 四个信号层均紧邻 gnd 参考平面且介质 &lt;= 0.20 mm（真实桌面端物理叠层） 叠层参考平面邻接核对（cli 4.1.126）：top layer(id 1) 紧邻 inner1(gnd，介质 0.1000 mm)；inner2(id 16) 紧邻 inner1(gnd，介质 0.1500 mm)；inner5(id 19) 紧邻 inner6(gnd，介质 0.1500 mm)；bottom layer(id 2) 紧邻 inner6(gnd，介质 0.1000 mm)  "><td class="col-id"><strong>EL-24</strong><div class="kind">pcb_signal_layer_reference_adjacent</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">Top/Inner2/Inner5/Bottom 四个信号层均紧邻 GND 参考平面且介质 &lt;= 0.20 mm（真实桌面端物理叠层）</div><div class="ev">叠层参考平面邻接核对（CLI 4.1.126）：Top Layer(ID 1) 紧邻 Inner1(GND，介质 0.1000 mm)；Inner2(ID 16) 紧邻 Inner1(GND，介质 0.1500 mm)；Inner5(ID 19) 紧邻 Inner6(GND，介质 0.1500 mm)；Bottom Layer(ID 2) 紧邻 Inner6(GND，介质 0.1000 mm)</div></td></tr><tr id="row-EL-25" class="a-row" data-verdict="PASS" data-search="el-25 pcb_stackup 运行时物理叠层铜层数为 8 运行时叠层：pcb pcb1 铜层数=8，铜层序列=[&#x27;top&#x27;, &#x27;signal&#x27;, &#x27;signal&#x27;, &#x27;signal&#x27;, &#x27;signal&#x27;, &#x27;signal&#x27;, &#x27;signal&#x27;, &#x27;bottom&#x27;]，总厚 58.861 mil；来源 archived（cli 4.1.126）  "><td class="col-id"><strong>EL-25</strong><div class="kind">pcb_stackup</div></td><td class="col-v"><span class="badge b-pass">PASS</span></td><td class="col-desc"><div class="desc">运行时物理叠层铜层数为 8</div><div class="ev">运行时叠层：PCB PCB1 铜层数=8，铜层序列=[&#x27;TOP&#x27;, &#x27;SIGNAL&#x27;, &#x27;SIGNAL&#x27;, &#x27;SIGNAL&#x27;, &#x27;SIGNAL&#x27;, &#x27;SIGNAL&#x27;, &#x27;SIGNAL&#x27;, &#x27;BOTTOM&#x27;]，总厚 58.861 mil；来源 archived（CLI 4.1.126）</div></td></tr></tbody>
+    </table>
+  </section>
+
+  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件报告</footer>
+</div>
+<script>
+let currentFilter = 'ALL';
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.f === f));
+  applyFilters();
+}
+function applyFilters() {
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  let shown = 0, total = 0;
+  document.querySelectorAll('tr.a-row').forEach(tr => {
+    total++;
+    const vOk = currentFilter === 'ALL' || tr.dataset.verdict === currentFilter;
+    const qOk = !q || (tr.dataset.search || '').includes(q);
+    const vis = vOk && qOk;
+    tr.style.display = vis ? '' : 'none';
+    if (vis) shown++;
+  });
+  document.getElementById('visible-count').textContent = '显示 ' + shown + ' / ' + total + ' 条';
+}
+function focusAssertion(aid) {
+  setFilter('ALL');
+  document.getElementById('q').value = '';
+  applyFilters();
+  const row = document.getElementById('row-' + aid);
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('highlight');
+  setTimeout(() => row.classList.remove('highlight'), 2200);
+}
+function toggleLayer(name, on) {
+  document.querySelectorAll('.layer-' + name).forEach(el => {
+    el.style.display = on ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

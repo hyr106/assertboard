@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import time
@@ -185,6 +186,60 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     return text, model_seen, finish_reason, usage
 
 
+_TRANSIENT_HTTP_CODES = (502, 503, 504, 520, 522, 524)
+_QUOTA_KEYWORDS = (
+    "insufficient_quota",
+    "insufficient_balance",
+    "insufficient balance",
+    "quota exceeded",
+    "exceeded your current quota",
+    "out of credits",
+    "余额不足",
+    "欠费",
+    "额度不足",
+    "额度已用完",
+)
+
+
+def _is_quota_error(code: int, detail: str) -> bool:
+    if code == 402:
+        return True
+    low = (detail or "").lower()
+    return any(k in low for k in _QUOTA_KEYWORDS)
+
+
+def _is_transient_transport_error(exc: BaseException) -> bool:
+    """判断是否为远端瞬断/连接重置等可安全重试的传输层异常。"""
+    if isinstance(
+        exc,
+        (
+            ConnectionResetError,
+            ConnectionAbortedError,
+            BrokenPipeError,
+            http.client.RemoteDisconnected,
+            http.client.IncompleteRead,
+        ),
+    ):
+        return True
+    if isinstance(exc, urllib.error.URLError):
+        reason = exc.reason
+        if isinstance(
+            reason,
+            (
+                ConnectionResetError,
+                ConnectionAbortedError,
+                BrokenPipeError,
+                http.client.RemoteDisconnected,
+                http.client.IncompleteRead,
+            ),
+        ):
+            return True
+        msg = str(reason or "").lower()
+        if any(tok in msg for tok in ("10054", "connection reset", "remote end closed", "eof occurred", "unexpected eof")):
+            return True
+    return False
+
+
 def chat(
     messages: list[dict[str, str]],
     *,
@@ -196,15 +251,27 @@ def chat(
     max_tokens: int = 16384,
     timeout: float = 120.0,
     stream: bool = False,
+    transport_retries: int | None = None,
 ) -> ChatResult:
     """调用 chat/completions。
 
     temperature 默认 0：断言生成是确定性任务，不需要发散。
-    若网关在非流式模式下返回 HTTP 504/524（如 Cloudflare 120s 网关超时），
-    自动改用 SSE 流式重试一次以防长推理过程被代理掐断。
+    - 若网关在非流式模式下返回 HTTP 504/524（如 Cloudflare 120s 网关超时），
+      自动改用 SSE 流式重试。
+    - 若遇到远端 TCP 瞬断（WinError 10054 / RemoteDisconnected）或网关 502/503/520/522，
+      自动做有限次退避重试（默认 2 次，可通过 ASSERTBOARD_LLM_RETRIES 配置），
+      对 401/402/余额不足等非瞬态错误绝不掩盖并给出明确提醒。
     """
     spec, final_base, final_model, key = resolve_config(provider, model, base_url, api_key)
     use_stream_init = stream or os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes")
+    if transport_retries is None:
+        raw_ret = os.environ.get("ASSERTBOARD_LLM_RETRIES", "").strip()
+        try:
+            max_transport_retries = max(0, min(5, int(raw_ret))) if raw_ret else 2
+        except ValueError:
+            max_transport_retries = 2
+    else:
+        max_transport_retries = max(0, min(5, int(transport_retries)))
 
     def _do_request(use_stream: bool) -> tuple[str, str, str, dict[str, Any], int]:
         payload: dict[str, Any] = {
@@ -260,19 +327,22 @@ def chat(
         return (content if isinstance(content, str) else ""), model_seen, finish_reason, usage, elapsed_ms
 
     url = f"{final_base}/chat/completions"
-    try:
-        content, model_seen, finish_reason, usage, elapsed_ms = _do_request(use_stream_init)
-    except urllib.error.HTTPError as exc:
-        if not use_stream_init and exc.code in (504, 524):
-            try:
-                content, model_seen, finish_reason, usage, elapsed_ms = _do_request(True)
-            except urllib.error.HTTPError as exc2:
-                exc = exc2
-            except (urllib.error.URLError, TimeoutError) as exc2:
-                raise LLMError(f"流式重试失败（{spec.name} / {final_model}）：{exc2}") from exc2
-            else:
-                exc = None
-        if exc is not None:
+    use_stream = use_stream_init
+    attempt = 0
+    while True:
+        try:
+            content, model_seen, finish_reason, usage, elapsed_ms = _do_request(use_stream)
+            break
+        except urllib.error.HTTPError as exc:
+            if not use_stream and exc.code in (504, 524):
+                use_stream = True
+                if attempt < max(1, max_transport_retries):
+                    attempt += 1
+                    continue
+            if exc.code in _TRANSIENT_HTTP_CODES and attempt < max_transport_retries:
+                attempt += 1
+                time.sleep(min(4.0, 1.5 * attempt))
+                continue
             detail = ""
             try:
                 detail = exc.read().decode("utf-8", errors="replace")[:600]
@@ -283,21 +353,40 @@ def chat(
                 402: "账户余额不足",
                 403: "无权访问该模型",
                 404: "模型名不存在或端点路径错误",
-                429: "触发限流，请稍后重试",
+                429: "触发限流或配额不足，请稍后重试或检查账户余额",
                 524: "网关等待首字节超时（已尝试流式重试仍失败）",
             }.get(exc.code, "")
+            quota_alert = (
+                f"\n【余额/额度提醒】检测到 {spec.name}/{final_model} 可能余额不足或配额耗尽，"
+                f"请检查充值或更换 {spec.key_env}。"
+                if _is_quota_error(exc.code, detail)
+                else ""
+            )
             raise LLMError(
                 f"模型调用失败 HTTP {exc.code}（{spec.name} / {final_model}）"
                 + (f"：{hint}" if hint else "")
+                + quota_alert
                 + (f"\n响应: {detail}" if detail else "")
             ) from exc
-    except urllib.error.URLError as exc:
-        raise LLMError(
-            f"无法连接模型端点 {url}\n原因: {exc.reason}\n"
-            "若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
-        ) from exc
-    except TimeoutError as exc:
-        raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
+        except (
+            urllib.error.URLError,
+            ConnectionResetError,
+            ConnectionAbortedError,
+            BrokenPipeError,
+            http.client.RemoteDisconnected,
+            http.client.IncompleteRead,
+        ) as exc:
+            if _is_transient_transport_error(exc) and attempt < max_transport_retries:
+                attempt += 1
+                time.sleep(min(4.0, 1.5 * attempt))
+                continue
+            reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+            raise LLMError(
+                f"无法连接模型端点 {url}\n原因: {reason}\n"
+                "若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
+            ) from exc
+        except TimeoutError as exc:
+            raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
 
     def _truncated() -> LLMError:
         reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")

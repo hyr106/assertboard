@@ -1269,8 +1269,8 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     "pcb_keepout_zone_clear": {
         "summary": "检查 PCB 禁布区（PROHIBIT REGION 或显式声明区域）内是否严禁存在器件、过孔、走线或覆铜",
         "params": {
-            "zone_names": "选填。筛选工程内 PROHIBIT REGION 禁布区名称列表",
-            "zones": "选填。显式声明矩形禁布区列表 {name, x_min_mm, y_min_mm, x_max_mm, y_max_mm, layer_ids, prohibit}",
+            "zone_names": "选填。筛选工程内 PROHIBIT REGION 禁布区名称列表（查工程自带禁布区时只填此项，省略 zones）",
+            "zones": "选填。仅用于自定义矩形坐标区域 [{name, x_min_mm, y_min_mm, x_max_mm, y_max_mm, layer_ids, prohibit}]（无坐标时不要传）",
             "prohibit_types": "选填。强制检查的禁止图元类型（COMPONENT/VIA/TRACK/COPPER/FILL/PLANE）",
             "exempt_nets": "选填。豁免网络列表",
             "exempt_designators": "选填。豁免器件位号列表",

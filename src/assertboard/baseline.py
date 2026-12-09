@@ -150,31 +150,49 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         out.append("- 无")
 
     # ---------------- BOM ----------------
-    bom_path = _bom_path(case_dir)
-    bom = load_bom(bom_path)
+    bom_path: str | None = None
+    try:
+        bom_path = _bom_path(case_dir)
+    except BaselineError:
+        bom_path = None
     out.append("")
-    out.append(f"## 2. BOM（{os.path.basename(bom_path)}）")
-    out.append("")
-    out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
-    out.append("|---|---|---|---|---|---|")
-    for r in bom:
-        out.append(
-            f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
-            f" | {r.manufacturer_part} | {r.quantity} |"
-        )
+    if bom_path:
+        bom = load_bom(bom_path)
+        out.append(f"## 2. BOM（{os.path.basename(bom_path)}）")
+        out.append("")
+        out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
+        out.append("|---|---|---|---|---|---|")
+        for r in bom:
+            out.append(
+                f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
+                f" | {r.manufacturer_part} | {r.quantity} |"
+            )
+    else:
+        out.append("## 2. BOM")
+        out.append("")
+        out.append("- 本工程未导出 BOM 文件")
 
     # ---------------- 贴片坐标 ----------------
-    cpl_path = _cpl_path(case_dir)
-    cpl = load_cpl(cpl_path)
+    cpl_path: str | None = None
+    try:
+        cpl_path = _cpl_path(case_dir)
+    except BaselineError:
+        cpl_path = None
     out.append("")
-    out.append(f"## 3. 贴片坐标文件（{os.path.basename(cpl_path)}）")
-    out.append("")
-    out.append("| 位号 | 封装 | Mid X | Mid Y | 层 | 旋转 |")
-    out.append("|---|---|---|---|---|---|")
-    for r in cpl:
-        out.append(
-            f"| {r.designator} | {r.footprint} | {r.mid_x} | {r.mid_y} | {r.layer} | {r.rotation} |"
-        )
+    if cpl_path:
+        cpl = load_cpl(cpl_path)
+        out.append(f"## 3. 贴片坐标文件（{os.path.basename(cpl_path)}）")
+        out.append("")
+        out.append("| 位号 | 封装 | Mid X | Mid Y | 层 | 旋转 |")
+        out.append("|---|---|---|---|---|---|")
+        for r in cpl:
+            out.append(
+                f"| {r.designator} | {r.footprint} | {r.mid_x} | {r.mid_y} | {r.layer} | {r.rotation} |"
+            )
+    else:
+        out.append("## 3. 贴片坐标文件")
+        out.append("")
+        out.append("- 本工程未导出贴片坐标文件")
 
     # ---------------- PCB ----------------
     pcb_path = _pcb_path(case_dir)
@@ -219,7 +237,21 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             if isinstance(item, dict) and item.get("type") == "ARC" and item.get("net")
         })
         if arc_nets:
-            out.append(f"- 含弧形走线的网络（直段长度不完整）: {', '.join(arc_nets)}")
+            out.append(f"- 含未建模弧形走线的网络: {', '.join(arc_nets)}")
+        if getattr(board, "arcs", None):
+            modeled_arc_nets = sorted({a.net for a in board.arcs if a.net})
+            out.append(
+                f"- 精确圆弧走线（TPcbArc）: {len(board.arcs)} 段"
+                + (f"，涉及网络 {', '.join(modeled_arc_nets)}" if modeled_arc_nets else "")
+            )
+        if getattr(board, "plane_layer_ids", None):
+            pids = ", ".join(str(lid) for lid in sorted(board.plane_layer_ids))
+            out.append(f"- 内电层 ID（PLANE）: [{pids}]")
+        if getattr(board, "keepouts", None):
+            ko_names = [ko.name or ko.record_id or "PROHIBIT" for ko in board.keepouts]
+            out.append(f"- 禁布区（PROHIBIT REGION）: {len(board.keepouts)} 个（{', '.join(ko_names[:8])}）")
+        if getattr(board, "silk_marks", None):
+            out.append(f"- 丝印标记图元: {len(board.silk_marks)} 条")
     out.append("")
     out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
     out.append("")
@@ -265,7 +297,12 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("")
     out.append("| 文件 | 大小（字节） | 文件头校验 |")
     out.append("|---|---|---|")
-    for path, kind in ((nl_path, "json"), (bom_path, "zip"), (cpl_path, "zip")):
+    prod_items: list[tuple[str, str]] = [(nl_path, "json")]
+    if bom_path:
+        prod_items.append((bom_path, "zip"))
+    if cpl_path:
+        prod_items.append((cpl_path, "zip"))
+    for path, kind in prod_items:
         with open(path, "rb") as f:
             head = f.read(4)
         if kind == "json":
@@ -275,12 +312,20 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             ok, magic = check_file_magic(path)
             label = "ZIP 魔数" + ("正常" if ok else "异常（" + magic + "）")
         out.append(f"| {os.path.basename(path)} | {os.path.getsize(path)} | {label} |")
-    gerber_path = _gerber_path(case_dir)
-    g = inspect_gerber(gerber_path)
-    out.append(f"| {os.path.basename(gerber_path)} | {g.size_bytes} | "
-               f"ZIP 魔数{'正常' if g.magic_ok else '异常'} |")
-    out.append("")
-    out.append(f"Gerber 压缩包条目（{g.entry_count} 个）: {', '.join(g.entries) if g.entries else '(无法读取)'}")
+    gerber_path: str | None = None
+    try:
+        gerber_path = _gerber_path(case_dir)
+    except BaselineError:
+        gerber_path = None
+    if gerber_path:
+        g = inspect_gerber(gerber_path)
+        out.append(f"| {os.path.basename(gerber_path)} | {g.size_bytes} | "
+                   f"ZIP 魔数{'正常' if g.magic_ok else '异常'} |")
+        out.append("")
+        out.append(f"Gerber 压缩包条目（{g.entry_count} 个）: {', '.join(g.entries) if g.entries else '(无法读取)'}")
+    else:
+        out.append("")
+        out.append("Gerber 压缩包: 本工程未导出")
 
     # ---------------- 未提供的数据 ----------------
     out.append("")
