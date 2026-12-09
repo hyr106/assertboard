@@ -51,7 +51,7 @@
 | A7 | ≥3 个可运行测试案例 | 每个案例有安装步骤、运行命令、预期结果，且实际可跑 | 逐案例执行 | ✅ 5/5（**案例 1、案例 2、案例 3、案例 4、案例 5 均已可运行**；案例 5 为官方教程四层板，外部工程只归档证据，见 D18 节） |
 | A8 | 接入模型（AI Agent 赛道） | 至少验证一家厂商，注明模型名称与版本 | 模型运行记录 | ✅ zeoapi，实测 `gpt-6.2-astra` 与 `gpt-6.2-sol` |
 | A9 | 模型可复现运行记录 | 附测试样例、预期结果、运行命令 | `docs/model-runs/` | ✅ 2 次真实调用，含厂商/版本/tokens/耗时/命令 |
-| A10 | 项目演示视频 | 评审期间可查看；含使用场景、真实操作、可核验结果、异常处理、完成情况与限制 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) | ✅ **已发布**（2026-12-09，1080p 9 分 16 秒，含 107 条精确对齐字幕与 11 条实跑素材） |
+| A10 | 项目演示视频 | 评审期间可查看；含使用场景、真实操作、可核验结果、异常处理、完成情况与限制 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235) | ✅ **已发布**（2026-12-09，1080p 9 分 16 秒，含 107 条精确对齐字幕与 11 条实跑素材） |
 | A11 | 原创且赛事期间新立项 | 仓库于赛事期间新建，非已有成品改名 | 首次提交时间 | ✅ |
 | A12 | 多模型交叉验证（规划 2(3)） | 同一批判定由多个模型独立复核，分歧项自动升级为人工复核 | `crosscheck` 命令 + 106 项测试（60 + 46）+ 变异检验 | ✅ 已实现，真实运行记录见 A17 |
 | A13 | 交付形态：CLI + Skill + MCP（规划 3） | 独立 CLI 可安装、Skill 包可被宿主加载、MCP 可接入任意宿主 Agent | `pyproject.toml` / `skill/assertboard/SKILL.md` / `mcp/assertboard_mcp.py` + 34 项测试 | ✅ |
@@ -671,7 +671,7 @@ MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run
 | 4(a) 官方教程徽章 4 层板（294 器件） | ✅ **2026-12-06 已完成** | 案例 5 `prompt-badge-4layer`（`runtime_only` 外部工程）：4 层叠层、内电层覆铜、256 颗 LED 连通、Gerber/BOM/坐标非空均已实测；「贴片库有货」无 API 可取证（`PB-20` 人工确认）；官方「BOM 295 行」CLI 复现不了（只能 19 行分组 BOM）。**3 条非 PASS 项已由 2 家厂商 / 4 个模型交叉验证（12 次调用、4/4 一致、零升级）**。见 D18 节 |
 | 4(b) 与「人工核对」「单模型自查」两种基线对比 | 部分（**单模型自查已做**） | **单模型自查基线已实测**：`deepseek-chat` 10 / 13、`gpt-6.2-astra` 12 / 13、引擎 13 / 13，对照组误报 0 / 1 / 0（见 D14 节）；**人工核对基线仍未做**：盲评包与评分器已就绪，等真人评审员填写。注入缺陷已补齐「I2C 上拉缺失」「地址冲突成因」「封装与 BOM 不匹配」（见 D-5） |
 | 4(c) 上游画板 Agent 现场产出 | ✅ 独立上游流程已联调 | `gpt-6.2-sol` 生成设计，嘉立创 `easyeda-eprj3` 构建工程，AssertBoard 独立取证。社区 `easyeda-agent` 已完成测试板两版板框写入、保存与自动验收交接。[现场交接记录](upstream-agent/README.md) |
-| 交付：演示视频 | ✅ **2026-12-09 已发布** | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ)；脚本、107 条音频精确对齐字幕 `docs/demo-video/subtitles.srt` 与 11 条命令实跑素材 `docs/demo-video/materials/` 均已归档 |
+| 交付：演示视频 | ✅ **2026-12-09 已发布** | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)；脚本、107 条音频精确对齐字幕 `docs/demo-video/subtitles.srt` 与 11 条命令实跑素材 `docs/demo-video/materials/` 均已归档 |
 | 多模型交叉验证的真实运行记录 | ✅ **已做** | 2 家厂商 / 4 个模型 / v2 **80 次真实调用零失败**（覆盖案例 1/3/4）；2 条分歧全部升级、1 条矛盾复核被自动标记，案例 3/4 全部一致，引擎判定零翻转；v1 归档在 `prompt-v1/`；记录见 `docs/crosscheck-runs/` |
 | 由真实交叉验证产生的三项改进 | ✅ **已做** | 见 D9 节。遗留边界：矛盾检测是启发式（关键词 + 否定窗口，非语义理解）；案例 3 的板上封装断言只覆盖 U1；案例 1 的 `D02` 盲区已于 2026-12-05 解决（见 D12） |
 

@@ -48,7 +48,7 @@
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
 | 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 106 项测试（60 + 46）；**正式记录累计 248 次真实调用零失败、零不完整**（2 家厂商 / 4 个模型）：v2 80 次（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16）、v3 56 次、**v4 60 次（案例 1 现行 15 条，首次覆盖 `B1-10`）**、**案例 5 12 次（3 条 4/4 一致、零升级）**、**PASS 项抽样 40 次**（`B1-27` 四次运行 16 次 + `B1-15c` 加细前后各 4 次共 8 次 + 案例 5 四条 16 次；期间完成 PASS 项证据加细，`B1-27` 由 1 分歧转为 4/4 一致，`B1-15c` 暴露同类证据粒度问题后加细重跑、同样转为 4/4 一致）；分歧全部自动升级、矛盾复核被自动标记，**引擎判定零翻转**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`；案例 5 首次运行暴露检测器误报的那次归档在 `prompt-badge-4layer-detector-fp/`） |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（`pyproject.toml` 可安装）、[`skill/assertboard/`](skill/assertboard/SKILL.md)、零依赖 [`mcp/`](mcp/assertboard_mcp.py) |
-| 项目演示视频 | ✅ 已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ)（1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材） |
+| 项目演示视频 | ✅ 已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
@@ -1343,7 +1343,7 @@ assertboard/
 
 按优先级排序：
 
-1. ~~**演示视频**~~ **已发布（2026-12-09）**：[哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ)；脚本、107 条音频精确对齐字幕 `docs/demo-video/subtitles.srt` 与 11 条实跑素材 `docs/demo-video/materials/` 均已归档。
+1. ~~**演示视频**~~ **已发布（2026-12-09）**：[哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)；脚本、107 条音频精确对齐字幕 `docs/demo-video/subtitles.srt` 与 11 条实跑素材 `docs/demo-video/materials/` 均已归档。
 2. ~~由真实交叉验证产生的三项改进~~ **已完成**（v2 复跑验证，见 `docs/crosscheck-runs/README.md` 第五节）。
    由此产生两项新待办：
    - ~~案例 3 补 `pcb_component_footprint`~~ **已完成**（`C2-9`：U1 板上封装须为 SOIC-8；
