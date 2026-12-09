@@ -1,0 +1,896 @@
+{
+  "case": "breath-led",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "component_count",
+      "description": "板上器件总数必须为 20 个",
+      "source": "设计意图·器件要求「板上有 20 个器件」",
+      "params": {
+        "count": 20
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "runtime_component_count",
+      "description": "原理图网表器件数必须为 20",
+      "source": "设计意图·器件要求「板上有 20 个器件」",
+      "params": {
+        "side": "schematic",
+        "count": 20
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "all_components_lcsc",
+      "description": "全部 20 个器件都必须有立创编号，便于采购与贴片",
+      "source": "设计意图·器件要求「全部器件必须有立创编号（LCSC）」",
+      "params": {
+        "exclude": []
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "lcsc_reselection",
+      "description": "每颗器件的立创编号必须与其实际使用的值、封装、型号自洽（换值/换封装后必须重新选型）",
+      "source": "设计意图·交付要求「换值或换封装后必须重新选型」",
+      "params": {}
+    },
+    {
+      "id": "G-5",
+      "kind": "key_part_present",
+      "description": "U1、U2 必须是 LMC555（SOIC-8），U3 必须是 TP4056（ESOP-8）",
+      "source": "设计意图·呼吸效果实现（双 555 方案 LMC555）与供电充电（TP4056）",
+      "params": {
+        "parts": [
+          {
+            "designator": "U1",
+            "mpn": "LMC555CMX/NOPB",
+            "lcsc": "C90760",
+            "footprint": "SOIC-8"
+          },
+          {
+            "designator": "U2",
+            "mpn": "LMC555CMX/NOPB",
+            "lcsc": "C90760",
+            "footprint": "SOIC-8"
+          },
+          {
+            "designator": "U3",
+            "mpn": "TP4056",
+            "lcsc": "C9900002169",
+            "footprint": "ESOP-8"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "pin_floating",
+      "description": "仅 Type-C 的 DP/DN/SBU（J1.A6/A7/A8/B6/B7/B8）与 TP4056 的 STDBY/CHRG（U3.6/7）允许悬空，其余引脚不得悬空",
+      "source": "设计意图·已知且可接受的悬空引脚",
+      "params": {
+        "expected": [
+          {
+            "designator": "J1",
+            "pin": "A6"
+          },
+          {
+            "designator": "J1",
+            "pin": "A7"
+          },
+          {
+            "designator": "J1",
+            "pin": "A8"
+          },
+          {
+            "designator": "J1",
+            "pin": "B6"
+          },
+          {
+            "designator": "J1",
+            "pin": "B7"
+          },
+          {
+            "designator": "J1",
+            "pin": "B8"
+          },
+          {
+            "designator": "U3",
+            "pin": "6"
+          },
+          {
+            "designator": "U3",
+            "pin": "7"
+          }
+        ],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "net_connectivity",
+      "description": "U1 与 U2 的 GND（1 脚）接地、VCC（8 脚）接板内供电网络 VCC，两颗 555 都必须正确接电",
+      "source": "设计意图·呼吸效果实现「U1 与 U2 的 VCC（8 脚）与 GND（1 脚）必须正确接电」",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U1",
+            "pin": "8",
+            "net": "VCC"
+          },
+          {
+            "designator": "U2",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U2",
+            "pin": "8",
+            "net": "VCC"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "net_connectivity",
+      "description": "TP4056 的 GND（1/3/9）、输入电源 VCC（4 脚接 VBUS）、电池端 BAT（5 脚）、PROG（2 脚）必须按数据手册接对应网络",
+      "source": "设计意图·供电与充电 + TP4056 数据手册引脚定义（1=TEMP,2=PROG,3=GND,4=VCC,5=BAT,8=CE,9=EPAD）",
+      "params": {
+        "connections": [
+          {
+            "designator": "U3",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U3",
+            "pin": "3",
+            "net": "GND"
+          },
+          {
+            "designator": "U3",
+            "pin": "9",
+            "net": "GND"
+          },
+          {
+            "designator": "U3",
+            "pin": "4",
+            "net": "VBUS"
+          },
+          {
+            "designator": "U3",
+            "pin": "5",
+            "net": "BAT"
+          },
+          {
+            "designator": "U3",
+            "pin": "2",
+            "net": "PROG"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "net_exists",
+      "description": "电池网络必须以 BAT 命名，并至少连接电池接入的 2 个成员",
+      "source": "设计意图·供电与充电「电池网络命名为 BAT」",
+      "params": {
+        "net": "BAT",
+        "min_members": 2
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "net_connectivity",
+      "description": "Type-C 的 CC1（A5）与 CC2（B5）各自接入 CC1/CC2 网络，电池座 J2 正极接 BAT、负极接 GND",
+      "source": "设计意图·供电与充电（CC1/CC2 下拉 5.1k 到 GND；电池网络 BAT）",
+      "params": {
+        "connections": [
+          {
+            "designator": "J1",
+            "pin": "A5",
+            "net": "CC1"
+          },
+          {
+            "designator": "J1",
+            "pin": "B5",
+            "net": "CC2"
+          },
+          {
+            "designator": "J2",
+            "pin": "1",
+            "net": "BAT"
+          },
+          {
+            "designator": "J2",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "pull_resistor_present",
+      "description": "CC1 与 CC2 必须各经一颗 5.1kΩ 级下拉电阻接到 GND，否则充电器不识别为受电设备",
+      "source": "设计意图·供电与充电「Type-C 的 CC1 与 CC2 必须各自接一个 5.1kΩ 下拉电阻到 GND」",
+      "params": {
+        "nets": [
+          "CC1",
+          "CC2"
+        ],
+        "rail_net": "GND",
+        "value_range_ohm": [
+          4845,
+          5355
+        ]
+      }
+    },
+    {
+      "id": "G-12",
+      "kind": "same_name_pins",
+      "description": "Type-C 的两个 VBUS 引脚（A4B9、B4A9）必须都接入 VBUS",
+      "source": "设计意图·供电与充电「VBUS 网络来自 Type-C」",
+      "params": {
+        "designator": "J1",
+        "pins": [
+          "A4B9",
+          "B4A9"
+        ],
+        "net": "VBUS"
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "component_value",
+      "description": "R6 必须为 5.1kΩ（CC1 下拉）",
+      "source": "设计意图·供电与充电「CC1 与 CC2 必须各自接一个 5.1kΩ 下拉电阻」",
+      "params": {
+        "designator": "R6",
+        "value": "5.1kΩ"
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "component_value",
+      "description": "R7 必须为 5.1kΩ（CC2 下拉）",
+      "source": "设计意图·供电与充电「CC1 与 CC2 必须各自接一个 5.1kΩ 下拉电阻」",
+      "params": {
+        "designator": "R7",
+        "value": "5.1kΩ"
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "component_footprint",
+      "description": "R6 器件封装必须是 0603",
+      "source": "设计意图·LED 驱动「R6、R7 设计封装均为 0603」",
+      "params": {
+        "designator": "R6",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-16",
+      "kind": "component_footprint",
+      "description": "R7 器件封装必须是 0603",
+      "source": "设计意图·LED 驱动「R6、R7 设计封装均为 0603」",
+      "params": {
+        "designator": "R7",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-17",
+      "kind": "pcb_component_footprint",
+      "description": "R6 在 PCB 上实际分配的封装必须是 0603",
+      "source": "设计意图·LED 驱动「R6、R7 设计封装均为 0603」",
+      "params": {
+        "designator": "R6",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "pcb_component_footprint",
+      "description": "R7 在 PCB 上实际分配的封装必须是 0603",
+      "source": "设计意图·LED 驱动「R6、R7 设计封装均为 0603」",
+      "params": {
+        "designator": "R7",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-19",
+      "kind": "component_value",
+      "description": "TP4056 的 PROG 下拉电阻 R8 必须为 2kΩ（对应约 580mA 充电电流）",
+      "source": "设计意图·供电与充电「TP4056 的 PROG 引脚经 2kΩ 电阻到 GND」",
+      "params": {
+        "designator": "R8",
+        "value": "2kΩ"
+      }
+    },
+    {
+      "id": "G-20",
+      "kind": "net_connectivity",
+      "description": "R8 一端接 TP4056 的 PROG（U3.2），另一端接 GND",
+      "source": "设计意图·供电与充电「PROG 引脚经 2kΩ 电阻到 GND」",
+      "params": {
+        "connections": [
+          {
+            "designator": "R8",
+            "pin": "1",
+            "net": "PROG"
+          },
+          {
+            "designator": "R8",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-21",
+      "kind": "component_value",
+      "description": "LED 限流电阻 R5 必须为 220Ω",
+      "source": "设计意图·LED 驱动「LED 限流电阻 R5 设计值为 220Ω」",
+      "params": {
+        "designator": "R5",
+        "value": "220Ω"
+      }
+    },
+    {
+      "id": "G-22",
+      "kind": "net_connectivity",
+      "description": "U2 的 3 脚经 R5 接 LED 阳极网络，LED 阴极接 GND：U2.3=N2_OUT、R5.1=N2_OUT、R5.2=N2_LED、D1.2=N2_LED、D1.1=GND",
+      "source": "设计意图·LED 驱动「LMC555 为 CMOS 输出，可直接经限流电阻驱动 LED」",
+      "params": {
+        "connections": [
+          {
+            "designator": "U2",
+            "pin": "3",
+            "net": "N2_OUT"
+          },
+          {
+            "designator": "R5",
+            "pin": "1",
+            "net": "N2_OUT"
+          },
+          {
+            "designator": "R5",
+            "pin": "2",
+            "net": "N2_LED"
+          },
+          {
+            "designator": "D1",
+            "pin": "2",
+            "net": "N2_LED"
+          },
+          {
+            "designator": "D1",
+            "pin": "1",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-23",
+      "kind": "topology_path",
+      "description": "U2 的 3 脚输出必须经限流电阻（R5）才能到达 LED，不允许直连 LED",
+      "source": "设计意图·LED 驱动「经限流电阻驱动 LED」",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "3"
+        },
+        "to": {
+          "designator": "D1",
+          "pin": "2"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-24",
+      "kind": "polarized_component_orientation",
+      "description": "LED D1 必须正向接法：阳极（2 脚）接驱动侧 N2_LED，阴极（1 脚）接 GND",
+      "source": "设计意图·LED 驱动（LED 由 U2 输出经 R5 驱动接地）",
+      "params": {
+        "components": [
+          {
+            "designator": "D1",
+            "positive_pin": "2",
+            "negative_pin": "1",
+            "higher_net": "N2_LED",
+            "lower_net": "GND",
+            "mode": "forward"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-25",
+      "kind": "topology_isolated",
+      "description": "VBUS（Type-C 充电输入）与 VCC（板内供电）不可直连或经电阻/电感直流桥接",
+      "source": "设计意图·供电与充电「VBUS 网络来自 Type-C，VCC 是板内供电网络，两者不可混接」",
+      "params": {
+        "from": {
+          "net": "VBUS"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R",
+          "L"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-26",
+      "kind": "net_no_short_between_rails",
+      "description": "VBUS / VCC / BAT / GND 之间不得存在未授权的零欧姆低阻桥接",
+      "source": "设计意图·供电与充电「VBUS 与 VCC 不可混接」",
+      "params": {
+        "rails": [
+          "VBUS",
+          "VCC",
+          "BAT",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-27",
+      "kind": "power_net_supply_source",
+      "description": "板内供电网络 VCC 必须能追溯到电池 BAT 或 Type-C 的 VBUS；经 TP4056 的 CE（8 脚，芯片使能输入）相连不算供电来源",
+      "source": "设计意图·交付要求「板内供电网络 VCC 必须有供电来源」+ TP4056 数据手册（无电源输出引脚，8 脚为 CE）",
+      "params": {
+        "power_net": "VCC",
+        "entry_nets": [
+          "BAT",
+          "VBUS"
+        ],
+        "via": [
+          "R",
+          "L"
+        ],
+        "max_hops": 4,
+        "exclude_nets": [
+          "GND"
+        ],
+        "datasheet": {
+          "U3": {
+            "part": "TP4056",
+            "pins": {
+              "1": "TEMP",
+              "2": "PROG",
+              "3": "GND",
+              "4": "VCC",
+              "5": "BAT",
+              "6": "STDBY",
+              "7": "CHRG",
+              "8": "CE",
+              "9": "EPAD"
+            },
+            "supply_output_pins": []
+          }
+        }
+      }
+    },
+    {
+      "id": "G-28",
+      "kind": "net_connectivity",
+      "description": "U1 的定时/触发引脚接法：2 脚与 6 脚接 N1_TH（定时电容节点），7 脚接 N1_DC（放电节点），3 脚输出接 N1_OUT，5 脚 CV 接 N1_CV",
+      "source": "设计意图·呼吸效果实现（U1 为低频无稳态振荡器，555 引脚功能）",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "2",
+            "net": "N1_TH"
+          },
+          {
+            "designator": "U1",
+            "pin": "6",
+            "net": "N1_TH"
+          },
+          {
+            "designator": "U1",
+            "pin": "7",
+            "net": "N1_DC"
+          },
+          {
+            "designator": "U1",
+            "pin": "3",
+            "net": "N1_OUT"
+          },
+          {
+            "designator": "U1",
+            "pin": "5",
+            "net": "N1_CV"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-29",
+      "kind": "net_connectivity",
+      "description": "U2 的定时/触发引脚接法：2 脚与 6 脚接 N2_TH，7 脚接 N2_DC，3 脚输出接 N2_OUT，5 脚 CV 接 N2_CV",
+      "source": "设计意图·呼吸效果实现（U2 为高频无稳态振荡器，555 引脚功能）",
+      "params": {
+        "connections": [
+          {
+            "designator": "U2",
+            "pin": "2",
+            "net": "N2_TH"
+          },
+          {
+            "designator": "U2",
+            "pin": "6",
+            "net": "N2_TH"
+          },
+          {
+            "designator": "U2",
+            "pin": "7",
+            "net": "N2_DC"
+          },
+          {
+            "designator": "U2",
+            "pin": "3",
+            "net": "N2_OUT"
+          },
+          {
+            "designator": "U2",
+            "pin": "5",
+            "net": "N2_CV"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-30",
+      "kind": "topology_path",
+      "description": "U1 的 TH（6 脚）与 DC（7 脚）必须经定时电阻（R2）相连，存在定时电容充放电回路",
+      "source": "设计意图·呼吸效果实现「555 的 TH（6 脚）与 DC（7 脚）不可直接短接，必须分别经定时电阻连接」",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U1",
+          "pin": "7"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-31",
+      "kind": "topology_path",
+      "description": "U1 的 DC（7 脚）必须经定时电阻（R1）接向 VCC，构成放电/充电回路",
+      "source": "设计意图·呼吸效果实现「必须分别经定时电阻连接」（无稳态振荡器充电电阻）",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "7"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-32",
+      "kind": "topology_path",
+      "description": "U2 的 TH（6 脚）与 DC（7 脚）必须经定时电阻相连，保证高频振荡器的定时电容有充放电回路",
+      "source": "设计意图·呼吸效果实现「555 的 TH（6 脚）与 DC（7 脚）不可直接短接，必须分别经定时电阻连接」",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "6"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "7"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-33",
+      "kind": "topology_path",
+      "description": "U2 的 DC（7 脚）必须经定时电阻（R4）接向 VCC",
+      "source": "设计意图·呼吸效果实现「必须分别经定时电阻连接」",
+      "params": {
+        "from": {
+          "designator": "U2",
+          "pin": "7"
+        },
+        "to": {
+          "net": "VCC"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-34",
+      "kind": "net_connectivity",
+      "description": "U1 定时电容 C1 跨接 N1_TH 与 GND；U2 定时电容 C5 跨接 N2_TH 与 GND",
+      "source": "设计意图·呼吸效果实现（两路无稳态振荡器的定时电容）",
+      "params": {
+        "connections": [
+          {
+            "designator": "C1",
+            "pin": "1",
+            "net": "N1_TH"
+          },
+          {
+            "designator": "C1",
+            "pin": "2",
+            "net": "GND"
+          },
+          {
+            "designator": "C5",
+            "pin": "1",
+            "net": "N2_TH"
+          },
+          {
+            "designator": "C5",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-35",
+      "kind": "topology_path",
+      "description": "U1 的输出（3 脚）必须经 R3 才能到达 U2 的 CV（5 脚），实现低频对高频占空比的调制",
+      "source": "设计意图·呼吸效果实现「U1 的输出经 R3 与 C3 调制 U2 的 CV（控制电压）引脚」",
+      "params": {
+        "from": {
+          "designator": "U1",
+          "pin": "3"
+        },
+        "to": {
+          "designator": "U2",
+          "pin": "5"
+        },
+        "via": [
+          "R3"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-36",
+      "kind": "net_connectivity",
+      "description": "调制网络接法：R3 串在 N1_OUT 与 N2_CV 之间，C3 跨接 N2_CV 与 GND",
+      "source": "设计意图·呼吸效果实现「经 R3 与 C3 调制 U2 的 CV 引脚」",
+      "params": {
+        "connections": [
+          {
+            "designator": "R3",
+            "pin": "1",
+            "net": "N1_OUT"
+          },
+          {
+            "designator": "R3",
+            "pin": "2",
+            "net": "N2_CV"
+          },
+          {
+            "designator": "C3",
+            "pin": "1",
+            "net": "N2_CV"
+          },
+          {
+            "designator": "C3",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-37",
+      "kind": "manual_confirm",
+      "description": "两路无稳态振荡器频率是否分别落在约 1.4Hz 与约 138Hz，需按实际 R/C 取值核算",
+      "source": "设计意图·呼吸效果实现「U1 频率约 1.4Hz，U2 频率约 138Hz」",
+      "params": {
+        "reason": "无稳态频率需由定时电阻与定时电容组合计算，断言类型无法直接对频率做机械判定，且意图未逐颗给出 R/C 期望值",
+        "method": "按 f≈1.44/((R_charge+2·R_discharge)·C) 核算 U1（R1/R2/C1）与 U2（R4 及 TH-DC 间定时电阻/C5），确认约 1.4Hz 与约 138Hz；同时确认 LED 电流预算（VCC、LED 正向压降、R5=220Ω）下的亮度是否满足要求"
+      }
+    },
+    {
+      "id": "G-38",
+      "kind": "sch_component_no_overlap",
+      "description": "原理图同一图页内器件画布包围盒不得相互重叠，避免遮挡引脚与网络名",
+      "source": "设计意图·交付要求「原理图同一图页内的器件不得相互重叠」",
+      "params": {}
+    },
+    {
+      "id": "G-39",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络必须与原理图网表完全一致（含 U1/U2/U3 各引脚与 LED 驱动、CC 下拉网络）",
+      "source": "设计意图·交付要求（网表与实现一致）与呼吸/充电回路要求",
+      "params": {}
+    },
+    {
+      "id": "G-40",
+      "kind": "pcb_net_routed",
+      "description": "PCB 上全部网络必须实际布通（铜几何与过孔连通所有焊盘）",
+      "source": "设计意图·交付要求（生产文件齐备且板子可用）",
+      "params": {}
+    },
+    {
+      "id": "G-41",
+      "kind": "nets_all_routed",
+      "description": "板信息文件中未布线网络数必须为 0",
+      "source": "设计意图·交付要求（可交付生产的 PCB）",
+      "params": {
+        "max_unrouted": 0
+      }
+    },
+    {
+      "id": "G-42",
+      "kind": "pcb_track_width",
+      "description": "顶层与底层的带网名直线走线必须满足工程默认 TRACK 规则的最小线宽（copperThickness1oz，5 mil = 0.127 mm）",
+      "source": "设计意图·交付要求「顶层与底层的带网名直线走线须满足工程默认 TRACK 规则的最小线宽」",
+      "params": {
+        "use_project_rules": true,
+        "layer_ids": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "G-43",
+      "kind": "netlist_source_consistency",
+      "description": "原理图网表与 PCB 网表必须同源：器件集合与引脚级网络一致",
+      "source": "设计意图·交付要求（网表文件为唯一事实来源）",
+      "params": {
+        "max_pin_diffs": 0
+      }
+    },
+    {
+      "id": "G-44",
+      "kind": "bom_netlist_match",
+      "description": "BOM 与网表的器件集合必须一致",
+      "source": "设计意图·交付要求「BOM 与坐标文件中的位号集合必须与网表一致」",
+      "params": {}
+    },
+    {
+      "id": "G-45",
+      "kind": "cpl_netlist_match",
+      "description": "贴片坐标文件与网表的器件集合必须一致",
+      "source": "设计意图·交付要求「BOM 与坐标文件中的位号集合必须与网表一致」",
+      "params": {}
+    },
+    {
+      "id": "G-46",
+      "kind": "bom_footprint_match",
+      "description": "BOM 封装必须与网表封装一致（命名体系不可比的连接器 J1/J2 转人工核对）",
+      "source": "设计意图·交付要求「BOM 中的封装必须与网表一致（命名体系不可比的连接器除外，需人工核对）」",
+      "params": {
+        "allow_uncomparable": true
+      }
+    },
+    {
+      "id": "G-47",
+      "kind": "bom_quantity_matches_components",
+      "description": "BOM 数量合计必须等于 PCB 网表器件数 20",
+      "source": "设计意图·器件要求「板上有 20 个器件」+ 交付要求位号集合一致",
+      "params": {
+        "bom": "pcbBom",
+        "side": "pcb"
+      }
+    },
+    {
+      "id": "G-48",
+      "kind": "manufacture_files_nonempty",
+      "description": "Gerber、BOM、贴片坐标与网表四类生产文件都必须导出且非空",
+      "source": "设计意图·交付要求「需导出 Gerber、BOM、贴片坐标、网表四类生产文件，且文件非空、格式正确」",
+      "params": {
+        "required": [
+          "gerber",
+          "pcbBom",
+          "pnp",
+          "pcbNetlist",
+          "schNetlist"
+        ],
+        "min_bytes": 1
+      }
+    },
+    {
+      "id": "G-49",
+      "kind": "production_file",
+      "description": "Gerber 压缩包必须是有效 ZIP（魔数 504b0304）且包含多层输出条目",
+      "source": "设计意图·交付要求「文件非空、格式正确」",
+      "params": {
+        "file": "breath-led-gerber.zip",
+        "magic": "504b0304",
+        "min_entries": 10
+      }
+    },
+    {
+      "id": "G-50",
+      "kind": "manual_confirm",
+      "description": "U1 的 CV 节点（N1_CV，U1.5）只有一颗对地电容、没有电阻，是否符合设计意图需人工确认",
+      "source": "静态覆盖审计提出「N1_CV 无电阻」疑似盲区；对照设计意图：意图只要求「U1 的输出经 R3 与 C3 调制 U2 的 CV（控制电压）引脚」，对 U1 自身的 CV（5 脚）未要求经电阻接电源/定时/偏置节点。按 LMC555 数据手册，CV 引脚可悬空或仅用电容旁路到 GND（该电容用于抑制 CV 上的噪声），不需要偏置电阻",
+      "params": {
+        "reason": "意图与 555 数据手册均未要求 U1 的 CV（5 脚）经电阻接任何电源或定时节点，因此不能凭「N1_CV 无电阻」生成 topology_path/pull_resistor 断言，否则属于凭空编造要求；但该节点是否被正确旁路（而非被误当作定时节点）仍需人工判断",
+        "method": "人工核对：(1) 确认 N1_CV 上仅接 C4（100nF 对 GND）与 U1.5，且 C4 另一端确实接 GND，未被误接到 N1_TH/N1_DC；(2) 确认 U1 的低频振荡由 R1/R2 与 C1 决定、CV 未被外部驱动（CV 若被驱动会改变 U1 振荡阈值，破坏 1.4Hz 设计）；(3) 若后续意图改为需要 CV 旁路电容的明确容值，则改由 decoupling/net_connectivity 断言机械判定"
+      }
+    },
+    {
+      "id": "G-51",
+      "kind": "net_connectivity",
+      "description": "U1 的 CV 旁路电容 C4 必须跨接在 N1_CV 与 GND 之间（555 数据手册：CV 可用电容旁路到地）",
+      "source": "设计意图·呼吸效果实现（U1 为无稳态振荡器）+ LMC555 数据手册 CV 引脚用法（CV 可旁路到 GND，无需偏置电阻）",
+      "params": {
+        "connections": [
+          {
+            "designator": "C4",
+            "pin": "1",
+            "net": "N1_CV"
+          },
+          {
+            "designator": "C4",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/breath-led/export/breath-led-netlist.net",
+    "export_dir": "cases/breath-led/export",
+    "pcb": "cases/breath-led/pcb/PCB1.epcb2",
+    "sch_dir": "cases/breath-led/sch/Schematic1"
+  }
+}

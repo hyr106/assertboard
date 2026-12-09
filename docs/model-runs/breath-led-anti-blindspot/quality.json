@@ -1,0 +1,1034 @@
+{
+  "injected": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "D10",
+    "D11",
+    "D12",
+    "D13"
+  ],
+  "layers": {
+    "D00": "control",
+    "D01": "netlist",
+    "D02": "netlist",
+    "D03": "netlist",
+    "D04": "netlist",
+    "D05": "netlist",
+    "D06": "netlist",
+    "D07": "pcb",
+    "D08": "pcb",
+    "D09": "pcb",
+    "D10": "pcb",
+    "D11": "bom",
+    "D12": "cpl",
+    "D13": "gerber"
+  },
+  "results": [
+    {
+      "name": "手写断言集",
+      "path": "cases/breath-led\\assertions.json",
+      "assertion_count": 53,
+      "baseline_fail": [
+        "B1-10",
+        "B1-19",
+        "B1-21",
+        "B1-26",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-4c",
+        "B1-4d"
+      ],
+      "baseline_real_defect_related": [
+        "B1-19",
+        "B1-21",
+        "B1-3",
+        "B1-4a",
+        "B1-4b",
+        "B1-4c",
+        "B1-4d"
+      ],
+      "baseline_other": [
+        "B1-10",
+        "B1-26"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "B1-27",
+          "B1-3b"
+        ],
+        "D02": [
+          "B1-15c",
+          "B1-27"
+        ],
+        "D03": [
+          "B1-2",
+          "B3-2"
+        ],
+        "D04": [
+          "B1-2",
+          "B1-7a",
+          "B3-2"
+        ],
+        "D05": [
+          "B1-5d"
+        ],
+        "D06": [
+          "B1-1b",
+          "B1-22",
+          "B3-2"
+        ],
+        "D07": [
+          "B3-2",
+          "B3-3"
+        ],
+        "D08": [
+          "B3-3"
+        ],
+        "D09": [
+          "B3-3",
+          "B3-4",
+          "B3-5"
+        ],
+        "D10": [
+          "B3-6"
+        ],
+        "D11": [
+          "B1-15"
+        ],
+        "D12": [
+          "B1-15b",
+          "B3-5"
+        ],
+        "D13": [
+          "B1-17a"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gpt-6.2-astra",
+      "path": "C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\assertboard\\docs\\model-runs\\breath-led.generated.json",
+      "assertion_count": 30,
+      "baseline_fail": [
+        "G-17",
+        "G-20",
+        "G-21",
+        "G-22"
+      ],
+      "baseline_real_defect_related": [
+        "G-17",
+        "G-20",
+        "G-21",
+        "G-22"
+      ],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [
+        "D02",
+        "D07",
+        "D08",
+        "D09",
+        "D10"
+      ],
+      "detection_rate": 0.6154,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": [
+            "D02"
+          ]
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [],
+          "missed": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ]
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-9"
+        ],
+        "D02": [],
+        "D03": [
+          "G-13",
+          "G-26"
+        ],
+        "D04": [
+          "G-1",
+          "G-26"
+        ],
+        "D05": [
+          "G-24"
+        ],
+        "D06": [
+          "G-14"
+        ],
+        "D07": [],
+        "D08": [],
+        "D09": [],
+        "D10": [],
+        "D11": [
+          "G-28"
+        ],
+        "D12": [
+          "G-29"
+        ],
+        "D13": [
+          "G-27"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gpt-6.2-sol",
+      "path": "C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\assertboard\\docs\\model-runs\\breath-led.generated.sol.json",
+      "assertion_count": 22,
+      "baseline_fail": [
+        "G-5",
+        "G-6",
+        "G-7"
+      ],
+      "baseline_real_defect_related": [
+        "G-5",
+        "G-6",
+        "G-7"
+      ],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D11",
+        "D12"
+      ],
+      "missed": [
+        "D01",
+        "D02",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D13"
+      ],
+      "detection_rate": 0.4615,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": [
+            "D01",
+            "D02"
+          ]
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [],
+          "missed": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ]
+        },
+        "gerber": {
+          "detected": [],
+          "missed": [
+            "D13"
+          ]
+        }
+      },
+      "per_defect": {
+        "D01": [],
+        "D02": [],
+        "D03": [
+          "G-16",
+          "G-20"
+        ],
+        "D04": [
+          "G-12",
+          "G-20"
+        ],
+        "D05": [
+          "G-2"
+        ],
+        "D06": [
+          "G-17"
+        ],
+        "D07": [],
+        "D08": [],
+        "D09": [],
+        "D10": [],
+        "D11": [
+          "G-3"
+        ],
+        "D12": [
+          "G-4"
+        ],
+        "D13": []
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-flash",
+      "path": "C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\assertboard\\docs\\model-runs\\breath-led.generated.deepseek-flash.json",
+      "assertion_count": 30,
+      "baseline_fail": [
+        "G-14",
+        "G-15",
+        "G-25"
+      ],
+      "baseline_real_defect_related": [
+        "G-14",
+        "G-15",
+        "G-25"
+      ],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [
+        "D02",
+        "D07",
+        "D08",
+        "D09",
+        "D10"
+      ],
+      "detection_rate": 0.6154,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": [
+            "D02"
+          ]
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [],
+          "missed": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ]
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-16"
+        ],
+        "D02": [],
+        "D03": [
+          "G-19",
+          "G-28",
+          "G-9"
+        ],
+        "D04": [
+          "G-10",
+          "G-28",
+          "G-8"
+        ],
+        "D05": [
+          "G-2"
+        ],
+        "D06": [
+          "G-20"
+        ],
+        "D07": [],
+        "D08": [],
+        "D09": [],
+        "D10": [],
+        "D11": [
+          "G-3"
+        ],
+        "D12": [
+          "G-4"
+        ],
+        "D13": [
+          "G-5"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-v4-pro",
+      "path": "C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\assertboard\\docs\\model-runs\\breath-led.generated.deepseek-v4-pro.json",
+      "assertion_count": 30,
+      "baseline_fail": [
+        "G-5",
+        "G-6",
+        "G-7"
+      ],
+      "baseline_real_defect_related": [
+        "G-5",
+        "G-6",
+        "G-7"
+      ],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [
+        "D02",
+        "D07",
+        "D08",
+        "D09",
+        "D10"
+      ],
+      "detection_rate": 0.6154,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": [
+            "D02"
+          ]
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [],
+          "missed": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ]
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-10"
+        ],
+        "D02": [],
+        "D03": [
+          "G-15",
+          "G-22",
+          "G-27"
+        ],
+        "D04": [
+          "G-14",
+          "G-23",
+          "G-27"
+        ],
+        "D05": [
+          "G-2"
+        ],
+        "D06": [
+          "G-19"
+        ],
+        "D07": [],
+        "D08": [],
+        "D09": [],
+        "D10": [],
+        "D11": [
+          "G-3"
+        ],
+        "D12": [
+          "G-4"
+        ],
+        "D13": [
+          "G-29"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-chat-v2",
+      "path": "docs/model-runs/breath-led-anti-blindspot/deepseek-chat.assertions.json",
+      "assertion_count": 45,
+      "baseline_fail": [
+        "G-12",
+        "G-16",
+        "G-17",
+        "G-20",
+        "G-21",
+        "G-22",
+        "G-23",
+        "G-24",
+        "G-26",
+        "G-35"
+      ],
+      "baseline_real_defect_related": [
+        "G-20",
+        "G-21",
+        "G-22",
+        "G-23",
+        "G-24"
+      ],
+      "baseline_other": [
+        "G-12",
+        "G-16",
+        "G-17",
+        "G-26",
+        "G-35"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-36",
+          "G-8"
+        ],
+        "D02": [
+          "G-31",
+          "G-36"
+        ],
+        "D03": [
+          "G-11",
+          "G-25",
+          "G-32"
+        ],
+        "D04": [
+          "G-25",
+          "G-27",
+          "G-32"
+        ],
+        "D05": [
+          "G-2"
+        ],
+        "D06": [
+          "G-13",
+          "G-32"
+        ],
+        "D07": [
+          "G-32",
+          "G-33"
+        ],
+        "D08": [
+          "G-33"
+        ],
+        "D09": [
+          "G-33"
+        ],
+        "D10": [
+          "G-34"
+        ],
+        "D11": [
+          "G-29"
+        ],
+        "D12": [
+          "G-30"
+        ],
+        "D13": [
+          "G-37"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-reasoner-v2",
+      "path": "docs/model-runs/breath-led-anti-blindspot/deepseek-reasoner.assertions.json",
+      "assertion_count": 51,
+      "baseline_fail": [
+        "G-15",
+        "G-16",
+        "G-17",
+        "G-18",
+        "G-21",
+        "G-27",
+        "G-32",
+        "G-38"
+      ],
+      "baseline_real_defect_related": [
+        "G-15",
+        "G-16",
+        "G-17",
+        "G-18",
+        "G-21"
+      ],
+      "baseline_other": [
+        "G-27",
+        "G-32",
+        "G-38"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-19",
+          "G-4"
+        ],
+        "D02": [
+          "G-4",
+          "G-46"
+        ],
+        "D03": [
+          "G-39",
+          "G-6",
+          "G-7"
+        ],
+        "D04": [
+          "G-12",
+          "G-39",
+          "G-6"
+        ],
+        "D05": [
+          "G-3"
+        ],
+        "D06": [
+          "G-28",
+          "G-30",
+          "G-39"
+        ],
+        "D07": [
+          "G-39",
+          "G-40"
+        ],
+        "D08": [
+          "G-40"
+        ],
+        "D09": [
+          "G-40"
+        ],
+        "D10": [
+          "G-42"
+        ],
+        "D11": [
+          "G-44"
+        ],
+        "D12": [
+          "G-45"
+        ],
+        "D13": [
+          "G-49"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gpt-6.2-sol-v2",
+      "path": "docs/model-runs/breath-led-anti-blindspot/gpt-6.2-sol.assertions.json",
+      "assertion_count": 58,
+      "baseline_fail": [
+        "G-20",
+        "G-22",
+        "G-31",
+        "G-32",
+        "G-33",
+        "G-34",
+        "G-35",
+        "G-43",
+        "G-5"
+      ],
+      "baseline_real_defect_related": [
+        "G-31",
+        "G-32",
+        "G-33",
+        "G-34",
+        "G-35"
+      ],
+      "baseline_other": [
+        "G-20",
+        "G-22",
+        "G-43",
+        "G-5"
+      ],
+      "baseline_errors": {
+        "G-14": "params.via 必须是非空数组（允许穿越的器件类别或位号）",
+        "G-19": "params.via 必须是非空数组（允许穿越的器件类别或位号）",
+        "G-42": "params.fields 含不支持的字段：['value', 'footprint']；支持：['Manufacturer Part', 'Supplier Footprint', 'Value']",
+        "G-55": "params.magic 取值无法识别: '7b'。可用 'zip' / 'json'，或 4 字节十六进制魔数串（如 '504b0304'）。拒绝静默跳过魔数校验。"
+      },
+      "detected": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "netlist": {
+          "detected": [
+            "D01",
+            "D02",
+            "D03",
+            "D04",
+            "D05",
+            "D06"
+          ],
+          "missed": []
+        },
+        "pcb": {
+          "detected": [
+            "D07",
+            "D08",
+            "D09",
+            "D10"
+          ],
+          "missed": []
+        },
+        "bom": {
+          "detected": [
+            "D11"
+          ],
+          "missed": []
+        },
+        "cpl": {
+          "detected": [
+            "D12"
+          ],
+          "missed": []
+        },
+        "gerber": {
+          "detected": [
+            "D13"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "D01": [
+          "G-10"
+        ],
+        "D02": [
+          "G-50"
+        ],
+        "D03": [
+          "G-13",
+          "G-38",
+          "G-44"
+        ],
+        "D04": [
+          "G-1",
+          "G-38",
+          "G-44"
+        ],
+        "D05": [
+          "G-41"
+        ],
+        "D06": [
+          "G-13",
+          "G-15",
+          "G-16",
+          "G-44"
+        ],
+        "D07": [
+          "G-44",
+          "G-45"
+        ],
+        "D08": [
+          "G-45"
+        ],
+        "D09": [
+          "G-45"
+        ],
+        "D10": [
+          "G-46"
+        ],
+        "D11": [
+          "G-48"
+        ],
+        "D12": [
+          "G-49"
+        ],
+        "D13": [
+          "G-52"
+        ]
+      },
+      "errors": {}
+    }
+  ]
+}

@@ -9,10 +9,11 @@ description: >-
   "网表核对", "BOM 一致性", "PCB 连通性", "设计意图是否符合", "验收报告".
 ---
 
-# AssertBoard — 断言式板级验收
+# AssertBoard — 断言式板级验收（90 类断言 · 8 个实测案例）
 
 投板前的**独立验收层**：不生成设计，只审计工程文件。
 判定基准是用户给出的**设计意图**，不是工艺规则——这正是 ERC/DRC 查不出的部分。
+支持双层、四层、六层与八层高速板，覆盖**电路拓扑、总线防呆、电源极性安全、高速多层 SI/PI、PCB DFM/SMT 装配工艺、BOM 与运行时取证**六大域共 **90 类**确定性断言。
 
 ## 定位与边界（先读这段）
 
@@ -63,7 +64,7 @@ python -m assertboard crosscheck cases/breath-led \
     --reviewer zeoapi/gpt-6.2-astra \
     --blind --json out.json --md out.md --record record.json
 
-# 5. 用模型把设计意图转成断言集（可加 --with-engineering-evidence 提供 PCB/BOM/规则摘要）
+# 5. 用模型把设计意图转成断言集（默认开启盲区覆盖自审 --critique；加 --with-engineering-evidence 提供 PCB/BOM/规则摘要）
 python -m assertboard generate cases/breath-led \
     --intent-file cases/breath-led/intent.md \
     --with-engineering-evidence \
@@ -100,9 +101,19 @@ python -m assertboard format-check cases/upstream-rc-filter/project --json out.j
 
 遇到这类 UNVERIFIABLE，请转述为「该通路需人工确认」，**不要当成板子缺陷，也不要当成通过**。
 
-### 另一个容易误读的地方：网表不可用时的 ERROR
+### 网表不可用时的 ERROR
 
-网表文件损坏（非 JSON）时引擎**不会崩溃**，但**依赖网表的 24 类断言会一律降级为 `ERROR`**，
+网表文件损坏（非 JSON）时引擎**不会崩溃**，但**依赖网表的 33 类断言会一律降级为 `ERROR`**，
+
+## 防模型盲区：生成与评审自查清单（所有宿主 Agent 与模型通用）
+
+历史实测表明，多个模型生成断言集时**校验通过率 100% 并不等于检出质量高**——最常见的盲区是把「未短接」误当成「拓扑正确」（例如双 555 振荡器里只查 `TH` 与 `DC` 不短接，漏查定时电容到电阻/电源的正向充放电通路，导致缺定时电阻的致命缺陷逃逸）。无论是宿主 Agent 手写断言，还是调用 `assertboard generate`，都必须逐项自查以下 5 条防线：
+
+1. **未短接 ≠ 拓扑正确**：凡意图要求「A 与 B 不短接，须经电阻/无源器件连接」或涉及充放电/RC/振荡/上下拉/分压/限流/晶振回路时，**禁止只写 `topology_isolated`**，必须同时配对正向通路断言（`topology_path` 显式指定 `via: ["R*"]`，或使用 `pull_resistor_present` / `decoupling_cap_present` / `voltage_divider_ratio` / `crystal_load_network` / `uart_tx_rx_crossover` / `spi_bus_integrity`）。
+2. **同型号多实例必须对称覆盖**：板上存在多颗同型号核心 IC（如双 555 `U1/U2`、双 EEPROM、多通道差分/电源）时，必须逐颗核对是否生成了同等完整的供电、引脚与通路断言，防止只覆盖第一颗而漏掉第二颗。
+3. **绝不照抄网表/PCB 现状当期望值**：网表和 PCB 摘要是**可能带缺陷的被测对象**；所有阻值、封装、拓扑与供电来源的期望必须取自**设计意图与数据手册**，绝不因当前工程缺少某颗器件而跳过断言。
+4. **开启工程摘要 + 盲区覆盖自审**：调用 `assertboard generate` 时建议始终携带 `--with-engineering-evidence`（并保持默认开启的覆盖盲区自审，不加 `--no-critique`），让确定性静态审计自动捕获「只查隔离未查通路」「同型号对称漏检」「信号电容无电阻回路」「供电来源/跨文件封装漏检」并触发补漏。
+5. **用真盲审多模型复核把关**：关键断言集跑完后，对非 PASS 项用 `assertboard crosscheck --blind`（至少两家不同厂商模型）独立盲审，分歧自动升级人工确认。
 理由写明「网表不可用……该断言依赖网表证据，无法求值」。此时：
 
 - 坏掉的网表本身由生产文件断言（`production_file`，如 `D1-10b`）照常判 **FAIL** —— 那才是真实缺陷；

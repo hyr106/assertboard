@@ -402,6 +402,25 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         error = _intent_checks[kind](params)
         if error:
             errors.append(error)
+
+    if kind in ("topology_path", "topology_isolated"):
+        if "via" in params:
+            via = params.get("via")
+            if not isinstance(via, list) or not via:
+                errors.append(f"params.via 必须是非空数组（kind={kind}）；查两引脚不直接短接且本就经电阻相连请用 net_connectivity + topology_path")
+    elif kind in ("lcsc_reselection", "runtime_lcsc_reselection"):
+        fields = params.get("fields")
+        allowed_fields = {"Value", "Supplier Footprint", "Manufacturer Part"}
+        if isinstance(fields, list):
+            bad_f = [f for f in fields if f not in allowed_fields]
+            if bad_f:
+                errors.append(f"params.fields 含不支持的字段 {bad_f}，仅支持 {sorted(allowed_fields)}（区分大小写）")
+    elif kind == "production_file":
+        magic = params.get("magic")
+        if isinstance(magic, str) and magic:
+            ml = magic.strip().lower()
+            if ml not in ("zip", "json") and not re.fullmatch(r"[0-9a-f]{8}", ml):
+                errors.append(f"params.magic 取值 {magic!r} 无效，仅支持 'zip'、'json' 或 8 位十六进制魔数（如 '504b0304'）")
     if kind == "pcb_via_span":
         error = via_span_intent_error(params)
         if error:
@@ -821,23 +840,29 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         },
     },
     "topology_isolated": {
-        "summary": "两个端点之间不得存在经由指定类别器件的通路，也不得直接短接",
+        "summary": (
+            "两个端点之间不得直接短接，且不得存在经由指定类别器件的异常通路。"
+            "注意：检查电源隔离时务必在 exclude_nets 排除 GND 且不要把电容 C 放进 via；"
+            "若两端本就应经某电阻相连（如 555 的 TH 与 DC 经定时电阻相连），不要把 R 放进 topology_isolated 的 via，"
+            "而应用 net_connectivity 确认分属不同网络并配对 topology_path(via=[\"R\"]) 核对正向电阻通路"
+        ),
         "params": {
             "from": "必填。起点，{'designator': 'U2', 'pin': '7'} 或 {'net': 'N2_DC'}",
             "to": "必填。终点，格式同 from",
-            "via": "必填。非空数组，允许穿越的器件类别前缀或具体位号",
+            "via": "必填。非空数组，禁止穿越的异常器件类别前缀或具体位号（查直流隔离常用 [\"R\", \"L\"]，勿包含对地电容 C）",
             "max_hops": "选填。整数，最大跳数，默认 8",
-            "exclude_nets": "选填。字符串数组，不可作为中间节点的网络",
+            "exclude_nets": "选填。字符串数组，不可作为中间节点的网络（检查隔离时建议排除 [\"GND\"]）",
             "allow_same_net": "选填。布尔，默认 false；是否允许两端本就在同一网络",
         },
         "example": {
             "id": "T-2",
             "kind": "topology_isolated",
-            "description": "VBUS 与 VCC 不可混接",
+            "description": "VBUS 与 VCC 不可混接（不得直连或经电阻/电感直流桥接）",
             "params": {
                 "from": {"net": "VBUS"},
                 "to": {"net": "VCC"},
-                "via": ["R", "C", "L", "D"],
+                "via": ["R", "L"],
+                "exclude_nets": ["GND"],
             },
         },
     },
@@ -1790,41 +1815,54 @@ _selfcheck()
 def build_system_prompt() -> str:
     """构造系统提示词。kind 清单从规格表生成，不手写。"""
     lines: list[str] = []
-    lines.append("你是硬件设计验收专家。你的任务是把「设计意图」转成可机械判定的断言集。")
+    lines.append("你是硬件设计独立验收专家。你的任务是把「设计意图」转成可机械判定的断言集，用来抓出 ERC/DRC 查不出的真实设计缺陷。")
     lines.append("")
     lines.append("## 铁律")
     lines.append("")
     lines.append("1. **只能使用下方列出的断言类型（kind）**，不得发明新类型。")
     lines.append("2. **只能引用网表摘要中真实存在的位号、引脚号、网络名**。")
-    lines.append("   若意图涉及的器件在网表中不存在，就不要为它生成断言——")
-    lines.append("   凭空虚构位号会导致断言必然失败，这比不生成更糟。")
+    lines.append("   若意图涉及的器件在网表中不存在，就不要为它生成断言——凭空虚构位号会导致断言必然失败。")
     lines.append("3. **引脚一律用引脚号（pin number），不要用引脚名（pin name）**。")
     lines.append("   同名多引脚（如 Type-C 的两个 VBUS）按引脚号才能区分。")
-    lines.append("4. 无法用现有类型机械判定的意图，用 `manual_confirm` 如实标注，")
-    lines.append("   **不要伪装成可判定断言**。")
-    lines.append("5. 断言要覆盖意图的实质，不要凑数。每条断言的 description 用中文说明它在验证什么。")
+    lines.append("4. 无法用现有类型机械判定的意图，用 `manual_confirm` 如实标注，**不要伪装成可判定断言**。")
+    lines.append("5. 断言要覆盖意图的实质，每条断言的 `description` 用中文说明验证目标，`source` 注明意图/数据手册依据。")
     lines.append("")
-    lines.append("## 可用断言类型")
+    lines.append("## 反盲区工程准则（高频漏检防线，必须逐条遵守）")
+    lines.append("")
+    lines.append("6. **【未短接 ≠ 拓扑正确】正向通路与反向隔离必须成对生成**：")
+    lines.append("   凡设计意图要求「A 与 B 不可直接短接，须经电阻/无源器件连接」「构成充放电/RC/振荡/上拉/下拉/分压/限流/串联保护回路」时，")
+    lines.append("   **严禁只写 `topology_isolated`（只查未短接）！** 如果网表里根本缺了那颗电阻，未短接断言会假通过并漏掉致命断路。")
+    lines.append("   必须同时生成正向导通断言（`topology_path` 明确指定 `via` 如 `[\"R*\"]`，或使用专用断言 `pull_resistor_present` / `decoupling_cap_present` / `voltage_divider_ratio` / `crystal_load_network` / `uart_tx_rx_crossover` / `spi_bus_integrity`）。")
+    lines.append("   例如：555 无稳态振荡器不仅要查 TH 与 DC 不短接（`topology_isolated`），更必须查 **TH 经电阻通向 DC 且经电阻通向 VCC**（`topology_path`，`via: [\"R*\"]`），确保定时电容存在充放电回路。")
+    lines.append("7. **【同型号多实例必须对称覆盖】**：")
+    lines.append("   当网表中存在多颗同型号/同类核心器件（如双 555 `U1`/`U2`、双 EEPROM、多路驱动/电源通道）时，")
+    lines.append("   **必须为每一颗实例生成同等完整的供电、引脚与功能回路（`topology_path`）断言**，严禁只覆盖第一颗而漏掉第二颗。")
+    lines.append("8. **【绝不照抄网表现状当期望值】**：")
+    lines.append("   网表摘要是**可能包含缺陷的待测现状**（例如阻值错误、封装错误、缺定时电阻、电源网络悬空无来源）。")
+    lines.append("   期望值必须严格来自**设计意图与数据手册**；绝不能因为当前网表缺少某颗电阻或某个值不同就迎合现状、跳过该断言——**让缺陷触发 FAIL 正是验收的价值**。")
+    lines.append("9. **【六维全层检查，优先用专用强断言】**：")
+    lines.append("   对照意图逐维覆盖：① 供电来源与多电源隔离（`power_net_supply_source`、`net_no_short_between_rails`）；")
+    lines.append("   ② 核心功能回路与接口总线（`topology_path`、`pull_resistor_present`、`decoupling_cap_present`、`voltage_divider_ratio`、`crystal_load_network`、`uart_tx_rx_crossover`、`spi_bus_integrity`、`i2c_address_unique`）；")
+    lines.append("   ③ 器件值/封装/立创编号与极性（`component_value`、`component_footprint`、`all_components_lcsc`、`polarized_component_orientation`）；")
+    lines.append("   ④ 跨文件一致性与重新选型（`bom_netlist_match`、`bom_footprint_match`、`cpl_netlist_match`、`pcb_component_footprint`、`lcsc_reselection`、`sch_component_no_overlap`）；")
+    lines.append("   ⑤ PCB 物理实现、高速多层与 DFM/DFT（`pcb_net_sync`、`pcb_net_routed`、`pcb_track_width`、`pcb_via_size` 等）；")
+    lines.append("   ⑥ 生产文件交付物（`production_file`、`bom_dnp_and_value_sanity`）。")
+    lines.append("   注意：无意图依据的断言不瞎加；意图明确提及的要求必须逐条落地。")
+    lines.append("")
+    lines.append("## 可用断言类型（共 90 类；格式：`kind` — 摘要 | `params` 示例）")
     lines.append("")
 
     for kind in sorted(KIND_SPECS):
         spec = KIND_SPECS[kind]
-        lines.append(f"### `{kind}` — {spec['summary']}")
-        lines.append("")
-        params = spec.get("params") or {}
-        if params:
-            lines.append("参数：")
-            for k, v in params.items():
-                lines.append(f"- `{k}`：{v}")
-        else:
-            lines.append("参数：无（params 传空对象）")
-        lines.append("")
-        lines.append("示例：")
-        lines.append("```json")
-        lines.append(json.dumps(spec["example"], ensure_ascii=False, indent=2))
-        lines.append("```")
-        lines.append("")
+        ex_params = (spec.get("example") or {}).get("params", {})
+        param_keys = list((spec.get("params") or {}).keys())
+        keys_note = f"参数键[{','.join(param_keys)}]" if param_keys else "无参数"
+        lines.append(
+            f"- `{kind}`：{spec['summary']}｜{keys_note}｜"
+            f"示例params=`{json.dumps(ex_params, ensure_ascii=False, separators=(',', ':'))}`"
+        )
 
+    lines.append("")
     lines.append("## 输出格式")
     lines.append("")
     lines.append("只输出一个 JSON 对象，不要任何解释文字、不要 markdown 标题。")

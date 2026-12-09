@@ -141,6 +141,43 @@ def resolve_config(
     return spec, final_base, final_model, key
 
 
+def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
+    """零依赖解析 OpenAI 兼容 SSE 流，返回 (content, model, finish_reason, usage)。"""
+    chunks: list[str] = []
+    reasoning_chunks: list[str] = []
+    model_seen = ""
+    finish_reason = ""
+    usage: dict[str, Any] = {}
+    for raw_line in resp:
+        line = raw_line.decode("utf-8", errors="replace").strip()
+        if not line or not line.startswith("data:"):
+            continue
+        payload_s = line[5:].strip()
+        if payload_s == "[DONE]":
+            break
+        try:
+            obj = json.loads(payload_s)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj.get("model"), str) and obj["model"]:
+            model_seen = obj["model"]
+        if isinstance(obj.get("usage"), dict) and obj["usage"]:
+            usage = obj["usage"]
+        choices = obj.get("choices") or []
+        if not choices:
+            continue
+        c0 = choices[0]
+        if c0.get("finish_reason"):
+            finish_reason = str(c0["finish_reason"])
+        delta = c0.get("delta") or {}
+        if isinstance(delta.get("content"), str) and delta["content"]:
+            chunks.append(delta["content"])
+        elif isinstance(delta.get("reasoning_content"), str) and delta["reasoning_content"]:
+            reasoning_chunks.append(delta["reasoning_content"])
+    text = "".join(chunks) or "".join(reasoning_chunks)
+    return text, model_seen, finish_reason, usage
+
+
 def chat(
     messages: list[dict[str, str]],
     *,
@@ -151,63 +188,102 @@ def chat(
     temperature: float = 0.0,
     max_tokens: int = 16384,
     timeout: float = 120.0,
+    stream: bool = False,
 ) -> ChatResult:
     """调用 chat/completions。
 
     temperature 默认 0：断言生成是确定性任务，不需要发散。
-
-    max_tokens 默认 16384 而非 4096：推理模型（DeepSeek-V4 系列等）的
-    reasoning_tokens 计入 completion_tokens，4096 会在正文写到一半时
-    触发 finish_reason='length' 硬截断，实测 2324 reasoning tokens
-    就吃掉了 4096 预算的大半。断言集 JSON 本身也需要数千 token。
+    若网关在非流式模式下返回 HTTP 504/524（如 Cloudflare 120s 网关超时），
+    自动改用 SSE 流式重试一次以防长推理过程被代理掐断。
     """
     spec, final_base, final_model, key = resolve_config(provider, model, base_url, api_key)
+    use_stream_init = stream or os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes")
 
-    payload = {
-        "model": final_model,
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "stream": False,
-    }
+    def _do_request(use_stream: bool) -> tuple[str, str, str, dict[str, Any], int]:
+        payload: dict[str, Any] = {
+            "model": final_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": use_stream,
+        }
+        if use_stream:
+            payload["stream_options"] = {"include_usage": True}
+
+        url = f"{final_base}/chat/completions"
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+        req = urllib.request.Request(
+            url,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {key}",
+                # 部分网关会拦截默认的 Python UA
+                "User-Agent": "assertboard/0.1 (+https://github.com/hyr106/assertboard)",
+            },
+        )
+
+        started = time.monotonic()
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if use_stream:
+                content, model_seen, finish_reason, usage = _parse_sse_stream(resp)
+                elapsed_ms = int((time.monotonic() - started) * 1000)
+                return content, model_seen or final_model, finish_reason, usage, elapsed_ms
+            raw = resp.read().decode("utf-8")
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
+
+        choices = data.get("choices") or []
+        if not choices:
+            raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
+
+        msg = choices[0].get("message") or {}
+        finish_reason = str(choices[0].get("finish_reason") or "")
+        usage = data.get("usage") or {}
+        content = msg.get("content")
+        if content is None:
+            content = msg.get("reasoning_content")
+        model_seen = str(data.get("model") or final_model)
+        return (content if isinstance(content, str) else ""), model_seen, finish_reason, usage, elapsed_ms
 
     url = f"{final_base}/chat/completions"
-    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-
-    req = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {key}",
-            # 部分网关会拦截默认的 Python UA
-            "User-Agent": "assertboard/0.1 (+https://github.com/hyr106/assertboard)",
-        },
-    )
-
-    started = time.monotonic()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8")
+        content, model_seen, finish_reason, usage, elapsed_ms = _do_request(use_stream_init)
     except urllib.error.HTTPError as exc:
-        detail = ""
-        try:
-            detail = exc.read().decode("utf-8", errors="replace")[:600]
-        except Exception:
-            pass
-        hint = {
-            401: "API key 无效或已过期",
-            402: "账户余额不足",
-            403: "无权访问该模型",
-            404: "模型名不存在或端点路径错误",
-            429: "触发限流，请稍后重试",
-        }.get(exc.code, "")
-        raise LLMError(
-            f"模型调用失败 HTTP {exc.code}（{spec.name} / {final_model}）"
-            + (f"：{hint}" if hint else "")
-            + (f"\n响应: {detail}" if detail else "")
-        ) from exc
+        if not use_stream_init and exc.code in (504, 524):
+            try:
+                content, model_seen, finish_reason, usage, elapsed_ms = _do_request(True)
+            except urllib.error.HTTPError as exc2:
+                exc = exc2
+            except (urllib.error.URLError, TimeoutError) as exc2:
+                raise LLMError(f"流式重试失败（{spec.name} / {final_model}）：{exc2}") from exc2
+            else:
+                exc = None
+        if exc is not None:
+            detail = ""
+            try:
+                detail = exc.read().decode("utf-8", errors="replace")[:600]
+            except Exception:
+                pass
+            hint = {
+                401: "API key 无效或已过期",
+                402: "账户余额不足",
+                403: "无权访问该模型",
+                404: "模型名不存在或端点路径错误",
+                429: "触发限流，请稍后重试",
+                524: "网关等待首字节超时（已尝试流式重试仍失败）",
+            }.get(exc.code, "")
+            raise LLMError(
+                f"模型调用失败 HTTP {exc.code}（{spec.name} / {final_model}）"
+                + (f"：{hint}" if hint else "")
+                + (f"\n响应: {detail}" if detail else "")
+            ) from exc
     except urllib.error.URLError as exc:
         raise LLMError(
             f"无法连接模型端点 {url}\n原因: {exc.reason}\n"
@@ -215,21 +291,6 @@ def chat(
         ) from exc
     except TimeoutError as exc:
         raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
-
-    elapsed_ms = int((time.monotonic() - started) * 1000)
-
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
-
-    choices = data.get("choices") or []
-    if not choices:
-        raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
-
-    msg = choices[0].get("message") or {}
-    finish_reason = str(choices[0].get("finish_reason") or "")
-    usage = data.get("usage") or {}
 
     def _truncated() -> LLMError:
         reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
@@ -240,15 +301,9 @@ def chat(
             + "。\n推理模型的 reasoning_tokens 计入该预算，请调大 max_tokens 后重试。"
         )
 
-    # 截断检查必须先于空内容检查：预算被 reasoning 耗尽时 content 为空，
-    # 若先判空内容，会把「预算不足」误导成「模型不支持此用法」。
     if finish_reason == "length":
         raise _truncated()
 
-    content = msg.get("content")
-    if content is None:
-        # 推理模型可能把正文放在 reasoning_content
-        content = msg.get("reasoning_content")
     if not isinstance(content, str) or not content.strip():
         raise LLMError(
             f"模型返回空内容（finish_reason={finish_reason!r}）。"
@@ -257,7 +312,7 @@ def chat(
 
     return ChatResult(
         content=content,
-        model=str(data.get("model") or final_model),
+        model=model_seen,
         provider=spec.name,
         elapsed_ms=elapsed_ms,
         usage=usage,

@@ -484,5 +484,156 @@ class TestGeneratedSetIsSelfContained(unittest.TestCase):
         self.assertIn("最小焊环", rich)
 
 
+class TestCoverageBlindspotCritic(unittest.TestCase):
+    """防模型盲区静态审计（第 5 层）与 critique 自动补漏闭环测试。"""
+
+    def setUp(self):
+        self.nl = load_netlist(NETLIST)
+
+    def test_system_prompt_contains_anti_blindspot_rules(self):
+        from assertboard.llm.prompt import build_system_prompt
+
+        sp = build_system_prompt()
+        self.assertIn("未短接 ≠ 拓扑正确", sp)
+        self.assertIn("同型号多实例必须对称覆盖", sp)
+        self.assertIn("绝不照抄网表现状当期望值", sp)
+
+    def test_detects_isolation_without_path_and_sibling_asymmetry_and_orphan_cap(self):
+        from assertboard.llm.generate import audit_assertion_coverage
+
+        # 复现截图里的经典模型盲区：对 U1/U2 只查了 topology_isolated（未短接），且只对 U1 查了正向通路
+        weak = {
+            "assertions": [
+                {
+                    "id": "G-1",
+                    "kind": "topology_isolated",
+                    "description": "U2 TH 与 DC 不直接短接",
+                    "params": {
+                        "from": {"designator": "U2", "pin": "6"},
+                        "to": {"designator": "U2", "pin": "7"},
+                        "allow_same_net": False,
+                    },
+                },
+                {
+                    "id": "G-2",
+                    "kind": "topology_path",
+                    "description": "U1 TH 经电阻连至 VCC",
+                    "params": {
+                        "from": {"designator": "U1", "pin": "6"},
+                        "to": {"net": "VCC"},
+                        "via": ["R*"],
+                    },
+                },
+            ]
+        }
+        intent = (
+            "双 555 振荡器：555 的 TH 与 DC 不可直接短接，须经定时电阻连接。"
+            "板内供电网络 VCC 必须有供电来源。BOM 封装须与网表一致，器件不得重叠，换值须重新选型。"
+        )
+        notes = audit_assertion_coverage(weak, self.nl, intent=intent, engineering_evidence="PCB 摘要")
+        joined = "\n".join(notes)
+        self.assertIn("未短接≠拓扑正确", joined)
+        self.assertIn("同型号对称覆盖", joined)
+        self.assertIn("N2_TH", joined)
+        self.assertIn("power_net_supply_source", joined)
+        self.assertIn("bom_footprint_match", joined)
+        self.assertIn("sch_component_no_overlap", joined)
+        self.assertIn("lcsc_reselection", joined)
+
+    def test_critique_refines_when_blindspots_found_and_falls_back_safely_on_error(self):
+        from assertboard.llm.generate import generate_assertions
+        from assertboard.llm.provider import ChatResult
+
+        round1 = json.dumps(
+            {
+                "case": "breath-led",
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "topology_isolated",
+                        "description": "U2 TH 与 DC 不短接",
+                        "params": {
+                            "from": {"designator": "U2", "pin": "6"},
+                            "to": {"designator": "U2", "pin": "7"},
+                            "allow_same_net": False,
+                        },
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        )
+        round2_good = json.dumps(
+            {
+                "case": "breath-led",
+                "assertions": [
+                    {
+                        "id": "G-1",
+                        "kind": "topology_isolated",
+                        "description": "U2 TH 与 DC 不短接",
+                        "params": {
+                            "from": {"designator": "U2", "pin": "6"},
+                            "to": {"designator": "U2", "pin": "7"},
+                            "allow_same_net": False,
+                        },
+                    },
+                    {
+                        "id": "G-2",
+                        "kind": "topology_path",
+                        "description": "U2 TH 须经定时电阻通向 VCC",
+                        "params": {
+                            "from": {"designator": "U2", "pin": "6"},
+                            "to": {"net": "VCC"},
+                            "via": ["R*"],
+                        },
+                    },
+                ],
+            },
+            ensure_ascii=False,
+        )
+        replies = [
+            ChatResult(content=round1, model="m", provider="p", elapsed_ms=10, usage={}),
+            ChatResult(content=round2_good, model="m", provider="p", elapsed_ms=12, usage={}),
+        ]
+        with mock.patch("assertboard.llm.generate.chat", side_effect=replies):
+            res = generate_assertions(
+                "555 定时振荡器：TH 与 DC 不可短接，须经定时电阻连接",
+                self.nl,
+                critique=True,
+                log=lambda *a: None,
+            )
+        self.assertTrue(res.critique_applied)
+        self.assertEqual(len(res.assertions["assertions"]), 2)
+        self.assertEqual(res.to_record()["critique_applied"], True)
+
+        # 若第 2 轮修订输出非法，必须安全回退保留第 1 轮已校验通过的结果
+        replies_bad = [
+            ChatResult(content=round1, model="m", provider="p", elapsed_ms=10, usage={}),
+            ChatResult(content="not valid json", model="m", provider="p", elapsed_ms=12, usage={}),
+        ]
+        with mock.patch("assertboard.llm.generate.chat", side_effect=replies_bad):
+            res_fb = generate_assertions(
+                "555 定时振荡器：TH 与 DC 不可短接",
+                self.nl,
+                critique=True,
+                log=lambda *a: None,
+            )
+        self.assertFalse(res_fb.critique_applied)
+        self.assertEqual(len(res_fb.assertions["assertions"]), 1)
+
+    def test_provider_sse_stream_parser(self):
+        from assertboard.llm.provider import _parse_sse_stream
+
+        lines = [
+            b'data: {"model":"gpt-6.2-sol","choices":[{"delta":{"content":"{\\"assertions\\":"}}]}\n',
+            b'data: {"model":"gpt-6.2-sol","choices":[{"delta":{"content":"[]}"},"finish_reason":"stop"}],"usage":{"total_tokens":42}}\n',
+            b"data: [DONE]\n",
+        ]
+        content, model, reason, usage = _parse_sse_stream(lines)
+        self.assertEqual(content, '{"assertions":[]}')
+        self.assertEqual(model, "gpt-6.2-sol")
+        self.assertEqual(reason, "stop")
+        self.assertEqual(usage["total_tokens"], 42)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -274,6 +274,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             max_retries=args.max_retries,
             timeout=args.timeout,
             max_tokens=args.max_tokens,
+            critique=not args.no_critique,
         )
     except (GenerationError, LLMError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -955,6 +956,10 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument(
         "--with-engineering-evidence", action="store_true",
         help="向模型提供同一案例的 PCB、BOM、贴片坐标与生产文件事实摘要",
+    )
+    p_gen.add_argument(
+        "--no-critique", action="store_true",
+        help="关闭初版通过后的静态盲区覆盖自审与自动补漏轮",
     )
     p_gen.add_argument("--out", help="输出断言集路径（默认 <case>/assertions.generated.json）")
     p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")

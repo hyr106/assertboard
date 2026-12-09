@@ -61,6 +61,8 @@ class GenerationResult:
     intent: str
     system_prompt_sha256: str = ""
     engineering_evidence_sha256: str = ""
+    coverage_audit: list[str] = field(default_factory=list)
+    critique_applied: bool = False
 
     @property
     def accepted_attempt(self) -> Attempt | None:
@@ -78,6 +80,8 @@ class GenerationResult:
             "engineering_evidence_sha256": self.engineering_evidence_sha256,
             "accepted_on_attempt": acc.index if acc else None,
             "total_attempts": len(self.attempts),
+            "critique_applied": self.critique_applied,
+            "coverage_audit": list(self.coverage_audit),
             "model": acc.chat if acc else {},
             "attempts": [a.to_dict() for a in self.attempts],
             "assertion_count": len(self.assertions.get("assertions") or []),
@@ -319,6 +323,188 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
 
 
 # --------------------------------------------------------------------------
+# 第 5 层：通用确定性覆盖盲区审计（不硬编码具体案例，只识别通用电路与验收盲区）
+# --------------------------------------------------------------------------
+
+
+def _endpoint_tokens(spec: object, nl: Netlist) -> set[str]:
+    """把 topology_path / topology_isolated 的 from/to 归一化为位号与网络集合。"""
+    tokens: set[str] = set()
+    if not isinstance(spec, dict):
+        return tokens
+    des = str(spec.get("designator", "") or "").strip()
+    pin = str(spec.get("pin", "") or "").strip()
+    net = str(spec.get("net", "") or "").strip()
+    if des:
+        tokens.add(f"D:{des}")
+        if pin:
+            tokens.add(f"P:{des}.{pin}")
+            comp = nl.by_designator(des)
+            if comp is not None:
+                p = comp.pin(pin)
+                if p is not None and p.net:
+                    tokens.add(f"N:{p.net}")
+    if net:
+        tokens.add(f"N:{net}")
+    return tokens
+
+
+def audit_assertion_coverage(
+    data: dict[str, Any],
+    nl: Netlist,
+    intent: str = "",
+    engineering_evidence: str = "",
+) -> list[str]:
+    """基于通用硬件验收规则，静态扫描模型生成断言集的高频漏检盲区。
+
+    注意：本函数**绝不自行注入断言**，只输出待模型对照设计意图自查的盲区提示；
+    若设计意图确实未包含对应要求，模型应保持不加（严守「无意图依据不加断言」纪律）。
+    """
+    items = [a for a in (data.get("assertions") or []) if isinstance(a, dict)]
+    kinds_present = {str(a.get("kind", "")).strip() for a in items}
+    warnings: list[str] = []
+
+    # 收集所有正向拓扑通路断言覆盖的器件、引脚与网络
+    path_tokens: set[str] = set()
+    path_des_count: dict[str, int] = {}
+    any_des_count: dict[str, int] = {}
+
+    for a in items:
+        k = str(a.get("kind", "")).strip()
+        p = a.get("params") or {}
+        if not isinstance(p, dict):
+            continue
+        # 统计各器件被断言覆盖的次数
+        if k == "net_connectivity":
+            for c in p.get("connections") or []:
+                if isinstance(c, dict) and c.get("designator"):
+                    d = str(c["designator"]).strip()
+                    any_des_count[d] = any_des_count.get(d, 0) + 1
+        elif k in ("component_value", "component_footprint", "pcb_component_footprint", "component_lcsc"):
+            d = str(p.get("designator", "") or "").strip()
+            if d:
+                any_des_count[d] = any_des_count.get(d, 0) + 1
+        elif k == "topology_path":
+            t_from = _endpoint_tokens(p.get("from"), nl)
+            t_to = _endpoint_tokens(p.get("to"), nl)
+            path_tokens |= t_from | t_to
+            for tok in t_from | t_to:
+                if tok.startswith("D:"):
+                    d = tok[2:]
+                    path_des_count[d] = path_des_count.get(d, 0) + 1
+                    any_des_count[d] = any_des_count.get(d, 0) + 1
+        elif k in ("pull_resistor_present", "voltage_divider_ratio", "decoupling_cap_present", "crystal_load_network"):
+            for key in ("net", "input_net", "mid_net", "power_net"):
+                if isinstance(p.get(key), str) and p[key].strip():
+                    path_tokens.add(f"N:{p[key].strip()}")
+            for n in p.get("nets") or []:
+                if isinstance(n, str) and n.strip():
+                    path_tokens.add(f"N:{n.strip()}")
+            for key in ("designator", "crystal_designator", "mcu_designator"):
+                d = str(p.get(key, "") or "").strip()
+                if d:
+                    path_tokens.add(f"D:{d}")
+                    path_des_count[d] = path_des_count.get(d, 0) + 1
+
+    # 盲区 B1：未短接 ≠ 拓扑正确（只查了 topology_isolated，却没有配对的正向 topology_path）
+    for a in items:
+        if a.get("kind") != "topology_isolated":
+            continue
+        p = a.get("params") or {}
+        if not isinstance(p, dict):
+            continue
+        iso_tokens = _endpoint_tokens(p.get("from"), nl) | _endpoint_tokens(p.get("to"), nl)
+        pin_or_net = {t for t in iso_tokens if t.startswith(("P:", "N:"))}
+        if pin_or_net and not (pin_or_net & path_tokens):
+            warnings.append(
+                f"【未短接≠拓扑正确】断言 {a.get('id', '?')} 仅用 topology_isolated 检查隔离未短接，"
+                "但相关引脚/网络没有任何正向 topology_path（或上下拉/分压/晶振）通路断言；"
+                "若设计意图要求经电阻/无源器件形成充放电、定时、偏置或驱动回路，请补齐对应正向通路断言。"
+            )
+
+    # 盲区 B2：同型号多颗 IC 对称性漏检（如双 555 U1/U2、双 EEPROM 等）
+    ic_groups: dict[str, list[str]] = {}
+    for comp in nl.components.values():
+        if len(comp.pins) < 4:
+            continue
+        sig = (comp.supplier_part or comp.device_name or "").strip().upper()
+        if not sig:
+            continue
+        ic_groups.setdefault(sig, []).append(comp.designator)
+    for sig, group in sorted(ic_groups.items()):
+        if len(group) < 2:
+            continue
+        group_sorted = sorted(group)
+        counts = {d: path_des_count.get(d, 0) for d in group_sorted}
+        hi_des = max(group_sorted, key=lambda d: counts[d])
+        lo_des = min(group_sorted, key=lambda d: counts[d])
+        if counts[hi_des] > 0 and counts[lo_des] == 0:
+            warnings.append(
+                f"【同型号对称覆盖】网表中有多颗同型号器件 {group_sorted}（{sig}），"
+                f"其中 {hi_des} 已有 {counts[hi_des]} 条 topology_path 正向通路断言，但 {lo_des} 为 0 条；"
+                f"请对照设计意图核查是否遗漏了 {lo_des} 的同类功能回路断言。"
+            )
+
+    # 盲区 B3：信号网络上存在电容接在多引脚 IC 脚上却没有任何电阻连接（经典 RC/定时/滤波缺电阻风险）
+    if any(kw in intent for kw in ("定时", "振荡", "充放电", "RC", "滤波", "上拉", "下拉", "分压", "限流")):
+        members = nl.net_members()
+        power_like = {"GND", "AGND", "DGND", "PGND", "VCC", "VDD", "VBUS", "BAT", "3V3", "5V", "12V", "VIN", "VOUT"}
+        for net_name, pin_list in sorted(members.items()):
+            if net_name.upper() in power_like or len(pin_list) < 2:
+                continue
+            if f"N:{net_name}" in path_tokens:
+                continue
+            has_cap = False
+            has_res = False
+            ic_pins: list[str] = []
+            for des, pnum in pin_list:
+                c = nl.by_designator(des)
+                if c is None:
+                    continue
+                up = des.upper()
+                if up.startswith("C") and len(c.pins) == 2:
+                    has_cap = True
+                elif up.startswith("R") and len(c.pins) == 2:
+                    has_res = True
+                elif len(c.pins) >= 4:
+                    ic_pins.append(f"{des}.{pnum}")
+            if has_cap and ic_pins and not has_res:
+                warnings.append(
+                    f"【疑似缺电阻回路】网络 {net_name} 连接了电容与 IC 引脚（{', '.join(ic_pins)}），"
+                    "但网表中该网络没有任何电阻连接，且当前断言集未对该节点建立正向通路校验；"
+                    "请对照设计意图核查该节点是否需要经电阻连接至电源/定时/偏置节点（绝不因现状缺失而跳过断言）。"
+                )
+
+    # 盲区 B4：设计意图明确提到供电来源但缺少 power_net_supply_source
+    if ("供电来源" in intent or "追溯到" in intent) and "power_net_supply_source" not in kinds_present:
+        warnings.append(
+            "【供电来源盲区】设计意图明确要求板内供电网络具有可追溯的供电来源，但未生成 `power_net_supply_source` 断言；"
+            "请结合数据手册要点（IC 是否有电源输出引脚）补齐 `power_net_supply_source`。"
+        )
+
+    # 盲区 B5：跨来源封装/重叠/重新选型意图漏检
+    if "BOM" in intent and "封装" in intent and "bom_footprint_match" not in kinds_present:
+        warnings.append(
+            "【BOM 封装一致性】设计意图明确要求 BOM 封装与网表一致，但未生成 `bom_footprint_match` 断言。"
+        )
+    if engineering_evidence and "component_footprint" in kinds_present and "pcb_component_footprint" not in kinds_present:
+        warnings.append(
+            "【板上实际封装】已提供 PCB 工程摘要且意图规定了器件封装，但仅检查了网表库属性 `component_footprint`，"
+            "未检查 PCB 板上实际封装 `pcb_component_footprint`。"
+        )
+    if "重叠" in intent and "sch_component_no_overlap" not in kinds_present:
+        warnings.append(
+            "【原理图重叠】设计意图明确要求原理图器件不得重叠，但未生成 `sch_component_no_overlap` 断言。"
+        )
+    if "重新选型" in intent and not ({"lcsc_reselection", "runtime_lcsc_reselection"} & kinds_present):
+        warnings.append(
+            "【换值/换封装重新选型】设计意图明确要求换值或换封装后必须重新选型，但未生成 `lcsc_reselection` 断言。"
+        )
+
+    return warnings
+
+
+# --------------------------------------------------------------------------
 # 生成主流程
 # --------------------------------------------------------------------------
 
@@ -338,6 +524,7 @@ def generate_assertions(
     temperature: float = 0.0,
     max_tokens: int = 16384,
     timeout: float = 120.0,
+    critique: bool = False,
     log=print,
 ) -> GenerationResult:
     """把设计意图转成断言集。
@@ -470,6 +657,66 @@ def generate_assertions(
             # 模型不负责工程路径，由调用方注入，保证断言集自包含可复跑
             data["project"] = dict(project)
         log(f"[生成] 校验通过，共 {len(assertions)} 条断言（第 {idx} 次尝试）")
+
+        audit_notes = audit_assertion_coverage(data, nl, intent=intent, engineering_evidence=engineering_evidence)
+        critique_applied = False
+        if critique and audit_notes:
+            log(f"[自审] 发现 {len(audit_notes)} 项疑似覆盖盲区，触发一轮盲区复核：")
+            for w in audit_notes:
+                log(f"        ! {w}")
+            messages.append({"role": "assistant", "content": res.content})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "你的初版断言集已通过格式与语义校验，但静态覆盖审计发现了以下疑似盲区：\n"
+                        + "\n".join(f"- {w}" for w in audit_notes)
+                        + "\n\n请逐条对照【设计意图】审视：\n"
+                        "1. 若设计意图（或数据手册要点）确实包含该要求，请保留现有全部有效断言并补齐缺失断言（不要删除原有有效断言，id 保持唯一）；\n"
+                        "2. 若设计意图未要求某项，则不要凭空编造。\n"
+                        "请输出修订后的完整单个 JSON 对象。"
+                    ),
+                }
+            )
+            c_attempt = Attempt(index=len(attempts) + 1)
+            attempts.append(c_attempt)
+            try:
+                c_res: ChatResult = chat(
+                    messages,
+                    provider=provider,
+                    model=model,
+                    base_url=base_url,
+                    api_key=api_key,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                )
+                c_attempt.chat = c_res.to_dict()
+                c_data = extract_json(c_res.content)
+                c_errs = validate_assertions(c_data, nl)
+                if not c_errs:
+                    c_assertions = [Assertion.from_dict(a) for a in c_data["assertions"]]
+                    if c_assertions and all(a.id and a.kind for a in c_assertions):
+                        c_attempt.accepted = True
+                        attempt.accepted = False
+                        c_data.setdefault("case", case_name)
+                        if project:
+                            c_data["project"] = dict(project)
+                        data = c_data
+                        critique_applied = True
+                        audit_notes = audit_assertion_coverage(
+                            data, nl, intent=intent, engineering_evidence=engineering_evidence
+                        )
+                        log(f"[自审] 修订版校验通过，共 {len(c_assertions)} 条断言（剩余提示 {len(audit_notes)} 条）")
+                    else:
+                        c_attempt.errors = ["修订版断言加载后字段缺失，保留初版"]
+                else:
+                    c_attempt.errors = c_errs
+                    log(f"[自审] 修订版未通过校验（{len(c_errs)} 个问题），安全回退保留初版")
+            except (GenerationError, LLMError) as exc:
+                c_attempt.errors = [f"自审轮失败，保留初版: {exc}"]
+                log(f"[自审] 修订轮异常（{exc}），安全回退保留初版")
+
         return GenerationResult(
             assertions=data,
             attempts=attempts,
@@ -477,6 +724,8 @@ def generate_assertions(
             system_prompt_sha256=hashlib.sha256(system.encode("utf-8")).hexdigest(),
             engineering_evidence_sha256=hashlib.sha256(engineering_evidence.encode("utf-8")).hexdigest()
             if engineering_evidence else "",
+            coverage_audit=audit_notes,
+            critique_applied=critique_applied,
         )
 
     raise GenerationError(

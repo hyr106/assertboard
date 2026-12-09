@@ -12,6 +12,7 @@
 
 | 立项目标 | 本轮结果 | 可复核依据 |
 |---|---|---|
+| Agent 生成器与 Skill 反盲区优化（全模型攻克「U2 缺 RB」） | 重构精简 90 类系统提示词（40.3K→18.6K 字符）并加入 5 条通用反盲区铁律；新增第 5 层确定性盲区审计 `audit_assertion_coverage` + 自动自审补漏轮、零依赖 SSE 流式与 504/524 自动重试，并同步升级 `SKILL.md`。在 `cases/breath-led` 实跑此前漏检「U2 缺 RB」的 3 款模型，全部成功检出 **U2 缺 RB** 且 13 种注入缺陷全部提升至 **13/13（100%，非 PCB 9/9 + PCB 4/4）**：`gpt-6.2-sol`（6/13→13/13，9 FAIL 零误报）、`deepseek-chat`（8/13→13/13）、`deepseek-reasoner`（8/13→13/13，8 FAIL 零误报）。 | [三模型实测对比](model-runs/breath-led-anti-blindspot/quality.md) · `tests/test_llm_validation.py` |
 | 投板前全场景问题覆盖扩展（75 → 90 类） | 新增 15 类确定性断言，覆盖电路拓扑（上下拉、去耦+距离、ESD/TVS、分压比、晶振负载）、总线防呆（UART 交叉、SPI 四线与独立 CS）、电源安全（极性防反接、多电源域防短接）、SMT/DFM（器件包络防撞、盘中孔禁用、安装孔螺帽净空、锐角酸陷阱）、IPC-2221 载流线宽与 BOM 完备性/DNP 校验；在真实 `i2c-pullup-min` 与 `eight-layer-hs` 工程及 18 项专项单测中全绿验证。 | `tests/test_full_coverage_90.py` · [板级与全覆盖断言说明](board-checks.md) |
 |---|---|---|
 | 八层高速模板 + 圆弧蛇形等长 + 工程 DFM/DFT 断言（68 → 75 类） | 升级 `pcb.py` 精确解析 `TPcbArc` 圆弧弧长、`PROHIBIT REGION` 禁布区与丝印标记；新增 `pcb_parallel_crosstalk_3w`、`pcb_diff_pair_coupling_and_split`、`pcb_power_via_array`、`pcb_silkscreen_pin1_marker`、`pcb_testpoint_coverage`、`pcb_thermal_via_array`、`pcb_keepout_zone_clear` 共 7 类断言；构建 8 层案例 `cases/eight-layer-hs`（本机 `format validate` `error_count=0`，桌面端半离线实采 **25/25 PASS**）及 10 种缺陷注入 **10/10 检出、0 误报**（全仓 6 组累计 **64/64**）。 | [八层板缺陷注入报告](defect-injection-8layer/report.md) · `cases/eight-layer-hs/runtime/evidence.json` · `tests/test_eight_layer_and_engineering.py` |
