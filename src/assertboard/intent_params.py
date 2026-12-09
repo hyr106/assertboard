@@ -671,6 +671,174 @@ def trace_current_capacity_intent_error(params: dict) -> str:
     return ""
 
 
+def _range_ok(value: object) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and positive_mm(value[0])
+        and positive_mm(value[1])
+        and float(value[0]) <= float(value[1])
+    )
+
+
+def usb_cc_and_vbus_protection_intent_error(params: dict) -> str:
+    for k in ("connector", "cc1_pin", "cc2_pin"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空字符串"
+    if params["cc1_pin"].strip() == params["cc2_pin"].strip():
+        return "cc1_pin 与 cc2_pin 不能相同"
+    if "gnd_net" in params and (not isinstance(params["gnd_net"], str) or not params["gnd_net"].strip()):
+        return "gnd_net 须为非空地网络名"
+    if "cc_resistor_range_ohm" in params and not _range_ok(params["cc_resistor_range_ohm"]):
+        return "cc_resistor_range_ohm 须为两个有限正数 [min_ohm, max_ohm]"
+    if "vbus_net" in params and (not isinstance(params["vbus_net"], str) or not params["vbus_net"].strip()):
+        return "vbus_net 须为非空网络名"
+    if "require_vbus_cap" in params and type(params["require_vbus_cap"]) is not bool:
+        return "require_vbus_cap 须为布尔值"
+    return ""
+
+
+def can_rs485_termination_present_intent_error(params: dict) -> str:
+    for k in ("net_p", "net_n"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空差分总线网络名"
+    if params["net_p"].strip() == params["net_n"].strip():
+        return "net_p 与 net_n 不能相同"
+    if "resistor_range_ohm" in params and not _range_ok(params["resistor_range_ohm"]):
+        return "resistor_range_ohm 须为两个有限正数 [min_ohm, max_ohm]"
+    if "allow_split_termination" in params and type(params["allow_split_termination"]) is not bool:
+        return "allow_split_termination 须为布尔值"
+    if "gnd_net" in params and (not isinstance(params["gnd_net"], str) or not params["gnd_net"].strip()):
+        return "gnd_net 须为非空地网络名"
+    return ""
+
+
+def reset_rc_and_boot_strap_intent_error(params: dict) -> str:
+    for k in ("mcu", "reset_pin", "vcc_net", "gnd_net"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空字符串"
+    if params["vcc_net"].strip() == params["gnd_net"].strip():
+        return "vcc_net 与 gnd_net 不能相同"
+    if "pullup_range_ohm" in params and not _range_ok(params["pullup_range_ohm"]):
+        return "pullup_range_ohm 须为两个有限正数 [min_ohm, max_ohm]"
+    if "cap_range_f" in params and not _range_ok(params["cap_range_f"]):
+        return "cap_range_f 须为两个有限正数 [min_f, max_f]"
+    if "boot_pins" in params:
+        bp = params["boot_pins"]
+        if not (isinstance(bp, list) and bp and all(isinstance(x, dict) for x in bp)):
+            return "boot_pins 须为非空字典列表 [{pin, target_net, via_resistor?}]"
+        for item in bp:
+            for rk in ("pin", "target_net"):
+                rv = item.get(rk)
+                if not isinstance(rv, str) or not rv.strip():
+                    return f"boot_pins 条目缺少非空字段 {rk}"
+            if "via_resistor" in item and type(item["via_resistor"]) is not bool:
+                return "boot_pins 条目 via_resistor 须为布尔值"
+    return ""
+
+
+def current_sense_kelvin_and_shunt_intent_error(params: dict) -> str:
+    for k in ("shunt", "amp", "sense_plus_pin", "sense_minus_pin"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空字符串"
+    if params["sense_plus_pin"].strip() == params["sense_minus_pin"].strip():
+        return "sense_plus_pin 与 sense_minus_pin 不能相同"
+    if "shunt_range_ohm" in params and not _range_ok(params["shunt_range_ohm"]):
+        return "shunt_range_ohm 须为两个有限正数 [min_ohm, max_ohm]"
+    if "allow_series_filter" in params and type(params["allow_series_filter"]) is not bool:
+        return "allow_series_filter 须为布尔值"
+    return ""
+
+
+def ldo_buck_in_out_caps_intent_error(params: dict) -> str:
+    for k in ("regulator", "vin_net", "vout_net", "gnd_net"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空字符串"
+    if len({params["vin_net"].strip(), params["vout_net"].strip(), params["gnd_net"].strip()}) < 3:
+        return "vin_net、vout_net 与 gnd_net 必须互不相同"
+    if "vin_cap_range_f" in params and not _range_ok(params["vin_cap_range_f"]):
+        return "vin_cap_range_f 须为两个有限正数 [min_f, max_f]"
+    if "vout_cap_range_f" in params and not _range_ok(params["vout_cap_range_f"]):
+        return "vout_cap_range_f 须为两个有限正数 [min_f, max_f]"
+    if "en_pin" in params and (not isinstance(params["en_pin"], str) or not params["en_pin"].strip()):
+        return "en_pin 须为非空引脚号"
+    if "max_distance_mm" in params and not positive_mm(params["max_distance_mm"]):
+        return "max_distance_mm 须为有限正数"
+    return ""
+
+
+def creepage_hv_clearance_intent_error(params: dict) -> str:
+    if not _str_list_ok(params.get("hv_nets")):
+        return "hv_nets 须为非空高压网络名列表"
+    if "lv_nets" in params and not _str_list_ok(params["lv_nets"]):
+        return "lv_nets 须为非空低压/安全网络名列表"
+    if not positive_mm(params.get("min_clearance_mm")):
+        return "min_clearance_mm 须为有限正数"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须为非空正整数铜层 ID 列表"
+    return ""
+
+
+def tombstone_pad_symmetry_intent_error(params: dict) -> str:
+    if "designators" in params and not _str_list_ok(params["designators"]):
+        return "designators 须为非空器件位号列表"
+    if "prefixes" in params and not _str_list_ok(params["prefixes"]):
+        return "prefixes 须为非空位号前缀列表"
+    ratio = params.get("max_width_ratio", 2.5)
+    if not positive_mm(ratio) or float(ratio) < 1.0:
+        return "max_width_ratio 须为 >= 1.0 的有限正数"
+    if "small_pad_max_mm" in params and not positive_mm(params["small_pad_max_mm"]):
+        return "small_pad_max_mm 须为有限正数"
+    return ""
+
+
+def fiducial_markers_present_intent_error(params: dict) -> str:
+    if "min_count" in params and (type(params["min_count"]) is not int or params["min_count"] < 2):
+        return "min_count 须为 >= 2 的整数"
+    if "prefixes" in params and not _str_list_ok(params["prefixes"]):
+        return "prefixes 须为非空 Mark 点位号前缀列表"
+    if "designators" in params and not _str_list_ok(params["designators"]):
+        return "designators 须为非空 Mark 点位号列表"
+    if "min_edge_mm" in params and not positive_mm(params["min_edge_mm"]):
+        return "min_edge_mm 须为有限正数"
+    if "min_spacing_mm" in params and not positive_mm(params["min_spacing_mm"]):
+        return "min_spacing_mm 须为有限正数"
+    if "require_non_collinear" in params and type(params["require_non_collinear"]) is not bool:
+        return "require_non_collinear 须为布尔值"
+    return ""
+
+
+def via_to_via_clearance_intent_error(params: dict) -> str:
+    if not positive_mm(params.get("min_hole_wall_mm")):
+        return "min_hole_wall_mm 须为有限正数"
+    if "same_net_only" in params and type(params["same_net_only"]) is not bool:
+        return "same_net_only 须为布尔值"
+    if "diff_net_only" in params and type(params["diff_net_only"]) is not bool:
+        return "diff_net_only 须为布尔值"
+    if params.get("same_net_only") and params.get("diff_net_only"):
+        return "same_net_only 与 diff_net_only 不能同时为 true"
+    if "nets" in params and not _str_list_ok(params["nets"]):
+        return "nets 须为非空网络名列表"
+    return ""
+
+
+def silkscreen_over_pad_intent_error(params: dict) -> str:
+    if "margin_mm" in params:
+        m = params["margin_mm"]
+        if type(m) not in (int, float) or not math.isfinite(float(m)) or float(m) < 0:
+            return "margin_mm 须为非负有限数"
+    if "exempt_designators" in params and not _str_list_ok(params["exempt_designators"], allow_empty=True):
+        return "exempt_designators 须为字符串列表"
+    if "include_through_hole" in params and type(params["include_through_hole"]) is not bool:
+        return "include_through_hole 须为布尔值"
+    return ""
+
+
 def bom_dnp_and_value_sanity_intent_error(params: dict) -> str:
     if "forbid_dnp" in params and type(params["forbid_dnp"]) is not bool:
         return "forbid_dnp 须为布尔值"

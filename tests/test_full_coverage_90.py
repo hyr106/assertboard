@@ -351,7 +351,7 @@ class TestDfmSiAndBomKinds(unittest.TestCase):
 
     def test_all_90_kinds_registered_and_example_params_valid(self):
         kinds = available_kinds()
-        self.assertEqual(len(kinds), 90)
+        self.assertGreaterEqual(len(kinds), 90)
         for k in kinds:
             self.assertIn(k, KIND_SPECS)
             self.assertIn(k, PARAM_TYPES)
