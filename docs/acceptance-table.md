@@ -8,9 +8,11 @@
 >
 > **状态图例**：`✅ 已完成` · `🔨 开发中` · `⬜ 未开始` · `⚠️ 不可机械判定（需人工确认）`
 
-## 2026-12-09 新增验证（75 类断言 + 6/8 层高速与工程案例 + 桌面端实采 + For AI 留证 + 盲审交叉验证 + Source API 门禁）
+## 2026-12-09 新增验证（90 类全覆盖断言 + 6/8 层高速与工程案例 + 桌面端实采 + For AI 留证 + 盲审交叉验证 + Source API 门禁）
 
 | 立项目标 | 本轮结果 | 可复核依据 |
+|---|---|---|
+| 投板前全场景问题覆盖扩展（75 → 90 类） | 新增 15 类确定性断言，覆盖电路拓扑（上下拉、去耦+距离、ESD/TVS、分压比、晶振负载）、总线防呆（UART 交叉、SPI 四线与独立 CS）、电源安全（极性防反接、多电源域防短接）、SMT/DFM（器件包络防撞、盘中孔禁用、安装孔螺帽净空、锐角酸陷阱）、IPC-2221 载流线宽与 BOM 完备性/DNP 校验；在真实 `i2c-pullup-min` 与 `eight-layer-hs` 工程及 18 项专项单测中全绿验证。 | `tests/test_full_coverage_90.py` · [板级与全覆盖断言说明](board-checks.md) |
 |---|---|---|
 | 八层高速模板 + 圆弧蛇形等长 + 工程 DFM/DFT 断言（68 → 75 类） | 升级 `pcb.py` 精确解析 `TPcbArc` 圆弧弧长、`PROHIBIT REGION` 禁布区与丝印标记；新增 `pcb_parallel_crosstalk_3w`、`pcb_diff_pair_coupling_and_split`、`pcb_power_via_array`、`pcb_silkscreen_pin1_marker`、`pcb_testpoint_coverage`、`pcb_thermal_via_array`、`pcb_keepout_zone_clear` 共 7 类断言；构建 8 层案例 `cases/eight-layer-hs`（本机 `format validate` `error_count=0`，桌面端半离线实采 **25/25 PASS**）及 10 种缺陷注入 **10/10 检出、0 误报**（全仓 6 组累计 **64/64**）。 | [八层板缺陷注入报告](defect-injection-8layer/report.md) · `cases/eight-layer-hs/runtime/evidence.json` · `tests/test_eight_layer_and_engineering.py` |
 | 六层高速板完整案例与 4 类专属断言（64 → 68 类） | 新增 `pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`；构建标准 6 层 1.6mm 叠层并通过 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）的案例 `cases/six-layer-hs`，已用本机桌面端半离线模式现场采集真实 `runtime/evidence.json` 与 8 步原始 JSON，**24/24 PASS（0 FAIL / 0 UNVERIFIABLE）**；8 种六层缺陷注入 **8/8 检出、0 误报**。 | [六层板缺陷注入报告](defect-injection-6layer/report.md) · `cases/six-layer-hs/runtime/evidence.json` · `tests/test_six_layer_highspeed.py` |

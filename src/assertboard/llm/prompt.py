@@ -16,17 +16,25 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, copper_edge_clearance_intent_error,
-    diff_pair_coupling_and_split_intent_error, diff_pair_length_match_intent_error,
-    diff_pair_skew_intent_error, diff_pair_via_symmetry_intent_error,
-    keepout_zone_clear_intent_error, net_length_window_intent_error, numeric_window,
-    parallel_crosstalk_3w_intent_error, power_via_array_intent_error,
+    acid_trap_acute_angle_intent_error, approved_part_pairs,
+    bom_dnp_and_value_sanity_intent_error, component_courtyard_clearance_intent_error,
+    copper_edge_clearance_intent_error, crystal_load_network_intent_error,
+    decoupling_cap_present_intent_error, diff_pair_coupling_and_split_intent_error,
+    diff_pair_length_match_intent_error, diff_pair_skew_intent_error,
+    diff_pair_via_symmetry_intent_error, esd_tvs_protection_present_intent_error,
+    keepout_zone_clear_intent_error, mounting_hole_clearance_intent_error,
+    net_length_window_intent_error, net_no_short_between_rails_intent_error, numeric_window,
+    parallel_crosstalk_3w_intent_error, polarized_component_orientation_intent_error,
+    power_via_array_intent_error, pull_resistor_present_intent_error,
     reference_plane_intent_error, return_via_proximity_intent_error,
     signal_layer_reference_adjacent_intent_error, silkscreen_pin1_marker_intent_error,
-    testpoint_coverage_intent_error, thermal_via_array_intent_error,
-    thickness_window, track_clearance_intent_error, track_width_intent_error,
-    valid_layer_ids, valid_rail_windows, via_annular_ring_intent_error, via_span_intent_error,
+    spi_bus_integrity_intent_error, testpoint_coverage_intent_error,
+    thermal_via_array_intent_error, thickness_window, trace_current_capacity_intent_error,
+    track_clearance_intent_error, track_width_intent_error,
+    uart_tx_rx_crossover_intent_error, valid_layer_ids, valid_rail_windows,
+    via_annular_ring_intent_error, via_in_pad_check_intent_error, via_span_intent_error,
     via_stub_max_intent_error, via_track_clearance_intent_error,
+    voltage_divider_ratio_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -164,6 +172,60 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_keepout_zone_clear": {
         "zone_names": "array", "zones": "array", "prohibit_types": "array",
         "exempt_nets": "array", "exempt_designators": "array",
+    },
+    "pull_resistor_present": {
+        "nets": "array", "rail_net": "str", "value_range_ohm": "array", "resistor_prefixes": "array",
+    },
+    "decoupling_cap_present": {
+        "designator": "str", "power_pin": "str", "power_net": "str", "gnd_net": "str",
+        "min_cap_count": "int", "cap_range_f": "array", "max_distance_mm": "number",
+    },
+    "esd_tvs_protection_present": {
+        "nets": "array", "gnd_net": "str", "esd_designators": "array", "esd_prefixes": "array",
+        "connector_designator": "str", "max_distance_mm": "number",
+    },
+    "voltage_divider_ratio": {
+        "input_net": "str", "mid_net": "str", "gnd_net": "str",
+        "ratio_range": "array", "vref_v": "number", "expected_vout_range_v": "array",
+    },
+    "crystal_load_network": {
+        "crystal_designator": "str", "pin_a": "str", "pin_b": "str", "gnd_net": "str",
+        "cap_range_f": "array", "max_cap_mismatch_pct": "number",
+        "mcu_designator": "str", "max_distance_mm": "number",
+    },
+    "uart_tx_rx_crossover": {
+        "device_a": "object", "device_b": "object", "allow_series_resistor": "bool",
+    },
+    "spi_bus_integrity": {
+        "master": "object", "slaves": "array", "require_unique_cs": "bool",
+    },
+    "polarized_component_orientation": {
+        "components": "array",
+    },
+    "net_no_short_between_rails": {
+        "rails": "array", "allow_bridge_designators": "array", "check_zero_ohm_resistors": "bool",
+    },
+    "pcb_component_courtyard_clearance": {
+        "min_clearance_mm": "number", "courtyard_margin_mm": "number",
+        "exclude_designators": "array", "designators": "array",
+    },
+    "pcb_via_in_pad_check": {
+        "min_edge_clearance_mm": "number", "allow_designators": "array", "allow_nets": "array",
+    },
+    "pcb_mounting_hole_clearance": {
+        "designators": "array", "min_hole_mm": "number", "keepout_radius_mm": "number",
+        "min_board_edge_mm": "number", "exempt_nets": "array",
+    },
+    "pcb_acid_trap_acute_angle": {
+        "min_angle_deg": "number", "nets": "array", "layer_ids": "array",
+    },
+    "pcb_trace_current_capacity": {
+        "net": "str", "current_a": "number", "copper_oz": "number",
+        "temp_rise_c": "number", "layer_ids": "array",
+    },
+    "bom_dnp_and_value_sanity": {
+        "forbid_dnp": "bool", "expected_dnp": "array", "require_value": "bool",
+        "require_footprint": "bool", "max_unique_parts": "int",
     },
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
@@ -317,6 +379,27 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_keepout_zone_clear":
         error = keepout_zone_clear_intent_error(params)
+        if error:
+            errors.append(error)
+    _intent_checks = {
+        "pull_resistor_present": pull_resistor_present_intent_error,
+        "decoupling_cap_present": decoupling_cap_present_intent_error,
+        "esd_tvs_protection_present": esd_tvs_protection_present_intent_error,
+        "voltage_divider_ratio": voltage_divider_ratio_intent_error,
+        "crystal_load_network": crystal_load_network_intent_error,
+        "uart_tx_rx_crossover": uart_tx_rx_crossover_intent_error,
+        "spi_bus_integrity": spi_bus_integrity_intent_error,
+        "polarized_component_orientation": polarized_component_orientation_intent_error,
+        "net_no_short_between_rails": net_no_short_between_rails_intent_error,
+        "pcb_component_courtyard_clearance": component_courtyard_clearance_intent_error,
+        "pcb_via_in_pad_check": via_in_pad_check_intent_error,
+        "pcb_mounting_hole_clearance": mounting_hole_clearance_intent_error,
+        "pcb_acid_trap_acute_angle": acid_trap_acute_angle_intent_error,
+        "pcb_trace_current_capacity": trace_current_capacity_intent_error,
+        "bom_dnp_and_value_sanity": bom_dnp_and_value_sanity_intent_error,
+    }
+    if kind in _intent_checks:
+        error = _intent_checks[kind](params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -1171,6 +1254,248 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "id": "PCB-KO-1", "kind": "pcb_keepout_zone_clear",
             "description": "天线禁布区 ANT_KEEPOUT 内严禁放置器件、走线、过孔与覆铜",
             "params": {"zone_names": ["ANT_KEEPOUT"]},
+        },
+    },
+    "pull_resistor_present": {
+        "summary": "检查指定信号网络是否各经电阻连接至指定电源/地轨（上拉/下拉），并可选核对阻值窗口",
+        "params": {
+            "nets": "必填。需要上下拉保护的信号网络列表",
+            "rail_net": "必填。上拉目标电源网（如 3V3）或下拉目标地网（GND）",
+            "value_range_ohm": "选填。允许的阻值闭区间 [min_ohm, max_ohm]",
+            "resistor_prefixes": "选填。电阻位号前缀列表，默认 [\"R\"]",
+        },
+        "example": {
+            "id": "CKT-PULL-1", "kind": "pull_resistor_present",
+            "description": "I2C_SCL 与 I2C_SDA 须各经 1k–10kΩ 上拉电阻接至 3V3",
+            "params": {"nets": ["I2C_SCL", "I2C_SDA"], "rail_net": "3V3", "value_range_ohm": [1000, 10000]},
+        },
+    },
+    "decoupling_cap_present": {
+        "summary": "检查目标 IC 电源引脚是否配备跨接电源/地的去耦电容、容值是否在窗，并可选校核 PCB 距离",
+        "params": {
+            "designator": "必填。目标 IC 位号",
+            "power_pin": "必填。目标电源引脚号",
+            "power_net": "必填。电源网络名",
+            "gnd_net": "必填。参考地网络名",
+            "min_cap_count": "选填。最少去耦电容数量，默认 1",
+            "cap_range_f": "选填。容值闭区间 [min_f, max_f]（单位法拉，如 100nF=[8e-8,1.2e-7]）",
+            "max_distance_mm": "选填。PCB 上电容焊盘到该 IC 电源焊盘的最大中心距（毫米）",
+        },
+        "example": {
+            "id": "CKT-DEC-1", "kind": "decoupling_cap_present",
+            "description": "U1.8(3V3) 须配有至少 1 颗 100nF 对地去耦电容且距焊盘 <= 5 mm",
+            "params": {
+                "designator": "U1", "power_pin": "8", "power_net": "3V3", "gnd_net": "GND",
+                "cap_range_f": [8e-8, 1.2e-7], "max_distance_mm": 5.0,
+            },
+        },
+    },
+    "esd_tvs_protection_present": {
+        "summary": "检查外部接口信号网络是否接入带参考地的 ESD/TVS 保护器件，并可选核对距接口连接器的 PCB 距离",
+        "params": {
+            "nets": "必填。需防护的外部接口信号网络列表",
+            "gnd_net": "必填。ESD 泄放地网络名",
+            "esd_designators": "选填。显式指定 ESD/TVS 器件位号列表",
+            "esd_prefixes": "选填。ESD 器件位号前缀，默认 [\"D\", \"TVS\", \"ESD\", \"U\"]",
+            "connector_designator": "选填。与 max_distance_mm 成对，接口连接器位号",
+            "max_distance_mm": "选填。ESD 器件距连接器的最大距离（毫米）",
+        },
+        "example": {
+            "id": "CKT-ESD-1", "kind": "esd_tvs_protection_present",
+            "description": "USB_DP / USB_DM 须接至对地 TVS 保护且距连接器 J1 <= 10 mm",
+            "params": {
+                "nets": ["USB_DP", "USB_DM"], "gnd_net": "GND",
+                "esd_designators": ["D1"], "connector_designator": "J1", "max_distance_mm": 10.0,
+            },
+        },
+    },
+    "voltage_divider_ratio": {
+        "summary": "检查 feedback/采样分压网络 input_net→mid_net→gnd_net 的等效分压比与反推输出电压区间",
+        "params": {
+            "input_net": "必填。分压上端输入/输出电压网络名",
+            "mid_net": "必填。分压中点（如 FB / ADC_IN）网络名",
+            "gnd_net": "必填。分压下端参考地网络名",
+            "ratio_range": "选填。分压比 R_bot/(R_top+R_bot) 允许闭区间 [min, max]",
+            "vref_v": "选填。与 expected_vout_range_v 成对，稳压器基准电压（V）",
+            "expected_vout_range_v": "选填。按 Vref*(1+R_top/R_bot) 反推的输出电压目标区间 [min_v, max_v]",
+        },
+        "example": {
+            "id": "CKT-DIV-1", "kind": "voltage_divider_ratio",
+            "description": "DC-DC 反馈分压网络（Vref=0.8V）须将 VOUT 设定在 3.25–3.35 V",
+            "params": {
+                "input_net": "VOUT_3V3", "mid_net": "FB", "gnd_net": "GND",
+                "vref_v": 0.8, "expected_vout_range_v": [3.25, 3.35],
+            },
+        },
+    },
+    "crystal_load_network": {
+        "summary": "检查晶振两端负载电容完整性、容值与对称性，并可选校验连至 MCU 及 PCB 距离",
+        "params": {
+            "crystal_designator": "必填。晶振位号（如 Y1）",
+            "pin_a": "必填。晶振第一信号脚号",
+            "pin_b": "必填。晶振第二信号脚号",
+            "gnd_net": "必填。参考地网络名",
+            "cap_range_f": "选填。负载电容容值闭区间 [min_f, max_f]",
+            "max_cap_mismatch_pct": "选填。两侧负载电容最大允许偏差百分比（如 5.0）",
+            "mcu_designator": "选填。主控芯片位号（同时校核晶振两端是否连到 MCU）",
+            "max_distance_mm": "选填。PCB 上晶振距 MCU 的最大中心距（毫米）",
+        },
+        "example": {
+            "id": "CKT-XTAL-1", "kind": "crystal_load_network",
+            "description": "Y1 晶振两端各接 18–22 pF 对称负载电容至 GND 且接入 U1",
+            "params": {
+                "crystal_designator": "Y1", "pin_a": "1", "pin_b": "3", "gnd_net": "GND",
+                "cap_range_f": [1.8e-11, 2.2e-11], "max_cap_mismatch_pct": 5.0, "mcu_designator": "U1",
+            },
+        },
+    },
+    "uart_tx_rx_crossover": {
+        "summary": "检查两器件间 UART TX↔RX 是否正确交叉互连，拦截 TX-TX/RX-RX 直连反接与短接",
+        "params": {
+            "device_a": "必填。对象 {designator, tx_pin, rx_pin}",
+            "device_b": "必填。对象 {designator, tx_pin, rx_pin}",
+            "allow_series_resistor": "选填。是否允许中间串联单颗阻尼电阻，默认 true",
+        },
+        "example": {
+            "id": "BUS-UART-1", "kind": "uart_tx_rx_crossover",
+            "description": "MCU U1 与 USB 转串口 U2 的 UART TX/RX 须交叉互连",
+            "params": {
+                "device_a": {"designator": "U1", "tx_pin": "9", "rx_pin": "10"},
+                "device_b": {"designator": "U2", "tx_pin": "2", "rx_pin": "3"},
+            },
+        },
+    },
+    "spi_bus_integrity": {
+        "summary": "检查 SPI 主从机 SCK/MOSI/MISO 四线连通以及各从机片选 CS 非悬空且互不冲突",
+        "params": {
+            "master": "必填。对象 {designator, sck_pin, mosi_pin, miso_pin}",
+            "slaves": "必填。对象数组，每项 {designator, sck_pin, mosi_pin, miso_pin, cs_pin}",
+            "require_unique_cs": "选填。是否要求每颗从机使用独立 CS 网络，默认 true",
+        },
+        "example": {
+            "id": "BUS-SPI-1", "kind": "spi_bus_integrity",
+            "description": "U1 与 Flash U2、传感器 U3 的 SPI 四线连通且各自使用独立 CS",
+            "params": {
+                "master": {"designator": "U1", "sck_pin": "1", "mosi_pin": "2", "miso_pin": "3"},
+                "slaves": [
+                    {"designator": "U2", "sck_pin": "6", "mosi_pin": "5", "miso_pin": "2", "cs_pin": "1"},
+                    {"designator": "U3", "sck_pin": "4", "mosi_pin": "6", "miso_pin": "7", "cs_pin": "8"},
+                ],
+            },
+        },
+    },
+    "polarized_component_orientation": {
+        "summary": "检查极性器件（电解电容/钽电容/二极管/LED/TVS）正负极接向，防止反接上电损坏",
+        "params": {
+            "components": "必填。数组，每项 {designator, positive_pin, negative_pin, higher_net, lower_net, mode(forward|reverse_bias)}",
+        },
+        "example": {
+            "id": "PWR-POL-1", "kind": "polarized_component_orientation",
+            "description": "电解电容 C1 正极接 5V 负极接 GND，保护 TVS D1 反向钳位接法正确",
+            "params": {
+                "components": [
+                    {"designator": "C1", "positive_pin": "1", "negative_pin": "2", "higher_net": "5V", "lower_net": "GND", "mode": "forward"},
+                    {"designator": "D1", "positive_pin": "2", "negative_pin": "1", "higher_net": "5V", "lower_net": "GND", "mode": "reverse_bias"},
+                ]
+            },
+        },
+    },
+    "net_no_short_between_rails": {
+        "summary": "检查多个声明的电源/地网络之间不存在未授权的零欧姆/低阻桥接短接",
+        "params": {
+            "rails": "必填。需保持电气隔离的电源/地网络名列表（至少 2 个）",
+            "allow_bridge_designators": "选填。明确授权用于单点桥接的磁珠/跳线位号列表",
+            "check_zero_ohm_resistors": "选填。是否拦截 <= 0.5Ω 零欧短接件，默认 true",
+        },
+        "example": {
+            "id": "PWR-ISO-1", "kind": "net_no_short_between_rails",
+            "description": "VBUS_5V / 3V3 / 1V8 / GND 之间不得存在未授权零欧短接",
+            "params": {"rails": ["VBUS_5V", "3V3", "1V8", "GND"]},
+        },
+    },
+    "pcb_component_courtyard_clearance": {
+        "summary": "检查同面 PCB 器件焊盘外包络（Courtyard）最小间距，防止 SMT 贴片机械碰撞",
+        "params": {
+            "min_clearance_mm": "必填。同面相邻器件外包络最小净距（毫米，正数）",
+            "courtyard_margin_mm": "选填。焊盘外扩丝印/本体余量（毫米），默认 0",
+            "exclude_designators": "选填。豁免器件位号列表",
+            "designators": "选填。仅检查指定器件集合",
+        },
+        "example": {
+            "id": "DFM-CY-1", "kind": "pcb_component_courtyard_clearance",
+            "description": "所有同面器件焊盘外包络间距至少 0.25 mm",
+            "params": {"min_clearance_mm": 0.25},
+        },
+    },
+    "pcb_via_in_pad_check": {
+        "summary": "检查贴片 SMD 焊盘内是否违规存在盘中孔（Via-in-Pad，防止回流焊漏锡/立碑）",
+        "params": {
+            "min_edge_clearance_mm": "选填。过孔中心到 SMD 焊盘边缘的最小退让距离（毫米），默认 0",
+            "allow_designators": "选填。允许盘中孔的器件位号（如已订购树脂塞孔的 BGA/散热焊盘器件）",
+            "allow_nets": "选填。允许盘中孔的网络（如 GND 散热焊盘）",
+        },
+        "example": {
+            "id": "DFM-VIP-1", "kind": "pcb_via_in_pad_check",
+            "description": "除 GND 散热焊盘外，所有贴片焊盘禁止盘中孔",
+            "params": {"allow_nets": ["GND"]},
+        },
+    },
+    "pcb_mounting_hole_clearance": {
+        "summary": "检查安装孔螺帽净空半径内是否存在违规器件/走线/过孔，并可选校验距板边最小距离",
+        "params": {
+            "designators": "选填。安装孔位号列表（与 min_hole_mm 至少填其一）",
+            "min_hole_mm": "选填。按钻孔直径自动识别安装孔的最小孔径（毫米，如 2.5）",
+            "keepout_radius_mm": "必填。螺帽/铜柱净空半径（毫米，如 M3 为 3.2）",
+            "min_board_edge_mm": "选填。安装孔中心到板边的最小安全距离（毫米）",
+            "exempt_nets": "选填。允许接入金属螺柱的接地网络（如 GND）",
+        },
+        "example": {
+            "id": "DFM-MH-1", "kind": "pcb_mounting_hole_clearance",
+            "description": "安装孔 H1–H4 半径 3.2 mm 螺帽区内禁放器件与非 GND 铜皮，距板边 >= 3.0 mm",
+            "params": {"designators": ["H1", "H2", "H3", "H4"], "keepout_radius_mm": 3.2, "min_board_edge_mm": 3.0, "exempt_nets": ["GND"]},
+        },
+    },
+    "pcb_acid_trap_acute_angle": {
+        "summary": "检查同网同层走线交汇内夹角，拦截低于 min_angle_deg（默认 85°）的锐角酸陷阱",
+        "params": {
+            "min_angle_deg": "选填。允许的最小走线交汇内角（度，默认 85.0）",
+            "nets": "选填。仅检查指定网络",
+            "layer_ids": "选填。仅检查指定铜层 ID",
+        },
+        "example": {
+            "id": "DFM-ACID-1", "kind": "pcb_acid_trap_acute_angle",
+            "description": "全板同网走线交汇不得出现 < 85° 的锐角酸陷阱",
+            "params": {"min_angle_deg": 85.0},
+        },
+    },
+    "pcb_trace_current_capacity": {
+        "summary": "按 IPC-2221 载流公式（区分内外层与铜厚/温升）校验指定电源网络的走线载流线宽",
+        "params": {
+            "net": "必填。电源网络名",
+            "current_a": "必填。设计工作电流（安培，正数）",
+            "copper_oz": "选填。铜厚（oz），默认 1.0",
+            "temp_rise_c": "选填。允许温升（℃），默认 10.0",
+            "layer_ids": "选填。仅检查指定铜层 ID",
+        },
+        "example": {
+            "id": "PWR-CUR-1", "kind": "pcb_trace_current_capacity",
+            "description": "VBUS_5V 走线须满足 2.0 A / 1 oz / ΔT=10℃ 的 IPC-2221 载流线宽",
+            "params": {"net": "VBUS_5V", "current_a": 2.0, "copper_oz": 1.0, "temp_rise_c": 10.0},
+        },
+    },
+    "bom_dnp_and_value_sanity": {
+        "summary": "检查 BOM 是否存在重复位号、未编号 ?/TBD 占位符、缺失值/封装、DNP 一致性与物料种类上限",
+        "params": {
+            "forbid_dnp": "选填。是否禁止出现 DNP/不贴项，默认 false",
+            "expected_dnp": "选填。期望的 DNP 位号列表",
+            "require_value": "选填。非 DNP 行是否必须有有效 Value，默认 true",
+            "require_footprint": "选填。非 DNP 行是否必须有有效 Footprint，默认 true",
+            "max_unique_parts": "选填。允许的最大 BOM 物料种类行数",
+        },
+        "example": {
+            "id": "PROD-BOM-1", "kind": "bom_dnp_and_value_sanity",
+            "description": "BOM 无重复位号、无空值/空封装且无未声明 DNP",
+            "params": {"forbid_dnp": True, "require_value": True, "require_footprint": True},
         },
     },
     "pcb_net_track_layers": {

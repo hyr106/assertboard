@@ -1,6 +1,6 @@
 # 双层、四层与多层板级验收
 
-2026-12-09 更新。断言规格现有 75 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
+2026-12-09 更新。断言规格现有 90 类，以下板级/工程断言均可在交接断言集中引用，也可通过 MCP 查询全部 90 类规格。
 
 | 断言 | 判定依据 | 参数 |
 | --- | --- | --- |
@@ -25,6 +25,13 @@
 | `pcb_testpoint_coverage` | 检查关键网络的测试点（`TP*` 器件或达标外层探针焊盘）覆盖率与单面探测要求。 | `required_nets`，选填 `min_coverage_ratio`、`min_per_net`、`tp_prefixes`、`allow_outer_pad_diameter_mm`、`required_side`。 |
 | `pcb_thermal_via_array` | 检查功率/QFN 器件热焊盘下散热过孔数量、导热跨层与防回流焊漏锡的最大孔径限制。 | `designator`、`thermal_net`、`min_via_count`，选填 `thermal_pad_pin`、`required_layer_ids`、`pad_margin_mm`、`min_hole_mm`、`max_hole_mm`。 |
 | `pcb_keepout_zone_clear` | 检查 `.epcb2` `PROHIBIT REGION` 或显式矩形禁布区内是否违规存在器件、过孔、走线或覆铜。 | 选填 `zone_names`、`zones`、`prohibit_types`、`exempt_nets`、`exempt_designators`。 |
+| `pcb_component_courtyard_clearance` | 按同面器件焊盘外包络（Courtyard）核对相邻器件净距，防止 SMT 贴片机械碰撞。 | `min_clearance_mm`，选填 `courtyard_margin_mm`、`exclude_designators`、`designators`。 |
+| `pcb_via_in_pad_check` | 检查贴片 SMD 焊盘内是否违规放置盘中孔（Via-in-Pad，防止回流焊漏锡立碑）。 | 选填 `min_edge_clearance_mm`、`allow_designators`、`allow_nets`。 |
+| `pcb_mounting_hole_clearance` | 检查安装孔螺帽净空半径内是否存在违规器件、走线或过孔，及孔心到板边安全距离。 | `keepout_radius_mm`、`designators` 或 `min_hole_mm`，选填 `min_board_edge_mm`、`exempt_nets`。 |
+| `pcb_acid_trap_acute_angle` | 检查同网同层直线走线交汇处内夹角，拦截 `< min_angle_deg`（默认 85°）的锐角酸陷阱。 | 选填 `min_angle_deg`、`nets`、`layer_ids`。 |
+| `pcb_trace_current_capacity` | 按 IPC-2221 公式（区分内外层、铜厚与温升）校验电源走线载流线宽。 | `net`、`current_a`，选填 `copper_oz`、`temp_rise_c`、`layer_ids`。 |
+| `pull_resistor_present` / `decoupling_cap_present` / `esd_tvs_protection_present` / `voltage_divider_ratio` / `crystal_load_network` | 电路拓扑与参数级专项：上下拉电阻、去耦电容+距离、ESD/TVS 保护、分压比/目标电压、晶振双负载电容与对称性。 | 见 `assertboard kinds` 或 MCP `list_assertion_kinds`。 |
+| `uart_tx_rx_crossover` / `spi_bus_integrity` / `polarized_component_orientation` / `net_no_short_between_rails` / `bom_dnp_and_value_sanity` | 接口总线防呆、电源极性防反接、多电源域防短接及 BOM 完备性/重复位号/DNP 校验。 | 见 `assertboard kinds` 或 MCP `list_assertion_kinds`。 |
 | `pcb_via_span` | PCB 的 VIA 记录，结合 BLIND 规则的起止铜层。违反项附网络、图元 ID、实际层对及坐标。 | `allowed_spans` 是设计允许的铜层 ID 对，`nets` 可选。 |
 
 `pcb_stackup` 继续检查层数和铜层类型顺序。铜层数与叠层明细相互矛盾、铜层物理顺序无法确定时返回需人工确认。新断言的厚度范围、允许走线层须有设计或制造依据。找不到指定层、缺少厚度单位、没有读到指定网络的走线时返回需人工确认。

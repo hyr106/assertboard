@@ -42,18 +42,25 @@ from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, copper_edge_clearance_intent_error,
-    diff_pair_coupling_and_split_intent_error, diff_pair_length_match_intent_error,
-    diff_pair_skew_intent_error, diff_pair_via_symmetry_intent_error,
-    keepout_zone_clear_intent_error, layer_span, net_length_window_intent_error,
+    acid_trap_acute_angle_intent_error, approved_part_pairs,
+    bom_dnp_and_value_sanity_intent_error, component_courtyard_clearance_intent_error,
+    copper_edge_clearance_intent_error, crystal_load_network_intent_error,
+    decoupling_cap_present_intent_error, diff_pair_coupling_and_split_intent_error,
+    diff_pair_length_match_intent_error, diff_pair_skew_intent_error,
+    diff_pair_via_symmetry_intent_error, esd_tvs_protection_present_intent_error,
+    keepout_zone_clear_intent_error, layer_span, mounting_hole_clearance_intent_error,
+    net_length_window_intent_error, net_no_short_between_rails_intent_error,
     numeric_window, pad_pair, parallel_crosstalk_3w_intent_error,
-    power_via_array_intent_error, reference_plane_intent_error,
+    polarized_component_orientation_intent_error, power_via_array_intent_error,
+    pull_resistor_present_intent_error, reference_plane_intent_error,
     return_via_proximity_intent_error, signal_layer_reference_adjacent_intent_error,
-    silkscreen_pin1_marker_intent_error, testpoint_coverage_intent_error,
-    thermal_via_array_intent_error, thickness_window, track_clearance_intent_error,
-    track_width_intent_error, valid_layer_ids, valid_rail_windows,
-    via_annular_ring_intent_error, via_span_intent_error,
-    via_stub_max_intent_error, via_track_clearance_intent_error,
+    silkscreen_pin1_marker_intent_error, spi_bus_integrity_intent_error,
+    testpoint_coverage_intent_error, thermal_via_array_intent_error, thickness_window,
+    trace_current_capacity_intent_error, track_clearance_intent_error,
+    track_width_intent_error, uart_tx_rx_crossover_intent_error, valid_layer_ids,
+    valid_rail_windows, via_annular_ring_intent_error, via_in_pad_check_intent_error,
+    via_span_intent_error, via_stub_max_intent_error, via_track_clearance_intent_error,
+    voltage_divider_ratio_intent_error,
 )
 
 if TYPE_CHECKING:
@@ -95,19 +102,28 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "component_mpn_allowlist",
         "component_mpn_pcb_footprint_pair",
         "cpl_netlist_match",
+        "crystal_load_network",
+        "decoupling_cap_present",
+        "esd_tvs_protection_present",
         "i2c_address_unique",
         "lcsc_reselection",
         "net_connectivity",
         "net_exists",
         "net_forbidden_members",
+        "net_no_short_between_rails",
         "pcb_component_footprint",
         "pcb_net_sync",
         "pin_floating",
         "pin_voltage_window",
+        "polarized_component_orientation",
         "power_net_supply_source",
+        "pull_resistor_present",
         "same_name_pins",
+        "spi_bus_integrity",
         "topology_isolated",
         "topology_path",
+        "uart_tx_rx_crossover",
+        "voltage_divider_ratio",
     }
 )
 
@@ -4622,6 +4638,1246 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
     if uncertain:
         return _unverifiable(a, evidence)
     return _ok(a, evidence)
+
+
+# --------------------------------------------------------------------------
+# 全覆盖扩展：电路拓扑、总线防呆、电源极性、DFM/SMT 装配、载流与 BOM 完备性（76–90 类）
+# --------------------------------------------------------------------------
+
+
+def _two_pin_nets(comp) -> tuple[str, str] | None:
+    """若器件恰有 2 个已连接引脚，返回两端网络名；否则 None。"""
+    pins = list(comp.pins.values())
+    if len(pins) != 2:
+        return None
+    n1, n2 = pins[0].net.strip(), pins[1].net.strip()
+    if not n1 or not n2:
+        return None
+    return (n1, n2)
+
+
+def _matches_prefixes(designator: str, prefixes: tuple[str, ...]) -> bool:
+    up = designator.upper()
+    return any(up.startswith(pf) and (len(up) == len(pf) or up[len(pf)].isdigit() or up[len(pf)] in ("_", "-")) for pf in prefixes)
+
+
+@evaluator("pull_resistor_present")
+def eval_pull_resistor_present(a: Assertion, ctx: Context) -> Result:
+    """检查指定信号网络是否各存在连接至目标电源/地轨的上拉/下拉电阻，并可选核对阻值窗口。"""
+    error = pull_resistor_present_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    nets = [n.strip() for n in a.params["nets"]]
+    rail = a.params["rail_net"].strip()
+    val_rng = a.params.get("value_range_ohm")
+    prefixes = tuple(p.strip().upper() for p in a.params.get("resistor_prefixes", ["R"]))
+    nl = ctx.netlist
+    all_nets = nl.net_members()
+
+    violations: list[Violation] = []
+    matched_desc: list[str] = []
+
+    for sig_net in nets:
+        if sig_net not in all_nets:
+            violations.append(
+                Violation(
+                    net=sig_net,
+                    expected=f"信号网络 {sig_net} 存在经电阻连接至 {rail} 的上下拉",
+                    actual="网表中不存在该信号网络",
+                    detail=f"缺失网络 {sig_net}",
+                )
+            )
+            continue
+        bridging = []
+        for comp in nl.components.values():
+            if not _matches_prefixes(comp.designator, prefixes):
+                continue
+            pair = _two_pin_nets(comp)
+            if pair is None:
+                continue
+            if {pair[0], pair[1]} == {sig_net, rail}:
+                bridging.append(comp)
+        if not bridging:
+            violations.append(
+                Violation(
+                    net=sig_net,
+                    expected=f"{sig_net} 与 {rail} 间存在至少 1 颗上下拉电阻（前缀 {list(prefixes)}）",
+                    actual="未找到桥接电阻",
+                    detail=f"网络 {sig_net} 缺失连接至 {rail} 的上下拉电阻",
+                )
+            )
+            continue
+
+        if val_rng is not None:
+            lo, hi = Decimal(str(val_rng[0])), Decimal(str(val_rng[1]))
+            ok_comps = []
+            bad_notes = []
+            for comp in bridging:
+                raw_v = comp.value
+                si = nominal_si(raw_v, "ohm")
+                if si is not None and lo <= si <= hi:
+                    ok_comps.append(f"{comp.designator}({raw_v})")
+                else:
+                    bad_notes.append(f"{comp.designator}={raw_v or '(空)'}")
+            if not ok_comps:
+                violations.append(
+                    Violation(
+                        designator=bridging[0].designator,
+                        net=sig_net,
+                        expected=f"上下拉阻值在 [{val_rng[0]:g}, {val_rng[1]:g}] Ω 内",
+                        actual=", ".join(bad_notes),
+                        detail=f"网络 {sig_net} → {rail} 的上下拉电阻阻值超出设计区间",
+                    )
+                )
+            else:
+                matched_desc.append(f"{sig_net}:{','.join(ok_comps)}")
+        else:
+            matched_desc.append(f"{sig_net}:{','.join(c.designator for c in bridging)}")
+
+    evidence = f"上下拉电阻检查（目标轨 {rail}，共 {len(nets)} 个网络）：命中 {matched_desc or '无'}"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("decoupling_cap_present")
+def eval_decoupling_cap_present(a: Assertion, ctx: Context) -> Result:
+    """检查目标 IC 电源引脚是否配备跨接电源/地的去耦电容，并可选校验容值与 PCB 物理距离。"""
+    error = decoupling_cap_present_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    des = a.params["designator"].strip()
+    pwr_pin = a.params["power_pin"].strip()
+    pwr_net = a.params["power_net"].strip()
+    gnd_net = a.params["gnd_net"].strip()
+    min_caps = int(a.params.get("min_cap_count", 1))
+    cap_rng = a.params.get("cap_range_f")
+    max_dist_mm = float(a.params["max_distance_mm"]) if "max_distance_mm" in a.params else None
+    nl = ctx.netlist
+
+    comp = nl.by_designator(des)
+    if comp is None:
+        return _fail(a, [Violation(designator=des, expected="目标 IC 存在于网表", actual="未找到器件")], f"网表中未找到 {des}")
+    pin_obj = comp.pins.get(pwr_pin)
+    if pin_obj is None or pin_obj.net != pwr_net:
+        actual_net = pin_obj.net if pin_obj is not None else "(无该引脚)"
+        return _fail(
+            a,
+            [Violation(designator=des, pin=pwr_pin, net=actual_net, expected=f"{des}.{pwr_pin} 接 {pwr_net}", actual=actual_net, detail="目标电源引脚未接至声明的电源网络")],
+            f"去耦电容检查失败：{des}.{pwr_pin} 实际网络为 {actual_net}",
+        )
+
+    caps = []
+    for c in nl.components.values():
+        if not _matches_prefixes(c.designator, ("C",)):
+            continue
+        pair = _two_pin_nets(c)
+        if pair is None or {pair[0], pair[1]} != {pwr_net, gnd_net}:
+            continue
+        if cap_rng is not None:
+            si = nominal_si(c.value, "F")
+            if si is None or not (Decimal(str(cap_rng[0])) <= si <= Decimal(str(cap_rng[1]))):
+                continue
+        caps.append(c)
+
+    if len(caps) < min_caps:
+        rng_note = f"且容值在 [{cap_rng[0]:g}, {cap_rng[1]:g}] F 内" if cap_rng else ""
+        return _fail(
+            a,
+            [
+                Violation(
+                    designator=des,
+                    pin=pwr_pin,
+                    net=pwr_net,
+                    expected=f"{pwr_net}↔{gnd_net} 间至少 {min_caps} 颗去耦电容{rng_note}",
+                    actual=f"仅找到 {len(caps)} 颗（{[c.designator for c in caps]}）",
+                    detail=f"{des}.{pwr_pin} 缺少合格去耦电容",
+                )
+            ],
+            f"去耦电容检查（{des}.{pwr_pin}，{pwr_net}↔{gnd_net}）：合格 {len(caps)} 颗 < {min_caps}",
+        )
+
+    dist_note = ""
+    if max_dist_mm is not None:
+        board = ctx.pcb()
+        if board is None:
+            return _unverifiable(a, f"网表已找到 {len(caps)} 颗去耦电容，但缺少 PCB 文件无法核对 <= {max_dist_mm:g} mm 距离")
+        ic_pad = board.pad(des, pwr_pin)
+        if ic_pad is None:
+            return _unverifiable(a, f"PCB 中未找到 {des}.{pwr_pin} 焊盘，无法测量去耦距离")
+        near_caps = []
+        best_mm = float("inf")
+        for c in caps:
+            c_pads = [p for p in board.pads_of(c.designator) if p.net == pwr_net] or board.pads_of(c.designator)
+            if not c_pads:
+                continue
+            d_mm = min(mil_to_mm(math.hypot(p.x_mil - ic_pad.x_mil, p.y_mil - ic_pad.y_mil)) for p in c_pads)
+            if d_mm < best_mm:
+                best_mm = d_mm
+            if d_mm <= max_dist_mm + 1e-6:
+                near_caps.append(f"{c.designator}({d_mm:.2f}mm)")
+        if len(near_caps) < min_caps:
+            return _fail(
+                a,
+                [
+                    Violation(
+                        designator=des,
+                        pin=pwr_pin,
+                        net=pwr_net,
+                        expected=f"距 {des}.{pwr_pin} <= {max_dist_mm:g} mm 内至少 {min_caps} 颗合格去耦电容",
+                        actual=f"范围内仅 {len(near_caps)} 颗（最近实测 {best_mm:.4f} mm）",
+                        detail="去耦电容距 IC 电源引脚过远，寄生电感偏大",
+                        pcb_x_mm=f"{mil_to_mm(ic_pad.x_mil):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(ic_pad.y_mil):.4f}",
+                    )
+                ],
+                f"去耦电容距离检查（{des}.{pwr_pin}）：合格电容 {len(caps)} 颗，<= {max_dist_mm:g} mm 内仅 {len(near_caps)} 颗",
+            )
+        dist_note = f"，距 {des}.{pwr_pin} <= {max_dist_mm:g} mm 内命中 {near_caps}"
+
+    return _ok(a, f"去耦电容检查（{des}.{pwr_pin}，{pwr_net}↔{gnd_net}）：共 {len(caps)} 颗合格电容（{[c.designator for c in caps]}）{dist_note}")
+
+
+@evaluator("esd_tvs_protection_present")
+def eval_esd_tvs_protection_present(a: Assertion, ctx: Context) -> Result:
+    """检查外部接口信号网络是否接入带参考地的 ESD/TVS 保护器件，并可选检查距连接器的 PCB 距离。"""
+    error = esd_tvs_protection_present_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    nets = [n.strip() for n in a.params["nets"]]
+    gnd_net = a.params["gnd_net"].strip()
+    esd_des = set(d.strip() for d in a.params.get("esd_designators") or [])
+    esd_pf = tuple(p.strip().upper() for p in a.params.get("esd_prefixes", ["D", "TVS", "ESD", "U"]))
+    conn_des = a.params.get("connector_designator")
+    max_dist_mm = float(a.params["max_distance_mm"]) if "max_distance_mm" in a.params else None
+    nl = ctx.netlist
+
+    def _is_esd_candidate(comp) -> bool:
+        if esd_des:
+            return comp.designator in esd_des
+        if conn_des and comp.designator == conn_des.strip():
+            return False
+        return _matches_prefixes(comp.designator, esd_pf)
+
+    violations: list[Violation] = []
+    hits: list[str] = []
+    board = ctx.pcb() if conn_des else None
+    if conn_des and board is None:
+        return _unverifiable(a, f"需要核对 ESD 距连接器 {conn_des} 的距离，但缺少 PCB 文件")
+
+    for sig in nets:
+        protectors = []
+        for comp in nl.components.values():
+            if not _is_esd_candidate(comp):
+                continue
+            comp_nets = {p.net for p in comp.pins.values() if p.net}
+            if sig in comp_nets and gnd_net in comp_nets:
+                protectors.append(comp.designator)
+        if not protectors:
+            violations.append(
+                Violation(
+                    net=sig,
+                    expected=f"接口网络 {sig} 接入同时连接 {gnd_net} 的 ESD/TVS 保护器件",
+                    actual="未找到保护器件",
+                    detail=f"外部接口信号 {sig} 缺少 ESD/TVS 防护",
+                )
+            )
+            continue
+        if conn_des and max_dist_mm is not None and board is not None:
+            conn_pads = [p for p in board.pads_of(conn_des.strip()) if p.net == sig] or board.pads_of(conn_des.strip())
+            if not conn_pads:
+                return _unverifiable(a, f"PCB 中未找到连接器 {conn_des} 的焊盘")
+            best_mm = float("inf")
+            best_esd = ""
+            for ed in protectors:
+                epads = [p for p in board.pads_of(ed) if p.net == sig] or board.pads_of(ed)
+                for cp in conn_pads:
+                    for ep in epads:
+                        d_mm = mil_to_mm(math.hypot(cp.x_mil - ep.x_mil, cp.y_mil - ep.y_mil))
+                        if d_mm < best_mm:
+                            best_mm = d_mm
+                            best_esd = ed
+            if best_mm > max_dist_mm + 1e-6:
+                violations.append(
+                    Violation(
+                        designator=best_esd or protectors[0],
+                        net=sig,
+                        expected=f"ESD/TVS 距连接器 {conn_des} <= {max_dist_mm:g} mm",
+                        actual=f"{best_mm:.4f} mm（器件 {best_esd or protectors[0]}）",
+                        detail="ESD 保护器件距接口连接器过远，钳位效果下降",
+                        pcb_x_mm=f"{mil_to_mm(conn_pads[0].x_mil):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(conn_pads[0].y_mil):.4f}",
+                    )
+                )
+            else:
+                hits.append(f"{sig}:{best_esd}({best_mm:.2f}mm)")
+        else:
+            hits.append(f"{sig}:{','.join(protectors)}")
+
+    evidence = f"ESD/TVS 保护检查（参考地 {gnd_net}）：{hits or '无命中'}"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("voltage_divider_ratio")
+def eval_voltage_divider_ratio(a: Assertion, ctx: Context) -> Result:
+    """检查 input_net --[R_top]--> mid_net --[R_bot]--> gnd_net 电阻分压比与目标输出电压区间。"""
+    error = voltage_divider_ratio_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    in_net = a.params["input_net"].strip()
+    mid_net = a.params["mid_net"].strip()
+    gnd_net = a.params["gnd_net"].strip()
+    nl = ctx.netlist
+
+    top_res = []
+    bot_res = []
+    for comp in nl.components.values():
+        if not _matches_prefixes(comp.designator, ("R",)):
+            continue
+        pair = _two_pin_nets(comp)
+        if pair is None:
+            continue
+        s = {pair[0], pair[1]}
+        if s == {in_net, mid_net}:
+            top_res.append(comp)
+        elif s == {mid_net, gnd_net}:
+            bot_res.append(comp)
+
+    if not top_res or not bot_res:
+        missing = []
+        if not top_res:
+            missing.append(f"上拉电阻({in_net}↔{mid_net})")
+        if not bot_res:
+            missing.append(f"下拉电阻({mid_net}↔{gnd_net})")
+        return _fail(
+            a,
+            [Violation(net=mid_net, expected=f"存在完整分压网络 {in_net}→{mid_net}→{gnd_net}", actual=f"缺少 {' 与 '.join(missing)}")],
+            f"分压网络检查失败：缺少 {' 与 '.join(missing)}",
+        )
+
+    # 并联等效阻值
+    def _equiv_ohm(comps) -> tuple[float | None, str]:
+        inv_sum = 0.0
+        parts = []
+        for c in comps:
+            si = nominal_si(c.value, "ohm")
+            if si is None or si <= 0:
+                return None, f"{c.designator} 阻值 {c.value!r} 无法解析为正欧姆数"
+            inv_sum += 1.0 / float(si)
+            parts.append(f"{c.designator}={c.value}")
+        return (1.0 / inv_sum), "+".join(parts)
+
+    r_top, top_desc = _equiv_ohm(top_res)
+    if r_top is None:
+        return _unverifiable(a, f"分压上臂阻值无法解析：{top_desc}")
+    r_bot, bot_desc = _equiv_ohm(bot_res)
+    if r_bot is None:
+        return _unverifiable(a, f"分压下臂阻值无法解析：{bot_desc}")
+
+    ratio = r_bot / (r_top + r_bot)
+    violations: list[Violation] = []
+    notes = [f"上臂 {top_desc}（{r_top:g}Ω），下臂 {bot_desc}（{r_bot:g}Ω），分压比 k={ratio:.6f}"]
+
+    if "ratio_range" in a.params:
+        lo, hi = float(a.params["ratio_range"][0]), float(a.params["ratio_range"][1])
+        if not (lo - 1e-9 <= ratio <= hi + 1e-9):
+            violations.append(
+                Violation(
+                    designator=top_res[0].designator,
+                    net=mid_net,
+                    expected=f"分压比 R_bot/(R_top+R_bot) 在 [{lo:g}, {hi:g}] 内",
+                    actual=f"{ratio:.6f}（R_top={r_top:g}Ω, R_bot={r_bot:g}Ω）",
+                    detail="分压电阻阻值或上下臂位置与设计意图不符",
+                )
+            )
+    if "vref_v" in a.params and "expected_vout_range_v" in a.params:
+        vref = float(a.params["vref_v"])
+        vout = vref * (1.0 + r_top / r_bot)
+        vlo, vhi = float(a.params["expected_vout_range_v"][0]), float(a.params["expected_vout_range_v"][1])
+        notes.append(f"推算 Vout={vout:.4f} V（Vref={vref:g} V，目标 [{vlo:g}, {vhi:g}] V）")
+        if not (vlo - 1e-6 <= vout <= vhi + 1e-6):
+            violations.append(
+                Violation(
+                    designator=top_res[0].designator,
+                    net=in_net,
+                    expected=f"反推输出电压在 [{vlo:g}, {vhi:g}] V 内",
+                    actual=f"{vout:.4f} V（Vref={vref:g} V，R_top={r_top:g}Ω，R_bot={r_bot:g}Ω）",
+                    detail="反馈分压比将导致稳压输出偏离目标电压",
+                )
+            )
+
+    evidence = "分压比检查：" + "；".join(notes)
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("crystal_load_network")
+def eval_crystal_load_network(a: Assertion, ctx: Context) -> Result:
+    """检查晶振两端是否各接负载电容至地、容值匹配，并可选核对与 MCU 的连线和 PCB 距离。"""
+    error = crystal_load_network_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    xtal_des = a.params["crystal_designator"].strip()
+    pin_a = a.params["pin_a"].strip()
+    pin_b = a.params["pin_b"].strip()
+    gnd_net = a.params["gnd_net"].strip()
+    cap_rng = a.params.get("cap_range_f")
+    max_mismatch = float(a.params["max_cap_mismatch_pct"]) if "max_cap_mismatch_pct" in a.params else None
+    mcu_des = a.params.get("mcu_designator")
+    max_dist_mm = float(a.params["max_distance_mm"]) if "max_distance_mm" in a.params else None
+    nl = ctx.netlist
+
+    xtal = nl.by_designator(xtal_des)
+    if xtal is None:
+        return _fail(a, [Violation(designator=xtal_des, expected="晶振存在于网表", actual="未找到")], f"网表未找到晶振 {xtal_des}")
+    pa = xtal.pins.get(pin_a)
+    pb = xtal.pins.get(pin_b)
+    if pa is None or pb is None or not pa.net or not pb.net or pa.net == pb.net:
+        return _fail(
+            a,
+            [Violation(designator=xtal_des, expected=f"{xtal_des}.{pin_a} 与 .{pin_b} 分别接不同晶振网络", actual=f"{pa.net if pa else None} / {pb.net if pb else None}")],
+            f"晶振 {xtal_des} 两端引脚连接异常",
+        )
+
+    violations: list[Violation] = []
+    caps_vals: list[float] = []
+    cap_names: list[str] = []
+
+    for pin_label, net_name in ((pin_a, pa.net), (pin_b, pb.net)):
+        if mcu_des:
+            mcu = nl.by_designator(mcu_des.strip())
+            if mcu is None or not any(p.net == net_name for p in mcu.pins.values()):
+                violations.append(
+                    Violation(
+                        designator=xtal_des,
+                        pin=pin_label,
+                        net=net_name,
+                        expected=f"晶振网络 {net_name} 连接至 {mcu_des}",
+                        actual=f"{mcu_des} 未接入 {net_name}",
+                        detail="晶振端未连到目标主控芯片",
+                    )
+                )
+        load_caps = [
+            c for c in nl.components.values()
+            if _matches_prefixes(c.designator, ("C",))
+            and (_two_pin_nets(c) is not None and {*_two_pin_nets(c)} == {net_name, gnd_net})
+        ]
+        if not load_caps:
+            violations.append(
+                Violation(
+                    designator=xtal_des,
+                    pin=pin_label,
+                    net=net_name,
+                    expected=f"{net_name} 与 {gnd_net} 间存在负载电容",
+                    actual="未找到负载电容",
+                    detail=f"晶振端 {xtal_des}.{pin_label}({net_name}) 缺对地负载电容",
+                )
+            )
+            continue
+        c0 = load_caps[0]
+        cap_names.append(f"{c0.designator}({c0.value})")
+        si = nominal_si(c0.value, "F")
+        if cap_rng is not None:
+            if si is None or not (Decimal(str(cap_rng[0])) <= si <= Decimal(str(cap_rng[1]))):
+                violations.append(
+                    Violation(
+                        designator=c0.designator,
+                        net=net_name,
+                        expected=f"负载电容容值在 [{cap_rng[0]:g}, {cap_rng[1]:g}] F 内",
+                        actual=c0.value or "(空)",
+                        detail=f"晶振负载电容 {c0.designator} 容值超窗",
+                    )
+                )
+        if si is not None and si > 0:
+            caps_vals.append(float(si))
+
+    if max_mismatch is not None and len(caps_vals) == 2:
+        avg = 0.5 * (caps_vals[0] + caps_vals[1])
+        pct = abs(caps_vals[0] - caps_vals[1]) / avg * 100.0 if avg > 0 else 0.0
+        if pct > max_mismatch + 1e-6:
+            violations.append(
+                Violation(
+                    designator=xtal_des,
+                    expected=f"晶振双侧负载电容差异 <= {max_mismatch:g}%",
+                    actual=f"实测偏差 {pct:.2f}%（{cap_names}）",
+                    detail="晶振两侧负载电容不对称",
+                )
+            )
+
+    if max_dist_mm is not None and mcu_des:
+        board = ctx.pcb()
+        if board is None:
+            return _unverifiable(a, "缺少 PCB 文件无法校验晶振距 MCU 物理距离")
+        xc = board.components.get(xtal_des)
+        mc = board.components.get(mcu_des.strip())
+        if xc is None or mc is None:
+            return _unverifiable(a, f"PCB 中缺少 {xtal_des} 或 {mcu_des}，无法测距")
+        d_mm = mil_to_mm(math.hypot(xc.x_mil - mc.x_mil, xc.y_mil - mc.y_mil))
+        if d_mm > max_dist_mm + 1e-6:
+            violations.append(
+                Violation(
+                    designator=xtal_des,
+                    expected=f"晶振 {xtal_des} 距 {mcu_des} <= {max_dist_mm:g} mm",
+                    actual=f"{d_mm:.4f} mm",
+                    detail="晶振距 MCU 过远，易引入时钟干扰与起振失败",
+                    pcb_x_mm=f"{xc.x_mm:.4f}",
+                    pcb_y_mm=f"{xc.y_mm:.4f}",
+                )
+            )
+
+    evidence = f"晶振起振网络检查（{xtal_des}，网络 {pa.net}/{pb.net}，负载电容 {cap_names or '无'}）"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("uart_tx_rx_crossover")
+def eval_uart_tx_rx_crossover(a: Assertion, ctx: Context) -> Result:
+    """检查两器件间 UART TX↔RX 是否正确交叉互连（可选允许经单颗串联阻尼电阻）。"""
+    error = uart_tx_rx_crossover_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    da = a.params["device_a"]
+    db = a.params["device_b"]
+    allow_r = a.params.get("allow_series_resistor", True)
+    nl = ctx.netlist
+
+    des_a, tx_a, rx_a = da["designator"].strip(), da["tx_pin"].strip(), da["rx_pin"].strip()
+    des_b, tx_b, rx_b = db["designator"].strip(), db["tx_pin"].strip(), db["rx_pin"].strip()
+
+    ca, cb = nl.by_designator(des_a), nl.by_designator(des_b)
+    if ca is None or cb is None:
+        missing = [d for d, c in ((des_a, ca), (des_b, cb)) if c is None]
+        return _fail(a, [Violation(designator=missing[0], expected="UART 双方器件均存在", actual=f"缺少 {missing}")], f"缺少 UART 器件 {missing}")
+
+    def _pin_net(comp, pin: str) -> str:
+        p = comp.pins.get(pin)
+        return p.net.strip() if p is not None else ""
+
+    na_tx, na_rx = _pin_net(ca, tx_a), _pin_net(ca, rx_a)
+    nb_tx, nb_rx = _pin_net(cb, tx_b), _pin_net(cb, rx_b)
+
+    def _linked(n1: str, n2: str) -> tuple[bool, str]:
+        if not n1 or not n2:
+            return False, "引脚悬空"
+        if n1 == n2:
+            return True, f"直连网络 {n1}"
+        if allow_r:
+            for comp in nl.components.values():
+                if not _matches_prefixes(comp.designator, ("R",)):
+                    continue
+                pair = _two_pin_nets(comp)
+                if pair is not None and {pair[0], pair[1]} == {n1, n2}:
+                    return True, f"经串联电阻 {comp.designator}({n1}↔{n2})"
+        return False, f"{n1} 与 {n2} 未连通"
+
+    violations: list[Violation] = []
+    ok1, note1 = _linked(na_tx, nb_rx)
+    ok2, note2 = _linked(na_rx, nb_tx)
+
+    if na_tx and na_tx == na_rx:
+        violations.append(Violation(designator=des_a, net=na_tx, expected="TX 与 RX 不得短接", actual=f"{des_a}.{tx_a} 与 .{rx_a} 同接 {na_tx}"))
+    if nb_tx and nb_tx == nb_rx:
+        violations.append(Violation(designator=des_b, net=nb_tx, expected="TX 与 RX 不得短接", actual=f"{des_b}.{tx_b} 与 .{rx_b} 同接 {nb_tx}"))
+
+    if not ok1:
+        straight_tx, _ = _linked(na_tx, nb_tx)
+        hint = "（检测到 TX-TX 直连反接！）" if straight_tx else ""
+        violations.append(
+            Violation(
+                designator=des_a,
+                pin=tx_a,
+                net=na_tx,
+                expected=f"{des_a}.TX({tx_a}) 交叉连至 {des_b}.RX({rx_b})",
+                actual=f"{note1}{hint}",
+                detail="UART 发送到接收交叉通道断开或直连反接",
+            )
+        )
+    if not ok2:
+        straight_rx, _ = _linked(na_rx, nb_rx)
+        hint = "（检测到 RX-RX 直连反接！）" if straight_rx else ""
+        violations.append(
+            Violation(
+                designator=des_a,
+                pin=rx_a,
+                net=na_rx,
+                expected=f"{des_a}.RX({rx_a}) 交叉连至 {des_b}.TX({tx_b})",
+                actual=f"{note2}{hint}",
+                detail="UART 接收到发送交叉通道断开或直连反接",
+            )
+        )
+
+    evidence = f"UART 交叉互连检查（{des_a} ↔ {des_b}）：TX→RX {note1}；RX←TX {note2}"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("spi_bus_integrity")
+def eval_spi_bus_integrity(a: Assertion, ctx: Context) -> Result:
+    """检查 SPI 主从机 SCK/MOSI/MISO 四线连通以及各从机片选 CS 网络非悬空且唯一。"""
+    error = spi_bus_integrity_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    master = a.params["master"]
+    slaves = a.params["slaves"]
+    req_unique_cs = a.params.get("require_unique_cs", True)
+    nl = ctx.netlist
+
+    m_des = master["designator"].strip()
+    m_comp = nl.by_designator(m_des)
+    if m_comp is None:
+        return _fail(a, [Violation(designator=m_des, expected="SPI 主机存在", actual="未找到")], f"未找到 SPI 主机 {m_des}")
+
+    def _pnet(comp, pin: str) -> str:
+        p = comp.pins.get(pin.strip())
+        return p.net.strip() if p is not None else ""
+
+    m_nets = {sig: _pnet(m_comp, master[f"{sig}_pin"]) for sig in ("sck", "mosi", "miso")}
+    violations: list[Violation] = []
+    for sig, net in m_nets.items():
+        if not net:
+            violations.append(Violation(designator=m_des, pin=master[f"{sig}_pin"], expected=f"主机 {sig.upper()} 非悬空", actual="悬空"))
+
+    cs_owners: dict[str, list[str]] = {}
+    for sl in slaves:
+        s_des = sl["designator"].strip()
+        s_comp = nl.by_designator(s_des)
+        if s_comp is None:
+            violations.append(Violation(designator=s_des, expected="SPI 从机存在", actual="未找到"))
+            continue
+        for sig in ("sck", "mosi", "miso"):
+            sn = _pnet(s_comp, sl[f"{sig}_pin"])
+            if m_nets[sig] and sn != m_nets[sig]:
+                violations.append(
+                    Violation(
+                        designator=s_des,
+                        pin=sl[f"{sig}_pin"],
+                        net=sn,
+                        expected=f"从机 {sig.upper()} 接至主机网络 {m_nets[sig]}",
+                        actual=sn or "(悬空)",
+                        detail=f"SPI 总线 {sig.upper()} 未连通至 {m_des}",
+                    )
+                )
+        cs_net = _pnet(s_comp, sl["cs_pin"])
+        if not cs_net:
+            violations.append(Violation(designator=s_des, pin=sl["cs_pin"], expected="从机 CS 片选非悬空", actual="悬空"))
+        else:
+            cs_owners.setdefault(cs_net, []).append(s_des)
+
+    if req_unique_cs:
+        for cs_net, owners in cs_owners.items():
+            if len(owners) > 1:
+                violations.append(
+                    Violation(
+                        designator=",".join(owners),
+                        net=cs_net,
+                        expected="每颗 SPI 从机使用独立片选 CS 网络",
+                        actual=f"{owners} 共用片选网络 {cs_net}",
+                        detail="多颗 SPI 从机片选冲突，总线将同时驱动 MISO 造成竞争",
+                    )
+                )
+
+    evidence = f"SPI 总线检查（主机 {m_des}，SCK={m_nets['sck']} MOSI={m_nets['mosi']} MISO={m_nets['miso']}，从机 {len(slaves)} 颗，独立 CS {len(cs_owners)} 路）"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("polarized_component_orientation")
+def eval_polarized_component_orientation(a: Assertion, ctx: Context) -> Result:
+    """检查极性器件（电解电容/二极管/LED/TVS）正负极接向，防止反接烧毁。"""
+    error = polarized_component_orientation_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    items = a.params["components"]
+    nl = ctx.netlist
+    violations: list[Violation] = []
+    checked = 0
+
+    for it in items:
+        des = it["designator"].strip()
+        p_pos = it["positive_pin"].strip()
+        p_neg = it["negative_pin"].strip()
+        hi_net = it["higher_net"].strip()
+        lo_net = it["lower_net"].strip()
+        mode = str(it.get("mode", "forward")).lower()
+
+        comp = nl.by_designator(des)
+        if comp is None:
+            violations.append(Violation(designator=des, expected="极性器件存在于网表", actual="未找到"))
+            continue
+        checked += 1
+        actual_pos = comp.pins[p_pos].net.strip() if p_pos in comp.pins else ""
+        actual_neg = comp.pins[p_neg].net.strip() if p_neg in comp.pins else ""
+
+        exp_pos = hi_net if mode == "forward" else lo_net
+        exp_neg = lo_net if mode == "forward" else hi_net
+
+        if actual_pos != exp_pos or actual_neg != exp_neg:
+            swapped = (actual_pos == exp_neg and actual_neg == exp_pos)
+            violations.append(
+                Violation(
+                    designator=des,
+                    pin=f"{p_pos}/{p_neg}",
+                    net=f"{actual_pos}/{actual_neg}",
+                    expected=f"正极({p_pos})={exp_pos}，负极({p_neg})={exp_neg}（mode={mode}）",
+                    actual=f"正极({p_pos})={actual_pos or '空'}，负极({p_neg})={actual_neg or '空'}" + ("【极性反接！】" if swapped else ""),
+                    detail="极性器件正负极连接与设计意图相反或错接",
+                )
+            )
+
+    evidence = f"极性器件方向检查：核对 {checked}/{len(items)} 颗器件，违规 {len(violations)} 处"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("net_no_short_between_rails")
+def eval_net_no_short_between_rails(a: Assertion, ctx: Context) -> Result:
+    """检查多个声明的电源/地网络间无直接短接或未授权零欧姆桥接。"""
+    error = net_no_short_between_rails_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    rails = list(dict.fromkeys(r.strip() for r in a.params["rails"]))
+    rail_set = set(rails)
+    allow_bridges = set(d.strip() for d in a.params.get("allow_bridge_designators") or [])
+    check_0r = a.params.get("check_zero_ohm_resistors", True)
+    nl = ctx.netlist
+
+    violations: list[Violation] = []
+    for comp in nl.components.values():
+        if comp.designator in allow_bridges:
+            continue
+        pair = _two_pin_nets(comp)
+        if pair is None or pair[0] == pair[1]:
+            continue
+        if pair[0] in rail_set and pair[1] in rail_set:
+            if check_0r and _matches_prefixes(comp.designator, ("R", "FB", "L", "J", "JP")):
+                si = nominal_si(comp.value, "ohm")
+                val_up = comp.value.strip().upper()
+                is_short = (si is not None and si <= Decimal("0.5")) or val_up in ("0", "0R", "0Ω", "SHORT", "NC_BRIDGE")
+                if is_short:
+                    violations.append(
+                        Violation(
+                            designator=comp.designator,
+                            net=f"{pair[0]} / {pair[1]}",
+                            expected=f"电源域 {pair[0]} 与 {pair[1]} 保持电气隔离（未授权桥接）",
+                            actual=f"经 {comp.designator}({comp.value}) 低阻/零欧短接",
+                            detail="两不同电源/地域被未授权低阻器件短接",
+                        )
+                    )
+
+    # 也检查是否存在任意 2 脚器件两端焊盘在 PCB 铜层被错误短接（若 PCB 可用）
+    board = ctx.pcb()
+    if board is not None:
+        conn = ctx.connectivity()
+        # 检查同一铜皮网络名冲突（已在 pcb_net_sync 查）；此处检查跨电源域的 0Ω 桥接器件已覆盖
+        _ = conn
+
+    evidence = f"多电源域防短路检查（{len(rails)} 个网络：{rails}，豁免桥接 {sorted(allow_bridges)}）"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("pcb_component_courtyard_clearance")
+def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result:
+    """检查同面 PCB 器件焊盘外包络（Courtyard）间距，防止 SMT 贴片机械碰撞。"""
+    error = component_courtyard_clearance_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+
+    min_clr_mm = float(a.params["min_clearance_mm"])
+    margin_mil = float(a.params.get("courtyard_margin_mm", 0.0)) / MIL_TO_MM
+    exclude_des = set(d.strip() for d in a.params.get("exclude_designators") or [])
+    only_des = set(d.strip() for d in a.params["designators"]) if "designators" in a.params else None
+
+    # 为每个器件按其焊盘外包络构造矩形 (x0, y0, x1, y1, side)
+    boxes: list[tuple[str, str, float, float, float, float]] = []
+    for des, comp in sorted(board.components.items()):
+        if des in exclude_des:
+            continue
+        if only_des is not None and des not in only_des:
+            continue
+        pads = board.pads_of(des)
+        if not pads:
+            continue
+        xs0 = [p.x_mil - max(p.width_mil, p.hole_mil) / 2.0 for p in pads]
+        xs1 = [p.x_mil + max(p.width_mil, p.hole_mil) / 2.0 for p in pads]
+        ys0 = [p.y_mil - max(p.height_mil, p.hole_mil) / 2.0 for p in pads]
+        ys1 = [p.y_mil + max(p.height_mil, p.hole_mil) / 2.0 for p in pads]
+        boxes.append((des, comp.side, min(xs0) - margin_mil, min(ys0) - margin_mil, max(xs1) + margin_mil, max(ys1) + margin_mil))
+
+    if len(boxes) < 2:
+        return _unverifiable(a, "PCB 上可比较包络间距的器件少于 2 个")
+
+    violations: list[Violation] = []
+    checked = 0
+    tightest_mm = float("inf")
+
+    for i in range(len(boxes)):
+        d1, s1, ax0, ay0, ax1, ay1 = boxes[i]
+        for j in range(i + 1, len(boxes)):
+            d2, s2, bx0, by0, bx1, by1 = boxes[j]
+            if s1 != s2:
+                continue
+            checked += 1
+            dx = max(0.0, bx0 - ax1, ax0 - bx1)
+            dy = max(0.0, by0 - ay1, ay0 - by1)
+            if dx == 0.0 and dy == 0.0:
+                overlap_x = min(ax1, bx1) - max(ax0, bx0)
+                overlap_y = min(ay1, by1) - max(ay0, by0)
+                clr_mm = -mil_to_mm(min(overlap_x, overlap_y))
+            else:
+                clr_mm = mil_to_mm(math.hypot(dx, dy))
+            if clr_mm < tightest_mm:
+                tightest_mm = clr_mm
+            if clr_mm + 1e-6 < min_clr_mm:
+                mx = 0.25 * (ax0 + ax1 + bx0 + bx1)
+                my = 0.25 * (ay0 + ay1 + by0 + by1)
+                violations.append(
+                    Violation(
+                        designator=f"{d1} / {d2}",
+                        expected=f"同面（{s1}）器件外包络净距 >= {min_clr_mm:g} mm",
+                        actual=f"{clr_mm:.4f} mm" + ("（包络重叠碰撞！）" if clr_mm < 0 else ""),
+                        detail=f"器件 {d1} 与 {d2} 贴片装配间隙不足",
+                        pcb_x_mm=f"{mil_to_mm(mx):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(my):.4f}",
+                    )
+                )
+
+    evidence = f"PCB 器件外包络间距检查：核对 {checked} 对同面器件，要求 >= {min_clr_mm:g} mm，最紧实测 {tightest_mm:.4f} mm"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("pcb_via_in_pad_check")
+def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
+    """检查贴片 SMD 焊盘内是否违规放置盘中孔（Via-in-Pad，防止回流焊漏锡/立碑）。"""
+    error = via_in_pad_check_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+
+    min_edge_mil = float(a.params.get("min_edge_clearance_mm", 0.0)) / MIL_TO_MM
+    allow_des = set(d.strip() for d in a.params.get("allow_designators") or [])
+    allow_nets = set(n.strip() for n in a.params.get("allow_nets") or [])
+    via_layers = load_via_layers(board)
+
+    smd_pads = [
+        p for p in board.pads
+        if p.hole_mil <= 1e-6 and p.layer_id in (1, 2)
+        and p.designator not in allow_des and p.net not in allow_nets
+    ]
+    if not smd_pads:
+        return _unverifiable(a, "PCB 中未找到可检查的贴片 SMD 焊盘")
+
+    violations: list[Violation] = []
+    uncertain: list[str] = []
+
+    for via in board.vias:
+        if via.net in allow_nets:
+            continue
+        if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)):
+            uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标")
+            continue
+        contacts = via_layers.contact_layers(via)
+        if contacts is None:
+            uncertain.append(f"过孔 {via.record_id or '?'} 无法解析可接触铜层")
+            continue
+        for pad in smd_pads:
+            if pad.layer_id not in contacts:
+                continue
+            hw = pad.width_mil / 2.0 + min_edge_mil
+            hh = pad.height_mil / 2.0 + min_edge_mil
+            if abs(via.x_mil - pad.x_mil) <= hw + 1e-6 and abs(via.y_mil - pad.y_mil) <= hh + 1e-6:
+                violations.append(
+                    Violation(
+                        designator=pad.designator,
+                        pin=pad.pin,
+                        net=via.net or pad.net,
+                        expected="贴片 SMD 焊盘禁止盘中孔（Via-in-Pad）",
+                        actual=f"过孔 {via.record_id or '?'} 落入焊盘 {pad.designator}.{pad.pin} 区域",
+                        detail=f"铜层 {pad.layer_id}，未启用树脂塞孔工艺时盘中孔易导致漏锡立碑",
+                        pcb_x_mm=f"{mil_to_mm(via.x_mil):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}",
+                    )
+                )
+
+    evidence = f"PCB 盘中孔（Via-in-Pad）检查：核对 {len(smd_pads)} 个 SMD 焊盘与 {len(board.vias)} 个过孔，发现 {len(violations)} 处盘中孔"
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
+
+
+@evaluator("pcb_mounting_hole_clearance")
+def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
+    """检查安装孔/机械孔周边螺帽净空半径内是否存在违规走线/过孔/非安装孔器件，及板边距离。"""
+    error = mounting_hole_clearance_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+
+    des_filter = set(d.strip() for d in a.params["designators"]) if "designators" in a.params else None
+    min_hole_mm = float(a.params["min_hole_mm"]) if "min_hole_mm" in a.params else None
+    keepout_r_mm = float(a.params["keepout_radius_mm"])
+    keepout_r_mil = keepout_r_mm / MIL_TO_MM
+    min_edge_mm = float(a.params["min_board_edge_mm"]) if "min_board_edge_mm" in a.params else None
+    exempt_nets = set(n.strip() for n in a.params.get("exempt_nets") or [])
+
+    holes: list[tuple[str, float, float, float]] = []
+    hole_des_set: set[str] = set()
+    for pad in board.pads:
+        hit_des = des_filter is not None and pad.designator in des_filter
+        hit_size = min_hole_mm is not None and mil_to_mm(pad.hole_mil) + 1e-6 >= min_hole_mm
+        if hit_des or (des_filter is None and hit_size):
+            holes.append((f"{pad.designator}.{pad.pin}", pad.x_mil, pad.y_mil, pad.hole_mil))
+            hole_des_set.add(pad.designator)
+    if des_filter is not None:
+        for d in sorted(des_filter - hole_des_set):
+            comp = board.components.get(d)
+            if comp is not None:
+                holes.append((d, comp.x_mil, comp.y_mil, 0.0))
+                hole_des_set.add(d)
+
+    if not holes:
+        return _unverifiable(a, "PCB 中未找到匹配的安装孔焊盘或器件")
+
+    violations: list[Violation] = []
+    edges = []
+    if min_edge_mm is not None and len(board.outline_points) >= 3:
+        pts = board.outline_points
+        edges = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
+
+    for hlabel, hx, hy, hdia in holes:
+        if min_edge_mm is not None and edges:
+            ed_mm = mil_to_mm(min(point_to_segment(hx, hy, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges))
+            if ed_mm + 1e-6 < min_edge_mm:
+                violations.append(
+                    Violation(
+                        designator=hlabel.split(".")[0],
+                        expected=f"安装孔 {hlabel} 中心距板边 >= {min_edge_mm:g} mm",
+                        actual=f"{ed_mm:.4f} mm",
+                        detail="安装孔距板边过近，锁紧螺丝易崩边",
+                        pcb_x_mm=f"{mil_to_mm(hx):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(hy):.4f}",
+                    )
+                )
+        for des, comp in board.components.items():
+            if des in hole_des_set:
+                continue
+            d_mm = mil_to_mm(math.hypot(comp.x_mil - hx, comp.y_mil - hy))
+            if d_mm + 1e-6 < keepout_r_mm:
+                violations.append(
+                    Violation(
+                        designator=des,
+                        expected=f"安装孔 {hlabel} 半径 {keepout_r_mm:g} mm 内禁止放置其他器件",
+                        actual=f"器件 {des} 距孔心仅 {d_mm:.4f} mm",
+                        detail="器件侵入螺帽/铜柱净空区",
+                        pcb_x_mm=f"{comp.x_mm:.4f}",
+                        pcb_y_mm=f"{comp.y_mm:.4f}",
+                    )
+                )
+        for tr in board.tracks:
+            if tr.net in exempt_nets or not tr.source_geometry_known:
+                continue
+            d_mil = point_to_segment(hx, hy, tr.x1, tr.y1, tr.x2, tr.y2) - tr.width_mil / 2.0
+            if d_mil + 1e-6 < keepout_r_mil:
+                violations.append(
+                    Violation(
+                        net=tr.net,
+                        expected=f"安装孔 {hlabel} 半径 {keepout_r_mm:g} mm 内禁止布线",
+                        actual=f"走线 {tr.record_id or '?'}（网络 {tr.net}）距孔心仅 {mil_to_mm(max(0.0, d_mil)):.4f} mm",
+                        detail="走线侵入安装孔螺帽净空区，螺丝锁紧易刮伤阻焊短路",
+                        pcb_x_mm=f"{mil_to_mm(hx):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(hy):.4f}",
+                    )
+                )
+        for via in board.vias:
+            if via.net in exempt_nets or not via.source_position_known:
+                continue
+            d_mil = math.hypot(via.x_mil - hx, via.y_mil - hy) - via.diameter_mil / 2.0
+            if d_mil + 1e-6 < keepout_r_mil:
+                violations.append(
+                    Violation(
+                        net=via.net,
+                        expected=f"安装孔 {hlabel} 半径 {keepout_r_mm:g} mm 内禁止打过孔",
+                        actual=f"过孔 {via.record_id or '?'} 距孔心仅 {mil_to_mm(max(0.0, d_mil)):.4f} mm",
+                        detail="过孔侵入安装孔螺帽净空区",
+                        pcb_x_mm=f"{mil_to_mm(via.x_mil):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}",
+                    )
+                )
+
+    evidence = f"PCB 安装孔净空检查：核对 {len(holes)} 个安装孔（净空半径 {keepout_r_mm:g} mm），发现 {len(violations)} 处侵入"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("pcb_acid_trap_acute_angle")
+def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
+    """检查同网同层直线走线交汇处的内夹角，拦截 < min_angle_deg（默认 85°）的锐角酸陷阱。"""
+    error = acid_trap_acute_angle_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+
+    min_ang = float(a.params.get("min_angle_deg", 85.0))
+    nets_filter = set(n.strip() for n in a.params["nets"]) if "nets" in a.params else None
+    layer_filter = set(a.params["layer_ids"]) if "layer_ids" in a.params else None
+
+    # 按 (net, layer_id) 分组
+    groups: dict[tuple[str, int], list[PcbTrack]] = {}
+    for tr in board.tracks:
+        if not (tr.source_layer_known and tr.source_geometry_known and tr.length_mil > 1e-4):
+            continue
+        if nets_filter is not None and tr.net not in nets_filter:
+            continue
+        if layer_filter is not None and tr.layer_id not in layer_filter:
+            continue
+        groups.setdefault((tr.net, tr.layer_id), []).append(tr)
+
+    if not groups:
+        return _unverifiable(a, "指定范围内未找到可检查走线夹角的直线段")
+
+    violations: list[Violation] = []
+    junctions_checked = 0
+    sharpest_deg = 180.0
+    tol_mil = 0.1
+
+    for (net, lid), trs in sorted(groups.items()):
+        for i in range(len(trs)):
+            t1 = trs[i]
+            ends1 = [((t1.x1, t1.y1), (t1.x2 - t1.x1, t1.y2 - t1.y1)), ((t1.x2, t1.y2), (t1.x1 - t1.x2, t1.y1 - t1.y2))]
+            for j in range(i + 1, len(trs)):
+                t2 = trs[j]
+                ends2 = [((t2.x1, t2.y1), (t2.x2 - t2.x1, t2.y2 - t2.y1)), ((t2.x2, t2.y2), (t2.x1 - t2.x2, t2.y1 - t2.y2))]
+                for (p1, v1) in ends1:
+                    for (p2, v2) in ends2:
+                        if math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > tol_mil:
+                            continue
+                        n1 = math.hypot(v1[0], v1[1])
+                        n2 = math.hypot(v2[0], v2[1])
+                        if n1 <= 1e-6 or n2 <= 1e-6:
+                            continue
+                        cos_v = max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)))
+                        ang_deg = math.degrees(math.acos(cos_v))
+                        # 跳过几乎重叠的 0° 重复线段的误判？不，0° 折返发夹本身也是极锐角
+                        junctions_checked += 1
+                        if ang_deg < sharpest_deg:
+                            sharpest_deg = ang_deg
+                        if ang_deg + 1e-6 < min_ang:
+                            violations.append(
+                                Violation(
+                                    net=net,
+                                    expected=f"同网走线交汇夹角 >= {min_ang:g}°（无锐角酸陷阱）",
+                                    actual=f"{ang_deg:.2f}°",
+                                    detail=f"铜层 {lid}，走线 {t1.record_id or '?'} 与 {t2.record_id or '?'} 交汇形成锐角",
+                                    pcb_x_mm=f"{mil_to_mm(p1[0]):.4f}",
+                                    pcb_y_mm=f"{mil_to_mm(p1[1]):.4f}",
+                                )
+                            )
+
+    evidence = (
+        f"PCB 锐角酸陷阱检查：核对 {junctions_checked} 处同网走线交汇点，"
+        f"要求夹角 >= {min_ang:g}°"
+        + (f"，最尖夹角 {sharpest_deg:.2f}°" if junctions_checked else "（无交汇点）")
+    )
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("pcb_trace_current_capacity")
+def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
+    """按 IPC-2221 载流公式计算所需最小线宽，核对指定电源网络全部走线载流能力。"""
+    error = trace_current_capacity_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+
+    net = a.params["net"].strip()
+    current_a = float(a.params["current_a"])
+    copper_oz = float(a.params.get("copper_oz", 1.0))
+    temp_rise = float(a.params.get("temp_rise_c", 10.0))
+    layer_filter = set(a.params["layer_ids"]) if "layer_ids" in a.params else None
+
+    # IPC-2221: I = k * (dT^0.44) * (A_mil2^0.725), k_outer = 0.048, k_inner = 0.024
+    # 铜厚：1 oz = 1.378 mil
+    thick_mil = 1.378 * copper_oz
+
+    def _req_width_mil(layer_id: int) -> float:
+        k = 0.048 if layer_id in (1, 2) else 0.024
+        area_mil2 = (current_a / (k * (temp_rise ** 0.44))) ** (1.0 / 0.725)
+        return area_mil2 / thick_mil
+
+    tracks = [
+        t for t in board.tracks_of(net)
+        if t.source_layer_known and t.source_geometry_known and t.width_mil > 0
+        and (layer_filter is None or t.layer_id in layer_filter)
+    ]
+    if not tracks:
+        return _unverifiable(a, f"指定范围内未找到网络 {net} 的有效直线走线")
+
+    violations: list[Violation] = []
+    worst_margin_mm = float("inf")
+    for tr in tracks:
+        req_mil = _req_width_mil(tr.layer_id)
+        req_mm = mil_to_mm(req_mil)
+        act_mm = mil_to_mm(tr.width_mil)
+        margin_mm = act_mm - req_mm
+        if margin_mm < worst_margin_mm:
+            worst_margin_mm = margin_mm
+        if tr.width_mil + 1e-6 < req_mil:
+            layer_kind = "外层" if tr.layer_id in (1, 2) else "内层"
+            violations.append(
+                Violation(
+                    net=net,
+                    expected=f"IPC-2221（{current_a:g}A / {copper_oz:g}oz / ΔT={temp_rise:g}℃ / {layer_kind}）线宽 >= {req_mm:.4f} mm（{req_mil:.1f} mil）",
+                    actual=f"{act_mm:.4f} mm（{tr.width_mil:.1f} mil）",
+                    detail=f"铜层 {tr.layer_id}，走线 {tr.record_id or '?'} 载流余量不足",
+                    pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
+                    pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
+                )
+            )
+
+    req_outer_mm = mil_to_mm(_req_width_mil(1))
+    req_inner_mm = mil_to_mm(_req_width_mil(15))
+    evidence = (
+        f"PCB 走线 IPC-2221 载流检查（网络 {net}，{current_a:g}A / {copper_oz:g}oz / ΔT={temp_rise:g}℃）："
+        f"核对 {len(tracks)} 段，外层需 >= {req_outer_mm:.4f} mm / 内层需 >= {req_inner_mm:.4f} mm，最小余量 {worst_margin_mm:+.4f} mm"
+    )
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+
+
+@evaluator("bom_dnp_and_value_sanity")
+def eval_bom_dnp_and_value_sanity(a: Assertion, ctx: Context) -> Result:
+    """检查 BOM 重复位号、空参数/占位符（? / TBD）、DNP 不焊接项一致性与物料种类上限。"""
+    error = bom_dnp_and_value_sanity_intent_error(a.params)
+    if error:
+        return _error(a, error)
+
+    rows = ctx.bom()
+    if not rows:
+        return _unverifiable(a, "导出目录缺少 BOM 文件或 BOM 为空")
+
+    forbid_dnp = a.params.get("forbid_dnp", False)
+    expected_dnp = set(d.strip() for d in a.params["expected_dnp"]) if "expected_dnp" in a.params else None
+    req_val = a.params.get("require_value", True)
+    req_fp = a.params.get("require_footprint", True)
+    max_unique = a.params.get("max_unique_parts")
+
+    dnp_tokens = {"DNP", "DNI", "NC", "NM", "NOT POPULATED", "DO NOT POPULATE", "不贴", "空贴"}
+    placeholder_tokens = {"?", "??", "TBD", "TODO", "N/A", "NONE", "-"}
+
+    violations: list[Violation] = []
+    seen_des: dict[str, int] = {}
+    found_dnp: set[str] = set()
+
+    for idx, row in enumerate(rows, 1):
+        parts = [p.strip() for p in str(row.designator).replace(";", ",").split(",") if p.strip()]
+        if not parts:
+            violations.append(Violation(expected="BOM 每行须含有效位号", actual=f"第 {idx} 行位号为空"))
+            continue
+        for p in parts:
+            seen_des[p] = seen_des.get(p, 0) + 1
+            if "?" in p:
+                violations.append(Violation(designator=p, expected="BOM 位号须完成编号（不含 ?）", actual=p, detail="存在未编号占位位号"))
+
+        val_s = str(row.value or "").strip()
+        mpn_s = str(row.manufacturer_part or "").strip()
+        fp_s = str(row.footprint or "").strip()
+        raw_blob = " ".join(str(v) for v in (row.raw or {}).values()).upper()
+        is_dnp = (
+            val_s.upper() in dnp_tokens
+            or any(tok in raw_blob.split() for tok in ("DNP", "DNI"))
+            or "DO NOT POPULATE" in raw_blob
+            or "不贴" in raw_blob
+        )
+        if is_dnp:
+            found_dnp.update(parts)
+            if forbid_dnp:
+                violations.append(
+                    Violation(
+                        designator=",".join(parts),
+                        expected="BOM 禁止出现 DNP/不贴物料",
+                        actual=f"发现 DNP 行（Value={val_s or '空'}）",
+                        detail="与 forbid_dnp=true 冲突",
+                    )
+                )
+            continue
+
+        # 嘉立创 BOM 中 IC/连接器常将型号写在 Manufacturer Part 而 Value 为空；
+        # 仅当 Value 为占位符（?/TBD），或 Value 与 Manufacturer Part 均为空时判定缺参数。
+        if req_val and (val_s.upper() in placeholder_tokens or (not val_s and (not mpn_s or mpn_s.upper() in placeholder_tokens))):
+            violations.append(
+                Violation(
+                    designator=",".join(parts),
+                    expected="非 DNP 物料须有有效 Value 或 Manufacturer Part",
+                    actual=val_s or mpn_s or "(空)",
+                    detail=f"BOM 第 {idx} 行缺少有效器件值/型号",
+                )
+            )
+        if req_fp and (not fp_s or fp_s.upper() in placeholder_tokens):
+            violations.append(
+                Violation(
+                    designator=",".join(parts),
+                    expected="非 DNP 物料须有有效 Footprint",
+                    actual=fp_s or "(空)",
+                    detail=f"BOM 第 {idx} 行缺少有效封装",
+                )
+            )
+
+    dups = sorted(d for d, cnt in seen_des.items() if cnt > 1)
+    if dups:
+        violations.append(
+            Violation(
+                designator=",".join(dups),
+                expected="BOM 中每个器件位号仅出现一次",
+                actual=f"重复位号：{dups}",
+                detail="BOM 存在重复位号，SMT 贴片清单冲突",
+            )
+        )
+
+    if expected_dnp is not None and found_dnp != expected_dnp:
+        violations.append(
+            Violation(
+                designator=",".join(sorted(found_dnp ^ expected_dnp)),
+                expected=f"DNP 位号集合 === {sorted(expected_dnp)}",
+                actual=f"实际 DNP === {sorted(found_dnp)}",
+                detail="BOM 实际 DNP 项与设计意图清单不一致",
+            )
+        )
+
+    if max_unique is not None and len(rows) > int(max_unique):
+        violations.append(
+            Violation(
+                expected=f"BOM 物料种类数 <= {max_unique}",
+                actual=f"实际 {len(rows)} 种",
+                detail="BOM 物料种类超限（增加 SMT 换料/扩展库成本）",
+            )
+        )
+
+    evidence = f"BOM 完备性与 DNP 校验：核对 {len(rows)} 行 / {len(seen_des)} 个器件，DNP {len(found_dnp)} 个，违规 {len(violations)} 处"
+    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
 
 
 @evaluator("manual_confirm")

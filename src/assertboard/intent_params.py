@@ -420,6 +420,268 @@ def keepout_zone_clear_intent_error(params: dict) -> str:
     return ""
 
 
+def _str_list_ok(value: object, *, allow_empty: bool = False) -> bool:
+    if not isinstance(value, list):
+        return False
+    if not allow_empty and not value:
+        return False
+    return all(isinstance(s, str) and s.strip() for s in value)
+
+
+def pull_resistor_present_intent_error(params: dict) -> str:
+    if not _str_list_ok(params.get("nets")):
+        return "nets 须为非空信号网络名列表"
+    rail = params.get("rail_net")
+    if not isinstance(rail, str) or not rail.strip():
+        return "rail_net 须为非空上拉/下拉目标网络名（如 3V3 或 GND）"
+    if "value_range_ohm" in params:
+        rng = params["value_range_ohm"]
+        if not (isinstance(rng, list) and len(rng) == 2 and positive_mm(rng[0]) and positive_mm(rng[1]) and float(rng[0]) <= float(rng[1])):
+            return "value_range_ohm 须为两个有限正数 [min_ohm, max_ohm] 且 min <= max"
+    if "resistor_prefixes" in params and not _str_list_ok(params["resistor_prefixes"]):
+        return "resistor_prefixes 须为非空前缀列表"
+    return ""
+
+
+def decoupling_cap_present_intent_error(params: dict) -> str:
+    for k in ("designator", "power_pin", "power_net", "gnd_net"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空字符串"
+    if params["power_net"].strip() == params["gnd_net"].strip():
+        return "power_net 与 gnd_net 不能相同"
+    if "min_cap_count" in params and (type(params["min_cap_count"]) is not int or params["min_cap_count"] < 1):
+        return "min_cap_count 须为 >= 1 的整数"
+    if "cap_range_f" in params:
+        rng = params["cap_range_f"]
+        if not (isinstance(rng, list) and len(rng) == 2 and positive_mm(rng[0]) and positive_mm(rng[1]) and float(rng[0]) <= float(rng[1])):
+            return "cap_range_f 须为两个有限正数 [min_f, max_f]（单位法拉）"
+    if "max_distance_mm" in params and not positive_mm(params["max_distance_mm"]):
+        return "max_distance_mm 须为有限正数"
+    return ""
+
+
+def esd_tvs_protection_present_intent_error(params: dict) -> str:
+    if not _str_list_ok(params.get("nets")):
+        return "nets 须为非空接口信号网络列表"
+    gnd = params.get("gnd_net")
+    if not isinstance(gnd, str) or not gnd.strip():
+        return "gnd_net 须为非空参考地网络名"
+    if "esd_designators" in params and not _str_list_ok(params["esd_designators"]):
+        return "esd_designators 须为非空器件位号列表"
+    if "esd_prefixes" in params and not _str_list_ok(params["esd_prefixes"]):
+        return "esd_prefixes 须为非空前缀列表"
+    has_conn = "connector_designator" in params
+    has_dist = "max_distance_mm" in params
+    if has_conn != has_dist:
+        return "connector_designator 与 max_distance_mm 须成对提供"
+    if has_conn:
+        if not isinstance(params["connector_designator"], str) or not params["connector_designator"].strip():
+            return "connector_designator 须为非空位号"
+        if not positive_mm(params["max_distance_mm"]):
+            return "max_distance_mm 须为有限正数"
+    return ""
+
+
+def voltage_divider_ratio_intent_error(params: dict) -> str:
+    for k in ("input_net", "mid_net", "gnd_net"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空网络名"
+    if len({params["input_net"].strip(), params["mid_net"].strip(), params["gnd_net"].strip()}) != 3:
+        return "input_net、mid_net 与 gnd_net 须互不相同"
+    has_ratio = "ratio_range" in params
+    has_vout = "vref_v" in params or "expected_vout_range_v" in params
+    if not has_ratio and not has_vout:
+        return "须提供 ratio_range 或 (vref_v + expected_vout_range_v)"
+    if has_ratio:
+        rr = params["ratio_range"]
+        if not (isinstance(rr, list) and len(rr) == 2 and positive_mm(rr[0]) and positive_mm(rr[1]) and 0 < float(rr[0]) <= float(rr[1]) < 1.0):
+            return "ratio_range 须为 (0, 1) 内的两个有限正数 [min_ratio, max_ratio]"
+    if has_vout:
+        if "vref_v" not in params or "expected_vout_range_v" not in params:
+            return "vref_v 与 expected_vout_range_v 须成对提供"
+        if not positive_mm(params["vref_v"]):
+            return "vref_v 须为有限正数"
+        vr = params["expected_vout_range_v"]
+        if not (isinstance(vr, list) and len(vr) == 2 and positive_mm(vr[0]) and positive_mm(vr[1]) and float(vr[0]) <= float(vr[1])):
+            return "expected_vout_range_v 须为两个有限正数 [min_v, max_v]"
+    return ""
+
+
+def crystal_load_network_intent_error(params: dict) -> str:
+    for k in ("crystal_designator", "pin_a", "pin_b", "gnd_net"):
+        v = params.get(k)
+        if not isinstance(v, str) or not v.strip():
+            return f"{k} 须为非空字符串"
+    if params["pin_a"].strip() == params["pin_b"].strip():
+        return "pin_a 与 pin_b 不能相同"
+    if "cap_range_f" in params:
+        rng = params["cap_range_f"]
+        if not (isinstance(rng, list) and len(rng) == 2 and positive_mm(rng[0]) and positive_mm(rng[1]) and float(rng[0]) <= float(rng[1])):
+            return "cap_range_f 须为两个有限正数 [min_f, max_f]"
+    if "max_cap_mismatch_pct" in params:
+        m = params["max_cap_mismatch_pct"]
+        if not (type(m) in (int, float) and m == 0) and not positive_mm(m):
+            return "max_cap_mismatch_pct 须为有限非负数"
+    if "mcu_designator" in params and (not isinstance(params["mcu_designator"], str) or not params["mcu_designator"].strip()):
+        return "mcu_designator 须为非空位号"
+    if "max_distance_mm" in params and not positive_mm(params["max_distance_mm"]):
+        return "max_distance_mm 须为有限正数"
+    return ""
+
+
+def uart_tx_rx_crossover_intent_error(params: dict) -> str:
+    for side in ("device_a", "device_b"):
+        obj = params.get(side)
+        if not isinstance(obj, dict):
+            return f"{side} 须为包含 designator/tx_pin/rx_pin 的对象"
+        for k in ("designator", "tx_pin", "rx_pin"):
+            if not isinstance(obj.get(k), str) or not obj[k].strip():
+                return f"{side}.{k} 须为非空字符串"
+        if obj["tx_pin"].strip() == obj["rx_pin"].strip():
+            return f"{side} 的 tx_pin 与 rx_pin 不能相同"
+    if params["device_a"]["designator"].strip() == params["device_b"]["designator"].strip():
+        return "device_a 与 device_b 的位号不能相同"
+    if "allow_series_resistor" in params and type(params["allow_series_resistor"]) is not bool:
+        return "allow_series_resistor 须为布尔值"
+    return ""
+
+
+def spi_bus_integrity_intent_error(params: dict) -> str:
+    master = params.get("master")
+    if not isinstance(master, dict):
+        return "master 须为包含 designator/sck_pin/mosi_pin/miso_pin 的对象"
+    for k in ("designator", "sck_pin", "mosi_pin", "miso_pin"):
+        if not isinstance(master.get(k), str) or not master[k].strip():
+            return f"master.{k} 须为非空字符串"
+    slaves = params.get("slaves")
+    if not isinstance(slaves, list) or not slaves:
+        return "slaves 须为非空从机列表"
+    for idx, sl in enumerate(slaves):
+        if not isinstance(sl, dict):
+            return f"slaves[{idx}] 须为对象"
+        for k in ("designator", "sck_pin", "mosi_pin", "miso_pin", "cs_pin"):
+            if not isinstance(sl.get(k), str) or not sl[k].strip():
+                return f"slaves[{idx}].{k} 须为非空字符串"
+    if "require_unique_cs" in params and type(params["require_unique_cs"]) is not bool:
+        return "require_unique_cs 须为布尔值"
+    return ""
+
+
+def polarized_component_orientation_intent_error(params: dict) -> str:
+    items = params.get("components")
+    if not isinstance(items, list) or not items:
+        return "components 须为非空极性器件列表"
+    for idx, it in enumerate(items):
+        if not isinstance(it, dict):
+            return f"components[{idx}] 须为对象"
+        for k in ("designator", "positive_pin", "negative_pin", "higher_net", "lower_net"):
+            if not isinstance(it.get(k), str) or not it[k].strip():
+                return f"components[{idx}].{k} 须为非空字符串"
+        if it["positive_pin"].strip() == it["negative_pin"].strip():
+            return f"components[{idx}] 的 positive_pin 与 negative_pin 不能相同"
+        if it["higher_net"].strip() == it["lower_net"].strip():
+            return f"components[{idx}] 的 higher_net 与 lower_net 不能相同"
+        mode = str(it.get("mode", "forward")).lower()
+        if mode not in ("forward", "reverse_bias"):
+            return f"components[{idx}].mode 仅限 forward 或 reverse_bias"
+    return ""
+
+
+def net_no_short_between_rails_intent_error(params: dict) -> str:
+    rails = params.get("rails")
+    if not _str_list_ok(rails) or len(set(r.strip() for r in rails)) < 2:
+        return "rails 须包含至少两个互不相同的电源/地网络名"
+    if "allow_bridge_designators" in params and not _str_list_ok(params["allow_bridge_designators"], allow_empty=True):
+        return "allow_bridge_designators 须为非空字符串列表"
+    if "check_zero_ohm_resistors" in params and type(params["check_zero_ohm_resistors"]) is not bool:
+        return "check_zero_ohm_resistors 须为布尔值"
+    return ""
+
+
+def component_courtyard_clearance_intent_error(params: dict) -> str:
+    if not positive_mm(params.get("min_clearance_mm")):
+        return "min_clearance_mm 须为有限正数"
+    if "courtyard_margin_mm" in params:
+        m = params["courtyard_margin_mm"]
+        if not (type(m) in (int, float) and m == 0) and not positive_mm(m):
+            return "courtyard_margin_mm 须为有限非负数"
+    if "exclude_designators" in params and not _str_list_ok(params["exclude_designators"], allow_empty=True):
+        return "exclude_designators 须为字符串列表"
+    if "designators" in params and not _str_list_ok(params["designators"]):
+        return "designators 须为非空位号列表"
+    return ""
+
+
+def via_in_pad_check_intent_error(params: dict) -> str:
+    if "min_edge_clearance_mm" in params:
+        m = params["min_edge_clearance_mm"]
+        if not (type(m) in (int, float) and m == 0) and not positive_mm(m):
+            return "min_edge_clearance_mm 须为有限非负数"
+    if "allow_designators" in params and not _str_list_ok(params["allow_designators"], allow_empty=True):
+        return "allow_designators 须为字符串列表"
+    if "allow_nets" in params and not _str_list_ok(params["allow_nets"], allow_empty=True):
+        return "allow_nets 须为字符串列表"
+    return ""
+
+
+def mounting_hole_clearance_intent_error(params: dict) -> str:
+    if "designators" not in params and "min_hole_mm" not in params:
+        return "须提供 designators 或 min_hole_mm 以识别安装孔"
+    if "designators" in params and not _str_list_ok(params["designators"]):
+        return "designators 须为非空安装孔位号列表"
+    if "min_hole_mm" in params and not positive_mm(params["min_hole_mm"]):
+        return "min_hole_mm 须为有限正数"
+    if not positive_mm(params.get("keepout_radius_mm")):
+        return "keepout_radius_mm 须为有限正数"
+    if "min_board_edge_mm" in params and not positive_mm(params["min_board_edge_mm"]):
+        return "min_board_edge_mm 须为有限正数"
+    if "exempt_nets" in params and not _str_list_ok(params["exempt_nets"], allow_empty=True):
+        return "exempt_nets 须为字符串列表"
+    return ""
+
+
+def acid_trap_acute_angle_intent_error(params: dict) -> str:
+    ang = params.get("min_angle_deg", 85.0)
+    if not positive_mm(ang) or float(ang) >= 180.0:
+        return "min_angle_deg 须在 (0, 180) 范围内"
+    if "nets" in params and not _str_list_ok(params["nets"]):
+        return "nets 须为非空网络名列表"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须为非空正整数铜层 ID 列表"
+    return ""
+
+
+def trace_current_capacity_intent_error(params: dict) -> str:
+    net = params.get("net")
+    if not isinstance(net, str) or not net.strip():
+        return "net 须为非空电源网络名"
+    if not positive_mm(params.get("current_a")):
+        return "current_a 须为有限正数（安培）"
+    if "copper_oz" in params and not positive_mm(params["copper_oz"]):
+        return "copper_oz 须为有限正数（盎司，如 1.0 或 2.0）"
+    if "temp_rise_c" in params and not positive_mm(params["temp_rise_c"]):
+        return "temp_rise_c 须为有限正数（温升 ℃，如 10.0）"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须为非空正整数铜层 ID 列表"
+    return ""
+
+
+def bom_dnp_and_value_sanity_intent_error(params: dict) -> str:
+    if "forbid_dnp" in params and type(params["forbid_dnp"]) is not bool:
+        return "forbid_dnp 须为布尔值"
+    if "expected_dnp" in params and not _str_list_ok(params["expected_dnp"], allow_empty=True):
+        return "expected_dnp 须为位号字符串列表"
+    if "require_value" in params and type(params["require_value"]) is not bool:
+        return "require_value 须为布尔值"
+    if "require_footprint" in params and type(params["require_footprint"]) is not bool:
+        return "require_footprint 须为布尔值"
+    if "max_unique_parts" in params and (type(params["max_unique_parts"]) is not int or params["max_unique_parts"] < 1):
+        return "max_unique_parts 须为 >= 1 的整数"
+    return ""
+
+
 def track_width_intent_error(params: dict) -> str:
     use_project = params.get("use_project_rules", False)
     explicit = params.get("min_width_mm")
