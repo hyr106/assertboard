@@ -21,6 +21,7 @@ header {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
   gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
 }
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 h1 { margin: 0; font-size: 24px; letter-spacing: 0.2px; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 .gate {
@@ -29,6 +30,16 @@ h1 { margin: 0; font-size: 24px; letter-spacing: 0.2px; }
 .gate-pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
 .gate-fail { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.45); }
 .gate-warn { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+.btn-print {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.btn-print:hover { border-color: var(--accent); color: var(--accent); }
+.btn-sm {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+}
+.btn-sm:hover { border-color: var(--accent); color: var(--accent); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .kpi {
   background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
@@ -45,13 +56,36 @@ h1 { margin: 0; font-size: 24px; letter-spacing: 0.2px; }
 }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .card h2 { margin: 0; font-size: 17px; }
-.layer-toggles { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
-.layer-toggles label { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.pcb-controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.layer-toggles { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text); }
+.layer-chip {
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  background: var(--card2); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 10px; user-select: none;
+}
+.layer-chip:hover { border-color: var(--accent); }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.net-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.net-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.net-input, .net-select {
+  background: #0f172a; color: var(--text); border: 1px solid var(--border);
+  border-radius: 7px; padding: 5px 10px; font-size: 12px;
+}
+.net-input { width: 190px; }
+.net-select { min-width: 185px; max-width: 260px; }
 .svg-wrap {
   background: #060b16; border: 1px solid var(--border); border-radius: 10px;
   padding: 10px; overflow: auto; max-height: 540px; text-align: center;
 }
 #pcb-svg { width: 100%; max-height: 500px; height: auto; }
+#pcb-svg.net-filter-active .net-geom { opacity: 0.12 !important; transition: opacity .15s; }
+#pcb-svg.net-filter-active .net-geom.net-hi {
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 0.45px #38bdf8) drop-shadow(0 0 0.85px #fde047);
+}
+#pcb-svg.net-filter-active line.net-geom.net-hi { stroke: #fde047 !important; }
+#pcb-svg.net-filter-active rect.net-geom.net-hi { stroke: #fde047; stroke-width: 0.25; }
+#pcb-svg.net-filter-active g.via-item.net-hi circle:first-child { fill: #fde047 !important; }
 .defect-pin { cursor: pointer; }
 .pin-pulse { animation: pulse 1.8s infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes pulse { 0% { opacity: .85; } 50% { opacity: .25; } 100% { opacity: .85; } }
@@ -86,6 +120,8 @@ tr.highlight { background: rgba(244,63,94,0.16); transition: background .4s; }
 .tag { display: inline-block; padding: 1px 6px; margin-right: 5px; border-radius: 4px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
 .tag-des { background: rgba(56,189,248,0.18); color: #7dd3fc; }
 .tag-net { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+.clickable-net { cursor: pointer; text-decoration: underline dotted; }
+.clickable-net:hover { background: rgba(253,224,71,0.22); color: #fde047; }
 .tag-pcb { background: rgba(244,63,94,0.18); color: #fda4af; }
 .tag-sch { background: rgba(16,185,129,0.18); color: #6ee7b7; }
 .kv { margin-top: 3px; font-size: 12px; }
@@ -105,6 +141,26 @@ tr.highlight { background: rgba(244,63,94,0.16); transition: background .4s; }
 .prop-summary { font-size: 13px; color: #e2e8f0; }
 .eff-list { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
 footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #ffffff !important; color: #0f172a !important; padding: 0 !important; font-size: 11px; }
+  .no-print, .toolbar, .btn-print { display: none !important; }
+  .card, .kpi, .prop-card {
+    background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+    box-shadow: none !important; break-inside: avoid;
+  }
+  .sub, .kind, .ev, .eff-list, footer, th { color: #475569 !important; }
+  .det, .prop-summary { color: #1e293b !important; }
+  .kv code { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1; }
+  .svg-wrap { background: #f8fafc !important; border-color: #cbd5e1 !important; max-height: none !important; overflow: visible !important; }
+  .pcb-outline { fill: #f1f5f9 !important; stroke: #0284c7 !important; }
+  .layer-labels text { fill: #0f172a !important; }
+  .pin-pulse { animation: none !important; }
+  tr.a-row { display: table-row !important; break-inside: avoid; }
+  td { border-bottom-color: #e2e8f0 !important; }
+}
 </style>
 </head>
 <body>
@@ -112,9 +168,12 @@ footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 1
   <header>
     <div>
       <h1>AssertBoard 板级验收报告 · eight-layer-hs</h1>
-      <p class="sub">生成时间：2026-12-09T17:53:20 · 只信任工程文件真实数据，不采信生成过程自述</p>
+      <p class="sub">生成时间：2026-12-09T21:51:45 · 只信任工程文件真实数据，不采信生成过程自述</p>
     </div>
-    <div class="gate gate-pass">全部通过 · APPROVED</div>
+    <div class="header-right">
+      <button class="btn-print no-print" type="button" onclick="window.print()">打印 / 导出 PDF</button>
+      <div class="gate gate-pass">全部通过 · APPROVED</div>
+    </div>
   </header>
 
   <section class="kpis">
@@ -126,23 +185,34 @@ footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 1
   </section>
 
   
-        <section class="card pcb-card">
+        <section class="card pcb-card" id="pcb-section">
           <div class="card-head">
             <div>
               <h2>PCB 2D 几何与缺陷定位视图</h2>
-              <p class="sub">50.0×40.0 mm · 8 铜层 · 10 器件 · 13 走线 / 1 圆弧 · 18 过孔 · <strong class="txt-fail">0 处缺陷坐标钉</strong></p>
+              <p class="sub">50.0×40.0 mm · 8 铜层 · 10 器件 · 13 走线 / 1 圆弧 · 18 过孔 · 6 网络 · <strong class="txt-fail">0 处缺陷坐标钉</strong></p>
             </div>
-            <div class="layer-toggles">
-              <label><input type="checkbox" checked onchange="toggleLayer('top', this.checked)"> 顶层</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('bottom', this.checked)"> 底层</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('inner', this.checked)"> 内层</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('vias', this.checked)"> 过孔</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('keepout', this.checked)"> 禁布区</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('labels', this.checked)"> 位号</label>
+            <div class="layer-actions no-print">
+              <button class="btn-sm" type="button" onclick="setAllLayers(true)">全部显示</button>
+              <button class="btn-sm" type="button" onclick="resetPcbView()">重置视图</button>
             </div>
           </div>
-          <div class="svg-wrap"><svg id="pcb-svg" viewBox="0 0 61.000 51.000" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PCB 2D 视图"><defs><pattern id="pcb-grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="0.12"/></pattern></defs><rect x="0" y="0" width="61.000" height="51.000" fill="url(#pcb-grid)"/><polygon points="5.500,5.500 55.500,5.500 55.500,45.500 5.500,45.500 5.500,5.500" fill="rgba(15, 23, 42, 0.85)" stroke="#38bdf8" stroke-width="0.220"/><g class="layer-keepout"><polygon points="45.124,16.290 53.760,16.290 53.760,7.400 45.124,7.400 45.124,16.290" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-dasharray="0.8 0.5" stroke-width="0.160"><title>Keepout (ANT_KEEPOUT)</title></polygon></g><g class="layer-inner"><line x1="11.596" y1="37.372" x2="11.596" y2="23.656" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="22.945" x2="11.596" y2="15.528" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="37.372" x2="11.901" y2="15.528" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="30.900" y1="34.070" x2="30.900" y2="18.830" stroke="#06b6d4" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="31.510" y1="34.070" x2="31.510" y2="18.830" stroke="#06b6d4" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="23.656" x2="11.596" y2="22.945" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.82"/></g><g class="layer-top"><line x1="10.580" y1="40.420" x2="11.596" y2="40.420" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="40.420" x2="11.596" y2="37.372" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="13.120" y1="40.420" x2="11.901" y2="40.420" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="40.420" x2="11.901" y2="37.372" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="15.528" x2="11.596" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.596" y1="12.480" x2="10.580" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="15.528" x2="11.901" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/><line x1="11.901" y1="12.480" x2="13.120" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.72"/></g><g class="layer-pads"><rect x="9.818" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.1 (HS_P)</title></rect><rect x="12.358" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.2 (HS_N)</title></rect><rect x="14.898" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.3 (GND)</title></rect><rect x="9.818" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.1 (HS_P)</title></rect><rect x="12.358" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.2 (HS_N)</title></rect><rect x="14.898" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.3 (GND)</title></rect><rect x="10.693" y="14.588" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>R1.1 (HS_P)</title></rect><rect x="12.200" y="14.588" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>R1.2 (HS_N)</title></rect><rect x="27.598" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.1 (VCC_3V3)</title></rect><rect x="30.138" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.2 (CLK_A)</title></rect><rect x="32.678" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.3 (GND)</title></rect><rect x="27.598" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.1 (VCC_3V3)</title></rect><rect x="30.138" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.2 (CLK_B)</title></rect><rect x="32.678" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.3 (GND)</title></rect><rect x="20.853" y="38.718" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP1.1 (VCC_3V3)</title></rect><rect x="22.360" y="38.718" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP1.2 (VCC_3V3)</title></rect><rect x="20.853" y="36.178" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP2.1 (GND)</title></rect><rect x="22.360" y="36.178" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP2.2 (GND)</title></rect><rect x="20.853" y="33.638" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP3.1 (HS_P)</title></rect><rect x="22.360" y="33.638" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP3.2 (HS_P)</title></rect><rect x="20.853" y="31.098" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP4.1 (HS_N)</title></rect><rect x="22.360" y="31.098" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP4.2 (HS_N)</title></rect><rect x="20.853" y="28.558" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP5.1 (CLK_A)</title></rect><rect x="22.360" y="28.558" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP5.2 (CLK_A)</title></rect></g><g class="layer-vias"><circle cx="11.596" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.596" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=HS_P (0.25/0.51mm)</title></circle><circle cx="11.901" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.901" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=HS_N (0.25/0.51mm)</title></circle><circle cx="11.596" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.596" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=HS_P (0.25/0.51mm)</title></circle><circle cx="11.901" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.901" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=HS_N (0.25/0.51mm)</title></circle><circle cx="10.961" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="10.961" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="12.536" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="12.536" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="10.961" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="10.961" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="12.536" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="12.536" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle><circle cx="27.344" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="27.344" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="28.360" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="28.360" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="29.376" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="29.376" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="27.344" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="27.344" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="28.360" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="28.360" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="29.376" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="29.376" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle><circle cx="33.135" cy="35.645" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.135" cy="35.645" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle><circle cx="33.745" cy="35.645" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.745" cy="35.645" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle><circle cx="33.135" cy="35.035" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.135" cy="35.035" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle><circle cx="33.745" cy="35.035" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.745" cy="35.035" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle></g><g class="layer-labels"><text x="13.120" y="40.420" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">J1</text><text x="13.120" y="12.480" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">J2</text><text x="11.850" y="15.020" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">R1</text><text x="22.010" y="39.150" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP1</text><text x="22.010" y="36.610" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP2</text><text x="22.010" y="34.070" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP3</text><text x="22.010" y="31.530" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP4</text><text x="22.010" y="28.990" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP5</text><text x="30.900" y="35.340" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">U1</text><text x="30.900" y="17.560" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">U2</text></g><g class="layer-defects"></g></svg></div>
-          <p class="hint">点击图上红色脉动圆点可自动定位并高亮下方对应违反项；所有坐标直接取自 .epcb2 工程原文件。</p>
+          <div class="pcb-controls no-print">
+            <div class="layer-toggles">
+              <label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="1" checked onchange="toggleCopperLayer(1, this.checked)"><span class="swatch" style="background:#ef4444"></span>L1 Top</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="15" checked onchange="toggleCopperLayer(15, this.checked)"><span class="swatch" style="background:#f59e0b"></span>Inner1</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="16" checked onchange="toggleCopperLayer(16, this.checked)"><span class="swatch" style="background:#10b981"></span>Inner2</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="17" checked onchange="toggleCopperLayer(17, this.checked)"><span class="swatch" style="background:#a855f7"></span>Inner3</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="18" checked onchange="toggleCopperLayer(18, this.checked)"><span class="swatch" style="background:#ec4899"></span>Inner4</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="19" checked onchange="toggleCopperLayer(19, this.checked)"><span class="swatch" style="background:#06b6d4"></span>Inner5</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="20" checked onchange="toggleCopperLayer(20, this.checked)"><span class="swatch" style="background:#84cc16"></span>Inner6</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-id="2" checked onchange="toggleCopperLayer(2, this.checked)"><span class="swatch" style="background:#3b82f6"></span>L8 Bottom</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="pads" checked onchange="toggleLayer('pads', this.checked)">焊盘</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="vias" checked onchange="toggleLayer('vias', this.checked)">过孔</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="keepout" checked onchange="toggleLayer('keepout', this.checked)">禁布区</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="labels" checked onchange="toggleLayer('labels', this.checked)">位号</label><label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="defects" checked onchange="toggleLayer('defects', this.checked)">缺陷钉</label>
+            </div>
+            <div class="net-bar">
+              <label for="net-select" class="net-label">网表高亮：</label>
+              <input id="net-search" class="net-input" type="search" placeholder="输入网络名快速检索…" oninput="filterNetOptions()">
+              <select id="net-select" class="net-select" onchange="highlightNet(this.value, false)">
+                <option value="">-- 选择网络高亮 (6) --</option>
+                <option value="CLK_A">CLK_A</option><option value="CLK_B">CLK_B</option><option value="GND">GND</option><option value="HS_N">HS_N</option><option value="HS_P">HS_P</option><option value="VCC_3V3">VCC_3V3</option>
+              </select>
+              <button class="btn-sm" type="button" onclick="highlightNet('', false)">清除高亮</button>
+              <span id="net-status" class="sub"></span>
+            </div>
+          </div>
+          <div class="svg-wrap"><svg id="pcb-svg" viewBox="0 0 61.000 51.000" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PCB 2D 视图"><defs><pattern id="pcb-grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="0.12"/></pattern></defs><rect class="pcb-canvas-bg" x="0" y="0" width="61.000" height="51.000" fill="url(#pcb-grid)"/><polygon class="pcb-outline" points="5.500,5.500 55.500,5.500 55.500,45.500 5.500,45.500 5.500,5.500" fill="rgba(15, 23, 42, 0.85)" stroke="#38bdf8" stroke-width="0.220"/><g class="layer-keepout"><polygon points="45.124,16.290 53.760,16.290 53.760,7.400 45.124,7.400 45.124,16.290" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-dasharray="0.8 0.5" stroke-width="0.160"><title>Keepout (ANT_KEEPOUT)</title></polygon></g><g class="layer-inner layer-id-16" data-layer-id="16"><line class="net-geom" data-net="HS_P" x1="11.596" y1="37.372" x2="11.596" y2="23.656" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_P L=16 W=0.15mm</title></line><line class="net-geom" data-net="HS_P" x1="11.596" y1="22.945" x2="11.596" y2="15.528" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_P L=16 W=0.15mm</title></line><line class="net-geom" data-net="HS_N" x1="11.901" y1="37.372" x2="11.901" y2="15.528" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_N L=16 W=0.15mm</title></line><line class="net-geom" data-net="HS_P" x1="11.596" y1="23.656" x2="11.596" y2="22.945" stroke="#10b981" stroke-width="0.152" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.86"><title>Arc net=HS_P L=16 W=0.15mm</title></line></g><g class="layer-inner layer-id-19" data-layer-id="19"><line class="net-geom" data-net="CLK_A" x1="30.900" y1="34.070" x2="30.900" y2="18.830" stroke="#06b6d4" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=CLK_A L=19 W=0.15mm</title></line><line class="net-geom" data-net="CLK_B" x1="31.510" y1="34.070" x2="31.510" y2="18.830" stroke="#06b6d4" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=CLK_B L=19 W=0.15mm</title></line></g><g class="layer-top layer-id-1" data-layer-id="1"><line class="net-geom" data-net="HS_P" x1="10.580" y1="40.420" x2="11.596" y2="40.420" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_P L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_P" x1="11.596" y1="40.420" x2="11.596" y2="37.372" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_P L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_N" x1="13.120" y1="40.420" x2="11.901" y2="40.420" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_N L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_N" x1="11.901" y1="40.420" x2="11.901" y2="37.372" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_N L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_P" x1="11.596" y1="15.528" x2="11.596" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_P L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_P" x1="11.596" y1="12.480" x2="10.580" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_P L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_N" x1="11.901" y1="15.528" x2="11.901" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_N L=1 W=0.15mm</title></line><line class="net-geom" data-net="HS_N" x1="11.901" y1="12.480" x2="13.120" y2="12.480" stroke="#ef4444" stroke-width="0.152" stroke-linecap="round" opacity="0.76"><title>Track net=HS_N L=1 W=0.15mm</title></line></g><g class="layer-pads"><rect class="net-geom" data-net="HS_P" x="9.818" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.1 (HS_P)</title></rect><rect class="net-geom" data-net="HS_N" x="12.358" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.2 (HS_N)</title></rect><rect class="net-geom" data-net="GND" x="14.898" y="39.658" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J1.3 (GND)</title></rect><rect class="net-geom" data-net="HS_P" x="9.818" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.1 (HS_P)</title></rect><rect class="net-geom" data-net="HS_N" x="12.358" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.2 (HS_N)</title></rect><rect class="net-geom" data-net="GND" x="14.898" y="11.718" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>J2.3 (GND)</title></rect><rect class="net-geom" data-net="HS_P" x="10.693" y="14.588" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>R1.1 (HS_P)</title></rect><rect class="net-geom" data-net="HS_N" x="12.200" y="14.588" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>R1.2 (HS_N)</title></rect><rect class="net-geom" data-net="VCC_3V3" x="27.598" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.1 (VCC_3V3)</title></rect><rect class="net-geom" data-net="CLK_A" x="30.138" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.2 (CLK_A)</title></rect><rect class="net-geom" data-net="GND" x="32.678" y="34.578" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U1.3 (GND)</title></rect><rect class="net-geom" data-net="VCC_3V3" x="27.598" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.1 (VCC_3V3)</title></rect><rect class="net-geom" data-net="CLK_B" x="30.138" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.2 (CLK_B)</title></rect><rect class="net-geom" data-net="GND" x="32.678" y="16.798" width="1.524" height="1.524" rx="0.305" fill="#ef4444" opacity="0.88"><title>U2.3 (GND)</title></rect><rect class="net-geom" data-net="VCC_3V3" x="20.853" y="38.718" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP1.1 (VCC_3V3)</title></rect><rect class="net-geom" data-net="VCC_3V3" x="22.360" y="38.718" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP1.2 (VCC_3V3)</title></rect><rect class="net-geom" data-net="GND" x="20.853" y="36.178" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP2.1 (GND)</title></rect><rect class="net-geom" data-net="GND" x="22.360" y="36.178" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP2.2 (GND)</title></rect><rect class="net-geom" data-net="HS_P" x="20.853" y="33.638" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP3.1 (HS_P)</title></rect><rect class="net-geom" data-net="HS_P" x="22.360" y="33.638" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP3.2 (HS_P)</title></rect><rect class="net-geom" data-net="HS_N" x="20.853" y="31.098" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP4.1 (HS_N)</title></rect><rect class="net-geom" data-net="HS_N" x="22.360" y="31.098" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP4.2 (HS_N)</title></rect><rect class="net-geom" data-net="CLK_A" x="20.853" y="28.558" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP5.1 (CLK_A)</title></rect><rect class="net-geom" data-net="CLK_A" x="22.360" y="28.558" width="0.806" height="0.864" rx="0.161" fill="#ef4444" opacity="0.88"><title>TP5.2 (CLK_A)</title></rect></g><g class="layer-vias"><g class="via-item net-geom" data-net="HS_P"><circle cx="11.596" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.596" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=HS_P (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="HS_N"><circle cx="11.901" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.901" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=HS_N (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="HS_P"><circle cx="11.596" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.596" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=HS_P (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="HS_N"><circle cx="11.901" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="11.901" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=HS_N (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="10.961" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="10.961" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="12.536" cy="37.372" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="12.536" cy="37.372" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="10.961" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="10.961" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="12.536" cy="15.528" r="0.254" fill="#cbd5e1" opacity="0.9"/><circle cx="12.536" cy="15.528" r="0.127" fill="#0f172a"><title>VIA net=GND (0.25/0.51mm)</title></circle></g><g class="via-item net-geom" data-net="VCC_3V3"><circle cx="27.344" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="27.344" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle></g><g class="via-item net-geom" data-net="VCC_3V3"><circle cx="28.360" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="28.360" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle></g><g class="via-item net-geom" data-net="VCC_3V3"><circle cx="29.376" cy="36.356" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="29.376" cy="36.356" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle></g><g class="via-item net-geom" data-net="VCC_3V3"><circle cx="27.344" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="27.344" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle></g><g class="via-item net-geom" data-net="VCC_3V3"><circle cx="28.360" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="28.360" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle></g><g class="via-item net-geom" data-net="VCC_3V3"><circle cx="29.376" cy="34.324" r="0.305" fill="#cbd5e1" opacity="0.9"/><circle cx="29.376" cy="34.324" r="0.152" fill="#0f172a"><title>VIA net=VCC_3V3 (0.30/0.61mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="33.135" cy="35.645" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.135" cy="35.645" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="33.745" cy="35.645" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.745" cy="35.645" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="33.135" cy="35.035" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.135" cy="35.035" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle></g><g class="via-item net-geom" data-net="GND"><circle cx="33.745" cy="35.035" r="0.279" fill="#cbd5e1" opacity="0.9"/><circle cx="33.745" cy="35.035" r="0.150" fill="#0f172a"><title>VIA net=GND (0.30/0.56mm)</title></circle></g></g><g class="layer-labels"><text x="13.120" y="40.420" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">J1</text><text x="13.120" y="12.480" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">J2</text><text x="11.850" y="15.020" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">R1</text><text x="22.010" y="39.150" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP1</text><text x="22.010" y="36.610" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP2</text><text x="22.010" y="34.070" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP3</text><text x="22.010" y="31.530" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP4</text><text x="22.010" y="28.990" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">TP5</text><text x="30.900" y="35.340" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">U1</text><text x="30.900" y="17.560" text-anchor="middle" dominant-baseline="central" font-size="1.32" font-family="ui-monospace,Consolas,monospace" fill="#e2e8f0" opacity="0.88">U2</text></g><g class="layer-defects"></g></svg></div>
+          <p class="hint no-print">点击图上红色脉动圆点可定位对应违反项；点击下方表格中任意紫色网络标签，或使用上方网表搜索栏，可高亮该网络全部走线/弧线/焊盘/过孔。</p>
         </section>
         
   
@@ -152,7 +222,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 1
       <h2>断言逐条判定明细</h2>
       <span id="visible-count" class="sub">显示 25 / 25 条</span>
     </div>
-    <div class="toolbar">
+    <div class="toolbar no-print">
       <button class="tab active" data-f="ALL" onclick="setFilter('ALL')">全部 (25)</button>
       <button class="tab" data-f="FAIL" onclick="setFilter('FAIL')">违反 (0)</button>
       <button class="tab" data-f="UNVERIFIABLE" onclick="setFilter('UNVERIFIABLE')">需人工确认 (0)</button>
@@ -166,10 +236,19 @@ footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 1
     </table>
   </section>
 
-  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件报告</footer>
+  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件报告（支持直接打印为 PDF）</footer>
 </div>
 <script>
 let currentFilter = 'ALL';
+const allNetOptions = [];
+(function initNetOptions() {
+  const sel = document.getElementById('net-select');
+  if (!sel) return;
+  for (let i = 1; i < sel.options.length; i++) {
+    allNetOptions.push({ value: sel.options[i].value, text: sel.options[i].textContent });
+  }
+})();
+
 function setFilter(f) {
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.f === f));
@@ -202,6 +281,93 @@ function toggleLayer(name, on) {
   document.querySelectorAll('.layer-' + name).forEach(el => {
     el.style.display = on ? '' : 'none';
   });
+}
+function toggleCopperLayer(layerId, on) {
+  document.querySelectorAll('.layer-id-' + layerId).forEach(el => {
+    el.style.display = on ? '' : 'none';
+  });
+}
+function setAllLayers(on) {
+  document.querySelectorAll('.layer-cb').forEach(cb => {
+    cb.checked = on;
+    if (cb.dataset.layerId) {
+      toggleCopperLayer(cb.dataset.layerId, on);
+    } else if (cb.dataset.layerGrp) {
+      toggleLayer(cb.dataset.layerGrp, on);
+    }
+  });
+}
+function filterNetOptions() {
+  const inp = document.getElementById('net-search');
+  const sel = document.getElementById('net-select');
+  if (!inp || !sel) return;
+  const kw = inp.value.trim().toLowerCase();
+  const cur = sel.value;
+  sel.innerHTML = '';
+  const def = document.createElement('option');
+  def.value = '';
+  const matched = allNetOptions.filter(o => !kw || o.value.toLowerCase().includes(kw));
+  def.textContent = '-- 选择网络高亮 (' + matched.length + ') --';
+  sel.appendChild(def);
+  matched.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.value;
+    opt.textContent = o.text;
+    sel.appendChild(opt);
+  });
+  if (matched.length === 1 && kw) {
+    sel.value = matched[0].value;
+    highlightNet(matched[0].value, false);
+  } else if (cur && matched.some(o => o.value === cur)) {
+    sel.value = cur;
+  } else if (!kw) {
+    highlightNet('', false);
+  }
+}
+function highlightNet(netName, scrollToPcb) {
+  const svg = document.getElementById('pcb-svg');
+  const sel = document.getElementById('net-select');
+  const status = document.getElementById('net-status');
+  if (!svg) return;
+  const target = (netName || '').trim();
+  if (sel) {
+    if (target && !Array.from(sel.options).some(o => o.value === target)) {
+      const inp = document.getElementById('net-search');
+      if (inp) inp.value = '';
+      filterNetOptions();
+    }
+    sel.value = target;
+  }
+  svg.querySelectorAll('.net-geom.net-hi').forEach(el => el.classList.remove('net-hi'));
+  if (!target) {
+    svg.classList.remove('net-filter-active');
+    if (status) status.textContent = '';
+    return;
+  }
+  svg.classList.add('net-filter-active');
+  let count = 0;
+  svg.querySelectorAll('.net-geom').forEach(el => {
+    if ((el.dataset.net || '') === target) {
+      el.classList.add('net-hi');
+      count++;
+    }
+  });
+  if (status) {
+    status.textContent = count > 0
+      ? ('已高亮网络 ' + target + '（命中 ' + count + ' 个图元）')
+      : ('网络 ' + target + ' 在 PCB 视图中未找到可绘制图元');
+  }
+  if (scrollToPcb) {
+    const sec = document.getElementById('pcb-section');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+function resetPcbView() {
+  setAllLayers(true);
+  const inp = document.getElementById('net-search');
+  if (inp) inp.value = '';
+  filterNetOptions();
+  highlightNet('', false);
 }
 </script>
 </body>

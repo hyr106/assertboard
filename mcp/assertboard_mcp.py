@@ -217,11 +217,19 @@ def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
         if not os.path.isfile(assertion_file):
             return f"断言集文件不存在: {assertion_file}", True
 
-    from assertboard.repair import build_proposals
+    from assertboard.repair import build_proposals, run_repair_study
 
+    include_regression = bool(args.get("include_regression", False))
     try:
         report = run_case(case_dir, assertion_file)
         proposals = build_proposals(case_dir, assertion_file, report=report)
+        regression_info = None
+        if include_regression:
+            with tempfile.TemporaryDirectory(prefix="assertboard-mcp-regress-") as tmpdir:
+                study = run_repair_study(
+                    case_dir, tmpdir, assertion_file=assertion_file, refresh_runtime=False
+                )
+                regression_info = study.get("regression")
     except Exception as exc:
         return f"生成修复提案失败: {type(exc).__name__}: {exc}", True
 
@@ -229,18 +237,18 @@ def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
     for p in proposals:
         by_level[p.level] = by_level.get(p.level, 0) + 1
 
-    return json.dumps(
-        {
-            "case": report.case,
-            "summary": report.summary,
-            "proposal_count": len(proposals),
-            "by_level": by_level,
-            "proposals": [p.to_dict() for p in proposals],
-            "note": "严格只读：仅输出分级修复建议与连带影响，不修改任何工程文件；写回工程必须由人工确认。",
-        },
-        ensure_ascii=False,
-        indent=2,
-    ), False
+    payload: dict[str, Any] = {
+        "case": report.case,
+        "summary": report.summary,
+        "proposal_count": len(proposals),
+        "by_level": by_level,
+        "proposals": [p.to_dict() for p in proposals],
+        "note": "严格只读：仅输出分级修复建议与连带影响，不修改任何工程文件；写回工程必须由人工确认。",
+    }
+    if regression_info is not None:
+        payload["copy_regression"] = regression_info
+
+    return json.dumps(payload, ensure_ascii=False, indent=2), False
 
 
 def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
@@ -420,6 +428,10 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "assertions_file": {
                     "type": "string",
                     "description": "断言集文件路径，默认 <case_dir>/assertions.json",
+                },
+                "include_regression": {
+                    "type": "boolean",
+                    "description": "可选：是否在临时目录的工程副本上执行只读回归预览（不修改源目录，默认 false）",
                 },
             },
             "required": ["case_dir"],

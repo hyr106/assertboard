@@ -1,0 +1,73 @@
+{
+  "intent": "# 设计意图：六层高速差分互连测试板（`six-layer-hs`）\n\n## 1. 板子定位与结构\n\n- **板尺寸**：40 × 30 mm（`1575 × 1181 mil`）\n- **叠层**：6 层板（`Top / Inner1(GND) / Inner2(SIG) / Inner3(SIG) / Inner4(GND) / Bottom`）\n- **器件**：共 3 个器件——发射端 3 脚连接器 `J1`、接收端 3 脚连接器 `J2`、接收端 100Ω 差分终端电阻 `R1`（0603，`C22775`）\n\n## 2. 电气与高速布线意图\n\n1. **差分连接与终端**：`J1` 与 `J2` 经高速差分对 `HS_P` / `HS_N` 互连，`R1`（100Ω）跨接在 `HS_P` 与 `HS_N` 之间；PCB 焊盘网络须与网表完全同步且全部网络布通。\n2. **高速换层与盲埋孔**：`HS_P` / `HS_N` 仅允许在 `Top(1)`、`Inner2(16)`、`Inner3(17)` 走线；其换层过孔仅允许使用盲埋孔跨层 `[1,16]`、`[16,17]`、`[1,17]`，禁止使用贯穿全板的通孔以消除高速残桩。\n3. **等长与对称**：`HS_P` 与 `HS_N` 直线总长落在 `[18.0, 26.0] mm`，正负长度差 `<= 0.20 mm`；换层过孔成对对称（单边至多 3 个、配对中心距 `<= 1.0 mm`、跨层一致）。\n4. **工艺与间距**：走线线宽满足工程默认 TRACK 规则（`>= 5 mil`）；过孔孔径 `>= 0.20 mm`、外径 `>= 0.45 mm`、焊环 `>= 0.10 mm`；`Inner2/Inner3` 上 `HS_P`/`HS_N` 线间净距 `>= 0.20 mm`、`GND` 过孔到 `HS_P` 走线净距 `>= 0.25 mm`；全板铜皮距板边净距 `>= 0.50 mm`。\n5. **参考平面与回流**：`Inner1(15)` 与 `Inner4(18)` 整层铺设 `GND` 参考平面，`Inner2` 上 `HS_P` 投影到 `Inner1` 的连续缺铜 `<= 0.30 mm`；`HS_P` 每个换层过孔 `1.5 mm` 内须有桥接 `Inner1(15)` 与 `Inner4(18)` 的 `GND` 回流过孔。\n6. **需运行时叠层取证的项**：`HS_P` 过孔残桩 `<= 0.30 mm`、`Top/Inner2/Inner3/Bottom` 紧邻 `GND` 参考平面且介质厚度 `<= 0.25 mm`（依赖编辑器 `getStackup()` 物理厚度；离线未采集运行时证据时须如实判为 `UNVERIFIABLE`）。\n",
+  "system_prompt_sha256": "9a2d2bf867a49e106e596bbfebfae1cff83d6e155eeeceb2eccfac97ab70e8ae",
+  "engineering_evidence_sha256": "e0c75d4673504bfec12967ce9e91f0e35560d2cfa4209e8143f641cabbd1d061",
+  "accepted_on_attempt": 1,
+  "total_attempts": 1,
+  "critique_applied": false,
+  "coverage_audit": [],
+  "model": {
+    "provider": "gemini",
+    "model": "gemini-4-neon",
+    "elapsed_ms": 47030,
+    "usage": {
+      "prompt_tokens": 16114,
+      "completion_tokens": 3866,
+      "total_tokens": 19980,
+      "usage_semantic": "openai",
+      "usage_source": "anthropic",
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "text_tokens": 0,
+        "audio_tokens": 0,
+        "image_tokens": 0
+      },
+      "completion_tokens_details": {
+        "text_tokens": 0,
+        "audio_tokens": 0,
+        "image_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "input_tokens": 16114,
+      "output_tokens": 0,
+      "input_tokens_details": null
+    },
+    "finish_reason": "stop"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "accepted": true,
+      "errors": [],
+      "chat": {
+        "provider": "gemini",
+        "model": "gemini-4-neon",
+        "elapsed_ms": 47030,
+        "usage": {
+          "prompt_tokens": 16114,
+          "completion_tokens": 3866,
+          "total_tokens": 19980,
+          "usage_semantic": "openai",
+          "usage_source": "anthropic",
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0
+          },
+          "completion_tokens_details": {
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "input_tokens": 16114,
+          "output_tokens": 0,
+          "input_tokens_details": null
+        },
+        "finish_reason": "stop"
+      }
+    }
+  ],
+  "assertion_count": 39
+}

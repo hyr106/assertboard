@@ -1,0 +1,62 @@
+{
+  "intent": "# 案例 8：`eight-layer-hs` — 八层高速背板与工程制造/测试验收模板\n\n## 设计意图\n\n1. **板级与 8 层叠层规范**\n   - 尺寸 `50.0 × 40.0 mm`（±0.5 mm），**8 铜层**标准 1.6 mm 叠层：`Top(L1) / Inner1-GND(L2) / Inner2-SIG(L3) / Inner3-PWR(L4) / Inner4-GND(L5) / Inner5-SIG(L6) / Inner6-GND(L7) / Bottom(L8)`。\n   - 介质厚度遵循 1.6 mm 8 层对称叠层（`0.10 / 0.15 / 0.20 / 0.40 / 0.20 / 0.15 / 0.10 mm`），四个高速信号层 `Top / Inner2 / Inner5 / Bottom` 均须紧邻 `GND` 参考平面且介质 `<= 0.20 mm`。\n   - 全部 10 个器件（`J1`、`J2`、`R1`、`U1`、`U2`、`TP1`–`TP5`）均在板框内、带立创编号且网表与 PCB 焊盘完全同步。\n\n2. **高速互连与弧线蛇形等长**\n   - 差分对 `HS_P` / `HS_N` 经 `L1–L3` 盲孔在 `Inner2` 布线，要求：\n     - 正线包含 `ARC` 圆弧蛇形绕线补偿扇出长度差，**含圆弧总长**落在 `[28.0, 32.0] mm` 内，且正负总长差 `<= 0.10 mm`；\n     - `Inner2` 平行耦合段对内铜边间距须保持在 `[0.12, 0.25] mm` 内，且双线投影到 `Inner1(GND)` 不得跨越 `> 0.20 mm` 的参考平面分割缺口；\n     - 换层盲孔成对对称（间距 `<= 0.50 mm`）、钻孔跨层严格为 `[1, 16]`、物理过孔残桩 `<= 0.10 mm`，且 `1.20 mm` 内须有桥接 `Inner1` 与 `Inner6` 的 `GND` 回流过孔。\n   - 内层时钟 `CLK_A` / `CLK_B` 在 `Inner5` 平行走线超过 `2.0 mm` 时，必须满足 **3W 串扰间距**（中心距 `>= 3W`）。\n\n3. **电源载流、热设计、可测性与工艺规范**\n   - `VCC_3V3` 在 `U1` 附近 `5.0 mm` 内须至少有 **6 个**桥接 `Top(1)` 到 `Inner3(17)` 电源平面的过孔，按单孔 `0.5 A` 计总载流 `>= 3.0 A`。\n   - `U1` 的 `GND` 热焊盘（pin 3）下须至少有 **4 个**顶到底（`[1, 2]`）散热过孔，且钻孔直径 `<= 0.35 mm` 以防回流焊漏锡。\n   - 器件 `J1`、`J2`、`U1`、`U2` 须在顶层丝印具有可见位号及距 1 脚 `<= 2.0 mm` 的丝印极性/1 脚标识。\n   - 关键网络 `VCC_3V3`、`GND`、`HS_P`、`HS_N`、`CLK_A` 的测试点（`TP*`）覆盖率须达 **100%**。\n   - 天线禁布区 `ANT_KEEPOUT`（全层 `PROHIBIT REGION`）内严禁出现任何器件、过孔、走线或覆铜。\n   - 过孔最小焊环 `>= 0.10 mm`，铜边到板框净距 `>= 0.50 mm`。\n",
+  "system_prompt_sha256": "9a2d2bf867a49e106e596bbfebfae1cff83d6e155eeeceb2eccfac97ab70e8ae",
+  "engineering_evidence_sha256": "34c1d2be8ac8def9b154dbb04604f06553bf34c58909a0549be291bc1daa3d9c",
+  "accepted_on_attempt": 1,
+  "total_attempts": 2,
+  "critique_applied": false,
+  "coverage_audit": [
+    "【板上实际封装】已提供 PCB 工程摘要且意图规定了器件封装，但仅检查了网表库属性 `component_footprint`，未检查 PCB 板上实际封装 `pcb_component_footprint`。",
+    "【疑似孤立单引脚网络】网表存在 1 个仅连 1 个引脚的命名网络（如 ['CLK_B']），若非故意悬空测试点，极可能是标号拼写断连；建议核查是否需要补充 `net_single_pin_orphan_check`。"
+  ],
+  "model": {
+    "provider": "moonshot",
+    "model": "kimi-k3",
+    "elapsed_ms": 116655,
+    "usage": {
+      "completion_tokens": 26996,
+      "completion_tokens_details": {
+        "reasoning_tokens": 21912
+      },
+      "prompt_tokens": 18000,
+      "prompt_tokens_details": {
+        "cached_tokens": 51
+      },
+      "total_tokens": 44996
+    },
+    "finish_reason": "stop"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "accepted": true,
+      "errors": [],
+      "chat": {
+        "provider": "moonshot",
+        "model": "kimi-k3",
+        "elapsed_ms": 116655,
+        "usage": {
+          "completion_tokens": 26996,
+          "completion_tokens_details": {
+            "reasoning_tokens": 21912
+          },
+          "prompt_tokens": 18000,
+          "prompt_tokens_details": {
+            "cached_tokens": 51
+          },
+          "total_tokens": 44996
+        },
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "attempt": 2,
+      "accepted": false,
+      "errors": [
+        "自审轮失败，保留初版: 模型输出被 max_tokens=24576 截断（finish_reason='length'）。已生成 4885 tokens，其中 reasoning_tokens=789。\n推理模型的 reasoning_tokens 计入该预算，请调大 max_tokens 后重试。"
+      ],
+      "chat": {}
+    }
+  ],
+  "assertion_count": 38
+}

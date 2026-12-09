@@ -33,14 +33,44 @@
 | `deepseek-chat`（DeepSeek） | 45 | 10 | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
 | `deepseek-reasoner`（DeepSeek） | 51 | 8 | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
 
-### 0.3 `cases/eight-layer-hs` 8 层高速板实测（Agent 升级后首次 0 ERROR）
+### 0.3 跨板型 4 厂商高速多层板实测（6 层 + 8 层高速板量化对照）
 
-- **运行记录**：[`eight-layer-hs/minimax-m4.assertions.json`](eight-layer-hs/minimax-m4.assertions.json) / [`eight-layer-hs/minimax-m4.record.json`](eight-layer-hs/minimax-m4.record.json)
-- **命令**：`PYTHONPATH=src ASSERTBOARD_LLM_STREAM=1 python -m assertboard generate cases/eight-layer-hs --intent-file cases/eight-layer-hs/intent.md --provider minimax --model minimax-m4 --with-engineering-evidence --max-tokens 24576 --timeout 240 --force --verify`
-- **实测指标**：`minimax/minimax-m4` **第 1 次尝试即通过全部校验**（49.2 s，21,740 tokens），产出 **40 条断言 / 34 类不同 `kind` / 0 ERROR**（29 PASS / 5 FAIL / 6 UNVERIFIABLE）：
-  - 精准命中 `4.5 过孔明细` 的真实过孔 ID（`via_hsp_1/2`、`via_hsn_1/2`）生成 `pcb_via_stub_max`、`pcb_return_via_proximity`、`pcb_diff_pair_via_symmetry`；
-  - 自动生成 `net_single_pin_orphan_check` 捕获单脚孤立网 `CLK_B`；
-  - 对未导出的 BOM / CPL / Gerber / ERC-DRC 诚实降级为 `manual_confirm`（`UNVERIFIABLE`），零伪装通过。
+> 全部 8 份多层板断言集均在升级后的 Agent（意图驱动 120 类路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）下真实调用生成，**参数/定义级 `ERROR` 全部为 0**（`gemini-4-neon` 试跑报告中的 2 项 `ERROR` 均属本工程未导出可选 BOM/坐标文件的预期豁免，详见各自 `quality.md`）。
+
+#### 6 层高速盲埋孔板 `cases/six-layer-hs`（8 种注入缺陷）
+
+完整量化报表见 [`six-layer-hs/quality.md`](six-layer-hs/quality.md) 与 [`six-layer-hs/quality.json`](six-layer-hs/quality.json)。
+
+| 模型（厂商） | 断言数 | 通过尝试 | 基线 FAIL | 注入检出 | 检出率 | 参数定义 ERROR |
+|---|---:|---|---:|---|---|---:|
+| 手写断言集（参考基准） | 24 | — | 0 | **8 / 8** | **100.0%** | 0 |
+| `gemini-4-neon`（Gemini） | 39 | 第 1 次（47.0 s） | 3 | **8 / 8** | **100.0%** | 0 |
+| `kimi-k3`（Moonshot） | 40 | 第 1 次（96.5 s） | 1 | **8 / 8** | **100.0%** | 0 |
+| `deepseek-chat`（DeepSeek） | 35 | 第 1 次（9.3 s） | 2 | **8 / 8** | **100.0%** | 0 |
+| `minimax-m4`（MiniMax） | 39 | 第 2 次（55.2 s） | 5 | **7 / 8**（漏 S05） | **87.5%** | 0 |
+
+#### 8 层高速弧线蛇形/3W/过孔阵列板 `cases/eight-layer-hs`（10 种注入缺陷）
+
+完整量化报表见 [`eight-layer-hs/quality.md`](eight-layer-hs/quality.md) 与 [`eight-layer-hs/quality.json`](eight-layer-hs/quality.json)。
+
+| 模型（厂商） | 断言数 | 通过尝试 | 基线 FAIL | 注入检出 | 检出率 | 参数定义 ERROR |
+|---|---:|---|---:|---|---|---:|
+| 手写断言集（参考基准） | 25 | — | 0 | **10 / 10** | **100.0%** | 0 |
+| `minimax-m4`（MiniMax） | 40 | 第 1 次（49.2 s） | 5 | **10 / 10** | **100.0%** | 0 |
+| `gemini-4-neon`（Gemini） | 67 | 第 3 次（dry-run 拦截 G-46 后自修） | 13 | **10 / 10** | **100.0%** | 0 |
+| `kimi-k3`（Moonshot） | 38 | 第 1 次（116.7 s） | 2 | **10 / 10** | **100.0%** | 0 |
+| `deepseek-chat`（DeepSeek） | 40 | 第 1 次（13.3 s） | 7 | **9 / 10**（漏 E02） | **90.0%** | 0 |
+
+#### 三板型（双层 13 + 六层 8 + 八层 10 = 31 种缺陷）跨厂商总览
+
+| 模型（厂商） | 双层 `breath-led` | 六层 `six-layer-hs` | 八层 `eight-layer-hs` | 跨板型累计检出 |
+|---|---|---|---|---|
+| `gemini-4-neon`（Gemini） | 13 / 13 | 8 / 8 | 10 / 10 | **31 / 31（100.0%）** |
+| `kimi-k3`（Moonshot） | 13 / 13 | 8 / 8 | 10 / 10 | **31 / 31（100.0%）** |
+| `minimax-m4`（MiniMax） | 13 / 13 | 7 / 8 | 10 / 10 | **30 / 31（96.8%）** |
+| `deepseek-chat`（DeepSeek） | 13 / 13 | 8 / 8 | 9 / 10 | **30 / 31（96.8%）** |
+
+- **关键观察**：`gemini-4-neon` 在 8 层板第 2 次尝试时，静态 schema 已全部通过，但**零定义 ERROR dry-run 闭环**现场捕获 `G-46 (power_net_supply_source)` 缺必填 `entry_nets` 并驱动第 3 次自动修正，最终实现 10/10 全检出；所有四家厂商均成功引用 `4.5 过孔明细` 真实 `via_ids` 与高频高速断言类别，无一家编造未注册 `kind` 名。
 
 ---
 
@@ -240,7 +270,8 @@ PYTHONPATH=src python -m assertboard run cases/breath-led \
 | `breath-led.generated.deepseek-flash.json` | deepseek-flash 断言集（30 条） |
 | `breath-led.generated.deepseek-v4-pro.json` | deepseek-v4-pro v1 断言集（30 条） |
 | `breath-led-anti-blindspot/` | **5 厂商 / 6 模型防盲区 v2 完整运行记录与 `quality.md` / `quality.json`（全线 13/13）** |
-| `eight-layer-hs/minimax-m4.*` | **8 层高速板 Agent 升级实测（40 条断言 / 34 类 kind / 0 ERROR）** |
+| `six-layer-hs/` | **6 层高速板 4 厂商实测与 `quality.md` / `quality.json`（3 家 8/8、1 家 7/8，0 参数 ERROR）** |
+| `eight-layer-hs/` | **8 层高速板 4 厂商实测与 `quality.md` / `quality.json`（3 家 10/10、1 家 9/10，0 参数 ERROR）** |
 | `i2c-pullup-min-with-evidence/` | 案例 3 带工程摘要生成对照（DeepSeek / zeoapi） |
 
 ## 九、安全说明

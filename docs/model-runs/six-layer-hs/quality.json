@@ -1,0 +1,389 @@
+{
+  "injected": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08"
+  ],
+  "layers": {
+    "S00": "control",
+    "S01": "pcb",
+    "S02": "pcb",
+    "S03": "pcb",
+    "S04": "pcb",
+    "S05": "pcb",
+    "S06": "pcb",
+    "S07": "pcb",
+    "S08": "pcb"
+  },
+  "results": [
+    {
+      "name": "手写断言集",
+      "path": "cases/six-layer-hs/assertions.json",
+      "assertion_count": 24,
+      "baseline_fail": [],
+      "baseline_real_defect_related": [],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S05",
+            "S06",
+            "S07",
+            "S08"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "S01": [
+          "SL-5"
+        ],
+        "S02": [
+          "SL-12",
+          "SL-16"
+        ],
+        "S03": [
+          "SL-16",
+          "SL-8"
+        ],
+        "S04": [
+          "SL-15"
+        ],
+        "S05": [
+          "SL-19"
+        ],
+        "S06": [
+          "SL-20"
+        ],
+        "S07": [
+          "SL-18"
+        ],
+        "S08": [
+          "SL-13",
+          "SL-14"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "minimax-m4",
+      "path": "docs/model-runs/six-layer-hs/minimax-m4.assertions.json",
+      "assertion_count": 39,
+      "baseline_fail": [
+        "G-11",
+        "G-13",
+        "G-29",
+        "G-32",
+        "G-35"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-11",
+        "G-13",
+        "G-29",
+        "G-32",
+        "G-35"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "missed": [
+        "S05"
+      ],
+      "detection_rate": 0.875,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S06",
+            "S07",
+            "S08"
+          ],
+          "missed": [
+            "S05"
+          ]
+        }
+      },
+      "per_defect": {
+        "S01": [
+          "G-15"
+        ],
+        "S02": [
+          "G-20",
+          "G-25"
+        ],
+        "S03": [
+          "G-14",
+          "G-25"
+        ],
+        "S04": [
+          "G-24"
+        ],
+        "S05": [],
+        "S06": [
+          "G-33"
+        ],
+        "S07": [
+          "G-30"
+        ],
+        "S08": [
+          "G-27",
+          "G-28"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gemini-4-neon",
+      "path": "docs/model-runs/six-layer-hs/gemini-4-neon.assertions.json",
+      "assertion_count": 39,
+      "baseline_fail": [
+        "G-11",
+        "G-18",
+        "G-32"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-11",
+        "G-18",
+        "G-32"
+      ],
+      "baseline_errors": {
+        "G-9": "BOM 文件不存在或解析为空",
+        "G-10": "坐标文件不存在或解析为空"
+      },
+      "detected": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S05",
+            "S06",
+            "S07",
+            "S08"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "S01": [
+          "G-14"
+        ],
+        "S02": [
+          "G-22",
+          "G-28"
+        ],
+        "S03": [
+          "G-17",
+          "G-28"
+        ],
+        "S04": [
+          "G-27"
+        ],
+        "S05": [
+          "G-33"
+        ],
+        "S06": [
+          "G-34",
+          "G-35"
+        ],
+        "S07": [
+          "G-30"
+        ],
+        "S08": [
+          "G-23",
+          "G-24"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "kimi-k3",
+      "path": "docs/model-runs/six-layer-hs/kimi-k3.assertions.json",
+      "assertion_count": 40,
+      "baseline_fail": [
+        "G-4"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-4"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S05",
+            "S06",
+            "S07",
+            "S08"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "S01": [
+          "G-2"
+        ],
+        "S02": [
+          "G-23",
+          "G-27"
+        ],
+        "S03": [
+          "G-20",
+          "G-27"
+        ],
+        "S04": [
+          "G-26"
+        ],
+        "S05": [
+          "G-34"
+        ],
+        "S06": [
+          "G-35"
+        ],
+        "S07": [
+          "G-32"
+        ],
+        "S08": [
+          "G-29",
+          "G-30"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-chat",
+      "path": "docs/model-runs/six-layer-hs/deepseek-chat.assertions.json",
+      "assertion_count": 35,
+      "baseline_fail": [
+        "G-25",
+        "G-29"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-25",
+        "G-29"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S05",
+            "S06",
+            "S07",
+            "S08"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "S01": [
+          "G-30"
+        ],
+        "S02": [
+          "G-13",
+          "G-18"
+        ],
+        "S03": [
+          "G-10",
+          "G-18"
+        ],
+        "S04": [
+          "G-17"
+        ],
+        "S05": [
+          "G-26"
+        ],
+        "S06": [
+          "G-27"
+        ],
+        "S07": [
+          "G-23"
+        ],
+        "S08": [
+          "G-20",
+          "G-21"
+        ]
+      },
+      "errors": {}
+    }
+  ]
+}

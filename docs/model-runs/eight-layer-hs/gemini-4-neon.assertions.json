@@ -1,0 +1,936 @@
+{
+  "case": "eight-layer-hs",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框尺寸必须为 50.0 × 40.0 mm，允许误差 ±0.5 mm。",
+      "source": "设计意图 1：板级尺寸规范。",
+      "params": {
+        "width_mm": 50.0,
+        "height_mm": 40.0,
+        "tolerance_mm": 0.5
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "pcb_layer_count",
+      "description": "PCB 必须启用恰好 8 个铜层。",
+      "source": "设计意图 1：标准八层叠层规范。",
+      "params": {
+        "count": 8
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "pcb_stackup",
+      "description": "PCB 物理叠层必须为 Top / GND / SIG / PWR / GND / SIG / GND / Bottom，共 8 个铜层。",
+      "source": "设计意图 1：指定八层铜层类型及顺序。",
+      "params": {
+        "copper_layers": 8,
+        "copper_types": [
+          "TOP",
+          "GND",
+          "SIGNAL",
+          "PWR",
+          "GND",
+          "SIGNAL",
+          "GND",
+          "BOTTOM"
+        ]
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "pcb_stackup_thickness",
+      "description": "八层 PCB 总叠层厚度必须符合标准 1.6 mm 板厚。",
+      "source": "设计意图 1：标准 1.6 mm 八层叠层。",
+      "params": {
+        "range_mm": [
+          1.55,
+          1.65
+        ]
+      }
+    },
+    {
+      "id": "G-5",
+      "kind": "pcb_signal_layer_reference_adjacent",
+      "description": "四个高速信号层 Top、Inner2、Inner5、Bottom 必须分别紧邻 GND 参考平面，且对应介质厚度不得超过 0.20 mm。",
+      "source": "设计意图 1：高速信号层参考平面及介质厚度要求。",
+      "params": {
+        "signal_layer_ids": [
+          1,
+          16,
+          19,
+          20
+        ],
+        "reference_nets": [
+          "GND"
+        ],
+        "max_dielectric_mm": 0.2
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "manual_confirm",
+      "description": "人工核对八层对称叠层的七层介质厚度是否依次为 0.10 / 0.15 / 0.20 / 0.40 / 0.20 / 0.15 / 0.10 mm，并确认总厚度与材料压合公差符合制造规范。",
+      "source": "设计意图 1：明确规定的七层介质厚度序列；当前工程摘要未提供实际介质层厚度。",
+      "params": {
+        "reason": "当前摘要未提供各介质层实际厚度，pcb_stackup_thickness 只能核对总厚度或单层厚度。",
+        "method": "检查 PCB 叠层配置和板厂 Stackup 报告，逐层核对七层介质厚度及对称性。"
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "all_components_lcsc",
+      "description": "全部 10 个器件必须具有有效的立创编号，不允许缺失立创编号。",
+      "source": "设计意图 1：全部器件必须带立创编号。",
+      "params": {
+        "exclude": []
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "pcb_component_inside_board",
+      "description": "全部 10 个 PCB 器件的焊盘中心必须位于板框内部。",
+      "source": "设计意图 1：全部器件均须在板框内。",
+      "params": {
+        "margin_mm": 0
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络必须与原理图网表完全同步，覆盖全部网络。",
+      "source": "设计意图 1：网表与 PCB 焊盘完全同步。",
+      "params": {
+        "nets": [
+          "HS_P",
+          "HS_N",
+          "CLK_A",
+          "CLK_B",
+          "VCC_3V3",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "pcb_net_routed",
+      "description": "检查全部关键网络的 PCB 焊盘实际铜连通性。",
+      "source": "设计意图 1、2、3：物理互连、供电、接地及高速信号完整性要求。",
+      "params": {
+        "nets": [
+          "HS_P",
+          "HS_N",
+          "CLK_A",
+          "CLK_B",
+          "VCC_3V3",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "pcb_diff_pair_length_match",
+      "description": "HS_P 与 HS_N 的 PCB 实际走线总长偏差不得超过 0.10 mm。",
+      "source": "设计意图 2：差分正负线含圆弧蛇形补偿后的总长差不得超过 0.10 mm。",
+      "params": {
+        "positive_net": "HS_P",
+        "negative_net": "HS_N",
+        "max_skew_mm": 0.1
+      }
+    },
+    {
+      "id": "G-12",
+      "kind": "pcb_net_length_window",
+      "description": "HS_P 正线包含 ARC 圆弧蛇形补偿在内的总走线长度必须落在 28.0～32.0 mm。",
+      "source": "设计意图 2：HS_P 含圆弧总长范围。",
+      "params": {
+        "net": "HS_P",
+        "range_mm": [
+          28.0,
+          32.0
+        ],
+        "layer_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "pcb_diff_pair_coupling_and_split",
+      "description": "HS_P 与 HS_N 在 Inner2（L3）上的平行耦合段必须满足 0.12～0.25 mm 铜边间距，并确保双线投影到 Inner1（GND）参考平面时不存在超过 0.20 mm 的参考平面分割缺口。",
+      "source": "设计意图 2：差分对 Inner2 耦合间距及 Inner1 参考平面连续性要求。",
+      "params": {
+        "positive_net": "HS_P",
+        "negative_net": "HS_N",
+        "gap_range_mm": [
+          0.12,
+          0.25
+        ],
+        "min_parallel_run_mm": 0.1,
+        "layer_ids": [
+          16
+        ],
+        "reference_net": "GND",
+        "reference_layer_id": 15,
+        "max_split_gap_mm": 0.2
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "pcb_diff_pair_via_symmetry",
+      "description": "HS_P 与 HS_N 的换层盲孔必须一一对称配对，正负网络过孔数量一致，配对中心距不得超过 0.50 mm，且跨层范围必须一致。",
+      "source": "设计意图 2：差分对换层盲孔成对对称及间距要求。",
+      "params": {
+        "positive_net": "HS_P",
+        "negative_net": "HS_N",
+        "max_pair_distance_mm": 0.5,
+        "max_vias_per_net": 2,
+        "require_same_span": true
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "pcb_via_span",
+      "description": "HS_P 和 HS_N 的差分换层过孔必须严格跨越 L1 到 L3，即层 ID 1 到 16。",
+      "source": "设计意图 2：差分换层盲孔严格为 L1-L3。",
+      "params": {
+        "allowed_spans": [
+          [
+            1,
+            16
+          ]
+        ],
+        "nets": [
+          "HS_P",
+          "HS_N"
+        ]
+      }
+    },
+    {
+      "id": "G-16",
+      "kind": "pcb_via_stub_max",
+      "description": "HS_P 的差分换层盲孔必须满足物理过孔残桩长度不超过 0.10 mm。",
+      "source": "设计意图 2：高速差分过孔物理残桩不得超过 0.10 mm。",
+      "params": {
+        "net": "HS_P",
+        "max_stub_mm": 0.1,
+        "via_ids": [
+          "via_hsp_1",
+          "via_hsp_2"
+        ]
+      }
+    },
+    {
+      "id": "G-17",
+      "kind": "pcb_via_stub_max",
+      "description": "HS_N 的差分换层盲孔必须满足物理过孔残桩长度不超过 0.10 mm。",
+      "source": "设计意图 2：高速差分过孔物理残桩不得超过 0.10 mm。",
+      "params": {
+        "net": "HS_N",
+        "max_stub_mm": 0.1,
+        "via_ids": [
+          "via_hsn_1",
+          "via_hsn_2"
+        ]
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "pcb_return_via_proximity",
+      "description": "HS_P 的每个差分换层过孔附近 1.20 mm 内必须存在桥接 Inner1（L2）与 Inner6（L7）的 GND 回流过孔。",
+      "source": "设计意图 2：差分信号换层时必须配置 1.20 mm 内的 GND 回流过孔。",
+      "params": {
+        "signal_net": "HS_P",
+        "reference_net": "GND",
+        "reference_layer_ids": [
+          15,
+          20
+        ],
+        "max_distance_mm": 1.2,
+        "via_ids": [
+          "via_hsp_1",
+          "via_hsp_2"
+        ]
+      }
+    },
+    {
+      "id": "G-19",
+      "kind": "pcb_return_via_proximity",
+      "description": "HS_N 的每个差分换层过孔附近 1.20 mm 内必须存在桥接 Inner1（L2）与 Inner6（L7）的 GND 回流过孔。",
+      "source": "设计意图 2：差分信号换层时必须配置 1.20 mm 内的 GND 回流过孔。",
+      "params": {
+        "signal_net": "HS_N",
+        "reference_net": "GND",
+        "reference_layer_ids": [
+          15,
+          20
+        ],
+        "max_distance_mm": 1.2,
+        "via_ids": [
+          "via_hsn_1",
+          "via_hsn_2"
+        ]
+      }
+    },
+    {
+      "id": "G-20",
+      "kind": "pcb_parallel_crosstalk_3w",
+      "description": "CLK_A 与 CLK_B 在 Inner5（L6）上的平行走线长度超过 2.0 mm 时，必须满足中心距至少为线宽 3 倍的 3W 串扰间距要求。",
+      "source": "设计意图 2：内层时钟网络 CLK_A、CLK_B 的 3W 串扰控制。",
+      "params": {
+        "nets": [
+          "CLK_A",
+          "CLK_B"
+        ],
+        "min_parallel_run_mm": 2.0,
+        "min_center_w_factor": 3.0,
+        "max_angle_deg": 10,
+        "layer_ids": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "G-21",
+      "kind": "pcb_power_via_array",
+      "description": "VCC_3V3 必须在 U1 附近 5.0 mm 半径内至少配置 6 个连接 Top（L1）与 Inner3（L4）的电源过孔，且按照每孔 0.5 A 计算，总载流能力不得低于 3.0 A。",
+      "source": "设计意图 3：VCC_3V3 电源过孔阵列数量、跨层范围及载流能力要求。",
+      "params": {
+        "net": "VCC_3V3",
+        "required_layer_ids": [
+          1,
+          17
+        ],
+        "min_via_count": 6,
+        "min_hole_mm": 0.2,
+        "around_designator": "U1",
+        "radius_mm": 5.0,
+        "current_per_via_a": 0.5,
+        "min_total_current_a": 3.0
+      }
+    },
+    {
+      "id": "G-22",
+      "kind": "pcb_thermal_via_array",
+      "description": "U1 的 GND 热焊盘（pin 3）下必须至少存在 4 个顶到底散热过孔，跨层范围为 L1 到 L2，且钻孔直径不得超过 0.35 mm。",
+      "source": "设计意图 3：U1 GND 热焊盘散热过孔数量、跨层范围和孔径限制。",
+      "params": {
+        "designator": "U1",
+        "thermal_net": "GND",
+        "min_via_count": 4,
+        "thermal_pad_pin": "3",
+        "required_layer_ids": [
+          1,
+          2
+        ],
+        "max_hole_mm": 0.35
+      }
+    },
+    {
+      "id": "G-23",
+      "kind": "pcb_silkscreen_pin1_marker",
+      "description": "J1、J2、U1、U2 必须在顶层丝印具有可见位号及明确的 1 脚或极性标识，标识与实际 1 脚位置距离不得超过 2.0 mm。",
+      "source": "设计意图 3：关键器件顶层丝印位号可见性与 1 脚标识要求。",
+      "params": {
+        "designators": [
+          "J1",
+          "J2",
+          "U1",
+          "U2"
+        ],
+        "require_refdes_visible": true,
+        "require_pin1_marker": true,
+        "marker_max_distance_mm": 2.0
+      }
+    },
+    {
+      "id": "G-24",
+      "kind": "pcb_testpoint_coverage",
+      "description": "VCC_3V3、GND、HS_P、HS_N、CLK_A 五个关键网络必须全部配置测试点，覆盖率 100%。",
+      "source": "设计意图 3：关键网络测试点覆盖率 100%。",
+      "params": {
+        "required_nets": [
+          "VCC_3V3",
+          "GND",
+          "HS_P",
+          "HS_N",
+          "CLK_A"
+        ],
+        "min_coverage_ratio": 1.0,
+        "min_per_net": 1,
+        "tp_prefixes": [
+          "TP"
+        ]
+      }
+    },
+    {
+      "id": "G-25",
+      "kind": "pcb_keepout_zone_clear",
+      "description": "ANT_KEEPOUT 天线禁布区必须在所有铜层禁止器件、过孔、走线和覆铜进入。",
+      "source": "设计意图 3：ANT_KEEPOUT 全层 PROHIBIT REGION 禁布要求。",
+      "params": {
+        "zone_names": [
+          "ANT_KEEPOUT"
+        ],
+        "prohibit_types": [
+          "COMPONENT",
+          "COPPER",
+          "TRACK",
+          "VIA"
+        ]
+      }
+    },
+    {
+      "id": "G-26",
+      "kind": "pcb_via_annular_ring",
+      "description": "PCB 全部过孔的最小焊环宽度必须不小于 0.10 mm。",
+      "source": "设计意图 3：过孔最小焊环规范。",
+      "params": {
+        "min_ring_mm": 0.1
+      }
+    },
+    {
+      "id": "G-27",
+      "kind": "pcb_copper_edge_clearance",
+      "description": "PCB 焊盘、过孔及直线走线的铜边到板框多边形最小净距必须不小于 0.50 mm。",
+      "source": "设计意图 3：铜边到板框净距要求。",
+      "params": {
+        "min_clearance_mm": 0.5
+      }
+    },
+    {
+      "id": "G-28",
+      "kind": "pcb_track_width",
+      "description": "PCB 所有直线走线宽度必须满足工程已配置的 TRACK 默认下限。",
+      "source": "设计意图 3：PCB 制造工艺及走线规则要求；工程摘要明确提供 use_project_rules=true 的取证支持。",
+      "params": {
+        "use_project_rules": true
+      }
+    },
+    {
+      "id": "G-29",
+      "kind": "bom_netlist_match",
+      "description": "必须导出 BOM，并核对 BOM 器件集合与网表中的全部 10 个器件完全一致。",
+      "source": "设计意图 1：全部 10 个器件的工程制造验收要求。",
+      "params": {}
+    },
+    {
+      "id": "G-30",
+      "kind": "bom_footprint_match",
+      "description": "BOM 中全部器件的封装必须与网表中的设计封装一致。",
+      "source": "设计意图 1：器件属性与制造物料封装一致性要求。",
+      "params": {
+        "designators": [
+          "J1",
+          "J2",
+          "R1",
+          "U1",
+          "U2",
+          "TP1",
+          "TP2",
+          "TP3",
+          "TP4",
+          "TP5"
+        ],
+        "allow_uncomparable": false
+      }
+    },
+    {
+      "id": "G-31",
+      "kind": "pcb_component_footprint",
+      "description": "J1 的 PCB 实际分配封装必须与设计指定的 HDR-TH_3P-P2.54-V 一致。",
+      "source": "设计意图 1：器件属性与 PCB 实际封装必须一致。",
+      "params": {
+        "designator": "J1",
+        "footprint": "HDR-TH_3P-P2.54-V",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-32",
+      "kind": "component_footprint",
+      "description": "J1 的原理图器件库封装必须符合设计指定的 HDR-TH_3P-P2.54-V。",
+      "source": "设计意图 1：J1 器件封装要求。",
+      "params": {
+        "designator": "J1",
+        "footprint": "HDR-TH_3P-P2.54-V"
+      }
+    },
+    {
+      "id": "G-33",
+      "kind": "component_footprint",
+      "description": "J2 的原理图器件库封装必须符合设计指定的 HDR-TH_3P-P2.54-V。",
+      "source": "设计意图 1：J2 器件封装要求。",
+      "params": {
+        "designator": "J2",
+        "footprint": "HDR-TH_3P-P2.54-V"
+      }
+    },
+    {
+      "id": "G-34",
+      "kind": "component_footprint",
+      "description": "U1 的原理图器件库封装必须符合设计指定的 HDR-TH_3P-P2.54-V。",
+      "source": "设计意图 1：U1 器件封装要求。",
+      "params": {
+        "designator": "U1",
+        "footprint": "HDR-TH_3P-P2.54-V"
+      }
+    },
+    {
+      "id": "G-35",
+      "kind": "component_footprint",
+      "description": "U2 的原理图器件库封装必须符合设计指定的 HDR-TH_3P-P2.54-V。",
+      "source": "设计意图 1：U2 器件封装要求。",
+      "params": {
+        "designator": "U2",
+        "footprint": "HDR-TH_3P-P2.54-V"
+      }
+    },
+    {
+      "id": "G-36",
+      "kind": "pcb_component_footprint",
+      "description": "J2 的 PCB 实际分配封装必须与设计指定的 HDR-TH_3P-P2.54-V 一致。",
+      "source": "设计意图 1：J2 的 PCB 实际封装要求。",
+      "params": {
+        "designator": "J2",
+        "footprint": "HDR-TH_3P-P2.54-V",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-37",
+      "kind": "pcb_component_footprint",
+      "description": "U1 的 PCB 实际分配封装必须与设计指定的 HDR-TH_3P-P2.54-V 一致。",
+      "source": "设计意图 1：U1 的 PCB 实际封装要求。",
+      "params": {
+        "designator": "U1",
+        "footprint": "HDR-TH_3P-P2.54-V",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-38",
+      "kind": "pcb_component_footprint",
+      "description": "U2 的 PCB 实际分配封装必须与设计指定的 HDR-TH_3P-P2.54-V 一致。",
+      "source": "设计意图 1：U2 的 PCB 实际封装要求。",
+      "params": {
+        "designator": "U2",
+        "footprint": "HDR-TH_3P-P2.54-V",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-39",
+      "kind": "pcb_component_footprint",
+      "description": "R1 的 PCB 实际分配封装必须为设计指定的 0603。",
+      "source": "设计意图 1：R1 的器件封装及 PCB 实际封装一致性要求。",
+      "params": {
+        "designator": "R1",
+        "footprint": "0603",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-40",
+      "kind": "component_footprint",
+      "description": "R1 的原理图器件库封装必须为 0603。",
+      "source": "设计意图 1：R1 的器件封装要求。",
+      "params": {
+        "designator": "R1",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-41",
+      "kind": "pcb_component_footprint",
+      "description": "TP1 的 PCB 实际分配封装必须符合设计要求的 0603。",
+      "source": "设计意图 1：全部测试点器件封装要求。",
+      "params": {
+        "designator": "TP1",
+        "footprint": "0603",
+        "require_library_match": true
+      }
+    },
+    {
+      "id": "G-42",
+      "kind": "component_footprint",
+      "description": "TP1 的原理图器件库封装必须为 0603。",
+      "source": "设计意图 1：全部测试点器件封装要求。",
+      "params": {
+        "designator": "TP1",
+        "footprint": "0603"
+      }
+    },
+    {
+      "id": "G-43",
+      "kind": "manual_confirm",
+      "description": "人工复核 HS_P 和 HS_N 差分对是否确实通过 Inner2（L3）完成全部高速布线，并核对实际 ARC 蛇形走线是否用于正线扇出长度补偿。",
+      "source": "设计意图 2：差分对 Inner2 布线及 HS_P ARC 蛇形补偿要求。",
+      "params": {
+        "reason": "当前可用断言没有同时对指定网络全部走线的目标层和 ARC 圆弧补偿功能进行完整语义验证的专用类型。",
+        "method": "检查 PCB 走线几何、TPcbArc 数据及层分配，确认 HS_P、HS_N 在 Inner2 的实际路径和 ARC 补偿结构。"
+      }
+    },
+    {
+      "id": "G-44",
+      "kind": "pcb_net_track_layers",
+      "description": "HS_P 的高速走线必须限制在 Inner2（L3）层。",
+      "source": "设计意图 2：HS_P 在 Inner2 布线要求。",
+      "params": {
+        "net": "HS_P",
+        "allowed_layer_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "G-45",
+      "kind": "pcb_net_track_layers",
+      "description": "HS_N 的高速走线必须限制在 Inner2（L3）层。",
+      "source": "设计意图 2：HS_N 在 Inner2 布线要求。",
+      "params": {
+        "net": "HS_N",
+        "allowed_layer_ids": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "G-46",
+      "kind": "manual_confirm",
+      "description": "人工核对 VCC_3V3 的板内供电来源可追溯性：当前网表中 VCC_3V3 仅连接 U1.1、U2.1 与测试点 TP1，未见明确的电源入口连接器引脚或稳压器输出引脚，需确认供电入口并防止电源平面悬空无来源。",
+      "source": "设计意图 3：VCC_3V3 电源网络须有有效供电来源与至少 3.0 A 载流能力；当前网表摘要未提供供电入口定义。",
+      "params": {
+        "reason": "设计意图与网表均未给出 VCC_3V3 的供电入口网络，power_net_supply_source 需要 entry_nets 而无法凭空指定。",
+        "method": "根据电源架构确认 VCC_3V3 的供电入口（如 J1/J2 的指定引脚或板载稳压器），核对供电路径、电压范围及最大负载电流不小于 3.0 A。"
+      }
+    },
+    {
+      "id": "G-47",
+      "kind": "manual_confirm",
+      "description": "人工确认 VCC_3V3 的实际供电入口、供电电压、最大电流和连接器供电引脚定义，确认其能够满足至少 3.0 A 的电源过孔阵列载流预算。",
+      "source": "设计意图 3：VCC_3V3 电源载流能力要求；当前网表摘要没有明确的电源输入端和电压定义。",
+      "params": {
+        "reason": "现有网表未提供 VCC_3V3 的外部供电入口和供电器件定义。",
+        "method": "根据电源架构和连接器数据手册核对供电路径、电压范围及最大负载电流。"
+      }
+    },
+    {
+      "id": "G-48",
+      "kind": "net_no_short_between_rails",
+      "description": "VCC_3V3 与 GND 必须保持独立，不得存在零欧姆或低阻桥接短路。",
+      "source": "设计意图 1、3：VCC_3V3 电源域与 GND 地平面必须独立。",
+      "params": {
+        "rails": [
+          "VCC_3V3",
+          "GND"
+        ],
+        "check_zero_ohm_resistors": true
+      }
+    },
+    {
+      "id": "G-49",
+      "kind": "net_exists",
+      "description": "CLK_B 必须作为独立的命名网络存在并连接 U2.2，避免时钟网络意外断开。",
+      "source": "设计意图 2：CLK_A 与 CLK_B 是两条独立内层时钟网络。",
+      "params": {
+        "net": "CLK_B",
+        "min_members": 1,
+        "members": [
+          "U2.2"
+        ]
+      }
+    },
+    {
+      "id": "G-50",
+      "kind": "topology_path",
+      "description": "HS_P 正向差分通路必须在 J1.1 与 J2.1 之间保持完整，允许经过设计指定的串联匹配电阻 R1。",
+      "source": "设计意图 2：HS_P 高速互连及串联通路要求；工程网表中 R1 为实际存在器件。",
+      "params": {
+        "from": {
+          "designator": "J1",
+          "pin": "1"
+        },
+        "to": {
+          "designator": "J2",
+          "pin": "1"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 8,
+        "exclude_nets": [
+          "GND",
+          "VCC_3V3"
+        ]
+      }
+    },
+    {
+      "id": "G-51",
+      "kind": "net_connectivity",
+      "description": "HS_P 与 HS_N 必须为相互独立网络：R1 的两端分别接入 HS_P 与 HS_N，确认差分端接电阻连接方向正确、正负线未短接。",
+      "source": "设计意图 2：高速差分正负信号必须为独立网络，R1 作为差分端接电阻跨接于 HS_P 与 HS_N 之间。",
+      "params": {
+        "connections": [
+          {
+            "designator": "R1",
+            "pin": "1",
+            "net": "HS_P"
+          },
+          {
+            "designator": "R1",
+            "pin": "2",
+            "net": "HS_N"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-52",
+      "kind": "manual_confirm",
+      "description": "人工复核 HS_P 与 HS_N 的差分阻抗目标、连接器端接方式及 R1=100Ω 的实际匹配作用。",
+      "source": "设计意图 2：高速差分互连及串联匹配要求；当前摘要未提供接口阻抗目标和数据手册。",
+      "params": {
+        "reason": "现有断言类型不能仅根据网表和走线几何判断差分阻抗及终端匹配是否符合接口规范。",
+        "method": "根据接口协议、驱动器与接收器数据手册核对差分阻抗目标、R1 的端接作用及连接器端接方式。"
+      }
+    },
+    {
+      "id": "G-53",
+      "kind": "net_connectivity",
+      "description": "U1 的三个引脚必须分别接入 VCC_3V3、CLK_A、GND 网络。",
+      "source": "设计意图 1、2、3：U1 供电、时钟与接地连接要求。",
+      "params": {
+        "connections": [
+          {
+            "designator": "U1",
+            "pin": "1",
+            "net": "VCC_3V3"
+          },
+          {
+            "designator": "U1",
+            "pin": "2",
+            "net": "CLK_A"
+          },
+          {
+            "designator": "U1",
+            "pin": "3",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-54",
+      "kind": "net_connectivity",
+      "description": "U2 的三个引脚必须分别接入 VCC_3V3、CLK_B、GND 网络。",
+      "source": "设计意图 1、2、3：U2 供电、时钟与接地连接要求。",
+      "params": {
+        "connections": [
+          {
+            "designator": "U2",
+            "pin": "1",
+            "net": "VCC_3V3"
+          },
+          {
+            "designator": "U2",
+            "pin": "2",
+            "net": "CLK_B"
+          },
+          {
+            "designator": "U2",
+            "pin": "3",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-55",
+      "kind": "net_connectivity",
+      "description": "J1 的三个引脚必须分别接入 HS_P、HS_N、GND 网络。",
+      "source": "设计意图 2：J1 作为高速差分接口的连接要求。",
+      "params": {
+        "connections": [
+          {
+            "designator": "J1",
+            "pin": "1",
+            "net": "HS_P"
+          },
+          {
+            "designator": "J1",
+            "pin": "2",
+            "net": "HS_N"
+          },
+          {
+            "designator": "J1",
+            "pin": "3",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-56",
+      "kind": "net_connectivity",
+      "description": "J2 的三个引脚必须分别接入 HS_P、HS_N、GND 网络。",
+      "source": "设计意图 2：J2 作为高速差分接口的连接要求。",
+      "params": {
+        "connections": [
+          {
+            "designator": "J2",
+            "pin": "1",
+            "net": "HS_P"
+          },
+          {
+            "designator": "J2",
+            "pin": "2",
+            "net": "HS_N"
+          },
+          {
+            "designator": "J2",
+            "pin": "3",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-57",
+      "kind": "net_single_pin_orphan_check",
+      "description": "全网表不得存在仅连接 1 个引脚的孤立命名网络，防止网络标号拼写错误导致断连。",
+      "source": "设计意图 1：网表与 PCB 焊盘完全同步、无断连。",
+      "params": {}
+    },
+    {
+      "id": "G-58",
+      "kind": "runtime_component_count",
+      "description": "原理图网表器件数量必须等于设计意图的 10 个（J1、J2、R1、U1、U2、TP1～TP5）。",
+      "source": "设计意图 1：全部 10 个器件清单。",
+      "params": {
+        "side": "schematic",
+        "count": 10,
+        "tolerance": 0
+      }
+    },
+    {
+      "id": "G-59",
+      "kind": "component_value",
+      "description": "R1 的阻值必须等于设计指定的 100Ω。",
+      "source": "设计意图 2：R1 作为差分端接/匹配电阻的器件值要求。",
+      "params": {
+        "designator": "R1",
+        "value": "100Ω"
+      }
+    },
+    {
+      "id": "G-60",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 文件解析必须完整，不得静默丢失记录。",
+      "source": "设计意图 1：网表与 PCB 焊盘完全同步的取证前提。",
+      "params": {
+        "max_bad_records": 0,
+        "forbid_empty_types": [
+          "tracks",
+          "vias",
+          "pads"
+        ]
+      }
+    },
+    {
+      "id": "G-61",
+      "kind": "nets_all_routed",
+      "description": "PCB 上全部 6 个网络必须完成布线，不允许存在未布通网络。",
+      "source": "设计意图 1、2、3：全部网络物理连通要求。",
+      "params": {
+        "max_unrouted": 0,
+        "expected_nets": 6
+      }
+    },
+    {
+      "id": "G-62",
+      "kind": "pcb_drc_gate",
+      "description": "PCB DRC 门禁必须通过，确保八层高速背板无设计规则违规。",
+      "source": "设计意图 1、2、3：八层高速背板制造与工艺验收要求。",
+      "params": {}
+    },
+    {
+      "id": "G-63",
+      "kind": "sch_erc_clean",
+      "description": "原理图 ERC 不得存在 error 或 fatalError 级别违规。",
+      "source": "设计意图 1：原理图电气连接完整性验收要求。",
+      "params": {
+        "fail_on_warning": false
+      }
+    },
+    {
+      "id": "G-64",
+      "kind": "manual_confirm",
+      "description": "本工程未导出 BOM、贴片坐标（CPL）与 Gerber 压缩包，需在导出后人工复核：BOM 与网表器件集合一致、CPL 与 PCB 器件坐标/层/角度一致、Gerber ZIP 魔数（504B0304）与层数完整、生产文件非空。",
+      "source": "设计意图 1、3：工程制造与生产文件交付物验收要求；工程摘要明确说明未导出这些文件。",
+      "params": {
+        "reason": "BOM、CPL 与 Gerber 文件尚未导出，无法进行机械取证。",
+        "method": "导出 pcbBom、pnp 与 Gerber ZIP 后，运行 bom_netlist_match、cpl_netlist_match、pcb_cpl_match、production_file 等断言复核。"
+      }
+    },
+    {
+      "id": "G-65",
+      "kind": "pcb_silkscreen_over_pad",
+      "description": "顶层丝印图元不得压覆贴片焊盘裸铜区，防止 SMT 虚焊。",
+      "source": "设计意图 3：丝印标识与 SMT 工艺兼容性要求。",
+      "params": {
+        "margin_mm": 0.0,
+        "exempt_designators": [
+          "J1",
+          "J2",
+          "U1",
+          "U2"
+        ]
+      }
+    },
+    {
+      "id": "G-66",
+      "kind": "pcb_via_to_via_clearance",
+      "description": "异网过孔之间钻孔孔壁到孔壁最小净距必须满足工艺要求，尤其核对 HS_P/HS_N 差分过孔与相邻 GND 回流过孔、VCC_3V3 电源过孔之间的间距。",
+      "source": "设计意图 2、3：高速差分过孔与回流/电源过孔密集布局下的钻孔工艺可靠性要求。",
+      "params": {
+        "min_hole_wall_mm": 0.2,
+        "diff_net_only": true
+      }
+    },
+    {
+      "id": "G-67",
+      "kind": "pcb_pour_net",
+      "description": "内层覆铜必须接在指定网络上：L2（Inner1）与 L7（Inner6）覆铜接 GND，L4（Inner3）覆铜接 VCC_3V3，L5（Inner4）覆铜接 GND。",
+      "source": "设计意图 1：八层叠层中 GND/PWR 平面层分配；工程摘要 4.4 给出覆铜边框网络。",
+      "params": {
+        "expect": [
+          {
+            "layer": "15",
+            "net": "GND"
+          },
+          {
+            "layer": "17",
+            "net": "VCC_3V3"
+          },
+          {
+            "layer": "18",
+            "net": "GND"
+          },
+          {
+            "layer": "20",
+            "net": "GND"
+          }
+        ]
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/eight-layer-hs/export/eight-layer-hs-netlist.net",
+    "export_dir": "cases/eight-layer-hs/export",
+    "pcb": "cases/eight-layer-hs/pcb/PCB1.epcb2"
+  }
+}

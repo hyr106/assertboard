@@ -1,0 +1,146 @@
+{
+  "intent": "# 案例 8：`eight-layer-hs` — 八层高速背板与工程制造/测试验收模板\n\n## 设计意图\n\n1. **板级与 8 层叠层规范**\n   - 尺寸 `50.0 × 40.0 mm`（±0.5 mm），**8 铜层**标准 1.6 mm 叠层：`Top(L1) / Inner1-GND(L2) / Inner2-SIG(L3) / Inner3-PWR(L4) / Inner4-GND(L5) / Inner5-SIG(L6) / Inner6-GND(L7) / Bottom(L8)`。\n   - 介质厚度遵循 1.6 mm 8 层对称叠层（`0.10 / 0.15 / 0.20 / 0.40 / 0.20 / 0.15 / 0.10 mm`），四个高速信号层 `Top / Inner2 / Inner5 / Bottom` 均须紧邻 `GND` 参考平面且介质 `<= 0.20 mm`。\n   - 全部 10 个器件（`J1`、`J2`、`R1`、`U1`、`U2`、`TP1`–`TP5`）均在板框内、带立创编号且网表与 PCB 焊盘完全同步。\n\n2. **高速互连与弧线蛇形等长**\n   - 差分对 `HS_P` / `HS_N` 经 `L1–L3` 盲孔在 `Inner2` 布线，要求：\n     - 正线包含 `ARC` 圆弧蛇形绕线补偿扇出长度差，**含圆弧总长**落在 `[28.0, 32.0] mm` 内，且正负总长差 `<= 0.10 mm`；\n     - `Inner2` 平行耦合段对内铜边间距须保持在 `[0.12, 0.25] mm` 内，且双线投影到 `Inner1(GND)` 不得跨越 `> 0.20 mm` 的参考平面分割缺口；\n     - 换层盲孔成对对称（间距 `<= 0.50 mm`）、钻孔跨层严格为 `[1, 16]`、物理过孔残桩 `<= 0.10 mm`，且 `1.20 mm` 内须有桥接 `Inner1` 与 `Inner6` 的 `GND` 回流过孔。\n   - 内层时钟 `CLK_A` / `CLK_B` 在 `Inner5` 平行走线超过 `2.0 mm` 时，必须满足 **3W 串扰间距**（中心距 `>= 3W`）。\n\n3. **电源载流、热设计、可测性与工艺规范**\n   - `VCC_3V3` 在 `U1` 附近 `5.0 mm` 内须至少有 **6 个**桥接 `Top(1)` 到 `Inner3(17)` 电源平面的过孔，按单孔 `0.5 A` 计总载流 `>= 3.0 A`。\n   - `U1` 的 `GND` 热焊盘（pin 3）下须至少有 **4 个**顶到底（`[1, 2]`）散热过孔，且钻孔直径 `<= 0.35 mm` 以防回流焊漏锡。\n   - 器件 `J1`、`J2`、`U1`、`U2` 须在顶层丝印具有可见位号及距 1 脚 `<= 2.0 mm` 的丝印极性/1 脚标识。\n   - 关键网络 `VCC_3V3`、`GND`、`HS_P`、`HS_N`、`CLK_A` 的测试点（`TP*`）覆盖率须达 **100%**。\n   - 天线禁布区 `ANT_KEEPOUT`（全层 `PROHIBIT REGION`）内严禁出现任何器件、过孔、走线或覆铜。\n   - 过孔最小焊环 `>= 0.10 mm`，铜边到板框净距 `>= 0.50 mm`。\n",
+  "system_prompt_sha256": "9a2d2bf867a49e106e596bbfebfae1cff83d6e155eeeceb2eccfac97ab70e8ae",
+  "engineering_evidence_sha256": "34c1d2be8ac8def9b154dbb04604f06553bf34c58909a0549be291bc1daa3d9c",
+  "accepted_on_attempt": 3,
+  "total_attempts": 3,
+  "critique_applied": false,
+  "coverage_audit": [],
+  "model": {
+    "provider": "gemini",
+    "model": "gemini-4-neon",
+    "elapsed_ms": 96844,
+    "usage": {
+      "prompt_tokens": 35825,
+      "completion_tokens": 8980,
+      "total_tokens": 44805,
+      "usage_semantic": "openai",
+      "usage_source": "anthropic",
+      "prompt_tokens_details": {
+        "cached_tokens": 97,
+        "text_tokens": 0,
+        "audio_tokens": 0,
+        "image_tokens": 0
+      },
+      "completion_tokens_details": {
+        "text_tokens": 0,
+        "audio_tokens": 0,
+        "image_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "input_tokens": 35825,
+      "output_tokens": 0,
+      "input_tokens_details": null
+    },
+    "finish_reason": "stop"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "accepted": false,
+      "errors": [
+        "assertions[12] (id=G-13): min_parallel_run_mm 须为有限正数",
+        "assertions[24] (id=G-25): prohibit_types 须为非空列表且元素属于 ['COMPONENT', 'COPPER', 'FILL', 'PLANE', 'TRACK', 'VIA']",
+        "assertions[50] (id=G-51): params.via 必须是非空数组（kind=topology_isolated）；查两引脚不直接短接且本就经电阻相连请用 net_connectivity + topology_path",
+        "assertions[59] (id=G-60): 参数 'forbid_empty_types' 类型错误（kind=pcb_parse_integrity）：期望 array，实际 bool（True）"
+      ],
+      "chat": {
+        "provider": "gemini",
+        "model": "gemini-4-neon",
+        "elapsed_ms": 202546,
+        "usage": {
+          "prompt_tokens": 44307,
+          "completion_tokens": 10564,
+          "total_tokens": 54871,
+          "usage_semantic": "openai",
+          "usage_source": "anthropic",
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0
+          },
+          "completion_tokens_details": {
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "input_tokens": 24317,
+          "output_tokens": 0,
+          "input_tokens_details": null
+        },
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "attempt": 2,
+      "accepted": false,
+      "errors": [
+        "id=G-46 (kind=power_net_supply_source) 引擎干跑报 ERROR：params.entry_nets 必须是非空数组（供电入口网络，必须来自设计意图）"
+      ],
+      "chat": {
+        "provider": "gemini",
+        "model": "gemini-4-neon",
+        "elapsed_ms": 105516,
+        "usage": {
+          "prompt_tokens": 26593,
+          "completion_tokens": 9346,
+          "total_tokens": 35939,
+          "usage_semantic": "openai",
+          "usage_source": "anthropic",
+          "prompt_tokens_details": {
+            "cached_tokens": 77,
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0
+          },
+          "completion_tokens_details": {
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "input_tokens": 26593,
+          "output_tokens": 0,
+          "input_tokens_details": null
+        },
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "attempt": 3,
+      "accepted": true,
+      "errors": [],
+      "chat": {
+        "provider": "gemini",
+        "model": "gemini-4-neon",
+        "elapsed_ms": 96844,
+        "usage": {
+          "prompt_tokens": 35825,
+          "completion_tokens": 8980,
+          "total_tokens": 44805,
+          "usage_semantic": "openai",
+          "usage_source": "anthropic",
+          "prompt_tokens_details": {
+            "cached_tokens": 97,
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0
+          },
+          "completion_tokens_details": {
+            "text_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "input_tokens": 35825,
+          "output_tokens": 0,
+          "input_tokens_details": null
+        },
+        "finish_reason": "stop"
+      }
+    }
+  ],
+  "assertion_count": 67
+}

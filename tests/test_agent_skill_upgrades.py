@@ -163,6 +163,7 @@ class TestModularSkillPackage(unittest.TestCase):
             "references/workflows.md",
             "references/intent-templates.md",
             "scripts/preflight.py",
+            "scripts/repair_preview.py",
         ):
             self.assertIn(rel, skill_md, f"SKILL.md 缺少对 {rel} 的引用")
             self.assertTrue((skill_dir / rel).is_file(), f"缺少文件: {rel}")
@@ -170,6 +171,55 @@ class TestModularSkillPackage(unittest.TestCase):
         catalog_text = (skill_dir / "references" / "assertion-catalog-120.md").read_text(encoding="utf-8")
         missing = [k for k in KIND_SPECS if f"`{k}`" not in catalog_text]
         self.assertEqual(missing, [], f"120 类断言速查目录缺失 kind: {missing}")
+
+    def test_repair_preview_script_and_mcp_regression_flag(self) -> None:
+        script = str(REPO_ROOT / "skill" / "assertboard" / "scripts" / "repair_preview.py")
+        res = subprocess.run(
+            [sys.executable, script, str(REPO_ROOT / "cases" / "breath-led")],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        # breath-led 机械替换值/封装后因未同步 BOM/立创编号会触发新违反 B1-15c/B1-27，退出码必须为 3
+        self.assertEqual(res.returncode, 3, res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["read_only"])
+        self.assertFalse(payload["regression_ok"])
+        self.assertIn("B1-3", payload["regression"]["fixed"])
+        self.assertGreaterEqual(len(payload["human_confirmation_templates"]), 3)
+
+        # 验证 MCP propose_repairs 可选 include_regression=True
+        sys.path.insert(0, str(REPO_ROOT / "mcp"))
+        import assertboard_mcp  # noqa: E402
+
+        txt, is_err = assertboard_mcp._tool_propose_repairs(
+            {"case_dir": str(REPO_ROOT / "cases" / "breath-led"), "include_regression": True}
+        )
+        self.assertFalse(is_err, txt)
+        mcp_out = json.loads(txt)
+        self.assertIn("copy_regression", mcp_out)
+        self.assertFalse(mcp_out["copy_regression"]["passed"])
+
+    def test_upgraded_html_report_layers_net_highlight_and_print_css(self) -> None:
+        from assertboard.engine import run_case  # noqa: E402
+        from assertboard.html_report import render_html  # noqa: E402
+
+        case_dir = str(REPO_ROOT / "cases" / "eight-layer-hs")
+        rep = run_case(case_dir)
+        html_doc = render_html(rep, case_dir=case_dir)
+        # 逐铜层独立开关（Top=1, Bottom=2, Inner1..6=15..20）
+        for lid in (1, 2, 15, 16, 17, 18, 19, 20):
+            self.assertIn(f'data-layer-id="{lid}"', html_doc)
+        self.assertIn("toggleCopperLayer", html_doc)
+        # 网表搜索与高亮交互
+        self.assertIn('id="net-search"', html_doc)
+        self.assertIn('id="net-select"', html_doc)
+        self.assertIn('data-net="HS_P"', html_doc)
+        self.assertIn("highlightNet(", html_doc)
+        # 打印 / 导出 PDF 优化
+        self.assertIn("@media print", html_doc)
+        self.assertIn("window.print()", html_doc)
 
     def test_preflight_script_smoke(self) -> None:
         script = str(REPO_ROOT / "skill" / "assertboard" / "scripts" / "preflight.py")

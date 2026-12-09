@@ -1,0 +1,463 @@
+{
+  "injected": [
+    "E01",
+    "E02",
+    "E03",
+    "E04",
+    "E05",
+    "E06",
+    "E07",
+    "E08",
+    "E09",
+    "E10"
+  ],
+  "layers": {
+    "E00": "control",
+    "E01": "pcb",
+    "E02": "pcb",
+    "E03": "pcb",
+    "E04": "pcb",
+    "E05": "pcb",
+    "E06": "pcb",
+    "E07": "pcb",
+    "E08": "pcb",
+    "E09": "pcb",
+    "E10": "pcb"
+  },
+  "results": [
+    {
+      "name": "手写断言集",
+      "path": "cases/eight-layer-hs/assertions.json",
+      "assertion_count": 25,
+      "baseline_fail": [],
+      "baseline_real_defect_related": [],
+      "baseline_other": [],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "E01",
+            "E02",
+            "E03",
+            "E04",
+            "E05",
+            "E06",
+            "E07",
+            "E08",
+            "E09",
+            "E10"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "EL-5"
+        ],
+        "E02": [
+          "EL-10"
+        ],
+        "E03": [
+          "EL-11"
+        ],
+        "E04": [
+          "EL-11"
+        ],
+        "E05": [
+          "EL-15"
+        ],
+        "E06": [
+          "EL-16"
+        ],
+        "E07": [
+          "EL-17"
+        ],
+        "E08": [
+          "EL-18"
+        ],
+        "E09": [
+          "EL-19",
+          "EL-7"
+        ],
+        "E10": [
+          "EL-20"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "minimax-m4",
+      "path": "docs/model-runs/eight-layer-hs/minimax-m4.assertions.json",
+      "assertion_count": 40,
+      "baseline_fail": [
+        "G-12",
+        "G-32",
+        "G-33",
+        "G-4",
+        "G-5"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-12",
+        "G-32",
+        "G-33",
+        "G-4",
+        "G-5"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "E01",
+            "E02",
+            "E03",
+            "E04",
+            "E05",
+            "E06",
+            "E07",
+            "E08",
+            "E09",
+            "E10"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "G-2"
+        ],
+        "E02": [
+          "G-13"
+        ],
+        "E03": [
+          "G-16"
+        ],
+        "E04": [
+          "G-16"
+        ],
+        "E05": [
+          "G-23"
+        ],
+        "E06": [
+          "G-24"
+        ],
+        "E07": [
+          "G-25"
+        ],
+        "E08": [
+          "G-26"
+        ],
+        "E09": [
+          "G-27",
+          "G-9"
+        ],
+        "E10": [
+          "G-28"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "gemini-4-neon",
+      "path": "docs/model-runs/eight-layer-hs/gemini-4-neon.assertions.json",
+      "assertion_count": 67,
+      "baseline_fail": [
+        "G-10",
+        "G-12",
+        "G-3",
+        "G-4",
+        "G-44",
+        "G-45",
+        "G-5",
+        "G-50",
+        "G-57",
+        "G-61",
+        "G-62",
+        "G-66",
+        "G-67"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-10",
+        "G-12",
+        "G-3",
+        "G-4",
+        "G-44",
+        "G-45",
+        "G-5",
+        "G-50",
+        "G-57",
+        "G-61",
+        "G-62",
+        "G-66",
+        "G-67"
+      ],
+      "baseline_errors": {
+        "G-29": "BOM 文件不存在或解析为空",
+        "G-30": "BOM 文件不存在或解析为空"
+      },
+      "detected": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "E01",
+            "E02",
+            "E03",
+            "E04",
+            "E05",
+            "E06",
+            "E07",
+            "E08",
+            "E09",
+            "E10"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "G-2"
+        ],
+        "E02": [
+          "G-11"
+        ],
+        "E03": [
+          "G-13"
+        ],
+        "E04": [
+          "G-13"
+        ],
+        "E05": [
+          "G-20"
+        ],
+        "E06": [
+          "G-21"
+        ],
+        "E07": [
+          "G-22"
+        ],
+        "E08": [
+          "G-23"
+        ],
+        "E09": [
+          "G-24",
+          "G-9"
+        ],
+        "E10": [
+          "G-25"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "kimi-k3",
+      "path": "docs/model-runs/eight-layer-hs/kimi-k3.assertions.json",
+      "assertion_count": 38,
+      "baseline_fail": [
+        "G-5",
+        "G-6"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-5",
+        "G-6"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "missed": [],
+      "detection_rate": 1.0,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "E01",
+            "E02",
+            "E03",
+            "E04",
+            "E05",
+            "E06",
+            "E07",
+            "E08",
+            "E09",
+            "E10"
+          ],
+          "missed": []
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "G-4"
+        ],
+        "E02": [
+          "G-20"
+        ],
+        "E03": [
+          "G-22"
+        ],
+        "E04": [
+          "G-22"
+        ],
+        "E05": [
+          "G-28"
+        ],
+        "E06": [
+          "G-29"
+        ],
+        "E07": [
+          "G-30"
+        ],
+        "E08": [
+          "G-34"
+        ],
+        "E09": [
+          "G-35"
+        ],
+        "E10": [
+          "G-33"
+        ]
+      },
+      "errors": {}
+    },
+    {
+      "name": "deepseek-chat",
+      "path": "docs/model-runs/eight-layer-hs/deepseek-chat.assertions.json",
+      "assertion_count": 40,
+      "baseline_fail": [
+        "G-11",
+        "G-12",
+        "G-13",
+        "G-31",
+        "G-33",
+        "G-4",
+        "G-5"
+      ],
+      "baseline_real_defect_related": [],
+      "baseline_other": [
+        "G-11",
+        "G-12",
+        "G-13",
+        "G-31",
+        "G-33",
+        "G-4",
+        "G-5"
+      ],
+      "baseline_errors": {},
+      "detected": [
+        "E01",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10"
+      ],
+      "missed": [
+        "E02"
+      ],
+      "detection_rate": 0.9,
+      "by_layer": {
+        "pcb": {
+          "detected": [
+            "E01",
+            "E03",
+            "E04",
+            "E05",
+            "E06",
+            "E07",
+            "E08",
+            "E09",
+            "E10"
+          ],
+          "missed": [
+            "E02"
+          ]
+        }
+      },
+      "per_defect": {
+        "E01": [
+          "G-2"
+        ],
+        "E02": [],
+        "E03": [
+          "G-14"
+        ],
+        "E04": [
+          "G-14"
+        ],
+        "E05": [
+          "G-21"
+        ],
+        "E06": [
+          "G-22"
+        ],
+        "E07": [
+          "G-23"
+        ],
+        "E08": [
+          "G-24"
+        ],
+        "E09": [
+          "G-25",
+          "G-9"
+        ],
+        "E10": [
+          "G-26"
+        ]
+      },
+      "errors": {}
+    }
+  ]
+}

@@ -32,10 +32,14 @@ description: >-
 | 四大标准作业流程 | `references/workflows.md` | 执行上游交接 / 意图生成+盲审 / 6-8 层高速验收 / 分级修复回归时 |
 | `intent.md` 标准模板 | `references/intent-templates.md` | 帮用户从零整理双层 MCU、Type-C、多总线或 8 层高速设计意图时 |
 | 零依赖一键预检脚本 | `scripts/preflight.py` | 宿主 Agent 想用一条命令串联 `doctor` + B1–B10 盲区审计 + `run --html` 时 |
+| 一键只读修复回归预览 | `scripts/repair_preview.py` | 验收失败后在临时副本预览分级修复提案、连带回归及人工确认 CLI 模板时 |
 
 ```bash
-# 一键预检示例（零第三方依赖，输出结构化门禁 JSON 与可选 HTML 交互报告）
+# 一键预检示例（零第三方依赖，输出结构化门禁 JSON 与可选 HTML 交互报告，含逐铜层开关、网表高亮与 PDF 打印）
 python skill/assertboard/scripts/preflight.py cases/breath-led --html out/report.html
+
+# 一键只读修复提案 + 临时副本回归预览（源工程零修改，出现新增回归退出码 3）
+python skill/assertboard/scripts/repair_preview.py cases/breath-led --md out/repair.md
 ```
 
 ## 准备

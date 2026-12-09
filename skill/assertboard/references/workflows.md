@@ -104,9 +104,10 @@ python -m assertboard inject cases/eight-layer-hs --json inject.json --md inject
 ```bash
 export PYTHONPATH=src
 
-# 1. 只读生成分级修复提案 + 副本回归评估
+# 1. 只读生成分级修复提案 + 副本回归评估（或调用 Skill 零依赖一键预览脚本）
 python -m assertboard repair cases/breath-led \
     --regress --json repair.json --md repair.md
+python skill/assertboard/scripts/repair_preview.py cases/breath-led --md repair.md
 
 # 2. 仅当人工明确审阅并指定提案 ID 与确认人时，在工程副本生成并验证官方 Source API 补丁
 python -m assertboard repair cases/breath-led \

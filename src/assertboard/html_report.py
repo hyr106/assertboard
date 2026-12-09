@@ -3,30 +3,35 @@
 把断言引擎的验收结果、PCB 物理几何（.epcb2 板框/走线/弧线/过孔/焊盘/禁布区/器件位号）、
 违反项双坐标系定位（原理图图页坐标 + PCB 毫米坐标）与分级修复提案渲染为一个可离线打开的
 单文件交互式 HTML 仪表盘，无需任何外部 CDN 或第三方依赖。
+
+支持：
+- 按实际铜层逐层独立开关（Top / Bottom / Inner1..InnerN / 焊盘 / 过孔 / 禁布区 / 位号 / 缺陷钉 + 一键全选/重置）
+- 网表搜索与交互式高亮（下拉选择、关键字过滤、点击断言表格网络标签联动高亮 PCB 对应走线/弧线/焊盘/过孔）
+- 打印 / 导出 PDF 专用浅色排版（@media print + 顶部一键打印按钮）
 """
 
 from __future__ import annotations
 
 import glob
 import html
-import json
-import math
 import os
 from typing import Any
 
-from .assertion import Report, Result, Verdict
-from .evidence.pcb import MIL_TO_MM, PcbBoard, load_pcb, mil_to_mm
+from .assertion import Report, Verdict
+from .evidence.pcb import PcbBoard, load_pcb, mil_to_mm
 from .repair import build_proposals
 
 _LAYER_COLORS: dict[int, str] = {
-    1: "#ef4444",  # TOP
-    2: "#3b82f6",  # BOTTOM
+    1: "#ef4444",   # TOP
+    2: "#3b82f6",   # BOTTOM
     15: "#f59e0b",  # Inner1
     16: "#10b981",  # Inner2
     17: "#a855f7",  # Inner3
     18: "#ec4899",  # Inner4
     19: "#06b6d4",  # Inner5
     20: "#84cc16",  # Inner6
+    21: "#f97316",  # Inner7
+    22: "#14b8a6",  # Inner8
 }
 
 
@@ -54,15 +59,27 @@ def _layer_color(layer_id: int) -> str:
     return _LAYER_COLORS.get(layer_id, "#eab308")
 
 
+def _layer_label(board: PcbBoard, layer_id: int) -> str:
+    if layer_id == 1:
+        return "L1 Top"
+    if layer_id == 2:
+        return f"L{max(len(board.copper_layers), 2)} Bottom"
+    name = (board.layer_names or {}).get(layer_id, "")
+    if name:
+        return str(name)
+    if layer_id >= 15:
+        return f"Inner{layer_id - 14}"
+    return f"Layer {layer_id}"
+
+
 def _render_pcb_svg(
     board: PcbBoard | None,
     report: Report,
 ) -> tuple[str, dict[str, Any]]:
-    """根据 .epcb2 真实坐标生成 2D 交互式 SVG 视图与元信息。"""
+    """根据 .epcb2 真实坐标生成 2D 交互式 SVG 视图与元信息（含逐铜层分组与网表高亮索引）。"""
     if board is None:
         return "", {"available": False}
 
-    # 计算视图包围盒（优先板框，缺失时回退到器件/焊盘/走线范围）
     bbox = board.bbox_mil
     if bbox is None:
         xs: list[float] = []
@@ -88,7 +105,6 @@ def _render_pcb_svg(
     h_mm = max(max_y_mm - min_y_mm, 1.0)
     pad_mm = max(w_mm, h_mm) * 0.08 + 1.5
 
-    # PCB y 轴向上，SVG y 轴向下：sy(y_mm) = max_y_mm - y_mm
     def sx(x_mm: float) -> float:
         return x_mm - min_x_mm + pad_mm
 
@@ -98,6 +114,50 @@ def _render_pcb_svg(
     vb_w = w_mm + 2 * pad_mm
     vb_h = h_mm + 2 * pad_mm
     stroke_scale = max(w_mm, h_mm) / 140.0
+
+    # 统计实际存在的铜层与网络集合
+    nets_set: set[str] = set()
+    by_layer: dict[int, list[str]] = {}
+    for t in board.tracks:
+        col = _layer_color(t.layer_id)
+        w = max(mil_to_mm(t.width_mil), 0.12)
+        net_name = (t.net or "").strip()
+        if net_name:
+            nets_set.add(net_name)
+        net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
+        title = f"<title>Track net={html.escape(net_name or '(无网络)')} L={t.layer_id} W={mil_to_mm(t.width_mil):.2f}mm</title>"
+        by_layer.setdefault(t.layer_id, []).append(
+            f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(t.x1)):.3f}" y1="{sy(mil_to_mm(t.y1)):.3f}" '
+            f'x2="{sx(mil_to_mm(t.x2)):.3f}" y2="{sy(mil_to_mm(t.y2)):.3f}" '
+            f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" opacity="0.76">{title}</line>'
+        )
+    for arc in board.arcs:
+        col = _layer_color(arc.layer_id)
+        w = max(mil_to_mm(arc.width_mil), 0.12)
+        net_name = (arc.net or "").strip()
+        if net_name:
+            nets_set.add(net_name)
+        net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
+        title = f"<title>Arc net={html.escape(net_name or '(无网络)')} L={arc.layer_id} W={mil_to_mm(arc.width_mil):.2f}mm</title>"
+        by_layer.setdefault(arc.layer_id, []).append(
+            f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(arc.x1)):.3f}" y1="{sy(mil_to_mm(arc.y1)):.3f}" '
+            f'x2="{sx(mil_to_mm(arc.x2)):.3f}" y2="{sy(mil_to_mm(arc.y2)):.3f}" '
+            f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.86">{title}</line>'
+        )
+
+    # 收集铜层清单（按物理叠层顺序：Top=1 -> Inner15.. -> Bottom=2）
+    copper_layer_ids: list[int] = sorted(
+        {int(lid) for lid in (board.copper_layer_ids or set())} | set(by_layer.keys())
+    )
+
+    def _layer_sort_key(lid: int) -> tuple[int, int]:
+        if lid == 1:
+            return (0, 0)
+        if lid == 2:
+            return (2, 0)
+        return (1, lid)
+
+    copper_layer_ids.sort(key=_layer_sort_key)
 
     parts: list[str] = []
     parts.append(
@@ -111,18 +171,18 @@ def _render_pcb_svg(
         "</pattern>"
         "</defs>"
     )
-    parts.append(f'<rect x="0" y="0" width="{vb_w:.3f}" height="{vb_h:.3f}" fill="url(#pcb-grid)"/>')
+    parts.append(f'<rect class="pcb-canvas-bg" x="0" y="0" width="{vb_w:.3f}" height="{vb_h:.3f}" fill="url(#pcb-grid)"/>')
 
     # 板框多边形
     if len(board.outline_points) >= 3:
         pts = " ".join(f"{sx(mil_to_mm(x)):.3f},{sy(mil_to_mm(y)):.3f}" for x, y in board.outline_points)
         parts.append(
-            f'<polygon points="{pts}" fill="rgba(15, 23, 42, 0.85)" '
+            f'<polygon class="pcb-outline" points="{pts}" fill="rgba(15, 23, 42, 0.85)" '
             f'stroke="#38bdf8" stroke-width="{max(0.22, stroke_scale * 0.45):.3f}"/>'
         )
     else:
         parts.append(
-            f'<rect x="{sx(min_x_mm):.3f}" y="{sy(max_y_mm):.3f}" width="{w_mm:.3f}" height="{h_mm:.3f}" '
+            f'<rect class="pcb-outline" x="{sx(min_x_mm):.3f}" y="{sy(max_y_mm):.3f}" width="{w_mm:.3f}" height="{h_mm:.3f}" '
             f'fill="rgba(15, 23, 42, 0.85)" stroke="#38bdf8" stroke-width="{max(0.22, stroke_scale * 0.45):.3f}"/>'
         )
 
@@ -140,31 +200,14 @@ def _render_pcb_svg(
                     )
         parts.append("</g>")
 
-    # 走线按层分组（先内层，再底层，再顶层）
-    by_grp: dict[str, list[str]] = {"inner": [], "bottom": [], "top": []}
-    for t in board.tracks:
-        grp = _layer_group(t.layer_id)
-        col = _layer_color(t.layer_id)
-        w = max(mil_to_mm(t.width_mil), 0.12)
-        by_grp[grp].append(
-            f'<line x1="{sx(mil_to_mm(t.x1)):.3f}" y1="{sy(mil_to_mm(t.y1)):.3f}" '
-            f'x2="{sx(mil_to_mm(t.x2)):.3f}" y2="{sy(mil_to_mm(t.y2)):.3f}" '
-            f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" opacity="0.72"/>'
-        )
-    for arc in board.arcs:
-        grp = _layer_group(arc.layer_id)
-        col = _layer_color(arc.layer_id)
-        w = max(mil_to_mm(arc.width_mil), 0.12)
-        # 近似弦段用于轻量展示（工程判定仍按精确弧长）
-        by_grp[grp].append(
-            f'<line x1="{sx(mil_to_mm(arc.x1)):.3f}" y1="{sy(mil_to_mm(arc.y1)):.3f}" '
-            f'x2="{sx(mil_to_mm(arc.x2)):.3f}" y2="{sy(mil_to_mm(arc.y2)):.3f}" '
-            f'stroke="{col}" stroke-width="{w:.3f}" stroke-linecap="round" stroke-dasharray="0.6 0.25" opacity="0.82"/>'
-        )
-
-    for grp in ("inner", "bottom", "top"):
-        if by_grp[grp]:
-            parts.append(f'<g class="layer-{grp}">' + "".join(by_grp[grp]) + "</g>")
+    # 走线按具体铜层分组渲染（先内层，再底层，最后顶层），同时保留兼容分组类 layer-inner/layer-bottom/layer-top
+    draw_order = [lid for lid in copper_layer_ids if lid not in (1, 2)] + [lid for lid in (2, 1) if lid in copper_layer_ids]
+    for lid in draw_order:
+        items = by_layer.get(lid)
+        if not items:
+            continue
+        grp = _layer_group(lid)
+        parts.append(f'<g class="layer-{grp} layer-id-{lid}" data-layer-id="{lid}">' + "".join(items) + "</g>")
 
     # 焊盘
     parts.append('<g class="layer-pads">')
@@ -174,10 +217,14 @@ def _render_pcb_svg(
         pw = max(mil_to_mm(p.width_mil), 0.25)
         ph = max(mil_to_mm(p.height_mil), 0.25)
         col = "#94a3b8" if p.layer_id == 12 else _layer_color(p.layer_id)
+        net_name = (p.net or "").strip()
+        if net_name:
+            nets_set.add(net_name)
+        net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
         parts.append(
-            f'<rect x="{cx - pw / 2:.3f}" y="{cy - ph / 2:.3f}" width="{pw:.3f}" height="{ph:.3f}" '
+            f'<rect class="net-geom"{net_attr} x="{cx - pw / 2:.3f}" y="{cy - ph / 2:.3f}" width="{pw:.3f}" height="{ph:.3f}" '
             f'rx="{min(pw, ph) * 0.2:.3f}" fill="{col}" opacity="0.88">'
-            f"<title>{html.escape(p.designator)}.{html.escape(p.pin)} ({html.escape(p.net)})</title></rect>"
+            f"<title>{html.escape(p.designator)}.{html.escape(p.pin)} ({html.escape(net_name)})</title></rect>"
         )
     parts.append("</g>")
 
@@ -189,10 +236,16 @@ def _render_pcb_svg(
             cy = sy(mil_to_mm(v.y_mil))
             r_out = max(mil_to_mm(v.diameter_mil) / 2.0, 0.2)
             r_in = max(mil_to_mm(v.hole_mil) / 2.0, 0.08)
+            net_name = (v.net or "").strip()
+            if net_name:
+                nets_set.add(net_name)
+            net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
             parts.append(
+                f'<g class="via-item net-geom"{net_attr}>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{r_out:.3f}" fill="#cbd5e1" opacity="0.9"/>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{r_in:.3f}" fill="#0f172a">'
-                f"<title>VIA net={html.escape(v.net)} ({mil_to_mm(v.hole_mil):.2f}/{mil_to_mm(v.diameter_mil):.2f}mm)</title></circle>"
+                f"<title>VIA net={html.escape(net_name)} ({mil_to_mm(v.hole_mil):.2f}/{mil_to_mm(v.diameter_mil):.2f}mm)</title></circle>"
+                f"</g>"
             )
         parts.append("</g>")
 
@@ -209,7 +262,7 @@ def _render_pcb_svg(
         )
     parts.append("</g>")
 
-    # 违反项红色定位钉（从 FAIL 断言的 pcb_x_mm/pcb_y_mm 或器件中心推导）
+    # 违反项红色定位钉
     pins_drawn = 0
     seen_pin_keys: set[tuple[str, str, str]] = set()
     parts.append('<g class="layer-defects">')
@@ -252,6 +305,16 @@ def _render_pcb_svg(
     parts.append("</g>")
     parts.append("</svg>")
 
+    layer_entries = [
+        {
+            "id": lid,
+            "label": _layer_label(board, lid),
+            "color": _layer_color(lid),
+            "has_geom": bool(by_layer.get(lid)),
+        }
+        for lid in copper_layer_ids
+    ]
+
     meta = {
         "available": True,
         "width_mm": round(board.width_mm or w_mm, 2),
@@ -262,6 +325,8 @@ def _render_pcb_svg(
         "arcs": len(board.arcs),
         "vias": len(board.vias),
         "defect_pins": pins_drawn,
+        "layer_entries": layer_entries,
+        "nets": sorted(nets_set),
     }
     return "".join(parts), meta
 
@@ -325,7 +390,12 @@ def render_html(
                     d_txt = v.designator + (f".{v.pin}" if v.pin else "")
                     coords.append(f'<span class="tag tag-des">{html.escape(d_txt)}</span>')
                 if v.net:
-                    coords.append(f'<span class="tag tag-net">net={html.escape(v.net)}</span>')
+                    net_esc = html.escape(v.net)
+                    net_js = html.escape(v.net.replace("\\", "\\\\").replace("'", "\\'"))
+                    coords.append(
+                        f'<span class="tag tag-net clickable-net" title="点击在 PCB 视图中高亮该网络" '
+                        f'onclick="highlightNet(\'{net_js}\', true)">net={net_esc}</span>'
+                    )
                 exp_act = ""
                 if v.expected or v.actual:
                     exp_act = (
@@ -384,24 +454,59 @@ def render_html(
 
     pcb_section = ""
     if board_meta.get("available"):
+        layer_checks: list[str] = []
+        for le in board_meta.get("layer_entries") or []:
+            lid = le["id"]
+            lbl = html.escape(str(le["label"]))
+            col = html.escape(str(le["color"]))
+            layer_checks.append(
+                f'<label class="layer-chip">'
+                f'<input type="checkbox" class="layer-cb" data-layer-id="{lid}" checked '
+                f'onchange="toggleCopperLayer({lid}, this.checked)">'
+                f'<span class="swatch" style="background:{col}"></span>{lbl}</label>'
+            )
+        layer_checks.extend(
+            [
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="pads" checked onchange="toggleLayer(\'pads\', this.checked)">焊盘</label>',
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="vias" checked onchange="toggleLayer(\'vias\', this.checked)">过孔</label>',
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="keepout" checked onchange="toggleLayer(\'keepout\', this.checked)">禁布区</label>',
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="labels" checked onchange="toggleLayer(\'labels\', this.checked)">位号</label>',
+                '<label class="layer-chip"><input type="checkbox" class="layer-cb" data-layer-grp="defects" checked onchange="toggleLayer(\'defects\', this.checked)">缺陷钉</label>',
+            ]
+        )
+        net_options = "".join(
+            f'<option value="{html.escape(n)}">{html.escape(n)}</option>'
+            for n in (board_meta.get("nets") or [])
+        )
         pcb_section = f"""
-        <section class="card pcb-card">
+        <section class="card pcb-card" id="pcb-section">
           <div class="card-head">
             <div>
               <h2>PCB 2D 几何与缺陷定位视图</h2>
-              <p class="sub">{board_meta['width_mm']}×{board_meta['height_mm']} mm · {board_meta['copper_layers']} 铜层 · {board_meta['components']} 器件 · {board_meta['tracks']} 走线 / {board_meta['arcs']} 圆弧 · {board_meta['vias']} 过孔 · <strong class="txt-fail">{board_meta['defect_pins']} 处缺陷坐标钉</strong></p>
+              <p class="sub">{board_meta['width_mm']}×{board_meta['height_mm']} mm · {board_meta['copper_layers']} 铜层 · {board_meta['components']} 器件 · {board_meta['tracks']} 走线 / {board_meta['arcs']} 圆弧 · {board_meta['vias']} 过孔 · {len(board_meta.get('nets') or [])} 网络 · <strong class="txt-fail">{board_meta['defect_pins']} 处缺陷坐标钉</strong></p>
             </div>
+            <div class="layer-actions no-print">
+              <button class="btn-sm" type="button" onclick="setAllLayers(true)">全部显示</button>
+              <button class="btn-sm" type="button" onclick="resetPcbView()">重置视图</button>
+            </div>
+          </div>
+          <div class="pcb-controls no-print">
             <div class="layer-toggles">
-              <label><input type="checkbox" checked onchange="toggleLayer('top', this.checked)"> 顶层</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('bottom', this.checked)"> 底层</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('inner', this.checked)"> 内层</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('vias', this.checked)"> 过孔</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('keepout', this.checked)"> 禁布区</label>
-              <label><input type="checkbox" checked onchange="toggleLayer('labels', this.checked)"> 位号</label>
+              {"".join(layer_checks)}
+            </div>
+            <div class="net-bar">
+              <label for="net-select" class="net-label">网表高亮：</label>
+              <input id="net-search" class="net-input" type="search" placeholder="输入网络名快速检索…" oninput="filterNetOptions()">
+              <select id="net-select" class="net-select" onchange="highlightNet(this.value, false)">
+                <option value="">-- 选择网络高亮 ({len(board_meta.get('nets') or [])}) --</option>
+                {net_options}
+              </select>
+              <button class="btn-sm" type="button" onclick="highlightNet('', false)">清除高亮</button>
+              <span id="net-status" class="sub"></span>
             </div>
           </div>
           <div class="svg-wrap">{svg_html}</div>
-          <p class="hint">点击图上红色脉动圆点可自动定位并高亮下方对应违反项；所有坐标直接取自 .epcb2 工程原文件。</p>
+          <p class="hint no-print">点击图上红色脉动圆点可定位对应违反项；点击下方表格中任意紫色网络标签，或使用上方网表搜索栏，可高亮该网络全部走线/弧线/焊盘/过孔。</p>
         </section>
         """
 
@@ -445,6 +550,7 @@ header {{
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
   gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
 }}
+.header-right {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }}
 h1 {{ margin: 0; font-size: 24px; letter-spacing: 0.2px; }}
 .sub {{ margin: 4px 0 0; color: var(--muted); font-size: 13px; }}
 .gate {{
@@ -453,6 +559,16 @@ h1 {{ margin: 0; font-size: 24px; letter-spacing: 0.2px; }}
 .gate-pass {{ background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }}
 .gate-fail {{ background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.45); }}
 .gate-warn {{ background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }}
+.btn-print {{
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+}}
+.btn-print:hover {{ border-color: var(--accent); color: var(--accent); }}
+.btn-sm {{
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+}}
+.btn-sm:hover {{ border-color: var(--accent); color: var(--accent); }}
 .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }}
 .kpi {{
   background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
@@ -469,13 +585,36 @@ h1 {{ margin: 0; font-size: 24px; letter-spacing: 0.2px; }}
 }}
 .card-head {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }}
 .card h2 {{ margin: 0; font-size: 17px; }}
-.layer-toggles {{ display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }}
-.layer-toggles label {{ cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }}
+.pcb-controls {{ display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }}
+.layer-toggles {{ display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text); }}
+.layer-chip {{
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  background: var(--card2); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 10px; user-select: none;
+}}
+.layer-chip:hover {{ border-color: var(--accent); }}
+.swatch {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; }}
+.net-bar {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
+.net-label {{ font-size: 12px; color: var(--muted); font-weight: 600; }}
+.net-input, .net-select {{
+  background: #0f172a; color: var(--text); border: 1px solid var(--border);
+  border-radius: 7px; padding: 5px 10px; font-size: 12px;
+}}
+.net-input {{ width: 190px; }}
+.net-select {{ min-width: 185px; max-width: 260px; }}
 .svg-wrap {{
   background: #060b16; border: 1px solid var(--border); border-radius: 10px;
   padding: 10px; overflow: auto; max-height: 540px; text-align: center;
 }}
 #pcb-svg {{ width: 100%; max-height: 500px; height: auto; }}
+#pcb-svg.net-filter-active .net-geom {{ opacity: 0.12 !important; transition: opacity .15s; }}
+#pcb-svg.net-filter-active .net-geom.net-hi {{
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 0.45px #38bdf8) drop-shadow(0 0 0.85px #fde047);
+}}
+#pcb-svg.net-filter-active line.net-geom.net-hi {{ stroke: #fde047 !important; }}
+#pcb-svg.net-filter-active rect.net-geom.net-hi {{ stroke: #fde047; stroke-width: 0.25; }}
+#pcb-svg.net-filter-active g.via-item.net-hi circle:first-child {{ fill: #fde047 !important; }}
 .defect-pin {{ cursor: pointer; }}
 .pin-pulse {{ animation: pulse 1.8s infinite; transform-box: fill-box; transform-origin: center; }}
 @keyframes pulse {{ 0% {{ opacity: .85; }} 50% {{ opacity: .25; }} 100% {{ opacity: .85; }} }}
@@ -510,6 +649,8 @@ tr.highlight {{ background: rgba(244,63,94,0.16); transition: background .4s; }}
 .tag {{ display: inline-block; padding: 1px 6px; margin-right: 5px; border-radius: 4px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; }}
 .tag-des {{ background: rgba(56,189,248,0.18); color: #7dd3fc; }}
 .tag-net {{ background: rgba(168,85,247,0.18); color: #d8b4fe; }}
+.clickable-net {{ cursor: pointer; text-decoration: underline dotted; }}
+.clickable-net:hover {{ background: rgba(253,224,71,0.22); color: #fde047; }}
 .tag-pcb {{ background: rgba(244,63,94,0.18); color: #fda4af; }}
 .tag-sch {{ background: rgba(16,185,129,0.18); color: #6ee7b7; }}
 .kv {{ margin-top: 3px; font-size: 12px; }}
@@ -529,6 +670,26 @@ tr.highlight {{ background: rgba(244,63,94,0.16); transition: background .4s; }}
 .prop-summary {{ font-size: 13px; color: #e2e8f0; }}
 .eff-list {{ margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }}
 footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }}
+
+@media print {{
+  @page {{ size: A4 portrait; margin: 12mm; }}
+  * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
+  body {{ background: #ffffff !important; color: #0f172a !important; padding: 0 !important; font-size: 11px; }}
+  .no-print, .toolbar, .btn-print {{ display: none !important; }}
+  .card, .kpi, .prop-card {{
+    background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+    box-shadow: none !important; break-inside: avoid;
+  }}
+  .sub, .kind, .ev, .eff-list, footer, th {{ color: #475569 !important; }}
+  .det, .prop-summary {{ color: #1e293b !important; }}
+  .kv code {{ background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1; }}
+  .svg-wrap {{ background: #f8fafc !important; border-color: #cbd5e1 !important; max-height: none !important; overflow: visible !important; }}
+  .pcb-outline {{ fill: #f1f5f9 !important; stroke: #0284c7 !important; }}
+  .layer-labels text {{ fill: #0f172a !important; }}
+  .pin-pulse {{ animation: none !important; }}
+  tr.a-row {{ display: table-row !important; break-inside: avoid; }}
+  td {{ border-bottom-color: #e2e8f0 !important; }}
+}}
 </style>
 </head>
 <body>
@@ -538,7 +699,10 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
       <h1>AssertBoard 板级验收报告 · {case_esc}</h1>
       <p class="sub">生成时间：{gen_esc} · 只信任工程文件真实数据，不采信生成过程自述</p>
     </div>
-    <div class="gate {gate_cls}">{gate_label}</div>
+    <div class="header-right">
+      <button class="btn-print no-print" type="button" onclick="window.print()">打印 / 导出 PDF</button>
+      <div class="gate {gate_cls}">{gate_label}</div>
+    </div>
   </header>
 
   <section class="kpis">
@@ -557,7 +721,7 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
       <h2>断言逐条判定明细</h2>
       <span id="visible-count" class="sub">显示 {s['total']} / {s['total']} 条</span>
     </div>
-    <div class="toolbar">
+    <div class="toolbar no-print">
       <button class="tab active" data-f="ALL" onclick="setFilter('ALL')">全部 ({s['total']})</button>
       <button class="tab" data-f="FAIL" onclick="setFilter('FAIL')">违反 ({s['fail']})</button>
       <button class="tab" data-f="UNVERIFIABLE" onclick="setFilter('UNVERIFIABLE')">需人工确认 ({s['unverifiable']})</button>
@@ -571,10 +735,19 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
     </table>
   </section>
 
-  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件报告</footer>
+  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件报告（支持直接打印为 PDF）</footer>
 </div>
 <script>
 let currentFilter = 'ALL';
+const allNetOptions = [];
+(function initNetOptions() {{
+  const sel = document.getElementById('net-select');
+  if (!sel) return;
+  for (let i = 1; i < sel.options.length; i++) {{
+    allNetOptions.push({{ value: sel.options[i].value, text: sel.options[i].textContent }});
+  }}
+}})();
+
 function setFilter(f) {{
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.f === f));
@@ -607,6 +780,93 @@ function toggleLayer(name, on) {{
   document.querySelectorAll('.layer-' + name).forEach(el => {{
     el.style.display = on ? '' : 'none';
   }});
+}}
+function toggleCopperLayer(layerId, on) {{
+  document.querySelectorAll('.layer-id-' + layerId).forEach(el => {{
+    el.style.display = on ? '' : 'none';
+  }});
+}}
+function setAllLayers(on) {{
+  document.querySelectorAll('.layer-cb').forEach(cb => {{
+    cb.checked = on;
+    if (cb.dataset.layerId) {{
+      toggleCopperLayer(cb.dataset.layerId, on);
+    }} else if (cb.dataset.layerGrp) {{
+      toggleLayer(cb.dataset.layerGrp, on);
+    }}
+  }});
+}}
+function filterNetOptions() {{
+  const inp = document.getElementById('net-search');
+  const sel = document.getElementById('net-select');
+  if (!inp || !sel) return;
+  const kw = inp.value.trim().toLowerCase();
+  const cur = sel.value;
+  sel.innerHTML = '';
+  const def = document.createElement('option');
+  def.value = '';
+  const matched = allNetOptions.filter(o => !kw || o.value.toLowerCase().includes(kw));
+  def.textContent = '-- 选择网络高亮 (' + matched.length + ') --';
+  sel.appendChild(def);
+  matched.forEach(o => {{
+    const opt = document.createElement('option');
+    opt.value = o.value;
+    opt.textContent = o.text;
+    sel.appendChild(opt);
+  }});
+  if (matched.length === 1 && kw) {{
+    sel.value = matched[0].value;
+    highlightNet(matched[0].value, false);
+  }} else if (cur && matched.some(o => o.value === cur)) {{
+    sel.value = cur;
+  }} else if (!kw) {{
+    highlightNet('', false);
+  }}
+}}
+function highlightNet(netName, scrollToPcb) {{
+  const svg = document.getElementById('pcb-svg');
+  const sel = document.getElementById('net-select');
+  const status = document.getElementById('net-status');
+  if (!svg) return;
+  const target = (netName || '').trim();
+  if (sel) {{
+    if (target && !Array.from(sel.options).some(o => o.value === target)) {{
+      const inp = document.getElementById('net-search');
+      if (inp) inp.value = '';
+      filterNetOptions();
+    }}
+    sel.value = target;
+  }}
+  svg.querySelectorAll('.net-geom.net-hi').forEach(el => el.classList.remove('net-hi'));
+  if (!target) {{
+    svg.classList.remove('net-filter-active');
+    if (status) status.textContent = '';
+    return;
+  }}
+  svg.classList.add('net-filter-active');
+  let count = 0;
+  svg.querySelectorAll('.net-geom').forEach(el => {{
+    if ((el.dataset.net || '') === target) {{
+      el.classList.add('net-hi');
+      count++;
+    }}
+  }});
+  if (status) {{
+    status.textContent = count > 0
+      ? ('已高亮网络 ' + target + '（命中 ' + count + ' 个图元）')
+      : ('网络 ' + target + ' 在 PCB 视图中未找到可绘制图元');
+  }}
+  if (scrollToPcb) {{
+    const sec = document.getElementById('pcb-section');
+    if (sec) sec.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+  }}
+}}
+function resetPcbView() {{
+  setAllLayers(true);
+  const inp = document.getElementById('net-search');
+  if (inp) inp.value = '';
+  filterNetOptions();
+  highlightNet('', false);
 }}
 </script>
 </body>
