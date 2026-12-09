@@ -42,12 +42,13 @@ from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
-    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_skew_intent_error,
-    diff_pair_via_symmetry_intent_error, layer_span, net_length_window_intent_error,
-    numeric_window, pad_pair, reference_plane_intent_error,
-    return_via_proximity_intent_error, thickness_window,
-    track_clearance_intent_error, track_width_intent_error, valid_layer_ids, valid_rail_windows,
-    via_annular_ring_intent_error, via_span_intent_error,
+    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_length_match_intent_error,
+    diff_pair_skew_intent_error, diff_pair_via_symmetry_intent_error, layer_span,
+    net_length_window_intent_error, numeric_window, pad_pair, reference_plane_intent_error,
+    return_via_proximity_intent_error, signal_layer_reference_adjacent_intent_error,
+    thickness_window, track_clearance_intent_error, track_width_intent_error, valid_layer_ids,
+    valid_rail_windows, via_annular_ring_intent_error, via_span_intent_error,
+    via_stub_max_intent_error, via_track_clearance_intent_error,
 )
 
 if TYPE_CHECKING:
@@ -3092,6 +3093,499 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             ],
             evidence,
         )
+    return _ok(a, evidence)
+
+
+@evaluator("pcb_diff_pair_length_match")
+def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
+    """按 PCB 源码直线走线总长核对差分正负网络的等长偏差（无需编辑器焊盘对组）。"""
+    error = diff_pair_length_match_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+
+    pos_net = a.params["positive_net"].strip()
+    neg_net = a.params["negative_net"].strip()
+    max_skew_mm = float(a.params["max_skew_mm"])
+    layer_filter = set(a.params.get("layer_ids") or [])
+
+    uncertain: list[str] = []
+    if board.parse_stats.bad_records:
+        uncertain.append(f"存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+    if layer_filter:
+        if not board.copper_layer_ids:
+            return _unverifiable(a, "源工程未提供启用的铜层清单，无法按 layer_ids 筛选走线")
+        inactive = sorted(layer_filter - set(board.copper_layer_ids))
+        if inactive:
+            uncertain.append(f"指定铜层 {inactive} 未在当前板启用")
+
+    for rec in board.unmodeled_copper:
+        if rec.get("type") != "ARC" or rec.get("net") not in (pos_net, neg_net):
+            continue
+        lid = rec.get("layer_id")
+        if layer_filter and type(lid) is int and lid in board.copper_layer_ids and lid not in layer_filter:
+            continue
+        uncertain.append(f"网络 {rec.get('net')} 含未建模弧线走线（{rec.get('id') or '?'}），等长差未计入弧段")
+        break
+
+    def _measure_net(net_name: str) -> tuple[float, int, PcbTrack | None]:
+        total_mil = 0.0
+        count = 0
+        first_tr: PcbTrack | None = None
+        for tr in board.tracks_of(net_name):
+            if layer_filter:
+                if not tr.source_layer_known:
+                    uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效铜层")
+                    continue
+                if tr.layer_id not in layer_filter:
+                    continue
+            vals = (tr.x1, tr.y1, tr.x2, tr.y2)
+            if not tr.source_geometry_known or not all(math.isfinite(v) for v in vals):
+                uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效端点几何")
+                continue
+            seg = tr.length_mil
+            if not math.isfinite(seg):
+                uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 长度无效")
+                continue
+            total_mil += seg
+            count += 1
+            if first_tr is None:
+                first_tr = tr
+        return mil_to_mm(total_mil), count, first_tr
+
+    pos_mm, pos_cnt, pos_anchor = _measure_net(pos_net)
+    neg_mm, neg_cnt, neg_anchor = _measure_net(neg_net)
+
+    if pos_cnt == 0 or neg_cnt == 0:
+        missing_nets = [n for n, c in ((pos_net, pos_cnt), (neg_net, neg_cnt)) if c == 0]
+        return _unverifiable(
+            a,
+            f"指定范围内未找到网络 {missing_nets} 的直线走线"
+            + ("；" + "；".join(uncertain[:4]) if uncertain else ""),
+        )
+
+    skew_mm = abs(pos_mm - neg_mm)
+    evidence = (
+        f"PCB 差分直线等长：{pos_net} = {pos_mm:.4f} mm（{pos_cnt} 段），"
+        f"{neg_net} = {neg_mm:.4f} mm（{neg_cnt} 段），长度差 {skew_mm:.4f} mm，要求 <= {max_skew_mm:g} mm"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+        return _unverifiable(a, evidence)
+    if skew_mm > max_skew_mm + 1e-6:
+        anchor = pos_anchor or neg_anchor
+        return _fail(
+            a,
+            [
+                Violation(
+                    net=f"{pos_net} / {neg_net}",
+                    expected=f"差分线总长差 <= {max_skew_mm:g} mm",
+                    actual=f"{skew_mm:.4f} mm（{pos_net}={pos_mm:.4f} mm, {neg_net}={neg_mm:.4f} mm）",
+                    detail=f"正线 {pos_cnt} 段，负线 {neg_cnt} 段，坐标为正线首段中点",
+                    pcb_x_mm=f"{mil_to_mm((anchor.x1 + anchor.x2) / 2.0):.4f}" if anchor else "",
+                    pcb_y_mm=f"{mil_to_mm((anchor.y1 + anchor.y2) / 2.0):.4f}" if anchor else "",
+                )
+            ],
+            evidence,
+        )
+    return _ok(a, evidence)
+
+
+def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]], str]:
+    """从运行时叠层提取按物理 zIndex 排序的铜层/介质层列表（厚度统一换算为 mm）。"""
+    pcbs = (ev.pcb or {}).get("pcbs") or []
+    if len(pcbs) != 1 or not isinstance(pcbs[0], dict):
+        return [], "需要唯一一块已就绪的 PCB 叠层数据"
+    board_rt = pcbs[0]
+    if not board_rt.get("ready"):
+        return [], f"PCB {board_rt.get('name') or '?'} 运行时未就绪"
+    stackup = board_rt.get("stackup")
+    if not isinstance(stackup, dict):
+        return [], "运行时证据缺少 stackup 叠层信息"
+    unit = stackup.get("unit")
+    if unit not in ("mil", "mm"):
+        return [], f"叠层单位未知或缺失：{unit!r}"
+    scale = 0.0254 if unit == "mil" else 1.0
+    rows = stackup.get("layers")
+    if not isinstance(rows, list) or not rows:
+        return [], "叠层缺少分层列表"
+
+    ordered: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        kind = row.get("kind")
+        if kind not in ("copper", "dielectric"):
+            continue
+        z_idx = row.get("zIndex")
+        th = row.get("thickness")
+        if type(z_idx) not in (int, float) or type(th) not in (int, float) or not math.isfinite(th) or th <= 0:
+            return [], f"叠层项 {row.get('layerName') or row.get('layerId')} 缺少有效的 zIndex 或正数厚度"
+        ordered.append({
+            "kind": kind,
+            "layer_id": row.get("layerId"),
+            "name": str(row.get("layerName") or row.get("layerType") or row.get("layerId") or ""),
+            "layer_type": str(row.get("layerType") or ""),
+            "z_index": float(z_idx),
+            "thickness_mm": float(th) * scale,
+        })
+    if not ordered:
+        return [], "叠层中未找到有效的铜层或介质层"
+    ordered.sort(key=lambda r: r["z_index"])
+    z_cursor = 0.0
+    for item in ordered:
+        item["z_top_mm"] = z_cursor
+        z_cursor += item["thickness_mm"]
+        item["z_bot_mm"] = z_cursor
+        item["z_mid_mm"] = (item["z_top_mm"] + item["z_bot_mm"]) / 2.0
+    return ordered, ""
+
+
+@evaluator("pcb_via_stub_max")
+def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
+    """结合叠层物理厚度与过孔钻孔跨层，计算高速信号过孔的未使用残桩长度（stub）。"""
+    error = via_stub_max_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    ev, r_res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return r_res
+
+    profile, perr = _extract_stackup_profile(ev)
+    if perr:
+        return _unverifiable(a, f"无法构建物理叠层深度：{perr}")
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录，无法确认过孔残桩")
+
+    copper_by_id: dict[int, dict[str, Any]] = {}
+    for row in profile:
+        if row["kind"] == "copper" and type(row["layer_id"]) is int:
+            copper_by_id[row["layer_id"]] = row
+    if not copper_by_id:
+        return _unverifiable(a, "叠层中缺少带整数 layerId 的铜层明细")
+
+    net = a.params["net"].strip()
+    max_stub_mm = float(a.params["max_stub_mm"])
+    via_ids_param = a.params.get("via_ids")
+
+    net_vias = [v for v in board.vias if v.net == net]
+    if via_ids_param is not None:
+        wanted = set(via_ids_param)
+        by_id = [v for v in net_vias if v.record_id in wanted]
+        if len(by_id) != len(wanted):
+            return _unverifiable(a, f"指定的 {net} 过孔未全部找到、不属于该网络或 ID 重复")
+        target_vias = by_id
+    else:
+        target_vias = net_vias
+    if not target_vias:
+        return _unverifiable(a, f"PCB 中未找到网络 {net} 的过孔")
+
+    via_layers = load_via_layers(board)
+    net_tracks = [t for t in board.tracks_of(net) if t.source_layer_known and t.source_geometry_known]
+    net_pads = [p for p in board.pads if p.net == net]
+    has_arc = any(rec.get("type") == "ARC" and rec.get("net") == net for rec in board.unmodeled_copper)
+
+    violations: list[Violation] = []
+    uncertain: list[str] = []
+    if has_arc:
+        uncertain.append(f"网络 {net} 含未建模弧线走线，可能低估实际连接层")
+    checked = 0
+    worst_stub_mm = 0.0
+
+    for via in target_vias:
+        if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil) and via.diameter_mil > 0):
+            uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
+            continue
+        span = via_layers.drill_span(via)
+        contacts = via_layers.contact_layers(via)
+        if span is None or contacts is None:
+            uncertain.append(f"过孔 {via.record_id or '?'} 无法解析钻孔跨层或可接触铜层")
+            continue
+        if span[0] not in copper_by_id or span[1] not in copper_by_id:
+            uncertain.append(f"过孔 {via.record_id or '?'} 的跨层 {list(span)} 在叠层中找不到对应层厚")
+            continue
+
+        used_layers: set[int] = set()
+        via_r = via.diameter_mil / 2.0
+        for tr in net_tracks:
+            if tr.layer_id not in contacts:
+                continue
+            d_mil = point_to_segment(via.x_mil, via.y_mil, tr.x1, tr.y1, tr.x2, tr.y2)
+            if d_mil <= via_r + tr.width_mil / 2.0 + 1e-2:
+                used_layers.add(tr.layer_id)
+        for pad in net_pads:
+            if pad.layer_id == 12:
+                pad_layers = contacts
+            elif pad.layer_id in contacts:
+                pad_layers = {pad.layer_id}
+            else:
+                continue
+            if math.hypot(via.x_mil - pad.x_mil, via.y_mil - pad.y_mil) <= via_r + pad.radius_mil + 1e-2:
+                used_layers.update(pad_layers)
+
+        if len(used_layers) < 2:
+            uncertain.append(
+                f"过孔 {via.record_id or '?'} 仅检测到 {len(used_layers)} 个连接铜层（{sorted(used_layers)}），"
+                "可能连接铺铜或为测试点，需人工确认残桩"
+            )
+            continue
+        if not all(lid in copper_by_id for lid in used_layers):
+            uncertain.append(f"过孔 {via.record_id or '?'} 连接层 {sorted(used_layers)} 缺少叠层厚度")
+            continue
+
+        z_drill_top = min(copper_by_id[span[0]]["z_top_mm"], copper_by_id[span[1]]["z_top_mm"])
+        z_drill_bot = max(copper_by_id[span[0]]["z_bot_mm"], copper_by_id[span[1]]["z_bot_mm"])
+        z_used_top = min(copper_by_id[lid]["z_top_mm"] for lid in used_layers)
+        z_used_bot = max(copper_by_id[lid]["z_bot_mm"] for lid in used_layers)
+
+        top_stub = max(0.0, z_used_top - z_drill_top)
+        bot_stub = max(0.0, z_drill_bot - z_used_bot)
+        stub_mm = max(top_stub, bot_stub)
+        checked += 1
+        if stub_mm > worst_stub_mm:
+            worst_stub_mm = stub_mm
+
+        if stub_mm > max_stub_mm + 1e-6:
+            violations.append(
+                Violation(
+                    net=net,
+                    expected=f"过孔残桩 <= {max_stub_mm:g} mm",
+                    actual=f"{stub_mm:.4f} mm（顶侧 {top_stub:.4f} mm / 底侧 {bot_stub:.4f} mm）",
+                    detail=(
+                        f"过孔 {via.record_id or '?'}，钻孔跨层 {list(span)}，"
+                        f"实际使用铜层 {sorted(used_layers)}，未使用孔壁构成高速残桩"
+                    ),
+                    pcb_x_mm=f"{mil_to_mm(via.x_mil):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}",
+                )
+            )
+
+    if checked == 0:
+        return _unverifiable(a, f"网络 {net} 无可计算残桩的过孔：" + "；".join(uncertain[:6]))
+
+    evidence = (
+        f"PCB 过孔残桩检查（网络 {net}，CLI {ev.cli_version} 叠层）："
+        f"已核对 {checked} 个过孔，要求 <= {max_stub_mm:g} mm，最大实测残桩 {worst_stub_mm:.4f} mm"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
+
+
+@evaluator("pcb_signal_layer_reference_adjacent")
+def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Result:
+    """检查叠层中每个高速信号层是否紧邻指定参考网络平面层，且介质间距满足上限。"""
+    error = signal_layer_reference_adjacent_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    ev, r_res = _runtime_or_unverifiable(a, ctx)
+    if ev is None:
+        return r_res
+
+    profile, perr = _extract_stackup_profile(ev)
+    if perr:
+        return _unverifiable(a, f"无法读取物理叠层：{perr}")
+
+    pours_by_layer: dict[int, set[str]] = {}
+    board = ctx.pcb()
+    if board is not None and board.pours:
+        for p in board.pours:
+            if p.net:
+                pours_by_layer.setdefault(p.layer_id, set()).add(p.net)
+    rt_pours = ((ev.production or {}).get("board") or {}).get("pours") or []
+    for p in rt_pours:
+        if isinstance(p, dict) and type(p.get("layer")) is int and p.get("net"):
+            pours_by_layer.setdefault(p["layer"], set()).add(str(p["net"]))
+
+    if not pours_by_layer:
+        return _unverifiable(a, "未从 PCB 源码或运行时证据读取到任何覆铜网络，无法判定参考平面邻接")
+
+    copper_rows = [row for row in profile if row["kind"] == "copper"]
+    idx_by_id = {row["layer_id"]: idx for idx, row in enumerate(copper_rows) if type(row["layer_id"]) is int}
+    pos_in_profile = {id(row): i for i, row in enumerate(profile)}
+
+    ref_nets = {n.strip() for n in a.params["reference_nets"]}
+    max_diel = a.params.get("max_dielectric_mm")
+    max_diel_mm = float(max_diel) if max_diel is not None else None
+
+    violations: list[Violation] = []
+    missing: list[str] = []
+    summaries: list[str] = []
+
+    for sig_lid in a.params["signal_layer_ids"]:
+        c_idx = idx_by_id.get(sig_lid)
+        if c_idx is None:
+            missing.append(f"叠层中找不到信号铜层 ID {sig_lid}")
+            continue
+        sig_row = copper_rows[c_idx]
+        sig_p_idx = pos_in_profile[id(sig_row)]
+
+        neighbor_infos: list[tuple[dict[str, Any], set[str], float]] = []
+        for delta in (-1, 1):
+            n_idx = c_idx + delta
+            if not (0 <= n_idx < len(copper_rows)):
+                continue
+            n_row = copper_rows[n_idx]
+            n_p_idx = pos_in_profile[id(n_row)]
+            lo_p, hi_p = min(sig_p_idx, n_p_idx), max(sig_p_idx, n_p_idx)
+            diel_mm = sum(
+                profile[k]["thickness_mm"]
+                for k in range(lo_p + 1, hi_p)
+                if profile[k]["kind"] == "dielectric"
+            )
+            nets = pours_by_layer.get(n_row["layer_id"], set())
+            neighbor_infos.append((n_row, nets, diel_mm))
+
+        matched = [
+            (n_row, sorted(nets & ref_nets), diel_mm)
+            for n_row, nets, diel_mm in neighbor_infos
+            if (nets & ref_nets) and (max_diel_mm is None or diel_mm <= max_diel_mm + 1e-6)
+        ]
+        if matched:
+            best = min(matched, key=lambda item: item[2])
+            summaries.append(
+                f"{sig_row['name']}(ID {sig_lid}) 紧邻 {best[0]['name']}({','.join(best[1])}，介质 {best[2]:.4f} mm)"
+            )
+        else:
+            adj_desc = "；".join(
+                f"{nr['name']}(ID {nr['layer_id']}, 覆铜={sorted(ns) or ['无']}, 介质={dm:.4f} mm)"
+                for nr, ns, dm in neighbor_infos
+            ) or "无相邻铜层"
+            exp = f"紧邻含 {sorted(ref_nets)} 参考平面的铜层" + (
+                f"且介质 <= {max_diel_mm:g} mm" if max_diel_mm is not None else ""
+            )
+            violations.append(
+                Violation(
+                    expected=exp,
+                    actual=adj_desc,
+                    detail=f"信号层 {sig_row['name']}(ID {sig_lid}) 缺少合格的紧邻参考平面",
+                )
+            )
+
+    evidence = f"叠层参考平面邻接核对（CLI {ev.cli_version}）：" + "；".join(summaries + missing)
+    if violations:
+        return _fail(a, violations, evidence)
+    if missing:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
+
+
+@evaluator("pcb_via_track_clearance")
+def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
+    """检查指定网络过孔（按其实际可接触铜层）与另一网络同层直线走线的铜边净距。"""
+    error = via_track_clearance_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if not board.copper_layer_ids:
+        return _unverifiable(a, "源工程未提供启用的铜层清单")
+
+    via_net = a.params["via_net"].strip()
+    track_net = a.params["track_net"].strip()
+    min_clr_mm = float(a.params["min_clearance_mm"])
+    min_clr_mil = min_clr_mm / MIL_TO_MM
+    layer_filter = set(a.params.get("layer_ids") or [])
+
+    uncertain: list[str] = []
+    if board.parse_stats.bad_records:
+        uncertain.append(f"存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
+    if layer_filter:
+        inactive = sorted(layer_filter - set(board.copper_layer_ids))
+        if inactive:
+            uncertain.append(f"指定铜层 {inactive} 未在当前板启用")
+
+    via_layers = load_via_layers(board)
+    tracks_by_layer: dict[int, list[PcbTrack]] = {}
+    for tr in board.tracks_of(track_net):
+        if layer_filter and tr.source_layer_known and tr.layer_id not in layer_filter:
+            continue
+        vals = (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+        if (
+            not tr.source_layer_known
+            or tr.layer_id not in board.copper_layer_ids
+            or not tr.source_geometry_known
+            or not all(math.isfinite(v) for v in vals)
+            or tr.width_mil <= 0
+        ):
+            uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效铜层或几何")
+            continue
+        tracks_by_layer.setdefault(tr.layer_id, []).append(tr)
+
+    for rec in board.unmodeled_copper:
+        if rec.get("type") == "ARC" and rec.get("net") == track_net:
+            lid = rec.get("layer_id")
+            if not layer_filter or type(lid) is not int or lid not in board.copper_layer_ids or lid in layer_filter:
+                uncertain.append(f"网络 {track_net} 在范围内含未建模弧线走线（{rec.get('id') or '?'}）")
+                break
+
+    violations: list[Violation] = []
+    pairs_checked = 0
+    tightest_mm = math.inf
+    layers_checked: set[int] = set()
+
+    for via in board.vias:
+        if via.net != via_net:
+            continue
+        if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil) and via.diameter_mil > 0):
+            uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
+            continue
+        contacts = via_layers.contact_layers(via)
+        if contacts is None:
+            uncertain.append(f"过孔 {via.record_id or '?'} 无法解析可接触铜层")
+            continue
+        target_layers = (contacts & layer_filter) if layer_filter else contacts
+        for lid in sorted(target_layers):
+            trs = tracks_by_layer.get(lid)
+            if not trs:
+                continue
+            layers_checked.add(lid)
+            for tr in trs:
+                dist_mil = point_to_segment(via.x_mil, via.y_mil, tr.x1, tr.y1, tr.x2, tr.y2)
+                gap_mil = max(0.0, dist_mil - via.diameter_mil / 2.0 - tr.width_mil / 2.0)
+                gap_mm = mil_to_mm(gap_mil)
+                pairs_checked += 1
+                if gap_mm < tightest_mm:
+                    tightest_mm = gap_mm
+                if gap_mil + 1e-6 < min_clr_mil:
+                    violations.append(
+                        Violation(
+                            net=f"{via_net} / {track_net}",
+                            expected=f"同层过孔与走线铜边净距 >= {min_clr_mm:g} mm",
+                            actual=f"{gap_mm:.4f} mm（{gap_mil:.4g} mil）",
+                            detail=f"铜层 {lid}，过孔 {via.record_id or '?'} 与走线 {tr.record_id or '?'}",
+                            pcb_x_mm=f"{mil_to_mm(via.x_mil):.4f}",
+                            pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}",
+                        )
+                    )
+
+    if pairs_checked == 0:
+        return _unverifiable(
+            a,
+            f"{via_net} 过孔与 {track_net} 走线在指定铜层没有可配对检查的同层铜"
+            + ("；" + "；".join(uncertain[:4]) if uncertain else ""),
+        )
+
+    evidence = (
+        f"PCB 过孔到走线同层净距（{via_net} 过孔 vs {track_net} 走线，铜层 {sorted(layers_checked)}）："
+        f"核对 {pairs_checked} 对，要求 >= {min_clr_mm:g} mm，最紧净距 {tightest_mm:.4f} mm"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
     return _ok(a, evidence)
 
 

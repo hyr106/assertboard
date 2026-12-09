@@ -16,11 +16,13 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_skew_intent_error,
-    diff_pair_via_symmetry_intent_error, net_length_window_intent_error, numeric_window,
-    reference_plane_intent_error, return_via_proximity_intent_error, thickness_window,
-    track_clearance_intent_error, track_width_intent_error,
+    approved_part_pairs, copper_edge_clearance_intent_error, diff_pair_length_match_intent_error,
+    diff_pair_skew_intent_error, diff_pair_via_symmetry_intent_error,
+    net_length_window_intent_error, numeric_window, reference_plane_intent_error,
+    return_via_proximity_intent_error, signal_layer_reference_adjacent_intent_error,
+    thickness_window, track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows, via_annular_ring_intent_error, via_span_intent_error,
+    via_stub_max_intent_error, via_track_clearance_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -124,6 +126,10 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
                                   "exclude_designators": "array", "layer_ids": "array"},
     "pcb_via_annular_ring": {"min_ring_mm": "number", "nets": "array", "layer_ids": "array"},
     "pcb_net_length_window": {"net": "str", "range_mm": "array", "layer_ids": "array"},
+    "pcb_diff_pair_length_match": {"positive_net": "str", "negative_net": "str", "max_skew_mm": "number", "layer_ids": "array"},
+    "pcb_via_stub_max": {"net": "str", "max_stub_mm": "number", "via_ids": "array"},
+    "pcb_signal_layer_reference_adjacent": {"signal_layer_ids": "array", "reference_nets": "array", "max_dielectric_mm": "number"},
+    "pcb_via_track_clearance": {"via_net": "str", "track_net": "str", "min_clearance_mm": "number", "layer_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -232,6 +238,22 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_net_length_window":
         error = net_length_window_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_diff_pair_length_match":
+        error = diff_pair_length_match_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_via_stub_max":
+        error = via_stub_max_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_signal_layer_reference_adjacent":
+        error = signal_layer_reference_adjacent_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_via_track_clearance":
+        error = via_track_clearance_intent_error(params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -910,6 +932,60 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "id": "PCB-LEN-1", "kind": "pcb_net_length_window",
             "description": "晶振网络 XTAL_IN 直线走线总长不超过 15 mm",
             "params": {"net": "XTAL_IN", "range_mm": [0, 15.0]},
+        },
+    },
+    "pcb_diff_pair_length_match": {
+        "summary": "按 PCB 源码直线走线总长核对差分正负网络的等长偏差（无需焊盘对组）",
+        "params": {
+            "positive_net": "必填。差分正线网络名",
+            "negative_net": "必填。差分负线网络名，与 positive_net 不同",
+            "max_skew_mm": "必填。设计意图允许的最大总长差（毫米，非负）",
+            "layer_ids": "选填。只统计指定铜层 ID 上的直线走线",
+        },
+        "example": {
+            "id": "PCB-DPLEN-1", "kind": "pcb_diff_pair_length_match",
+            "description": "PCIE_TX_P 与 PCIE_TX_N 的直线走线总长差不超过 0.25 mm",
+            "params": {"positive_net": "PCIE_TX_P", "negative_net": "PCIE_TX_N", "max_skew_mm": 0.25},
+        },
+    },
+    "pcb_via_stub_max": {
+        "summary": "结合多层板物理叠层厚度与钻孔跨层，检查高速信号过孔的未使用孔壁残桩长度（stub）",
+        "params": {
+            "net": "必填。需要检查残桩的高速信号网络名",
+            "max_stub_mm": "必填。允许的最大过孔残桩长度（毫米，非负）",
+            "via_ids": "选填。限定检查的过孔图元 ID 列表",
+        },
+        "example": {
+            "id": "PCB-STUB-1", "kind": "pcb_via_stub_max",
+            "description": "六层板高速网络 HS_P 的过孔残桩不得超过 0.30 mm",
+            "params": {"net": "HS_P", "max_stub_mm": 0.3},
+        },
+    },
+    "pcb_signal_layer_reference_adjacent": {
+        "summary": "检查多层板物理叠层中指定信号层是否紧邻允许参考网络的完整平面层，且介质间距不超限",
+        "params": {
+            "signal_layer_ids": "必填。需要核对的高速信号铜层 ID 列表",
+            "reference_nets": "必填。允许作为紧邻参考平面的网络名列表（如 [\"GND\"]）",
+            "max_dielectric_mm": "选填。信号层到紧邻参考平面的最大介质厚度（毫米，正数）",
+        },
+        "example": {
+            "id": "PCB-ADJ-1", "kind": "pcb_signal_layer_reference_adjacent",
+            "description": "六层板 Inner2 与 Inner3 高速信号层须紧邻 GND 平面且介质 <= 0.25 mm",
+            "params": {"signal_layer_ids": [16, 17], "reference_nets": ["GND"], "max_dielectric_mm": 0.25},
+        },
+    },
+    "pcb_via_track_clearance": {
+        "summary": "按过孔实际可接触铜层检查指定网络过孔与另一网络同层直线走线的铜边净距（尊重盲埋孔跨层）",
+        "params": {
+            "via_net": "必填。过孔所属网络名",
+            "track_net": "必填。走线所属网络名，与 via_net 不同",
+            "min_clearance_mm": "必填。设计意图给定的最小铜边净距（毫米，正数）",
+            "layer_ids": "选填。只检查指定铜层 ID",
+        },
+        "example": {
+            "id": "PCB-VTC-1", "kind": "pcb_via_track_clearance",
+            "description": "Inner2 上 GND 过孔与 HS_P 走线的铜边净距不小于 0.20 mm",
+            "params": {"via_net": "GND", "track_net": "HS_P", "min_clearance_mm": 0.2, "layer_ids": [16]},
         },
     },
     "pcb_net_track_layers": {

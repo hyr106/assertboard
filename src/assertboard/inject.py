@@ -1198,6 +1198,127 @@ I2C_ADDRESS_DEFECTS = [
 ]
 
 
+SIX_LAYER_CASE = "six-layer-hs"
+
+
+def _s01(case: str) -> None:
+    """内层停用：把 Inner3(17) 与 Inner4(18) 设为 use=false，六层板退化为四层板。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "LAYER" and body.get("layerId") in (17, 18):
+            body["use"] = False
+            body["show"] = False
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _s02(case: str) -> None:
+    """高速差分改用通孔：把 via_hsp_2 由 L3-L4 埋孔改为普通通孔（破坏跨层与差分对称）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") == "via_hsp_2":
+            body["viaType"] = "NORMAL"
+            body["ruleName"] = ""
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _s03(case: str) -> None:
+    """差分过孔不对称：把 via_hsn_2 往右拉远至 x=520 mil（配对距 85 mil = 2.159 mm > 1.0 mm）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") == "via_hsn_2":
+            body["centerX"] = 520.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _s04(case: str) -> None:
+    """差分不等长：在 Inner2 的 HS_P 走线上追加一段 40 mil（1.016 mm）多余直线，超出 0.20 mm 等长窗。"""
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if not text.endswith("\n"):
+        text += "\n"
+    extra = (
+        '{"type":"LINE","ticket":9901,"id":"tr_hsp_skew_extra"}||'
+        '{"partitionId":"","groupId":0,"netName":"HS_P","layerId":16,'
+        '"startX":435,"startY":450,"endX":395,"endY":450,"width":8,"locked":false,"zIndex":-1}|\n'
+    )
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text + extra)
+
+
+def _s05(case: str) -> None:
+    """参考平面挖空：在 Inner1 GND 铺铜中挖出覆盖 HS_P(Inner2) 的 1.27 mm 缺口。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "POURED" and head.get("id") == '["POURED","pour_gnd_in1"]':
+            fills = body.get("pourFill") or []
+            if fills and isinstance(fills[0].get("path"), list):
+                # 10-mil units: x=[41..46], y=[40..45] -> 50 mil (1.27 mm) gap along x=435 mil
+                fills[0]["path"].append([41, 40, "L", 46, 40, 46, 45, 41, 45, 41, 40])
+                return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _s06(case: str) -> None:
+    """回流过孔失效：将换层点 (435,600) 旁的 GND 回流过孔改为仅接 L1-L2（不桥接 Inner1↔Inner4）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") in ("via_gnd_ret2_l", "via_gnd_ret2_r"):
+            body["ruleName"] = "L1-L2"
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _s07(case: str) -> None:
+    """内层过孔逼近走线：将 Inner2/Inner3 可接触的 GND 埋孔 via_gnd_ret2_l 移至 x=418（距 HS_P 铜边 0.0762 mm）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") == "via_gnd_ret2_l":
+            body["centerX"] = 418.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _s08(case: str) -> None:
+    """过孔焊环过窄：将 via_hsp_1 外径由 20 mil 缩至 14 mil（焊环 2 mil = 0.0508 mm < 0.10 mm）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "VIA" and head.get("id") == "via_hsp_1":
+            body["viaDiameter"] = 14.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+SIX_LAYER_DEFECTS: list[Defect] = [
+    Defect("S00", "对照：六层高速板未改动", "control", "原始六层高速差分板，应零误报", lambda _: None, [], case=SIX_LAYER_CASE),
+    Defect("S01", "内层铜层停用退化为四层板", "pcb", "停用 Inner3(17) 与 Inner4(18)，6 层退化为 4 层", _s01, ["SL-5"], case=SIX_LAYER_CASE),
+    Defect("S02", "高速差分改用通孔破坏盲埋孔跨层", "pcb", "via_hsp_2 由 L3-L4 埋孔改为普通通孔", _s02, ["SL-12", "SL-16"], case=SIX_LAYER_CASE),
+    Defect("S03", "差分换层过孔不对称拉远", "pcb", "via_hsn_2 拉远至配对中心距 2.159 mm（> 1.0 mm）", _s03, ["SL-16"], case=SIX_LAYER_CASE),
+    Defect("S04", "差分正负线长度失配", "pcb", "HS_P 追加 1.016 mm 多余走线（超过 0.20 mm 容差）", _s04, ["SL-15"], case=SIX_LAYER_CASE),
+    Defect("S05", "内层 GND 参考平面缺铜", "pcb", "Inner1 GND 铺铜在 HS_P(Inner2) 下方挖出 1.27 mm 缺口", _s05, ["SL-19"], case=SIX_LAYER_CASE),
+    Defect("S06", "换层回流过孔未桥接参考层", "pcb", "换层点 GND 过孔改为 L1-L2，不再桥接 Inner1(15)↔Inner4(18)", _s06, ["SL-20"], case=SIX_LAYER_CASE),
+    Defect("S07", "内层 GND 过孔逼近 HS_P 走线", "pcb", "GND 埋孔移至距 Inner2/Inner3 HS_P 铜边 0.0762 mm（< 0.25 mm）", _s07, ["SL-18"], case=SIX_LAYER_CASE),
+    Defect("S08", "过孔焊环宽度不足", "pcb", "via_hsp_1 外径缩至 14 mil，焊环仅 0.0508 mm（< 0.10 mm）", _s08, ["SL-14", "SL-13"], case=SIX_LAYER_CASE),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -1211,6 +1332,8 @@ def defects_for(case: str | None) -> list[Defect]:
         return I2C_ADDRESS_DEFECTS
     if name == LDO_CASE:
         return LDO_DEFECTS + LDO_DEFECTS_B2
+    if name == SIX_LAYER_CASE:
+        return SIX_LAYER_DEFECTS
     return DEFECTS
 
 

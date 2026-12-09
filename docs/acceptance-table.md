@@ -8,10 +8,11 @@
 >
 > **状态图例**：`✅ 已完成` · `🔨 开发中` · `⬜ 未开始` · `⚠️ 不可机械判定（需人工确认）`
 
-## 2026-12-09 新增验证（64 类断言 + For AI 留证 + 盲审交叉验证 + 人工确认 Source API 门禁）
+## 2026-12-09 新增验证（68 类断言 + 六层高速板完整案例 + For AI 留证 + 盲审交叉验证 + 人工确认 Source API 门禁）
 
 | 立项目标 | 本轮结果 | 可复核依据 |
 |---|---|---|
+| 六层高速板完整案例与 4 类专属断言（64 → 68 类） | 新增 `pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`；构建通过 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）的六层案例 `cases/six-layer-hs`（24 条：离线 22/0/2，接入叠层 24/0/0）及 8 种六层缺陷注入（8/8 检出、0 误报，全仓累计 54/54）。 | [六层板缺陷注入报告](defect-injection-6layer/report.md) · `tests/test_six_layer_highspeed.py` |
 | 2.1 工程证据摘要与双模型生成 | `--with-engineering-evidence` 补齐 `layer_ids`、过孔最小孔径/焊环、BLIND 规则与弧线网络摘要；`cases/i2c-pullup-min` 双厂商均第 1 次尝试过检（`zeoapi` 5/6、PCB 3/3；`deepseek` 4/6）。 | [质量量化报告](model-runs/i2c-pullup-min-with-evidence/quality.md) |
 | 2.2 / 3 每步 CLI 原始 JSON 留证 | `runtime.py` / `handoff` / `runtime` 将每步 `lceda-pro` CLI 原始返回 JSON 落盘至 `runtime/steps/*.json`（重试自动分片不覆盖），并在 `evidence.json` / `gate.json` 留索引。 | `tests/test_runtime.py` · `tests/test_handoff.py` |
 | 2.3 真盲审多模型交叉验证 | 新增 `crosscheck --blind`（零泄露引擎判定与违反清单），实跑 `breath-led` 10 次真实调用零失败：4/5 独立一致，`B1-21` 同时捕获分歧与自相矛盾并升级人工复核，引擎判定零翻转；另修掉矛盾检测器第 4 处引号引述误报。 | [盲审报告](crosscheck-runs/blind-breath-led/crosscheck.md) · [RC 滤波器实跑](crosscheck-runs/upstream-rc-filter/crosscheck.md) |

@@ -1,0 +1,81 @@
+{
+  "version": "5",
+  "components": {
+    "J1": {
+      "props": {
+        "Designator": "J1",
+        "Value": "HS_TX",
+        "DeviceName": "RC_HEADER_3P",
+        "Manufacturer Part": "CONN-3P-HS",
+        "Supplier Footprint": "RC_HEADER_3P",
+        "Supplier Part": "C100001"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "HS_P",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "HS_N",
+          "net": "HS_N"
+        },
+        "3": {
+          "number": "3",
+          "name": "GND",
+          "net": "GND"
+        }
+      }
+    },
+    "J2": {
+      "props": {
+        "Designator": "J2",
+        "Value": "HS_RX",
+        "DeviceName": "RC_HEADER_3P",
+        "Manufacturer Part": "CONN-3P-HS",
+        "Supplier Footprint": "RC_HEADER_3P",
+        "Supplier Part": "C100001"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "HS_P",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "HS_N",
+          "net": "HS_N"
+        },
+        "3": {
+          "number": "3",
+          "name": "GND",
+          "net": "GND"
+        }
+      }
+    },
+    "R1": {
+      "props": {
+        "Designator": "R1",
+        "Value": "100Ω",
+        "DeviceName": "R0603",
+        "Manufacturer Part": "0603WAF1000T5E",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C22775"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "name": "1",
+          "net": "HS_P"
+        },
+        "2": {
+          "number": "2",
+          "name": "2",
+          "net": "HS_N"
+        }
+      }
+    }
+  }
+}

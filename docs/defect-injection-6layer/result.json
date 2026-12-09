@@ -1,0 +1,227 @@
+{
+  "summary": {
+    "baseline_fail_ids": [],
+    "variants": 9,
+    "injected": 8,
+    "detected": 8,
+    "detection_rate": 1.0,
+    "expected_hit": 8,
+    "missed": [],
+    "undetected": [],
+    "false_alarm_in_control": []
+  },
+  "case": "six-layer-hs",
+  "results": [
+    {
+      "defect_id": "S00",
+      "name": "对照：六层高速板未改动",
+      "layer": "control",
+      "description": "原始六层高速差分板，应零误报",
+      "expected": [],
+      "fail_ids": [],
+      "new_fail_ids": [],
+      "hit": [],
+      "missed": [],
+      "collateral": [],
+      "detected": false,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S01",
+      "name": "内层铜层停用退化为四层板",
+      "layer": "pcb",
+      "description": "停用 Inner3(17) 与 Inner4(18)，6 层退化为 4 层",
+      "expected": [
+        "SL-5"
+      ],
+      "fail_ids": [
+        "SL-5"
+      ],
+      "new_fail_ids": [
+        "SL-5"
+      ],
+      "hit": [
+        "SL-5"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S02",
+      "name": "高速差分改用通孔破坏盲埋孔跨层",
+      "layer": "pcb",
+      "description": "via_hsp_2 由 L3-L4 埋孔改为普通通孔",
+      "expected": [
+        "SL-12",
+        "SL-16"
+      ],
+      "fail_ids": [
+        "SL-12",
+        "SL-16"
+      ],
+      "new_fail_ids": [
+        "SL-12",
+        "SL-16"
+      ],
+      "hit": [
+        "SL-12",
+        "SL-16"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S03",
+      "name": "差分换层过孔不对称拉远",
+      "layer": "pcb",
+      "description": "via_hsn_2 拉远至配对中心距 2.159 mm（> 1.0 mm）",
+      "expected": [
+        "SL-16"
+      ],
+      "fail_ids": [
+        "SL-16",
+        "SL-8"
+      ],
+      "new_fail_ids": [
+        "SL-16",
+        "SL-8"
+      ],
+      "hit": [
+        "SL-16"
+      ],
+      "missed": [],
+      "collateral": [
+        "SL-8"
+      ],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S04",
+      "name": "差分正负线长度失配",
+      "layer": "pcb",
+      "description": "HS_P 追加 1.016 mm 多余走线（超过 0.20 mm 容差）",
+      "expected": [
+        "SL-15"
+      ],
+      "fail_ids": [
+        "SL-15"
+      ],
+      "new_fail_ids": [
+        "SL-15"
+      ],
+      "hit": [
+        "SL-15"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S05",
+      "name": "内层 GND 参考平面缺铜",
+      "layer": "pcb",
+      "description": "Inner1 GND 铺铜在 HS_P(Inner2) 下方挖出 1.27 mm 缺口",
+      "expected": [
+        "SL-19"
+      ],
+      "fail_ids": [
+        "SL-19"
+      ],
+      "new_fail_ids": [
+        "SL-19"
+      ],
+      "hit": [
+        "SL-19"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S06",
+      "name": "换层回流过孔未桥接参考层",
+      "layer": "pcb",
+      "description": "换层点 GND 过孔改为 L1-L2，不再桥接 Inner1(15)↔Inner4(18)",
+      "expected": [
+        "SL-20"
+      ],
+      "fail_ids": [
+        "SL-20"
+      ],
+      "new_fail_ids": [
+        "SL-20"
+      ],
+      "hit": [
+        "SL-20"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S07",
+      "name": "内层 GND 过孔逼近 HS_P 走线",
+      "layer": "pcb",
+      "description": "GND 埋孔移至距 Inner2/Inner3 HS_P 铜边 0.0762 mm（< 0.25 mm）",
+      "expected": [
+        "SL-18"
+      ],
+      "fail_ids": [
+        "SL-18"
+      ],
+      "new_fail_ids": [
+        "SL-18"
+      ],
+      "hit": [
+        "SL-18"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    },
+    {
+      "defect_id": "S08",
+      "name": "过孔焊环宽度不足",
+      "layer": "pcb",
+      "description": "via_hsp_1 外径缩至 14 mil，焊环仅 0.0508 mm（< 0.10 mm）",
+      "expected": [
+        "SL-14",
+        "SL-13"
+      ],
+      "fail_ids": [
+        "SL-13",
+        "SL-14"
+      ],
+      "new_fail_ids": [
+        "SL-13",
+        "SL-14"
+      ],
+      "hit": [
+        "SL-13",
+        "SL-14"
+      ],
+      "missed": [],
+      "collateral": [],
+      "detected": true,
+      "note": "",
+      "error": ""
+    }
+  ]
+}

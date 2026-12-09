@@ -30,11 +30,13 @@ from assertboard.evidence.pcb import load_pcb  # noqa: E402
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 CASE1 = os.path.join(ROOT, "cases", "breath-led")
 CASE3 = os.path.join(ROOT, "cases", "i2c-pullup-min")
+CASE6 = os.path.join(ROOT, "cases", "six-layer-hs")
 
-# 实测真值（2026-12-05，官方 format validate 与本解析器一致）
+# 实测真值（官方 format validate 与本解析器一致）
 EXPECTED = {
     CASE1: {"records": 1580, "docs": 33, "pcb_records": 536},
     CASE3: {"records": 703, "docs": 13, "pcb_records": 273},
+    CASE6: {"records": 391, "docs": 10, "pcb_records": 202},
 }
 
 

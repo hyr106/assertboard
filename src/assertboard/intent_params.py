@@ -189,6 +189,55 @@ def net_length_window_intent_error(params: dict) -> str:
     return ""
 
 
+def diff_pair_length_match_intent_error(params: dict) -> str:
+    nets = [params.get(k) for k in ("positive_net", "negative_net")]
+    if not all(isinstance(n, str) and n.strip() for n in nets) or nets[0].strip() == nets[1].strip():
+        return "positive_net 与 negative_net 须为不同的非空网络名"
+    limit = params.get("max_skew_mm")
+    if not (type(limit) in (int, float) and limit == 0) and not positive_mm(limit):
+        return "max_skew_mm 须为有限非负数"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须包含至少一个正整数铜层 ID"
+    return ""
+
+
+def via_stub_max_intent_error(params: dict) -> str:
+    net = params.get("net")
+    if not isinstance(net, str) or not net.strip():
+        return "net 须为非空网络名"
+    limit = params.get("max_stub_mm")
+    if not (type(limit) in (int, float) and limit == 0) and not positive_mm(limit):
+        return "max_stub_mm 须为有限非负数"
+    if "via_ids" in params:
+        ids = params["via_ids"]
+        if not (isinstance(ids, list) and ids and all(isinstance(i, str) and i.strip() for i in ids)
+                and len(set(ids)) == len(ids)):
+            return "via_ids 须为非空且不重复的过孔图元 ID 列表"
+    return ""
+
+
+def signal_layer_reference_adjacent_intent_error(params: dict) -> str:
+    if not valid_layer_ids(params.get("signal_layer_ids")):
+        return "signal_layer_ids 须为非空正整数铜层 ID 列表"
+    refs = params.get("reference_nets")
+    if not (isinstance(refs, list) and refs and all(isinstance(n, str) and n.strip() for n in refs)):
+        return "reference_nets 须为非空参考网络名列表"
+    if "max_dielectric_mm" in params and not positive_mm(params["max_dielectric_mm"]):
+        return "max_dielectric_mm 须为有限正数"
+    return ""
+
+
+def via_track_clearance_intent_error(params: dict) -> str:
+    nets = [params.get(k) for k in ("via_net", "track_net")]
+    if not all(isinstance(n, str) and n.strip() for n in nets) or nets[0].strip() == nets[1].strip():
+        return "via_net 与 track_net 须为不同的非空网络名"
+    if not positive_mm(params.get("min_clearance_mm")):
+        return "min_clearance_mm 须为有限正数"
+    if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+        return "layer_ids 须包含至少一个正整数铜层 ID"
+    return ""
+
+
 def track_width_intent_error(params: dict) -> str:
     use_project = params.get("use_project_rules", False)
     explicit = params.get("min_width_mm")
