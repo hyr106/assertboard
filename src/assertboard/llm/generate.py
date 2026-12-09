@@ -26,7 +26,12 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..evidence import Netlist
-from .prompt import build_system_prompt, check_param_types, netlist_summary
+from .prompt import (
+    build_system_prompt,
+    check_param_types,
+    format_recommended_kinds_hint,
+    netlist_summary,
+)
 from .provider import ChatResult, LLMError, chat
 
 
@@ -501,7 +506,135 @@ def audit_assertion_coverage(
             "【换值/换封装重新选型】设计意图明确要求换值或换封装后必须重新选型，但未生成 `lcsc_reselection` 断言。"
         )
 
+    # 盲区 B6：Type-C CC1/CC2 独立下拉防短接盲区
+    low_intent = intent.lower()
+    if any(k in low_intent for k in ("type-c", "usb-c", "cc1", "cc2")):
+        if not ({"usb_cc_and_vbus_protection", "pull_resistor_present", "topology_path", "net_connectivity"} & kinds_present):
+            warnings.append(
+                "【Type-C CC 独立下拉盲区】设计意图涉及 Type-C / CC1 / CC2，建议用 `usb_cc_and_vbus_protection`"
+                "（或分别校验 CC1/CC2 独立下拉电阻）防止 CC1/CC2 短接共用单颗 5.1kΩ 电阻。"
+            )
+
+    # 盲区 B7：多层高速与过孔 ID 可用性盲区（4.5 过孔明细已提供时提醒利用 via_ids）
+    has_via_table = "### 4.5 过孔明细" in (engineering_evidence or "")
+    if has_via_table and any(k in intent for k in ("残桩", "stub", "回流过孔")):
+        if "残桩" in intent or "stub" in low_intent:
+            if "pcb_via_stub_max" not in kinds_present:
+                warnings.append(
+                    "【高速过孔残桩盲区】工程摘要 4.5 已提供精确 `via_id` 与钻孔跨层，且意图要求核对过孔残桩，"
+                    "请直接引用摘要中的真实 `via_id` 生成 `pcb_via_stub_max`，不要降级为 `manual_confirm`。"
+                )
+        if "回流过孔" in intent and "pcb_return_via_proximity" not in kinds_present:
+            warnings.append(
+                "【回流过孔盲区】工程摘要 4.5 已提供精确 `via_id` 列表，且意图要求换层就近回流过孔，"
+                "请直接引用换层信号过孔 `via_id` 生成 `pcb_return_via_proximity`，不要降级为 `manual_confirm`。"
+            )
+
+    # 盲区 B8：全网表孤立单引脚命名网络提醒（标号拼写错误高危）
+    orphan_nets = [
+        net for net, pins in nl.net_members().items()
+        if len(pins) == 1 and not net.upper().startswith(("NC", "TP", "TEST", "DNP"))
+    ]
+    if orphan_nets and "net_single_pin_orphan_check" not in kinds_present:
+        warnings.append(
+            f"【疑似孤立单引脚网络】网表存在 {len(orphan_nets)} 个仅连 1 个引脚的命名网络（如 {orphan_nets[:3]}），"
+            "若非故意悬空测试点，极可能是标号拼写断连；建议核查是否需要补充 `net_single_pin_orphan_check`。"
+        )
+
+    # 盲区 B9：专用总线/复位/功率级/安规意图匹配提醒
+    domain_checks = (
+        (("i2c", "sda", "scl"), {"i2c_pullup_bus_integrity", "pull_resistor_present", "i2c_address_unique"}, "I2C 总线（建议 `i2c_pullup_bus_integrity` / `i2c_address_unique`）"),
+        (("can_h", "rs485", "rs-485", "120ω", "120Ω"), {"can_rs485_termination_present"}, "CAN/RS-485 终端匹配（建议 `can_rs485_termination_present`）"),
+        (("nrst", "复位", "boot0"), {"reset_rc_and_boot_strap"}, "MCU 复位与启动配置（建议 `reset_rc_and_boot_strap`）"),
+        (("swdio", "swclk", "jtag", "烧录口"), {"debug_swd_jtag_header_present"}, "烧录调试接口（建议 `debug_swd_jtag_header_present`）"),
+        (("禁布区", "keepout"), {"pcb_keepout_zone_clear"}, "禁布区 Keepout（建议 `pcb_keepout_zone_clear`）"),
+        (("3w", "串扰"), {"pcb_parallel_crosstalk_3w", "pcb_track_pair_clearance"}, "平行串扰 3W（建议 `pcb_parallel_crosstalk_3w`）"),
+        (("高压", "爬电"), {"pcb_creepage_hv_clearance"}, "高压安规净距（建议 `pcb_creepage_hv_clearance`）"),
+    )
+    for kws, expected_kinds, label in domain_checks:
+        if any(kw in low_intent or kw in intent for kw in kws) and not (expected_kinds & kinds_present):
+            warnings.append(f"【专项覆盖提醒】设计意图明确涉及 {label}，但当前断言集未覆盖该类检查。")
+
+    # 盲区 B10：已提供 PCB 摘要时的基础物理层同步检查
+    if engineering_evidence and "pcb" in engineering_evidence.lower():
+        if any(k in intent for k in ("线宽", "最小线宽", "TRACK")) and "pcb_track_width" not in kinds_present:
+            warnings.append("【线宽规则盲区】意图涉及走线最小线宽且已提供 PCB 摘要，但未生成 `pcb_track_width`。")
+
     return warnings
+
+
+# 运行时因缺少可选导出文件（而非断言参数写错）导致的 ERROR 关键词，干跑校验中豁免
+_MISSING_FILE_ERROR_HINTS = (
+    "BOM 文件不存在",
+    "坐标文件不存在",
+    "Gerber",
+    "未导出",
+    "网表不可用",
+)
+
+
+def _dry_run_definition_errors(data: dict[str, Any], case_dir: str | None) -> list[str]:
+    """在临时文件上用引擎干跑，仅拦截因参数/定义错误触发 Verdict.ERROR 的断言。
+
+    严格纪律：绝不读取 PASS/FAIL/UNVERIFIABLE 结论，绝不修改源案例目录。
+    """
+    if not case_dir or not os.path.isdir(case_dir):
+        return []
+    import tempfile
+    from ..assertion import Verdict
+    from ..engine import run_case
+
+    errs: list[str] = []
+    tmp_path = ""
+    try:
+        # 绝不向 case_dir 写入任何临时文件；将 probe["project"] 里的相对路径解析为基于 case_dir 的绝对路径
+        probe = dict(data)
+        raw_proj = probe.get("project")
+        if isinstance(raw_proj, dict):
+            resolved_proj: dict[str, Any] = {}
+            abs_case = os.path.abspath(case_dir)
+            for pk, pv in raw_proj.items():
+                if isinstance(pv, str) and pv.strip() and not os.path.isabs(pv):
+                    cand = os.path.join(abs_case, pv)
+                    if os.path.exists(cand):
+                        resolved_proj[pk] = os.path.abspath(cand)
+                    else:
+                        # 尝试相对仓库根（形如 cases/breath-led/export/...）
+                        cur = abs_case
+                        found = ""
+                        for _ in range(5):
+                            c2 = os.path.join(cur, pv)
+                            if os.path.exists(c2):
+                                found = os.path.abspath(c2)
+                                break
+                            parent = os.path.dirname(cur)
+                            if parent == cur:
+                                break
+                            cur = parent
+                        resolved_proj[pk] = found or pv
+                else:
+                    resolved_proj[pk] = pv
+            probe["project"] = resolved_proj
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as tf:
+            json.dump(probe, tf, ensure_ascii=False)
+            tmp_path = tf.name
+        report = run_case(case_dir, tmp_path)
+        for r in report.results:
+            if r.verdict != Verdict.ERROR:
+                continue
+            note = r.note or ""
+            if any(h in note for h in _MISSING_FILE_ERROR_HINTS):
+                continue
+            errs.append(f"id={r.assertion_id} (kind={r.kind}) 引擎干跑报 ERROR：{note}")
+    except Exception:
+        return []
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+    return errs
 
 
 # --------------------------------------------------------------------------
@@ -514,6 +647,7 @@ def generate_assertions(
     nl: Netlist,
     *,
     case_name: str = "generated",
+    case_dir: str | None = None,
     project: dict[str, str] | None = None,
     engineering_evidence: str = "",
     provider: str | None = None,
@@ -541,6 +675,7 @@ def generate_assertions(
 
     system = build_system_prompt()
     summary = engineering_evidence or netlist_summary(nl)
+    rec_hint = format_recommended_kinds_hint(intent, engineering_evidence)
     guidance = "请据此生成断言集 JSON。"
     if engineering_evidence:
         guidance += (
@@ -549,6 +684,8 @@ def generate_assertions(
             "如果意图要求物理连通，分别检查网表与 PCB 焊盘网络一致以及必连网络的铜连通。"
             "当工程摘要明确支持 use_project_rules=true，且意图要求线宽符合 PCB 已配置的规则时，"
             "用 pcb_track_width 的 use_project_rules=true，由引擎核对工程默认下限，避免猜测或复制源数值。"
+            "当工程摘要 4.5 已给出精确过孔 via_id 时，直接引用这些 via_id 编写 pcb_via_stub_max / pcb_return_via_proximity，不要降级为 manual_confirm。"
+            "如果摘要说明本工程未导出 BOM/坐标/Gerber 文件，对未导出文件的核对可改用 manual_confirm 注明待导出后复核。"
             "如果要求有效 Gerber ZIP，应校验 ZIP 魔数等格式条件。"
             "尺寸、线宽实测值等工程观察是证据；期望值必须来自设计意图、数据手册或工程声明的规则。"
             "不要将观察值直接写成期望值。"
@@ -562,7 +699,8 @@ def generate_assertions(
                 f"案例名：{case_name}\n\n"
                 f"## 设计意图\n\n{intent}\n\n"
                 f"{summary}\n\n"
-                f"{guidance}"
+                + (f"{rec_hint}\n\n" if rec_hint else "")
+                + f"{guidance}"
             ),
         },
     ]
@@ -633,7 +771,7 @@ def generate_assertions(
             )
             continue
 
-        # ---- 4. 加载为引擎使用的断言对象 ----
+        # ---- 4. 加载为引擎使用的断言对象 + 零 ERROR 干跑校验 ----
         from ..assertion import Assertion
 
         dry_errors: list[str] = []
@@ -641,13 +779,25 @@ def generate_assertions(
         for a in assertions:
             if not a.id or not a.kind:
                 dry_errors.append(f"断言加载后字段缺失: {a}")
+        if not dry_errors and case_dir:
+            probe_doc = dict(data)
+            probe_doc.setdefault("case", case_name)
+            if project:
+                probe_doc["project"] = dict(project)
+            dry_errors.extend(_dry_run_definition_errors(probe_doc, case_dir))
         if dry_errors:
             attempt.errors = dry_errors
             last_errors = dry_errors
-            log(f"[生成] 干跑失败：{dry_errors[0]}")
+            log(f"[生成] 干跑校验未通过（{len(dry_errors)} 项 ERROR）：{dry_errors[0]}")
             messages.append({"role": "assistant", "content": res.content})
             messages.append(
-                {"role": "user", "content": "断言加载失败，请重新输出。"}
+                {
+                    "role": "user",
+                    "content": (
+                        "以下断言在引擎干跑时返回求值错误（ERROR），请修正参数后重新输出完整 JSON：\n"
+                        + "\n".join(f"- {e}" for e in dry_errors[:15])
+                    ),
+                }
             )
             continue
 
@@ -696,7 +846,12 @@ def generate_assertions(
                 c_errs = validate_assertions(c_data, nl)
                 if not c_errs:
                     c_assertions = [Assertion.from_dict(a) for a in c_data["assertions"]]
-                    if c_assertions and all(a.id and a.kind for a in c_assertions):
+                    c_probe = dict(c_data)
+                    c_probe.setdefault("case", case_name)
+                    if project:
+                        c_probe["project"] = dict(project)
+                    c_dry = _dry_run_definition_errors(c_probe, case_dir) if case_dir else []
+                    if c_assertions and all(a.id and a.kind for a in c_assertions) and not c_dry:
                         c_attempt.accepted = True
                         attempt.accepted = False
                         c_data.setdefault("case", case_name)
@@ -709,7 +864,8 @@ def generate_assertions(
                         )
                         log(f"[自审] 修订版校验通过，共 {len(c_assertions)} 条断言（剩余提示 {len(audit_notes)} 条）")
                     else:
-                        c_attempt.errors = ["修订版断言加载后字段缺失，保留初版"]
+                        c_attempt.errors = c_dry or ["修订版断言加载后字段缺失，保留初版"]
+                        log(f"[自审] 修订版干跑存在 ERROR（{len(c_attempt.errors)} 项），安全回退保留初版")
                 else:
                     c_attempt.errors = c_errs
                     log(f"[自审] 修订版未通过校验（{len(c_errs)} 个问题），安全回退保留初版")

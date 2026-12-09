@@ -273,10 +273,16 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
         nl_path = _find_netlist(case_dir)
         if not nl_path or not os.path.isfile(nl_path):
             return "该案例缺少可解析网表，无法执行断言静态盲区审计", True
+        from assertboard.baseline import build_digest
         nl = load_netlist(nl_path)
         schema_errors = validate_assertions(doc, nl)
+        eng_evidence = ""
+        try:
+            eng_evidence = build_digest(case_dir, include_track_rule_scope=True)
+        except Exception:
+            eng_evidence = ""
         coverage_warnings = (
-            audit_assertion_coverage(doc, nl, intent_text)
+            audit_assertion_coverage(doc, nl, intent_text, engineering_evidence=eng_evidence)
             if isinstance(doc, dict) and not schema_errors
             else []
         )

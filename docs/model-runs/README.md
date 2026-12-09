@@ -5,7 +5,46 @@
 > 赛事要求：AI Agent 赛道须接入模型，并记录**厂商、模型名称与版本、测试样例、预期结果、运行命令**。
 > 本目录下的记录全部来自**真实调用**，无任何模拟响应或预设结果。
 
-## 一、接入信息
+## 零、最新实测汇总：5 家厂商 / 6 模型全线 13/13 与 8 层高速板零 ERROR 生成
+
+在保留下文早期 v1（2 厂商 / 4 模型发现「单模型盲区」）完整基线记录的基础上，Agent 升级**工程摘要注入 + 意图驱动 120 类 kind 路由 + B1–B10 静态盲区自审 + 零定义 ERROR dry-run 闭环**后，已在 **5 家厂商**完成实测：
+
+### 0.1 接入厂商总览（5 家厂商 / 7 个模型，全部真实调用）
+
+| 厂商 | 协议 | 已实测模型 | 备注 |
+|---|---|---|---|
+| zeoapi | OpenAI 兼容 | `gpt-6.2-astra`、`gpt-6.2-sol` | v1 基线 + v2 防盲区复测 |
+| DeepSeek | OpenAI 兼容 | `deepseek-flash`、`deepseek-v4-pro`、`deepseek-chat`、`deepseek-reasoner` | v1 基线 + v2 防盲区复测 |
+| MiniMax | OpenAI 兼容 | `minimax-m4` | `breath-led` v2 + `eight-layer-hs` 8 层高速板 |
+| Moonshot | OpenAI 兼容 | `kimi-k3` | `breath-led` v2 + 5 厂商并行盲审 |
+| Gemini | OpenAI 兼容 | `gemini-4-neon` | `breath-led` v2 + 5 厂商并行盲审 |
+
+### 0.2 `cases/breath-led` 防盲区 v2 量化对照（5 家厂商 / 6 模型全线 13/13）
+
+> 完整量化数据见 [`breath-led-anti-blindspot/quality.md`](breath-led-anti-blindspot/quality.md) 与 [`quality.json`](breath-led-anti-blindspot/quality.json)。
+
+| 模型（厂商） | 断言数 | 基线 FAIL | 注入检出（非 PCB + PCB） | U2 缺 RB | 0 定义 ERROR |
+|---|---:|---:|---|---|---|
+| 手写断言集（参考基准） | 53 | 9 | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
+| `gemini-4-neon`（Gemini） | 50 | **9（精确一致）** | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
+| `minimax-m4`（MiniMax） | 54 | **9（精确一致）** | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
+| `kimi-k3`（Moonshot） | 60 | **9（精确一致）** | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
+| `gpt-6.2-sol`（zeoapi） | 58 | 9 | **13 / 13**（9/9 + 4/4） | ✅ | 4 项参数 ERROR（促使引入 dry-run 闭环） |
+| `deepseek-chat`（DeepSeek） | 45 | 10 | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
+| `deepseek-reasoner`（DeepSeek） | 51 | 8 | **13 / 13**（9/9 + 4/4） | ✅ | ✅ |
+
+### 0.3 `cases/eight-layer-hs` 8 层高速板实测（Agent 升级后首次 0 ERROR）
+
+- **运行记录**：[`eight-layer-hs/minimax-m4.assertions.json`](eight-layer-hs/minimax-m4.assertions.json) / [`eight-layer-hs/minimax-m4.record.json`](eight-layer-hs/minimax-m4.record.json)
+- **命令**：`PYTHONPATH=src ASSERTBOARD_LLM_STREAM=1 python -m assertboard generate cases/eight-layer-hs --intent-file cases/eight-layer-hs/intent.md --provider minimax --model minimax-m4 --with-engineering-evidence --max-tokens 24576 --timeout 240 --force --verify`
+- **实测指标**：`minimax/minimax-m4` **第 1 次尝试即通过全部校验**（49.2 s，21,740 tokens），产出 **40 条断言 / 34 类不同 `kind` / 0 ERROR**（29 PASS / 5 FAIL / 6 UNVERIFIABLE）：
+  - 精准命中 `4.5 过孔明细` 的真实过孔 ID（`via_hsp_1/2`、`via_hsn_1/2`）生成 `pcb_via_stub_max`、`pcb_return_via_proximity`、`pcb_diff_pair_via_symmetry`；
+  - 自动生成 `net_single_pin_orphan_check` 捕获单脚孤立网 `CLK_B`；
+  - 对未导出的 BOM / CPL / Gerber / ERC-DRC 诚实降级为 `manual_confirm`（`UNVERIFIABLE`），零伪装通过。
+
+---
+
+## 一、历史基线接入信息（早期 v1：2 厂商 / 4 模型）
 
 | 厂商 | 端点 | 协议 | 模型 |
 |---|---|---|---|
@@ -199,7 +238,10 @@ PYTHONPATH=src python -m assertboard run cases/breath-led \
 | `breath-led.generated.json` | astra 断言集（30 条） |
 | `breath-led.generated.sol.json` | sol 断言集（22 条） |
 | `breath-led.generated.deepseek-flash.json` | deepseek-flash 断言集（30 条） |
-| `breath-led.generated.deepseek-v4-pro.json` | deepseek-v4-pro 断言集（30 条） |
+| `breath-led.generated.deepseek-v4-pro.json` | deepseek-v4-pro v1 断言集（30 条） |
+| `breath-led-anti-blindspot/` | **5 厂商 / 6 模型防盲区 v2 完整运行记录与 `quality.md` / `quality.json`（全线 13/13）** |
+| `eight-layer-hs/minimax-m4.*` | **8 层高速板 Agent 升级实测（40 条断言 / 34 类 kind / 0 ERROR）** |
+| `i2c-pullup-min-with-evidence/` | 案例 3 带工程摘要生成对照（DeepSeek / zeoapi） |
 
 ## 九、安全说明
 

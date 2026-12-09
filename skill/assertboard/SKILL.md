@@ -22,6 +22,22 @@ description: >-
 - 无法机械判定的项必须如实标为 `UNVERIFIABLE`，**不得当作通过**。
 - 引擎**只读**工程文件，不写回、不改板。`repair` 命令也只出**提案**并在**副本**上做回归验证，写回一律由人在 EDA 里完成。
 
+## 模块化参考文档与预检脚本（按需加载）
+
+本 Skill 包采用渐进式组织，执行不同子任务时按需查阅下列文件，不必一次性读全：
+
+| 资源 | 路径 | 何时查阅 / 调用 |
+|---|---|---|
+| 120 类断言全目录速查 | `references/assertion-catalog-120.md` | 编写或审阅断言集、核对精确 `kind` 名称与参数键时 |
+| 四大标准作业流程 | `references/workflows.md` | 执行上游交接 / 意图生成+盲审 / 6-8 层高速验收 / 分级修复回归时 |
+| `intent.md` 标准模板 | `references/intent-templates.md` | 帮用户从零整理双层 MCU、Type-C、多总线或 8 层高速设计意图时 |
+| 零依赖一键预检脚本 | `scripts/preflight.py` | 宿主 Agent 想用一条命令串联 `doctor` + B1–B10 盲区审计 + `run --html` 时 |
+
+```bash
+# 一键预检示例（零第三方依赖，输出结构化门禁 JSON 与可选 HTML 交互报告）
+python skill/assertboard/scripts/preflight.py cases/breath-led --html out/report.html
+```
+
 ## 准备
 
 仓库根目录记为 `$REPO`（含 `src/`、`cases/`）。无需安装任何第三方依赖，Python ≥ 3.9。
@@ -64,7 +80,7 @@ python -m assertboard crosscheck cases/breath-led \
     --reviewer zeoapi/gpt-6.2-astra \
     --blind --json out.json --md out.md --record record.json
 
-# 5. 用模型把设计意图转成断言集（默认开启盲区覆盖自审 --critique；加 --with-engineering-evidence 提供 PCB/BOM/规则摘要）
+# 5. 用模型把设计意图转成断言集（自动启用：意图驱动 120 类 kind 路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）
 python -m assertboard generate cases/breath-led \
     --intent-file cases/breath-led/intent.md \
     --with-engineering-evidence \
@@ -80,7 +96,7 @@ python -m assertboard repair cases/breath-led \
 # 7. 工程源码格式预检（不打开编辑器，本地校验 .eprj3/.esch2/.epcb2 结构）
 python -m assertboard format-check cases/upstream-rc-filter/project --json out.json
 
-# 8. 一键环境与就绪度自检（Python / 90 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
+# 8. 一键环境与就绪度自检（Python / 120 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
 python -m assertboard doctor --no-eda
 ```
 
@@ -106,25 +122,23 @@ python -m assertboard doctor --no-eda
 
 ### 网表不可用时的 ERROR
 
-网表文件损坏（非 JSON）时引擎**不会崩溃**，但**依赖网表的 33 类断言会一律降级为 `ERROR`**，
-
-## 防模型盲区：生成与评审自查清单（所有宿主 Agent 与模型通用）
-
-历史实测表明，多个模型生成断言集时**校验通过率 100% 并不等于检出质量高**——最常见的盲区是把「未短接」误当成「拓扑正确」（例如双 555 振荡器里只查 `TH` 与 `DC` 不短接，漏查定时电容到电阻/电源的正向充放电通路，导致缺定时电阻的致命缺陷逃逸）。无论是宿主 Agent 手写断言，还是调用 `assertboard generate`，都必须逐项自查以下 5 条防线：
-
-1. **未短接 ≠ 拓扑正确**：凡意图要求「A 与 B 不短接，须经电阻/无源器件连接」或涉及充放电/RC/振荡/上下拉/分压/限流/晶振回路时，**禁止只写 `topology_isolated`**，必须同时配对正向通路断言（`topology_path` 显式指定 `via: ["R*"]`，或使用 `pull_resistor_present` / `decoupling_cap_present` / `voltage_divider_ratio` / `crystal_load_network` / `uart_tx_rx_crossover` / `spi_bus_integrity`）。
-2. **同型号多实例必须对称覆盖**：板上存在多颗同型号核心 IC（如双 555 `U1/U2`、双 EEPROM、多通道差分/电源）时，必须逐颗核对是否生成了同等完整的供电、引脚与通路断言，防止只覆盖第一颗而漏掉第二颗。
-3. **绝不照抄网表/PCB 现状当期望值**：网表和 PCB 摘要是**可能带缺陷的被测对象**；所有阻值、封装、拓扑与供电来源的期望必须取自**设计意图与数据手册**，绝不因当前工程缺少某颗器件而跳过断言。
-4. **开启工程摘要 + 盲区覆盖自审**：调用 `assertboard generate` 时建议始终携带 `--with-engineering-evidence`（并保持默认开启的覆盖盲区自审，不加 `--no-critique`），让确定性静态审计自动捕获「只查隔离未查通路」「同型号对称漏检」「信号电容无电阻回路」「供电来源/跨文件封装漏检」并触发补漏。
-5. **用真盲审多模型复核把关**：关键断言集跑完后，对非 PASS 项用 `assertboard crosscheck --blind`（至少两家不同厂商模型）独立盲审，分歧自动升级人工确认。
-理由写明「网表不可用……该断言依赖网表证据，无法求值」。此时：
+网表文件损坏（非 JSON）时引擎**不会崩溃**，但**依赖网表的断言会一律降级为 `ERROR`**，理由写明「网表不可用……该断言依赖网表证据，无法求值」。此时：
 
 - 坏掉的网表本身由生产文件断言（`production_file`，如 `D1-10b`）照常判 **FAIL** —— 那才是真实缺陷；
 - 其余 `ERROR` 是**证据缺失**，**不得转述为板子缺陷，也不得转述为通过**；
 - 与网表无关的断言（PCB 层：板框 / 层数 / 线宽 / 过孔 / 布通等）仍照常给出判定。
 
-同理，`all_components_lcsc` 在**没有可核对器件**时（网表为空或全部被 `exclude` 排除）返回 `ERROR`，
-不判 PASS——核对 0 个器件等于没核对。
+同理，`all_components_lcsc` 在**没有可核对器件**时（网表为空或全部被 `exclude` 排除）返回 `ERROR`，不判 PASS——核对 0 个器件等于没核对。
+
+## 防模型盲区：生成与评审自查清单（B1–B10，所有宿主 Agent 与模型通用）
+
+历史实测表明，多个模型生成断言集时**校验通过率 100% 并不等于检出质量高**——最常见的盲区是把「未短接」误当成「拓扑正确」（例如双 555 振荡器里只查 `TH` 与 `DC` 不短接，漏查定时电容到电阻/电源的正向充放电通路，导致缺定时电阻的致命缺陷逃逸）。无论是宿主 Agent 手写断言，还是调用 `assertboard generate`，引擎都会自动执行 **意图路由 + B1–B10 静态盲区自审 + 零定义 ERROR dry-run 闭环**，同时须人工核对以下防线：
+
+1. **未短接 ≠ 拓扑正确（B1）**：凡意图要求「A 与 B 不短接，须经电阻/无源器件连接」或涉及充放电/RC/振荡/上下拉/分压/限流/晶振回路时，**禁止只写 `topology_isolated`**，必须同时配对正向通路断言（`topology_path` 显式指定 `via: ["R*"]`，或使用 `pull_resistor_present` / `decoupling_cap_present` / `voltage_divider_ratio` / `crystal_load_network` / `uart_tx_rx_crossover` / `spi_bus_integrity`）。
+2. **同型号多实例必须对称覆盖（B2）**：板上存在多颗同型号核心 IC（如双 555 `U1/U2`、双 EEPROM、多通道差分/电源）时，必须逐颗核对是否生成了同等完整的供电、引脚与通路断言，防止只覆盖第一颗而漏掉第二颗。
+3. **绝不照抄网表/PCB 现状当期望值（B3–B5）**：网表和 PCB 摘要是**可能带缺陷的被测对象**；所有阻值、封装、拓扑与供电来源的期望必须取自**设计意图与数据手册**，绝不因当前工程缺少某颗器件而跳过断言。
+4. **高频工程域全覆盖自查（B6–B10）**：自动核查 Type-C 独立 CC1/CC2 电阻（B6）、多层高速板 `4.5 过孔明细` `via_ids` 残桩与回流地孔（B7）、单脚孤立悬空网络（B8）、总线/复位/禁布/3W/高压安规专项（B9）及电源/信号线宽约束（B10）。
+5. **零定义 ERROR 闭环 + 多厂商真盲审**：`assertboard generate` 会在真实工程上静默 dry-run，只回传参数/定义级 `ERROR`（严禁泄露 `PASS`/`FAIL` 结论给模型），杜绝 `via_ids` 漏填或伪造 `kind` 名；生成完成后再对关键项跑 `assertboard crosscheck --blind`（至少 2 家不同厂商模型）独立盲审，分歧自动升级人工确认。
 
 ## 硬规则
 
@@ -162,10 +176,7 @@ python -m assertboard doctor --no-eda
 
 工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
 
-**故意不暴露** `crosscheck` 与 `generate`——它们会花钱调用外部模型，
-是否调用应由人决定，不该由宿主 Agent 自行触发。
-`repair` 同样**不暴露**：它是只读提案，但返回值里带"该怎么改"的判断，
-交由宿主 Agent 转述容易被当成可执行指令，写回仍须由人决定。
+**故意不暴露** `crosscheck`、`generate` 与 `repair --apply-confirmed`——前两者会花钱调用外部模型，是否调用应由人决定；`repair --apply-confirmed` 涉及人工确认与 Source API 补丁写回，必须由人在 CLI 显式指定 `--confirm-proposal` 与 `--confirmed-by`。MCP 仅提供只读的 `propose_repairs`（呈报分级建议与连带影响），绝不修改工程文件。
 
 ## 常见追问
 

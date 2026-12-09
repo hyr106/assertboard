@@ -14,7 +14,34 @@ v1 的记录完整保留在 [`prompt-v1/`](prompt-v1/) 作对照——它是"发
 v2 是"修完三个问题后复跑"的那次运行。两版都不可互相替代：
 只留 v2 会掩盖问题是怎么发现的，只留 v1 会让人以为问题还没修。
 
-## 一、接入信息（2 家厂商 / 4 个模型）
+## 零、最新进展：5 厂商并发明确盲审（`crosscheck --blind --workers 4`）
+
+在保留下文历史 v1 / v2 / v3 / v4 完整基线记录的基础上，新增**真实 5 厂商并行真盲审**（`docs/crosscheck-runs/blind-5vendor-breath-led/`）：
+
+- **5 家独立厂商 / 5 模型**：`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`
+- **真盲审机制**（`crosscheck-blind-prompt/1`，指纹 `9fe9a68021d5`）：复核员**看不到引擎判定与违反清单**，仅凭原始工程摘要（指纹 `5c0bfe09cc7e65ad`）背靠背独立推理。
+- **并发加速与实测结果**：5 条核心断言 × 5 厂商 = **25 次真实调用，25/25 零失败、零不完整**；多线程并发（`--workers`）将总耗时由串行 **5m34s 压缩至 42s（8.0× 加速）**。
+- **工程价值验证**：
+  - `B1-3`（R5 阻值偏差）与 `B1-26`（VCC 供电缺失）：**5/5 厂商背靠背独立一致判 `FAIL`**；
+  - `B1-21`（U2 缺定时电阻 RB）：4 家独立判 `FAIL`、1 家幻觉判 `PASS` → 自动标为 `disputed` 升级人工复核，**引擎判定严格不翻转**；
+  - `B1-10`（原理图器件重叠）：5/5 厂商如实识别摘要不含原理图画布包围盒并独立判 `UNVERIFIABLE`（绝不盲目附和引擎）；
+  - `B1-4c`（R6 板上封装）：5/5 独立判 `FAIL`，其中 1 条因措辞含「一致」触发启发式自相矛盾守卫并自动升级人工确认。
+
+```bash
+# 复现 5 厂商并行真盲审（真实调用）
+PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
+    --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra \
+    --reviewer minimax/minimax-m4 --reviewer moonshot/kimi-k3 \
+    --reviewer gemini/gemini-4-neon \
+    --ids B1-3,B1-4c,B1-21,B1-26,B1-10 --blind --workers 5 \
+    --json docs/crosscheck-runs/blind-5vendor-breath-led/crosscheck.json \
+    --md   docs/crosscheck-runs/blind-5vendor-breath-led/crosscheck.md \
+    --record docs/crosscheck-runs/blind-5vendor-breath-led/record.json
+```
+
+---
+
+## 一、历史基线接入信息（早期 2 家厂商 / 4 个模型）
 
 | 厂商 | 端点 | 协议 | 模型 | 备注 |
 |---|---|---|---|---|
@@ -668,6 +695,8 @@ python -m unittest tests.test_crosscheck_guard tests.test_pcb_footprint
 | `v3-detector-fp/` | **v3 第 1 次运行归档**：4/4 一致但 2 条被矛盾检测器**误标**（「通过」作「经由」/「通路」），已修检测器后重跑 |
 | `v3-max2048/` | **v3 第 2 次运行归档（不完整）**：`max_tokens=2048` 下 2 条 incomplete（推理预算截断 + 超时）；结果文件被第 3 次运行覆盖，只留 `console.log` 与说明 `README.md` |
 | `ldo-3v3-min-max4096/` | **被截断的首次尝试归档**（16 次调用、1 条 incomplete），不计入正式记录 |
+| `blind-4vendor-breath-led/` | **4 厂商真盲审归档**：`deepseek-chat` / `gpt-6.2-astra` / `minimax-m4` / `kimi-k3`（20/20 零失败） |
+| `blind-5vendor-breath-led/` | **5 厂商并行真盲审归档（现行最新）**：加入 `gemini-4-neon`（25/25 零失败，多线程并发 42s 完成，8.0× 加速） |
 | `prompt-v1/` | **v1 归档**：`breath-led.*`（11 条 / 44 次）与 `i2c-pullup-min.*`（3 条 / 12 次），提示词 v1 |
 
 ## 十一、安全说明

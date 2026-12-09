@@ -290,6 +290,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             intent,
             nl,
             case_name=os.path.basename(os.path.abspath(case_dir)),
+            case_dir=case_dir,
             project=project_meta,
             engineering_evidence=engineering_evidence,
             provider=args.provider,
