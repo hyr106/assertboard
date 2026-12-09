@@ -9,15 +9,26 @@
 
 在保留下文早期 v1（2 厂商 / 4 模型发现「单模型盲区」）完整基线记录的基础上，Agent 升级**工程摘要注入 + 意图驱动 120 类 kind 路由 + B1–B10 静态盲区自审 + 零定义 ERROR dry-run 闭环**后，已在 **5 家厂商**完成实测：
 
-### 0.1 接入厂商总览（5 家厂商 / 7 个模型，全部真实调用）
+### 0.1 模型厂商兼容矩阵（16 家零依赖预置兼容，5 家 / 7 模型真机实测留痕）
+
+`src/assertboard/llm/provider.py` 仅用 Python 标准库 `urllib` 预置 **16 家主流 OpenAI 兼容厂商**（含本地免 API Key 的 `ollama`，并通过 `ASSERTBOARD_LLM_BASE_URL_<PROVIDER>` 支持任意自建/代理网关，更换或并跑多家厂商无需修改编排代码）：
+
+- **已真机实测留痕（5 家厂商 / 7 个模型）**：
+  - `zeoapi`（`gpt-6.2-astra`、`gpt-6.2-sol`）
+  - `deepseek`（`deepseek-flash`、`deepseek-v4-pro`、`deepseek-chat`、`deepseek-reasoner` —— 低成本模型跨双/六/八层累计检出 **30/31**，单次耗时 9–13 s）
+  - `minimax`（`minimax-m4`）
+  - `moonshot`（`kimi-k3`）
+  - `gemini`（`gemini-4-neon`）
+- **已注册统一兼容并通过 16 厂商单元测试矩阵验证（`tests/test_provider_matrix.py`）**：
+  - `openai`、`anthropic`、`dashscope`（通义千问）、`zhipu`（智谱 GLM）、`volcengine`（字节豆包/火山方舟）、`hunyuan`（腾讯混元）、`stepfun`（阶跃星辰）、`siliconflow`（硅基流动）、`openrouter`、`xai`（Grok）、`ollama`（本地免 Key 开源模型）。
 
 | 厂商 | 协议 | 已实测模型 | 备注 |
 |---|---|---|---|
 | zeoapi | OpenAI 兼容 | `gpt-6.2-astra`、`gpt-6.2-sol` | v1 基线 + v2 防盲区复测 |
-| DeepSeek | OpenAI 兼容 | `deepseek-flash`、`deepseek-v4-pro`、`deepseek-chat`、`deepseek-reasoner` | v1 基线 + v2 防盲区复测 |
-| MiniMax | OpenAI 兼容 | `minimax-m4` | `breath-led` v2 + `eight-layer-hs` 8 层高速板 |
-| Moonshot | OpenAI 兼容 | `kimi-k3` | `breath-led` v2 + 5 厂商并行盲审 |
-| Gemini | OpenAI 兼容 | `gemini-4-neon` | `breath-led` v2 + 5 厂商并行盲审 |
+| DeepSeek | OpenAI 兼容 | `deepseek-flash`、`deepseek-v4-pro`、`deepseek-chat`、`deepseek-reasoner` | 低成本模型跨双/六/八层 30/31 |
+| MiniMax | OpenAI 兼容 | `minimax-m4` | `breath-led` + 6 层 + 8 层实测 |
+| Moonshot | OpenAI 兼容 | `kimi-k3` | `breath-led` + 6 层 + 8 层 + 5 厂商盲审 |
+| Gemini | OpenAI 兼容 | `gemini-4-neon` | `breath-led` + 6 层 + 8 层 + 5 厂商盲审 |
 
 ### 0.2 `cases/breath-led` 防盲区 v2 量化对照（5 家厂商 / 6 模型全线 13/13）
 

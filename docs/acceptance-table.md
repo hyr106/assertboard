@@ -61,7 +61,7 @@
 | A5 | 实质接入嘉立创 EDA | 案例工程由 `lceda-pro` CLI 实际读写产出，非预设假结果 | `docs/practice-log.md` 全流程 JSON 留证 | ✅ |
 | A6 | 统一参赛话题 | README 与视频简介均含 `#嘉立创EDA AI生态热身赛` | 文本检索 | ✅（README 与视频均已保留） |
 | A7 | ≥3 个可运行测试案例 | 每个案例有安装步骤、运行命令、预期结果，且实际可跑 | 逐案例执行 | ✅ **8/8 案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层板 `prompt-badge-4layer`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`） |
-| A8 | 接入模型（AI Agent 赛道） | 至少验证一家厂商，注明模型名称与版本 | 模型运行记录 | ✅ **5 家厂商 7 个模型实测**：zeoapi（`gpt-6.2-astra` / `gpt-6.2-sol`）、DeepSeek（`deepseek-chat` / `deepseek-reasoner`）、MiniMax（`minimax-m4`）、Moonshot Kimi（`kimi-k3`）、Google Gemini（`gemini-4-neon`） |
+| A8 | 接入模型（AI Agent 赛道） | 至少验证一家厂商，注明模型名称与版本；兼容更多主流厂商与低成本模型可获加分 | 模型运行记录 + `tests/test_provider_matrix.py` | ✅ **16 家主流厂商零依赖统一兼容**（含本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（zeoapi / DeepSeek / MiniMax / Moonshot / Gemini；低成本 `deepseek-chat` 跨双/六/八层累计 30/31） |
 | A9 | 模型可复现运行记录 | 附测试样例、预期结果、运行命令 | `docs/model-runs/` | ✅ **多板型完整真实调用记录**：双层 5 厂商 6 模型全线 13/13、6 层 4 厂商（3 家 8/8、1 家 7/8）、8 层 4 厂商（3 家 10/10、1 家 9/10），全部含厂商/版本/tokens/耗时/命令 |
 | A10 | 项目演示视频 | 评审期间可查看；含使用场景、真实操作、可核验结果、异常处理、完成情况与限制 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235) | ✅ **已发布 v1 阶段演示**（2026-12-09，1080p 9 分 16 秒，含 107 条精确对齐字幕与 11 条实跑素材；最终全功能版视频后续补充） |
 | A11 | 原创且赛事期间新立项 | 仓库于赛事期间新建，非已有成品改名 | 首次提交时间 | ✅ |

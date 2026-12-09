@@ -3,18 +3,21 @@
 零依赖：仅用标准库 urllib，不引入 requests / openai SDK。
 这与取证层保持同一原则——评审复现只需 Python 3.9+。
 
-支持任意 OpenAI 兼容端点（DeepSeek / 通义千问 / 智谱 / Moonshot / OpenAI 官方），
+支持任意 OpenAI 兼容端点（预置 16 家全球/国内主流厂商与本地 Ollama 零成本模型），
 通过环境变量配置，不在代码里写死任何密钥。
 
 环境变量：
     ASSERTBOARD_LLM_PROVIDER   厂商标识，见 PROVIDERS；缺省时按已有 key 自动推断
     ASSERTBOARD_LLM_API_KEY    通用 key，优先级最高
     ASSERTBOARD_LLM_BASE_URL   覆盖预置 base_url
+    ASSERTBOARD_LLM_BASE_URL_<PROVIDER>  按厂商独立覆盖网关（支持并跑多家）
     ASSERTBOARD_LLM_MODEL      覆盖预置模型名
 
 厂商专用 key（ASSERTBOARD_LLM_API_KEY 未设置时生效）：
     DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / MOONSHOT_API_KEY
-    / OPENAI_API_KEY / ZEOAPI_API_KEY / MINIMAX_API_KEY / GEMINI_API_KEY
+    / OPENAI_API_KEY / ANTHROPIC_API_KEY / MINIMAX_API_KEY / GEMINI_API_KEY
+    / ARK_API_KEY / HUNYUAN_API_KEY / STEPFUN_API_KEY / SILICONFLOW_API_KEY
+    / OPENROUTER_API_KEY / XAI_API_KEY / ZEOAPI_API_KEY / OLLAMA_API_KEY(可选)
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ class ProviderSpec:
     base_url: str
     default_model: str
     key_env: str
+    requires_api_key: bool = True
 
 
 PROVIDERS: dict[str, ProviderSpec] = {
@@ -58,6 +62,12 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "openai": ProviderSpec(
         "openai", "https://api.openai.com/v1", "gpt-4o-mini", "OPENAI_API_KEY"
     ),
+    "anthropic": ProviderSpec(
+        "anthropic",
+        "https://api.anthropic.com/v1",
+        "claude-sonnet-4-5",
+        "ANTHROPIC_API_KEY",
+    ),
     "minimax": ProviderSpec(
         "minimax", "https://api.minimax.io/v1", "MiniMax-M4", "MINIMAX_API_KEY"
     ),
@@ -66,6 +76,50 @@ PROVIDERS: dict[str, ProviderSpec] = {
         "https://generativelanguage.googleapis.com/v1beta/openai",
         "gemini-2.5-pro",
         "GEMINI_API_KEY",
+    ),
+    "volcengine": ProviderSpec(
+        "volcengine",
+        "https://ark.cn-beijing.volces.com/api/v3",
+        "doubao-1-5-pro-32k-250115",
+        "ARK_API_KEY",
+    ),
+    "hunyuan": ProviderSpec(
+        "hunyuan",
+        "https://api.hunyuan.cloud.tencent.com/v1",
+        "hunyuan-turbo",
+        "HUNYUAN_API_KEY",
+    ),
+    "stepfun": ProviderSpec(
+        "stepfun",
+        "https://api.stepfun.com/v1",
+        "step-2-mini",
+        "STEPFUN_API_KEY",
+    ),
+    "siliconflow": ProviderSpec(
+        "siliconflow",
+        "https://api.siliconflow.cn/v1",
+        "Qwen/Qwen2.5-72B-Instruct",
+        "SILICONFLOW_API_KEY",
+    ),
+    "openrouter": ProviderSpec(
+        "openrouter",
+        "https://openrouter.ai/api/v1",
+        "openai/gpt-4o-mini",
+        "OPENROUTER_API_KEY",
+    ),
+    "xai": ProviderSpec(
+        "xai",
+        "https://api.x.ai/v1",
+        "grok-3-mini",
+        "XAI_API_KEY",
+    ),
+    # 本地零成本开源模型（Ollama OpenAI 兼容接口，免 API Key）
+    "ollama": ProviderSpec(
+        "ollama",
+        "http://localhost:11434/v1",
+        "qwen2.5:14b",
+        "OLLAMA_API_KEY",
+        requires_api_key=False,
     ),
     # 第三方 OpenAI 兼容网关。登记为独立厂商而非借用 openai，
     # 否则运行记录里的 provider 字段会与实际调用的端点不符。
@@ -140,7 +194,10 @@ def resolve_config(
         or os.environ.get(spec.key_env, "").strip()
     )
     if not key:
-        raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
+        if not spec.requires_api_key:
+            key = "local-no-key"
+        else:
+            raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
 
     prov_base_env = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", "").strip()
     final_base = (base_url or prov_base_env or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip() or spec.base_url).rstrip("/")

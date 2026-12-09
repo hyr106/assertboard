@@ -92,8 +92,9 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
         rows.append(
             {
                 "provider": name,
-                "configured": has_own or generic_key,
+                "configured": has_own or generic_key or (not spec.requires_api_key),
                 "key_env": spec.key_env,
+                "requires_api_key": spec.requires_api_key,
                 "default_model": spec.default_model,
                 "effective_base_url": eff_base,
                 "custom_base_url": bool(prov_base or generic_base),

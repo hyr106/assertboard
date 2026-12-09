@@ -1,0 +1,124 @@
+"""验证 16 家主流大模型厂商（含本地零成本 Ollama）统一 OpenAI 兼容接入矩阵。"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = REPO_ROOT / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from assertboard.doctor import run_doctor  # noqa: E402
+from assertboard.llm.provider import LLMError, PROVIDERS, chat, resolve_config  # noqa: E402
+
+
+class _FakeHttpResponse(io.BytesIO):
+    def __init__(self, payload: dict) -> None:
+        super().__init__(json.dumps(payload).encode("utf-8"))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.close()
+        return False
+
+
+class TestProviderMatrix16Vendors(unittest.TestCase):
+    def test_at_least_16_mainstream_vendors_registered(self) -> None:
+        self.assertGreaterEqual(len(PROVIDERS), 16)
+        expected = {
+            "deepseek",
+            "dashscope",
+            "zhipu",
+            "moonshot",
+            "openai",
+            "anthropic",
+            "minimax",
+            "gemini",
+            "volcengine",
+            "hunyuan",
+            "stepfun",
+            "siliconflow",
+            "openrouter",
+            "xai",
+            "ollama",
+            "zeoapi",
+        }
+        self.assertTrue(expected.issubset(set(PROVIDERS.keys())))
+
+    def test_every_vendor_resolves_and_supports_per_vendor_base_url(self) -> None:
+        clean_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        for name, spec in PROVIDERS.items():
+            custom_url = f"https://gateway.example.test/{name}/v1"
+            env = dict(clean_env)
+            env[spec.key_env] = f"dummy-token-{name}"
+            env[f"ASSERTBOARD_LLM_BASE_URL_{name.upper()}"] = custom_url
+            with mock.patch.dict(os.environ, env, clear=True):
+                got_spec, got_base, got_model, got_key = resolve_config(provider=name)
+                self.assertEqual(got_spec.name, name)
+                self.assertEqual(got_base, custom_url)
+                self.assertEqual(got_model, spec.default_model)
+                self.assertEqual(got_key, f"dummy-token-{name}")
+
+    def test_ollama_works_without_api_key_and_does_not_hijack_auto_infer(self) -> None:
+        clean_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        with mock.patch.dict(os.environ, clean_env, clear=True):
+            # 显式指定 ollama 免 key
+            spec, base, model, key = resolve_config(provider="ollama")
+            self.assertEqual(spec.name, "ollama")
+            self.assertEqual(base, "http://localhost:11434/v1")
+            self.assertEqual(model, "qwen2.5:14b")
+            self.assertTrue(bool(key))
+            # 未指定任何厂商且无 key 时仍须报错，不能静默回落到 ollama
+            with self.assertRaises(LLMError):
+                resolve_config()
+
+    def test_chat_dispatches_uniformly_across_all_16_vendors(self) -> None:
+        clean_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        for name, spec in PROVIDERS.items():
+            captured_urls: list[str] = []
+
+            def _fake_urlopen(req, timeout=120.0):
+                captured_urls.append(req.full_url)
+                return _FakeHttpResponse(
+                    {
+                        "model": spec.default_model,
+                        "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                        "usage": {"total_tokens": 12},
+                    }
+                )
+
+            env = dict(clean_env)
+            if spec.requires_api_key:
+                env[spec.key_env] = f"dummy-token-{name}"
+            with mock.patch.dict(os.environ, env, clear=True):
+                with mock.patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+                    res = chat(
+                        [{"role": "user", "content": "ping"}],
+                        provider=name,
+                        timeout=5.0,
+                    )
+            self.assertEqual(res.provider, name)
+            self.assertEqual(res.content, "ok")
+            self.assertEqual(captured_urls, [f"{spec.base_url.rstrip('/')}/chat/completions"])
+
+    def test_doctor_reports_16_vendors_and_never_leaks_keys(self) -> None:
+        sentinel = "sk-SHOULD-NEVER-APPEAR-IN-DOCTOR-OUTPUT-1234567890"
+        with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": sentinel}, clear=False):
+            info = run_doctor(check_eda=False)
+            self.assertEqual(info["llm"]["registered_count"], len(PROVIDERS))
+            self.assertIn("deepseek", info["llm"]["configured_vendors"])
+            self.assertIn("ollama", info["llm"]["configured_vendors"])
+            self.assertNotIn(sentinel, json.dumps(info, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    unittest.main()
