@@ -55,7 +55,7 @@ class TestHandoff(unittest.TestCase):
                     with redirect_stdout(text):
                         code = main(["handoff", str(self.manifest), "--assertions", str(self.assertions),
                                      "--out", str(output)])
-                    capture.assert_called_once_with(str(output / "project"), detail_prefixes=[""])
+                    capture.assert_called_once_with(str((output / "project").resolve()), detail_prefixes=[""])
                 saved = json.loads((output / "gate.json").read_text(encoding="utf-8"))
                 self.assertEqual(code, exit_code)
                 self.assertEqual(saved["status"], status)

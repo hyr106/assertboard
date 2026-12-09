@@ -114,6 +114,23 @@ def reference_plane_intent_error(params: dict) -> str:
     return ""
 
 
+def return_via_proximity_intent_error(params: dict) -> str:
+    nets = [params.get(key) for key in ("signal_net", "reference_net")]
+    if not all(isinstance(net, str) and net.strip() for net in nets) or nets[0] == nets[1]:
+        return "signal_net 与 reference_net 须为不同的非空网络名"
+    layers = params.get("reference_layer_ids")
+    if not (valid_layer_ids(layers) and len(layers) >= 2 and len(set(layers)) == len(layers)):
+        return "reference_layer_ids 须包含至少两个互不相同的正整数铜层 ID"
+    if not positive_mm(params.get("max_distance_mm")):
+        return "max_distance_mm 须为有限正数"
+    if "via_ids" in params:
+        ids = params["via_ids"]
+        if not (isinstance(ids, list) and ids and all(isinstance(i, str) and i.strip() for i in ids)
+                and len(set(ids)) == len(ids)):
+            return "via_ids 须为非空且不重复的过孔图元 ID 列表"
+    return ""
+
+
 def track_width_intent_error(params: dict) -> str:
     use_project = params.get("use_project_rules", False)
     explicit = params.get("min_width_mm")

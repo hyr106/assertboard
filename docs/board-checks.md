@@ -1,6 +1,6 @@
-# 双层与四层板级验收
+# 双层、四层与多层板级验收
 
-2026-12-08 在本机嘉立创 EDA 专业版 4.1.126 复验。断言规格现有 59 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
+2026-12-09 更新。断言规格现有 60 类，以下断言均可在交接断言集中引用，也可通过 MCP 查询类型。
 
 | 断言 | 判定依据 | 参数 |
 | --- | --- | --- |
@@ -9,6 +9,7 @@
 | `pcb_track_pair_clearance` | 两网同层 LINE 的中心线距离扣除两段各自半线宽，取每个铜层的最小铜边间距。报告附网络、铜层、两个图元 ID 和第一段线的中点坐标。 | `nets` 为两个不同网络名，`min_clearance_mm` 为设计规定的最小间距，选填 `layer_ids`。 |
 | `pcb_diff_pair_skew` | 嘉立创编辑器已定义的焊盘对组及组内两对焊盘各自的最短布线路径长度。 | `pad_pair_group`、`positive_pads`、`negative_pads` 和 `max_skew_mm`。 |
 | `pcb_reference_plane_gap` | 已保存的 `POURED` 面铜。检查每条指定直线走线的中心线投影，报告超限缺口长度及位置。 | `signal_net`、`signal_layer_id`、`reference_net`、`reference_layer_id` 和 `max_gap_mm`，选填 `track_ids`。 |
+| `pcb_return_via_proximity` | PCB 的 VIA、BLIND 规则与 `unusedInnerLayers`。检查每个指定信号过孔在给定半径内是否存在桥接全部 `reference_layer_ids` 的参考网络回流过孔。 | `signal_net`、`reference_net`、`reference_layer_ids`、`max_distance_mm`，选填 `via_ids`。 |
 | `pcb_via_span` | PCB 的 VIA 记录，结合 BLIND 规则的起止铜层。违反项附网络、图元 ID、实际层对及坐标。 | `allowed_spans` 是设计允许的铜层 ID 对，`nets` 可选。 |
 
 `pcb_stackup` 继续检查层数和铜层类型顺序。铜层数与叠层明细相互矛盾、铜层物理顺序无法确定时返回需人工确认。新断言的厚度范围、允许走线层须有设计或制造依据。找不到指定层、缺少厚度单位、没有读到指定网络的走线时返回需人工确认。
@@ -23,6 +24,32 @@
 现有板级检查还包括板框、叠层、指定层覆铜、原理图和 PCB 网表一致性、布通以及 DRC。走线层断言覆盖 LINE 和 ARC。统一默认线宽规则已在四层板的外层和两个内层逐段对照嘉立创 DRC，另可按铜层传入设计方给定的最小线宽。[四层线宽实测](assertion-quality/project-track-rules/README.md#四层板内层线宽复验)
 
 全路径回流连续性、自动解析工程间距规则、特性阻抗与传播时延、过孔电气接触和制造方工艺限制需要各自的工程证据。六层及更多层采用相同的断言机制，实测覆盖需由对应层数的真实工程及注入缺陷建立。
+
+## 换层回流过孔距离
+
+`pcb_return_via_proximity` 补齐信号换层位置的回流过孔检查，复用与 `pcb_via_span` / `pcb_net_routed` 相同的 `ViaLayers.contact_layers` 规则解析。每个被检信号过孔必须在 `max_distance_mm` 内存在至少一个 `reference_net` 过孔，且该参考过孔的可接触铜层包含全部 `reference_layer_ids`。若范围内仅有跨层不足的盲埋孔或隐藏了目标内层焊盘（`unusedInnerLayers`）的过孔，报告仍判 `FAIL` 并在详情中点出该近邻过孔及缺失的铜层；若范围内存在跨层或坐标无法解析的参考过孔，则保守返回 `UNVERIFIABLE`。
+
+```json
+{
+  "id": "RET-USB-1",
+  "kind": "pcb_return_via_proximity",
+  "description": "USB_DP 换层过孔 1.5 mm 内必须有桥接 Inner1(15) 与 Inner2(16) 的 GND 回流过孔",
+  "source": "官方四层徽章板源工程与对照变体的预设阈值",
+  "params": {
+    "signal_net": "USB_DP",
+    "reference_net": "GND",
+    "reference_layer_ids": [15, 16],
+    "max_distance_mm": 1.5,
+    "via_ids": ["f077a55a2c14e31f"]
+  }
+}
+```
+
+在官方徽章四层板（`board/rev3-4layer`，清单哈希 `f3da60a2263ecb8d`）及三份源工程变体上验证，四份 `.epcb2` 均通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）：未改动基线的 `USB_DP` 过孔 `f077a55a2c14e31f` 最近有效 `GND` 过孔距 **2.03531 mm**（超 1.5 mm 判 `FAIL`，定位 `(53.5599, -29.7819) mm`）；在 `(2070, -1172.5) mil`（距 **0.981926 mm**）补放 `GND` 通孔后判 `PASS`；同坐标换成顶层到 Inner1 的盲孔或隐藏 Inner2 焊盘（`unusedInnerLayers=[16]`）后均判 `FAIL` 并定位原因。[四层回流过孔验证记录](return-via-4layer-verification.json)
+
+### 六层板多层验收与叠层别名修正
+
+修复了 `pcb_pour_net` 图层别名解析的多层板隐患：原实现将 `L4` 硬编码映射到 `BOTTOM`，在六层板（`Top / Inner1 / Inner2 / Inner3 / Inner4 / Bottom`）上会误检底层而非第 4 层铜（`Inner3`），且无法解析 `L6`。现改为按叠层物理 `zIndex` 顺序解析 `L1..L<N>`，越界层号（如六层板写 `L8`）返回 `UNVERIFIABLE`。六层板级回归（`tests/test_six_layer_board.py`）已覆盖 6 层叠层、单层厚度、`L1/In1/L4/In4/L6` 覆铜网络、内层 `Inner2/Inner3` 走线层/线宽/间距、盲埋孔（`[1,16]`、`[16,17]`、`[1,17]`）跨层与布通、内层参考铜缺口及跨平面埋孔回流（`[15,18]`）的全部正常对照与注入缺陷；真实六层 `.eprj3` 工程在编辑器内的实时取证待 `pro.lceda.cn` 连通恢复后补采。
 
 ## 参考铜覆盖
 

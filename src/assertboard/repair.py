@@ -62,6 +62,7 @@ _DESIGN_REASONS: dict[str, str] = {
     "pcb_component_inside_board": "器件越出板框：必须由人重新布局",
     "pcb_net_routed": "网络未布通：必须由人布线",
     "pcb_reference_plane_gap": "参考铜缺口超限：复核覆铜、避让和走线路径，再重新铺铜验证",
+    "pcb_return_via_proximity": "信号换层过孔缺少就近回流过孔：须由设计者在对应参考铜层间补打回流过孔并复核钻孔跨层",
     "pcb_net_sync": "PCB 与原理图网表不同步：必须由人同步工程",
     "pcb_track_width": "线宽不符：改线宽涉及载流与工艺，必须人工确认",
     "pcb_track_pair_clearance": "两网走线间距不足：复核报告中的铜层及图元，由设计者重新布线",

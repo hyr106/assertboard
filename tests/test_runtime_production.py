@@ -455,6 +455,56 @@ class TestPourNet(unittest.TestCase):
         r = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "Nope", "net": "GND"}]}), make_ctx())
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_six_layer_aliases_map_by_physical_z_index(self):
+        """六层板上 L4 必须映射到第 4 层铜 Inner3（id=17），绝不能误映射到底层（id=2）；L6 映射到 Bottom。"""
+        six_stackup = [
+            {"layerId": 1, "layerName": "Top Layer", "layerType": "TOP", "kind": "copper", "zIndex": 1000},
+            {"layerId": 15, "layerName": "Inner1", "layerType": "SIGNAL", "kind": "copper", "zIndex": 1001},
+            {"layerId": 16, "layerName": "Inner2", "layerType": "SIGNAL", "kind": "copper", "zIndex": 1002},
+            {"layerId": 17, "layerName": "Inner3", "layerType": "SIGNAL", "kind": "copper", "zIndex": 1003},
+            {"layerId": 18, "layerName": "Inner4", "layerType": "SIGNAL", "kind": "copper", "zIndex": 1004},
+            {"layerId": 2, "layerName": "Bottom Layer", "layerType": "BOTTOM", "kind": "copper", "zIndex": 9000},
+        ]
+        prod = production()
+        prod["board"]["pours"] = [
+            {"layer": 1, "net": "GND", "pourName": "P1", "fill": "solid"},
+            {"layer": 15, "net": "GND", "pourName": "P2", "fill": "solid"},
+            {"layer": 17, "net": "3V3", "pourName": "P4", "fill": "solid"},
+            {"layer": 18, "net": "5V", "pourName": "P5", "fill": "solid"},
+            {"layer": 2, "net": "GND", "pourName": "P6", "fill": "solid"},
+        ]
+        ev = evidence(prod)
+        ev.pcb["pcbs"][0]["copperLayerCount"] = 6
+        ev.pcb["pcbs"][0]["stackup"]["layers"] = six_stackup
+        ctx = make_ctx(ev)
+
+        r_ok = evaluate(
+            assertion(
+                "pcb_pour_net",
+                {
+                    "expect": [
+                        {"layer": "L1", "net": "GND"},
+                        {"layer": "L2", "net": "GND"},
+                        {"layer": "In3", "net": "3V3"},
+                        {"layer": "L4", "net": "3V3"},
+                        {"layer": "L5", "net": "5V"},
+                        {"layer": "L6", "net": "GND"},
+                    ]
+                },
+            ),
+            ctx,
+        )
+        self.assertEqual(r_ok.verdict, Verdict.PASS)
+
+        # L4 实际为 3V3（Inner3），要求 GND 必须 FAIL，不能因为 Bottom 是 GND 而误判通过
+        r_l4_fail = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L4", "net": "GND"}]}), ctx)
+        self.assertEqual(r_l4_fail.verdict, Verdict.FAIL)
+
+        # 超出 6 层的 L8 必须返回 UNVERIFIABLE，不能落到 Bottom
+        r_l8 = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L8", "net": "GND"}]}), ctx)
+        self.assertEqual(r_l8.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("只有 6 层铜", note_of(r_l8))
+
 
 class TestManufactureFiles(unittest.TestCase):
     def test_all_present_passes(self):

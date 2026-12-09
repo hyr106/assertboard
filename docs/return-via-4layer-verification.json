@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-09",
+  "verification_channel": "official_4layer_source_plus_lceda_format_validate",
+  "note": "全部四份 .epcb2 均通过本机 lceda-pro 4.1.126 format validate --lenient true（0 error）。实时编辑器 open 因当前网络无法连通 pro.lceda.cn 暂未执行，待网络恢复后可补采运行时 handoff 证据。",
+  "source": {
+    "repository": "easyeda/using-easyeda-cli-to-design-pcb-with-ai",
+    "commit": "84560a02a06ae3804fc7fb548f816f890463e947",
+    "path": "board/rev3-4layer",
+    "project_manifest_sha256_before_and_after": "f3da60a2263ecb8d3d2bcfd6e91969d39c775facb938a37ecbe66bf30aeb5626"
+  },
+  "assertion": {
+    "id": "RET-USB-1",
+    "kind": "pcb_return_via_proximity",
+    "description": "USB_DP 换层过孔 f077a55a2c14e31f 的 1.5 mm 内必须有桥接 Inner1(15) 与 Inner2(16) 的 GND 回流过孔",
+    "source": "官方四层徽章板源工程与对照变体的预设阈值",
+    "params": {
+      "signal_net": "USB_DP",
+      "reference_net": "GND",
+      "reference_layer_ids": [
+        15,
+        16
+      ],
+      "max_distance_mm": 1.5,
+      "via_ids": [
+        "f077a55a2c14e31f"
+      ]
+    }
+  },
+  "stitch_location_mil": [
+    2070.0,
+    -1172.5
+  ],
+  "baseline_unmodified_target_via": {
+    "format_validate": {
+      "ok": true,
+      "records": 28631,
+      "docs": 55,
+      "error_count": 0,
+      "warning_count": 19
+    },
+    "verdict": "FAIL",
+    "evidence": "PCB VIA / BLIND RULE，核对 1 个 USB_DP 过孔，要求 1.5 mm 内存在桥接铜层 [15, 16] 的 GND 回流过孔（有效候选 37 个，通过 0 个）",
+    "violations": [
+      {
+        "net": "USB_DP",
+        "expected": "1.5 mm 内存在连接铜层 [15, 16] 的 GND 回流过孔",
+        "actual": "最近有效 GND 回流过孔距 2.03531 mm（0d951dfa3fd1e487）",
+        "detail": "信号过孔 f077a55a2c14e31f（可接触铜层 [1, 2, 15, 16]），要求 1.5 mm 内有连接铜层 [15, 16] 的 GND 回流过孔",
+        "pcb_x_mm": "53.5599",
+        "pcb_y_mm": "-29.7819"
+      }
+    ]
+  },
+  "baseline_unmodified_all_usb_dp_vias": {
+    "format_validate": {
+      "ok": true,
+      "records": 28631,
+      "docs": 55,
+      "error_count": 0,
+      "warning_count": 19
+    },
+    "verdict": "FAIL",
+    "evidence": "PCB VIA / BLIND RULE，核对 2 个 USB_DP 过孔，要求 1.5 mm 内存在桥接铜层 [15, 16] 的 GND 回流过孔（有效候选 37 个，通过 1 个，通过项最远回流距 1.18334 mm）",
+    "violations": [
+      {
+        "net": "USB_DP",
+        "expected": "1.5 mm 内存在连接铜层 [15, 16] 的 GND 回流过孔",
+        "actual": "最近有效 GND 回流过孔距 2.03531 mm（0d951dfa3fd1e487）",
+        "detail": "信号过孔 f077a55a2c14e31f（可接触铜层 [1, 2, 15, 16]），要求 1.5 mm 内有连接铜层 [15, 16] 的 GND 回流过孔",
+        "pcb_x_mm": "53.5599",
+        "pcb_y_mm": "-29.7819"
+      }
+    ]
+  },
+  "control_through_via": {
+    "format_validate": {
+      "ok": true,
+      "records": 28632,
+      "docs": 55,
+      "error_count": 0,
+      "warning_count": 20
+    },
+    "verdict": "PASS",
+    "evidence": "PCB VIA / BLIND RULE，核对 1 个 USB_DP 过孔，要求 1.5 mm 内存在桥接铜层 [15, 16] 的 GND 回流过孔（有效候选 38 个，通过 1 个，通过项最远回流距 0.981926 mm）",
+    "violations": []
+  },
+  "injected_blind_via_top_to_inner1": {
+    "format_validate": {
+      "ok": true,
+      "records": 28632,
+      "docs": 55,
+      "error_count": 0,
+      "warning_count": 20
+    },
+    "verdict": "FAIL",
+    "evidence": "PCB VIA / BLIND RULE，核对 1 个 USB_DP 过孔，要求 1.5 mm 内存在桥接铜层 [15, 16] 的 GND 回流过孔（有效候选 37 个，通过 0 个）",
+    "violations": [
+      {
+        "net": "USB_DP",
+        "expected": "1.5 mm 内存在连接铜层 [15, 16] 的 GND 回流过孔",
+        "actual": "最近有效 GND 回流过孔距 2.03531 mm（0d951dfa3fd1e487）",
+        "detail": "信号过孔 f077a55a2c14e31f（可接触铜层 [1, 2, 15, 16]），要求 1.5 mm 内有连接铜层 [15, 16] 的 GND 回流过孔；范围内虽有 GND 过孔 ab00000000000002（距 0.981926 mm），但仅接触铜层 [1, 15]，未桥接 [15, 16]",
+        "pcb_x_mm": "53.5599",
+        "pcb_y_mm": "-29.7819"
+      }
+    ]
+  },
+  "injected_hidden_inner2_pad": {
+    "format_validate": {
+      "ok": true,
+      "records": 28632,
+      "docs": 55,
+      "error_count": 0,
+      "warning_count": 20
+    },
+    "verdict": "FAIL",
+    "evidence": "PCB VIA / BLIND RULE，核对 1 个 USB_DP 过孔，要求 1.5 mm 内存在桥接铜层 [15, 16] 的 GND 回流过孔（有效候选 37 个，通过 0 个）",
+    "violations": [
+      {
+        "net": "USB_DP",
+        "expected": "1.5 mm 内存在连接铜层 [15, 16] 的 GND 回流过孔",
+        "actual": "最近有效 GND 回流过孔距 2.03531 mm（0d951dfa3fd1e487）",
+        "detail": "信号过孔 f077a55a2c14e31f（可接触铜层 [1, 2, 15, 16]），要求 1.5 mm 内有连接铜层 [15, 16] 的 GND 回流过孔；范围内虽有 GND 过孔 ab00000000000003（距 0.981926 mm），但仅接触铜层 [1, 2, 15]，未桥接 [15, 16]",
+        "pcb_x_mm": "53.5599",
+        "pcb_y_mm": "-29.7819"
+      }
+    ]
+  }
+}

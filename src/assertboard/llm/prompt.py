@@ -16,7 +16,8 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..intent_params import (
-    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, reference_plane_intent_error, thickness_window,
+    approved_part_pairs, diff_pair_skew_intent_error, numeric_window, reference_plane_intent_error,
+    return_via_proximity_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error,
     valid_layer_ids, valid_rail_windows, via_span_intent_error,
 )
@@ -114,6 +115,8 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "pcb_track_pair_clearance": {"nets": "array", "min_clearance_mm": "number", "layer_ids": "array"},
     "pcb_reference_plane_gap": {"signal_net": "str", "signal_layer_id": "int", "reference_net": "str",
                                 "reference_layer_id": "int", "max_gap_mm": "number", "track_ids": "array"},
+    "pcb_return_via_proximity": {"signal_net": "str", "reference_net": "str", "reference_layer_ids": "array",
+                                 "max_distance_mm": "number", "via_ids": "array"},
     "lcsc_reselection": {"designators": "array", "fields": "array"},
     # ---- 生产数据与网表类（运行时取证；可用于工程不随仓库分发的外部案例） ----
     "runtime_board_size": {"width_mm": "number", "height_mm": "number", "tolerance_mm": "number"},
@@ -202,6 +205,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             errors.append(error)
     if kind == "pcb_reference_plane_gap":
         error = reference_plane_intent_error(params)
+        if error:
+            errors.append(error)
+    if kind == "pcb_return_via_proximity":
+        error = return_via_proximity_intent_error(params)
         if error:
             errors.append(error)
     if kind == "pcb_via_span":
@@ -807,6 +814,22 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "description": "顶层 USB_DP 投影到 Inner1 GND 时，每段直线的连续缺铜长度不得超过 0.3 mm",
             "params": {"signal_net": "USB_DP", "signal_layer_id": 1, "reference_net": "GND",
                        "reference_layer_id": 15, "max_gap_mm": 0.3},
+        },
+    },
+    "pcb_return_via_proximity": {
+        "summary": "检查指定信号网络的换层过孔附近是否存在桥接指定参考铜层的回流过孔",
+        "params": {
+            "signal_net": "必填。需要检查换层回流的信号网络名",
+            "reference_net": "必填。回流参考网络名（如 GND），与 signal_net 不同",
+            "reference_layer_ids": "必填。回流过孔必须同时接触的铜层 ID 列表（至少两个互不相同的正整数）",
+            "max_distance_mm": "必填。意图给定的信号过孔到最近有效回流过孔的中心距上限，毫米，正数",
+            "via_ids": "选填。意图明确指定的信号过孔图元 ID 列表。省略时检查该信号网络的全部过孔",
+        },
+        "example": {
+            "id": "PCB-RET-1", "kind": "pcb_return_via_proximity",
+            "description": "USB_DP 过孔 2.0 mm 内必须有桥接 Inner1 与 Inner2 的 GND 回流过孔",
+            "params": {"signal_net": "USB_DP", "reference_net": "GND", "reference_layer_ids": [15, 16],
+                       "max_distance_mm": 2.0},
         },
     },
     "pcb_net_track_layers": {

@@ -43,7 +43,7 @@ from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
 from .intent_params import (
     approved_part_pairs, diff_pair_skew_intent_error, layer_span, numeric_window, pad_pair,
-    reference_plane_intent_error, thickness_window,
+    reference_plane_intent_error, return_via_proximity_intent_error, thickness_window,
     track_clearance_intent_error, track_width_intent_error, valid_layer_ids, valid_rail_windows,
     via_span_intent_error,
 )
@@ -2379,6 +2379,141 @@ def eval_pcb_via_span(a: Assertion, ctx: Context) -> Result:
     if violations:
         return _fail(a, violations, evidence)
     return _unverifiable(a, evidence) if pending or nets - seen_nets else _ok(a, evidence)
+
+
+@evaluator("pcb_return_via_proximity")
+def eval_pcb_return_via_proximity(a: Assertion, ctx: Context) -> Result:
+    """Check that each signal transition via has a nearby reference via bridging the required copper layers."""
+    error = return_via_proximity_intent_error(a.params)
+    if error:
+        return _error(a, error)
+    board, res = _need_pcb(a, ctx)
+    if board is None:
+        return res
+    if board.parse_stats.bad_records:
+        return _unverifiable(a, "过孔或盲埋孔规则的源码解析不完整")
+    if not set(OUTER_LAYERS).issubset(board.copper_layer_ids):
+        return _unverifiable(a, "未取得完整的外层铜层清单")
+
+    signal = a.params["signal_net"]
+    reference = a.params["reference_net"]
+    ref_layers = set(a.params["reference_layer_ids"])
+    req_sorted = sorted(ref_layers)
+    limit_mm = float(a.params["max_distance_mm"])
+    selected = set(a.params.get("via_ids") or [])
+
+    inactive = ref_layers - board.copper_layer_ids
+    if inactive:
+        return _unverifiable(a, f"参考铜层引用了未启用的铜层 {sorted(inactive)}")
+
+    via_layers = load_via_layers(board)
+    if selected:
+        signal_vias = [v for v in board.vias if v.net == signal and v.record_id in selected]
+        ids = {v.record_id for v in signal_vias}
+        if not signal_vias or selected - ids or len(ids) != len(signal_vias):
+            return _unverifiable(a, f"指定的 {signal} 过孔未找到、不属于该网络或图元 ID 重复")
+    else:
+        signal_vias = [v for v in board.vias if v.net == signal]
+        if not signal_vias:
+            return _unverifiable(a, f"PCB 中未找到网络 {signal} 的过孔")
+
+    valid_refs = []
+    wrong_span_refs = []
+    unresolved_refs = []
+    unknown_pos_refs = []
+    for rv in board.vias:
+        if rv.net != reference:
+            continue
+        if not (rv.source_position_known and math.isfinite(rv.x_mil) and math.isfinite(rv.y_mil)):
+            unknown_pos_refs.append(rv)
+            continue
+        contacts = via_layers.contact_layers(rv)
+        if contacts is None:
+            unresolved_refs.append(rv)
+        elif ref_layers <= contacts:
+            valid_refs.append((rv, contacts))
+        else:
+            wrong_span_refs.append((rv, contacts))
+
+    violations = []
+    uncertain = []
+    checked_ok = 0
+    worst_ok = 0.0
+    for sv in signal_vias:
+        if not (sv.source_position_known and math.isfinite(sv.x_mil) and math.isfinite(sv.y_mil)):
+            uncertain.append(f"信号过孔 {sv.record_id or '?'} 缺少有效坐标")
+            continue
+        sv_contacts = via_layers.contact_layers(sv)
+        if sv_contacts is None:
+            uncertain.append(f"信号过孔 {sv.record_id or '?'} 无法解析可接触铜层（规则 {sv.rule_name or '无'}）")
+            continue
+
+        best_valid = min(
+            ((mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)), rv) for rv, _ in valid_refs),
+            key=lambda item: item[0],
+            default=None,
+        )
+        if best_valid is not None and best_valid[0] <= limit_mm + 1e-9:
+            checked_ok += 1
+            worst_ok = max(worst_ok, best_valid[0])
+            continue
+
+        near_unresolved = [
+            rv for rv in unresolved_refs
+            if mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)) <= limit_mm + 1e-9
+        ]
+        if near_unresolved or unknown_pos_refs:
+            ids_text = "、".join((rv.record_id or "?") for rv in (near_unresolved or unknown_pos_refs)[:4])
+            uncertain.append(f"信号过孔 {sv.record_id or '?'} 附近存在跨层或坐标未解析的 {reference} 过孔（{ids_text}）")
+            continue
+
+        near_wrong = min(
+            (
+                (mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)), rv, contacts)
+                for rv, contacts in wrong_span_refs
+                if mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)) <= limit_mm + 1e-9
+            ),
+            key=lambda item: item[0],
+            default=None,
+        )
+        actual = (
+            f"最近有效 {reference} 回流过孔距 {best_valid[0]:.6g} mm（{best_valid[1].record_id or '?'}）"
+            if best_valid is not None
+            else f"板内无连接铜层 {req_sorted} 的 {reference} 过孔"
+        )
+        detail = (
+            f"信号过孔 {sv.record_id or '?'}（可接触铜层 {sorted(sv_contacts)}），"
+            f"要求 {limit_mm:g} mm 内有连接铜层 {req_sorted} 的 {reference} 回流过孔"
+        )
+        if near_wrong is not None:
+            dist_w, rv_w, contacts_w = near_wrong
+            detail += (
+                f"；范围内虽有 {reference} 过孔 {rv_w.record_id or '?'}（距 {dist_w:.6g} mm），"
+                f"但仅接触铜层 {sorted(contacts_w)}，未桥接 {req_sorted}"
+            )
+        violations.append(Violation(
+            net=signal,
+            expected=f"{limit_mm:g} mm 内存在连接铜层 {req_sorted} 的 {reference} 回流过孔",
+            actual=actual,
+            detail=detail,
+            pcb_x_mm=f"{mil_to_mm(sv.x_mil):.4f}",
+            pcb_y_mm=f"{mil_to_mm(sv.y_mil):.4f}",
+        ))
+
+    evidence = (
+        f"PCB VIA / BLIND RULE，核对 {len(signal_vias)} 个 {signal} 过孔，"
+        f"要求 {limit_mm:g} mm 内存在桥接铜层 {req_sorted} 的 {reference} 回流过孔"
+        f"（有效候选 {len(valid_refs)} 个，通过 {checked_ok} 个"
+        + (f"，通过项最远回流距 {worst_ok:.6g} mm" if checked_ok else "")
+        + "）"
+    )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_via_size")

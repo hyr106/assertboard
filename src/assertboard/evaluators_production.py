@@ -106,14 +106,14 @@ def _layer_index(ev, board: dict) -> dict:
         nm = str(layer.get("layerName") or layer.get("name") or "")
         tp = str(layer.get("layerType") or layer.get("type") or "")
         kind = str(layer.get("kind") or "")
-        rec = {"id": lid, "name": nm, "type": tp, "kind": kind, "z": layer.get("zIndex", 0)}
+        rec = {"id": lid, "name": nm, "type": tp, "kind": kind, "z": layer.get("zIndex")}
         if lid is not None:
             by_id[str(lid)] = rec
         if nm:
             by_name[_norm_layer_name(nm)] = lid
         if kind == "copper":
             copper.append(rec)
-    copper.sort(key=lambda r: r.get("z") or 0)
+    copper.sort(key=lambda r: r["z"] if type(r.get("z")) is int else 0)
 
     palette_by_name: dict[str, object] = {}
     palette_by_id: set[str] = set()
@@ -159,14 +159,23 @@ def _resolve_layer(want: str, index: dict) -> tuple[object, str]:
 
         copper = index["copper"]
         upper = raw.upper()
-        if upper in {"L1", "TOP"}:
+        if upper == "TOP":
             for r in copper:
                 if str(r.get("type", "")).upper() == "TOP":
                     return r["id"], ""
-        if upper in {"L4", "L8", "BOTTOM", "BOT", "LB"}:
+        if upper in {"BOTTOM", "BOT", "LB"}:
             for r in copper:
                 if str(r.get("type", "")).upper() == "BOTTOM":
                     return r["id"], ""
+        m_layer = re.match(r"^L(\d+)$", upper)
+        if m_layer:
+            n = int(m_layer.group(1))
+            z_vals = [r.get("z") for r in copper]
+            if not copper or any(type(z) is not int for z in z_vals) or len(set(z_vals)) != len(copper):
+                return None, f"当前叠层的铜层物理顺序无法唯一确定，无法解析 {raw!r}"
+            if 1 <= n <= len(copper):
+                return copper[n - 1]["id"], ""
+            return None, f"当前叠层只有 {len(copper)} 层铜，写法 {raw!r} 指向不存在的铜层"
         m = re.match(r"^(?:in|inner)(\d+)$", norm)
         if m:
             inner = [r for r in copper if str(r.get("type", "")).upper() not in {"TOP", "BOTTOM"}]
@@ -550,7 +559,7 @@ def eval_pcb_pour_net(a: Assertion, ctx: Context) -> Result:
     图层写法支持三种（按顺序解析）：
     - 图层 id（如 "15"）
     - 图层名（如 "Inner1" / "Top Layer"）
-    - 官方习惯别名：L1 = 顶层铜、L4 = 底层铜、In1/In2 = 第 n 个内层铜
+    - 叠层物理序号与习惯别名：L1..L<N> 按 zIndex 对应第 1..N 层铜，TOP/BOTTOM 对应外层，In1..In<N-2> 对应第 n 个内层铜
 
     params:
       expect: [{"layer": "In1", "net": "GND"}, ...]
