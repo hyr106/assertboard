@@ -23,7 +23,7 @@ DRC 报告可能来自缓存，也可能只统计飞线数量。
   `NetConnectivity.uncertain` 会被置位，求值器返回 **UNVERIFIABLE 而非 FAIL**，
   把结论交回人工，而不是给出一个可能错误的 FAIL。
 - 焊盘用外接圆近似，旋转矩形焊盘会被略微放宽。
-- 弧形走线未建模（本案例无）；出现 ARC 等记录时同样走 uncertain 降级。
+- 有效 `TPcbArc` 圆弧走线（DOT / CENT）已按圆弧离散弦段纳入铜连通性图；缺少有效几何的裸 `ARC` 记录仍保守走 uncertain 降级。
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .pcb import PcbBoard, PcbPad, mil_to_mm
+from .pcb import PcbArc, PcbBoard, PcbPad, PcbTrack, mil_to_mm
 from .via_layers import OUTER_LAYERS, ViaLayers, load_via_layers
 
 MULTI_LAYER_ID = 12
@@ -91,6 +91,60 @@ class _UnionFind:
             self.p[rb] = ra
 
 
+def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tuple[float, float, float, float]]:
+    """把合法的 TPcbArc 圆弧走线（DOT / CENT）采样为连续弦段 [(x1, y1, x2, y2), ...]。
+
+    几何无效、图层未知或线宽非正时返回空列表（由 unmodeled_copper 保守降级处理）。
+    """
+    if not (arc.source_geometry_known and arc.source_layer_known):
+        return []
+    if not (math.isfinite(arc.width_mil) and arc.width_mil > 0):
+        return []
+    if not math.isfinite(arc.length_mil) or arc.length_mil <= 0:
+        return []
+    theta = math.radians(arc.angle_deg)
+    steps = max(4, int(math.ceil(abs(arc.angle_deg) / max(1.0, max_step_deg))))
+    mode = str(arc.arc_type or "DOT").upper()
+    pts: list[tuple[float, float]] = []
+    if mode == "CENT":
+        cx, cy = arc.x1, arc.y1
+        rx, ry = arc.x2 - cx, arc.y2 - cy
+        radius = math.hypot(rx, ry)
+        if radius <= 1e-9:
+            return []
+        a0 = math.atan2(ry, rx)
+        for i in range(steps + 1):
+            ang = a0 + theta * (i / steps)
+            pts.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+    else:
+        dx, dy = arc.x2 - arc.x1, arc.y2 - arc.y1
+        chord = math.hypot(dx, dy)
+        if chord <= 1e-9:
+            return []
+        half_tan = math.tan(theta / 2.0)
+        if abs(half_tan) <= 1e-12:
+            return [(arc.x1, arc.y1, arc.x2, arc.y2)]
+        mx, my = (arc.x1 + arc.x2) / 2.0, (arc.y1 + arc.y2) / 2.0
+        # 单位左法向量 (-dy/chord, dx/chord)：theta > 0 时圆心在左侧，theta < 0 时在右侧
+        h = (chord / 2.0) / half_tan
+        cx = mx + (-dy / chord) * h
+        cy = my + (dx / chord) * h
+        radius = math.hypot(arc.x1 - cx, arc.y1 - cy)
+        a0 = math.atan2(arc.y1 - cy, arc.x1 - cx)
+        for i in range(steps + 1):
+            if i == 0:
+                pts.append((arc.x1, arc.y1))
+            elif i == steps:
+                pts.append((arc.x2, arc.y2))
+            else:
+                ang = a0 + theta * (i / steps)
+                pts.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+    return [
+        (pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
+        for i in range(len(pts) - 1)
+    ]
+
+
 @dataclass
 class NetConnectivity:
     """单个网络的连通性结果。"""
@@ -99,6 +153,7 @@ class NetConnectivity:
     pads: list[tuple[str, str]] = field(default_factory=list)
     groups: list[list[tuple[str, str]]] = field(default_factory=list)
     track_count: int = 0
+    arc_count: int = 0
     via_count: int = 0
     uncertain: str = ""
     restricted_vias: list[str] = field(default_factory=list)
@@ -134,6 +189,8 @@ def unmodeled_copper_reason(board: PcbBoard, net: str) -> str:
         elif not p.net:
             hits.append(f"未标注网络的铜层覆铜（layer {p.layer_id}）")
     for u in getattr(board, "unmodeled_copper", []) or []:
+        if u.get("type") == "ARC" and u.get("modeled_arc") is True:
+            continue
         if u.get("net") == net or not u.get("net"):
             hits.append(f"未建模铜几何 {u.get('type')}")
     if not hits:
@@ -158,17 +215,40 @@ def _layer_ok(track_layer: int, pad: PcbPad) -> bool:
 
 
 def analyze_net(board: PcbBoard, net: str, *, layer_layout: ViaLayers | None = None) -> NetConnectivity:
-    """分析单个网络的铜连通性。"""
+    """分析单个网络的铜连通性（含直走线、合法 TPcbArc 圆弧走线与过孔）。"""
     pads = [p for p in board.pads if p.net == net]
-    tracks = board.tracks_of(net)
+    tracks = list(board.tracks_of(net))
+    arcs = list(board.arcs_of(net)) if hasattr(board, "arcs_of") else []
     vias = board.vias_of(net)
+
+    arc_segments: list[PcbTrack] = []
+    modeled_arcs = 0
+    for arc in arcs:
+        segs = sample_arc_segments(arc)
+        if segs:
+            modeled_arcs += 1
+            for sx1, sy1, sx2, sy2 in segs:
+                arc_segments.append(
+                    PcbTrack(
+                        net=arc.net,
+                        layer_id=arc.layer_id,
+                        width_mil=arc.width_mil,
+                        x1=sx1,
+                        y1=sy1,
+                        x2=sx2,
+                        y2=sy2,
+                        record_id=arc.record_id,
+                    )
+                )
 
     result = NetConnectivity(
         net=net,
         pads=[(p.designator, p.pin) for p in pads],
         track_count=len(tracks),
+        arc_count=modeled_arcs,
         via_count=len(vias),
     )
+    all_tracks = tracks + arc_segments
     if not pads:
         return result
     contacts: list[set[int]] = []
@@ -194,8 +274,8 @@ def analyze_net(board: PcbBoard, net: str, *, layer_layout: ViaLayers | None = N
                     f"{mil_to_mm(via.x_mil):.4f}, {mil_to_mm(via.y_mil):.4f} mm）"
                 )
 
-    # 节点编号：pads | tracks | vias
-    n_pad, n_track = len(pads), len(tracks)
+    # 节点编号：pads | tracks(含圆弧弦段) | vias
+    n_pad, n_track = len(pads), len(all_tracks)
     uf = _UnionFind(n_pad + n_track + len(vias))
 
     def pad_i(i: int) -> int:
@@ -208,7 +288,7 @@ def analyze_net(board: PcbBoard, net: str, *, layer_layout: ViaLayers | None = N
         return n_pad + n_track + i
 
     # 走线 - 焊盘
-    for ti, t in enumerate(tracks):
+    for ti, t in enumerate(all_tracks):
         for pi, p in enumerate(pads):
             if not _layer_ok(t.layer_id, p):
                 continue
@@ -219,7 +299,7 @@ def analyze_net(board: PcbBoard, net: str, *, layer_layout: ViaLayers | None = N
     # 走线 - 走线（同层）
     for i in range(n_track):
         for j in range(i + 1, n_track):
-            a, b = tracks[i], tracks[j]
+            a, b = all_tracks[i], all_tracks[j]
             if a.layer_id != b.layer_id:
                 continue
             d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
@@ -227,7 +307,7 @@ def analyze_net(board: PcbBoard, net: str, *, layer_layout: ViaLayers | None = N
                 uf.union(track_i(i), track_i(j))
 
     # 走线 - 过孔
-    for ti, t in enumerate(tracks):
+    for ti, t in enumerate(all_tracks):
         for vi, v in enumerate(vias):
             if t.layer_id not in contacts[vi]:
                 continue

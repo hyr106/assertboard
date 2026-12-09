@@ -12,6 +12,8 @@ from collections.abc import Iterator
 from .engine import load_assertions, render_markdown, run_case
 from .evidence.format_check import validate_project
 from .evidence.runtime import collect, project_manifest_sha256, save_archived
+from .html_report import render_html
+from .repair import build_proposals
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -147,6 +149,35 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
         (output / "report.md").write_text(render_markdown(report), encoding="utf-8")
         summary = report.summary
         gate.update(report_json="report.json", report_md="report.md", summary=summary)
+
+        proposals_dicts: list[dict] = []
+        if summary["fail"] > 0:
+            try:
+                proposals_dicts = [p.to_dict() for p in build_proposals(str(output), report=report)]
+                _write_json(
+                    output / "repair-proposals.json",
+                    {
+                        "case": report.case,
+                        "proposal_count": len(proposals_dicts),
+                        "proposals": proposals_dicts,
+                        "note": "严格只读修复提案；写回工程前须经人工确认并在副本执行回归验证。",
+                    },
+                )
+                gate["repair_proposals"] = "repair-proposals.json"
+            except Exception:
+                proposals_dicts = []
+
+        try:
+            from .evidence.pcb import load_pcb
+
+            board_obj = load_pcb(str(pcbs[0]))
+            (output / "report.html").write_text(
+                render_html(report, case_dir=str(output), pcb=board_obj, proposals=proposals_dicts),
+                encoding="utf-8",
+            )
+            gate["report_html"] = "report.html"
+        except Exception:
+            pass
 
         gate["stage"] = "verify_version"
         if _snapshot_manifest(folder) != manifest:

@@ -291,6 +291,42 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         for p in board.pours:
             out.append(f"- 网络 {p.net or '(空)'}，层 {p.layer_id}，名称 {p.name or '(无)'}")
 
+    if include_track_rule_scope and board.vias and (
+        len(board.copper_layers) > 2
+        or any((v.rule_name or "").strip() for v in board.vias)
+    ):
+        from .evidence.pcb import mil_to_mm
+        from .evidence.via_layers import load_via_layers
+
+        layout = load_via_layers(board)
+        # 优先列出盲埋孔与信号过孔，最多展示 60 个，避免超大板摘要膨胀
+        vias_sorted = sorted(
+            board.vias,
+            key=lambda v: (
+                0 if (v.rule_name or "").strip() else 1,
+                0 if (v.net or "").upper() not in ("GND", "VCC", "3V3", "5V", "VDD", "VSS") else 1,
+                v.net or "",
+                v.record_id or "",
+            ),
+        )
+        shown = vias_sorted[:60]
+        out.append("")
+        out.append(
+            f"### 4.5 过孔明细（共 {len(board.vias)} 个，展示 {len(shown)} 个；"
+            "可供 pcb_via_stub_max / pcb_return_via_proximity 引用 via_ids）"
+        )
+        out.append("")
+        out.append("| via_id | 网络 | X(mm) | Y(mm) | 孔/外径(mm) | 规则 | 钻孔跨层 |")
+        out.append("|---|---|---|---|---|---|---|")
+        for v in shown:
+            span = layout.drill_span(v)
+            span_txt = f"{span[0]}..{span[1]}" if span else "未知"
+            out.append(
+                f"| {v.record_id or '(无ID)'} | {v.net or '(空)'} | {mil_to_mm(v.x_mil):.3f} "
+                f"| {mil_to_mm(v.y_mil):.3f} | {mil_to_mm(v.hole_mil):.3f}/{mil_to_mm(v.diameter_mil):.3f} "
+                f"| {v.rule_name or 'THROUGH'} | {span_txt} |"
+            )
+
     # ---------------- 生产文件 ----------------
     out.append("")
     out.append("## 5. 生产文件")

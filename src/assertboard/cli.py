@@ -170,6 +170,23 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from .doctor import render_doctor_text, run_doctor
+
+    diag = run_doctor(
+        check_eda=not args.no_eda,
+        cases_root=args.cases_root,
+        timeout=args.timeout,
+    )
+    if args.json:
+        print(_json.dumps(diag, ensure_ascii=False, indent=2))
+    else:
+        print(render_doctor_text(diag))
+    return 0 if diag["ok"] else 1
+
+
 def _find_netlist(case_dir: str) -> str:
     """在案例目录中定位网表文件。
 
@@ -926,6 +943,16 @@ def main(argv: list[str] | None = None) -> int:
 
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型")
     p_kinds.set_defaults(func=_cmd_kinds)
+
+    p_doc = sub.add_parser(
+        "doctor",
+        help="一键自检环境就绪度（Python/断言引擎/lceda-pro CLI/模型厂商配置/本地案例健康度）",
+    )
+    p_doc.add_argument("--json", action="store_true", help="输出机器可读 JSON 诊断")
+    p_doc.add_argument("--no-eda", action="store_true", help="跳过本机 lceda-pro CLI 探测（离线快速模式）")
+    p_doc.add_argument("--cases-root", help="指定案例根目录（默认仓库 cases/）")
+    p_doc.add_argument("--timeout", type=float, default=15.0, help="CLI 探测超时秒数（默认 15）")
+    p_doc.set_defaults(func=_cmd_doctor)
 
     p_rt = sub.add_parser(
         "runtime",

@@ -1,0 +1,263 @@
+"""Phase 3 核心工程模块单元测试：圆弧铜连通性、handoff HTML/提案交付、多层过孔摘要、doctor 环境自检。"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS_DIR)
+CASE1 = os.path.join(REPO, "cases", "breath-led")
+CASE8 = os.path.join(REPO, "cases", "eight-layer-hs")
+
+sys.path.insert(0, os.path.join(REPO, "src"))
+
+from assertboard.baseline import build_digest  # noqa: E402
+from assertboard.cli import main as cli_main  # noqa: E402
+from assertboard.doctor import render_doctor_text, run_doctor  # noqa: E402
+from assertboard.evidence.connectivity import analyze_net, sample_arc_segments  # noqa: E402
+from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbTrack  # noqa: E402
+
+
+class TestArcCopperConnectivity(unittest.TestCase):
+    def test_dot_arc_connects_pads_through_curved_meander(self):
+        pad_a = PcbPad("U1", "1", "HS_P", 100.0, 100.0, 20.0, 20.0, 1)
+        pad_b = PcbPad("U2", "1", "HS_P", 300.0, 100.0, 20.0, 20.0, 1)
+        t1 = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 150.0, 100.0)
+        arc = PcbArc(
+            net="HS_P",
+            layer_id=1,
+            width_mil=6.0,
+            x1=150.0,
+            y1=100.0,
+            x2=250.0,
+            y2=100.0,
+            angle_deg=180.0,
+            arc_type="DOT",
+            record_id="arc_1",
+        )
+        t2 = PcbTrack("HS_P", 1, 6.0, 250.0, 100.0, 300.0, 100.0)
+        board = PcbBoard(
+            path="mem.epcb2",
+            pads=[pad_a, pad_b],
+            tracks=[t1, t2],
+            arcs=[arc],
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+            unmodeled_copper=[
+                {"type": "ARC", "net": "HS_P", "layer_id": 1, "id": "arc_1", "modeled_arc": True}
+            ],
+        )
+        segs = sample_arc_segments(arc)
+        self.assertGreaterEqual(len(segs), 10)
+        nc = analyze_net(board, "HS_P")
+        self.assertTrue(nc.fully_connected)
+        self.assertEqual(nc.arc_count, 1)
+        self.assertEqual(nc.uncertain, "")
+
+    def test_disconnected_modeled_arc_reports_split_without_uncertain_mask(self):
+        pad_a = PcbPad("U1", "1", "HS_P", 100.0, 100.0, 20.0, 20.0, 1)
+        pad_b = PcbPad("U2", "1", "HS_P", 500.0, 100.0, 20.0, 20.0, 1)
+        arc = PcbArc(
+            net="HS_P",
+            layer_id=1,
+            width_mil=6.0,
+            x1=100.0,
+            y1=100.0,
+            x2=200.0,
+            y2=100.0,
+            angle_deg=90.0,
+            arc_type="DOT",
+            record_id="arc_short",
+        )
+        board = PcbBoard(
+            path="mem.epcb2",
+            pads=[pad_a, pad_b],
+            tracks=[],
+            arcs=[arc],
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+            unmodeled_copper=[
+                {"type": "ARC", "net": "HS_P", "layer_id": 1, "id": "arc_short", "modeled_arc": True}
+            ],
+        )
+        nc = analyze_net(board, "HS_P")
+        self.assertFalse(nc.fully_connected)
+        self.assertEqual(nc.uncertain, "")
+
+    def test_cent_arc_connects_pads_on_90_degree_bend(self):
+        # 圆心 (100, 100)，起点 (200, 100)，逆时针 90° 到 (100, 200)
+        pad_a = PcbPad("U1", "1", "RF", 200.0, 100.0, 20.0, 20.0, 1)
+        pad_b = PcbPad("U2", "1", "RF", 100.0, 200.0, 20.0, 20.0, 1)
+        arc = PcbArc(
+            net="RF",
+            layer_id=1,
+            width_mil=8.0,
+            x1=100.0,
+            y1=100.0,
+            x2=200.0,
+            y2=100.0,
+            angle_deg=90.0,
+            arc_type="CENT",
+            record_id="arc_cent",
+        )
+        board = PcbBoard(
+            path="mem.epcb2",
+            pads=[pad_a, pad_b],
+            arcs=[arc],
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+        )
+        nc = analyze_net(board, "RF")
+        self.assertTrue(nc.fully_connected)
+        self.assertEqual(nc.arc_count, 1)
+
+    def test_unmodeled_raw_arc_still_downgrades_to_uncertain(self):
+        pad_a = PcbPad("U1", "1", "SIG", 100.0, 100.0, 20.0, 20.0, 1)
+        pad_b = PcbPad("U2", "1", "SIG", 500.0, 100.0, 20.0, 20.0, 1)
+        board = PcbBoard(
+            path="mem.epcb2",
+            pads=[pad_a, pad_b],
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+            unmodeled_copper=[{"type": "ARC", "net": "SIG", "layer_id": 1, "id": "raw"}],
+        )
+        nc = analyze_net(board, "SIG")
+        self.assertFalse(nc.fully_connected)
+        self.assertTrue(nc.needs_manual_check)
+
+
+class TestMultilayerViaDigest(unittest.TestCase):
+    def test_eight_layer_digest_lists_via_ids_and_spans(self):
+        d = build_digest(CASE8, include_track_rule_scope=True)
+        self.assertIn("### 4.5 过孔明细", d)
+        self.assertIn("via_hsp_1", d)
+        self.assertIn("L1-L3", d)
+        self.assertIn("1..16", d)
+
+    def test_two_layer_breath_led_digest_stays_compact_without_via_table(self):
+        d = build_digest(CASE1, include_track_rule_scope=True)
+        self.assertNotIn("### 4.5 过孔明细", d)
+
+
+class TestDoctorCommand(unittest.TestCase):
+    def test_doctor_reports_ready_and_never_leaks_api_keys(self):
+        sentinel = "sk-TOPSECRET-NEVER-LEAK-9876543210"
+        with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": sentinel}, clear=False):
+            diag = run_doctor(check_eda=False)
+            text = render_doctor_text(diag)
+            raw_json = json.dumps(diag, ensure_ascii=False)
+        self.assertTrue(diag["ok"])
+        self.assertEqual(diag["assertion_kinds_count"], 90)
+        self.assertIn("deepseek", diag["llm"]["configured_vendors"])
+        self.assertGreaterEqual(diag["cases"]["count"], 8)
+        self.assertNotIn(sentinel, text)
+        self.assertNotIn(sentinel, raw_json)
+
+    def test_doctor_cli_json_exit_zero(self):
+        import io
+        from contextlib import redirect_stdout
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli_main(["doctor", "--no-eda", "--json"])
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["assertion_kinds_count"], 90)
+
+
+class TestHandoffHtmlAndProposals(unittest.TestCase):
+    def test_handoff_generates_html_and_repair_proposals_on_failure(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+        from assertboard.handoff import run_handoff
+
+        # 复用已有 test_handoff 的最小化真实工程夹具模式
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "proj"
+            (proj / "pcb").mkdir(parents=True)
+            (proj / "sch" / "S1").mkdir(parents=True)
+            (proj / "demo.eprj3").write_text("{}", encoding="utf-8")
+            # 复制 breath-led 的真实 PCB 和原理图只做只读快照测试
+            import shutil
+
+            shutil.copyfile(Path(CASE1) / "pcb" / "PCB1.epcb2", proj / "pcb" / "PCB1.epcb2")
+            sch_src = next((Path(CASE1) / "sch").rglob("*.esch2"))
+            shutil.copyfile(sch_src, proj / "sch" / "S1" / sch_src.name)
+
+            assertions_doc = {
+                "case": "demo",
+                "assertions": [
+                    {
+                        "id": "A-1",
+                        "kind": "component_value",
+                        "description": "R5 阻值应为 220Ω",
+                        "params": {"designator": "R5", "value": "220Ω"},
+                        "source": "intent",
+                    }
+                ],
+            }
+            apath = root / "checks.json"
+            apath.write_text(json.dumps(assertions_doc, ensure_ascii=False), encoding="utf-8")
+
+            out_dir = root / "job"
+
+            def fake_validate(p: Path):
+                return {
+                    "status": "passed",
+                    "reason": "ok",
+                    "files": [
+                        {"path": "pcb/PCB1.epcb2", "ok": True},
+                        {"path": f"sch/S1/{sch_src.name}", "ok": True},
+                    ],
+                }
+
+            def fake_collect(snap_dir: str, **kwargs):
+                from assertboard.evidence.runtime import project_manifest_sha256
+
+                return RuntimeEvidence(
+                    available=True,
+                    project_sha256=project_manifest_sha256(snap_dir),
+                    discovery={"pcbs": ["PCB1"], "pages": ["P1"]},
+                    env={"schematics": ["S1"]},
+                    production={
+                        "sch": {
+                            "table": {
+                                "R5": {
+                                    "value": "100Ω",
+                                    "device": "R",
+                                    "mpn": "0603WAF1000T5E",
+                                    "footprint": "0603",
+                                    "lcsc": "C22775",
+                                    "pins": {"1": "N1", "2": "N2"},
+                                }
+                            }
+                        }
+                    },
+                )
+
+            with mock.patch("assertboard.handoff.validate_project", side_effect=fake_validate), \
+                 mock.patch("assertboard.handoff.collect", side_effect=fake_collect):
+                gate = run_handoff(proj, apath, out_dir)
+
+            self.assertEqual(gate["status"], "rejected")
+            self.assertEqual(gate["report_html"], "report.html")
+            self.assertEqual(gate["repair_proposals"], "repair-proposals.json")
+            self.assertTrue((out_dir / "report.html").is_file())
+            self.assertTrue((out_dir / "repair-proposals.json").is_file())
+            html_txt = (out_dir / "report.html").read_text(encoding="utf-8")
+            self.assertIn('id="pcb-svg"', html_txt)
+            self.assertIn("A-1", html_txt)
+            prop_data = json.loads((out_dir / "repair-proposals.json").read_text(encoding="utf-8"))
+            self.assertEqual(prop_data["proposal_count"], 1)
+            self.assertEqual(prop_data["proposals"][0]["level"], "mechanical")
+
+
+if __name__ == "__main__":
+    unittest.main()

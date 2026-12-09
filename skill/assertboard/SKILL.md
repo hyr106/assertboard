@@ -79,6 +79,9 @@ python -m assertboard repair cases/breath-led \
 
 # 7. 工程源码格式预检（不打开编辑器，本地校验 .eprj3/.esch2/.epcb2 结构）
 python -m assertboard format-check cases/upstream-rc-filter/project --json out.json
+
+# 8. 一键环境与就绪度自检（Python / 90 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
+python -m assertboard doctor --no-eda
 ```
 
 普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。
