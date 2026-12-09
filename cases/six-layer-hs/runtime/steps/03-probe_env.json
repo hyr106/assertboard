@@ -1,0 +1,74 @@
+{
+  "seq": 3,
+  "attempt": 1,
+  "step": "probe_env",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+    "--probe",
+    "env",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 5475,
+  "recorded_at": "2026-12-09T15:21:04",
+  "payload": {
+    "ok": true,
+    "value": {
+      "warnings": [],
+      "attempts": 5,
+      "ready": true,
+      "env": {
+        "version": "4.1.126",
+        "isClient": true,
+        "isHalfOfflineMode": true
+      },
+      "project": {
+        "itemType": "Project",
+        "uuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+        "friendlyName": "six-layer-hs",
+        "name": "/six-layer-hs",
+        "teamUuid": "5bd1917f1e03209bab880f497d0e0396",
+        "description": "",
+        "data": [
+          {
+            "itemType": "Board",
+            "name": "Board1",
+            "schematic": null,
+            "pcb": {
+              "itemType": "PCB",
+              "name": "PCB1",
+              "uuid": "0acf3c38ee20e4e5",
+              "parentBoardName": "Board1",
+              "parentProjectUuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9"
+            },
+            "parentProjectUuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9"
+          }
+        ]
+      },
+      "persist": {
+        "ok": true,
+        "value": {
+          "waitedMs": 0,
+          "pendingDocs": []
+        }
+      },
+      "schematics": [],
+      "pcbs": [
+        {
+          "itemType": "PCB",
+          "uuid": "0acf3c38ee20e4e5",
+          "name": "PCB1",
+          "parentProjectUuid": "e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+          "parentBoardName": "Board1"
+        }
+      ]
+    },
+    "logs": [],
+    "durationMs": 4696
+  }
+}

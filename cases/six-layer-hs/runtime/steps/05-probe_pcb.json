@@ -1,0 +1,1773 @@
+{
+  "seq": 5,
+  "attempt": 1,
+  "step": "probe_pcb",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+    "--probe",
+    "pcb",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 6192,
+  "recorded_at": "2026-12-09T15:21:11",
+  "payload": {
+    "ok": true,
+    "value": {
+      "pcbs": [
+        {
+          "uuid": "0acf3c38ee20e4e5",
+          "name": "PCB1",
+          "tabId": "0acf3c38ee20e4e5@e80ae5e04a40d899fd00df43f63301a93842e0146f986a224d849d5bcf102dc9",
+          "ready": true,
+          "drcGate": false,
+          "drcTree": [
+            {
+              "name": "Physical Error",
+              "list": [
+                {
+                  "name": "Via Diameter",
+                  "list": [
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(HS_P): e0"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err22",
+                          "position": {
+                            "x": 43.5,
+                            "y": 30
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_hsp_1",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            1,
+                            15,
+                            16
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_hsp_1"
+                      ],
+                      "globalIndex": "err22",
+                      "pos": {
+                        "x": 43.5,
+                        "y": 30
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(HS_P): e1"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err23",
+                          "position": {
+                            "x": 43.5,
+                            "y": 60
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_hsp_2",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            16,
+                            17
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_hsp_2"
+                      ],
+                      "globalIndex": "err23",
+                      "pos": {
+                        "x": 43.5,
+                        "y": 60
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(HS_P): e2"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err24",
+                          "position": {
+                            "x": 43.5,
+                            "y": 86
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_hsp_3",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            1,
+                            15,
+                            16,
+                            17
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_hsp_3"
+                      ],
+                      "globalIndex": "err24",
+                      "pos": {
+                        "x": 43.5,
+                        "y": 86
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(HS_N): e3"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err25",
+                          "position": {
+                            "x": 46.5,
+                            "y": 30
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_hsn_1",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            1,
+                            15,
+                            16
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_hsn_1"
+                      ],
+                      "globalIndex": "err25",
+                      "pos": {
+                        "x": 46.5,
+                        "y": 30
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(HS_N): e4"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err26",
+                          "position": {
+                            "x": 46.5,
+                            "y": 60
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_hsn_2",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            16,
+                            17
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_hsn_2"
+                      ],
+                      "globalIndex": "err26",
+                      "pos": {
+                        "x": 46.5,
+                        "y": 60
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(HS_N): e5"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err27",
+                          "position": {
+                            "x": 46.5,
+                            "y": 86
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_hsn_3",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            1,
+                            15,
+                            16,
+                            17
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_hsn_3"
+                      ],
+                      "globalIndex": "err27",
+                      "pos": {
+                        "x": 46.5,
+                        "y": 86
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e6"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err28",
+                          "position": {
+                            "x": 39.5,
+                            "y": 30
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_ret1_l",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret1_l"
+                      ],
+                      "globalIndex": "err28",
+                      "pos": {
+                        "x": 39.5,
+                        "y": 30
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e7"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err29",
+                          "position": {
+                            "x": 50.5,
+                            "y": 30
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_ret1_r",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret1_r"
+                      ],
+                      "globalIndex": "err29",
+                      "pos": {
+                        "x": 50.5,
+                        "y": 30
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e8"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err30",
+                          "position": {
+                            "x": 39.5,
+                            "y": 60
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_ret2_l",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret2_l"
+                      ],
+                      "globalIndex": "err30",
+                      "pos": {
+                        "x": 39.5,
+                        "y": 60
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e9"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err31",
+                          "position": {
+                            "x": 50.5,
+                            "y": 60
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_ret2_r",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret2_r"
+                      ],
+                      "globalIndex": "err31",
+                      "pos": {
+                        "x": 50.5,
+                        "y": 60
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e10"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err32",
+                          "position": {
+                            "x": 39.5,
+                            "y": 86
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_ret3_l",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret3_l"
+                      ],
+                      "globalIndex": "err32",
+                      "pos": {
+                        "x": 39.5,
+                        "y": 86
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e11"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err33",
+                          "position": {
+                            "x": 50.5,
+                            "y": 86
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_ret3_r",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "isBlind": true
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret3_r"
+                      ],
+                      "globalIndex": "err33",
+                      "pos": {
+                        "x": 50.5,
+                        "y": 86
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e12"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err34",
+                          "position": {
+                            "x": 60,
+                            "y": 26
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_th1",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            12
+                          ],
+                          "isBlind": false
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_th1"
+                      ],
+                      "globalIndex": "err34",
+                      "pos": {
+                        "x": 60,
+                        "y": 26
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Physical Error",
+                      "errorObjType": "Via Size",
+                      "ruleName": "viaSize",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e13"
+                      },
+                      "explanation": {
+                        "str": "The inner diameter of the via hole of {obj1} is {diameter}, which should be {shouldBe}",
+                        "param": {
+                          "outerOrInner": "inner",
+                          "diameter": "10mil",
+                          "shouldBe": "11.8mil ~ 248mil",
+                          "obj1": "object 1",
+                          "type": "RadiusError"
+                        },
+                        "errData": {
+                          "globalIndex": "err35",
+                          "position": {
+                            "x": 60,
+                            "y": 92
+                          },
+                          "name": "viaSize",
+                          "obj1": "via_gnd_th2",
+                          "violationType": 2,
+                          "radius": 0.5,
+                          "minRadius": 0.59055,
+                          "maxRadius": 12.40157,
+                          "layerIds": [
+                            12
+                          ],
+                          "isBlind": false
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_th2"
+                      ],
+                      "globalIndex": "err35",
+                      "pos": {
+                        "x": 60,
+                        "y": 92
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Physical Error|_|Via Diameter"
+                    }
+                  ],
+                  "count": 14,
+                  "title": [
+                    "Via Diameter",
+                    "(14)"
+                  ],
+                  "visible": true
+                }
+              ],
+              "visible": true,
+              "count": 14,
+              "title": [
+                "Physical Error",
+                "(14)"
+              ]
+            },
+            {
+              "name": "Connection Error",
+              "list": [
+                {
+                  "name": "GND",
+                  "list": [
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e7"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err36",
+                          "position": {
+                            "x": 50.5,
+                            "y": 30
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_ret1_r",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e7"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret1_r"
+                      ],
+                      "globalIndex": "err36",
+                      "pos": {
+                        "x": 50.5,
+                        "y": 30
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e12"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err37",
+                          "position": {
+                            "x": 60,
+                            "y": 26
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_th1",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            12
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e12"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_th1"
+                      ],
+                      "globalIndex": "err37",
+                      "pos": {
+                        "x": 60,
+                        "y": 26
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e10"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err38",
+                          "position": {
+                            "x": 39.5,
+                            "y": 86
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_ret3_l",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e10"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret3_l"
+                      ],
+                      "globalIndex": "err38",
+                      "pos": {
+                        "x": 39.5,
+                        "y": 86
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e11"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err39",
+                          "position": {
+                            "x": 50.5,
+                            "y": 86
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_ret3_r",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e11"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret3_r"
+                      ],
+                      "globalIndex": "err39",
+                      "pos": {
+                        "x": 50.5,
+                        "y": 86
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e8"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err40",
+                          "position": {
+                            "x": 39.5,
+                            "y": 60
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_ret2_l",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e8"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret2_l"
+                      ],
+                      "globalIndex": "err40",
+                      "pos": {
+                        "x": 39.5,
+                        "y": 60
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e9"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err41",
+                          "position": {
+                            "x": 50.5,
+                            "y": 60
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_ret2_r",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e9"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret2_r"
+                      ],
+                      "globalIndex": "err41",
+                      "pos": {
+                        "x": 50.5,
+                        "y": 60
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e6"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err42",
+                          "position": {
+                            "x": 39.5,
+                            "y": 30
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_ret1_l",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            15,
+                            16,
+                            17,
+                            18
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e6"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_ret1_l"
+                      ],
+                      "globalIndex": "err42",
+                      "pos": {
+                        "x": 39.5,
+                        "y": 30
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    },
+                    {
+                      "visible": true,
+                      "errorType": "Connection Error",
+                      "errorObjType": "Via",
+                      "ruleName": "Common",
+                      "obj1": {
+                        "typeName": "Via",
+                        "suffix": "(GND): e13"
+                      },
+                      "isFree": false,
+                      "net": "GND",
+                      "explanation": {
+                        "str": "{obj1} is disconnected from other objects of the same network",
+                        "param": {
+                          "obj1": "Object 1",
+                          "type": "ConnectError"
+                        },
+                        "errData": {
+                          "globalIndex": "err43",
+                          "position": {
+                            "x": 60,
+                            "y": 92
+                          },
+                          "name": "Common",
+                          "obj1": "via_gnd_th2",
+                          "obj1Type": "Via",
+                          "net": "GND",
+                          "isFree": false,
+                          "layerIds": [
+                            12
+                          ],
+                          "errorType": "No Connection",
+                          "obj1Suffix": "(GND): e13"
+                        }
+                      },
+                      "objs": [
+                        "via_gnd_th2"
+                      ],
+                      "globalIndex": "err43",
+                      "pos": {
+                        "x": 60,
+                        "y": 92
+                      },
+                      "parentId": "DRCTab|_|Errors|_|Connection Error|_|GND"
+                    }
+                  ],
+                  "doNotTranslate": true,
+                  "count": 8,
+                  "title": "GND (8)",
+                  "visible": true
+                }
+              ],
+              "visible": true,
+              "count": 8,
+              "title": [
+                "Connection Error",
+                "(8)"
+              ]
+            }
+          ],
+          "checkDetailed": {
+            "state": "failed",
+            "totalCount": 22,
+            "failedItems": 0,
+            "violations": [
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  1,
+                  15,
+                  16
+                ],
+                "position": {
+                  "x": 435,
+                  "y": 300
+                },
+                "obj1": "via_hsp_1",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err44"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  16,
+                  17
+                ],
+                "position": {
+                  "x": 435,
+                  "y": 600
+                },
+                "obj1": "via_hsp_2",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err45"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  1,
+                  15,
+                  16,
+                  17
+                ],
+                "position": {
+                  "x": 435,
+                  "y": 860
+                },
+                "obj1": "via_hsp_3",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err46"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  1,
+                  15,
+                  16
+                ],
+                "position": {
+                  "x": 465,
+                  "y": 300
+                },
+                "obj1": "via_hsn_1",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err47"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  16,
+                  17
+                ],
+                "position": {
+                  "x": 465,
+                  "y": 600
+                },
+                "obj1": "via_hsn_2",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err48"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  1,
+                  15,
+                  16,
+                  17
+                ],
+                "position": {
+                  "x": 465,
+                  "y": 860
+                },
+                "obj1": "via_hsn_3",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err49"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 395,
+                  "y": 300
+                },
+                "obj1": "via_gnd_ret1_l",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err50"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 505,
+                  "y": 300
+                },
+                "obj1": "via_gnd_ret1_r",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err51"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 395,
+                  "y": 600
+                },
+                "obj1": "via_gnd_ret2_l",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err52"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 505,
+                  "y": 600
+                },
+                "obj1": "via_gnd_ret2_r",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err53"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 395,
+                  "y": 860
+                },
+                "obj1": "via_gnd_ret3_l",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err54"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 505,
+                  "y": 860
+                },
+                "obj1": "via_gnd_ret3_r",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err55"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  12
+                ],
+                "position": {
+                  "x": 600,
+                  "y": 260
+                },
+                "obj1": "via_gnd_th1",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err56"
+              },
+              {
+                "ruleName": "viaSize",
+                "errorType": "Via Size",
+                "layerIds": [
+                  12
+                ],
+                "position": {
+                  "x": 600,
+                  "y": 920
+                },
+                "obj1": "via_gnd_th2",
+                "obj1Type": "",
+                "explanation": "viaSize",
+                "globalIndex": "err57"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 505,
+                  "y": 300
+                },
+                "obj1": "via_gnd_ret1_r",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err58"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  12
+                ],
+                "position": {
+                  "x": 600,
+                  "y": 260
+                },
+                "obj1": "via_gnd_th1",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err59"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 395,
+                  "y": 860
+                },
+                "obj1": "via_gnd_ret3_l",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err60"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 505,
+                  "y": 860
+                },
+                "obj1": "via_gnd_ret3_r",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err61"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 395,
+                  "y": 600
+                },
+                "obj1": "via_gnd_ret2_l",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err62"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 505,
+                  "y": 600
+                },
+                "obj1": "via_gnd_ret2_r",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err63"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  15,
+                  16,
+                  17,
+                  18
+                ],
+                "position": {
+                  "x": 395,
+                  "y": 300
+                },
+                "obj1": "via_gnd_ret1_l",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err64"
+              },
+              {
+                "ruleName": "Common",
+                "errorType": "No Connection",
+                "layerIds": [
+                  12
+                ],
+                "position": {
+                  "x": 600,
+                  "y": 920
+                },
+                "obj1": "via_gnd_th2",
+                "obj1Type": "Via",
+                "explanation": "Common",
+                "globalIndex": "err65"
+              }
+            ],
+            "checkedAt": 1796800870878,
+            "groups": [
+              {
+                "name": "Clearance Error",
+                "count": 0
+              },
+              {
+                "name": "Clearance Error in the same footprint",
+                "count": 0
+              },
+              {
+                "name": "Physical Error",
+                "count": 1
+              },
+              {
+                "name": "Differential Pair Error",
+                "count": 0
+              },
+              {
+                "name": "Connection Error",
+                "count": 1
+              },
+              {
+                "name": "Netlist Error",
+                "count": 0
+              },
+              {
+                "name": "Panel Interference",
+                "count": 0
+              },
+              {
+                "name": "Creepage Error",
+                "count": 0
+              }
+            ]
+          },
+          "copperLayerCount": 6,
+          "stackup": {
+            "layers": [
+              {
+                "layerId": 3,
+                "layerName": "Top Silkscreen Layer",
+                "layerType": "TOP_SILK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1
+              },
+              {
+                "layerId": 7,
+                "layerName": "Top Paste Mask Layer",
+                "layerType": "TOP_PASTE_MASK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 2
+              },
+              {
+                "layerId": 5,
+                "layerName": "Top Solder Mask Layer",
+                "layerType": "TOP_SOLDER_MASK",
+                "kind": "other",
+                "material": "",
+                "thickness": 0.394,
+                "permittivity": 3.3,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 3
+              },
+              {
+                "layerId": 1,
+                "layerName": "Top Layer",
+                "layerType": "TOP",
+                "kind": "copper",
+                "material": null,
+                "thickness": 1.379,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1000
+              },
+              {
+                "layerId": 361,
+                "layerName": "Dielectric1",
+                "layerType": "SUBSTRATE",
+                "kind": "dielectric",
+                "material": "PP",
+                "thickness": 3.937,
+                "permittivity": 4.2,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 1001
+              },
+              {
+                "layerId": 15,
+                "layerName": "Inner1",
+                "layerType": "SIGNAL",
+                "kind": "copper",
+                "material": null,
+                "thickness": 0.6889999999999998,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1002
+              },
+              {
+                "layerId": 362,
+                "layerName": "Dielectric2",
+                "layerType": "SUBSTRATE",
+                "kind": "dielectric",
+                "material": "FR4",
+                "thickness": 5.906000000000001,
+                "permittivity": 4.5,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 1003
+              },
+              {
+                "layerId": 16,
+                "layerName": "Inner2",
+                "layerType": "SIGNAL",
+                "kind": "copper",
+                "material": null,
+                "thickness": 0.6889999999999998,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1004
+              },
+              {
+                "layerId": 363,
+                "layerName": "Dielectric3",
+                "layerType": "SUBSTRATE",
+                "kind": "dielectric",
+                "material": "FR4",
+                "thickness": 35.433,
+                "permittivity": 4.5,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 1005
+              },
+              {
+                "layerId": 17,
+                "layerName": "Inner3",
+                "layerType": "SIGNAL",
+                "kind": "copper",
+                "material": null,
+                "thickness": 0.6889999999999998,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1006
+              },
+              {
+                "layerId": 364,
+                "layerName": "Dielectric4",
+                "layerType": "SUBSTRATE",
+                "kind": "dielectric",
+                "material": "FR4",
+                "thickness": 5.906000000000001,
+                "permittivity": 4.5,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 1007
+              },
+              {
+                "layerId": 18,
+                "layerName": "Inner4",
+                "layerType": "SIGNAL",
+                "kind": "copper",
+                "material": null,
+                "thickness": 0.6889999999999998,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1008
+              },
+              {
+                "layerId": 365,
+                "layerName": "Dielectric5",
+                "layerType": "SUBSTRATE",
+                "kind": "dielectric",
+                "material": "PP",
+                "thickness": 3.937,
+                "permittivity": 4.2,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 1009
+              },
+              {
+                "layerId": 2,
+                "layerName": "Bottom Layer",
+                "layerType": "BOTTOM",
+                "kind": "copper",
+                "material": null,
+                "thickness": 1.3779999999999997,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 9000
+              },
+              {
+                "layerId": 6,
+                "layerName": "Bottom Solder Mask Layer",
+                "layerType": "BOT_SOLDER_MASK",
+                "kind": "other",
+                "material": "",
+                "thickness": 0.394,
+                "permittivity": 3.3,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 10000
+              },
+              {
+                "layerId": 8,
+                "layerName": "Bottom Paste Mask Layer",
+                "layerType": "BOT_PASTE_MASK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 10001
+              },
+              {
+                "layerId": 4,
+                "layerName": "Bottom Silkscreen Layer",
+                "layerType": "BOT_SILK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 10002
+              }
+            ],
+            "totalThickness": 61.419999999999995,
+            "unit": "mil"
+          },
+          "padPairLengths": {
+            "unit": "mil",
+            "groups": []
+          },
+          "dfm": {
+            "available": false,
+            "reason": "NOT_PRIVATE",
+            "buildType": "unknown"
+          }
+        }
+      ],
+      "warnings": [],
+      "pcbCount": 1
+    },
+    "logs": [],
+    "durationMs": 5469
+  }
+}

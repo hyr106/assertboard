@@ -59,7 +59,7 @@
 
 修复了 `pcb_pour_net` 图层别名解析的多层板隐患：原实现将 `L4` 硬编码映射到 `BOTTOM`，在六层板（`Top / Inner1 / Inner2 / Inner3 / Inner4 / Bottom`）上会误检底层而非第 4 层铜（`Inner3`），且无法解析 `L6`。现改为按叠层物理 `zIndex` 顺序解析 `L1..L<N>`，越界层号（如六层板写 `L8`）返回 `UNVERIFIABLE`。
 
-进一步新增 4 类六层高速板专属断言（`pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`），并构建了通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`）校验的完整六层可运行案例 `cases/six-layer-hs`（40×30mm、6 铜层、盲埋孔差分换层、双内层 GND 参考平面与跨平面回流过孔）：24 条断言离线实跑 22 PASS / 0 FAIL / 2 UNVERIFIABLE（两项运行时叠层断言离线如实降级，接入叠层后 24/24 PASS）；配套 8 种六层专属缺陷注入对照实验 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](defect-injection-6layer/report.md)）。实时编辑器 `open` 采证待 `pro.lceda.cn` 连通恢复后补采。
+进一步新增 4 类六层高速板专属断言（`pcb_diff_pair_length_match`、`pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent`、`pcb_via_track_clearance`），并构建了采用嘉立创标准 6 层 1.6mm 物理叠层（`0.10 / 0.15 / 0.90 / 0.15 / 0.10 mm`）且通过本机 `lceda-pro 4.1.126 format validate --lenient true`（`error_count=0`，`records=403, docs=10, pcb_records=214`）校验的完整六层可运行案例 `cases/six-layer-hs`（40×30mm、6 铜层、盲埋孔差分换层、双内层 GND 参考平面与跨平面回流过孔）。已通过本机嘉立创 EDA 桌面客户端（半离线模式）现场采集真实运行时证据 `runtime/evidence.json` 及 8 步原始 CLI JSON（`runtime/steps/*.json`），首次采集当场捕获了旧模板遗留的 `Dielectric1=1.51 mm` 问题，修正叠层并重采后 **24/24 条断言全部 PASS（0 FAIL / 0 UNVERIFIABLE）**；配套 8 种六层专属缺陷注入对照实验 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](defect-injection-6layer/report.md)）。
 
 ## 差分过孔对称与板边铜距
 

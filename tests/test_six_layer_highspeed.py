@@ -232,15 +232,15 @@ class TestPcbViaTrackClearance(unittest.TestCase):
 class TestSixLayerCaseEndToEnd(unittest.TestCase):
     CASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cases", "six-layer-hs")
 
-    def test_case_baseline_offline_and_with_stackup_runtime(self):
+    def test_case_baseline_archived_runtime_and_offline_degradation(self):
         from assertboard.engine import run_case
 
-        rep_offline = run_case(self.CASE)
-        self.assertEqual(rep_offline.summary, {"total": 24, "pass": 22, "fail": 0, "unverifiable": 2, "error": 0})
+        rep_archived = run_case(self.CASE)
+        self.assertEqual(rep_archived.summary, {"total": 24, "pass": 24, "fail": 0, "unverifiable": 0, "error": 0})
 
-        rt = _six_layer_stackup_runtime(d1_mm=0.15, core1_mm=0.20, d3_mm=0.20, core2_mm=0.20, d5_mm=0.15)
-        rep_rt = run_case(self.CASE, runtime_evidence=rt)
-        self.assertEqual(rep_rt.summary, {"total": 24, "pass": 24, "fail": 0, "unverifiable": 0, "error": 0})
+        rt_off = RuntimeEvidence(available=False, reason="offline test")
+        rep_offline = run_case(self.CASE, runtime_evidence=rt_off)
+        self.assertEqual(rep_offline.summary, {"total": 24, "pass": 22, "fail": 0, "unverifiable": 2, "error": 0})
 
     def test_case_six_layer_defect_injection_8_of_8_zero_false_alarm(self):
         import tempfile

@@ -1,0 +1,28 @@
+{
+  "seq": 2,
+  "attempt": 1,
+  "step": "open",
+  "command": [
+    "lceda-pro",
+    "open",
+    "--path",
+    "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-280szogg\\six-layer-hs\\six-layer-hs.eprj3",
+    "--headless",
+    "true"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 1316,
+  "recorded_at": "2026-12-09T15:20:58",
+  "payload": {
+    "ok": true,
+    "value": {
+      "sessionId": "005a6bee-3137-47b9-9d1b-d76dbd79471b",
+      "renderId": 4,
+      "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-280szogg\\six-layer-hs\\six-layer-hs.eprj3",
+      "headless": true
+    },
+    "logs": [],
+    "durationMs": 614
+  }
+}

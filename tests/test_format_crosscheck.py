@@ -36,7 +36,7 @@ CASE6 = os.path.join(ROOT, "cases", "six-layer-hs")
 EXPECTED = {
     CASE1: {"records": 1580, "docs": 33, "pcb_records": 536},
     CASE3: {"records": 703, "docs": 13, "pcb_records": 273},
-    CASE6: {"records": 391, "docs": 10, "pcb_records": 202},
+    CASE6: {"records": 403, "docs": 10, "pcb_records": 214},
 }
 
 
