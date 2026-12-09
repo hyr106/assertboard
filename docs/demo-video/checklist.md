@@ -1,6 +1,6 @@
 # 演示视频录制清单（AssertBoard）
 
-> 配套脚本：[`script.md`](script.md)。**视频尚未录制**，本清单用于把「录什么、怎么录、录完改哪里」固定下来。
+> 配套脚本：[`script.md`](script.md)。**演示视频已于 2026-12-09 发布**：[哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ)。以下清单与三处仓库回改均已同步完成。
 
 ## 1. 录制前环境检查
 
