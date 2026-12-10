@@ -396,7 +396,9 @@ function tsvStats(parsed) {
 // ---------- 原理图侧：网表 + BOM ----------
 let schTable = null;
 let schematicReady = pages.length === 0;
-for (const p of pages) {
+for (let si = 0; si < pages.length; si++) {
+  const p = pages[si];
+  const hasMorePages = si + 1 < pages.length;
   const tabId = await eda.dmt_EditorControl.openDocument(p.uuid);
   const ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
   if (ready !== true) { out.errors["sch_page_" + p.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
@@ -408,16 +410,20 @@ for (const p of pages) {
     }
   } catch (e) { out.errors["sch_wait_" + p.uuid] = err(e); continue; }
   schematicReady = true;
-  out.usedPage = { uuid: p.uuid, name: p.name };
   try {
     const f = await eda.sch_ManufactureData.getNetlistFile("assertboard_sch_netlist", "JLCEDA");
     if (!f) { out.errors.schNetlist = "getNetlistFile 返回 undefined"; }
     else {
       const t = await readText(f);
-      schTable = indexNetlist(t);
+      const cand = indexNetlist(t);
+      if (hasMorePages && Object.keys(cand).length === 0) {
+        continue;
+      }
+      schTable = cand;
       out.files.schNetlist = { name: f.name, size: f.size };
     }
   } catch (e) { out.errors.schNetlist = err(e); }
+  out.usedPage = { uuid: p.uuid, name: p.name };
   try {
     const f = await eda.sch_ManufactureData.getBomFile("assertboard_sch_bom", "csv");
     if (!f) { out.errors.schBom = "getBomFile 返回 undefined"; }
@@ -434,19 +440,25 @@ if (!schematicReady) {
   out.errors.__probe__ = "原理图文档未同步，未读取生产数据";
   return out;
 }
-for (const b of pcbs) {
+for (let pi = 0; pi < pcbs.length; pi++) {
+  const b = pcbs[pi];
+  const hasMorePcbs = pi + 1 < pcbs.length;
   const tabId = await eda.dmt_EditorControl.openDocument(b.uuid);
   const ready = tabId ? await eda.dmt_EditorControl.waitForDocumentReady(tabId) : false;
   if (ready !== true) { out.errors["pcb_" + b.uuid] = "openDocument / waitForDocumentReady 未通过"; continue; }
-  out.usedPcb = { uuid: b.uuid, name: b.name };
   try {
     const f = await eda.pcb_ManufactureData.getNetlistFile("assertboard_pcb_netlist", "JLCEDA");
     if (!f) { out.errors.pcbNetlist = "getNetlistFile 返回 undefined"; }
     else {
-      pcbTable = indexNetlist(await readText(f));
+      const cand = indexNetlist(await readText(f));
+      if (hasMorePcbs && Object.keys(cand).length === 0) {
+        continue;
+      }
+      pcbTable = cand;
       out.files.pcbNetlist = { name: f.name, size: f.size };
     }
   } catch (e) { out.errors.pcbNetlist = err(e); }
+  out.usedPcb = { uuid: b.uuid, name: b.name };
   try {
     const f = await eda.pcb_ManufactureData.getPcbInfoFile("assertboard_pcbinfo");
     if (!f) { out.errors.pcbInfo = "getPcbInfoFile 返回 undefined"; }

@@ -1,0 +1,27 @@
+{
+  "seq": 8,
+  "attempt": 1,
+  "step": "session_close",
+  "command": [
+    "lceda-pro",
+    "session",
+    "close",
+    "--session",
+    "f7c5062b-e7b5-4da4-af12-f5dcc384b061",
+    "--destroy"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 765,
+  "recorded_at": "2026-12-09T23:16:36",
+  "payload": {
+    "ok": true,
+    "value": {
+      "sessionId": "f7c5062b-e7b5-4da4-af12-f5dcc384b061",
+      "status": "closed",
+      "headless": true
+    },
+    "logs": [],
+    "durationMs": 3
+  }
+}

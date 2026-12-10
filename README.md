@@ -26,7 +26,7 @@
   - 升级 [connectivity.py](src/assertboard/evidence/connectivity.py) 支持合法 `TPcbArc`（`DOT` / `CENT`）圆弧走线按弦段离散纳入并查集铜连通性重建，彻底消除高速蛇形圆弧走线的假分裂/假降级，同时保持裸无效 `ARC` 保守降级为 `UNVERIFIABLE`；
   - 升级 [handoff.py](src/assertboard/handoff.py) 在无人值守交接与 `watch` 作业目录中自动产出零依赖交互式 `report.html` 与只读 `repair-proposals.json`（失败时）并双向索引至 `gate.json`；
   - 升级 [baseline.py](src/assertboard/baseline.py) 在多层/盲埋孔工程摘要中输出 `4.5 过孔明细`（含 `via_id` / 坐标 / 盲埋孔规则 / 钻孔跨层），支撑模型直接生成 `pcb_via_stub_max` 与 `pcb_return_via_proximity` 断言；
-  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、120 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 8 个本地案例健康度。
+  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、120 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 9 个本地案例健康度。
 - **零依赖单文件交互式 HTML 可视化报告（`assertboard run --html`）**：[html_report.py](src/assertboard/html_report.py) 直接解析 `.epcb2` 真实坐标渲染交互式 2D SVG PCB 视图（顶/底/逐内层走线、圆弧、过孔、焊盘、禁布区、位号 + 点击联动高亮的红色脉动缺陷坐标钉），支持**按实际物理叠层逐铜层独立开关（Top / Inner1..Inner6 / Bottom / 焊盘 / 过孔 / 禁布区 / 位号 / 缺陷钉 + 全选/重置）**、**网表实时检索与双向联动高亮（下拉搜索 + 点击断言表格网络标签自动高亮对应走线/弧线/焊盘/过孔）**及**打印 / 导出 PDF 浅色排版优化（`@media print` + 顶部一键打印按钮）**，无外部 CDN 可离线直接分发。实测生成案例示例：[breath-led.html](docs/demo-reports/breath-led.html) · [six-layer-hs.html](docs/demo-reports/six-layer-hs.html) · [eight-layer-hs.html](docs/demo-reports/eight-layer-hs.html)。
 - **只读 MCP Server（8 工具含副本回归预览）与 6/8 层高速板 4 厂商跨板型实测**：[assertboard_mcp.py](mcp/assertboard_mcp.py) 提供 `propose_repairs`（支持可选 `include_regression=true` 在临时目录副本预览回归影响）、`audit_assertions`（零成本 5 层静态规范与 B1–B10 盲区审计）与 `inspect_board_summary`（结构化工程事实摘要），严格只读、零外部模型调用、零写回（`tests/test_mcp.py` 40 项全绿）；并在 **6 层（8 缺陷）+ 8 层（10 缺陷）高速板** 完成 4 厂商实测（全部 0 参数定义 ERROR）：**`gemini-4-neon` 31/31（100%）**、**`kimi-k3` 31/31（100%）**、**`minimax-m4` 30/31（96.8%）**、**`deepseek-chat` 30/31（96.8%）**，详见 [6 层 4 厂商量化报告](docs/model-runs/six-layer-hs/quality.md) 与 [8 层 4 厂商量化报告](docs/model-runs/eight-layer-hs/quality.md)。
 - **经人工确认的 Source API 写回门禁（`repair --apply-confirmed`）**：新增 `repair_source.py`，强制要求 `--confirm-proposal <ID>` 与 `--confirmed-by <确认人>`，拒绝非 `mechanical` 提案，源工程严格只读，生成含官方 `waitForReady` / `waitForAllDocsConsistent` / `waitForPersistReady` 屏障与 `SCH_PrimitiveComponent.modify` + `get` 回读校验的脚本并在副本上做格式校验与全量回归（新增违反即退出码 3 阻断），且严格不暴露给 MCP 宿主。
@@ -36,6 +36,9 @@
   - 将 [skill/assertboard/](skill/assertboard/SKILL.md) 升级为渐进式模块化 Skill 包：内含 [120 类断言全目录速查](skill/assertboard/references/assertion-catalog-120.md)、[四大标准作业流程](skill/assertboard/references/workflows.md)、[`intent.md` 标准模板](skill/assertboard/references/intent-templates.md)、零依赖一键预检脚本 [preflight.py](skill/assertboard/scripts/preflight.py)（串联 `doctor` + B1–B10 审计 + `run --html`）与一键只读修复回归预览脚本 [repair_preview.py](skill/assertboard/scripts/repair_preview.py)（临时副本回归 + 人工确认命令模板）。
   - 在 `cases/breath-led` 现场实测 **5 家厂商 6 款模型**，全部独立检出 **U2 缺 RB + R5=100Ω + R6/R7=0402（网表+PCB）+ VCC 供电缺失 + U3×U1 重叠**，13 种缺陷注入检出率全部达到 **13/13（100%，非 PCB 9/9 + PCB 4/4，追平手写金标准）**：`gemini/gemini-4-neon`（50 条，**9/9 精准基线 FAIL、0 误报、0 ERROR、13/13**）、`minimax/minimax-m4`（54 条，**9/9 精准基线 FAIL、0 误报、0 ERROR、13/13**）、`moonshot/kimi-k3`（60 条，**9/9 精准基线 FAIL、0 误报、0 ERROR、13/13**）、`zeoapi/gpt-6.2-sol`（6/13 → **13/13**，9 条基线 FAIL 零误报）、`deepseek/deepseek-chat`（8/13 → **13/13**）、`deepseek/deepseek-reasoner`（8/13 → **13/13**，8 条基线 FAIL 零误报）。[反盲区 5 厂商 6 模型实测对比](docs/model-runs/breath-led-anti-blindspot/quality.md)
 - **工程证据摘要增强与双模型生成实测**：`--with-engineering-evidence` 新增启用铜层 `layer_ids`、过孔最小孔径/焊环、盲埋孔规则与弧线网络摘要；在 `cases/i2c-pullup-min` 实跑双厂商均一次通过校验（`zeoapi` 25 条检出 5/6、PCB 3/3；`deepseek` 36 条检出 4/6）。[带工程证据生成质量对比](docs/model-runs/i2c-pullup-min-with-evidence/quality.md)
+
+- **新增第 9 个案例：赛事官方「六层板 AI 设计示例」`official-6layer-esp32p4`**（MIT 许可，AI 画板生成，工程不随仓库分发）：15 条断言 = **13 PASS / 1 FAIL / 1 UNVERIFIABLE**。作者自述「首板一把过」，本工具独立复核出 **DRC `Import Changes / Netlist Error`**（编辑器内 PCB 与原理图网表不一致），而同一次导出到磁盘的两侧网表逐引脚一致——两个事实并列呈现，不替设计方下结论。为支持多板 / 多原理图工程，板级与图页级断言新增可选 `params.pcb_name` / `params.sch_name` 定向参数（缺省行为不变）。详见 [案例说明](cases/official-6layer-esp32p4/intent.md)。
+- **工程加固（2026-12-10，判定零漂移）**：清除 `llm/prompt.py` 中整段重复的意图路由表与两个函数（后一份静默覆盖前一份）、`inject.py` 中 10 个重名缺陷构造器（八层板 `_e01`–`_e10` 与案例 3 同名，此前靠导入顺序侥幸正确，现已重命名为 `_el01`–`_el10`）与被覆盖的死函数；修复 3 处循环闭包捕获（ruff B023）、14 处未使用导入与 5 处无占位 f-string；PCB 解析失败时透出原始异常（区分「文件不存在」与「解析失败」）；新增 `ruff` 静态门禁（`E9/F/B`）与「模块内禁止重名顶层定义」回归测试。全量 **908 项通过 / 3 项因本机无 `lceda-pro` 跳过**，8 个案例逐条判定与改动前**完全一致**。详见 [工程加固记录](docs/engineering-hardening-20261210.md)。
 
 2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 
@@ -60,7 +63,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 120 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **8/8** | **8 个案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`）；全仓回归 **902 项全绿**（874 离线 + 28 `4.1.128` 格式交叉验证） |
+| ≥3 个可运行测试案例 | ✅ **9/9** | **9 个案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`）；全仓回归 **918 项通过 / 3 项跳过**（跳过项需本机 `lceda-pro` 在 PATH） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -71,6 +74,8 @@
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
+
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/pyproject；全量：额外实跑 9 个案例），2026-12-10 本机 **28/28 通过**。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 
@@ -486,7 +491,7 @@ PYTHONPATH=src python -m assertboard run cases/i2c-pullup-min
 结论：**逆时针旋转、底层不镜像**的坐标变换公式成立。若公式有误，`pcb_cpl_match` 会 FAIL 而不是给出错误 PASS。
 
 **降级路径首次在真实数据上验证**：本板 GND **只靠底层覆铜连通、不走线**
-（U1 的 GND 焊盘各加一个过孔下到底层，由覆铜汇接）。引擎不解释铺铜几何，
+（U1 的 GND 焊盘各加一个过孔下到底层，由覆铜汇接）。默认口径下引擎不解释铺铜几何，
 因此 `pcb_net_routed` 对 GND 返回 **UNVERIFIABLE 并附人工确认方法**，而非误报"未布通"，
 也没有因为铺铜存在就谎称连通。其余 3 个网络（SDA / SCL / VCC）正常判为连通。
 
@@ -795,14 +800,15 @@ DRC 报告可能来自缓存，也可能只统计飞线数量。2026-12-05 起�
 
 **已知局限（如实声明）**：
 
-- **铺铜不参与连通性判定，但也不会被误报**：铜层 POLY 铜皮与 ARC/REGION 等未建模铜几何只被识别、不被解释。
+- **默认口径下铺铜不参与连通性判定，但也不会被误报**：铜层 POLY 铜皮与 ARC/REGION 等未建模铜几何只被识别、不被解释。
   若某网络被判分裂、而板上存在可能与它导通的未建模铜几何，`pcb_net_routed` 返回 **UNVERIFIABLE 而非 FAIL**，
   并给出人工确认方法。**案例 3 首次在真实数据上验证了这条降级路径**（GND 只靠底层覆铜连通 → UNVERIFIABLE，
   其余 3 个网络正常判为连通）；案例 1 无任何铺铜。
 - **覆铜表示的实测结论**：`POUR` 记录是**边框**（含 `netName` / `layerId` / `path` / `name` / `pourType`），
   不等于实际铜皮；`POURED` 记录的 `pourFill` 才是裁剪后的**实际铜皮**（含 ARC 段）。
-  因此"无法获得实际铜皮"的说法需修正为：**实际铜皮可获得，但几何解释（含 ARC 段与孤岛裁剪）尚未实现，
-  当前按降级处理**。这是待评估的后续项，不是数据不可得。
+  `point_in_pour_island` 已实现按外轮廓 + 洞 + ARC 段判定点是否落在铜皮内，`pcb_net_routed`
+  可用 `include_filled_pours: true` 显式启用（默认关闭，保持既有基线不被悄悄放宽）。
+  启用后若铜皮几何解析受限，仍降级为 `UNVERIFIABLE`，不会臆造连通。
 - 焊盘用外接圆近似；弧形走线未建模（两个案例均无）。
 - **旋转方向与底层镜像假设已由案例 3 证实**（逆时针旋转、底层不镜像）。
   案例 1 因 20 个器件全在顶层且角度为 0 而**无法证伪**，因此仍由 `pcb_cpl_match`
@@ -1115,7 +1121,10 @@ v1 的记录完整保留在 `docs/crosscheck-runs/prompt-v1/` 作对照——只
 - **零对象不算核对过**——`all_components_lcsc` 在没有可核对器件时返回 `ERROR`，不判 `PASS`
 - **定位到可修复的粒度**——违反项含位号、引脚、网络、期望值、实际值、立创编号，以及图页坐标与 PCB 坐标
 
-### 断言类型（47 类）
+### 断言类型（共 120 类）
+
+> 下表按工程域列出高频 **53 类**（含全部运行时取证与生产数据断言）；其余类型见
+> [120 类断言全目录速查](skill/assertboard/references/assertion-catalog-120.md)（由 `KIND_SPECS` 同步生成，含参数键）。
 
 **网表 / 器件 / 生产文件（15 类）**
 
@@ -1246,7 +1255,7 @@ assertboard/
 ├── pyproject.toml                独立 CLI 打包（零运行期依赖）
 ├── src/assertboard/
 │   ├── assertion.py              断言与判定结果的数据模型
-│   ├── evaluators.py             47 类断言的求值器 + 违反项定位补全
+│   ├── evaluators.py             大部分断言的求值器 + 违反项定位补全
 │   ├── evaluators_production.py  生产数据类断言（12 类，只读运行时证据）
 │   ├── engine.py                 验收调度与报告渲染
 │   ├── cli.py                    命令行入口（run / kinds / generate / inject / quality / crosscheck / repair / runtime）

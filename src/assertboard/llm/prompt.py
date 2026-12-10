@@ -132,12 +132,12 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     },
     "manual_confirm": {"reason": "str", "method": "str"},
     # ---- 运行时取证类（需 lceda-pro CLI 在编辑器内取证） ----
-    "sch_erc_clean": {"fail_on_warning": "bool"},
-    "sch_component_no_overlap": {},
-    "pcb_drc_gate": {},
-    "pcb_drc_detailed_clean": {},
-    "pcb_stackup": {"copper_layers": "int", "copper_types": "array"},
-    "pcb_stackup_thickness": {"range_mm": "array", "layer_id": "int"},
+    "sch_erc_clean": {"fail_on_warning": "bool", "sch_name": "str"},
+    "sch_component_no_overlap": {"sch_name": "str"},
+    "pcb_drc_gate": {"pcb_name": "str"},
+    "pcb_drc_detailed_clean": {"pcb_name": "str"},
+    "pcb_stackup": {"copper_layers": "int", "copper_types": "array", "pcb_name": "str"},
+    "pcb_stackup_thickness": {"range_mm": "array", "layer_id": "int", "pcb_name": "str"},
     "pcb_net_track_layers": {"net": "str", "allowed_layer_ids": "array"},
     "pcb_diff_pair_skew": {"pad_pair_group": "str", "positive_pads": "array",
                           "negative_pads": "array", "max_skew_mm": "number"},
@@ -364,7 +364,7 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
         "require_in_library": "bool",
     },
     "nets_all_routed": {"max_unrouted": "int", "expected_nets": "int"},
-    "pcb_drc_groups": {"ignore_groups": "array", "max_count": "int"},
+    "pcb_drc_groups": {"ignore_groups": "array", "max_count": "int", "pcb_name": "str"},
     "runtime_lcsc_reselection": {"designators": "array", "fields": "array"},
 }
 
@@ -1059,6 +1059,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
         "summary": "原理图 ERC 不得有 error / fatalError（运行时取证，需 lceda-pro CLI）",
         "params": {
             "fail_on_warning": "选填。布尔，默认 false；true 表示连 warning 也不允许",
+            "sch_name": "选填。多板工程里指定判定哪一张原理图（按图页记录的 schematic 字段精确匹配，如 'USB Display'）；缺省时全部图页参与判定",
         },
         "example": {
             "id": "R-1",
@@ -1069,7 +1070,9 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     },
     "sch_component_no_overlap": {
         "summary": "原理图同一图页内器件的画布包围盒不得相交（运行时取证，需 lceda-pro CLI）",
-        "params": {},
+        "params": {
+            "sch_name": "选填。多板工程里指定判定哪一张原理图（按图页记录的 schematic 字段精确匹配，如 'USB Display'）；缺省时全部图页参与判定",
+        },
         "example": {
             "id": "R-2",
             "kind": "sch_component_no_overlap",
@@ -1079,7 +1082,9 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     },
     "pcb_drc_gate": {
         "summary": "PCB DRC 门禁必须通过（运行时取证，需 lceda-pro CLI）",
-        "params": {},
+        "params": {
+            "pcb_name": "选填。多板工程里指定判定哪一块 PCB（按板名精确匹配，如 'USB Display'）；缺省时全部板参与判定",
+        },
         "example": {
             "id": "R-3",
             "kind": "pcb_drc_gate",
@@ -1089,7 +1094,9 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     },
     "pcb_drc_detailed_clean": {
         "summary": "PCB DRC 详细结果零违规，含各类别分组计数（运行时取证，需 lceda-pro CLI）",
-        "params": {},
+        "params": {
+            "pcb_name": "选填。多板工程里指定判定哪一块 PCB（按板名精确匹配，如 'USB Display'）；缺省时全部板参与判定",
+        },
         "example": {
             "id": "R-4",
             "kind": "pcb_drc_detailed_clean",
@@ -1100,6 +1107,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     "pcb_stackup": {
         "summary": "铜层数与铜层类型序列符合物理叠层要求（运行时取证，需 lceda-pro CLI）",
         "params": {
+            "pcb_name": "选填。多板工程里指定判定哪一块 PCB（按板名精确匹配，如 'USB Display'）；缺省时全部板参与判定",
             "copper_layers": "必填。正整数，期望的铜层数",
             "copper_types": (
                 "选填。字符串数组，按 zIndex 从顶层到底层的铜层 layerType 序列，"
@@ -1119,6 +1127,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     "pcb_stackup_thickness": {
         "summary": "编辑器叠层总厚或指定铜层、介质层厚度落在设计给定的毫米范围",
         "params": {
+            "pcb_name": "选填。多板工程里指定判定哪一块 PCB（按板名精确匹配，如 'USB Display'）；缺省时全部板参与判定",
             "range_mm": "必填。正数闭区间 [最小厚度, 最大厚度]，单位毫米，须来自设计或制造规格",
             "layer_id": "选填。取自现场叠层的正整数 ID，缺省时检查叠层总厚",
         },
@@ -1128,6 +1137,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     "pcb_diff_pair_skew": {
         "summary": "按工程已有焊盘对组的路径长度，检查差分正负线的长度差",
         "params": {
+            "pcb_name": "选填。多板工程里指定判定哪一块 PCB（按板名精确匹配，如 'USB Display'）；缺省时全部板参与判定",
             "pad_pair_group": "必填。嘉立创工程里已定义的焊盘对组名",
             "positive_pads": "必填。正线两个实际端点，使用工程焊盘标识，例如 J1:A6",
             "negative_pads": "必填。负线两个实际端点，使用工程焊盘标识，例如 J1:A7",
@@ -2315,6 +2325,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "豁免口径写在 ignore_groups 里，让口径差暴露在断言集中"
         ),
         "params": {
+            "pcb_name": "选填。多板工程里指定判定哪一块 PCB（按板名精确匹配，如 'USB Display'）；缺省时全部板参与判定",
             "ignore_groups": '选填。豁免的 DRC 分组名数组，如 ["Netlist Error"]',
             "max_count": "选填。每个非豁免分组允许的违规数，默认 0",
         },
@@ -2576,76 +2587,3 @@ def netlist_summary(nl) -> str:
     return "\n".join(lines)
 
 
-# 意图关键词 -> 高相关断言 kind 精确路由表（消除 120 类下模型拼错 kind 名与漏用专用断言）
-_INTENT_KIND_ROUTES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
-    (("type-c", "usb-c", "cc1", "cc2"), ("usb_cc_and_vbus_protection", "same_name_pins", "pull_resistor_present")),
-    (("tp4056", "充电", "锂电池", "prog", "ntc", "temp"), ("battery_charger_safety_network", "power_net_supply_source")),
-    (("i2c", "sda", "scl", "eeprom"), ("i2c_pullup_bus_integrity", "i2c_address_unique", "pull_resistor_present")),
-    (("spi", "mosi", "miso", "sck", "片选"), ("spi_bus_integrity",)),
-    (("uart", "tx", "rx", "串口"), ("uart_tx_rx_crossover",)),
-    (("can", "rs485", "rs-485", "120"), ("can_rs485_termination_present",)),
-    (("swd", "jtag", "烧录", "调试", "swdio", "swclk"), ("debug_swd_jtag_header_present",)),
-    (("nrst", "reset", "复位", "boot0", "boot1", "启动脚"), ("reset_rc_and_boot_strap",)),
-    (("mosfet", "nmos", "pmos", "栅极", "泄放"), ("mosfet_gate_drive_network",)),
-    (("运放", "opamp", "反馈", "跟随器"), ("opamp_feedback_stability",)),
-    (("buck", "boost", "dcdc", "dc-dc", "电感", "自举", "续流"), ("buck_boost_inductor_and_diode", "ldo_buck_in_out_caps")),
-    (("ldo", "稳压器", "去耦"), ("ldo_buck_in_out_caps", "decoupling_cap_present")),
-    (("检流", "shunt", "开尔文", "采样电阻"), ("current_sense_kelvin_and_shunt", "voltage_divider_ratio")),
-    (("sd卡", "tf卡", "emmc", "sd_cmd"), ("sd_emmc_bus_pullups",)),
-    (("隔直", "交流耦合", "pcie", "serdes", "音频"), ("audio_rf_ac_coupling_cap",)),
-    (("usb", "d+", "d-", "以太网", "eth"), ("ethernet_usb_differential_termination", "esd_tvs_protection_present")),
-    (("晶振", "xtal", "负载电容", "天线"), ("crystal_load_network", "pcb_antenna_and_crystal_guard")),
-    (("差分", "等长", "蛇形", "圆弧", "耦合", "跨分割"), (
-        "pcb_diff_pair_length_match", "pcb_diff_pair_coupling_and_split",
-        "pcb_diff_pair_via_symmetry", "pcb_diff_pair_skew", "pcb_net_length_window",
-    )),
-    (("3w", "串扰", "平行"), ("pcb_parallel_crosstalk_3w", "pcb_track_pair_clearance")),
-    (("盲孔", "埋孔", "残桩", "stub", "回流过孔", "换层"), (
-        "pcb_via_stub_max", "pcb_return_via_proximity", "pcb_via_span",
-        "pcb_via_track_clearance", "pcb_stub_trace_max_length",
-    )),
-    (("六层", "八层", "四层", "叠层", "参考平面", "介质"), (
-        "pcb_layer_count", "pcb_stackup", "pcb_stackup_thickness",
-        "pcb_signal_layer_reference_adjacent", "pcb_reference_plane_gap",
-        "pcb_layer_copper_usage_balance",
-    )),
-    (("过孔阵列", "载流", "散热", "热焊盘"), ("pcb_power_via_array", "pcb_thermal_via_array", "pcb_trace_current_capacity")),
-    (("禁布区", "keepout", "prohibit"), ("pcb_keepout_zone_clear",)),
-    (("丝印", "极性", "一脚", "1脚"), ("pcb_silkscreen_pin1_marker", "pcb_silkscreen_over_pad", "polarized_component_orientation")),
-    (("测试点", "tp", "覆盖率"), ("pcb_testpoint_coverage",)),
-    (("高压", "爬电", "安规", "隔离槽", "开槽"), ("pcb_creepage_hv_clearance", "pcb_slot_and_board_cutout_clearance")),
-    (("立碑", "mark", "fiducial", "阻焊桥", "bga", "限高", "孔壁", "盘中孔", "安装孔", "锐角"), (
-        "pcb_tombstone_pad_symmetry", "pcb_fiducial_markers_present", "pcb_solder_mask_bridge_check",
-        "pcb_bga_escape_via_pitch", "pcb_component_height_zone", "pcb_via_to_via_clearance",
-        "pcb_via_in_pad_check", "pcb_mounting_hole_clearance", "pcb_acid_trap_acute_angle",
-    )),
-    (("孤立", "拼写", "悬空"), ("net_single_pin_orphan_check", "pin_floating")),
-)
-
-
-def recommend_kinds_for_intent(intent: str, engineering_evidence: str = "") -> list[str]:
-    """根据设计意图与工程事实摘要确定性推荐最相关的精确断言 kind 名（零模型开销）。"""
-    blob = f"{intent}\n{engineering_evidence}".lower()
-    valid = set(available_kinds())
-    out: list[str] = []
-    seen: set[str] = set()
-    for triggers, kinds in _INTENT_KIND_ROUTES:
-        if any(t in blob for t in triggers):
-            for k in kinds:
-                if k in valid and k not in seen:
-                    seen.add(k)
-                    out.append(k)
-    return out
-
-
-def format_recommended_kinds_hint(intent: str, engineering_evidence: str = "", *, limit: int = 18) -> str:
-    """生成紧凑的「本板高相关精确 kind 速查」片段，降低模型拼错 kind 名与漏用专用断言的概率。"""
-    rec = recommend_kinds_for_intent(intent, engineering_evidence)[:limit]
-    if not rec:
-        return ""
-    lines = ["### 本板高相关精确 kind 速查（仅参考准确名称与参数键，仍须严格以设计意图为准）"]
-    for k in rec:
-        spec = KIND_SPECS.get(k) or {}
-        pkeys = ", ".join(list((spec.get("params") or {}).keys())[:6])
-        lines.append(f"- `{k}` ({pkeys})")
-    return "\n".join(lines)

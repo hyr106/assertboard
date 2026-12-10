@@ -1,0 +1,203 @@
+{
+  "case": "official-6layer-esp32p4",
+  "description": "赛事官方「六层板 AI 设计示例」pix-esp32-p4（把立创泰山派 10.1 英寸 MIPI 屏做成电脑副屏，AI 画板生成，MIT 许可）。工程不随本仓库分发，断言全部依据运行时取证；工程内含两块 PCB（2 层的 PCB1 与 6 层的 USB Display），本案例验收对象为 USB Display。",
+  "project": {
+    "runtime_only": true,
+    "external_project": true,
+    "upstream": {
+      "repo": "https://oshwhub.com/li-chuang-kai-fa-ban/project_tboybngb",
+      "commit": "epro2-2026-12-09",
+      "path": "pix-esp32-p4"
+    }
+  },
+  "assertions": [
+    {
+      "id": "P6-01",
+      "kind": "pcb_stackup",
+      "description": "USB Display 必须是 6 铜层板",
+      "params": {
+        "copper_layers": 6,
+        "pcb_name": "USB Display"
+      },
+      "source": "赛事页称该工程为「六层板 AI 设计示例」；工程内另一块 PCB1 为 2 层板，故用 pcb_name 指定判定对象"
+    },
+    {
+      "id": "P6-02",
+      "kind": "sch_erc_clean",
+      "description": "原理图 ERC 不得有 error / fatalError（warning 如实列出）",
+      "params": {
+        "fail_on_warning": false,
+        "sch_name": "USB Display"
+      },
+      "source": "本项目交付要求（与案例 5 同口径）；案例 1 已由设计方确认；工程内含两张原理图（USB Display 与 Schematic1），用 sch_name 指定判定对象"
+    },
+    {
+      "id": "P6-03",
+      "kind": "sch_component_no_overlap",
+      "description": "原理图器件不得重叠",
+      "params": {
+        "sch_name": "USB Display"
+      },
+      "source": "本项目交付要求（与案例 5 同口径）；工程内含两张原理图（USB Display 与 Schematic1），用 sch_name 指定判定对象"
+    },
+    {
+      "id": "P6-04",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "USB Display 的 PCB DRC 必须 0 违规（严格口径，不做豁免）",
+      "params": {
+        "pcb_name": "USB Display"
+      },
+      "source": "作者自述「首板一把过」需要独立证据；严格口径下如实判定，豁免口径见 P6-05"
+    },
+    {
+      "id": "P6-05",
+      "kind": "pcb_drc_groups",
+      "description": "除「Netlist Error」分组外，USB Display 的 DRC 其余分组必须为 0（豁免口径）",
+      "params": {
+        "ignore_groups": [
+          "Netlist Error"
+        ],
+        "max_count": 0,
+        "pcb_name": "USB Display"
+      },
+      "source": "该工程由 AI 画板生成，DRC 报「Import Changes / Netlist Error」属已知现象；豁免口径单独成条，让口径差暴露在断言集里"
+    },
+    {
+      "id": "P6-06",
+      "kind": "netlist_source_consistency",
+      "description": "原理图与 PCB 导出的网表必须同源（器件集合一致、引脚级差异 0）",
+      "params": {
+        "max_pin_diffs": 0
+      },
+      "source": "官方教程指出的核心风险「AI 生成的原理图需人工逐项核对网表」；本条用导出的两侧网表机械核对"
+    },
+    {
+      "id": "P6-07",
+      "kind": "nets_all_routed",
+      "description": "80 个网络必须全部完成布线（未布线 0）",
+      "params": {
+        "max_unrouted": 0,
+        "expected_nets": 80
+      },
+      "source": "投板前必须布通；网络总数取自 PCB 板信息文件实测值"
+    },
+    {
+      "id": "P6-08",
+      "kind": "manufacture_files_nonempty",
+      "description": "Gerber、BOM（原理图与 PCB）、坐标文件与两侧网表必须导出且非空",
+      "params": {
+        "required": [
+          "gerber",
+          "pcbBom",
+          "schBom",
+          "pnp",
+          "schNetlist",
+          "pcbNetlist"
+        ],
+        "min_bytes": 1
+      },
+      "source": "生产文件齐全是投板前置条件"
+    },
+    {
+      "id": "P6-09",
+      "kind": "bom_quantity_matches_components",
+      "description": "PCB BOM 数量合计必须等于 PCB 侧器件数",
+      "params": {
+        "bom": "pcbBom",
+        "side": "pcb",
+        "tolerance": 0
+      },
+      "source": "BOM 与实际器件数不一致会直接导致贴片缺料"
+    },
+    {
+      "id": "P6-10",
+      "kind": "bom_quantity_matches_components",
+      "description": "原理图 BOM 数量合计必须等于原理图侧器件数",
+      "params": {
+        "bom": "schBom",
+        "side": "schematic",
+        "tolerance": 0
+      },
+      "source": "BOM 与实际器件数不一致会直接导致贴片缺料"
+    },
+    {
+      "id": "P6-11",
+      "kind": "key_part_present",
+      "description": "「把 10.1 英寸 MIPI 屏做成电脑副屏」所需的关键器件必须在位且型号 / 立创编号 / 封装符合",
+      "params": {
+        "parts": [
+          {
+            "designator": "U1",
+            "mpn": "ESP32-P4NRW32X",
+            "lcsc": "C54540373",
+            "footprint": "QFN-104(10x10)"
+          },
+          {
+            "designator": "J101",
+            "mpn": "TYPE-C-31-M-12",
+            "lcsc": "C165948",
+            "footprint": "SMD"
+          },
+          {
+            "designator": "J201",
+            "mpn": "FH26W-31S-0.3SHW(60)",
+            "lcsc": "C2973806",
+            "footprint": "SMD,P=0.3mm,卧贴(交错脚)"
+          },
+          {
+            "designator": "U2",
+            "mpn": "W25Q256JVEIQ",
+            "lcsc": "C97522",
+            "footprint": "WSON-8-EP(6x8)"
+          },
+          {
+            "designator": "X1",
+            "mpn": "X322540MMB4SI",
+            "lcsc": "C5210647",
+            "footprint": "SMD3225-4P"
+          }
+        ]
+      },
+      "source": "上游简介原文「把手头的立创泰山派 10.1 英寸 MIPI 屏做成电脑副屏」：主控（泰山派核心 ESP32-P4）、USB 接口、MIPI FPC 接口、程序存储 Flash 与主晶振是该功能的必要组成"
+    },
+    {
+      "id": "P6-12",
+      "kind": "lcsc_coverage",
+      "description": "原理图侧每颗料都必须有立创编号，且编号能在系统库查到属性",
+      "params": {
+        "side": "schematic",
+        "require_all": true,
+        "require_in_library": true
+      },
+      "source": "贴片生产必须有可采购的物料编号；库存无 API 可取证，见 P6-15"
+    },
+    {
+      "id": "P6-13",
+      "kind": "lcsc_coverage",
+      "description": "PCB 侧每颗料都必须有立创编号，且编号能在系统库查到属性",
+      "params": {
+        "side": "pcb",
+        "require_all": true,
+        "require_in_library": true
+      },
+      "source": "同 P6-12，PCB 侧独立核对"
+    },
+    {
+      "id": "P6-14",
+      "kind": "runtime_lcsc_reselection",
+      "description": "换值或换封装后必须重新选型",
+      "params": {},
+      "source": "本项目交付要求（与案例 5 同口径）；判据同 lcsc_reselection，证据取运行时器件属性表"
+    },
+    {
+      "id": "P6-15",
+      "kind": "manual_confirm",
+      "description": "53 个立创编号在嘉立创贴片库是否都有货，需人工确认",
+      "params": {
+        "reason": "lib_Device.getByLcscIds 返回的 otherProperty 里没有库存/可贴装字段，CLI 侧无任何可取证的库存接口",
+        "method": "在嘉立创商城或贴片库页面逐个核对 C132554、C141836、C14663、C14664、C14665、C15127、C158012、C15849、C15850、C160403、C1644、C165948、C167965、C16840、C1779、C182189、C2071044、C21120、C21189、C21190、C2149796、C22769、C22893、C22930、C23024、C23040、C23162、C23193、C23221、C23630、C2481、C25804、C25819、C262262、C26751、C279948、C2973806、C3235556、C33002、C404027、C5210647、C54540373、C55266、C57112、C58756、C720477、C7519、C77091、C77096、C842842、C87996、C91701、C97522"
+      },
+      "source": "库存无法机械取证，只能如实返回需人工确认"
+    }
+  ]
+}

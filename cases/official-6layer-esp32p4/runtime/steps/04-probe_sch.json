@@ -1,0 +1,5105 @@
+{
+  "seq": 4,
+  "attempt": 1,
+  "step": "probe_sch",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "f7c5062b-e7b5-4da4-af12-f5dcc384b061",
+    "--probe",
+    "sch",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 14860,
+  "recorded_at": "2026-12-09T23:16:06",
+  "payload": {
+    "ok": true,
+    "value": {
+      "pages": [
+        {
+          "uuid": "4a08051f9e4e9ebf",
+          "name": "01 USB and CC",
+          "schematic": "USB Display",
+          "tabId": "4a08051f9e4e9ebf@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829353147,
+            "endTime": 1796829353697
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "4a08051f9e4e9ebf",
+            "checkedCount": 14,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "38d50473bdc8c705",
+          "name": "02 System power",
+          "schematic": "USB Display",
+          "tabId": "38d50473bdc8c705@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829355129,
+            "endTime": 1796829355713
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "38d50473bdc8c705",
+            "checkedCount": 22,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "3b155a4e5c6a2468",
+          "name": "03 Display power",
+          "schematic": "USB Display",
+          "tabId": "3b155a4e5c6a2468@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829356928,
+            "endTime": 1796829357505
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "3b155a4e5c6a2468",
+            "checkedCount": 16,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "883da5b5155dc9d7",
+          "name": "04 MCU and startup",
+          "schematic": "USB Display",
+          "tabId": "883da5b5155dc9d7@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829358703,
+            "endTime": 1796829359295
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "883da5b5155dc9d7",
+            "checkedCount": 13,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "c6967729c173cb54",
+          "name": "05 Core and decoupling",
+          "schematic": "USB Display",
+          "tabId": "c6967729c173cb54@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829360399,
+            "endTime": 1796829360973
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "c6967729c173cb54",
+            "checkedCount": 41,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "d6ddc867fef3c851",
+          "name": "06 Flash and UART",
+          "schematic": "USB Display",
+          "tabId": "d6ddc867fef3c851@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829362293,
+            "endTime": 1796829363010
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "d6ddc867fef3c851",
+            "checkedCount": 13,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "d3cee7cb1d57c1e9",
+          "name": "07 LCD and touch",
+          "schematic": "USB Display",
+          "tabId": "d3cee7cb1d57c1e9@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829364182,
+            "endTime": 1796829364868
+          },
+          "ercGate": false,
+          "ercDetail": [
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e39",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "J101($1I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D101($1I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U101($1I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C101($1I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C102($1I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "D102($1I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "U102($1I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "C103($1I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "Q101($1I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R104($1I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R105($1I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R101($1I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R102($1I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "4a08051f9e4e9ebf",
+                  "name": "R103($1I183)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U103($2I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C104($2I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R106($2I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C105($2I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U104($2I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C107($2I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C106($2I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "J102($2I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U105($2I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R107($2I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R108($2I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C108($2I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R109($2I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "U106($2I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C110($2I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C113($2I205)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e215",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "L101($2I216)"
+                },
+                {
+                  "primitiveId": "e226",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C109($2I227)"
+                },
+                {
+                  "primitiveId": "e237",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R114($2I238)"
+                },
+                {
+                  "primitiveId": "e248",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C121($2I249)"
+                },
+                {
+                  "primitiveId": "e259",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "R115($2I260)"
+                },
+                {
+                  "primitiveId": "e270",
+                  "sheet": "38d50473bdc8c705",
+                  "name": "C111($2I271)"
+                },
+                {
+                  "primitiveId": "e39",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U107($5I40)"
+                },
+                {
+                  "primitiveId": "e50",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C114($5I51)"
+                },
+                {
+                  "primitiveId": "e61",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C115($5I62)"
+                },
+                {
+                  "primitiveId": "e72",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R110($5I73)"
+                },
+                {
+                  "primitiveId": "e83",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U108($5I84)"
+                },
+                {
+                  "primitiveId": "e94",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C116($5I95)"
+                },
+                {
+                  "primitiveId": "e105",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C117($5I106)"
+                },
+                {
+                  "primitiveId": "e116",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R111($5I117)"
+                },
+                {
+                  "primitiveId": "e127",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "U109($5I128)"
+                },
+                {
+                  "primitiveId": "e138",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C118($5I139)"
+                },
+                {
+                  "primitiveId": "e149",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R112($5I150)"
+                },
+                {
+                  "primitiveId": "e160",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "L102($5I161)"
+                },
+                {
+                  "primitiveId": "e171",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "D103($5I172)"
+                },
+                {
+                  "primitiveId": "e182",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C120($5I183)"
+                },
+                {
+                  "primitiveId": "e193",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "R113($5I194)"
+                },
+                {
+                  "primitiveId": "e204",
+                  "sheet": "3b155a4e5c6a2468",
+                  "name": "C119($5I205)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "U1($6I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R5($6I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R6($6I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "X1($6I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C5($6I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C4($6I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R3($6I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "C6($6I115)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e125",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW1($6I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R4($6I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "SW2($6I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R11($6I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "883da5b5155dc9d7",
+                  "name": "R12($6I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "c6967729c173cb54",
+                  "name": "U3($3I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C1($3I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "c6967729c173cb54",
+                  "name": "L1($3I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C2($3I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R1($3I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "c6967729c173cb54",
+                  "name": "R2($3I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C3($3I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C8($3I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C9($3I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C10($3I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C24($3I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C31($3I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C32($3I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C34($3I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C35($3I192)"
+                },
+                {
+                  "primitiveId": "e202",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C36($3I203)"
+                },
+                {
+                  "primitiveId": "e213",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C38($3I214)"
+                },
+                {
+                  "primitiveId": "e224",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C39($3I225)"
+                },
+                {
+                  "primitiveId": "e235",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C40($3I236)"
+                },
+                {
+                  "primitiveId": "e246",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C41($3I247)"
+                },
+                {
+                  "primitiveId": "e257",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C11($3I258)"
+                },
+                {
+                  "primitiveId": "e268",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C12($3I269)"
+                },
+                {
+                  "primitiveId": "e279",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C21($3I280)"
+                },
+                {
+                  "primitiveId": "e290",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C33($3I291)"
+                },
+                {
+                  "primitiveId": "e301",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C37($3I302)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e312",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C22($3I313)"
+                },
+                {
+                  "primitiveId": "e323",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C23($3I324)"
+                },
+                {
+                  "primitiveId": "e334",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C25($3I335)"
+                },
+                {
+                  "primitiveId": "e345",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C26($3I346)"
+                },
+                {
+                  "primitiveId": "e356",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C28($3I357)"
+                },
+                {
+                  "primitiveId": "e367",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C13($3I368)"
+                },
+                {
+                  "primitiveId": "e378",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C14($3I379)"
+                },
+                {
+                  "primitiveId": "e389",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C27($3I390)"
+                },
+                {
+                  "primitiveId": "e400",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C15($3I401)"
+                },
+                {
+                  "primitiveId": "e411",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C16($3I412)"
+                },
+                {
+                  "primitiveId": "e422",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C17($3I423)"
+                },
+                {
+                  "primitiveId": "e433",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C29($3I434)"
+                },
+                {
+                  "primitiveId": "e444",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C18($3I445)"
+                },
+                {
+                  "primitiveId": "e455",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C19($3I456)"
+                },
+                {
+                  "primitiveId": "e466",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C20($3I467)"
+                },
+                {
+                  "primitiveId": "e477",
+                  "sheet": "c6967729c173cb54",
+                  "name": "C30($3I478)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "U2($4I38)"
+                },
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R20($4I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R21($4I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R22($4I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R23($4I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R24($4I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R25($4I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R10($4I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "C7($4I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "J5($4I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R7($4I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R8($4I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d6ddc867fef3c851",
+                  "name": "R9($4I170)"
+                },
+                {
+                  "primitiveId": "e37",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J201($7I38)"
+                }
+              ]
+            },
+            {
+              "type": "warn",
+              "rule": "ATTRMATCHCODE",
+              "primitives": [
+                {
+                  "primitiveId": "e48",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R16($7I49)"
+                },
+                {
+                  "primitiveId": "e59",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R17($7I60)"
+                },
+                {
+                  "primitiveId": "e70",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R18($7I71)"
+                },
+                {
+                  "primitiveId": "e81",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R15($7I82)"
+                },
+                {
+                  "primitiveId": "e92",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R14($7I93)"
+                },
+                {
+                  "primitiveId": "e103",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R19($7I104)"
+                },
+                {
+                  "primitiveId": "e114",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C203($7I115)"
+                },
+                {
+                  "primitiveId": "e125",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C202($7I126)"
+                },
+                {
+                  "primitiveId": "e136",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R201($7I137)"
+                },
+                {
+                  "primitiveId": "e147",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "J202($7I148)"
+                },
+                {
+                  "primitiveId": "e158",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R202($7I159)"
+                },
+                {
+                  "primitiveId": "e169",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R203($7I170)"
+                },
+                {
+                  "primitiveId": "e180",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "R204($7I181)"
+                },
+                {
+                  "primitiveId": "e191",
+                  "sheet": "d3cee7cb1d57c1e9",
+                  "name": "C204($7I192)"
+                }
+              ]
+            }
+          ],
+          "overlaps": {
+            "pageUuid": "d3cee7cb1d57c1e9",
+            "checkedCount": 15,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        },
+        {
+          "uuid": "5d0a91d2b7bd9769",
+          "name": "P1",
+          "schematic": "Schematic1",
+          "tabId": "5d0a91d2b7bd9769@7270c94850cee904cd2de75437c0bd1513fc0e1504ee3f6b0877417654815207",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1796829365763,
+            "endTime": 1796829366491
+          },
+          "ercGate": true,
+          "ercDetail": [],
+          "overlaps": {
+            "pageUuid": "5d0a91d2b7bd9769",
+            "checkedCount": 0,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        }
+      ],
+      "warnings": [],
+      "pageCount": 8
+    },
+    "logs": [],
+    "durationMs": 14073
+  }
+}

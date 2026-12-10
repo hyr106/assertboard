@@ -554,6 +554,13 @@ def load_pcb(path: str) -> PcbBoard:
             continue  # 墓碑记录（删除图元后残留的空 body），不参与解析
         if t == "LAYER":
             lid = b.get("layerId")
+            if not isinstance(lid, int):
+                parsed_lid = _parse_id(h.get("id"))
+                if len(parsed_lid) >= 2:
+                    try:
+                        lid = int(parsed_lid[1])
+                    except (TypeError, ValueError):
+                        lid = None
             ltype = str(b.get("layerType", ""))
             if isinstance(lid, int):
                 board.layer_names[lid] = str(b.get("layerName", ltype))
@@ -796,6 +803,11 @@ def load_pcb(path: str) -> PcbBoard:
         #   器件翻到底层后焊盘也在底层——直接沿用库里的 layerId 会把底层焊盘
         #   误判为顶层，导致底层走线被判不导通（案例 3 实测暴露）。
         geo_layer = geo.get("layerId")
+        # 嘉立创部分封装库的贴片 SMD 焊盘会携带极小占位孔径（如 0.03937 mil = 0.001 mm），
+        # 物理 PCB 钻孔不可能小于 1 mil（0.0254 mm）；非 Multi-Layer 且孔径 < 1 mil 视为无孔贴片焊盘，
+        # 防止底层贴片焊盘被误判为顶层通孔焊盘。
+        if geo_layer != MULTI_LAYER_ID and hole_w < 1.0:
+            hole_w = 0.0
         if hole_w > 0 or geo_layer == MULTI_LAYER_ID:
             pad_layer = int(geo_layer or MULTI_LAYER_ID)
         elif comp.layer_id == BOTTOM_LAYER_ID:

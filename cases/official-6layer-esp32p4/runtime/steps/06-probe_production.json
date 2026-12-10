@@ -1,0 +1,3363 @@
+{
+  "seq": 6,
+  "attempt": 1,
+  "step": "probe_production",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "f7c5062b-e7b5-4da4-af12-f5dcc384b061",
+    "--probe",
+    "production",
+    "--timeout",
+    "600000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 5656,
+  "recorded_at": "2026-12-09T23:16:27",
+  "payload": {
+    "ok": true,
+    "value": {
+      "warnings": [],
+      "errors": {},
+      "files": {
+        "schNetlist": {
+          "name": "assertboard_sch_netlist.enet",
+          "size": 416195
+        },
+        "schBom": {
+          "name": "assertboard_sch_bom.csv",
+          "size": 8644,
+          "header": [
+            "No.",
+            "Quantity",
+            "Comment",
+            "Designator",
+            "Footprint",
+            "Value",
+            "Manufacturer Part",
+            "Manufacturer",
+            "Supplier Part",
+            "Supplier"
+          ],
+          "dataRows": 57,
+          "quantitySum": 134,
+          "rowsMissingLcsc": []
+        },
+        "pcbNetlist": {
+          "name": "assertboard_pcb_netlist.enet",
+          "size": 292556
+        },
+        "pcbInfo": {
+          "name": "assertboard_pcbinfo",
+          "size": 735
+        },
+        "gerber": {
+          "name": "assertboard_gerber",
+          "size": 421921
+        },
+        "pnp": {
+          "name": "assertboard_pnp",
+          "size": 52930,
+          "header": [
+            "Designator",
+            "Device",
+            "Footprint",
+            "Mid X",
+            "Mid Y",
+            "Ref X",
+            "Ref Y",
+            "Pad X",
+            "Pad Y",
+            "Pins",
+            "Layer",
+            "Rotation",
+            "SMD",
+            "Comment",
+            "Value",
+            "Type",
+            "Supplier",
+            "Datasheet"
+          ],
+          "dataRows": 134
+        },
+        "pcbBom": {
+          "name": "assertboard_pcb_bom.csv",
+          "size": 8644,
+          "header": [
+            "No.",
+            "Quantity",
+            "Comment",
+            "Designator",
+            "Footprint",
+            "Value",
+            "Manufacturer Part",
+            "Manufacturer",
+            "Supplier Part",
+            "Supplier"
+          ],
+          "dataRows": 57,
+          "quantitySum": 134,
+          "rowsMissingLcsc": []
+        }
+      },
+      "board": {
+        "pcbInfoText": "工程标题: \t\tpix-esp32-p4\r\n板子标题: \t\tBoard1_1\r\nPCB 标题: \t\tUSB Display\r\n时间: \t\t2026-12-09 23:16:26\r\n\r\n板子尺寸: \t\t1496.1mil x 1181.1mil\r\n板子面积: \t\t...\r\n铜箔面积: \t\t顶层 ... 利用率 ...\r\n露铜面积: \t\t总计 ... 利用率 ...\r\n层: \t\t总计 26, 铜箔层 6\r\n\r\n器件: \t\t53\r\n封装: \t\t24\r\n元件: \t\t总计 134,顶层 54,底层 80\r\n焊盘: \t\t总计 494, 顶面表贴 275,底面表贴 209,金属化孔 6, 非金属化孔 4\r\n网络: \t\t总计 80, 未布线 0\r\n测试点: \t\t网络总数 80, 有测试点的网络 0, 测试点覆盖率 0%\r\n \t\t总计 0, 顶面测试点 0, 底面测试点 0\r\n\r\n挖槽区域: \t\t2\r\n过孔: \t\t总计 237, 通孔 237, 盲埋孔 0\r\n铺铜区域: \t\t28\r\n导线长度: \t\t62424.8mil\r\n\r\n",
+        "pours": [
+          {
+            "layer": 18,
+            "net": "GND",
+            "pourName": "BOTTOM REFERENCE L5",
+            "fill": "solid"
+          },
+          {
+            "layer": 17,
+            "net": "+3V3",
+            "pourName": "LOGIC SUPPLY L4",
+            "fill": "solid"
+          },
+          {
+            "layer": 16,
+            "net": "+3V3",
+            "pourName": "3V3 L3 2",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 11",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 9",
+            "fill": "solid"
+          },
+          {
+            "layer": 16,
+            "net": "+3V3",
+            "pourName": "3V3 L3 1",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 8",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 10",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 9",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 7",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 8",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 6",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 7",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 5",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 4",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 6",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 3",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 5",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 2",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 4",
+            "fill": "solid"
+          },
+          {
+            "layer": 2,
+            "net": "GND",
+            "pourName": "GND L4 1",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 3",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 2",
+            "fill": "solid"
+          },
+          {
+            "layer": 1,
+            "net": "GND",
+            "pourName": "GND L1 1",
+            "fill": "solid"
+          },
+          {
+            "layer": 15,
+            "net": "GND",
+            "pourName": "L2 GND",
+            "fill": "solid"
+          },
+          {
+            "layer": 16,
+            "net": "GND",
+            "pourName": "L3 XTAL GND",
+            "fill": "solid"
+          },
+          {
+            "layer": 16,
+            "net": "GND",
+            "pourName": "L3 USB GND",
+            "fill": "solid"
+          },
+          {
+            "layer": 16,
+            "net": "GND",
+            "pourName": "L3 DSI GND",
+            "fill": "solid"
+          }
+        ],
+        "layers": [
+          {
+            "id": 1,
+            "name": "Top Layer",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 2,
+            "name": "Bottom Layer",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 3,
+            "name": "Top Silkscreen Layer",
+            "type": "SILKSCREEN"
+          },
+          {
+            "id": 4,
+            "name": "Bottom Silkscreen Layer",
+            "type": "SILKSCREEN"
+          },
+          {
+            "id": 5,
+            "name": "Top Solder Mask Layer",
+            "type": "SOLDER_MASK"
+          },
+          {
+            "id": 6,
+            "name": "Bottom Solder Mask Layer",
+            "type": "SOLDER_MASK"
+          },
+          {
+            "id": 7,
+            "name": "Top Paste Mask Layer",
+            "type": "PASTE_MASK"
+          },
+          {
+            "id": 8,
+            "name": "Bottom Paste Mask Layer",
+            "type": "PASTE_MASK"
+          },
+          {
+            "id": 9,
+            "name": "Top Assembly Layer",
+            "type": "ASSEMBLY"
+          },
+          {
+            "id": 10,
+            "name": "Bottom Assembly Layer",
+            "type": "ASSEMBLY"
+          },
+          {
+            "id": 11,
+            "name": "Board Outline Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 12,
+            "name": "Multi-Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 13,
+            "name": "Document Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 14,
+            "name": "Mechanical Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 15,
+            "name": "Inner1",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 16,
+            "name": "Inner2",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 17,
+            "name": "Inner3",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 18,
+            "name": "Inner4",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 19,
+            "name": "Inner5",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 20,
+            "name": "Inner6",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 21,
+            "name": "Inner7",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 22,
+            "name": "Inner8",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 23,
+            "name": "Inner9",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 24,
+            "name": "Inner10",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 25,
+            "name": "Inner11",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 26,
+            "name": "Inner12",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 27,
+            "name": "Inner13",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 28,
+            "name": "Inner14",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 29,
+            "name": "Inner15",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 30,
+            "name": "Inner16",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 31,
+            "name": "Inner17",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 32,
+            "name": "Inner18",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 33,
+            "name": "Inner19",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 34,
+            "name": "Inner20",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 35,
+            "name": "Inner21",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 36,
+            "name": "Inner22",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 37,
+            "name": "Inner23",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 38,
+            "name": "Inner24",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 39,
+            "name": "Inner25",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 40,
+            "name": "Inner26",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 41,
+            "name": "Inner27",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 42,
+            "name": "Inner28",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 43,
+            "name": "Inner29",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 44,
+            "name": "Inner30",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 45,
+            "name": "Inner31",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 46,
+            "name": "Inner32",
+            "type": "SIGNAL"
+          },
+          {
+            "id": 47,
+            "name": "Hole Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 48,
+            "name": "Component Shape Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 49,
+            "name": "Component Marking Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 50,
+            "name": "Pin Soldering Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 51,
+            "name": "Pin Floating Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 52,
+            "name": "Component Model Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 53,
+            "name": "3D Shell Outline Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 54,
+            "name": "3D Top Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 55,
+            "name": "3D Bottom Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 56,
+            "name": "Drill Drawing Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 57,
+            "name": "Ratline Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 58,
+            "name": "Top Stiffener Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 59,
+            "name": "Bottom Stiffener Layer",
+            "type": "OTHER"
+          },
+          {
+            "id": 71,
+            "name": "Custom1",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 72,
+            "name": "Custom2",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 73,
+            "name": "Custom3",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 74,
+            "name": "Custom4",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 75,
+            "name": "Custom5",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 76,
+            "name": "Custom6",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 77,
+            "name": "Custom7",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 78,
+            "name": "Custom8",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 79,
+            "name": "Custom9",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 80,
+            "name": "Custom10",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 81,
+            "name": "Custom11",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 82,
+            "name": "Custom12",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 83,
+            "name": "Custom13",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 84,
+            "name": "Custom14",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 85,
+            "name": "Custom15",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 86,
+            "name": "Custom16",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 87,
+            "name": "Custom17",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 88,
+            "name": "Custom18",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 89,
+            "name": "Custom19",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 90,
+            "name": "Custom20",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 91,
+            "name": "Custom21",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 92,
+            "name": "Custom22",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 93,
+            "name": "Custom23",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 94,
+            "name": "Custom24",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 95,
+            "name": "Custom25",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 96,
+            "name": "Custom26",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 97,
+            "name": "Custom27",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 98,
+            "name": "Custom28",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 99,
+            "name": "Custom29",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 100,
+            "name": "Custom30",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 101,
+            "name": "Custom31",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 102,
+            "name": "Custom32",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 103,
+            "name": "Custom33",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 104,
+            "name": "Custom34",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 105,
+            "name": "Custom35",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 106,
+            "name": "Custom36",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 107,
+            "name": "Custom37",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 108,
+            "name": "Custom38",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 109,
+            "name": "Custom39",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 110,
+            "name": "Custom40",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 111,
+            "name": "Custom41",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 112,
+            "name": "Custom42",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 113,
+            "name": "Custom43",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 114,
+            "name": "Custom44",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 115,
+            "name": "Custom45",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 116,
+            "name": "Custom46",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 117,
+            "name": "Custom47",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 118,
+            "name": "Custom48",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 119,
+            "name": "Custom49",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 120,
+            "name": "Custom50",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 121,
+            "name": "Custom51",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 122,
+            "name": "Custom52",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 123,
+            "name": "Custom53",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 124,
+            "name": "Custom54",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 125,
+            "name": "Custom55",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 126,
+            "name": "Custom56",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 127,
+            "name": "Custom57",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 128,
+            "name": "Custom58",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 129,
+            "name": "Custom59",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 130,
+            "name": "Custom60",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 131,
+            "name": "Custom61",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 132,
+            "name": "Custom62",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 133,
+            "name": "Custom63",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 134,
+            "name": "Custom64",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 135,
+            "name": "Custom65",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 136,
+            "name": "Custom66",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 137,
+            "name": "Custom67",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 138,
+            "name": "Custom68",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 139,
+            "name": "Custom69",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 140,
+            "name": "Custom70",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 141,
+            "name": "Custom71",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 142,
+            "name": "Custom72",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 143,
+            "name": "Custom73",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 144,
+            "name": "Custom74",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 145,
+            "name": "Custom75",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 146,
+            "name": "Custom76",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 147,
+            "name": "Custom77",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 148,
+            "name": "Custom78",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 149,
+            "name": "Custom79",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 150,
+            "name": "Custom80",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 151,
+            "name": "Custom81",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 152,
+            "name": "Custom82",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 153,
+            "name": "Custom83",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 154,
+            "name": "Custom84",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 155,
+            "name": "Custom85",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 156,
+            "name": "Custom86",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 157,
+            "name": "Custom87",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 158,
+            "name": "Custom88",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 159,
+            "name": "Custom89",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 160,
+            "name": "Custom90",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 161,
+            "name": "Custom91",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 162,
+            "name": "Custom92",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 163,
+            "name": "Custom93",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 164,
+            "name": "Custom94",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 165,
+            "name": "Custom95",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 166,
+            "name": "Custom96",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 167,
+            "name": "Custom97",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 168,
+            "name": "Custom98",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 169,
+            "name": "Custom99",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 170,
+            "name": "Custom100",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 171,
+            "name": "Custom101",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 172,
+            "name": "Custom102",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 173,
+            "name": "Custom103",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 174,
+            "name": "Custom104",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 175,
+            "name": "Custom105",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 176,
+            "name": "Custom106",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 177,
+            "name": "Custom107",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 178,
+            "name": "Custom108",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 179,
+            "name": "Custom109",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 180,
+            "name": "Custom110",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 181,
+            "name": "Custom111",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 182,
+            "name": "Custom112",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 183,
+            "name": "Custom113",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 184,
+            "name": "Custom114",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 185,
+            "name": "Custom115",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 186,
+            "name": "Custom116",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 187,
+            "name": "Custom117",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 188,
+            "name": "Custom118",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 189,
+            "name": "Custom119",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 190,
+            "name": "Custom120",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 191,
+            "name": "Custom121",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 192,
+            "name": "Custom122",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 193,
+            "name": "Custom123",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 194,
+            "name": "Custom124",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 195,
+            "name": "Custom125",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 196,
+            "name": "Custom126",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 197,
+            "name": "Custom127",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 198,
+            "name": "Custom128",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 199,
+            "name": "Custom129",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 200,
+            "name": "Custom130",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 201,
+            "name": "Custom131",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 202,
+            "name": "Custom132",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 203,
+            "name": "Custom133",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 204,
+            "name": "Custom134",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 205,
+            "name": "Custom135",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 206,
+            "name": "Custom136",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 207,
+            "name": "Custom137",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 208,
+            "name": "Custom138",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 209,
+            "name": "Custom139",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 210,
+            "name": "Custom140",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 211,
+            "name": "Custom141",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 212,
+            "name": "Custom142",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 213,
+            "name": "Custom143",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 214,
+            "name": "Custom144",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 215,
+            "name": "Custom145",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 216,
+            "name": "Custom146",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 217,
+            "name": "Custom147",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 218,
+            "name": "Custom148",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 219,
+            "name": "Custom149",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 220,
+            "name": "Custom150",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 221,
+            "name": "Custom151",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 222,
+            "name": "Custom152",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 223,
+            "name": "Custom153",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 224,
+            "name": "Custom154",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 225,
+            "name": "Custom155",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 226,
+            "name": "Custom156",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 227,
+            "name": "Custom157",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 228,
+            "name": "Custom158",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 229,
+            "name": "Custom159",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 230,
+            "name": "Custom160",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 231,
+            "name": "Custom161",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 232,
+            "name": "Custom162",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 233,
+            "name": "Custom163",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 234,
+            "name": "Custom164",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 235,
+            "name": "Custom165",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 236,
+            "name": "Custom166",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 237,
+            "name": "Custom167",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 238,
+            "name": "Custom168",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 239,
+            "name": "Custom169",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 240,
+            "name": "Custom170",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 241,
+            "name": "Custom171",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 242,
+            "name": "Custom172",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 243,
+            "name": "Custom173",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 244,
+            "name": "Custom174",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 245,
+            "name": "Custom175",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 246,
+            "name": "Custom176",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 247,
+            "name": "Custom177",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 248,
+            "name": "Custom178",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 249,
+            "name": "Custom179",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 250,
+            "name": "Custom180",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 251,
+            "name": "Custom181",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 252,
+            "name": "Custom182",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 253,
+            "name": "Custom183",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 254,
+            "name": "Custom184",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 255,
+            "name": "Custom185",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 256,
+            "name": "Custom186",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 257,
+            "name": "Custom187",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 258,
+            "name": "Custom188",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 259,
+            "name": "Custom189",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 260,
+            "name": "Custom190",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 261,
+            "name": "Custom191",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 262,
+            "name": "Custom192",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 263,
+            "name": "Custom193",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 264,
+            "name": "Custom194",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 265,
+            "name": "Custom195",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 266,
+            "name": "Custom196",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 267,
+            "name": "Custom197",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 268,
+            "name": "Custom198",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 269,
+            "name": "Custom199",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 270,
+            "name": "Custom200",
+            "type": "CUSTOM"
+          },
+          {
+            "id": 361,
+            "name": "Dielectric1",
+            "type": "OTHER"
+          },
+          {
+            "id": 362,
+            "name": "Dielectric2",
+            "type": "OTHER"
+          },
+          {
+            "id": 363,
+            "name": "Dielectric3",
+            "type": "OTHER"
+          },
+          {
+            "id": 364,
+            "name": "Dielectric4",
+            "type": "OTHER"
+          },
+          {
+            "id": 365,
+            "name": "Dielectric5",
+            "type": "OTHER"
+          }
+        ],
+        "netNames": [
+          "GND",
+          "+3V3",
+          "DSI_DATAN0_SOC",
+          "DSI_DATAP0_SOC",
+          "DSI_CLKP_SOC",
+          "DSI_CLKN_SOC",
+          "DSI_DATAN1_SOC",
+          "DSI_DATAP1_SOC",
+          "DSI_D0N",
+          "DSI_D0P",
+          "DSI_CLKP",
+          "DSI_CLKN",
+          "DSI_D1N",
+          "DSI_D1P",
+          "XTAL_N",
+          "XTAL_P",
+          "USB_DP",
+          "USB_DM",
+          "BUCK_BST",
+          "BL_SW",
+          "CORE_SW",
+          "BUCK_SW",
+          "LED_A",
+          "SYS_5V",
+          "VDD_HP",
+          "BUCK_FB",
+          "FB_DCDC",
+          "BL_COMP",
+          "VDD_PSRAM",
+          "EN_DCDC",
+          "USB_VBUS_PRESENT_N",
+          "BOOT_AUX",
+          "UART0_RX",
+          "FLASH_3V3",
+          "UART0_TX",
+          "DPHY_2V5",
+          "LDO4_UNUSED",
+          "FLASH_Q_SOC",
+          "FLASH_WP_SOC",
+          "FLASH_HOLD_SOC",
+          "FLASH_CK_SOC",
+          "FLASH_D_SOC",
+          "FLASH_CS_SOC",
+          "FLASH_WP",
+          "FLASH_CK",
+          "FLASH_HOLD",
+          "FLASH_Q",
+          "FLASH_CS",
+          "FLASH_D",
+          "DSI_REXT",
+          "TP_INT",
+          "USB_CC1",
+          "USB_CC2",
+          "TP_SCL",
+          "TP_RESET_N",
+          "TP_SDA",
+          "EXT_5V",
+          "USB_5V_SW",
+          "LCD_RESET_N",
+          "BL_PWM",
+          "LCD_IO_EN",
+          "LCD_VDD_EN",
+          "CC_DET_R2",
+          "JTAG_SEL",
+          "BOOT_N",
+          "LED_K",
+          "USB_VBUS",
+          "USB_VBUS_DIV",
+          "CC_VBUS_DET",
+          "CC_HIGH_I_N",
+          "CC_3V3",
+          "USB_PWR_EN",
+          "CC_DET_R1",
+          "CSI_REXT",
+          "USB_ILIM",
+          "CHIP_PU",
+          "LCD_3V3",
+          "LCD_IO_3V3",
+          "UART_RX_PAD",
+          "UART_TX_PAD"
+        ],
+        "pcbComponentPrimitives": 134,
+        "pcbOnlyComponents": {}
+      },
+      "sch": {
+        "summary": {
+          "components": 134,
+          "pins": 490,
+          "nets": 80,
+          "missingLcsc": [],
+          "uniqueLcsc": [
+            "C132554",
+            "C141836",
+            "C14663",
+            "C14664",
+            "C14665",
+            "C15127",
+            "C158012",
+            "C15849",
+            "C15850",
+            "C160403",
+            "C1644",
+            "C165948",
+            "C167965",
+            "C16840",
+            "C1779",
+            "C182189",
+            "C2071044",
+            "C21120",
+            "C21189",
+            "C21190",
+            "C2149796",
+            "C22769",
+            "C22893",
+            "C22930",
+            "C23024",
+            "C23040",
+            "C23162",
+            "C23193",
+            "C23221",
+            "C23630",
+            "C2481",
+            "C25804",
+            "C25819",
+            "C262262",
+            "C26751",
+            "C279948",
+            "C2973806",
+            "C3235556",
+            "C33002",
+            "C404027",
+            "C5210647",
+            "C54540373",
+            "C55266",
+            "C57112",
+            "C58756",
+            "C720477",
+            "C7519",
+            "C77091",
+            "C77096",
+            "C842842",
+            "C87996",
+            "C91701",
+            "C97522"
+          ],
+          "emptyNetPins": {
+            "J101": [
+              "A8",
+              "B8"
+            ],
+            "D101": [
+              "3",
+              "4",
+              "5"
+            ],
+            "U101": [
+              "4"
+            ],
+            "D102": [
+              "5"
+            ],
+            "U102": [
+              "5",
+              "6",
+              "8",
+              "9"
+            ],
+            "U103": [
+              "4"
+            ],
+            "U104": [
+              "8"
+            ],
+            "U105": [
+              "1"
+            ],
+            "U107": [
+              "4"
+            ],
+            "U108": [
+              "4"
+            ],
+            "U1": [
+              "104",
+              "11",
+              "12",
+              "13",
+              "14",
+              "15",
+              "16",
+              "17",
+              "18",
+              "19",
+              "2",
+              "20",
+              "23",
+              "24",
+              "25",
+              "42",
+              "43",
+              "44",
+              "45",
+              "46",
+              "47",
+              "52",
+              "53",
+              "55",
+              "56",
+              "57",
+              "58",
+              "60",
+              "61",
+              "63",
+              "64",
+              "80",
+              "81",
+              "82",
+              "83",
+              "84",
+              "86",
+              "87",
+              "88",
+              "89",
+              "90",
+              "92",
+              "93",
+              "94",
+              "95",
+              "97",
+              "98"
+            ],
+            "J201": [
+              "11",
+              "12",
+              "23",
+              "24",
+              "26",
+              "28",
+              "4"
+            ]
+          }
+        },
+        "table": {
+          "J101": {
+            "device": "TYPE-C-31-M-12",
+            "mpn": "TYPE-C-31-M-12",
+            "lcsc": "C165948",
+            "footprint": "SMD",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 16,
+            "pinDetail": false
+          },
+          "D101": {
+            "device": "RCLAMP0854P.TCT",
+            "mpn": "RCLAMP0854P.TCT",
+            "lcsc": "C842842",
+            "footprint": "SLP1616-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 7,
+            "pinDetail": false
+          },
+          "U101": {
+            "device": "TLV75533PDBVR",
+            "mpn": "TLV75533PDBVR",
+            "lcsc": "C404027",
+            "footprint": "SOT-23-5",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 5,
+            "pinDetail": false
+          },
+          "C101": {
+            "device": "CL10A225KO8NNNC",
+            "mpn": "CL10A225KO8NNNC",
+            "lcsc": "C23630",
+            "footprint": "0603",
+            "value": "2.2uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C102": {
+            "device": "CL10A225KO8NNNC",
+            "mpn": "CL10A225KO8NNNC",
+            "lcsc": "C23630",
+            "footprint": "0603",
+            "value": "2.2uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "D102": {
+            "device": "USBLC6-2SC6_C7519",
+            "mpn": "USBLC6-2SC6",
+            "lcsc": "C7519",
+            "footprint": "SOT-23-6L",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "U102": {
+            "device": "TUSB320LAIRWBR",
+            "mpn": "TUSB320LAIRWBR",
+            "lcsc": "C132554",
+            "footprint": "X2-QFN-12(1.6x1.6)",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 12,
+            "pinDetail": false
+          },
+          "C103": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "Q101": {
+            "device": "AO3401A_P",
+            "mpn": "",
+            "lcsc": "C15127",
+            "footprint": "SOT-23-3L",
+            "value": "",
+            "partClass": "",
+            "pinCount": 3,
+            "pinDetail": false
+          },
+          "R104": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R105": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R101": {
+            "device": "0603WAF3003T5E",
+            "mpn": "0603WAF3003T5E",
+            "lcsc": "C23024",
+            "footprint": "0603",
+            "value": "300kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R102": {
+            "device": "0603WAF3003T5E",
+            "mpn": "0603WAF3003T5E",
+            "lcsc": "C23024",
+            "footprint": "0603",
+            "value": "300kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R103": {
+            "device": "0603WAF3003T5E",
+            "mpn": "0603WAF3003T5E",
+            "lcsc": "C23024",
+            "footprint": "0603",
+            "value": "300kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U103": {
+            "device": "TPS2553DBVR",
+            "mpn": "TPS2553DBVR",
+            "lcsc": "C55266",
+            "footprint": "SOT-23-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "C104": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R106": {
+            "device": "0603WAF1872T5E",
+            "mpn": "0603WAF1872T5E",
+            "lcsc": "C22893",
+            "footprint": "0603",
+            "value": "18.7kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C105": {
+            "device": "CL10A105KB8NNNC",
+            "mpn": "CL10A105KB8NNNC",
+            "lcsc": "C15849",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U104": {
+            "device": "LM66200DRLR",
+            "mpn": "LM66200DRLR",
+            "lcsc": "C3235556",
+            "footprint": "SOT-583",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 8,
+            "pinDetail": false
+          },
+          "C107": {
+            "device": "GRM31CR61E226KE15L",
+            "mpn": "GRM31CR61E226KE15L",
+            "lcsc": "C77091",
+            "footprint": "1206",
+            "value": "22uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C106": {
+            "device": "CL10A105KB8NNNC",
+            "mpn": "CL10A105KB8NNNC",
+            "lcsc": "C15849",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "J102": {
+            "device": "B2B-XH-A(LF)(SN)",
+            "mpn": "B2B-XH-A(LF)(SN)",
+            "lcsc": "C158012",
+            "footprint": "插件,P=2.5mm",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U105": {
+            "device": "TPS3700DDCR",
+            "mpn": "TPS3700DDCR",
+            "lcsc": "C33002",
+            "footprint": "SOT-23-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "R107": {
+            "device": "0603WAF1053T5E",
+            "mpn": "0603WAF1053T5E",
+            "lcsc": "C16840",
+            "footprint": "0603",
+            "value": "105kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R108": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C108": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R109": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U106": {
+            "device": "AP63201WU-7",
+            "mpn": "AP63201WU-7",
+            "lcsc": "C2071044",
+            "footprint": "TSOT-23-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "C110": {
+            "device": "GRM31CR61E226KE15L",
+            "mpn": "GRM31CR61E226KE15L",
+            "lcsc": "C77091",
+            "footprint": "1206",
+            "value": "22uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C113": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "L101": {
+            "device": "FNR5040S6R8MT",
+            "mpn": "FNR5040S6R8MT",
+            "lcsc": "C167965",
+            "footprint": "SMD,5x5mm",
+            "value": "6.8uH",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C109": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R114": {
+            "device": "0603WAF1963T5E",
+            "mpn": "0603WAF1963T5E",
+            "lcsc": "C22930",
+            "footprint": "0603",
+            "value": "196kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C121": {
+            "device": "CC0603JRNPO9BN101",
+            "mpn": "CC0603JRNPO9BN101",
+            "lcsc": "C14665",
+            "footprint": "0603",
+            "value": "100pF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R115": {
+            "device": "0603WAF6202T5E",
+            "mpn": "0603WAF6202T5E",
+            "lcsc": "C23221",
+            "footprint": "0603",
+            "value": "62kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C111": {
+            "device": "GRM31CR61E226KE15L",
+            "mpn": "GRM31CR61E226KE15L",
+            "lcsc": "C77091",
+            "footprint": "1206",
+            "value": "22uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U107": {
+            "device": "TPS22919DCKR",
+            "mpn": "TPS22919DCKR",
+            "lcsc": "C2149796",
+            "footprint": "SC-70-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "C114": {
+            "device": "CL10A225KO8NNNC",
+            "mpn": "CL10A225KO8NNNC",
+            "lcsc": "C23630",
+            "footprint": "0603",
+            "value": "2.2uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C115": {
+            "device": "CL10A225KO8NNNC",
+            "mpn": "CL10A225KO8NNNC",
+            "lcsc": "C23630",
+            "footprint": "0603",
+            "value": "2.2uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R110": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U108": {
+            "device": "TPS22919DCKR",
+            "mpn": "TPS22919DCKR",
+            "lcsc": "C2149796",
+            "footprint": "SC-70-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "C116": {
+            "device": "CL10A225KO8NNNC",
+            "mpn": "CL10A225KO8NNNC",
+            "lcsc": "C23630",
+            "footprint": "0603",
+            "value": "2.2uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C117": {
+            "device": "CL10A225KO8NNNC",
+            "mpn": "CL10A225KO8NNNC",
+            "lcsc": "C23630",
+            "footprint": "0603",
+            "value": "2.2uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R111": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U109": {
+            "device": "TPS61165DBVR",
+            "mpn": "TPS61165DBVR",
+            "lcsc": "C58756",
+            "footprint": "SOT-23-6",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 6,
+            "pinDetail": false
+          },
+          "C118": {
+            "device": "GRM31CR71H475KA12L",
+            "mpn": "GRM31CR71H475KA12L",
+            "lcsc": "C77096",
+            "footprint": "1206",
+            "value": "4.7uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R112": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "L102": {
+            "device": "SLW5040S100MST",
+            "mpn": "SLW5040S100MST",
+            "lcsc": "C182189",
+            "footprint": "SMD,5x5mm",
+            "value": "10uH",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "D103": {
+            "device": "SS16_C2481",
+            "mpn": "SS16",
+            "lcsc": "C2481",
+            "footprint": "SMA(DO-214AC)",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C120": {
+            "device": "CL10B224KA8NNNC",
+            "mpn": "CL10B224KA8NNNC",
+            "lcsc": "C21120",
+            "footprint": "0603",
+            "value": "220nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R113": {
+            "device": "0603WAF150KT5E",
+            "mpn": "0603WAF150KT5E",
+            "lcsc": "C22769",
+            "footprint": "0603",
+            "value": "1.5Ω",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C119": {
+            "device": "GRM31CR71H475KA12L",
+            "mpn": "GRM31CR71H475KA12L",
+            "lcsc": "C77096",
+            "footprint": "1206",
+            "value": "4.7uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U1": {
+            "device": "ESP32-P4NRW32X",
+            "mpn": "ESP32-P4NRW32X",
+            "lcsc": "C54540373",
+            "footprint": "QFN-104(10x10)",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 105,
+            "pinDetail": false
+          },
+          "R5": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R6": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "X1": {
+            "device": "X322540MMB4SI",
+            "mpn": "X322540MMB4SI",
+            "lcsc": "C5210647",
+            "footprint": "SMD3225-4P",
+            "value": "40MHz",
+            "partClass": "Extended Part",
+            "pinCount": 4,
+            "pinDetail": false
+          },
+          "C5": {
+            "device": "CL10C150JB8NNNC",
+            "mpn": "CL10C150JB8NNNC",
+            "lcsc": "C1644",
+            "footprint": "0603",
+            "value": "15pF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C4": {
+            "device": "CL10C150JB8NNNC",
+            "mpn": "CL10C150JB8NNNC",
+            "lcsc": "C1644",
+            "footprint": "0603",
+            "value": "15pF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R3": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C6": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "SW1": {
+            "device": "TS-1088-AR02016",
+            "mpn": "TS-1088-AR02016",
+            "lcsc": "C720477",
+            "footprint": "SMD,4x3mm",
+            "value": "",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R4": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "SW2": {
+            "device": "TS-1088-AR02016",
+            "mpn": "TS-1088-AR02016",
+            "lcsc": "C720477",
+            "footprint": "SMD,4x3mm",
+            "value": "",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R11": {
+            "device": "0603WAF4021T5E",
+            "mpn": "0603WAF4021T5E",
+            "lcsc": "C23040",
+            "footprint": "0603",
+            "value": "4.02kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R12": {
+            "device": "0603WAF4021T5E",
+            "mpn": "0603WAF4021T5E",
+            "lcsc": "C23040",
+            "footprint": "0603",
+            "value": "4.02kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U3": {
+            "device": "TLV62569DBVR",
+            "mpn": "TLV62569DBVR",
+            "lcsc": "C141836",
+            "footprint": "SOT-23-5",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 5,
+            "pinDetail": false
+          },
+          "C1": {
+            "device": "CL21A475KAQNNNE",
+            "mpn": "CL21A475KAQNNNE",
+            "lcsc": "C1779",
+            "footprint": "0805",
+            "value": "4.7uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "L1": {
+            "device": "SWPA4030S2R2NT",
+            "mpn": "SWPA4030S2R2NT",
+            "lcsc": "C279948",
+            "footprint": "SMD,4x4mm",
+            "value": "2.2uH",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C2": {
+            "device": "CL31B226KPHNNNE",
+            "mpn": "CL31B226KPHNNNE",
+            "lcsc": "C87996",
+            "footprint": "1206",
+            "value": "22uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R1": {
+            "device": "0603WAF4993T5E",
+            "mpn": "0603WAF4993T5E",
+            "lcsc": "C26751",
+            "footprint": "0603",
+            "value": "499kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R2": {
+            "device": "0603WAF4993T5E",
+            "mpn": "0603WAF4993T5E",
+            "lcsc": "C26751",
+            "footprint": "0603",
+            "value": "499kΩ",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C3": {
+            "device": "0603CG220J500NT",
+            "mpn": "0603CG220J500NT",
+            "lcsc": "C91701",
+            "footprint": "0603",
+            "value": "22pF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C8": {
+            "device": "CL21A106KAYNNNE_C15850",
+            "mpn": "CL21A106KAYNNNE",
+            "lcsc": "C15850",
+            "footprint": "0805",
+            "value": "10uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C9": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C10": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C24": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C31": {
+            "device": "CL21A106KAYNNNE_C15850",
+            "mpn": "CL21A106KAYNNNE",
+            "lcsc": "C15850",
+            "footprint": "0805",
+            "value": "10uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C32": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C34": {
+            "device": "CL21A106KAYNNNE_C15850",
+            "mpn": "CL21A106KAYNNNE",
+            "lcsc": "C15850",
+            "footprint": "0805",
+            "value": "10uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C35": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C36": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C38": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C39": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C40": {
+            "device": "CL21A106KAYNNNE_C15850",
+            "mpn": "CL21A106KAYNNNE",
+            "lcsc": "C15850",
+            "footprint": "0805",
+            "value": "10uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C41": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C11": {
+            "device": "CL21A106KAYNNNE_C15850",
+            "mpn": "CL21A106KAYNNNE",
+            "lcsc": "C15850",
+            "footprint": "0805",
+            "value": "10uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C12": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C21": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C33": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C37": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C22": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C23": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C25": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C26": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C28": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C13": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C14": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C27": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C15": {
+            "device": "0603B103K500NT",
+            "mpn": "0603B103K500NT",
+            "lcsc": "C57112",
+            "footprint": "0603",
+            "value": "10nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C16": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C17": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C29": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C18": {
+            "device": "0603B103K500NT",
+            "mpn": "0603B103K500NT",
+            "lcsc": "C57112",
+            "footprint": "0603",
+            "value": "10nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C19": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C20": {
+            "device": "CL21A475KAQNNNE",
+            "mpn": "CL21A475KAQNNNE",
+            "lcsc": "C1779",
+            "footprint": "0805",
+            "value": "4.7uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C30": {
+            "device": "CC0603KRX5R8BB105",
+            "mpn": "CC0603KRX5R8BB105",
+            "lcsc": "C14664",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Extended Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "U2": {
+            "device": "W25Q256JVEIQ_C97522",
+            "mpn": "W25Q256JVEIQ",
+            "lcsc": "C97522",
+            "footprint": "WSON-8-EP(6x8)",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 9,
+            "pinDetail": false
+          },
+          "R20": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R21": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R22": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R23": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R24": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R25": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R10": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C7": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "J5": {
+            "device": "SM03B-SRSS-TB(LF)(SN)",
+            "mpn": "SM03B-SRSS-TB(LF)(SN)",
+            "lcsc": "C160403",
+            "footprint": "SMD,P=1mm,卧贴",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 5,
+            "pinDetail": false
+          },
+          "R7": {
+            "device": "0603WAF5100T5E",
+            "mpn": "0603WAF5100T5E",
+            "lcsc": "C23193",
+            "footprint": "0603",
+            "value": "510Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R8": {
+            "device": "0603WAF1001T5E",
+            "mpn": "0603WAF1001T5E",
+            "lcsc": "C21190",
+            "footprint": "0603",
+            "value": "1kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R9": {
+            "device": "0603WAF1002T5E",
+            "mpn": "0603WAF1002T5E",
+            "lcsc": "C25804",
+            "footprint": "0603",
+            "value": "10kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "J201": {
+            "device": "FH26W-31S-0.3SHW(60)",
+            "mpn": "FH26W-31S-0.3SHW(60)",
+            "lcsc": "C2973806",
+            "footprint": "SMD,P=0.3mm,卧贴(交错脚)",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 33,
+            "pinDetail": false
+          },
+          "R16": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R17": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R18": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R15": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R14": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R19": {
+            "device": "0603WAF0000T5E",
+            "mpn": "0603WAF0000T5E",
+            "lcsc": "C21189",
+            "footprint": "0603",
+            "value": "0Ω",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C203": {
+            "device": "CL10A105KB8NNNC",
+            "mpn": "CL10A105KB8NNNC",
+            "lcsc": "C15849",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C202": {
+            "device": "CL10A105KB8NNNC",
+            "mpn": "CL10A105KB8NNNC",
+            "lcsc": "C15849",
+            "footprint": "0603",
+            "value": "1uF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R201": {
+            "device": "0603WAF4702T5E",
+            "mpn": "0603WAF4702T5E",
+            "lcsc": "C25819",
+            "footprint": "0603",
+            "value": "47kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "J202": {
+            "device": "AFC01-S06FCC-00",
+            "mpn": "AFC01-S06FCC-00",
+            "lcsc": "C262262",
+            "footprint": "SMD,P=0.5mm,卧贴",
+            "value": "",
+            "partClass": "Extended Part",
+            "pinCount": 8,
+            "pinDetail": false
+          },
+          "R202": {
+            "device": "0603WAF4701T5E",
+            "mpn": "0603WAF4701T5E",
+            "lcsc": "C23162",
+            "footprint": "0603",
+            "value": "4.7kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R203": {
+            "device": "0603WAF4701T5E",
+            "mpn": "0603WAF4701T5E",
+            "lcsc": "C23162",
+            "footprint": "0603",
+            "value": "4.7kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "R204": {
+            "device": "0603WAF4702T5E",
+            "mpn": "0603WAF4702T5E",
+            "lcsc": "C25819",
+            "footprint": "0603",
+            "value": "47kΩ",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          },
+          "C204": {
+            "device": "CC0603KRX7R9BB104",
+            "mpn": "CC0603KRX7R9BB104",
+            "lcsc": "C14663",
+            "footprint": "0603",
+            "value": "100nF",
+            "partClass": "Basic Part",
+            "pinCount": 2,
+            "pinDetail": false
+          }
+        },
+        "detailPrefixes": []
+      },
+      "pcb": {
+        "summary": {
+          "components": 134,
+          "pins": 490,
+          "nets": 80,
+          "missingLcsc": [],
+          "uniqueLcsc": [
+            "C132554",
+            "C141836",
+            "C14663",
+            "C14664",
+            "C14665",
+            "C15127",
+            "C158012",
+            "C15849",
+            "C15850",
+            "C160403",
+            "C1644",
+            "C165948",
+            "C167965",
+            "C16840",
+            "C1779",
+            "C182189",
+            "C2071044",
+            "C21120",
+            "C21189",
+            "C21190",
+            "C2149796",
+            "C22769",
+            "C22893",
+            "C22930",
+            "C23024",
+            "C23040",
+            "C23162",
+            "C23193",
+            "C23221",
+            "C23630",
+            "C2481",
+            "C25804",
+            "C25819",
+            "C262262",
+            "C26751",
+            "C279948",
+            "C2973806",
+            "C3235556",
+            "C33002",
+            "C404027",
+            "C5210647",
+            "C54540373",
+            "C55266",
+            "C57112",
+            "C58756",
+            "C720477",
+            "C7519",
+            "C77091",
+            "C77096",
+            "C842842",
+            "C87996",
+            "C91701",
+            "C97522"
+          ],
+          "emptyNetPins": {
+            "D101": [
+              "3",
+              "4",
+              "5"
+            ],
+            "D102": [
+              "5"
+            ],
+            "J101": [
+              "A8",
+              "B8"
+            ],
+            "J201": [
+              "11",
+              "12",
+              "23",
+              "24",
+              "26",
+              "28",
+              "4"
+            ],
+            "U1": [
+              "104",
+              "11",
+              "12",
+              "13",
+              "14",
+              "15",
+              "16",
+              "17",
+              "18",
+              "19",
+              "2",
+              "20",
+              "23",
+              "24",
+              "25",
+              "42",
+              "43",
+              "44",
+              "45",
+              "46",
+              "47",
+              "52",
+              "53",
+              "55",
+              "56",
+              "57",
+              "58",
+              "60",
+              "61",
+              "63",
+              "64",
+              "80",
+              "81",
+              "82",
+              "83",
+              "84",
+              "86",
+              "87",
+              "88",
+              "89",
+              "90",
+              "92",
+              "93",
+              "94",
+              "95",
+              "97",
+              "98"
+            ],
+            "U101": [
+              "4"
+            ],
+            "U102": [
+              "5",
+              "6",
+              "8",
+              "9"
+            ],
+            "U103": [
+              "4"
+            ],
+            "U104": [
+              "8"
+            ],
+            "U105": [
+              "1"
+            ],
+            "U107": [
+              "4"
+            ],
+            "U108": [
+              "4"
+            ]
+          }
+        }
+      },
+      "diff": {
+        "onlyInSchematic": [],
+        "onlyInPcb": [],
+        "pinDiffCount": 0,
+        "pinDiffs": []
+      },
+      "usedPage": {
+        "uuid": "4a08051f9e4e9ebf",
+        "name": "01 USB and CC"
+      },
+      "usedPcb": {
+        "uuid": "93c9f26c9d08e3c7",
+        "name": "USB Display"
+      }
+    },
+    "logs": [],
+    "durationMs": 4910
+  }
+}

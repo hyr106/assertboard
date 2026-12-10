@@ -1,0 +1,28 @@
+{
+  "seq": 2,
+  "attempt": 1,
+  "step": "open",
+  "command": [
+    "lceda-pro",
+    "open",
+    "--path",
+    "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-oqfpytqp\\pix-esp32-p4\\pix-esp32-p4.eprj3",
+    "--headless",
+    "true"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 1234,
+  "recorded_at": "2026-12-09T23:15:43",
+  "payload": {
+    "ok": true,
+    "value": {
+      "sessionId": "f7c5062b-e7b5-4da4-af12-f5dcc384b061",
+      "renderId": 8,
+      "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-oqfpytqp\\pix-esp32-p4\\pix-esp32-p4.eprj3",
+      "headless": true
+    },
+    "logs": [],
+    "durationMs": 496
+  }
+}

@@ -36,7 +36,7 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.connectivity import point_to_segment, sample_arc_segments, segment_to_segment
-from .evidence.pcb import MIL_TO_MM, PcbArc, PcbTrack, mil_to_mm
+from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.reference_plane import merge_connected_gaps, reference_gaps
 from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
@@ -194,6 +194,8 @@ class Context:
         self._cpl: list | None = None
         self._pcb = None
         self._pcb_loaded = False
+        # PCB 解析失败的原始原因：断言只能给出 UNVERIFIABLE，但必须让人看到为什么
+        self.pcb_error = ""
         self._conn: dict | None = None
         self._topo = None
         self._sch = None
@@ -236,8 +238,9 @@ class Context:
             if self.pcb_path and os.path.exists(self.pcb_path):
                 try:
                     self._pcb = load_pcb(self.pcb_path)
-                except Exception:
+                except Exception as exc:
                     self._pcb = None
+                    self.pcb_error = f"{type(exc).__name__}: {exc}"
         return self._pcb
 
     def connectivity(self):
@@ -1409,7 +1412,7 @@ def eval_topology_isolated(a: Assertion, ctx: Context) -> Result:
             [
                 Violation(
                     net=cfg["from_net"],
-                    expected=f"两端分属不同网络（不得短接）",
+                    expected="两端分属不同网络（不得短接）",
                     actual=f"两端同属 {cfg['from_net']}",
                     detail="直接短接，未经过任何器件",
                 )
@@ -1504,6 +1507,10 @@ def _need_pcb(a: Assertion, ctx: Context):
             if not ctx.pcb_path
             else f"PCB 文件无法解析: {ctx.pcb_path}"
         )
+        if ctx.pcb_path and not os.path.exists(ctx.pcb_path):
+            reason += "（文件不存在）"
+        elif ctx.pcb_error:
+            reason += f"（{ctx.pcb_error}）"
         return None, _unverifiable(a, reason)
     return board, None
 
@@ -5587,7 +5594,7 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         pts = board.outline_points
         edges = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
 
-    for hlabel, hx, hy, hdia in holes:
+    for hlabel, hx, hy, _hdia in holes:
         if min_edge_mm is not None and edges:
             ed_mm = mil_to_mm(min(point_to_segment(hx, hy, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges))
             if ed_mm + 1e-6 < min_edge_mm:
@@ -6276,10 +6283,27 @@ def _runtime_or_unverifiable(a: Assertion, ctx: Context):
 
 
 def _sch_pages(a: Assertion, ev):
-    """取出可用于判定的图页记录；不可判定时返回 (None, 结果)。"""
+    """取出可用于判定的图页记录；不可判定时返回 (None, 结果)。
+
+    params.sch_name（可选）：一个工程里可能有多张原理图（多板工程），此时图页级断言
+    必须能指明判定哪一张原理图。按图页记录的 `schematic` 字段精确匹配；缺省时全部图页参与判定。
+    """
     pages = (ev.sch or {}).get("pages") or []
     if not pages:
         return None, _unverifiable(a, "运行时证据里没有原理图图页记录，无法判定")
+
+    want_sch = (a.params or {}).get("sch_name")
+    if want_sch is not None:
+        if not isinstance(want_sch, str) or not want_sch.strip():
+            return None, _error(a, "params.sch_name 必须是非空字符串")
+        want_sch = want_sch.strip()
+        selected = [p for p in pages if str(p.get("schematic") or "") == want_sch]
+        if not selected:
+            names = "、".join(sorted({str(p.get("schematic") or "?") for p in pages}))
+            return None, _unverifiable(
+                a, f"运行时证据里没有属于原理图 {want_sch!r} 的图页（现有：{names}），无法判定"
+            )
+        pages = selected
 
     for p in pages:
         name = p.get("name") or p.get("uuid")
@@ -6304,10 +6328,27 @@ def _sch_pages(a: Assertion, ev):
 
 
 def _pcb_records(a: Assertion, ev):
-    """取出可用于判定的 PCB 记录；不可判定时返回 (None, 结果)。"""
+    """取出可用于判定的 PCB 记录；不可判定时返回 (None, 结果)。
+
+    params.pcb_name（可选）：一个工程里可能有多块板（例如同一工程同时放了 2 层转接板与
+    6 层主控板），此时板级断言必须能指明判定哪一块。缺省保持原行为：全部板都参与判定。
+    """
     pcbs = (ev.pcb or {}).get("pcbs") or []
     if not pcbs:
         return None, _unverifiable(a, "运行时证据里没有 PCB 记录，无法判定")
+
+    want_name = (a.params or {}).get("pcb_name")
+    if want_name is not None:
+        if not isinstance(want_name, str) or not want_name.strip():
+            return None, _error(a, "params.pcb_name 必须是非空字符串")
+        want_name = want_name.strip()
+        selected = [b for b in pcbs if str(b.get("name") or "") == want_name]
+        if not selected:
+            names = "、".join(str(b.get("name") or b.get("uuid")) for b in pcbs)
+            return None, _unverifiable(
+                a, f"运行时证据里没有名为 {want_name!r} 的 PCB（现有：{names}），无法判定"
+            )
+        pcbs = selected
     for b in pcbs:
         if not b.get("ready"):
             return None, _unverifiable(
@@ -7570,7 +7611,7 @@ def eval_current_sense_kelvin_and_shunt(a: Assertion, ctx: Context) -> Result:
     if amp is None:
         violations.append(Violation(designator=amp_des, expected="检流放大器/ADC 存在于网表", actual="未找到器件"))
     if violations:
-        return _fail(a, violations, f"检流采样检查失败：缺失器件")
+        return _fail(a, violations, "检流采样检查失败：缺失器件")
 
     shunt_pair = _two_pin_nets(shunt)
     if shunt_pair is None:

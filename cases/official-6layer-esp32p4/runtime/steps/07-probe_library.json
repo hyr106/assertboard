@@ -1,0 +1,3227 @@
+{
+  "seq": 7,
+  "attempt": 1,
+  "step": "probe_library",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "f7c5062b-e7b5-4da4-af12-f5dcc384b061",
+    "--probe",
+    "library",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 7547,
+  "recorded_at": "2026-12-09T23:16:35",
+  "payload": {
+    "ok": true,
+    "value": {
+      "systemLib": "0819f05c4eef4c71ace90d822a990e87",
+      "devices": {
+        "C132554": {
+          "uuid": "1ef93dabbfaf469492147fb3c81cabbc",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "caca94e55da74596903aa58f5aa928f1",
+            "secondaryClassificationUuid": "c04fe991ab1647c4bad03444fcb2124a"
+          },
+          "ordinal": 0,
+          "name": "TUSB320LAIRWBR",
+          "symbolName": "",
+          "symbolUuid": "14b3253c9a554e6c8b41d4ef024b9e77",
+          "symbol": {
+            "name": "",
+            "uuid": "14b3253c9a554e6c8b41d4ef024b9e77",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "eeaced1aeb8e4ee98155c2b94dc17363",
+          "footprint": {
+            "name": "",
+            "uuid": "eeaced1aeb8e4ee98155c2b94dc17363",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "X2QFN-12_L1.6-W1.6-H0.4-P0.40-TL",
+          "model3DUuid": "44059ae8db6646beab575f8044eac94d",
+          "model3D": {
+            "name": "X2QFN-12_L1.6-W1.6-H0.4-P0.40-TL",
+            "uuid": "44059ae8db6646beab575f8044eac94d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230110/9ED9928DDBB841939FBD96035EA3B2AC.jpg",
+          "description": "TUSB320LAI TUSB320LAI，TUSB320HAI USB Type-C 配置通道逻辑和端口控制",
+          "otherProperty": {
+            "LCSC Part Name": "USB Type-C 配置通道逻辑和端口控制器",
+            "Supplier Part": "C132554",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TUSB320LAIRWBR",
+            "Supplier Footprint": "X2-QFN-12(1.6x1.6)",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tusb320lai.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "14b3253c9a554e6c8b41d4ef024b9e77",
+            "Designator": "U?",
+            "Footprint": "eeaced1aeb8e4ee98155c2b94dc17363",
+            "3D Model": "44059ae8db6646beab575f8044eac94d",
+            "3D Model Title": "X2QFN-12_L1.6-W1.6-H0.4-P0.40-TL",
+            "3D Model Transform": "62.992,62.992,0,0,0,0,0,0,0",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C141836": {
+          "uuid": "295029f61d5744439e6ec6ba423ffc9a",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "4bfe04d256ab4d808d19df92d502e9d6",
+            "secondaryClassificationUuid": "05a06b3e3da0479ab54767eded1fbb83"
+          },
+          "ordinal": 0,
+          "name": "TLV62569DBVR",
+          "symbolName": "",
+          "symbolUuid": "842f9921deda45b2b7396c79dbd126fa",
+          "symbol": {
+            "name": "",
+            "uuid": "842f9921deda45b2b7396c79dbd126fa",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "124f07aad233471aaaadd3ad027839dc",
+          "footprint": {
+            "name": "",
+            "uuid": "124f07aad233471aaaadd3ad027839dc",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95",
+          "model3DUuid": "0a2a1b8f50944f73965918ad6e5fe167",
+          "model3D": {
+            "name": "SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95",
+            "uuid": "0a2a1b8f50944f73965918ad6e5fe167",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230110/A1E31A1F6B7CC3FDA31C345134C5A3E2.jpg",
+          "description": "功能类型:降压型;工作电压:2.5V~5.5V;输出电压:600mV~5.5V;输出电流:2A;输出类型:可调;",
+          "otherProperty": {
+            "LCSC Part Name": "降压型 2A 2.5V~5.5V",
+            "Supplier Part": "C141836",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TLV62569DBVR",
+            "Supplier Footprint": "SOT-23-5",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tlv62569.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "842f9921deda45b2b7396c79dbd126fa",
+            "Designator": "U?",
+            "Footprint": "124f07aad233471aaaadd3ad027839dc",
+            "3D Model": "0a2a1b8f50944f73965918ad6e5fe167",
+            "3D Model Title": "SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95",
+            "3D Model Transform": "114.173,109.636,0,180,0,0,0,0,0",
+            "Function": "降压型",
+            "Voltage - Supply": "2.5V~5.5V",
+            "Output Voltage": "600mV~5.5V",
+            "Output Current": "2A",
+            "Frequency - Switching": "1.5MHz",
+            "Operating Temperature": "-40℃~+125℃@(TJ)",
+            "Synchronous Rectifier": "是",
+            "Number of Outputs": "1",
+            "Topology": "降压式",
+            "Quiescent Current": "35uA",
+            "Switch tube (built-in/external)": "内置",
+            "Output Type": "可调",
+            "Features": "轻载高效模式；过流保护；工作状态指示",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C14663": {
+          "uuid": "96b39256cc3f4d80bd3b503deb4f3328",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CC0603KRX7R9BB104",
+          "symbolName": "",
+          "symbolUuid": "061a2c804ac94030b09af596bddca03c",
+          "symbol": {
+            "name": "",
+            "uuid": "061a2c804ac94030b09af596bddca03c",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250715/565F44E7FCAE51D13767AECBC328360D.jpg",
+          "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+          "otherProperty": {
+            "LCSC Part Name": "100nF ±10% 50V",
+            "Supplier Part": "C14663",
+            "Manufacturer": "YAGEO(国巨)",
+            "Manufacturer Part": "CC0603KRX7R9BB104",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CC0603KRX7R9BB104/15331.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "061a2c804ac94030b09af596bddca03c",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "100nF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "50V",
+            "Temperature Coefficient": "X7R",
+            "Name": "={Value}"
+          }
+        },
+        "C14664": {
+          "uuid": "1fbd79ee6b0145dba292d34d75788d2e",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CC0603KRX5R8BB105",
+          "symbolName": "",
+          "symbolUuid": "afc6ad13cb514a6abeb934bd22aa7219",
+          "symbol": {
+            "name": "",
+            "uuid": "afc6ad13cb514a6abeb934bd22aa7219",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/105CB2C980DA925667DB8DC4D71D6F10.jpg",
+          "description": "容值:1uF;精度:±10%;额定电压:25V;温度系数:X5R;",
+          "otherProperty": {
+            "LCSC Part Name": "1uF ±10% 25V",
+            "Supplier Part": "C14664",
+            "Manufacturer": "YAGEO(国巨)",
+            "Manufacturer Part": "CC0603KRX5R8BB105",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CC0603KRX5R8BB105/15332.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "afc6ad13cb514a6abeb934bd22aa7219",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "1uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "25V",
+            "Temperature Coefficient": "X5R",
+            "Name": "={Value}"
+          }
+        },
+        "C14665": {
+          "uuid": "1f9ecd4805424f099b6e96fec213d089",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CC0603JRNPO9BN101",
+          "symbolName": "",
+          "symbolUuid": "413bd20c10984788a31fdcc19d04ec60",
+          "symbol": {
+            "name": "",
+            "uuid": "413bd20c10984788a31fdcc19d04ec60",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/40482857609CC03039BA6217F7CB4C01.jpg",
+          "description": "容值:100pF;精度:±5%;额定电压:50V;温度系数:NP0;",
+          "otherProperty": {
+            "LCSC Part Name": "100pF ±5% 50V",
+            "Supplier Part": "C14665",
+            "Manufacturer": "YAGEO(国巨)",
+            "Manufacturer Part": "CC0603JRNPO9BN101",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CC0603JRNPO9BN101/15333.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "413bd20c10984788a31fdcc19d04ec60",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "100pF",
+            "Tolerance": "±5%",
+            "Voltage Rating": "50V",
+            "Temperature Coefficient": "NP0",
+            "Name": "={Value}"
+          }
+        },
+        "C15127": {
+          "uuid": "96dbfcb23d59420482fe6fc2a046d110",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": ""
+          },
+          "ordinal": 0,
+          "name": "AO3401A_P",
+          "symbolName": "",
+          "symbolUuid": "9efd8e56ba804afe99bfdfdb95cc4bad",
+          "symbol": {
+            "name": "",
+            "uuid": "9efd8e56ba804afe99bfdfdb95cc4bad",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "69e5e1972b49471f803fa0849368e119",
+          "footprint": {
+            "name": "",
+            "uuid": "69e5e1972b49471f803fa0849368e119",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-3P_L2.9-W1.3-H1.0-LS2.4-P0.95",
+          "model3DUuid": "c62791f0466c4ae2a892c056b845b0ca",
+          "model3D": {
+            "name": "SOT-23-3P_L2.9-W1.3-H1.0-LS2.4-P0.95",
+            "uuid": "c62791f0466c4ae2a892c056b845b0ca",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "",
+          "description": "",
+          "otherProperty": {
+            "Supplier Footprint": "SOT-23-3L",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "9efd8e56ba804afe99bfdfdb95cc4bad",
+            "Designator": "Q?",
+            "Footprint": "69e5e1972b49471f803fa0849368e119",
+            "3D Model": "c62791f0466c4ae2a892c056b845b0ca",
+            "3D Model Title": "SOT-23-3P_L2.9-W1.3-H1.0-LS2.4-P0.95",
+            "3D Model Transform": "98.6,114.12,41.29,180,0,0,0,0,0",
+            "Supplier Part": "C15127",
+            "Name": ""
+          }
+        },
+        "C158012": {
+          "uuid": "7dd131312eb9424b9b42e425df3ee577",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "043194d937cd4f4eb260b865952c4572",
+            "secondaryClassificationUuid": "d8c4a21fc0534e5b915a73b88471c1be"
+          },
+          "ordinal": 0,
+          "name": "B2B-XH-A(LF)(SN)",
+          "symbolName": "",
+          "symbolUuid": "7af3aa1f37f646159bea62261ad844e6",
+          "symbol": {
+            "name": "",
+            "uuid": "7af3aa1f37f646159bea62261ad844e6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "979fe8baaea143318f7c7dd638df8f24",
+          "footprint": {
+            "name": "",
+            "uuid": "979fe8baaea143318f7c7dd638df8f24",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "XH2.5-2A",
+          "model3DUuid": "2cd591bdb98c4759a6cba2f4f7745e41",
+          "model3D": {
+            "name": "XH2.5-2A",
+            "uuid": "2cd591bdb98c4759a6cba2f4f7745e41",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230110/92728D38CB3B1BDA5B44F1B199FAB166.jpg",
+          "description": "插针结构:1x2P;间距:2.5mm;安装方式:直插;参考系列:XH;总PIN数:2P;排数:1;每排PIN数:2;行距:-;额定电流:3A;触头材质:黄铜;触头镀层:锡;工作温度:-25℃~+85℃;",
+          "otherProperty": {
+            "LCSC Part Name": "1x2P 间距:2.5mm 直插 系列:XH",
+            "Supplier Part": "C158012",
+            "Manufacturer": "JST",
+            "Manufacturer Part": "B2B-XH-A(LF)(SN)",
+            "Supplier Footprint": "插件,P=2.5mm",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/B2B-XH-A(LF)(SN)/169360.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "7af3aa1f37f646159bea62261ad844e6",
+            "Designator": "CN?",
+            "Footprint": "979fe8baaea143318f7c7dd638df8f24",
+            "3D Model": "2cd591bdb98c4759a6cba2f4f7745e41",
+            "3D Model Title": "XH2.5-2A",
+            "3D Model Transform": "295.275,224.44837,0,180,0,0,0,18.701,-98.425",
+            "Pins Structure": "1x2P",
+            "Pitch": "2.5mm",
+            "Mounting Type": "直插",
+            "Reference Series": "XH",
+            "Number of Pins": "2P",
+            "Number of Rows": "1",
+            "Number of PINs Per Row": "2",
+            "Row Spacing": "-",
+            "Current Rating": "3A",
+            "Contact Material": "黄铜",
+            "Contact Plating": "锡",
+            "Operating Temperature": "-25℃~+85℃",
+            "Voltage Rating": "250V",
+            "Plastic Material": "PA66",
+            "Flame Retardant Rating": "UL94V-0",
+            "Supplementary Features": "打K脚",
+            "Color": "白色",
+            "Z-Height of the Board": "7mm",
+            "X-Length of Bottom Edge on Board (Spacing Line)": "7.4mm",
+            "Y-Width of Bottom Edge on Board": "5.75mm",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C15849": {
+          "uuid": "f4744ff7405a46a48e360c2c6fadeca3",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL10A105KB8NNNC",
+          "symbolName": "",
+          "symbolUuid": "e92a0c4e0c82442c95b9f681928ac7a5",
+          "symbol": {
+            "name": "",
+            "uuid": "e92a0c4e0c82442c95b9f681928ac7a5",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/5F5303D0D45633FD8A94BF04275D83DA.jpg",
+          "description": "容值:1uF;精度:±10%;额定电压:50V;温度系数:X5R;",
+          "otherProperty": {
+            "LCSC Part Name": "1uF ±10% 50V",
+            "Supplier Part": "C15849",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL10A105KB8NNNC",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL10A105KB8NNNC/16531.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "e92a0c4e0c82442c95b9f681928ac7a5",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "1uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "50V",
+            "Temperature Coefficient": "X5R",
+            "Name": "={Value}"
+          }
+        },
+        "C15850": {
+          "uuid": "8c1f4a9e9d204b148b36ce719c891bd1",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL21A106KAYNNNE_C15850",
+          "symbolName": "",
+          "symbolUuid": "5f9529790e034d94aefbb6c46308260a",
+          "symbol": {
+            "name": "",
+            "uuid": "5f9529790e034d94aefbb6c46308260a",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "ccb32feceadc4298b406326a506ce8e7",
+          "footprint": {
+            "name": "",
+            "uuid": "ccb32feceadc4298b406326a506ce8e7",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0805_L2.0-W1.3-H1.3",
+          "model3DUuid": "1ba041120af144c991958decab20d241",
+          "model3D": {
+            "name": "C0805_L2.0-W1.3-H1.3",
+            "uuid": "1ba041120af144c991958decab20d241",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/D3325A0FDAD994CB215E3779F563E840.jpg",
+          "description": "容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;",
+          "otherProperty": {
+            "LCSC Part Name": "10uF ±10% 25V",
+            "Supplier Part": "C15850",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL21A106KAYNNNE",
+            "Supplier Footprint": "0805",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL21A106KAYNNNE/16532.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "5f9529790e034d94aefbb6c46308260a",
+            "Designator": "C?",
+            "Footprint": "ccb32feceadc4298b406326a506ce8e7",
+            "3D Model": "1ba041120af144c991958decab20d241",
+            "3D Model Title": "C0805_L2.0-W1.3-H1.3",
+            "3D Model Transform": "78.74,51.181,0,0,0,0,0,0.0005,0",
+            "Value": "10uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "25V",
+            "Temperature Coefficient": "X5R",
+            "Name": "={Value}"
+          }
+        },
+        "C160403": {
+          "uuid": "c86da5f945a84f5fa6a67c026e427f72",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "043194d937cd4f4eb260b865952c4572",
+            "secondaryClassificationUuid": "d8c4a21fc0534e5b915a73b88471c1be"
+          },
+          "ordinal": 0,
+          "name": "SM03B-SRSS-TB(LF)(SN)",
+          "symbolName": "",
+          "symbolUuid": "c1dc95e507dd43b290acbf17bbf2ea50",
+          "symbol": {
+            "name": "",
+            "uuid": "c1dc95e507dd43b290acbf17bbf2ea50",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "9f695cbd217040de931c765bf7c84fe4",
+          "footprint": {
+            "name": "",
+            "uuid": "9f695cbd217040de931c765bf7c84fe4",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "CONN-SMD_SR1.00-WS-3P",
+          "model3DUuid": "5c72a348149d4516af5a6ea158170e61",
+          "model3D": {
+            "name": "CONN-SMD_SR1.00-WS-3P",
+            "uuid": "5c72a348149d4516af5a6ea158170e61",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230110/EA37AC3493CB28437F072717B24C52FB.jpg",
+          "description": "插针结构:1x3P;间距:1mm;安装方式:卧贴;参考系列:SH;总PIN数:3P;排数:1;每排PIN数:3;行距:-;额定电流:1A;触头材质:铜合金;触头镀层:锡;工作温度:-25℃~+85℃;",
+          "otherProperty": {
+            "LCSC Part Name": "1x3P 间距:1mm 卧贴 系列:SH",
+            "Supplier Part": "C160403",
+            "Manufacturer": "JST",
+            "Manufacturer Part": "SM03B-SRSS-TB(LF)(SN)",
+            "Supplier Footprint": "SMD,P=1mm,卧贴",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/SM03B-SRSS-TB(LF)(SN)/171783.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "c1dc95e507dd43b290acbf17bbf2ea50",
+            "Designator": "U?",
+            "Footprint": "9f695cbd217040de931c765bf7c84fe4",
+            "3D Model": "5c72a348149d4516af5a6ea158170e61",
+            "3D Model Title": "CONN-SMD_SR1.00-WS-3P",
+            "3D Model Transform": "196.85,194.8815,0,0,0,0,-0.003,-4.213,0",
+            "Pins Structure": "1x3P",
+            "Pitch": "1mm",
+            "Mounting Type": "卧贴",
+            "Reference Series": "SH",
+            "Number of Pins": "3P",
+            "Number of Rows": "1",
+            "Number of PINs Per Row": "3",
+            "Row Spacing": "-",
+            "Current Rating": "1A",
+            "Contact Material": "铜合金",
+            "Contact Plating": "锡",
+            "Operating Temperature": "-25℃~+85℃",
+            "Voltage Rating": "50V",
+            "Plastic Material": "PA",
+            "Flame Retardant Rating": "UL94V-0",
+            "Supplementary Features": "辅助焊脚",
+            "Color": "白色",
+            "Z-Height of the Board": "2.9mm",
+            "X-Length of Bottom Edge on Board (Spacing Line)": "5mm",
+            "Y-Width of Bottom Edge on Board": "4.32mm",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C1644": {
+          "uuid": "f3b63b2b73c54ea99cdcf3c2f98982bb",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL10C150JB8NNNC",
+          "symbolName": "",
+          "symbolUuid": "8cf25844e69a4bc5bffecf41917a32f6",
+          "symbol": {
+            "name": "",
+            "uuid": "8cf25844e69a4bc5bffecf41917a32f6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20240318/2DA1038401AA28763E3EA47CC276783D.jpg",
+          "description": "容值:15pF;精度:±5%;额定电压:50V;温度系数:C0G;",
+          "otherProperty": {
+            "LCSC Part Name": "15pF ±5% 50V",
+            "Supplier Part": "C1644",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL10C150JB8NNNC",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL10C150JB8NNNC/1996.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "8cf25844e69a4bc5bffecf41917a32f6",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "15pF",
+            "Tolerance": "±5%",
+            "Voltage Rating": "50V",
+            "Temperature Coefficient": "C0G",
+            "Name": "={Value}"
+          }
+        },
+        "C165948": {
+          "uuid": "74d31c19993b4b9581f3175a7da4b280",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "043194d937cd4f4eb260b865952c4572",
+            "secondaryClassificationUuid": "c63acb9a9c364dccb2c6a171f2a23a34"
+          },
+          "ordinal": 0,
+          "name": "TYPE-C-31-M-12",
+          "symbolName": "",
+          "symbolUuid": "8de51be61d8845edaaae6c1109a76c83",
+          "symbol": {
+            "name": "",
+            "uuid": "8de51be61d8845edaaae6c1109a76c83",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "6be549a13f5d4c07a7d9efa614d32ed9",
+          "footprint": {
+            "name": "",
+            "uuid": "6be549a13f5d4c07a7d9efa614d32ed9",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "USB-C_SMD-TYPE-C-31-M-12_1",
+          "model3DUuid": "2a22bb5af8894b85972aeeacf9cd92d0",
+          "model3D": {
+            "name": "USB-C_SMD-TYPE-C-31-M-12_1",
+            "uuid": "2a22bb5af8894b85972aeeacf9cd92d0",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230219/3E861F43795E38979FD2C74B28EE327C.jpg",
+          "description": "连接器类型:Type-C;协议标准:-;公母:母;安装方式:卧贴;触点数量:16P;端口数量:1;额定电流 - 电源:5A;工作温度:-30℃~+80℃;",
+          "otherProperty": {
+            "LCSC Part Name": "Type-C 母 卧贴",
+            "Supplier Part": "C165948",
+            "Manufacturer": "韩国韩荣",
+            "Manufacturer Part": "TYPE-C-31-M-12",
+            "Supplier Footprint": "SMD",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/TYPE-C-31-M-12/177331.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "8de51be61d8845edaaae6c1109a76c83",
+            "Designator": "USBC?",
+            "Footprint": "6be549a13f5d4c07a7d9efa614d32ed9",
+            "3D Model": "2a22bb5af8894b85972aeeacf9cd92d0",
+            "3D Model Title": "USB-C_SMD-TYPE-C-31-M-12_1",
+            "3D Model Transform": "351.9678,311.023,0,180,0,0,0,-43.307,-33.465",
+            "Connector Type": "Type-C",
+            "Protocol Standard": "-",
+            "Gender": "母",
+            "Mounting Type": "卧贴",
+            "Number of Contacts": "16P",
+            "Number of Ports": "1",
+            "Current Rating-Power": "5A",
+            "Voltage Rating": "20V",
+            "Connect-Disconnect Life": "1万次",
+            "Length": "7.35mm",
+            "Operating Temperature": "-30℃~+80℃",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C167965": {
+          "uuid": "ece74e217b2a4838b8eeb3ffbf0801b4",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "c9204a64628746f49cdff9e48ffdc7de",
+            "secondaryClassificationUuid": "2afefbfd68c84da3a053adeca68234c7"
+          },
+          "ordinal": 0,
+          "name": "FNR5040S6R8MT",
+          "symbolName": "",
+          "symbolUuid": "f97d2d1478034568a76ef4b53bed5987",
+          "symbol": {
+            "name": "",
+            "uuid": "f97d2d1478034568a76ef4b53bed5987",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "b1e9f0497f7c4bf8890894ca6c3a8ca5",
+          "footprint": {
+            "name": "",
+            "uuid": "b1e9f0497f7c4bf8890894ca6c3a8ca5",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "IND-SMD_L5.0-W5.0-H2.0_FNR50XXS",
+          "model3DUuid": "16215264b43040e7af8a95ab774880e3",
+          "model3D": {
+            "name": "IND-SMD_L5.0-W5.0-H2.0_FNR50XXS",
+            "uuid": "16215264b43040e7af8a95ab774880e3",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20240307/1FBFDD4E60BD9AF7A7AF437651E7F96B.jpg",
+          "description": "电感值:6.8uH;精度:±20%;额定电流:2.8A;饱和电流(Isat):3.4A;类型:磁胶屏蔽绕线合金电感;",
+          "otherProperty": {
+            "LCSC Part Name": "6.8uH ±20% 3.4A",
+            "Supplier Part": "C167965",
+            "Manufacturer": "cjiang(长江微电)",
+            "Manufacturer Part": "FNR5040S6R8MT",
+            "Supplier Footprint": "SMD,5x5mm",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://atta.szlcsc.com/upload/public/pdf/source/20190327/C167925_9EFF0AABC4CA629C2CC95961DBF7D39D.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "f97d2d1478034568a76ef4b53bed5987",
+            "Designator": "L?",
+            "Footprint": "b1e9f0497f7c4bf8890894ca6c3a8ca5",
+            "3D Model": "16215264b43040e7af8a95ab774880e3",
+            "3D Model Title": "IND-SMD_L5.0-W5.0-H2.0_FNR50XXS",
+            "3D Model Transform": "196.85,196.85394,0,0,0,0,0,0,0",
+            "Value": "6.8uH",
+            "Tolerance": "±20%",
+            "Current Rating": "2.8A",
+            "Current - Saturation(Isat)": "3.4A",
+            "DC Resistance(DCR)": "56mΩ",
+            "Type": "磁胶屏蔽绕线合金电感",
+            "Name": "={Value}"
+          }
+        },
+        "C16840": {
+          "uuid": "b4f6c5eff71248b1b261f10cbfc0d78a",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF1053T5E",
+          "symbolName": "",
+          "symbolUuid": "34198e549bb5421e8b94820966a5f3b6",
+          "symbol": {
+            "name": "",
+            "uuid": "34198e549bb5421e8b94820966a5f3b6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/2463C994FB342D020CF7655E86EF5B01.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:105kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 105kΩ ±1%",
+            "Supplier Part": "C16840",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF1053T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF1053T5E/17524.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "34198e549bb5421e8b94820966a5f3b6",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "105kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C1779": {
+          "uuid": "2f9bf6a0a7d34c2f9c7da89f9a445ccb",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL21A475KAQNNNE",
+          "symbolName": "",
+          "symbolUuid": "7051dcee689745e5a4a5f85a50ba55be",
+          "symbol": {
+            "name": "",
+            "uuid": "7051dcee689745e5a4a5f85a50ba55be",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "ccb32feceadc4298b406326a506ce8e7",
+          "footprint": {
+            "name": "",
+            "uuid": "ccb32feceadc4298b406326a506ce8e7",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0805_L2.0-W1.3-H1.3",
+          "model3DUuid": "1ba041120af144c991958decab20d241",
+          "model3D": {
+            "name": "C0805_L2.0-W1.3-H1.3",
+            "uuid": "1ba041120af144c991958decab20d241",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20240318/187908B9E001C6F33C0CE2229AB48709.jpg",
+          "description": "容值:4.7uF;精度:±10%;额定电压:25V;温度系数:X5R;",
+          "otherProperty": {
+            "LCSC Part Name": "4.7uF ±10% 25V",
+            "Supplier Part": "C1779",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL21A475KAQNNNE",
+            "Supplier Footprint": "0805",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL21A475KAQNNNE/2131.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "7051dcee689745e5a4a5f85a50ba55be",
+            "Designator": "C?",
+            "Footprint": "ccb32feceadc4298b406326a506ce8e7",
+            "3D Model": "1ba041120af144c991958decab20d241",
+            "3D Model Title": "C0805_L2.0-W1.3-H1.3",
+            "3D Model Transform": "78.74,51.181,0,0,0,0,0,0.0005,0",
+            "Value": "4.7uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "25V",
+            "Temperature Coefficient": "X5R",
+            "Name": "={Value}"
+          }
+        },
+        "C182189": {
+          "uuid": "23d20811755f4d3bb1b1ebbb6db2f99b",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "c9204a64628746f49cdff9e48ffdc7de",
+            "secondaryClassificationUuid": "2afefbfd68c84da3a053adeca68234c7"
+          },
+          "ordinal": 0,
+          "name": "SLW5040S100MST",
+          "symbolName": "",
+          "symbolUuid": "2ce8622f3ec24303a92cedf24b4bba82",
+          "symbol": {
+            "name": "",
+            "uuid": "2ce8622f3ec24303a92cedf24b4bba82",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "c3cf3a25c02e4b658151ea702f8767a0",
+          "footprint": {
+            "name": "",
+            "uuid": "c3cf3a25c02e4b658151ea702f8767a0",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "IND-SMD_L5.0-W5.0-1",
+          "model3DUuid": "3bb82a166fb5473ba386ab63c6db3ea2",
+          "model3D": {
+            "name": "IND-SMD_L5.0-W5.0-1",
+            "uuid": "3bb82a166fb5473ba386ab63c6db3ea2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230108/B8B93288471D532CE1181F06FF574FFE.jpg",
+          "description": "电感值:10uH;精度:±20%;额定电流:2.1A;",
+          "otherProperty": {
+            "LCSC Part Name": "10uH ±20%",
+            "Supplier Part": "C182189",
+            "Manufacturer": "Sunltech(顺磁)",
+            "Manufacturer Part": "SLW5040S100MST",
+            "Supplier Footprint": "SMD,5x5mm",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/SLW5040S100MST/193588.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "2ce8622f3ec24303a92cedf24b4bba82",
+            "Designator": "L?",
+            "Footprint": "c3cf3a25c02e4b658151ea702f8767a0",
+            "3D Model": "3bb82a166fb5473ba386ab63c6db3ea2",
+            "3D Model Title": "IND-SMD_L5.0-W5.0-1",
+            "3D Model Transform": "196.85,196.85,0,0,0,0,0,0,0",
+            "Value": "10uH",
+            "Tolerance": "±20%",
+            "Current Rating": "2.1A",
+            "DC Resistance(DCR)": "55mΩ",
+            "Name": "={Value}"
+          }
+        },
+        "C2071044": {
+          "uuid": "c989e2b3154645aba7a1e97834e360c8",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "4bfe04d256ab4d808d19df92d502e9d6",
+            "secondaryClassificationUuid": "05a06b3e3da0479ab54767eded1fbb83"
+          },
+          "ordinal": 0,
+          "name": "AP63201WU-7",
+          "symbolName": "",
+          "symbolUuid": "45c792a7df5c4557b04d837d4375b3cc",
+          "symbol": {
+            "name": "",
+            "uuid": "45c792a7df5c4557b04d837d4375b3cc",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "5579e636f863400792d24e68c08750e6",
+          "footprint": {
+            "name": "",
+            "uuid": "5579e636f863400792d24e68c08750e6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "TSOT-23-6_L2.9-W1.6-H1.1-LS2.8-P0.95",
+          "model3DUuid": "2c4039b5b88644c1bda4b4ba9e971667",
+          "model3D": {
+            "name": "TSOT-23-6_L2.9-W1.6-H1.1-LS2.8-P0.95",
+            "uuid": "2c4039b5b88644c1bda4b4ba9e971667",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230211/2E91B74EFF28BC7EAB1E7967C04EA957.jpg",
+          "description": "功能类型:降压型;工作电压:3.8V~32V;输出电压:-;输出电流:2A;输出类型:可调;",
+          "otherProperty": {
+            "LCSC Part Name": "降压型 2A 3.8V~32V",
+            "Supplier Part": "C2071044",
+            "Manufacturer": "DIODES(美台)",
+            "Manufacturer Part": "AP63201WU-7",
+            "Supplier Footprint": "TSOT-23-6",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/AP63201WU-7/2162627.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "45c792a7df5c4557b04d837d4375b3cc",
+            "Designator": "U?",
+            "Footprint": "5579e636f863400792d24e68c08750e6",
+            "3D Model": "2c4039b5b88644c1bda4b4ba9e971667",
+            "3D Model Title": "TSOT-23-6_L2.9-W1.6-H1.1-LS2.8-P0.95",
+            "3D Model Transform": "110.45568,114.173,0,180,0,0,-0.005,-0.0005,0",
+            "Function": "降压型",
+            "Voltage - Supply": "3.8V~32V",
+            "Output Voltage": "-",
+            "Output Current": "2A",
+            "Frequency - Switching": "500kHz",
+            "Operating Temperature": "-40℃~+85℃",
+            "Synchronous Rectifier": "是",
+            "Number of Outputs": "1",
+            "Topology": "降压式",
+            "Quiescent Current": "22uA",
+            "Switch tube (built-in/external)": "内置",
+            "Output Type": "可调",
+            "Features": "轻载高效模式；逐波限流；过流保护；EMI优化(抖频模式)；打嗝限流",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C21120": {
+          "uuid": "a744235dbf374602b2efc75e41a2a614",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL10B224KA8NNNC",
+          "symbolName": "",
+          "symbolUuid": "c43fa86a7ef84e4789e0f58161fabf7e",
+          "symbol": {
+            "name": "",
+            "uuid": "c43fa86a7ef84e4789e0f58161fabf7e",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20240315/8B63A31B7574A8591CF7268C249EF796.jpg",
+          "description": "容值:220nF;精度:±10%;额定电压:25V;温度系数:X7R;",
+          "otherProperty": {
+            "LCSC Part Name": "220nF ±10% 25V",
+            "Supplier Part": "C21120",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL10B224KA8NNNC",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL10B224KA8NNNC/21832.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "c43fa86a7ef84e4789e0f58161fabf7e",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "220nF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "25V",
+            "Temperature Coefficient": "X7R",
+            "Name": "={Value}"
+          }
+        },
+        "C21189": {
+          "uuid": "fc38f436091b49a696be03a7955956ed",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF0000T5E",
+          "symbolName": "",
+          "symbolUuid": "43176f66ee384f75aaae3d2a44b56c54",
+          "symbol": {
+            "name": "",
+            "uuid": "43176f66ee384f75aaae3d2a44b56c54",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/06F1FCBBCBE507C27183DCFE41438EE0.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:0Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:-;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 0Ω ±1%",
+            "Supplier Part": "C21189",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF0000T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF0000T5E/21903.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "43176f66ee384f75aaae3d2a44b56c54",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "0Ω",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "-",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C21190": {
+          "uuid": "18db11499a04403ba8c98e2f7a687fbc",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF1001T5E",
+          "symbolName": "",
+          "symbolUuid": "25bf754adc304483add0d0d9357319e3",
+          "symbol": {
+            "name": "",
+            "uuid": "25bf754adc304483add0d0d9357319e3",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/6165AACA9F1A557BC3C736378F140C8D.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "1kΩ ±1% 100mW 厚膜电阻",
+            "Supplier Part": "C21190",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF1001T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF1001T5E/21904.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "25bf754adc304483add0d0d9357319e3",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "1kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C2149796": {
+          "uuid": "6ee0e92b47ea43f7ac6adb9baca69fb4",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "4bfe04d256ab4d808d19df92d502e9d6",
+            "secondaryClassificationUuid": "3b77a3e71ae44bffa6a4aa8f5f9df42c"
+          },
+          "ordinal": 0,
+          "name": "TPS22919DCKR",
+          "symbolName": "",
+          "symbolUuid": "227966831cef4c67b3c19b3c2a36abab",
+          "symbol": {
+            "name": "",
+            "uuid": "227966831cef4c67b3c19b3c2a36abab",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "6853d5fc77464dc4ac03d41f9890d00b",
+          "footprint": {
+            "name": "",
+            "uuid": "6853d5fc77464dc4ac03d41f9890d00b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SC-70-6_L2.0-W1.3-H1.0-P0.65",
+          "model3DUuid": "7779600a2eb94c6fae04993c10cd58cb",
+          "model3D": {
+            "name": "SC-70-6_L2.0-W1.3-H1.0-P0.65",
+            "uuid": "7779600a2eb94c6fae04993c10cd58cb",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230105/F9154ADAD0D6D0DD95A694C497321935.jpg",
+          "description": "类型:负载开关;通道数:1;输入控制逻辑:高电平有效;工作电压:1.6V~5.5V;最大连续电流:1.5A;导通电阻:89mΩ;",
+          "otherProperty": {
+            "LCSC Part Name": "具有受控上升时间的5.5V、1.5A、90mΩ自保护负载开关",
+            "Supplier Part": "C2149796",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TPS22919DCKR",
+            "Supplier Footprint": "SC-70-6",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tps22919.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "227966831cef4c67b3c19b3c2a36abab",
+            "Designator": "U?",
+            "Footprint": "6853d5fc77464dc4ac03d41f9890d00b",
+            "3D Model": "7779600a2eb94c6fae04993c10cd58cb",
+            "3D Model Title": "SC-70-6_L2.0-W1.3-H1.0-P0.65",
+            "3D Model Transform": "82.677,78.74,0,0,0,0,0,0,0",
+            "Type": "负载开关",
+            "Number of Channels": "1",
+            "Control Input Logic": "高电平有效",
+            "Voltage - Supply": "1.6V~5.5V",
+            "Maximum Continuous Current": "1.5A",
+            "RDS(on)": "89mΩ",
+            "Features": "短路保护；过流保护；输出放电功能；软启动；过温保护",
+            "Operating Temperature\t-": "-40℃~+125℃",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C22769": {
+          "uuid": "677d8215c0e645169636feb7c8e771fe",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF150KT5E",
+          "symbolName": "",
+          "symbolUuid": "8e07936e63704c7bb36d1d0ccefb228d",
+          "symbol": {
+            "name": "",
+            "uuid": "8e07936e63704c7bb36d1d0ccefb228d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250820/2F8FD7A777F16248F6C5D952D49A2A28.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:1.5Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±200ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "1.5Ω ±1% 100mW 厚膜电阻",
+            "Supplier Part": "C22769",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF150KT5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF150KT5E/23496.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "8e07936e63704c7bb36d1d0ccefb228d",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "1.5Ω",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±200ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C22893": {
+          "uuid": "7c1e1f8b8fcb4e4382f71b35b2b3eeb3",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF1872T5E",
+          "symbolName": "",
+          "symbolUuid": "651d6bf360904bd2879d395e0ccb5160",
+          "symbol": {
+            "name": "",
+            "uuid": "651d6bf360904bd2879d395e0ccb5160",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250604/5A25B22DC2F47281057E939055267018.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:18.7kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 18.7kΩ ±1%",
+            "Supplier Part": "C22893",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF1872T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF1872T5E/23620.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "651d6bf360904bd2879d395e0ccb5160",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "18.7kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C22930": {
+          "uuid": "0000d86e2f96444db66a0974cc8d980b",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF1963T5E",
+          "symbolName": "",
+          "symbolUuid": "56a4f4da47744b4599719ab0e6d3f4e8",
+          "symbol": {
+            "name": "",
+            "uuid": "56a4f4da47744b4599719ab0e6d3f4e8",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/C8BF2CA5D82280619787AFEC35B8B872.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:196kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "196kΩ ±1% 100mW 厚膜电阻",
+            "Supplier Part": "C22930",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF1963T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF1963T5E/23657.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "56a4f4da47744b4599719ab0e6d3f4e8",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "196kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C23024": {
+          "uuid": "912aada3cd3a4c8d9f303b14eeb81721",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF3003T5E",
+          "symbolName": "",
+          "symbolUuid": "e9dae0309479461cae835cdad632f508",
+          "symbol": {
+            "name": "",
+            "uuid": "e9dae0309479461cae835cdad632f508",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20251013/3919E5262DF356FBA5D277CEB121475D.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:300kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "300kΩ ±1% 100mW 厚膜电阻",
+            "Supplier Part": "C23024",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF3003T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF3003T5E/23751.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "e9dae0309479461cae835cdad632f508",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "300kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C23040": {
+          "uuid": "23d572dac5af4868a216a1c32b165a06",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF4021T5E",
+          "symbolName": "",
+          "symbolUuid": "b7f21c886c0c43bab26f3454cc9f8248",
+          "symbol": {
+            "name": "",
+            "uuid": "b7f21c886c0c43bab26f3454cc9f8248",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250929/7B7685AF1814D72EEB4AEA476BC25D11.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:4.02kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "4.02kΩ ±1% 100mW 厚膜电阻",
+            "Supplier Part": "C23040",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF4021T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF4021T5E/23767.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "b7f21c886c0c43bab26f3454cc9f8248",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "4.02kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C23162": {
+          "uuid": "0f0661658cdd4f45888ea39caf7e9650",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF4701T5E",
+          "symbolName": "",
+          "symbolUuid": "f0d0fbaf53fd47efac1bc2b7375ab3ea",
+          "symbol": {
+            "name": "",
+            "uuid": "f0d0fbaf53fd47efac1bc2b7375ab3ea",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/B12E668FC4D5A60465D6DB4143566525.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:4.7kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 4.7kΩ ±1%",
+            "Supplier Part": "C23162",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF4701T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF4701T5E/23889.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "f0d0fbaf53fd47efac1bc2b7375ab3ea",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "4.7kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C23193": {
+          "uuid": "33a3102241ba4ff69c357d325e1097f2",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF5100T5E",
+          "symbolName": "",
+          "symbolUuid": "1a653455b77142e0ade5771865651854",
+          "symbol": {
+            "name": "",
+            "uuid": "1a653455b77142e0ade5771865651854",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/9DAEBD8E8B239AE158929558DEFBEE54.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:510Ω;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 510Ω ±1%",
+            "Supplier Part": "C23193",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF5100T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF5100T5E/23920.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "1a653455b77142e0ade5771865651854",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "510Ω",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C23221": {
+          "uuid": "12b82e200917452bb3341c77f32a2375",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF6202T5E",
+          "symbolName": "",
+          "symbolUuid": "ede4cb62636e4da3b23e9ac3141f4d94",
+          "symbol": {
+            "name": "",
+            "uuid": "ede4cb62636e4da3b23e9ac3141f4d94",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20251025/E21F820E3875B3E7A295EFAB18EE5CBA.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:62kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "62kΩ ±1% 100mW 厚膜电阻",
+            "Supplier Part": "C23221",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF6202T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF6202T5E/23948.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "ede4cb62636e4da3b23e9ac3141f4d94",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "62kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C23630": {
+          "uuid": "6190094a031a4d0abfa2344d5a476e28",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL10A225KO8NNNC",
+          "symbolName": "",
+          "symbolUuid": "0a34d8376e93480098d57d024896cc28",
+          "symbol": {
+            "name": "",
+            "uuid": "0a34d8376e93480098d57d024896cc28",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/31E2CD495BFD57F621C557AF82D77E1B.jpg",
+          "description": "容值:2.2uF;精度:±10%;额定电压:16V;温度系数:X5R;",
+          "otherProperty": {
+            "LCSC Part Name": "2.2uF ±10% 16V",
+            "Supplier Part": "C23630",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL10A225KO8NNNC",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL10A225KO8NNNC/24366.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "0a34d8376e93480098d57d024896cc28",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "2.2uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "16V",
+            "Temperature Coefficient": "X5R",
+            "Name": "={Value}"
+          }
+        },
+        "C2481": {
+          "uuid": "80687463d1584dacb39428e12069e7e3",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "cce28ba52229420d9e00003175273472",
+            "secondaryClassificationUuid": "701a3253d1444cc2ab74551630aa0312"
+          },
+          "ordinal": 0,
+          "name": "SS16_C2481",
+          "symbolName": "",
+          "symbolUuid": "2b8b711ec8b94b759d0f020a6494da11",
+          "symbol": {
+            "name": "",
+            "uuid": "2b8b711ec8b94b759d0f020a6494da11",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "ae5b4041eac34ae3a0a27232f2a98886",
+          "footprint": {
+            "name": "",
+            "uuid": "ae5b4041eac34ae3a0a27232f2a98886",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SMA_L4.3-W2.6-LS5.2-RD",
+          "model3DUuid": "e3551acb3c5a4975a5e9d36087fe1fa2",
+          "model3D": {
+            "name": "SMA_L4.3-W2.6-LS5.2-RD",
+            "uuid": "e3551acb3c5a4975a5e9d36087fe1fa2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20260425/A0D8FECE0CB95ED0DE06190D86BA91E1.jpg",
+          "description": "二极管配置:独立式;正向压降(Vf):700mV@1A;直流反向耐压(Vr):60V;整流电流:1A;",
+          "otherProperty": {
+            "LCSC Part Name": "电压:60V 电流:1A",
+            "Supplier Part": "C2481",
+            "Manufacturer": "MDD(辰达半导体)",
+            "Manufacturer Part": "SS16",
+            "Supplier Footprint": "SMA(DO-214AC)",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/SS16/2858.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "2b8b711ec8b94b759d0f020a6494da11",
+            "Designator": "D?",
+            "Footprint": "ae5b4041eac34ae3a0a27232f2a98886",
+            "3D Model": "e3551acb3c5a4975a5e9d36087fe1fa2",
+            "3D Model Title": "SMA_L4.3-W2.6-LS5.2-RD",
+            "3D Model Transform": "185.039,102.362,0,0,0,0,0,0,0",
+            "Diode Configuration": "独立式",
+            "Voltage - Forward(Vf@If)": "700mV@1A",
+            "Voltage - DC Reverse(Vr)": "60V",
+            "Current - Rectified": "1A",
+            "Reverse Leakage Current (Ir)": "300uA@60V",
+            "Operating Junction Temperature Range": "-55℃~+150℃",
+            "Non-Repetitive Peak Forward Surge Current": "25A",
+            "Power Dissipation": "-",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C25804": {
+          "uuid": "b948db94476e4027ac8953235755ec96",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF1002T5E",
+          "symbolName": "",
+          "symbolUuid": "e23085a8f904493eb2ce369cbc1b267c",
+          "symbol": {
+            "name": "",
+            "uuid": "e23085a8f904493eb2ce369cbc1b267c",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250618/A8DD5FF53E8BE3A05CC533FBBE26BF71.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 10kΩ ±1% 100mW",
+            "Supplier Part": "C25804",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF1002T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF1002T5E/26547.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "e23085a8f904493eb2ce369cbc1b267c",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "10kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C25819": {
+          "uuid": "eb537ff4734a4a4099440e2c368dc594",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF4702T5E",
+          "symbolName": "",
+          "symbolUuid": "d72ab88d3b834aa08d563e40025dd42b",
+          "symbol": {
+            "name": "",
+            "uuid": "d72ab88d3b834aa08d563e40025dd42b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221229/28C4CB8A97DEEC936F640F42692813ED.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:47kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 47kΩ ±1%",
+            "Supplier Part": "C25819",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF4702T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF4702T5E/26562.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "d72ab88d3b834aa08d563e40025dd42b",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "47kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C262262": {
+          "uuid": "2d50c7bcf06c4c158e34a9fbef28b344",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "043194d937cd4f4eb260b865952c4572",
+            "secondaryClassificationUuid": "ee0b090a3b0f43b8a8dc28ec706056e7"
+          },
+          "ordinal": 0,
+          "name": "AFC01-S06FCC-00",
+          "symbolName": "",
+          "symbolUuid": "c6f197e7b15743f8834247e0a46242f3",
+          "symbol": {
+            "name": "",
+            "uuid": "c6f197e7b15743f8834247e0a46242f3",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "997f491ad0df4ce397d6c06b5e36ff5f",
+          "footprint": {
+            "name": "",
+            "uuid": "997f491ad0df4ce397d6c06b5e36ff5f",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "FPC-SMD_P0.50-WS-6P",
+          "model3DUuid": "fb8c3588912246b2915a536015008660",
+          "model3D": {
+            "name": "FPC-SMD_P0.50-WS-6P",
+            "uuid": "fb8c3588912246b2915a536015008660",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250918/A5D2ECDFAFE81EB9B4DD1A6093128996.jpg",
+          "description": "锁定特性:翻盖式;触点类型:下接;触点数量:6P;间距:0.5mm;安装方式:卧贴;工作温度:-45℃~+85℃;",
+          "otherProperty": {
+            "LCSC Part Name": "翻盖式 下接 P数:6P 间距:0.5mm",
+            "Supplier Part": "C262262",
+            "Manufacturer": "JS(钜硕电子)",
+            "Manufacturer Part": "AFC01-S06FCC-00",
+            "Supplier Footprint": "SMD,P=0.5mm,卧贴",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/AFC01-S06FCC-00/253646.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "c6f197e7b15743f8834247e0a46242f3",
+            "Designator": "FPC?",
+            "Footprint": "997f491ad0df4ce397d6c06b5e36ff5f",
+            "3D Model": "fb8c3588912246b2915a536015008660",
+            "3D Model Title": "FPC-SMD_P0.50-WS-6P",
+            "3D Model Transform": "283.464,236.22,0,0,0,0,-0.002,-59.056,0",
+            "Locking Feature": "翻盖式",
+            "Contact Type": "下接",
+            "Number of Contacts": "6P",
+            "Pitch": "0.5mm",
+            "Mounting Type": "卧贴",
+            "FFC, FCB Thickness": "0.3mm",
+            "Height Above Board": "2mm",
+            "Contact Material": "铜合金",
+            "Contact Plating": "锡",
+            "Operating Temperature": "-45℃~+85℃",
+            "Rated Voltage (Max)": "50V",
+            "Current Rating (Max)": "500mA",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C26751": {
+          "uuid": "781a8146eb2041439ad01fde90be708b",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "8c8194fd9d1c41dfa56772c13dc7cff6",
+            "secondaryClassificationUuid": "a9e1db3973044222a2bbd5acdeaef2e4"
+          },
+          "ordinal": 0,
+          "name": "0603WAF4993T5E",
+          "symbolName": "",
+          "symbolUuid": "ecb3cf84367241b988ce46b956dece9d",
+          "symbol": {
+            "name": "",
+            "uuid": "ecb3cf84367241b988ce46b956dece9d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "50b4943912284dab97752312e589e9e2",
+          "footprint": {
+            "name": "",
+            "uuid": "50b4943912284dab97752312e589e9e2",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "R0603",
+          "model3DUuid": "fc143cca1e79419f9cd78b61e9279f08",
+          "model3D": {
+            "name": "R0603",
+            "uuid": "fc143cca1e79419f9cd78b61e9279f08",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221229/8F82E2F70E9CBD55E5DEAE5C2B101D1F.jpg",
+          "description": "电阻类型:厚膜电阻;阻值:499kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+          "otherProperty": {
+            "LCSC Part Name": "厚膜电阻 499kΩ ±1%",
+            "Supplier Part": "C26751",
+            "Manufacturer": "UNI-ROYAL(厚声)",
+            "Manufacturer Part": "0603WAF4993T5E",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603WAF4993T5E/27497.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "ecb3cf84367241b988ce46b956dece9d",
+            "Designator": "R?",
+            "Footprint": "50b4943912284dab97752312e589e9e2",
+            "3D Model": "fc143cca1e79419f9cd78b61e9279f08",
+            "3D Model Title": "R0603",
+            "3D Model Transform": "31.8897,63.7794,0,90,0,0,0,0,0",
+            "Type": "厚膜电阻",
+            "Value": "499kΩ",
+            "Tolerance": "±1%",
+            "Power(Watts)": "100mW",
+            "Voltage-Supply(Max)": "75V",
+            "Temperature Coefficient": "±100ppm/℃",
+            "Operating Temperature": "-55℃~+155℃",
+            "Name": "={Value}"
+          }
+        },
+        "C279948": {
+          "uuid": "0993ffda052c4d228df85c5f81f431f2",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "c9204a64628746f49cdff9e48ffdc7de",
+            "secondaryClassificationUuid": "2afefbfd68c84da3a053adeca68234c7"
+          },
+          "ordinal": 0,
+          "name": "SWPA4030S2R2NT",
+          "symbolName": "",
+          "symbolUuid": "1010830338664bc29d2479943ced7215",
+          "symbol": {
+            "name": "",
+            "uuid": "1010830338664bc29d2479943ced7215",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "f492d897c3844917a614085e79477e0a",
+          "footprint": {
+            "name": "",
+            "uuid": "f492d897c3844917a614085e79477e0a",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "IND-SMD_L4.0-W4.0-H1.9",
+          "model3DUuid": "45bc3737ecfd4f3bb122605ee525b018",
+          "model3D": {
+            "name": "IND-SMD_L4.0-W4.0-H1.9",
+            "uuid": "45bc3737ecfd4f3bb122605ee525b018",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230109/ED53A851627AA6F96CABBD9E08EF1F46.jpg",
+          "description": "电感值:2.2uH;精度:±30%;额定电流:2.95A;饱和电流(Isat):5.8A;类型:-;",
+          "otherProperty": {
+            "LCSC Part Name": "2.2uH ±30% 5.8A",
+            "Supplier Part": "C279948",
+            "Manufacturer": "Sunlord(顺络)",
+            "Manufacturer Part": "SWPA4030S2R2NT",
+            "Supplier Footprint": "SMD,4x4mm",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/SWPA4030S2R2NT/266524.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "1010830338664bc29d2479943ced7215",
+            "Designator": "L?",
+            "Footprint": "f492d897c3844917a614085e79477e0a",
+            "3D Model": "45bc3737ecfd4f3bb122605ee525b018",
+            "3D Model Title": "IND-SMD_L4.0-W4.0-H1.9",
+            "3D Model Transform": "157.48,157.484,0,0,0,0,0,0,0",
+            "Value": "2.2uH",
+            "Tolerance": "±30%",
+            "Current Rating": "2.95A",
+            "Current - Saturation(Isat)": "5.8A",
+            "DC Resistance(DCR)": "30mΩ",
+            "Type": "-",
+            "Application Grade": "消费级",
+            "Name": "={Value}"
+          }
+        },
+        "C2973806": {
+          "uuid": "e203d802e5df48779d4cd22dec24ea9d",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "043194d937cd4f4eb260b865952c4572",
+            "secondaryClassificationUuid": "ee0b090a3b0f43b8a8dc28ec706056e7"
+          },
+          "ordinal": 0,
+          "name": "FH26W-31S-0.3SHW(60)",
+          "symbolName": "",
+          "symbolUuid": "ddd35bd8bbe64bea829c14cc9a9e6a24",
+          "symbol": {
+            "name": "",
+            "uuid": "ddd35bd8bbe64bea829c14cc9a9e6a24",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "452ac651a68e4f86b5e520347881e3e7",
+          "footprint": {
+            "name": "",
+            "uuid": "452ac651a68e4f86b5e520347881e3e7",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "CONN-SMD_FH26W-31S-0.3SHW-60",
+          "model3DUuid": "b1f3b3ea6cdf4ae59d285a0f71f4032d",
+          "model3D": {
+            "name": "CONN-SMD_FH26W-31S-0.3SHW-60",
+            "uuid": "b1f3b3ea6cdf4ae59d285a0f71f4032d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230105/E77A38504D8E138BFF631231461B412B.jpg",
+          "description": "锁定特性:翻盖式;触点类型:下接;触点数量:31P;间距:0.3mm;安装方式:卧贴;工作温度:-55℃~+85℃;",
+          "otherProperty": {
+            "LCSC Part Name": "间距:0.3mm P数:31P 翻盖式 下接",
+            "Supplier Part": "C2973806",
+            "Manufacturer": "HRS(广濑)",
+            "Manufacturer Part": "FH26W-31S-0.3SHW(60)",
+            "Supplier Footprint": "SMD,P=0.3mm,卧贴(交错脚)",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/FH26W-31S-0.3SHW(60)/3371203.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "ddd35bd8bbe64bea829c14cc9a9e6a24",
+            "Designator": "U?",
+            "Footprint": "452ac651a68e4f86b5e520347881e3e7",
+            "3D Model": "b1f3b3ea6cdf4ae59d285a0f71f4032d",
+            "3D Model Title": "CONN-SMD_FH26W-31S-0.3SHW-60",
+            "3D Model Transform": "425.196,137.795,0,0,0,0,0,-7.047,0",
+            "Locking Feature": "翻盖式",
+            "Contact Type": "下接",
+            "Number of Contacts": "31P",
+            "Pitch": "0.3mm",
+            "Mounting Type": "卧贴",
+            "FFC, FCB Thickness": "0.2mm",
+            "Height Above Board": "1mm",
+            "Contact Material": "磷青铜",
+            "Contact Plating": "金",
+            "Operating Temperature": "-55℃~+85℃",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C3235556": {
+          "uuid": "423f61e390bc4a4a838a96ddb292c530",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "4bfe04d256ab4d808d19df92d502e9d6",
+            "secondaryClassificationUuid": "5e75723f7cd440cfa86ae72d8f4471c0"
+          },
+          "ordinal": 0,
+          "name": "LM66200DRLR",
+          "symbolName": "",
+          "symbolUuid": "3bd926cffb4244bc93924b886135aae6",
+          "symbol": {
+            "name": "",
+            "uuid": "3bd926cffb4244bc93924b886135aae6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "2383d5b014fe4932864241bc7813e9ce",
+          "footprint": {
+            "name": "",
+            "uuid": "2383d5b014fe4932864241bc7813e9ce",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-583-8_L2.1-W1.2-P0.50-LS1.6-BL",
+          "model3DUuid": "14eb3df1056d4df2aac7ceeb7e81e738",
+          "model3D": {
+            "name": "SOT-583-8_L2.1-W1.2-P0.50-LS1.6-BL",
+            "uuid": "14eb3df1056d4df2aac7ceeb7e81e738",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/65620E9DA6535F1A74FA2155382A81F0.jpg",
+          "description": "LM66200 1.6V 至 5.5V、40mΩ、2.5A、低 IQ、双输入理想二极管",
+          "otherProperty": {
+            "LCSC Part Name": "1.6V至5V、2.5A双理想二极管，具有自动切换功能",
+            "Supplier Part": "C3235556",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "LM66200DRLR",
+            "Supplier Footprint": "SOT-583",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/lm66200.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "3bd926cffb4244bc93924b886135aae6",
+            "Designator": "U?",
+            "Footprint": "2383d5b014fe4932864241bc7813e9ce",
+            "3D Model": "14eb3df1056d4df2aac7ceeb7e81e738",
+            "3D Model Title": "SOT-583-8_L2.1-W1.2-P0.50-LS1.6-BL",
+            "3D Model Transform": "82.677,62.992,0,0,0,0,0,0,0",
+            "Input Voltage (Vin)": "1.6V~5.5V",
+            "Number of Channels": "2",
+            "RDS(on)": "74mΩ",
+            "Quiescent Current": "1.32uA",
+            "Operating Temperature": "-40℃~+125℃",
+            "Features": "过温保护；带使能；反向电流阻断",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C33002": {
+          "uuid": "bbc250beca3344d6bcb01e140dedb927",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "0be91b2ec84e40a4ac187711d301fd50",
+            "secondaryClassificationUuid": "aa44f798daa14a4bb1870b6f634b89cf"
+          },
+          "ordinal": 0,
+          "name": "TPS3700DDCR",
+          "symbolName": "",
+          "symbolUuid": "e95ec702592346c98bdcff598424377a",
+          "symbol": {
+            "name": "",
+            "uuid": "e95ec702592346c98bdcff598424377a",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "3c60dc918974420eb4105dc403eb98d3",
+          "footprint": {
+            "name": "",
+            "uuid": "3c60dc918974420eb4105dc403eb98d3",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+          "model3DUuid": "18da8f6c14a34920b3e136b5c401a119",
+          "model3D": {
+            "name": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "uuid": "18da8f6c14a34920b3e136b5c401a119",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221229/111BFE2838EAF37AF681D054D3ADC558.jpg",
+          "description": "比较器数:双路;输入失调电压(Vos):-;输入偏置电流(Ib):1nA;",
+          "otherProperty": {
+            "LCSC Part Name": "用于过压和欠压检测的窗口比较器",
+            "Supplier Part": "C33002",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TPS3700DDCR",
+            "Supplier Footprint": "SOT-23-6",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tps3700.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "e95ec702592346c98bdcff598424377a",
+            "Designator": "U?",
+            "Footprint": "3c60dc918974420eb4105dc403eb98d3",
+            "3D Model": "18da8f6c14a34920b3e136b5c401a119",
+            "3D Model Title": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "3D Model Transform": "110.236,113.364,0,90,0,0,0.0005,0.0005,0",
+            "Number of Channels": "双路",
+            "Vos - Input Offset Voltage": "-",
+            "Ib - Input Bias Current": "1nA",
+            "Propagation Delay Time": "29us",
+            "Input Hysteresis Voltage (Vhys)": "5.5mV",
+            "Common Mode Rejection Ratio(CMRR)": "-",
+            "Output Type": "开漏",
+            "Output Mode": "-",
+            "Quiescent Current": "11uA",
+            "Operating Temperature": "-40℃~+125℃",
+            "Single Supply": "1.8V~18V",
+            "Response Time (tr)": "2.2us",
+            "Features": "-",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C404027": {
+          "uuid": "88f60e83a1884136937d97aed3b846ed",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "4bfe04d256ab4d808d19df92d502e9d6",
+            "secondaryClassificationUuid": "ac1d6a215c684562b9dfb1aba1125800"
+          },
+          "ordinal": 0,
+          "name": "TLV75533PDBVR",
+          "symbolName": "",
+          "symbolUuid": "77f8ae4b465346829a3ba06ed592397b",
+          "symbol": {
+            "name": "",
+            "uuid": "77f8ae4b465346829a3ba06ed592397b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "124f07aad233471aaaadd3ad027839dc",
+          "footprint": {
+            "name": "",
+            "uuid": "124f07aad233471aaaadd3ad027839dc",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95",
+          "model3DUuid": "0a2a1b8f50944f73965918ad6e5fe167",
+          "model3D": {
+            "name": "SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95",
+            "uuid": "0a2a1b8f50944f73965918ad6e5fe167",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230109/50C843B5EA4C4488BBA5D79AF7F2F72A.jpg",
+          "description": "输出极性:正极;工作电压:5.5V;输出电压:3.3V;输出电流:500mA;电源纹波抑制比(PSRR):46dB@(100kHz);输出类型:固定;",
+          "otherProperty": {
+            "LCSC Part Name": "3.3V 500mA 5.5V",
+            "Supplier Part": "C404027",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TLV75533PDBVR",
+            "Supplier Footprint": "SOT-23-5",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tlv755p.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "77f8ae4b465346829a3ba06ed592397b",
+            "Designator": "U?",
+            "Footprint": "124f07aad233471aaaadd3ad027839dc",
+            "3D Model": "0a2a1b8f50944f73965918ad6e5fe167",
+            "3D Model Title": "SOT-23-5_L2.9-W1.6-H1.1-LS2.8-P0.95",
+            "3D Model Transform": "114.173,109.636,0,180,0,0,0,0,0",
+            "Output Configuration": "正极",
+            "Voltage - Supply": "5.5V",
+            "Output Voltage": "3.3V",
+            "Output Current": "500mA",
+            "Power Supply Rejection Ratio (PSRR)": "46dB@(100kHz)",
+            "Voltage Dropout": "238mV@(500mA)",
+            "standby current": "25uA",
+            "Noise": "71.5uVrms",
+            "Features": "使能控制；输出放电；内置软启动；短路保护；过流保护；热关断；输入欠压保护",
+            "Operating Temperature": "-40℃~+125℃@(Tj)",
+            "Output Type": "固定",
+            "Number of Outputs": "1",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C5210647": {
+          "uuid": "b520d4c869af401cb5a35290e0ef2b14",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "80a920eecc2c4ec68f598063a982bb64",
+            "secondaryClassificationUuid": "daa181499b6e405e8f1ca7c74cbeac73"
+          },
+          "ordinal": 0,
+          "name": "X322540MMB4SI",
+          "symbolName": "",
+          "symbolUuid": "04329d81ce73475c9190c9fe6d343582",
+          "symbol": {
+            "name": "",
+            "uuid": "04329d81ce73475c9190c9fe6d343582",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "7ad2c95bfc5a4739a91ef8a01dcb9dc1",
+          "footprint": {
+            "name": "",
+            "uuid": "7ad2c95bfc5a4739a91ef8a01dcb9dc1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "CRYSTAL-SMD_4P-L3.2-W2.5-BL",
+          "model3DUuid": "ff2dfd5650294453a14147960efe1838",
+          "model3D": {
+            "name": "CRYSTAL-SMD_4P-L3.2-W2.5-BL",
+            "uuid": "ff2dfd5650294453a14147960efe1838",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20230105/04E1B902C0E63AF3E46673E7A3CFD1A2.jpg",
+          "description": "晶振类型:贴片晶振;频率:40MHz;常温频差:±10ppm;负载电容:10pF;频率稳定度:±20ppm;",
+          "otherProperty": {
+            "LCSC Part Name": "YSX321SL 40MHZ 4P 3225 10PF ±10PPM -40~85℃ (±20PPM)",
+            "Supplier Part": "C5210647",
+            "Manufacturer": "YXC(扬兴晶振)",
+            "Manufacturer Part": "X322540MMB4SI",
+            "Supplier Footprint": "SMD3225-4P",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/X322540MMB4SI/5903994.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "04329d81ce73475c9190c9fe6d343582",
+            "Designator": "X?",
+            "Footprint": "7ad2c95bfc5a4739a91ef8a01dcb9dc1",
+            "3D Model": "ff2dfd5650294453a14147960efe1838",
+            "3D Model Title": "CRYSTAL-SMD_4P-L3.2-W2.5-BL",
+            "3D Model Transform": "125.984,98.425,0,0,0,0,0,0,0",
+            "Type": "贴片晶振",
+            "Value": "40MHz",
+            "Normal temperature Frequency Tolerance": "±10ppm",
+            "Load Capacitance": "10pF",
+            "Frequency Stability": "±20ppm",
+            "Equivalent Series Resistance(ESR)": "40Ω",
+            "Operating Temperature": "-40℃~+85℃",
+            "Name": "={Value}"
+          }
+        },
+        "C54540373": {
+          "uuid": "c822b5581c434f46ae967fbb536bdebe",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "9be86bd6360b485793f57e7a8134a846",
+            "secondaryClassificationUuid": "a1f5ffde361f4d26b56f6e906a311903"
+          },
+          "ordinal": 0,
+          "name": "ESP32-P4NRW32X",
+          "symbolName": "",
+          "symbolUuid": "f281e17c4f5e4a25850f645f5f12102b",
+          "symbol": {
+            "name": "",
+            "uuid": "f281e17c4f5e4a25850f645f5f12102b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "7b6390ec700e411098cc97828282ffba",
+          "footprint": {
+            "name": "",
+            "uuid": "7b6390ec700e411098cc97828282ffba",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "QFN-104_L10.0-W10.0-P0.35-TL-EP7.5",
+          "model3DUuid": "754e858a1a6d4da4ad54dc5f9780675c",
+          "model3D": {
+            "name": "QFN-104_L10.0-W10.0-P0.35-TL-EP7.5",
+            "uuid": "754e858a1a6d4da4ad54dc5f9780675c",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "description": "",
+          "otherProperty": {
+            "LCSC Part Name": "ESP32-P4NRW32X",
+            "Supplier Part": "C54540373",
+            "Manufacturer": "ESPRESSIF(乐鑫)",
+            "Manufacturer Part": "ESP32-P4NRW32X",
+            "Supplier Footprint": "QFN-104(10x10)",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "f281e17c4f5e4a25850f645f5f12102b",
+            "Designator": "U?",
+            "Footprint": "7b6390ec700e411098cc97828282ffba",
+            "3D Model": "754e858a1a6d4da4ad54dc5f9780675c",
+            "3D Model Title": "QFN-104_L10.0-W10.0-P0.35-TL-EP7.5",
+            "3D Model Transform": "394.487,394.487,0,0,0,0,0,-0.002,0",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C55266": {
+          "uuid": "ab12a31e340e4b838f277925cbc6f7ce",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "4bfe04d256ab4d808d19df92d502e9d6",
+            "secondaryClassificationUuid": "3b77a3e71ae44bffa6a4aa8f5f9df42c"
+          },
+          "ordinal": 0,
+          "name": "TPS2553DBVR",
+          "symbolName": "",
+          "symbolUuid": "db83100d1a494721b2139e9dd466b31d",
+          "symbol": {
+            "name": "",
+            "uuid": "db83100d1a494721b2139e9dd466b31d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "47d9e12405e949c2b190fdcf22199fbb",
+          "footprint": {
+            "name": "",
+            "uuid": "47d9e12405e949c2b190fdcf22199fbb",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+          "model3DUuid": "18da8f6c14a34920b3e136b5c401a119",
+          "model3D": {
+            "name": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "uuid": "18da8f6c14a34920b3e136b5c401a119",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221230/F4D76D02F51E4A8E5541C904B6302D19.jpg",
+          "description": "类型:高侧开关;通道数:1;输入控制逻辑:高电平有效;工作电压:2.5V~6.5V;最大连续电流:1.5A;导通电阻:85mΩ;",
+          "otherProperty": {
+            "LCSC Part Name": "精密可调限流电源分配开关",
+            "Supplier Part": "C55266",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TPS2553DBVR",
+            "Supplier Footprint": "SOT-23-6",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tps2553.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "db83100d1a494721b2139e9dd466b31d",
+            "Designator": "U?",
+            "Footprint": "47d9e12405e949c2b190fdcf22199fbb",
+            "3D Model": "18da8f6c14a34920b3e136b5c401a119",
+            "3D Model Title": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "3D Model Transform": "110.73671,114.173,0,180,0,0,0.001,-0.003,0",
+            "Type": "高侧开关",
+            "Number of Channels": "1",
+            "Control Input Logic": "高电平有效",
+            "Voltage - Supply": "2.5V~6.5V",
+            "Maximum Continuous Current": "1.5A",
+            "RDS(on)": "85mΩ",
+            "Features": "短路保护；过流保护；集成电荷泵；反向电压保护；软启动；锁存保护；过温保护；过压保护；欠压锁定",
+            "Operating Temperature\t-": "-40℃~+150℃",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C57112": {
+          "uuid": "ba0ef844dedf4abe96b23ed2bec15b20",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "0603B103K500NT",
+          "symbolName": "",
+          "symbolUuid": "31eb325c21004af688adb424f5801a60",
+          "symbol": {
+            "name": "",
+            "uuid": "31eb325c21004af688adb424f5801a60",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20251028/C55948F0328370812731751A4634B270.jpg",
+          "description": "容值:10nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+          "otherProperty": {
+            "LCSC Part Name": "10nF ±10% 50V",
+            "Supplier Part": "C57112",
+            "Manufacturer": "FH(风华)",
+            "Manufacturer Part": "0603B103K500NT",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603B103K500NT/58143.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "31eb325c21004af688adb424f5801a60",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "10nF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "50V",
+            "Temperature Coefficient": "X7R",
+            "Name": "={Value}"
+          }
+        },
+        "C58756": {
+          "uuid": "e1bab778e65547b5b49948dc4d2163b2",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "67978fa73a044e678575a139f976b454",
+            "secondaryClassificationUuid": "d8973fe4e77243d6afe50f4351ef1f43"
+          },
+          "ordinal": 0,
+          "name": "TPS61165DBVR",
+          "symbolName": "",
+          "symbolUuid": "05ce7f1eb76a42769d2a02cb41d596ad",
+          "symbol": {
+            "name": "",
+            "uuid": "05ce7f1eb76a42769d2a02cb41d596ad",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "47d9e12405e949c2b190fdcf22199fbb",
+          "footprint": {
+            "name": "",
+            "uuid": "47d9e12405e949c2b190fdcf22199fbb",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+          "model3DUuid": "18da8f6c14a34920b3e136b5c401a119",
+          "model3D": {
+            "name": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "uuid": "18da8f6c14a34920b3e136b5c401a119",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221230/B3DB0D5470A0C17FCF69D112E6EE377B.jpg",
+          "description": "类型:DC-DC;工作电压(DC):3V~18V;开关频率:1.2MHz;通道数:1;输出电压:3V~38V;输出电流:1.2A;调光:PWM;拓扑结构:升压;",
+          "otherProperty": {
+            "LCSC Part Name": "高亮度白光LED驱动器",
+            "Supplier Part": "C58756",
+            "Manufacturer": "TI(德州仪器)",
+            "Manufacturer Part": "TPS61165DBVR",
+            "Supplier Footprint": "SOT-23-6",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://www.ti.com/cn/lit/ds/symlink/tps61165.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "05ce7f1eb76a42769d2a02cb41d596ad",
+            "Designator": "U?",
+            "Footprint": "47d9e12405e949c2b190fdcf22199fbb",
+            "3D Model": "18da8f6c14a34920b3e136b5c401a119",
+            "3D Model Title": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "3D Model Transform": "110.73671,114.173,0,180,0,0,0.001,-0.003,0",
+            "Type": "DC-DC",
+            "Voltage - Input(DC)": "3V~18V",
+            "Frequency - Switching": "1.2MHz",
+            "Number of Channels": "1",
+            "Output Voltage": "3V~38V",
+            "Output Current": "1.2A",
+            "Dimming": "PWM",
+            "Features": "内置软启动；LED开路保护；过温保护(OTP)",
+            "Voltage - Input(AC)": "-",
+            "Topology": "升压",
+            "Operating temperature": "-40℃~+85℃",
+            "Switch Tube (Built-In/External)": "内置",
+            "Constant Current Accuracy": "2%",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C720477": {
+          "uuid": "cff07d923b95482c818b184e98b80db7",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "16223bd3ad7b44b6995f1275efd7b1c1",
+            "secondaryClassificationUuid": "15383183d18542ffa12c99629b300604"
+          },
+          "ordinal": 0,
+          "name": "TS-1088-AR02016",
+          "symbolName": "",
+          "symbolUuid": "723b3d91764742c3ad562eb3efe239b7",
+          "symbol": {
+            "name": "",
+            "uuid": "723b3d91764742c3ad562eb3efe239b7",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "9c6368306ce24298bf2ce130f6c4bcc6",
+          "footprint": {
+            "name": "",
+            "uuid": "9c6368306ce24298bf2ce130f6c4bcc6",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SW-SMD_L3.9-W2.9-H2.0-LS4.8",
+          "model3DUuid": "b26698b69f274ffabef8a26c7d0e5dd1",
+          "model3D": {
+            "name": "SW-SMD_L3.9-W2.9-H2.0-LS4.8",
+            "uuid": "b26698b69f274ffabef8a26c7d0e5dd1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250918/9AF53489CAAD171E3A387F9DD9E1D50B.jpg",
+          "description": "电路结构:单刀单掷;按钮形状:圆形按钮;作用力:1.6N;安装方式:立贴;开关长度:3.9mm;开关宽度:3mm;开关高度:2mm;带支架:不带支架;触点电流:50mA;额定电压:12V;带灯:-;工作寿命:10万次;",
+          "otherProperty": {
+            "LCSC Part Name": "3.9*3*2mm 立贴 轻触开关",
+            "Supplier Part": "C720477",
+            "Manufacturer": "XUNPU(讯普)",
+            "Manufacturer Part": "TS-1088-AR02016",
+            "Supplier Footprint": "SMD,4x3mm",
+            "JLCPCB Part Class": "Basic Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/TS-1088-AR02016/763484.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "723b3d91764742c3ad562eb3efe239b7",
+            "Designator": "SW?",
+            "Footprint": "9c6368306ce24298bf2ce130f6c4bcc6",
+            "3D Model": "b26698b69f274ffabef8a26c7d0e5dd1",
+            "3D Model Title": "SW-SMD_L3.9-W2.9-H2.0-LS4.8",
+            "3D Model Transform": "188.976,114.174,0,0,0,0,0,0,0",
+            "Circuit": "单刀单掷",
+            "Actuator Style": "圆形按钮",
+            "Operating Force": "1.6N",
+            "Mounting Type": "立贴",
+            "Length": "3.9mm",
+            "Width": "3mm",
+            "Switch Height": "2mm",
+            "with Bracket": "不带支架",
+            "Contact Current": "50mA",
+            "Voltage Rating": "12V",
+            "Actuator/Cap Color": "黑色",
+            "With Lamp": "-",
+            "IP Rating": "-",
+            "Termination Style": "SMD接片",
+            "Life": "10万次",
+            "Operating Temperature": "-30℃~+80℃",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C7519": {
+          "uuid": "41567551402d47e3a0236ab3d895b322",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "7982a95f230644099f254192729e63bf",
+            "secondaryClassificationUuid": "2590fb1ea7154d3291697423ec437167"
+          },
+          "ordinal": 0,
+          "name": "USBLC6-2SC6_C7519",
+          "symbolName": "",
+          "symbolUuid": "0f94f580b82e472f955382ed98bcde1a",
+          "symbol": {
+            "name": "",
+            "uuid": "0f94f580b82e472f955382ed98bcde1a",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "3c60dc918974420eb4105dc403eb98d3",
+          "footprint": {
+            "name": "",
+            "uuid": "3c60dc918974420eb4105dc403eb98d3",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+          "model3DUuid": "18da8f6c14a34920b3e136b5c401a119",
+          "model3D": {
+            "name": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "uuid": "18da8f6c14a34920b3e136b5c401a119",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221228/A7368555E5B062663EE93CCD9ABBCDA5.jpg",
+          "description": "极性:单向;反向截止电压(Vrwm):5.25V;钳位电压:17V;峰值脉冲电流(Ipp):5A;击穿电压(VBR):6V;",
+          "otherProperty": {
+            "LCSC Part Name": "单向ESD 5.25V截止 峰值脉冲电流：5A",
+            "Supplier Part": "C7519",
+            "Manufacturer": "ST(意法半导体)",
+            "Manufacturer Part": "USBLC6-2SC6",
+            "Supplier Footprint": "SOT-23-6L",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/USBLC6-2SC6/7996.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "0f94f580b82e472f955382ed98bcde1a",
+            "Designator": "D?",
+            "Footprint": "3c60dc918974420eb4105dc403eb98d3",
+            "3D Model": "18da8f6c14a34920b3e136b5c401a119",
+            "3D Model Title": "SOT-23-6_L2.9-W1.6-H1.5-LS2.8-P0.95",
+            "3D Model Transform": "110.236,113.364,0,90,0,0,0.0005,0.0005,0",
+            "Polarity": "单向",
+            "Reverse Stand-Off Voltage (Vrwm)": "5.25V",
+            "Clamping Voltage": "17V",
+            "Peak Pulse Current (Ipp)": "5A",
+            "Voltage - Breakdown": "6V",
+            "Reverse Leakage Current (Ir)": "150nA",
+            "Number of Channels": "双路",
+            "Operating Temperature": "-40℃~+125℃",
+            "level of protection": "IEC 61000-4-2",
+            "Type": "ESD",
+            "Junction Capacitance": "3.5pF",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C77091": {
+          "uuid": "f6d4b4a8607846b18e656f8c02dd0385",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "GRM31CR61E226KE15L",
+          "symbolName": "",
+          "symbolUuid": "1fb74cd7bdde48f38a22ae3a8b12f48f",
+          "symbol": {
+            "name": "",
+            "uuid": "1fb74cd7bdde48f38a22ae3a8b12f48f",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "f9883b5edc654f83a19cf28e812ef37d",
+          "footprint": {
+            "name": "",
+            "uuid": "f9883b5edc654f83a19cf28e812ef37d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C1206_L3.2-W1.6-H1.3",
+          "model3DUuid": "e4be705b945545a48e666415e3682bd8",
+          "model3D": {
+            "name": "C1206_L3.2-W1.6-H1.3",
+            "uuid": "e4be705b945545a48e666415e3682bd8",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20250901/92710EF6F2E0C57027B6C008F3DC3115.jpg",
+          "description": "容值:22uF;精度:±10%;额定电压:25V;温度系数:X5R;",
+          "otherProperty": {
+            "LCSC Part Name": "22uF ±10% 25V",
+            "Supplier Part": "C77091",
+            "Manufacturer": "muRata(村田)",
+            "Manufacturer Part": "GRM31CR61E226KE15L",
+            "Supplier Footprint": "1206",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/GRM31CR61E226KE15L/78218.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "1fb74cd7bdde48f38a22ae3a8b12f48f",
+            "Designator": "C?",
+            "Footprint": "f9883b5edc654f83a19cf28e812ef37d",
+            "3D Model": "e4be705b945545a48e666415e3682bd8",
+            "3D Model Title": "C1206_L3.2-W1.6-H1.3",
+            "3D Model Transform": "125.984,62.992,0,0,0,0,0,0,0",
+            "Value": "22uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "25V",
+            "Temperature Coefficient": "X5R",
+            "Name": "={Value}"
+          }
+        },
+        "C77096": {
+          "uuid": "8aeaaf97a0154a28bcc02b90d0458f97",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "GRM31CR71H475KA12L",
+          "symbolName": "",
+          "symbolUuid": "e20edbaa934647518e0605ab08366cfc",
+          "symbol": {
+            "name": "",
+            "uuid": "e20edbaa934647518e0605ab08366cfc",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "f9883b5edc654f83a19cf28e812ef37d",
+          "footprint": {
+            "name": "",
+            "uuid": "f9883b5edc654f83a19cf28e812ef37d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C1206_L3.2-W1.6-H1.3",
+          "model3DUuid": "e4be705b945545a48e666415e3682bd8",
+          "model3D": {
+            "name": "C1206_L3.2-W1.6-H1.3",
+            "uuid": "e4be705b945545a48e666415e3682bd8",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221231/95C74CC76B286DAB41283E998F9A6BCC.jpg",
+          "description": "容值:4.7uF;精度:±10%;额定电压:50V;材质(温度系数):X7R;",
+          "otherProperty": {
+            "LCSC Part Name": "4.7uF ±10% 50V",
+            "Supplier Part": "C77096",
+            "Manufacturer": "muRata(村田)",
+            "Manufacturer Part": "GRM31CR71H475KA12L",
+            "Supplier Footprint": "1206",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://atta.szlcsc.com/upload/public/pdf/source/20200305/C490387_23319AE8C154DEB24C505E6C82A8106A.pdf",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "e20edbaa934647518e0605ab08366cfc",
+            "Designator": "C?",
+            "Footprint": "f9883b5edc654f83a19cf28e812ef37d",
+            "3D Model": "e4be705b945545a48e666415e3682bd8",
+            "3D Model Title": "C1206_L3.2-W1.6-H1.3",
+            "3D Model Transform": "125.984,62.992,0,0,0,0,0,0,0",
+            "Value": "4.7uF",
+            "Tolerance": "±10%",
+            "Voltage Rated": "50V",
+            "Temperature Coefficient": "X7R",
+            "Name": "={Value}"
+          }
+        },
+        "C842842": {
+          "uuid": "e95fa7bbcb974a079f5c93fa9174aa2c",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "7982a95f230644099f254192729e63bf",
+            "secondaryClassificationUuid": "2590fb1ea7154d3291697423ec437167"
+          },
+          "ordinal": 0,
+          "name": "RCLAMP0854P.TCT",
+          "symbolName": "",
+          "symbolUuid": "452d1613a73b4c58a9402ac91e0203aa",
+          "symbol": {
+            "name": "",
+            "uuid": "452d1613a73b4c58a9402ac91e0203aa",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "458a3c6b36354c1d8892efe1cc54534c",
+          "footprint": {
+            "name": "",
+            "uuid": "458a3c6b36354c1d8892efe1cc54534c",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "SLP1616P6-6_L1.6-W1.6-P0.50-BL",
+          "model3DUuid": "145843b2630145cab3ad9fe329635c03",
+          "model3D": {
+            "name": "SLP1616P6-6_L1.6-W1.6-P0.50-BL",
+            "uuid": "145843b2630145cab3ad9fe329635c03",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20251027/BFEE8EE126882B295584B476A7750951.jpg",
+          "description": "极性:单向;反向工作电压(Vrwm):5.5V;钳位电压:30V;峰值脉冲电流(Ipp):3A@8/20us;峰值脉冲功率(Ppp):100W;击穿电压(VBR):6.5V;",
+          "otherProperty": {
+            "LCSC Part Name": "TVS 5.5V截止 峰值脉冲电流：3A@8/20us",
+            "Supplier Part": "C842842",
+            "Manufacturer": "SEMTECH",
+            "Manufacturer Part": "RCLAMP0854P.TCT",
+            "Supplier Footprint": "SLP1616-6",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/RCLAMP0854P.TCT/902255.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "452d1613a73b4c58a9402ac91e0203aa",
+            "Designator": "U?",
+            "Footprint": "458a3c6b36354c1d8892efe1cc54534c",
+            "3D Model": "145843b2630145cab3ad9fe329635c03",
+            "3D Model Title": "SLP1616P6-6_L1.6-W1.6-P0.50-BL",
+            "3D Model Transform": "62.992,62.992,0,0,0,0,0.005,0,0",
+            "Polarity": "单向",
+            "Reverse Stand-Off Voltage (Vrwm)": "5.5V",
+            "Clamping Voltage": "30V",
+            "Peak Pulse Current (Ipp)": "3A@8/20us",
+            "Peak Pulse Power Dissipation (Ppp)": "100W",
+            "Voltage - Breakdown": "6.5V",
+            "Reverse Leakage Current (Ir)": "1uA；3uA",
+            "Number of Channels": "三路",
+            "Operating Temperature": "-55℃~+125℃",
+            "level of protection": "IEC 61000-4-2",
+            "Type": "TVS",
+            "Junction Capacitance": "0.95pF；275pF",
+            "Name": "={Manufacturer Part}"
+          }
+        },
+        "C87996": {
+          "uuid": "f90a86dec1e345bb82f84bfafe9c7d5a",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "CL31B226KPHNNNE",
+          "symbolName": "",
+          "symbolUuid": "67f3c04b4ae84fef8becddfbd8ea5899",
+          "symbol": {
+            "name": "",
+            "uuid": "67f3c04b4ae84fef8becddfbd8ea5899",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "f9883b5edc654f83a19cf28e812ef37d",
+          "footprint": {
+            "name": "",
+            "uuid": "f9883b5edc654f83a19cf28e812ef37d",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C1206_L3.2-W1.6-H1.3",
+          "model3DUuid": "e4be705b945545a48e666415e3682bd8",
+          "model3D": {
+            "name": "C1206_L3.2-W1.6-H1.3",
+            "uuid": "e4be705b945545a48e666415e3682bd8",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221231/D3BB230DDB2C84197A42DE7849D2D0DC.jpg",
+          "description": "容值:22uF;精度:±10%;额定电压:10V;温度系数:X7R;",
+          "otherProperty": {
+            "LCSC Part Name": "22uF ±10% 10V",
+            "Supplier Part": "C87996",
+            "Manufacturer": "SAMSUNG(三星)",
+            "Manufacturer Part": "CL31B226KPHNNNE",
+            "Supplier Footprint": "1206",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/CL31B226KPHNNNE/89174.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "67f3c04b4ae84fef8becddfbd8ea5899",
+            "Designator": "C?",
+            "Footprint": "f9883b5edc654f83a19cf28e812ef37d",
+            "3D Model": "e4be705b945545a48e666415e3682bd8",
+            "3D Model Title": "C1206_L3.2-W1.6-H1.3",
+            "3D Model Transform": "125.984,62.992,0,0,0,0,0,0,0",
+            "Value": "22uF",
+            "Tolerance": "±10%",
+            "Voltage Rating": "10V",
+            "Temperature Coefficient": "X7R",
+            "Name": "={Value}"
+          }
+        },
+        "C91701": {
+          "uuid": "f1e68e97d2584dcdb8d93e4b2ea1e3fe",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "3b62e6cdbff4454d89be00c5be874148",
+            "secondaryClassificationUuid": "e0e233af679044a4b2ae2f40389f22ae"
+          },
+          "ordinal": 0,
+          "name": "0603CG220J500NT",
+          "symbolName": "",
+          "symbolUuid": "f29edc2c965040d18e55601e6e856cfa",
+          "symbol": {
+            "name": "",
+            "uuid": "f29edc2c965040d18e55601e6e856cfa",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "76d6c29a47804db487f8a92b2621751b",
+          "footprint": {
+            "name": "",
+            "uuid": "76d6c29a47804db487f8a92b2621751b",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "C0603_L1.6-W0.8-H0.8",
+          "model3DUuid": "ac125912035d415993ca9572d50418b1",
+          "model3D": {
+            "name": "C0603_L1.6-W0.8-H0.8",
+            "uuid": "ac125912035d415993ca9572d50418b1",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20251114/804E622606F01AA33F660A8575FDA618.jpg",
+          "description": "容值:22pF;精度:±5%;额定电压:50V;温度系数:C0G;",
+          "otherProperty": {
+            "LCSC Part Name": "22pF ±5% 50V",
+            "Supplier Part": "C91701",
+            "Manufacturer": "FH(风华)",
+            "Manufacturer Part": "0603CG220J500NT",
+            "Supplier Footprint": "0603",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/0603CG220J500NT/92890.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "f29edc2c965040d18e55601e6e856cfa",
+            "Designator": "C?",
+            "Footprint": "76d6c29a47804db487f8a92b2621751b",
+            "3D Model": "ac125912035d415993ca9572d50418b1",
+            "3D Model Title": "C0603_L1.6-W0.8-H0.8",
+            "3D Model Transform": "62.992,31.496,0,0,0,0,0,0,0",
+            "Value": "22pF",
+            "Tolerance": "±5%",
+            "Voltage Rating": "50V",
+            "Temperature Coefficient": "C0G",
+            "Name": "={Value}"
+          }
+        },
+        "C97522": {
+          "uuid": "2f41bb7d1dd54483b04f14645711104b",
+          "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+          "classification": {
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+            "libraryType": "3",
+            "primaryClassificationUuid": "2aeaa9b852514fcabf26719498ec5877",
+            "secondaryClassificationUuid": "60cad409e16a4cb7b3e6eacc8abd8b96"
+          },
+          "ordinal": 0,
+          "name": "W25Q256JVEIQ_C97522",
+          "symbolName": "",
+          "symbolUuid": "02809c248bc24da6914030bede3c1e83",
+          "symbol": {
+            "name": "",
+            "uuid": "02809c248bc24da6914030bede3c1e83",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "footprintUuid": "a583434a75024da7969702748eac2f50",
+          "footprint": {
+            "name": "",
+            "uuid": "a583434a75024da7969702748eac2f50",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "model3DName": "WSON-8_L8.0-W6.0-H0.78-P1.27",
+          "model3DUuid": "43ef51fbc8554229856bf47998ce0c31",
+          "model3D": {
+            "name": "WSON-8_L8.0-W6.0-H0.78-P1.27",
+            "uuid": "43ef51fbc8554229856bf47998ce0c31",
+            "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"
+          },
+          "imageUuid": "https://alimg.szlcsc.com/upload/public/product/middle/20221231/DD19B08D20CF59214316F11126D9E5AB.jpg",
+          "description": "接口类型:SPI;存储容量:256Mbit;时钟频率(fc):133MHz;",
+          "otherProperty": {
+            "LCSC Part Name": "具备双/四SPI接口的3V、256Mbit 串行闪存",
+            "Supplier Part": "C97522",
+            "Manufacturer": "Winbond(华邦)",
+            "Manufacturer Part": "W25Q256JVEIQ",
+            "Supplier Footprint": "WSON-8-EP(6x8)",
+            "JLCPCB Part Class": "Extended Part",
+            "Datasheet": "https://item.szlcsc.com/datasheet/W25Q256JVEIQ/98730.html",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes",
+            "Convert to PCB": "yes",
+            "Symbol": "02809c248bc24da6914030bede3c1e83",
+            "Designator": "U?",
+            "Footprint": "a583434a75024da7969702748eac2f50",
+            "3D Model": "43ef51fbc8554229856bf47998ce0c31",
+            "3D Model Title": "WSON-8_L8.0-W6.0-H0.78-P1.27",
+            "3D Model Transform": "315.7474,236.22,0,90,0,0,0,0,0",
+            "Interface": "SPI",
+            "Memory Size": "256Mbit",
+            "Clock Frequency": "133MHz",
+            "Voltage - Supply": "2.7V~3.6V",
+            "Standby Supply Current": "10uA",
+            "Program / Erase Cycles": "100000次",
+            "Write Cycle Time (tWC)": "-",
+            "Page Programming Time (Tpp)": "700us",
+            "Block Erase Time(tBE)": "150ms@(64KB)",
+            "Data Retention - TDR (Year)": "20年",
+            "Operating Temperature": "-40℃~+85℃",
+            "Features": "硬件写保护；绝对写保护；写使能锁存；软件写保护；上电复位；电源锁定保护",
+            "Name": "={Manufacturer Part}"
+          }
+        }
+      },
+      "errors": {}
+    },
+    "logs": [],
+    "durationMs": 6804
+  }
+}
