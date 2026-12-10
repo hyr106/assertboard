@@ -123,21 +123,72 @@ def check_workflows(root: str) -> list[tuple[str, bool, str]]:
         ))
     return out
 
+def parse_pyproject_text(text: str) -> dict:
+    """不依赖 tomllib 的保守解析：只取 [project] 段里本脚本用得到的四个键。
+
+    为什么需要它：`tomllib` 是 Python 3.11 才进标准库的，而 CI 矩阵里有 3.10；
+    自检脚本必须零依赖可用，不能因为解释器版本而失效。
+    """
+    section = ""
+    project: dict = {}
+    deps: list[str] = []
+    collecting_deps = False
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].rstrip()
+        if not line.strip():
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line.strip("[]").strip()
+            collecting_deps = False
+            continue
+        if section != "project":
+            continue
+        if collecting_deps:
+            deps.extend(re.findall(r'"([^"]+)"', line))
+            if "]" in line:
+                collecting_deps = False
+            continue
+        m = re.match(r"^(\w[\w-]*)\s*=\s*(.+)$", line.strip())
+        if not m:
+            continue
+        key, value = m.group(1), m.group(2).strip()
+        if key == "dependencies":
+            deps.extend(re.findall(r'"([^"]+)"', value))
+            if "]" not in value:
+                collecting_deps = True
+        elif key in ("name", "version", "license"):
+            project[key] = value.strip().strip('"').strip("'")
+        elif key == "license-files":
+            project[key] = re.findall(r'"([^"]+)"', value)
+    project["dependencies"] = deps
+    return {"project": project}
+
+def load_pyproject(root: str) -> tuple[dict, str]:
+    """优先用 tomllib（3.11+），否则退回保守解析。返回 (数据, 解析方式)。"""
+    path = os.path.join(root, "pyproject.toml")
+    try:
+        import tomllib  # type: ignore
+
+        with open(path, "rb") as f:
+            return tomllib.load(f), "tomllib"
+    except ImportError:
+        return parse_pyproject_text(_read(path)), "fallback"
+    except Exception as exc:
+        raise exc
+
 def check_package(root: str) -> list[tuple[str, bool, str]]:
     out = []
     try:
-        import tomllib
-
-        with open(os.path.join(root, "pyproject.toml"), "rb") as f:
-            data = tomllib.load(f)
+        data, how = load_pyproject(root)
         project = data.get("project") or {}
+        out.append(("pyproject 可解析", True, how))
         out.append(("pyproject 含 name/version", bool(project.get("name") and project.get("version")),
                     f"{project.get('name')} {project.get('version')}"))
         out.append(("运行期零第三方依赖", not (project.get("dependencies") or []),
                     str(project.get("dependencies") or [])))
         out.append(("pyproject 声明许可证", bool(project.get("license") or project.get("license-files")),
                     str(project.get("license") or project.get("license-files"))))
-    except Exception as exc:  # tomllib 缺失或 TOML 损坏
+    except Exception as exc:  # TOML 损坏等
         out.append(("pyproject 可解析", False, f"{type(exc).__name__}: {exc}"))
     return out
 

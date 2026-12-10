@@ -100,5 +100,33 @@ class TestWorkflowYamlCheck(unittest.TestCase):
             checks = self.mod.check_workflows(work)
         self.assertTrue(checks[0][1], checks[0][2])
 
+class TestPyprojectWithoutTomllib(unittest.TestCase):
+    """CI 矩阵里有 Python 3.10，而 `tomllib` 3.11 才进标准库：自检脚本必须能回退。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_checker()
+
+    def test_fallback_parser_reads_needed_keys(self):
+        text = (os.path.join(ROOT, "pyproject.toml"))
+        with open(text, encoding="utf-8") as f:
+            data = self.mod.parse_pyproject_text(f.read())
+        project = data["project"]
+        self.assertEqual(project["name"], "assertboard")
+        self.assertTrue(project["version"])
+        self.assertEqual(project["dependencies"], [])
+        self.assertTrue(project.get("license") or project.get("license-files"))
+
+    def test_check_package_works_when_tomllib_is_unavailable(self):
+        import sys
+        from unittest import mock
+
+        with mock.patch.dict(sys.modules, {"tomllib": None}):
+            checks = self.mod.check_package(ROOT)
+        failed = [(n, d) for n, ok, d in checks if not ok]
+        self.assertEqual(failed, [], f"没有 tomllib 时自检必须走回退解析: {failed}")
+        how = next(d for n, _ok, d in checks if n == "pyproject 可解析")
+        self.assertEqual(how, "fallback")
+
 if __name__ == "__main__":
     unittest.main()

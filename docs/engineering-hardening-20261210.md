@@ -76,6 +76,7 @@ Python 以后一份定义为准，前一份永远不执行；两份当时一致�
 | `ruff check src tests mcp tools` | All checks passed |
 | 新增测试 | 7 项（重名定义守卫 1 + PCB 诊断 3 + 提交清单 3） |
 | 追加（2026-12-10 晚） | 修复 CI 工作流 YAML 解析失败（步骤名含未加引号冒号 → GitHub 报 `No jobs were run`），并把「工作流可解析」加入 `tools/check_submission.py` 与 CI；新增 3 项 YAML 回归测试，全量 921 passed |
+| 追加（CI 首跑后） | Python 3.10 上 `tools/check_submission.py` 的 `import tomllib` 失败（tomllib 3.11 才进标准库），导致 3.10 作业在回归测试步骤失败；已改为 tomllib → 保守回退解析双路径，并新增 2 项回归测试；全量 923 passed，自检 30/30 |
 
 ## 六、本轮没有做什么
 
