@@ -63,7 +63,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 120 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **9/9** | **9 个案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`）；全仓回归 **918 项通过 / 3 项跳过**（跳过项需本机 `lceda-pro` 在 PATH） |
+| ≥3 个可运行测试案例 | ✅ **9/9** | **9 个案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`）；全仓回归 **921 项通过 / 3 项跳过**（跳过项需本机 `lceda-pro` 在 PATH） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -75,7 +75,7 @@
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
-**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/pyproject；全量：额外实跑 9 个案例），2026-12-10 本机 **28/28 通过**。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject；全量：额外实跑 9 个案例），2026-12-10 本机 **29/29 通过**。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 

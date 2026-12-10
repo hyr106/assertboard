@@ -75,6 +75,54 @@ def check_acceptance_table(root: str) -> list[tuple[str, bool, str]]:
         out.append((f"验收表含 {item}", bool(re.search(rf"\|\s*{item}\s*\|", text)), item))
     return out
 
+WORKFLOW_GLOBS = [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+
+def check_workflows(root: str) -> list[tuple[str, bool, str]]:
+    """CI 工作流必须是**合法 YAML**，否则 GitHub 报「No jobs were run」而整条流水线静默失效。
+
+    真实踩过的坑：步骤名写成 `name: Static checks (ruff: undefined names ...)`，
+    值里的 `: `（冒号+空格）被 YAML 当成新键值对，整个文件解析失败。
+    装有 PyYAML 时直接解析；没有时退回保守扫描：未加引号的 `name:` 值里不允许出现 `: `。
+    """
+    import glob
+
+    out: list[tuple[str, bool, str]] = []
+    files = sorted({p for g in WORKFLOW_GLOBS for p in glob.glob(os.path.join(root, *g.split("/")))})
+    if not files:
+        return [("存在 GitHub Actions 工作流", False, "未找到 .github/workflows/*.yml")]
+
+    try:
+        import yaml  # type: ignore
+    except ImportError:
+        yaml = None
+
+    for path in files:
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        text = _read(path)
+        if yaml is not None:
+            try:
+                doc = yaml.safe_load(text)
+                jobs = list((doc or {}).get("jobs") or {})
+                out.append((f"工作流可解析: {rel}", bool(jobs), f"jobs: {', '.join(jobs) or '无'}"))
+            except Exception as exc:
+                out.append((f"工作流可解析: {rel}", False, f"{type(exc).__name__}: {exc}"))
+            continue
+
+        bad = []
+        for no, line in enumerate(text.splitlines(), 1):
+            m = re.match(r"^\s*(?:-\s+)?name:\s*(.+)$", line)
+            if not m:
+                continue
+            value = m.group(1).strip()
+            if not value.startswith(("'", '"')) and ": " in value:
+                bad.append(f"第 {no} 行 name 值含未加引号的冒号: {value[:60]}")
+        out.append((
+            f"工作流可解析: {rel}",
+            not bad,
+            "；".join(bad) if bad else "未装 PyYAML，已用保守扫描（name 值无未加引号的冒号）",
+        ))
+    return out
+
 def check_package(root: str) -> list[tuple[str, bool, str]]:
     out = []
     try:
@@ -128,6 +176,7 @@ def collect(root: str, *, run_cases: bool = True) -> list[tuple[str, bool, str]]
     checks += check_layout(root)
     checks += check_readme(root)
     checks += check_acceptance_table(root)
+    checks += check_workflows(root)
     checks += check_package(root)
     checks += check_cases(root, run_cases)
     return checks

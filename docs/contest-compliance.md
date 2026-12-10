@@ -12,7 +12,7 @@ python tools/check_submission.py            # 全量：文件/README/验收表/p
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-10 本机结果：**28 项全部通过**。其中案例实跑输出：
+2026-12-10 本机结果：**29 项全部通过**（含 CI 工作流 YAML 合法性）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|

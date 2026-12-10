@@ -48,5 +48,57 @@ class TestSubmissionChecklist(unittest.TestCase):
         hashtag = next(c for c in checks if "话题标签" in c[0])
         self.assertFalse(hashtag[1])
 
+class TestWorkflowYamlCheck(unittest.TestCase):
+    """真实踩过的坑：步骤名里的 `: ` 让整份工作流解析失败，GitHub 报 No jobs were run。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_checker()
+
+    def _write_workflow(self, work: str, body: str) -> None:
+        wf = os.path.join(work, ".github", "workflows")
+        os.makedirs(wf, exist_ok=True)
+        with open(os.path.join(wf, "ci.yml"), "w", encoding="utf-8") as f:
+            f.write(body)
+
+    def test_repo_workflow_is_parseable(self):
+        checks = self.mod.check_workflows(ROOT)
+        self.assertTrue(checks)
+        failed = [(n, d) for n, ok, d in checks if not ok]
+        self.assertEqual(failed, [], f"工作流未通过 YAML 校验: {failed}")
+
+    def test_unquoted_colon_in_step_name_is_rejected(self):
+        broken = (
+            "name: CI\n"
+            "on:\n  push:\n    branches: [ main ]\n"
+            "jobs:\n"
+            "  verify:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - name: Static checks (ruff: undefined names)\n"
+            "        run: echo hi\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="assertboard-wf-") as work:
+            self._write_workflow(work, broken)
+            checks = self.mod.check_workflows(work)
+        self.assertTrue(checks)
+        self.assertFalse(checks[0][1], "带未加引号冒号的步骤名必须被判失败")
+
+    def test_quoted_step_name_passes(self):
+        good = (
+            "name: CI\n"
+            "on:\n  push:\n    branches: [ main ]\n"
+            "jobs:\n"
+            "  verify:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            '      - name: "Static checks (ruff: undefined names)"\n'
+            "        run: echo hi\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="assertboard-wf-") as work:
+            self._write_workflow(work, good)
+            checks = self.mod.check_workflows(work)
+        self.assertTrue(checks[0][1], checks[0][2])
+
 if __name__ == "__main__":
     unittest.main()

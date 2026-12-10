@@ -74,7 +74,8 @@ Python 以后一份定义为准，前一份永远不执行；两份当时一致�
 | 全量单测 | **908 passed / 3 skipped**（跳过项均为 `lceda-pro` 不在 PATH 的格式交叉验证） |
 | 8 个案例逐条判定快照（改动前 vs 改动后） | **0 处差异**（breath-led 53、i2c-pullup-min 35、ldo-3v3-min 53、prompt-badge-4layer 21、six-layer-hs 24、eight-layer-hs 25、upstream-rc-filter 8、i2c-address-shared 1） |
 | `ruff check src tests mcp tools` | All checks passed |
-| 新增测试 | 4 项（重名定义守卫 1 + PCB 诊断 3） |
+| 新增测试 | 7 项（重名定义守卫 1 + PCB 诊断 3 + 提交清单 3） |
+| 追加（2026-12-10 晚） | 修复 CI 工作流 YAML 解析失败（步骤名含未加引号冒号 → GitHub 报 `No jobs were run`），并把「工作流可解析」加入 `tools/check_submission.py` 与 CI；新增 3 项 YAML 回归测试，全量 921 passed |
 
 ## 六、本轮没有做什么
 
