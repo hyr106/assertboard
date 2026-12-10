@@ -29,3 +29,14 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+# 与 requires-python 保持一致：3.9 起可用
+target-version = "py39"
+line-length = 120
+extend-exclude = [".git", "build", "dist", "**/__pycache__"]
+
+[tool.ruff.lint]
+# 只开「真问题」类规则：语法/未定义名（E9）、pyflakes（F）、bugbear（B）。
+# 格式类规则（E5 行宽等）刻意不开，避免为一万行既有代码做大面积改写。
+select = ["E9", "F", "B"]

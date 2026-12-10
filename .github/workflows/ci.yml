@@ -37,6 +37,14 @@ jobs:
           res = unittest.TextTestRunner(verbosity=1).run(suite)
           raise SystemExit(0 if res.wasSuccessful() else 1)"
 
+      - name: Submission checklist (static: files / hashtag / acceptance table / packaging)
+        run: python tools/check_submission.py --skip-run
+
+      - name: Static checks (ruff: undefined names / unused imports / bugbear)
+        run: |
+          python -m pip install --quiet ruff
+          python -m ruff check src tests mcp tools
+
       - name: Secret leak guard
         run: |
           python -c "import pathlib, re

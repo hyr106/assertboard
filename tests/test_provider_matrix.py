@@ -86,7 +86,9 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
         for name, spec in PROVIDERS.items():
             captured_urls: list[str] = []
 
-            def _fake_urlopen(req, timeout=120.0):
+            def _fake_urlopen(
+                req, timeout=120.0, *, captured_urls=captured_urls, spec=spec
+            ):
                 captured_urls.append(req.full_url)
                 return _FakeHttpResponse(
                     {

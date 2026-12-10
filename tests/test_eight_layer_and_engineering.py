@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from assertboard.assertion import Assertion, Verdict  # noqa: E402
 from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
 from assertboard.evidence.pcb import (  # noqa: E402
-    MIL_TO_MM,
     PcbArc,
     PcbBoard,
     PcbComponent,

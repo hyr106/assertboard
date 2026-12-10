@@ -747,7 +747,7 @@ def generate_assertions(
                     "content": "输出格式错误：必须是单个 JSON 对象，不要解释文字。请重新输出。",
                 }
             )
-            log(f"[生成] JSON 提取失败，重试")
+            log("[生成] JSON 提取失败，重试")
             continue
 
         errors = validate_assertions(data, nl)

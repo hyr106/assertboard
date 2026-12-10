@@ -790,7 +790,7 @@ def summarize(records: list[dict[str, Any]], signatures: dict[str, Any]) -> dict
             else:
                 slot["missed"].append(rec["defect_id"])
 
-    for name, slot in per_model.items():
+    for slot in per_model.values():
         total = len(injected_ids)
         slot["detection_rate"] = (
             round(len(slot["detected"]) / total, 4) if total else None

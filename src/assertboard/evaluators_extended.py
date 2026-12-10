@@ -24,7 +24,7 @@ from .evaluators import (
     _unverifiable,
     evaluator,
 )
-from .evidence.connectivity import point_to_segment, sample_arc_segments
+from .evidence.connectivity import point_to_segment
 from .evidence.nominal import nominal_si
 from .evidence.pcb import MIL_TO_MM, mil_to_mm
 from .intent_params import (
@@ -1052,7 +1052,10 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
         y0 = min(p.y_mil - p.height_mil / 2.0 for p in pads) - margin_mil
         y1 = max(p.y_mil + p.height_mil / 2.0 for p in pads) + margin_mil
 
-        def _seg_hits_box(sx1: float, sy1: float, sx2: float, sy2: float) -> bool:
+        def _seg_hits_box(
+            sx1: float, sy1: float, sx2: float, sy2: float,
+            x0: float = x0, x1: float = x1, y0: float = y0, y1: float = y1,
+        ) -> bool:
             if (x0 <= sx1 <= x1 and y0 <= sy1 <= y1) or (x0 <= sx2 <= x1 and y0 <= sy2 <= y1):
                 return True
             mx, my = (sx1 + sx2) / 2.0, (sy1 + sy2) / 2.0
@@ -1116,7 +1119,9 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
         pads = [p for p in board.pads if p.net == net]
         vias = board.vias_of(net)
 
-        def _is_terminated(x: float, y: float, lid: int) -> bool:
+        def _is_terminated(
+            x: float, y: float, lid: int, *, pads: list = pads, vias: list = vias
+        ) -> bool:
             for p in pads:
                 if (p.layer_id == 12 or p.hole_mil > 0 or p.layer_id == lid) and math.hypot(p.x_mil - x, p.y_mil - y) <= p.radius_mil + snap_mil:
                     return True

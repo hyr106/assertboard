@@ -305,12 +305,19 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
         comp_sorted = sorted(comp)
         max_depth = min(len(comp_sorted), 16)
 
-        def dfs(u: int, entry_end: int, used: set[int], chain: list[tuple[GapSegment, bool]], acc_len: float) -> None:
+        def dfs(
+            u: int,
+            entry_end: int,
+            used: set[int],
+            chain: list[tuple[GapSegment, bool]],
+            acc_len: float,
+            depth_limit: int,
+        ) -> None:
             nonlocal best_len, best_chain
             if acc_len > best_len + EPS:
                 best_len = acc_len
                 best_chain = list(chain)
-            if len(used) >= max_depth:
+            if len(used) >= depth_limit:
                 return
             exit_end = 1 - entry_end
             for v, v_entry in adj[(u, exit_end)]:
@@ -319,14 +326,14 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
                 used.add(v)
                 seg_v = pieces[v]
                 chain.append((seg_v, v_entry == 1))
-                dfs(v, v_entry, used, chain, acc_len + seg_v.length_mil)
+                dfs(v, v_entry, used, chain, acc_len + seg_v.length_mil, depth_limit)
                 chain.pop()
                 used.remove(v)
 
         for u in comp_sorted:
             seg_u = pieces[u]
             for entry_end in (0, 1):
-                dfs(u, entry_end, {u}, [(seg_u, entry_end == 1)], seg_u.length_mil)
+                dfs(u, entry_end, {u}, [(seg_u, entry_end == 1)], seg_u.length_mil, max_depth)
 
         merged.append(MergedReferenceGap(
             length_mil=best_len,

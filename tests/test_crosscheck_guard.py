@@ -28,7 +28,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from assertboard.assertion import Assertion, Result, Verdict  # noqa: E402
+from assertboard.assertion import Result, Verdict  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
     ESCALATED_OUTCOMES,
     OUTCOME_CONSENSUS,

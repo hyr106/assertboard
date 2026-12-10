@@ -184,7 +184,7 @@ def resolve_config(
         if spec is None:
             raise LLMError(
                 "未找到模型 API key。请设置以下任一环境变量：\n"
-                f"  ASSERTBOARD_LLM_API_KEY（通用）\n"
+                "  ASSERTBOARD_LLM_API_KEY（通用）\n"
                 + "\n".join(f"  {p.key_env}（{p.name}）" for p in PROVIDERS.values())
             )
 

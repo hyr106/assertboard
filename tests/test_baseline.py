@@ -28,7 +28,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from assertboard.baseline import (  # noqa: E402
     BaselineParseError,
     build_digest,
-    build_messages,
     load_signatures,
     match_signature,
     parse_findings,

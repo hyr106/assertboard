@@ -29,9 +29,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from assertboard.inject import (  # noqa: E402
     DEFECTS,
     InjectionError,
-    baseline_fail_ids,
     defect_by_id,
-    evaluate_variant,
     make_variant,
     run_study,
 )

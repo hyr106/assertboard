@@ -37,7 +37,7 @@ from typing import Callable
 
 from .assertion import Verdict
 from .engine import run_case
-from .evidence.xlsx_reader import read_xlsx_dicts, read_xlsx_rows
+from .evidence.xlsx_reader import read_xlsx_dicts
 
 # --------------------------------------------------------------------------
 # 文件改写工具
@@ -390,20 +390,6 @@ def _d13(case: str) -> None:
 # 注入后回读校验（不把「脚本跑完」当作「注入成功」）
 # --------------------------------------------------------------------------
 
-
-def _verify_netlist_prop(case: str, designator: str, prop: str, want: str) -> bool:
-    from .evidence import load_netlist
-
-    c = load_netlist(_netlist_path(case)).by_designator(designator)
-    if c is None:
-        return False
-    if prop == "Value":
-        return c.value == want
-    if prop == "Supplier Footprint":
-        return c.supplier_footprint == want
-    if prop == "Supplier Part":
-        return c.supplier_part == want
-    raise KeyError(prop)
 
 
 def _verify_netlist_pin(case: str, designator: str, pin: str, want_net: str) -> bool:
@@ -1322,7 +1308,7 @@ SIX_LAYER_DEFECTS: list[Defect] = [
 EIGHT_LAYER_CASE = "eight-layer-hs"
 
 
-def _e01(case: str) -> None:
+def _el01(case: str) -> None:
     """八层退化为六层：停用 Inner5(19) 与 Inner6(20)。"""
 
     def fn(head: dict, body: dict):
@@ -1335,7 +1321,7 @@ def _e01(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e02(case: str) -> None:
+def _el02(case: str) -> None:
     """圆弧蛇形等长失配：把 HS_P 的 180° 补偿圆弧压扁为 10° 微弧（失去约 0.40 mm 长度补偿）。"""
 
     def fn(head: dict, body: dict):
@@ -1347,7 +1333,7 @@ def _e02(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e03(case: str) -> None:
+def _el03(case: str) -> None:
     """差分对内耦合间距超限：把 Inner2 的 HS_N 主干由 x=252 拉远至 x=275（铜边距 0.737 mm > 0.25 mm）。"""
 
     def fn(head: dict, body: dict):
@@ -1360,7 +1346,7 @@ def _e03(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e04(case: str) -> None:
+def _el04(case: str) -> None:
     """差分对跨参考平面分割：在 Inner1 GND 的 POURED 填充中挖出横跨 HS_P/HS_N 的 1.27 mm 分割缝。"""
 
     def fn(head: dict, body: dict):
@@ -1375,7 +1361,7 @@ def _e04(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e05(case: str) -> None:
+def _el05(case: str) -> None:
     """平行串扰违反 3W：把 Inner5 的 CLK_B 移至 x=1012（与 CLK_A 中心距 12 mil = 2W < 3W）。"""
 
     def fn(head: dict, body: dict):
@@ -1388,7 +1374,7 @@ def _e05(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e06(case: str) -> None:
+def _el06(case: str) -> None:
     """电源过孔阵列载流不足：将 U1 旁 2 个 VCC_3V3 电源过孔改为未接 Inner3 的无效盲孔（有效数 6 → 4）。"""
 
     def fn(head: dict, body: dict):
@@ -1400,7 +1386,7 @@ def _e06(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e07(case: str) -> None:
+def _el07(case: str) -> None:
     """热焊盘散热过孔孔径偏大：将 via_thrm_1 钻孔由 11.8 mil 扩至 18.0 mil（0.457 mm > 0.35 mm 防漏锡上限）。"""
 
     def fn(head: dict, body: dict):
@@ -1413,7 +1399,7 @@ def _e07(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e08(case: str) -> None:
+def _el08(case: str) -> None:
     """丝印位号隐藏且 1 脚标识缺失：隐藏 U1 位号丝印并移除 silk_p1_u1。"""
 
     def fn(head: dict, body: dict):
@@ -1427,7 +1413,7 @@ def _e08(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e09(case: str) -> None:
+def _el09(case: str) -> None:
     """关键网络测试点缺失：将 TP5 焊盘网络由 CLK_A 改接 GND，测试点覆盖率跌至 80%（4/5）。"""
 
     def fn(head: dict, body: dict):
@@ -1439,7 +1425,7 @@ def _e09(case: str) -> None:
     _rewrite_pcb(_pcb_path(case), fn)
 
 
-def _e10(case: str) -> None:
+def _el10(case: str) -> None:
     """禁布区 Keepout 侵入：在 ANT_KEEPOUT（x=[1560,1900], y=[1150,1500]）内违规布入一条 CLK_A 走线。"""
     path = _pcb_path(case)
     with open(path, encoding="utf-8") as f:
@@ -1457,16 +1443,16 @@ def _e10(case: str) -> None:
 
 EIGHT_LAYER_DEFECTS: list[Defect] = [
     Defect("E00", "对照：八层高速与工程模板未改动", "control", "原始八层板，应零误报", lambda _: None, [], case=EIGHT_LAYER_CASE),
-    Defect("E01", "八层板退化为六层板", "pcb", "停用 Inner5(19) 与 Inner6(20)，8 层退化为 6 层", _e01, ["EL-5"], case=EIGHT_LAYER_CASE),
-    Defect("E02", "圆弧蛇形等长失配", "pcb", "HS_P 圆弧补偿角由 180° 压扁至 10°，失去约 0.40 mm 补偿长度", _e02, ["EL-10"], case=EIGHT_LAYER_CASE),
-    Defect("E03", "差分对内耦合间距超限", "pcb", "Inner2 上 HS_N 拉远至铜边距 0.737 mm（超出 [0.12, 0.25] mm）", _e03, ["EL-11"], case=EIGHT_LAYER_CASE),
-    Defect("E04", "差分对跨参考平面分割", "pcb", "Inner1 GND 铺铜在 HS_P/HS_N 下方挖出 1.27 mm 分割缝", _e04, ["EL-11"], case=EIGHT_LAYER_CASE),
-    Defect("E05", "内层平行时钟违反 3W 串扰间距", "pcb", "Inner5 上 CLK_B 移至距 CLK_A 仅 2W（< 3W，平行 15.24 mm）", _e05, ["EL-15"], case=EIGHT_LAYER_CASE),
-    Defect("E06", "电源过孔阵列数量与载流不足", "pcb", "U1 旁 2 个 VCC_3V3 过孔不再接触 Inner3，有效数 6→4（2.0 A < 3.0 A）", _e06, ["EL-16"], case=EIGHT_LAYER_CASE),
-    Defect("E07", "热焊盘散热过孔孔径超防漏锡上限", "pcb", "via_thrm_1 钻孔扩至 0.457 mm（> 0.35 mm）导致合格散热孔不足", _e07, ["EL-17"], case=EIGHT_LAYER_CASE),
-    Defect("E08", "器件丝印位号隐藏与 1 脚标识缺失", "pcb", "隐藏 U1 丝印位号并删除 1 脚丝印标识", _e08, ["EL-18"], case=EIGHT_LAYER_CASE),
-    Defect("E09", "关键网络测试点覆盖率不足", "pcb", "TP5 改接 GND 导致 CLK_A 无测试点（覆盖率 80% < 100%）", _e09, ["EL-19"], case=EIGHT_LAYER_CASE),
-    Defect("E10", "天线禁布区 Keepout 违规走线侵入", "pcb", "在 ANT_KEEPOUT 内布入 CLK_A 走线", _e10, ["EL-20"], case=EIGHT_LAYER_CASE),
+    Defect("E01", "八层板退化为六层板", "pcb", "停用 Inner5(19) 与 Inner6(20)，8 层退化为 6 层", _el01, ["EL-5"], case=EIGHT_LAYER_CASE),
+    Defect("E02", "圆弧蛇形等长失配", "pcb", "HS_P 圆弧补偿角由 180° 压扁至 10°，失去约 0.40 mm 补偿长度", _el02, ["EL-10"], case=EIGHT_LAYER_CASE),
+    Defect("E03", "差分对内耦合间距超限", "pcb", "Inner2 上 HS_N 拉远至铜边距 0.737 mm（超出 [0.12, 0.25] mm）", _el03, ["EL-11"], case=EIGHT_LAYER_CASE),
+    Defect("E04", "差分对跨参考平面分割", "pcb", "Inner1 GND 铺铜在 HS_P/HS_N 下方挖出 1.27 mm 分割缝", _el04, ["EL-11"], case=EIGHT_LAYER_CASE),
+    Defect("E05", "内层平行时钟违反 3W 串扰间距", "pcb", "Inner5 上 CLK_B 移至距 CLK_A 仅 2W（< 3W，平行 15.24 mm）", _el05, ["EL-15"], case=EIGHT_LAYER_CASE),
+    Defect("E06", "电源过孔阵列数量与载流不足", "pcb", "U1 旁 2 个 VCC_3V3 过孔不再接触 Inner3，有效数 6→4（2.0 A < 3.0 A）", _el06, ["EL-16"], case=EIGHT_LAYER_CASE),
+    Defect("E07", "热焊盘散热过孔孔径超防漏锡上限", "pcb", "via_thrm_1 钻孔扩至 0.457 mm（> 0.35 mm）导致合格散热孔不足", _el07, ["EL-17"], case=EIGHT_LAYER_CASE),
+    Defect("E08", "器件丝印位号隐藏与 1 脚标识缺失", "pcb", "隐藏 U1 丝印位号并删除 1 脚丝印标识", _el08, ["EL-18"], case=EIGHT_LAYER_CASE),
+    Defect("E09", "关键网络测试点覆盖率不足", "pcb", "TP5 改接 GND 导致 CLK_A 无测试点（覆盖率 80% < 100%）", _el09, ["EL-19"], case=EIGHT_LAYER_CASE),
+    Defect("E10", "天线禁布区 Keepout 违规走线侵入", "pcb", "在 ANT_KEEPOUT 内布入 CLK_A 走线", _el10, ["EL-20"], case=EIGHT_LAYER_CASE),
 ]
 
 
