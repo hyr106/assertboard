@@ -2127,7 +2127,9 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "designators": "选填。字符串数组，只核对这些位号；缺省核对全部器件",
             "fields": (
                 "选填。字符串数组，默认 "
-                '["Value", "Supplier Footprint", "Manufacturer Part"]'
+                '["Value", "Supplier Footprint", "Manufacturer Part"]。'
+                "每个声明字段都必须在工程与系统库两侧比中一致；"
+                "任一字段两侧均无或仅单侧有 → 无确定差异时判 UNVERIFIABLE"
             ),
         },
         "example": {
@@ -2349,7 +2351,9 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "designators": "选填。字符串数组，只核对这些位号；缺省核对全部器件",
             "fields": (
                 "选填。字符串数组，默认 "
-                '["Value", "Supplier Footprint", "Manufacturer Part"]'
+                '["Value", "Supplier Footprint", "Manufacturer Part"]。'
+                "每个声明字段都必须在工程与系统库两侧比中一致；"
+                "任一字段两侧均无或仅单侧有 → 无确定差异时判 UNVERIFIABLE"
             ),
         },
         "example": {

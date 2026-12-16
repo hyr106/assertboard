@@ -757,6 +757,37 @@ class TestRuntimeReselection(unittest.TestCase):
         self.assertIn("逐器件明细未附", r.evidence)
         self.assertNotIn("逐器件比中字段数：", r.evidence)
 
+    # ---- 2026-12-16：未能在两侧都比中的字段 → UNVERIFIABLE（与 lcsc_reselection 同一口径）----
+
+    def test_both_sides_missing_value_is_unverifiable(self):
+        """两侧均无 Value → 没能全部比对 → UNVERIFIABLE（案例 5 PB-21 的 267 颗 LED 即此情形）。"""
+        table = {"D1": {"value": "", "footprint": "LED0603", "mpn": "M", "lcsc": "C1"}}
+        devices = {"C1": {"otherProperty": {"Supplier Footprint": "LED0603", "Manufacturer Part": "M"}}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("1 个器件有字段未能比对（两侧均无 1 项）", note_of(r))
+        self.assertIn("D1：Value（两侧均无）", note_of(r))
+        # 用 params.fields 排除不存在的字段后 → PASS
+        r2 = evaluate(
+            assertion("runtime_lcsc_reselection", {"fields": ["Supplier Footprint", "Manufacturer Part"]}),
+            self._ctx(table, devices),
+        )
+        self.assertEqual(r2.verdict, Verdict.PASS)
+
+    def test_one_sided_field_is_unverifiable(self):
+        table = {"R1": {"value": "10kΩ", "footprint": "0603", "mpn": "RC0603", "lcsc": "C1"}}
+        devices = {"C1": {"otherProperty": {"Value": "10kΩ", "Supplier Footprint": "0603"}}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("R1：Manufacturer Part（仅工程侧有）", note_of(r))
+
+    def test_violation_still_takes_precedence_over_uncompared_fields(self):
+        """即使同时存在两侧均无的字段，确定的差异仍必须报 FAIL。"""
+        table = {"R1": {"value": "220Ω", "footprint": "0603", "mpn": "", "lcsc": "C1"}}
+        devices = {"C1": {"otherProperty": {"Value": "10kΩ", "Supplier Footprint": "0603", "Manufacturer Part": ""}}}
+        r = evaluate(assertion("runtime_lcsc_reselection", {}), self._ctx(table, devices))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+
 
 # --------------------------------------------------------------------------
 # 外部工程与 runtime_only

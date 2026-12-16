@@ -31,6 +31,7 @@ from .evaluators import (
     _pcb_records,
     _reselection_evidence_text,
     _runtime_or_unverifiable,
+    _uncompared_field_message,
     _unverifiable,
     evaluator,
 )
@@ -1059,7 +1060,9 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
 
     params:
       designators  选填。字符串数组，只核对这些位号；缺省核对全部
-      fields       选填。默认 ["Value", "Supplier Footprint", "Manufacturer Part"]
+      fields       选填。默认 ["Value", "Supplier Footprint", "Manufacturer Part"]。
+                   声明字段必须在工程与系统库两侧都比中一致才算通过；
+                   任一字段「两侧均无」或「仅单侧有」→ 无确定差异时判 UNVERIFIABLE。
     """
     ev, prod, res = _production(a, ctx)
     if prod is None:
@@ -1176,6 +1179,8 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     if notes:
         tail = f" …（共 {len(notes)} 条）" if len(notes) > 8 else ""
         return _unverifiable(a, "部分器件无法核对：" + "；".join(notes[:8]) + tail)
+    if missing_per_device:
+        return _unverifiable(a, _uncompared_field_message(missing_per_device))
     return _ok(a, ev_text)
 
 

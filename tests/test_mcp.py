@@ -226,9 +226,9 @@ class TestRunAcceptance(unittest.TestCase):
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
         self.assertEqual(data["summary"]["total"], 53)
-        self.assertEqual(data["summary"]["pass"], 38)
+        self.assertEqual(data["summary"]["pass"], 37)
         self.assertEqual(data["summary"]["fail"], 9)
-        self.assertEqual(data["summary"]["unverifiable"], 6)
+        self.assertEqual(data["summary"]["unverifiable"], 7)
         self.assertEqual(data["exit_code_would_be"], 1)
 
     def test_case1_failures_have_locator_fields(self):

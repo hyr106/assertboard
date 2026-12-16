@@ -6960,7 +6960,10 @@ def _reselection_evidence_text(
        核查后发现：这 6 个器件（LED / Type-C / XH2.54 / LMC555 / TP4056）
        **库侧与工程侧都没有 `Value` 属性**——连接器、IC、LED 本来就没有「值」。
        此时写「未比中 Value」是**误导**（读起来像漏核对）。→ 区分两种情况：
-       「两侧均无该属性（不适用）」与「仅单侧有该属性（无法比对）」。
+       「两侧均无该属性（无法比对）」与「仅单侧有该属性（无法比对）」。
+
+    2026-12-16 设计方拍板：这两种「未能比对」都不再放行为 PASS，
+    只要存在就由 `_uncompared_field_message` 判 UNVERIFIABLE（见该函数）。
 
     加细的是**计数与字段名**，**不含属性原值**：原值在违反项里已经给出，
     PASS 时不把几十上百个器件的属性堆进证据（报告可读性）。
@@ -6990,7 +6993,7 @@ def _reselection_evidence_text(
     na_txt = "、".join(f"{f} {na[f]} 个" for f in fields if na.get(f))
     one_txt = "、".join(f"{f} {one[f]} 个" for f in fields if one.get(f))
     if na_txt:
-        parts.append(f"两侧均无该属性（不适用）：{na_txt}")
+        parts.append(f"两侧均无该属性（无法比对）：{na_txt}")
     if one_txt:
         parts.append(f"仅单侧有该属性（无法比对）：{one_txt}")
     if dev_n <= _RESELECTION_DETAIL_LIMIT:
@@ -7017,6 +7020,41 @@ def _reselection_evidence_text(
     return "；".join(parts)
 
 
+def _uncompared_field_message(
+    missing_per_device: dict[str, tuple[tuple[str, str], ...]],
+) -> str:
+    """有字段未能在工程与系统库两侧都比中时的 UNVERIFIABLE 说明（2026-12-16 设计方拍板）。
+
+    旧口径：器件只要有 ≥1 个字段可比且零差异即 PASS，「两侧均无该属性」记作
+    「不适用」放行（案例 1 的 B1-27 有 6 个器件无 Value、案例 5 的 PB-21 有 267 个）。
+    新口径：声明字段必须在两侧都比中一致才算通过；「两侧均无」或「仅单侧有」都是
+    未能比对，存在且无确定差异（FAIL 优先）时整条断言判 UNVERIFIABLE，
+    并写明是哪些器件的哪些字段。
+    """
+    if not missing_per_device:
+        return ""
+    label = {"na": "两侧均无", "proj_only": "仅工程侧有", "lib_only": "仅库侧有"}
+    na_n = sum(1 for miss in missing_per_device.values() for _, k in miss if k == "na")
+    one_n = sum(1 for miss in missing_per_device.values() for _, k in miss if k != "na")
+    kinds: list[str] = []
+    if na_n:
+        kinds.append(f"两侧均无 {na_n} 项")
+    if one_n:
+        kinds.append(f"仅单侧有 {one_n} 项")
+    detail = []
+    for d in sorted(missing_per_device):
+        inner = "、".join(f"{f}（{label.get(k, k)}）" for f, k in missing_per_device[d])
+        detail.append(f"{d}：{inner}")
+    shown = "；".join(detail[:8])
+    if len(detail) > 8:
+        shown += f" …（共 {len(detail)} 个器件）"
+    return (
+        f"{len(missing_per_device)} 个器件有字段未能比对（{'，'.join(kinds)}），不能判定为一致：{shown}。"
+        "声明字段必须在工程与系统库两侧都比中一致才算通过"
+        "（可用 params.fields 限定到可比对的字段），否则需人工核对"
+    )
+
+
 @evaluator("lcsc_reselection")
 def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     """器件的立创编号必须与其实测值 / 封装自洽（换值或换封装后必须重新选型）。
@@ -7029,6 +7067,8 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
       designators  list[str]，可选。限定核对范围；缺省核对全部器件。
       fields       list[str]，可选。默认 ["Value", "Supplier Footprint", "Manufacturer Part"]。
                    支持字段：Value / Supplier Footprint / Manufacturer Part。
+                   声明字段必须在工程与系统库两侧都比中一致才算通过；
+                   任一字段「两侧均无」或「仅单侧有」→ 无确定差异时判 UNVERIFIABLE。
     """
     params = a.params or {}
     fields = params.get("fields") or ["Value", "Supplier Footprint", "Manufacturer Part"]
@@ -7148,6 +7188,8 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     if unverifiable_notes:
         tail = f" …（共 {len(unverifiable_notes)} 条）" if len(unverifiable_notes) > 8 else ""
         return _unverifiable(a, "部分器件无法核对：" + "；".join(unverifiable_notes[:8]) + tail)
+    if missing_per_device:
+        return _unverifiable(a, _uncompared_field_message(missing_per_device))
     return _ok(a, ev_text)
 
 

@@ -1,6 +1,6 @@
 # 演示视频脚本（AssertBoard · 2026-12-09 现行版本）
 
-> 本脚本全部数字均对齐仓库最新提交（64 类断言、798 项全量测试、6 个可运行案例、4 组 46/46 注入实验、真盲审交叉验证与人工确认 Source API 门禁）。
+> 本脚本全部数字均对齐仓库最新提交（120 类断言、949 项全量测试、9 个可运行案例、6 组 64/64 注入实验、多模型交叉验证与人工确认 Source API 门禁）。
 
 ## 0. 视频规格与合规要求
 
@@ -22,16 +22,16 @@
 
 | # | 时间 | 画面 | 屏幕操作 / 数据源 | 必须核对的事实 |
 |---|---|---|---|---|
-| 0 | 00:00–00:15 | 片头：项目名、定位、核心指标徽章与仓库地址 | 标题卡（含双参赛话题） | 64 类断言 / 798 测试 / 零第三方依赖 / `#嘉立创EDA AI生态热身赛` |
+| 0 | 00:00–00:15 | 片头：项目名、定位、核心指标徽章与仓库地址 | 标题卡（含双参赛话题） | 120 类断言 / 949 测试 / 零第三方依赖 / `#嘉立创EDA AI生态热身赛` |
 | 1 | 00:15–00:46 | 场景与痛点：案例 1 真实 PCB 几何渲染图 + ERC/DRC 全过 vs 9 项真实缺陷 | `cases/breath-led/pcb/PCB1.epcb2` 实绘 | ERC 0 error、DRC 0 项错误，但验收查出 9 条真实 FAIL |
-| 2 | 00:46–01:42 | 真实输入与操作：`kinds` + `run cases/breath-led` 终端实跑 | `materials/shot02-kinds.txt`、`shot02-case1.txt` | 64 类断言；53 条 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE，退出码 1 |
+| 2 | 00:46–01:42 | 真实输入与操作：`kinds` + `run cases/breath-led` 终端实跑 | `materials/shot02-kinds.txt`、`shot02-case1.txt` | 120 类断言；53 条 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE，退出码 1 |
 | 3 | 01:42–02:10 | 引脚级双坐标系定位：高亮 `R5` 与引脚级原理图/PCB 坐标十字准星 | `cases/breath-led` PCB 实绘 + 报告定位行 | 图页坐标（引脚级 67/67 校准）+ PCB 毫米坐标 + 焊盘坐标 |
-| 4 | 02:10–03:02 | 条件变化：案例 4 LDO 板 + 官方教程四层板 `prompt-badge-4layer` + 上游 `handoff` | `shot04-case4.txt`、`shot04-case5.txt`、`shot04-upstream.txt` + 官方四层板实绘 | 案例 4 49/0/4（退出码 0）；官方四层板 294 器件/256 LED，18/2/1（`PB-20` 贴片库存判需人工确认）；`handoff` 每步原始 JSON 落盘 `runtime/steps/` |
+| 4 | 02:10–03:02 | 条件变化：案例 4 LDO 板 + 官方教程四层板 `prompt-badge-4layer` + 上游 `handoff` | `shot04-case4.txt`、`shot04-case5.txt`、`shot04-upstream.txt` + 官方四层板实绘 | 案例 4 49/0/4（退出码 0）；官方四层板 294 器件/256 LED，17/2/2（`PB-20` 贴片库存、`PB-21` 267 器件无 `Value` 判需人工确认）；`handoff` 每步原始 JSON 落盘 `runtime/steps/` |
 | 5 | 03:02–03:46 | 异常处理：案例 4 首次验收两条“非板子缺陷”的处理 | `cases/ldo-3v3-min/assertions-amendments.md` | 拓扑不穿越多引脚 IC 判 `UNVERIFIABLE`；零过孔板不生成钻孔文件修订断言留痕，板子未改 |
 | 6 | 03:46–04:38 | 量化验证：4 组缺陷注入 46/46 检出 + 单模型基线与带证据生成对照 | `shot06-inject-case1.txt`、`docs/baselines/`、`docs/model-runs/i2c-pullup-min-with-evidence/quality.md` | 4 组注入 46/46（100%）检出、对照组 0 误报；单模型基线 10/13 与 12/13 vs 引擎 13/13；带证据生成 `zeoapi` 5/6、PCB 3/3 |
 | 7 | 04:38–05:18 | 真盲审多模型交叉验证 `crosscheck --blind` | `docs/crosscheck-runs/blind-breath-led/crosscheck.md` | 复核员不看引擎判定与违反清单；10 次实跑 4/5 独立一致，`B1-21` 同时捕获分歧与自相矛盾并升级人工复核，引擎判定零翻转 |
 | 8 | 05:18–06:04 | 分级修复提案、人工确认 Source API 门禁与副本回归 | `shot08-repair.txt`、`shot08-repair-regress.txt`、`shot08-repair-gate-deny.txt`、`shot08-repair-gate-regress.txt` | 3 级提案；无确认人退出码 2 拒绝；只改 `R5` 触发 `B1-27` 新增违反退出码 3 阻断；源工程只读且绝不暴露给 MCP |
-| 9 | 06:04–06:52 | 完成情况、现有限制与零依赖复现方法 | `verify-tests.txt` + 限制清单 + CLI/Skill/MCP | 798/798 测试通过；如实说明 DFM `NOT_PRIVATE`、贴片库存、人工盲评 0 份、案例 4 自产自验、不自动写回、实时编辑器需 `pro.lceda.cn` 连通 |
+| 9 | 06:04–06:52 | 完成情况、现有限制与零依赖复现方法 | `verify-tests.txt` + 限制清单 + CLI/Skill/MCP | 949/949 测试通过；如实说明 DFM `NOT_PRIVATE`、贴片库存、人工盲评 0 份、案例 4 自产自验、不自动写回、实时编辑器需 `pro.lceda.cn` 连通 |
 | 10 | 06:52–07:04 | 结尾卡：仓库地址、三行复现命令与统一话题 | 结尾卡 | `#嘉立创EDA AI生态热身赛` `#嘉立创EDA CLI API AI硬件开发工具生态热身赛` |
 
 ## 3. 旁白稿（可直接念）
@@ -44,7 +44,7 @@
 屏幕左侧是我们第一个真实案例——双 555 呼吸灯板，直接由工程 PCB 文件渲染。它 ERC 零错误、DRC 零错误，工具链全部绿灯；但实际上有九处真实缺陷，根本不能直接投板。
 
 **镜头 2（00:46–01:42）**
-现在执行真实命令。先看断言类型：`assertboard kinds` 列出全部 64 类断言，覆盖网表连通、器件属性、BOM 与坐标一致性、多层 PCB 几何、过孔焊环与回流、网络走线总长以及编辑器运行时取证。
+现在执行真实命令。先看断言类型：`assertboard kinds` 列出全部 120 类断言，覆盖网表连通、器件属性、BOM 与坐标一致性、多层 PCB 几何、过孔焊环与回流、网络走线总长以及编辑器运行时取证。
 接着对案例一跑验收：`assertboard run cases/breath-led`。53 条断言，38 条通过，9 条违反，6 条需人工确认，退出码 1。
 这 9 条全是真实问题：R5 限流电阻意图 220 欧、实际 100 欧；R6、R7 封装意图 0603、库属性与板上封装全是 0402；U2 缺定时电阻 RB，电容没有充电回路，LED 会常亮不呼吸；VCC 网络仅连着 TP4056 的使能脚，没有任何供电来源，两颗 555 根本无电；原理图上 U3 和 U1 还存在画布包围盒重叠。这些 ERC 和 DRC 一条都查不出来。
 
@@ -77,7 +77,7 @@
 即便人工确认只改 R5 阻值，系统生成的 Source API 补丁带有官方 `waitForAllDocsConsistent` 与 `waitForPersistReady` 等待屏障，但在副本回归中立刻捕获了新违反 B1-27“改值未重新选型”，直接以退出码 3 阻断写回主工程，源工程哈希全程不变。
 
 **镜头 9（06:04–06:52）**
-总结完成情况与现有限制。目前仓库交付独立 CLI、Agent Skill 与零依赖 MCP 三种形态，64 类断言、6 个可运行案例、798 项测试全部通过。
+总结完成情况与现有限制。目前仓库交付独立 CLI、Agent Skill 与零依赖 MCP 三种形态，120 类断言、9 个可运行案例、949 项测试全部通过。
 现有限制也如实说明：第一，嘉立创 DFM 接口在个人版返回 `NOT_PRIVATE`，已如实剔除承诺；第二，立创贴片库实时库存无本地取证接口，始终返回需人工确认；第三，人工核对盲评包与评分器已就绪，但真人表单目前为 0 份；第四，案例四为自产自验，第三方联调另由 `upstream-rc-filter` 与 `easyeda-agent` 实测补足；第五，修复写回严格限定在副本回归，主工程落盘须由人工确认；第六，编辑器实时取证需本机可连通 `pro.lceda.cn`，离线环境下本地源码解析与 `format validate` 仍可独立运行。
 
 **镜头 10（06:52–07:04）**
@@ -87,16 +87,16 @@
 
 见 `docs/demo-video/materials/*.txt`（由 `tools/prepare_demo_materials.py` 实跑生成）、`docs/crosscheck-runs/blind-breath-led/crosscheck.md`、`docs/model-runs/i2c-pullup-min-with-evidence/quality.md` 与 `cases/*/*.epcb2`。
 
-## 5. 事实核对表（2026-12-09 实测）
+## 5. 事实核对表（2026-12-16 实测）
 
 | 视频中的说法 | 出处（命令或文件） |
 |---|---|
-| 64 类断言 | `PYTHONPATH=src python -m assertboard kinds` |
-| 案例 1：53 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE，退出码 1 | `materials/shot02-case1.txt` |
+| 120 类断言 | `PYTHONPATH=src python -m assertboard kinds` |
+| 案例 1：53 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE，退出码 1 | `materials/shot02-case1.txt` |
 | 案例 4：53 = 49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0 | `materials/shot04-case4.txt` |
-| 案例 5 官方四层板：21 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE | `materials/shot04-case5.txt` |
+| 案例 5 官方四层板：21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE | `materials/shot04-case5.txt` |
 | 上游交接 `upstream-rc-filter`：8 = 5 PASS / 3 FAIL / 0 UNVERIFIABLE | `materials/shot04-upstream.txt` |
 | 4 组缺陷注入 46/46 检出、对照组 0 误报 | `cases/breath-led`(13/13), `i2c-pullup-min`(6/6), `ldo-3v3-min`(26/26), `i2c-address-shared`(1/1) |
 | 真盲审交叉验证：10 次调用零失败，4/5 一致，`B1-21` 分歧 + 矛盾升级 | `docs/crosscheck-runs/blind-breath-led/crosscheck.md` |
 | 人工确认门禁缺确认人退出码 2；确认 `B1-3` 副本回归新增 `B1-27` 退出码 3 | `materials/shot08-repair-gate-deny.txt`、`shot08-repair-gate-regress.txt` |
-| 全量测试 798/798 全绿 | `materials/verify-tests.txt` |
+| 全量测试 949/949 全绿 | `materials/verify-tests.txt` |

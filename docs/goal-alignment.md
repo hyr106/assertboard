@@ -10,7 +10,7 @@
 
 | 目标 | 现状 | 证据 | 判定 |
 |---|---|---|---|
-| ERC/DRC 查不出「与设计意图不符」 | 案例 1 在 ERC 0 error / DRC 0 项错误下被拦下 9 条真实违反 | `cases/breath-led`（53 条 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE） | ✅ |
+| ERC/DRC 查不出「与设计意图不符」 | 案例 1 在 ERC 0 error / DRC 0 项错误下被拦下 9 条真实违反 | `cases/breath-led`（53 条 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE；`B1-27` 自 2026-12-16 起为 UNVERIFIABLE） | ✅ |
 | 把验收变成可判定、可复核、可定位的断言 | 120 类断言 + 双坐标系定位 + 证据文本 | `assertboard kinds`；`enrich_location` | ✅ |
 
 ### 2. 核心功能
@@ -47,7 +47,7 @@
 | CLI + Skill + MCP | 三种形态齐全，MCP 8 工具严格只读 | `mcp/assertboard_mcp.py`、`skill/assertboard/` | ✅ |
 | 演示视频 | v1 阶段版已发布；**最终版未录** | `README.md` 赛事要求表 | ⚠️ 待补 |
 | （a）官方四层板对齐公开检查清单 | 21 条断言覆盖板尺寸/叠层/DRC/ERC/器件重叠/网表同源/LED 矩阵/立创编号/重新选型/生产文件 | `cases/prompt-badge-4layer/assertions.json` | ✅ 覆盖 |
-| 官方四层板全部通过？ | **否**：18 PASS / **2 FAIL** / 1 UNVERIFIABLE（严格口径） | 见下方「如实结论」 | ⚠️ 表述需如实 |
+| 官方四层板全部通过？ | **否**：17 PASS / **2 FAIL** / 2 UNVERIFIABLE（严格口径；`PB-21` 自 2026-12-16 起为 UNVERIFIABLE） | 见下方「如实结论」 | ⚠️ 表述需如实 |
 | （b）注入缺陷全部检出、对照零误报 | 6 组 **64/64（100%）**，对照组 0 误报 | `docs/defect-injection*/result.json` 求和 | ✅ |
 | （b）与「单模型自查」基线对比 | 已做：`deepseek-chat` 10/13、`gpt-6.2-astra` 12/13，引擎 13/13 | `docs/baselines/single-model/` | ✅ |
 | （b）与「人工核对」基线对比 | **未完成**：14 份盲评表单 0 份填写，评分器就绪 | `docs/baselines/manual-pack/`、`README.md` 第 6 项 | ❌ 缺口 |
@@ -76,12 +76,13 @@
 | PB-3 PCB DRC 0 违规 | **FAIL** | `Import Changes / Netlist Error`：原理图与 PCB 网表不一致（PCB 多出只放板上的 U6） |
 | PB-18 PCB 每颗料有立创编号 | **FAIL** | U6 为嘉立创二维码封装，编号为空 |
 | PB-20 贴片库有货 | **UNVERIFIABLE** | 无库存查询 API，只能人工核对 |
+| PB-21 换值/换封装必须重新选型 | **UNVERIFIABLE** | 267 个器件两侧均无 `Value` 属性，未能全部比对（2026-12-16 口径变更前为 PASS） |
 
 同一工程的豁免口径 `PB-4` / `PB-19`（显式声明豁免 U6 与网表差异）为 PASS。
 
 建议改为：
 
-> 官方徽章板 21 条断言：18 PASS / 2 FAIL / 1 需人工确认。两条 FAIL 均为 U6 二维码封装所致
+> 官方徽章板 21 条断言：17 PASS / 2 FAIL / 2 需人工确认。两条 FAIL 均为 U6 二维码封装所致
 > （PCB 侧无立创编号、PCB 网表比原理图多 U6），严格口径如实判 FAIL；显式豁免 U6 后为 PASS。
 > 豁免写法是否可接受由评审方确认——这本身就是「工具只报事实、不替设计方拍板」的体现。
 

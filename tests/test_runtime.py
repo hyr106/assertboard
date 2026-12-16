@@ -201,7 +201,8 @@ class TestExternalAssertionFile(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as output:
                 json.dump(data, output)
             results = {item.assertion_id: item.verdict for item in run_case(case, path).results}
-        self.assertEqual(results, {"B1-10": Verdict.FAIL, "B1-27": Verdict.PASS})
+        # B1-27 自 2026-12-16 起：6 个器件两侧均无 Value → 未能全部比对 → UNVERIFIABLE
+        self.assertEqual(results, {"B1-10": Verdict.FAIL, "B1-27": Verdict.UNVERIFIABLE})
 
 
 # --------------------------------------------------------------------------
@@ -971,35 +972,39 @@ class TestLcscReselection(unittest.TestCase):
             r.evidence,
         )
 
-    def test_pass_evidence_names_the_missing_field(self):
-        """真实异议（2026-12-06 重跑）：只说「比中 2 个」不够，必须说明缺哪一项。"""
+    def test_one_sided_field_is_unverifiable(self):
+        """仅单侧有该属性 → 无法比对 → UNVERIFIABLE（2026-12-16 起不再放行为 PASS）。
+
+        2026-12-06 加细后证据已写明「仅单侧有该属性（无法比对）：Manufacturer Part 1 个」，
+        但当时仍判 PASS；设计方于 2026-12-16 拍板：声明字段必须在两侧都比中一致才算通过。
+        """
         lib = self._library()
         lib["devices"]["C22775"] = lib_device(value="100Ω", footprint="0603", mpn="")
         r = evaluate(assertion("lcsc_reselection"), make_ctx(self.COMPS, evidence(library=lib)))
-        self.assertEqual(r.verdict, Verdict.PASS)
-        self.assertIn("按字段覆盖：Value 2/2、Supplier Footprint 2/2、Manufacturer Part 1/2", r.evidence)
-        # 工程侧有 MPN、库侧没有 → 属于「仅单侧有（无法比对）」，不是「不适用」
-        self.assertIn("仅单侧有该属性（无法比对）：Manufacturer Part 1 个", r.evidence)
-        self.assertIn("R1=2（Manufacturer Part 仅工程侧有）", r.evidence)
-        # 比满字段的器件不带后缀
-        self.assertIn("C1=3", r.evidence)
-        self.assertNotIn("C1=3（", r.evidence)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        # 原因里必须点明是哪个器件的哪个字段、哪一侧缺
+        self.assertIn("1 个器件有字段未能比对（仅单侧有 1 项）", r.note)
+        self.assertIn("R1：Manufacturer Part（仅工程侧有）", r.note)
+        self.assertIn("params.fields", r.note)
 
-    def test_pass_evidence_marks_not_applicable_field(self):
-        """两侧都没有该属性时必须写「不适用」，不得读起来像漏核对。
+    def test_both_sides_missing_field_is_unverifiable(self):
+        """两侧均无该属性 → 无法比对 → UNVERIFIABLE（2026-12-16 设计方拍板，不再记作「不适用」放行）。
 
-        真实起因：案例 1 的 D1/J1/J2/U1/U2/U3（LED / Type-C / XH2.54 / LMC555 /
-        TP4056）库侧与工程侧都没有 Value 属性，写「未比中 Value」会让复核者
-        误以为有 6 个器件没核对。
+        真实起因：案例 1 的 D1/J1/J2/U1/U2/U3（LED / Type-C / XH2.54 / LMC555 / TP4056）
+        以及案例 5 的 267 个器件，库侧与工程侧都没有 Value 属性。
         """
         comps = [{"designator": "J1", "lcsc": "C165948", "value": "", "footprint": "SMD", "mpn": "TYPE-C-31-M-12"}]
         lib = {"systemLib": "L", "devices": {"C165948": lib_device(value="", footprint="SMD", mpn="TYPE-C-31-M-12")}, "errors": {}}
         r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, evidence(library=lib)))
-        self.assertEqual(r.verdict, Verdict.PASS)
-        self.assertIn("按字段覆盖：Value 0/1、Supplier Footprint 1/1、Manufacturer Part 1/1", r.evidence)
-        self.assertIn("两侧均无该属性（不适用）：Value 1 个", r.evidence)
-        self.assertNotIn("仅单侧有该属性", r.evidence)
-        self.assertIn("J1=2（Value 两侧均无）", r.evidence)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("1 个器件有字段未能比对（两侧均无 1 项）", r.note)
+        self.assertIn("J1：Value（两侧均无）", r.note)
+        # 显式用 params.fields 排除不存在的字段后，其余声明字段都比中 → PASS
+        r2 = evaluate(
+            assertion("lcsc_reselection", {"fields": ["Supplier Footprint", "Manufacturer Part"]}),
+            make_ctx(comps, evidence(library=lib)),
+        )
+        self.assertEqual(r2.verdict, Verdict.PASS)
 
     def test_pass_evidence_keeps_no_raw_attribute_values(self):
         """加细的是计数事实，不得把属性原值堆进 PASS 证据（原值在违反项里）。"""
@@ -1010,14 +1015,49 @@ class TestLcscReselection(unittest.TestCase):
             self.assertNotIn(raw, r.evidence)
 
     def test_counts_only_count_fields_comparable_on_both_sides(self):
-        """库侧缺字段时该字段不计入「比中字段数」——否则计数会虚高。"""
-        lib = self._library()
-        lib["devices"]["C22775"] = lib_device(value="100Ω", footprint="0603", mpn="")
-        r = evaluate(assertion("lcsc_reselection"), make_ctx(self.COMPS, evidence(library=lib)))
-        self.assertEqual(r.verdict, Verdict.PASS)
-        self.assertIn("比对字段合计 5", r.evidence)
-        self.assertIn("每器件比中字段数 2~3", r.evidence)
-        self.assertIn("R1=2", r.evidence)
+        """库侧缺字段时该字段不计入「比中字段数」——否则计数会虚高。
+
+        2026-12-16 起该场景整体判 UNVERIFIABLE（见 test_one_sided_field_is_unverifiable）；
+        计数口径与证据措辞由 `_reselection_evidence_text` 直接锁定。
+        """
+        from assertboard.evaluators import _reselection_evidence_text
+
+        ev_text = _reselection_evidence_text(
+            scope_count=2,
+            checkable_count=2,
+            fields=["Value", "Supplier Footprint", "Manufacturer Part"],
+            source="test",
+            cli_version="0",
+            compared_per_device=[("C1", 3), ("R1", 2)],
+            diff_count=0,
+            field_coverage={"Value": 2, "Supplier Footprint": 2, "Manufacturer Part": 1},
+            field_not_applicable={"Value": 0, "Supplier Footprint": 0, "Manufacturer Part": 0},
+            field_one_side={"Value": 0, "Supplier Footprint": 0, "Manufacturer Part": 1},
+            missing_per_device={"R1": (("Manufacturer Part", "proj_only"),)},
+        )
+        self.assertIn("比对字段合计 5", ev_text)
+        self.assertIn("每器件比中字段数 2~3", ev_text)
+        self.assertIn("仅单侧有该属性（无法比对）：Manufacturer Part 1 个", ev_text)
+        self.assertIn("R1=2（Manufacturer Part 仅工程侧有）", ev_text)
+        self.assertIn("C1=3", ev_text)
+        self.assertNotIn("C1=3（", ev_text)
+
+        ev_na = _reselection_evidence_text(
+            scope_count=1,
+            checkable_count=1,
+            fields=["Value", "Supplier Footprint", "Manufacturer Part"],
+            source="test",
+            cli_version="0",
+            compared_per_device=[("J1", 2)],
+            diff_count=0,
+            field_coverage={"Value": 0, "Supplier Footprint": 1, "Manufacturer Part": 1},
+            field_not_applicable={"Value": 1, "Supplier Footprint": 0, "Manufacturer Part": 0},
+            field_one_side={"Value": 0, "Supplier Footprint": 0, "Manufacturer Part": 0},
+            missing_per_device={"J1": (("Value", "na"),)},
+        )
+        self.assertIn("两侧均无该属性（无法比对）：Value 1 个", ev_na)
+        self.assertIn("J1=2（Value 两侧均无）", ev_na)
+        self.assertNotIn("不适用", ev_na)
 
     def test_detail_omitted_when_over_threshold(self):
         """器件数超过阈值时只给聚合，不把逐器件明细堆进证据。"""
@@ -1039,7 +1079,7 @@ class TestLcscReselection(unittest.TestCase):
         self.assertIn("按字段覆盖：Value 31/31", r.evidence)
 
     def test_over_threshold_reports_shortfall_per_field(self):
-        """超阈值时仍要给出「仅单侧有该属性」的器件数，否则模型无从判断缺哪一项。"""
+        """超阈值时同样判 UNVERIFIABLE，且原因里要给出涉及哪些器件的哪个字段。"""
         comps = []
         devices = {}
         for i in range(31):
@@ -1052,12 +1092,13 @@ class TestLcscReselection(unittest.TestCase):
             devices[lcsc] = lib_device(value="1k", footprint="0603", mpn="" if i < 5 else "M")
         lib = {"systemLib": "L", "devices": devices, "errors": {}}
         r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, evidence(library=lib)))
-        self.assertEqual(r.verdict, Verdict.PASS)
-        self.assertIn("Manufacturer Part 26/31", r.evidence)
-        self.assertIn("仅单侧有该属性（无法比对）：Manufacturer Part 5 个", r.evidence)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("5 个器件有字段未能比对（仅单侧有 5 项）", r.note)
+        self.assertIn("R00：Manufacturer Part（仅工程侧有）", r.note)
+        self.assertIn("R04：Manufacturer Part（仅工程侧有）", r.note)
 
     def test_over_threshold_reports_not_applicable_count(self):
-        """超阈值时「两侧均无该属性」也要给计数（案例 5：267 个器件两侧都无 Value）。"""
+        """超阈值时「两侧均无该属性」同样判 UNVERIFIABLE；原因里只列前 8 个器件并给总数。"""
         comps = []
         devices = {}
         for i in range(31):
@@ -1067,10 +1108,10 @@ class TestLcscReselection(unittest.TestCase):
             devices[lcsc] = lib_device(value="", footprint="LED0603", mpn="M")
         lib = {"systemLib": "L", "devices": devices, "errors": {}}
         r = evaluate(assertion("lcsc_reselection"), make_ctx(comps, evidence(library=lib)))
-        self.assertEqual(r.verdict, Verdict.PASS)
-        self.assertIn("按字段覆盖：Value 0/31", r.evidence)
-        self.assertIn("两侧均无该属性（不适用）：Value 31 个", r.evidence)
-        self.assertNotIn("仅单侧有该属性", r.evidence)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("31 个器件有字段未能比对（两侧均无 31 项）", r.note)
+        self.assertIn("D00：Value（两侧均无）", r.note)
+        self.assertIn("…（共 31 个器件）", r.note)
 
     def test_fail_evidence_reports_diff_count(self):
         comps = [dict(self.COMPS[0], value="220Ω"), self.COMPS[1]]

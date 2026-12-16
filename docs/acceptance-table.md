@@ -77,8 +77,8 @@
 | A21 | 修复提案与回归验证（规划 2(4) 后半段） | 每条违反项给出分级提案与**连带影响**；回归验证在**副本**上应用机械提案并逐条对比，出现新增违反即判未通过；**不得写回工程文件** | `assertboard repair [--regress]`（`src/assertboard/repair.py`）+ `tests/test_repair.py`；实测：只改网表属性 → 新增违反 `B1-15c` **与 `B1-27`**、退出码 3；**同步 BOM 后回归依然未通过**（新增违反 `B1-27`：换了值/封装却没重新选型），见 D13 节 | ✅ 提案与回归已完成；**不写回**（写回由人在 EDA 完成） |
 | A22 | 与「单模型自查」基线对比（规划 4(b)） | 基线不得接触引擎的断言与判定；同一批注入缺陷、同一套签名规则打分；检出率与误报率可复现 | `src/assertboard/baseline.py` + `tools/exp_baseline_single_model.py` + `tests/test_baseline.py`；实测 28 次真实调用零失败：`deepseek-chat` **10 / 13**、`gpt-6.2-astra` **12 / 13**、引擎 **13 / 13**；对照组误报 **0 / 0**（2026-12-05 新增 K5 签名后重算：`gpt-6.2-astra` 那条 VCC 报告由误报转为命中已知真实违反，命中 4 → 5），见 D14 节 | ✅ 单模型自查已完成；**人工核对基线未完成**（盲评包与评分器已就绪） |
 | A23 | 板内供电网络必须有供电来源（由基线报出的候选盲区转正） | 供电来源必须能追溯到意图声明的入口网络；**多引脚器件不可穿越**；无数据手册声明时只能判 `UNVERIFIABLE` | 第 29 类断言 `power_net_supply_source`（`tests/test_power_supply.py` 18 项）+ 案例 1 新增 `B1-26`：当时基线 51 = 37 / **8** / 6；注入实验仍 13 / 13、对照组零误报、零连带；设计方确认意图依据，修订留痕见 `cases/breath-led/assertions-amendments.md` 第二部分与 D16 节 | ✅ 引擎与案例均已完成；**未改板子**（引擎只读） |
-| A24 | 运行时取证（规划 3 的 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*` 链路） | 断言判定只依据编辑器内取到的真实工程数据；证据缺失或过期一律 `UNVERIFIABLE`，不得伪装成 PASS | `src/assertboard/evidence/runtime.py` + 6 类新求值器 + `tests/test_runtime.py`；真实 CLI（4.1.126）能力验证实验归档在 `docs/runtime-evidence/`；案例 1 采用 `B1-10` / `B1-27`，现行基线 **53 = 38 / 9 / 6**；注入实验仍 **13 / 13**、对照组零误报，见 D17 节。**2026-12-06 扩展到生产数据取证（12 类，35 → 47）并落地官方四层板案例 5，见 D18 节** | ✅ 已实现；案例 1 只采用有意图依据的两条 |
-| A25 | 官方教程四层板验收（规划 4(a)） | 官方公开检查清单逐条可判定；外部工程不搬运文件、只归档报告/派生事实/逐文件哈希；证据缺失不伪装成通过 | 案例 5 `cases/prompt-badge-4layer/`（`runtime_only`）+ `tools/fetch_official_4layer.py`（固定 commit 拉取 + 逐文件 SHA-256 核对）+ `tests/test_runtime_production.py` 56 项；实测 **21 条 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE**，见 D18 节 | ✅ 已完成（2 条严格口径 FAIL 与 1 条人工确认项如实保留） |
+| A24 | 运行时取证（规划 3 的 `eda.sch_*` / `eda.pcb_*` / `eda.lib_*` 链路） | 断言判定只依据编辑器内取到的真实工程数据；证据缺失或过期一律 `UNVERIFIABLE`，不得伪装成 PASS | `src/assertboard/evidence/runtime.py` + 6 类新求值器 + `tests/test_runtime.py`；真实 CLI（4.1.126）能力验证实验归档在 `docs/runtime-evidence/`；案例 1 采用 `B1-10` / `B1-27`，现行基线 **53 = 37 / 9 / 7**（`B1-27` 自 2026-12-16 起为 UNVERIFIABLE）；注入实验仍 **13 / 13**、对照组零误报，见 D17 节。**2026-12-06 扩展到生产数据取证（12 类，35 → 47）并落地官方四层板案例 5，见 D18 节** | ✅ 已实现；案例 1 只采用有意图依据的两条 |
+| A25 | 官方教程四层板验收（规划 4(a)） | 官方公开检查清单逐条可判定；外部工程不搬运文件、只归档报告/派生事实/逐文件哈希；证据缺失不伪装成通过 | 案例 5 `cases/prompt-badge-4layer/`（`runtime_only`）+ `tools/fetch_official_4layer.py`（固定 commit 拉取 + 逐文件 SHA-256 核对）+ `tests/test_runtime_production.py` 62 项；实测 **21 条 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE**（`PB-21` 自 2026-12-16 起为 UNVERIFIABLE），见 D18 节 | ✅ 已完成（2 条严格口径 FAIL 与 2 条人工确认项如实保留） |
 
 ---
 
@@ -88,7 +88,7 @@
 
 ### B1. 断言集（可机械判定）
 
-**当前状态**：53 条断言已实现并可运行。38 PASS / 9 FAIL / 6 UNVERIFIABLE。
+**当前状态**：53 条断言已实现并可运行。37 PASS / 9 FAIL / 7 UNVERIFIABLE（2026-12-16 起 `B1-27` 由 PASS 改判为 UNVERIFIABLE：6 个器件两侧均无 `Value`，未能全部比对）。
 （新增 B1-4c / B1-4d：R6、R7 的 **PCB 板上实际封装** 判定，与 B1-4a / B1-4b 的库属性判定结论一致；
 新增 B1-15c：BOM↔网表封装一致性，见 D12 节；
 新增 B1-26：板内供电网络 VCC 必须有供电来源，见 D16 节——该条 **FAIL**，
@@ -126,7 +126,7 @@
 | B1-17c | 坐标文件 | 存在、ZIP 魔数、≥1KB | 魔数校验 | 8833 B | ✅ PASS |
 | B1-17d | 网表文件 | 存在、JSON、≥1KB | 魔数校验 | 43451 B | ✅ PASS |
 | B1-10 | 原理图器件无重叠 | `eda.sch_Document.checkComponentOverlaps` 无相交对 | **运行时取证**（`lceda-pro invoke`，归档证据） | **U3 × U1 `relation=partial`，交集 x[359.5,390.5] y[272.5,327.5]，重叠 31×55** | ❌ **FAIL** |
-| B1-27 | 换值/换封装必须重新选型 | 网表器件属性与系统库中立创编号对应器件的属性自洽 | **运行时取证**（`LIB_Device.getByLcscIds` + 网表属性） | 12/12 编号库命中，属性零差异 | ✅ PASS |
+| B1-27 | 换值/换封装必须重新选型 | 网表器件属性与系统库中立创编号对应器件的属性自洽 | **运行时取证**（`LIB_Device.getByLcscIds` + 网表属性） | 范围 20 个器件、比对字段合计 54、差异 0；但 D1/J1/J2/U1/U2/U3 共 6 个器件两侧均无 `Value`，声明字段未能在两侧全部比中 | ⚠️ **UNVERIFIABLE**（2026-12-16 前按「≥1 字段可比即通过」判 PASS） |
 
 **9 条 FAIL 都是真实缺陷，不是引擎误报**：
 
@@ -609,7 +609,9 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
   **库侧与工程侧都没有 `Value` 属性**——连接器、IC、LED 本来就没有「值」。因此 v3 写「未比中 `Value`」**本身不准确**
   （读起来像漏核对）。v4 把两种情况分开写后，四个模型的理由都明确引用了这一区分，**一致可追溯到证据**。
 - 同一改动在案例 5 的 `PB-21` 上更明显：`Value` 只比中 **27/294**，其余 **267 个器件两侧均无该属性**。
-  **判定口径未变**（≥1 个字段可比且零差异即 `PASS`）；是否改成「值与封装都必须比中」属口径变更，未做（待决策）。
+  **判定口径未变**（≥1 个字段可比且零差异即 `PASS`）；是否改成「值与封装都必须比中」属口径变更，未做（当时待决策）。
+  **2026-12-16 设计方拍板改判**：声明字段必须在工程与系统库两侧都比中一致，「两侧均无」与「仅单侧有」都算未能比对，无确定差异时判 `UNVERIFIABLE`——
+  `B1-27`（6 个器件无 `Value`）与 `PB-21`（267 个器件无 `Value`）均变为 UNVERIFIABLE；可用 `params.fields` 显式收窄到可比对字段。
 - **边界**：一致 ≠ 该 `PASS` 被证明正确。模型复核的是「判定与证据是否自洽」，看不到工程文件与编辑器。
 
 *扩大抽样（5 条 / 20 次调用）*
@@ -637,6 +639,9 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
   `docs/defect-injection*/result.json` 不含证据文本，无需重生成。
 - **顺带暴露的既有行为（判定口径，未改）**：`designators` 指向网表不存在的位号时 `compared = 0` 仍判 **PASS**（真空通过）；
   加细后证据如实写「范围 0 个器件 …（无器件进入比对）」，是否改为 `UNVERIFIABLE` 待决策。
+  **2026-12-16 核查：已于 2026-12-07 提交 `5b97567` 改为 `UNVERIFIABLE`**（`eval_bom_footprint_match` 中 `if absent or not compared: return _unverifiable(a, ev)`），
+  由 `tests/test_bom_footprint.py` 的 `test_unknown_designator_requires_confirmation` / `test_partly_unknown_scope_requires_confirmation` /
+  `test_empty_scope_is_visible_in_evidence` / `test_allow_uncomparable_requires_some_comparison` 四项锁住。
 - 新增 7 项测试（`tests/test_bom_footprint.py` 18 → 25），全量 **679 → 686** 项全绿。
 - 详见 [`docs/crosscheck-runs/README.md`](crosscheck-runs/README.md) 第四节之四、第四节之五、第四节之六与第八节第 10–13 项。
 
@@ -1237,7 +1242,7 @@ BOM 与网表互相矛盾本身就是交付物缺陷，而引擎的 `bom_footpri
 **纪律**：这 12 类**全部只读运行时证据**（模块内不出现 `ctx.netlist` / `ctx.topology(`，由源码扫描测试锁住），
 因此对外部工程同样有效；证据缺失一律 `UNVERIFIABLE`，绝不当作通过。
 
-### 实测基线：21 条断言 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE（退出码 1）
+### 实测基线：21 条断言 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE（退出码 1；2026-12-16 起 `PB-21` 改判 UNVERIFIABLE）
 
 **采集过程**（真实 CLI `lceda-pro` 4.1.126）：`copy` → `open`（sessionId `bff1e609…`）→ `probe_env`
 （编辑器 4.1.126，第 5 次屏障就绪，图页 1 / PCB 1）→ `probe_sch` → `probe_pcb` → `probe_production`
@@ -1266,7 +1271,7 @@ BOM 与网表互相矛盾本身就是交付物缺陷，而引擎的 `bom_footpri
 | `PB-18` `lcsc_coverage`（PCB 侧**严格**） | 每颗料有立创编号 | `U6` 编号为空（库命中仍 18/18） | ❌ **FAIL** |
 | `PB-19` `lcsc_coverage`（PCB 侧**豁免 `U6`**） | 每颗料有立创编号 | 器件 295、缺编号 0（已豁免 `U6`）；库命中 18/18 | ✅ PASS |
 | `PB-20` `manual_confirm` | 贴片库有货 | `otherProperty` **无任何库存字段**；`doc api --search stock` 0 命中 | ⚠️ **UNVERIFIABLE** |
-| `PB-21` `runtime_lcsc_reselection` | 换值/换封装必须重新选型 | 范围 294 个器件、**可核对 294 个**（字段 `Value` / `Supplier Footprint` / `Manufacturer Part`） | ✅ PASS |
+| `PB-21` `runtime_lcsc_reselection` | 换值/换封装必须重新选型 | 范围 294 个器件、可核对 294 个（字段 `Value` / `Supplier Footprint` / `Manufacturer Part`），差异 0；但 `Value` 仅比中 27/294，其余 **267 个器件两侧均无 `Value`**，未能全部比对 | ⚠️ **UNVERIFIABLE**（2026-12-16 前判 PASS） |
 
 **两条 FAIL 是真实口径差，不是引擎误报**——`U6` 是嘉立创二维码封装 `JLC-QRCODE-5x5`（0 焊盘、无立创编号），
 它只存在于 PCB 侧，因此既让 DRC 报 `Import Changes / Netlist Error`，也让 PCB 侧编号覆盖不完整。

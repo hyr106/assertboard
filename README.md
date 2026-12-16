@@ -41,6 +41,7 @@
 - **工程加固（2026-12-10，判定零漂移）**：清除 `llm/prompt.py` 中整段重复的意图路由表与两个函数（后一份静默覆盖前一份）、`inject.py` 中 10 个重名缺陷构造器（八层板 `_e01`–`_e10` 与案例 3 同名，此前靠导入顺序侥幸正确，现已重命名为 `_el01`–`_el10`）与被覆盖的死函数；修复 3 处循环闭包捕获（ruff B023）、14 处未使用导入与 5 处无占位 f-string；PCB 解析失败时透出原始异常（区分「文件不存在」与「解析失败」）；新增 `ruff` 静态门禁（`E9/F/B`）与「模块内禁止重名顶层定义」回归测试。全量 **908 项通过 / 3 项因本机无 `lceda-pro` 跳过**，8 个案例逐条判定与改动前**完全一致**。详见 [工程加固记录](docs/engineering-hardening-20261210.md)。
 - **规格可发现性与测试补盲（2026-12-16）**：`assertboard kinds` 新增 `--json`（120 类全量规格：摘要 / 参数说明 / 参数类型 / 示例）与 `--describe <kind>`（单类规格），MCP `list_assertion_kinds` 同步支持 `describe` 参数（工具数仍为 8 个），宿主 Agent 不必读源码即可写出参数合法的断言；补齐 `pin_floating` / `cpl_netlist_match` / `i2c_address_unique` 三类此前没有直接单测的断言（正向 + 负向 + 参数非法），并新增「120 类规格表一致性」守护测试（`KIND_SPECS` / `PARAM_TYPES` / 示例 kind / 参数类型键 ⊆ 参数说明键）；顺带把系统提示词里过时的「共 90 类」改为动态计数、补全 `pcb_net_routed.include_filled_pours` 参数说明。全量 **946 项全绿**（本机 `lceda-pro` 在 PATH，含 3 项格式交叉验证）。
 
+- **两条「待决策」判定口径按设计方拍板修正（2026-12-16）**：① `lcsc_reselection` / `runtime_lcsc_reselection` 原先把「两侧均无该属性」记作 `不适用` 放行（只要 ≥1 个字段比中且零差异即 PASS），现改为**声明字段必须在工程与系统库两侧都比中一致**——「两侧均无」与「仅单侧有」都算未能比对，无确定差异时判 `UNVERIFIABLE` 并在原因里列出具体器件与字段（可用 `params.fields` 限定到可比对的字段；有确定差异仍优先判 `FAIL`）。改判后案例 1 `B1-27`（6 个器件无 `Value`）由 PASS → UNVERIFIABLE，案例 5 `PB-21`（267 个器件无 `Value`）由 PASS → UNVERIFIABLE；② `bom_footprint_match` 的「位号全部不存在时 `compared=0` 仍判 PASS（真空通过）」核查确认**已于 2026-12-07 提交 `5b97567` 改为 `UNVERIFIABLE`** 并有 4 项测试锁住，本轮只补文档。全量 **949 项全绿**。
 2026-12-07 完成 [上游 Agent 工程交接](docs/upstream-agent/README.md)、[双 EEPROM 地址冲突案例](docs/defect-injection-i2c-address/report.md)、[现行规格模型断言对照](docs/assertion-quality/current/README.md) 与 [DFM／修复交付实测](docs/engineering-scope.md)，并补充引脚电压区间及批准料号和 PCB 封装的组合校验。[意图断言用法](docs/intent-constraints.md)
 
 断言生成现可选用 `--with-engineering-evidence`，把实际 PCB 及生产文件摘要一并提供给模型。封装断言需要至少一项有效比对，断言文件放在案例外也可以加载该案例的运行时证据。[补充工程证据后的复跑](docs/assertion-quality/engineering-evidence/README.md)
@@ -64,7 +65,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 120 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **9/9** | **9 个案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`）；全仓回归 **946 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **9/9** | **9 个案例全部可运行**（`breath-led`、缺陷注入对照、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`）；全仓回归 **949 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -356,11 +357,11 @@ U2 定时回路缺失，板内 VCC 无供电来源，原理图上 U3 与 U1 器�
 
 | 案例 | 状态 | 预期结果 |
 |---|---|---|
-| 案例 1 `breath-led` | ✅ **可运行** | 53 断言：38 PASS / 9 FAIL / 6 UNVERIFIABLE，退出码 1 |
+| 案例 1 `breath-led` | ✅ **可运行** | 53 断言：37 PASS / 9 FAIL / 7 UNVERIFIABLE，退出码 1（`B1-27` 自 2026-12-16 起为 UNVERIFIABLE，见上） |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 13 种（100%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ✅ **可运行** | 35 断言：32 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 6 种注入缺陷全部检出的对照实验（含板上封装错误） |
 | 案例 4 `ldo-3v3-min` | ✅ **可运行** | 53 断言：49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；另有 26 种注入缺陷全部检出的对照实验（类别级覆盖 25 / 26）。**被测工程由本 Agent 自产自验，不是第三方画板 Agent 产出** |
-| 案例 5 `prompt-badge-4layer`（官方教程四层板） | ✅ **可运行** | 21 断言：**18 PASS / 2 FAIL / 1 UNVERIFIABLE**，退出码 1。外部工程（`runtime_only`）：证据已归档，**不需本机装有 EDA 客户端**；上游仓库无 LICENSE，故**只归档报告、派生事实与逐文件 SHA-256**。FAIL 为 `PB-3`（PCB DRC 严格口径，1 条 `Netlist Error`）与 `PB-18`（PCB 侧严格立创编号口径，`U6` 编号为空）；UNVERIFIABLE 为 `PB-20`（贴片库有货无 API 可取证）。报告见 [`docs/official-4layer/report.md`](docs/official-4layer/report.md) |
+| 案例 5 `prompt-badge-4layer`（官方教程四层板） | ✅ **可运行** | 21 断言：**17 PASS / 2 FAIL / 2 UNVERIFIABLE**，退出码 1。外部工程（`runtime_only`）：证据已归档，**不需本机装有 EDA 客户端**；上游仓库无 LICENSE，故**只归档报告、派生事实与逐文件 SHA-256**。FAIL 为 `PB-3`（PCB DRC 严格口径，1 条 `Netlist Error`）与 `PB-18`（PCB 侧严格立创编号口径，`U6` 编号为空）；UNVERIFIABLE 为 `PB-20`（贴片库有货无 API 可取证）与 `PB-21`（267 个器件两侧均无 `Value`，未能全部比对，2026-12-16 起）。报告见 [`docs/official-4layer/report.md`](docs/official-4layer/report.md) |
 
 ## 四、测试案例 1：breath-led
 
@@ -665,7 +666,7 @@ PYTHONPATH=src python -m assertboard run cases/prompt-badge-4layer \
     --json docs/official-4layer/result.json --md docs/official-4layer/report.md
 ```
 
-**实测结果**：21 条断言 = **18 PASS / 2 FAIL / 1 UNVERIFIABLE**，退出码 `1`。
+**实测结果**：21 条断言 = **17 PASS / 2 FAIL / 2 UNVERIFIABLE**（2026-12-16 起 `PB-21` 按「声明字段须两侧都比中」口径改判为 UNVERIFIABLE），退出码 `1`。
 
 | 项 | 实测事实 |
 |---|---|
@@ -1430,7 +1431,7 @@ assertboard/
     `evidence/runtime.py` + 6 类新断言（`sch_erc_clean`、`sch_component_no_overlap`、`pcb_drc_gate`、
     `pcb_drc_detailed_clean`、`pcb_stackup`、`lcsc_reselection`，断言类型 29 → 35），
     真实 CLI 4.1.126 的能力验证实验归档在 `docs/runtime-evidence/`；
-    案例 1 按设计方确认的交付要求采用 `B1-10`（**FAIL**：U3×U1 重叠）与 `B1-27`（PASS）。
+    案例 1 按设计方确认的交付要求采用 `B1-10`（**FAIL**：U3×U1 重叠）与 `B1-27`（自 2026-12-16 起为 UNVERIFIABLE：6 个器件两侧均无 `Value`）。
     **ERC / PCB DRC / 图元越界 / 叠层仍只是引擎能力，未进案例 1 的断言集**（意图无此要求）；
     是否补意图依据需设计方决定。
     遗留边界：「贴片库有货」无 API 可取证（只能 `UNVERIFIABLE`）；布通率接口需会改板的 jobId → 刻意不做；
@@ -1439,7 +1440,7 @@ assertboard/
 14. ~~**官方四层板案例（规划 4(a)）**~~ **2026-12-06 已完成**：案例 5 `prompt-badge-4layer`
     （`runtime_only` 外部工程）——按固定 commit `84560a0` 拉取上游 `board/rev3-4layer`，
     **上游无 LICENSE，故只归档验收报告、派生事实与逐文件 SHA-256**；取证扩展到生产数据并新增 12 类断言（35 → 47），
-    实测 **21 条 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE**，报告见 `docs/official-4layer/report.md`。
+    实测 **21 条 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE**（`PB-21` 自 2026-12-16 起为 UNVERIFIABLE），报告见 `docs/official-4layer/report.md`。
     遗留边界：官方「BOM 导出 295 行」CLI 复现不了（只能导出 19 行分组 BOM、数量合计 295）；
     「贴片库有货」仍无 API 可取证（`PB-20` 人工确认）；
     严格口径的 2 条 FAIL（`PB-3` / `PB-18`）根因是 `U6` 嘉立创二维码封装，

@@ -27,11 +27,11 @@ OUT_DIR = os.path.join(ROOT, "docs", "demo-video", "materials")
 
 # (编号, 镜头, 标题, argv, 期望退出码)
 COMMANDS: list[tuple[str, str, str, list[str], int]] = [
-    ("shot02-kinds", "2", "64 类断言", ["-m", "assertboard", "kinds"], 0),
+    ("shot02-kinds", "2", "120 类断言", ["-m", "assertboard", "kinds"], 0),
     (
         "shot02-case1",
         "2",
-        "案例 1 验收（53 = 38 / 9 / 6，退出码 1）",
+        "案例 1 验收（53 = 37 / 9 / 7，退出码 1）",
         ["-m", "assertboard", "run", "cases/breath-led"],
         1,
     ),
@@ -45,7 +45,7 @@ COMMANDS: list[tuple[str, str, str, list[str], int]] = [
     (
         "shot04-case5",
         "4",
-        "案例 5 官方教程四层板验收（21 = 18 / 2 / 1，退出码 1）",
+        "案例 5 官方教程四层板验收（21 = 17 / 2 / 2，退出码 1）",
         ["-m", "assertboard", "run", "cases/prompt-badge-4layer"],
         1,
     ),
@@ -97,7 +97,7 @@ COMMANDS: list[tuple[str, str, str, list[str], int]] = [
     (
         "verify-tests",
         "9",
-        "全量测试（798 项零依赖单元测试与真实 CLI 格式交叉验证）",
+        "全量测试（949 项零依赖单元测试与真实 CLI 格式交叉验证）",
         ["-m", "unittest", "discover", "-s", "tests", "-q"],
         0,
     ),

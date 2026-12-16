@@ -2750,5 +2750,36 @@ v2 重跑里 `deepseek-v4-pro` 判 `PASS`、理由「…合计 54 项比对差�
 - 「两侧均无某属性是否应判 UNVERIFIABLE」；
 - 人工核对基线（14 份盲评表单仍待真人填写）与最终版演示视频（仍待真人录制）。
 
+---
+
+## 2026-12-16（续）连续开发记录：两条「待决策」判定口径按设计方拍板修正
+
+设计方指出上一节遗留的两条判定口径，要求「先看电脑上有没有修，没有就把错误改回来」。
+
+### 一、核查结果
+- 工作副本（`D:\Workbudyy1\...\assertboard`，`5851c7b`）、GitHub `main`（仍为 `5851c7b`，无新分支/PR）、另两份本地副本（`ChatGPT\嘉立创热身赛\assertboard` = `dc96634`，仅 15 个工程文件换行差异；`lingxi` 副本 = `8a93970` 内容）均无这两条修正。
+- **规则 ①「`bom_footprint_match` 位号全部不存在时 `compared=0` 仍判 PASS（真空通过）」：已修**。提交 `5b97567`（2026-12-07「用工程证据改进断言生成并修正验收判定」）已在 `eval_bom_footprint_match` 中加入 `if absent or not compared: return _unverifiable(a, ev)`，并有 4 项测试锁住（`test_unknown_designator_requires_confirmation` / `test_partly_unknown_scope_requires_confirmation` / `test_empty_scope_is_visible_in_evidence` / `test_allow_uncomparable_requires_some_comparison`）。只是 README、验收表、交叉验证文档里的文字还写着「未改 / 待决策」，属文档滞后——本轮只补文档。
+- **规则 ②「两侧均无某属性是否改判 `UNVERIFIABLE`」：未修**。`eval_lcsc_reselection` 与 `eval_runtime_lcsc_reselection` 都把「两侧均无该属性」记作 `field_not_applicable`（证据写「不适用」）放行，只要器件 ≥1 个字段比中且零差异即 PASS。
+
+### 二、本轮改动（规则 ② 按「声明字段必须在两侧都比中一致」改判）
+- `src/assertboard/evaluators.py`：新增 `_uncompared_field_message(missing_per_device)`，在 `note` 里列出「N 个器件有字段未能比对（两侧均无 n 项 / 仅单侧有 n 项）」及具体器件与字段（最多列 8 个，其余给总数），并说明可用 `params.fields` 收窄；`_reselection_evidence_text` 中「两侧均无该属性（不适用）」改为「（无法比对）」；`eval_lcsc_reselection` 在「有确定差异 → FAIL」优先之后，只要有未比中字段即 `UNVERIFIABLE`。
+- `src/assertboard/evaluators_production.py`：`eval_runtime_lcsc_reselection` 同步同一口径（复用 `_uncompared_field_message`）。
+- `src/assertboard/llm/prompt.py`：两类断言的 `params.fields` 说明补上「声明字段必须两侧都比中一致，否则无确定差异时判 UNVERIFIABLE」。
+- 边界：有确定差异时仍优先 `FAIL`；没有新增 `allow_*` 放行开关，需要放行时用 `params.fields` 显式收窄到可比对字段。
+- 测试：`tests/test_runtime.py` 改写 5 个旧口径测试并新增「仅单侧有 → UNVERIFIABLE」；`tests/test_runtime_production.py` 新增 3 项（两侧均无 → UNVERIFIABLE + `params.fields` 排除后 PASS、仅单侧有 → UNVERIFIABLE、有确定差异仍 FAIL）；`tests/test_crosscheck.py`、`tests/test_mcp.py` 的固定计数同步。
+
+### 三、改判后的基线（实测）
+| 案例 | 改判前 | 改判后 | 变化项 |
+|---|---|---|---|
+| 案例 1 `breath-led` | 53 = 38 PASS / 9 FAIL / 6 UNVERIFIABLE | **53 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE**，退出码 1 | `B1-27` PASS → UNVERIFIABLE（D1/J1/J2/U1/U2/U3 共 6 个器件两侧均无 `Value`；比对字段合计 54、差异 0） |
+| 案例 5 `prompt-badge-4layer` | 21 = 18 PASS / 2 FAIL / 1 UNVERIFIABLE | **21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE**，退出码 1 | `PB-21` PASS → UNVERIFIABLE（`Value` 仅比中 27/294，267 个器件两侧均无 `Value`） |
+| 其余 7 个案例 | — | 判定 0 处变化 | — |
+| 缺陷注入 / 修复回归 | 以「新 FAIL 相对基线 FAIL 集合」计 | 不变（PASS → UNVERIFIABLE 不影响命中与误报统计） | — |
+
+### 四、验证与同步
+- 全量单测 **949 项全绿**（946 → 949）；`assertboard run` 重跑案例 1、案例 5；`docs/official-4layer/{result.json,report.md}` 与 `docs/demo-reports/breath-led.html` 重生成；`docs/demo-video/materials/shot02-*`、`shot04-*` 用 `tools/prepare_demo_materials.py` 实跑刷新，脚本与工具里的案例计数同步为 37/9/7 与 17/2/2。
+- 文档同步：README（新增 2026-12-16 条目、案例表与实测结果、测试数 949）、`docs/acceptance-table.md`（A24 / A25 / 当前状态 / B1-27 与 PB-21 行 / D18 实测基线 / D18 与交叉验证小节补记）、`docs/goal-alignment.md`（案例 1 基线、官方四层板结论、如实结论表加 `PB-21` 行）、`docs/crosscheck-runs/README.md`（第八节第 12 项由「待决策」改为「2026-12-16 拍板改判」并保留历史记录说明）。
+- **未改历史归档**：`docs/crosscheck-runs/` 下既有交叉验证记录（复核的是当时的 PASS 判定与证据）原样保留，作为历史记录；2026-12-06 及更早的实践日志条目不改。
+
 
 
