@@ -50,6 +50,7 @@ from ..intent_params import (
     via_annular_ring_intent_error, via_in_pad_check_intent_error, via_span_intent_error,
     via_stub_max_intent_error, via_to_via_clearance_intent_error,
     via_track_clearance_intent_error, voltage_divider_ratio_intent_error,
+    coverage_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -366,6 +367,49 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     "nets_all_routed": {"max_unrouted": "int", "expected_nets": "int"},
     "pcb_drc_groups": {"ignore_groups": "array", "max_count": "int", "pcb_name": "str"},
     "runtime_lcsc_reselection": {"designators": "array", "fields": "array"},
+    "component_attribute_present": {"fields": "array", "designators": "array", "exclude": "array"},
+    "pins_common_net": {"pins": "array", "expected_net": "str"},
+    "component_value_parseable": {"prefixes": "array", "designators": "array", "exclude": "array"},
+    "led_current_limit_resistor": {
+        "designators": "array", "exclude": "array", "exempt_designators": "array", "resistor_prefixes": "array",
+    },
+    "netlist_designators_valid": {"require_annotated": "bool", "exempt_designators": "array"},
+    "pcb_track_pad_clearance": {
+        "min_clearance_mm": "number", "nets": "array", "designators": "array",
+        "exclude_designators": "array", "layer_ids": "array", "same_net_exempt": "bool",
+    },
+    "pcb_via_pad_clearance": {
+        "min_clearance_mm": "number", "nets": "array", "designators": "array",
+        "exclude_designators": "array", "layer_ids": "array", "same_net_exempt": "bool",
+    },
+    "pcb_hole_to_hole_clearance": {
+        "min_clearance_mm": "number", "include_vias": "bool", "include_pads": "bool",
+        "same_designator_exempt": "bool", "designators": "array", "exclude_designators": "array",
+    },
+    "pcb_pad_annular_ring": {
+        "min_ring_mm": "number", "min_hole_mm": "number", "designators": "array", "exclude_designators": "array",
+    },
+    "pcb_track_width_window": {
+        "min_width_mm": "number", "max_width_mm": "number", "nets": "array", "exclude_nets": "array",
+        "layer_ids": "array",
+    },
+    "pcb_net_group_length_match": {"nets": "array", "max_skew_mm": "number"},
+    "pcb_net_via_count_limit": {"nets": "array", "max_vias": "int"},
+    "pcb_mounting_holes_present": {
+        "min_count": "int", "min_hole_mm": "number", "max_hole_mm": "number",
+        "designators": "array", "prefixes": "array", "exclude_designators": "array",
+    },
+    "pcb_board_outline_valid": {
+        "min_area_mm2": "number", "max_area_mm2": "number", "min_vertices": "int",
+    },
+    "pcb_copper_net_sync": {"ignore_nets": "array"},
+    "cpl_excludes_dnp": {"dnp_designators": "array"},
+    "cpl_designator_unique": {},
+    "gerber_members_nonempty": {
+        "file": "str", "min_bytes": "int", "extensions": "array", "required_extensions": "array",
+    },
+    "bom_supplier_part_present": {"exclude": "array"},
+    "pcb_silkscreen_over_via": {"margin_mm": "number"},
 }
 
 
@@ -374,7 +418,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
 
     只校验 PARAM_TYPES 中声明的键；未声明的键不限制（避免过度约束模型）。
     """
-    errors: list[str] = []
+    errors = []
+    coverage_error = coverage_intent_error(kind, params)
+    if coverage_error:
+        errors.append(coverage_error)
     spec = PARAM_TYPES.get(kind, {})
 
     for key, expect in spec.items():
@@ -2363,6 +2410,311 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "params": {},
         },
     },
+    "component_attribute_present": {
+        "summary": (
+            "器件关键属性不得为空或占位符（? / TBD / N/A 等）：支持 Value、Manufacturer Part、"
+            "封装、立创编号，以及 Value 或 MPN 至少一项有效"
+        ),
+        "params": {
+            "fields": (
+                "选填。字符串数组，默认 ['value_or_mpn']；可选 value / value_or_mpn / "
+                "footprint / mpn / lcsc"
+            ),
+            "designators": "选填。字符串数组，只核对这些位号；缺省核对全部器件",
+            "exclude": "选填。字符串数组，豁免位号",
+        },
+        "example": {
+            "id": "P-13",
+            "kind": "component_attribute_present",
+            "description": "所有器件至少有有效 Value 或 Manufacturer Part",
+            "params": {"fields": ["value_or_mpn"]},
+        },
+    },
+    "pins_common_net": {
+        "summary": "多个指定引脚必须位于同一网络，可选核对公共网络名（如同一 I2C 总线、同一电源节点）",
+        "params": {
+            "pins": "必填。至少两个 位号.引脚号 字符串，如 ['U1.8', 'U1.9', 'R3.1']",
+            "expected_net": "选填。期望的公共网络名；给出时同网后还须等于该名称",
+        },
+        "example": {
+            "id": "P-14",
+            "kind": "pins_common_net",
+            "description": "U1 的 8/9 脚与上拉电阻 R3 一端必须同网且为 I2C_SDA",
+            "params": {"pins": ["U1.8", "U1.9", "R3.1"], "expected_net": "I2C_SDA"},
+        },
+    },
+    "component_value_parseable": {
+        "summary": "R / C / L 器件的 Value 必须能按 Ω / F / H 解析为有效标称值（捕获缺失、错写单位或格式错误）",
+        "params": {
+            "prefixes": "选填。字符串数组，默认 ['R', 'C', 'L']，仅支持 R/C/L",
+            "designators": "选填。字符串数组，只核对这些位号",
+            "exclude": "选填。字符串数组，豁免位号",
+        },
+        "example": {
+            "id": "P-15",
+            "kind": "component_value_parseable",
+            "description": "所有电阻/电容/电感的 Value 必须可解析为单位正确的标称值",
+            "params": {},
+        },
+    },
+    "led_current_limit_resistor": {
+        "summary": (
+            "LED 至少一侧网络必须经电阻串联到第三个网络（限流电阻）；"
+            "跨接 LED 两端的并联电阻不算。无 LED 或非两脚 LED 时 UNVERIFIABLE"
+        ),
+        "params": {
+            "designators": "选填。显式 LED 位号数组；缺省按位号前缀 LED 或属性含 LED 自动识别",
+            "exclude": "选填。字符串数组，豁免位号",
+            "exempt_designators": "选填。字符串数组，与 exclude 同义，供已确认无需限流电阻的 LED（如恒流驱动）",
+            "resistor_prefixes": "选填。电阻位号前缀数组，默认 ['R']",
+        },
+        "example": {
+            "id": "P-16",
+            "kind": "led_current_limit_resistor",
+            "description": "每颗 LED 至少一侧网络必须串联限流电阻",
+            "params": {},
+        },
+    },
+    "netlist_designators_valid": {
+        "summary": "网表位号必须非空、不含 ?、符合前缀+编号格式，并在大小写不敏感意义上唯一",
+        "params": {
+            "require_annotated": "选填。布尔值，默认 true；为 true 时位号必须含数字编号",
+            "exempt_designators": "选填。字符串数组，豁免位号",
+        },
+        "example": {
+            "id": "P-17",
+            "kind": "netlist_designators_valid",
+            "description": "所有网表位号必须完成标注且不重复",
+            "params": {},
+        },
+    },
+    "pcb_track_pad_clearance": {
+        "summary": "走线边缘到异网焊盘边缘的最小间距必须 >= min_clearance_mm（按与走线同层的焊盘核算）",
+        "params": {
+            "min_clearance_mm": "必填。正数，最小间距（mm）",
+            "nets": "选填。字符串数组，只核对走线网络属于这些网络的走线",
+            "designators": "选填。字符串数组，只核对这些位号的焊盘",
+            "exclude_designators": "选填。字符串数组，排除这些位号的焊盘",
+            "layer_ids": "选填。正整数铜层 ID 数组，限定走线与焊盘所在层",
+            "same_net_exempt": "选填。布尔值，默认 true（同网络不检查）",
+        },
+        "example": {
+            "id": "P-18",
+            "kind": "pcb_track_pad_clearance",
+            "description": "所有走线到异网焊盘间距不小于 0.2mm",
+            "params": {"min_clearance_mm": 0.2},
+        },
+    },
+    "pcb_via_pad_clearance": {
+        "summary": "过孔铜环边缘到异网焊盘边缘的最小间距必须 >= min_clearance_mm（按过孔实际接触铜层核算）",
+        "params": {
+            "min_clearance_mm": "必填。正数，最小间距（mm）",
+            "nets": "选填。字符串数组，只核对过孔网络属于这些网络的过孔",
+            "designators": "选填。字符串数组，只核对这些位号的焊盘",
+            "exclude_designators": "选填。字符串数组，排除这些位号的焊盘",
+            "layer_ids": "选填。正整数铜层 ID 数组，限定共同铜层",
+            "same_net_exempt": "选填。布尔值，默认 true（同网络不检查）",
+        },
+        "example": {
+            "id": "P-19",
+            "kind": "pcb_via_pad_clearance",
+            "description": "所有过孔到异网焊盘间距不小于 0.2mm",
+            "params": {"min_clearance_mm": 0.2},
+        },
+    },
+    "pcb_hole_to_hole_clearance": {
+        "summary": "任意两个钻孔（过孔、通孔焊盘）的孔壁间距必须 >= min_clearance_mm",
+        "params": {
+            "min_clearance_mm": "必填。正数，最小孔壁间距（mm）",
+            "include_vias": "选填。布尔值，默认 true，纳入过孔钻孔",
+            "include_pads": "选填。布尔值，默认 true，纳入通孔焊盘钻孔",
+            "same_designator_exempt": "选填。布尔值，默认 false；为 true 时同一位号焊盘之间不检查",
+            "designators": "选填。字符串数组，只核对这些位号的通孔焊盘",
+            "exclude_designators": "选填。字符串数组，排除这些位号的通孔焊盘",
+        },
+        "example": {
+            "id": "P-20",
+            "kind": "pcb_hole_to_hole_clearance",
+            "description": "孔壁间距不小于 0.25mm，防钻孔破边与 CAF",
+            "params": {"min_clearance_mm": 0.25},
+        },
+    },
+    "pcb_pad_annular_ring": {
+        "summary": "通孔焊盘最小孔环宽度（(min(焊盘宽,高) - 钻孔直径)/2）必须 >= min_ring_mm",
+        "params": {
+            "min_ring_mm": "必填。正数，最小孔环宽度（mm）",
+            "min_hole_mm": "选填。正数，只核对钻孔直径 >= 该值的通孔焊盘",
+            "designators": "选填。字符串数组，只核对这些位号的焊盘",
+            "exclude_designators": "选填。字符串数组，排除这些位号的焊盘",
+        },
+        "example": {
+            "id": "P-21",
+            "kind": "pcb_pad_annular_ring",
+            "description": "所有通孔焊盘孔环不小于 0.15mm",
+            "params": {"min_ring_mm": 0.15},
+        },
+    },
+    "pcb_track_width_window": {
+        "summary": (
+            "指定网络（或全板）的走线与圆弧线宽必须落在 [min_width_mm, max_width_mm] 窗口内，"
+            "用于受控阻抗 / 大电流网络的上下限约束（区别于 pcb_track_width 的仅下限）"
+        ),
+        "params": {
+            "min_width_mm": "选填（与 max 至少给一个）。正数，线宽下限（mm）",
+            "max_width_mm": "选填（与 min 至少给一个）。正数，线宽上限（mm）",
+            "nets": "选填。字符串数组，只核对这些网络的走线/圆弧；缺省全板",
+            "exclude_nets": "选填。字符串数组，排除这些网络",
+            "layer_ids": "选填。正整数铜层 ID 数组，限定层",
+        },
+        "example": {
+            "id": "P-22",
+            "kind": "pcb_track_width_window",
+            "description": "USB 差分线宽必须控制在 0.20–0.25mm",
+            "params": {"nets": ["USB_DP", "USB_DM"], "min_width_mm": 0.2, "max_width_mm": 0.25},
+        },
+    },
+    "pcb_net_group_length_match": {
+        "summary": "一组网络的总布线长度（走线 + 圆弧）最大值与最小值偏差必须 <= max_skew_mm",
+        "params": {
+            "nets": "必填。至少两个互不重复的网络名字符串",
+            "max_skew_mm": "必填。正数，组内允许的最大长度差（mm）",
+        },
+        "example": {
+            "id": "P-23",
+            "kind": "pcb_net_group_length_match",
+            "description": "DDR 数据组各网络总长偏差不超过 2mm",
+            "params": {"nets": ["DQ0", "DQ1", "DQ2", "DQ3"], "max_skew_mm": 2.0},
+        },
+    },
+    "pcb_net_via_count_limit": {
+        "summary": "指定网络在 PCB 上的过孔总数不得超过 max_vias（限制残桩与阻抗不连续）",
+        "params": {
+            "nets": "必填。非空且不重复的网络名字符串数组",
+            "max_vias": "必填。>= 0 的整数，每个网络允许的最大过孔数",
+        },
+        "example": {
+            "id": "P-24",
+            "kind": "pcb_net_via_count_limit",
+            "description": "高速差分网络每条最多 2 个过孔",
+            "params": {"nets": ["USB_DP", "USB_DM"], "max_vias": 2},
+        },
+    },
+    "pcb_mounting_holes_present": {
+        "summary": "PCB 必须具备指定数量、孔径在范围内的安装孔；可按位号列表或位号前缀识别",
+        "params": {
+            "min_count": "必填。>= 1 的整数，最少安装孔数量",
+            "min_hole_mm": "选填。正数，默认 2.0，最小钻孔直径（mm）",
+            "max_hole_mm": "选填。正数，最大钻孔直径（mm）",
+            "designators": "选填。字符串数组，显式指定安装孔位号；给出时逐个核对存在及孔径",
+            "prefixes": "选填。字符串数组，默认 ['H', 'MH', 'MOUNT']，按位号前缀识别安装孔",
+            "exclude_designators": "选填。字符串数组，排除位号",
+        },
+        "example": {
+            "id": "P-25",
+            "kind": "pcb_mounting_holes_present",
+            "description": "至少 4 个 M3 安装孔（孔径 3.0–3.4mm）",
+            "params": {"min_count": 4, "min_hole_mm": 3.0, "max_hole_mm": 3.4},
+        },
+    },
+    "pcb_board_outline_valid": {
+        "summary": (
+            "板框必须是闭合简单多边形：顶点数达标、面积 > 0 且在可选范围内、无零长度边/重复顶点/自交；"
+            "板框含圆弧时判 UNVERIFIABLE"
+        ),
+        "params": {
+            "min_area_mm2": "选填。正数，板框最小面积（mm²）",
+            "max_area_mm2": "选填。正数，板框最大面积（mm²）",
+            "min_vertices": "选填。>= 3 的整数，默认 3，最少顶点数",
+        },
+        "example": {
+            "id": "P-26",
+            "kind": "pcb_board_outline_valid",
+            "description": "板框为闭合合法简单多边形，面积不小于 100mm²",
+            "params": {"min_area_mm2": 100},
+        },
+    },
+    "pcb_copper_net_sync": {
+        "summary": (
+            "PCB 铜图元（走线/圆弧/过孔/铺铜）的网络名必须存在于网表中，"
+            "用于捕获删除网络后残留在铜皮上的孤儿走线/铺铜（焊盘由 pcb_net_sync 覆盖）"
+        ),
+        "params": {
+            "ignore_nets": "选填。字符串数组，忽略这些网络（如工程内保留的测试网络）",
+        },
+        "example": {
+            "id": "P-27",
+            "kind": "pcb_copper_net_sync",
+            "description": "PCB 上所有带网络的铜图元网络名都必须存在于网表",
+            "params": {},
+        },
+    },
+    "cpl_excludes_dnp": {
+        "summary": "BOM 标记为 DNP / 不贴的位号不得出现在贴片坐标（CPL）中",
+        "params": {
+            "dnp_designators": "选填。字符串数组，显式指定 DNP 位号；缺省从 BOM 的 DNP 标记识别",
+        },
+        "example": {
+            "id": "P-28",
+            "kind": "cpl_excludes_dnp",
+            "description": "BOM 中的 DNP 位号不得出现在贴片坐标文件",
+            "params": {},
+        },
+    },
+    "cpl_designator_unique": {
+        "summary": "贴片坐标（CPL）的位号必须非空且唯一，防止重复贴件",
+        "params": {},
+        "example": {
+            "id": "P-29",
+            "kind": "cpl_designator_unique",
+            "description": "CPL 每个位号只出现一次且无空位号",
+            "params": {},
+        },
+    },
+    "gerber_members_nonempty": {
+        "summary": (
+            "Gerber ZIP 内匹配扩展名的生产图层条目必须非空（文件大小 >= min_bytes），"
+            "并可按 required_extensions 核对必需图层是否齐全"
+        ),
+        "params": {
+            "file": "选填。导出目录中的 ZIP 文件名；缺省自动查找 *-gerber.zip",
+            "min_bytes": "选填。>= 0 的整数，默认 32，单条目最小字节数",
+            "extensions": "选填。以 . 开头的扩展名数组，默认覆盖 Gerber/钻孔扩展名（.gtl/.gbl/.drl/.xln 等）",
+            "required_extensions": "选填。以 . 开头的扩展名数组，ZIP 必须包含这些扩展名的图层",
+        },
+        "example": {
+            "id": "P-30",
+            "kind": "gerber_members_nonempty",
+            "description": "Gerber 包内所有生产图层非空且包含顶层/底层/阻焊/钻孔文件",
+            "params": {"min_bytes": 32, "required_extensions": [".gtl", ".gbl", ".gts", ".gbs", ".drl"]},
+        },
+    },
+    "bom_supplier_part_present": {
+        "summary": "非 DNP 的 BOM 物料行必须给出有效的立创编号（Supplier Part），防止缺编号无法下单贴片",
+        "params": {
+            "exclude": "选填。字符串数组，豁免位号",
+        },
+        "example": {
+            "id": "P-31",
+            "kind": "bom_supplier_part_present",
+            "description": "所有非 DNP 物料都有立创编号",
+            "params": {},
+        },
+    },
+    "pcb_silkscreen_over_via": {
+        "summary": (
+            "同面丝印图元（顶层丝印 3 / 底层丝印 4）不得压覆接触对应外层的过孔铜环"
+            "（按过孔实际接触层与直径核算，可选退让 margin_mm）"
+        ),
+        "params": {
+            "margin_mm": "选填。>= 0 的数，默认 0，丝印到过孔边缘的额外退让（mm）",
+        },
+        "example": {
+            "id": "P-32",
+            "kind": "pcb_silkscreen_over_via",
+            "description": "丝印不得压外层过孔铜环，退让 0.05mm",
+            "params": {"margin_mm": 0.05},
+        },
+    },
 }
 
 
@@ -2488,7 +2840,7 @@ def build_system_prompt() -> str:
     return "\n".join(lines)
 
 
-# 意图关键词 -> 高相关断言 kind 精确路由表（消除 120 类下模型拼错 kind 名与漏用专用断言）
+# 意图关键词 -> 高相关断言 kind 精确路由表（消除 140 类下模型拼错 kind 名与漏用专用断言）
 _INTENT_KIND_ROUTES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("type-c", "usb-c", "cc1", "cc2"), ("usb_cc_and_vbus_protection", "same_name_pins", "pull_resistor_present")),
     (("tp4056", "充电", "锂电池", "prog", "ntc", "temp"), ("battery_charger_safety_network", "power_net_supply_source")),
@@ -2532,6 +2884,30 @@ _INTENT_KIND_ROUTES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
         "pcb_via_in_pad_check", "pcb_mounting_hole_clearance", "pcb_acid_trap_acute_angle",
     )),
     (("孤立", "拼写", "悬空"), ("net_single_pin_orphan_check", "pin_floating")),
+    (("限流电阻", "led灯", "led_", "led1", "led2", "发光二极管"), ("led_current_limit_resistor", "polarized_component_orientation")),
+    (("同一网络", "同网", "共网", "连接在一起"), ("pins_common_net", "net_connectivity")),
+    (("位号", "标注", "编号"), ("netlist_designators_valid", "component_attribute_present")),
+    (("属性", "占位符", "tbd", "缺失值", "标称值"), ("component_attribute_present", "component_value_parseable")),
+    (("线宽窗口", "线宽上限", "线宽上下限", "受控阻抗", "大电流线宽"), ("pcb_track_width_window", "pcb_trace_current_capacity")),
+    (("等长组", "长度偏差", "长度差", "skew"), ("pcb_net_group_length_match", "pcb_diff_pair_length_match")),
+    (("过孔数", "过孔数量", "过孔上限"), ("pcb_net_via_count_limit", "pcb_via_size")),
+    (("板框", "外形尺寸", "自交", "闭合多边形"), ("pcb_board_outline_valid", "pcb_board_size")),
+    (("走线间距", "线到焊盘", "铜到焊盘", "过孔到焊盘", "孔距", "孔壁间距"), (
+        "pcb_track_pad_clearance", "pcb_via_pad_clearance",
+        "pcb_hole_to_hole_clearance", "pcb_via_to_via_clearance",
+    )),
+    (("孔环", "焊环", "annular"), ("pcb_pad_annular_ring", "pcb_via_annular_ring")),
+    (("安装孔", "定位孔", "螺丝孔", "m3"), ("pcb_mounting_holes_present", "pcb_mounting_hole_clearance")),
+    (("dnp", "不贴", "空贴", "贴片坐标", "cpl"), (
+        "cpl_excludes_dnp", "cpl_designator_unique", "cpl_netlist_match",
+    )),
+    (("gerber", "生产文件", "钻孔文件", "图层文件"), ("gerber_members_nonempty", "production_file")),
+    (("立创编号", "supplier part", "lcsc", "下单"), (
+        "bom_supplier_part_present", "component_attribute_present",
+        "lcsc_coverage", "lcsc_reselection",
+    )),
+    (("丝印压过孔", "丝印到过孔", "过孔上丝印"), ("pcb_silkscreen_over_via", "pcb_silkscreen_over_pad")),
+    (("孤儿铜", "残留走线", "铜网络同步", "网络同步"), ("pcb_copper_net_sync", "pcb_net_sync")),
 )
 
 

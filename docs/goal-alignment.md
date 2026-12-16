@@ -2,7 +2,7 @@
 
 > 依据：项目立项书「场景与痛点 / 核心功能 / EDA 接入方案 / 预期交付与验证」四节。
 > 原则：只写仓库里能点开核对的证据；未做到的写「差距」，不写成「已实现」。
-> 2026-12-16 复核：全量测试 **959 项全绿**，`python tools/check_submission.py` **31/31**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
+> 2026-12-16 复核：全量测试 **980 项全绿**，`python tools/check_submission.py` **31/31**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
 
 ## 一、逐条对照
 
@@ -11,7 +11,7 @@
 | 目标 | 现状 | 证据 | 判定 |
 |---|---|---|---|
 | ERC/DRC 查不出「与设计意图不符」 | 案例 1 在 ERC 0 error / DRC 0 项错误下被拦下 9 条真实违反 | `cases/breath-led`（53 条 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE；`B1-27` 自 2026-12-16 起为 UNVERIFIABLE） | ✅ |
-| 把验收变成可判定、可复核、可定位的断言 | 120 类断言 + 双坐标系定位 + 证据文本 | `assertboard kinds`；`enrich_location` | ✅ |
+| 把验收变成可判定、可复核、可定位的断言 | 140 类断言 + 双坐标系定位 + 证据文本 | `assertboard kinds`；`enrich_location` | ✅ |
 
 ### 2. 核心功能
 
@@ -95,7 +95,7 @@
 ## 三、按立项目标，当前最该补的三件事
 
 1. **人工核对基线**（目标 4(b) 明确要求）：14 份盲评表单需要真人填写；未填前只能标注「未完成」。
-2. **最终版演示视频**（目标 4 交付物）：现有 v1 未覆盖 120 类断言、6/8 层板、HTML 报告与门禁。
+2. **最终版演示视频**（目标 4 交付物）：现有 v1 未覆盖 140 类断言、6/8 层板、HTML 报告与门禁。
 3. ~~补完 `cases/official-6layer-esp32p4`~~ **已完成（2026-12-10）**：15 条断言 = 12 PASS / 1 FAIL / 2 UNVERIFIABLE（`P6-14` 自 2026-12-16 起为 UNVERIFIABLE）；
    独立复核出作者「首板一把过」之外的 DRC 网表不一致，并新增 `pcb_name` / `sch_name` 定向参数支持多板工程。
 

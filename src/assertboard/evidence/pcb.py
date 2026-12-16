@@ -99,6 +99,7 @@ class PcbPad:
     height_mil: float
     layer_id: int
     hole_mil: float = 0.0
+    hole_type: str = ""
 
     @property
     def radius_mil(self) -> float:
@@ -826,6 +827,7 @@ def load_pcb(path: str) -> PcbBoard:
                 height_mil=float(default_pad.get("height", 0) or 0),
                 layer_id=pad_layer,
                 hole_mil=hole_w,
+                hole_type=str(hole.get("holeType", "") or "") if isinstance(hole, dict) else "",
             )
         )
 

@@ -9,7 +9,7 @@
 
 **Don't trust the generation process. Trust the engineering files.**
 
-AssertBoard is an independent acceptance gate for the step *after* an AI draws a schematic/PCB and *before* fabrication. It turns design intent into decidable electrical assertions (120 kinds), collects real evidence from JLCEDA Pro project files (`.eprj3`/`.esch2`/`.epcb2`/exports) and the `lceda-pro` CLI runtime, and reports **PASS / FAIL / UNVERIFIABLE** with page, designator, pin, net and coordinate locations. It does not draw boards — it audits the boards drawn by any agent and can be chained downstream of a generation agent.
+AssertBoard is an independent acceptance gate for the step *after* an AI draws a schematic/PCB and *before* fabrication. It turns design intent into decidable electrical assertions (140 kinds), collects real evidence from JLCEDA Pro project files (`.eprj3`/`.esch2`/`.epcb2`/exports) and the `lceda-pro` CLI runtime, and reports **PASS / FAIL / UNVERIFIABLE** with page, designator, pin, net and coordinate locations. It does not draw boards — it audits the boards drawn by any agent and can be chained downstream of a generation agent.
 
 ![AssertBoard HTML report preview](docs/assets/report-preview.png)
 
@@ -19,7 +19,7 @@ DRC/ERC only catch rule violations, not mismatches against intent: a missing I2C
 
 ## Core capabilities
 
-- **120 assertion kinds** across schematic topology, bus/interface protection, power/analog safety, high-speed multi-layer SI/PI, PCB DFM / high-voltage / SMT yield, and production/BOM/runtime evidence.
+- **140 assertion kinds** across schematic topology, bus/interface protection, power/analog safety, high-speed multi-layer SI/PI, PCB DFM / high-voltage / SMT yield, and production/BOM/runtime evidence.
 - **Real evidence, never self-reported**: netlist, BOM, CPL, Gerber, PCB geometry, plus runtime probes for ERC/DRC/overlap/stackup/library data.
 - **Intent → assertions**: `assertboard generate` with an engineering evidence digest, anti-blindspot prompt, coverage audit and a zero-ERROR dry-run repair loop.
 - **Multi-model cross-check**: blind reviewers judge each assertion independently against the evidence; disagreements escalate to human review, and **model votes never override the engine verdict**.
@@ -50,7 +50,7 @@ python -m assertboard crosscheck cases/breath-led --blind \
 
 ## Current baseline
 
-See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI). Current snapshot: 120 assertion kinds, 9 runnable cases; case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
+See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI). Current snapshot: 140 assertion kinds, 9 runnable cases; case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
 
 ## Docs
 

@@ -1166,3 +1166,209 @@ def approved_part_pairs(value: object) -> list[tuple[str, str]] | None:
             return None
         pairs.append((mpn.strip(), footprint.strip()))
     return list(dict.fromkeys(pairs))
+
+
+COVERAGE_KINDS = frozenset({
+    "component_attribute_present",
+    "pins_common_net",
+    "component_value_parseable",
+    "led_current_limit_resistor",
+    "netlist_designators_valid",
+    "pcb_track_pad_clearance",
+    "pcb_via_pad_clearance",
+    "pcb_hole_to_hole_clearance",
+    "pcb_pad_annular_ring",
+    "pcb_track_width_window",
+    "pcb_net_group_length_match",
+    "pcb_net_via_count_limit",
+    "pcb_mounting_holes_present",
+    "pcb_board_outline_valid",
+    "pcb_copper_net_sync",
+    "cpl_excludes_dnp",
+    "cpl_designator_unique",
+    "gerber_members_nonempty",
+    "bom_supplier_part_present",
+    "pcb_silkscreen_over_via",
+})
+
+
+def _optional_str_list(params: dict, key: str, *, allow_empty: bool = False) -> str:
+    if key in params and not _str_list_ok(params[key], allow_empty=allow_empty):
+        return f"{key} 须为由非空字符串组成的列表"
+    return ""
+
+
+def _optional_positive_mm(params: dict, key: str, *, allow_zero: bool = False) -> str:
+    if key not in params:
+        return ""
+    value = params[key]
+    ok = type(value) in (int, float) and math.isfinite(value) and (
+        value >= 0 if allow_zero else value > 0
+    )
+    return "" if ok else f"{key} 须为{'非负' if allow_zero else '有限正'}数"
+
+
+def coverage_intent_error(kind: str, params: dict) -> str:
+    """121–140 类覆盖扩展断言的参数语义校验。"""
+    if kind not in COVERAGE_KINDS:
+        return ""
+    if kind == "component_attribute_present":
+        fields = params.get("fields", ["value_or_mpn"])
+        allowed = {"value", "value_or_mpn", "footprint", "mpn", "lcsc"}
+        if not _str_list_ok(fields):
+            return "fields 须为非空字符串数组"
+        bad = [f for f in fields if f not in allowed]
+        if bad:
+            return f"fields 仅支持 {sorted(allowed)}，收到 {bad}"
+        for key in ("designators", "exclude"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        return ""
+    if kind == "pins_common_net":
+        pins = params.get("pins")
+        if not _str_list_ok(pins) or len(pins) < 2:
+            return "pins 须为至少两个 位号.引脚号 标识组成的非空数组"
+        cleaned = [p.strip() for p in pins]
+        if any(p.count(".") != 1 or any(not part.strip() for part in p.split(".")) or " " in p for p in cleaned):
+            return "pins 元素必须使用 位号.引脚号（如 U1.8）"
+        if len(set(cleaned)) != len(cleaned):
+            return "pins 不得包含重复引脚"
+        if "expected_net" in params and (not isinstance(params["expected_net"], str) or not params["expected_net"].strip()):
+            return "expected_net 须为非空字符串"
+        return ""
+    if kind == "component_value_parseable":
+        prefixes = params.get("prefixes", ["R", "C", "L"])
+        if not _str_list_ok(prefixes):
+            return "prefixes 须为非空字符串数组"
+        for key in ("designators", "exclude"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        return ""
+    if kind == "led_current_limit_resistor":
+        for key in ("designators", "exclude", "exempt_designators"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        if "resistor_prefixes" in params and not _str_list_ok(params["resistor_prefixes"]):
+            return "resistor_prefixes 须为非空字符串数组"
+        return ""
+    if kind == "netlist_designators_valid":
+        if "require_annotated" in params and type(params["require_annotated"]) is not bool:
+            return "require_annotated 须为布尔值"
+        return _optional_str_list(params, "exempt_designators")
+    if kind in ("pcb_track_pad_clearance", "pcb_via_pad_clearance"):
+        err = _optional_positive_mm(params, "min_clearance_mm")
+        if err:
+            return err
+        for key in ("nets", "designators", "exclude_designators"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+            return "layer_ids 须为非空正整数铜层 ID 数组"
+        if "same_net_exempt" in params and type(params["same_net_exempt"]) is not bool:
+            return "same_net_exempt 须为布尔值"
+        return ""
+    if kind == "pcb_hole_to_hole_clearance":
+        err = _optional_positive_mm(params, "min_clearance_mm")
+        if err:
+            return err
+        for key in ("designators", "exclude_designators"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        for key in ("include_vias", "include_pads", "same_designator_exempt"):
+            if key in params and type(params[key]) is not bool:
+                return f"{key} 须为布尔值"
+        return ""
+    if kind == "pcb_pad_annular_ring":
+        err = _optional_positive_mm(params, "min_ring_mm")
+        if err:
+            return err
+        for key in ("designators", "exclude_designators"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        return _optional_positive_mm(params, "min_hole_mm")
+    if kind == "pcb_track_width_window":
+        low, high = params.get("min_width_mm"), params.get("max_width_mm")
+        if low is None and high is None:
+            return "须至少给出 min_width_mm 或 max_width_mm 之一"
+        for name, value in (("min_width_mm", low), ("max_width_mm", high)):
+            if value is not None and not positive_mm(value):
+                return f"{name} 须为有限正数"
+        if low is not None and high is not None and low > high:
+            return "min_width_mm 不得大于 max_width_mm"
+        for key in ("nets", "exclude_nets"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
+            return "layer_ids 须为非空正整数铜层 ID 数组"
+        return ""
+    if kind == "pcb_net_group_length_match":
+        nets = params.get("nets")
+        if not _str_list_ok(nets) or len(nets) < 2 or len(set(nets)) != len(nets):
+            return "nets 须为至少两个互不重复的字符串组成的数组"
+        return _optional_positive_mm(params, "max_skew_mm")
+    if kind == "pcb_net_via_count_limit":
+        nets = params.get("nets")
+        if not _str_list_ok(nets) or len(set(nets)) != len(nets):
+            return "nets 须为非空且不重复的字符串数组"
+        if type(params.get("max_vias")) is not int or params["max_vias"] < 0:
+            return "max_vias 须为 >= 0 的整数"
+        return ""
+    if kind == "pcb_mounting_holes_present":
+        if type(params.get("min_count")) is not int or params["min_count"] < 1:
+            return "min_count 须为 >= 1 的整数"
+        err = _optional_positive_mm(params, "min_hole_mm")
+        if err:
+            return err
+        err = _optional_positive_mm(params, "max_hole_mm")
+        if err:
+            return err
+        if ("min_hole_mm" in params and "max_hole_mm" in params
+                and params["min_hole_mm"] > params["max_hole_mm"]):
+            return "min_hole_mm 不得大于 max_hole_mm"
+        for key in ("designators", "prefixes", "exclude_designators"):
+            err = _optional_str_list(params, key)
+            if err:
+                return err
+        return ""
+    if kind == "pcb_board_outline_valid":
+        err = _optional_positive_mm(params, "min_area_mm2")
+        if err:
+            return err
+        err = _optional_positive_mm(params, "max_area_mm2")
+        if err:
+            return err
+        if ("min_area_mm2" in params and "max_area_mm2" in params
+                and params["min_area_mm2"] > params["max_area_mm2"]):
+            return "min_area_mm2 不得大于 max_area_mm2"
+        if "min_vertices" in params and (type(params["min_vertices"]) is not int or params["min_vertices"] < 3):
+            return "min_vertices 须为 >= 3 的整数"
+        return ""
+    if kind == "pcb_copper_net_sync":
+        return _optional_str_list(params, "ignore_nets", allow_empty=True)
+    if kind == "cpl_excludes_dnp":
+        return _optional_str_list(params, "dnp_designators")
+    if kind == "cpl_designator_unique":
+        return ""
+    if kind == "gerber_members_nonempty":
+        if "file" in params and (not isinstance(params["file"], str) or not params["file"].strip()):
+            return "file 须为非空文件名字符串"
+        if "min_bytes" in params and (type(params["min_bytes"]) is not int or params["min_bytes"] < 0):
+            return "min_bytes 须为 >= 0 的整数"
+        for key in ("extensions", "required_extensions"):
+            if key in params:
+                vals = params[key]
+                if not _str_list_ok(vals) or any(not v.strip().startswith(".") for v in vals):
+                    return f"{key} 须为非空且以 . 开头的扩展名数组"
+        return ""
+    if kind == "bom_supplier_part_present":
+        return _optional_str_list(params, "exclude")
+    if kind == "pcb_silkscreen_over_via":
+        return _optional_positive_mm(params, "margin_mm", allow_zero=True)
+    return ""

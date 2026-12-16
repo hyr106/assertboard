@@ -110,6 +110,8 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "component_value_range",
         "component_mpn_allowlist",
         "component_mpn_pcb_footprint_pair",
+        "component_attribute_present",
+        "component_value_parseable",
         "cpl_netlist_match",
         "crystal_load_network",
         "current_sense_kelvin_and_shunt",
@@ -121,15 +123,19 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "i2c_pullup_bus_integrity",
         "lcsc_reselection",
         "ldo_buck_in_out_caps",
+        "led_current_limit_resistor",
         "mosfet_gate_drive_network",
         "net_connectivity",
         "net_exists",
         "net_forbidden_members",
         "net_no_short_between_rails",
         "net_single_pin_orphan_check",
+        "netlist_designators_valid",
         "opamp_feedback_stability",
         "pcb_component_footprint",
+        "pcb_copper_net_sync",
         "pcb_net_sync",
+        "pins_common_net",
         "pin_floating",
         "pin_voltage_window",
         "polarized_component_orientation",
@@ -8334,3 +8340,4 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
 # 生产数据与扩展类断言单独成模块，放在本模块全部定义之后导入以注册求值器。
 from . import evaluators_production  # noqa: E402,F401  (注册求值器)
 from . import evaluators_extended  # noqa: E402,F401  (注册 101-120 扩展求值器)
+from . import evaluators_coverage  # noqa: E402,F401  (注册 121-140 覆盖扩展求值器)

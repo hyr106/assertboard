@@ -9,11 +9,11 @@ description: >-
   "网表核对", "BOM 一致性", "PCB 连通性", "设计意图是否符合", "验收报告".
 ---
 
-# AssertBoard — 断言式板级验收（120 类断言 · 8 个实测案例）
+# AssertBoard — 断言式板级验收（140 类断言 · 8 个实测案例）
 
 投板前的**独立验收层**：不生成设计，只审计工程文件。
 判定基准是用户给出的**设计意图**，不是工艺规则——这正是 ERC/DRC 查不出的部分。
-支持双层、四层、六层与八层高速板，覆盖**电路拓扑、端口/总线/调试防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、BOM 与运行时取证**六大域共 **120 类**确定性断言。
+支持双层、四层、六层与八层高速板，覆盖**电路拓扑、端口/总线/调试防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、BOM 与运行时取证**六大域共 **140 类**确定性断言。
 
 ## 定位与边界（先读这段）
 
@@ -28,7 +28,7 @@ description: >-
 
 | 资源 | 路径 | 何时查阅 / 调用 |
 |---|---|---|
-| 120 类断言全目录速查 | `references/assertion-catalog-120.md` | 编写或审阅断言集、核对精确 `kind` 名称与参数键时 |
+| 140 类断言全目录速查 | `references/assertion-catalog-140.md` | 编写或审阅断言集、核对精确 `kind` 名称与参数键时 |
 | 四大标准作业流程 | `references/workflows.md` | 执行上游交接 / 意图生成+盲审 / 6-8 层高速验收 / 分级修复回归时 |
 | `intent.md` 标准模板 | `references/intent-templates.md` | 帮用户从零整理双层 MCU、Type-C、多总线或 8 层高速设计意图时 |
 | 零依赖一键预检脚本 | `scripts/preflight.py` | 宿主 Agent 想用一条命令串联 `doctor` + B1–B10 盲区审计 + `run --html` 时 |
@@ -50,7 +50,7 @@ python skill/assertboard/scripts/repair_preview.py cases/breath-led --md out/rep
 cd "$REPO"
 export PYTHONPATH=src        # Windows PowerShell: $env:PYTHONPATH="src"
 python -m assertboard kinds
-# 写断言前先查单类规格（摘要 / 参数说明 / 参数类型 / 示例），或导出 120 类全量 JSON 规格
+# 写断言前先查单类规格（摘要 / 参数说明 / 参数类型 / 示例），或导出 140 类全量 JSON 规格
 python -m assertboard kinds --describe pin_floating
 python -m assertboard kinds --json
 ```
@@ -87,7 +87,7 @@ python -m assertboard crosscheck cases/breath-led \
     --reviewer zeoapi/gpt-6.2-astra \
     --blind --json out.json --md out.md --record record.json
 
-# 5. 用模型把设计意图转成断言集（自动启用：意图驱动 120 类 kind 路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）
+# 5. 用模型把设计意图转成断言集（自动启用：意图驱动 140 类 kind 路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）
 python -m assertboard generate cases/breath-led \
     --intent-file cases/breath-led/intent.md \
     --with-engineering-evidence \
@@ -103,7 +103,7 @@ python -m assertboard repair cases/breath-led \
 # 7. 工程源码格式预检（不打开编辑器，本地校验 .eprj3/.esch2/.epcb2 结构）
 python -m assertboard format-check cases/upstream-rc-filter/project --json out.json
 
-# 8. 一键环境与就绪度自检（Python / 120 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
+# 8. 一键环境与就绪度自检（Python / 140 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
 python -m assertboard doctor --no-eda
 ```
 

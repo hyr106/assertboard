@@ -1,6 +1,6 @@
 # 双层、四层与多层板级验收
 
-2026-12-09 更新。断言规格现有 **120 类**（覆盖双层/四层/六层/八层高速 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、电路拓扑、总线防呆、功率/模拟安全与运行时取证），以下板级/工程断言均可在交接断言集中引用，也可通过 MCP `list_assertion_kinds` 或 [`skill/assertboard/references/assertion-catalog-120.md`](../skill/assertboard/references/assertion-catalog-120.md) 查询全部 120 类规格。最新全量已在本机 **嘉立创 EDA Pro `4.1.128.eafc08c8`** 上完成 `format validate` 与现场运行时证据复验。
+2026-12-09 更新。断言规格现有 **140 类**（覆盖双层/四层/六层/八层高速 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、电路拓扑、总线防呆、功率/模拟安全与运行时取证），以下板级/工程断言均可在交接断言集中引用，也可通过 MCP `list_assertion_kinds` 或 [`skill/assertboard/references/assertion-catalog-140.md`](../skill/assertboard/references/assertion-catalog-140.md) 查询全部 120 类规格。最新全量已在本机 **嘉立创 EDA Pro `4.1.128.eafc08c8`** 上完成 `format validate` 与现场运行时证据复验。
 
 | 断言 | 判定依据 | 参数 |
 | --- | --- | --- |

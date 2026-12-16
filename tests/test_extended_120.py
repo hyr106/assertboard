@@ -310,12 +310,12 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         self.assertEqual(len(r.violations), 2)
 
 
-class TestRegistry120Kinds(unittest.TestCase):
-    def test_exact_120_kinds_and_all_examples_valid(self):
+class TestRegistry140Kinds(unittest.TestCase):
+    def test_exact_140_kinds_and_all_examples_valid(self):
         kinds = available_kinds()
-        self.assertEqual(len(kinds), 120)
-        self.assertEqual(len(KIND_SPECS), 120)
-        self.assertEqual(len(PARAM_TYPES), 120)
+        self.assertEqual(len(kinds), 140)
+        self.assertEqual(len(KIND_SPECS), 140)
+        self.assertEqual(len(PARAM_TYPES), 140)
         for k in kinds:
             ex = KIND_SPECS[k]["example"]
             self.assertEqual(ex["kind"], k)

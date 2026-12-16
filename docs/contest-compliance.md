@@ -12,7 +12,7 @@ python tools/check_submission.py            # 全量：文件/README/验收表/p
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-16 本机复核：**31 项全部通过**（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 959 项全绿）。其中案例实跑输出：
+2026-12-16 本机复核：**31 项全部通过**（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 980 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
@@ -76,7 +76,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
    - `cases/official-6layer-esp32p4/`：**已补齐**（`intent.md` + 15 条断言，12 PASS / 1 FAIL / 2 UNVERIFIABLE），
      成为第 9 个可运行案例；配套新增 `params.pcb_name` / `params.sch_name` 以支持多板 / 多原理图工程。
    - 本轮工程加固（`docs/engineering-hardening-20261210.md`）：去重、闭包修复、PCB 诊断、ruff 门禁。
-2. **最终版演示视频**：现发布的是 v1 阶段版本，未覆盖 120 类断言、6/8 层高速板、交互式 HTML 报告、
+2. **最终版演示视频**：现发布的是 v1 阶段版本，未覆盖 140 类断言、6/8 层高速板、交互式 HTML 报告、
    `handoff`/`watch` 门禁与 MCP。按「完成情况（已实现功能、现有限制、复现方法）」重录或补一条终版。
 3. **视频简介/标题保留话题**：`#嘉立创EDA AI生态热身赛`（README 已保留，平台侧需人工核对）。
 4. **API key 轮换**：真实运行用过的两把 key 曾出现在对话记录中，赛后轮换（README 第八节第 12 项）。

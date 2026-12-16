@@ -1,6 +1,6 @@
-# AssertBoard 120 类断言全目录速查（按工程域分类）
+# AssertBoard 140 类断言全目录速查（按工程域分类）
 
-> 由 `src/assertboard/llm/prompt.py` 中的 `KIND_SPECS` 同步生成（共 120 类）。任何手写断言或 `assertboard generate` 均须严格使用下表精确 `kind` 名称与参数键，禁止杜撰未注册类型。
+> 由 `src/assertboard/llm/prompt.py` 中的 `KIND_SPECS` 同步生成（共 140 类）。任何手写断言或 `assertboard generate` 均须严格使用下表精确 `kind` 名称与参数键，禁止杜撰未注册类型。
 
 ## 一、电路拓扑、网络连通与器件属性（25 类）
 
@@ -151,4 +151,29 @@
 | `nets_all_routed` | PCB 上的网络必须全部完成布线（取自板信息文件，运行时取证） | `max_unrouted`, `expected_nets` |
 | `pcb_drc_groups` | PCB DRC 除显式豁免的分组外必须为 0（运行时取证）。豁免口径写在 ignore_groups 里，让口径差暴露在断言集中 | `ignore_groups`, `max_count` |
 | `runtime_lcsc_reselection` | 器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽——换值或换封装后必须重新选型（运行时取证；判据同 lcsc_reselection，但证据来自运行时器件属性表，可用于工程不随仓库分发的外部案例） | `designators`, `fields` |
+
+## 七、覆盖扩展：网表属性 / PCB 几何 / 生产与丝印补盲（20 类）
+
+| `kind` | 判定能力 | 参数键 |
+|---|---|---|
+| `component_attribute_present` | 器件关键属性（Value / MPN / 封装 / 立创编号，或 Value 或 MPN 至少一项）非空且非占位符 | `fields`, `designators`, `exclude` |
+| `pins_common_net` | 多个指定引脚必须位于同一网络，可选核对公共网络名 | `pins`, `expected_net` |
+| `component_value_parseable` | R / C / L 器件的 Value 能按 Ω / F / H 解析为有效标称值 | `prefixes`, `designators`, `exclude` |
+| `led_current_limit_resistor` | LED 至少一侧网络须串联限流电阻到第三网络（排除两端并联假串联） | `designators`, `exclude`, `exempt_designators`, `resistor_prefixes` |
+| `netlist_designators_valid` | 网表位号非空、不含 ?、符合前缀+编号格式且大小写不敏感唯一 | `require_annotated`, `exempt_designators` |
+| `pcb_track_pad_clearance` | 走线边缘到异网焊盘边缘最小间距 | `min_clearance_mm`, `nets`, `designators`, `exclude_designators`, `layer_ids`, `same_net_exempt` |
+| `pcb_via_pad_clearance` | 过孔铜环边缘到异网焊盘边缘最小间距（按实际接触铜层） | `min_clearance_mm`, `nets`, `designators`, `exclude_designators`, `layer_ids`, `same_net_exempt` |
+| `pcb_hole_to_hole_clearance` | 任意两钻孔（过孔/通孔焊盘）孔壁最小间距 | `min_clearance_mm`, `include_vias`, `include_pads`, `same_designator_exempt`, `designators`, `exclude_designators` |
+| `pcb_pad_annular_ring` | 通孔焊盘最小孔环宽度（槽孔不适用圆孔公式并如实标 UNVERIFIABLE） | `min_ring_mm`, `min_hole_mm`, `designators`, `exclude_designators` |
+| `pcb_track_width_window` | 指定网络或全板走线/圆弧线宽必须落在上下限窗口内 | `min_width_mm`, `max_width_mm`, `nets`, `exclude_nets`, `layer_ids` |
+| `pcb_net_group_length_match` | 一组网络总布线长度（走线+圆弧）最大最小偏差上限 | `nets`, `max_skew_mm` |
+| `pcb_net_via_count_limit` | 指定网络过孔总数不得超过上限 | `nets`, `max_vias` |
+| `pcb_mounting_holes_present` | 安装孔数量与孔径范围达标（可按位号列表或位号前缀识别） | `min_count`, `min_hole_mm`, `max_hole_mm`, `designators`, `prefixes`, `exclude_designators` |
+| `pcb_board_outline_valid` | 板框闭合简单多边形检查（顶点数/面积/零长度边/重复顶点/自交；含圆弧标 UNVERIFIABLE） | `min_area_mm2`, `max_area_mm2`, `min_vertices` |
+| `pcb_copper_net_sync` | 铜图元（走线/圆弧/过孔/铺铜）网络名必须存在于网表 | `ignore_nets` |
+| `cpl_excludes_dnp` | BOM 标记 DNP / 不贴的位号不得出现在贴片坐标中 | `dnp_designators` |
+| `cpl_designator_unique` | 贴片坐标位号非空且唯一 | （无参数） |
+| `gerber_members_nonempty` | Gerber ZIP 内生产图层条目非空（>= min_bytes）且包含必需扩展名图层 | `file`, `min_bytes`, `extensions`, `required_extensions` |
+| `bom_supplier_part_present` | 非 DNP BOM 物料行须有有效立创编号（Supplier Part） | `exclude` |
+| `pcb_silkscreen_over_via` | 同面丝印不得压覆接触对应外层的过孔铜环（可按 margin_mm 退让） | `margin_mm` |
 

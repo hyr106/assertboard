@@ -35,7 +35,7 @@ class TestDocNumbers(unittest.TestCase):
         computed, checks = self.mod.check_all(ROOT)
         failed = [(n, d) for n, ok, d in checks if not ok]
         self.assertEqual(failed, [], f"文档数字校验未通过: {failed}")
-        self.assertEqual(computed["kinds"], 120)
+        self.assertEqual(computed["kinds"], 140)
 
     def test_stale_snapshot_doc_number_fails(self):
         baseline = {"schema": 1, "kinds": 120, "tests": 954,

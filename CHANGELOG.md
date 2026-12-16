@@ -2,6 +2,21 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.5.0] — 2026-12-16
+
+### Added
+
+- **Assertion engine: 120 → 140 kinds** (20 new coverage assertions):
+  - Netlist/attribute: `component_attribute_present`, `pins_common_net`, `component_value_parseable`, `led_current_limit_resistor`, `netlist_designators_valid`.
+  - PCB geometry/DFM: `pcb_track_pad_clearance`, `pcb_via_pad_clearance`, `pcb_hole_to_hole_clearance`, `pcb_pad_annular_ring`, `pcb_track_width_window`, `pcb_net_group_length_match`, `pcb_net_via_count_limit`, `pcb_mounting_holes_present`, `pcb_board_outline_valid`, `pcb_copper_net_sync`.
+  - Production/silkscreen: `cpl_excludes_dnp`, `cpl_designator_unique`, `gerber_members_nonempty`, `bom_supplier_part_present`, `pcb_silkscreen_over_via`.
+- Parameter semantic validation (`coverage_intent_error`), `KIND_SPECS`/`PARAM_TYPES` entries, netlist-dependency registration, Skill catalog `assertion-catalog-140.md`, and per-kind positive/negative tests.
+- `PcbPad.hole_type` exposes SLOT hole metadata; `pcb_pad_annular_ring` reports slotted pads as UNVERIFIABLE instead of applying the round-hole formula.
+
+### Changed
+
+- Baseline regenerated: 140 assertion kinds, 980 unit tests, 9 runnable cases; README/skill docs and submission snapshot numbers synchronized.
+
 ## [0.4.0] — 2026-12-16
 
 First public GitHub release. Highlights:
