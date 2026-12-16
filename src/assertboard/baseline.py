@@ -78,7 +78,12 @@ class BaselineParseError(BaselineError):
 def _find_one(case_dir: str, sub: str, suffix: str) -> str:
     d = os.path.join(case_dir, sub)
     if not os.path.isdir(d):
-        raise BaselineError(f"案例缺少目录: {d}")
+        # 案例也允许把 EDA 工程放在 project/ 子目录下（如 upstream-rc-filter）。
+        alt = os.path.join(case_dir, "project", sub)
+        if os.path.isdir(alt):
+            d = alt
+        else:
+            raise BaselineError(f"案例缺少目录: {d}")
     hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
     if len(hits) != 1:
         raise BaselineError(f"{d} 中匹配 {suffix} 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")

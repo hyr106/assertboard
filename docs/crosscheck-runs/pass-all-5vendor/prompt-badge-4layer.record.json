@@ -1,0 +1,1866 @@
+{
+  "mode": "live",
+  "blind": false,
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 85,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "prompt-badge-4layer",
+  "generated_at": "2026-12-16T16:22:50",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 17,
+    "consensus": 16,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "PB-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 625,
+      "usage": {
+        "prompt_tokens": 631,
+        "completion_tokens": 86,
+        "total_tokens": 717,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 375
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4726,
+      "usage": {
+        "prompt_tokens": 718,
+        "completion_tokens": 70,
+        "total_tokens": 788,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 2976,
+      "usage": {
+        "prompt_tokens": 465,
+        "completion_tokens": 91,
+        "total_tokens": 556,
+        "prompt_tokens_details": {
+          "cached_tokens": 144,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8403,
+      "usage": {
+        "prompt_tokens": 3721,
+        "completion_tokens": 187,
+        "total_tokens": 3908,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 97
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10651,
+      "usage": {
+        "prompt_tokens": 579,
+        "completion_tokens": 92,
+        "total_tokens": 671
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-2",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 779,
+      "usage": {
+        "prompt_tokens": 650,
+        "completion_tokens": 59,
+        "total_tokens": 709,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 394
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-2",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3646,
+      "usage": {
+        "prompt_tokens": 736,
+        "completion_tokens": 64,
+        "total_tokens": 800,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-2",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8397,
+      "usage": {
+        "prompt_tokens": 472,
+        "completion_tokens": 48,
+        "total_tokens": 520,
+        "prompt_tokens_details": {
+          "cached_tokens": 24,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-2",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10292,
+      "usage": {
+        "prompt_tokens": 3737,
+        "completion_tokens": 192,
+        "total_tokens": 3929,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 114
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-2",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 9197,
+      "usage": {
+        "prompt_tokens": 581,
+        "completion_tokens": 54,
+        "total_tokens": 635
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-4",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 570,
+      "usage": {
+        "prompt_tokens": 771,
+        "completion_tokens": 77,
+        "total_tokens": 848,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 515
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-4",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3428,
+      "usage": {
+        "prompt_tokens": 883,
+        "completion_tokens": 57,
+        "total_tokens": 940,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-4",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3889,
+      "usage": {
+        "prompt_tokens": 581,
+        "completion_tokens": 85,
+        "total_tokens": 666,
+        "prompt_tokens_details": {
+          "cached_tokens": 53,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-4",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 16178,
+      "usage": {
+        "prompt_tokens": 3859,
+        "completion_tokens": 404,
+        "total_tokens": 4263,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 293
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-4",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 11534,
+      "usage": {
+        "prompt_tokens": 698,
+        "completion_tokens": 71,
+        "total_tokens": 769
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 2770,
+      "usage": {
+        "prompt_tokens": 731,
+        "completion_tokens": 66,
+        "total_tokens": 797,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 475
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-5",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3701,
+      "usage": {
+        "prompt_tokens": 818,
+        "completion_tokens": 55,
+        "total_tokens": 873,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 7689,
+      "usage": {
+        "prompt_tokens": 545,
+        "completion_tokens": 97,
+        "total_tokens": 642,
+        "prompt_tokens_details": {
+          "cached_tokens": 77,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 9513,
+      "usage": {
+        "prompt_tokens": 3808,
+        "completion_tokens": 217,
+        "total_tokens": 4025,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 127
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10464,
+      "usage": {
+        "prompt_tokens": 656,
+        "completion_tokens": 75,
+        "total_tokens": 731
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 800,
+      "usage": {
+        "prompt_tokens": 611,
+        "completion_tokens": 61,
+        "total_tokens": 672,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 355
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-6",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4081,
+      "usage": {
+        "prompt_tokens": 709,
+        "completion_tokens": 60,
+        "total_tokens": 769,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5162,
+      "usage": {
+        "prompt_tokens": 445,
+        "completion_tokens": 76,
+        "total_tokens": 521,
+        "prompt_tokens_details": {
+          "cached_tokens": 141,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 31280,
+      "usage": {
+        "prompt_tokens": 3697,
+        "completion_tokens": 236,
+        "total_tokens": 3933,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 155
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10304,
+      "usage": {
+        "prompt_tokens": 562,
+        "completion_tokens": 73,
+        "total_tokens": 635
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-7",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 629,
+      "usage": {
+        "prompt_tokens": 599,
+        "completion_tokens": 47,
+        "total_tokens": 646,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 343
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-7",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3464,
+      "usage": {
+        "prompt_tokens": 684,
+        "completion_tokens": 40,
+        "total_tokens": 724,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-7",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4499,
+      "usage": {
+        "prompt_tokens": 435,
+        "completion_tokens": 38,
+        "total_tokens": 473,
+        "prompt_tokens_details": {
+          "cached_tokens": 140,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-7",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 27823,
+      "usage": {
+        "prompt_tokens": 3690,
+        "completion_tokens": 83,
+        "total_tokens": 3773,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 30
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-7",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 94976,
+      "usage": {
+        "prompt_tokens": 1112,
+        "completion_tokens": 115,
+        "total_tokens": 1227
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-8",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1050,
+      "usage": {
+        "prompt_tokens": 626,
+        "completion_tokens": 49,
+        "total_tokens": 675,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 370
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-8",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3102,
+      "usage": {
+        "prompt_tokens": 706,
+        "completion_tokens": 45,
+        "total_tokens": 751,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-8",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4470,
+      "usage": {
+        "prompt_tokens": 454,
+        "completion_tokens": 115,
+        "total_tokens": 569,
+        "prompt_tokens_details": {
+          "cached_tokens": 143,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-8",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 22492,
+      "usage": {
+        "prompt_tokens": 3719,
+        "completion_tokens": 634,
+        "total_tokens": 4353,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 517
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-8",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 12333,
+      "usage": {
+        "prompt_tokens": 573,
+        "completion_tokens": 75,
+        "total_tokens": 648
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-9",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1250,
+      "usage": {
+        "prompt_tokens": 666,
+        "completion_tokens": 68,
+        "total_tokens": 734,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 410
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-9",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3919,
+      "usage": {
+        "prompt_tokens": 762,
+        "completion_tokens": 72,
+        "total_tokens": 834,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-9",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4357,
+      "usage": {
+        "prompt_tokens": 492,
+        "completion_tokens": 90,
+        "total_tokens": 582,
+        "prompt_tokens_details": {
+          "cached_tokens": 36,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-9",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8923,
+      "usage": {
+        "prompt_tokens": 3757,
+        "completion_tokens": 186,
+        "total_tokens": 3943,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 98
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-9",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 14175,
+      "usage": {
+        "prompt_tokens": 595,
+        "completion_tokens": 87,
+        "total_tokens": 682
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-10",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 641,
+      "usage": {
+        "prompt_tokens": 721,
+        "completion_tokens": 64,
+        "total_tokens": 785,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 465
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-10",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3372,
+      "usage": {
+        "prompt_tokens": 808,
+        "completion_tokens": 59,
+        "total_tokens": 867,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-10",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4734,
+      "usage": {
+        "prompt_tokens": 552,
+        "completion_tokens": 237,
+        "total_tokens": 789,
+        "prompt_tokens_details": {
+          "cached_tokens": 157,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-10",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 6624,
+      "usage": {
+        "prompt_tokens": 3802,
+        "completion_tokens": 134,
+        "total_tokens": 3936,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 61
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-10",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10285,
+      "usage": {
+        "prompt_tokens": 665,
+        "completion_tokens": 62,
+        "total_tokens": 727
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-11",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 834,
+      "usage": {
+        "prompt_tokens": 717,
+        "completion_tokens": 80,
+        "total_tokens": 797,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 461
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-11",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3926,
+      "usage": {
+        "prompt_tokens": 808,
+        "completion_tokens": 72,
+        "total_tokens": 880,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-11",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4442,
+      "usage": {
+        "prompt_tokens": 527,
+        "completion_tokens": 108,
+        "total_tokens": 635,
+        "prompt_tokens_details": {
+          "cached_tokens": 152,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-11",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 14879,
+      "usage": {
+        "prompt_tokens": 3799,
+        "completion_tokens": 366,
+        "total_tokens": 4165,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 256
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-11",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 15694,
+      "usage": {
+        "prompt_tokens": 631,
+        "completion_tokens": 75,
+        "total_tokens": 706
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-12",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3888,
+      "usage": {
+        "prompt_tokens": 603,
+        "completion_tokens": 58,
+        "total_tokens": 661,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 347
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-12",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 7412,
+      "usage": {
+        "prompt_tokens": 698,
+        "completion_tokens": 43,
+        "total_tokens": 741,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-12",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 6990,
+      "usage": {
+        "prompt_tokens": 444,
+        "completion_tokens": 48,
+        "total_tokens": 492,
+        "prompt_tokens_details": {
+          "cached_tokens": 34,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-12",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 11021,
+      "usage": {
+        "prompt_tokens": 3695,
+        "completion_tokens": 173,
+        "total_tokens": 3868,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 110
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-12",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8713,
+      "usage": {
+        "prompt_tokens": 560,
+        "completion_tokens": 60,
+        "total_tokens": 620
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-13",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 776,
+      "usage": {
+        "prompt_tokens": 732,
+        "completion_tokens": 67,
+        "total_tokens": 799,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 476
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-13",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5114,
+      "usage": {
+        "prompt_tokens": 822,
+        "completion_tokens": 74,
+        "total_tokens": 896,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-13",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3126,
+      "usage": {
+        "prompt_tokens": 530,
+        "completion_tokens": 55,
+        "total_tokens": 585,
+        "prompt_tokens_details": {
+          "cached_tokens": 150,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-13",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 15653,
+      "usage": {
+        "prompt_tokens": 3817,
+        "completion_tokens": 286,
+        "total_tokens": 4103,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 202
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-13",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 27170,
+      "usage": {
+        "prompt_tokens": 681,
+        "completion_tokens": 70,
+        "total_tokens": 751
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-14",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4374,
+      "usage": {
+        "prompt_tokens": 644,
+        "completion_tokens": 60,
+        "total_tokens": 704,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 388
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-14",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5904,
+      "usage": {
+        "prompt_tokens": 723,
+        "completion_tokens": 58,
+        "total_tokens": 781,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-14",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3917,
+      "usage": {
+        "prompt_tokens": 464,
+        "completion_tokens": 83,
+        "total_tokens": 547,
+        "prompt_tokens_details": {
+          "cached_tokens": 143,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-14",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 7990,
+      "usage": {
+        "prompt_tokens": 3725,
+        "completion_tokens": 172,
+        "total_tokens": 3897,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 84
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-14",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 14582,
+      "usage": {
+        "prompt_tokens": 585,
+        "completion_tokens": 54,
+        "total_tokens": 639
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-15",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 2029,
+      "usage": {
+        "prompt_tokens": 625,
+        "completion_tokens": 55,
+        "total_tokens": 680,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 369
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-15",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4454,
+      "usage": {
+        "prompt_tokens": 708,
+        "completion_tokens": 53,
+        "total_tokens": 761,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-15",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3782,
+      "usage": {
+        "prompt_tokens": 452,
+        "completion_tokens": 77,
+        "total_tokens": 529,
+        "prompt_tokens_details": {
+          "cached_tokens": 24,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-15",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 9269,
+      "usage": {
+        "prompt_tokens": 3709,
+        "completion_tokens": 163,
+        "total_tokens": 3872,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 84
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-15",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 10358,
+      "usage": {
+        "prompt_tokens": 578,
+        "completion_tokens": 59,
+        "total_tokens": 637
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-16",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 710,
+      "usage": {
+        "prompt_tokens": 1228,
+        "completion_tokens": 81,
+        "total_tokens": 1309,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 972
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-16",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5204,
+      "usage": {
+        "prompt_tokens": 1319,
+        "completion_tokens": 94,
+        "total_tokens": 1413,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-16",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 8190,
+      "usage": {
+        "prompt_tokens": 1015,
+        "completion_tokens": 180,
+        "total_tokens": 1195,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-16",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 25116,
+      "usage": {
+        "prompt_tokens": 4319,
+        "completion_tokens": 755,
+        "total_tokens": 5074,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 637
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-16",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 26075,
+      "usage": {
+        "prompt_tokens": 1149,
+        "completion_tokens": 108,
+        "total_tokens": 1257
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-17",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 848,
+      "usage": {
+        "prompt_tokens": 673,
+        "completion_tokens": 79,
+        "total_tokens": 752,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 417
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-17",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 4825,
+      "usage": {
+        "prompt_tokens": 758,
+        "completion_tokens": 56,
+        "total_tokens": 814,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-17",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 5792,
+      "usage": {
+        "prompt_tokens": 494,
+        "completion_tokens": 121,
+        "total_tokens": 615,
+        "prompt_tokens_details": {
+          "cached_tokens": 148,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-17",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 11190,
+      "usage": {
+        "prompt_tokens": 3759,
+        "completion_tokens": 235,
+        "total_tokens": 3994,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 138
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-17",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 55856,
+      "usage": {
+        "prompt_tokens": 4211,
+        "completion_tokens": 57,
+        "total_tokens": 4268
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-19",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 1069,
+      "usage": {
+        "prompt_tokens": 696,
+        "completion_tokens": 85,
+        "total_tokens": 781,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 440
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-19",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 3458,
+      "usage": {
+        "prompt_tokens": 783,
+        "completion_tokens": 57,
+        "total_tokens": 840,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-19",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 9088,
+      "usage": {
+        "prompt_tokens": 519,
+        "completion_tokens": 126,
+        "total_tokens": 645,
+        "prompt_tokens_details": {
+          "cached_tokens": 36,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-19",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 35905,
+      "usage": {
+        "prompt_tokens": 3782,
+        "completion_tokens": 1100,
+        "total_tokens": 4882,
+        "prompt_tokens_details": {
+          "cached_tokens": 3520
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 995
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "PB-19",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "elapsed_ms": 35886,
+      "usage": {
+        "prompt_tokens": 620,
+        "completion_tokens": 68,
+        "total_tokens": 688
+      },
+      "error": ""
+    }
+  ]
+}

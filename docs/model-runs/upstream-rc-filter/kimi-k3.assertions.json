@@ -1,0 +1,303 @@
+{
+  "case": "upstream-rc-filter",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "net_connectivity",
+      "description": "逐引脚核对 RC 滤波拓扑的入网关系：J1.1=IN、J1.2=OUT、J1.3=GND；R1 跨接 IN/OUT（R1.1=IN、R1.2=OUT）；C1 跨接 OUT/GND（C1.1=OUT、C1.2=GND）。任何引脚入网错误（如 C1 接至 IN-GND、R1 同网短接）均触发 FAIL。",
+      "source": "设计意图「三路接口 J1 含 IN、OUT、GND，R1 10 kΩ 串联 IN 到 OUT，C1 100 nF 并在 OUT 与 GND」；网表摘要 1.2 节",
+      "params": {
+        "connections": [
+          {
+            "designator": "J1",
+            "pin": "1",
+            "net": "IN"
+          },
+          {
+            "designator": "J1",
+            "pin": "2",
+            "net": "OUT"
+          },
+          {
+            "designator": "J1",
+            "pin": "3",
+            "net": "GND"
+          },
+          {
+            "designator": "R1",
+            "pin": "1",
+            "net": "IN"
+          },
+          {
+            "designator": "R1",
+            "pin": "2",
+            "net": "OUT"
+          },
+          {
+            "designator": "C1",
+            "pin": "1",
+            "net": "OUT"
+          },
+          {
+            "designator": "C1",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "topology_path",
+      "description": "正向导通核查：IN 端（J1.1）到 OUT 端（J1.2）必须存在仅经由电阻类器件的通路，确保串联电阻 R1 真实构成 IN→OUT 的充放电/信号通路，而非仅两网未短接却实际断路。",
+      "source": "设计意图「R1 10 kΩ 串联 IN 到 OUT」；上游 recipe 电气拓扑（RC 低通）",
+      "params": {
+        "from": {
+          "designator": "J1",
+          "pin": "1"
+        },
+        "to": {
+          "designator": "J1",
+          "pin": "2"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 2
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "topology_path",
+      "description": "正向导通核查：OUT 端（J1.2）到 GND 端（J1.3）必须存在仅经由电容类器件的通路，确保并联电容 C1 真实构成 OUT 对地回路；若网表缺失 C1，仅查「未短接」会假通过。",
+      "source": "设计意图「C1 100 nF 并在 OUT 与 GND」；上游 recipe 电气拓扑（RC 低通）",
+      "params": {
+        "from": {
+          "designator": "J1",
+          "pin": "2"
+        },
+        "to": {
+          "designator": "J1",
+          "pin": "3"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "topology_isolated",
+      "description": "反向隔离核查：IN 与 OUT 之间不得存在绕过 R1 的电容类异常通路（即 C1 误跨 IN-OUT）；两端经 R1 的合法连接由 G-2 的 topology_path 覆盖，故此处不放 R。",
+      "source": "设计意图：C1 只允许并联在 OUT 与 GND 之间；RC 低通拓扑约束",
+      "params": {
+        "from": {
+          "net": "IN"
+        },
+        "to": {
+          "net": "OUT"
+        },
+        "via": [
+          "C"
+        ]
+      }
+    },
+    {
+      "id": "G-5",
+      "kind": "topology_isolated",
+      "description": "反向隔离核查：OUT 与 GND 之间不得存在绕过 C1 的电阻类异常通路（即 R1 误跨 OUT-GND 造成输出对地短路）；OUT 经 C1 到 GND 的合法连接由 G-3 覆盖，故此处不放 C。",
+      "source": "设计意图：R1 只允许串联在 IN 与 OUT 之间；RC 低通拓扑约束",
+      "params": {
+        "from": {
+          "net": "OUT"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "R"
+        ]
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "component_value_range",
+      "description": "R1 标称值必须为 10 kΩ（按 ±5% 公差窗 9.5 kΩ–10.5 kΩ 判定）。当前网表中 R1 的 Value 为空，属于必须暴露的缺陷，不得迎合现状放宽。",
+      "source": "设计意图「R1 10 kΩ 串联 IN 到 OUT」；网表摘要 1.1 节显示 Value 为空",
+      "params": {
+        "designator": "R1",
+        "unit": "ohm",
+        "min_si": 9500,
+        "max_si": 10500
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "component_value_range",
+      "description": "C1 标称值必须为 100 nF（按 ±5% 公差窗 95 nF–105 nF 判定）。当前网表中 C1 的 Value 为空，属于必须暴露的缺陷。",
+      "source": "设计意图「C1 100 nF 并在 OUT 与 GND」；网表摘要 1.1 节显示 Value 为空",
+      "params": {
+        "designator": "C1",
+        "unit": "F",
+        "min_si": 9.5e-08,
+        "max_si": 1.05e-07
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "component_count",
+      "description": "原理图器件总数必须为 3（J1、R1、C1），与意图的极简 RC 板一致；多出的器件意味着网表被污染。",
+      "source": "设计意图：仅 J1、R1、C1 三个器件；网表摘要 1 节",
+      "params": {
+        "count": 3
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "pin_floating",
+      "description": "三个器件共 7 个引脚必须全部入网、无悬空引脚；任何悬空均意味着滤波回路不完整。",
+      "source": "RC 低通拓扑要求全部引脚接入 IN/OUT/GND 网络；网表摘要 1.3 节当前为无悬空",
+      "params": {
+        "expected": [],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "net_exists",
+      "description": "GND 网络必须存在且至少 2 个成员（C1.2、J1.3），确保电容对地端与接口地共网。",
+      "source": "设计意图「C1 并在 OUT 与 GND」；网表摘要 1.2 节",
+      "params": {
+        "net": "GND",
+        "min_members": 2
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "net_exists",
+      "description": "IN 网络必须存在且至少 2 个成员（J1.1、R1.1），确保输入信号进入串联电阻。",
+      "source": "设计意图「R1 串联 IN 到 OUT」；网表摘要 1.2 节",
+      "params": {
+        "net": "IN",
+        "min_members": 2
+      }
+    },
+    {
+      "id": "G-12",
+      "kind": "net_exists",
+      "description": "OUT 网络必须存在且至少 3 个成员（R1.2、C1.1、J1.2），确保滤波后节点为 R、C、接口三者的共点。",
+      "source": "设计意图：OUT 为 RC 汇合节点；网表摘要 1.2 节",
+      "params": {
+        "net": "OUT",
+        "min_members": 3
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "pcb_layer_count",
+      "description": "PCB 启用铜层数必须为 2（双层板），符合意图「双层板」。",
+      "source": "设计意图「双层板」；网表摘要第 4 节铜层 TOP/BOTTOM",
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "pcb_board_size",
+      "description": "板框尺寸必须约为 25 × 20 mm，公差 ±0.5 mm 以覆盖意图中「约」的表述；实测 24.994 × 19.990 mm 应落在该窗内。",
+      "source": "设计意图「板框约 25 × 20 mm」；网表摘要第 4 节板框实测",
+      "params": {
+        "width_mm": 25,
+        "height_mm": 20,
+        "tolerance_mm": 0.5
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "pcb_net_sync",
+      "description": "原理图网表与 PCB 焊盘网络必须逐引脚一致（网表比对），落实意图「依照上游脚本执行……网表比对」，检出两侧不同步。",
+      "source": "设计意图「依照上游脚本执行构建、布线检查、网表比对」；网表摘要 1.2 与 4.2 节",
+      "params": {}
+    },
+    {
+      "id": "G-16",
+      "kind": "pcb_net_routed",
+      "description": "IN、OUT、GND 三个网络的 PCB 焊盘必须全部由铜走线连通（含覆铜），落实意图「布线检查」；任一开路即布线未完成。",
+      "source": "设计意图「自行确定布局和布线……布线检查」；网表摘要 4.3 节显示三网均已有走线",
+      "params": {
+        "nets": [
+          "IN",
+          "OUT",
+          "GND"
+        ],
+        "include_filled_pours": false
+      }
+    },
+    {
+      "id": "G-17",
+      "kind": "pcb_track_width",
+      "description": "全部直线走线宽度不得低于工程已配置的 TRACK 默认下限（引擎以 use_project_rules 核对，不手工抄录源数值），作为布线检查的一部分。",
+      "source": "设计意图「布线检查」；网表摘要第 4 节明示可用 use_project_rules=true",
+      "params": {
+        "use_project_rules": true
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "pcb_component_inside_board",
+      "description": "全部焊盘中心必须落在板框以内，保证自确定布局在物理上可制造。",
+      "source": "设计意图「自行确定布局和布线」的物理可实现性底线；网表摘要 4.1 节",
+      "params": {
+        "margin_mm": 0
+      }
+    },
+    {
+      "id": "G-19",
+      "kind": "manual_confirm",
+      "description": "意图要求使用离线库可获取的器件、避免依赖在线器件库；摘要未提供器件库来源信息，无法机械判定离线可用性，需人工确认。",
+      "source": "设计意图「请使用离线库可获取的器件，避免依赖在线器件库」",
+      "params": {
+        "reason": "离线库可用性无机械判据；网表摘要仅给出型号 CAP/RES/RC_HEADER，未含库来源",
+        "method": "在离线库中检索 R1（RES，10 kΩ）、C1（CAP，100 nF）、J1（RC_HEADER 3P）的封装与型号，确认构建与导出全程无需联网"
+      }
+    },
+    {
+      "id": "G-20",
+      "kind": "manual_confirm",
+      "description": "Gerber 压缩包本工程未导出，production_file 的 ZIP 魔数/非空/层数校验暂无法执行，待导出后复核。",
+      "source": "网表摘要第 5 节「Gerber 压缩包：本工程未导出」",
+      "params": {
+        "reason": "生产文件缺失，无法进行格式与完整性取证",
+        "method": "导出 Gerber 后以 production_file 校验 ZIP 魔数 504b0304、min_entries≥5、min_size>0"
+      }
+    },
+    {
+      "id": "G-21",
+      "kind": "manual_confirm",
+      "description": "BOM 本工程未导出，bom_netlist_match（器件集合一致）、bom_dnp_and_value_sanity（值/封装完整、无重复位号）暂无法执行，待导出后复核。",
+      "source": "网表摘要第 2 节「本工程未导出 BOM 文件」",
+      "params": {
+        "reason": "BOM 交付物缺失，无法进行跨文件一致性取证",
+        "method": "导出 BOM 后执行 bom_netlist_match 核对器件集合 {C1, J1, R1}，并执行 bom_dnp_and_value_sanity 要求 require_value 与 require_footprint"
+      }
+    },
+    {
+      "id": "G-22",
+      "kind": "manual_confirm",
+      "description": "贴片坐标文件本工程未导出，cpl_netlist_match（坐标文件与网表器件集合一致）暂无法执行，待导出后复核。",
+      "source": "网表摘要第 3 节「本工程未导出贴片坐标文件」",
+      "params": {
+        "reason": "贴片坐标交付物缺失，无法进行 SMT 器件集合比对",
+        "method": "导出坐标文件后执行 cpl_netlist_match 核对器件集合与网表一致"
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/upstream-rc-filter/export/schematic-netlist.net",
+    "export_dir": "cases/upstream-rc-filter/export",
+    "project_dir": "cases/upstream-rc-filter/project",
+    "pcb": "cases/upstream-rc-filter/project/pcb/PCB1.epcb2",
+    "sch_dir": "cases/upstream-rc-filter/project/sch/Schematic1"
+  }
+}

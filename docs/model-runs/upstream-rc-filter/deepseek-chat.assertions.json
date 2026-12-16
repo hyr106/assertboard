@@ -1,0 +1,371 @@
+{
+  "case": "upstream-rc-filter",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "net_connectivity",
+      "description": "J1 的 IN、OUT、GND 三脚必须分别接入 IN、OUT、GND 网络，确保三路接口定义正确。",
+      "source": "设计意图：三路接口 J1 含 IN、OUT、GND",
+      "params": {
+        "connections": [
+          {
+            "designator": "J1",
+            "pin": "1",
+            "net": "IN"
+          },
+          {
+            "designator": "J1",
+            "pin": "2",
+            "net": "OUT"
+          },
+          {
+            "designator": "J1",
+            "pin": "3",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "net_connectivity",
+      "description": "R1 必须串联在 IN 与 OUT 之间：R1.1 接 IN，R1.2 接 OUT。",
+      "source": "设计意图：R1 10 kΩ 串联 IN 到 OUT",
+      "params": {
+        "connections": [
+          {
+            "designator": "R1",
+            "pin": "1",
+            "net": "IN"
+          },
+          {
+            "designator": "R1",
+            "pin": "2",
+            "net": "OUT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "net_connectivity",
+      "description": "C1 必须并联在 OUT 与 GND 之间：C1.1 接 OUT，C1.2 接 GND。",
+      "source": "设计意图：C1 100 nF 并在 OUT 与 GND",
+      "params": {
+        "connections": [
+          {
+            "designator": "C1",
+            "pin": "1",
+            "net": "OUT"
+          },
+          {
+            "designator": "C1",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "topology_path",
+      "description": "IN 到 OUT 必须存在仅经由电阻 R1 的正向串联通路，防止 R1 缺失或断路导致 RC 低通失效。",
+      "source": "设计意图：R1 10 kΩ 串联 IN 到 OUT",
+      "params": {
+        "from": {
+          "net": "IN"
+        },
+        "to": {
+          "net": "OUT"
+        },
+        "via": [
+          "R"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-5",
+      "kind": "topology_path",
+      "description": "OUT 到 GND 必须存在仅经由电容 C1 的并联通路，防止 C1 缺失或断路导致滤波电容失效。",
+      "source": "设计意图：C1 100 nF 并在 OUT 与 GND",
+      "params": {
+        "from": {
+          "net": "OUT"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 2,
+        "exclude_nets": [
+          "IN"
+        ]
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "topology_isolated",
+      "description": "IN 与 OUT 不得直接短接，必须经 R1 串联隔离，防止输入输出直通。",
+      "source": "设计意图：R1 串联 IN 到 OUT",
+      "params": {
+        "from": {
+          "net": "IN"
+        },
+        "to": {
+          "net": "OUT"
+        },
+        "via": [
+          "R",
+          "L"
+        ],
+        "max_hops": 1,
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "topology_isolated",
+      "description": "OUT 与 GND 不得直接短接，必须经 C1 连接，防止输出对地短路。",
+      "source": "设计意图：C1 并在 OUT 与 GND",
+      "params": {
+        "from": {
+          "net": "OUT"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ],
+        "max_hops": 1,
+        "exclude_nets": [
+          "IN"
+        ]
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "component_value",
+      "description": "R1 的标称值必须为 10 kΩ，确保 RC 低通时间常数符合设计。",
+      "source": "设计意图：R1 10 kΩ",
+      "params": {
+        "designator": "R1",
+        "value": "10kΩ"
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "component_value",
+      "description": "C1 的标称值必须为 100 nF，确保 RC 低通截止频率符合设计。",
+      "source": "设计意图：C1 100 nF",
+      "params": {
+        "designator": "C1",
+        "value": "100nF"
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "component_count",
+      "description": "原理图器件总数必须为 3（J1、R1、C1），防止遗漏或多出无关器件。",
+      "source": "设计意图：三路接口 J1、R1、C1 构成 RC 低通测试板",
+      "params": {
+        "count": 3
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "net_exists",
+      "description": "IN、OUT、GND 三个网络必须存在且成员数符合拓扑：IN 2 个、OUT 3 个、GND 2 个。",
+      "source": "设计意图：J1 IN/OUT/GND、R1 串联、C1 并联",
+      "params": {
+        "net": "IN",
+        "min_members": 2,
+        "members": [
+          "J1.1",
+          "R1.1"
+        ]
+      }
+    },
+    {
+      "id": "G-12",
+      "kind": "net_exists",
+      "description": "OUT 网络必须存在且包含 J1.2、R1.2、C1.1 三个成员。",
+      "source": "设计意图：R1 串联 IN 到 OUT，C1 并在 OUT 与 GND",
+      "params": {
+        "net": "OUT",
+        "min_members": 3,
+        "members": [
+          "J1.2",
+          "R1.2",
+          "C1.1"
+        ]
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "net_exists",
+      "description": "GND 网络必须存在且包含 J1.3、C1.2 两个成员。",
+      "source": "设计意图：J1 含 GND，C1 并在 OUT 与 GND",
+      "params": {
+        "net": "GND",
+        "min_members": 2,
+        "members": [
+          "J1.3",
+          "C1.2"
+        ]
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "pin_floating",
+      "description": "不得存在悬空引脚，所有器件引脚必须接入 IN、OUT 或 GND。",
+      "source": "设计意图：三路接口与 RC 网络完整连接",
+      "params": {
+        "expected": [],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "net_single_pin_orphan_check",
+      "description": "全网表不得存在仅连接 1 个引脚的孤立命名网络，防止网络标号拼写错误导致断连。",
+      "source": "设计意图：IN/OUT/GND 网络完整",
+      "params": {}
+    },
+    {
+      "id": "G-16",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框尺寸必须约为 25 × 20 mm（允许 0.1 mm 公差）。",
+      "source": "设计意图：双层板，板框约 25 × 20 mm",
+      "params": {
+        "width_mm": 25.0,
+        "height_mm": 20.0,
+        "tolerance_mm": 0.1
+      }
+    },
+    {
+      "id": "G-17",
+      "kind": "pcb_layer_count",
+      "description": "PCB 必须为双层板，启用铜层数为 2。",
+      "source": "设计意图：双层板",
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络必须与原理图网表一致，防止原理图与 PCB 不同步。",
+      "source": "设计意图：依照上游脚本执行网表比对",
+      "params": {}
+    },
+    {
+      "id": "G-19",
+      "kind": "pcb_net_routed",
+      "description": "IN、OUT、GND 三个网络在 PCB 上必须全部完成铜连通。",
+      "source": "设计意图：依照上游脚本执行布线检查",
+      "params": {
+        "nets": [
+          "IN",
+          "OUT",
+          "GND"
+        ],
+        "include_filled_pours": true
+      }
+    },
+    {
+      "id": "G-20",
+      "kind": "pcb_track_width",
+      "description": "PCB 直线走线宽度不得低于工程默认 TRACK 规则下限。",
+      "source": "设计意图：依照上游脚本执行布线检查；工程 TRACK 规则",
+      "params": {
+        "use_project_rules": true
+      }
+    },
+    {
+      "id": "G-21",
+      "kind": "pcb_component_footprint",
+      "description": "PCB 上 R1 的实际封装必须为 R0603。",
+      "source": "设计意图：使用离线库可获取的器件；PCB 实际封装",
+      "params": {
+        "designator": "R1",
+        "footprint": "R0603"
+      }
+    },
+    {
+      "id": "G-22",
+      "kind": "pcb_component_footprint",
+      "description": "PCB 上 C1 的实际封装必须为 C0603。",
+      "source": "设计意图：使用离线库可获取的器件；PCB 实际封装",
+      "params": {
+        "designator": "C1",
+        "footprint": "C0603"
+      }
+    },
+    {
+      "id": "G-23",
+      "kind": "pcb_component_footprint",
+      "description": "PCB 上 J1 的实际封装必须为 RC_HEADER_3P。",
+      "source": "设计意图：三路接口 J1；PCB 实际封装",
+      "params": {
+        "designator": "J1",
+        "footprint": "RC_HEADER_3P"
+      }
+    },
+    {
+      "id": "G-24",
+      "kind": "manual_confirm",
+      "description": "本工程未导出 BOM 文件，无法核对 BOM 与网表器件集合、数量及封装一致性；待导出 BOM 后复核。",
+      "source": "设计意图：依照上游脚本执行网表比对；工程摘要未导出 BOM",
+      "params": {
+        "reason": "工程未导出 BOM 文件",
+        "method": "导出 BOM 后核对器件集合、数量与封装"
+      }
+    },
+    {
+      "id": "G-25",
+      "kind": "manual_confirm",
+      "description": "本工程未导出贴片坐标文件，无法核对 CPL 与网表器件集合及 PCB 坐标一致性；待导出后复核。",
+      "source": "设计意图：依照上游脚本执行构建与网表比对；工程摘要未导出贴片坐标文件",
+      "params": {
+        "reason": "工程未导出贴片坐标文件",
+        "method": "导出 CPL 后核对器件集合、坐标、层与角度"
+      }
+    },
+    {
+      "id": "G-26",
+      "kind": "manual_confirm",
+      "description": "本工程未导出 Gerber 压缩包，无法校验生产文件存在性、非空与 ZIP 魔数；待导出后复核。",
+      "source": "设计意图：依照上游脚本执行构建；工程摘要未导出 Gerber",
+      "params": {
+        "reason": "工程未导出 Gerber 压缩包",
+        "method": "导出 Gerber ZIP 后校验文件存在、非空及 ZIP 魔数"
+      }
+    },
+    {
+      "id": "G-27",
+      "kind": "manual_confirm",
+      "description": "器件属性中 Value、库封装、立创编号均为空，无法核对离线库器件选型与立创编号；需人工确认所选器件来自离线库且属性完整。",
+      "source": "设计意图：请使用离线库可获取的器件，避免依赖在线器件库",
+      "params": {
+        "reason": "器件属性 Value/库封装/立创编号为空，且未提供离线库清单",
+        "method": "人工核对离线库器件选型与属性完整性"
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/upstream-rc-filter/export/schematic-netlist.net",
+    "export_dir": "cases/upstream-rc-filter/export",
+    "project_dir": "cases/upstream-rc-filter/project",
+    "pcb": "cases/upstream-rc-filter/project/pcb/PCB1.epcb2",
+    "sch_dir": "cases/upstream-rc-filter/project/sch/Schematic1"
+  }
+}

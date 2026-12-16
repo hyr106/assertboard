@@ -1,0 +1,1944 @@
+{
+  "case": "prompt-badge-4layer",
+  "generated_at": "2026-12-16T16:22:50",
+  "mode": "live",
+  "blind": false,
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 85,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 21,
+    "pass": 17,
+    "fail": 2,
+    "unverifiable": 2,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 17,
+    "consensus": 16,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "items": [
+    {
+      "id": "PB-1",
+      "kind": "runtime_board_size",
+      "description": "板子外形必须是 96.5 × 49.5 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示板外形为 3800 × 1950 mil，换算为 96.52 × 49.53 mm，与目标 96.5 × 49.5 mm 的偏差约 0.02–0.03 mm，在 0.05 mm 容差内，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 625,
+          "usage": {
+            "prompt_tokens": 631,
+            "completion_tokens": 86,
+            "total_tokens": 717,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 375
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板信息文件记录的外形为 96.52 × 49.53 mm，宽、高与目标值的偏差分别为 0.02 mm 和 0.03 mm，均在 0.05 mm 容差内。",
+          "confidence": "high",
+          "elapsed_ms": 4726,
+          "usage": {
+            "prompt_tokens": 718,
+            "completion_tokens": 70,
+            "total_tokens": 788,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据给出的板子尺寸为96.52 mm × 49.53 mm，与要求值96.5 mm × 49.5 mm的偏差均为0.02 mm，未超过0.05 mm容差，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 2976,
+          "usage": {
+            "prompt_tokens": 465,
+            "completion_tokens": 91,
+            "total_tokens": 556,
+            "prompt_tokens_details": {
+              "cached_tokens": 144,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "实测外形 3800×1950 mil，即 96.52×49.53 mm，与目标 96.5×49.5 mm 的偏差分别为 0.02 mm 和 0.03 mm，均在 0.05 mm 容差内，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 8403,
+          "usage": {
+            "prompt_tokens": 3721,
+            "completion_tokens": 187,
+            "total_tokens": 3908,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 97
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板信息文件显示板子实际外形为 3800mil × 1950mil（即 96.52mm × 49.53mm），与目标尺寸 96.5 × 49.5 mm 的偏差分别为 0.02mm 和 0.03mm，均在 0.05mm 的允许公差范围内，且与验收清单中的 3800 × 1950 mil 完全吻合，因此断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 10651,
+          "usage": {
+            "prompt_tokens": 579,
+            "completion_tokens": 92,
+            "total_tokens": 671
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「外形 96.5 × 49.5 mm（3800 × 1950 mil）」"
+    },
+    {
+      "id": "PB-2",
+      "kind": "pcb_stackup",
+      "description": "必须是 4 层板（铜层数 = 4）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB1 铜层数为 4，铜层序列为 TOP/SIGNAL/SIGNAL/BOTTOM，与断言要求的铜层数=4 一致，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 779,
+          "usage": {
+            "prompt_tokens": 650,
+            "completion_tokens": 59,
+            "total_tokens": 709,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 394
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "运行时叠层明确记录 PCB1 的铜层数为 4，且铜层序列列出四层，满足 PB-2 的要求。内层网络归属不在本断言范围内。",
+          "confidence": "high",
+          "elapsed_ms": 3646,
+          "usage": {
+            "prompt_tokens": 736,
+            "completion_tokens": 64,
+            "total_tokens": 800,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "运行时证据明确显示 PCB1 的铜层数为 4，铜层序列包含 TOP、两个 SIGNAL 层和 BOTTOM，满足断言要求的 4 层板。",
+          "confidence": "high",
+          "elapsed_ms": 8397,
+          "usage": {
+            "prompt_tokens": 472,
+            "completion_tokens": 48,
+            "total_tokens": 520,
+            "prompt_tokens_details": {
+              "cached_tokens": 24,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示运行时叠层铜层数=4，层序为 TOP/SIGNAL/SIGNAL/BOTTOM，与断言要求的 4 层铜完全一致；内层网络归属按断言说明由 PB-10 另行判定，不影响本条成立。",
+          "confidence": "high",
+          "elapsed_ms": 10292,
+          "usage": {
+            "prompt_tokens": 3737,
+            "completion_tokens": 192,
+            "total_tokens": 3929,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 114
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确显示 PCB1 的运行时叠层铜层数为 4（铜层序列为 ['TOP', 'SIGNAL', 'SIGNAL', 'BOTTOM']），完全满足断言要求 4 层板（铜层数 = 4）的条件。",
+          "confidence": "high",
+          "elapsed_ms": 9197,
+          "usage": {
+            "prompt_tokens": 581,
+            "completion_tokens": 54,
+            "total_tokens": 635
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「叠层 L1 信号 / In1 GND / In2 5V / L4 信号」；内层接哪个网络由 PB-10 用覆铜断言判定"
+    },
+    {
+      "id": "PB-4",
+      "kind": "pcb_drc_groups",
+      "description": "除「网表一致性」这一组外，PCB DRC 其余分组必须为 0（豁免口径，豁免写在参数里）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB DRC 各分组中除 Netlist Error=1 外其余分组计数均为 0，而 Netlist Error 已在断言参数 ignore_groups 中显式豁免，符合「除网表一致性外其余分组必须为 0」的口径。",
+          "confidence": "high",
+          "elapsed_ms": 570,
+          "usage": {
+            "prompt_tokens": 771,
+            "completion_tokens": 77,
+            "total_tokens": 848,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 515
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB DRC 共报告 1 项错误，位于参数明确豁免的 Netlist Error 组；其余各组计数均为 0，符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 3428,
+          "usage": {
+            "prompt_tokens": 883,
+            "completion_tokens": 57,
+            "total_tokens": 940,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示，除已明确豁免的 Netlist Error=1 外，其余 PCB DRC 分组计数均为 0，符合 max_count=0 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 3889,
+          "usage": {
+            "prompt_tokens": 581,
+            "completion_tokens": 85,
+            "total_tokens": 666,
+            "prompt_tokens_details": {
+              "cached_tokens": 53,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB DRC 八个分组中除 Netlist Error=1 外其余七组均为 0，而 Netlist Error 正是断言参数 ignore_groups 显式豁免的组，豁免口径与断言描述一致；因此按断言自身定义（max_count=0 且豁免 Netlist Error），断言成立。豁免是否合理属于评审确认事项，不影响本条断言按既定口径的判定。",
+          "confidence": "high",
+          "elapsed_ms": 16178,
+          "usage": {
+            "prompt_tokens": 3859,
+            "completion_tokens": 404,
+            "total_tokens": 4263,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 293
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB1 的 DRC 总错误数为 1，且该唯一错误位于参数 ignore_groups 明确豁免的 Netlist Error 分组（1 项）。其余所有 DRC 分组计数均为 0，完全满足除网表一致性外其余分组必须为 0 的断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 11534,
+          "usage": {
+            "prompt_tokens": 698,
+            "completion_tokens": 71,
+            "total_tokens": 769
+          }
+        }
+      ],
+      "intent_source": "官方教程自述「BOM 导出 295 行，多出来的是只放在 PCB 上的 U6 嘉立创二维码」——该器件使 PCB 与原理图网表不一致，是官方清单「DRC 应为 0」与参考工程实测之间的口径差；豁免口径由本项目显式写出，需评审方确认"
+    },
+    {
+      "id": "PB-5",
+      "kind": "sch_erc_clean",
+      "description": "原理图 ERC 不得有 error / fatalError（warning 列入证据）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示运行时 ERC 的 error 与 fatalError 均为 0，仅存在 2 条 warning，且断言口径为 fail_on_warning=false，故断言「不得有 error / fatalError」成立。",
+          "confidence": "high",
+          "elapsed_ms": 2770,
+          "usage": {
+            "prompt_tokens": 731,
+            "completion_tokens": 66,
+            "total_tokens": 797,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 475
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "ERC 记录显示 error 和 fatalError 均为 0。两项 warning 已列入证据，且断言明确设置 fail_on_warning=false，因此不构成违反。",
+          "confidence": "high",
+          "elapsed_ms": 3701,
+          "usage": {
+            "prompt_tokens": 818,
+            "completion_tokens": 55,
+            "total_tokens": 873,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示运行时 ERC 的 error 为 0、fatalError 为 0，满足「不得有 error / fatalError」的口径；2 条 warning 已按要求列入证据，且断言参数 fail_on_warning=false，故断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 7689,
+          "usage": {
+            "prompt_tokens": 545,
+            "completion_tokens": 97,
+            "total_tokens": 642,
+            "prompt_tokens_details": {
+              "cached_tokens": 77,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "断言口径为「无 error / fatalError」且 fail_on_warning=false，证据显示 error 0 / fatalError 0，2 条 warning 已按断言要求列入证据，符合断言本身的判定标准。warning 是否可接受属交付层面人工确认事项，不改变本断言的成立。",
+          "confidence": "high",
+          "elapsed_ms": 9513,
+          "usage": {
+            "prompt_tokens": 3808,
+            "completion_tokens": 217,
+            "total_tokens": 4025,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 127
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图运行时 ERC 检查结果为 error 0、fatalError 0，满足断言不得有 error / fatalError 的要求。检出的 2 条 warning 已按要求列入证据，且断言参数 fail_on_warning 为 false，不构成违反。",
+          "confidence": "high",
+          "elapsed_ms": 10464,
+          "usage": {
+            "prompt_tokens": 656,
+            "completion_tokens": 75,
+            "total_tokens": 731
+          }
+        }
+      ],
+      "intent_source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认"
+    },
+    {
+      "id": "PB-6",
+      "kind": "sch_component_no_overlap",
+      "description": "原理图器件不得重叠（画布包围盒判据）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示对 294 个器件逐一取得有效包围盒并完成重叠检查，疑似重叠 0 对且无未检查器件，支持「原理图器件无重叠」这一断言成立。",
+          "confidence": "medium",
+          "elapsed_ms": 800,
+          "usage": {
+            "prompt_tokens": 611,
+            "completion_tokens": 61,
+            "total_tokens": 672,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 355
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "全部 294 个器件均取得有效画布包围盒，无未检查器件；按该判据检出的疑似重叠为 0 对，证据支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 4081,
+          "usage": {
+            "prompt_tokens": 709,
+            "completion_tokens": 60,
+            "total_tokens": 769,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示已检查全部294个器件，疑似重叠为0对，且所有器件均取得有效包围盒，足以支持原理图器件不存在重叠。",
+          "confidence": "high",
+          "elapsed_ms": 5162,
+          "usage": {
+            "prompt_tokens": 445,
+            "completion_tokens": 76,
+            "total_tokens": 521,
+            "prompt_tokens_details": {
+              "cached_tokens": 141,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 294 个器件全部取得有效包围盒且经两两检查后疑似重叠为 0 对，与断言采用的画布包围盒判据一致，支持“无重叠”结论成立；uncheckedComponents 为空排除了漏检导致的证据缺口。",
+          "confidence": "high",
+          "elapsed_ms": 31280,
+          "usage": {
+            "prompt_tokens": 3697,
+            "completion_tokens": 236,
+            "total_tokens": 3933,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 155
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "运行时器件重叠检查已覆盖全部294个器件，且所有器件均取得了有效画布包围盒（uncheckedComponents 为空），检测结果为疑似重叠0对且无违规项。证据完整且直接支持“原理图器件不得重叠（画布包围盒判据）”这一断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 10304,
+          "usage": {
+            "prompt_tokens": 562,
+            "completion_tokens": 73,
+            "total_tokens": 635
+          }
+        }
+      ],
+      "intent_source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认"
+    },
+    {
+      "id": "PB-7",
+      "kind": "runtime_component_count",
+      "description": "原理图网表必须是 294 个器件",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图网表器件数为 294 个，与断言要求的 294 个器件一致，且无违规项。",
+          "confidence": "high",
+          "elapsed_ms": 629,
+          "usage": {
+            "prompt_tokens": 599,
+            "completion_tokens": 47,
+            "total_tokens": 646,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 343
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据记录的原理图网表器件数为 294 个，与断言要求完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 3464,
+          "usage": {
+            "prompt_tokens": 684,
+            "completion_tokens": 40,
+            "total_tokens": 724,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确显示原理图网表中的器件数量为 294 个，与断言要求的 294 个完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 4499,
+          "usage": {
+            "prompt_tokens": 435,
+            "completion_tokens": 38,
+            "total_tokens": 473,
+            "prompt_tokens_details": {
+              "cached_tokens": 140,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图网表器件数为 294 个，与断言要求的 294 个完全一致，无违规记录。",
+          "confidence": "high",
+          "elapsed_ms": 27823,
+          "usage": {
+            "prompt_tokens": 3690,
+            "completion_tokens": 83,
+            "total_tokens": 3773,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 30
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图网表中的器件数量为 294 个，与断言要求原理图网表必须包含 294 个器件完全一致，且无违反记录。",
+          "confidence": "high",
+          "elapsed_ms": 94976,
+          "usage": {
+            "prompt_tokens": 1112,
+            "completion_tokens": 115,
+            "total_tokens": 1227
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「参考工程是 294 个器件」"
+    },
+    {
+      "id": "PB-8",
+      "kind": "runtime_component_count",
+      "description": "PCB 网表必须是 295 个器件（294 + 只放在 PCB 上的 U6）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB 网表器件数为 295，与断言要求的 295 个器件一致，且无违规项，支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 1050,
+          "usage": {
+            "prompt_tokens": 626,
+            "completion_tokens": 49,
+            "total_tokens": 675,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 370
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "断言检查的是 PCB 网表的器件总数；网表记录为 295 个，与要求的 295 个一致。",
+          "confidence": "high",
+          "elapsed_ms": 3102,
+          "usage": {
+            "prompt_tokens": 706,
+            "completion_tokens": 45,
+            "total_tokens": 751,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确显示 PCB 网表器件数量为 295 个，与断言要求的 295 个器件一致。",
+          "confidence": "high",
+          "elapsed_ms": 4470,
+          "usage": {
+            "prompt_tokens": 454,
+            "completion_tokens": 115,
+            "total_tokens": 569,
+            "prompt_tokens_details": {
+              "cached_tokens": 143,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确给出 PCB 网表器件数为 295，与断言要求的数量（294 + 仅置于 PCB 的 U6）一致，直接支持断言成立。证据来源标注为 archived（CLI 4.1.126），属取证出处说明，不构成对计数结果的否定；证据未逐一核实第 295 个器件确为 U6，但本断言的核查参数为器件总数，该参数已满足。",
+          "confidence": "high",
+          "elapsed_ms": 22492,
+          "usage": {
+            "prompt_tokens": 3719,
+            "completion_tokens": 634,
+            "total_tokens": 4353,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 517
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB 网表的器件数量为 295 个，与断言要求的数量参数（pcb 侧 295 个器件）完全一致，且无违规记录。现有证据直接支撑该数量断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 12333,
+          "usage": {
+            "prompt_tokens": 573,
+            "completion_tokens": 75,
+            "total_tokens": 648
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「BOM 导出 295 行，多出来的是只放在 PCB 上的 U6 嘉立创二维码」"
+    },
+    {
+      "id": "PB-9",
+      "kind": "netlist_source_consistency",
+      "description": "除只放在 PCB 上的 U6 外，原理图与 PCB 网表必须同源（器件集合一致、引脚级网络差异 0 条）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示仅 PCB 器件 1 个且已按参数豁免 U6，仅原理图器件 0 个，引脚级网络差异 0 条，满足器件集合一致与零引脚差异的要求，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 1250,
+          "usage": {
+            "prompt_tokens": 666,
+            "completion_tokens": 68,
+            "total_tokens": 734,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 410
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "原理图侧无独有器件，PCB 侧唯一的独有器件 U6 属于明确豁免项。排除 U6 后，两侧器件集合一致，引脚级网络差异为 0 条，满足断言。",
+          "confidence": "high",
+          "elapsed_ms": 3919,
+          "usage": {
+            "prompt_tokens": 762,
+            "completion_tokens": 72,
+            "total_tokens": 834,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示唯一仅存在于 PCB 的器件为已豁免的 U6，豁免后器件集合一致，且引脚级网络差异为 0 条，符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 4357,
+          "usage": {
+            "prompt_tokens": 492,
+            "completion_tokens": 90,
+            "total_tokens": 582,
+            "prompt_tokens_details": {
+              "cached_tokens": 36,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示仅原理图侧差异为 0，仅 PCB 侧差异 1 个且即为已豁免的 U6，引脚级网络差异 0 条，满足断言中 max_pin_diffs=0 与 allow_pcb_only=['U6'] 的全部条件。",
+          "confidence": "high",
+          "elapsed_ms": 8923,
+          "usage": {
+            "prompt_tokens": 3757,
+            "completion_tokens": 186,
+            "total_tokens": 3943,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 98
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图与PCB网表比对结果为仅原理图0个、仅PCB1个（已豁免U6）、引脚级差异0条且无违规项。除允许仅放置于PCB上的U6外，器件集合完全一致且引脚级网络差异为0条，满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 14175,
+          "usage": {
+            "prompt_tokens": 595,
+            "completion_tokens": 87,
+            "total_tokens": 682
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「人工核对网表是否正确；AI 生成的原理图可能有连接错误」；U6 豁免依据官方自述"
+    },
+    {
+      "id": "PB-10",
+      "kind": "pcb_pour_net",
+      "description": "覆铜网络必须是 L1=GND / In1=GND / In2=5V / L4=GND",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示四层覆铜网络分别为 L1=GND、In1=GND、In2=5V、L4=GND，与断言要求的期望值逐层一致，无违反项。",
+          "confidence": "high",
+          "elapsed_ms": 641,
+          "usage": {
+            "prompt_tokens": 721,
+            "completion_tokens": 64,
+            "total_tokens": 785,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 465
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据列出的四块覆铜分别为 L1=GND、In1=GND、In2=5V、L4=GND，逐层与断言要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 3372,
+          "usage": {
+            "prompt_tokens": 808,
+            "completion_tokens": 59,
+            "total_tokens": 867,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确给出四块覆铜的网络归属：L1=GND、In1=GND、In2=5V、L4=GND，与断言中的四项要求逐项一致。",
+          "confidence": "high",
+          "elapsed_ms": 4734,
+          "usage": {
+            "prompt_tokens": 552,
+            "completion_tokens": 237,
+            "total_tokens": 789,
+            "prompt_tokens_details": {
+              "cached_tokens": 157,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据列出 4 块覆铜，L1=GND、In1=GND、In2=5V、L4=GND，与断言期望的四层网络分配逐条一致，无遗漏也无冲突。",
+          "confidence": "high",
+          "elapsed_ms": 6624,
+          "usage": {
+            "prompt_tokens": 3802,
+            "completion_tokens": 134,
+            "total_tokens": 3936,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 61
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示共有 4 块覆铜，分别位于 L1(GND)、In1(GND)、In2(5V) 和 L4(GND)，与断言要求的各层覆铜网络完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 10285,
+          "usage": {
+            "prompt_tokens": 665,
+            "completion_tokens": 62,
+            "total_tokens": 727
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「叠层 L1 信号 / In1 GND / In2 5V / L4 信号」"
+    },
+    {
+      "id": "PB-11",
+      "kind": "led_matrix_connectivity",
+      "description": "256 颗 LED 必须组成 8×32 矩阵：每颗两脚都接行列网络，(行,列) 组合无缺无重",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 256 颗 LED 每颗 2 脚，行号 8 种、列号 32 种，(行,列) 组合共 256 个且重复 0 组，恰好覆盖 8×32 全部交点，支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 834,
+          "usage": {
+            "prompt_tokens": 717,
+            "completion_tokens": 80,
+            "total_tokens": 797,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 461
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "256 颗双脚 LED 对应 256 个互不重复的（行,列）组合，说明每颗 LED 均接入一行一列。8 行与 32 列共形成 256 个交点，因此无缺无重。",
+          "confidence": "high",
+          "elapsed_ms": 3926,
+          "usage": {
+            "prompt_tokens": 808,
+            "completion_tokens": 72,
+            "total_tokens": 880,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示共 256 颗 LED，覆盖 8 种行号与 32 种列号，形成全部 256 个且无重复的行列组合，满足 8×32 矩阵的行列交点全覆盖要求。",
+          "confidence": "high",
+          "elapsed_ms": 4442,
+          "usage": {
+            "prompt_tokens": 527,
+            "completion_tokens": 108,
+            "total_tokens": 635,
+            "prompt_tokens_details": {
+              "cached_tokens": 152,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 256 颗 LED 各 2 脚，行号 8 种、列号 32 种，(行,列) 组合共 256 个且重复 0 组；8×32=256，组合数恰好等于满覆盖数，说明每个行列交点被且仅被一颗 LED 占用，无缺无重，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 14879,
+          "usage": {
+            "prompt_tokens": 3799,
+            "completion_tokens": 366,
+            "total_tokens": 4165,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 256
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示共有 256 颗 2 脚 LED，覆盖 8 种行号与 32 种列号，形成 256 个 (行,列) 组合且重复为 0 组、无违规项。在 8×32=256 的矩阵规模下，这足以证明每颗 LED 两脚均正确接入行列网络且所有交点无缺无重，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 15694,
+          "usage": {
+            "prompt_tokens": 631,
+            "completion_tokens": 75,
+            "total_tokens": 706
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「256 颗 LED 网表连通」；本项目把「连通」收紧为行列交点全覆盖且不重复"
+    },
+    {
+      "id": "PB-12",
+      "kind": "nets_all_routed",
+      "description": "74 个网络必须全部完成布线（未布线 0）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板信息文件实测网络总计 74、未布线 0，与断言要求的 74 个网络全部完成布线（未布线 0）一致，证据直接支撑断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 3888,
+          "usage": {
+            "prompt_tokens": 603,
+            "completion_tokens": 58,
+            "total_tokens": 661,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 347
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板信息文件记录网络总数为 74，未布线数为 0，两项均符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 7412,
+          "usage": {
+            "prompt_tokens": 698,
+            "completion_tokens": 43,
+            "total_tokens": 741,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确显示网络总数为 74 且未布线数量为 0，满足“74 个网络必须全部完成布线（未布线 0）”的断言。",
+          "confidence": "high",
+          "elapsed_ms": 6990,
+          "usage": {
+            "prompt_tokens": 444,
+            "completion_tokens": 48,
+            "total_tokens": 492,
+            "prompt_tokens_details": {
+              "cached_tokens": 34,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板信息文件实测网络总数 74 与断言期望值一致，未布线数为 0，满足 max_unrouted=0 的要求，证据直接支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 11021,
+          "usage": {
+            "prompt_tokens": 3695,
+            "completion_tokens": 173,
+            "total_tokens": 3868,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 110
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示板信息文件中网络总计为 74，未布线数量为 0，且无违规记录，直接满足断言要求的所有 74 个网络全部完成布线（未布线 0）。",
+          "confidence": "high",
+          "elapsed_ms": 8713,
+          "usage": {
+            "prompt_tokens": 560,
+            "completion_tokens": 60,
+            "total_tokens": 620
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「人工核对网表是否正确」；网络总数取自 PCB 板信息文件实测值"
+    },
+    {
+      "id": "PB-13",
+      "kind": "manufacture_files_nonempty",
+      "description": "Gerber、BOM（原理图与 PCB）、坐标文件与两侧网表都必须导出且非空",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示六类必需导出文件（gerber、pcbBom、schBom、pnp、schNetlist、pcbNetlist）均已导出且字节数均远大于 min_bytes=1，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 776,
+          "usage": {
+            "prompt_tokens": 732,
+            "completion_tokens": 67,
+            "total_tokens": 799,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 476
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "导出记录列出了 Gerber、PCB 与原理图 BOM、坐标文件以及两侧网表，六项齐全。最小的文件为原理图 BOM（6510 字节），因此六项均满足至少 1 字节的要求。",
+          "confidence": "high",
+          "elapsed_ms": 5114,
+          "usage": {
+            "prompt_tokens": 822,
+            "completion_tokens": 74,
+            "total_tokens": 896,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据列出了 Gerber、PCB BOM、原理图 BOM、坐标文件及两侧网表，且每项文件大小均大于 1 字节，支持所有必需文件均已导出且非空。",
+          "confidence": "high",
+          "elapsed_ms": 3126,
+          "usage": {
+            "prompt_tokens": 530,
+            "completion_tokens": 55,
+            "total_tokens": 585,
+            "prompt_tokens_details": {
+              "cached_tokens": 150,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据逐项列出了全部六类必需文件（gerber、pcbBom、schBom、pnp、schNetlist、pcbNetlist）且各自字节数均远大于 1 字节下限，满足'导出且非空'的断言要求，无缺失项。",
+          "confidence": "high",
+          "elapsed_ms": 15653,
+          "usage": {
+            "prompt_tokens": 3817,
+            "completion_tokens": 286,
+            "total_tokens": 4103,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 202
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示断言要求的全部 6 类文件（gerber、pcbBom、schBom、pnp、schNetlist、pcbNetlist）均已导出，且各文件大小（6510B 至 985038B）均满足不小于 1 字节的非空要求，因此断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 27170,
+          "usage": {
+            "prompt_tokens": 681,
+            "completion_tokens": 70,
+            "total_tokens": 751
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「Gerber、BOM（CSV/XLSX）和坐标文件都要存在且非空」"
+    },
+    {
+      "id": "PB-14",
+      "kind": "bom_quantity_matches_components",
+      "description": "PCB BOM 的数量合计必须等于 PCB 网表器件数（295）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 pcbBom 分组数量合计为 295，与 pcb 侧网表器件数 295 完全一致，容差为 0 也满足，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 4374,
+          "usage": {
+            "prompt_tokens": 644,
+            "completion_tokens": 60,
+            "total_tokens": 704,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 388
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB BOM 的 19 个分组数量合计为 295，与 PCB 侧网表的 295 个器件相等，差值为 0，满足零容差要求。",
+          "confidence": "high",
+          "elapsed_ms": 5904,
+          "usage": {
+            "prompt_tokens": 723,
+            "completion_tokens": 58,
+            "total_tokens": 781,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 pcbBom 的数量合计为 295，与 pcb 侧网表器件数 295 相等，满足数量必须相等且容差为 0 的断言。",
+          "confidence": "high",
+          "elapsed_ms": 3917,
+          "usage": {
+            "prompt_tokens": 464,
+            "completion_tokens": 83,
+            "total_tokens": 547,
+            "prompt_tokens_details": {
+              "cached_tokens": 143,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 pcbBom 按物料分组为 19 行，数量合计为 295，与 pcb 侧网表器件数 295 完全一致，满足容差 0 的等量要求。断言比较的是数量合计而非行数，与 intent_source 的说明一致。",
+          "confidence": "high",
+          "elapsed_ms": 7990,
+          "usage": {
+            "prompt_tokens": 3725,
+            "completion_tokens": 172,
+            "total_tokens": 3897,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 84
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 pcbBom 按物料分组共 19 行、数量合计为 295，与 pcb 侧网表器件数 295 个完全相等，满足容差为 0 的断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 14582,
+          "usage": {
+            "prompt_tokens": 585,
+            "completion_tokens": 54,
+            "total_tokens": 639
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「BOM 导出 295 行」；CLI 只能导出按物料分组的 BOM，因此比数量合计而非行数"
+    },
+    {
+      "id": "PB-15",
+      "kind": "bom_quantity_matches_components",
+      "description": "原理图 BOM 的数量合计必须等于原理图网表器件数（294）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 schBom 分组数量合计为 294，与原理图网表器件数 294 一致，容差为 0 时满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 2029,
+          "usage": {
+            "prompt_tokens": 625,
+            "completion_tokens": 55,
+            "total_tokens": 680,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 369
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "schBom 的 18 个分组数量合计为 294，与原理图网表的 294 个器件完全相等，满足零容差要求。",
+          "confidence": "high",
+          "elapsed_ms": 4454,
+          "usage": {
+            "prompt_tokens": 708,
+            "completion_tokens": 53,
+            "total_tokens": 761,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图 BOM 的 18 行分组数量合计为 294，且原理图侧网表器件数同样为 294，二者在零容差下相等，支持该断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 3782,
+          "usage": {
+            "prompt_tokens": 452,
+            "completion_tokens": 77,
+            "total_tokens": 529,
+            "prompt_tokens_details": {
+              "cached_tokens": 24,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确给出 schBom 数量合计为 294，且原理图网表器件数为 294，两者在容差 0 下精确相等，直接支持断言成立；18 行为分组行数，不影响数量合计的核对。",
+          "confidence": "high",
+          "elapsed_ms": 9269,
+          "usage": {
+            "prompt_tokens": 3709,
+            "completion_tokens": 163,
+            "total_tokens": 3872,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 84
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 schBom 数量合计为 294，schematic 侧网表器件数为 294，两者完全相等且差值为 0，符合 tolerance 为 0 的要求，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 10358,
+          "usage": {
+            "prompt_tokens": 578,
+            "completion_tokens": 59,
+            "total_tokens": 637
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「参考工程是 294 个器件」"
+    },
+    {
+      "id": "PB-16",
+      "kind": "key_part_present",
+      "description": "关键器件必须在位且型号 / 立创编号 / 封装符合设计意图",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据仅给出「核对关键器件 12 个（命中 12 个）」的汇总计数，未列出各器件的位号、型号、立创编号与封装的实际比对结果，无法确认型号/编号/封装是否与设计意图一致，故不足以支撑断言成立。",
+          "confidence": "medium",
+          "elapsed_ms": 710,
+          "usage": {
+            "prompt_tokens": 1228,
+            "completion_tokens": 81,
+            "total_tokens": 1309,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 972
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据载明 12 个关键器件全部命中，但未说明“命中”是否要求各器件的型号、立创编号及指定的封装或频率均匹配。仅凭命中数量，无法确认断言中的全部要求均已满足。",
+          "confidence": "high",
+          "elapsed_ms": 5204,
+          "usage": {
+            "prompt_tokens": 1319,
+            "completion_tokens": 94,
+            "total_tokens": 1413,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 12
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据明确显示所列 12 个关键器件全部命中（12/12），且未报告任何型号、立创编号或封装不符项，足以支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 8190,
+          "usage": {
+            "prompt_tokens": 1015,
+            "completion_tokens": 180,
+            "total_tokens": 1195,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据表明按参数清单核对的 12 个关键器件全部命中（12/12），覆盖了设计意图中的主控、两颗 HT16K33A、ME6211、LSM6DS3TR-C、USB-C、SWD 排针、12 MHz 晶振、保险丝与三个按键，且无违规项，支持断言成立。证据为汇总计数而非逐器件属性明细，故置信度为中等。",
+          "confidence": "medium",
+          "elapsed_ms": 25116,
+          "usage": {
+            "prompt_tokens": 4319,
+            "completion_tokens": 755,
+            "total_tokens": 5074,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 637
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "断言参数共列出 12 个关键器件（U1–U5、J1–J2、Y1、F1、SW1–SW3），工具从 archived 工程数据中核对全部 12 个器件且全部命中（12/12），violations 为空。现有证据明确支持该断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 26075,
+          "usage": {
+            "prompt_tokens": 1149,
+            "completion_tokens": 108,
+            "total_tokens": 1257
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「256 颗 LED、两颗 HT16K33A、CH32V203C8T6、12 MHz 晶振、USB-C、保险丝、ME6211、LSM6DS3TR-C、三个按键、1×4 SWD 排针」"
+    },
+    {
+      "id": "PB-17",
+      "kind": "lcsc_coverage",
+      "description": "原理图侧每颗料都必须有立创编号，且编号能在系统库查到属性",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图侧 294 个器件均无缺编号（缺编号 0 个），且 18 个唯一立创编号在系统库中命中 18/18，满足“每颗料都有立创编号且编号可在系统库查到属性”的要求。",
+          "confidence": "high",
+          "elapsed_ms": 848,
+          "usage": {
+            "prompt_tokens": 673,
+            "completion_tokens": 79,
+            "total_tokens": 752,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 417
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "原理图侧 294 个器件均有立创编号，所用的 18 个唯一编号全部在系统库中命中，满足断言的两项要求。",
+          "confidence": "high",
+          "elapsed_ms": 4825,
+          "usage": {
+            "prompt_tokens": 758,
+            "completion_tokens": 56,
+            "total_tokens": 814,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图侧294个器件均有立创编号，缺编号为0个；涉及的唯一18个编号也全部在系统库命中并可查到属性，支持该断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 5792,
+          "usage": {
+            "prompt_tokens": 494,
+            "completion_tokens": 121,
+            "total_tokens": 615,
+            "prompt_tokens_details": {
+              "cached_tokens": 148,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 schematic 侧 294 个器件缺编号 0 个，满足「每颗料都有立创编号」；18 个唯一编号在系统库中命中 18/18，满足「编号能在系统库查到」。库存有货部分按 intent_source 明确划归 PB-20，不在本条断言范围内。",
+          "confidence": "high",
+          "elapsed_ms": 11190,
+          "usage": {
+            "prompt_tokens": 3759,
+            "completion_tokens": 235,
+            "total_tokens": 3994,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 138
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示原理图侧 294 个器件缺少立创编号的数量为 0，且 18 个唯一编号全部在系统库中命中，满足要求。",
+          "confidence": "high",
+          "elapsed_ms": 55856,
+          "usage": {
+            "prompt_tokens": 4211,
+            "completion_tokens": 57,
+            "total_tokens": 4268
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「每颗料都有立创编号，并且嘉立创贴片库有货」；库存无 API 可取证，见 PB-20"
+    },
+    {
+      "id": "PB-19",
+      "kind": "lcsc_coverage",
+      "description": "PCB 侧除 U6（二维码，无编号）外每颗料都必须有立创编号且命中系统库（豁免口径）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB 侧 295 个器件中缺立创编号为 0（U6 已按豁免口径排除），18 个唯一编号在系统库中命中 18/18，满足“除 U6 外每颗料都有立创编号且命中系统库”的断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 1069,
+          "usage": {
+            "prompt_tokens": 696,
+            "completion_tokens": 85,
+            "total_tokens": 781,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 440
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "豁免 U6 后，PCB 侧缺少立创编号的器件数为 0，且所用的 18 个唯一立创编号全部命中系统库。",
+          "confidence": "high",
+          "elapsed_ms": 3458,
+          "usage": {
+            "prompt_tokens": 783,
+            "completion_tokens": 57,
+            "total_tokens": 840,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB 侧除已豁免的 U6 外缺编号数为 0，且全部 18 个唯一立创编号均在指定系统库中命中，满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 9088,
+          "usage": {
+            "prompt_tokens": 519,
+            "completion_tokens": 126,
+            "total_tokens": 645,
+            "prompt_tokens_details": {
+              "cached_tokens": 36,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据直接覆盖断言的两个条件：PCB 侧 295 个器件在豁免参数指定的 U6 后缺编号为 0，满足\"每颗料都有立创编号\"；18 个唯一编号在指定系统库中命中 18/18，满足\"命中系统库\"。豁免口径与断言参数一致，证据内部自洽，支持断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 35905,
+          "usage": {
+            "prompt_tokens": 3782,
+            "completion_tokens": 1100,
+            "total_tokens": 4882,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 995
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "证据显示 PCB 侧 295 个器件在豁免 U6 后缺编号数量为 0，满足除 U6 外每颗料均具备立创编号的要求；同时全部 18 个唯一立创编号均命中系统库（18/18）且无违规记录，充分支撑断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 35886,
+          "usage": {
+            "prompt_tokens": 620,
+            "completion_tokens": 68,
+            "total_tokens": 688
+          }
+        }
+      ],
+      "intent_source": "官方教程自述「多出来的是只放在 PCB 上的 U6 嘉立创二维码」；豁免位号写在参数里"
+    }
+  ]
+}

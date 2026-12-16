@@ -72,6 +72,20 @@
 | `kimi-k3`（Moonshot） | 38 | 第 1 次（116.7 s） | 2 | **10 / 10** | **100.0%** | 0 |
 | `deepseek-chat`（DeepSeek） | 40 | 第 1 次（13.3 s） | 7 | **9 / 10**（漏 E02） | **90.0%** | 0 |
 
+#### 双层 RC 低通测试板 `cases/upstream-rc-filter`（新板型，3 条真实基线缺陷，2026-12-16）
+
+意图逐字取自上游 Agent 交接的原始需求（`docs/upstream-agent/prompt.txt`），工程只有 3 个器件（J1 三路、R1 10kΩ、C1 100nF）、仅有网表导出。标尺是手写 8 条断言在原始工程上的 3 条真实 FAIL（R1/C1 的 Value 为空 + 客户端 DRC 报 `Import Changes / Netlist Error`）。完整报告见 [`upstream-rc-filter/eval.md`](upstream-rc-filter/eval.md) 与 [`eval.json`](upstream-rc-filter/eval.json)。
+
+| 模型（厂商） | 断言数 | 通过尝试 | 基线 FAIL | 检出真实缺陷 | 误报 FAIL | 参数定义 ERROR |
+|---|---:|---|---:|---|---:|---:|
+| 手写断言集（基准） | 8 | — | 3 | **3 / 3** | 0 | 0 |
+| `minimax-m4`（MiniMax） | 26 | 第 2 次（线宽依据冲突，校验器打回） | 3 | **3 / 3**（R1、C1、`pcb_drc_gate`） | 0 | 0 |
+| `deepseek-chat`（DeepSeek） | 27 | 第 1 次（8.0 s） | 4 | **2 / 3**（R1、C1） | **2**（`topology_isolated` 语义误用） | 0 |
+| `gemini-4-neon`（Gemini） | 19 | 第 2 次（`topology_isolated` 缺 `via`，校验器提示改 `topology_path`） | 2 | **2 / 3**（R1、C1） | 0 | 0 |
+| `kimi-k3`（Moonshot） | 22 | 第 1 次（241 s） | 0 | **0 / 3**（值缺失用 `component_value_range` 判 UNV；无 DRC 断言） | 0 | 0 |
+
+- **关键观察**：新板型上 4 家均生成合法断言集、0 定义 ERROR；值缺失用 `component_value` 即可判 FAIL，换成 `component_value_range` 会退化为 UNVERIFIABLE；运行时 DRC 仍只有 1 家生成；`topology_isolated`「必须经器件相连」误用会造成 2 条误报（已在 `eval.md` 留痕，未改提示词）。
+
 #### 三板型（双层 13 + 六层 8 + 八层 10 = 31 种缺陷）跨厂商总览
 
 | 模型（厂商） | 双层 `breath-led` | 六层 `six-layer-hs` | 八层 `eight-layer-hs` | 跨板型累计检出 |
@@ -283,6 +297,7 @@ PYTHONPATH=src python -m assertboard run cases/breath-led \
 | `breath-led-anti-blindspot/` | **5 厂商 / 6 模型防盲区 v2 完整运行记录与 `quality.md` / `quality.json`（全线 13/13）** |
 | `six-layer-hs/` | **6 层高速板 4 厂商实测与 `quality.md` / `quality.json`（3 家 8/8、1 家 7/8，0 参数 ERROR）** |
 | `eight-layer-hs/` | **8 层高速板 4 厂商实测与 `quality.md` / `quality.json`（3 家 10/10、1 家 9/10，0 参数 ERROR）** |
+| `upstream-rc-filter/` | **新板型：双层 RC 低通板 4 厂商生成评测与 `eval.md` / `eval.json`（MiniMax 3/3，Gemini/DeepSeek 2/3，Kimi 0/3，0 参数 ERROR）** |
 | `i2c-pullup-min-with-evidence/` | 案例 3 带工程摘要生成对照（DeepSeek / zeoapi） |
 
 ## 九、安全说明

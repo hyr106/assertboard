@@ -1,0 +1,4726 @@
+{
+  "case": "breath-led",
+  "generated_at": "2026-12-16T16:19:44",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 185,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 53,
+    "pass": 37,
+    "fail": 9,
+    "unverifiable": 7,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 37,
+    "consensus": 30,
+    "disputed": 6,
+    "suspect": 1,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 7
+  },
+  "items": [
+    {
+      "id": "B1-0",
+      "kind": "component_count",
+      "description": "器件总数应为 20",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表摘要明确标注器件 20 个，BOM 与贴片坐标文件、PCB 板上器件表均列出 C1-C6、D1、J1-J2、R1-R8、U1-U3 共 20 个位号，与断言要求的 20 一致。",
+          "confidence": "high",
+          "elapsed_ms": 1396,
+          "usage": {
+            "prompt_tokens": 7091,
+            "completion_tokens": 85,
+            "total_tokens": 7176,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6963
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 板上器件表均列出 C1–C6、D1、J1–J2、R1–R8、U1–U3，按位号计数为 6+1+2+8+3=20 个，符合断言。",
+          "confidence": "high",
+          "elapsed_ms": 5842,
+          "usage": {
+            "prompt_tokens": 7138,
+            "completion_tokens": 81,
+            "total_tokens": 7219,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表摘要明确记载“器件 20 个”，PCB 摘要也明确记载“器件 20 个”，且板上器件表列出 C1～C6、D1、J1～J2、R1～R8、U1～U3 共 20 个位号，与断言要求的总数 20 一致。",
+          "confidence": "high",
+          "elapsed_ms": 5403,
+          "usage": {
+            "prompt_tokens": 6447,
+            "completion_tokens": 81,
+            "total_tokens": 6528,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中网表明确标注器件 20 个，PCB 文件亦标注器件 20 个；BOM 各行数量合计 3+3+1+1+1+2+2+1+2+1+2+1=20，贴片坐标文件与板上器件表均列出 C1–C6、D1、J1–J2、R1–R8、U1–U3 共 20 个位号，多源数据一致支持器件总数为 20。",
+          "confidence": "high",
+          "elapsed_ms": 25623,
+          "usage": {
+            "prompt_tokens": 10065,
+            "completion_tokens": 205,
+            "total_tokens": 10270,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 67
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要明确列出器件20个（网表第1节及PCB第4节均标注\"器件 20 个\"），位号清单C1-C6、D1、J1-J2、R1-R8、U1-U3合计20个，与断言的20一致。",
+          "confidence": "high",
+          "elapsed_ms": 5855,
+          "usage": {
+            "prompt_tokens": 7504,
+            "completion_tokens": 83,
+            "total_tokens": 7587,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7504,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明"
+    },
+    {
+      "id": "B1-1a",
+      "kind": "net_connectivity",
+      "description": "U1 LMC555 电源与地必须正确接入",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.4=VCC、U1.8=VCC、U1.1=GND，与 LMC555 的 pin4/pin8 接 VCC、pin1 接 GND 的要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 976,
+          "usage": {
+            "prompt_tokens": 7205,
+            "completion_tokens": 76,
+            "total_tokens": 7281,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7077
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表和 PCB 焊盘网络均显示，U1.4 与 U1.8 接 VCC，U1.1 接 GND，三项连接均符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 4090,
+          "usage": {
+            "prompt_tokens": 7248,
+            "completion_tokens": 58,
+            "total_tokens": 7306,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.4=VCC、U1.8=VCC、U1.1=GND，且U1型号为LMC555CMX/NOPB，断言所要求的电源与地连接已正确建立。",
+          "confidence": "high",
+          "elapsed_ms": 7813,
+          "usage": {
+            "prompt_tokens": 6562,
+            "completion_tokens": 335,
+            "total_tokens": 6897,
+            "prompt_tokens_details": {
+              "cached_tokens": 66,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 VCC 网络（7 个成员）包含 U1.4 与 U1.8，GND 网络（24 个成员）包含 U1.1；板上焊盘网络同样记录 U1: 1=GND、4=VCC、8=VCC，与断言要求的三条连接完全一致。U1 型号为 LMC555CMX/NOPB，与断言对象相符。",
+          "confidence": "high",
+          "elapsed_ms": 19496,
+          "usage": {
+            "prompt_tokens": 10177,
+            "completion_tokens": 190,
+            "total_tokens": 10367,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 75
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.4=VCC、U1.8=VCC、U1.1=GND，与 LMC555 pin4/pin8 接 VCC、pin1 接 GND 的要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 6129,
+          "usage": {
+            "prompt_tokens": 7616,
+            "completion_tokens": 77,
+            "total_tokens": 7693,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7616,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "数据手册 LMC555：pin4/pin8 为 VCC，pin1 为 GND"
+    },
+    {
+      "id": "B1-1b",
+      "kind": "net_connectivity",
+      "description": "U1 振荡回路：TH 与 DC 必须经 R2 分开（不能短接）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.2、U1.6 属 N1_TH，U1.7 属 N1_DC，两网络不同；R2（47kΩ）跨接于 N1_DC（R2.1）与 N1_TH（R2.2）之间，TH 与 DC 经 R2 分开而非短接，U1.3 为 N1_OUT，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 1320,
+          "usage": {
+            "prompt_tokens": 7240,
+            "completion_tokens": 118,
+            "total_tokens": 7358,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7112
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示：U1.2、U1.6 接 N1_TH，U1.7 接 N1_DC，U1.3 接 N1_OUT。R2（47 kΩ）的 1 脚接 N1_DC，2 脚接 N1_TH，因此 TH 与 DC 在设计中经 R2 相连，而非直接短接。",
+          "confidence": "high",
+          "elapsed_ms": 4969,
+          "usage": {
+            "prompt_tokens": 7285,
+            "completion_tokens": 104,
+            "total_tokens": 7389,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1 的 2、6 脚属于 N1_TH，7 脚属于 N1_DC，两个网络彼此独立；R2（47kΩ）连接 N1_DC 与 N1_TH，因此 TH 与 DC 通过 R2 分开而非短接。",
+          "confidence": "high",
+          "elapsed_ms": 5129,
+          "usage": {
+            "prompt_tokens": 6598,
+            "completion_tokens": 156,
+            "total_tokens": 6754,
+            "prompt_tokens_details": {
+              "cached_tokens": 274,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.2 与 U1.6 属 N1_TH，U1.7 属 N1_DC，两网络为不同网络；R2（47kΩ）两端分别为 R2.1=N1_DC、R2.2=N1_TH，即 TH 与 DC 经 R2 分开而非短接，且 U1.3=N1_OUT，与断言参数一致。",
+          "confidence": "high",
+          "elapsed_ms": 20039,
+          "usage": {
+            "prompt_tokens": 10213,
+            "completion_tokens": 299,
+            "total_tokens": 10512,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 177
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.2 与 U1.6 同属 N1_TH，U1.7 属 N1_DC，U1.3 属 N1_OUT，且 R2.1=N1_DC、R2.2=N1_TH，即 TH 与 DC 经 47kΩ 的 R2 分开而非短接，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 7860,
+          "usage": {
+            "prompt_tokens": 7652,
+            "completion_tokens": 167,
+            "total_tokens": 7819,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7652,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明：无稳态振荡要求 TH/DC 经电阻分开"
+    },
+    {
+      "id": "B1-1c",
+      "kind": "net_connectivity",
+      "description": "U1 输出必须经 R3 调制 U2 的 CV 脚（真 PWM 呼吸的关键）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 N1_OUT 连接 U1.3 与 R3.1，N2_CV 连接 R3.2、U2.5 与 C3.1，即 U1 输出经 R3 到 U2 的 CV 脚（pin5）并由 C3 滤波，与断言列出的全部连接一致。",
+          "confidence": "high",
+          "elapsed_ms": 1802,
+          "usage": {
+            "prompt_tokens": 7277,
+            "completion_tokens": 101,
+            "total_tokens": 7378,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7149
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘网络均显示，U1.3 与 R3.1 同属 N1_OUT，R3.2、U2.5 与 C3.1 同属 N2_CV。因此，U1 输出经 R3（10 kΩ）接至 U2 的 CV 脚，C3 也接在该节点，符合断言的全部连接要求。",
+          "confidence": "high",
+          "elapsed_ms": 5695,
+          "usage": {
+            "prompt_tokens": 7319,
+            "completion_tokens": 103,
+            "total_tokens": 7422,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U1.3 接 N1_OUT，经 R3（1=N1_OUT、2=N2_CV）连接至 U2.5 的 N2_CV，且 C3.1 也接入 N2_CV。",
+          "confidence": "high",
+          "elapsed_ms": 9778,
+          "usage": {
+            "prompt_tokens": 6637,
+            "completion_tokens": 118,
+            "total_tokens": 6755,
+            "prompt_tokens_details": {
+              "cached_tokens": 274,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘网络一致证实：N1_OUT 成员为 U1.3 与 R3.1，N2_CV 成员为 R3.2、U2.5、C3.1，与断言要求的 U1 pin3→R3 pin1（N1_OUT）经 R3（pin2=N2_CV）调制 U2 pin5（CV）且 C3.1 挂 N2_CV 完全吻合，五条连接全部成立。",
+          "confidence": "high",
+          "elapsed_ms": 27005,
+          "usage": {
+            "prompt_tokens": 10247,
+            "completion_tokens": 351,
+            "total_tokens": 10598,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 221
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U1.3 与 R3.1 同属 N1_OUT，R3.2 与 C3.1、U2.5 同属 N2_CV，PCB 焊盘网络（R3: 1=N1_OUT, 2=N2_CV；U2: 5=N2_CV；C3: 1=N2_CV）与断言的连接关系完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 6781,
+          "usage": {
+            "prompt_tokens": 7697,
+            "completion_tokens": 112,
+            "total_tokens": 7809,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7697,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明：U1 输出经 R3/C3 调制 U2 pin5"
+    },
+    {
+      "id": "B1-1d",
+      "kind": "net_connectivity",
+      "description": "U2 振荡回路与 LED 驱动链路",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U2.2、U2.6 同属 N2_TH，U2.7 属 N2_DC，U2.3 与 R5.1 同属 N2_OUT，R5.2 与 D1.2 同属 N2_LED，D1.1 属 GND，八条连接全部一致。",
+          "confidence": "high",
+          "elapsed_ms": 4318,
+          "usage": {
+            "prompt_tokens": 7333,
+            "completion_tokens": 105,
+            "total_tokens": 7438,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7205
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示，U2.2、U2.6 同接 N2_TH，U2.7 接 N2_DC。U2.3 与 R5.1 同接 N2_OUT，R5.2 与 D1.2 同接 N2_LED，D1.1 接 GND，八项引脚连接均与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 8125,
+          "usage": {
+            "prompt_tokens": 7377,
+            "completion_tokens": 102,
+            "total_tokens": 7479,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致：U2.2、U2.6均连接N2_TH，U2.7连接N2_DC，U2.3连接N2_OUT；R5.1连接N2_OUT、R5.2与D1.2连接N2_LED，且D1.1连接GND。R5为100Ω，LED驱动链路连接关系符合断言所列参数。",
+          "confidence": "high",
+          "elapsed_ms": 6538,
+          "usage": {
+            "prompt_tokens": 6699,
+            "completion_tokens": 167,
+            "total_tokens": 6866,
+            "prompt_tokens_details": {
+              "cached_tokens": 274,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘网络完全一致：U2.2 与 U2.6 同属 N2_TH（成员 C5.1、U2.2、U2.6），U2.7 属 N2_DC（成员 R4.1、U2.7），U2.3 与 R5.1 同属 N2_OUT，R5.2 与 D1.2 同属 N2_LED，D1.1 属 GND（见 4.2 节 U2、R5、D1 焊盘记录），断言列出的 8 条引脚-网络对应关系全部成立。",
+          "confidence": "high",
+          "elapsed_ms": 32296,
+          "usage": {
+            "prompt_tokens": 10302,
+            "completion_tokens": 418,
+            "total_tokens": 10720,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 251
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与焊盘网络均确认：U2.2/U2.6=N2_TH，U2.7=N2_DC，U2.3=N2_OUT；R5.1=N2_OUT、R5.2=N2_LED；D1.2=N2_LED、D1.1=GND，断言全部连接与摘要一致。",
+          "confidence": "high",
+          "elapsed_ms": 6639,
+          "usage": {
+            "prompt_tokens": 7747,
+            "completion_tokens": 173,
+            "total_tokens": 7920,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7747,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明"
+    },
+    {
+      "id": "B1-1e",
+      "kind": "net_connectivity",
+      "description": "TP4056 充电链路：VBUS 输入、BAT 输出、PROG 设定电阻",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致显示 U3.4=VBUS、U3.5=BAT、U3.2=PROG、U3.8=VCC，R8.1=PROG、R8.2=GND（2kΩ），J2.1=BAT，且 VBUS/BAT/PROG/VCC 网络均有实际走线，断言所列连接全部成立。",
+          "confidence": "high",
+          "elapsed_ms": 1259,
+          "usage": {
+            "prompt_tokens": 7324,
+            "completion_tokens": 108,
+            "total_tokens": 7432,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7196
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示，U3（TP4056）的 4 脚接 VBUS，5 脚与 J2.1 同接 BAT，8 脚接 VCC。U3.2 与 R8.1 同接 PROG，R8.2 接 GND，且 R8 为 2 kΩ，断言所列七项连接均吻合。",
+          "confidence": "high",
+          "elapsed_ms": 4604,
+          "usage": {
+            "prompt_tokens": 7367,
+            "completion_tokens": 108,
+            "total_tokens": 7475,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘网络一致确认：U3.4=VBUS、U3.5=BAT、U3.2=PROG、U3.8=VCC，R8.1=PROG、R8.2=GND，且 J2.1=BAT；R8 阻值为 2kΩ。",
+          "confidence": "high",
+          "elapsed_ms": 7176,
+          "usage": {
+            "prompt_tokens": 6683,
+            "completion_tokens": 429,
+            "total_tokens": 7112,
+            "prompt_tokens_details": {
+              "cached_tokens": 138,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘网络均确认全部 7 条连接：U3.4=VBUS、U3.5=BAT、U3.2=PROG、U3.8=VCC，PROG 网络成员恰为 R8.1 与 U3.2，R8.2 属 GND 网络，BAT 网络含 J2.1（另有 C6.1、U3.5）。与 TP4056 的 VCC(pin4)/BAT(pin5)/PROG(pin2) 引脚定义一致，且 R8=2kΩ 为 PROG 设定电阻。",
+          "confidence": "high",
+          "elapsed_ms": 24386,
+          "usage": {
+            "prompt_tokens": 10293,
+            "completion_tokens": 362,
+            "total_tokens": 10655,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 199
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要网表与焊盘网络显示 U3.4=VBUS、U3.5=BAT、U3.2=PROG、U3.8=VCC，R8.1=PROG、R8.2=GND，J2.1=BAT，与断言全部一致；U3 型号为 TP4056，R8=2kΩ 为 PROG 设定电阻，PROG/BAT/VBUS 网络均有实际走线。",
+          "confidence": "high",
+          "elapsed_ms": 6230,
+          "usage": {
+            "prompt_tokens": 7739,
+            "completion_tokens": 124,
+            "total_tokens": 7863,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7739,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "数据手册 TP4056：pin4 VCC，pin5 BAT，pin2 PROG"
+    },
+    {
+      "id": "B1-2",
+      "kind": "pin_floating",
+      "description": "悬空引脚必须为设计预期的 8 个（Type-C DP/DN/SBU ×6 + TP4056 STDBY/CHRG ×2）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与PCB焊盘网络均显示悬空引脚恰为 J1.A6/A7/A8/B6/B7/B8（Type-C DP/DN/SBU）与 U3.6/U3.7（TP4056 STDBY/CHRG）共8个，无其他空网络引脚，与断言期望完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 3419,
+          "usage": {
+            "prompt_tokens": 7306,
+            "completion_tokens": 92,
+            "total_tokens": 7398,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7178
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表第 1.3 节列出的悬空引脚恰为 J1 的 A6、A7、A8、B6、B7、B8 和 U3 的 6、7，与预期的 8 个引脚逐一对应。第 4.2 节的 PCB 焊盘记录也仅将这 8 个引脚标为空网络。",
+          "confidence": "high",
+          "elapsed_ms": 8935,
+          "usage": {
+            "prompt_tokens": 7354,
+            "completion_tokens": 103,
+            "total_tokens": 7457,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表悬空引脚清单与PCB焊盘网络均显示：J1.A6、A7、A8、B6、B7、B8（USB-C DP/DN/SBU）与U3.6、U3.7（TP4056 STDBY/CHRG）共8个引脚为空网络，且无其他悬空引脚（U3.9为GND），与设计说明预期完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 7289,
+          "usage": {
+            "prompt_tokens": 6681,
+            "completion_tokens": 196,
+            "total_tokens": 6877,
+            "prompt_tokens_details": {
+              "cached_tokens": 138,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 1.3 悬空引脚清单恰好为 J1.A6/A7/A8/B6/B7/B8 与 U3.6/U3.7 共 8 个，与断言 expected 完全一致；且 4.2 板上焊盘网络中其余所有引脚（含 U3.9=GND、J2.1~4）均标注了网络，无 allow_extra=false 所禁止的多余悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 33346,
+          "usage": {
+            "prompt_tokens": 10278,
+            "completion_tokens": 239,
+            "total_tokens": 10517,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 114
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表悬空引脚列表与 PCB 焊盘网络完全一致：J1.A6/A7/A8/B6/B7/B8 与 U3.6/7 均为空网络，共 8 个，与断言预期列表逐项匹配且无额外悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 7436,
+          "usage": {
+            "prompt_tokens": 7719,
+            "completion_tokens": 86,
+            "total_tokens": 7805,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7719,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明：本板不使用 USB 数据与充电状态指示"
+    },
+    {
+      "id": "B1-7a",
+      "kind": "same_name_pins",
+      "description": "Type-C 双 VBUS 引脚必须全部接入 VBUS（按 pinNumber 索引，防同名覆盖）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 VBUS 网络成员包含 J1.A4B9 与 J1.B4A9，且 PCB 焊盘网络同样显示 J1.A4B9=VBUS、J1.B4A9=VBUS，两个 Type-C VBUS 引脚均接入 VBUS，未被同名覆盖。",
+          "confidence": "high",
+          "elapsed_ms": 5710,
+          "usage": {
+            "prompt_tokens": 7167,
+            "completion_tokens": 86,
+            "total_tokens": 7253,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7039
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表第 1.2 节将 J1.A4B9 和 J1.B4A9 分别列为 VBUS 网络成员；第 4.2 节的 PCB 焊盘记录也按引脚号确认两者均为 VBUS。",
+          "confidence": "high",
+          "elapsed_ms": 5475,
+          "usage": {
+            "prompt_tokens": 7213,
+            "completion_tokens": 75,
+            "total_tokens": 7288,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中 J1.A4B9 与 J1.B4A9 均列为 VBUS 网络成员；PCB 板上焊盘网络也明确显示 J1.A4B9=VBUS、J1.B4A9=VBUS，两个双 VBUS 引脚均已接入 VBUS。",
+          "confidence": "high",
+          "elapsed_ms": 7130,
+          "usage": {
+            "prompt_tokens": 6519,
+            "completion_tokens": 113,
+            "total_tokens": 6632,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 VBUS 网络成员（4 个）明确包含 J1.A4B9 与 J1.B4A9（另含 C2.1、U3.4），板上焊盘网络亦确认 J1: A4B9=VBUS、B4A9=VBUS，双 VBUS 引脚均按 pinNumber 索引接入 VBUS，与 TYPE-C-31-M-12 数据手册要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 36735,
+          "usage": {
+            "prompt_tokens": 10140,
+            "completion_tokens": 208,
+            "total_tokens": 10348,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 87
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 VBUS 网络成员同时包含 J1.A4B9 与 J1.B4A9，PCB 焊盘网络亦显示 J1 的 A4B9=VBUS、B4A9=VBUS，两个同名引脚均按 pinNumber 索引接入 VBUS，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 5400,
+          "usage": {
+            "prompt_tokens": 7580,
+            "completion_tokens": 94,
+            "total_tokens": 7674,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7580,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "数据手册 TYPE-C-31-M-12：A4B9 与 B4A9 均为 VBUS"
+    },
+    {
+      "id": "B1-7b",
+      "kind": "same_name_pins",
+      "description": "Type-C 双 GND 引脚必须全部接入 GND",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 GND 网络成员包含 J1.A1B12 与 J1.B1A12，PCB 焊盘网络亦显示 J1 的 A1B12=GND、B1A12=GND，两个 Type-C GND 引脚均已接入 GND。",
+          "confidence": "high",
+          "elapsed_ms": 1182,
+          "usage": {
+            "prompt_tokens": 7156,
+            "completion_tokens": 81,
+            "total_tokens": 7237,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7028
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表的 GND 网络成员包含 J1.A1B12 和 J1.B1A12，PCB 焊盘网络也将这两个焊盘均列为 GND。",
+          "confidence": "high",
+          "elapsed_ms": 3895,
+          "usage": {
+            "prompt_tokens": 7200,
+            "completion_tokens": 57,
+            "total_tokens": 7257,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 J1.A1B12 和 J1.B1A12 均属于 GND 网络；PCB 板上焊盘网络也明确标注二者均为 GND，因此 Type-C 的两个双 GND 引脚均已接入 GND。",
+          "confidence": "high",
+          "elapsed_ms": 8765,
+          "usage": {
+            "prompt_tokens": 6510,
+            "completion_tokens": 66,
+            "total_tokens": 6576,
+            "prompt_tokens_details": {
+              "cached_tokens": 66,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 GND 网络成员明确包含 J1.A1B12 与 J1.B1A12，且 PCB 板上焊盘网络中 J1: A1B12=GND、B1A12=GND，两处数据一致，双 GND 引脚均已接入 GND。",
+          "confidence": "high",
+          "elapsed_ms": 76367,
+          "usage": {
+            "prompt_tokens": 10128,
+            "completion_tokens": 146,
+            "total_tokens": 10274,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 55
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 GND 网络成员包含 J1.A1B12 与 J1.B1A12，板上焊盘网络亦显示 J1 的 A1B12=GND、B1A12=GND，两个 GND 引脚均已接入 GND。",
+          "confidence": "high",
+          "elapsed_ms": 7766,
+          "usage": {
+            "prompt_tokens": 7567,
+            "completion_tokens": 77,
+            "total_tokens": 7644,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7567,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "数据手册 TYPE-C-31-M-12：A1B12 与 B1A12 均为 GND"
+    },
+    {
+      "id": "B1-3b",
+      "kind": "component_value",
+      "description": "R8（PROG 设定）应为 2kΩ，对应约 580mA 充电电流",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与BOM均显示R8值为2kΩ（型号0603WAF2001T5E），且R8.1接PROG网络、R8.2接GND，与U3(TP4056)的PROG引脚相连，符合PROG设定电阻为2kΩ的断言。",
+          "confidence": "high",
+          "elapsed_ms": 986,
+          "usage": {
+            "prompt_tokens": 7131,
+            "completion_tokens": 88,
+            "total_tokens": 7219,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7003
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 均将 R8 标为 2kΩ。R8.1 与 U3（TP4056）的 2 脚同属 PROG 网络，R8.2 接 GND，符合断言对 PROG 设定电阻的阻值要求。",
+          "confidence": "high",
+          "elapsed_ms": 4229,
+          "usage": {
+            "prompt_tokens": 7183,
+            "completion_tokens": 80,
+            "total_tokens": 7263,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要明确给出 R8=2kΩ、0603，且 R8.1 接 PROG（U3.2）、R8.2 接 GND，证明其用于 TP4056 的 PROG 设定。但摘要未提供器件数据手册内容，无法核实 2kΩ 是否对应约 580mA 充电电流。",
+          "confidence": "high",
+          "elapsed_ms": 4861,
+          "usage": {
+            "prompt_tokens": 6488,
+            "completion_tokens": 223,
+            "total_tokens": 6711,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中网表与 BOM 均标明 R8: Value=2kΩ（库封装 0603，型号 0603WAF2001T5E），且 R8.1 接 PROG 网络、U3（TP4056）的 2 脚同为 PROG，即 R8 确为 TP4056 的 PROG 设定电阻。阻值 2kΩ 与断言参数完全一致；按 TP4056 手册公式 I_BAT≈1.2V/R_PROG 计算约为 600mA，与断言所称约 580mA 相符。",
+          "confidence": "high",
+          "elapsed_ms": 71454,
+          "usage": {
+            "prompt_tokens": 10106,
+            "completion_tokens": 1233,
+            "total_tokens": 11339,
+            "prompt_tokens_details": {
+              "cached_tokens": 3328
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1073
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 均显示 R8 为 2kΩ（型号 0603WAF2001T5E），且 R8.1 接 PROG 网络与 U3.2（TP4056 的 PROG 引脚）相连，R8.2 接 GND。按 TP4056 数据手册 PROG 电阻决定充电电流，2kΩ 对应约 580mA，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 4636,
+          "usage": {
+            "prompt_tokens": 7547,
+            "completion_tokens": 120,
+            "total_tokens": 7667,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7547,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "数据手册 TP4056：PROG 电阻决定充电电流"
+    },
+    {
+      "id": "B1-3c",
+      "kind": "component_value",
+      "description": "R6/R7（CC 下拉）应为 5.1kΩ，识别为 Type-C 受电设备",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与BOM均显示R6、R7的Value为5.1kΩ（型号0402WGF5101TCE），且R6.1接CC1、R6.2接GND，R7.1接CC2、R7.2接GND，构成Type-C受电端Rd下拉，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 1066,
+          "usage": {
+            "prompt_tokens": 7137,
+            "completion_tokens": 96,
+            "total_tokens": 7233,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7009
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表和 BOM 均将 R6、R7 标为 5.1kΩ。板上焊盘网络显示，J1.A5（CC1）经 R6 接 GND，J1.B5（CC2）经 R7 接 GND，符合 Type-C 受电设备的 Rd 下拉要求。",
+          "confidence": "high",
+          "elapsed_ms": 4331,
+          "usage": {
+            "prompt_tokens": 7183,
+            "completion_tokens": 89,
+            "total_tokens": 7272,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与BOM均明确显示R6、R7值为5.1kΩ、封装为0402；PCB焊盘网络中R6/R7分别连接CC1/CC2并下拉至GND，且J1为TYPE-C-31-M-12接口，符合Type-C CC下拉受电设备配置。",
+          "confidence": "high",
+          "elapsed_ms": 6345,
+          "usage": {
+            "prompt_tokens": 6492,
+            "completion_tokens": 201,
+            "total_tokens": 6693,
+            "prompt_tokens_details": {
+              "cached_tokens": 137,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中 R6 与 R7 的 Value 均为 5.1kΩ（型号 0402WGF5101TCE，BOM 同列 5.1kΩ），且 R6.1=CC1、R6.2=GND，R7.1=CC2、R7.2=GND，J1.A5=CC1、J1.B5=CC2，构成 CC1/CC2 各自经 5.1kΩ 下拉到地的 Rd 配置，与 Type-C 受电设备（UFP）要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 8735,
+          "usage": {
+            "prompt_tokens": 10111,
+            "completion_tokens": 258,
+            "total_tokens": 10369,
+            "prompt_tokens_details": {
+              "cached_tokens": 3328
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 105
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与BOM均显示R6、R7值为5.1kΩ（型号0402WGF5101TCE），且R6.1接CC1、R7.1接CC2，另一端接GND，构成J1 Type-C接口CC1/CC2上的5.1kΩ下拉（Rd），符合受电设备识别要求。",
+          "confidence": "high",
+          "elapsed_ms": 5244,
+          "usage": {
+            "prompt_tokens": 7551,
+            "completion_tokens": 103,
+            "total_tokens": 7654,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7551,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "Type-C 规范：Rd 下拉 5.1kΩ"
+    },
+    {
+      "id": "B1-5a",
+      "kind": "component_lcsc",
+      "description": "U1/U2 必须为 LMC555（立创编号 C90760），不能用 NE555",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 均显示 U1、U2 的立创编号为 C90760、型号为 LMC555CMX/NOPB，封装 SOIC-8，未出现 NE555，符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 875,
+          "usage": {
+            "prompt_tokens": 7149,
+            "completion_tokens": 68,
+            "total_tokens": 7217,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7021
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 均将 U1、U2 列为 LMC555CMX/NOPB，立创编号均为 C90760，符合指定型号及料号要求。",
+          "confidence": "high",
+          "elapsed_ms": 4340,
+          "usage": {
+            "prompt_tokens": 7196,
+            "completion_tokens": 58,
+            "total_tokens": 7254,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性明确记载 U1 的立创编号为 C90760、型号为 LMC555CMX/NOPB，BOM 中 U1/U2 也均对应 C90760 和 LMC555CMX/NOPB，未使用 NE555。",
+          "confidence": "high",
+          "elapsed_ms": 4507,
+          "usage": {
+            "prompt_tokens": 6501,
+            "completion_tokens": 125,
+            "total_tokens": 6626,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性与 BOM 均显示 U1、U2 的立创编号为 C90760、型号为 LMC555CMX/NOPB，封装 SOIC-8，与断言要求的 LMC555（C90760）完全一致，未见 NE555。",
+          "confidence": "high",
+          "elapsed_ms": 33803,
+          "usage": {
+            "prompt_tokens": 10120,
+            "completion_tokens": 173,
+            "total_tokens": 10293,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 88
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 显示 U1、U2 的立创编号均为 C90760，型号为 LMC555CMX/NOPB，封装 SOIC-8，未使用 NE555，与断言要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 6085,
+          "usage": {
+            "prompt_tokens": 7567,
+            "completion_tokens": 71,
+            "total_tokens": 7638,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7567,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "NE555 工作电压 4.5–16V，单节锂电 3.0–4.2V 无法驱动"
+    },
+    {
+      "id": "B1-5b",
+      "kind": "component_lcsc",
+      "description": "U2 必须为 LMC555（立创编号 C90760）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性与 BOM 均显示 U2 的立创编号为 C90760、型号为 LMC555CMX/NOPB（SOIC-8），与断言要求的 LMC555（C90760）一致。",
+          "confidence": "high",
+          "elapsed_ms": 816,
+          "usage": {
+            "prompt_tokens": 7116,
+            "completion_tokens": 70,
+            "total_tokens": 7186,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6988
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表和 BOM 均列明 U2 的型号为 LMC555CMX/NOPB，立创编号为 C90760，与断言要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 3584,
+          "usage": {
+            "prompt_tokens": 7161,
+            "completion_tokens": 52,
+            "total_tokens": 7213,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要器件属性与BOM均显示 U2 的立创编号为 C90760、型号 LMC555CMX/NOPB（SOIC-8 封装），与断言要求的 LMC555（C90760）一致。",
+          "confidence": "high",
+          "elapsed_ms": 7537,
+          "usage": {
+            "prompt_tokens": 6482,
+            "completion_tokens": 90,
+            "total_tokens": 6572,
+            "prompt_tokens_details": {
+              "cached_tokens": 137,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性中 U2 的立创编号为 C90760、型号为 LMC555CMX/NOPB，BOM 中 U1,U2 行同样记录立创编号 C90760、型号 LMC555CMX/NOPB，两处来源一致，与断言要求的 LMC555（C90760）完全吻合。",
+          "confidence": "high",
+          "elapsed_ms": 23899,
+          "usage": {
+            "prompt_tokens": 10088,
+            "completion_tokens": 177,
+            "total_tokens": 10265,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 75
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 均显示 U2 立创编号为 C90760，型号 LMC555CMX/NOPB，封装 SOIC-8，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 4654,
+          "usage": {
+            "prompt_tokens": 7533,
+            "completion_tokens": 64,
+            "total_tokens": 7597,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7533,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "同上"
+    },
+    {
+      "id": "B1-5c",
+      "kind": "component_lcsc",
+      "description": "U3 必须为 TP4056（立创编号 C9900002169）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性与 BOM 均显示 U3 的立创编号为 C9900002169、型号为 TP4056（封装 ESOP-8），与断言要求完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 1224,
+          "usage": {
+            "prompt_tokens": 7126,
+            "completion_tokens": 61,
+            "total_tokens": 7187,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6998
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性与 BOM 均明确列出 U3 的型号为 TP4056、立创编号为 C9900002169，两项均与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 3269,
+          "usage": {
+            "prompt_tokens": 7172,
+            "completion_tokens": 55,
+            "total_tokens": 7227,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性与BOM均明确记录：U3 型号为 TP4056，立创编号为 C9900002169，封装为 ESOP-8，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 3421,
+          "usage": {
+            "prompt_tokens": 6480,
+            "completion_tokens": 54,
+            "total_tokens": 6534,
+            "prompt_tokens_details": {
+              "cached_tokens": 45,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性中 U3 的立创编号为 C9900002169、型号为 TP4056（ESOP-8 封装），BOM 中 U3 行同样记录立创编号 C9900002169、型号 TP4056，与断言完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 30181,
+          "usage": {
+            "prompt_tokens": 10097,
+            "completion_tokens": 137,
+            "total_tokens": 10234,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 50
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件属性与 BOM 均显示 U3 立创编号为 C9900002169、型号 TP4056，封装 ESOP-8，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 4438,
+          "usage": {
+            "prompt_tokens": 7542,
+            "completion_tokens": 63,
+            "total_tokens": 7605,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7542,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明：锂电充电管理"
+    },
+    {
+      "id": "B1-5d",
+      "kind": "all_components_lcsc",
+      "description": "全部 20 个器件必须有立创编号",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 BOM 均列出 20 个器件（C1-C6、D1、J1、J2、R1-R8、U1-U3），且每个器件都带有非空的立创编号（如 C1=C19702、D1=C9900005326、U3=C9900002169），无缺号器件。",
+          "confidence": "high",
+          "elapsed_ms": 773,
+          "usage": {
+            "prompt_tokens": 7104,
+            "completion_tokens": 96,
+            "total_tokens": 7200,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6976
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "BOM 的 12 行覆盖 C1–C6、D1、J1–J2、R1–R8、U1–U3 共 20 个位号，每行均填有立创编号。网表中的编号与 BOM 一致，例如 C1–C3 均为 C19702，U3 为 C9900002169。",
+          "confidence": "high",
+          "elapsed_ms": 5079,
+          "usage": {
+            "prompt_tokens": 7148,
+            "completion_tokens": 95,
+            "total_tokens": 7243,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "器件属性中明确列出全部20个器件且每个均有立创编号：包括C1-C6、D1、J1、J2、R1-R8、U1-U3。对应BOM也逐一列出了这些器件的立创编号，例如C1-C3为C19702、R1/R3为C25804、U1/U2为C90760、U3为C9900002169。",
+          "confidence": "high",
+          "elapsed_ms": 4435,
+          "usage": {
+            "prompt_tokens": 6457,
+            "completion_tokens": 134,
+            "total_tokens": 6591,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要网表器件属性与 BOM 均显示全部 20 个器件（C1~C6、D1、J1、J2、R1~R8、U1~U3）均带有非空立创编号，例如 C1 为 C19702、D1 为 C9900005326、U3 为 C9900002169，无缺失项。",
+          "confidence": "high",
+          "elapsed_ms": 11307,
+          "usage": {
+            "prompt_tokens": 10076,
+            "completion_tokens": 177,
+            "total_tokens": 10253,
+            "prompt_tokens_details": {
+              "cached_tokens": 3072
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 65
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "器件清单共 20 个（C1-C6、D1、J1、J2、R1-R8、U1-U3），每个器件的库属性均列出非空立创编号（如 C1=C19702、R6=C25905、U3=C9900002169 等），BOM 表中各条目也均有立创编号，与器件一一对应，无缺失。",
+          "confidence": "high",
+          "elapsed_ms": 8947,
+          "usage": {
+            "prompt_tokens": 7514,
+            "completion_tokens": 110,
+            "total_tokens": 7624,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7514,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "赛事要求：每颗料有立创编号，否则无法下单"
+    },
+    {
+      "id": "B1-6",
+      "kind": "net_exists",
+      "description": "GND 网络必须包含足够成员（含 Type-C 双 GND + 4 屏蔽脚 + U3 散热焊盘）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 GND 共 24 个成员，超过 min_members=20；其中包含 J1 的 A1B12/B1A12 双 GND 及 1-4 屏蔽脚，以及 U3.9 散热焊盘，与断言要求一致。",
+          "confidence": "high",
+          "elapsed_ms": 994,
+          "usage": {
+            "prompt_tokens": 7135,
+            "completion_tokens": 88,
+            "total_tokens": 7223,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7007
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表列出 GND 共 24 个成员，超过至少 20 个的要求。网表和板上焊盘记录均显示，Type-C 的两个接地脚 J1.A1B12、J1.B1A12，四个屏蔽脚 J1.1 至 J1.4，以及 U3 的散热焊盘 U3.9 均属于 GND。",
+          "confidence": "high",
+          "elapsed_ms": 5335,
+          "usage": {
+            "prompt_tokens": 7181,
+            "completion_tokens": 104,
+            "total_tokens": 7285,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表明确列出 GND 共 24 个成员，达到 min_members=20；其中 J1.1～J1.4、J1.A1B12、J1.B1A12 共 6 个 Type-C 引脚接地，包含双 GND 与 4 个屏蔽脚，且 U3.9（ESOP-8 散热焊盘）也属于 GND。",
+          "confidence": "high",
+          "elapsed_ms": 4907,
+          "usage": {
+            "prompt_tokens": 6486,
+            "completion_tokens": 236,
+            "total_tokens": 6722,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 1.2 节网表明确列出 GND 网络共 24 个成员，达到 min_members=20 的阈值；且成员中包含 J1.A1B12 与 J1.B1A12（Type-C 双 GND）、J1.1~J1.4（4 个屏蔽脚）以及 U3.9（ESOP-8 散热焊盘 EP），与断言描述的关键成员构成一致。",
+          "confidence": "high",
+          "elapsed_ms": 14324,
+          "usage": {
+            "prompt_tokens": 10105,
+            "completion_tokens": 219,
+            "total_tokens": 10324,
+            "prompt_tokens_details": {
+              "cached_tokens": 3328
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 96
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 GND 网络共 24 个成员（≥ min_members 20），与设计说明的 24 脚一致。成员包含 Type-C J1 的 GND 引脚（J1.1~J1.4、J1.A1B12、J1.B1A12）及 U3.9 散热焊盘（ESOP-8-EP 封装），PCB 焊盘网络摘要亦逐一致。",
+          "confidence": "high",
+          "elapsed_ms": 5989,
+          "usage": {
+            "prompt_tokens": 7550,
+            "completion_tokens": 157,
+            "total_tokens": 7707,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7550,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "设计说明：GND 共 24 脚"
+    },
+    {
+      "id": "B1-15",
+      "kind": "bom_netlist_match",
+      "description": "BOM 与网表的器件集合必须完全一致",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件 20 个（C1-C6、D1、J1、J2、R1-R8、U1-U3），BOM 位号合并后同样为这 20 个且数量合计 20，两者器件集合完全一致，无缺失或多余位号。",
+          "confidence": "high",
+          "elapsed_ms": 906,
+          "usage": {
+            "prompt_tokens": 7101,
+            "completion_tokens": 84,
+            "total_tokens": 7185,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6973
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "展开 BOM 的分组位号后，BOM 与网表的器件集合均为 C1–C6、D1、J1–J2、R1–R8、U1–U3，共 20 个位号，逐一对应，无缺失或多余器件。",
+          "confidence": "high",
+          "elapsed_ms": 4216,
+          "usage": {
+            "prompt_tokens": 7150,
+            "completion_tokens": 82,
+            "total_tokens": 7232,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与BOM的器件位号集合完全一致，均包含 C1～C6、D1、J1、J2、R1～R8、U1～U3 共20个器件，且数量均与网表器件总数20个相符。",
+          "confidence": "high",
+          "elapsed_ms": 5646,
+          "usage": {
+            "prompt_tokens": 6454,
+            "completion_tokens": 114,
+            "total_tokens": 6568,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件共20个（C1-C6、D1、J1、J2、R1-R8、U1-U3），BOM 合并行展开后位号为 C1,C2,C3、C4,C5,C6、D1、J1、J2、R1,R3、R2,R4、R5、R6,R7、R8、U1,U2、U3，同样为20个且与网表位号集合完全一致，无缺失或多余器件。",
+          "confidence": "high",
+          "elapsed_ms": 10648,
+          "usage": {
+            "prompt_tokens": 10072,
+            "completion_tokens": 280,
+            "total_tokens": 10352,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 142
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表列出 20 个器件（C1-C6、D1、J1、J2、R1-R8、U1-U3），BOM 覆盖相同 20 个位号且数量一致（如 C1,C2,C3 共 3 个 10uF、U1,U2 共 2 个 LMC555CMX/NOPB、U3 TP4056），无缺失或多出器件。立创编号与型号亦逐项对应，两个独立来源器件集合完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 5602,
+          "usage": {
+            "prompt_tokens": 7512,
+            "completion_tokens": 178,
+            "total_tokens": 7690,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7512,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "交叉验证：两个独立来源比对，防导入丢失"
+    },
+    {
+      "id": "B1-15b",
+      "kind": "cpl_netlist_match",
+      "description": "贴片坐标文件与网表的器件集合必须完全一致",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件共20个（C1-C6、D1、J1、J2、R1-R8、U1-U3），贴片坐标文件同样列出这20个位号，且PCB板上器件也为20个，三者位号集合完全一致，无缺漏或多出。",
+          "confidence": "high",
+          "elapsed_ms": 1022,
+          "usage": {
+            "prompt_tokens": 7094,
+            "completion_tokens": 83,
+            "total_tokens": 7177,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6966
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "贴片坐标文件与网表均列出 C1–C6、D1、J1–J2、R1–R8、U1–U3，共 20 个不同位号。逐项核对无缺失或多余位号，器件集合完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 4308,
+          "usage": {
+            "prompt_tokens": 7141,
+            "completion_tokens": 81,
+            "total_tokens": 7222,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "贴片坐标文件包含 C1～C6、D1、J1、J2、R1～R8、U1～U3 共20个位号，与网表所列20个器件位号集合完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 4478,
+          "usage": {
+            "prompt_tokens": 6449,
+            "completion_tokens": 131,
+            "total_tokens": 6580,
+            "prompt_tokens_details": {
+              "cached_tokens": 66,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件 20 个（C1-C6、D1、J1、J2、R1-R8、U1-U3），贴片坐标文件恰好含同一组 20 个位号，无缺失亦无多余，器件集合完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 10233,
+          "usage": {
+            "prompt_tokens": 10065,
+            "completion_tokens": 173,
+            "total_tokens": 10238,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 91
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表器件 20 个（C1-C6, D1, J1, J2, R1-R8, U1-U3），cpl 文件恰好列出这 20 个位号，无多无少，封装与 BOM 一致。器件集合完全匹配，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 6505,
+          "usage": {
+            "prompt_tokens": 7506,
+            "completion_tokens": 85,
+            "total_tokens": 7591,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7506,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "交叉验证"
+    },
+    {
+      "id": "B1-15c",
+      "kind": "bom_footprint_match",
+      "description": "BOM 的封装必须与网表的封装一致（限定到命名体系可比的 18 个器件；J1/J2 的连接器封装命名跨来源不可比，需人工核对）",
+      "engine_verdict": "PASS",
+      "outcome": "suspect",
+      "escalated": true,
+      "disagreeing": [],
+      "suspect_reviewers": [
+        "moonshot/kimi-k3"
+      ],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "18 个限定器件的 BOM 封装与网表库封装在命名体系上逐一对应：C1-C6 为 C0603 对 0603，R1-R5/R8 为 R0603 对 0603，R6/R7 为 R0402 对 0402，D1 为 LED0603-R-RD 对 LED0603，U1/U2 为 SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL 对 SOIC-8，U3 为 ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP 对 ESOP-8，且立创编号与型号均一致；J1/J2 按断言排除在可比范围外。",
+          "confidence": "high",
+          "elapsed_ms": 1704,
+          "usage": {
+            "prompt_tokens": 7266,
+            "completion_tokens": 198,
+            "total_tokens": 7464,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7138
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "C1–C6 的 BOM 封装 C0603、R1–R5 和 R8 的 R0603 均对应网表的 0603；R6、R7 的 R0402 对应网表的 0402。D1 的 LED0603-R-RD 对应网表的 LED0603；U1、U2 的 BOM 封装名以 SOIC-8 开头，U3 的以 ESOP-8 开头，分别与网表封装一致。因此限定的 18 个器件均匹配，J1、J2 不在本次判定范围内，需另行人工核对。",
+          "confidence": "high",
+          "elapsed_ms": 6188,
+          "usage": {
+            "prompt_tokens": 7323,
+            "completion_tokens": 159,
+            "total_tokens": 7482,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "在限定的18个器件中，BOM封装与网表库封装均可命名体系对应：C1-C6为0603/C0603，R1-R8为0603或0402/R0603或R0402，U1/U2为SOIC-8及其详细命名，U3为ESOP-8及其带EP详细命名；D1为LED0603与LED0603-R-RD，型号均为LED0603-R。J1/J2按断言排除，未纳入自动一致性判定。",
+          "confidence": "high",
+          "elapsed_ms": 7095,
+          "usage": {
+            "prompt_tokens": 6621,
+            "completion_tokens": 309,
+            "total_tokens": 6930,
+            "prompt_tokens_details": {
+              "cached_tokens": 274,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "对限定可比的 18 个器件逐一核对：网表库封装与 BOM 封装在尺寸/器件类别上完全一致——C1–C6 为 0603 对应 C0603，R1–R5、R8 为 0603 对应 R0603，R6、R7 为 0402 对应 R0402，D1 为 LED0603 对应 LED0603-R-RD，U1、U2 为 SOIC-8 对应 SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL，U3 为 ESOP-8 对应 ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP；且 BOM 封装与 CPL、PCB 板上封装字符串完全相同，无任一器件出现封装冲突。命名前后缀差异属同一体系内的详略写法，尺寸代码均吻合。",
+          "confidence": "medium",
+          "reason_conflict": true,
+          "conflict_hint": "冲突",
+          "elapsed_ms": 32766,
+          "usage": {
+            "prompt_tokens": 10235,
+            "completion_tokens": 790,
+            "total_tokens": 11025,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 556
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "18 个可比器件逐一核对：C1–C6 网表 0603 对 BOM C0603，R1–R5/R8 网表 0603 对 BOM R0603，R6/R7 网表 0402 对 BOM R0402，D1 网表 LED0603 对 BOM LED0603-R-RD，U1/U2 网表 SOIC-8 对 BOM SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL，U3 网表 ESOP-8 对 BOM ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP，均属同一封装命名前缀体系且实质一致；J1/J2 按断言约定排除在外。",
+          "confidence": "medium",
+          "elapsed_ms": 19304,
+          "usage": {
+            "prompt_tokens": 7674,
+            "completion_tokens": 382,
+            "total_tokens": 8056,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7674,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "intent.md「交付要求」2026-12-05 由设计方确认补充的一条：BOM 中的封装必须与网表一致（命名体系不可比的连接器除外，需人工核对）"
+    },
+    {
+      "id": "B1-17a",
+      "kind": "production_file",
+      "description": "Gerber 制版文件必须存在、非空、格式正确且含必要层",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节显示 breath-led-gerber.zip 存在，大小 39532 字节（≥1024），文件头 ZIP 魔数正常，压缩包含 15 个条目（≥10），且包含 Gerber_TopLayer.GTL、Gerber_BottomLayer.GBL、Gerber_BoardOutlineLayer.GKO 及 Drill_PTH_Through.DRL 等钻孔文件，满足必要层要求。",
+          "confidence": "high",
+          "elapsed_ms": 865,
+          "usage": {
+            "prompt_tokens": 7166,
+            "completion_tokens": 110,
+            "total_tokens": 7276,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7038
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "breath-led-gerber.zip 大小为 39532 字节，超过 1024 字节下限，且 ZIP 魔数正常。包内有 15 个条目，超过 10 个条目的下限，其中 Gerber_TopLayer.GTL、Gerber_BottomLayer.GBL、Gerber_BoardOutlineLayer.GKO 和 Drill_PTH_Through.DRL 覆盖全部四类必需文件。",
+          "confidence": "high",
+          "elapsed_ms": 6199,
+          "usage": {
+            "prompt_tokens": 7205,
+            "completion_tokens": 107,
+            "total_tokens": 7312,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件摘要明确列出 breath-led-gerber.zip，大小为 39532 字节且 ZIP 魔数正常，满足非空、格式及最小大小要求。压缩包包含 15 个条目，且含 Gerber_TopLayer.GTL、Gerber_BottomLayer.GBL、Gerber_BoardOutlineLayer.GKO 以及多个 DRL 钻孔文件，满足必要层要求。",
+          "confidence": "high",
+          "elapsed_ms": 16135,
+          "usage": {
+            "prompt_tokens": 6517,
+            "completion_tokens": 161,
+            "total_tokens": 6678,
+            "prompt_tokens_details": {
+              "cached_tokens": 45,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第 5 节确认 breath-led-gerber.zip 存在，大小 39532 字节（≥1024），ZIP 魔数校验正常，含 15 个条目（≥10），且条目中含必需的 Gerber_TopLayer.GTL、Gerber_BottomLayer.GBL、Gerber_BoardOutlineLayer.GKO 及 Drill_NPTH_Through.DRL、Drill_PTH_Through.DRL 等 .DRL 钻孔文件，四项必需层齐备。",
+          "confidence": "high",
+          "elapsed_ms": 21220,
+          "usage": {
+            "prompt_tokens": 10137,
+            "completion_tokens": 245,
+            "total_tokens": 10382,
+            "prompt_tokens_details": {
+              "cached_tokens": 3328
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 109
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节显示 breath-led-gerber.zip 存在且为39532字节（>1024），ZIP魔数正常，含15个条目（>10）。必要层齐全：GTL（顶层）、GBL（底层）、GKO（板框）以及多个.DRL钻孔文件均存在，但压缩包内文件内容/格式正确性未逐条校验，故置信度为中。",
+          "confidence": "medium",
+          "elapsed_ms": 16990,
+          "usage": {
+            "prompt_tokens": 7575,
+            "completion_tokens": 109,
+            "total_tokens": 7684,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7575,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "生产要求"
+    },
+    {
+      "id": "B1-17b",
+      "kind": "production_file",
+      "description": "BOM 文件必须存在且为有效 xlsx",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节生产文件表显示 breath-led-bom.xlsx 存在，大小 7633 字节（≥1024），文件头校验为 ZIP 魔数正常，符合有效 xlsx 要求。",
+          "confidence": "high",
+          "elapsed_ms": 1047,
+          "usage": {
+            "prompt_tokens": 7121,
+            "completion_tokens": 64,
+            "total_tokens": 7185,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6993
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件清单列出了 breath-led-bom.xlsx，大小为 7633 字节，超过 1024 字节下限，且 ZIP 魔数校验正常。摘要还列出了从该文件解析出的 BOM 条目，例如 R1、R3 均为 10kΩ，数量为 2。",
+          "confidence": "high",
+          "elapsed_ms": 4969,
+          "usage": {
+            "prompt_tokens": 7162,
+            "completion_tokens": 85,
+            "total_tokens": 7247,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件清单明确列出 breath-led-bom.xlsx，大小为 7633 字节，且 ZIP 魔数校验正常，满足文件存在、ZIP 魔数及最小 1024 字节要求。摘要还给出了该文件解析出的 BOM 内容，包括 C1、C2、C3（10uF、C0603、C19702）和 U1、U2、U3 等条目，进一步证明其为可读取的 xlsx。",
+          "confidence": "high",
+          "elapsed_ms": 6701,
+          "usage": {
+            "prompt_tokens": 6474,
+            "completion_tokens": 175,
+            "total_tokens": 6649,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节生产文件清单中 breath-led-bom.xlsx 存在，大小 7633 字节（>1024），文件头校验为 ZIP 魔数正常；且第2节成功解析出该 BOM 的12行内容（含 C1~U3 各位号、立创编号与数量），足以证明其为有效 xlsx。",
+          "confidence": "high",
+          "elapsed_ms": 13241,
+          "usage": {
+            "prompt_tokens": 10094,
+            "completion_tokens": 217,
+            "total_tokens": 10311,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 115
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节显示 breath-led-bom.xlsx 存在，大小 7633 字节，大于最小要求 1024 字节，且文件头校验为 ZIP 魔数正常，满足 xlsx（zip 格式）要求。第2节还展示了该 BOM 内容完整（含 C1-C6、R1-R8、U1-U3 等位号）。",
+          "confidence": "high",
+          "elapsed_ms": 5056,
+          "usage": {
+            "prompt_tokens": 7532,
+            "completion_tokens": 106,
+            "total_tokens": 7638,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7532,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "生产要求"
+    },
+    {
+      "id": "B1-17c",
+      "kind": "production_file",
+      "description": "贴片坐标文件必须存在且为有效 xlsx",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节显示 breath-led-cpl.xlsx 存在，大小 8833 字节（≥1024），文件头校验为 ZIP 魔数正常，符合有效 xlsx 要求；第3节亦列出其 20 个位号的坐标内容。",
+          "confidence": "high",
+          "elapsed_ms": 1319,
+          "usage": {
+            "prompt_tokens": 7121,
+            "completion_tokens": 76,
+            "total_tokens": 7197,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6993
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件清单列有 breath-led-cpl.xlsx，大小为 8833 字节，超过 1024 字节下限，且 ZIP 魔数校验正常。摘要还列出了从该文件解析出的 C1 贴片坐标（32.08 mm，1.778 mm）。",
+          "confidence": "high",
+          "elapsed_ms": 4484,
+          "usage": {
+            "prompt_tokens": 7164,
+            "completion_tokens": 81,
+            "total_tokens": 7245,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件列表中明确存在 breath-led-cpl.xlsx，大小为 8833 字节，满足不小于 1024 字节的要求；其文件头校验为“ZIP 魔数正常”，符合参数 magic=zip，能够证明其为有效的 xlsx 文件。",
+          "confidence": "high",
+          "elapsed_ms": 10219,
+          "usage": {
+            "prompt_tokens": 6475,
+            "completion_tokens": 68,
+            "total_tokens": 6543,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节生产文件清单显示 breath-led-cpl.xlsx 存在，大小 8833 字节（大于 min_size 1024），文件头校验为 ZIP 魔数正常，符合有效 xlsx 的判定参数；且第3节给出了该文件的贴片坐标内容。",
+          "confidence": "high",
+          "elapsed_ms": 9112,
+          "usage": {
+            "prompt_tokens": 10093,
+            "completion_tokens": 141,
+            "total_tokens": 10234,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 53
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节显示 breath-led-cpl.xlsx 存在，大小 8833 字节（>1024），文件头校验为 ZIP 魔数正常，且第3节列出了其完整坐标表内容（含 C1–U3 共20个位号），证明其为有效的 xlsx（zip）文件。",
+          "confidence": "high",
+          "elapsed_ms": 5921,
+          "usage": {
+            "prompt_tokens": 7532,
+            "completion_tokens": 92,
+            "total_tokens": 7624,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7532,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "生产要求"
+    },
+    {
+      "id": "B1-17d",
+      "kind": "production_file",
+      "description": "网表文件必须存在且为有效 JSON",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节显示 breath-led-netlist.net 存在，大小 43451 字节（≥1024），文件头校验为“JSON 起始正常”，且第1节解析出 20 个器件、16 个网络，满足存在、有效 JSON 与最小体积要求。",
+          "confidence": "high",
+          "elapsed_ms": 971,
+          "usage": {
+            "prompt_tokens": 7118,
+            "completion_tokens": 81,
+            "total_tokens": 7199,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6990
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件表列明 breath-led-netlist.net 存在，大小为 43451 字节，超过 1024 字节下限。文件头校验为“JSON 起始正常”，且摘要已从该网表解析出 20 个器件和 16 个网络。",
+          "confidence": "high",
+          "elapsed_ms": 4669,
+          "usage": {
+            "prompt_tokens": 7161,
+            "completion_tokens": 79,
+            "total_tokens": 7240,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件清单明确包含 breath-led-netlist.net，大小为 43451 字节，超过 1024 字节要求，且文件头校验为“JSON 起始正常”；摘要还成功解析出其中 20 个器件和 16 个网络。",
+          "confidence": "high",
+          "elapsed_ms": 8472,
+          "usage": {
+            "prompt_tokens": 6473,
+            "completion_tokens": 200,
+            "total_tokens": 6673,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第5节生产文件清单明确给出 breath-led-netlist.net 存在，大小 43451 字节（大于 min_size=1024），且文件头校验标注「JSON 起始正常」，满足文件存在且为有效 JSON 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 15155,
+          "usage": {
+            "prompt_tokens": 10091,
+            "completion_tokens": 124,
+            "total_tokens": 10215,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 45
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "生产文件表中 breath-led-netlist.net 存在，大小 43451 字节（>1024），文件头校验为 JSON 起始正常，且摘要中网表内容（20 器件、16 网络）可正常解析，满足文件存在、JSON 格式与最小尺寸要求。",
+          "confidence": "high",
+          "elapsed_ms": 7334,
+          "usage": {
+            "prompt_tokens": 7530,
+            "completion_tokens": 121,
+            "total_tokens": 7651,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7530,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "生产要求"
+    },
+    {
+      "id": "B1-18",
+      "kind": "net_exists",
+      "description": "U1 定时节点 N1_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 N1_TH 含 4 个成员 C1.1、R2.2、U1.2、U1.6，满足 min_members=4；其中 R2（47kΩ）跨接于 N1_DC（U1.7）与 N1_TH（U1.6）之间，构成 pin7 与 pin6 之间的定时电阻 RB，符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 967,
+          "usage": {
+            "prompt_tokens": 7152,
+            "completion_tokens": 109,
+            "total_tokens": 7261,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7024
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "N1_TH 含 C1.1、R2.2、U1.2 和 U1.6 共 4 个成员，满足 min_members=4。R2.1 与 U1.7 同属 N1_DC，因此 R2（47 kΩ）正是连接 U1 引脚 7 与引脚 6 的定时电阻 RB。",
+          "confidence": "high",
+          "elapsed_ms": 4663,
+          "usage": {
+            "prompt_tokens": 7201,
+            "completion_tokens": 96,
+            "total_tokens": 7297,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "N1_TH 含 4 个成员：C1.1、R2.2、U1.2、U1.6；其中 R2 为 47kΩ 定时电阻，R2.1 接 U1.7 所在的 N1_DC，R2.2 接 U1.6 所在的 N1_TH，满足 pin7 与 pin6 之间存在 RB 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 6831,
+          "usage": {
+            "prompt_tokens": 6507,
+            "completion_tokens": 181,
+            "total_tokens": 6688,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中网表与 PCB 焊盘网络均显示 N1_TH 含 4 个成员：C1.1、R2.2、U1.2、U1.6，满足 min_members=4；其中 R2.2 为定时电阻端，R2 另一端 R2.1 接 N1_DC（U1.7），构成 pin7 与 pin6/2 之间的 RB，符合无稳态拓扑。",
+          "confidence": "high",
+          "elapsed_ms": 13012,
+          "usage": {
+            "prompt_tokens": 10126,
+            "completion_tokens": 261,
+            "total_tokens": 10387,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 137
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "N1_TH 网络含 4 个成员：C1.1、R2.2、U1.2、U1.6，满足 min_members=4。R2.1 接 N1_DC（U1.7 放电端），R2.2 接 N1_TH（U1.6），即 RB 位于 pin7 与 pin6 之间，符合 555 无稳态拓扑。",
+          "confidence": "high",
+          "elapsed_ms": 8379,
+          "usage": {
+            "prompt_tokens": 7567,
+            "completion_tokens": 199,
+            "total_tokens": 7766,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7567,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "555 数据手册无稳态拓扑：VCC-[RA]-pin7-[RB]-pin6/2-[C]-GND"
+    },
+    {
+      "id": "B1-20",
+      "kind": "net_connectivity",
+      "description": "U2 的 DC（7 脚）与 TH（6 脚）必须经定时电阻 RB 相连，而非各自独立成网",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "gemini/gemini-4-neon"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表与板上焊盘网络均显示 N2_DC 仅含 R4.1 与 U2.7，而 U2.6 属于 N2_TH（C5.1、U2.2、U2.6），两网互不相连；R4 另一端接 VCC 而非 N2_TH，故 U2 的 DC 与 TH 未经定时电阻 RB 相连，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 1221,
+          "usage": {
+            "prompt_tokens": 7210,
+            "completion_tokens": 112,
+            "total_tokens": 7322,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7082
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "N2_DC 仅含 U2.7 和 R4.1，而 47 kΩ 电阻 R4 的另一端 R4.2 接 VCC。N2_TH 仅含 U2.6、U2.2 和 C5.1，没有电阻引脚，因此 U2 的 7 脚与 6 脚之间没有定时电阻 RB 跨接。",
+          "confidence": "high",
+          "elapsed_ms": 4463,
+          "usage": {
+            "prompt_tokens": 7256,
+            "completion_tokens": 103,
+            "total_tokens": 7359,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表显示 U2.7 位于 N2_DC，R4.1 也位于 N2_DC，但 R4.2 接至 VCC；而 N2_TH 仅含 C5.1、U2.2、U2.6，未与 R4 相连。因此 U2 的 DC（7 脚）与 TH（6 脚）并未经定时电阻 RB 相连。",
+          "confidence": "high",
+          "elapsed_ms": 8363,
+          "usage": {
+            "prompt_tokens": 6563,
+            "completion_tokens": 558,
+            "total_tokens": 7121,
+            "prompt_tokens_details": {
+              "cached_tokens": 274,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表与板上焊盘网络均显示 N2_DC 仅含 R4.1 与 U2.7，N2_TH 仅含 C5.1、U2.2、U2.6，两网之间无任何定时电阻相连；R4 的第二引脚接的是 VCC（R4: 1=N2_DC, 2=VCC），并不像对照级 U1 中 R2 那样桥接 N1_DC 与 N1_TH（R2: 1=N1_DC, 2=N1_TH），故 U2 的 DC（7 脚）与 TH（6 脚）未经定时电阻相连，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 24723,
+          "usage": {
+            "prompt_tokens": 10180,
+            "completion_tokens": 508,
+            "total_tokens": 10688,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 337
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表中 N2_DC 仅含 R4.1 与 U2.7，N2_TH 含 C5.1、U2.2、U2.6，两网络无公共成员，U2 的 7 脚与 6 脚未通过定时电阻相连（对比 U1 处 R2 跨接 N1_DC 与 N1_TH 的正确接法）。焊盘网络数据同样确认 U2.7=N2_DC、U2.6=N2_TH 相互独立。",
+          "confidence": "high",
+          "elapsed_ms": 9481,
+          "usage": {
+            "prompt_tokens": 7619,
+            "completion_tokens": 217,
+            "total_tokens": 7836,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7619,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "由 B1-19 缺陷复核：N2_DC 仅含 R4.1 与 U2.7，未与 N2_TH 相连"
+    },
+    {
+      "id": "B3-0",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 40×30mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 摘要中板框为 40.005 × 29.997 mm，与断言要求的 40×30mm 偏差分别为 0.005mm 和 0.003mm，均在 ±0.1mm 容差内。",
+          "confidence": "high",
+          "elapsed_ms": 839,
+          "usage": {
+            "prompt_tokens": 7141,
+            "completion_tokens": 72,
+            "total_tokens": 7213,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7013
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的板框尺寸为 40.005 × 29.997 mm，相对目标 40 × 30 mm，宽度偏差为 +0.005 mm，高度偏差为 −0.003 mm，均在 ±0.1 mm 容差内。",
+          "confidence": "high",
+          "elapsed_ms": 4600,
+          "usage": {
+            "prompt_tokens": 7182,
+            "completion_tokens": 80,
+            "total_tokens": 7262,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 摘要明确给出板框为 40.005 × 29.997 mm，分别相对 40 × 30 mm 的偏差为 0.005 mm 和 0.003 mm，均在 ±0.1 mm 容差内，因此断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 7443,
+          "usage": {
+            "prompt_tokens": 6494,
+            "completion_tokens": 116,
+            "total_tokens": 6610,
+            "prompt_tokens_details": {
+              "cached_tokens": 228,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第4节明确给出板框为 40.005 × 29.997 mm，与断言目标 40×30mm 的偏差分别为 0.005mm 和 0.003mm，均在 ±0.1mm 容差范围内，且不含弧段，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 10000,
+          "usage": {
+            "prompt_tokens": 10112,
+            "completion_tokens": 169,
+            "total_tokens": 10281,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 78
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 数据摘要明确给出板框为 40.005 × 29.997 mm，与断言的 40×30 mm 在 ±0.1 mm 容差内一致（宽度偏差 0.005 mm，高度偏差 0.003 mm）。",
+          "confidence": "high",
+          "elapsed_ms": 5025,
+          "usage": {
+            "prompt_tokens": 7552,
+            "completion_tokens": 81,
+            "total_tokens": 7633,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7552,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "docs/practice-log.md「板框绘制方式」；docs/project-brief.md 被测对象描述"
+    },
+    {
+      "id": "B3-1",
+      "kind": "pcb_layer_count",
+      "description": "应为双面板（2 个铜层）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 摘要明确列出铜层为 TOP、BOTTOM，启用铜层 ID 为 [1, 2]，且 Gerber 仅含 Gerber_TopLayer.GTL 与 Gerber_BottomLayer.GBL 两个铜层文件，证明为 2 个铜层的双面板。",
+          "confidence": "high",
+          "elapsed_ms": 1044,
+          "usage": {
+            "prompt_tokens": 7111,
+            "completion_tokens": 85,
+            "total_tokens": 7196,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6983
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的启用铜层 ID 为 [1, 2]，铜层列表仅含 TOP 和 BOTTOM，共 2 个铜层，符合双面板要求。",
+          "confidence": "high",
+          "elapsed_ms": 4923,
+          "usage": {
+            "prompt_tokens": 7154,
+            "completion_tokens": 58,
+            "total_tokens": 7212,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 明确列出铜层为 TOP、BOTTOM，共 2 个铜层，且启用铜层 ID 为 [1, 2]，证明该工程为双面板。",
+          "confidence": "high",
+          "elapsed_ms": 5722,
+          "usage": {
+            "prompt_tokens": 6464,
+            "completion_tokens": 54,
+            "total_tokens": 6518,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 文件解析明确给出铜层为 TOP、BOTTOM 两层，启用铜层 ID 为 [1, 2]；Gerber 压缩包也仅含 Gerber_TopLayer.GTL 与 Gerber_BottomLayer.GBL 两层铜箔，无任何内层文件，与断言要求的 2 个铜层一致。",
+          "confidence": "high",
+          "elapsed_ms": 15216,
+          "usage": {
+            "prompt_tokens": 10083,
+            "completion_tokens": 166,
+            "total_tokens": 10249,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 65
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 摘要明确记载铜层为 TOP、BOTTOM，启用铜层 ID 为 [1, 2]，即 2 个铜层。Gerber 条目也仅有 TopLayer 与 BottomLayer 两个铜层文件，无内层，符合双面板（count=2）要求。",
+          "confidence": "high",
+          "elapsed_ms": 4666,
+          "usage": {
+            "prompt_tokens": 7520,
+            "completion_tokens": 84,
+            "total_tokens": 7604,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7520,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "docs/project-brief.md「40×30mm 双面板」"
+    },
+    {
+      "id": "B3-2",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络必须与网表完全一致（检出原理图改过但 PCB 未同步）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "逐引脚比对网表 1.2 与 PCB 4.2 焊盘网络：16 个网络成员完全一致（如 BAT=C6.1/J2.1/U3.5、VCC=R1.2/R4.2/U1.4/U1.8/U2.4/U2.8/U3.8、GND 24 个成员），悬空引脚 J1.A6-A8、J1.B6-B8、U3.6、U3.7 在 PCB 中同样为空，未发现原理图与 PCB 网络不同步。",
+          "confidence": "high",
+          "elapsed_ms": 914,
+          "usage": {
+            "prompt_tokens": 7121,
+            "completion_tokens": 147,
+            "total_tokens": 7268,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 6993
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按位号和引脚号逐项比对，PCB 上 20 个器件的 75 个焊盘与网表完全一致：67 个有网络的焊盘在两侧归属相同，例如 C6.1、J2.1、U3.5 均属 BAT。其余 8 个焊盘（J1.A6～A8、J1.B6～B8、U3.6、U3.7）在两侧的网络均为空。",
+          "confidence": "high",
+          "elapsed_ms": 5169,
+          "usage": {
+            "prompt_tokens": 7165,
+            "completion_tokens": 127,
+            "total_tokens": 7292,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中网表与 PCB 板上焊盘网络逐项一致：例如 C1.1=N1_TH、C1.2=GND，U1.8=VCC，U3.5=BAT，J1.A5=CC1、R8.1=PROG；16 个网络及空网络引脚也均一致。因此未检出原理图修改后 PCB 未同步的情况。",
+          "confidence": "high",
+          "elapsed_ms": 4015,
+          "usage": {
+            "prompt_tokens": 6472,
+            "completion_tokens": 202,
+            "total_tokens": 6674,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "逐网络比对网表 1.2 与板上焊盘网络 4.2，16 个网络的成员完全一致：如 GND 的 24 个成员（含 J1.A1B12/B1A12、J2.2/3/4、U3.9 等）、VBUS（C2.1、J1.A4B9、J1.B4A9、U3.4）、BAT（C6.1、J2.1、U3.5）及 N1_TH、N2_CV 等均一一对应；网表 67 个网络成员加 8 个悬空引脚（J1.A6-A8/B6-B8、U3.6/7，PCB 同标为空）合计 75，与 PCB 焊盘总数 75 相符，未发现 PCB 未同步的差异。",
+          "confidence": "high",
+          "elapsed_ms": 32478,
+          "usage": {
+            "prompt_tokens": 10090,
+            "completion_tokens": 1173,
+            "total_tokens": 11263,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 958
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "逐网络比对网表与 PCB 焊盘网络：16 个网络（BAT、CC1、CC2、GND、N1_CV、N1_DC、N1_OUT、N1_TH、N2_CV、N2_DC、N2_LED、N2_OUT、N2_TH、PROG、VBUS、VCC）的成员与 4.2 节板上焊盘网络完全一致，悬空引脚 J1.A6/A7/A8、B6/B7/B8、U3.6/U3.7 亦在板上为空网络，未发现不一致，无法证明'原理图改过但 PCB 未同步'。",
+          "confidence": "high",
+          "elapsed_ms": 6703,
+          "usage": {
+            "prompt_tokens": 7533,
+            "completion_tokens": 180,
+            "total_tokens": 7713,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7533,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "docs/acceptance-table.md「原理图与 PCB 网表独立解析比对一致」"
+    },
+    {
+      "id": "B3-3",
+      "kind": "pcb_net_routed",
+      "description": "全部网络的焊盘必须被铜连通（几何重建，独立复核 DRC 的布通率 100%）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "gemini/gemini-4-neon"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出各网络走线段数、线宽与过孔数（如 GND 71 段、VCC 34 段、N2_LED 1 段），未提供走线端点坐标或焊盘连通性几何重建结果，且明确标注缺少 DRC 报告与覆铜实际铜皮几何，无法据此确认全部 16 个网络焊盘均被铜连通。",
+          "confidence": "high",
+          "elapsed_ms": 1387,
+          "usage": {
+            "prompt_tokens": 7131,
+            "completion_tokens": 108,
+            "total_tokens": 7239,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7003
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "例如，N2_LED 的 D1.2 与 R5.2 属于同一网络，摘要列有 1 段 10 mil 走线，但未给出线段端点和焊盘铜面几何，无法确认该线段是否接触两个焊盘。全板 198 段走线和 11 个过孔的计数也不能替代几何重建，因此无法独立确认 16 个网络的布通率为 100%。",
+          "confidence": "high",
+          "elapsed_ms": 6157,
+          "usage": {
+            "prompt_tokens": 7182,
+            "completion_tokens": 128,
+            "total_tokens": 7310,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出各网络的走线段数和过孔数，例如 BAT 为10段/3个过孔、GND 为71段/0个过孔，并列出了焊盘网络归属；但未提供走线端点、过孔连接关系及具体坐标，无法进行铜几何连通性重建，也不能证明每个网络内全部焊盘均已连通。",
+          "confidence": "unknown",
+          "elapsed_ms": 9571,
+          "usage": {
+            "prompt_tokens": 6481,
+            "completion_tokens": 140,
+            "total_tokens": 6621,
+            "prompt_tokens_details": {
+              "cached_tokens": 228,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要第 4.3 节仅给出各网络走线段数与过孔数（如 GND 71 段/0 过孔对应 24 个焊盘成员、N2_LED 仅 1 段连接 D1.2 与 R5.2、VCC 34 段/4 过孔），但未提供走线端点坐标、过孔坐标及所属层等几何数据，第 6 节亦明确缺少裁剪后的实际铜皮几何与 DRC 报告，无法进行独立的几何重建连通性复核，仅凭段数统计不能证明 16 个网络的全部焊盘均被铜连通。",
+          "confidence": "high",
+          "elapsed_ms": 18982,
+          "usage": {
+            "prompt_tokens": 10104,
+            "completion_tokens": 540,
+            "total_tokens": 10644,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 371
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出各网络的走线段数、线宽与过孔数（如 GND 71 段、VCC 34 段/4 过孔），未提供走线端点坐标或 Gerber 几何数据，无法进行几何重建验证全部焊盘铜连通。摘要第 6 节也明确未提供覆铜裁剪后的实际铜皮几何。",
+          "confidence": "high",
+          "elapsed_ms": 6304,
+          "usage": {
+            "prompt_tokens": 7542,
+            "completion_tokens": 144,
+            "total_tokens": 7686,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7542,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "docs/practice-log.md「布通率 100%，生成 198 条导线」；不采信 DRC 缓存结论"
+    },
+    {
+      "id": "B3-4",
+      "kind": "pcb_component_inside_board",
+      "description": "全部焊盘中心必须落在板框内（不做自定边距，避免把贴边连接器误判为越界）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "gemini/gemini-4-neon"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出板框尺寸 40.005×29.997 mm 与 20 个器件的中心坐标（如 J1 在 6.096,14.529、C1 在 32.080,1.778），未提供 75 个焊盘各自的坐标或封装焊盘几何，无法判断每个焊盘中心是否落在板框内。",
+          "confidence": "high",
+          "elapsed_ms": 939,
+          "usage": {
+            "prompt_tokens": 7146,
+            "completion_tokens": 102,
+            "total_tokens": 7248,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7018
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要给出了板框尺寸 40.005 × 29.997 mm，但未给出 75 个焊盘各自的中心坐标。J1 的（6.096，14.529）mm 是器件贴片坐标，不能代替其各焊盘中心坐标，因此即使边距为 0 mm，也无法确认全部焊盘中心均在板框内。",
+          "confidence": "high",
+          "elapsed_ms": 5375,
+          "usage": {
+            "prompt_tokens": 7190,
+            "completion_tokens": 108,
+            "total_tokens": 7298,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出板框尺寸40.005 × 29.997 mm、器件中心坐标及焊盘数量75个，未提供各焊盘中心坐标或板框原点/轮廓坐标，无法以0 mm边距判断全部焊盘中心是否落在板框内。",
+          "confidence": "unknown",
+          "elapsed_ms": 4907,
+          "usage": {
+            "prompt_tokens": 6498,
+            "completion_tokens": 121,
+            "total_tokens": 6619,
+            "prompt_tokens_details": {
+              "cached_tokens": 66,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出器件中心坐标（如 J1 中心 X=6.096mm、J2 中心 X=6.274mm）与板框尺寸 40.005×29.997mm，未提供 75 个焊盘各自的中心坐标、封装内焊盘相对原点偏移，也未给出板框原点/角点坐标，无法精确计算各焊盘中心是否落在板框内；贴边连接器 J1/J2 的焊盘位置尤其无法确定。",
+          "confidence": "high",
+          "elapsed_ms": 26301,
+          "usage": {
+            "prompt_tokens": 10113,
+            "completion_tokens": 756,
+            "total_tokens": 10869,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 623
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要只给出板框总尺寸 40.005×29.997 mm 和各器件中心坐标，但未提供板框原点位置、各器件焊盘的具体坐标及焊盘尺寸，无法精确计算如 J1(6.096,14.529)、J2(6.274,23.952) 等贴边连接器焊盘中心是否全部落在板框内。缺少精确几何数据，依据硬性要求须判 UNVERIFIABLE。",
+          "confidence": "high",
+          "elapsed_ms": 7891,
+          "usage": {
+            "prompt_tokens": 7556,
+            "completion_tokens": 184,
+            "total_tokens": 7740,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 7556,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "docs/acceptance-table.md B1-14「器件不越板框」；docs/practice-log.md 坑 11"
+    },
+    {
+      "id": "B3-5",
+      "kind": "pcb_cpl_match",
+      "description": "PCB 器件坐标/层/角度必须与贴片坐标文件一致（同时自校验 PCB 坐标变换公式）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4",
+        "gemini/gemini-4-neon"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "CPL 与 PCB 的 20 个位号在 X/Y 坐标、层（均为 TOP）和封装上逐项一致（如 C1 32.080/1.778、U3 15.240/14.986），但摘要中 PCB 器件表未给出旋转角度，CPL 全部为 0 无法与 PCB 实际角度比对，且未提供镜像/坐标变换公式的校验数据，故无法确认角度与变换公式一致性。",
+          "confidence": "medium",
+          "elapsed_ms": 1278,
+          "usage": {
+            "prompt_tokens": 7139,
+            "completion_tokens": 119,
+            "total_tokens": 7258,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7011
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "20 个器件的 PCB 坐标与贴片坐标逐项相同，均在 0.05 mm 容差内，且均为顶层；例如 J1 在两表中均为（6.096，14.529）mm。贴片文件的旋转角均为 0°，但 PCB 器件表未列旋转角，也未给出变换前的坐标，因此无法核对角度或独立校验旋转与镜像变换公式。",
+          "confidence": "high",
+          "elapsed_ms": 6242,
+          "usage": {
+            "prompt_tokens": 7196,
+            "completion_tokens": 132,
+            "total_tokens": 7328,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要显示20个器件的PCB坐标与贴片坐标文件逐项一致，且均为TOP层，例如C1为(32.080,1.778)、U3为(15.240,14.986)。但PCB器件表未提供旋转角度，也未给出PCB坐标变换公式或变换参数，无法核对角度一致性及完成公式自校验。",
+          "confidence": "high",
+          "elapsed_ms": 5291,
+          "usage": {
+            "prompt_tokens": 6494,
+            "completion_tokens": 170,
+            "total_tokens": 6664,
+            "prompt_tokens_details": {
+              "cached_tokens": 182,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "全部 20 个器件的 PCB 坐标与 CPL 逐位一致，差异仅为小数位表示（如 C1 为 32.08/1.778 对 32.080/1.778，R7 为 17.78/20.32 对 17.780/20.320），远小于 0.05mm 容差；层别 CPL 全为 T 与 PCB 全为 TOP 对应一致；CPL 中所有器件旋转角均为 0，且 20 点坐标无系统性偏移或翻转，反向印证了 PCB 坐标变换（无镜像错误）假设成立。",
+          "confidence": "high",
+          "elapsed_ms": 60705,
+          "usage": {
+            "prompt_tokens": 10111,
+            "completion_tokens": 1810,
+            "total_tokens": 11921,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1646
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "第3节贴片坐标文件（breath-led-cpl.xlsx）与第4.1节PCB板上器件（PCB1.epcb2）中全部20个器件（C1~C6、D1、J1~J2、R1~R8、U1~U3）的X/Y坐标及所在层（T/TOP）均完全一致，满足0.05mm容差要求。但第4.1节仅提供了器件的X、Y、面及板上封装，未提供PCB中各器件的旋转角度数据，无法与贴片坐标文件中的“旋转”列（均为0）进行比对。因缺少PCB器件角度这一必要事实，无法判定该断言是否完全成立。",
+          "confidence": "high",
+          "elapsed_ms": 21389,
+          "usage": {
+            "prompt_tokens": 4396,
+            "completion_tokens": 145,
+            "total_tokens": 4541
+          }
+        }
+      ],
+      "intent_source": "交付要求「坐标文件与网表一致」；PCB 解析的旋转与镜像假设需反向校验"
+    },
+    {
+      "id": "B3-6",
+      "kind": "pcb_track_width",
+      "description": "带网名的顶层和底层直线走线不得低于工程默认 TRACK 规则的线宽下限",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "默认启用的 TRACK 规则 copperThickness1oz 规定铜层1/2 的 stroMin=5mil（0.127mm），而摘要 4.3 节列出全部 16 个网络（BAT、CC1、CC2、GND、N1_CV、N1_DC、N1_OUT、N1_TH、N2_CV、N2_DC、N2_LED、N2_OUT、N2_TH、PROG、VBUS、VCC）的走线线宽均为 10mil，均不低于 5mil 下限。",
+          "confidence": "high",
+          "elapsed_ms": 1439,
+          "usage": {
+            "prompt_tokens": 7134,
+            "completion_tokens": 147,
+            "total_tokens": 7281,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7006
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "默认 TRACK 规则 copperThickness1oz 在顶层和底层的线宽下限均为 5 mil（0.127 mm）。摘要所列 16 个具名网络覆盖全部 198 段走线，包括 GND 的 71 段和 VCC 的 34 段，线宽均为 10 mil，高于两层的下限。",
+          "confidence": "high",
+          "elapsed_ms": 5423,
+          "usage": {
+            "prompt_tokens": 7180,
+            "completion_tokens": 99,
+            "total_tokens": 7279,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "工程默认 TRACK:copperThickness1oz 规则在铜层 1、2 的 stroMin 均为 5 mil，而摘要列出的所有带网名走线（包括 BAT、GND、N1_TH、VCC 等）线宽均为 10 mil，高于 5 mil 下限。",
+          "confidence": "high",
+          "elapsed_ms": 11990,
+          "usage": {
+            "prompt_tokens": 6486,
+            "completion_tokens": 355,
+            "total_tokens": 6841,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第 4.3 节列出全部 16 个带网名网络（BAT、CC1、CC2、GND、N1_CV~N2_TH、PROG、VBUS、VCC）的走线共 198 段，线宽均为 10 mil，与走线总数 198 段一致；默认 TRACK 规则 copperThickness1oz 的下限为铜层 1、2 各 5 mil，10 mil ≥ 5 mil，无低于下限的走线。",
+          "confidence": "high",
+          "elapsed_ms": 14837,
+          "usage": {
+            "prompt_tokens": 10102,
+            "completion_tokens": 297,
+            "total_tokens": 10399,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 161
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 默认 TRACK 规则 TRACK:copperThickness1oz（ruleState=DEFAULT）在铜层 1（TOP）和铜层 2（BOTTOM）的线宽下限 stroMin 均为 5 mil（0.127 mm）。摘要 4.3 节显示全板共 16 个带网名网络（BAT、CC1、CC2、GND、N1_CV、N1_DC、N1_OUT、N1_TH、N2_CV、N2_DC、N2_LED、N2_OUT、N2_TH、PROG、VBUS、VCC），合计 198 段走线（与全板总走线 198 段一致），线宽均为 10 mil，均不低于 5 mil 下限。",
+          "confidence": "high",
+          "elapsed_ms": 13659,
+          "usage": {
+            "prompt_tokens": 4403,
+            "completion_tokens": 125,
+            "total_tokens": 4528
+          }
+        }
+      ],
+      "intent_source": "PCB 文件中已启用的默认 TRACK 规则，当前为 copperThickness1oz，stroMin=5mil"
+    },
+    {
+      "id": "B3-7",
+      "kind": "pcb_via_size",
+      "description": "过孔孔径不得低于 0.2mm 工艺下限",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中过孔几何摘要明确给出最小孔径 0.305 mm，高于断言要求的 0.2 mm 工艺下限（11 个过孔），且最小焊环 0.153 mm 对应外径约 0.611 mm 亦满足 0.4 mm 最小直径要求。",
+          "confidence": "high",
+          "elapsed_ms": 749,
+          "usage": {
+            "prompt_tokens": 7131,
+            "completion_tokens": 85,
+            "total_tokens": 7216,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7003
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 上全部 11 个过孔的最小孔径为 0.305 mm，高于 0.2 mm 下限。最小焊环宽度为 0.153 mm，因此每个过孔的外径均不小于 0.305 + 2 × 0.153 = 0.611 mm，也高于 0.4 mm 下限。",
+          "confidence": "high",
+          "elapsed_ms": 5176,
+          "usage": {
+            "prompt_tokens": 7178,
+            "completion_tokens": 100,
+            "total_tokens": 7278,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的过孔几何摘要显示共 11 个过孔，最小孔径为 0.305 mm，高于断言要求的 0.2 mm 工艺下限。",
+          "confidence": "high",
+          "elapsed_ms": 7515,
+          "usage": {
+            "prompt_tokens": 6486,
+            "completion_tokens": 222,
+            "total_tokens": 6708,
+            "prompt_tokens_details": {
+              "cached_tokens": 45,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第4节过孔几何摘要明确给出全板 11 个过孔的最小孔径为 0.305 mm，高于断言要求的 0.2 mm 工艺下限；按最小焊环 0.153 mm 推算最小外径约 0.611 mm，亦不低于 0.4 mm 参数要求。",
+          "confidence": "high",
+          "elapsed_ms": 12368,
+          "usage": {
+            "prompt_tokens": 10102,
+            "completion_tokens": 278,
+            "total_tokens": 10380,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 178
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "根据 PCB1.epcb2 的过孔几何摘要，全板共 11 个过孔（分布于 BAT、CC2、N2_CV、VCC 网络），最小孔径为 0.305 mm，大于等于 min_hole_mm 要求的 0.2 mm。同时最小焊环为 0.153 mm，推算所有过孔外径均不低于 0.305 + 2×0.153 = 0.611 mm，满足 min_diameter_mm 要求的 0.4 mm。",
+          "confidence": "high",
+          "elapsed_ms": 12663,
+          "usage": {
+            "prompt_tokens": 4391,
+            "completion_tokens": 104,
+            "total_tokens": 4495
+          }
+        }
+      ],
+      "intent_source": "嘉立创标准工艺最小孔径 0.2mm"
+    },
+    {
+      "id": "B1-22",
+      "kind": "topology_path",
+      "description": "U1 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻相连（与 B1-21 同构，作为该断言能 PASS 的对照）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U1.7 属 N1_DC（成员 R1.1、R2.1、U1.7），U1.6 属 N1_TH（成员 C1.1、R2.2、U1.2、U1.6），两网络经 R2（47kΩ，0603）的 1、2 脚相连，且不经过 VCC/GND，符合经定时电阻相连的要求。",
+          "confidence": "high",
+          "elapsed_ms": 832,
+          "usage": {
+            "prompt_tokens": 7214,
+            "completion_tokens": 117,
+            "total_tokens": 7331,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7086
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示，U1.7 与 R2.1 同属 N1_DC，R2.2 与 U1.6 同属 N1_TH。因此 U1 的 7 脚与 6 脚经 47 kΩ 定时电阻 R2 相连，该路径不经过 VCC 或 GND。",
+          "confidence": "high",
+          "elapsed_ms": 8243,
+          "usage": {
+            "prompt_tokens": 7260,
+            "completion_tokens": 96,
+            "total_tokens": 7356,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1.7 位于 N1_DC 网络，经 R2（47kΩ，0603）连接至 R2.2；R2.2 位于 N1_TH 网络，而 U1.6 同样连接 N1_TH。因此 U1 的 7 脚与 6 脚之间经定时电阻 R2 相连，且未经过 VCC 或 GND。",
+          "confidence": "high",
+          "elapsed_ms": 6035,
+          "usage": {
+            "prompt_tokens": 6566,
+            "completion_tokens": 169,
+            "total_tokens": 6735,
+            "prompt_tokens_details": {
+              "cached_tokens": 155,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘数据一致显示：U1.7 属于 N1_DC（成员 R1.1、R2.1、U1.7），U1.6 属于 N1_TH（成员 C1.1、R2.2、U1.2、U1.6），R2（47kΩ，0603）两端分别接 N1_DC 与 N1_TH，构成 U1.7—R2—U1.6 的定时电阻路径；途经网络 N1_DC、N1_TH 均不在排除网络 VCC/GND 之列。",
+          "confidence": "high",
+          "elapsed_ms": 12790,
+          "usage": {
+            "prompt_tokens": 10186,
+            "completion_tokens": 295,
+            "total_tokens": 10481,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 139
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表及 PCB 焊盘网络均显示，U1.7 位于网络 N1_DC（含 R2.1、U1.7），U1.6 位于网络 N1_TH（含 R2.2、U1.6）。两者通过 47kΩ 电阻 R2（库封装 0603）直接连通，且路径未经过被排除的 VCC 或 GND 网络，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 10733,
+          "usage": {
+            "prompt_tokens": 4470,
+            "completion_tokens": 84,
+            "total_tokens": 4554
+          }
+        }
+      ],
+      "intent_source": "555 数据手册无稳态拓扑；U1 实测经 R2 连通"
+    },
+    {
+      "id": "B1-23",
+      "kind": "topology_isolated",
+      "description": "VBUS 与 VCC 不可混接（不得直接短接，也不得经无源器件相连）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中 VBUS 仅含 C2.1、J1.A4B9、J1.B4A9、U3.4，VCC 仅含 R1.2、R4.2、U1.4/U1.8、U2.4/U2.8、U3.8，两网络无共同成员；VBUS 与 VCC 之间唯一的连接路径是经 U3（TP4056）的 VBUS 输入脚 4 与 VCC 脚 8，属有源器件而非 R/C/L/D 无源器件，故不存在直接短接或经无源器件相连。",
+          "confidence": "high",
+          "elapsed_ms": 1551,
+          "usage": {
+            "prompt_tokens": 7198,
+            "completion_tokens": 157,
+            "total_tokens": 7355,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7070
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘均将 VBUS（U3.4）和 VCC（U3.8）列为不同网络，拓扑上未直接短接。VBUS 上唯一的 R/C/L/D 器件是 C2（10 µF），其另一端 C2.2 接 GND；按断言排除 GND 后，不存在从 VBUS 到 VCC 的无源路径。",
+          "confidence": "high",
+          "elapsed_ms": 4474,
+          "usage": {
+            "prompt_tokens": 7238,
+            "completion_tokens": 110,
+            "total_tokens": 7348,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致：VBUS 仅连接 C2.1、J1 USB-C VBUS 焊盘及 U3.4，VCC 连接 R1.2、R4.2、U1/U2 的 VCC 引脚和 U3.8。仅经 R/C/L/D 追溯时，VBUS 侧 C2.1 的另一端为 GND，而 VCC 侧 R1、R4 分别通向 N1_DC、N2_DC，未形成通向 VBUS 的无源器件路径，因此不存在直接短接或经无源器件相连。",
+          "confidence": "high",
+          "elapsed_ms": 10290,
+          "usage": {
+            "prompt_tokens": 6548,
+            "completion_tokens": 467,
+            "total_tokens": 7015,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中 VBUS（C2.1, J1.A4B9, J1.B4A9, U3.4）与 VCC（R1.2, R4.2, U1.4, U1.8, U2.4, U2.8, U3.8）为两个独立网络，未合并短接；逐一核对全部无源器件 R1–R8、C1–C6、D1 的两端网络，无一器件跨接 VBUS 与 VCC（C2 为 VBUS→GND，GND 属排除网络）。唯一同时接触两网络的是 U3（TP4056，U3.4=VBUS、U3.8=VCC），属有源 IC，不在断言的 via [R,C,L,D] 范围内，不构成违反。",
+          "confidence": "high",
+          "elapsed_ms": 36466,
+          "usage": {
+            "prompt_tokens": 10166,
+            "completion_tokens": 1146,
+            "total_tokens": 11312,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 942
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与PCB焊盘网络均显示VBUS（C2.1、J1.A4B9、J1.B4A9、U3.4）与VCC（R1.2、R4.2、U1.4、U1.8、U2.4、U2.8、U3.8）为独立网络，未直接短接。VBUS连接的无源器件仅有C2，其另一端C2.2接在排除网络GND上，因此VBUS与VCC之间不存在经R/C/L/D无源器件相连的路径。",
+          "confidence": "high",
+          "elapsed_ms": 13554,
+          "usage": {
+            "prompt_tokens": 4460,
+            "completion_tokens": 84,
+            "total_tokens": 4544
+          }
+        }
+      ],
+      "intent_source": "intent.md「VBUS 网络来自 Type-C，VCC 是板内供电网络，两者不可混接」"
+    },
+    {
+      "id": "B1-25",
+      "kind": "topology_isolated",
+      "description": "U2 的 TH 与 DC 不可直接短接（必须分属不同网络）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络均显示 U2.6 属于 N2_TH（与 C5.1、U2.2 同网），U2.7 属于 N2_DC（与 R4.1 同网），两脚分属不同网络，未直接短接；二者之间经 R4（47kΩ，N2_DC 至 VCC）与 R2 等电阻路径相连，符合“不可直接短接”的要求。",
+          "confidence": "high",
+          "elapsed_ms": 1423,
+          "usage": {
+            "prompt_tokens": 7202,
+            "completion_tokens": 121,
+            "total_tokens": 7323,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7074
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘记录均显示，U2.6（TH）属于 N2_TH，U2.7（DC）属于 N2_DC，两脚满足分属不同网络的要求。",
+          "confidence": "high",
+          "elapsed_ms": 3869,
+          "usage": {
+            "prompt_tokens": 7242,
+            "completion_tokens": 61,
+            "total_tokens": 7303,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表及板上焊盘网络均显示：U2.6（TH）属于 N2_TH，U2.7（DC）属于 N2_DC，两者为不同网络，未直接短接。",
+          "confidence": "high",
+          "elapsed_ms": 8056,
+          "usage": {
+            "prompt_tokens": 6554,
+            "completion_tokens": 169,
+            "total_tokens": 6723,
+            "prompt_tokens_details": {
+              "cached_tokens": 273,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致显示 U2.6 属 N2_TH（成员 C5.1、U2.2、U2.6），U2.7 属 N2_DC（成员 R4.1、U2.7），两者分属不同网络，不存在直接短接；U2.7 经 R4（47kΩ）接至 VCC，与 N2_TH 无直接铜连接，满足 TH 与 DC 不可直接短接的隔离要求。",
+          "confidence": "high",
+          "elapsed_ms": 26371,
+          "usage": {
+            "prompt_tokens": 10171,
+            "completion_tokens": 703,
+            "total_tokens": 10874,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 567
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "依据网表 1.2 节与 PCB 焊盘网络 4.2 节，U2（LMC555CMX/NOPB）的 6 脚（TH）连接在网络 N2_TH（成员：C5.1、U2.2、U2.6），7 脚（DC）连接在网络 N2_DC（成员：R4.1、U2.7）。两引脚分属不同网络且未直接短接，满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 42331,
+          "usage": {
+            "prompt_tokens": 4465,
+            "completion_tokens": 146,
+            "total_tokens": 4611
+          }
+        }
+      ],
+      "intent_source": "intent.md「555 的 TH（6 脚）与 DC（7 脚）不可直接短接」"
+    },
+    {
+      "id": "B3-9",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 文件解析必须完整：不得有解析失败的记录（守住取证层可信的前提）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "gemini/gemini-4-neon"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要显示 PCB1.epcb2 解析结果完整：器件 20 个、焊盘 75 个、走线 198 段、过孔 11 个，且 20 个位号与网表/BOM/CPL 一一对应，焊盘网络（如 C1.1=N1_TH、U3.5=BAT）与网表成员一致，未出现解析失败或记录缺失的迹象。",
+          "confidence": "medium",
+          "elapsed_ms": 1007,
+          "usage": {
+            "prompt_tokens": 7163,
+            "completion_tokens": 114,
+            "total_tokens": 7277,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 7035
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要显示 PCB 已解析出 20 个器件、75 个焊盘、198 段走线和 11 个过孔，但未提供解析失败记录清单、失败计数或解析日志。因此无法确认解析失败记录数是否为 0。",
+          "confidence": "high",
+          "elapsed_ms": 16640,
+          "usage": {
+            "prompt_tokens": 7206,
+            "completion_tokens": 155,
+            "total_tokens": 7361,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 76
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要虽给出 PCB1.epcb2 的 20 个器件、75 个焊盘、198 段走线、11 个过孔及板上焊盘网络，但未提供解析失败记录或失败计数，无法确认 max_bad_records=0 是否满足。",
+          "confidence": "high",
+          "elapsed_ms": 4378,
+          "usage": {
+            "prompt_tokens": 6506,
+            "completion_tokens": 176,
+            "total_tokens": 6682,
+            "prompt_tokens_details": {
+              "cached_tokens": 45,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要第4节给出了 PCB1.epcb2 的解析结果（器件 20 个、焊盘 75 个、走线 198 段、过孔 11 个等），但全文未提供解析日志或“解析失败记录数”这一指标，无法确认失败记录数为 0；第6节所列缺失数据也未覆盖解析完整性状态，故不能判定断言成立或被违反。",
+          "confidence": "high",
+          "elapsed_ms": 13649,
+          "usage": {
+            "prompt_tokens": 10124,
+            "completion_tokens": 298,
+            "total_tokens": 10422,
+            "prompt_tokens_details": {
+              "cached_tokens": 3392
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 181
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要第 4 节仅列出了 PCB1.epcb2 解析后的统计结果（器件 20 个、焊盘 75 个、走线 198 段、过孔 11 个、丝印标记图元 176 条），未提供 PCB 解析器的解析失败记录数（bad_records）或解析异常日志。仅凭当前摘要无法确认解析过程中是否存在静默丢弃或解析失败的记录，因此无法判定是否满足 max_bad_records=0。",
+          "confidence": "high",
+          "elapsed_ms": 15406,
+          "usage": {
+            "prompt_tokens": 4409,
+            "completion_tokens": 99,
+            "total_tokens": 4508
+          }
+        }
+      ],
+      "intent_source": "解析失败从不报错、只会让数据静默变少（已踩过两次：PAD_NET 的 id 未 json.loads 导致焊盘数 0；magic 取值漂移导致校验被跳过）"
+    }
+  ],
+  "digest_sha256": "1f4eed706a19ab56"
+}

@@ -1,0 +1,540 @@
+{
+  "case": "prompt-badge-4layer",
+  "generated_at": "2026-12-16T16:01:58",
+  "mode": "live",
+  "blind": false,
+  "prompt_version": "crosscheck-prompt/2",
+  "prompt_sha256": "b044f22469ca",
+  "real_model_calls": 20,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "scope": "non-pass",
+  "engine_summary": {
+    "total": 21,
+    "pass": 17,
+    "fail": 2,
+    "unverifiable": 2,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 4,
+    "consensus": 3,
+    "disputed": 0,
+    "suspect": 1,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "items": [
+    {
+      "id": "PB-3",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB DRC 必须 0 违规（严格口径，不做任何豁免）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB1 的 DRC 状态为 failed，totalCount=1，其中 Netlist Error=1（PCB 与原理图网表不匹配），各类别违规数之和不为 0，因此断言“0 违规”被违反。",
+          "confidence": "high",
+          "elapsed_ms": 846,
+          "usage": {
+            "prompt_tokens": 739,
+            "completion_tokens": 72,
+            "total_tokens": 811,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 739
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB1 的 DRC 报告列出 1 项 Netlist Error：PCB 与原理图网表不匹配。该项计入违规总数，因此不满足零违规且无豁免的要求。",
+          "confidence": "high",
+          "elapsed_ms": 5259,
+          "usage": {
+            "prompt_tokens": 832,
+            "completion_tokens": 65,
+            "total_tokens": 897,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB DRC 的 Netlist Error 为 1，且明确记录了 PCB 与原理图网表不匹配的错误，违规总数为 1。因此不满足“各类别违规数之和为 0”的断言。",
+          "confidence": "high",
+          "elapsed_ms": 6709,
+          "usage": {
+            "prompt_tokens": 553,
+            "completion_tokens": 108,
+            "total_tokens": 661,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "断言要求严格口径下 DRC 报告为 0 错误，而证据显示本次 DRC 运行 state=failed、totalCount=1，Netlist Error 分组计 1 条（PCB 与原理图网表不一致）。该条目属于 DRC 报告内的错误类别，未获豁免，因此断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 17084,
+          "usage": {
+            "prompt_tokens": 3833,
+            "completion_tokens": 391,
+            "total_tokens": 4224,
+            "prompt_tokens_details": {
+              "cached_tokens": 3072
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 291
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "运行时 PCB DRC 详细结果显示 PCB1 的检查状态为 failed，totalCount=1，存在 1 项 Netlist Error（PCB 与原理图网表不匹配）。该结果明确违背了「PCB DRC 必须 0 违规（严格口径，不做任何豁免）」的断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 12650,
+          "usage": {
+            "prompt_tokens": 792,
+            "completion_tokens": 90,
+            "total_tokens": 882
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「打开 PCB 跑一遍设计规则检查，报告应为 0 个错误」"
+    },
+    {
+      "id": "PB-18",
+      "kind": "lcsc_coverage",
+      "description": "PCB 侧每颗料都必须有立创编号（严格口径，不豁免 U6）",
+      "engine_verdict": "FAIL",
+      "outcome": "suspect",
+      "escalated": true,
+      "disagreeing": [],
+      "suspect_reviewers": [
+        "moonshot/kimi-k3"
+      ],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB 侧存在 1 个器件（U6）立创编号为空，严格口径下不豁免 U6，因此“每颗料都有立创编号”的断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 896,
+          "usage": {
+            "prompt_tokens": 721,
+            "completion_tokens": 61,
+            "total_tokens": 782,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 465
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB 侧 295 个器件中，U6 的立创编号为空。断言要求每个器件都有立创编号且不豁免 U6，因此即使已有的 18 个唯一编号均命中系统库，仍不满足要求。",
+          "confidence": "high",
+          "elapsed_ms": 4707,
+          "usage": {
+            "prompt_tokens": 810,
+            "completion_tokens": 74,
+            "total_tokens": 884,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB 侧共 295 个器件，其中 U6 的立创编号为空，不满足“每颗料都必须有立创编号”的严格断言。系统库命中其余 18 个编号不影响 U6 缺失这一违规事实。",
+          "confidence": "high",
+          "elapsed_ms": 4390,
+          "usage": {
+            "prompt_tokens": 539,
+            "completion_tokens": 65,
+            "total_tokens": 604,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据明确记录 PCB 侧 295 个器件中有 1 个（U6）立创编号为空，且违规条目具体指向 U6。断言采用严格口径（require_all，不豁免 U6），任何一颗缺编号即构成违反，故断言被违反成立。",
+          "confidence": "high",
+          "reason_conflict": true,
+          "conflict_hint": "成立",
+          "elapsed_ms": 23138,
+          "usage": {
+            "prompt_tokens": 3807,
+            "completion_tokens": 608,
+            "total_tokens": 4415,
+            "prompt_tokens_details": {
+              "cached_tokens": 3072
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 521
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "证据显示 PCB 侧 295 个器件中有 1 个（U6）缺立创编号，严格口径 require_all=true 下即构成违反，断言不成立。",
+          "confidence": "high",
+          "elapsed_ms": 5685,
+          "usage": {
+            "prompt_tokens": 878,
+            "completion_tokens": 58,
+            "total_tokens": 936,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 77,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 878,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「每颗料都有立创编号」；U6 是官方自述的例外，严格口径下如实判违反"
+    },
+    {
+      "id": "PB-20",
+      "kind": "manual_confirm",
+      "description": "18 个立创编号在嘉立创贴片库是否都有货，需人工确认",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，仅说明 CLI 侧无库存接口可取，未提供任何 18 个立创编号在嘉立创贴片库的库存核对结果，因此既不能确认有货也不能确认缺货。",
+          "confidence": "high",
+          "elapsed_ms": 12506,
+          "usage": {
+            "prompt_tokens": 851,
+            "completion_tokens": 67,
+            "total_tokens": 918,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 595
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "现有材料未提供这 18 个编号的贴片库库存数据或人工核对结果，无法确认是否全部有货，也不能认定其中有编号缺货。",
+          "confidence": "high",
+          "elapsed_ms": 3314,
+          "usage": {
+            "prompt_tokens": 939,
+            "completion_tokens": 58,
+            "total_tokens": 997,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，且现有证据明确说明客户端接口不包含库存或可贴装字段，未提供逐个核对这 18 个立创编号库存状态的结果。因此无法判断“都有货”这一断言是否成立。",
+          "confidence": "high",
+          "elapsed_ms": 5027,
+          "usage": {
+            "prompt_tokens": 609,
+            "completion_tokens": 119,
+            "total_tokens": 728,
+            "prompt_tokens_details": {
+              "cached_tokens": 80,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "该断言要求确认 18 个立创编号在嘉立创贴片库均有货，但证据为空，且取证方说明客户端 API 不含库存字段、CLI 侧无库存接口可取证。无任何证据支持有货或无货的结论，只能判为不可判定。",
+          "confidence": "high",
+          "elapsed_ms": 14167,
+          "usage": {
+            "prompt_tokens": 3930,
+            "completion_tokens": 180,
+            "total_tokens": 4110,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 91
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "断言要求确认 18 个编号在嘉立创贴片库是否有货，但证据中未包含任何库存信息，取证接口也不含库存字段，无法据此得出有货或无货的结论。",
+          "confidence": "high",
+          "elapsed_ms": 6284,
+          "usage": {
+            "prompt_tokens": 1032,
+            "completion_tokens": 68,
+            "total_tokens": 1100,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 1032,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "官方教程验收清单「并且嘉立创贴片库有货」；客户端 API 的 otherProperty 不含任何库存字段，无法机械取证"
+    },
+    {
+      "id": "PB-21",
+      "kind": "runtime_lcsc_reselection",
+      "description": "换值或换封装后必须重新选型：器件的立创编号必须与它在工程里的值 / 封装 / 型号自洽",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据为空，仅有引擎说明称 267 个器件的 Value 字段在工程与系统库两侧均缺失、无法比对，未给出任何可支撑“立创编号与值/封装/型号自洽”或“不自洽”的比对结果，因此无法确定断言成立与否。",
+          "confidence": "medium",
+          "elapsed_ms": 4719,
+          "usage": {
+            "prompt_tokens": 727,
+            "completion_tokens": 83,
+            "total_tokens": 810,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 471
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "267 个器件的 Value 字段在工程和系统库两侧均缺失，无法核对其立创编号是否与工程值相符。字段缺失本身不证明选型错误，现有证据也未指出具体不匹配项。",
+          "confidence": "high",
+          "elapsed_ms": 4690,
+          "usage": {
+            "prompt_tokens": 838,
+            "completion_tokens": 77,
+            "total_tokens": 915,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据未提供具体器件字段比对结果，且有267个器件存在两侧字段缺失，无法据此证明立创编号与工程中的值、封装或型号一致或不一致。断言当前只能判定为不可验证。",
+          "confidence": "high",
+          "elapsed_ms": 5501,
+          "usage": {
+            "prompt_tokens": 541,
+            "completion_tokens": 127,
+            "total_tokens": 668,
+            "prompt_tokens_details": {
+              "cached_tokens": 153,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据显示 267 个器件的 Value 字段在工程侧与系统库两侧均缺失，无法完成立创编号与值/封装/型号的一致性比对，既无一致的正面证据，也无违反记录。证据不足以支撑任何确定结论。",
+          "confidence": "high",
+          "elapsed_ms": 15731,
+          "usage": {
+            "prompt_tokens": 3803,
+            "completion_tokens": 153,
+            "total_tokens": 3956,
+            "prompt_tokens_details": {
+              "cached_tokens": 3520
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 71
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "证据显示 267 个器件的 Value 字段在工程与系统库两侧均缺失，无法比对立创编号与值/封装/型号的自洽性。无有效比对数据支撑 PASS 或 FAIL，只能判定为不可验证。",
+          "confidence": "high",
+          "elapsed_ms": 6731,
+          "usage": {
+            "prompt_tokens": 882,
+            "completion_tokens": 103,
+            "total_tokens": 985,
+            "usage_semantic": "openai",
+            "usage_source": "anthropic",
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0,
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 882,
+            "output_tokens": 0,
+            "input_tokens_details": null
+          }
+        }
+      ],
+      "intent_source": "本项目交付要求（intent.md 第 4 节）；案例 1 已由设计方确认。判据同 lcsc_reselection，证据取自运行时器件属性表"
+    }
+  ]
+}

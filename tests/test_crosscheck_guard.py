@@ -262,6 +262,41 @@ class TestDetectReasonConflict(unittest.TestCase):
         for text in ("并未发现任何违反", "未见违反", "未检出冲突", "不存在违反项"):
             self.assertEqual(detect_reason_conflict("PASS", text), "", text)
 
+    # ---- 2026-12-16：第四处误报——5 厂商盲审实测的 6 句真实理由 ----
+
+    def test_real_fp_consistent_adverb(self):
+        """「一致」作副词（多处证据一致显示/记录/为）不是「断言与意图一致」。"""
+        for text in (
+            "网表 1.1 与 BOM 第 2 节一致记录 R5 实际值为 100Ω，而断言要求 220Ω，实际器件值与意图值不符。",
+            "摘要中网表库封装、BOM、贴片坐标与 PCB 板上封装四处一致显示 R7 实际封装为 0402/R0402，与断言所称 0603 封装直接矛盾。",
+            "三处均一致为 0402 而非 0603，断言「R6 板上实际分配封装为 0603」被数据直接否定。",
+        ):
+            self.assertEqual(detect_reason_conflict("FAIL", text), "", text)
+
+    def test_consistent_adverb_does_not_hide_assertion_pass(self):
+        """副词豁免不得掩盖「证据一致表明断言成立」这类真矛盾（仍由「成立」抓住）。"""
+        self.assertEqual(
+            detect_reason_conflict("FAIL", "各处证据一致表明该断言成立"), "成立"
+        )
+
+    def test_real_fp_purpose_fit(self):
+        """「符合 CC2 下拉用途」说的是器件用途，不是断言要求。"""
+        real = "R7 封装为 0402，并非 0603；其连接 CC2 与 GND，符合 CC2 下拉用途，但封装规格不符。"
+        self.assertEqual(detect_reason_conflict("FAIL", real), "")
+        self.assertTrue(detect_reason_conflict("FAIL", "连接方式符合设计要求"))
+
+    def test_real_fp_violation_holds(self):
+        """「故断言被违反成立」的主语是「违反成立」，不是断言成立。"""
+        real = "任何一颗缺编号即构成违反，故断言被违反成立。"
+        self.assertEqual(detect_reason_conflict("FAIL", real), "")
+        self.assertTrue(detect_reason_conflict("FAIL", "证据显示断言成立"))
+
+    def test_real_fp_defect_agreement(self):
+        """「与断言所述缺陷一致」是在说证据与缺陷吻合。"""
+        real = "U2.6 与 U2.7 之间无定时电阻 RB，与断言所述缺陷一致。"
+        self.assertEqual(detect_reason_conflict("FAIL", real), "")
+        self.assertTrue(detect_reason_conflict("FAIL", "实测结果与断言一致"))
+
     def test_plain_pass_reason(self):
         self.assertEqual(detect_reason_conflict("PASS", "网表显示阻值为 220Ω"), "")
 

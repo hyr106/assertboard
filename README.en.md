@@ -1,0 +1,67 @@
+# AssertBoard — Assertion-Based Board Acceptance Agent
+
+[![CI](https://github.com/hyr106/assertboard/actions/workflows/ci.yml/badge.svg)](https://github.com/hyr106/assertboard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hyr106/assertboard)](https://github.com/hyr106/assertboard/releases)
+[![License](https://img.shields.io/github/license/hyr106/assertboard)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+
+[中文 README](README.md)
+
+**Don't trust the generation process. Trust the engineering files.**
+
+AssertBoard is an independent acceptance gate for the step *after* an AI draws a schematic/PCB and *before* fabrication. It turns design intent into decidable electrical assertions (120 kinds), collects real evidence from JLCEDA Pro project files (`.eprj3`/`.esch2`/`.epcb2`/exports) and the `lceda-pro` CLI runtime, and reports **PASS / FAIL / UNVERIFIABLE** with page, designator, pin, net and coordinate locations. It does not draw boards — it audits the boards drawn by any agent and can be chained downstream of a generation agent.
+
+![AssertBoard HTML report preview](docs/assets/report-preview.png)
+
+## Why
+
+DRC/ERC only catch rule violations, not mismatches against intent: a missing I2C pull-up, an omitted power connection, an address conflict, or a footprint that disagrees with the BOM. AssertBoard encodes those requirements as explicit assertions, evaluates them against the actual project data, and keeps human review for anything it cannot prove.
+
+## Core capabilities
+
+- **120 assertion kinds** across schematic topology, bus/interface protection, power/analog safety, high-speed multi-layer SI/PI, PCB DFM / high-voltage / SMT yield, and production/BOM/runtime evidence.
+- **Real evidence, never self-reported**: netlist, BOM, CPL, Gerber, PCB geometry, plus runtime probes for ERC/DRC/overlap/stackup/library data.
+- **Intent → assertions**: `assertboard generate` with an engineering evidence digest, anti-blindspot prompt, coverage audit and a zero-ERROR dry-run repair loop.
+- **Multi-model cross-check**: blind reviewers judge each assertion independently against the evidence; disagreements escalate to human review, and **model votes never override the engine verdict**.
+- **Read-only MCP server** (8 tools) and an **Agent Skill** package for host agents.
+- **9 runnable cases**, including both official contest tutorial boards (`prompt-badge-4layer` 4-layer, `official-6layer-esp32p4` 6-layer), 6-layer and 8-layer high-speed boards, a 2-layer LED breathing board with defect-injection ground truth, and a small RC low-pass board.
+
+## Quick start
+
+```bash
+# Python 3.10+, zero third-party dependencies
+export PYTHONPATH=src
+python -m assertboard doctor
+python -m assertboard run cases/breath-led --md report.md --html report.html
+python -m assertboard kinds --describe topology_path
+```
+
+Generate assertions and cross-check them (requires API keys):
+
+```bash
+python -m assertboard generate cases/breath-led --intent-file cases/breath-led/intent.md \
+    --with-engineering-evidence --provider deepseek --model deepseek-chat \
+    --out out/assertions.generated.json --record out/gen.record.json --verify
+
+python -m assertboard crosscheck cases/breath-led --blind \
+    --reviewer deepseek/deepseek-chat --reviewer gemini/gemini-4-neon \
+    --json out/crosscheck.json --md out/crosscheck.md --record out/crosscheck.record.json
+```
+
+## Current baseline
+
+See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI). Current snapshot: 120 assertion kinds, 9 runnable cases; case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
+
+## Docs
+
+- [中文 README — full documentation](README.md)
+- [Contest compliance](docs/contest-compliance.md) · [Submission intro](docs/submission-intro.md)
+- [Cross-check run records (5 vendors, real calls)](docs/crosscheck-runs/README.md)
+- [Model generation records](docs/model-runs/README.md)
+- [Changelog](CHANGELOG.md)
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+> Contest entry for 嘉立创 EDA「AI 驱动硬件开发工具生态热身赛」, AI Agent track (2026-12-04 – ).

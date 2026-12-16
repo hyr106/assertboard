@@ -42,6 +42,16 @@ jobs:
           python -m pip install --quiet pyyaml
           python tools/check_submission.py --skip-run
 
+      - name: "Baseline numbers consistency (recompute cases/tests vs docs)"
+        env:
+          PYTHONPATH: src
+        run: python tools/sync_doc_numbers.py --check
+
+      - name: "Assertion kind coverage guard (all 120 kinds actually evaluated by tests)"
+        env:
+          PYTHONPATH: src
+        run: python tools/check_kind_test_coverage.py
+
       - name: "Static checks (ruff: undefined names / unused imports / bugbear)"
         run: |
           python -m pip install --quiet ruff

@@ -1,0 +1,17 @@
+{
+  "case": "upstream-rc-filter",
+  "description": "双层 RC 低通板（3 器件：J1 三路接口、R1 10kΩ 串联、C1 100nF 对地），意图来自 docs/upstream-agent/prompt.txt，工程摘要由 build_digest 提供（仅导出网表，未导出 BOM/CPL/Gerber）",
+  "baseline_hand_assertions": {"total": 8, "pass": 5, "fail": 3, "unverifiable": 0},
+  "known_baseline_defects": [
+    {"id": "RC-D1", "assertion": "RC-2", "description": "R1 的 Value 在工程中为空（期望 10kΩ）"},
+    {"id": "RC-D2", "assertion": "RC-3", "description": "C1 的 Value 在工程中为空（期望 100nF）"},
+    {"id": "RC-D3", "assertion": "RC-8", "description": "PCB 客户端详细 DRC 报 Import Changes / Netlist Error"}
+  ],
+  "models": [
+    {"model": "deepseek-chat", "reported_model": "deepseek-flash", "provider": "deepseek", "assertions": 27, "attempts": 1, "tokens": 18111, "elapsed_ms": 7956, "pass": 18, "fail": 4, "unverifiable": 5, "error": 0, "detected": ["RC-D1", "RC-D2"], "false_positive_fails": ["G-6 topology_isolated", "G-7 topology_isolated"], "detected_count": 2},
+    {"model": "gemini-4-neon", "reported_model": "gemini-4-neon", "provider": "gemini", "assertions": 19, "attempts": 2, "tokens": 14748, "elapsed_ms": 55923, "pass": 17, "fail": 2, "unverifiable": 0, "error": 0, "detected": ["RC-D1", "RC-D2"], "false_positive_fails": [], "detected_count": 2},
+    {"model": "minimax-m4", "reported_model": "minimax-m4", "provider": "minimax", "assertions": 26, "attempts": 2, "tokens": 37575, "elapsed_ms": 44875, "pass": 18, "fail": 3, "unverifiable": 5, "error": 0, "detected": ["RC-D1", "RC-D2", "RC-D3"], "false_positive_fails": [], "detected_count": 3},
+    {"model": "kimi-k3", "reported_model": "kimi-k3", "provider": "moonshot", "assertions": 22, "attempts": 1, "tokens": 26100, "elapsed_ms": 240958, "pass": 16, "fail": 0, "unverifiable": 6, "error": 0, "detected": [], "false_positive_fails": [], "detected_count": 0}
+  ],
+  "totals": {"models": 4, "calls": 6, "tokens": 96534, "definition_errors": 0, "known_defects": 3}
+}

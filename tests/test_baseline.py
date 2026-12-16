@@ -77,6 +77,13 @@ class DigestTest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_digest_supports_project_subdir_layout(self):
+        """工程放在 <case>/project/{pcb,sch} 下的案例（如 upstream-rc-filter）也能生成摘要。"""
+        d = build_digest(os.path.join(os.path.dirname(CASE1), "upstream-rc-filter"))
+        self.assertIn("PCB（PCB1.epcb2）", d)
+        self.assertIn("板框", d)
+        self.assertIn("R1", d)
+
 
 class ParseTest(unittest.TestCase):
     def test_parse_object_form(self):

@@ -1,5 +1,15 @@
 # AssertBoard — 断言式板级验收 Agent
 
+[![CI](https://github.com/hyr106/assertboard/actions/workflows/ci.yml/badge.svg)](https://github.com/hyr106/assertboard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hyr106/assertboard)](https://github.com/hyr106/assertboard/releases)
+[![License](https://img.shields.io/github/license/hyr106/assertboard)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[English README](README.en.md)
+
+**不信任生成过程，只信任工程文件。** AssertBoard 是面向「AI 参与画原理图 / PCB 之后、投板之前」的独立验收关卡：把设计意图转成可判定的电气断言（120 类），从嘉立创 EDA 真实工程文件与运行时取证，输出可定位、可回归的 PASS / FAIL / UNVERIFIABLE 报告。它不画板，只审计画板结果——定位为画板 Agent 的下游关卡，可与任意生成工具串联。
+
+![AssertBoard HTML 验收报告预览：53 条断言（37 PASS / 9 FAIL / 7 UNVERIFIABLE），含 PCB 2D 缺陷定位视图](docs/assets/report-preview.png)
+
 `#嘉立创EDA AI生态热身赛`
 `#嘉立创EDA CLI API AI硬件开发工具生态热身赛`
 
@@ -7,6 +17,28 @@
 >
 > 嘉立创EDA「AI驱动硬件开发工具生态热身赛」参赛项目 · AI Agent 赛道
 > 立项日期：2026-12-04 · 仓库于赛事期间新建 · 开发记录连续留痕
+
+## 现行基线（自动生成）
+
+> 下表由 `python tools/sync_doc_numbers.py` 实跑生成，并被 `tools/check_submission.py` 与 CI 校验；请勿手改数字。
+
+<!-- ASSERTBOARD:BASELINE:BEGIN -->
+| 断言类型 | 全量测试 | 可运行案例 |
+|---|---:|---:|
+| 120 类 | 959 项 | 9 个 |
+
+| 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
+|---|---:|---:|---:|---:|---:|---:|
+| `breath-led` | 53 | 37 | 9 | 7 | 0 | 1 |
+| `eight-layer-hs` | 25 | 25 | 0 | 0 | 0 | 0 |
+| `i2c-address-shared` | 1 | 1 | 0 | 0 | 0 | 0 |
+| `i2c-pullup-min` | 35 | 32 | 0 | 3 | 0 | 0 |
+| `ldo-3v3-min` | 53 | 49 | 0 | 4 | 0 | 0 |
+| `official-6layer-esp32p4` | 15 | 12 | 1 | 2 | 0 | 1 |
+| `prompt-badge-4layer` | 21 | 17 | 2 | 2 | 0 | 1 |
+| `six-layer-hs` | 24 | 24 | 0 | 0 | 0 | 0 |
+| `upstream-rc-filter` | 8 | 5 | 3 | 0 | 0 | 1 |
+<!-- ASSERTBOARD:BASELINE:END -->
 
 ## 一、当前完成度（据实说明）
 
@@ -37,7 +69,7 @@
   - 在 `cases/breath-led` 现场实测 **5 家厂商 6 款模型**，全部独立检出 **U2 缺 RB + R5=100Ω + R6/R7=0402（网表+PCB）+ VCC 供电缺失 + U3×U1 重叠**，13 种缺陷注入检出率全部达到 **13/13（100%，非 PCB 9/9 + PCB 4/4，追平手写金标准）**：`gemini/gemini-4-neon`（50 条，**9/9 精准基线 FAIL、0 误报、0 ERROR、13/13**）、`minimax/minimax-m4`（54 条，**9/9 精准基线 FAIL、0 误报、0 ERROR、13/13**）、`moonshot/kimi-k3`（60 条，**9/9 精准基线 FAIL、0 误报、0 ERROR、13/13**）、`zeoapi/gpt-6.2-sol`（6/13 → **13/13**，9 条基线 FAIL 零误报）、`deepseek/deepseek-chat`（8/13 → **13/13**）、`deepseek/deepseek-reasoner`（8/13 → **13/13**，8 条基线 FAIL 零误报）。[反盲区 5 厂商 6 模型实测对比](docs/model-runs/breath-led-anti-blindspot/quality.md)
 - **工程证据摘要增强与双模型生成实测**：`--with-engineering-evidence` 新增启用铜层 `layer_ids`、过孔最小孔径/焊环、盲埋孔规则与弧线网络摘要；在 `cases/i2c-pullup-min` 实跑双厂商均一次通过校验（`zeoapi` 25 条检出 5/6、PCB 3/3；`deepseek` 36 条检出 4/6）。[带工程证据生成质量对比](docs/model-runs/i2c-pullup-min-with-evidence/quality.md)
 
-- **新增第 9 个案例：赛事官方「六层板 AI 设计示例」`official-6layer-esp32p4`**（MIT 许可，AI 画板生成，工程不随仓库分发）：15 条断言 = **13 PASS / 1 FAIL / 1 UNVERIFIABLE**。作者自述「首板一把过」，本工具独立复核出 **DRC `Import Changes / Netlist Error`**（编辑器内 PCB 与原理图网表不一致），而同一次导出到磁盘的两侧网表逐引脚一致——两个事实并列呈现，不替设计方下结论。为支持多板 / 多原理图工程，板级与图页级断言新增可选 `params.pcb_name` / `params.sch_name` 定向参数（缺省行为不变）。详见 [案例说明](cases/official-6layer-esp32p4/intent.md)。
+- **新增第 9 个案例：赛事官方「六层板 AI 设计示例」`official-6layer-esp32p4`**（MIT 许可，AI 画板生成，工程不随仓库分发）：15 条断言 = **12 PASS / 1 FAIL / 2 UNVERIFIABLE**（`P6-14` 自 2026-12-16 起按「声明字段须两侧都比中」口径改判为 UNVERIFIABLE：23 个器件两侧均无 `Value`）。作者自述「首板一把过」，本工具独立复核出 **DRC `Import Changes / Netlist Error`**（编辑器内 PCB 与原理图网表不一致），而同一次导出到磁盘的两侧网表逐引脚一致——两个事实并列呈现，不替设计方下结论。为支持多板 / 多原理图工程，板级与图页级断言新增可选 `params.pcb_name` / `params.sch_name` 定向参数（缺省行为不变）。详见 [案例说明](cases/official-6layer-esp32p4/intent.md)。
 - **工程加固（2026-12-10，判定零漂移）**：清除 `llm/prompt.py` 中整段重复的意图路由表与两个函数（后一份静默覆盖前一份）、`inject.py` 中 10 个重名缺陷构造器（八层板 `_e01`–`_e10` 与案例 3 同名，此前靠导入顺序侥幸正确，现已重命名为 `_el01`–`_el10`）与被覆盖的死函数；修复 3 处循环闭包捕获（ruff B023）、14 处未使用导入与 5 处无占位 f-string；PCB 解析失败时透出原始异常（区分「文件不存在」与「解析失败」）；新增 `ruff` 静态门禁（`E9/F/B`）与「模块内禁止重名顶层定义」回归测试。全量 **908 项通过 / 3 项因本机无 `lceda-pro` 跳过**，8 个案例逐条判定与改动前**完全一致**。详见 [工程加固记录](docs/engineering-hardening-20261210.md)。
 - **规格可发现性与测试补盲（2026-12-16）**：`assertboard kinds` 新增 `--json`（120 类全量规格：摘要 / 参数说明 / 参数类型 / 示例）与 `--describe <kind>`（单类规格），MCP `list_assertion_kinds` 同步支持 `describe` 参数（工具数仍为 8 个），宿主 Agent 不必读源码即可写出参数合法的断言；补齐 `pin_floating` / `cpl_netlist_match` / `i2c_address_unique` 三类此前没有直接单测的断言（正向 + 负向 + 参数非法），并新增「120 类规格表一致性」守护测试（`KIND_SPECS` / `PARAM_TYPES` / 示例 kind / 参数类型键 ⊆ 参数说明键）；顺带把系统提示词里过时的「共 90 类」改为动态计数、补全 `pcb_net_routed.include_filled_pours` 参数说明。全量 **946 项全绿**（本机 `lceda-pro` 在 PATH，含 3 项格式交叉验证）。
 
@@ -71,13 +103,13 @@
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 106 项测试（60 + 46）；**正式记录累计 248 次真实调用零失败、零不完整**（2 家厂商 / 4 个模型）：v2 80 次（案例 1 的 52 + 案例 3 的 12 + 案例 4 的 16）、v3 56 次、**v4 60 次（案例 1 现行 15 条，首次覆盖 `B1-10`）**、**案例 5 12 次（3 条 4/4 一致、零升级）**、**PASS 项抽样 40 次**（`B1-27` 四次运行 16 次 + `B1-15c` 加细前后各 4 次共 8 次 + 案例 5 四条 16 次；期间完成 PASS 项证据加细，`B1-27` 由 1 分歧转为 4/4 一致，`B1-15c` 暴露同类证据粒度问题后加细重跑、同样转为 4/4 一致）；分歧全部自动升级、矛盾复核被自动标记，**引擎判定零翻转**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md)（v1 记录归档在 `prompt-v1/`；案例 4 首次被截断的尝试归档在 `ldo-3v3-min-max4096/`；案例 5 首次运行暴露检测器误报的那次归档在 `prompt-badge-4layer-detector-fp/`） |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 112 项测试（60 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同本轮合计 618 次；分歧全部自动升级、矛盾复核被自动标记 |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`pyproject.toml` 可安装）、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 120 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 8 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe` 查询单类规格） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
-**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject；全量：额外实跑 9 个案例），2026-12-10 本机 **30/30 通过**。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 9 个案例），2026-12-16 本机 **31/31 通过**。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 
@@ -1046,6 +1078,8 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 2 家厂商 / 4 个模型（`gpt-6.2-astra`、`gpt-6.2-sol`、`deepseek-flash`、`deepseek-v4-pro`），
 正式记录累计 **248 次真实调用零失败、零不完整**，引擎判定一条都没被翻转。
 
+**2026-12-16 起升级为 5 厂商全量复核**（`docs/crosscheck-runs/v5-5vendor/` + `pass-all-5vendor/`）：复核员为 `deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`；案例 1 53/53 条、案例 5 21/21 条**全部覆盖**（非 PASS 项 + 全部 PASS 项），合计 **370 次真实调用、0 失败、0 不完整**，按项计 60 一致 / 13 分歧 / 1 疑矛盾（14 项升级人工复核），引擎判定零翻转。正式记录累计 **618 次**。本轮修掉矛盾检测器第 4 类误报（首轮结果归档在 `v5-5vendor-detector-fp/`），并由 PASS 项盲审发现一处真实断言缺陷：`B1-20` 描述要求「U2 DC/TH 经 RB 相连」，参数却只核对 `U2.7` / `R4.1` 同在 `N2_DC`，引擎 PASS 而 **5/5 模型独立判 FAIL**（`R4.2` 实际接 VCC）；断言集本轮未改，待决定处置方式。详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之七与第八节第 14–15 项。
+
 案例 4 的 4 条全是 `UNVERIFIABLE`：其中 `D1-8d`（VIN 经 U1 到 3V3）正是上一轮「把引擎无法穿越 IC 从 FAIL 降级为 UNVERIFIABLE」的那条，4 个模型独立给出 4/4 一致的 UNVERIFIABLE。
 
 **2026-12-06 的两条新记录**：案例 1 **v4** 首次覆盖运行时取证断言 `B1-10`（`deepseek-flash` 判 `PASS` 而理由支持违反 → 真实自相矛盾，被自动标记）；案例 5 的 3 条非 PASS 项 **4/4 与引擎一致**。案例 5 的首次运行还暴露了矛盾检测器的**第二处误报**（`FAIL` 侧「一致」在违反类语境下被误标），已修 + 4 项测试，首次运行原样归档在 `prompt-badge-4layer-detector-fp/`。详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之三。
@@ -1079,6 +1113,13 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 - 过程中还修掉检测器**第三处误报**（`PASS` 侧「不一致」，否定动词「未发现」离关键词 13 字、超出 6 字否定窗口）+ 5 项测试。
 - **边界**：一致 ≠ 该 `PASS` 被证明正确——模型复核的是「判定与证据是否自洽」，看不到工程文件与编辑器。
   详见 [`docs/crosscheck-runs/README.md`](docs/crosscheck-runs/README.md) 第四节之四、第四节之五、第四节之六与第八节第 10–13 项。
+
+**2026-12-16 全量 5 厂商复核（现行覆盖状态）**：
+
+- 范围：改判后的现行基线——案例 1（37 PASS / 9 FAIL / 7 UNVERIFIABLE）与案例 5（17 PASS / 2 FAIL / 2 UNVERIFIABLE）的**每一条**都用 5 家厂商复核过（非 PASS 用 `--scope non-pass`，PASS 用 `--ids`）。
+- 结果：案例 1 非 PASS 16 条 = 11 一致 / 5 分歧（80 次）；案例 1 PASS 37 条 = 30 一致 / 6 分歧 / 1 疑矛盾（185 次）；案例 5 非 PASS 4 条 = 3 一致 / 1 分歧（20 次）；案例 5 PASS 17 条 = 16 一致 / 1 分歧（85 次）。合计 **74 条 / 370 次调用 / 0 失败 / 0 不完整**，引擎判定零翻转。
+- 检测器第 4 类误报：首轮 6 句真实理由被「理由与结论矛盾」启发式误标（「一致」作副词、「符合…用途」「被违反成立」「与…缺陷一致」），修 `crosscheck.py` + 加 5 项回归测试后重跑；首轮原样归档 `v5-5vendor-detector-fp/`。
+- PASS 项盲审的主要产出：发现 `B1-20` 断言描述与参数不符（5/5 判 FAIL vs 引擎 PASS，见上）；其余 PASS 分歧多为盲审摘要粒度（未给坐标/解析日志/数据手册）导致模型保守判 `UNVERIFIABLE`，不是引擎错判。
 
 **v1 的三条分歧暴露了三个真实问题**（两条指向我方实现，而非模型），**现已全部实现并复跑验证**：
 
@@ -1326,7 +1367,7 @@ assertboard/
 │   ├── practice-log.md           赛前练习完整开发记录（技术底座来源）
 │   ├── eprj3-intro.md            .eprj3 工程格式说明（CLI 导出）
 │   ├── model-runs/               模型真实运行记录与生成断言集
-│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（正式记录累计 212 次调用：v2 80 次覆盖案例 1/3/4、v3 56 次、v4 60 次、案例 5 12 次、PASS 项抽样 4 次；v1 归档在 prompt-v1/）
+│   ├── crosscheck-runs/          多模型交叉验证真实运行记录（正式记录累计 618 次调用：历史 2 厂商 248 次 + 2026-12-16 五厂商全量复核 370 次；v1 归档在 prompt-v1/）
 │   ├── defect-injection/         缺陷注入实验结果与报告（案例 2）
 │   ├── defect-injection-case3/   缺陷注入实验结果与报告（案例 3）
 │   ├── defect-injection-case4/   缺陷注入实验结果、报告与断言覆盖分析（案例 4）

@@ -1,0 +1,49 @@
+{
+  "intent": "# 设计意图：小型 RC 低通测试板\n\n制作一个小型 RC 低通测试板。三路接口 J1 含 IN、OUT、GND，R1 10 kΩ 串联 IN 到 OUT，C1 100 nF 并在 OUT 与 GND，双层板，板框约 25 × 20 mm。可参考上游 recipe 的电气拓扑，自行确定布局和布线，依照上游脚本执行构建、布线检查、网表比对。请使用离线库可获取的器件，避免依赖在线器件库。\n\n> 来源：`docs/upstream-agent/prompt.txt`（上游 Agent 交接实测的原始需求，逐字保留）。",
+  "system_prompt_sha256": "436d5b9f97cbb64e9fe76254aa924012d02f30f81c9dc06d6e0f8bc1180708e4",
+  "engineering_evidence_sha256": "ba7f4aedf7c4b98963c4f041c4283d2fef520bf60f259087fde34bfe1179b987",
+  "accepted_on_attempt": 1,
+  "total_attempts": 1,
+  "critique_applied": false,
+  "coverage_audit": [],
+  "model": {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "elapsed_ms": 7956,
+    "usage": {
+      "prompt_tokens": 15097,
+      "completion_tokens": 3014,
+      "total_tokens": 18111,
+      "prompt_tokens_details": {
+        "cached_tokens": 14848
+      },
+      "prompt_cache_hit_tokens": 14848,
+      "prompt_cache_miss_tokens": 249
+    },
+    "finish_reason": "stop"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "accepted": true,
+      "errors": [],
+      "chat": {
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "elapsed_ms": 7956,
+        "usage": {
+          "prompt_tokens": 15097,
+          "completion_tokens": 3014,
+          "total_tokens": 18111,
+          "prompt_tokens_details": {
+            "cached_tokens": 14848
+          },
+          "prompt_cache_hit_tokens": 14848,
+          "prompt_cache_miss_tokens": 249
+        },
+        "finish_reason": "stop"
+      }
+    }
+  ],
+  "assertion_count": 27
+}

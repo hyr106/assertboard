@@ -301,11 +301,19 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         "export_dir": _rel(export_dir),
     }
     # Bind local design evidence without giving the model the hand-written assertions.
+    # 支持两种案例布局：<case>/{pcb,sch}（多数案例）或 <case>/project/{pcb,sch}（如 upstream-rc-filter）。
     case_root = os.path.abspath(case_dir)
-    pcb_files = glob.glob(os.path.join(case_root, "pcb", "*.epcb2"))
+    design_root = case_root
+    if not os.path.isdir(os.path.join(case_root, "pcb")) and os.path.isdir(
+        os.path.join(case_root, "project", "pcb")
+    ):
+        design_root = os.path.join(case_root, "project")
+    if design_root != case_root:
+        project_meta["project_dir"] = _rel(design_root)
+    pcb_files = glob.glob(os.path.join(design_root, "pcb", "*.epcb2"))
     if len(pcb_files) == 1:
         project_meta["pcb"] = _rel(pcb_files[0])
-    sch_pages = glob.glob(os.path.join(case_root, "sch", "*", "*.esch2"))
+    sch_pages = glob.glob(os.path.join(design_root, "sch", "*", "*.esch2"))
     sch_dirs = {os.path.dirname(page) for page in sch_pages}
     if len(sch_dirs) == 1:
         project_meta["sch_dir"] = _rel(sch_dirs.pop())

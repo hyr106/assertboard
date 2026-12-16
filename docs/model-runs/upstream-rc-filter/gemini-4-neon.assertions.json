@@ -1,0 +1,250 @@
+{
+  "case": "upstream-rc-filter",
+  "assertions": [
+    {
+      "id": "G-1",
+      "kind": "component_count",
+      "description": "原理图网表器件总数应为 3 个（J1、R1、C1）",
+      "source": "设计意图：三路接口 J1 含 IN、OUT、GND，R1 10 kΩ，C1 100 nF",
+      "params": {
+        "count": 3
+      }
+    },
+    {
+      "id": "G-2",
+      "kind": "component_value",
+      "description": "串联电阻 R1 标称阻值应为 10 kΩ",
+      "source": "设计意图：R1 10 kΩ 串联 IN 到 OUT",
+      "params": {
+        "designator": "R1",
+        "value": "10kΩ"
+      }
+    },
+    {
+      "id": "G-3",
+      "kind": "component_value",
+      "description": "滤波电容 C1 标称容值应为 100 nF",
+      "source": "设计意图：C1 100 nF 并在 OUT 与 GND",
+      "params": {
+        "designator": "C1",
+        "value": "100nF"
+      }
+    },
+    {
+      "id": "G-4",
+      "kind": "net_exists",
+      "description": "输入网络 IN 存在且至少包含 2 个引脚成员（J1 与 R1）",
+      "source": "设计意图：三路接口 J1 含 IN、OUT、GND，R1 串联 IN 到 OUT",
+      "params": {
+        "net": "IN",
+        "min_members": 2
+      }
+    },
+    {
+      "id": "G-5",
+      "kind": "net_exists",
+      "description": "输出网络 OUT 存在且至少包含 3 个引脚成员（J1、R1 与 C1）",
+      "source": "设计意图：R1 串联 IN 到 OUT，C1 并在 OUT 与 GND",
+      "params": {
+        "net": "OUT",
+        "min_members": 3
+      }
+    },
+    {
+      "id": "G-6",
+      "kind": "net_exists",
+      "description": "地网络 GND 存在且至少包含 2 个引脚成员（J1 与 C1）",
+      "source": "设计意图：三路接口 J1 含 GND，C1 并在 OUT 与 GND",
+      "params": {
+        "net": "GND",
+        "min_members": 2
+      }
+    },
+    {
+      "id": "G-7",
+      "kind": "net_connectivity",
+      "description": "J1、R1、C1 各引脚按 RC 低通滤波器拓扑正确接入 IN、OUT、GND 网络（确认各网络独立且无直连短接）",
+      "source": "设计意图：三路接口 J1 含 IN、OUT、GND，R1 串联 IN 到 OUT，C1 并在 OUT 与 GND",
+      "params": {
+        "connections": [
+          {
+            "designator": "J1",
+            "pin": "1",
+            "net": "IN"
+          },
+          {
+            "designator": "J1",
+            "pin": "2",
+            "net": "OUT"
+          },
+          {
+            "designator": "J1",
+            "pin": "3",
+            "net": "GND"
+          },
+          {
+            "designator": "R1",
+            "pin": "1",
+            "net": "IN"
+          },
+          {
+            "designator": "R1",
+            "pin": "2",
+            "net": "OUT"
+          },
+          {
+            "designator": "C1",
+            "pin": "1",
+            "net": "OUT"
+          },
+          {
+            "designator": "C1",
+            "pin": "2",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "G-8",
+      "kind": "topology_path",
+      "description": "IN 与 OUT 之间必须存在经由电阻 R 的串联通路",
+      "source": "设计意图：R1 10 kΩ 串联 IN 到 OUT",
+      "params": {
+        "from": {
+          "net": "IN"
+        },
+        "to": {
+          "net": "OUT"
+        },
+        "via": [
+          "R"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-9",
+      "kind": "topology_path",
+      "description": "OUT 与 GND 之间必须存在经由电容 C 的并联滤波通路",
+      "source": "设计意图：C1 100 nF 并在 OUT 与 GND",
+      "params": {
+        "from": {
+          "net": "OUT"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ],
+        "exclude_nets": [
+          "IN"
+        ]
+      }
+    },
+    {
+      "id": "G-10",
+      "kind": "pin_floating",
+      "description": "全部器件引脚均已连接，不存在悬空引脚",
+      "source": "设计意图：三路接口与 RC 滤波器完整连接",
+      "params": {
+        "expected": [],
+        "allow_extra": false
+      }
+    },
+    {
+      "id": "G-11",
+      "kind": "net_single_pin_orphan_check",
+      "description": "网表中不得存在仅连接单个引脚的孤立网络",
+      "source": "设计意图：网表比对与完整电气拓扑",
+      "params": {}
+    },
+    {
+      "id": "G-12",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 文件解析完整无坏记录",
+      "source": "设计意图：执行构建与布线检查的基础取证要求",
+      "params": {
+        "max_bad_records": 0
+      }
+    },
+    {
+      "id": "G-13",
+      "kind": "pcb_layer_count",
+      "description": "PCB 启用铜层数应为 2 层（双层板）",
+      "source": "设计意图：双层板",
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "id": "G-14",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框尺寸应约 25 × 20 mm",
+      "source": "设计意图：板框约 25 × 20 mm",
+      "params": {
+        "width_mm": 25,
+        "height_mm": 20,
+        "tolerance_mm": 0.5
+      }
+    },
+    {
+      "id": "G-15",
+      "kind": "pcb_component_inside_board",
+      "description": "所有器件焊盘中心必须落在 PCB 板框范围内",
+      "source": "设计意图：自行确定布局和布线",
+      "params": {
+        "margin_mm": 0
+      }
+    },
+    {
+      "id": "G-16",
+      "kind": "pcb_net_sync",
+      "description": "PCB 焊盘网络与原理图网表必须完全一致",
+      "source": "设计意图：依照上游脚本执行网表比对",
+      "params": {}
+    },
+    {
+      "id": "G-17",
+      "kind": "pcb_net_routed",
+      "description": "IN、OUT、GND 三个网络的全部焊盘必须在 PCB 上完成物理铜连通",
+      "source": "设计意图：依照上游脚本执行布线检查",
+      "params": {
+        "nets": [
+          "IN",
+          "OUT",
+          "GND"
+        ]
+      }
+    },
+    {
+      "id": "G-18",
+      "kind": "pcb_track_width",
+      "description": "PCB 直线走线宽度不得低于工程默认 TRACK 规则下限",
+      "source": "设计意图：布线检查（使用工程已配置规则核对）",
+      "params": {
+        "use_project_rules": true
+      }
+    },
+    {
+      "id": "G-19",
+      "kind": "production_file",
+      "description": "原理图网表导出文件 schematic-netlist.net 必须存在且非空",
+      "source": "设计意图：依照上游脚本执行网表比对",
+      "params": {
+        "file": "schematic-netlist.net",
+        "min_size": 1
+      }
+    }
+  ],
+  "project": {
+    "netlist": "cases/upstream-rc-filter/export/schematic-netlist.net",
+    "export_dir": "cases/upstream-rc-filter/export",
+    "project_dir": "cases/upstream-rc-filter/project",
+    "pcb": "cases/upstream-rc-filter/project/pcb/PCB1.epcb2",
+    "sch_dir": "cases/upstream-rc-filter/project/sch/Schematic1"
+  }
+}

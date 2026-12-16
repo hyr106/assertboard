@@ -1,0 +1,38 @@
+name: 问题反馈 / Bug report
+description: 报告断言误判、取证失败、生成或交叉验证问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述
+      description: 发生了什么？期望结果是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤与命令
+      render: bash
+      placeholder: |
+        export PYTHONPATH=src
+        python -m assertboard run cases/...
+    validations:
+      required: true
+  - type: input
+    id: case
+    attributes:
+      label: 相关案例 / 断言 ID / kind
+      placeholder: cases/breath-led · B1-20 · topology_path
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境
+      placeholder: 操作系统、Python 版本、lceda-pro 版本（若有）
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报告片段或日志
+      description: 请勿粘贴 API Key。
+      render: text

@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""现行基线数字的单一来源：生成 docs/baselines/current.json，并校验文档数字不漂移。
+
+为什么要有它
+------------
+项目里的「断言类数 / 全量测试数 / 各案例 PASS·FAIL·UNVERIFIABLE 计数」散落在
+README、验收表、提交说明、目标对齐与赛事合规等十几处。每次改判定口径，手工同步
+总会漏掉几处（2026-12-16 一轮就漏了 4 处「946 项全绿」与官方案例的 12/1/2 口径）。
+本脚本把「可机械计算的数字」收拢成一份机器生成的基线文件，文档必须与它一致：
+
+    python tools/sync_doc_numbers.py          # 重算基线，写 current.json 并刷新 README 数字块
+    python tools/sync_doc_numbers.py --check  # 只校验（不写文件），文档或基线过期即退出 1
+
+校验范围
+--------
+1. `docs/baselines/current.json` 与仓库实算一致（断言类数 / 测试数 / 9 个案例逐项计数）；
+2. README 中 `<!-- ASSERTBOARD:BASELINE:BEGIN -->` 标记块与基线逐字一致；
+3. 四份「当前状态」文档（提交说明 / 项目简述 / 目标对齐 / 赛事合规）里的
+   `N 项全绿` 必须等于基线测试数。
+
+历史记录（`docs/practice-log.md`、README 里带日期的流水条目、`docs/crosscheck-runs/`
+归档）不在校验范围——历史条目保留当时的数字，不随现行基线改写。
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+
+BASELINE_REL = "docs/baselines/current.json"
+BEGIN = "<!-- ASSERTBOARD:BASELINE:BEGIN -->"
+END = "<!-- ASSERTBOARD:BASELINE:END -->"
+SNAPSHOT_DOCS = [
+    "docs/submission-intro.md",
+    "docs/project-brief.md",
+    "docs/goal-alignment.md",
+    "docs/contest-compliance.md",
+]
+
+
+def compute_baseline(root: str) -> dict:
+    """实算现行基线：断言类数、全量测试数（含跳过项）、每个案例的逐项计数与退出码。"""
+    root = os.path.abspath(root)
+    src = os.path.join(root, "src")
+    for p in (src, root):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    from assertboard.engine import run_case
+    from assertboard.evaluators import available_kinds
+
+    cases = []
+    for path in sorted(glob.glob(os.path.join(root, "cases", "*", "assertions.json"))):
+        case_dir = os.path.dirname(path)
+        s = run_case(case_dir).summary
+        cases.append(
+            {
+                "name": os.path.basename(case_dir),
+                "total": int(s["total"]),
+                "pass": int(s["pass"]),
+                "fail": int(s["fail"]),
+                "unverifiable": int(s["unverifiable"]),
+                "error": int(s["error"]),
+                "exit_code": 1 if (s["fail"] or s["error"]) else 0,
+            }
+        )
+
+    import unittest
+
+    cwd = os.getcwd()
+    os.chdir(root)
+    try:
+        suite = unittest.defaultTestLoader.discover(
+            os.path.join(root, "tests"), pattern="test_*.py"
+        )
+    finally:
+        os.chdir(cwd)
+    return {
+        "schema": 1,
+        "kinds": len(available_kinds()),
+        "tests": int(suite.countTestCases()),
+        "cases": cases,
+    }
+
+
+CASE_TABLE_HEADER = "| 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |\n|---|---|---|---|---|\n"
+_CASE_TABLE_RE = re.compile(
+    r"\| 案例 \| 条数 \| PASS \| FAIL \| UNVERIFIABLE \|\n\|[^\n]*\|\n(?:\|[^\n]*\|\n?)+"
+)
+
+
+def render_case_table(baseline: dict) -> str:
+    rows = [
+        f"| {c['name']} | {c['total']} | {c['pass']} | {c['fail']} | {c['unverifiable']} |"
+        for c in baseline["cases"]
+    ]
+    return CASE_TABLE_HEADER + "\n".join(rows)
+
+
+def update_compliance_table(text: str, baseline: dict) -> str:
+    """刷新赛事合规对照里的「案例实跑输出」表；没有这张表时原样返回。"""
+    return _CASE_TABLE_RE.sub(lambda _m: render_case_table(baseline), text, count=1)
+
+
+def render_block(baseline: dict) -> str:
+    lines = [
+        BEGIN,
+        "| 断言类型 | 全量测试 | 可运行案例 |",
+        "|---|---:|---:|",
+        f"| {baseline['kinds']} 类 | {baseline['tests']} 项 | {len(baseline['cases'])} 个 |",
+        "",
+        "| 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for c in baseline["cases"]:
+        lines.append(
+            f"| `{c['name']}` | {c['total']} | {c['pass']} | {c['fail']} | "
+            f"{c['unverifiable']} | {c['error']} | {c['exit_code']} |"
+        )
+    lines.append(END)
+    return "\n".join(lines)
+
+
+def _read(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _write_text(path: str, text: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def update_readme_block(readme: str, block: str) -> str | None:
+    """把 README 里标记块替换为 block；没有标记返回 None。"""
+    pattern = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)
+    if not pattern.search(readme):
+        return None
+    return pattern.sub(lambda _m: block, readme, count=1)
+
+
+def load_baseline(root: str) -> tuple[dict | None, str]:
+    path = os.path.join(root, *BASELINE_REL.split("/"))
+    text = _read(path)
+    if not text:
+        return None, f"缺少或不可读: {BASELINE_REL}"
+    try:
+        return json.loads(text), BASELINE_REL
+    except json.JSONDecodeError as exc:
+        return None, f"JSON 损坏: {exc}"
+
+
+def check_docs(root: str, baseline: dict | None = None) -> list[tuple[str, bool, str]]:
+    """只读校验：文档里的现行数字必须与基线一致（不重算，供 check_submission 复用）。"""
+    root = os.path.abspath(root)
+    out: list[tuple[str, bool, str]] = []
+    if baseline is None:
+        baseline, detail = load_baseline(root)
+        if baseline is None:
+            return [("文档数字与现行基线一致", False, detail)]
+
+    readme = _read(os.path.join(root, "README.md"))
+    block = render_block(baseline)
+    m = re.search(re.escape(BEGIN) + r"(.*?)" + re.escape(END), readme, re.S)
+    if not m:
+        out.append(("README 含自动基线块", False, f"未找到 {BEGIN} … {END}"))
+    else:
+        current = m.group(0)
+        out.append(("README 基线块与 current.json 一致", current.strip() == block.strip(),
+                    "一致" if current.strip() == block.strip() else "README 基线块已过期，请运行 tools/sync_doc_numbers.py"))
+
+    needle = f"{baseline['kinds']} 类断言"
+    out.append(("README 断言类数与基线一致", needle in readme, needle))
+
+    for rel in SNAPSHOT_DOCS:
+        text = _read(os.path.join(root, *rel.split("/")))
+        if not text:
+            out.append((f"{rel} 测试数与基线一致", False, "文件不存在"))
+            continue
+        nums = sorted({int(n) for n in re.findall(r"(\d+)\s*项全绿", text)})
+        expect = int(baseline["tests"])
+        if not nums:
+            out.append((f"{rel} 测试数与基线一致", False, "未找到「N 项全绿」"))
+        else:
+            ok = nums == [expect]
+            out.append((f"{rel} 测试数与基线一致", ok,
+                        f"{nums} vs 基线 {expect}" if not ok else f"{expect} 项全绿"))
+        if rel.endswith("contest-compliance.md"):
+            m = _CASE_TABLE_RE.search(text)
+            if not m:
+                out.append(("赛事合规对照案例表与基线一致", False, "未找到「案例实跑输出」表"))
+            else:
+                want = render_case_table(baseline).rstrip("\n")
+                ok = m.group(0).rstrip("\n") == want
+                out.append(("赛事合规对照案例表与基线一致", ok,
+                            "一致" if ok else "表格已过期，请运行 tools/sync_doc_numbers.py"))
+    return out
+
+
+def check_all(root: str) -> tuple[dict, list[tuple[str, bool, str]]]:
+    """重算基线并校验：基线文件是否最新 + 文档一致性。"""
+    root = os.path.abspath(root)
+    computed = compute_baseline(root)
+    stored, detail = load_baseline(root)
+    out: list[tuple[str, bool, str]] = []
+    if stored is None:
+        out.append((f"{BASELINE_REL} 存在且可读", False, detail))
+    else:
+        # 不比较整份 JSON 的键序，只比较实算字段
+        same = (
+            stored.get("kinds") == computed["kinds"]
+            and stored.get("tests") == computed["tests"]
+            and stored.get("cases") == computed["cases"]
+        )
+        out.append((f"{BASELINE_REL} 与仓库实算一致", same,
+                    "一致" if same else f"过期：实算 kinds={computed['kinds']} tests={computed['tests']}；"
+                                         f"文件 kinds={stored.get('kinds')} tests={stored.get('tests')}"))
+    out += check_docs(root, computed)
+    return computed, out
+
+
+def sync(root: str) -> dict:
+    root = os.path.abspath(root)
+    baseline = compute_baseline(root)
+    payload = json.dumps(baseline, ensure_ascii=False, indent=2) + "\n"
+    _write_text(os.path.join(root, *BASELINE_REL.split("/")), payload)
+
+    readme_path = os.path.join(root, "README.md")
+    readme = _read(readme_path)
+    block = render_block(baseline)
+    updated = update_readme_block(readme, block)
+    if updated is not None and updated != readme:
+        _write_text(readme_path, updated)
+
+    # 四份「当前状态」文档里的 N 项全绿 自动对齐（README 中的历史条目不动）
+    for rel in SNAPSHOT_DOCS:
+        path = os.path.join(root, *rel.split("/"))
+        text = _read(path)
+        if not text:
+            continue
+        fixed = re.sub(r"\d+(\s*项全绿)", lambda m: f"{baseline['tests']}{m.group(1)}", text)
+        if rel.endswith("contest-compliance.md"):
+            fixed = update_compliance_table(fixed, baseline)
+        if fixed != text:
+            _write_text(path, fixed)
+    return baseline
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AssertBoard 现行基线数字生成与文档校验")
+    parser.add_argument("--root", default=".", help="仓库根目录（默认当前目录）")
+    parser.add_argument("--check", action="store_true", help="只校验不写文件；不一致退出码 1")
+    args = parser.parse_args(argv)
+    root = os.path.abspath(args.root)
+
+    if args.check:
+        _computed, checks = check_all(root)
+        failed = [c for c in checks if not c[1]]
+        for name, ok, detail in checks:
+            print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""))
+        print()
+        print(f"合计 {len(checks)} 项：通过 {len(checks) - len(failed)}，未通过 {len(failed)}")
+        return 0 if not failed else 1
+
+    baseline = sync(root)
+    print(f"已写入 {BASELINE_REL}：kinds={baseline['kinds']}, tests={baseline['tests']}, "
+          f"cases={len(baseline['cases'])}")
+    for c in baseline["cases"]:
+        print(f"  {c['name']}: {c['total']} = {c['pass']} PASS / {c['fail']} FAIL / "
+              f"{c['unverifiable']} UNVERIFIABLE" + (f" / {c['error']} ERROR" if c["error"] else "") +
+              f", exit={c['exit_code']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

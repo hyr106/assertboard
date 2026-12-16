@@ -1,0 +1,21 @@
+name: 功能建议 / Feature request
+description: 提议新的断言类型、取证来源、模型接入或工作流改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的验收问题
+      description: 当前工具查不出什么？为什么重要？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 例如新增断言 kind 的判定条件、参数、取证字段与正反例
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或已有工作

@@ -222,6 +222,35 @@ def check_cases(root: str, run: bool) -> list[tuple[str, bool, str]]:
             traceback.print_exc()
     return out
 
+def check_doc_numbers(root: str) -> list[tuple[str, bool, str]]:
+    """现行基线数字与文档一致性（委托 tools/sync_doc_numbers.py 的只读校验）。
+
+    不重算案例（--skip-run 也能跑）；基线是否最新由 CI 里的
+    `python tools/sync_doc_numbers.py --check` 重算校验。
+    """
+    path = os.path.join(root, "tools", "sync_doc_numbers.py")
+    if not os.path.isfile(path):
+        return [("文档数字与现行基线一致", False, f"缺少 {path}")]
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("assertboard_sync_doc_numbers", path)
+    if spec is None or spec.loader is None:
+        return [("文档数字与现行基线一致", False, "无法加载 sync_doc_numbers.py")]
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        checks = module.check_docs(root)
+    except Exception as exc:  # 基线 JSON 损坏等
+        return [("文档数字与现行基线一致", False, f"{type(exc).__name__}: {exc}")]
+    failed = [c for c in checks if not c[1]]
+    detail = (
+        "；".join(f"{name}（{d}）" for name, _ok, d in failed)
+        if failed
+        else f"{len(checks)} 项文档数字检查全部与 {module.BASELINE_REL} 一致"
+    )
+    return [("文档数字与现行基线一致", not failed, detail)]
+
+
 def collect(root: str, *, run_cases: bool = True) -> list[tuple[str, bool, str]]:
     checks: list[tuple[str, bool, str]] = []
     checks += check_layout(root)
@@ -229,6 +258,7 @@ def collect(root: str, *, run_cases: bool = True) -> list[tuple[str, bool, str]]
     checks += check_acceptance_table(root)
     checks += check_workflows(root)
     checks += check_package(root)
+    checks += check_doc_numbers(root)
     checks += check_cases(root, run_cases)
     return checks
 

@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "kinds": 120,
+  "tests": 959,
+  "cases": [
+    {
+      "name": "breath-led",
+      "total": 53,
+      "pass": 37,
+      "fail": 9,
+      "unverifiable": 7,
+      "error": 0,
+      "exit_code": 1
+    },
+    {
+      "name": "eight-layer-hs",
+      "total": 25,
+      "pass": 25,
+      "fail": 0,
+      "unverifiable": 0,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
+      "name": "i2c-address-shared",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "unverifiable": 0,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
+      "name": "i2c-pullup-min",
+      "total": 35,
+      "pass": 32,
+      "fail": 0,
+      "unverifiable": 3,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
+      "name": "ldo-3v3-min",
+      "total": 53,
+      "pass": 49,
+      "fail": 0,
+      "unverifiable": 4,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
+      "name": "official-6layer-esp32p4",
+      "total": 15,
+      "pass": 12,
+      "fail": 1,
+      "unverifiable": 2,
+      "error": 0,
+      "exit_code": 1
+    },
+    {
+      "name": "prompt-badge-4layer",
+      "total": 21,
+      "pass": 17,
+      "fail": 2,
+      "unverifiable": 2,
+      "error": 0,
+      "exit_code": 1
+    },
+    {
+      "name": "six-layer-hs",
+      "total": 24,
+      "pass": 24,
+      "fail": 0,
+      "unverifiable": 0,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
+      "name": "upstream-rc-filter",
+      "total": 8,
+      "pass": 5,
+      "fail": 3,
+      "unverifiable": 0,
+      "error": 0,
+      "exit_code": 1
+    }
+  ]
+}

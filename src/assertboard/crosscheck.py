@@ -513,8 +513,40 @@ _FALSE_POSITIVE_NEXT = {
 #: 却因「取证数据与**违反项**一致，足以支撑 FAIL 结论」里的「一致」被误标。
 #: 这类句式的宾语是「违反项 / 违规事实 / FAIL 结论」，不是断言或意图。
 _AGREEMENT_PHRASES = ("一致", "符合", "满足")
-_VIOLATION_CONTEXT = ("违反", "违规", "不符", "不满足", "不一致", "冲突", "失败", "FAIL", "fail")
+_VIOLATION_CONTEXT = ("违反", "违规", "不符", "不满足", "不一致", "冲突", "失败", "FAIL", "fail", "缺陷")
 _AGREEMENT_WINDOW = 10
+#: 2026-12-16 5 厂商盲审实测误报（4 类真实句式）：
+#: ①「网表与 BOM 一致记录…」「四处一致显示…」「三处均一致为 0402」——「一致」是副词「一致地」，
+#:   说的是多处证据彼此吻合，不是断言通过；后文若真说断言通过，仍会被「成立 / 符合…」等词抓住。
+_CONSISTENT_ADVERB_NEXT = ("显示", "记录", "给出", "标注", "表明", "证明", "指向", "为", "地", "认定", "说明", "报告")
+#: ②「符合 CC2 下拉用途，但封装规格不符」——「符合」的宾语是用途/功能，不是断言要求。
+_PURPOSE_FIT_NEXT = ("用途", "作用", "功能")
+_PURPOSE_FIT_WINDOW = 12
+#: ③「故断言被违反成立」——「成立」的主语是「违反」这件事，不是断言。
+_VIOLATION_HOLDS_BEFORE = ("违反",)
+_VIOLATION_HOLDS_WINDOW = 6
+
+
+def _is_consistent_adverb(text: str, pos: int, length: int) -> bool:
+    return text.startswith(_CONSISTENT_ADVERB_NEXT, pos + length)
+
+
+def _is_purpose_fit(text: str, pos: int, length: int) -> bool:
+    tail = text[pos + length : pos + length + _PURPOSE_FIT_WINDOW]
+    for ch in _CLAUSE_BOUNDARIES:
+        c_pos = tail.find(ch)
+        if c_pos != -1:
+            tail = tail[:c_pos]
+    return any(w in tail for w in _PURPOSE_FIT_NEXT)
+
+
+def _is_violation_holds(text: str, pos: int) -> bool:
+    head = text[max(0, pos - _VIOLATION_HOLDS_WINDOW) : pos]
+    for ch in _CLAUSE_BOUNDARIES:
+        c_pos = head.rfind(ch)
+        if c_pos != -1:
+            head = head[c_pos + 1 :]
+    return any(w in head for w in _VIOLATION_HOLDS_BEFORE)
 #: FAIL 侧复述带引号的断言原文并在右引号后立刻加以否定（如「因此“无违反项”的断言被违反」）
 _QUOTE_PAIRS = (("“", "”"), ("「", "」"), ("『", "』"), ('"', '"'))
 _REFUTATION_BEFORE_QUOTE = ("违反", "否定", "推翻", "打破", "不满足", "未满足", "不符合", "不通过", "未通过", "违背")
@@ -641,7 +673,13 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
                 or _is_negated_by_verb(r, pos)
             )
             if not exempted and v == "FAIL" and phrase in _AGREEMENT_PHRASES:
-                exempted = _agrees_with_violation(r, pos)
+                exempted = (
+                    _agrees_with_violation(r, pos)
+                    or _is_consistent_adverb(r, pos, len(phrase))
+                    or (phrase == "符合" and _is_purpose_fit(r, pos, len(phrase)))
+                )
+            if not exempted and v == "FAIL" and phrase == "成立":
+                exempted = _is_violation_holds(r, pos)
             if not exempted and v == "FAIL":
                 exempted = _is_quoted_and_refuted(r, pos, len(phrase))
             if not exempted:
