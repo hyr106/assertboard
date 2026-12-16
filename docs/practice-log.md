@@ -2723,5 +2723,32 @@ v2 重跑里 `deepseek-v4-pro` 判 `PASS`、理由「…合计 54 项比对差�
 - 在 **`4.1.128`** 上完成 `tests/test_format_crosscheck.py` **28/28 全绿**，现场刷新 `cases/six-layer-hs`（24/24 PASS）与 `cases/eight-layer-hs`（25/25 PASS）运行时证据与 8 步原始 JSON，并复验 `cases/upstream-rc-filter/project` 无人值守 `handoff`（`gate=rejected` + 自动产出 `report.html` 与 `repair-proposals.json`）。
 - 全仓最终回归：**874 项离线单测 + 28 项 `lceda-pro 4.1.128` 格式交叉验证 = 902/902 全绿**，全仓密钥扫描 `ZERO_SECRET_KEYS_FOUND`。
 
+---
+
+## 2026-12-16 连续开发记录：断言规格可发现性（`kinds --json / --describe` + MCP `describe`）与测试补盲
+
+### 一、基线核对
+- GitHub `hyr106/assertboard` `main` = `8a93970`（2026-12-10）；主工作副本快进到该提交后仅 2 个既有未跟踪项；另一本地副本（ChatGPT 目录，`dc96634`）的 15 个被改工程文件经比对只是换行差异（CRLF/LF），无独有而未推送的代码；`lingxi` 工作区与远端 501 个文件逐字节一致。
+- 基线复跑：全量测试 926 项通过（本机 `lceda-pro` 在 PATH，无跳过）、`python tools/check_submission.py` 30/30、`assertboard doctor` READY；对 120 类断言做了畸形参数健壮性探测（11 组非法 params × 120 类 = 1320 次 `evaluate`，0 崩溃）。
+
+### 二、本轮改动
+- **规格可发现性**：`src/assertboard/llm/prompt.py` 新增 `describe_kind(kind)`（摘要 / 参数说明 / 参数类型 / 示例）；`assertboard kinds` 新增 `--json`（120 类全量规格）与 `--describe KIND`（单类规格，未知类型退出码 2）；MCP `list_assertion_kinds` 新增可选 `describe` 参数（工具总数仍为 8）。
+- **提示词与规格漂移修复**：系统提示词中「可用断言类型（共 90 类…）」改为 `len(KIND_SPECS)` 动态计数；`pcb_net_routed` 的 `PARAM_TYPES` 有 `include_filled_pours` 而 `KIND_SPECS.params` 漏写说明，已补全（现 120 类「参数类型键 ⊆ 参数说明键」全部成立，新增守护测试）。
+- **测试补盲**：新增 `tests/test_kinds_spec_cli.py`（18 项）：`kinds --json / --describe` 行为、120 类规格表一致性守护，以及 `pin_floating`、`cpl_netlist_match`、`i2c_address_unique` 三类此前没有直接单测的断言（正向 / 负向 / 缺少证据 / 参数非法）；`tests/test_mcp.py` 新增 2 项 `describe` 测试。
+- **文档同步**：README（测试数 686 → 946；正文残留的「923 项通过 / 3 项跳过」改为 946 项全绿）、`docs/submission-intro.md`、`docs/project-brief.md`、`docs/goal-alignment.md`（28/28、27/27 → 30/30）、`docs/contest-compliance.md`（复核日期 2026-12-16）、`skill/assertboard/SKILL.md`（新增 `kinds --describe / --json` 与 MCP `describe` 说明）。
+
+### 三、验证
+| 项 | 结果 |
+|---|---|
+| 全量单测 | **946 项全绿**（926 → 946，新增 20 项；本机 `lceda-pro` 在 PATH，无跳过） |
+| 9 个案例判定 | 0 处变化（53/35/53/24/25/21/15/8/1 条与改动前一致） |
+| `python tools/check_submission.py` | 30/30 |
+| `python -m assertboard doctor` | READY |
+
+### 四、本轮未改（判定口径维持原状，待设计方拍板）
+- `bom_footprint_match` 的 `designators` 全部不存在时 `compared=0` 仍判 PASS（真空通过）；
+- 「两侧均无某属性是否应判 UNVERIFIABLE」；
+- 人工核对基线（14 份盲评表单仍待真人填写）与最终版演示视频（仍待真人录制）。
+
 
 

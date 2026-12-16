@@ -164,8 +164,46 @@ def _cmd_watch(args: argparse.Namespace) -> int:
 
 
 def _cmd_kinds(args: argparse.Namespace) -> int:
+    import json as _json
+
+    # 惰性导入：llm 包在导入期会做规格自检，正常 `kinds` 列表不应因模型接入环境失败
+    from .llm.prompt import describe_kind
+
+    kinds = available_kinds()
+    describe = getattr(args, "describe", None)
+    as_json = bool(getattr(args, "json", False))
+
+    if describe:
+        payload = describe_kind(describe)
+        if payload is None:
+            print(
+                f"错误: 未知的断言类型: {describe}（运行 `python -m assertboard kinds` 查看全部可选类型）",
+                file=sys.stderr,
+            )
+            return 2
+        if as_json:
+            print(_json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0
+        print(f"{payload['kind']} — {payload['summary']}")
+        if payload["params"]:
+            print("参数:")
+            for name, doc in payload["params"].items():
+                ptype = payload["param_types"].get(name, "")
+                suffix = f"（{ptype}）" if ptype else ""
+                print(f"  - {name}{suffix}: {doc}")
+        else:
+            print("参数: 无")
+        print("示例:")
+        print("  " + _json.dumps(payload["example"], ensure_ascii=False))
+        return 0
+
+    if as_json:
+        specs = {k: describe_kind(k) for k in kinds}
+        print(_json.dumps({"count": len(kinds), "kinds": specs}, ensure_ascii=False, indent=2))
+        return 0
+
     print("可用的断言类型:")
-    for k in available_kinds():
+    for k in kinds:
         print(f"  {k}")
     return 0
 
@@ -942,7 +980,9 @@ def main(argv: list[str] | None = None) -> int:
     p_watch.add_argument("--idle-timeout", type=float, help="空闲自动退出秒数，0 表示只扫描一次")
     p_watch.set_defaults(func=_cmd_watch)
 
-    p_kinds = sub.add_parser("kinds", help="列出可用的断言类型")
+    p_kinds = sub.add_parser("kinds", help="列出可用的断言类型；--describe 查看单类规格（参数说明与示例）")
+    p_kinds.add_argument("--json", action="store_true", help="输出机器可读 JSON（全部规格或配合 --describe 的单类规格）")
+    p_kinds.add_argument("--describe", metavar="KIND", help="查看某一类断言的规格：摘要、参数说明、参数类型与示例")
     p_kinds.set_defaults(func=_cmd_kinds)
 
     p_doc = sub.add_parser(

@@ -51,13 +51,24 @@ DEFAULT_PROTOCOL = "2024-11-05"
 # --------------------------------------------------------------------------
 
 
-def _tool_list_assertion_kinds(_args: dict[str, Any]) -> tuple[str, bool]:
+def _tool_list_assertion_kinds(args: dict[str, Any]) -> tuple[str, bool]:
     kinds = available_kinds()
+    describe = args.get("describe")
+    if describe:
+        from assertboard.llm.prompt import describe_kind
+
+        payload = describe_kind(str(describe))
+        if payload is None:
+            return (
+                f"未知的断言类型: {describe}。不带 describe 调用本工具可查看全部 {len(kinds)} 类。",
+                True,
+            )
+        return json.dumps(payload, ensure_ascii=False, indent=2), False
     return json.dumps(
         {
             "count": len(kinds),
             "kinds": kinds,
-            "note": "断言类型由求值器注册表决定；模型生成断言时只能使用这里列出的类型。",
+            "note": "断言类型由求值器注册表决定；模型生成断言时只能使用这里列出的类型。传 describe=<kind> 可查看该类断言的参数说明与示例。",
         },
         ensure_ascii=False,
         indent=2,
@@ -339,8 +350,20 @@ def _tool_inspect_board_summary(args: dict[str, Any]) -> tuple[str, bool]:
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
-        "description": "列出 AssertBoard 当前支持的断言类型。",
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "description": (
+            "列出 AssertBoard 当前支持的断言类型；传 describe=<kind> 时返回该类断言的摘要、"
+            "参数说明、参数类型与示例。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "describe": {
+                    "type": "string",
+                    "description": "可选。断言类型名；提供时返回该类的规格（参数说明与示例）",
+                }
+            },
+            "additionalProperties": False,
+        },
     },
     "list_cases": {
         "handler": _tool_list_cases,

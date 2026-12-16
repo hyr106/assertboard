@@ -865,7 +865,10 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     },
     "pcb_net_routed": {
         "summary": "从 PCB 铜几何与过孔实际跨层范围重建连通性，核对指定网络的全部焊盘",
-        "params": {"nets": "选填。字符串数组，限定网络；省略则检查全部网络"},
+        "params": {
+            "nets": "选填。字符串数组，限定网络；省略则检查全部网络",
+            "include_filled_pours": "选填。布尔，默认 false（未建模覆铜一律保守降级）；设为 true 时把已保存的实心覆铜孤岛纳入铜连通性重建",
+        },
         "example": {
             "id": "P-4",
             "kind": "pcb_net_routed",
@@ -2396,6 +2399,24 @@ def _selfcheck() -> None:
 _selfcheck()
 
 
+def describe_kind(kind: str) -> dict[str, Any] | None:
+    """返回单类断言的规格载荷（摘要 / 参数说明 / 参数类型 / 示例）；未知类型返回 None。
+
+    供 CLI `assertboard kinds --describe` 与 MCP `list_assertion_kinds(describe=...)` 共用，
+    让人和宿主 Agent 不必读源码就能写出参数合法的断言。
+    """
+    if kind not in KIND_SPECS:
+        return None
+    spec = KIND_SPECS.get(kind) or {}
+    return {
+        "kind": kind,
+        "summary": spec.get("summary", ""),
+        "params": spec.get("params", {}),
+        "param_types": PARAM_TYPES.get(kind, {}),
+        "example": spec.get("example", {}),
+    }
+
+
 def build_system_prompt() -> str:
     """构造系统提示词。kind 清单从规格表生成，不手写。"""
     lines: list[str] = []
@@ -2433,7 +2454,7 @@ def build_system_prompt() -> str:
     lines.append("   ⑥ 生产文件交付物（`production_file`、`bom_dnp_and_value_sanity`）。")
     lines.append("   注意：无意图依据的断言不瞎加；意图明确提及的要求必须逐条落地。")
     lines.append("")
-    lines.append("## 可用断言类型（共 90 类；格式：`kind` — 摘要 | `params` 示例）")
+    lines.append(f"## 可用断言类型（共 {len(KIND_SPECS)} 类；格式：`kind` — 摘要 | `params` 示例）")
     lines.append("")
 
     for kind in sorted(KIND_SPECS):

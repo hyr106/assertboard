@@ -184,6 +184,21 @@ class TestListTools(unittest.TestCase):
         self.assertIn("power_net_supply_source", data["kinds"])
         self.assertIn("pcb_pad_distance", data["kinds"])
 
+    def test_describe_returns_kind_spec(self):
+        r = call_tool("list_assertion_kinds", {"describe": "pin_floating"})
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        self.assertEqual(data["kind"], "pin_floating")
+        self.assertTrue(data["summary"])
+        self.assertIn("expected", data["params"])
+        self.assertIn("allow_extra", data["param_types"])
+        self.assertEqual(data["example"]["kind"], "pin_floating")
+
+    def test_describe_unknown_kind_is_error(self):
+        r = call_tool("list_assertion_kinds", {"describe": "no_such_kind"})
+        self.assertTrue(r["isError"])
+        self.assertIn("未知的断言类型", tool_text(r))
+
     def test_list_cases_finds_both_cases(self):
         r = call_tool("list_cases")
         self.assertFalse(r["isError"])
