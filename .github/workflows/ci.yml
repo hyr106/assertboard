@@ -62,6 +62,11 @@ jobs:
           PYTHONPATH: src
         run: python tools/check_defect_benchmark.py
 
+      - name: "Stage-2 blind expansion candidates guard (offline decidable + baseline unchanged)"
+        env:
+          PYTHONPATH: src
+        run: python tools/check_crosscheck_expansion.py --check
+
       - name: "CI gate smoke (incremental diff from end-to-end upstream archive)"
         env:
           PYTHONPATH: src

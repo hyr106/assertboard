@@ -1,0 +1,266 @@
+"""校验阶段 2 盲审扩面候选断言（离线预演，不调用真实模型 API）。
+
+候选断言放在 ``docs/crosscheck-expansion/candidates.json``，暂不并入
+``cases/*/assertions.json``：盲审覆盖矩阵门禁禁止“可盲审案例里有种类却无真实
+盲审记录（missing）”，因此候选先在此离线验证“可判定 + 不改动既有断言判定”，
+到统一 API 检验窗口再并入案例并补真实盲审记录。
+
+检查内容：
+1. 每个候选用例存在，候选 ID 与既有断言及彼此不冲突，kind 属于当前覆盖矩阵的
+   ``no_local_case`` 缺口，source 可追溯到 ``intent.md`` / ``selection.md``；
+2. 将候选临时并入该案例断言集跑完整引擎：候选必须是 PASS/FAIL（不得
+   ERROR/UNVERIFIABLE），且既有断言逐条判定保持不变；
+3. 汇总写入 ``verification.json``；``--check`` 校验归档与当前实算一致。
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CANDIDATES = ROOT / "docs" / "crosscheck-expansion" / "candidates.json"
+DEFAULT_OUT = ROOT / "docs" / "crosscheck-expansion" / "verification.json"
+COVERAGE_SUMMARY = ROOT / "docs" / "crosscheck-coverage" / "summary.json"
+
+
+def _load_json(path: Path) -> Any:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _open_gap_kinds() -> set[str]:
+    data = _load_json(COVERAGE_SUMMARY)
+    return {r["kind"] for r in data["kinds"] if r["status"] == "no_local_case"}
+
+
+def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]:
+    """只做静态校验，不跑引擎；返回错误列表（空表示合法）。"""
+    errors: list[str] = []
+    data = _load_json(candidates_path)
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        return ["candidates.json 顶层必须是 schema=1 的对象"]
+    targets = data.get("targets")
+    if not isinstance(targets, list) or not targets:
+        return ["candidates.json 缺少非空 targets 数组"]
+
+    gaps = _open_gap_kinds()
+    seen_ids: dict[str, str] = {}
+    for target in targets:
+        case = str(target.get("case", ""))
+        case_dir = ROOT / "cases" / case
+        base_path = case_dir / "assertions.json"
+        if not case or not base_path.is_file():
+            errors.append(f"候选指向不存在的案例: {case!r}")
+            continue
+        base = _load_json(base_path)
+        base_ids = {a.get("id") for a in base.get("assertions") or []}
+        assertions = target.get("assertions")
+        if not isinstance(assertions, list) or not assertions:
+            errors.append(f"{case}: 候选断言为空")
+            continue
+        for a in assertions:
+            aid = str(a.get("id", ""))
+            kind = str(a.get("kind", ""))
+            source = str(a.get("source", ""))
+            if not aid:
+                errors.append(f"{case}: 候选断言缺少 id")
+                continue
+            if aid in seen_ids:
+                errors.append(f"候选 ID 冲突: {aid}（{seen_ids[aid]} / {case}）")
+            seen_ids[aid] = case
+            if aid in base_ids:
+                errors.append(f"{case}: 候选 ID 与既有断言冲突: {aid}")
+            if kind not in gaps:
+                errors.append(f"{case}/{aid}: kind {kind!r} 不是当前 no_local_case 缺口")
+            if "intent.md" not in source and "selection.md" not in source:
+                errors.append(f"{case}/{aid}: source 未追溯到 intent.md / selection.md")
+            if not isinstance(a.get("params"), dict):
+                errors.append(f"{case}/{aid}: params 必须是对象")
+    return errors
+
+
+def _run_case(case_dir: Path, assertions_path: Path, report_path: Path) -> dict[str, Any]:
+    env = dict(os.environ)
+    src = str(ROOT / "src")
+    env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "assertboard",
+            "run",
+            str(case_dir),
+            "--assertions",
+            str(assertions_path),
+            "--json",
+            str(report_path),
+            "--quiet",
+        ],
+        cwd=str(ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if proc.returncode not in (0, 1):
+        raise RuntimeError(
+            f"run 失败 {case_dir.name}: exit={proc.returncode} stderr={proc.stderr.strip()[:300]}"
+        )
+    return _load_json(report_path)
+
+
+def build_verification(
+    candidates_path: Path = DEFAULT_CANDIDATES,
+) -> dict[str, Any]:
+    """运行候选离线预演；静态校验失败时抛 ValueError。"""
+    errors = validate_candidates(candidates_path)
+    if errors:
+        raise ValueError("; ".join(errors))
+    data = _load_json(candidates_path)
+    gaps = _open_gap_kinds()
+    targets_out: list[dict[str, Any]] = []
+    all_kinds: set[str] = set()
+    total_candidates = 0
+
+    with tempfile.TemporaryDirectory(prefix="assertboard-expansion-") as td:
+        tmp = Path(td)
+        for target in data["targets"]:
+            case = target["case"]
+            case_dir = ROOT / "cases" / case
+            base_path = case_dir / "assertions.json"
+            base_doc = copy.deepcopy(_load_json(base_path))
+            base_report = _run_case(case_dir, base_path, tmp / f"{case}-base.json")
+
+            merged = copy.deepcopy(base_doc)
+            for key, value in list((merged.get("project") or {}).items()):
+                if isinstance(value, str) and value and not os.path.isabs(value):
+                    merged["project"][key] = str((ROOT / value).resolve())
+            merged["assertions"].extend(copy.deepcopy(target["assertions"]))
+            merged_path = tmp / f"{case}-merged.json"
+            with open(merged_path, "w", encoding="utf-8") as f:
+                json.dump(merged, f, ensure_ascii=False, indent=2)
+            merged_report = _run_case(
+                case_dir, merged_path, tmp / f"{case}-merged-report.json"
+            )
+
+            base_map = {r["id"]: r["verdict"] for r in base_report["results"]}
+            merged_map = {r["id"]: r["verdict"] for r in merged_report["results"]}
+            existing_unchanged = all(merged_map.get(i) == v for i, v in base_map.items())
+            cand_ids = [a["id"] for a in target["assertions"]]
+            by_id = {r["id"]: r for r in merged_report["results"]}
+            cand_results = []
+            for aid in cand_ids:
+                r = by_id.get(aid) or {}
+                cand_results.append(
+                    {
+                        "id": aid,
+                        "kind": r.get("kind", ""),
+                        "verdict": r.get("verdict", "MISSING"),
+                        "evidence": r.get("evidence", ""),
+                    }
+                )
+            all_decidable = all(
+                r["verdict"] in ("PASS", "FAIL") for r in cand_results
+            )
+            kinds = sorted({a["kind"] for a in target["assertions"]})
+            all_kinds.update(kinds)
+            total_candidates += len(cand_ids)
+            targets_out.append(
+                {
+                    "case": case,
+                    "base_total": base_report["summary"]["total"],
+                    "merged_total": merged_report["summary"]["total"],
+                    "base_summary": base_report["summary"],
+                    "merged_summary": merged_report["summary"],
+                    "existing_unchanged": existing_unchanged,
+                    "all_decidable": all_decidable,
+                    "ok": existing_unchanged and all_decidable,
+                    "kinds": kinds,
+                    "candidates": cand_results,
+                }
+            )
+
+    return {
+        "schema": 1,
+        "candidates": "docs/crosscheck-expansion/candidates.json",
+        "coverage_status": "staged_not_merged",
+        "summary": {
+            "cases": len(targets_out),
+            "assertions": total_candidates,
+            "kinds": len(all_kinds),
+            "open_gap_kinds": sorted(k for k in all_kinds if k in gaps),
+            "all_ok": all(t["ok"] for t in targets_out),
+        },
+        "targets": targets_out,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="盲审扩面候选断言离线预演校验")
+    parser.add_argument("--candidates", default=str(DEFAULT_CANDIDATES))
+    parser.add_argument("--out", default=str(DEFAULT_OUT))
+    parser.add_argument("--check", action="store_true", help="只校验归档是否与当前实算一致")
+    args = parser.parse_args(argv)
+
+    cand_path = Path(args.candidates).resolve()
+    out_path = Path(args.out).resolve()
+    try:
+        result = build_verification(cand_path)
+    except (OSError, ValueError) as exc:
+        print(f"[FAIL] 候选校验失败: {exc}")
+        return 1
+
+    for target in result["targets"]:
+        mark = "PASS" if target["ok"] else "FAIL"
+        print(
+            f"[{mark}] {target['case']}: 候选 {len(target['candidates'])} 条 "
+            f"（既有断言保持 {target['existing_unchanged']}，候选全可判定 {target['all_decidable']}），"
+            f"总数 {target['base_total']} -> {target['merged_total']}，"
+            f"kinds={', '.join(target['kinds'])}"
+        )
+
+    summary = result["summary"]
+    if args.check:
+        if not out_path.is_file():
+            print(f"[FAIL] 缺少归档文件: {out_path}")
+            return 1
+        current = _load_json(out_path)
+        if current != result:
+            print(f"[FAIL] 归档已过期（请运行 python tools/check_crosscheck_expansion.py 重建）: {out_path}")
+            return 1
+        if not summary["all_ok"]:
+            print("[FAIL] 存在未通过候选")
+            return 1
+        print(
+            f"CROSSCHECK_EXPANSION_GUARD: PASS "
+            f"(cases={summary['cases']}, assertions={summary['assertions']}, "
+            f"open_gap_kinds={len(summary['open_gap_kinds'])})"
+        )
+        return 0
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print(f"扩面预演记录已写入: {out_path}")
+    if not summary["all_ok"]:
+        print("[FAIL] 存在未通过候选")
+        return 1
+    print(
+        f"CROSSCHECK_EXPANSION_GUARD: PASS "
+        f"(cases={summary['cases']}, assertions={summary['assertions']}, "
+        f"open_gap_kinds={len(summary['open_gap_kinds'])})"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

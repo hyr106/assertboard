@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.7] — 2026-12-17
+
+### Added
+
+- **Stage-2 blind-review expansion staging** (`docs/crosscheck-expansion/`): adds `candidates.json` with 19 intent-traceable candidate assertions across 2 blind-capable cases (`i2c-pullup-min` 7, `ldo-3v3-min` 12), covering 10 of the 65 `no_local_case` kinds while keeping `cases/*/assertions.json` and the coverage guard untouched until the Feb 1–5 API window. All 19 candidates evaluate to PASS offline and all existing assertion verdicts remain unchanged.
+- **Expansion preflight guard** (`tools/check_crosscheck_expansion.py`): validates candidate IDs/sources/target gap kinds, temporarily merges candidates to run the full engine per case, verifies candidates are PASS/FAIL (never ERROR/UNVERIFIABLE) with zero drift in existing verdicts, and writes deterministic `verification.json`; `--check` enforces archive freshness. CI now runs this guard; 4 new offline tests in `tests/test_crosscheck_expansion.py`. No real model API calls.
+
 ## [0.7.6] — 2026-12-17
 
 ### Added

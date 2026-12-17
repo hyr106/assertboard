@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "candidates": "docs/crosscheck-expansion/candidates.json",
+  "coverage_status": "staged_not_merged",
+  "summary": {
+    "cases": 2,
+    "assertions": 19,
+    "kinds": 10,
+    "open_gap_kinds": [
+      "component_mpn_allowlist",
+      "component_mpn_pcb_footprint_pair",
+      "component_value_range",
+      "decoupling_cap_present",
+      "i2c_pullup_bus_integrity",
+      "ldo_buck_in_out_caps",
+      "net_forbidden_members",
+      "net_no_short_between_rails",
+      "polarized_component_orientation",
+      "pull_resistor_present"
+    ],
+    "all_ok": true
+  },
+  "targets": [
+    {
+      "case": "i2c-pullup-min",
+      "base_total": 35,
+      "merged_total": 42,
+      "base_summary": {
+        "total": 35,
+        "pass": 32,
+        "fail": 0,
+        "unverifiable": 3,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 42,
+        "pass": 39,
+        "fail": 0,
+        "unverifiable": 3,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "component_mpn_allowlist",
+        "component_value_range",
+        "decoupling_cap_present",
+        "i2c_pullup_bus_integrity",
+        "pull_resistor_present"
+      ],
+      "candidates": [
+        {
+          "id": "X-I2C-1",
+          "kind": "i2c_pullup_bus_integrity",
+          "verdict": "PASS",
+          "evidence": "I2C 双线上拉检查（轨 VCC）：SDA=R1(4.7kΩ), SCL=R2(4.7kΩ)"
+        },
+        {
+          "id": "X-I2C-2",
+          "kind": "pull_resistor_present",
+          "verdict": "PASS",
+          "evidence": "上下拉电阻检查（目标轨 VCC，共 2 个网络）：命中 ['SDA:R1(4.7kΩ)', 'SCL:R2(4.7kΩ)']"
+        },
+        {
+          "id": "X-I2C-3",
+          "kind": "decoupling_cap_present",
+          "verdict": "PASS",
+          "evidence": "去耦电容检查（U1.8，VCC↔GND）：共 1 颗合格电容（['C1']）"
+        },
+        {
+          "id": "X-I2C-4",
+          "kind": "component_value_range",
+          "verdict": "PASS",
+          "evidence": "原理图网表 R1 Value='4.7kΩ'，换算为 4.7E+3 ohm"
+        },
+        {
+          "id": "X-I2C-5",
+          "kind": "component_value_range",
+          "verdict": "PASS",
+          "evidence": "原理图网表 R2 Value='4.7kΩ'，换算为 4.7E+3 ohm"
+        },
+        {
+          "id": "X-I2C-6",
+          "kind": "component_value_range",
+          "verdict": "PASS",
+          "evidence": "原理图网表 C1 Value='100nF'，换算为 1.00E-7 F"
+        },
+        {
+          "id": "X-I2C-7",
+          "kind": "component_mpn_allowlist",
+          "verdict": "PASS",
+          "evidence": "原理图网表 U1 Manufacturer Part='24C02CT-I/SN'，立创编号 C2061172"
+        }
+      ]
+    },
+    {
+      "case": "ldo-3v3-min",
+      "base_total": 54,
+      "merged_total": 66,
+      "base_summary": {
+        "total": 54,
+        "pass": 50,
+        "fail": 0,
+        "unverifiable": 4,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 66,
+        "pass": 62,
+        "fail": 0,
+        "unverifiable": 4,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "component_mpn_allowlist",
+        "component_mpn_pcb_footprint_pair",
+        "component_value_range",
+        "decoupling_cap_present",
+        "ldo_buck_in_out_caps",
+        "net_forbidden_members",
+        "net_no_short_between_rails",
+        "polarized_component_orientation"
+      ],
+      "candidates": [
+        {
+          "id": "X-LDO-1",
+          "kind": "ldo_buck_in_out_caps",
+          "verdict": "PASS",
+          "evidence": "电源芯片输入/输出电容检查（U1: VIN→3V3）：输入电容:C1; 输出电容:C2"
+        },
+        {
+          "id": "X-LDO-2",
+          "kind": "decoupling_cap_present",
+          "verdict": "PASS",
+          "evidence": "去耦电容检查（U1.3，VIN↔GND）：共 1 颗合格电容（['C1']）"
+        },
+        {
+          "id": "X-LDO-3",
+          "kind": "component_value_range",
+          "verdict": "PASS",
+          "evidence": "原理图网表 C1 Value='10uF'，换算为 0.000010 F"
+        },
+        {
+          "id": "X-LDO-4",
+          "kind": "component_value_range",
+          "verdict": "PASS",
+          "evidence": "原理图网表 C2 Value='10uF'，换算为 0.000010 F"
+        },
+        {
+          "id": "X-LDO-5",
+          "kind": "component_value_range",
+          "verdict": "PASS",
+          "evidence": "原理图网表 R1 Value='1kΩ'，换算为 1E+3 ohm"
+        },
+        {
+          "id": "X-LDO-6",
+          "kind": "component_mpn_allowlist",
+          "verdict": "PASS",
+          "evidence": "原理图网表 U1 Manufacturer Part='AMS1117-3.3'，立创编号 C6186"
+        },
+        {
+          "id": "X-LDO-7",
+          "kind": "component_mpn_allowlist",
+          "verdict": "PASS",
+          "evidence": "原理图网表 D1 Manufacturer Part='NCD0805R1'，立创编号 C84256"
+        },
+        {
+          "id": "X-LDO-8",
+          "kind": "component_mpn_pcb_footprint_pair",
+          "verdict": "PASS",
+          "evidence": "原理图 MPN='AMS1117-3.3'，PCB 封装='SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR'（f76ced004332e4ba）"
+        },
+        {
+          "id": "X-LDO-9",
+          "kind": "polarized_component_orientation",
+          "verdict": "PASS",
+          "evidence": "极性器件方向检查：核对 1/1 颗器件，违规 0 处"
+        },
+        {
+          "id": "X-LDO-10",
+          "kind": "net_no_short_between_rails",
+          "verdict": "PASS",
+          "evidence": "多电源域防短路检查（2 个网络：['VIN', '3V3']，豁免桥接 []）"
+        },
+        {
+          "id": "X-LDO-11",
+          "kind": "net_forbidden_members",
+          "verdict": "PASS",
+          "evidence": "原理图网表核对 VIN 的禁止成员"
+        },
+        {
+          "id": "X-LDO-12",
+          "kind": "net_forbidden_members",
+          "verdict": "PASS",
+          "evidence": "原理图网表核对 3V3 的禁止成员"
+        }
+      ]
+    }
+  ]
+}

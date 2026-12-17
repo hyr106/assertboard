@@ -1,0 +1,67 @@
+"""阶段 2 盲审扩面候选断言守护测试（纯离线）。"""
+
+import copy
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import check_crosscheck_expansion as expansion  # noqa: E402
+
+
+class TestCrosscheckExpansion(unittest.TestCase):
+    def test_candidates_are_valid_and_target_open_gaps(self):
+        errors = expansion.validate_candidates()
+        self.assertEqual(errors, [])
+        data = expansion._load_json(expansion.DEFAULT_CANDIDATES)
+        gaps = expansion._open_gap_kinds()
+        kinds = {
+            a["kind"] for t in data["targets"] for a in t["assertions"]
+        }
+        self.assertEqual(kinds - gaps, set())
+        self.assertGreaterEqual(len(kinds), 10)
+        self.assertEqual(sum(len(t["assertions"]) for t in data["targets"]), 19)
+
+    def test_verification_archive_matches_current_runs(self):
+        result = expansion.build_verification()
+        self.assertTrue(result["summary"]["all_ok"])
+        self.assertEqual(result["coverage_status"], "staged_not_merged")
+        self.assertEqual(result["summary"]["cases"], 2)
+        self.assertEqual(result["summary"]["assertions"], 19)
+        self.assertEqual(len(result["summary"]["open_gap_kinds"]), 10)
+        archived = expansion._load_json(expansion.DEFAULT_OUT)
+        self.assertEqual(archived, result)
+        for target in result["targets"]:
+            self.assertTrue(target["existing_unchanged"])
+            self.assertTrue(target["all_decidable"])
+            self.assertEqual(
+                target["merged_total"] - target["base_total"], len(target["candidates"])
+            )
+
+    def test_validate_rejects_bad_kind_duplicate_and_missing_source(self):
+        bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))
+        first = bad["targets"][0]["assertions"][0]
+        first["kind"] = "pcb_track_width"  # 已覆盖，不是开放缺口
+        first["source"] = "随手写的"
+        bad["targets"][0]["assertions"][1]["id"] = first["id"]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "bad.json"
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(bad, f, ensure_ascii=False)
+            errors = expansion.validate_candidates(p)
+        text = "\n".join(errors)
+        self.assertIn("不是当前 no_local_case 缺口", text)
+        self.assertIn("source 未追溯到", text)
+        self.assertIn("候选 ID 冲突", text)
+
+    def test_check_mode_passes_on_committed_archive(self):
+        self.assertEqual(expansion.main(["--check"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
