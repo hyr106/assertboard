@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.9] — 2026-12-17
+
+### Added
+
+- **Schematic coverage fixture `cases/schematic-blocks-min`** (12th runnable case): a 57-component netlist-only fixture with six intent modules (power/charger/buck/LDO enabling, divider/pin voltage window, reset/boot/crystal, debug/UART/ESD/USB matching, CAN/audio/current-sense/op-amp feedback, MOSFET drive/SPI/SD pullups). Its base assertion `component_count=57` passes offline.
+- **Blind-review expansion staging, batch 3**: adds 18 intent-traceable candidates on `schematic-blocks-min` covering 18 schematic `no_local_case` kinds (`audio_rf_ac_coupling_cap`, `battery_charger_safety_network`, `buck_boost_inductor_and_diode`, `can_rs485_termination_present`, `crystal_load_network`, `current_sense_kelvin_and_shunt`, `debug_swd_jtag_header_present`, `esd_tvs_protection_present`, `ethernet_usb_differential_termination`, `mosfet_gate_drive_network`, `opamp_feedback_stability`, `pin_voltage_window`, `power_sequencing_enable_pull`, `reset_rc_and_boot_strap`, `sd_emmc_bus_pullups`, `spi_bus_integrity`, `uart_tx_rx_crossover`, `voltage_divider_ratio`). Staging area now holds **41 candidates / 5 cases / 32 `no_local_case` kinds** (65 → 33 remaining); all 41 evaluate to PASS offline with zero drift in existing assertion verdicts; `verification.json` and coverage ledger refreshed. No real model API calls.
+
 ## [0.7.8] — 2026-12-17
 
 ### Added

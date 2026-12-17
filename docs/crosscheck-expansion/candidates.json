@@ -14,7 +14,10 @@
             "sda_net": "SDA",
             "scl_net": "SCL",
             "vcc_net": "VCC",
-            "value_range_ohm": [4700, 4700],
+            "value_range_ohm": [
+              4700,
+              4700
+            ],
             "require_symmetric_value": true
           }
         },
@@ -24,9 +27,15 @@
           "description": "SDA 与 SCL 各经 4.7kΩ 电阻上拉至 VCC",
           "source": "intent.md §2「上拉」",
           "params": {
-            "nets": ["SDA", "SCL"],
+            "nets": [
+              "SDA",
+              "SCL"
+            ],
             "rail_net": "VCC",
-            "value_range_ohm": [4700, 4700]
+            "value_range_ohm": [
+              4700,
+              4700
+            ]
           }
         },
         {
@@ -40,7 +49,10 @@
             "power_net": "VCC",
             "gnd_net": "GND",
             "min_cap_count": 1,
-            "cap_range_f": [1e-7, 1e-7]
+            "cap_range_f": [
+              1e-07,
+              1e-07
+            ]
           }
         },
         {
@@ -75,8 +87,8 @@
           "params": {
             "designator": "C1",
             "unit": "F",
-            "min_si": 1e-7,
-            "max_si": 1e-7
+            "min_si": 1e-07,
+            "max_si": 1e-07
           }
         },
         {
@@ -86,7 +98,9 @@
           "source": "intent.md §1：板载 AT24C02 EEPROM（24C02CT-I/SN，SOIC-8）",
           "params": {
             "designator": "U1",
-            "allowed_mpn": ["24C02CT-I/SN"]
+            "allowed_mpn": [
+              "24C02CT-I/SN"
+            ]
           }
         }
       ]
@@ -104,8 +118,14 @@
             "vin_net": "VIN",
             "vout_net": "3V3",
             "gnd_net": "GND",
-            "vin_cap_range_f": [1e-5, 1e-5],
-            "vout_cap_range_f": [1e-5, 1e-5]
+            "vin_cap_range_f": [
+              1e-05,
+              1e-05
+            ],
+            "vout_cap_range_f": [
+              1e-05,
+              1e-05
+            ]
           }
         },
         {
@@ -119,7 +139,10 @@
             "power_net": "VIN",
             "gnd_net": "GND",
             "min_cap_count": 1,
-            "cap_range_f": [1e-5, 1e-5]
+            "cap_range_f": [
+              1e-05,
+              1e-05
+            ]
           }
         },
         {
@@ -130,8 +153,8 @@
           "params": {
             "designator": "C1",
             "unit": "F",
-            "min_si": 1e-5,
-            "max_si": 1e-5
+            "min_si": 1e-05,
+            "max_si": 1e-05
           }
         },
         {
@@ -142,8 +165,8 @@
           "params": {
             "designator": "C2",
             "unit": "F",
-            "min_si": 1e-5,
-            "max_si": 1e-5
+            "min_si": 1e-05,
+            "max_si": 1e-05
           }
         },
         {
@@ -165,7 +188,9 @@
           "source": "selection.md §1 选型结果：U1 固定选型 AMS1117-3.3",
           "params": {
             "designator": "U1",
-            "allowed_mpn": ["AMS1117-3.3"]
+            "allowed_mpn": [
+              "AMS1117-3.3"
+            ]
           }
         },
         {
@@ -175,7 +200,9 @@
           "source": "selection.md §1 选型结果：D1 固定选型 NCD0805R1",
           "params": {
             "designator": "D1",
-            "allowed_mpn": ["NCD0805R1"]
+            "allowed_mpn": [
+              "NCD0805R1"
+            ]
           }
         },
         {
@@ -217,7 +244,10 @@
           "description": "VIN 与 3V3 之间不得存在零欧/低阻器件短接",
           "source": "intent.md §2「输入输出隔离」：VIN 与 3V3 之间不得经无源器件短接",
           "params": {
-            "rails": ["VIN", "3V3"]
+            "rails": [
+              "VIN",
+              "3V3"
+            ]
           }
         },
         {
@@ -227,7 +257,13 @@
           "source": "intent.md §2「输入输出隔离」",
           "params": {
             "net": "VIN",
-            "members": ["U1.2", "U1.4", "C2.1", "R1.1", "J2.1"]
+            "members": [
+              "U1.2",
+              "U1.4",
+              "C2.1",
+              "R1.1",
+              "J2.1"
+            ]
           }
         },
         {
@@ -237,7 +273,11 @@
           "source": "intent.md §2「输入输出隔离」",
           "params": {
             "net": "3V3",
-            "members": ["U1.3", "C1.1", "J1.1"]
+            "members": [
+              "U1.3",
+              "C1.1",
+              "J1.1"
+            ]
           }
         }
       ]
@@ -255,7 +295,10 @@
             "cc1_pin": "A5",
             "cc2_pin": "B5",
             "gnd_net": "GND",
-            "cc_resistor_range_ohm": [4590, 5610]
+            "cc_resistor_range_ohm": [
+              4590,
+              5610
+            ]
           }
         },
         {
@@ -287,6 +330,352 @@
           "source": "intent.md §6「间距」：孔-孔 >= 0.90 mm",
           "params": {
             "min_hole_wall_mm": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "case": "schematic-blocks-min",
+      "assertions": [
+        {
+          "id": "X-SCH-1",
+          "kind": "battery_charger_safety_network",
+          "description": "U3 充电管理芯片：VBUS/BAT 去耦电容、PROG 2kΩ 设定电阻、TEMP 接地",
+          "source": "intent.md「1. 电源与充电」：VBUS 与 GND 跨接 C1=10µF；BAT 与 GND 跨接 C2=10µF；U3 pin1(TEMP) 接地；pin2(PROG) 经 R1=2kΩ 到 GND",
+          "params": {
+            "charger": "U3",
+            "vin_net": "VBUS",
+            "bat_net": "BAT",
+            "gnd_net": "GND",
+            "prog_pin": "2",
+            "prog_range_ohm": [
+              2000,
+              2000
+            ],
+            "temp_pin": "1"
+          }
+        },
+        {
+          "id": "X-SCH-2",
+          "kind": "buck_boost_inductor_and_diode",
+          "description": "U2 Buck 功率级：SW 经 L1=4.7µH 到 VOUT_3V3，BST-SW 自举电容 C3，SW-GND 续流二极管 D1",
+          "source": "intent.md「1. 电源与充电」：pin1(SW) 经 L1=4.7µH 到 VOUT_3V3；pin2(BST) 与 SW 间跨接 C3=100nF；SW 与 GND 间接续流二极管 D1",
+          "params": {
+            "sw_net": "SW",
+            "out_net": "VOUT_3V3",
+            "inductor_range_h": [
+              4.7e-06,
+              4.7e-06
+            ],
+            "bst_net": "BST",
+            "gnd_net": "GND",
+            "require_freewheel_diode": true
+          }
+        },
+        {
+          "id": "X-SCH-3",
+          "kind": "power_sequencing_enable_pull",
+          "description": "U2.5 与 U4.3 使能脚各经 100kΩ 上拉到 VIN_5V，不悬空",
+          "source": "intent.md「1. 电源与充电」：U2 pin5(EN) 经 R2=100kΩ 上拉到 VIN_5V；U4 pin3(EN) 经 R3=100kΩ 上拉到 VIN_5V",
+          "params": {
+            "enable_pins": [
+              {
+                "designator": "U2",
+                "pin": "5",
+                "pull_net": "VIN_5V",
+                "require_resistor": true
+              },
+              {
+                "designator": "U4",
+                "pin": "3",
+                "pull_net": "VIN_5V",
+                "require_resistor": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "X-SCH-4",
+          "kind": "voltage_divider_ratio",
+          "description": "VOUT_3V3 经 R4/R5 10kΩ 等分压到 FB_1V65，分压比 0.500",
+          "source": "intent.md「2. 分压与引脚电压」：R4=10kΩ、R5=10kΩ，分压比应在 [0.49, 0.51] 内",
+          "params": {
+            "input_net": "VOUT_3V3",
+            "mid_net": "FB_1V65",
+            "gnd_net": "GND",
+            "ratio_range": [
+              0.49,
+              0.51
+            ]
+          }
+        },
+        {
+          "id": "X-SCH-5",
+          "kind": "pin_voltage_window",
+          "description": "U1.3 接 VOUT_3V3，声明电压 3.135–3.465 V 落在引脚允许 3.0–3.6 V 内",
+          "source": "intent.md「2. 分压与引脚电压」：U1 pin3(VDD) 接 VOUT_3V3，电源轨 3.135–3.465 V，引脚允许 3.0–3.6 V",
+          "params": {
+            "designator": "U1",
+            "pin": "3",
+            "allowed_v": [
+              3.0,
+              3.6
+            ],
+            "rails_v": {
+              "VOUT_3V3": [
+                3.135,
+                3.465
+              ]
+            }
+          }
+        },
+        {
+          "id": "X-SCH-6",
+          "kind": "reset_rc_and_boot_strap",
+          "description": "U1 NRST 具 10kΩ 上拉与 100nF 对地电容；BOOT0 经 10kΩ 下拉到 GND",
+          "source": "intent.md「3. 复位、启动与时钟」：R6=10kΩ 上拉到 VOUT_3V3，C4=100nF 到 GND；BOOT0 经 R7=10kΩ 下拉到 GND",
+          "params": {
+            "mcu": "U1",
+            "reset_pin": "1",
+            "vcc_net": "VOUT_3V3",
+            "gnd_net": "GND",
+            "pullup_range_ohm": [
+              10000,
+              10000
+            ],
+            "cap_range_f": [
+              1e-07,
+              1e-07
+            ],
+            "boot_pins": [
+              {
+                "pin": "2",
+                "target_net": "GND",
+                "via_resistor": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "X-SCH-7",
+          "kind": "crystal_load_network",
+          "description": "Y1 两端各接 22pF 负载电容到 GND、连至 U1，容值一致",
+          "source": "intent.md「3. 复位、启动与时钟」：Y1 pin1/pin2 连 U1 pin5/pin6；C5=C6=22pF 到 GND，偏差不超过 5%",
+          "params": {
+            "crystal_designator": "Y1",
+            "pin_a": "1",
+            "pin_b": "2",
+            "gnd_net": "GND",
+            "cap_range_f": [
+              2.2e-11,
+              2.2e-11
+            ],
+            "max_cap_mismatch_pct": 5,
+            "mcu_designator": "U1"
+          }
+        },
+        {
+          "id": "X-SCH-8",
+          "kind": "debug_swd_jtag_header_present",
+          "description": "SWD 调试座 J1 完整引出 SWDIO/SWCLK/GND",
+          "source": "intent.md「4. 调试、串口与 USB」：J1 完整引出 SWDIO(pin1)、SWCLK(pin2)、GND(pin3)",
+          "params": {
+            "required_nets": [
+              "SWDIO",
+              "SWCLK",
+              "GND"
+            ],
+            "header": "J1",
+            "allow_testpoints": true
+          }
+        },
+        {
+          "id": "X-SCH-9",
+          "kind": "uart_tx_rx_crossover",
+          "description": "U1 与 J2 的 UART TX/RX 正确交叉互连",
+          "source": "intent.md「4. 调试、串口与 USB」：J2 pin1 接 U1 pin9(TX)，J2 pin2 接 U1 pin10(RX)",
+          "params": {
+            "device_a": {
+              "designator": "U1",
+              "tx_pin": "9",
+              "rx_pin": "10"
+            },
+            "device_b": {
+              "designator": "J2",
+              "tx_pin": "2",
+              "rx_pin": "1"
+            },
+            "allow_series_resistor": true
+          }
+        },
+        {
+          "id": "X-SCH-10",
+          "kind": "esd_tvs_protection_present",
+          "description": "UART_TX 与 UART_RX 各接对地 TVS D2/D3",
+          "source": "intent.md「4. 调试、串口与 USB」：D2 跨接 UART_TX–GND，D3 跨接 UART_RX–GND",
+          "params": {
+            "nets": [
+              "UART_TX",
+              "UART_RX"
+            ],
+            "gnd_net": "GND",
+            "esd_designators": [
+              "D2",
+              "D3"
+            ]
+          }
+        },
+        {
+          "id": "X-SCH-11",
+          "kind": "ethernet_usb_differential_termination",
+          "description": "USB D+/D- 各经 22Ω 串联匹配电阻，正负阻值对称",
+          "source": "intent.md「4. 调试、串口与 USB」：J3 D+ 经 R8=22Ω 接 U1 USB_DP；D- 经 R9=22Ω 接 U1 USB_DN",
+          "params": {
+            "src_p": "USB_DP_CON",
+            "dst_p": "USB_DP_MCU",
+            "src_n": "USB_DN_CON",
+            "dst_n": "USB_DN_MCU",
+            "resistor_range_ohm": [
+              22,
+              22
+            ],
+            "require_matched_values": true
+          }
+        },
+        {
+          "id": "X-SCH-12",
+          "kind": "can_rs485_termination_present",
+          "description": "CANH 与 CANL 之间跨接 120Ω 终端匹配电阻",
+          "source": "intent.md「5. 差分总线、模拟与音视频」：CANH 与 CANL 之间跨接 R10=120Ω 终端匹配电阻",
+          "params": {
+            "net_p": "CANH",
+            "net_n": "CANL",
+            "resistor_range_ohm": [
+              108,
+              132
+            ],
+            "allow_split_termination": true,
+            "gnd_net": "GND"
+          }
+        },
+        {
+          "id": "X-SCH-13",
+          "kind": "audio_rf_ac_coupling_cap",
+          "description": "AUDIO_OUT 经 1µF 隔直电容串联到 CODEC_IN",
+          "source": "intent.md「5. 差分总线、模拟与音视频」：U6 AUDIO_OUT 经 C7=1µF 耦合电容接 U7 CODEC_IN",
+          "params": {
+            "net_pairs": [
+              [
+                "AUDIO_OUT",
+                "CODEC_IN"
+              ]
+            ],
+            "cap_range_f": [
+              1e-06,
+              1e-06
+            ]
+          }
+        },
+        {
+          "id": "X-SCH-14",
+          "kind": "current_sense_kelvin_and_shunt",
+          "description": "R11=10mΩ 检流电阻两端分别接 U8 差分采样输入",
+          "source": "intent.md「5. 差分总线、模拟与音视频」：R11=10mΩ 接在 ISENSE_P/ISENSE_N；U8 pin1(IN+) 接 ISENSE_P、pin2(IN-) 接 ISENSE_N",
+          "params": {
+            "shunt": "R11",
+            "amp": "U8",
+            "sense_plus_pin": "1",
+            "sense_minus_pin": "2",
+            "shunt_range_ohm": [
+              0.01,
+              0.01
+            ],
+            "allow_series_filter": true
+          }
+        },
+        {
+          "id": "X-SCH-15",
+          "kind": "opamp_feedback_stability",
+          "description": "U9 反相输入端与输出端之间接 10kΩ 负反馈电阻",
+          "source": "intent.md「5. 差分总线、模拟与音视频」：U9 pin2(IN-) 与 pin3(OUT) 之间接 R12=10kΩ 负反馈电阻",
+          "params": {
+            "opamp": "U9",
+            "in_minus_pin": "2",
+            "out_pin": "3",
+            "allow_direct_follower": false,
+            "require_cap": false
+          }
+        },
+        {
+          "id": "X-SCH-16",
+          "kind": "mosfet_gate_drive_network",
+          "description": "Q1 栅极经 R13=100Ω 串联驱动、R14=10kΩ 栅-源泄放",
+          "source": "intent.md「6. 功率驱动、SPI 与 SD」：U1 PWM 经 R13=100Ω 接 Q1 GATE；Q1 GATE 经 R14=10kΩ 到 GND",
+          "params": {
+            "mosfet": "Q1",
+            "gate_pin": "1",
+            "source_pin": "2",
+            "require_series_resistor": true,
+            "require_gs_bleed": true,
+            "series_range_ohm": [
+              100,
+              100
+            ],
+            "bleed_range_ohm": [
+              10000,
+              10000
+            ]
+          }
+        },
+        {
+          "id": "X-SCH-17",
+          "kind": "spi_bus_integrity",
+          "description": "U1 与 U10/U11 的 SPI SCK/MOSI/MISO 连通，CS0/CS1 独立不悬空",
+          "source": "intent.md「6. 功率驱动、SPI 与 SD」：U1 为 SPI 主机；U10 片选 SPI_CS0、U11 片选 SPI_CS1，独立且不悬空",
+          "params": {
+            "master": {
+              "designator": "U1",
+              "sck_pin": "13",
+              "mosi_pin": "14",
+              "miso_pin": "15"
+            },
+            "slaves": [
+              {
+                "designator": "U10",
+                "sck_pin": "1",
+                "mosi_pin": "2",
+                "miso_pin": "3",
+                "cs_pin": "4"
+              },
+              {
+                "designator": "U11",
+                "sck_pin": "1",
+                "mosi_pin": "2",
+                "miso_pin": "3",
+                "cs_pin": "4"
+              }
+            ],
+            "require_unique_cs": true
+          }
+        },
+        {
+          "id": "X-SCH-18",
+          "kind": "sd_emmc_bus_pullups",
+          "description": "SD_CMD、SD_D0、SD_D1 各经 10kΩ 上拉至 VOUT_3V3，SD_CLK 无上拉",
+          "source": "intent.md「6. 功率驱动、SPI 与 SD」：R16/R17/R18=10kΩ 上拉 SD_CMD/SD_D0/SD_D1 到 VOUT_3V3；SD_CLK 不加上拉",
+          "params": {
+            "cmd_net": "SD_CMD",
+            "data_nets": [
+              "SD_D0",
+              "SD_D1"
+            ],
+            "vcc_net": "VOUT_3V3",
+            "clk_net": "SD_CLK",
+            "forbid_clk_pullup": true,
+            "pullup_range_ohm": [
+              10000,
+              10000
+            ]
           }
         }
       ]

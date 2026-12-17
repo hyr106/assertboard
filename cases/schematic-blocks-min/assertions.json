@@ -1,0 +1,19 @@
+{
+  "case": "schematic-blocks-min",
+  "description": "多模块原理图覆盖夹具（纯网表）：为阶段 2 盲审扩面提供 18 类原理图断言的本地工程事实",
+  "project": {
+    "netlist": "cases/schematic-blocks-min/export/schematic-blocks-min-netlist.net",
+    "export_dir": "cases/schematic-blocks-min/export"
+  },
+  "assertions": [
+    {
+      "id": "S-FIX-COUNT",
+      "kind": "component_count",
+      "description": "夹具共 57 个器件",
+      "source": "intent.md「1. 电源与充电」至「6. 功率驱动、SPI 与 SD」器件清单",
+      "params": {
+        "count": 57
+      }
+    }
+  ]
+}

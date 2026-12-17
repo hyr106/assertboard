@@ -14,7 +14,7 @@
 | 指标 | 数值 |
 |---|---|
 | 断言种类总数 | 140 |
-| 可盲审案例 | 9 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `mounting-holes-m3`, `six-layer-hs`, `upstream-rc-filter`） |
+| 可盲审案例 | 10 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `mounting-holes-m3`, `schematic-blocks-min`, `six-layer-hs`, `upstream-rc-filter`） |
 | 盲审记录文件（扫描 / 含有效盲审调用） | 35 / 14 |
 | covered（≥3 家） | 75 |
 | partial | 0 |
@@ -30,7 +30,7 @@
 | `bom_netlist_match` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `bom_supplier_part_present` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
 | `component_attribute_present` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
-| `component_count` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min, six-layer-hs |
+| `component_count` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min, schematic-blocks-min, six-layer-hs |
 | `component_footprint` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `component_lcsc` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `component_value` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min, six-layer-hs, upstream-rc-filter |

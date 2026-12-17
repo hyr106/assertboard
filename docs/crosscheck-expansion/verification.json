@@ -3,24 +3,42 @@
   "candidates": "docs/crosscheck-expansion/candidates.json",
   "coverage_status": "staged_not_merged",
   "summary": {
-    "cases": 4,
-    "assertions": 23,
-    "kinds": 14,
+    "cases": 5,
+    "assertions": 41,
+    "kinds": 32,
     "open_gap_kinds": [
+      "audio_rf_ac_coupling_cap",
+      "battery_charger_safety_network",
       "bom_dnp_and_value_sanity",
+      "buck_boost_inductor_and_diode",
+      "can_rs485_termination_present",
       "component_mpn_allowlist",
       "component_mpn_pcb_footprint_pair",
       "component_value_range",
+      "crystal_load_network",
+      "current_sense_kelvin_and_shunt",
+      "debug_swd_jtag_header_present",
       "decoupling_cap_present",
+      "esd_tvs_protection_present",
+      "ethernet_usb_differential_termination",
       "i2c_pullup_bus_integrity",
       "ldo_buck_in_out_caps",
+      "mosfet_gate_drive_network",
       "net_forbidden_members",
       "net_no_short_between_rails",
       "net_single_pin_orphan_check",
+      "opamp_feedback_stability",
       "pcb_via_to_via_clearance",
+      "pin_voltage_window",
       "polarized_component_orientation",
+      "power_sequencing_enable_pull",
       "pull_resistor_present",
-      "usb_cc_and_vbus_protection"
+      "reset_rc_and_boot_strap",
+      "sd_emmc_bus_pullups",
+      "spi_bus_integrity",
+      "uart_tx_rx_crossover",
+      "usb_cc_and_vbus_protection",
+      "voltage_divider_ratio"
     ],
     "all_ok": true
   },
@@ -281,6 +299,158 @@
           "kind": "pcb_via_to_via_clearance",
           "verdict": "PASS",
           "evidence": "过孔孔壁间距检查：比对 15 对过孔，实测最小孔壁净距 0.9652 mm，要求 >= 0.9 mm"
+        }
+      ]
+    },
+    {
+      "case": "schematic-blocks-min",
+      "base_total": 1,
+      "merged_total": 19,
+      "base_summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 19,
+        "pass": 19,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "audio_rf_ac_coupling_cap",
+        "battery_charger_safety_network",
+        "buck_boost_inductor_and_diode",
+        "can_rs485_termination_present",
+        "crystal_load_network",
+        "current_sense_kelvin_and_shunt",
+        "debug_swd_jtag_header_present",
+        "esd_tvs_protection_present",
+        "ethernet_usb_differential_termination",
+        "mosfet_gate_drive_network",
+        "opamp_feedback_stability",
+        "pin_voltage_window",
+        "power_sequencing_enable_pull",
+        "reset_rc_and_boot_strap",
+        "sd_emmc_bus_pullups",
+        "spi_bus_integrity",
+        "uart_tx_rx_crossover",
+        "voltage_divider_ratio"
+      ],
+      "candidates": [
+        {
+          "id": "X-SCH-1",
+          "kind": "battery_charger_safety_network",
+          "verdict": "PASS",
+          "evidence": "充电管理芯片安全网络检查（U3）：输入电容:C1; 电池电容:C2; PROG:R1=2kΩ; TEMP=GND"
+        },
+        {
+          "id": "X-SCH-2",
+          "kind": "buck_boost_inductor_and_diode",
+          "verdict": "PASS",
+          "evidence": "DC-DC 开关功率级检查（SW→VOUT_3V3）：电感:L1=4.7uH; 自举电容:C3; 续流管:D1"
+        },
+        {
+          "id": "X-SCH-3",
+          "kind": "power_sequencing_enable_pull",
+          "verdict": "PASS",
+          "evidence": "电源使能/时序引脚检查（共 2 脚）：U2.5→R2→VIN_5V; U4.3→R3→VIN_5V"
+        },
+        {
+          "id": "X-SCH-4",
+          "kind": "voltage_divider_ratio",
+          "verdict": "PASS",
+          "evidence": "分压比检查：上臂 R4=10kΩ（10000Ω），下臂 R5=10kΩ（10000Ω），分压比 k=0.500000"
+        },
+        {
+          "id": "X-SCH-5",
+          "kind": "pin_voltage_window",
+          "verdict": "PASS",
+          "evidence": "原理图网表 U1.3 接到 VOUT_3V3，声明的供电区间 3.135–3.465 V，引脚允许 3–3.6 V"
+        },
+        {
+          "id": "X-SCH-6",
+          "kind": "reset_rc_and_boot_strap",
+          "verdict": "PASS",
+          "evidence": "MCU 复位与启动配置检查（U1）：RST上拉:R6=10kΩ; RST电容:C4=100nF; BOOT.2→R7→GND"
+        },
+        {
+          "id": "X-SCH-7",
+          "kind": "crystal_load_network",
+          "verdict": "PASS",
+          "evidence": "晶振起振网络检查（Y1，网络 OSC_IN/OSC_OUT，负载电容 ['C5(22pF)', 'C6(22pF)']）"
+        },
+        {
+          "id": "X-SCH-8",
+          "kind": "debug_swd_jtag_header_present",
+          "verdict": "PASS",
+          "evidence": "调试接口检查（J1）：要求 ['SWDIO', 'SWCLK', 'GND']，已引出 ['GND', 'SWCLK', 'SWDIO']"
+        },
+        {
+          "id": "X-SCH-9",
+          "kind": "uart_tx_rx_crossover",
+          "verdict": "PASS",
+          "evidence": "UART 交叉互连检查（U1 ↔ J2）：TX→RX 直连网络 UART_TX；RX←TX 直连网络 UART_RX"
+        },
+        {
+          "id": "X-SCH-10",
+          "kind": "esd_tvs_protection_present",
+          "verdict": "PASS",
+          "evidence": "ESD/TVS 保护检查（参考地 GND）：['UART_TX:D2', 'UART_RX:D3']"
+        },
+        {
+          "id": "X-SCH-11",
+          "kind": "ethernet_usb_differential_termination",
+          "verdict": "PASS",
+          "evidence": "差分串联/端接匹配检查：R8(22Ω) / R9(22Ω)"
+        },
+        {
+          "id": "X-SCH-12",
+          "kind": "can_rs485_termination_present",
+          "verdict": "PASS",
+          "evidence": "CAN/RS-485 终端匹配通过（CANH↔CANL）：单终端电阻 R10(120Ω)"
+        },
+        {
+          "id": "X-SCH-13",
+          "kind": "audio_rf_ac_coupling_cap",
+          "verdict": "PASS",
+          "evidence": "交流耦合电容检查：AUDIO_OUT↔CODEC_IN:C7=1uF"
+        },
+        {
+          "id": "X-SCH-14",
+          "kind": "current_sense_kelvin_and_shunt",
+          "verdict": "PASS",
+          "evidence": "检流采样检查（R11=10mΩ [ISENSE_P↔ISENSE_N] → U8.1(ISENSE_P)/2(ISENSE_N)）"
+        },
+        {
+          "id": "X-SCH-15",
+          "kind": "opamp_feedback_stability",
+          "verdict": "PASS",
+          "evidence": "运放负反馈检查（U9: OP_INM↔OP_OUT）：R=['R12'] C=[]"
+        },
+        {
+          "id": "X-SCH-16",
+          "kind": "mosfet_gate_drive_network",
+          "verdict": "PASS",
+          "evidence": "MOSFET 栅极驱动检查（Q1: G=Q1_GATE, S=GND）：GS泄放:R14=10kΩ; 栅极限流:R13=100Ω"
+        },
+        {
+          "id": "X-SCH-17",
+          "kind": "spi_bus_integrity",
+          "verdict": "PASS",
+          "evidence": "SPI 总线检查（主机 U1，SCK=SPI_SCK MOSI=SPI_MOSI MISO=SPI_MISO，从机 2 颗，独立 CS 2 路）"
+        },
+        {
+          "id": "X-SCH-18",
+          "kind": "sd_emmc_bus_pullups",
+          "verdict": "PASS",
+          "evidence": "SD/eMMC 总线上拉检查（轨 VOUT_3V3）：SD_CMD:R16; SD_D0:R17; SD_D1:R18"
         }
       ]
     }

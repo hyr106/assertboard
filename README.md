@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1080 项 | 11 个 |
+| 140 类 | 1080 项 | 12 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -38,6 +38,7 @@
 | `mounting-holes-m3` | 2 | 2 | 0 | 0 | 0 | 0 |
 | `official-6layer-esp32p4` | 15 | 12 | 1 | 2 | 0 | 1 |
 | `prompt-badge-4layer` | 21 | 17 | 2 | 2 | 0 | 1 |
+| `schematic-blocks-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `six-layer-hs` | 24 | 24 | 0 | 0 | 0 | 0 |
 | `upstream-rc-filter` | 8 | 5 | 3 | 0 | 0 | 1 |
 <!-- ASSERTBOARD:BASELINE:END -->
@@ -45,9 +46,11 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
-- **v0.7.8 盲审扩面候选暂存区扩充（2026-12-17）**：
-  - **`docs/crosscheck-expansion/`**：为阶段 2 的 65 个 `no_local_case` 缺口累计准备 23 条可追溯候选断言，覆盖 4 个案例、14 个缺口 kind（首批 `i2c-pullup-min` 7 + `ldo-3v3-min` 12；第二批 `breath-led` 2 + `dfm-prod-min` 2）；全部离线判定 PASS 且既有断言零变化，暂不并入案例以避免真实盲审前触发 `missing` 门禁，统一 API 窗口再并入并补盲审记录。
+- **v0.7.9 原理图覆盖夹具与盲审扩面第三批（2026-12-17）**：
+  - **第 12 个案例 `schematic-blocks-min`**：57 器件的纯网表覆盖夹具（`intent.md` 逐模块写明电路要求，不含 PCB/生产文件/运行时取证），把 18 个原理图 `no_local_case` kind（充电管理、DC-DC、电源时序、分压、引脚电压窗口、复位/启动、晶振、SWD、UART、ESD、USB 匹配、CAN 终端、音频耦合、检流、运放反馈、MOSFET 驱动、SPI、SD 上拉）变成可本地复现、可盲审的候选场景；基础断言 `component_count` 离线 PASS。
+  - **`docs/crosscheck-expansion/`**：暂存候选累计 **41 条 / 5 案例 / 32 个 `no_local_case` kind**（65 → 33 个待补）；全部离线判定 PASS 且既有断言零变化，统一 API 窗口再并入并补盲审记录。
   - **`tools/check_crosscheck_expansion.py --check`**：静态校验 + 临时并入跑引擎的离线预演守护，已接入 CI；4 项离线测试，未调用真实模型 API。
+- **v0.7.8 盲审扩面第二批（2026-12-17）**：`breath-led` 2 条（`usb_cc_and_vbus_protection`、`net_single_pin_orphan_check`）+ `dfm-prod-min` 2 条（`bom_dnp_and_value_sanity`、`pcb_via_to_via_clearance`）；累计 23 条 / 4 案例 / 14 个缺口 kind，全部离线 PASS，暂不并入案例以避免真实盲审前触发 `missing` 门禁。
 - **v0.7.6 复核员 API 预检（2026-12-17）**：
   - **`assertboard probe-reviewers --reviewer 厂商/模型 ...`**：正式 5 厂商统一检验前，逐个复核员发 1 条极小请求确认可用性，不重试；输出通过/失败、延迟、token 用量与 `quota_exhausted`（HTTP 402 / `insufficient_quota` / 余额不足），支持 `--timeout` / `--max-tokens` / `--json PATH` / `--quiet`；退出码 0 全通过、1 有失败、2 参数错误。预检允许单个复核员，`crosscheck` 仍强制至少 2 个。9 项离线测试，未调用真实 API。
 - **v0.7.5 交叉验证断点续跑与 2027-02-10 优化计划（2026-12-17）**：
@@ -99,7 +102,7 @@
   - 升级 [connectivity.py](src/assertboard/evidence/connectivity.py) 支持合法 `TPcbArc`（`DOT` / `CENT`）圆弧走线按弦段离散纳入并查集铜连通性重建，彻底消除高速蛇形圆弧走线的假分裂/假降级，同时保持裸无效 `ARC` 保守降级为 `UNVERIFIABLE`；
   - 升级 [handoff.py](src/assertboard/handoff.py) 在无人值守交接与 `watch` 作业目录中自动产出零依赖交互式 `report.html` 与只读 `repair-proposals.json`（失败时）并双向索引至 `gate.json`；
   - 升级 [baseline.py](src/assertboard/baseline.py) 在多层/盲埋孔工程摘要中输出 `4.5 过孔明细`（含 `via_id` / 坐标 / 盲埋孔规则 / 钻孔跨层），支撑模型直接生成 `pcb_via_stub_max` 与 `pcb_return_via_proximity` 断言；
-  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、140 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 11 个本地案例健康度。
+  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、140 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 12 个本地案例健康度。
 - **零依赖单文件交互式 HTML 可视化报告（`assertboard run --html`）**：[html_report.py](src/assertboard/html_report.py) 直接解析 `.epcb2` 真实坐标渲染交互式 2D SVG PCB 视图（顶/底/逐内层走线、圆弧、过孔、焊盘、禁布区、位号 + 点击联动高亮的红色脉动缺陷坐标钉），支持**按实际物理叠层逐铜层独立开关（Top / Inner1..Inner6 / Bottom / 焊盘 / 过孔 / 禁布区 / 位号 / 缺陷钉 + 全选/重置）**、**网表实时检索与双向联动高亮（下拉搜索 + 点击断言表格网络标签自动高亮对应走线/弧线/焊盘/过孔）**及**打印 / 导出 PDF 浅色排版优化（`@media print` + 顶部一键打印按钮）**，无外部 CDN 可离线直接分发。实测生成案例示例：[breath-led.html](docs/demo-reports/breath-led.html) · [six-layer-hs.html](docs/demo-reports/six-layer-hs.html) · [eight-layer-hs.html](docs/demo-reports/eight-layer-hs.html)。
 - **只读 MCP Server（8 工具含副本回归预览）与 6/8 层高速板 4 厂商跨板型实测**：[assertboard_mcp.py](mcp/assertboard_mcp.py) 提供 `propose_repairs`（支持可选 `include_regression=true` 在临时目录副本预览回归影响）、`audit_assertions`（零成本 5 层静态规范与 B1–B10 盲区审计）与 `inspect_board_summary`（结构化工程事实摘要），严格只读、零外部模型调用、零写回（`tests/test_mcp.py` 40 项全绿）；并在 **6 层（8 缺陷）+ 8 层（10 缺陷）高速板** 完成 4 厂商实测（全部 0 参数定义 ERROR）：**`gemini-4-neon` 31/31（100%）**、**`kimi-k3` 31/31（100%）**、**`minimax-m4` 30/31（96.8%）**、**`deepseek-chat` 30/31（96.8%）**，详见 [6 层 4 厂商量化报告](docs/model-runs/six-layer-hs/quality.md) 与 [8 层 4 厂商量化报告](docs/model-runs/eight-layer-hs/quality.md)。
 - **经人工确认的 Source API 写回门禁（`repair --apply-confirmed`）**：新增 `repair_source.py`，强制要求 `--confirm-proposal <ID>` 与 `--confirmed-by <确认人>`，拒绝非 `mechanical` 提案，源工程严格只读，生成含官方 `waitForReady` / `waitForAllDocsConsistent` / `waitForPersistReady` 屏障与 `SCH_PrimitiveComponent.modify` + `get` 回读校验的脚本并在副本上做格式校验与全量回归（新增违反即退出码 3 阻断），且严格不暴露给 MCP 宿主。
@@ -138,7 +141,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 140 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **11/11** | **11 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`）；全仓回归 **1023 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **12/12** | **12 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`）；全仓回归 **1080 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -150,7 +153,7 @@
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
-**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 11 个案例），`--skip-run` 静态 22/22、全量 33/33 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 12 个案例），`--skip-run` 静态 22/22、全量 33/33 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 

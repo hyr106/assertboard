@@ -43,7 +43,7 @@
 
 | 目标 | 现状 | 证据 | 判定 |
 |---|---|---|---|
-| GitHub 公开仓库 + 中文 README + 验收表 + ≥3 案例 + 连续记录 | 公开仓库；**11 个可运行案例**；README 与验收表齐全 | `tools/check_submission.py` | ✅ |
+| GitHub 公开仓库 + 中文 README + 验收表 + ≥3 案例 + 连续记录 | 公开仓库；**12 个可运行案例**；README 与验收表齐全 | `tools/check_submission.py` | ✅ |
 | CLI + Skill + MCP | 三种形态齐全，MCP 8 工具严格只读 | `mcp/assertboard_mcp.py`、`skill/assertboard/` | ✅ |
 | 演示视频 | v1 阶段版已发布；**最终版未录** | `README.md` 赛事要求表 | ⚠️ 待补 |
 | （a）官方四层板对齐公开检查清单 | 21 条断言覆盖板尺寸/叠层/DRC/ERC/器件重叠/网表同源/LED 矩阵/立创编号/重新选型/生产文件 | `cases/prompt-badge-4layer/assertions.json` | ✅ 覆盖 |

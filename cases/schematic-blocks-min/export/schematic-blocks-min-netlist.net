@@ -1,0 +1,1495 @@
+{
+  "version": "5",
+  "projectId": "schematic-blocks-min-fixture",
+  "components": {
+    "c001": {
+      "props": {
+        "Designator": "C1",
+        "Value": "10uF",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100001",
+        "DeviceName": "10uF",
+        "Manufacturer Part": "10uF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VBUS"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c002": {
+      "props": {
+        "Designator": "C2",
+        "Value": "10uF",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100002",
+        "DeviceName": "10uF",
+        "Manufacturer Part": "10uF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "BAT"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c003": {
+      "props": {
+        "Designator": "C3",
+        "Value": "100nF",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100003",
+        "DeviceName": "100nF",
+        "Manufacturer Part": "100nF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "BST"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "SW"
+        }
+      }
+    },
+    "c004": {
+      "props": {
+        "Designator": "C4",
+        "Value": "100nF",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100004",
+        "DeviceName": "100nF",
+        "Manufacturer Part": "100nF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "NRST"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c005": {
+      "props": {
+        "Designator": "C5",
+        "Value": "22pF",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100005",
+        "DeviceName": "22pF",
+        "Manufacturer Part": "22pF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "OSC_IN"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c006": {
+      "props": {
+        "Designator": "C6",
+        "Value": "22pF",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100006",
+        "DeviceName": "22pF",
+        "Manufacturer Part": "22pF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "OSC_OUT"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c007": {
+      "props": {
+        "Designator": "C7",
+        "Value": "1uF",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100007",
+        "DeviceName": "1uF",
+        "Manufacturer Part": "1uF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "AUDIO_OUT"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "CODEC_IN"
+        }
+      }
+    },
+    "c008": {
+      "props": {
+        "Designator": "C8",
+        "Value": "10uF",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100008",
+        "DeviceName": "10uF",
+        "Manufacturer Part": "10uF"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VOUT_1V8"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c009": {
+      "props": {
+        "Designator": "R1",
+        "Value": "2kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100009",
+        "DeviceName": "2kΩ",
+        "Manufacturer Part": "2kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "PROG"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c010": {
+      "props": {
+        "Designator": "R2",
+        "Value": "100kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100010",
+        "DeviceName": "100kΩ",
+        "Manufacturer Part": "100kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "EN_5V"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VIN_5V"
+        }
+      }
+    },
+    "c011": {
+      "props": {
+        "Designator": "R3",
+        "Value": "100kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100011",
+        "DeviceName": "100kΩ",
+        "Manufacturer Part": "100kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "EN_1V8"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VIN_5V"
+        }
+      }
+    },
+    "c012": {
+      "props": {
+        "Designator": "R4",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100012",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VOUT_3V3"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "FB_1V65"
+        }
+      }
+    },
+    "c013": {
+      "props": {
+        "Designator": "R5",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100013",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "FB_1V65"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c014": {
+      "props": {
+        "Designator": "R6",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100014",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "NRST"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c015": {
+      "props": {
+        "Designator": "R7",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100015",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "BOOT0"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c016": {
+      "props": {
+        "Designator": "R8",
+        "Value": "22Ω",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100016",
+        "DeviceName": "22Ω",
+        "Manufacturer Part": "22Ω"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "USB_DP_CON"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "USB_DP_MCU"
+        }
+      }
+    },
+    "c017": {
+      "props": {
+        "Designator": "R9",
+        "Value": "22Ω",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100017",
+        "DeviceName": "22Ω",
+        "Manufacturer Part": "22Ω"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "USB_DN_CON"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "USB_DN_MCU"
+        }
+      }
+    },
+    "c018": {
+      "props": {
+        "Designator": "R10",
+        "Value": "120Ω",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C100018",
+        "DeviceName": "120Ω",
+        "Manufacturer Part": "120Ω"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "CANH"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "CANL"
+        }
+      }
+    },
+    "c019": {
+      "props": {
+        "Designator": "R11",
+        "Value": "10mΩ",
+        "Supplier Footprint": "1206",
+        "Supplier Part": "C100019",
+        "DeviceName": "10mΩ",
+        "Manufacturer Part": "10mΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ISENSE_P"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "ISENSE_N"
+        }
+      }
+    },
+    "c020": {
+      "props": {
+        "Designator": "R12",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100020",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "OP_INM"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "OP_OUT"
+        }
+      }
+    },
+    "c021": {
+      "props": {
+        "Designator": "R13",
+        "Value": "100Ω",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100021",
+        "DeviceName": "100Ω",
+        "Manufacturer Part": "100Ω"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "PWM_DRV"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "Q1_GATE"
+        }
+      }
+    },
+    "c022": {
+      "props": {
+        "Designator": "R14",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100022",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "Q1_GATE"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c023": {
+      "props": {
+        "Designator": "R15",
+        "Value": "100Ω",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100023",
+        "DeviceName": "100Ω",
+        "Manufacturer Part": "100Ω"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VOUT_3V3"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "LOAD_NEG"
+        }
+      }
+    },
+    "c024": {
+      "props": {
+        "Designator": "R16",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100024",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SD_CMD"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c025": {
+      "props": {
+        "Designator": "R17",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100025",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SD_D0"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c026": {
+      "props": {
+        "Designator": "R18",
+        "Value": "10kΩ",
+        "Supplier Footprint": "0402",
+        "Supplier Part": "C100026",
+        "DeviceName": "10kΩ",
+        "Manufacturer Part": "10kΩ"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SD_D1"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c027": {
+      "props": {
+        "Designator": "L1",
+        "Value": "4.7uH",
+        "Supplier Footprint": "SMD-4x4",
+        "Supplier Part": "C100027",
+        "DeviceName": "4.7uH",
+        "Manufacturer Part": "4.7uH"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SW"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c028": {
+      "props": {
+        "Designator": "D1",
+        "Value": "SS14",
+        "Supplier Footprint": "SMA",
+        "Supplier Part": "C100028",
+        "DeviceName": "SS14",
+        "Manufacturer Part": "SS14"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SW"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c029": {
+      "props": {
+        "Designator": "D2",
+        "Value": "TVS",
+        "Supplier Footprint": "SOD-523",
+        "Supplier Part": "C100029",
+        "DeviceName": "TVS",
+        "Manufacturer Part": "TVS"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "UART_TX"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c030": {
+      "props": {
+        "Designator": "D3",
+        "Value": "TVS",
+        "Supplier Footprint": "SOD-523",
+        "Supplier Part": "C100030",
+        "DeviceName": "TVS",
+        "Manufacturer Part": "TVS"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "UART_RX"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c031": {
+      "props": {
+        "Designator": "Y1",
+        "Value": "8MHz",
+        "Supplier Footprint": "HC-49S",
+        "Supplier Part": "C100031",
+        "DeviceName": "8MHz",
+        "Manufacturer Part": "8MHz"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "OSC_IN"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "OSC_OUT"
+        }
+      }
+    },
+    "c032": {
+      "props": {
+        "Designator": "Q1",
+        "Value": "AO3400",
+        "Supplier Footprint": "SOT-23",
+        "Supplier Part": "C100032",
+        "DeviceName": "AO3400",
+        "Manufacturer Part": "AO3400"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "G",
+          "number": "1",
+          "net": "Q1_GATE"
+        },
+        "2": {
+          "name": "S",
+          "number": "2",
+          "net": "GND"
+        },
+        "3": {
+          "name": "D",
+          "number": "3",
+          "net": "LOAD_NEG"
+        }
+      }
+    },
+    "c033": {
+      "props": {
+        "Designator": "U1",
+        "Value": "STM32F103",
+        "Supplier Footprint": "LQFP-48",
+        "Supplier Part": "C100033",
+        "DeviceName": "STM32F103",
+        "Manufacturer Part": "STM32F103"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "NRST"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "BOOT0"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "VOUT_3V3"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "GND"
+        },
+        "5": {
+          "name": "",
+          "number": "5",
+          "net": "OSC_IN"
+        },
+        "6": {
+          "name": "",
+          "number": "6",
+          "net": "OSC_OUT"
+        },
+        "7": {
+          "name": "",
+          "number": "7",
+          "net": "SWDIO"
+        },
+        "8": {
+          "name": "",
+          "number": "8",
+          "net": "SWCLK"
+        },
+        "9": {
+          "name": "",
+          "number": "9",
+          "net": "UART_TX"
+        },
+        "10": {
+          "name": "",
+          "number": "10",
+          "net": "UART_RX"
+        },
+        "11": {
+          "name": "",
+          "number": "11",
+          "net": "USB_DP_MCU"
+        },
+        "12": {
+          "name": "",
+          "number": "12",
+          "net": "USB_DN_MCU"
+        },
+        "13": {
+          "name": "",
+          "number": "13",
+          "net": "SPI_SCK"
+        },
+        "14": {
+          "name": "",
+          "number": "14",
+          "net": "SPI_MOSI"
+        },
+        "15": {
+          "name": "",
+          "number": "15",
+          "net": "SPI_MISO"
+        },
+        "16": {
+          "name": "",
+          "number": "16",
+          "net": "SPI_CS0"
+        },
+        "17": {
+          "name": "",
+          "number": "17",
+          "net": "SPI_CS1"
+        },
+        "18": {
+          "name": "",
+          "number": "18",
+          "net": "SD_CMD"
+        },
+        "19": {
+          "name": "",
+          "number": "19",
+          "net": "SD_CLK"
+        },
+        "20": {
+          "name": "",
+          "number": "20",
+          "net": "SD_D0"
+        },
+        "21": {
+          "name": "",
+          "number": "21",
+          "net": "SD_D1"
+        },
+        "22": {
+          "name": "",
+          "number": "22",
+          "net": "PWM_DRV"
+        }
+      }
+    },
+    "c034": {
+      "props": {
+        "Designator": "U2",
+        "Value": "TPS5430",
+        "Supplier Footprint": "SOIC-8",
+        "Supplier Part": "C100034",
+        "DeviceName": "TPS5430",
+        "Manufacturer Part": "TPS5430"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SW"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "BST"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "VIN_5V"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "GND"
+        },
+        "5": {
+          "name": "",
+          "number": "5",
+          "net": "EN_5V"
+        }
+      }
+    },
+    "c035": {
+      "props": {
+        "Designator": "U3",
+        "Value": "TP4056",
+        "Supplier Footprint": "ESOP-8",
+        "Supplier Part": "C100035",
+        "DeviceName": "TP4056",
+        "Manufacturer Part": "TP4056"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "TEMP",
+          "number": "1",
+          "net": "GND"
+        },
+        "2": {
+          "name": "PROG",
+          "number": "2",
+          "net": "PROG"
+        },
+        "3": {
+          "name": "GND",
+          "number": "3",
+          "net": "GND"
+        },
+        "4": {
+          "name": "VCC",
+          "number": "4",
+          "net": "VBUS"
+        },
+        "5": {
+          "name": "BAT",
+          "number": "5",
+          "net": "BAT"
+        },
+        "8": {
+          "name": "CE",
+          "number": "8",
+          "net": "VBUS"
+        }
+      }
+    },
+    "c036": {
+      "props": {
+        "Designator": "U4",
+        "Value": "AMS1117-1.8",
+        "Supplier Footprint": "SOT-223",
+        "Supplier Part": "C100036",
+        "DeviceName": "AMS1117-1.8",
+        "Manufacturer Part": "AMS1117-1.8"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VIN_5V"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "VOUT_1V8"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "EN_1V8"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "GND"
+        }
+      }
+    },
+    "c037": {
+      "props": {
+        "Designator": "U5",
+        "Value": "ISO1050",
+        "Supplier Footprint": "SOIC-8",
+        "Supplier Part": "C100037",
+        "DeviceName": "ISO1050",
+        "Manufacturer Part": "ISO1050"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "CANH"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "CANL"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "VOUT_3V3"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "GND"
+        }
+      }
+    },
+    "c038": {
+      "props": {
+        "Designator": "U6",
+        "Value": "PCM5102",
+        "Supplier Footprint": "TSSOP-20",
+        "Supplier Part": "C100038",
+        "DeviceName": "PCM5102",
+        "Manufacturer Part": "PCM5102"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "AUDIO_OUT"
+        }
+      }
+    },
+    "c039": {
+      "props": {
+        "Designator": "U7",
+        "Value": "WM8960",
+        "Supplier Footprint": "QFN-32",
+        "Supplier Part": "C100039",
+        "DeviceName": "WM8960",
+        "Manufacturer Part": "WM8960"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "CODEC_IN"
+        }
+      }
+    },
+    "c040": {
+      "props": {
+        "Designator": "U8",
+        "Value": "INA199",
+        "Supplier Footprint": "SOT-23-6",
+        "Supplier Part": "C100040",
+        "DeviceName": "INA199",
+        "Manufacturer Part": "INA199"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "INP",
+          "number": "1",
+          "net": "ISENSE_P"
+        },
+        "2": {
+          "name": "INN",
+          "number": "2",
+          "net": "ISENSE_N"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "VOUT_3V3"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "GND"
+        }
+      }
+    },
+    "c041": {
+      "props": {
+        "Designator": "U9",
+        "Value": "OPA333",
+        "Supplier Footprint": "SOT-23-5",
+        "Supplier Part": "C100041",
+        "DeviceName": "OPA333",
+        "Manufacturer Part": "OPA333"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "INP",
+          "number": "1",
+          "net": "FB_1V65"
+        },
+        "2": {
+          "name": "INN",
+          "number": "2",
+          "net": "OP_INM"
+        },
+        "3": {
+          "name": "OUT",
+          "number": "3",
+          "net": "OP_OUT"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "VOUT_3V3"
+        },
+        "5": {
+          "name": "",
+          "number": "5",
+          "net": "GND"
+        }
+      }
+    },
+    "c042": {
+      "props": {
+        "Designator": "U10",
+        "Value": "W25Q32",
+        "Supplier Footprint": "SOIC-8",
+        "Supplier Part": "C100042",
+        "DeviceName": "W25Q32",
+        "Manufacturer Part": "W25Q32"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SPI_SCK"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "SPI_MOSI"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "SPI_MISO"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "SPI_CS0"
+        }
+      }
+    },
+    "c043": {
+      "props": {
+        "Designator": "U11",
+        "Value": "BMI270",
+        "Supplier Footprint": "LGA-14",
+        "Supplier Part": "C100043",
+        "DeviceName": "BMI270",
+        "Manufacturer Part": "BMI270"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SPI_SCK"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "SPI_MOSI"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "SPI_MISO"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "SPI_CS1"
+        }
+      }
+    },
+    "c044": {
+      "props": {
+        "Designator": "J1",
+        "Value": "SWD-4P",
+        "Supplier Footprint": "HDR-1x4",
+        "Supplier Part": "C100044",
+        "DeviceName": "SWD-4P",
+        "Manufacturer Part": "SWD-4P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SWDIO"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "SWCLK"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "GND"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c045": {
+      "props": {
+        "Designator": "J2",
+        "Value": "UART-4P",
+        "Supplier Footprint": "HDR-1x4",
+        "Supplier Part": "C100045",
+        "DeviceName": "UART-4P",
+        "Manufacturer Part": "UART-4P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "UART_TX"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "UART_RX"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "GND"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "VOUT_3V3"
+        }
+      }
+    },
+    "c046": {
+      "props": {
+        "Designator": "J3",
+        "Value": "USB-C-6P",
+        "Supplier Footprint": "USB-C",
+        "Supplier Part": "C100046",
+        "DeviceName": "USB-C-6P",
+        "Manufacturer Part": "USB-C-6P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "GND"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "USB_DN_CON"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "USB_DP_CON"
+        }
+      }
+    },
+    "c047": {
+      "props": {
+        "Designator": "J4",
+        "Value": "CAN-2P",
+        "Supplier Footprint": "HDR-1x2",
+        "Supplier Part": "C100047",
+        "DeviceName": "CAN-2P",
+        "Manufacturer Part": "CAN-2P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "CANH"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "CANL"
+        }
+      }
+    },
+    "c048": {
+      "props": {
+        "Designator": "J5",
+        "Value": "ISENSE-2P",
+        "Supplier Footprint": "HDR-1x2",
+        "Supplier Part": "C100048",
+        "DeviceName": "ISENSE-2P",
+        "Manufacturer Part": "ISENSE-2P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ISENSE_P"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "ISENSE_N"
+        }
+      }
+    },
+    "c049": {
+      "props": {
+        "Designator": "J6",
+        "Value": "SD-4P",
+        "Supplier Footprint": "HDR-1x4",
+        "Supplier Part": "C100049",
+        "DeviceName": "SD-4P",
+        "Manufacturer Part": "SD-4P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "SD_CMD"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "SD_CLK"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "SD_D0"
+        },
+        "4": {
+          "name": "",
+          "number": "4",
+          "net": "SD_D1"
+        }
+      }
+    },
+    "c050": {
+      "props": {
+        "Designator": "J7",
+        "Value": "ROW-2P",
+        "Supplier Footprint": "HDR-1x2",
+        "Supplier Part": "C100050",
+        "DeviceName": "ROW-2P",
+        "Manufacturer Part": "ROW-2P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW1"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "ROW2"
+        }
+      }
+    },
+    "c051": {
+      "props": {
+        "Designator": "J8",
+        "Value": "COL-3P",
+        "Supplier Footprint": "HDR-1x3",
+        "Supplier Part": "C100051",
+        "DeviceName": "COL-3P",
+        "Manufacturer Part": "COL-3P"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "COL1"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL2"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "COL3"
+        }
+      }
+    },
+    "c052": {
+      "props": {
+        "Designator": "LED1",
+        "Value": "LED",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100052",
+        "DeviceName": "LED",
+        "Manufacturer Part": "LED"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW1"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL1"
+        }
+      }
+    },
+    "c053": {
+      "props": {
+        "Designator": "LED2",
+        "Value": "LED",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100053",
+        "DeviceName": "LED",
+        "Manufacturer Part": "LED"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW1"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL2"
+        }
+      }
+    },
+    "c054": {
+      "props": {
+        "Designator": "LED3",
+        "Value": "LED",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100054",
+        "DeviceName": "LED",
+        "Manufacturer Part": "LED"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW1"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL3"
+        }
+      }
+    },
+    "c055": {
+      "props": {
+        "Designator": "LED4",
+        "Value": "LED",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100055",
+        "DeviceName": "LED",
+        "Manufacturer Part": "LED"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW2"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL1"
+        }
+      }
+    },
+    "c056": {
+      "props": {
+        "Designator": "LED5",
+        "Value": "LED",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100056",
+        "DeviceName": "LED",
+        "Manufacturer Part": "LED"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW2"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL2"
+        }
+      }
+    },
+    "c057": {
+      "props": {
+        "Designator": "LED6",
+        "Value": "LED",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C100057",
+        "DeviceName": "LED",
+        "Manufacturer Part": "LED"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "ROW2"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "COL3"
+        }
+      }
+    }
+  }
+}

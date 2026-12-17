@@ -7,7 +7,7 @@
 
 - `crosscheck --resume <上次 --json>`：同案例/同提示词/同盲审摘要下复用已成功（`ok=true`）复核，仅补跑缺失或失败调用位；`real_model_calls` 只计本次新增，记录 `resume` 元数据与 `reused` 标记。
 - 统一 API 检验前的复核员预检：已提供 `assertboard probe-reviewers --reviewer 厂商/模型 ... --json PATH`（每次每家仅 1 条极小请求、不重试，回报延迟/用量/配额状态；离线单元测试不调用真实 API）；正式探测留到阶段 4 执行。
-- 保持 140 类断言、11 个可运行案例、全量测试与各门禁全绿。
+- 保持 140 类断言、12 个可运行案例、全量测试与各门禁全绿。
 
 ## 阶段 2：盲审覆盖与案例扩面（2027-01-01 ~ 2027-01-18）
 
@@ -15,6 +15,7 @@
 - **暂存机制**：`docs/crosscheck-expansion/candidates.json` 保存逐条追溯到意图的候选断言；`tools/check_crosscheck_expansion.py --check` 离线预演“候选可判定 + 既有断言不变 + 仅针对开放缺口”。不直接并入 `cases/*/assertions.json`，以免在真实盲审前触发覆盖矩阵 `missing` 门禁。
 - **已预演第一批（2026-12-17）**：`i2c-pullup-min` 7 条 + `ldo-3v3-min` 12 条，共 19 条、覆盖 10 个 `no_local_case` kind，全部离线 PASS；正式 `covered` 数仍为 75/140，提升发生在阶段 4 真实盲审并入之后。
 - **已预演第二批（2026-12-17）**：`breath-led` 2 条（`usb_cc_and_vbus_protection`、`net_single_pin_orphan_check`）+ `dfm-prod-min` 2 条（`bom_dnp_and_value_sanity`、`pcb_via_to_via_clearance`），累计 **23 条 / 4 案例 / 14 个 `no_local_case` kind**（65 → 51 个待补），全部离线 PASS 且既有断言零变化。
+- **已预演第三批（2026-12-17）**：新增纯网表覆盖夹具 `cases/schematic-blocks-min`（57 器件，18 个模块化原理图断言场景），一次覆盖 **18 个原理图缺口 kind**（充电管理、DC-DC、电源时序、分压、引脚电压窗口、复位/启动、晶振、SWD、UART、ESD、USB 匹配、CAN 终端、音频耦合、检流、运放反馈、MOSFET 驱动、SPI、SD 上拉）；累计 **41 条候选 / 5 案例 / 32 个 `no_local_case` kind**（65 → 33 个待补），全部离线 PASS 且既有断言零变化。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）
