@@ -768,6 +768,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             fixture=fixture,
             blind=args.blind,
             workers=workers,
+            retries=max(0, args.retries or 0),
+            retry_delay=max(0.0, args.retry_delay),
         )
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -816,6 +818,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "verdict": rv.get("verdict", ""),
                     "reason_conflict": rv.get("reason_conflict", False),
                     "conflict_hint": rv.get("conflict_hint", ""),
+                    "attempts": rv.get("attempts", 1),
+                    "previous_errors": rv.get("previous_errors", []),
                     "elapsed_ms": rv.get("elapsed_ms", 0),
                     "usage": rv.get("usage", {}),
                     "error": rv.get("error", ""),
@@ -824,6 +828,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                 for rv in it["reviews"]
             ],
         }
+        if study.get("retry_policy"):
+            record["retry_policy"] = study["retry_policy"]
         with open(args.record, "w", encoding="utf-8") as f:
             _json.dump(record, f, ensure_ascii=False, indent=2)
             f.write("\n")
@@ -843,7 +849,17 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             f"提示词版本: {study.get('prompt_version', '(未记录)')}"
             f"（指纹 {study.get('prompt_sha256', '?')}）"
         )
+        rp = study.get("retry_policy")
+        if rp:
+            if rp.get("mode") == "fixture_ignored":
+                print("重试策略: 夹具模式忽略重试设置")
+            else:
+                print(
+                    f"重试策略: 失败/不合法复核员最多重试 {rp.get('retries', 0)} 次"
+                    f"（间隔 {rp.get('retry_delay_s', 0):g} 秒）"
+                )
         print()
+        print(f"真实模型调用    {study.get('real_model_calls', 0)}")
         print(f"复核条数        {s['reviewed']}")
         print(f"一致            {s['consensus']}")
         print(f"分歧            {s['disputed']}")
@@ -862,17 +878,24 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             for rv in it["reviews"]:
                 if rv["ok"]:
                     mark = "≠" if rv["verdict"] != it["engine_verdict"] else "="
-                    warn = (
-                        f" ⚠️理由与结论疑似矛盾（{rv.get('conflict_hint', '')}）"
-                        if rv.get("reason_conflict")
-                        else ""
-                    )
+                    warn = ""
+                    if rv.get("attempts", 1) > 1:
+                        warn += f"（共尝试 {rv['attempts']} 次后成功）"
+                    if rv.get("reason_conflict"):
+                        warn += (
+                            f" ⚠️理由与结论疑似矛盾（{rv.get('conflict_hint', '')}）"
+                        )
                     print(
                         f"       {rv['reviewer']}: {rv['verdict']} {mark} 引擎"
                         f" — {rv['reason'][:80]}{warn}"
                     )
                 else:
-                    print(f"       {rv['reviewer']}: 失败 — {rv['error'][:80]}")
+                    attempts_txt = (
+                        f"（共尝试 {rv['attempts']} 次）" if rv.get("attempts", 1) > 1 else ""
+                    )
+                    print(
+                        f"       {rv['reviewer']}: 失败{attempts_txt} — {rv['error'][:80]}"
+                    )
             print()
 
     # 退出码：0 = 全部一致；1 = 存在需人工复核项；2 = 执行失败（上方已返回）
@@ -1364,6 +1387,18 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=0,
         help="并发复核线程数（0=自动按复核员数并发，上限 5；1=顺序执行）",
+    )
+    p_cc.add_argument(
+        "--retries",
+        type=int,
+        default=0,
+        help="单个复核员调用失败或响应不合法时的最大重试次数（默认 0；总尝试=1+retries）",
+    )
+    p_cc.add_argument(
+        "--retry-delay",
+        type=float,
+        default=2.0,
+        help="重试间隔秒数（默认 2.0；仅在 --retries > 0 时生效）",
     )
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)

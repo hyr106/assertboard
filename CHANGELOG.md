@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.2] — 2026-12-17
+
+### Added
+
+- **Blind-review digest semantics notes**: `build_digest` now states copper layer ID conventions (1=top, 2=bottom, 12=multi-layer through-hole), pad bounding-box/drill-0 semantics, track centerline length and width basis for edge-clearance calculation, silkscreen centerline basis, and clarifies in PCB parse statistics that bad-header/bad-body are parse failures while empty-body tombstones are not. `dfm-prod-min` blind digest grows to 16,925 chars / 287 lines (sha256 prefix `5d5bb709bf5d9df3`).
+- **Crosscheck per-reviewer retries**: `crosscheck --retries N` / `--retry-delay S` retries single-reviewer calls that fail or return invalid responses, accumulating `attempts`, `previous_errors`, elapsed time, usage, and `real_model_calls`; `retry_policy` is written to JSON/record (fixture mode reports `fixture_ignored`); report table adds real-call count and reports attempts; CLI record entries expose `attempts` / `previous_errors`. Seven new tests in `tests/test_crosscheck.py`.
+- **Blind digest integrity guard across all cases** (`tests/test_digest_all_cases.py`): every local-project case's blind digest stays within size bounds, contains project facts, leaks no verdict keyword / assertion ID / host path; runtime-only/external cases must fail with the explicit "盲审模式需要本地工程事实" error.
+- **Blind-review re-run with digest3 + retry policy** (`docs/crosscheck-runs/v6-5vendor-digest3/`): 15 disputed `dfm-prod-min` items × 5 vendors = 75 real calls, all single-attempt, 0 failed / 0 incomplete, 11 consensus / 4 disputed (digest2 merged: 10 / 5). `C2-8`, `C3-1`, `DFM-01` became consensus; `C1-1` and `DFM-13` became disputed; remaining disputes escalated to manual review, engine verdicts unchanged.
+
 ## [0.7.1] — 2026-12-17
 
 ### Added

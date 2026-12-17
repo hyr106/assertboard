@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1028 项 | 11 个 |
+| 140 类 | 1037 项 | 11 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -75,7 +75,7 @@
   - `cases/six-layer-hs`（6 铜层 + 盲埋孔差分换层）：**24/24 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](docs/defect-injection-6layer/report.md)）；
   - `cases/eight-layer-hs`（8 铜层 + 圆弧蛇形等长 + 3W 串扰 + 电源/散热过孔阵列 + 丝印 1 脚 + 测试点 + 天线禁布区 Keepout）：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、对照组 0 误报**（[八层板缺陷注入报告](docs/defect-injection-8layer/report.md)）；全仓 6 组注入累计 **64/64（100%）检出、0 误报**。
 - **For AI 每步原始 JSON 留证**：`evidence/runtime.py`、`handoff` 与 `runtime` 命令已将每一步 `lceda-pro` CLI 返回的原始 JSON 按序号落盘至 `runtime/steps/*.json`（重试自动加 `attempt2-` 前缀，不覆盖首次记录），`gate.json` 与 `RuntimeStep.audit_file` 双向索引。
-- **真盲审多模型并发交叉验证（`crosscheck --blind --workers`）**：复核员不接触引擎判定、违反清单或引擎证据文本，仅凭断言规格与原始工程事实摘要独立判定，引擎判定仍零翻转；升级零依赖线程池并发（`--workers`）、网络瞬断自动退避重试（`WinError 10054` / `RemoteDisconnected` / 502–524）、余额/配额不足明确提醒（HTTP 402/429/`insufficient_quota`）与中文理由未转义引号恢复解析。在 `cases/breath-led` 实跑 **5 家厂商 5 个模型**（`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`），耗时由顺序 5 分 34 秒压至 **42 秒（提速 8.0×）**，**25/25 真实调用零失败、零不完整、零引擎翻转**：`B1-3` / `B1-4c` / `B1-26` **5/5 独立一致判 FAIL**；`B1-21`（U2 缺 RB）**4/5 独立判 FAIL**、1 家误判 PASS 自动升级人工复核；`B1-10`（原理图重叠，摘要有意不含原理图坐标）**5/5 全部如实返回 `UNVERIFIABLE`** 无一编造。[5 厂商并发盲审报告](docs/crosscheck-runs/blind-5vendor-breath-led/crosscheck.md) · [4 厂商零失败盲审报告](docs/crosscheck-runs/blind-4vendor-breath-led/crosscheck.md) · [2 厂商初版盲审报告](docs/crosscheck-runs/blind-breath-led/crosscheck.md)
+- **真盲审多模型并发交叉验证（`crosscheck --blind --workers --retries`）**：复核员不接触引擎判定、违反清单或引擎证据文本，仅凭断言规格与原始工程事实摘要独立判定，引擎判定仍零翻转；升级零依赖线程池并发（`--workers`）、失败/非法响应自动重试（`--retries` / `--retry-delay`，累计 `attempts` 与真实调用次数）、网络瞬断自动退避重试（`WinError 10054` / `RemoteDisconnected` / 502–524）、余额/配额不足明确提醒（HTTP 402/429/`insufficient_quota`）与中文理由未转义引号恢复解析；盲审摘要在 v0.7.1 几何明细基础上补充铜层 ID、焊盘外接矩形、走线中心线与丝印口径注记（v0.7.2，`dfm-prod-min` 摘要指纹 `5d5bb709bf5d9df3`）。在 `cases/breath-led` 实跑 **5 家厂商 5 个模型**（`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`），耗时由顺序 5 分 34 秒压至 **42 秒（提速 8.0×）**，**25/25 真实调用零失败、零不完整、零引擎翻转**：`B1-3` / `B1-4c` / `B1-26` **5/5 独立一致判 FAIL**；`B1-21`（U2 缺 RB）**4/5 独立判 FAIL**、1 家误判 PASS 自动升级人工复核；`B1-10`（原理图重叠，摘要有意不含原理图坐标）**5/5 全部如实返回 `UNVERIFIABLE`** 无一编造。[5 厂商并发盲审报告](docs/crosscheck-runs/blind-5vendor-breath-led/crosscheck.md) · [4 厂商零失败盲审报告](docs/crosscheck-runs/blind-4vendor-breath-led/crosscheck.md) · [2 厂商初版盲审报告](docs/crosscheck-runs/blind-breath-led/crosscheck.md)
 - **核心工程模块加固（圆弧铜连通性 + Handoff HTML/提案自动交付 + 多层过孔摘要 + `doctor` 自检）**：
   - 升级 [connectivity.py](src/assertboard/evidence/connectivity.py) 支持合法 `TPcbArc`（`DOT` / `CENT`）圆弧走线按弦段离散纳入并查集铜连通性重建，彻底消除高速蛇形圆弧走线的假分裂/假降级，同时保持裸无效 `ARC` 保守降级为 `UNVERIFIABLE`；
   - 升级 [handoff.py](src/assertboard/handoff.py) 在无人值守交接与 `watch` 作业目录中自动产出零依赖交互式 `report.html` 与只读 `repair-proposals.json`（失败时）并双向索引至 `gate.json`；

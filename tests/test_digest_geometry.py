@@ -45,6 +45,16 @@ class DigestGeometryTest(unittest.TestCase):
         self.assertIn("DNP 标记", rich)
         self.assertIn("旋转(°)", rich)
 
+    def test_digest_semantics_notes_for_ambiguous_fields(self):
+        d = self._blind()
+        self.assertIn("12=多层通孔", d)
+        self.assertIn("焊盘宽×高为外接矩形尺寸", d)
+        self.assertIn("钻孔 0.000 表示非钻孔焊盘", d)
+        self.assertIn("每段 length 为走线中心线长度", d)
+        self.assertIn("PCB 文件未提供丝印线宽", d)
+        self.assertIn("丝印压覆核对以中心线到铜环边缘的距离为准", d)
+        self.assertIn("空体为空体墓碑记录，不计入解析失败", d)
+
     def test_large_board_geometry_is_bounded_with_explicit_note(self):
         d = build_digest(BREATH, include_track_rule_scope=True)
         self.assertIn("走线仅展示前 120 段", d)

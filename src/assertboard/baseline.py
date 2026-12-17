@@ -152,6 +152,11 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
         f"### 4.7 焊盘几何（共 {len(pads)} 个，展示 {len(shown_pads)} 个；坐标/焊盘宽高/孔径 mm，空网络记为 `(空)`）"
     )
     out.append("")
+    out.append(
+        "> 铜层 ID：1=顶层、2=底层、12=多层通孔（贯穿所在全部铜层），其余整数为内层 ID；"
+        "焊盘宽×高为外接矩形尺寸；钻孔 0.000 表示非钻孔焊盘。"
+    )
+    out.append("")
     if shown_pads:
         out.append("| 位号.引脚 | 网络 | 铜层 | X | Y | 焊盘宽×高 | 钻孔 | 孔类型 |")
         out.append("|---|---|---|---|---|---|---|---|")
@@ -177,6 +182,8 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     out.append(
         f"### 4.8 走线几何（共 {len(tracks)} 段，展示 {len(shown_tracks)} 段；坐标/线宽/长度 mm；层为层 ID）"
     )
+    out.append("")
+    out.append("> 每段 length 为走线中心线长度；线宽已给出，可与 4.7 焊盘外接矩形按同层计算边缘净距。")
     out.append("")
     if shown_tracks:
         for t in shown_tracks:
@@ -256,6 +263,11 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     out.append(
         f"### 4.10 丝印图元几何（共 {len(marks)} 条，展示 {len(shown_marks)} 条；坐标 mm；"
         "丝印层 ID 3=顶层、4=底层）"
+    )
+    out.append("")
+    out.append(
+        "> 丝印图元按采样点/折线中心线表示；PCB 文件未提供丝印线宽，"
+        "丝印压覆核对以中心线到铜环边缘的距离为准。"
     )
     out.append("")
     if shown_marks:
@@ -405,6 +417,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         out.append(
             f"- PCB 解析统计: 总行 {_ps.lines}，坏头 {_ps.bad_head}，坏体 {_ps.bad_body}，"
             f"空体 {json.dumps(_ps.empty_body, ensure_ascii=False, sort_keys=True)}"
+            "（坏头/坏体才是解析失败记录；空体为空体墓碑记录，不计入解析失败）"
         )
     if include_track_rule_scope:
         out.append(

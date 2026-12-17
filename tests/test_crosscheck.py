@@ -677,5 +677,161 @@ class TestBlindCrosscheck(unittest.TestCase):
             self.assertEqual(saved["prompt_version"], BLIND_PROMPT_VERSION)
 
 
+class TestReviewerRetries(unittest.TestCase):
+    def test_review_one_retries_failed_reviewer_then_succeeds(self):
+        calls: dict[str, int] = {R1.name: 0, R2.name: 0}
+
+        def call(messages, **kw):
+            name = f"{kw['provider']}/{kw['model']}"
+            calls[name] += 1
+            if name == R1.name and calls[name] == 1:
+                return ChatResult(
+                    content="不是 JSON",
+                    model=kw["model"],
+                    provider=kw["provider"],
+                    elapsed_ms=5,
+                    usage={"prompt_tokens": 3, "completion_tokens": 0, "total_tokens": 3},
+                )
+            return ChatResult(
+                content=resp("FAIL"),
+                model=kw["model"],
+                provider=kw["provider"],
+                elapsed_ms=12,
+                usage={"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            )
+
+        outs = review_one(
+            make_result(), None, [R1, R2], call=call, retries=1, retry_delay=0.0
+        )
+        self.assertTrue(all(o.ok for o in outs))
+        self.assertEqual(calls[R1.name], 2)
+        self.assertEqual(calls[R2.name], 1)
+        self.assertEqual(outs[0].attempts, 2)
+        self.assertEqual(len(outs[0].previous_errors), 1)
+        self.assertIn("JSON", outs[0].previous_errors[0])
+        self.assertEqual(outs[0].elapsed_ms, 17)
+        self.assertEqual(outs[0].usage["total_tokens"], 18)
+        d = outs[0].to_dict()
+        self.assertEqual(d["attempts"], 2)
+        self.assertIn("JSON", d["previous_errors"][0])
+        self.assertNotIn("attempts", outs[1].to_dict())
+        self.assertNotIn("previous_errors", outs[1].to_dict())
+
+    def test_retry_exhausted_keeps_final_error_and_retries_preserved(self):
+        n = {"calls": 0}
+
+        def call(messages, **kw):
+            n["calls"] += 1
+            raise LLMError(f"HTTP 429 第 {n['calls']} 次")
+
+        outs = review_one(
+            make_result(), None, [R1], call=call, retries=2, retry_delay=0.0
+        )
+        self.assertEqual(n["calls"], 3)
+        self.assertFalse(outs[0].ok)
+        self.assertEqual(outs[0].attempts, 3)
+        self.assertEqual(len(outs[0].previous_errors), 2)
+        self.assertIn("第 1 次", outs[0].previous_errors[0])
+        self.assertIn("第 3 次", outs[0].error)
+
+    def test_invalid_response_is_also_retried(self):
+        n = {"calls": 0}
+
+        def call(messages, **kw):
+            n["calls"] += 1
+            if n["calls"] == 1:
+                return ChatResult("不是 JSON", "m", "p", 5, {"total_tokens": 7})
+            return ChatResult(resp("FAIL"), "m", "p", 5, {"total_tokens": 7})
+
+        outs = review_one(
+            make_result(), None, [R1], call=call, retries=1, retry_delay=0.0
+        )
+        self.assertTrue(outs[0].ok)
+        self.assertEqual(outs[0].attempts, 2)
+        self.assertEqual(outs[0].usage["total_tokens"], 14)
+
+    def test_run_crosscheck_counts_real_attempts_sequential_and_parallel(self):
+        import threading
+
+        for workers in (1, 2):
+            calls: dict[str, int] = {R1.name: 0, R2.name: 0}
+            lock = threading.Lock()
+
+            def call(messages, _calls=calls, _lock=lock, **kw):
+                name = f"{kw['provider']}/{kw['model']}"
+                with _lock:
+                    _calls[name] += 1
+                    n = _calls[name]
+                if name == R1.name and n == 1:
+                    raise LLMError("HTTP 502 临时错误")
+                return ChatResult(resp("FAIL"), kw["model"], kw["provider"], 10, {"total_tokens": 9})
+
+            study = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3"],
+                call=call,
+                workers=workers,
+                retries=1,
+                retry_delay=0.0,
+            )
+            self.assertEqual(study["real_model_calls"], 3)
+            self.assertEqual(study["summary"]["consensus"], 1)
+            self.assertEqual(study["retry_policy"]["retries"], 1)
+            self.assertEqual(study["retry_policy"]["mode"], "live")
+            r1 = [r for r in study["items"][0]["reviews"] if r["reviewer"] == R1.name][0]
+            self.assertEqual(r1["attempts"], 2)
+            self.assertTrue(r1["previous_errors"])
+            md = render_report(study)
+            self.assertIn("重试策略", md)
+            self.assertIn("真实模型调用次数 | 3", md)
+            self.assertIn("（尝试 2 次）", md)
+
+    def test_cli_passes_retry_flags_and_records_attempt_fields(self):
+        import tempfile
+        from assertboard.cli import main
+
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = os.path.join(tmp, "fx.json")
+            out_json = os.path.join(tmp, "out.json")
+            rec_json = os.path.join(tmp, "rec.json")
+            with open(fx, "w", encoding="utf-8") as f:
+                json.dump(fixture, f, ensure_ascii=False)
+            code = main(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", R1.name,
+                    "--reviewer", R2.name,
+                    "--responses", fx,
+                    "--ids", "B1-3",
+                    "--retries", "2",
+                    "--retry-delay", "0",
+                    "--json", out_json,
+                    "--record", rec_json,
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 0)
+            with open(out_json, encoding="utf-8") as f:
+                saved = json.load(f)
+            self.assertEqual(saved["retry_policy"]["mode"], "fixture_ignored")
+            self.assertEqual(saved["retry_policy"]["retries"], 2)
+            with open(rec_json, encoding="utf-8") as f:
+                rec = json.load(f)
+            self.assertEqual(rec["retry_policy"]["retries"], 2)
+            self.assertEqual(rec["calls"][0]["attempts"], 1)
+            self.assertEqual(rec["calls"][0]["previous_errors"], [])
+
+    def test_fixture_mode_ignores_retries(self):
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        study = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture, retries=3, retry_delay=0.0
+        )
+        self.assertEqual(study["real_model_calls"], 0)
+        self.assertEqual(study["retry_policy"]["mode"], "fixture_ignored")
+        self.assertIn("夹具模式忽略重试设置", render_report(study))
+
+
 if __name__ == "__main__":
     unittest.main()

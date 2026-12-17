@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import datetime
 import json
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -312,7 +313,7 @@ def build_blind_digest(
         )
 
     out.append("")
-    out.append("## 本摘要未提供的数据（不得据此认为其不存在，涉及时须判 UNVERIFIABLE）")
+    out.append("## 本摘要未提供的数据（不得据此认为其不存在，涉及时应按证据不足处理）")
     out.append("")
     for item in missing:
         out.append(f"- {item}")
@@ -726,6 +727,10 @@ class ReviewOutcome:
     reason_conflict: bool = False
     #: 触发疑似矛盾的短语
     conflict_hint: str = ""
+    #: 实际调用尝试次数（1 表示一次成功或默认不重试；>1 表示经历过失败/不合法响应后重试）
+    attempts: int = 1
+    #: 重试前的失败原因（按时间顺序；最终成功或仍失败都保留，便于审计）
+    previous_errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
@@ -738,6 +743,10 @@ class ReviewOutcome:
                 out["conflict_hint"] = self.conflict_hint
         else:
             out["error"] = self.error
+        if self.attempts > 1:
+            out["attempts"] = self.attempts
+        if self.previous_errors:
+            out["previous_errors"] = list(self.previous_errors)
         if self.elapsed_ms:
             out["elapsed_ms"] = self.elapsed_ms
         if self.usage:
@@ -745,7 +754,7 @@ class ReviewOutcome:
         return out
 
 
-def _call_single_reviewer(
+def _call_single_reviewer_once(
     rv: Reviewer,
     messages: list[dict[str, str]],
     *,
@@ -753,7 +762,7 @@ def _call_single_reviewer(
     timeout: float,
     max_tokens: int,
 ) -> ReviewOutcome:
-    """隔离调用单个复核员并解析结果，单员异常绝不中断其他复核员。"""
+    """隔离调用单个复核员一次并解析结果，单员异常绝不中断其他复核员。"""
     try:
         res = call(
             messages,
@@ -782,6 +791,60 @@ def _call_single_reviewer(
     return _make_outcome(rv.name, parsed, elapsed_ms=res.elapsed_ms, usage=res.usage)
 
 
+def _merge_usage(acc: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
+    """把多次尝试的 token 用量按数值字段累加，便于审计真实开销。"""
+    if not usage:
+        return acc
+    merged = dict(acc)
+    for key, value in usage.items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            prev = merged.get(key, 0)
+            merged[key] = (prev if isinstance(prev, (int, float)) else 0) + value
+        elif key not in merged:
+            merged[key] = value
+    return merged
+
+
+def _call_single_reviewer(
+    rv: Reviewer,
+    messages: list[dict[str, str]],
+    *,
+    call: Callable[..., Any],
+    timeout: float,
+    max_tokens: int,
+    retries: int = 0,
+    retry_delay: float = 0.0,
+) -> ReviewOutcome:
+    """调用单个复核员；失败或响应不合法时最多重试 ``retries`` 次。
+
+    只对**该复核员自己**的失败重试，不改变其它复核员，也不把失败当同意。
+    每次尝试的失败原因保留在 ``previous_errors``，总尝试次数保留在 ``attempts``。
+    """
+    max_attempts = 1 + max(0, int(retries or 0))
+    delay = max(0.0, float(retry_delay or 0.0))
+    previous_errors: list[str] = []
+    total_elapsed_ms = 0
+    total_usage: dict[str, Any] = {}
+    outcome: ReviewOutcome | None = None
+    for attempt in range(1, max_attempts + 1):
+        outcome = _call_single_reviewer_once(
+            rv, messages, call=call, timeout=timeout, max_tokens=max_tokens
+        )
+        total_elapsed_ms += outcome.elapsed_ms
+        total_usage = _merge_usage(total_usage, outcome.usage)
+        if outcome.ok or attempt == max_attempts:
+            outcome.attempts = attempt
+            outcome.previous_errors = previous_errors
+            outcome.elapsed_ms = total_elapsed_ms
+            outcome.usage = total_usage
+            return outcome
+        previous_errors.append(outcome.error or "未知失败")
+        if delay > 0:
+            time.sleep(delay)
+    # 理论上不可达；max_attempts >= 1 保证循环内返回
+    return outcome if outcome is not None else ReviewOutcome(rv.name, False, error="未执行调用")
+
+
 def review_one(
     result: Result,
     assertion: Assertion | None,
@@ -794,6 +857,8 @@ def review_one(
     blind: bool = False,
     engineering_digest: str = "",
     workers: int = 1,
+    retries: int = 0,
+    retry_delay: float = 0.0,
 ) -> list[ReviewOutcome]:
     """让每个复核员独立复核一条断言。
 
@@ -802,6 +867,7 @@ def review_one(
     夹具模式用于离线测试与回归，产出的报告会被标记为 mode=fixture。
     blind=True 时构造盲审提示词（不向模型透露引擎判定与违反清单）。
     workers > 1 时并发调用多位复核员，结果仍严格按 reviewers 原顺序返回。
+    retries > 0 时仅对失败或响应不合法的单个复核员重试（夹具模式不重试）。
     """
     if blind:
         messages = build_blind_messages(result, assertion, engineering_digest)
@@ -833,7 +899,13 @@ def review_one(
     if n_workers == 1:
         return [
             _call_single_reviewer(
-                rv, messages, call=call, timeout=timeout, max_tokens=max_tokens
+                rv,
+                messages,
+                call=call,
+                timeout=timeout,
+                max_tokens=max_tokens,
+                retries=retries,
+                retry_delay=retry_delay,
             )
             for rv in reviewers
         ]
@@ -847,6 +919,8 @@ def review_one(
                 call=call,
                 timeout=timeout,
                 max_tokens=max_tokens,
+                retries=retries,
+                retry_delay=retry_delay,
             )
             for rv in reviewers
         ]
@@ -932,6 +1006,8 @@ def run_crosscheck(
     report: Report | None = None,
     blind: bool = False,
     workers: int = 1,
+    retries: int = 0,
+    retry_delay: float = 0.0,
 ) -> dict[str, Any]:
     """执行交叉验证，返回可序列化的结果字典。
 
@@ -940,9 +1016,13 @@ def run_crosscheck(
     blind=True 时采用真盲审：只给模型断言规格与原始工程数据摘要，
     不透露引擎判定与违反清单；引擎判定仍不被模型票数翻转。
     workers > 1 时并发调度各 (断言, 复核员) 独立任务，输出顺序严格确定。
+    retries > 0 时对失败/响应不合法的单个复核员重试（夹具模式不重试）；
+    real_model_calls 统计真实尝试次数（含重试），并保留每次失败原因。
     """
     import hashlib
 
+    retries = max(0, int(retries or 0))
+    retry_delay = max(0.0, float(retry_delay or 0.0))
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
 
@@ -979,7 +1059,6 @@ def run_crosscheck(
             outcomes_by_idx[idx] = [None] * len(reviewers)
             for rv_idx, rv in enumerate(reviewers):
                 live_jobs.append((idx, rv_idx, r, rv, msgs))
-        real_calls = len(live_jobs)
 
         if live_jobs:
             with ThreadPoolExecutor(max_workers=min(eff_workers, len(live_jobs))) as pool:
@@ -994,6 +1073,8 @@ def run_crosscheck(
                             call=call,
                             timeout=timeout,
                             max_tokens=max_tokens,
+                            retries=retries,
+                            retry_delay=retry_delay,
                         ),
                     )
                     for idx, rv_idx, _r, rv, msgs in live_jobs
@@ -1006,6 +1087,7 @@ def run_crosscheck(
                 items.append(summarize_item(r, []))
                 continue
             outcomes = [o for o in outcomes_by_idx[idx] if o is not None]
+            real_calls += sum(o.attempts for o in outcomes)
             item = summarize_item(r, outcomes)
             a = amap.get(r.assertion_id)
             item["intent_source"] = a.source if a else ""
@@ -1038,8 +1120,10 @@ def run_crosscheck(
                     max_tokens=max_tokens,
                     blind=blind,
                     engineering_digest=engineering_digest,
+                    retries=retries,
+                    retry_delay=retry_delay,
                 )
-                real_calls += len(reviewers)
+                real_calls += sum(o.attempts for o in outcomes)
 
             item = summarize_item(r, outcomes)
             a = amap.get(r.assertion_id)
@@ -1078,6 +1162,13 @@ def run_crosscheck(
     }
     if blind:
         study["digest_sha256"] = digest_sha256
+    if retries > 0 or retry_delay > 0:
+        study["retry_policy"] = {
+            "retries": retries,
+            "retry_delay_s": retry_delay,
+            "applies_to": "failed_or_invalid_single_reviewer",
+            "mode": "fixture_ignored" if fixture is not None else "live",
+        }
     return study
 
 
@@ -1103,6 +1194,16 @@ def render_report(study: dict[str, Any]) -> str:
         f"提示词版本：{study.get('prompt_version', '(未记录)')}"
         f"（指纹 {study.get('prompt_sha256', '?')}）"
     )
+    retry_policy = study.get("retry_policy")
+    if retry_policy:
+        if retry_policy.get("mode") == "fixture_ignored":
+            lines.append("重试策略：夹具模式忽略重试设置（未发起模型调用）")
+        else:
+            lines.append(
+                f"重试策略：失败或响应不合法的单个复核员最多重试 "
+                f"{retry_policy.get('retries', 0)} 次（间隔 {retry_policy.get('retry_delay_s', 0):g} 秒）；"
+                "`real_model_calls` 统计真实调用尝试次数"
+            )
     lines.append("")
 
     if study["mode"] == "fixture":
@@ -1116,6 +1217,7 @@ def render_report(study: dict[str, Any]) -> str:
     lines.append("")
     lines.append("| 项 | 数量 |")
     lines.append("|---|---|")
+    lines.append(f"| 真实模型调用次数 | {study.get('real_model_calls', 0)} |")
     lines.append(f"| 复核条数 | {s['reviewed']} |")
     lines.append(f"| 一致 consensus | {s['consensus']} |")
     lines.append(f"| 分歧 disputed | {s['disputed']} |")
@@ -1150,8 +1252,10 @@ def render_report(study: dict[str, Any]) -> str:
                 if rv["ok"]:
                     mark = "≠ 引擎" if rv["verdict"] != it["engine_verdict"] else "= 引擎"
                     warn = ""
+                    if rv.get("attempts", 1) > 1:
+                        warn += f"（共尝试 {rv['attempts']} 次后成功）"
                     if rv.get("reason_conflict"):
-                        warn = (
+                        warn += (
                             " ⚠️**理由与结论疑似矛盾**"
                             f"（触发词：{rv.get('conflict_hint', '')}）"
                         )
@@ -1160,7 +1264,12 @@ def render_report(study: dict[str, Any]) -> str:
                         f"置信 {rv['confidence']}）：{_short(rv['reason'])}{warn}"
                     )
                 else:
-                    lines.append(f"- `{rv['reviewer']}` → **失败**：{_short(rv['error'])}")
+                    attempts_txt = (
+                        f"（共尝试 {rv['attempts']} 次）" if rv.get("attempts", 1) > 1 else ""
+                    )
+                    lines.append(
+                        f"- `{rv['reviewer']}` → **失败**{attempts_txt}：{_short(rv['error'])}"
+                    )
             lines.append("")
 
     agreed = [i for i in study["items"] if i["outcome"] == OUTCOME_CONSENSUS]
@@ -1172,6 +1281,7 @@ def render_report(study: dict[str, Any]) -> str:
         for it in agreed:
             reasons = "；".join(
                 f"{rv['reviewer']}: {_short(rv['reason'], 60)}"
+                + (f"（尝试 {rv['attempts']} 次）" if rv.get("attempts", 1) > 1 else "")
                 for rv in it["reviews"]
                 if rv["ok"]
             )
