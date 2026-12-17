@@ -100,6 +100,8 @@ class PcbPad:
     layer_id: int
     hole_mil: float = 0.0
     hole_type: str = ""
+    #: 焊盘矩形相对板坐标的旋转角（度，逆时针）；封装内旋转 + 器件旋转
+    angle_deg: float = 0.0
 
     @property
     def radius_mil(self) -> float:
@@ -850,6 +852,11 @@ def load_pcb(path: str) -> PcbBoard:
         else:
             pad_layer = int(geo_layer or comp.layer_id)
 
+        raw_angle = default_pad.get("rotation", default_pad.get("angle", 0))
+        try:
+            local_pad_angle = float(raw_angle or 0)
+        except (TypeError, ValueError):
+            local_pad_angle = 0.0
         board.pads.append(
             PcbPad(
                 designator=des,
@@ -862,6 +869,7 @@ def load_pcb(path: str) -> PcbBoard:
                 layer_id=pad_layer,
                 hole_mil=hole_w,
                 hole_type=str(hole.get("holeType", "") or "") if isinstance(hole, dict) else "",
+                angle_deg=comp.angle + local_pad_angle,
             )
         )
 

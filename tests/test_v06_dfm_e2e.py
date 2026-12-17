@@ -64,7 +64,7 @@ class TestDfmCase(unittest.TestCase):
     def test_defects_pool(self):
         pool = defects_for(DFM)
         self.assertEqual(pool, list(DFM_DEFECTS))
-        self.assertEqual([d.id for d in pool], [f"G{i:02d}" for i in range(20)])
+        self.assertEqual([d.id for d in pool], [f"G{i:02d}" for i in range(38)])
         self.assertEqual([d.id for d in pool if d.layer == "control"], ["G00"])
         for d in DFM_DEFECTS:
             self.assertEqual(d.case, DFM_CASE)
@@ -72,23 +72,23 @@ class TestDfmCase(unittest.TestCase):
                 self.assertTrue(d.expected, f"{d.id} 缺少期望检出")
                 self.assertIsNotNone(d.verify, f"{d.id} 缺少注入后回读校验")
 
-    def test_dfm_injection_19_of_19(self):
+    def test_dfm_injection_37_of_37(self):
         work = tempfile.mkdtemp(prefix="assertboard-test-dfm-inject-")
         self.addCleanup(shutil.rmtree, work, True)
         study = run_study(DFM, work)
         s = study["summary"]
-        self.assertEqual(s["variants"], 20)
-        self.assertEqual(s["injected"], 19)
-        self.assertEqual(s["detected"], 19)
+        self.assertEqual(s["variants"], 38)
+        self.assertEqual(s["injected"], 37)
+        self.assertEqual(s["detected"], 37)
         self.assertEqual(s["detection_rate"], 1.0)
-        self.assertEqual(s["expected_hit"], 19)
+        self.assertEqual(s["expected_hit"], 37)
         self.assertEqual(s["missed"], [])
         self.assertEqual(s["undetected"], [])
         self.assertEqual(s["false_alarm_in_control"], [])
         by_id = {r["defect_id"]: r for r in study["results"]}
         self.assertIn("G00", by_id)
         self.assertEqual(by_id["G00"]["new_fail_ids"], [])
-        for i in range(1, 20):
+        for i in range(1, 38):
             r = by_id[f"G{i:02d}"]
             self.assertTrue(r["detected"], f"G{i:02d} 未检出")
             self.assertEqual(r["error"], "")

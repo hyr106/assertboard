@@ -428,6 +428,48 @@ def _find_netlist(case_dir: str) -> str:
     return ""
 
 
+def _cmd_intent_coverage(args: argparse.Namespace) -> int:
+    from .intent_coverage import evaluate_intent_coverage, render_intent_coverage_markdown
+
+    try:
+        report = evaluate_intent_coverage(args.case, args.assertions)
+    except (OSError, ValueError) as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    s = report["summary"]
+    print(f"案例: {report['case']}")
+    print(f"断言集: {report['assertions_file']}")
+    print(
+        f"意图章节覆盖: {s['covered_sections']}/{s['intent_sections']}"
+        f"（{s['section_coverage_rate'] * 100:.1f}%）"
+    )
+    print(
+        f"来源可追溯: {s['traceable_assertions']}/{s['assertion_count']}"
+        f"（{s['source_trace_rate'] * 100:.1f}%）"
+    )
+    if s.get("table_subitems"):
+        print(
+            f"表格细项命中: {s['covered_subitems']}/{s['table_subitems']}"
+            f"（{s['subitem_coverage_rate'] * 100:.1f}%）"
+        )
+    if s["uncovered_sections"]:
+        print("未覆盖章节: " + "；".join(s["uncovered_sections"]))
+    if s["unknown_kinds"]:
+        print(f"未知 kind: {s['unknown_kinds']}")
+    if args.json:
+        _ensure_parent(args.json)
+        import json as _json
+
+        with open(args.json, "w", encoding="utf-8") as f:
+            _json.dump(report, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    if args.md:
+        _ensure_parent(args.md)
+        with open(args.md, "w", encoding="utf-8") as f:
+            f.write(render_intent_coverage_markdown(report))
+    return 0
+
+
 def _cmd_generate(args: argparse.Namespace) -> int:
     # 延迟导入：llm 模块依赖 urllib，但不导入则 run/kinds 无需加载
     try:
@@ -552,6 +594,32 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         _json.dump(result.assertions, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(f"\n断言集已写入: {out_path}")
+
+    cov_json = getattr(args, "coverage_json", None)
+    cov_md = getattr(args, "coverage_md", None)
+    if cov_json or cov_md:
+        from .intent_coverage import evaluate_intent_coverage, render_intent_coverage_markdown
+
+        cov = evaluate_intent_coverage(case_dir, out_path)
+        cs = cov["summary"]
+        print(
+            f"意图覆盖率: 章节 {cs['covered_sections']}/{cs['intent_sections']}"
+            f"（{cs['section_coverage_rate'] * 100:.1f}%），来源可追溯 {cs['traceable_assertions']}/{cs['assertion_count']}"
+        )
+        if cs.get("table_subitems"):
+            print(
+                f"意图表格细项命中: {cs['covered_subitems']}/{cs['table_subitems']}"
+                f"（{cs['subitem_coverage_rate'] * 100:.1f}%）"
+            )
+        if cov_json:
+            _ensure_parent(cov_json)
+            with open(cov_json, "w", encoding="utf-8") as f:
+                _json.dump(cov, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+        if cov_md:
+            _ensure_parent(cov_md)
+            with open(cov_md, "w", encoding="utf-8") as f:
+                f.write(render_intent_coverage_markdown(cov))
 
     if args.record:
         _ensure_parent(args.record)
@@ -770,6 +838,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             workers=workers,
             retries=max(0, args.retries or 0),
             retry_delay=max(0.0, args.retry_delay),
+            conflict_recheck=bool(getattr(args, "conflict_recheck", True)),
         )
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -820,6 +889,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "conflict_hint": rv.get("conflict_hint", ""),
                     "attempts": rv.get("attempts", 1),
                     "previous_errors": rv.get("previous_errors", []),
+                    "conflict_initial": rv.get("conflict_initial"),
+                    "conflict_recheck_error": rv.get("conflict_recheck_error", ""),
                     "elapsed_ms": rv.get("elapsed_ms", 0),
                     "usage": rv.get("usage", {}),
                     "error": rv.get("error", ""),
@@ -830,6 +901,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         }
         if study.get("retry_policy"):
             record["retry_policy"] = study["retry_policy"]
+        if study.get("conflict_recheck"):
+            record["conflict_recheck"] = study["conflict_recheck"]
         with open(args.record, "w", encoding="utf-8") as f:
             _json.dump(record, f, ensure_ascii=False, indent=2)
             f.write("\n")
@@ -1296,6 +1369,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_rt.set_defaults(func=_cmd_runtime)
 
+    p_ic = sub.add_parser("intent-coverage", help="评测设计意图章节 → 断言的覆盖率与来源可追溯率")
+    p_ic.add_argument("case", help="案例目录路径（需含 intent.md）")
+    p_ic.add_argument("--assertions", help="断言集路径（默认 <case>/assertions.json）")
+    p_ic.add_argument("--json", help="把评测结果写入该路径（JSON）")
+    p_ic.add_argument("--md", help="把评测报告写入该路径（Markdown）")
+    p_ic.set_defaults(func=_cmd_intent_coverage)
+
     p_gen = sub.add_parser("generate", help="用模型把设计意图转成断言集")
     p_gen.add_argument("case", help="案例目录路径，如 cases/breath-led")
     p_gen.add_argument("--intent", help="设计意图（自然语言）")
@@ -1311,6 +1391,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_gen.add_argument("--out", help="输出断言集路径（默认 <case>/assertions.generated.json）")
     p_gen.add_argument("--record", help="把模型运行记录写入该路径（JSON）")
+    p_gen.add_argument("--coverage-json", help="生成后输出 意图→断言覆盖率 评测 JSON")
+    p_gen.add_argument("--coverage-md", help="生成后输出 意图→断言覆盖率 评测 Markdown")
     p_gen.add_argument(
         "--provider",
         help="厂商: deepseek / dashscope / zhipu / moonshot / openai / zeoapi / minimax / gemini",
@@ -1399,6 +1481,12 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         default=2.0,
         help="重试间隔秒数（默认 2.0；仅在 --retries > 0 时生效）",
+    )
+    p_cc.add_argument(
+        "--conflict-recheck",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="复核员理由与结论疑似矛盾时自动澄清复核 1 次（默认开启；--no-conflict-recheck 关闭）",
     )
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)

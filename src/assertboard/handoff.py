@@ -179,6 +179,7 @@ def run_handoff(
         evidence = output / "runtime" / "evidence.json"
         save_archived(capture, str(evidence))
         gate["evidence"] = "runtime/evidence.json"
+        gate["runtime_provenance"] = capture.provenance()
         if steps_dir.is_dir() and any(steps_dir.glob("*.json")):
             gate["runtime_steps_dir"] = "runtime/steps"
         if not capture.available:

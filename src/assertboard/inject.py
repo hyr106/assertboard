@@ -1696,6 +1696,157 @@ def _dfm19(case: str) -> None:
     _append_pcb_line(case, _pcb_via_record("dfm_extra_gnd_via", "GND", 900.0, 650.0))
 
 
+# ---- v0.7.3 扩面缺陷（G20–G37）：同一断言的多形态变体，补足 100+ 缺陷基准 ----
+
+
+def _verify_pcb_outline_alt(case: str) -> bool:
+    with open(_pcb_path(case), encoding="utf-8") as f:
+        raw = f.read()
+    return '"path":[0,0,"L",1181,0,0,787,1181,787,0,0]' in raw.replace(" ", "")
+
+
+def _dfm20(case: str) -> None:
+    """公共电源节点断链（第二种形态）：R1.2 由 VCC 改为 SDA。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["pinInfoMap"]["2"]["net"] = "SDA"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm21(case: str) -> None:
+    """网表位号非法（第二种形态）：R1 改为不符合「前缀+编号」格式的 1R。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["props"]["Designator"] = "1R"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm22(case: str) -> None:
+    """通孔焊盘孔环过窄（第二种形态）：J1 外径缩至 50mil，孔环约 0.11mm。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "PAD" and body.get("layerId") == 12 and isinstance(body.get("hole"), dict):
+            pad = body.get("defaultPad") or {}
+            pad["width"] = 50.0
+            pad["height"] = 50.0
+            body["defaultPad"] = pad
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _dfm23(case: str) -> None:
+    """CPL 位号重复（第二种形态）：R1 的位号改为 C1，C1 出现两次。"""
+    _xlsx_set_cell_text(_cpl_path(case), lambda r: _des_in(r, "R1"), "A", "C1")
+
+
+def _dfm24(case: str) -> None:
+    """BOM 缺失立创编号（第二种形态）：R1 的 Supplier Part 改为 N/A。"""
+    _xlsx_set_cell_text(_bom_path(case), lambda r: _des_in(r, "R1"), "I", "N/A")
+
+
+def _dfm25(case: str) -> None:
+    """I2C 组内长度偏差超限（第二种形态）：SCL 而非 SDA 追加 400mil。"""
+    _append_pcb_line(case, _pcb_line_record("dfm_scl_extra_len", "SCL", 1, 450, 650, 850, 650, 10))
+
+
+def _dfm26(case: str) -> None:
+    """通孔孔径超出窗口（第二种形态）：J1 钻孔放大到 60mil（1.524mm）。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "PAD" and body.get("layerId") == 12 and isinstance(body.get("hole"), dict):
+            hole = body["hole"]
+            hole["width"] = 60.0
+            hole["height"] = 60.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _dfm27(case: str) -> None:
+    """DNP 位号仍出现在 CPL（第二种形态）：R1 的 Value 改为 DNP。"""
+    _xlsx_set_cell_text(_bom_path(case), lambda r: _des_in(r, "R1"), "F", "DNP")
+
+
+def _dfm28(case: str) -> None:
+    """Gerber 图层条目内容过短（第二种形态）：底层线路层 GBL 清空为 1 字节。"""
+    path = _gerber_path(case)
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename.lower().endswith(".gbl"):
+                data = b"x"
+            dst.writestr(item.filename, data)
+    os.replace(tmp, path)
+
+
+def _dfm29(case: str) -> None:
+    """器件 Value 无法解析（第二种形态）：C1 的 Value 改为 nonsense。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "C1")["props"]["Value"] = "nonsense"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm30(case: str) -> None:
+    """过孔侵入异网焊盘（第二种形态）：在 SCL 焊盘 U1.6 中心放 GND 过孔。"""
+    _append_pcb_line(case, _pcb_via_record("dfm_via_in_scl_pad", "GND", 675.0, 502.36, 6.0, 12.0))
+
+
+def _dfm31(case: str) -> None:
+    """孔到孔间距不足（第二种形态）：在现有 SCL 过孔另一侧 20mil 处再放一颗过孔。"""
+    _append_pcb_line(case, _pcb_via_record("dfm_via_close_hole_b", "SCL", 407.3189, 237.7694))
+
+
+def _dfm32(case: str) -> None:
+    """走线宽度低于下限（第二种形态）：SDA 新增 5mil 细走线（<0.20mm）。"""
+    _append_pcb_line(case, _pcb_line_record("dfm_thin_track", "SDA", 1, 300, 700, 350, 700, 5))
+
+
+def _dfm33(case: str) -> None:
+    """PCB 残留孤儿铜网络（第二种形态）：新增网络名为 GHOST_VIA 的过孔。"""
+    _append_pcb_line(case, _pcb_via_record("dfm_orphan_via", "GHOST_VIA", 900.0, 650.0))
+
+
+def _dfm34(case: str) -> None:
+    """走线穿越异网焊盘（第二种形态）：VCC 走线穿过 SCL 焊盘 U1.6 中心。"""
+    _append_pcb_line(case, _pcb_line_record("dfm_track_through_scl_pad", "VCC", 1, 650, 502.36, 700, 502.36, 10))
+
+
+def _dfm35(case: str) -> None:
+    """关键属性为占位符（第二种形态）：U1 的 Value 清空、Manufacturer Part 改为 TBD。"""
+
+    def fn(data: dict) -> None:
+        props = _comp(data, "U1")["props"]
+        props["Value"] = ""
+        props["Manufacturer Part"] = "TBD"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm36(case: str) -> None:
+    """板框自交（第二种形态）：另一组顶点的蝴蝶结自交多边形。"""
+
+    def fn(head: dict, body: dict):
+        if head.get("type") == "POLY" and body.get("layerId") == 11 and "path" in body:
+            body["path"] = [0, 0, "L", 1181, 0, 0, 787, 1181, 787, 0, 0]
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _dfm37(case: str) -> None:
+    """GND 过孔数量超上限（第二种形态）：在另一空白处新增第 6 颗 GND 过孔。"""
+    _append_pcb_line(case, _pcb_via_record("dfm_extra_gnd_via_b", "GND", 850.0, 650.0))
+
+
 DFM_DEFECTS: list[Defect] = [
     Defect("G00", "对照：DFM 专项板未改动", "control", "原始 dfm-prod-min 工程，应零误报", lambda _: None, [], case=DFM_CASE),
     Defect("G01", "丝印压覆过孔铜环", "pcb", "在顶层丝印新增一条跨过 GND 过孔 (625,502.4) 的丝印线",
@@ -1738,6 +1889,44 @@ DFM_DEFECTS: list[Defect] = [
            _dfm18, ["DFM-18"], verify=lambda c: _verify_pcb_outline_bowtie(c), case=DFM_CASE),
     Defect("G19", "GND 过孔数量超上限", "pcb", "在板内空白处新增一颗 GND 过孔，GND 过孔总数由 5 增至 6（>5）",
            _dfm19, ["DFM-19"], verify=lambda c: _verify_pcb_via_count(c, "GND", 6), case=DFM_CASE),
+    Defect("G20", "公共电源节点断链（R1.2→SDA）", "netlist", "R1.2 由 VCC 改为 SDA，公共 VCC 节点再少一个成员",
+           _dfm20, ["DFM-02"], verify=lambda c: _verify_netlist_pin(c, "R1", "2", "SDA"), case=DFM_CASE),
+    Defect("G21", "网表位号格式非法（1R）", "netlist", "R1 的位号改为不符合「前缀+编号」格式的 1R",
+           _dfm21, ["DFM-03"], verify=lambda c: _verify_netlist_prop(c, "1R", "Designator", "1R"), case=DFM_CASE),
+    Defect("G22", "通孔焊盘孔环过窄（外径 50mil）", "pcb", "J1 通孔焊盘外径由 66.929mil 缩至 50mil，孔环约 0.11mm（<0.20mm）",
+           _dfm22, ["DFM-04"], verify=lambda c: _verify_pcb_pad_geom(c, "J1", field="pad", want=50.0), case=DFM_CASE),
+    Defect("G23", "CPL 位号重复（C1 出现两次）", "cpl", "CPL 中 R1 的位号改为 C1，C1 出现两次",
+           _dfm23, ["DFM-05"], verify=lambda c: _verify_cpl_duplicate(c, "C1"), case=DFM_CASE),
+    Defect("G24", "BOM 缺失立创编号（N/A）", "bom", "BOM 中 R1 的 Supplier Part 改为 N/A",
+           _dfm24, ["DFM-06"], verify=lambda c: _verify_bom_field(c, "R1", "Supplier Part", "N/A"), case=DFM_CASE),
+    Defect("G25", "I2C 组内长度偏差超限（SCL 加长）", "pcb", "SCL 追加 400mil 走线，SDA/SCL 长度差超过 5.0mm",
+           _dfm25, ["DFM-07"], verify=lambda c: _verify_pcb_record_id(c, "dfm_scl_extra_len"), case=DFM_CASE),
+    Defect("G26", "通孔孔径超上限（60mil）", "pcb", "J1 通孔钻孔由 41.338mil（1.05mm）放大至 60mil（1.524mm）",
+           _dfm26, ["DFM-08"], verify=lambda c: _verify_pcb_pad_geom(c, "J1", field="hole", want=60.0), case=DFM_CASE),
+    Defect("G27", "DNP 位号仍出现在 CPL（R1）", "bom", "BOM 中 R1 的 Value 改为 DNP，但 CPL 仍保留 R1",
+           _dfm27, ["DFM-09"], verify=lambda c: _verify_bom_field(c, "R1", "Value", "DNP"), case=DFM_CASE),
+    Defect("G28", "Gerber 底层线路层过短（GBL）", "gerber", "Gerber ZIP 内底层线路层 GBL 内容清空为 1 字节",
+           _dfm28, ["DFM-10"], verify=lambda c: _verify_zip_member_size(c, ".gbl", 1), case=DFM_CASE),
+    Defect("G29", "电容 Value 无法解析（nonsense）", "netlist", "C1 的 Value 改为非法字符串 nonsense",
+           _dfm29, ["DFM-11"], verify=lambda c: _verify_netlist_prop(c, "C1", "Value", "nonsense"), case=DFM_CASE),
+    Defect("G30", "过孔侵入异网焊盘（U1.6 SCL）", "pcb", "在 U1.6（SCL 焊盘）中心新增一颗 GND 过孔，过孔-焊盘间距为 0",
+           _dfm30, ["DFM-12"], verify=lambda c: _verify_pcb_record_id(c, "dfm_via_in_scl_pad"), case=DFM_CASE),
+    Defect("G31", "孔到孔间距不足（过孔另一侧）", "pcb", "在现有 SCL 过孔另一侧 20mil 处新增 SCL 过孔，孔壁间距约 0.20mm（<0.90mm）",
+           _dfm31, ["DFM-13"], verify=lambda c: _verify_pcb_record_id(c, "dfm_via_close_hole_b"), case=DFM_CASE),
+    Defect("G32", "走线宽度低于下限（5mil）", "pcb", "在 SDA 网络新增一段 5mil（0.127mm）走线，低于 0.20–0.30mm 窗口下限",
+           _dfm32, ["DFM-14"], verify=lambda c: _verify_pcb_track_width_exists(c, "SDA", 5), case=DFM_CASE),
+    Defect("G33", "PCB 残留孤儿铜网络（过孔）", "pcb", "新增网络名为 GHOST_VIA 的过孔，网表中不存在该网络",
+           _dfm33, ["DFM-15"], verify=lambda c: _verify_pcb_record_id(c, "dfm_orphan_via"), case=DFM_CASE),
+    Defect("G34", "走线穿越异网焊盘（U1.6 SCL）", "pcb", "VCC 走线水平穿过 U1.6（SCL 焊盘）中心，走线-焊盘间距为 0",
+           _dfm34, ["DFM-16"], verify=lambda c: _verify_pcb_record_id(c, "dfm_track_through_scl_pad"), case=DFM_CASE),
+    Defect("G35", "关键属性为占位符（Value 空 + MPN TBD）", "netlist", "U1 的 Value 清空、Manufacturer Part 改为 TBD",
+           _dfm35, ["DFM-17"],
+           verify=lambda c: _verify_netlist_prop(c, "U1", "Value", "") and _verify_netlist_prop(c, "U1", "Manufacturer Part", "TBD"),
+           case=DFM_CASE),
+    Defect("G36", "板框自交（反向蝴蝶结）", "pcb", "板框路径改为另一组自交多边形（0,0→1181,0→0,787→1181,787→0,0）",
+           _dfm36, ["DFM-18"], verify=_verify_pcb_outline_alt, case=DFM_CASE),
+    Defect("G37", "GND 过孔数量超上限（第二颗）", "pcb", "在另一空白处新增一颗 GND 过孔，GND 过孔总数由 5 增至 6",
+           _dfm37, ["DFM-19"], verify=lambda c: _verify_pcb_via_count(c, "GND", 6), case=DFM_CASE),
 ]
 
 
@@ -1855,6 +2044,7 @@ class VariantResult:
     detected: bool
     note: str = ""
     error: str = ""
+    unverifiable_expected: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -1871,6 +2061,7 @@ class VariantResult:
             "detected": self.detected,
             "note": self.note,
             "error": self.error,
+            "unverifiable_expected": self.unverifiable_expected,
         }
 
 
@@ -1897,6 +2088,11 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
     hit = sorted(set(new) & set(expected))
     missed = sorted(set(expected) - set(new))
     collateral = sorted(set(new) - set(expected))
+    unv_expected = {
+        r.assertion_id: (r.note or r.evidence or "未提供原因")
+        for r in report.results
+        if r.verdict == Verdict.UNVERIFIABLE and r.assertion_id in set(expected)
+    }
 
     return VariantResult(
         defect_id=defect.id,
@@ -1911,6 +2107,7 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
         collateral=collateral,
         detected=bool(new),
         note=defect.note,
+        unverifiable_expected=unv_expected,
     )
 
 

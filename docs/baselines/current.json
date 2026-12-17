@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kinds": 140,
-  "tests": 1037,
+  "tests": 1060,
   "cases": [
     {
       "name": "breath-led",

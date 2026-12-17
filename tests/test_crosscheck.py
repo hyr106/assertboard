@@ -833,5 +833,102 @@ class TestReviewerRetries(unittest.TestCase):
         self.assertIn("夹具模式忽略重试设置", render_report(study))
 
 
+class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
+    def test_intent_excerpt_is_section_scoped_and_filters_verdict_words(self):
+        from assertboard.crosscheck import extract_intent_excerpt
+
+        dfm = os.path.join(os.path.dirname(CASE), "dfm-prod-min")
+        excerpt = extract_intent_excerpt(dfm, "intent.md「电气意图」；24C02 数据手册引脚定义")
+        self.assertIn("电气意图", excerpt)
+        self.assertIn("U1 pin8 接 VCC", excerpt)
+        self.assertNotIn("UNVERIFIABLE", excerpt)
+        self.assertNotIn("PASS", excerpt)
+        self.assertNotIn("FAIL", excerpt)
+        self.assertEqual(extract_intent_excerpt(dfm, "无章节引用"), "")
+        self.assertEqual(extract_intent_excerpt(dfm, ""), "")
+
+    def test_blind_messages_include_intent_excerpt_without_engine_verdict(self):
+        r = make_result(verdict=Verdict.PASS)
+        a = Assertion(id="T-1", kind="net_connectivity", description="全部引脚与意图一致",
+                      source="intent.md「电气意图」", params={})
+        msgs = build_blind_messages(r, a, "# 工程数据摘要\n事实", "## 电气意图\nU1 pin8 接 VCC")
+        user = msgs[1]["content"]
+        payload_text = user.split("## 待独立判定的断言\n\n", 1)[1].split("\n\n## 原始工程数据摘要", 1)[0]
+        payload = json.loads(payload_text)
+        self.assertEqual(payload["intent_excerpt"], "## 电气意图\nU1 pin8 接 VCC")
+        self.assertNotIn("engine_verdict", payload)
+        self.assertNotIn("violations", payload)
+
+    def test_conflict_recheck_corrects_self_contradictory_review(self):
+        n = {"calls": 0}
+
+        def call(messages, **kw):
+            n["calls"] += 1
+            if n["calls"] == 1:
+                return ChatResult(
+                    resp("PASS", "违反要求，间距不足，不满足断言"), kw["model"], kw["provider"], 10,
+                    {"total_tokens": 5},
+                )
+            self.assertEqual(messages[-1]["role"], "user")
+            self.assertIn("疑似矛盾", messages[-1]["content"])
+            return ChatResult(
+                resp("PASS", "按 4.12 表最小净距 0.0361mm ≥ 0.01mm，断言成立"), kw["model"], kw["provider"], 20,
+                {"total_tokens": 7},
+            )
+
+        out = review_one(
+            make_result(verdict=Verdict.PASS), None, [R1], call=call, conflict_recheck=True
+        )[0]
+        self.assertEqual(n["calls"], 2)
+        self.assertTrue(out.ok)
+        self.assertEqual(out.attempts, 2)
+        self.assertFalse(out.reason_conflict)
+        self.assertEqual(out.elapsed_ms, 30)
+        self.assertEqual(out.usage["total_tokens"], 12)
+        self.assertEqual(out.conflict_initial["verdict"], "PASS")
+        self.assertIn("违反要求", out.conflict_initial["reason"])
+        d = out.to_dict()
+        self.assertEqual(d["conflict_initial"]["verdict"], "PASS")
+
+    def test_conflict_recheck_still_conflict_stays_flagged(self):
+        def call(messages, **kw):
+            return ChatResult(
+                resp("PASS", "违反要求，不满足断言"), kw["model"], kw["provider"], 5,
+                {"total_tokens": 2},
+            )
+
+        out = review_one(
+            make_result(verdict=Verdict.PASS), None, [R1], call=call, conflict_recheck=True
+        )[0]
+        self.assertEqual(out.attempts, 2)
+        self.assertTrue(out.reason_conflict)
+        self.assertTrue(out.conflict_initial)
+        item = summarize_item(make_result(verdict=Verdict.PASS), [out])
+        self.assertTrue(item["suspect_reviewers"])
+
+    def test_run_crosscheck_conflict_recheck_counts_and_reports(self):
+        n = {"calls": 0}
+
+        def call(messages, **kw):
+            n["calls"] += 1
+            if n["calls"] == 1:
+                return ChatResult(resp("PASS", "违反要求，不满足"), kw["model"], kw["provider"], 5, {})
+            return ChatResult(resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {})
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-1a"],
+            call=call,
+            conflict_recheck=True,
+        )
+        # R1 initial PASS with conflicting reason -> 1 recheck; R2 PASS clean
+        self.assertEqual(n["calls"], 3)
+        self.assertEqual(study["real_model_calls"], 3)
+        self.assertEqual(study["conflict_recheck"]["mode"], "live")
+        self.assertEqual(study["summary"]["consensus"], 1)
+        self.assertIn("矛盾复核策略", render_report(study))
+
+
 if __name__ == "__main__":
     unittest.main()

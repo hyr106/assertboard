@@ -1,0 +1,110 @@
+[
+  {
+    "case": "i2c-address-shared",
+    "ids": [
+      "I2C-ADDR"
+    ],
+    "kinds": [
+      "i2c_address_unique"
+    ],
+    "returncode": 0,
+    "record": "docs\\crosscheck-runs\\v7-coverage-gap\\gap-i2c-address-shared.record.json"
+  },
+  {
+    "case": "six-layer-hs",
+    "ids": [
+      "SL-21",
+      "SL-15",
+      "SL-16",
+      "SL-22",
+      "SL-9",
+      "SL-19",
+      "SL-20",
+      "SL-24",
+      "SL-17",
+      "SL-14",
+      "SL-12",
+      "SL-23",
+      "SL-18"
+    ],
+    "kinds": [
+      "pcb_copper_edge_clearance",
+      "pcb_diff_pair_length_match",
+      "pcb_diff_pair_via_symmetry",
+      "pcb_net_length_window",
+      "pcb_net_track_layers",
+      "pcb_reference_plane_gap",
+      "pcb_return_via_proximity",
+      "pcb_signal_layer_reference_adjacent",
+      "pcb_track_pair_clearance",
+      "pcb_via_annular_ring",
+      "pcb_via_span",
+      "pcb_via_stub_max",
+      "pcb_via_track_clearance"
+    ],
+    "returncode": 1,
+    "record": "docs\\crosscheck-runs\\v7-coverage-gap\\gap-six-layer-hs.record.json"
+  },
+  {
+    "case": "eight-layer-hs",
+    "ids": [
+      "EL-11",
+      "EL-10",
+      "EL-13",
+      "EL-20",
+      "EL-9",
+      "EL-8",
+      "EL-15",
+      "EL-16",
+      "EL-14",
+      "EL-24",
+      "EL-18",
+      "EL-25",
+      "EL-19",
+      "EL-17",
+      "EL-21",
+      "EL-12",
+      "EL-23"
+    ],
+    "kinds": [
+      "pcb_diff_pair_coupling_and_split",
+      "pcb_diff_pair_length_match",
+      "pcb_diff_pair_via_symmetry",
+      "pcb_keepout_zone_clear",
+      "pcb_net_length_window",
+      "pcb_net_track_layers",
+      "pcb_parallel_crosstalk_3w",
+      "pcb_power_via_array",
+      "pcb_return_via_proximity",
+      "pcb_signal_layer_reference_adjacent",
+      "pcb_silkscreen_pin1_marker",
+      "pcb_stackup",
+      "pcb_testpoint_coverage",
+      "pcb_thermal_via_array",
+      "pcb_via_annular_ring",
+      "pcb_via_span",
+      "pcb_via_stub_max"
+    ],
+    "returncode": 1,
+    "record": "docs\\crosscheck-runs\\v7-coverage-gap\\gap-eight-layer-hs.record.json"
+  },
+  {
+    "case": "upstream-rc-filter",
+    "ids": [
+      "RC-6",
+      "RC-7",
+      "RC-8",
+      "RC-5",
+      "RC-4"
+    ],
+    "kinds": [
+      "netlist_source_consistency",
+      "nets_all_routed",
+      "pcb_drc_detailed_clean",
+      "pcb_stackup",
+      "runtime_board_size"
+    ],
+    "returncode": 1,
+    "record": "docs\\crosscheck-runs\\v7-coverage-gap\\gap-upstream-rc-filter.record.json"
+  }
+]

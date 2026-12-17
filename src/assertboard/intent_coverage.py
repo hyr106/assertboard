@@ -1,0 +1,236 @@
+"""设计意图 → 断言覆盖率评测。
+
+输入 `intent.md` 与一份断言集（手写或 `assertboard generate` 生成），输出：
+
+- 意图章节覆盖率：`##` 章节标题是否被至少一条断言的 `source` 引用；
+- 来源可追溯率：断言 `source` 非空，且含 `intent` 字样或引用了某个意图章节；
+- 类型覆盖：断言使用了多少种 kind、是否有未知 kind；
+- 缺口清单：未被任何断言引用的意图章节。
+
+口径是**可复核的字符串匹配**，不做语义猜测：章节标题去掉序号后作为整体短语在
+`source` 中出现即算引用。因此它衡量的是「每条意图是否被显式落到断言依据」，
+而不是「断言语义是否真的等价于意图」——后者由缺陷注入与多模型盲审检验。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any
+
+_SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
+_NUMBER_PREFIX_RE = re.compile(r"^(?:\d+|[一二三四五六七八九十]+)[\.、\)]\s*")
+
+
+def normalize_heading(title: str) -> str:
+    """去掉章节序号、Markdown 粗体与空白，保留可匹配的核心标题。"""
+    text = title.strip().strip("#").strip()
+    text = _NUMBER_PREFIX_RE.sub("", text)
+    text = text.replace("**", "").replace("`", "").strip()
+    return re.sub(r"\s+", "", text)
+
+
+def base_heading(normalized: str) -> str:
+    """去掉标题末尾的括注说明（如「（dfm-prod-min 专项断言）」），便于匹配简短引用。"""
+    for sep in ("（", "("):
+        if sep in normalized:
+            return normalized.split(sep, 1)[0].strip()
+    return normalized
+
+
+def _table_item_label(line: str) -> str:
+    """从 Markdown 表格行提取第一列作为细项名；不是数据行时返回空串。"""
+    stripped = line.strip()
+    if not stripped.startswith("|"):
+        return ""
+    cells = [c.strip() for c in stripped.strip("|").split("|")]
+    if not cells:
+        return ""
+    label = cells[0].replace("**", "").replace("`", "").strip()
+    if not label or label in ("项", "指标", "项目", "序号") or set(label) <= {"-", ":", " "}:
+        return ""
+    return label
+
+
+def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
+    sections: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    in_fence = False
+    for lineno, line in enumerate(intent_text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        m = _SECTION_RE.match(line)
+        if m:
+            raw_title = m.group(1).strip()
+            norm = normalize_heading(raw_title)
+            current = {
+                "title": raw_title,
+                "normalized": norm,
+                "base": base_heading(norm),
+                "line": lineno,
+                "body_lines": [],
+                "subitems": [],
+            }
+            sections.append(current)
+        elif current is not None:
+            current["body_lines"].append(line)
+            label = _table_item_label(line)
+            if label and len(normalize_heading(label)) >= 2:
+                current["subitems"].append({
+                    "label": label,
+                    "normalized": normalize_heading(label),
+                    "line": lineno,
+                })
+    for s in sections:
+        s["body"] = "\n".join(s.pop("body_lines")).strip()
+    return sections
+
+
+def load_assertions(path: str) -> list[dict[str, Any]]:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, list):
+        items = data
+    elif isinstance(data, dict):
+        items = data.get("assertions") or []
+    else:
+        items = []
+    return [a for a in items if isinstance(a, dict)]
+
+
+def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) -> dict[str, Any]:
+    intent_path = os.path.join(case_dir, "intent.md")
+    if not os.path.isfile(intent_path):
+        raise FileNotFoundError(f"案例缺少 intent.md: {intent_path}")
+    if assertions_path is None:
+        assertions_path = os.path.join(case_dir, "assertions.json")
+    if not os.path.isfile(assertions_path):
+        raise FileNotFoundError(f"断言集不存在: {assertions_path}")
+
+    with open(intent_path, encoding="utf-8") as f:
+        sections = parse_intent_sections(f.read())
+    assertions = load_assertions(assertions_path)
+
+    from .evaluators import available_kinds
+
+    known = set(available_kinds())
+    section_hits: dict[str, list[str]] = {s["normalized"]: [] for s in sections}
+    subitem_hits: dict[tuple[str, str], list[str]] = {
+        (s["normalized"], sub["normalized"]): [] for s in sections for sub in s["subitems"]
+    }
+    traceable = 0
+    unknown_kinds: dict[str, int] = {}
+    kind_counts: dict[str, int] = {}
+    for a in assertions:
+        aid = str(a.get("id", ""))
+        kind = str(a.get("kind", ""))
+        source = str(a.get("source", "") or "")
+        source_norm = source.replace(" ", "")
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+        if kind not in known:
+            unknown_kinds[kind] = unknown_kinds.get(kind, 0) + 1
+        matched = False
+        for s in sections:
+            title = s["normalized"]
+            base = s["base"]
+            if (title and title in source_norm) or (base and base in source_norm):
+                section_hits[title].append(aid)
+                matched = True
+            for sub in s["subitems"]:
+                label = sub["normalized"]
+                if label and label in source_norm:
+                    subitem_hits[(title, label)].append(aid)
+                    section_hits[title].append(aid)
+                    matched = True
+        if source.strip() and (matched or "intent" in source.lower()):
+            traceable += 1
+
+    section_rows = []
+    covered = 0
+    sub_total = 0
+    sub_covered = 0
+    for s in sections:
+        title = s["normalized"]
+        hits = sorted(set(section_hits[title]))
+        if hits:
+            covered += 1
+        sub_rows = []
+        for sub in s["subitems"]:
+            sub_ids = sorted(set(subitem_hits[(title, sub["normalized"])]))
+            sub_total += 1
+            if sub_ids:
+                sub_covered += 1
+            sub_rows.append({
+                "label": sub["label"],
+                "line": sub["line"],
+                "covered": bool(sub_ids),
+                "assertion_ids": sub_ids,
+            })
+        section_rows.append({
+            "title": s["title"],
+            "normalized": title,
+            "line": s["line"],
+            "covered": bool(hits),
+            "assertion_ids": hits,
+            "subitems": sub_rows,
+        })
+    uncovered = [r for r in section_rows if not r["covered"]]
+    total = len(section_rows)
+    return {
+        "case": os.path.basename(os.path.normpath(case_dir)),
+        "intent_file": "intent.md",
+        "assertions_file": os.path.basename(os.path.abspath(assertions_path)),
+        "summary": {
+            "assertion_count": len(assertions),
+            "intent_sections": total,
+            "covered_sections": covered,
+            "section_coverage_rate": round(covered / total, 4) if total else 0.0,
+            "uncovered_sections": [r["title"] for r in uncovered],
+            "table_subitems": sub_total,
+            "covered_subitems": sub_covered,
+            "subitem_coverage_rate": round(sub_covered / sub_total, 4) if sub_total else 0.0,
+            "traceable_assertions": traceable,
+            "source_trace_rate": round(traceable / len(assertions), 4) if assertions else 0.0,
+            "distinct_kinds": len([k for k in kind_counts if k]),
+            "unknown_kinds": unknown_kinds,
+        },
+        "kinds": dict(sorted(kind_counts.items())),
+        "sections": section_rows,
+    }
+
+
+def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
+    s = report["summary"]
+    lines = [
+        f"# 意图→断言覆盖率评测：{report['case']}",
+        "",
+        f"- 断言集：`{report['assertions_file']}`",
+        f"- 意图文件：`{report['intent_file']}`",
+        f"- 断言数：{s['assertion_count']}；使用 kind：{s['distinct_kinds']} 种；未知 kind：{s['unknown_kinds'] or '无'}",
+        f"- **意图章节覆盖率：{s['covered_sections']}/{s['intent_sections']}（{s['section_coverage_rate'] * 100:.1f}%）**",
+        (
+            f"- 表格细项命中率（细项名被 source 直接引用）：{s['covered_subitems']}/{s['table_subitems']}"
+            f"（{s['subitem_coverage_rate'] * 100:.1f}%）" if s.get("table_subitems") else "- 表格细项：无"
+        ),
+        f"- 来源可追溯率（source 非空且引用 intent 或章节/细项名）：{s['traceable_assertions']}/{s['assertion_count']}（{s['source_trace_rate'] * 100:.1f}%）",
+        "",
+        "## 章节明细",
+        "",
+        "| 意图章节 | 是否覆盖 | 引用它的断言 |",
+        "|---|---|---|",
+    ]
+    for sec in report["sections"]:
+        lines.append(
+            f"| {sec['title']} | {'是' if sec['covered'] else '**否**'} | "
+            f"{', '.join(sec['assertion_ids']) or '—'} |"
+        )
+    if s["uncovered_sections"]:
+        lines += ["", "## 未覆盖章节（生成器/作者需补断言或说明为何不适用）", ""]
+        lines += [f"- {t}" for t in s["uncovered_sections"]]
+    lines.append("")
+    return "\n".join(lines)

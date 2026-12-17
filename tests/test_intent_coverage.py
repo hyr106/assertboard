@@ -1,0 +1,97 @@
+"""意图→断言覆盖率评测测试。"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.intent_coverage import (  # noqa: E402
+    base_heading,
+    evaluate_intent_coverage,
+    normalize_heading,
+    parse_intent_sections,
+    render_intent_coverage_markdown,
+)
+
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+
+class IntentCoverageTest(unittest.TestCase):
+    def _write_case(self, root: str, intent: str, assertions: list[dict]) -> None:
+        os.makedirs(root, exist_ok=True)
+        with open(os.path.join(root, "intent.md"), "w", encoding="utf-8") as f:
+            f.write(intent)
+        with open(os.path.join(root, "assertions.json"), "w", encoding="utf-8") as f:
+            json.dump({"assertions": assertions}, f, ensure_ascii=False)
+
+    def test_heading_normalization_and_base(self):
+        self.assertEqual(normalize_heading("6. DFM 与生产交付意图（dfm-prod-min 专项断言）"), "DFM与生产交付意图（dfm-prod-min专项断言）")
+        self.assertEqual(base_heading(normalize_heading("6. DFM 与生产交付意图（dfm-prod-min 专项断言）")), "DFM与生产交付意图")
+        self.assertEqual(normalize_heading("**上拉**"), "上拉")
+
+    def test_parse_sections_and_table_subitems(self):
+        intent = "# 标题\n\n## 1. 电气意图\n\n| 项 | 要求 |\n|---|---|\n| **上拉** | 4.7kΩ |\n| 去耦 | 100nF |\n\n## 2. 其他（说明）\n\n正文\n"
+        secs = parse_intent_sections(intent)
+        self.assertEqual([s["title"] for s in secs], ["1. 电气意图", "2. 其他（说明）"])
+        self.assertEqual([sub["label"] for sub in secs[0]["subitems"]], ["上拉", "去耦"])
+
+    def test_coverage_counts_heading_base_and_subitems(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = os.path.join(tmp, "demo")
+            intent = (
+                "# demo\n\n## 1. 电气意图\n\n| 项 | 要求 |\n|---|---|\n"
+                "| **上拉** | 4.7k |\n| 去耦 | 100n |\n\n"
+                "## 6. DFM 交付（专项）\n\n正文\n\n## 3. 未覆盖章节\n\n正文\n"
+            )
+            assertions = [
+                {"id": "A1", "kind": "component_value", "description": "上拉", "source": "intent.md「上拉」"},
+                {"id": "A2", "kind": "component_value", "description": "DFM", "source": "intent.md「DFM 交付」"},
+                {"id": "A3", "kind": "not_a_kind", "description": "无依据", "source": "会议纪要"},
+            ]
+            self._write_case(case, intent, assertions)
+            rep = evaluate_intent_coverage(case)
+            s = rep["summary"]
+            self.assertEqual(s["intent_sections"], 3)
+            self.assertEqual(s["covered_sections"], 2)
+            self.assertEqual(s["uncovered_sections"], ["3. 未覆盖章节"])
+            self.assertEqual(s["table_subitems"], 2)
+            self.assertEqual(s["covered_subitems"], 1)
+            self.assertEqual(s["traceable_assertions"], 2)
+            self.assertEqual(s["unknown_kinds"], {"not_a_kind": 1})
+            md = render_intent_coverage_markdown(rep)
+            self.assertIn("未覆盖章节", md)
+            self.assertIn("3. 未覆盖章节", md)
+
+    def test_real_case_and_cli(self):
+        from assertboard.cli import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = os.path.join(tmp, "cov.json")
+            out_md = os.path.join(tmp, "cov.md")
+            code = main([
+                "intent-coverage", os.path.join(REPO, "cases", "dfm-prod-min"),
+                "--json", out_json, "--md", out_md,
+            ])
+            self.assertEqual(code, 0)
+            with open(out_json, encoding="utf-8") as f:
+                saved = json.load(f)
+            self.assertGreaterEqual(saved["summary"]["covered_sections"], 5)
+            self.assertIn("DFM 与生产交付意图", " ".join(r["title"] for r in saved["sections"]))
+            self.assertTrue(os.path.exists(out_md))
+
+    def test_missing_files_raise_or_return_2(self):
+        from assertboard.cli import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                evaluate_intent_coverage(tmp)
+            self.assertEqual(main(["intent-coverage", tmp]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

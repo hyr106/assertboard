@@ -1,0 +1,1958 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "real_model_calls": 91,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "dfm-prod-min",
+  "generated_at": "2026-12-17T15:57:06",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 15,
+    "consensus": 6,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 8,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 9
+  },
+  "calls": [
+    {
+      "assertion_id": "C1-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7037,
+      "usage": {
+        "prompt_tokens": 10870,
+        "completion_tokens": 157,
+        "total_tokens": 11027,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 10614
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C1-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12873,
+      "usage": {
+        "prompt_tokens": 11119,
+        "completion_tokens": 172,
+        "total_tokens": 11291,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C1-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 19367,
+      "usage": {
+        "prompt_tokens": 10278,
+        "completion_tokens": 119,
+        "total_tokens": 10397,
+        "prompt_tokens_details": {
+          "cached_tokens": 285,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C1-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12157,
+      "usage": {
+        "prompt_tokens": 20742,
+        "completion_tokens": 550,
+        "total_tokens": 21292,
+        "prompt_tokens_details": {
+          "cached_tokens": 8
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C1-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 16108,
+      "usage": {
+        "prompt_tokens": 5536,
+        "completion_tokens": 84,
+        "total_tokens": 5620,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-4",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4009,
+      "usage": {
+        "prompt_tokens": 10072,
+        "completion_tokens": 115,
+        "total_tokens": 10187,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9816
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-4",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 23803,
+      "usage": {
+        "prompt_tokens": 10312,
+        "completion_tokens": 120,
+        "total_tokens": 10432,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-4",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 24567,
+      "usage": {
+        "prompt_tokens": 9489,
+        "completion_tokens": 176,
+        "total_tokens": 9665,
+        "prompt_tokens_details": {
+          "cached_tokens": 47,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-4",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 23170,
+      "usage": {
+        "prompt_tokens": 19385,
+        "completion_tokens": 651,
+        "total_tokens": 20036,
+        "prompt_tokens_details": {
+          "cached_tokens": 4
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-4",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 23236,
+      "usage": {
+        "prompt_tokens": 4964,
+        "completion_tokens": 226,
+        "total_tokens": 5190,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9886,
+      "usage": {
+        "prompt_tokens": 10135,
+        "completion_tokens": 126,
+        "total_tokens": 10261,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9879
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-5",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 21884,
+      "usage": {
+        "prompt_tokens": 10386,
+        "completion_tokens": 119,
+        "total_tokens": 10505,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 16470,
+      "usage": {
+        "prompt_tokens": 9548,
+        "completion_tokens": 139,
+        "total_tokens": 9687,
+        "prompt_tokens_details": {
+          "cached_tokens": 87,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13048,
+      "usage": {
+        "prompt_tokens": 19463,
+        "completion_tokens": 604,
+        "total_tokens": 20067,
+        "prompt_tokens_details": {
+          "cached_tokens": 8
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15227,
+      "usage": {
+        "prompt_tokens": 4997,
+        "completion_tokens": 103,
+        "total_tokens": 5100,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-8",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8302,
+      "usage": {
+        "prompt_tokens": 10213,
+        "completion_tokens": 88,
+        "total_tokens": 10301,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9957
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-8",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 14489,
+      "usage": {
+        "prompt_tokens": 10449,
+        "completion_tokens": 86,
+        "total_tokens": 10535,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-8",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12733,
+      "usage": {
+        "prompt_tokens": 9617,
+        "completion_tokens": 69,
+        "total_tokens": 9686,
+        "prompt_tokens_details": {
+          "cached_tokens": 283,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-8",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11328,
+      "usage": {
+        "prompt_tokens": 19391,
+        "completion_tokens": 342,
+        "total_tokens": 19733,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C2-8",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12736,
+      "usage": {
+        "prompt_tokens": 5046,
+        "completion_tokens": 87,
+        "total_tokens": 5133,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9179,
+      "usage": {
+        "prompt_tokens": 10221,
+        "completion_tokens": 121,
+        "total_tokens": 10342,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9965
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6727,
+      "usage": {
+        "prompt_tokens": 10469,
+        "completion_tokens": 130,
+        "total_tokens": 10599,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7623,
+      "usage": {
+        "prompt_tokens": 9627,
+        "completion_tokens": 388,
+        "total_tokens": 10015,
+        "prompt_tokens_details": {
+          "cached_tokens": 283,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6910,
+      "usage": {
+        "prompt_tokens": 19966,
+        "completion_tokens": 1042,
+        "total_tokens": 21008,
+        "prompt_tokens_details": {
+          "cached_tokens": 8
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "C3-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7262,
+      "usage": {
+        "prompt_tokens": 5051,
+        "completion_tokens": 126,
+        "total_tokens": 5177,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-01",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1201,
+      "usage": {
+        "prompt_tokens": 10564,
+        "completion_tokens": 143,
+        "total_tokens": 10707,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 10308
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-01",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7051,
+      "usage": {
+        "prompt_tokens": 10804,
+        "completion_tokens": 127,
+        "total_tokens": 10931,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-01",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10557,
+      "usage": {
+        "prompt_tokens": 9939,
+        "completion_tokens": 609,
+        "total_tokens": 10548,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-01",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 17632,
+      "usage": {
+        "prompt_tokens": 22850,
+        "completion_tokens": 3877,
+        "total_tokens": 26727,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-01",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7597,
+      "usage": {
+        "prompt_tokens": 5212,
+        "completion_tokens": 321,
+        "total_tokens": 5533,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-04",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1479,
+      "usage": {
+        "prompt_tokens": 10571,
+        "completion_tokens": 97,
+        "total_tokens": 10668,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 10315
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-04",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7257,
+      "usage": {
+        "prompt_tokens": 10808,
+        "completion_tokens": 109,
+        "total_tokens": 10917,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-04",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4942,
+      "usage": {
+        "prompt_tokens": 9942,
+        "completion_tokens": 181,
+        "total_tokens": 10123,
+        "prompt_tokens_details": {
+          "cached_tokens": 47,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-04",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4194,
+      "usage": {
+        "prompt_tokens": 20079,
+        "completion_tokens": 397,
+        "total_tokens": 20476,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-04",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11293,
+      "usage": {
+        "prompt_tokens": 5213,
+        "completion_tokens": 126,
+        "total_tokens": 5339,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-07",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: e07dea54-04f4-4e7c-b1de-5951992e1ec0)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 988fc773-2a35-462b-98a6-ad3725a047b3)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 773b8fd5-0c48-4d98-81af-d3a3e1fa3000)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-07",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9878,
+      "usage": {
+        "prompt_tokens": 10824,
+        "completion_tokens": 189,
+        "total_tokens": 11013,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 105
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-07",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7127,
+      "usage": {
+        "prompt_tokens": 9961,
+        "completion_tokens": 298,
+        "total_tokens": 10259,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-07",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12174,
+      "usage": {
+        "prompt_tokens": 21753,
+        "completion_tokens": 2443,
+        "total_tokens": 24196,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-07",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6500,
+      "usage": {
+        "prompt_tokens": 5227,
+        "completion_tokens": 108,
+        "total_tokens": 5335,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-08",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: e224ce0b-38d0-4cfb-8447-8281c87b7623)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: d06fa84b-c0c8-4d03-b226-96e2f4c0c7c0)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 4ad0dfc8-4d8b-4ad4-86c2-0e8db7971a58)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-08",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6016,
+      "usage": {
+        "prompt_tokens": 10891,
+        "completion_tokens": 82,
+        "total_tokens": 10973,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-08",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5506,
+      "usage": {
+        "prompt_tokens": 10019,
+        "completion_tokens": 111,
+        "total_tokens": 10130,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-08",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5922,
+      "usage": {
+        "prompt_tokens": 20114,
+        "completion_tokens": 270,
+        "total_tokens": 20384,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-08",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6306,
+      "usage": {
+        "prompt_tokens": 5260,
+        "completion_tokens": 106,
+        "total_tokens": 5366,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-10",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 40d53163-b140-44ff-bded-1cc75fad00b4)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 9a8566a8-f690-4015-9385-0aa7f0f1ae1d)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 7b3fb98b-5465-4d34-9893-fb298231a3e6)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-10",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7265,
+      "usage": {
+        "prompt_tokens": 10855,
+        "completion_tokens": 96,
+        "total_tokens": 10951,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-10",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8770,
+      "usage": {
+        "prompt_tokens": 9989,
+        "completion_tokens": 138,
+        "total_tokens": 10127,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-10",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8294,
+      "usage": {
+        "prompt_tokens": 20204,
+        "completion_tokens": 453,
+        "total_tokens": 20657,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-10",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5850,
+      "usage": {
+        "prompt_tokens": 5251,
+        "completion_tokens": 95,
+        "total_tokens": 5346,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-12",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: bad48ac6-c852-4284-9c69-9c5e23759cf1)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 4654c05a-4684-4e0b-82b6-c160122d6429)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 7c034411-4afe-400c-b4f2-62d5924dd402)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-12",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7099,
+      "usage": {
+        "prompt_tokens": 10814,
+        "completion_tokens": 141,
+        "total_tokens": 10955,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-12",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9431,
+      "usage": {
+        "prompt_tokens": 9946,
+        "completion_tokens": 821,
+        "total_tokens": 10767,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-12",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 27857,
+      "usage": {
+        "prompt_tokens": 21828,
+        "completion_tokens": 2575,
+        "total_tokens": 24403,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-12",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8421,
+      "usage": {
+        "prompt_tokens": 5216,
+        "completion_tokens": 268,
+        "total_tokens": 5484,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-13",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: fb8eb161-f75f-4142-8239-1c54f0c55bb8)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: b6bee4d2-8ff5-409f-8f6a-3e70cf80b7d4)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: de3e67bf-50b8-49ac-bc1d-26c3b84d3d48)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-13",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7280,
+      "usage": {
+        "prompt_tokens": 10809,
+        "completion_tokens": 111,
+        "total_tokens": 10920,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-13",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9713,
+      "usage": {
+        "prompt_tokens": 9943,
+        "completion_tokens": 582,
+        "total_tokens": 10525,
+        "prompt_tokens_details": {
+          "cached_tokens": 87,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-13",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 19809,
+      "usage": {
+        "prompt_tokens": 21651,
+        "completion_tokens": 2365,
+        "total_tokens": 24016,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-13",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8361,
+      "usage": {
+        "prompt_tokens": 5215,
+        "completion_tokens": 220,
+        "total_tokens": 5435,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-15",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 4d48d88d-caf0-4472-b55c-e0c7ed8302f3)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 73ef5f26-0b1c-4d5f-bdc1-d7b618507dbc)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: c0d3f763-20df-4435-a95c-a2d282c77a7e)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-15",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5706,
+      "usage": {
+        "prompt_tokens": 10794,
+        "completion_tokens": 108,
+        "total_tokens": 10902,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-15",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9586,
+      "usage": {
+        "prompt_tokens": 9927,
+        "completion_tokens": 142,
+        "total_tokens": 10069,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-15",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4269,
+      "usage": {
+        "prompt_tokens": 20000,
+        "completion_tokens": 334,
+        "total_tokens": 20334,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-15",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7383,
+      "usage": {
+        "prompt_tokens": 5208,
+        "completion_tokens": 84,
+        "total_tokens": 5292,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-16",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 78b2f625-d7c7-45cb-b5f3-b2abbae611f7)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 217c8009-fb0a-434e-99e9-d5bb62744e45)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 54e2e87b-d061-43cc-abc4-a6c7c8f13947)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-16",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6433,
+      "usage": {
+        "prompt_tokens": 10811,
+        "completion_tokens": 90,
+        "total_tokens": 10901,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-16",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6844,
+      "usage": {
+        "prompt_tokens": 9943,
+        "completion_tokens": 112,
+        "total_tokens": 10055,
+        "prompt_tokens_details": {
+          "cached_tokens": 284,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-16",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4705,
+      "usage": {
+        "prompt_tokens": 19953,
+        "completion_tokens": 240,
+        "total_tokens": 20193,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-16",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5805,
+      "usage": {
+        "prompt_tokens": 5216,
+        "completion_tokens": 93,
+        "total_tokens": 5309,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-18",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "previous_errors": [
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: d61cdd28-a839-4e79-b025-866dc03c1499)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}",
+        "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: bc6b1cff-acc4-47ab-92d9-0017f1a281be)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "error": "模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足\n【余额/额度提醒】检测到 deepseek/deepseek-chat 可能余额不足或配额耗尽，请检查充值或更换 DEEPSEEK_API_KEY。\n响应: {\"error\":{\"message\":\"Insufficient Balance (request_id: 759caea9-5efb-456a-9bc7-6346aa0e3a76)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"insufficient_balance_error\"}}"
+    },
+    {
+      "assertion_id": "DFM-18",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7267,
+      "usage": {
+        "prompt_tokens": 10821,
+        "completion_tokens": 98,
+        "total_tokens": 10919,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_30m_tokens": 0,
+            "ttl_12h_tokens": 0
+          }
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-18",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10434,
+      "usage": {
+        "prompt_tokens": 9955,
+        "completion_tokens": 175,
+        "total_tokens": 10130,
+        "prompt_tokens_details": {
+          "cached_tokens": 47,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-18",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5772,
+      "usage": {
+        "prompt_tokens": 20117,
+        "completion_tokens": 423,
+        "total_tokens": 20540,
+        "prompt_tokens_details": {
+          "cached_tokens": 9
+        }
+      },
+      "error": ""
+    },
+    {
+      "assertion_id": "DFM-18",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7236,
+      "usage": {
+        "prompt_tokens": 5225,
+        "completion_tokens": 129,
+        "total_tokens": 5354,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  }
+}

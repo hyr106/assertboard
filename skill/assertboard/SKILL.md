@@ -85,7 +85,8 @@ python -m assertboard quality cases/breath-led \
 python -m assertboard crosscheck cases/breath-led \
     --reviewer deepseek/deepseek-chat \
     --reviewer zeoapi/gpt-6.2-astra \
-    --blind --json out.json --md out.md --record record.json
+    --blind --workers 5 --retries 2 --retry-delay 3 \
+    --conflict-recheck --json out.json --md out.md --record record.json
 
 # 5. 用模型把设计意图转成断言集（自动启用：意图驱动 140 类 kind 路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）
 python -m assertboard generate cases/breath-led \
@@ -116,7 +117,15 @@ python -m assertboard gate after.json --fail-on any-fail --sarif gate.sarif --ju
 
 # 11. 一键环境与就绪度自检（Python / 140 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
 python -m assertboard doctor --no-eda
+
+# 12. 意图 → 断言覆盖率评测（章节覆盖 / 来源可追溯 / 表格细项命中，可配合 generate 输出）
+python -m assertboard intent-coverage cases/dfm-prod-min --json out/intent-coverage.json --md out/intent-coverage.md
+python -m assertboard generate cases/breath-led --intent-file cases/breath-led/intent.md \
+    --with-engineering-evidence --out out/assertions.json \
+    --coverage-json out/coverage.json --coverage-md out/coverage.md
 ```
+
+盲审口径（v0.7.3）：盲审摘要含 PCB 几何实测 4.12（同层异网走线/圆弧-焊盘最小净距，焊盘按旋转后矩形精确计算，不含覆铜实际铜皮）与 4.13（走线交叉与最小线间距）；payload 附带从 `intent.md` 抽取的 `intent_excerpt`（过滤判定词，仅助理解断言语义，不得替代工程摘要事实）。`--conflict-recheck`（默认开启）在某复核员单次结论的 `reason` 与 `verdict` 自相矛盾时追加一次澄清追问，以第二次自洽结果为准并在记录中保留 `conflict_initial`；`--retries` 处理失败/非法响应。提示词版本 `crosscheck-blind-prompt/2`。`run` / `handoff` 报告会输出「运行时取证来源」`runtime_provenance`（工程清单 SHA-256、采集时间、CLI 版本、降级原因）。
 
 普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准；报告同时给出风险分级（`severity`）、投板结论（`release.decision`：`NO_GO` / `CONDITIONAL` / `PASS`）、可判定率（`decidability`）与 UNVERIFIABLE 原因码/补齐建议。`suggest` 输出仅为候选建议（`auto_write: false`），需人工确认意图依据后再合并进断言集。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。`diff` / `gate` 的 1 表示门禁阻断，2 表示报告读取失败。
 

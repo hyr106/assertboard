@@ -1,0 +1,3642 @@
+{
+  "schema": 1,
+  "benchmark_cases": [
+    "breath-led",
+    "dfm-prod-min",
+    "eight-layer-hs",
+    "i2c-pullup-min",
+    "i2c-address-shared",
+    "ldo-3v3-min",
+    "six-layer-hs"
+  ],
+  "summary": {
+    "case_count": 7,
+    "variants_total": 109,
+    "injected_defects": 102,
+    "detected": 102,
+    "detection_rate": 1.0,
+    "expected_checks": 122,
+    "expected_hits": 122,
+    "expected_hit_rate": 1.0,
+    "unverifiable_expected_checks": 0,
+    "missed_defects": [],
+    "control_false_alarms": [],
+    "cases_with_control_false_alarm": 0
+  },
+  "cases_summary": [
+    {
+      "case": "breath-led",
+      "defects_total": 13,
+      "detected": 13,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 13,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "D00"
+    },
+    {
+      "case": "dfm-prod-min",
+      "defects_total": 37,
+      "detected": 37,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 37,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "G00"
+    },
+    {
+      "case": "eight-layer-hs",
+      "defects_total": 10,
+      "detected": 10,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 10,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "E00"
+    },
+    {
+      "case": "i2c-pullup-min",
+      "defects_total": 6,
+      "detected": 6,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 6,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "E00"
+    },
+    {
+      "case": "i2c-address-shared",
+      "defects_total": 1,
+      "detected": 1,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 1,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "I00"
+    },
+    {
+      "case": "ldo-3v3-min",
+      "defects_total": 27,
+      "detected": 27,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 27,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "F00"
+    },
+    {
+      "case": "six-layer-hs",
+      "defects_total": 8,
+      "detected": 8,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 8,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "S00"
+    }
+  ],
+  "cases": [
+    {
+      "case": "breath-led",
+      "defects_total": 13,
+      "detected": 13,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 13,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "D00",
+      "results": [
+        {
+          "case": "breath-led",
+          "defect_id": "D00",
+          "name": "对照：不注入任何缺陷",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D01",
+          "name": "器件值与意图不符",
+          "layer": "netlist",
+          "expected": [
+            "B1-3b",
+            "B1-27"
+          ],
+          "expected_kinds": [
+            "component_value",
+            "lcsc_reselection"
+          ],
+          "hit": [
+            "B1-27",
+            "B1-3b"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-27",
+            "B1-3b"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D02",
+          "name": "器件库属性封装被改（BOM 与网表互相矛盾）",
+          "layer": "netlist",
+          "expected": [
+            "B1-15c",
+            "B1-27"
+          ],
+          "expected_kinds": [
+            "bom_footprint_match",
+            "lcsc_reselection"
+          ],
+          "hit": [
+            "B1-15c",
+            "B1-27"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-15c",
+            "B1-27"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D03",
+          "name": "电源引脚漏接",
+          "layer": "netlist",
+          "expected": [
+            "B1-2"
+          ],
+          "expected_kinds": [
+            "pin_floating"
+          ],
+          "hit": [
+            "B1-2"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-2",
+            "B3-2"
+          ],
+          "collateral": [
+            "B3-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D04",
+          "name": "同名多引脚漏接",
+          "layer": "netlist",
+          "expected": [
+            "B1-7a",
+            "B1-2"
+          ],
+          "expected_kinds": [
+            "pin_floating",
+            "same_name_pins"
+          ],
+          "hit": [
+            "B1-2",
+            "B1-7a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-2",
+            "B1-7a",
+            "B3-2"
+          ],
+          "collateral": [
+            "B3-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D05",
+          "name": "立创编号缺失",
+          "layer": "netlist",
+          "expected": [
+            "B1-5d"
+          ],
+          "expected_kinds": [
+            "all_components_lcsc"
+          ],
+          "hit": [
+            "B1-5d"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-5d"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D06",
+          "name": "网络归属错误（标签锚点邻近）",
+          "layer": "netlist",
+          "expected": [
+            "B1-1b"
+          ],
+          "expected_kinds": [
+            "net_connectivity"
+          ],
+          "hit": [
+            "B1-1b"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-1b",
+            "B1-22",
+            "B3-2"
+          ],
+          "collateral": [
+            "B1-22",
+            "B3-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D07",
+          "name": "PCB 未与原理图同步",
+          "layer": "pcb",
+          "expected": [
+            "B3-2"
+          ],
+          "expected_kinds": [
+            "pcb_net_sync"
+          ],
+          "hit": [
+            "B3-2"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B3-2",
+            "B3-3"
+          ],
+          "collateral": [
+            "B3-3"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D08",
+          "name": "网络未布通",
+          "layer": "pcb",
+          "expected": [
+            "B3-3"
+          ],
+          "expected_kinds": [
+            "pcb_net_routed"
+          ],
+          "hit": [
+            "B3-3"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B3-3"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D09",
+          "name": "器件摆出板框",
+          "layer": "pcb",
+          "expected": [
+            "B3-4",
+            "B3-5"
+          ],
+          "expected_kinds": [
+            "pcb_component_inside_board",
+            "pcb_cpl_match"
+          ],
+          "hit": [
+            "B3-4",
+            "B3-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B3-3",
+            "B3-4",
+            "B3-5"
+          ],
+          "collateral": [
+            "B3-3"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D10",
+          "name": "线宽低于设计规则下限",
+          "layer": "pcb",
+          "expected": [
+            "B3-6"
+          ],
+          "expected_kinds": [
+            "pcb_track_width"
+          ],
+          "hit": [
+            "B3-6"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B3-6"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D11",
+          "name": "BOM 遗漏器件",
+          "layer": "bom",
+          "expected": [
+            "B1-15"
+          ],
+          "expected_kinds": [
+            "bom_netlist_match"
+          ],
+          "hit": [
+            "B1-15"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-15"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D12",
+          "name": "坐标文件位号错误",
+          "layer": "cpl",
+          "expected": [
+            "B1-15b",
+            "B3-5"
+          ],
+          "expected_kinds": [
+            "cpl_netlist_match",
+            "pcb_cpl_match"
+          ],
+          "hit": [
+            "B1-15b",
+            "B3-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-15b",
+            "B3-5"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "breath-led",
+          "defect_id": "D13",
+          "name": "生产文件损坏",
+          "layer": "gerber",
+          "expected": [
+            "B1-17a"
+          ],
+          "expected_kinds": [
+            "production_file"
+          ],
+          "hit": [
+            "B1-17a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "B1-17a"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "dfm-prod-min",
+      "defects_total": 37,
+      "detected": 37,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 37,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "G00",
+      "results": [
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G00",
+          "name": "对照：DFM 专项板未改动",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G01",
+          "name": "丝印压覆过孔铜环",
+          "layer": "pcb",
+          "expected": [
+            "DFM-01"
+          ],
+          "expected_kinds": [
+            "pcb_silkscreen_over_via"
+          ],
+          "hit": [
+            "DFM-01"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-01"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G02",
+          "name": "公共电源节点断链",
+          "layer": "netlist",
+          "expected": [
+            "DFM-02"
+          ],
+          "expected_kinds": [
+            "pins_common_net"
+          ],
+          "hit": [
+            "DFM-02"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-1",
+            "C1-7c",
+            "C2-2",
+            "DFM-02"
+          ],
+          "collateral": [
+            "C1-1",
+            "C1-7c",
+            "C2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G03",
+          "name": "网表位号非法",
+          "layer": "netlist",
+          "expected": [
+            "DFM-03"
+          ],
+          "expected_kinds": [
+            "netlist_designators_valid"
+          ],
+          "hit": [
+            "DFM-03"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-1",
+            "C1-8a",
+            "C1-8b",
+            "C2-2",
+            "DFM-02",
+            "DFM-03"
+          ],
+          "collateral": [
+            "C1-1",
+            "C1-8a",
+            "C1-8b",
+            "C2-2",
+            "DFM-02"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G04",
+          "name": "通孔焊盘孔环过窄",
+          "layer": "pcb",
+          "expected": [
+            "DFM-04"
+          ],
+          "expected_kinds": [
+            "pcb_pad_annular_ring"
+          ],
+          "hit": [
+            "DFM-04"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-04"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G05",
+          "name": "CPL 位号重复",
+          "layer": "cpl",
+          "expected": [
+            "DFM-05"
+          ],
+          "expected_kinds": [
+            "cpl_designator_unique"
+          ],
+          "hit": [
+            "DFM-05"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-8b",
+            "C2-5",
+            "DFM-05"
+          ],
+          "collateral": [
+            "C1-8b",
+            "C2-5"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G06",
+          "name": "BOM 缺失立创编号",
+          "layer": "bom",
+          "expected": [
+            "DFM-06"
+          ],
+          "expected_kinds": [
+            "bom_supplier_part_present"
+          ],
+          "hit": [
+            "DFM-06"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-06"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G07",
+          "name": "I2C 组内长度偏差超限",
+          "layer": "pcb",
+          "expected": [
+            "DFM-07"
+          ],
+          "expected_kinds": [
+            "pcb_net_group_length_match"
+          ],
+          "hit": [
+            "DFM-07"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-07"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G08",
+          "name": "通孔孔径超出安装孔窗口",
+          "layer": "pcb",
+          "expected": [
+            "DFM-08"
+          ],
+          "expected_kinds": [
+            "pcb_mounting_holes_present"
+          ],
+          "hit": [
+            "DFM-08"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-08"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G09",
+          "name": "DNP 位号仍出现在 CPL",
+          "layer": "bom",
+          "expected": [
+            "DFM-09"
+          ],
+          "expected_kinds": [
+            "cpl_excludes_dnp"
+          ],
+          "hit": [
+            "DFM-09"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-09"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G10",
+          "name": "Gerber 图层条目内容过短",
+          "layer": "gerber",
+          "expected": [
+            "DFM-10"
+          ],
+          "expected_kinds": [
+            "gerber_members_nonempty"
+          ],
+          "hit": [
+            "DFM-10"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-10"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G11",
+          "name": "器件 Value 无法解析",
+          "layer": "netlist",
+          "expected": [
+            "DFM-11"
+          ],
+          "expected_kinds": [
+            "component_value_parseable"
+          ],
+          "hit": [
+            "DFM-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-3a",
+            "DFM-11"
+          ],
+          "collateral": [
+            "C1-3a"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G12",
+          "name": "过孔侵入异网焊盘",
+          "layer": "pcb",
+          "expected": [
+            "DFM-12"
+          ],
+          "expected_kinds": [
+            "pcb_via_pad_clearance"
+          ],
+          "hit": [
+            "DFM-12"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-12"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G13",
+          "name": "孔到孔间距不足",
+          "layer": "pcb",
+          "expected": [
+            "DFM-13"
+          ],
+          "expected_kinds": [
+            "pcb_hole_to_hole_clearance"
+          ],
+          "hit": [
+            "DFM-13"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-13"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G14",
+          "name": "走线宽度超上限",
+          "layer": "pcb",
+          "expected": [
+            "DFM-14"
+          ],
+          "expected_kinds": [
+            "pcb_track_width_window"
+          ],
+          "hit": [
+            "DFM-14"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-14"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G15",
+          "name": "PCB 残留孤儿铜网络",
+          "layer": "pcb",
+          "expected": [
+            "DFM-15"
+          ],
+          "expected_kinds": [
+            "pcb_copper_net_sync"
+          ],
+          "hit": [
+            "DFM-15"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-15"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G16",
+          "name": "走线穿越异网焊盘",
+          "layer": "pcb",
+          "expected": [
+            "DFM-16"
+          ],
+          "expected_kinds": [
+            "pcb_track_pad_clearance"
+          ],
+          "hit": [
+            "DFM-16"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-16"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G17",
+          "name": "关键属性为占位符",
+          "layer": "netlist",
+          "expected": [
+            "DFM-17"
+          ],
+          "expected_kinds": [
+            "component_attribute_present"
+          ],
+          "hit": [
+            "DFM-17"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-17"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G18",
+          "name": "板框自交",
+          "layer": "pcb",
+          "expected": [
+            "DFM-18"
+          ],
+          "expected_kinds": [
+            "pcb_board_outline_valid"
+          ],
+          "hit": [
+            "DFM-18"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-18"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G19",
+          "name": "GND 过孔数量超上限",
+          "layer": "pcb",
+          "expected": [
+            "DFM-19"
+          ],
+          "expected_kinds": [
+            "pcb_net_via_count_limit"
+          ],
+          "hit": [
+            "DFM-19"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-19"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G20",
+          "name": "公共电源节点断链（R1.2→SDA）",
+          "layer": "netlist",
+          "expected": [
+            "DFM-02"
+          ],
+          "expected_kinds": [
+            "pins_common_net"
+          ],
+          "hit": [
+            "DFM-02"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-1",
+            "C1-7a",
+            "C2-2",
+            "DFM-02"
+          ],
+          "collateral": [
+            "C1-1",
+            "C1-7a",
+            "C2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G21",
+          "name": "网表位号格式非法（1R）",
+          "layer": "netlist",
+          "expected": [
+            "DFM-03"
+          ],
+          "expected_kinds": [
+            "netlist_designators_valid"
+          ],
+          "hit": [
+            "DFM-03"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-1",
+            "C1-7a",
+            "C1-8a",
+            "C1-8b",
+            "C2-2",
+            "DFM-02",
+            "DFM-03"
+          ],
+          "collateral": [
+            "C1-1",
+            "C1-7a",
+            "C1-8a",
+            "C1-8b",
+            "C2-2",
+            "DFM-02"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G22",
+          "name": "通孔焊盘孔环过窄（外径 50mil）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-04"
+          ],
+          "expected_kinds": [
+            "pcb_pad_annular_ring"
+          ],
+          "hit": [
+            "DFM-04"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-04"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G23",
+          "name": "CPL 位号重复（C1 出现两次）",
+          "layer": "cpl",
+          "expected": [
+            "DFM-05"
+          ],
+          "expected_kinds": [
+            "cpl_designator_unique"
+          ],
+          "hit": [
+            "DFM-05"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-8b",
+            "C2-5",
+            "DFM-05"
+          ],
+          "collateral": [
+            "C1-8b",
+            "C2-5"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G24",
+          "name": "BOM 缺失立创编号（N/A）",
+          "layer": "bom",
+          "expected": [
+            "DFM-06"
+          ],
+          "expected_kinds": [
+            "bom_supplier_part_present"
+          ],
+          "hit": [
+            "DFM-06"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-06"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G25",
+          "name": "I2C 组内长度偏差超限（SCL 加长）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-07"
+          ],
+          "expected_kinds": [
+            "pcb_net_group_length_match"
+          ],
+          "hit": [
+            "DFM-07"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-07"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G26",
+          "name": "通孔孔径超上限（60mil）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-08"
+          ],
+          "expected_kinds": [
+            "pcb_mounting_holes_present"
+          ],
+          "hit": [
+            "DFM-08"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-04",
+            "DFM-08"
+          ],
+          "collateral": [
+            "DFM-04"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G27",
+          "name": "DNP 位号仍出现在 CPL（R1）",
+          "layer": "bom",
+          "expected": [
+            "DFM-09"
+          ],
+          "expected_kinds": [
+            "cpl_excludes_dnp"
+          ],
+          "hit": [
+            "DFM-09"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-09"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G28",
+          "name": "Gerber 底层线路层过短（GBL）",
+          "layer": "gerber",
+          "expected": [
+            "DFM-10"
+          ],
+          "expected_kinds": [
+            "gerber_members_nonempty"
+          ],
+          "hit": [
+            "DFM-10"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-10"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G29",
+          "name": "电容 Value 无法解析（nonsense）",
+          "layer": "netlist",
+          "expected": [
+            "DFM-11"
+          ],
+          "expected_kinds": [
+            "component_value_parseable"
+          ],
+          "hit": [
+            "DFM-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-3c",
+            "DFM-11"
+          ],
+          "collateral": [
+            "C1-3c"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G30",
+          "name": "过孔侵入异网焊盘（U1.6 SCL）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-12"
+          ],
+          "expected_kinds": [
+            "pcb_via_pad_clearance"
+          ],
+          "hit": [
+            "DFM-12"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C2-7",
+            "DFM-12",
+            "DFM-19"
+          ],
+          "collateral": [
+            "C2-7",
+            "DFM-19"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G31",
+          "name": "孔到孔间距不足（过孔另一侧）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-13"
+          ],
+          "expected_kinds": [
+            "pcb_hole_to_hole_clearance"
+          ],
+          "hit": [
+            "DFM-13"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-13"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G32",
+          "name": "走线宽度低于下限（5mil）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-14"
+          ],
+          "expected_kinds": [
+            "pcb_track_width_window"
+          ],
+          "hit": [
+            "DFM-14"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-14"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G33",
+          "name": "PCB 残留孤儿铜网络（过孔）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-15"
+          ],
+          "expected_kinds": [
+            "pcb_copper_net_sync"
+          ],
+          "hit": [
+            "DFM-15"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-15"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G34",
+          "name": "走线穿越异网焊盘（U1.6 SCL）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-16"
+          ],
+          "expected_kinds": [
+            "pcb_track_pad_clearance"
+          ],
+          "hit": [
+            "DFM-16"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-16"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G35",
+          "name": "关键属性为占位符（Value 空 + MPN TBD）",
+          "layer": "netlist",
+          "expected": [
+            "DFM-17"
+          ],
+          "expected_kinds": [
+            "component_attribute_present"
+          ],
+          "hit": [
+            "DFM-17"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-17"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G36",
+          "name": "板框自交（反向蝴蝶结）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-18"
+          ],
+          "expected_kinds": [
+            "pcb_board_outline_valid"
+          ],
+          "hit": [
+            "DFM-18"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-18"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "dfm-prod-min",
+          "defect_id": "G37",
+          "name": "GND 过孔数量超上限（第二颗）",
+          "layer": "pcb",
+          "expected": [
+            "DFM-19"
+          ],
+          "expected_kinds": [
+            "pcb_net_via_count_limit"
+          ],
+          "hit": [
+            "DFM-19"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DFM-19"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "eight-layer-hs",
+      "defects_total": 10,
+      "detected": 10,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 10,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "E00",
+      "results": [
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E00",
+          "name": "对照：八层高速与工程模板未改动",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E01",
+          "name": "八层板退化为六层板",
+          "layer": "pcb",
+          "expected": [
+            "EL-5"
+          ],
+          "expected_kinds": [
+            "pcb_layer_count"
+          ],
+          "hit": [
+            "EL-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-5"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E02",
+          "name": "圆弧蛇形等长失配",
+          "layer": "pcb",
+          "expected": [
+            "EL-10"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_length_match"
+          ],
+          "hit": [
+            "EL-10"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-10"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E03",
+          "name": "差分对内耦合间距超限",
+          "layer": "pcb",
+          "expected": [
+            "EL-11"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_coupling_and_split"
+          ],
+          "hit": [
+            "EL-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-11"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E04",
+          "name": "差分对跨参考平面分割",
+          "layer": "pcb",
+          "expected": [
+            "EL-11"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_coupling_and_split"
+          ],
+          "hit": [
+            "EL-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-11"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E05",
+          "name": "内层平行时钟违反 3W 串扰间距",
+          "layer": "pcb",
+          "expected": [
+            "EL-15"
+          ],
+          "expected_kinds": [
+            "pcb_parallel_crosstalk_3w"
+          ],
+          "hit": [
+            "EL-15"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-15"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E06",
+          "name": "电源过孔阵列数量与载流不足",
+          "layer": "pcb",
+          "expected": [
+            "EL-16"
+          ],
+          "expected_kinds": [
+            "pcb_power_via_array"
+          ],
+          "hit": [
+            "EL-16"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-16"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E07",
+          "name": "热焊盘散热过孔孔径超防漏锡上限",
+          "layer": "pcb",
+          "expected": [
+            "EL-17"
+          ],
+          "expected_kinds": [
+            "pcb_thermal_via_array"
+          ],
+          "hit": [
+            "EL-17"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-17"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E08",
+          "name": "器件丝印位号隐藏与 1 脚标识缺失",
+          "layer": "pcb",
+          "expected": [
+            "EL-18"
+          ],
+          "expected_kinds": [
+            "pcb_silkscreen_pin1_marker"
+          ],
+          "hit": [
+            "EL-18"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-18"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E09",
+          "name": "关键网络测试点覆盖率不足",
+          "layer": "pcb",
+          "expected": [
+            "EL-19"
+          ],
+          "expected_kinds": [
+            "pcb_testpoint_coverage"
+          ],
+          "hit": [
+            "EL-19"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-19",
+            "EL-7"
+          ],
+          "collateral": [
+            "EL-7"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "eight-layer-hs",
+          "defect_id": "E10",
+          "name": "天线禁布区 Keepout 违规走线侵入",
+          "layer": "pcb",
+          "expected": [
+            "EL-20"
+          ],
+          "expected_kinds": [
+            "pcb_keepout_zone_clear"
+          ],
+          "hit": [
+            "EL-20"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "EL-20"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "i2c-pullup-min",
+      "defects_total": 6,
+      "detected": 6,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 6,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "E00",
+      "results": [
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E00",
+          "name": "对照：不注入任何缺陷",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E01",
+          "name": "I2C 上拉缺失",
+          "layer": "netlist",
+          "expected": [
+            "C1-7a",
+            "C1-1",
+            "C1-2"
+          ],
+          "expected_kinds": [
+            "net_connectivity",
+            "pin_floating",
+            "topology_path"
+          ],
+          "hit": [
+            "C1-1",
+            "C1-2",
+            "C1-7a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-1",
+            "C1-2",
+            "C1-7a",
+            "C2-2"
+          ],
+          "collateral": [
+            "C2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E02",
+          "name": "I2C 地址引脚配置错误",
+          "layer": "netlist",
+          "expected": [
+            "C1-1",
+            "C1-6"
+          ],
+          "expected_kinds": [
+            "net_connectivity",
+            "net_exists"
+          ],
+          "hit": [
+            "C1-1",
+            "C1-6"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-1",
+            "C1-6",
+            "C2-2"
+          ],
+          "collateral": [
+            "C2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E03",
+          "name": "封装与 BOM 不匹配",
+          "layer": "bom",
+          "expected": [
+            "C1-8c"
+          ],
+          "expected_kinds": [
+            "bom_footprint_match"
+          ],
+          "hit": [
+            "C1-8c"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C1-8c"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E04",
+          "name": "PCB 网络未布通",
+          "layer": "pcb",
+          "expected": [
+            "C2-3"
+          ],
+          "expected_kinds": [
+            "pcb_net_routed"
+          ],
+          "hit": [
+            "C2-3"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C2-3"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E05",
+          "name": "PCB 未与原理图同步",
+          "layer": "pcb",
+          "expected": [
+            "C2-2"
+          ],
+          "expected_kinds": [
+            "pcb_net_sync"
+          ],
+          "hit": [
+            "C2-2"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C2-2"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-pullup-min",
+          "defect_id": "E06",
+          "name": "板上封装错误（IC）",
+          "layer": "pcb",
+          "expected": [
+            "C2-9"
+          ],
+          "expected_kinds": [
+            "pcb_component_footprint"
+          ],
+          "hit": [
+            "C2-9"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "C2-9"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "i2c-address-shared",
+      "defects_total": 1,
+      "detected": 1,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 1,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "I00",
+      "results": [
+        {
+          "case": "i2c-address-shared",
+          "defect_id": "I00",
+          "name": "对照：两颗从机地址不同",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "i2c-address-shared",
+          "defect_id": "I01",
+          "name": "同一 I²C 总线地址冲突",
+          "layer": "netlist",
+          "expected": [
+            "I2C-ADDR"
+          ],
+          "expected_kinds": [
+            "i2c_address_unique"
+          ],
+          "hit": [
+            "I2C-ADDR"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "I2C-ADDR"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "ldo-3v3-min",
+      "defects_total": 27,
+      "detected": 27,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 27,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "F00",
+      "results": [
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F00",
+          "name": "对照：不注入任何缺陷",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F01",
+          "name": "输入电容未接",
+          "layer": "netlist",
+          "expected": [
+            "D1-7a",
+            "D1-8a",
+            "D1-1"
+          ],
+          "expected_kinds": [
+            "net_connectivity",
+            "net_exists",
+            "topology_path"
+          ],
+          "hit": [
+            "D1-1",
+            "D1-7a",
+            "D1-8a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-2",
+            "D1-7a",
+            "D1-8a",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-2",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F02",
+          "name": "散热 tab 未接输出",
+          "layer": "netlist",
+          "expected": [
+            "D1-3",
+            "D1-7c",
+            "D1-1"
+          ],
+          "expected_kinds": [
+            "net_connectivity",
+            "net_exists",
+            "same_name_pins"
+          ],
+          "hit": [
+            "D1-1",
+            "D1-3",
+            "D1-7c"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-2",
+            "D1-3",
+            "D1-7c",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-2",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F03",
+          "name": "LED 极性反接",
+          "layer": "netlist",
+          "expected": [
+            "D1-1"
+          ],
+          "expected_kinds": [
+            "net_connectivity"
+          ],
+          "hit": [
+            "D1-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D2-2"
+          ],
+          "collateral": [
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F04",
+          "name": "封装与 BOM 不匹配",
+          "layer": "bom",
+          "expected": [
+            "D1-9c"
+          ],
+          "expected_kinds": [
+            "bom_footprint_match"
+          ],
+          "hit": [
+            "D1-9c"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-9c"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F05",
+          "name": "PCB 网络未布通",
+          "layer": "pcb",
+          "expected": [
+            "D2-3"
+          ],
+          "expected_kinds": [
+            "pcb_net_routed"
+          ],
+          "hit": [
+            "D2-3"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-3"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F06",
+          "name": "PCB 未与原理图同步",
+          "layer": "pcb",
+          "expected": [
+            "D2-2"
+          ],
+          "expected_kinds": [
+            "pcb_net_sync"
+          ],
+          "hit": [
+            "D2-2"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-2",
+            "D2-3"
+          ],
+          "collateral": [
+            "D2-3"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F07",
+          "name": "器件摆出板框",
+          "layer": "pcb",
+          "expected": [
+            "D2-4",
+            "D2-5"
+          ],
+          "expected_kinds": [
+            "pcb_component_inside_board",
+            "pcb_cpl_match"
+          ],
+          "hit": [
+            "D2-4",
+            "D2-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-3",
+            "D2-4",
+            "D2-5"
+          ],
+          "collateral": [
+            "D2-3"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F08",
+          "name": "板上封装被换成错误封装",
+          "layer": "pcb",
+          "expected": [
+            "D2-9e"
+          ],
+          "expected_kinds": [
+            "pcb_component_footprint"
+          ],
+          "hit": [
+            "D2-9e"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-9e"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F09",
+          "name": "线宽低于工艺下限",
+          "layer": "pcb",
+          "expected": [
+            "D2-6"
+          ],
+          "expected_kinds": [
+            "pcb_track_width"
+          ],
+          "hit": [
+            "D2-6"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-6"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F10",
+          "name": "坐标文件位号错误",
+          "layer": "cpl",
+          "expected": [
+            "D1-9b",
+            "D2-5"
+          ],
+          "expected_kinds": [
+            "cpl_netlist_match",
+            "pcb_cpl_match"
+          ],
+          "hit": [
+            "D1-9b",
+            "D2-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-9b",
+            "D2-5"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F11",
+          "name": "生产文件损坏",
+          "layer": "gerber",
+          "expected": [
+            "D1-10a"
+          ],
+          "expected_kinds": [
+            "production_file"
+          ],
+          "hit": [
+            "D1-10a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-10a"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F12",
+          "name": "BOM 遗漏器件",
+          "layer": "bom",
+          "expected": [
+            "D1-9a"
+          ],
+          "expected_kinds": [
+            "bom_netlist_match"
+          ],
+          "hit": [
+            "D1-9a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-9a"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F13",
+          "name": "器件值错误",
+          "layer": "netlist",
+          "expected": [
+            "D1-4a"
+          ],
+          "expected_kinds": [
+            "component_value"
+          ],
+          "hit": [
+            "D1-4a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-4a"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F14",
+          "name": "库属性封装错误",
+          "layer": "netlist",
+          "expected": [
+            "D1-5b"
+          ],
+          "expected_kinds": [
+            "component_footprint"
+          ],
+          "hit": [
+            "D1-5b"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-5b",
+            "D1-9c"
+          ],
+          "collateral": [
+            "D1-9c"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F15",
+          "name": "立创编号缺失",
+          "layer": "netlist",
+          "expected": [
+            "D1-6d",
+            "D1-6h"
+          ],
+          "expected_kinds": [
+            "all_components_lcsc",
+            "component_lcsc"
+          ],
+          "hit": [
+            "D1-6d",
+            "D1-6h"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-6d",
+            "D1-6h"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F16",
+          "name": "器件缺失",
+          "layer": "netlist",
+          "expected": [
+            "D1-0"
+          ],
+          "expected_kinds": [
+            "component_count"
+          ],
+          "hit": [
+            "D1-0"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-0",
+            "D1-1",
+            "D1-7b",
+            "D1-7c",
+            "D1-8b",
+            "D1-9a",
+            "D1-9b",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-1",
+            "D1-7b",
+            "D1-7c",
+            "D1-8b",
+            "D1-9a",
+            "D1-9b",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F17",
+          "name": "板框尺寸错误",
+          "layer": "pcb",
+          "expected": [
+            "D2-0"
+          ],
+          "expected_kinds": [
+            "pcb_board_size"
+          ],
+          "hit": [
+            "D2-0"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-0"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F18",
+          "name": "PCB 记录损坏",
+          "layer": "pcb",
+          "expected": [
+            "D2-8"
+          ],
+          "expected_kinds": [
+            "pcb_parse_integrity"
+          ],
+          "hit": [
+            "D2-8"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-8"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F19",
+          "name": "网表导出被截断",
+          "layer": "netlist",
+          "expected": [
+            "D1-10b"
+          ],
+          "expected_kinds": [
+            "production_file"
+          ],
+          "hit": [
+            "D1-10b"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-0",
+            "D1-1",
+            "D1-10b",
+            "D1-11",
+            "D1-2",
+            "D1-7a",
+            "D1-7b",
+            "D1-7c",
+            "D1-7d",
+            "D1-9a",
+            "D1-9b",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-0",
+            "D1-1",
+            "D1-11",
+            "D1-2",
+            "D1-7a",
+            "D1-7b",
+            "D1-7c",
+            "D1-7d",
+            "D1-9a",
+            "D1-9b",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F20",
+          "name": "输出电容未接",
+          "layer": "netlist",
+          "expected": [
+            "D1-8b",
+            "D1-7c"
+          ],
+          "expected_kinds": [
+            "net_exists",
+            "topology_path"
+          ],
+          "hit": [
+            "D1-7c",
+            "D1-8b"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-2",
+            "D1-7c",
+            "D1-8b",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-1",
+            "D1-2",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F21",
+          "name": "指示灯链路断开",
+          "layer": "netlist",
+          "expected": [
+            "D1-8c",
+            "D1-7d"
+          ],
+          "expected_kinds": [
+            "net_exists",
+            "topology_path"
+          ],
+          "hit": [
+            "D1-7d",
+            "D1-8c"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-11",
+            "D1-2",
+            "D1-7d",
+            "D1-8c",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-1",
+            "D1-11",
+            "D1-2",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F22",
+          "name": "输入电容错接",
+          "layer": "netlist",
+          "expected": [
+            "D1-8e",
+            "D1-7b"
+          ],
+          "expected_kinds": [
+            "net_exists",
+            "topology_isolated"
+          ],
+          "hit": [
+            "D1-7b",
+            "D1-8e"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-7b",
+            "D1-8e",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-1",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F23",
+          "name": "违规过孔",
+          "layer": "pcb",
+          "expected": [
+            "D2-7"
+          ],
+          "expected_kinds": [
+            "pcb_via_size"
+          ],
+          "hit": [
+            "D2-7"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-7"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F24",
+          "name": "板上封装错误（IC）",
+          "layer": "pcb",
+          "expected": [
+            "D2-9a"
+          ],
+          "expected_kinds": [
+            "pcb_component_footprint"
+          ],
+          "hit": [
+            "D2-9a"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-9a"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F25",
+          "name": "铜层数错误",
+          "layer": "pcb",
+          "expected": [
+            "D2-1"
+          ],
+          "expected_kinds": [
+            "pcb_layer_count"
+          ],
+          "hit": [
+            "D2-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D2-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F26",
+          "name": "网表文件损坏（非 JSON）",
+          "layer": "netlist",
+          "expected": [
+            "D1-10b"
+          ],
+          "expected_kinds": [
+            "production_file"
+          ],
+          "hit": [
+            "D1-10b"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-10b"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F27",
+          "name": "LED 无限流电阻（直接跨电源）",
+          "layer": "netlist",
+          "expected": [
+            "D1-11"
+          ],
+          "expected_kinds": [
+            "led_current_limit_resistor"
+          ],
+          "hit": [
+            "D1-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-11",
+            "D1-7d",
+            "D2-2"
+          ],
+          "collateral": [
+            "D1-1",
+            "D1-7d",
+            "D2-2"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "six-layer-hs",
+      "defects_total": 8,
+      "detected": 8,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 8,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "S00",
+      "results": [
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S00",
+          "name": "对照：六层高速板未改动",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S01",
+          "name": "内层铜层停用退化为四层板",
+          "layer": "pcb",
+          "expected": [
+            "SL-5"
+          ],
+          "expected_kinds": [
+            "pcb_layer_count"
+          ],
+          "hit": [
+            "SL-5"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-5"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S02",
+          "name": "高速差分改用通孔破坏盲埋孔跨层",
+          "layer": "pcb",
+          "expected": [
+            "SL-12",
+            "SL-16"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_via_symmetry",
+            "pcb_via_span"
+          ],
+          "hit": [
+            "SL-12",
+            "SL-16"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-12",
+            "SL-16"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S03",
+          "name": "差分换层过孔不对称拉远",
+          "layer": "pcb",
+          "expected": [
+            "SL-16"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_via_symmetry"
+          ],
+          "hit": [
+            "SL-16"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-16",
+            "SL-8"
+          ],
+          "collateral": [
+            "SL-8"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S04",
+          "name": "差分正负线长度失配",
+          "layer": "pcb",
+          "expected": [
+            "SL-15"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_length_match"
+          ],
+          "hit": [
+            "SL-15"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-15"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S05",
+          "name": "内层 GND 参考平面缺铜",
+          "layer": "pcb",
+          "expected": [
+            "SL-19"
+          ],
+          "expected_kinds": [
+            "pcb_reference_plane_gap"
+          ],
+          "hit": [
+            "SL-19"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-19"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S06",
+          "name": "换层回流过孔未桥接参考层",
+          "layer": "pcb",
+          "expected": [
+            "SL-20"
+          ],
+          "expected_kinds": [
+            "pcb_return_via_proximity"
+          ],
+          "hit": [
+            "SL-20"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-20"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S07",
+          "name": "内层 GND 过孔逼近 HS_P 走线",
+          "layer": "pcb",
+          "expected": [
+            "SL-18"
+          ],
+          "expected_kinds": [
+            "pcb_via_track_clearance"
+          ],
+          "hit": [
+            "SL-18"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-18"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "six-layer-hs",
+          "defect_id": "S08",
+          "name": "过孔焊环宽度不足",
+          "layer": "pcb",
+          "expected": [
+            "SL-14",
+            "SL-13"
+          ],
+          "expected_kinds": [
+            "pcb_via_annular_ring",
+            "pcb_via_size"
+          ],
+          "hit": [
+            "SL-13",
+            "SL-14"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "SL-13",
+            "SL-14"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "all_components_lcsc",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D05",
+        "F15"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "bom_footprint_match",
+      "expected_checks": 3,
+      "hit": 3,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D02",
+        "E03",
+        "F04"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "bom_netlist_match",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D11",
+        "F12"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "bom_supplier_part_present",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G06",
+        "G24"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_attribute_present",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G17",
+        "G35"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_count",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F16"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_footprint",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F14"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_lcsc",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F15"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_value",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D01",
+        "F13"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_value_parseable",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G11",
+        "G29"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "cpl_designator_unique",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G05",
+        "G23"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "cpl_excludes_dnp",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G09",
+        "G27"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "cpl_netlist_match",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D12",
+        "F10"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "gerber_members_nonempty",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G10",
+        "G28"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "i2c_address_unique",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "I01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "lcsc_reselection",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D01",
+        "D02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "led_current_limit_resistor",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F27"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "net_connectivity",
+      "expected_checks": 6,
+      "hit": 6,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D06",
+        "E01",
+        "E02",
+        "F01",
+        "F02",
+        "F03"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "net_exists",
+      "expected_checks": 6,
+      "hit": 6,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E02",
+        "F01",
+        "F02",
+        "F20",
+        "F21",
+        "F22"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "netlist_designators_valid",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G03",
+        "G21"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_board_outline_valid",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G18",
+        "G36"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_board_size",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F17"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_component_footprint",
+      "expected_checks": 3,
+      "hit": 3,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E06",
+        "F08",
+        "F24"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_component_inside_board",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D09",
+        "F07"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_copper_net_sync",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G15",
+        "G33"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_cpl_match",
+      "expected_checks": 4,
+      "hit": 4,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D09",
+        "D12",
+        "F07",
+        "F10"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_diff_pair_coupling_and_split",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E03",
+        "E04"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_diff_pair_length_match",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E02",
+        "S04"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_diff_pair_via_symmetry",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S02",
+        "S03"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_hole_to_hole_clearance",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G13",
+        "G31"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_keepout_zone_clear",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E10"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_layer_count",
+      "expected_checks": 3,
+      "hit": 3,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E01",
+        "F25",
+        "S01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_mounting_holes_present",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G08",
+        "G26"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_net_group_length_match",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G07",
+        "G25"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_net_routed",
+      "expected_checks": 3,
+      "hit": 3,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D08",
+        "E04",
+        "F05"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_net_sync",
+      "expected_checks": 3,
+      "hit": 3,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D07",
+        "E05",
+        "F06"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_net_via_count_limit",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G19",
+        "G37"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_pad_annular_ring",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G04",
+        "G22"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_parallel_crosstalk_3w",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E05"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_parse_integrity",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F18"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_power_via_array",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E06"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_reference_plane_gap",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S05"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_return_via_proximity",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S06"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_silkscreen_over_via",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_silkscreen_pin1_marker",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E08"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_testpoint_coverage",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E09"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_thermal_via_array",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E07"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_track_pad_clearance",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G16",
+        "G34"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_track_width",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D10",
+        "F09"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_track_width_window",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G14",
+        "G32"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_via_annular_ring",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S08"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_via_pad_clearance",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G12",
+        "G30"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_via_size",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F23",
+        "S08"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_via_span",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_via_track_clearance",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "S07"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pin_floating",
+      "expected_checks": 3,
+      "hit": 3,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D03",
+        "D04",
+        "E01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pins_common_net",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "G02",
+        "G20"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "production_file",
+      "expected_checks": 4,
+      "hit": 4,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D13",
+        "F11",
+        "F19",
+        "F26"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "same_name_pins",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "D04",
+        "F02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "topology_isolated",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F22"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "topology_path",
+      "expected_checks": 4,
+      "hit": 4,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "E01",
+        "F01",
+        "F20",
+        "F21"
+      ],
+      "hit_rate": 1.0
+    }
+  ]
+}

@@ -337,8 +337,10 @@ class TestDiffAndGate(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(out, fn)), fn)
         self.assertEqual(json.load(open(os.path.join(out, "d.json"), encoding="utf-8"))["summary"]["new_fail"], 1)
         self.assertEqual(json.load(open(os.path.join(out, "g.json"), encoding="utf-8"))["gate"]["policy"], "new-fail")
-        ET.fromstring(open(os.path.join(out, "d.xml"), encoding="utf-8").read())
-        ET.fromstring(open(os.path.join(out, "g.xml"), encoding="utf-8").read())
+        with open(os.path.join(out, "d.xml"), encoding="utf-8") as f:
+            ET.fromstring(f.read())
+        with open(os.path.join(out, "g.xml"), encoding="utf-8") as f:
+            ET.fromstring(f.read())
 
         # 读不到报告 → 退出码 2
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -409,7 +411,8 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(data["selected_modules"], ["i2c"])
         self.assertFalse(data["auto_write"])
         self.assertEqual(len(data["candidates"]), 3)
-        md = open(out_md, encoding="utf-8").read()
+        with open(out_md, encoding="utf-8") as f:
+            md = f.read()
         self.assertIn("SUG-I2C-01", md)
         self.assertIn("不自动写入断言集", md)
         # 未知模块 → 退出码 2；不存在案例 → 退出码 2

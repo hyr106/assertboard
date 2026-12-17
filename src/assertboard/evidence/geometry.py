@@ -1,0 +1,153 @@
+"""PCB copper geometry helpers (exact segment/rect distances, arc sampling).
+
+All coordinates are in the same unit as the inputs (PCB code works in mil;
+callers convert to mm for display).  A pad is modelled as an oriented
+rectangle: centre (cx, cy), width along local X, height along local Y, rotated
+counter-clockwise by ``angle_deg``.
+"""
+
+from __future__ import annotations
+
+import math
+
+from .connectivity import segment_to_segment
+
+
+def _finite(*vals: float) -> bool:
+    return all(isinstance(v, (int, float)) and math.isfinite(v) for v in vals)
+
+
+def point_rect_distance(
+    px: float,
+    py: float,
+    cx: float,
+    cy: float,
+    width: float,
+    height: float,
+    angle_deg: float = 0.0,
+) -> float:
+    """Shortest distance from a point to an oriented rectangle (0 if inside)."""
+    if not _finite(px, py, cx, cy, width, height, angle_deg) or width < 0 or height < 0:
+        return math.nan
+    dx, dy = px - cx, py - cy
+    a = math.radians(angle_deg)
+    # inverse rotation: bring point into the rectangle's local frame
+    lx = dx * math.cos(a) + dy * math.sin(a)
+    ly = -dx * math.sin(a) + dy * math.cos(a)
+    hw, hh = width / 2.0, height / 2.0
+    ex = max(abs(lx) - hw, 0.0)
+    ey = max(abs(ly) - hh, 0.0)
+    return math.hypot(ex, ey)
+
+
+def segment_rect_distance(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    cx: float,
+    cy: float,
+    width: float,
+    height: float,
+    angle_deg: float = 0.0,
+) -> float:
+    """Shortest distance between a line segment and an oriented rectangle."""
+    if not _finite(x1, y1, x2, y2, cx, cy, width, height, angle_deg) or width < 0 or height < 0:
+        return math.nan
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    # Rotate the segment into the rectangle's local coordinate system.
+    lx1 = (x1 - cx) * ca + (y1 - cy) * sa
+    ly1 = -(x1 - cx) * sa + (y1 - cy) * ca
+    lx2 = (x2 - cx) * ca + (y2 - cy) * sa
+    ly2 = -(x2 - cx) * sa + (y2 - cy) * ca
+    hw, hh = width / 2.0, height / 2.0
+    if (abs(lx1) <= hw and abs(ly1) <= hh) or (abs(lx2) <= hw and abs(ly2) <= hh):
+        return 0.0
+    corners = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+    edges = [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    return min(segment_to_segment(lx1, ly1, lx2, ly2, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
+
+
+def arc_points(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    angle_deg: float,
+    arc_type: str = "DOT",
+    steps: int = 64,
+) -> list[tuple[float, float]]:
+    """Sample a PCB arc (TPcbArc) as a polyline.
+
+    DOT:  endpoints (x1,y1)->(x2,y2) with signed central angle ``angle_deg``
+          (counter-clockwise positive).
+    CENT: (x1,y1) is the centre; (x2,y2) is a point on the arc; radius is
+          their distance and the arc sweeps ``angle_deg`` counter-clockwise.
+    """
+    if not _finite(x1, y1, x2, y2, angle_deg):
+        return []
+    phi = math.radians(angle_deg)
+    if abs(phi) <= 1e-12:
+        return [(x1, y1), (x2, y2)]
+    n = max(2, int(steps))
+    points: list[tuple[float, float]] = []
+    if str(arc_type).upper() == "CENT":
+        cx, cy = x1, y1
+        radius = math.hypot(x2 - cx, y2 - cy)
+        if radius <= 1e-12:
+            return []
+        a0 = math.atan2(y2 - cy, x2 - cx)
+        for i in range(n + 1):
+            ang = a0 + phi * i / n
+            points.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+        return points
+
+    # DOT: two chord endpoints + signed central angle
+    dx, dy = x2 - x1, y2 - y1
+    chord = math.hypot(dx, dy)
+    if chord <= 1e-12:
+        return []
+    mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+    half = phi / 2.0
+    tan_half = math.tan(half)
+    if abs(tan_half) <= 1e-12:
+        return []
+    # centre on perpendicular bisector; left normal for a CCW sweep
+    nx, ny = -dy / chord, dx / chord
+    offset = (chord / 2.0) / tan_half
+    cx, cy = mx + nx * offset, my + ny * offset
+    radius = math.hypot(x1 - cx, y1 - cy)
+    a0 = math.atan2(y1 - cy, x1 - cx)
+    for i in range(n + 1):
+        ang = a0 + phi * i / n
+        points.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+    return points
+
+
+def arc_rect_distance(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    angle_deg: float,
+    arc_type: str,
+    cx: float,
+    cy: float,
+    width: float,
+    height: float,
+    pad_angle_deg: float = 0.0,
+    steps: int = 64,
+) -> float:
+    """Minimum distance between an arc (sampled polyline) and a rectangle."""
+    pts = arc_points(x1, y1, x2, y2, angle_deg, arc_type=arc_type, steps=steps)
+    if len(pts) < 2:
+        return math.nan
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        d = segment_rect_distance(ax, ay, bx, by, cx, cy, width, height, pad_angle_deg)
+        if math.isnan(d):
+            return math.nan
+        if d < best:
+            best = d
+    return best

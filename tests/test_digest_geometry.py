@@ -23,8 +23,11 @@ class DigestGeometryTest(unittest.TestCase):
 
     def test_blind_digest_includes_pcb_geometry_sections(self):
         d = self._blind()
-        for heading in ("4.6 板框", "4.7 焊盘几何", "4.8 走线几何", "4.9 过孔", "4.10 丝印", "4.11 铜图元"):
+        for heading in ("4.6 板框", "4.7 焊盘几何", "4.8 走线几何", "4.9 过孔", "4.10 丝印", "4.11 铜图元", "4.12 同层异网走线/圆弧-焊盘最小净距实测", "4.13 同层异网走线交叉与最小线间距"):
             self.assertIn(heading, d)
+        self.assertIn("焊盘按旋转后矩形精确计算", d)
+        self.assertIn("不含覆铜实际铜皮", d)
+        self.assertIn("全板最小净距", d)
         self.assertIn("旋转(°)", d)
         self.assertIn("PCB 解析统计", d)
         self.assertIn("J1.1", d)

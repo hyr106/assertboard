@@ -52,6 +52,16 @@ jobs:
           PYTHONPATH: src
         run: python tools/check_kind_test_coverage.py
 
+      - name: "Blind-review coverage matrix guard (kind × reviewers ledger is current, no actionable gap)"
+        env:
+          PYTHONPATH: src
+        run: python tools/build_crosscheck_coverage.py --check
+
+      - name: "Unified defect benchmark archive guard (100+ injected defects, archive current)"
+        env:
+          PYTHONPATH: src
+        run: python tools/check_defect_benchmark.py
+
       - name: "CI gate smoke (incremental diff from end-to-end upstream archive)"
         env:
           PYTHONPATH: src

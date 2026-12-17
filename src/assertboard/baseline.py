@@ -298,6 +298,110 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     out.append(f"- 过孔网络: {_nets(board.vias)}")
     out.append(f"- 铺铜网络: {_nets(board.pours)}")
 
+    # 4.12 同层异网走线/圆弧-焊盘最小净距实测（含旋转焊盘）
+    from .evidence.connectivity import segment_to_segment
+    from .evidence.geometry import arc_rect_distance, segment_rect_distance
+
+    pad_items = [
+        p for p in board.pads
+        if math.isfinite(p.x_mil) and math.isfinite(p.y_mil)
+        and p.width_mil > 0 and p.height_mil > 0
+    ]
+    copper_pairs: list[tuple[float, str]] = []
+    for t in board.tracks:
+        if not t.source_geometry_known or not all(
+            math.isfinite(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)
+        ):
+            continue
+        half_w = max(t.width_mil, 0.0) / 2.0
+        for p in pad_items:
+            if p.layer_id != 12 and p.layer_id != t.layer_id:
+                continue
+            if p.net.strip() and t.net.strip() and p.net.strip() == t.net.strip():
+                continue
+            dist = segment_rect_distance(
+                t.x1, t.y1, t.x2, t.y2, p.x_mil, p.y_mil,
+                p.width_mil, p.height_mil, float(getattr(p, "angle_deg", 0.0) or 0.0),
+            )
+            if math.isfinite(dist):
+                gap = max(0.0, dist - half_w)
+                copper_pairs.append((
+                    mil_to_mm(gap),
+                    f"直线 {t.net or '(空)'} record={t.record_id or '-'} L{t.layer_id} → "
+                    f"焊盘 {p.designator}.{p.pin}({p.net or '空'})",
+                ))
+    for arc in getattr(board, "arcs", []) or []:
+        if not getattr(arc, "source_geometry_known", True):
+            continue
+        if not all(math.isfinite(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)):
+            continue
+        half_w = max(arc.width_mil, 0.0) / 2.0
+        for p in pad_items:
+            if p.layer_id != 12 and p.layer_id != arc.layer_id:
+                continue
+            if p.net.strip() and arc.net.strip() and p.net.strip() == arc.net.strip():
+                continue
+            dist = arc_rect_distance(
+                arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg,
+                getattr(arc, "arc_type", "DOT"), p.x_mil, p.y_mil,
+                p.width_mil, p.height_mil, float(getattr(p, "angle_deg", 0.0) or 0.0),
+            )
+            if math.isfinite(dist):
+                gap = max(0.0, dist - half_w)
+                copper_pairs.append((
+                    mil_to_mm(gap),
+                    f"圆弧 {arc.net or '(空)'} record={arc.record_id or '-'} L{arc.layer_id} → "
+                    f"焊盘 {p.designator}.{p.pin}({p.net or '空'})",
+                ))
+    copper_pairs.sort(key=lambda item: (item[0], item[1]))
+    out.append("")
+    out.append("### 4.12 同层异网走线/圆弧-焊盘最小净距实测（mm；焊盘按旋转后矩形精确计算）")
+    out.append("")
+    if copper_pairs:
+        out.append("> 净距 = 走线中心线到焊盘边缘距离 − 线宽/2；只统计同层异网对（含通孔焊盘跨层）。")
+        out.append("")
+        out.append("| 排名 | 最小净距(mm) | 走线/圆弧 → 焊盘 |")
+        out.append("|---|---|---|")
+        for rank, (gap, label) in enumerate(copper_pairs[:8], 1):
+            out.append(f"| {rank} | {gap:.4f} | {label} |")
+        out.append(f"- 共计算 {len(copper_pairs)} 对；全板最小净距 {copper_pairs[0][0]:.4f} mm（仅覆盖走线/圆弧与焊盘，不含覆铜实际铜皮）。")
+    else:
+        out.append("- 未找到可计算的同层异网走线-焊盘对")
+
+    # 4.13 同层异网走线交叉与最小线间距（直线段精确计算）
+    line_pairs: list[tuple[float, str]] = []
+    crossing: list[str] = []
+    tracks_geom = [
+        t for t in board.tracks
+        if t.source_geometry_known and all(
+            math.isfinite(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)
+        )
+    ]
+    for i, a in enumerate(tracks_geom):
+        for b in tracks_geom[i + 1 :]:
+            if a.layer_id != b.layer_id or not a.net or not b.net or a.net.strip() == b.net.strip():
+                continue
+            d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
+            gap = max(0.0, d - (a.width_mil + b.width_mil) / 2.0)
+            label = (
+                f"{a.net}({a.record_id or '-'}) ↔ {b.net}({b.record_id or '-'}) L{a.layer_id}"
+            )
+            if d <= 1e-6:
+                crossing.append(label)
+            line_pairs.append((mil_to_mm(gap), label))
+    line_pairs.sort(key=lambda item: (item[0], item[1]))
+    out.append("")
+    out.append("### 4.13 同层异网走线交叉与最小线间距（mm；直线段精确计算）")
+    out.append("")
+    out.append(f"- 同层异网直线走线交叉/接触对: {len(crossing)} 处" + (
+        f"（{'; '.join(crossing[:5])}）" if crossing else "（无）"
+    ))
+    if line_pairs:
+        out.append("| 排名 | 线边缘最小间距(mm) | 走线对 |")
+        out.append("|---|---|---|")
+        for rank, (gap, label) in enumerate(line_pairs[:5], 1):
+            out.append(f"| {rank} | {gap:.4f} | {label} |")
+
 
 def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> str:
     """把案例目录整理成评审员可读的数据摘要。

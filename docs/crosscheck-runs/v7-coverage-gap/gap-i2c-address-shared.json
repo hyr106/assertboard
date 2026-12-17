@@ -1,0 +1,129 @@
+{
+  "case": "i2c-address-shared",
+  "generated_at": "2026-12-17T15:44:13",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "real_model_calls": 3,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 1,
+    "pass": 1,
+    "fail": 0,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "items": [
+    {
+      "id": "I2C-ADDR",
+      "kind": "i2c_address_unique",
+      "description": "U1 与 U2 在共用总线上使用唯一的 7 位 I²C 地址",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U1 的地址引脚 1、2、3 与 U2 的地址引脚 2、3 均接 GND，但 U2.1 接 VCC，因此 U1 的地址引脚全为低电平，U2 的地址引脚为高、低、低，两者 7 位地址不同，不满足“唯一地址”要求。",
+          "confidence": "high",
+          "elapsed_ms": 1075,
+          "usage": {
+            "prompt_tokens": 1224,
+            "completion_tokens": 99,
+            "total_tokens": 1323,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 1096
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1 与 U2 的 5 脚均接 SDA，6 脚均接 SCL，二者共用同一总线。按断言给定的基地址 0x50，U1 的 1、2、3 脚均接 GND，7 位地址为 0x50；U2 的 1 脚接 VCC、2 和 3 脚接 GND，7 位地址为 0x51，两者地址不同。",
+          "confidence": "high",
+          "elapsed_ms": 5853,
+          "usage": {
+            "prompt_tokens": 1294,
+            "completion_tokens": 125,
+            "total_tokens": 1419,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U1 的地址引脚 U1.1、U1.2、U1.3 均接 GND，而 U2 的 U2.1 接 VCC、U2.2 与 U2.3 接 GND；两者基地址均为 80，因此 U1 地址为 0x50、U2 地址为 0x51，在共用 SDA/SCL 总线上地址唯一。",
+          "confidence": "high",
+          "elapsed_ms": 20566,
+          "usage": {
+            "prompt_tokens": 979,
+            "completion_tokens": 251,
+            "total_tokens": 1230,
+            "prompt_tokens_details": {
+              "cached_tokens": 64,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 与 Microchip 24C02C 数据手册 §5.1"
+    }
+  ],
+  "digest_sha256": "b297d59fa33a736c",
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  }
+}

@@ -606,6 +606,27 @@ class RuntimeEvidence:
             "steps": [s.to_dict() for s in self.steps],
         }
 
+    def provenance(self) -> dict:
+        """面向报告/门禁的运行时证据来源摘要（不含完整工程数据）。"""
+        steps = [s.to_dict() for s in self.steps]
+        return {
+            "available": self.available,
+            "source": self.source or "none",
+            "reason": self.reason,
+            "note": self.note,
+            "cli": self.cli,
+            "cli_version": self.cli_version,
+            "session_id": self.session_id,
+            "project_dir": self.project_dir,
+            "project_sha256": self.project_sha256,
+            "collected_at": self.collected_at,
+            "external_project": self.external_project,
+            "upstream": dict(self.upstream or {}),
+            "project_files_sha256": dict(self.project_files or {}),
+            "steps_total": len(steps),
+            "steps_failed": [s.get("name", "") for s in steps if not s.get("ok", True)],
+        }
+
     @classmethod
     def from_dict(cls, d: dict) -> "RuntimeEvidence":
         return cls(

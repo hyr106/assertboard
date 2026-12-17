@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import datetime
 import json
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -121,7 +122,7 @@ def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
 #: 而我要的是"这条断言本身是否成立"。v1 的"复核一条断言的判定是否成立"有歧义。
 PROMPT_VERSION = "crosscheck-prompt/2"
 
-BLIND_PROMPT_VERSION = "crosscheck-blind-prompt/1"
+BLIND_PROMPT_VERSION = "crosscheck-blind-prompt/2"
 
 SYSTEM_PROMPT = """你是一名板级验收复核员。
 
@@ -171,6 +172,7 @@ BLIND_SYSTEM_PROMPT = """你是一名独立的板级验收盲审复核员。
 2. 若摘要明确标注缺少该项数据（或数据不足以做精确几何/电气计算），必须选 UNVERIFIABLE，不得猜测。
 3. reason 必须与 verdict 一致：不能在 reason 里写"违反 / 不符 / 证据不足"却填 PASS，也不能在 reason 里写"符合 / 一致 / 成立"却填 FAIL。
 4. reason 需引用摘要里的具体位号、网络、阻值、封装或参数。
+5. 若待判定断言附带 intent_excerpt（设计意图原文摘录），它只用于理解断言的语义与要求来源，不能替代原始工程数据摘要中的实测事实；判定成立与否仍须以摘要中的工程事实为准。
 
 只输出一个 JSON 对象，不要输出解释文字，不要用代码块围栏：
 
@@ -320,10 +322,101 @@ def build_blind_digest(
     return "\n".join(out) + "\n"
 
 
+_INTENT_QUOTE_RE = re.compile(r"「([^」]+)」")
+_INTENT_VERDICT_RE = re.compile(r"(?<![A-Za-z])(?:PASS|FAIL|UNVERIFIABLE|ERROR)(?![A-Za-z])", re.IGNORECASE)
+
+
+def _iter_markdown_sections(text: str) -> list[tuple[int, str, list[str]]]:
+    """把 Markdown 拆成 (level, title, lines) 段；跳过围栏代码块内容。"""
+    sections: list[tuple[int, str, list[str]]] = []
+    cur_level = 0
+    cur_title = ""
+    cur_lines: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if not in_fence and line.lstrip().startswith("#"):
+            hashes = line.lstrip().split(" ", 1)[0]
+            if hashes and set(hashes) == {"#"}:
+                if cur_title or cur_lines:
+                    sections.append((cur_level, cur_title, cur_lines))
+                cur_level = len(hashes)
+                cur_title = line.lstrip()[cur_level:].strip()
+                cur_lines = []
+                continue
+        cur_lines.append(line)
+    if cur_title or cur_lines:
+        sections.append((cur_level, cur_title, cur_lines))
+    return sections
+
+
+def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> str:
+    """从案例 intent.md 中抽取与断言来源相关的需求原文摘录。
+
+    只抽取 ``source`` 中「...」点名的章节/表格行，并剔除含判定词
+    （PASS/FAIL/UNVERIFIABLE/ERROR）的行，避免把历史判定结论带进盲审。
+    找不到匹配或没有 intent.md 时返回空串。
+    """
+    path = os.path.join(case_dir, "intent.md")
+    if not source or not os.path.isfile(path):
+        return ""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return ""
+    tokens = [t.strip() for t in _INTENT_QUOTE_RE.findall(source) if t.strip()]
+    if not tokens:
+        return ""
+    sections = _iter_markdown_sections(text)
+    collected: list[str] = []
+    seen: set[str] = set()
+
+    def _add_line(raw: str) -> None:
+        line = raw.rstrip()
+        if not line.strip() or _INTENT_VERDICT_RE.search(line):
+            return
+        if line not in seen:
+            seen.add(line)
+            collected.append(line)
+
+    lines_all = text.splitlines()
+    for token in tokens:
+        matched_section = False
+        for _level, title, body in sections:
+            if token in title:
+                _add_line(f"## {title}")
+                for ln in body:
+                    _add_line(ln)
+                matched_section = True
+        if matched_section:
+            continue
+        # 表格行 / 列表项中的关键词：补上所在表格的表头，保持上下文可读
+        for idx, raw in enumerate(lines_all):
+            if token not in raw:
+                continue
+            if raw.strip().startswith("|") and idx >= 2:
+                header = lines_all[idx - 2] if lines_all[idx - 2].strip().startswith("|") else ""
+                sep = lines_all[idx - 1] if lines_all[idx - 1].strip().startswith("|") else ""
+                if header and sep and "---" in sep:
+                    _add_line(header)
+                    _add_line(sep)
+            _add_line(raw)
+    if not collected:
+        return ""
+    excerpt = "\n".join(collected)
+    if len(excerpt) > limit:
+        excerpt = excerpt[:limit].rstrip() + "\n…（意图摘录已截断）"
+    return excerpt
+
+
 def build_blind_messages(
     result: Result,
     assertion: Assertion | None,
     engineering_digest: str,
+    intent_excerpt: str = "",
 ) -> list[dict[str, str]]:
     """构造盲审模式提示词：绝不包含引擎判定、违反清单或引擎证据文本。"""
     payload = {
@@ -335,6 +428,8 @@ def build_blind_messages(
             "params": assertion.params if assertion else {},
         }
     }
+    if intent_excerpt:
+        payload["intent_excerpt"] = intent_excerpt
     user = (
         "## 待独立判定的断言\n\n"
         + json.dumps(payload, ensure_ascii=False, indent=2)
@@ -727,10 +822,14 @@ class ReviewOutcome:
     reason_conflict: bool = False
     #: 触发疑似矛盾的短语
     conflict_hint: str = ""
-    #: 实际调用尝试次数（1 表示一次成功或默认不重试；>1 表示经历过失败/不合法响应后重试）
+    #: 实际调用尝试次数（1 表示一次成功或默认不重试；>1 表示重试/矛盾复核）
     attempts: int = 1
     #: 重试前的失败原因（按时间顺序；最终成功或仍失败都保留，便于审计）
     previous_errors: list[str] = field(default_factory=list)
+    #: 矛盾复核触发时保存首次回答（verdict/reason/conflict_hint）
+    conflict_initial: dict[str, str] | None = None
+    #: 矛盾复核调用失败时的错误（保留首次回答）
+    conflict_recheck_error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
@@ -747,6 +846,10 @@ class ReviewOutcome:
             out["attempts"] = self.attempts
         if self.previous_errors:
             out["previous_errors"] = list(self.previous_errors)
+        if self.conflict_initial:
+            out["conflict_initial"] = dict(self.conflict_initial)
+        if self.conflict_recheck_error:
+            out["conflict_recheck_error"] = self.conflict_recheck_error
         if self.elapsed_ms:
             out["elapsed_ms"] = self.elapsed_ms
         if self.usage:
@@ -805,6 +908,27 @@ def _merge_usage(acc: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
+def _conflict_recheck_messages(
+    messages: list[dict[str, str]], outcome: ReviewOutcome
+) -> list[dict[str, str]]:
+    """在保持同一证据的前提下，请模型针对理由/结论矛盾做一次澄清复核。"""
+    prior = json.dumps(
+        {"verdict": outcome.verdict, "reason": outcome.reason, "confidence": outcome.confidence},
+        ensure_ascii=False,
+    )
+    ask = (
+        f"你上一次回答的 verdict={outcome.verdict} 与 reason 疑似矛盾（命中提示词："
+        f"「{outcome.conflict_hint or '矛盾'}」）。请重新逐句核对理由与判定口径："
+        "若理由支持另一结论，请修正 verdict；若坚持原结论，请把 reason 改写为与结论一致的表述。"
+        "只能依据上面的同一份证据，不得引入新事实，只输出一个 JSON 对象。"
+    )
+    return [
+        *messages,
+        {"role": "assistant", "content": prior},
+        {"role": "user", "content": ask},
+    ]
+
+
 def _call_single_reviewer(
     rv: Reviewer,
     messages: list[dict[str, str]],
@@ -814,35 +938,71 @@ def _call_single_reviewer(
     max_tokens: int,
     retries: int = 0,
     retry_delay: float = 0.0,
+    conflict_recheck: bool = False,
 ) -> ReviewOutcome:
-    """调用单个复核员；失败或响应不合法时最多重试 ``retries`` 次。
+    """调用单个复核员；失败/不合法响应重试，理由与结论矛盾时可选澄清复核一次。
 
     只对**该复核员自己**的失败重试，不改变其它复核员，也不把失败当同意。
-    每次尝试的失败原因保留在 ``previous_errors``，总尝试次数保留在 ``attempts``。
+    每次尝试都会累计进 ``attempts`` 与 ``real_model_calls``；
+    失败原因保留在 ``previous_errors``，矛盾复核保留首次回答在 ``conflict_initial``。
     """
     max_attempts = 1 + max(0, int(retries or 0))
     delay = max(0.0, float(retry_delay or 0.0))
     previous_errors: list[str] = []
     total_elapsed_ms = 0
     total_usage: dict[str, Any] = {}
-    outcome: ReviewOutcome | None = None
-    for attempt in range(1, max_attempts + 1):
+    calls_made = 0
+    failed_attempts = 0
+
+    while True:
+        calls_made += 1
         outcome = _call_single_reviewer_once(
             rv, messages, call=call, timeout=timeout, max_tokens=max_tokens
         )
         total_elapsed_ms += outcome.elapsed_ms
         total_usage = _merge_usage(total_usage, outcome.usage)
-        if outcome.ok or attempt == max_attempts:
-            outcome.attempts = attempt
+
+        if not outcome.ok:
+            failed_attempts += 1
+            if failed_attempts <= max_attempts - 1:
+                previous_errors.append(outcome.error or "未知失败")
+                if delay > 0:
+                    time.sleep(delay)
+                continue
+            outcome.attempts = calls_made
             outcome.previous_errors = previous_errors
             outcome.elapsed_ms = total_elapsed_ms
             outcome.usage = total_usage
             return outcome
-        previous_errors.append(outcome.error or "未知失败")
-        if delay > 0:
-            time.sleep(delay)
-    # 理论上不可达；max_attempts >= 1 保证循环内返回
-    return outcome if outcome is not None else ReviewOutcome(rv.name, False, error="未执行调用")
+
+        if outcome.reason_conflict and conflict_recheck:
+            initial = {
+                "verdict": outcome.verdict,
+                "reason": outcome.reason,
+                "conflict_hint": outcome.conflict_hint,
+            }
+            calls_made += 1
+            second = _call_single_reviewer_once(
+                rv,
+                _conflict_recheck_messages(messages, outcome),
+                call=call,
+                timeout=timeout,
+                max_tokens=max_tokens,
+            )
+            total_elapsed_ms += second.elapsed_ms
+            total_usage = _merge_usage(total_usage, second.usage)
+            if second.ok:
+                second.conflict_initial = initial
+                outcome = second
+            else:
+                outcome.conflict_initial = initial
+                outcome.conflict_recheck_error = second.error or "复核调用失败"
+
+        outcome.attempts = calls_made
+        outcome.previous_errors = previous_errors
+        outcome.elapsed_ms = total_elapsed_ms
+        outcome.usage = total_usage
+        return outcome
 
 
 def review_one(
@@ -856,9 +1016,11 @@ def review_one(
     fixture: dict[str, Any] | None = None,
     blind: bool = False,
     engineering_digest: str = "",
+    intent_excerpt: str = "",
     workers: int = 1,
     retries: int = 0,
     retry_delay: float = 0.0,
+    conflict_recheck: bool = False,
 ) -> list[ReviewOutcome]:
     """让每个复核员独立复核一条断言。
 
@@ -868,9 +1030,10 @@ def review_one(
     blind=True 时构造盲审提示词（不向模型透露引擎判定与违反清单）。
     workers > 1 时并发调用多位复核员，结果仍严格按 reviewers 原顺序返回。
     retries > 0 时仅对失败或响应不合法的单个复核员重试（夹具模式不重试）。
+    conflict_recheck=True 时对理由与结论疑似矛盾的复核自动澄清复核一次。
     """
     if blind:
-        messages = build_blind_messages(result, assertion, engineering_digest)
+        messages = build_blind_messages(result, assertion, engineering_digest, intent_excerpt)
     else:
         messages = build_messages(result, assertion)
 
@@ -906,6 +1069,7 @@ def review_one(
                 max_tokens=max_tokens,
                 retries=retries,
                 retry_delay=retry_delay,
+                conflict_recheck=conflict_recheck,
             )
             for rv in reviewers
         ]
@@ -921,6 +1085,7 @@ def review_one(
                 max_tokens=max_tokens,
                 retries=retries,
                 retry_delay=retry_delay,
+                conflict_recheck=conflict_recheck,
             )
             for rv in reviewers
         ]
@@ -1008,6 +1173,7 @@ def run_crosscheck(
     workers: int = 1,
     retries: int = 0,
     retry_delay: float = 0.0,
+    conflict_recheck: bool = False,
 ) -> dict[str, Any]:
     """执行交叉验证，返回可序列化的结果字典。
 
@@ -1039,6 +1205,13 @@ def run_crosscheck(
         digest_sha256 = hashlib.sha256(engineering_digest.encode("utf-8")).hexdigest()[:16]
 
     targets = select_results(report, scope=scope, ids=ids)
+    intent_map: dict[str, str] = {}
+    if blind:
+        for r in targets:
+            a = amap.get(r.assertion_id)
+            intent_map[r.assertion_id] = extract_intent_excerpt(
+                case_dir, a.source if a else ""
+            )
 
     items: list[dict[str, Any]] = []
     real_calls = 0
@@ -1052,7 +1225,7 @@ def run_crosscheck(
                 continue
             a = amap.get(r.assertion_id)
             msgs = (
-                build_blind_messages(r, a, engineering_digest)
+                build_blind_messages(r, a, engineering_digest, intent_map.get(r.assertion_id, ""))
                 if blind
                 else build_messages(r, a)
             )
@@ -1075,6 +1248,7 @@ def run_crosscheck(
                             max_tokens=max_tokens,
                             retries=retries,
                             retry_delay=retry_delay,
+                            conflict_recheck=conflict_recheck,
                         ),
                     )
                     for idx, rv_idx, _r, rv, msgs in live_jobs
@@ -1109,6 +1283,7 @@ def run_crosscheck(
                     fixture=item_fixture,
                     blind=blind,
                     engineering_digest=engineering_digest,
+                    intent_excerpt=intent_map.get(r.assertion_id, ""),
                 )
             else:
                 outcomes = review_one(
@@ -1120,8 +1295,10 @@ def run_crosscheck(
                     max_tokens=max_tokens,
                     blind=blind,
                     engineering_digest=engineering_digest,
+                    intent_excerpt=intent_map.get(r.assertion_id, ""),
                     retries=retries,
                     retry_delay=retry_delay,
+                    conflict_recheck=conflict_recheck,
                 )
                 real_calls += sum(o.attempts for o in outcomes)
 
@@ -1169,6 +1346,12 @@ def run_crosscheck(
             "applies_to": "failed_or_invalid_single_reviewer",
             "mode": "fixture_ignored" if fixture is not None else "live",
         }
+    if conflict_recheck:
+        study["conflict_recheck"] = {
+            "max_rechecks": 1,
+            "applies_to": "reason_verdict_conflict_single_reviewer",
+            "mode": "fixture_ignored" if fixture is not None else "live",
+        }
     return study
 
 
@@ -1203,6 +1386,15 @@ def render_report(study: dict[str, Any]) -> str:
                 f"重试策略：失败或响应不合法的单个复核员最多重试 "
                 f"{retry_policy.get('retries', 0)} 次（间隔 {retry_policy.get('retry_delay_s', 0):g} 秒）；"
                 "`real_model_calls` 统计真实调用尝试次数"
+            )
+    conflict_policy = study.get("conflict_recheck")
+    if conflict_policy:
+        if conflict_policy.get("mode") == "fixture_ignored":
+            lines.append("矛盾复核策略：夹具模式忽略（未发起模型调用）")
+        else:
+            lines.append(
+                "矛盾复核策略：理由与结论疑似矛盾时对该复核员自动澄清复核 1 次"
+                "（保留首次回答于 conflict_initial，仍矛盾则继续升级人工）"
             )
     lines.append("")
 
@@ -1254,6 +1446,12 @@ def render_report(study: dict[str, Any]) -> str:
                     warn = ""
                     if rv.get("attempts", 1) > 1:
                         warn += f"（共尝试 {rv['attempts']} 次后成功）"
+                    if rv.get("conflict_initial"):
+                        init = rv["conflict_initial"]
+                        warn += (
+                            f"（矛盾复核前为 {init.get('verdict', '?')}，"
+                            f"命中「{init.get('conflict_hint', '')}」）"
+                        )
                     if rv.get("reason_conflict"):
                         warn += (
                             " ⚠️**理由与结论疑似矛盾**"

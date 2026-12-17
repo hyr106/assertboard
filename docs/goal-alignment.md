@@ -2,7 +2,7 @@
 
 > 依据：项目立项书「场景与痛点 / 核心功能 / EDA 接入方案 / 预期交付与验证」四节。
 > 原则：只写仓库里能点开核对的证据；未做到的写「差距」，不写成「已实现」。
-> 2026-12-17 复核：全量测试 **1037 项全绿**，`python tools/check_submission.py` **33/33**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
+> 2026-12-17 复核：全量测试 **1060 项全绿**，`python tools/check_submission.py` **33/33**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
 
 ## 一、逐条对照
 
@@ -48,7 +48,7 @@
 | 演示视频 | v1 阶段版已发布；**最终版未录** | `README.md` 赛事要求表 | ⚠️ 待补 |
 | （a）官方四层板对齐公开检查清单 | 21 条断言覆盖板尺寸/叠层/DRC/ERC/器件重叠/网表同源/LED 矩阵/立创编号/重新选型/生产文件 | `cases/prompt-badge-4layer/assertions.json` | ✅ 覆盖 |
 | 官方四层板全部通过？ | **否**：17 PASS / **2 FAIL** / 2 UNVERIFIABLE（严格口径；`PB-21` 自 2026-12-16 起为 UNVERIFIABLE） | 见下方「如实结论」 | ⚠️ 表述需如实 |
-| （b）注入缺陷全部检出、对照零误报 | 6 组 **64/64（100%）**，对照组 0 误报 | `docs/defect-injection*/result.json` 求和 | ✅ |
+| （b）注入缺陷全部检出、对照零误报 | 7 组统一基准 **102/102（100%）**，预期断言 122/122 命中、0 次预期 UNVERIFIABLE，对照组 0 误报 | `docs/defect-injection-unified/summary.json` | ✅ |
 | （b）与「单模型自查」基线对比 | 已做：`deepseek-chat` 10/13、`gpt-6.2-astra` 12/13，引擎 13/13 | `docs/baselines/single-model/` | ✅ |
 | （b）与「人工核对」基线对比 | **未完成**：14 份盲评表单 0 份填写，评分器就绪 | `docs/baselines/manual-pack/`、`README.md` 第 6 项 | ❌ 缺口 |
 | （c）用 easyeda-agent 现场生成并零人工验收 | 已做：RC 低通案例 8 条断言 5 PASS / 3 FAIL | `docs/upstream-agent/` | ✅ |

@@ -166,6 +166,8 @@ class Report:
     case: str
     results: list[Result] = field(default_factory=list)
     generated_at: str = ""
+    #: 运行时取证来源摘要（只有实际使用运行时证据时才写入）
+    runtime_provenance: dict[str, Any] | None = None
 
     def add(self, r: Result) -> None:
         self.results.append(r)
@@ -192,7 +194,7 @@ class Report:
         return decidability_summary(self.results)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "case": self.case,
             "generated_at": self.generated_at,
             "summary": self.summary,
@@ -200,6 +202,9 @@ class Report:
             "decidability": self.decidability,
             "results": [r.to_dict() for r in self.results],
         }
+        if self.runtime_provenance is not None:
+            out["runtime_provenance"] = self.runtime_provenance
+        return out
 
     def to_json(self, indent: int = 2) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)

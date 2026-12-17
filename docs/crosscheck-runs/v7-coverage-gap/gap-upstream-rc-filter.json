@@ -1,0 +1,454 @@
+{
+  "case": "upstream-rc-filter",
+  "generated_at": "2026-12-17T15:53:48",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "real_model_calls": 15,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 8,
+    "pass": 5,
+    "fail": 3,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 5,
+    "consensus": 3,
+    "disputed": 2,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 2
+  },
+  "items": [
+    {
+      "id": "RC-4",
+      "kind": "runtime_board_size",
+      "description": "板框约为 25 × 20 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 板框实测为 24.994 × 19.990 mm（X 范围 0.000..24.994，Y 范围 0.000..19.990，无弧段），与断言 25 × 20 mm 的偏差分别为 0.006 mm 和 0.010 mm，均在 ±0.1 mm 容差内。",
+          "confidence": "high",
+          "elapsed_ms": 1384,
+          "usage": {
+            "prompt_tokens": 5716,
+            "completion_tokens": 100,
+            "total_tokens": 5816,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 5460
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的板框尺寸为 24.994 × 19.990 mm，与目标 25 × 20 mm 相比，宽度和高度的绝对偏差分别为 0.006 mm 和 0.010 mm，均小于 0.1 mm 容差。",
+          "confidence": "high",
+          "elapsed_ms": 5357,
+          "usage": {
+            "prompt_tokens": 5871,
+            "completion_tokens": 83,
+            "total_tokens": 5954,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的板框尺寸为 24.994 × 19.990 mm；与要求的 25 × 20 mm 相比，宽差 0.006 mm、高差 0.010 mm，均在 ±0.1 mm 容差内，因此“板框约为 25 × 20 mm”成立。",
+          "confidence": "high",
+          "elapsed_ms": 13454,
+          "usage": {
+            "prompt_tokens": 5180,
+            "completion_tokens": 115,
+            "total_tokens": 5295,
+            "prompt_tokens_details": {
+              "cached_tokens": 267,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 机械要求"
+    },
+    {
+      "id": "RC-5",
+      "kind": "pcb_stackup",
+      "description": "铜层数为 2",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 摘要明确列出铜层为 TOP、BOTTOM，启用铜层 ID 为 [1, 2]，即铜层数为 2，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 1132,
+          "usage": {
+            "prompt_tokens": 5694,
+            "completion_tokens": 56,
+            "total_tokens": 5750,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 5438
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的启用铜层 ID 为 [1, 2]，分别对应顶层 TOP 和底层 BOTTOM，共 2 层，符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 6511,
+          "usage": {
+            "prompt_tokens": 5850,
+            "completion_tokens": 57,
+            "total_tokens": 5907,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB（PCB1.epcb2）明确列出铜层为 TOP、BOTTOM，且启用铜层 ID 为 [1, 2]，因此铜层数为 2，与断言一致。",
+          "confidence": "high",
+          "elapsed_ms": 13368,
+          "usage": {
+            "prompt_tokens": 5158,
+            "completion_tokens": 90,
+            "total_tokens": 5248,
+            "prompt_tokens_details": {
+              "cached_tokens": 267,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 层数要求"
+    },
+    {
+      "id": "RC-6",
+      "kind": "netlist_source_consistency",
+      "description": "图页与 PCB 网表器件及引脚网络一致",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与 PCB 焊盘网络逐引脚一致：C1.1=OUT、C1.2=GND，J1.1=IN、J1.2=OUT、J1.3=GND，R1.1=IN、R1.2=OUT，器件均为 C1/J1/R1 三个且无悬空引脚，引脚网络差异为 0，满足 max_pin_diffs=0。",
+          "confidence": "unknown",
+          "elapsed_ms": 6255,
+          "usage": {
+            "prompt_tokens": 5708,
+            "completion_tokens": 108,
+            "total_tokens": 5816,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 5452
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "导出网表与 PCB 均列有 C1、J1、R1，且 7 个引脚在 IN、OUT、GND 上的归属逐一相同。但摘要明确未提供原理图图页，无法独立核对图页上的器件及引脚网络，因而不能确认图页与 PCB 之间的引脚差异数为 0。",
+          "confidence": "high",
+          "elapsed_ms": 12850,
+          "usage": {
+            "prompt_tokens": 5865,
+            "completion_tokens": 106,
+            "total_tokens": 5971,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要给出网表与 PCB 焊盘网络一致：C1.1/C1.2=OUT/GND，J1.1/J1.2/J1.3=IN/OUT/GND，R1.1/R1.2=IN/OUT，且 PCB 器件同为 C1、J1、R1。但摘要明确未提供原理图图页与图页坐标，无法直接核验图页器件及引脚网络是否与 PCB 完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 32163,
+          "usage": {
+            "prompt_tokens": 5171,
+            "completion_tokens": 235,
+            "total_tokens": 5406,
+            "prompt_tokens_details": {
+              "cached_tokens": 267,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 构建与网表核验要求"
+    },
+    {
+      "id": "RC-7",
+      "kind": "nets_all_routed",
+      "description": "3 个网络全部布通",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表共 3 个网络 GND、IN、OUT，PCB 走线网络清单同样为 GND、IN、OUT，且各网络均有走线（GND 1 段、IN 1 段、OUT 3 段），无未布通网络，满足 expected_nets=3、max_unrouted=0。",
+          "confidence": "unknown",
+          "elapsed_ms": 6587,
+          "usage": {
+            "prompt_tokens": 5705,
+            "completion_tokens": 89,
+            "total_tokens": 5794,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 5449
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "顶层走线分别直连 GND 的 J1.3 与 C1.2、IN 的 J1.1 与 R1.1。OUT 的三段顶层走线在 (12.497, 8.636) mm 处相接，另三端分别落在 J1.2、R1.2、C1.1 的焊盘中心，因此 3 个网络全部布通，未布通数为 0。",
+          "confidence": "high",
+          "elapsed_ms": 11209,
+          "usage": {
+            "prompt_tokens": 5862,
+            "completion_tokens": 116,
+            "total_tokens": 5978,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 中 GND、IN、OUT 三个网络均有铜走线，且几何端点分别连接全部对应焊盘：GND 连接 J1.3 与 C1.2，IN 连接 J1.1 与 R1.1，OUT 连接 J1.2、C1.1 与 R1.2。无过孔、圆弧或铺铜网络，未布通网络数为 0。",
+          "confidence": "high",
+          "elapsed_ms": 16263,
+          "usage": {
+            "prompt_tokens": 5171,
+            "completion_tokens": 174,
+            "total_tokens": 5345,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 布线检查要求"
+    },
+    {
+      "id": "RC-8",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB 客户端详细 DRC 无违反项",
+      "engine_verdict": "FAIL",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "断言要求“PCB 客户端详细 DRC 无违反项”，但摘要第 6 节明确标注未提供 ERC/DRC 检查报告，且未给出覆铜实际铜皮几何等数据，无法据此确认详细 DRC 结果；摘要中的净距、线宽等实测数据不能替代 DRC 报告本身。",
+          "confidence": "high",
+          "elapsed_ms": 9871,
+          "usage": {
+            "prompt_tokens": 5692,
+            "completion_tokens": 94,
+            "total_tokens": 5786,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 5436
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要第 6 节明确未提供 DRC 检查报告。GND 走线至 C1.1（OUT）的净距实测为 0.8476 mm，但该数据不能证明 PCB 客户端详细 DRC 的违反项数为零。",
+          "confidence": "high",
+          "elapsed_ms": 14513,
+          "usage": {
+            "prompt_tokens": 5847,
+            "completion_tokens": 79,
+            "total_tokens": 5926,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要明确未提供 ERC / DRC 检查报告，无法证明“PCB 客户端详细 DRC 无违反项”。现有数据虽显示走线最小净距为 0.8476 mm、异网走线交叉为 0 处，但不能替代客户端详细 DRC 结果。",
+          "confidence": "high",
+          "elapsed_ms": 4207,
+          "usage": {
+            "prompt_tokens": 5154,
+            "completion_tokens": 72,
+            "total_tokens": 5226,
+            "prompt_tokens_details": {
+              "cached_tokens": 44,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "prompt.txt 布线检查要求"
+    }
+  ],
+  "digest_sha256": "428e659cdb46b101",
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  }
+}

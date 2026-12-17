@@ -1,0 +1,1433 @@
+{
+  "case": "eight-layer-hs",
+  "generated_at": "2026-12-17T15:51:17",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "real_model_calls": 53,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 25,
+    "pass": 25,
+    "fail": 0,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 17,
+    "consensus": 12,
+    "disputed": 5,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 5
+  },
+  "items": [
+    {
+      "id": "EL-8",
+      "kind": "pcb_net_track_layers",
+      "description": "高速差分 HS_P 仅允许在 Top(1) 与 Inner2(16) 走线",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要4.8节列出HS_P全部走线：4段直线在layer=1、2段直线在layer=16，另有1段TPcbArc圆弧也在layer=16，未出现其他层ID；4.9节HS_P的两个过孔via_hsp_1/via_hsp_2接触层为16、1、15，走线层均在允许的Top(1)与Inner2(16)范围内。",
+          "confidence": "high",
+          "elapsed_ms": 2943,
+          "usage": {
+            "prompt_tokens": 10334,
+            "completion_tokens": 112,
+            "total_tokens": 10446,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10078
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.8 显示，HS_P 的 6 段直线走线中，4 段位于 Top（层 1），2 段位于 Inner2（层 16）；唯一的 180° 圆弧走线也位于层 16。全部走线均位于允许层。",
+          "confidence": "high",
+          "elapsed_ms": 6756,
+          "usage": {
+            "prompt_tokens": 10501,
+            "completion_tokens": 92,
+            "total_tokens": 10593,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中 HS_P 的4段直线走线均位于层1或层16，唯一1段圆弧走线也位于层16；铜层清单未显示 HS_P 在其他层存在走线，符合仅允许 Top(1) 与 Inner2(16) 走线的断言。",
+          "confidence": "high",
+          "elapsed_ms": 10350,
+          "usage": {
+            "prompt_tokens": 9730,
+            "completion_tokens": 270,
+            "total_tokens": 10000,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-9",
+      "kind": "pcb_net_length_window",
+      "description": "HS_P 含圆弧蛇形绕线的总长落在 [28.0, 32.0] mm 区间内",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要4.8列出HS_P走线6段（1.016+3.048+3.048+1.016+13.716+7.417=29.261 mm）加1段圆弧1.117 mm，合计约30.378 mm，落在[28.0,32.0] mm区间内。",
+          "confidence": "high",
+          "elapsed_ms": 1484,
+          "usage": {
+            "prompt_tokens": 10340,
+            "completion_tokens": 90,
+            "total_tokens": 10430,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10084
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "第 4.8 节列出的 HS_P 六段直线走线中心线长度合计 29.261 mm；加上第 16 层 180° 圆弧的弧长 1.117 mm，总长为 30.378 mm，落在 [28.0, 32.0] mm 区间内。",
+          "confidence": "high",
+          "elapsed_ms": 7715,
+          "usage": {
+            "prompt_tokens": 10513,
+            "completion_tokens": 125,
+            "total_tokens": 10638,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 28
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 的 6 段直线走线长度分别为 1.016、3.048、3.048、1.016、13.716、7.417 mm，加上 1 段圆弧走线 1.117 mm，总长为 30.378 mm，落在 [28.0, 32.0] mm 区间内。",
+          "confidence": "high",
+          "elapsed_ms": 9481,
+          "usage": {
+            "prompt_tokens": 9737,
+            "completion_tokens": 453,
+            "total_tokens": 10190,
+            "prompt_tokens_details": {
+              "cached_tokens": 68,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-10",
+      "kind": "pcb_diff_pair_length_match",
+      "description": "HS_P（含圆弧蛇形）与 HS_N 总长差 <= 0.10 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_N 走线总长为 1.219+3.048+3.048+1.219+21.844=30.378 mm；HS_P 走线总长为 1.016+3.048+3.048+1.016+13.716+7.417=29.261 mm，加上圆弧段 1.117 mm 后为 30.378 mm，两者总长差为 0.000 mm，满足 <= 0.10 mm 的要求。",
+          "confidence": "unknown",
+          "elapsed_ms": 1136,
+          "usage": {
+            "prompt_tokens": 10342,
+            "completion_tokens": 121,
+            "total_tokens": 10463,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10086
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按摘要 4.8 的中心线长度，HS_P 的 6 段直线合计 29.261 mm，加上层 16 的 180° 圆弧 1.117 mm，总长为 30.378 mm。HS_N 的 5 段直线总长为 30.378 mm，按所列精度两者相差 0.000 mm，满足 ≤ 0.10 mm 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 19392,
+          "usage": {
+            "prompt_tokens": 10507,
+            "completion_tokens": 135,
+            "total_tokens": 10642,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 17
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按摘要中 HS_P 与 HS_N 的全部走线及 HS_P 圆弧长度计算，两者总长均为 30.378 mm，长度差为 0 mm，满足不超过 0.10 mm 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 5772,
+          "usage": {
+            "prompt_tokens": 9734,
+            "completion_tokens": 214,
+            "total_tokens": 9948,
+            "prompt_tokens_details": {
+              "cached_tokens": 47,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-11",
+      "kind": "pcb_diff_pair_coupling_and_split",
+      "description": "Inner2 上 HS_P/HS_N 对内耦合铜边间距在 [0.12, 0.25] mm 且不跨越 Inner1 GND 分割",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "Inner2（层16）上 HS_P 与 HS_N 的线边缘最小间距实测为 0.1524 mm，落在 [0.12,0.25] mm 内，但摘要明确说明覆铜仅给出边框、未提供裁剪后的实际铜皮几何，因此无法判断 HS_P/HS_N 是否跨越 Inner1（层15）GND 分割，也无法确认圆弧段（HS_P 层16 的 TPcbArc）的耦合间距。",
+          "confidence": "medium",
+          "elapsed_ms": 1242,
+          "usage": {
+            "prompt_tokens": 10410,
+            "completion_tokens": 119,
+            "total_tokens": 10529,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10154
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "层16上，HS_P 的 180° 圆弧两端同在 x=6.096 mm，纵向相距 0.711 mm，故弧顶横向偏移约 0.356 mm。HS_N 中心线在 x=6.401 mm，两线均宽 0.152 mm：若圆弧朝向 HS_N，两条中心线必相交；若背离 HS_N，弧顶处铜边间距约为 0.509 mm，两种情况均违反 [0.12, 0.25] mm 要求。层15缺少 GND 裁剪后铜皮几何，无法核实是否跨越分割，但间距超限已足以否定断言。",
+          "confidence": "high",
+          "elapsed_ms": 9490,
+          "usage": {
+            "prompt_tokens": 10579,
+            "completion_tokens": 181,
+            "total_tokens": 10760,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "Inner2（层16）的 HS_P 与 HS_N 走线边缘间距实测为 0.1524 mm，处于 [0.12, 0.25] mm 范围内；但摘要明确仅提供 Inner1（层15）GND_INNER1 覆铜边框，未提供裁剪后的实际铜皮几何，无法判定差分对是否跨越 Inner1 GND 分割及其分割间隙是否不大于 0.2 mm。",
+          "confidence": "high",
+          "elapsed_ms": 5999,
+          "usage": {
+            "prompt_tokens": 9805,
+            "completion_tokens": 218,
+            "total_tokens": 10023,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-12",
+      "kind": "pcb_via_span",
+      "description": "HS_P / HS_N 换层过孔必须使用 L1–L3(1↔16) 盲孔",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要4.5与4.9显示 HS_P 的 via_hsp_1/via_hsp_2 与 HS_N 的 via_hsn_1/via_hsn_2 规则均为 L1-L3，钻孔跨层 1..16，接触铜层为 16,1,15，且两网络各仅 2 个过孔，全部符合允许跨层 [1,16] 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 1364,
+          "usage": {
+            "prompt_tokens": 10349,
+            "completion_tokens": 112,
+            "total_tokens": 10461,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10093
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.3 显示 HS_P、HS_N 各有 2 个过孔。4.5 逐孔列明，HS_P 的 via_hsp_1、via_hsp_2 和 HS_N 的 via_hsn_1、via_hsn_2 均使用 L1–L3 盲孔，钻孔跨层均为 1↔16，符合要求。",
+          "confidence": "high",
+          "elapsed_ms": 6237,
+          "usage": {
+            "prompt_tokens": 10519,
+            "completion_tokens": 105,
+            "total_tokens": 10624,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_N 的 via_hsn_1、via_hsn_2 以及 HS_P 的 via_hsp_1、via_hsp_2 规则均为 L1-L3，钻孔跨层均为 1..16，符合唯一允许的 L1–L3（1↔16）盲孔跨层。",
+          "confidence": "high",
+          "elapsed_ms": 3994,
+          "usage": {
+            "prompt_tokens": 9748,
+            "completion_tokens": 81,
+            "total_tokens": 9829,
+            "prompt_tokens_details": {
+              "cached_tokens": 47,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-13",
+      "kind": "pcb_diff_pair_via_symmetry",
+      "description": "HS_P / HS_N 换层过孔成对对称（<= 0.50 mm）且跨层一致",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 与 HS_N 各恰有 2 个过孔（via_hsp_1/2 与 via_hsn_1/2），分别位于 (6.096,8.128)/(6.401,8.128) 和 (6.096,29.972)/(6.401,29.972)，成对间距均为 0.305 mm ≤ 0.50 mm，且四孔规则均为 L1-L3、接触层同为 16/1/15，跨层一致。",
+          "confidence": "high",
+          "elapsed_ms": 1262,
+          "usage": {
+            "prompt_tokens": 10370,
+            "completion_tokens": 131,
+            "total_tokens": 10501,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10114
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 与 HS_N 各有 2 个过孔，在 Y=8.128 mm 和 Y=29.972 mm 处各形成一对；两对的孔中心距均为 6.401−6.096=0.305 mm，小于 0.50 mm 上限。四个过孔的钻孔跨层均为 L1-L3（层 ID 1 至 16），跨层一致。",
+          "confidence": "high",
+          "elapsed_ms": 6201,
+          "usage": {
+            "prompt_tokens": 10532,
+            "completion_tokens": 110,
+            "total_tokens": 10642,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 与 HS_N 均为 2 个过孔；同 Y 坐标的 via_hsp_1/via_hsn_1（Y=8.128 mm）及 via_hsp_2/via_hsn_2（Y=29.972 mm）横向间距均为 0.305 mm，不超过 0.50 mm。四者均为 L1-L3，钻孔跨层均为 1..16，跨层范围一致。",
+          "confidence": "high",
+          "elapsed_ms": 5587,
+          "usage": {
+            "prompt_tokens": 9761,
+            "completion_tokens": 191,
+            "total_tokens": 9952,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-14",
+      "kind": "pcb_return_via_proximity",
+      "description": "HS_P 换层过孔 1.20 mm 内须有桥接 Inner1(15) 与 Inner6(20) 的 GND 回流过孔",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 的两个换层过孔 via_hsp_1(6.096,8.128) 与 via_hsp_2(6.096,29.972) 旁均有 GND 回流过孔 via_ret_1/2 与 via_ret_3/4，其接触铜层含 15 与 20（L2-L7 盲埋孔），最近距离约 0.94 mm（如 via_hsp_1 到 via_ret_2 的 0.940 mm），均小于 1.2 mm 阈值。",
+          "confidence": "unknown",
+          "elapsed_ms": 1644,
+          "usage": {
+            "prompt_tokens": 10374,
+            "completion_tokens": 138,
+            "total_tokens": 10512,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10118
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 的两个换层过孔 via_hsp_1、via_hsp_2 分别与 GND 过孔 via_ret_1、via_ret_3 的中心距均为 0.635 mm，小于 1.20 mm。via_ret_1 和 via_ret_3 的接触铜层均包含 Inner1（15）和 Inner6（20），满足桥接要求。",
+          "confidence": "high",
+          "elapsed_ms": 4934,
+          "usage": {
+            "prompt_tokens": 10537,
+            "completion_tokens": 103,
+            "total_tokens": 10640,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 换层过孔 via_hsp_1（6.096,8.128）和 via_hsp_2（6.096,29.972）分别邻近 GND 回流过孔 via_ret_1/2 与 via_ret_3/4，中心距均不超过 1.20 mm（最大约 0.94 mm）。这些 GND 过孔的接触层包含 Inner1(15) 和 Inner6(20)，满足桥接要求。",
+          "confidence": "high",
+          "elapsed_ms": 5498,
+          "usage": {
+            "prompt_tokens": 9767,
+            "completion_tokens": 270,
+            "total_tokens": 10037,
+            "prompt_tokens_details": {
+              "cached_tokens": 47,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-15",
+      "kind": "pcb_parallel_crosstalk_3w",
+      "description": "Inner5 上 CLK_A 与 CLK_B 平行 >= 2.0 mm 时须满足 3W 串扰间距",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要4.8显示 CLK_A 与 CLK_B 在层19均为宽0.152mm的平行直线，X=25.400 与 26.010，平行长度15.240mm（≥2.0mm），中心距0.610mm，大于3W要求的3×0.152=0.456mm，故该断言成立。",
+          "confidence": "high",
+          "attempts": 2,
+          "conflict_initial": {
+            "verdict": "FAIL",
+            "reason": "摘要4.8显示 CLK_A 与 CLK_B 在层19均为宽0.152mm的平行直线，X=25.400 与 26.010，平行长度15.240mm（≥2.0mm），中心距仅0.610mm，为线宽的4.0倍但边缘间距仅0.458mm；3W要求中心距≥3×0.152=0.456mm，此处0.610mm≥0.456mm，故满足3W。",
+            "conflict_hint": "满足"
+          },
+          "elapsed_ms": 3048,
+          "usage": {
+            "prompt_tokens": 20965,
+            "completion_tokens": 225,
+            "total_tokens": 21190,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 10624,
+            "prompt_cache_miss_tokens": 10341
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Inner5（层 19）上，CLK_A 与 CLK_B 平行重叠 15.240 mm，超过 2.0 mm 的适用门槛。两线均宽 6 mil，3W 为 0.4572 mm；中心距约为 0.610 mm（26.010 − 25.400），满足要求。",
+          "confidence": "high",
+          "elapsed_ms": 6254,
+          "usage": {
+            "prompt_tokens": 10539,
+            "completion_tokens": 95,
+            "total_tokens": 10634,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Inner5（层 19）上 CLK_A 中心线位于 X=25.400 mm，CLK_B 位于 X=26.010 mm，二者均从 Y=11.430 mm 平行延伸至 Y=26.670 mm，平行长度 15.240 mm，满足不低于 2.0 mm 的触发条件。两条线宽均为 0.152 mm，中心线间距为 0.610 mm，即 4.01W，大于 3W 的中心线间距要求。",
+          "confidence": "high",
+          "elapsed_ms": 7629,
+          "usage": {
+            "prompt_tokens": 9768,
+            "completion_tokens": 240,
+            "total_tokens": 10008,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-16",
+      "kind": "pcb_power_via_array",
+      "description": "U1 周围 5.0 mm 内 VCC_3V3 至少有 6 个桥接 Top(1)–Inner3(17) 的电源过孔（>= 3.0 A）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "VCC_3V3 网络共有 6 个过孔 via_pwr_1~6，孔径 0.305 mm（≥0.25 mm），钻孔跨层 1..17 且接触铜层含 1 与 17，满足 Top–Inner3 桥接；其坐标距 U1(25.400,10.160) 约 1.5–3.7 mm，均在 5.0 mm 内，6 个过孔按 0.5 A/个合计 3.0 A，满足数量与电流要求。",
+          "confidence": "unknown",
+          "elapsed_ms": 1574,
+          "usage": {
+            "prompt_tokens": 10432,
+            "completion_tokens": 139,
+            "total_tokens": 10571,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10176
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "VCC_3V3 的 via_pwr_1 至 via_pwr_6 共 6 个，坐标均位于 U1（25.400, 10.160）周围 5.0 mm 内；每个孔径为 0.305 mm，且接触铜层包含 1 和 17、钻孔跨层为 1..17。按每个过孔 0.5 A 计，6 个过孔总电流为 3.0 A。",
+          "confidence": "high",
+          "elapsed_ms": 24996,
+          "usage": {
+            "prompt_tokens": 10598,
+            "completion_tokens": 347,
+            "total_tokens": 11164,
+            "completion_tokens_details": {
+              "reasoning_tokens": 219
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1 坐标为 (25.400, 10.160) mm，6 个 VCC_3V3 过孔 via_pwr_1～via_pwr_6 均位于其 5.0 mm 半径内；这些过孔钻孔跨层为 1..17，接触层包含 Top(1) 和 Inner3(17)，孔径均为 0.305 mm。按每孔 0.5 A 计算，6 孔总载流能力为 3.0 A，满足断言全部参数。",
+          "confidence": "high",
+          "elapsed_ms": 6430,
+          "usage": {
+            "prompt_tokens": 9826,
+            "completion_tokens": 233,
+            "total_tokens": 10059,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 3 节"
+    },
+    {
+      "id": "EL-17",
+      "kind": "pcb_thermal_via_array",
+      "description": "U1 的 GND 热焊盘（pin 3）下至少有 4 个顶到底散热过孔且孔径 <= 0.35 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1.3 为 GND 焊盘，中心 (27.940,10.160)、尺寸 1.524×1.524 mm；via_thrm_1~4 均为 GND 通孔过孔，坐标 (27.635/28.245, 9.855/10.465) 全部落在该焊盘范围内（距中心最大约 0.43 mm，在 0.5 mm 边距内），孔径 0.300 mm ≤ 0.35 mm，且接触铜层含 1、2 层，满足至少 4 个顶到底散热过孔的要求。",
+          "confidence": "unknown",
+          "elapsed_ms": 1666,
+          "usage": {
+            "prompt_tokens": 10403,
+            "completion_tokens": 149,
+            "total_tokens": 10552,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10147
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1.3 为 1.524 × 1.524 mm 的 GND 焊盘，via_thrm_1 至 via_thrm_4 的孔中心在 X、Y 方向上距焊盘中心均为 0.305 mm，均位于焊盘范围内。这 4 个过孔均属 GND，从顶层（ID 1）贯穿至底层（ID 2），孔径均为 0.300 mm，不超过 0.35 mm。",
+          "confidence": "high",
+          "elapsed_ms": 7479,
+          "usage": {
+            "prompt_tokens": 10568,
+            "completion_tokens": 126,
+            "total_tokens": 10694,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1.3 为 GND 顶层焊盘，中心位于 (27.940, 10.160) mm、尺寸 1.524×1.524 mm；via_thrm_1～4 均位于该焊盘范围内并连接 GND，均为贯穿层 1～2 的 THROUGH 过孔，孔径均为 0.300 mm，满足至少 4 个且孔径不大于 0.35 mm。",
+          "confidence": "high",
+          "elapsed_ms": 12399,
+          "usage": {
+            "prompt_tokens": 9795,
+            "completion_tokens": 582,
+            "total_tokens": 10377,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 3 节"
+    },
+    {
+      "id": "EL-18",
+      "kind": "pcb_silkscreen_pin1_marker",
+      "description": "J1/J2/U1/U2 须有可见顶层位号丝印及距 1 脚 <= 2.0 mm 的 1 脚标识",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "丝印图元中仅有 4 条字符串丝印（silk_p1_j1/j2/u1/u2，text=1），没有任何 J1/J2/U1/U2 的位号丝印（如 \"J1\"、\"U1\"），不满足 require_refdes_visible=true；虽 1 脚标识存在且距 1 脚焊盘约 1.1 mm（如 J1.1 在 5.080,5.080，标识在 4.191,4.445），但位号丝印缺失使整条断言不成立。",
+          "confidence": "high",
+          "elapsed_ms": 1690,
+          "usage": {
+            "prompt_tokens": 10391,
+            "completion_tokens": 142,
+            "total_tokens": 10533,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10135
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "第 4.10 节完整列出 40 条丝印图元，其中仅有的 4 条顶层文字均为“1”，用于标记引脚，而非器件位号。J1、J2、U1、U2 均缺少断言要求的可见顶层位号丝印。",
+          "confidence": "high",
+          "attempts": 2,
+          "conflict_initial": {
+            "verdict": "FAIL",
+            "reason": "第 4.10 节列出的全部 40 条丝印图元中，没有 J1、J2、U1 或 U2 的顶层位号文字，因此不满足可见位号要求。四个器件的顶层“1”标识距各自 1 脚焊盘中心均约 1.09 mm，满足 2.0 mm 距离上限。",
+            "conflict_hint": "满足"
+          },
+          "elapsed_ms": 14763,
+          "usage": {
+            "prompt_tokens": 21320,
+            "completion_tokens": 195,
+            "total_tokens": 21515,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "顶层丝印清单完整展示了40条图元，其中 J1/J2/U1/U2 仅有 text=1 的1脚标识，未见可见位号文本（如 J1、J2、U1、U2）；因此不满足 require_refdes_visible。各1脚标识分别位于(4.191,4.445)、(4.191,32.385)、(21.971,9.525)、(21.971,27.305)，虽接近对应1脚，但缺少位号丝印已使断言不成立。",
+          "confidence": "high",
+          "elapsed_ms": 7497,
+          "usage": {
+            "prompt_tokens": 9781,
+            "completion_tokens": 348,
+            "total_tokens": 10129,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 3 节"
+    },
+    {
+      "id": "EL-19",
+      "kind": "pcb_testpoint_coverage",
+      "description": "关键网络 VCC_3V3/GND/HS_P/HS_N/CLK_A 测试点覆盖率须达 100%",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络显示五个必需网络均挂有 TP 前缀测试点：VCC_3V3 由 TP1（TP1.1/TP1.2）、GND 由 TP2、HS_P 由 TP3、HS_N 由 TP4、CLK_A 由 TP5 覆盖，每网络至少 1 个测试点，覆盖率 5/5=100%，满足 min_coverage_ratio=1.0 与 min_per_net=1 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 1543,
+          "usage": {
+            "prompt_tokens": 10391,
+            "completion_tokens": 130,
+            "total_tokens": 10521,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10135
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 焊盘网络表显示，TP1 对应 VCC_3V3，TP2 对应 GND，TP3 对应 HS_P，TP4 对应 HS_N，TP5 对应 CLK_A。每个指定网络均有 1 个以 TP 为前缀的测试点，覆盖率为 5/5（100%）。",
+          "confidence": "high",
+          "elapsed_ms": 6212,
+          "usage": {
+            "prompt_tokens": 10556,
+            "completion_tokens": 94,
+            "total_tokens": 10650,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中 TP1~TP5 五个测试点分别接于 VCC_3V3(TP1.1/2)、GND(TP2.1/2)、HS_P(TP3.1/2)、HS_N(TP4.1/2)、CLK_A(TP5.1/2)，即 5 个关键网络各有 ≥1 个 TP 前缀测试点，覆盖率 100%，满足 min_coverage_ratio=1.0 与 min_per_net=1。",
+          "confidence": "high",
+          "elapsed_ms": 6432,
+          "usage": {
+            "prompt_tokens": 9797,
+            "completion_tokens": 170,
+            "total_tokens": 9967,
+            "prompt_tokens_details": {
+              "cached_tokens": 143,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 3 节"
+    },
+    {
+      "id": "EL-20",
+      "kind": "pcb_keepout_zone_clear",
+      "description": "天线禁布区 ANT_KEEPOUT 内严禁放置器件、过孔、走线或覆铜",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅说明存在 1 个禁布区 ANT_KEEPOUT，但未给出该禁布区的坐标/边界几何，也未提供覆铜裁剪后的实际铜皮几何，因此无法核对器件、过孔、走线或覆铜是否落入该区域。",
+          "confidence": "high",
+          "elapsed_ms": 986,
+          "usage": {
+            "prompt_tokens": 10329,
+            "completion_tokens": 79,
+            "total_tokens": 10408,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10073
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要确认存在 ANT_KEEPOUT，但未给出其边界坐标，无法判断器件、过孔或走线是否与该区域相交。GND 和 VCC_3V3 覆铜也仅有边框记录，缺少裁剪后的实际铜皮几何，无法核实区内是否无铜。",
+          "confidence": "high",
+          "elapsed_ms": 8763,
+          "usage": {
+            "prompt_tokens": 10499,
+            "completion_tokens": 95,
+            "total_tokens": 10594,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅确认 PCB 中存在 1 个名为 ANT_KEEPOUT 的禁布区（PROHIBIT REGION），未提供其边界坐标，也未提供 ERC/DRC 报告。现有器件、过孔及走线坐标无法与该区域进行精确空间相交判断，且覆铜仅给出边框、未给出裁剪后的实际铜皮几何，因此不能证明禁布区内绝无器件、过孔、走线或覆铜。",
+          "confidence": "high",
+          "elapsed_ms": 26471,
+          "usage": {
+            "prompt_tokens": 9720,
+            "completion_tokens": 154,
+            "total_tokens": 9874,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 3 节"
+    },
+    {
+      "id": "EL-21",
+      "kind": "pcb_via_annular_ring",
+      "description": "全板过孔焊环宽度 >= 0.10 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要4.9过孔明细给出全部18个过孔的孔径/外径，最小者为0.254/0.508 mm，焊环宽度=(0.508-0.254)/2=0.127 mm；摘要亦明确“最小焊环 0.127 mm（共 18 个过孔）”，全板均不小于0.10 mm，故断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 16386,
+          "usage": {
+            "prompt_tokens": 10316,
+            "completion_tokens": 102,
+            "total_tokens": 10418,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10060
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "过孔几何摘要覆盖全板 18 个过孔，最小焊环宽度为 0.127 mm，高于 0.10 mm 下限。HS_N 网络的 via_hsn_1 即达到该最小值：焊环宽度为 (0.508 − 0.254) / 2 = 0.127 mm。",
+          "confidence": "high",
+          "elapsed_ms": 32880,
+          "usage": {
+            "prompt_tokens": 10482,
+            "completion_tokens": 96,
+            "total_tokens": 10578,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要列出的全部18个过孔均可由孔径和外径计算焊环宽度：0.254/0.508 mm孔径组为0.127 mm，0.305/0.610 mm组为0.1525 mm，0.300/0.559 mm组为0.1295 mm；最小值为0.127 mm，不小于要求的0.10 mm。",
+          "confidence": "high",
+          "elapsed_ms": 29665,
+          "usage": {
+            "prompt_tokens": 9710,
+            "completion_tokens": 155,
+            "total_tokens": 9865,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 3 节"
+    },
+    {
+      "id": "EL-23",
+      "kind": "pcb_via_stub_max",
+      "description": "八层板 HS_P 盲孔残桩 <= 0.10 mm（真实桌面端物理叠层）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要给出 HS_P 两个过孔 via_hsp_1/via_hsp_2 的规则为 L1-L3、钻孔跨层 1..16、接触铜层 16/1/15，但未提供各层介质厚度或叠层厚度数据，无法据此计算盲孔残桩长度是否 <= 0.10 mm；且盲孔规则中 L1-L3 的 endLayerId 为 16 与钻孔跨层 1..16 存在不一致，缺少可核验的叠层事实。",
+          "confidence": "medium",
+          "elapsed_ms": 13017,
+          "usage": {
+            "prompt_tokens": 10333,
+            "completion_tokens": 136,
+            "total_tokens": 10469,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10077
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 仅有 via_hsp_1 和 via_hsp_2 两个盲孔，钻孔均从 L1 到 L3（铜层 ID 1、16），且两孔在这两个端层均接有 HS_P 走线。信号使用了完整钻孔跨度，因此按 PCB 设计几何计算，两孔残桩均为 0 mm，不超过 0.10 mm。",
+          "confidence": "high",
+          "elapsed_ms": 21088,
+          "usage": {
+            "prompt_tokens": 10503,
+            "completion_tokens": 108,
+            "total_tokens": 10611,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "HS_P 的 via_hsp_1 与 via_hsp_2 均为 L1-L3 盲孔，接触层包含 1 和 16；对应 HS_P 顶层走线在 via_hsp_1/2 处接入，层 16 走线也分别终止于 (6.096,8.128) 和 (6.096,29.972)，即盲孔两端均有本网络连接，未见超出连接端层的残桩，残桩长度不大于 0.10 mm。",
+          "confidence": "high",
+          "elapsed_ms": 32883,
+          "usage": {
+            "prompt_tokens": 9729,
+            "completion_tokens": 971,
+            "total_tokens": 10700,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 2 节"
+    },
+    {
+      "id": "EL-24",
+      "kind": "pcb_signal_layer_reference_adjacent",
+      "description": "Top/Inner2/Inner5/Bottom 四个信号层均紧邻 GND 参考平面且介质 <= 0.20 mm（真实桌面端物理叠层）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat",
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出启用铜层 ID [1,2,15,16,17,18,19,20] 与覆铜边框（层15/18/20 为 GND、层17 为 VCC_3V3），未提供各层介质厚度或叠层参数，无法核对“介质 <= 0.20 mm”；且断言中的层号 1/16/19/2 与摘要中 GND 平面所在层 15/18/20 的对应关系未明确，故无法判定。",
+          "confidence": "medium",
+          "elapsed_ms": 11964,
+          "usage": {
+            "prompt_tokens": 10377,
+            "completion_tokens": 135,
+            "total_tokens": 10512,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10121
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要列出了层 15、18、20 的 GND 覆铜边框，但未给出物理叠层中的层间介质厚度。无法核实信号层 1、16、19、2 与各自相邻 GND 参考平面之间的介质是否均不超过 0.20 mm。",
+          "confidence": "high",
+          "elapsed_ms": 17174,
+          "usage": {
+            "prompt_tokens": 10550,
+            "completion_tokens": 94,
+            "total_tokens": 10644,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要显示层序为 1、15、16、17、18、19、20、2，GND 平面位于 15、18、20 层，因此 Top、Inner2(16)、Inner5(19)、Bottom(2) 在层序上均可邻接 GND；但摘要未提供各信号层至相邻 GND 平面的介质厚度，无法核实是否 <=0.20 mm，且仅给出覆铜边框而未给出裁剪后的实际铜皮几何。",
+          "confidence": "high",
+          "elapsed_ms": 38401,
+          "usage": {
+            "prompt_tokens": 9775,
+            "completion_tokens": 277,
+            "total_tokens": 10052,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 1 节"
+    },
+    {
+      "id": "EL-25",
+      "kind": "pcb_stackup",
+      "description": "运行时物理叠层铜层数为 8",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 摘要明确列出铜层为 TOP、BOTTOM 及 6 个 SIGNAL 层，共 8 层；启用铜层 ID 为 [1,2,15,16,17,18,19,20] 亦为 8 个，与断言 copper_layers=8 一致。",
+          "confidence": "high",
+          "elapsed_ms": 14968,
+          "usage": {
+            "prompt_tokens": 10304,
+            "completion_tokens": 90,
+            "total_tokens": 10394,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 10048
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的启用铜层包括顶层（ID 1）、底层（ID 2）和六个内层（ID 15–20），共 8 层，符合 copper_layers=8 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 25230,
+          "usage": {
+            "prompt_tokens": 10475,
+            "completion_tokens": 68,
+            "total_tokens": 10543,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 明确列出铜层为 TOP、BOTTOM 及 6 个 SIGNAL，共 8 层；启用的铜层 ID 也恰为 [1, 2, 15, 16, 17, 18, 19, 20]，共 8 个。",
+          "confidence": "high",
+          "elapsed_ms": 17255,
+          "usage": {
+            "prompt_tokens": 9700,
+            "completion_tokens": 124,
+            "total_tokens": 9824,
+            "prompt_tokens_details": {
+              "cached_tokens": 284,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md 第 1 节"
+    }
+  ],
+  "digest_sha256": "a25bd3cc91a2e357",
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  }
+}

@@ -26,7 +26,12 @@ from .evaluators import (
     _unverifiable,
     evaluator,
 )
-from .evidence.connectivity import point_to_segment, segment_to_segment
+from .evidence.connectivity import point_to_segment
+from .evidence.geometry import (
+    arc_rect_distance,
+    point_rect_distance as _geom_point_rect_distance,
+    segment_rect_distance as _geom_segment_rect_distance,
+)
 from .evidence.nominal import nominal_si
 from .evidence.pcb import MIL_TO_MM, mil_to_mm
 from .evidence.via_layers import load_via_layers
@@ -71,27 +76,21 @@ def _is_placeholder(text: object) -> bool:
 def _segment_rect_distance(
     x1: float, y1: float, x2: float, y2: float,
     cx: float, cy: float, hw: float, hh: float,
+    angle_deg: float = 0.0,
 ) -> float:
-    """线段到轴对齐矩形的最小距离；相交 / 端点在矩形内返回 0。"""
+    """线段到（可旋转）矩形的最小距离；相交 / 端点在矩形内返回 0。"""
     if hw <= 0 or hh <= 0:
         return point_to_segment(cx, cy, x1, y1, x2, y2)
-    left, right, bottom, top = cx - hw, cx + hw, cy - hh, cy + hh
-    for px, py in ((x1, y1), (x2, y2)):
-        if left <= px <= right and bottom <= py <= top:
-            return 0.0
-    edges = (
-        (left, bottom, right, bottom),
-        (right, bottom, right, top),
-        (right, top, left, top),
-        (left, top, left, bottom),
+    return _geom_segment_rect_distance(
+        x1, y1, x2, y2, cx, cy, hw * 2.0, hh * 2.0, angle_deg
     )
-    return min(segment_to_segment(x1, y1, x2, y2, *edge) for edge in edges)
 
 
-def _point_rect_distance(px: float, py: float, cx: float, cy: float, hw: float, hh: float) -> float:
-    dx = max(abs(px - cx) - max(hw, 0.0), 0.0)
-    dy = max(abs(py - cy) - max(hh, 0.0), 0.0)
-    return math.hypot(dx, dy)
+def _point_rect_distance(
+    px: float, py: float, cx: float, cy: float, hw: float, hh: float,
+    angle_deg: float = 0.0,
+) -> float:
+    return _geom_point_rect_distance(px, py, cx, cy, hw * 2.0, hh * 2.0, angle_deg)
 
 
 # ==========================================================================
@@ -473,12 +472,13 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
     same_exempt = bool(a.params.get("same_net_exempt", True))
 
     tracks = [t for t in board.tracks if nets is None or t.net.strip() in nets]
+    arcs = [a for a in getattr(board, "arcs", []) if nets is None or a.net.strip() in nets]
     pads = [
         p for p in board.pads
         if (designs is None or p.designator.strip() in designs)
         and p.designator.strip() not in excl
     ]
-    if not tracks:
+    if not tracks and not arcs:
         return _unverifiable(a, "PCB 中没有匹配过滤条件的走线")
     if not pads:
         return _unverifiable(a, "PCB 中没有匹配过滤条件的焊盘")
@@ -487,6 +487,28 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     near_pairs = 0
     min_gap = math.inf
+
+    def _check_pair(
+        obj, plabel: str, dist: float, half_w: float, p, layer_id: int,
+    ) -> None:
+        nonlocal near_pairs, min_gap
+        near_pairs += 1
+        gap = max(0.0, dist - half_w)
+        min_gap = min(min_gap, gap)
+        if gap + 1e-6 < min_mil:
+            violations.append(
+                Violation(
+                    designator=p.designator,
+                    pin=p.pin,
+                    net=obj.net or p.net,
+                    expected=f"走线与焊盘间距 >= {a.params['min_clearance_mm']:g} mm",
+                    actual=f"{mil_to_mm(gap):.4f} mm",
+                    detail=f"{plabel}层 {layer_id}（record={obj.record_id or '?'}）到焊盘 {p.designator}.{p.pin}",
+                    pcb_x_mm=f"{mil_to_mm(p.x_mil):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(p.y_mil):.4f}",
+                )
+            )
+
     for t in tracks:
         if not t.source_geometry_known or not _finite(t.x1, t.y1, t.x2, t.y2, t.width_mil):
             uncertain = True
@@ -517,27 +539,54 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             dy = max(p.y_mil - p.height_mil / 2 - tymax, tymin - (p.y_mil + p.height_mil / 2), 0.0)
             if math.hypot(dx, dy) - half_w >= min_mil - 1e-9:
                 continue
-            near_pairs += 1
             dist = _segment_rect_distance(
-                t.x1, t.y1, t.x2, t.y2, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2
+                t.x1, t.y1, t.x2, t.y2, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2,
+                float(getattr(p, "angle_deg", 0.0) or 0.0),
             )
-            gap = max(0.0, dist - half_w)
-            min_gap = min(min_gap, gap)
-            if gap + 1e-6 < min_mil:
-                violations.append(
-                    Violation(
-                        designator=p.designator,
-                        pin=p.pin,
-                        net=t.net or p.net,
-                        expected=f"走线与焊盘间距 >= {a.params['min_clearance_mm']:g} mm",
-                        actual=f"{mil_to_mm(gap):.4f} mm",
-                        detail=f"走线层 {t.layer_id}（record={t.record_id or '?'}）到焊盘 {p.designator}.{p.pin}",
-                        pcb_x_mm=f"{mil_to_mm(p.x_mil):.4f}",
-                        pcb_y_mm=f"{mil_to_mm(p.y_mil):.4f}",
-                    )
-                )
+            if not _finite(dist):
+                uncertain = True
+                continue
+            _check_pair(t, "走线", dist, half_w, p, t.layer_id)
 
-    evidence = f"走线-焊盘间距检查：核对 {len(tracks)} 条走线 × {len(pads)} 个焊盘，近邻精确计算 {near_pairs} 对"
+    for arc in arcs:
+        if not getattr(arc, "source_geometry_known", True) or not _finite(
+            arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg
+        ):
+            uncertain = True
+            continue
+        if layer_filter and getattr(arc, "source_layer_known", True) and arc.layer_id not in layer_filter:
+            continue
+        if layer_filter and not getattr(arc, "source_layer_known", True):
+            uncertain = True
+            continue
+        half_w = max(arc.width_mil, 0.0) / 2.0
+        for p in pads:
+            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil):
+                uncertain = True
+                continue
+            if p.width_mil <= 0 or p.height_mil <= 0:
+                uncertain = True
+                continue
+            if p.layer_id != 12 and p.layer_id != arc.layer_id:
+                continue
+            if layer_filter and p.layer_id != 12 and p.layer_id not in layer_filter:
+                continue
+            if same_exempt and p.net.strip() and p.net.strip() == arc.net.strip():
+                continue
+            dist = arc_rect_distance(
+                arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg, getattr(arc, "arc_type", "DOT"),
+                p.x_mil, p.y_mil, p.width_mil, p.height_mil,
+                float(getattr(p, "angle_deg", 0.0) or 0.0),
+            )
+            if not _finite(dist):
+                uncertain = True
+                continue
+            _check_pair(arc, "圆弧走线", dist, half_w, p, arc.layer_id)
+
+    evidence = (
+        f"走线-焊盘间距检查：核对直线 {len(tracks)} 段 + 圆弧 {len(arcs)} 段 × 焊盘 {len(pads)} 个，"
+        f"近邻精确计算 {near_pairs} 对（焊盘按旋转后矩形）"
+    )
     if near_pairs:
         evidence += f"，最小间距 {mil_to_mm(min_gap):.4f} mm"
     if violations:
@@ -603,12 +652,11 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if same_exempt and p.net.strip() and p.net.strip() == v.net.strip():
                 continue
-            dx = max(p.x_mil - p.width_mil / 2 - v.x_mil, v.x_mil - (p.x_mil + p.width_mil / 2), 0.0)
-            dy = max(p.y_mil - p.height_mil / 2 - v.y_mil, v.y_mil - (p.y_mil + p.height_mil / 2), 0.0)
-            if math.hypot(dx, dy) - r_via >= min_mil - 1e-9:
-                continue
             near_pairs += 1
-            dist = _point_rect_distance(v.x_mil, v.y_mil, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2)
+            dist = _point_rect_distance(
+                v.x_mil, v.y_mil, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2,
+                float(getattr(p, "angle_deg", 0.0) or 0.0),
+            )
             gap = max(0.0, dist - r_via)
             min_gap = min(min_gap, gap)
             if gap + 1e-6 < min_mil:

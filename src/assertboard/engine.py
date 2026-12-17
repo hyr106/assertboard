@@ -161,6 +161,9 @@ def run_case(
             result.remediation = hint
         report.add(result)
 
+    ev = ctx._runtime if ctx._runtime_loaded else None
+    if ev is not None:
+        report.runtime_provenance = ev.provenance()
     return report
 
 
@@ -201,6 +204,22 @@ def render_markdown(report: Report) -> str:
         detail = "、".join(f"{k}×{v}" for k, v in dec["unverifiable_by_reason"].items())
         lines.append(f"- UNVERIFIABLE 原因分布：{detail}")
     lines.append("")
+
+    prov = report.runtime_provenance
+    if prov:
+        lines.append("## 运行时取证来源")
+        lines.append("")
+        lines.append(f"- 状态：{'可用' if prov.get('available') else '不可用'}；来源：`{prov.get('source', 'none')}`")
+        lines.append(f"- 工程清单哈希（SHA-256）：`{prov.get('project_sha256') or '—'}`")
+        lines.append(f"- 采集时间：{prov.get('collected_at') or '—'}；CLI 版本：{prov.get('cli_version') or '—'}")
+        if prov.get("external_project"):
+            up = prov.get("upstream") or {}
+            lines.append(
+                f"- 外部工程：{up.get('repo', '?')} @ {str(up.get('commit', '?'))[:12]}（{up.get('path', '')}）"
+            )
+        if prov.get("reason"):
+            lines.append(f"- 降级原因：{prov['reason']}")
+        lines.append("")
 
     fails = [r for r in report.results if r.verdict == Verdict.FAIL]
     if fails:

@@ -1242,5 +1242,46 @@ class TestArchive(unittest.TestCase):
                     os.environ[k] = v
 
 
+class TestRuntimeProvenance(unittest.TestCase):
+    def test_provenance_captures_source_hash_and_failed_steps(self):
+        ev = rt.RuntimeEvidence(
+            available=True,
+            source="archived",
+            cli="lceda-pro",
+            cli_version="9.9.9",
+            session_id="s1",
+            project_dir="project",
+            project_sha256="a" * 64,
+            collected_at="2026-12-17T12:00:00",
+            project_files={"A.epcb2": "b" * 64},
+            steps=[rt.RuntimeStep("doctor", True), rt.RuntimeStep("session_close", False, "busy")],
+            upstream={"repo": "x/y", "commit": "c" * 40, "path": "p"},
+            external_project=True,
+        )
+        prov = ev.provenance()
+        self.assertTrue(prov["available"])
+        self.assertEqual(prov["source"], "archived")
+        self.assertEqual(prov["project_sha256"], "a" * 64)
+        self.assertEqual(prov["project_files_sha256"], {"A.epcb2": "b" * 64})
+        self.assertEqual(prov["steps_total"], 2)
+        self.assertEqual(prov["steps_failed"], ["session_close"])
+        self.assertEqual(prov["upstream"]["repo"], "x/y")
+
+    def test_report_carries_runtime_provenance_only_when_used(self):
+        from assertboard.assertion import Report, Result
+        from assertboard.engine import render_markdown
+
+        r = Report(case="c", results=[Result("A-1", "k", "d", Verdict.PASS, evidence="e")])
+        self.assertNotIn("runtime_provenance", r.to_dict())
+        self.assertNotIn("运行时取证来源", render_markdown(r))
+        r.runtime_provenance = {"available": True, "source": "fresh", "project_sha256": "f" * 64,
+                                "cli_version": "1.2.3", "collected_at": "2026-12-17T12:00:00"}
+        self.assertEqual(r.to_dict()["runtime_provenance"]["source"], "fresh")
+        md = render_markdown(r)
+        self.assertIn("## 运行时取证来源", md)
+        self.assertIn("fresh", md)
+        self.assertIn("f" * 64, md)
+
+
 if __name__ == "__main__":
     unittest.main()

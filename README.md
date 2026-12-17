@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1037 项 | 11 个 |
+| 140 类 | 1060 项 | 11 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -45,6 +45,13 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.3 精确几何 / 盲审覆盖 / 100+ 缺陷基准 / 意图覆盖（2026-12-17）**：
+  - **精确 PCB 几何**：新增 `evidence/geometry.py`，焊盘按旋转后矩形（解析焊盘旋转角 + 器件角）、走线/圆弧精确求距并支持 `DOT`/`CENT` 圆弧采样；`pcb_track_pad_clearance` 同时核对直线与圆弧，`pcb_via_pad_clearance` 取消轴对齐包围盒预筛。盲审摘要新增 `4.12`（同层异网走线/圆弧–焊盘最小净距，实测 407 对、最小 `0.0361 mm`）与 `4.13`（走线交叉 0 处、最小线间距 `0.1047 mm`），并明确不含覆铜实际铜皮；7 项几何单测。
+  - **盲审提示词 /2 与矛盾复核**：payload 附带从 `intent.md` 抽取且过滤判定词的 `intent_excerpt`（仅助理解语义）；`--conflict-recheck`（默认开启）在单家理由与结论自相矛盾时追加一次澄清追问并保留 `conflict_initial`；`dfm-prod-min` 摘要 18,078 字符 / 314 行（sha256 `993997264787542f`）。15 条历史争议项复跑归档 [`docs/crosscheck-runs/v7-5vendor-digest4/`](docs/crosscheck-runs/v7-5vendor-digest4/README.md)：主轮 deepseek 中途 HTTP 402 余额不足如实记为 8 条不完整，4 家补跑后合并 **13/15 一致、2 条升级人工（`C3-1`、`DFM-12`）、引擎零翻转**。
+  - **140 类盲审覆盖矩阵**：`tools/build_crosscheck_coverage.py` 生成 [`docs/crosscheck-coverage/`](docs/crosscheck-coverage/README.md) 并与 CI `--check` 门禁；对 26 个可补 kind 在 4 个案例用 3 家复核员补 110 次真实调用（归档 [`v7-coverage-gap`](docs/crosscheck-runs/v7-coverage-gap/README.md)，11 条分歧升级人工），台账 **75 covered / 0 partial / 0 missing / 65 no_local_case**。
+  - **统一缺陷注入基准 100+**：`inject.py` 新增 `G20–G37` 18 个 DFM 第二形态缺陷，7 个案例合计 **102 个非对照缺陷 102/102 检出、预期断言 122/122 命中、0 次预期 UNVERIFIABLE、对照组 0 误报**（[`docs/defect-injection-unified/`](docs/defect-injection-unified/README.md)，CI 守护 `DEFECT_BENCHMARK_GUARD`）。
+  - **运行时取证来源**：`Report.runtime_provenance` / `gate.runtime_provenance` 记录取证来源、工程清单 SHA-256、采集时间、CLI 版本、外部工程 upstream 与降级步骤，报告新增「运行时取证来源」段。
+  - **意图 → 断言覆盖评测**：新增 `intent-coverage` 命令与 `generate --coverage-json/--coverage-md`，统计章节覆盖、来源可追溯与表格细项命中；`dfm-prod-min` 手写断言集章节 5/6（83.3%）、可追溯 41/54（75.9%）、细项 7/23（30.4%）。
 - **v0.7.1 盲审摘要补全与 live 修复闭环（2026-12-17）**：
   - **盲审工程摘要增强**：摘要新增板框顶点、焊盘几何与钻孔、走线/圆弧长度、过孔接触层、丝印图元、铜图元网络、器件旋转角、BOM DNP、PCB 解析统计与 Gerber 条目字节数；`dfm-prod-min` 摘要由约 7.6k 增至 16705 字符，且不泄露判定/断言编号，新增 4 项专项测试。
   - **15 条盲审分歧项复跑**：新摘要下首轮 75 次真实调用（8 一致 / 6 分歧 / 1 不完整），对超时影响的 `C1-1`、`C2-4` 以 420 秒超时重试取得 5/5 一致 PASS；合并后 **10/15 转为 5/5 一致 PASS、5 条仍分歧升级人工、引擎零翻转**，归档 [`docs/crosscheck-runs/v6-5vendor-digest2/`](docs/crosscheck-runs/v6-5vendor-digest2/README.md)。
@@ -73,7 +80,7 @@
   - 升级 `pcb_reference_plane_gap` 支持跨共享端点连续缺口合并，升级原理图定位至**引脚级图页坐标**（67/67 非悬空引脚与官方四层板旋转器件实测校准），并修复多层板 `L1..L<N>` 叠层别名与 `pcb.py` 官方 `["R", ...]`/`TPcbArc`/`TPcbRegion`/`TPcbString` 解析。[板级断言用法与实测](docs/board-checks.md)
 - **六层与八层高速板独立可运行案例（`cases/six-layer-hs`、`cases/eight-layer-hs`）**：均基于嘉立创官方 `.epcb2` 协议结构与标准 1.6 mm 多层物理叠层构建，先后通过本机 `lceda-pro 4.1.126` 与最新 **`4.1.128.eafc08c8`** `format validate --lenient true` 校验（均为 `error_count=0`），并已用最新 **`4.1.128`** 桌面端现场采集真实运行时证据 `runtime/evidence.json` 与 8 步原始 CLI JSON（`runtime/steps/*.json`）：
   - `cases/six-layer-hs`（6 铜层 + 盲埋孔差分换层）：**24/24 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](docs/defect-injection-6layer/report.md)）；
-  - `cases/eight-layer-hs`（8 铜层 + 圆弧蛇形等长 + 3W 串扰 + 电源/散热过孔阵列 + 丝印 1 脚 + 测试点 + 天线禁布区 Keepout）：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、对照组 0 误报**（[八层板缺陷注入报告](docs/defect-injection-8layer/report.md)）；全仓 6 组注入累计 **64/64（100%）检出、0 误报**。
+  - `cases/eight-layer-hs`（8 铜层 + 圆弧蛇形等长 + 3W 串扰 + 电源/散热过孔阵列 + 丝印 1 脚 + 测试点 + 天线禁布区 Keepout）：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、对照组 0 误报**（[八层板缺陷注入报告](docs/defect-injection-8layer/report.md)）；全仓缺陷注入统一基准 7 组 **102/102 非对照缺陷检出、0 误报**（v0.7.3 详见 [`docs/defect-injection-unified/`](docs/defect-injection-unified/README.md)）。
 - **For AI 每步原始 JSON 留证**：`evidence/runtime.py`、`handoff` 与 `runtime` 命令已将每一步 `lceda-pro` CLI 返回的原始 JSON 按序号落盘至 `runtime/steps/*.json`（重试自动加 `attempt2-` 前缀，不覆盖首次记录），`gate.json` 与 `RuntimeStep.audit_file` 双向索引。
 - **真盲审多模型并发交叉验证（`crosscheck --blind --workers --retries`）**：复核员不接触引擎判定、违反清单或引擎证据文本，仅凭断言规格与原始工程事实摘要独立判定，引擎判定仍零翻转；升级零依赖线程池并发（`--workers`）、失败/非法响应自动重试（`--retries` / `--retry-delay`，累计 `attempts` 与真实调用次数）、网络瞬断自动退避重试（`WinError 10054` / `RemoteDisconnected` / 502–524）、余额/配额不足明确提醒（HTTP 402/429/`insufficient_quota`）与中文理由未转义引号恢复解析；盲审摘要在 v0.7.1 几何明细基础上补充铜层 ID、焊盘外接矩形、走线中心线与丝印口径注记（v0.7.2，`dfm-prod-min` 摘要指纹 `5d5bb709bf5d9df3`）。在 `cases/breath-led` 实跑 **5 家厂商 5 个模型**（`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`），耗时由顺序 5 分 34 秒压至 **42 秒（提速 8.0×）**，**25/25 真实调用零失败、零不完整、零引擎翻转**：`B1-3` / `B1-4c` / `B1-26` **5/5 独立一致判 FAIL**；`B1-21`（U2 缺 RB）**4/5 独立判 FAIL**、1 家误判 PASS 自动升级人工复核；`B1-10`（原理图重叠，摘要有意不含原理图坐标）**5/5 全部如实返回 `UNVERIFIABLE`** 无一编造。[5 厂商并发盲审报告](docs/crosscheck-runs/blind-5vendor-breath-led/crosscheck.md) · [4 厂商零失败盲审报告](docs/crosscheck-runs/blind-4vendor-breath-led/crosscheck.md) · [2 厂商初版盲审报告](docs/crosscheck-runs/blind-breath-led/crosscheck.md)
 - **核心工程模块加固（圆弧铜连通性 + Handoff HTML/提案自动交付 + 多层过孔摘要 + `doctor` 自检）**：
