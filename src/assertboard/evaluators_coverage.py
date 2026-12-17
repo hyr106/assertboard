@@ -295,7 +295,7 @@ def eval_component_value_parseable(a: Assertion, ctx: Context) -> Result:
 
 @evaluator("led_current_limit_resistor")
 def eval_led_current_limit_resistor(a: Assertion, ctx: Context) -> Result:
-    """LED 至少一侧网络须串联限流电阻（排除跨 LED 两端并联的假串联）。"""
+    """LED 至少一侧网络须经电阻串联到有其它器件引脚的网络（排除并联与另一端悬空）。"""
     err = coverage_intent_error("led_current_limit_resistor", a.params)
     if err:
         return _error(a, err)
@@ -341,6 +341,7 @@ def eval_led_current_limit_resistor(a: Assertion, ctx: Context) -> Result:
         c for c in nl.components.values()
         if _matches_prefixes(c.designator.strip(), res_prefixes)
     ]
+    net_members = nl.net_members()
     checked = 0
     unverified: list[str] = []
     ledger: list[str] = []
@@ -359,13 +360,19 @@ def eval_led_current_limit_resistor(a: Assertion, ctx: Context) -> Result:
             if rpair is None:
                 continue
             r1, r2 = rpair
-            other = None
+            rdes = r.designator.strip()
             for rnet, onet in ((r1, r2), (r2, r1)):
-                if rnet in (net_a, net_b) and onet not in (net_a, net_b):
-                    other = (r.designator.strip(), rnet, onet)
-                    break
-            if other:
-                found = other
+                if rnet not in (net_a, net_b) or onet in (net_a, net_b):
+                    continue
+                # 真正的串联限流电阻：另一端必须接到还有其它器件引脚的网络；
+                # 若只连到孤立网络（仅本电阻一个引脚），电阻没有形成到电源/驱动的通路，
+                # 不能因为「电阻有一端挂在 LED 所在网络」就放行（否则 F27 单改 D1 会漏检）。
+                others = [m for m in net_members.get(onet, []) if m[0] != rdes]
+                if not others:
+                    continue
+                found = (rdes, rnet, onet)
+                break
+            if found:
                 break
         if found is None:
             violations.append(

@@ -165,6 +165,7 @@ class TestNetlistCoverage(unittest.TestCase):
         ok = _ctx(_nl(
             _comp("LED1", {"1": "LED_A", "2": "GND"}, value="LED", device="LED"),
             _comp("R1", {"1": "LED_A", "2": "3V3"}, value="1kΩ"),
+            _comp("J1", {"1": "3V3"}, value="PWR"),
         ))
         self.assertEqual(evaluate(_a("led_current_limit_resistor", {}), ok).verdict, Verdict.PASS)
 
@@ -173,6 +174,23 @@ class TestNetlistCoverage(unittest.TestCase):
             _comp("R1", {"1": "LED_A", "2": "GND"}, value="1kΩ"),
         ))
         self.assertEqual(evaluate(_a("led_current_limit_resistor", {}), parallel).verdict, Verdict.FAIL)
+
+        # 单端悬空：LED 直接跨 3V3/GND，R1 一端挂 3V3、另一端连到孤立网络 LED_A。
+        # 电阻没有形成到 LED 的串联通路，不能判 PASS。
+        dangling = _ctx(_nl(
+            _comp("LED1", {"1": "3V3", "2": "GND"}, value="LED", device="LED"),
+            _comp("R1", {"1": "3V3", "2": "LED_A"}, value="1kΩ"),
+            _comp("J1", {"1": "3V3"}, value="PWR"),
+        ))
+        self.assertEqual(evaluate(_a("led_current_limit_resistor", {}), dangling).verdict, Verdict.FAIL)
+
+        # 驱动端网络只有 MCU 引脚 + 电阻引脚，也属于有效串联
+        gpio = _ctx(_nl(
+            _comp("LED1", {"1": "LED_A", "2": "GND"}, value="LED", device="LED"),
+            _comp("R1", {"1": "LED_A", "2": "GPIO1"}, value="1kΩ"),
+            _comp("U1", {"1": "GPIO1"}, value="MCU"),
+        ))
+        self.assertEqual(evaluate(_a("led_current_limit_resistor", {}), gpio).verdict, Verdict.PASS)
 
         no_led = _ctx(_nl(_comp("R1", value="1kΩ")))
         self.assertEqual(evaluate(_a("led_current_limit_resistor", {}), no_led).verdict, Verdict.UNVERIFIABLE)

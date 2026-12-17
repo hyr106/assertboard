@@ -1,0 +1,265 @@
+{
+  "seq": 5,
+  "attempt": 1,
+  "step": "probe_pcb",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "a1da8383-d32b-45b7-857c-b8c31644fde0",
+    "--probe",
+    "pcb",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 6486,
+  "recorded_at": "2026-12-17T10:59:44",
+  "payload": {
+    "ok": true,
+    "value": {
+      "pcbs": [
+        {
+          "uuid": "0acf3c38ee20e4e5",
+          "name": "PCB1",
+          "tabId": "0acf3c38ee20e4e5@8ed35030928ef40b06fcd615b181105ab0ede4ee122f0c5f534c0cb9da63d744",
+          "ready": true,
+          "drcGate": false,
+          "drcTree": [
+            {
+              "name": "Netlist Error",
+              "list": [
+                {
+                  "name": "Netlist Error",
+                  "list": [
+                    {
+                      "visible": true,
+                      "errorType": "Netlist Error",
+                      "errorObjType": "Netlist Error",
+                      "ruleName": "Import Changes",
+                      "ruleTypeName": "Import Changes",
+                      "obj1": {
+                        "typeName": "Schematic Netlist",
+                        "suffix": ""
+                      },
+                      "obj2": {
+                        "typeName": "PCB Netlist",
+                        "suffix": ""
+                      },
+                      "objs": [
+                        "err1"
+                      ],
+                      "explanation": {
+                        "str": "PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+                        "param": {}
+                      },
+                      "globalIndex": "err1",
+                      "parentId": "DRCTab|_|Errors|_|Netlist Error|_|Netlist Error"
+                    }
+                  ],
+                  "count": 1,
+                  "title": [
+                    "Netlist Error",
+                    "(1)"
+                  ],
+                  "visible": true
+                }
+              ],
+              "visible": true,
+              "count": 1,
+              "title": [
+                "Netlist Error",
+                "(1)"
+              ]
+            }
+          ],
+          "checkDetailed": {
+            "state": "failed",
+            "totalCount": 1,
+            "failedItems": 0,
+            "violations": [
+              {
+                "ruleName": "Import Changes",
+                "errorType": "Netlist Error",
+                "layerIds": [],
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "obj1": "",
+                "obj1Type": "Schematic Netlist",
+                "obj2Type": "PCB Netlist",
+                "explanation": "PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+                "globalIndex": "err2"
+              }
+            ],
+            "checkedAt": 1797476383868,
+            "groups": [
+              {
+                "name": "Clearance Error",
+                "count": 0
+              },
+              {
+                "name": "Clearance Error in the same footprint",
+                "count": 0
+              },
+              {
+                "name": "Physical Error",
+                "count": 0
+              },
+              {
+                "name": "Differential Pair Error",
+                "count": 0
+              },
+              {
+                "name": "Connection Error",
+                "count": 0
+              },
+              {
+                "name": "Netlist Error",
+                "count": 1
+              },
+              {
+                "name": "Panel Interference",
+                "count": 0
+              },
+              {
+                "name": "Creepage Error",
+                "count": 0
+              }
+            ]
+          },
+          "copperLayerCount": 2,
+          "stackup": {
+            "layers": [
+              {
+                "layerId": 3,
+                "layerName": "Top Silkscreen Layer",
+                "layerType": "TOP_SILK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1
+              },
+              {
+                "layerId": 7,
+                "layerName": "Top Paste Mask Layer",
+                "layerType": "TOP_PASTE_MASK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 2
+              },
+              {
+                "layerId": 5,
+                "layerName": "Top Solder Mask Layer",
+                "layerType": "TOP_SOLDER_MASK",
+                "kind": "other",
+                "material": "",
+                "thickness": 0.394,
+                "permittivity": 3.3,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 3
+              },
+              {
+                "layerId": 1,
+                "layerName": "Top Layer",
+                "layerType": "TOP",
+                "kind": "copper",
+                "material": null,
+                "thickness": 1.379,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1000
+              },
+              {
+                "layerId": 361,
+                "layerName": "Dielectric1",
+                "layerType": "SUBSTRATE",
+                "kind": "dielectric",
+                "material": "FR4",
+                "thickness": 59.449,
+                "permittivity": 4.5,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 1001
+              },
+              {
+                "layerId": 2,
+                "layerName": "Bottom Layer",
+                "layerType": "BOTTOM",
+                "kind": "copper",
+                "material": null,
+                "thickness": 1.3779999999999997,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 9000
+              },
+              {
+                "layerId": 6,
+                "layerName": "Bottom Solder Mask Layer",
+                "layerType": "BOT_SOLDER_MASK",
+                "kind": "other",
+                "material": "",
+                "thickness": 0.394,
+                "permittivity": 3.3,
+                "lossTangent": 0.02,
+                "isKeepIsland": true,
+                "zIndex": 10000
+              },
+              {
+                "layerId": 8,
+                "layerName": "Bottom Paste Mask Layer",
+                "layerType": "BOT_PASTE_MASK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 10001
+              },
+              {
+                "layerId": 4,
+                "layerName": "Bottom Silkscreen Layer",
+                "layerType": "BOT_SILK",
+                "kind": "other",
+                "material": null,
+                "thickness": 0,
+                "permittivity": 0,
+                "lossTangent": 0,
+                "isKeepIsland": true,
+                "zIndex": 10002
+              }
+            ],
+            "totalThickness": 62.994,
+            "unit": "mil"
+          },
+          "padPairLengths": {
+            "unit": "mil",
+            "groups": []
+          },
+          "dfm": {
+            "available": false,
+            "reason": "NOT_PRIVATE",
+            "buildType": "unknown"
+          }
+        }
+      ],
+      "warnings": [],
+      "pcbCount": 1
+    },
+    "logs": [],
+    "durationMs": 5454
+  }
+}

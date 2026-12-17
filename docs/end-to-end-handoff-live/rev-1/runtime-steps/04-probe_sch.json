@@ -1,0 +1,51 @@
+{
+  "seq": 4,
+  "attempt": 1,
+  "step": "probe_sch",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "a1da8383-d32b-45b7-857c-b8c31644fde0",
+    "--probe",
+    "sch",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 2183,
+  "recorded_at": "2026-12-17T10:59:37",
+  "payload": {
+    "ok": true,
+    "value": {
+      "pages": [
+        {
+          "uuid": "c859b5f5b9a60528",
+          "name": "P1",
+          "schematic": "Schematic1",
+          "tabId": "c859b5f5b9a60528@8ed35030928ef40b06fcd615b181105ab0ede4ee122f0c5f534c0cb9da63d744",
+          "ready": true,
+          "wait": {
+            "ok": true,
+            "timeout": false,
+            "startTime": 1797476376921,
+            "endTime": 1797476377355
+          },
+          "ercGate": true,
+          "ercDetail": [],
+          "overlaps": {
+            "pageUuid": "c859b5f5b9a60528",
+            "checkedCount": 3,
+            "overlaps": [],
+            "uncheckedComponents": []
+          }
+        }
+      ],
+      "warnings": [],
+      "pageCount": 1
+    },
+    "logs": [],
+    "durationMs": 1142
+  }
+}

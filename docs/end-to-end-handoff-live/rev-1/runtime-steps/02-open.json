@@ -1,0 +1,28 @@
+{
+  "seq": 2,
+  "attempt": 1,
+  "step": "open",
+  "command": [
+    "lceda-pro",
+    "open",
+    "--path",
+    "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-n6hwfd6e\\project\\upstream-rc-filter.eprj3",
+    "--headless",
+    "true"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 1637,
+  "recorded_at": "2026-12-17T10:59:27",
+  "payload": {
+    "ok": true,
+    "value": {
+      "sessionId": "a1da8383-d32b-45b7-857c-b8c31644fde0",
+      "renderId": 7,
+      "path": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\assertboard-runtime-n6hwfd6e\\project\\upstream-rc-filter.eprj3",
+      "headless": true
+    },
+    "logs": [],
+    "durationMs": 607
+  }
+}

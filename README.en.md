@@ -24,7 +24,8 @@ DRC/ERC only catch rule violations, not mismatches against intent: a missing I2C
 - **Intent → assertions**: `assertboard generate` with an engineering evidence digest, anti-blindspot prompt, coverage audit and a zero-ERROR dry-run repair loop.
 - **Multi-model cross-check**: blind reviewers judge each assertion independently against the evidence; disagreements escalate to human review, and **model votes never override the engine verdict**.
 - **Read-only MCP server** (8 tools) and an **Agent Skill** package for host agents.
-- **9 runnable cases**, including both official contest tutorial boards (`prompt-badge-4layer` 4-layer, `official-6layer-esp32p4` 6-layer), 6-layer and 8-layer high-speed boards, a 2-layer LED breathing board with defect-injection ground truth, and a small RC low-pass board.
+- **11 runnable cases**, including both official contest tutorial boards (`prompt-badge-4layer` 4-layer, `official-6layer-esp32p4` 6-layer), 6-layer and 8-layer high-speed boards, a 2-layer LED breathing board with defect-injection ground truth, a small RC low-pass board, a DFM/production case, and a real M3 mounting-hole case.
+- **v0.7.0 workflow hardening**: the 11th case `mounting-holes-m3` adds real M3 holes with positive/negative tests; `led_current_limit_resistor` rejects single-end floating chains; `handoff` / `watch` now auto-compare the previous revision of the same assertion set, emit `diff.json` / `diff.md` and embed an `incremental` object in `gate.json` (`--since`, `--fail-on`); `kinds --json/--describe` exposes default severity, UNV reason codes with remediation hints, and `suggest` template-pack membership; live `lceda-pro` handoff→gate→diff archive and 5-vendor blind review of all 20 new assertion kinds are archived under `docs/end-to-end-handoff-live/` and `docs/crosscheck-runs/v6-5vendor/`.
 - **v0.6.0 workflow additions**: risk grading and fab-release decision (NO_GO / CONDITIONAL / PASS); structured UNVERIFIABLE reason codes with remediation advice and decidability rate; `assertboard diff` / `gate` incremental comparison with SARIF 2.1.0 and JUnit XML outputs; `assertboard suggest` domain template packs (read-only candidates); 10th runnable case `dfm-prod-min` covering 19 new DFM/production kinds with G00–G19 defect injection (19/19 detected); end-to-end upstream acceptance → repair proposal → regression archive under `docs/end-to-end-upstream/`.
 
 ## Quick start
@@ -51,7 +52,7 @@ python -m assertboard crosscheck cases/breath-led --blind \
 
 ## Current baseline
 
-See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI). Current snapshot: 140 assertion kinds, 10 runnable cases, 1012 tests; case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
+See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI). Current snapshot: 140 assertion kinds, 11 runnable cases, 1023 tests; case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
 
 ## Docs
 

@@ -1,0 +1,34 @@
+{
+  "case": "mounting-holes-m3",
+  "project": {
+    "eprj3": "cases/mounting-holes-m3/mounting-holes-m3.eprj3",
+    "netlist": "cases/mounting-holes-m3/export/mounting-holes-m3-netlist.net",
+    "export_dir": "cases/mounting-holes-m3/export",
+    "pcb": "cases/mounting-holes-m3/pcb/PCB1.epcb2"
+  },
+  "assertions": [
+    {
+      "id": "MH-1",
+      "kind": "pcb_mounting_holes_present",
+      "description": "显式指定的 H1/H2 必须各有一个孔径在 3.0–3.4 mm 窗口内的独立安装孔，数量不少于 2 个",
+      "source": "intent.md「机械安装」",
+      "params": {
+        "min_count": 2,
+        "min_hole_mm": 3.0,
+        "max_hole_mm": 3.4,
+        "designators": ["H1", "H2"]
+      }
+    },
+    {
+      "id": "MH-2",
+      "kind": "pcb_mounting_holes_present",
+      "description": "不显式给定位号时，按安装孔前缀 H/MH/MOUNT 自动扫描，须找到不少于 2 个 3.0–3.4 mm 的安装孔",
+      "source": "intent.md「机械安装」",
+      "params": {
+        "min_count": 2,
+        "min_hole_mm": 3.0,
+        "max_hole_mm": 3.4
+      }
+    }
+  ]
+}

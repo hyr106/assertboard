@@ -8,11 +8,11 @@
 ## 一、一键自检
 
 ```bash
-python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 9 个案例实跑
+python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 11 个案例实跑
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-16 本机复核：**31 项全部通过**（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1012 项全绿）。其中案例实跑输出：
+2026-12-17 本机复核：**33 项全部通过**（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1023 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
@@ -22,6 +22,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | i2c-address-shared | 1 | 1 | 0 | 0 |
 | i2c-pullup-min | 35 | 32 | 0 | 3 |
 | ldo-3v3-min | 54 | 50 | 0 | 4 |
+| mounting-holes-m3 | 2 | 2 | 0 | 0 |
 | official-6layer-esp32p4 | 15 | 12 | 1 | 2 |
 | prompt-badge-4layer | 21 | 17 | 2 | 2 |
 | six-layer-hs | 24 | 24 | 0 | 0 |
@@ -87,8 +88,8 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 
 | 能力 | 一句话证据 |
 |---|---|
-| 真盲审而非自证 | 5 厂商全量复核案例 1+5 全部 74/74 条断言（370 次真实调用、0 失败、0 引擎翻转），分歧只升级不改判 |
+| 真盲审而非自证 | 5 厂商全量复核案例 1+5 全部 74/74 条断言（370 次真实调用、0 失败、0 引擎翻转）；2026-12-17 再完成 `dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 盲审（55 条 × 5 = 275 次真实调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）；分歧只升级不改判 |
 | 缺陷注入标尺 | 全仓 6 组注入累计 **64/64 检出、0 误报**（双层/六层/八层/最小板） |
 | 判定不臆造 | 证据缺失一律 `UNVERIFIABLE`；网表损坏时依赖网表的断言降级 `ERROR`，不误报成板子缺陷 |
 | 现场取证 | `lceda-pro 4.1.128` 下 8 步原始 CLI JSON 逐条落盘，`gate.json` 双向索引 |
-| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 9 个案例 |
+| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 11 个案例 |

@@ -2459,7 +2459,7 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
     },
     "led_current_limit_resistor": {
         "summary": (
-            "LED 至少一侧网络必须经电阻串联到第三个网络（限流电阻）；"
+            "LED 至少一侧网络必须经电阻串联到第三个网络（限流电阻），且电阻另一端必须接到至少还有一个其它器件引脚的网络（不能悬空在孤立网络）；"
             "跨接 LED 两端的并联电阻不算。无 LED 或非两脚 LED 时 UNVERIFIABLE"
         ),
         "params": {
@@ -2756,20 +2756,37 @@ _selfcheck()
 
 
 def describe_kind(kind: str) -> dict[str, Any] | None:
-    """返回单类断言的规格载荷（摘要 / 参数说明 / 参数类型 / 示例）；未知类型返回 None。
+    """返回单类断言的规格载荷（摘要 / 参数 / 类型 / 示例 / 严重度 / UNV 治理 / 模板包）。
 
     供 CLI `assertboard kinds --describe` 与 MCP `list_assertion_kinds(describe=...)` 共用，
-    让人和宿主 Agent 不必读源码就能写出参数合法的断言。
+    让人和宿主 Agent 不必读源码就能写出参数合法的断言，并知道默认风险级别、
+    UNVERIFIABLE 的结构化原因码与补齐建议、以及哪些 `suggest` 模板包会产出该类型。
     """
     if kind not in KIND_SPECS:
         return None
+    from ..reasons import REASON_HINTS, REASON_LABELS
+    from ..severity import SEVERITY_LABELS, kind_severity
+    from ..templates import template_packs_for_kind
+
     spec = KIND_SPECS.get(kind) or {}
+    severity = kind_severity(kind)
     return {
         "kind": kind,
         "summary": spec.get("summary", ""),
         "params": spec.get("params", {}),
         "param_types": PARAM_TYPES.get(kind, {}),
         "example": spec.get("example", {}),
+        "severity": severity,
+        "severity_label": SEVERITY_LABELS.get(severity, severity),
+        "unverifiable_reason_codes": [
+            {
+                "code": code,
+                "label": REASON_LABELS[code],
+                "hint": REASON_HINTS[code],
+            }
+            for code in REASON_LABELS
+        ],
+        "suggest_templates": template_packs_for_kind(kind),
     }
 
 

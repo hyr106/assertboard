@@ -1,0 +1,25 @@
+{
+  "seq": 1,
+  "attempt": 1,
+  "step": "doctor",
+  "command": [
+    "lceda-pro",
+    "doctor"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 846,
+  "recorded_at": "2026-12-17T10:53:31",
+  "payload": {
+    "ok": true,
+    "value": {
+      "endpoint": "JLCEDAProd96dc040",
+      "connected": true,
+      "bridgeVersion": "4.1.128.eafc08c8",
+      "versionMatch": true,
+      "resultChannel": null
+    },
+    "logs": [],
+    "durationMs": 5
+  }
+}

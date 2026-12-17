@@ -2,6 +2,28 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.0] — 2026-12-17
+
+### Added
+
+- **11th runnable case `mounting-holes-m3`**: real independent M3 mounting holes `H1`/`H2` (3.2 mm drill, unplated) with explicit-designator and prefix-scan assertions (2 PASS); six positive/negative tests cover missing holes, oversized/undersized holes and insufficient count; `tools/build_mounting_holes_case.py` reproduces the case. `dfm-prod-min` `DFM-08` is kept only as a historical regression and points to the new case.
+- **`handoff` / `watch` automatic incremental gate**: new `--since` and `--fail-on {new-fail,new-fail-or-unverifiable,any-fail}` options; auto-discovers the previous report of the same assertion set, writes `diff.json` / `diff.md`, and adds `incremental` to `gate.json` (relative `baseline_report` path, summary, policy/rule, passed, new/fixed IDs); explicit invalid `--since` blocks at `input` without probing. Documented in `docs/ci-gate.md`.
+- **Live `lceda-pro` handoff → gate → diff archive** (`docs/end-to-end-handoff-live/`): two revisions through `watch` with real `lceda-pro 4.1.128` runtime evidence (rev-1 5 PASS / 3 FAIL → rev-2 7 PASS / 1 FAIL; incremental gate 0 new FAIL, RC-2/RC-3 fixed; full gate still blocks on residual RC-8). Also records the live Source API patch and its honest limitation (the repair command's own post-patch regression did not refresh runtime evidence, so that sub-result is not relied upon).
+- **5-vendor blind review of all 20 new assertion kinds** (`docs/crosscheck-runs/v6-5vendor/`): `dfm-prod-min` all 54 assertions + `ldo-3v3-min` `D1-11` = 55 × 5 = 275 real calls, 0 failed/incomplete; 40 consensus / 15 disputed (all escalated, engine verdicts unchanged); `D1-11` 5/5 PASS. Honest note: 11 disputes are 5/5 UNVERIFIABLE because the blind digest omits detailed PCB geometry/silkscreen/Gerber entries.
+- **Assertion metadata**: `kinds --json` / `--describe` now include `severity`, `severity_label`, `unverifiable_reason_codes` (7 codes + labels + remediation hints) and `suggest_templates` (template packs that can produce the kind); `assertion-catalog-140.md` adds a default severity column plus UNV-reason and `suggest` template-pack appendices; Skill docs updated.
+- **Demo reports refreshed**: `docs/demo-reports/{breath-led,six-layer-hs,eight-layer-hs}.html` regenerated with release decision, decidability and severity display; `docs/assets/report-preview.png` recaptured.
+
+### Changed
+
+- **`led_current_limit_resistor` tightened**: the net on the other side of the series resistor must have at least one pin other than that resistor, preventing a single-end floating chain from passing; tests cover normal, single-end floating and GPIO series cases; F27 injection now creates a single-end floating net and still detects `D1-11` (1/1).
+- **`inject.make_variant` copies `project/`** in addition to `panel/` and `runtime/`, fixing live Source API tests on cases with a project directory.
+- Baseline regenerated: 140 assertion kinds, 1023 unit tests, 11 runnable cases.
+
+### Fixed
+
+- `handoff.py` incremental `baseline_report` path is stored relative to the output job directory (posix), avoiding absolute machine-specific paths in `gate.json`.
+- `watch_handoffs` forwards `fail_on` to each revision job.
+
 ## [0.6.0] — 2026-12-17
 
 ### Added

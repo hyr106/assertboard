@@ -8,7 +8,7 @@
 
 **不信任生成过程，只信任工程文件。** AssertBoard 是面向「AI 参与画原理图 / PCB 之后、投板之前」的独立验收关卡：把设计意图转成可判定的电气断言（140 类），从嘉立创 EDA 真实工程文件与运行时取证，输出可定位、可回归的 PASS / FAIL / UNVERIFIABLE 报告。它不画板，只审计画板结果——定位为画板 Agent 的下游关卡，可与任意生成工具串联。
 
-![AssertBoard HTML 验收报告预览：53 条断言（37 PASS / 9 FAIL / 7 UNVERIFIABLE），含 PCB 2D 缺陷定位视图](docs/assets/report-preview.png)
+![AssertBoard HTML 验收报告预览：53 条断言（37 PASS / 9 FAIL / 7 UNVERIFIABLE），含投板结论 NO_GO / 可判定率 46/53（86.8%）与 PCB 2D 缺陷定位视图](docs/assets/report-preview.png)
 
 `#嘉立创EDA AI生态热身赛`
 `#嘉立创EDA CLI API AI硬件开发工具生态热身赛`
@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1012 项 | 10 个 |
+| 140 类 | 1023 项 | 11 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -35,6 +35,7 @@
 | `i2c-address-shared` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `i2c-pullup-min` | 35 | 32 | 0 | 3 | 0 | 0 |
 | `ldo-3v3-min` | 54 | 50 | 0 | 4 | 0 | 0 |
+| `mounting-holes-m3` | 2 | 2 | 0 | 0 | 0 | 0 |
 | `official-6layer-esp32p4` | 15 | 12 | 1 | 2 | 0 | 1 |
 | `prompt-badge-4layer` | 21 | 17 | 2 | 2 | 0 | 1 |
 | `six-layer-hs` | 24 | 24 | 0 | 0 | 0 | 0 |
@@ -44,6 +45,12 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.0 现场闭环与可发现性增强（2026-12-17）**：
+  - **第 11 个案例 `mounting-holes-m3`**：真实追加 H1/H2 两个独立 M3 安装孔（孔径 3.2 mm）及封装/Device 文档，2 条断言（显式位号 `MH-1` 与无位号前缀扫描 `MH-2`）均 PASS；`tests/test_mounting_holes.py` 6 项正/负例覆盖缺孔、孔径过大/过小、数量不足；`dfm-prod-min` 的 `DFM-08` 仅保留作历史回归并指向新案例。
+  - **`led_current_limit_resistor` 判定收紧**：串联电阻另一端网络除该电阻外必须至少还有其它器件引脚，防止单端悬空被真空判 PASS；补单端悬空/正常/GPIO 串联用例，`F27` 注入改为制造单端悬空并复跑 1/1 检出。
+  - **`handoff` / `watch` 自动增量门禁**：新增 `--since`、`--fail-on {new-fail,new-fail-or-unverifiable,any-fail}`；自动发现同断言集上一版报告并写出 `diff.json` / `diff.md`，`gate.json` 增加 `incremental` 字段（含相对路径 `baseline_report`）。真实 `lceda-pro 4.1.128` 两版 `watch` 现场闭环归档于 [`docs/end-to-end-handoff-live/`](docs/end-to-end-handoff-live/README.md)（rev-1 5/3/0 → rev-2 7/1/0，自动增量 0 新 FAIL、修复 RC-2/RC-3）。
+  - **新 20 类断言 5 厂商盲审**：`dfm-prod-min` 全量 54 条 + `ldo-3v3-min` `D1-11` 共 55 条 × 5 家 = **275 次真实调用，0 失败/不完整**，40 一致 / 15 分歧（全部升级人工，引擎判定零翻转）；归档 [`docs/crosscheck-runs/v6-5vendor/`](docs/crosscheck-runs/v6-5vendor/)。
+  - **断言元数据与文档**：`kinds --json` / `--describe` 新增 `severity` / `severity_label`、7 个 `unverifiable_reason_codes`（含补齐建议）与 `suggest_templates`；`assertion-catalog-140.md` 增加默认严重度列与 UNV/模板包附表；Skill 文档同步；`docs/demo-reports/*.html` 与 `docs/assets/report-preview.png` 刷新为 v0.6+ 格式（含投板结论/可判定率/风险分级）。
 - **v0.6.0 工程闭环增强（2026-12-17）**：
   - **风险分级与投板结论**：新增 `severity.py`，按 blocker（33 类）/ major / minor（15 类）分级，报告输出「不可投板 / 有条件放行 / 通过」结论与阻断项清单；`run` 与 HTML 报告同步展示。
   - **UNVERIFIABLE 原因码与可判定率**：新增 `reasons.py`，把 UNVERIFIABLE 归入 7 个稳定原因码（证据缺失/几何不完整/拓扑无法判定/需人工判断/规则不适用/模型分歧/其他），给出补齐建议并统计可判定率。
@@ -69,7 +76,7 @@
   - 升级 [connectivity.py](src/assertboard/evidence/connectivity.py) 支持合法 `TPcbArc`（`DOT` / `CENT`）圆弧走线按弦段离散纳入并查集铜连通性重建，彻底消除高速蛇形圆弧走线的假分裂/假降级，同时保持裸无效 `ARC` 保守降级为 `UNVERIFIABLE`；
   - 升级 [handoff.py](src/assertboard/handoff.py) 在无人值守交接与 `watch` 作业目录中自动产出零依赖交互式 `report.html` 与只读 `repair-proposals.json`（失败时）并双向索引至 `gate.json`；
   - 升级 [baseline.py](src/assertboard/baseline.py) 在多层/盲埋孔工程摘要中输出 `4.5 过孔明细`（含 `via_id` / 坐标 / 盲埋孔规则 / 钻孔跨层），支撑模型直接生成 `pcb_via_stub_max` 与 `pcb_return_via_proximity` 断言；
-  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、140 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 10 个本地案例健康度。
+  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、140 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 11 个本地案例健康度。
 - **零依赖单文件交互式 HTML 可视化报告（`assertboard run --html`）**：[html_report.py](src/assertboard/html_report.py) 直接解析 `.epcb2` 真实坐标渲染交互式 2D SVG PCB 视图（顶/底/逐内层走线、圆弧、过孔、焊盘、禁布区、位号 + 点击联动高亮的红色脉动缺陷坐标钉），支持**按实际物理叠层逐铜层独立开关（Top / Inner1..Inner6 / Bottom / 焊盘 / 过孔 / 禁布区 / 位号 / 缺陷钉 + 全选/重置）**、**网表实时检索与双向联动高亮（下拉搜索 + 点击断言表格网络标签自动高亮对应走线/弧线/焊盘/过孔）**及**打印 / 导出 PDF 浅色排版优化（`@media print` + 顶部一键打印按钮）**，无外部 CDN 可离线直接分发。实测生成案例示例：[breath-led.html](docs/demo-reports/breath-led.html) · [six-layer-hs.html](docs/demo-reports/six-layer-hs.html) · [eight-layer-hs.html](docs/demo-reports/eight-layer-hs.html)。
 - **只读 MCP Server（8 工具含副本回归预览）与 6/8 层高速板 4 厂商跨板型实测**：[assertboard_mcp.py](mcp/assertboard_mcp.py) 提供 `propose_repairs`（支持可选 `include_regression=true` 在临时目录副本预览回归影响）、`audit_assertions`（零成本 5 层静态规范与 B1–B10 盲区审计）与 `inspect_board_summary`（结构化工程事实摘要），严格只读、零外部模型调用、零写回（`tests/test_mcp.py` 40 项全绿）；并在 **6 层（8 缺陷）+ 8 层（10 缺陷）高速板** 完成 4 厂商实测（全部 0 参数定义 ERROR）：**`gemini-4-neon` 31/31（100%）**、**`kimi-k3` 31/31（100%）**、**`minimax-m4` 30/31（96.8%）**、**`deepseek-chat` 30/31（96.8%）**，详见 [6 层 4 厂商量化报告](docs/model-runs/six-layer-hs/quality.md) 与 [8 层 4 厂商量化报告](docs/model-runs/eight-layer-hs/quality.md)。
 - **经人工确认的 Source API 写回门禁（`repair --apply-confirmed`）**：新增 `repair_source.py`，强制要求 `--confirm-proposal <ID>` 与 `--confirmed-by <确认人>`，拒绝非 `mechanical` 提案，源工程严格只读，生成含官方 `waitForReady` / `waitForAllDocsConsistent` / `waitForPersistReady` 屏障与 `SCH_PrimitiveComponent.modify` + `get` 回读校验的脚本并在副本上做格式校验与全量回归（新增违反即退出码 3 阻断），且严格不暴露给 MCP 宿主。
@@ -108,19 +115,19 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 140 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **10/10** | **10 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`）；全仓回归 **1012 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **11/11** | **11 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`）；全仓回归 **1023 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 112 项测试（60 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同本轮合计 618 次；分歧全部自动升级、矛盾复核被自动标记 |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 112 项测试（60 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`pyproject.toml` 可安装）、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 140 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 8 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe` 查询单类规格） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
-**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 10 个案例），`--skip-run` 静态 22/22、全量 32/32 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 11 个案例），`--skip-run` 静态 22/22、全量 33/33 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 

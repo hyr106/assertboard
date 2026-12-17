@@ -360,6 +360,36 @@ _PACK_BUILDERS = {
     "can_rs485": _can_rs485_candidates,
 }
 
+#: 每个模板包会产出的断言类型（供 kinds 元数据反查「哪些模板包含该 kind」）。
+TEMPLATE_KINDS: dict[str, tuple[str, ...]] = {
+    "mcu_min": (
+        "debug_swd_jtag_header_present",
+        "reset_rc_and_boot_strap",
+        "decoupling_cap_present",
+    ),
+    "i2c": (
+        "i2c_pullup_bus_integrity",
+        "pull_resistor_present",
+        "i2c_address_unique",
+    ),
+    "usb_c": (
+        "usb_cc_and_vbus_protection",
+        "esd_tvs_protection_present",
+    ),
+    "power": ("ldo_buck_in_out_caps",),
+    "charger": ("battery_charger_safety_network",),
+    "can_rs485": ("can_rs485_termination_present",),
+}
+
+
+def template_packs_for_kind(kind: str) -> list[dict[str, str]]:
+    """返回会产出指定 kind 候选断言的模板包（按 MODULE_ORDER 顺序）。"""
+    out: list[dict[str, str]] = []
+    for mod in MODULE_ORDER:
+        if kind in TEMPLATE_KINDS.get(mod, ()):
+            out.append({"module": mod, "name": MODULE_NAMES.get(mod, mod)})
+    return out
+
 
 def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs: bool = False) -> dict[str, Any]:
     """为已构建的 Context 生成候选断言列表（不写文件、不修改工程）。"""

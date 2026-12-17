@@ -190,3 +190,121 @@ class TestHandoff(unittest.TestCase):
         self.assertEqual((first["revision"], second["revision"]), ("rev-1", "rev-2"))
         self.assertEqual(first["assertions_sha256"], second["assertions_sha256"])
         self.assertNotEqual(first["project_sha256"], second["project_sha256"])
+
+    def _capture_with_manifest_net(self, folder, *, detail_prefixes, audit_dir=None):
+        data = json.loads((Path(folder) / "board.eprj3").read_text(encoding="utf-8"))
+        net = data.get("j1_pin1", "GND")
+        return RuntimeEvidence(
+            available=True, project_sha256=project_manifest_sha256(folder),
+            env={"schematics": [{"name": "Schematic1"}]}, discovery={"pcbs": [{"name": "PCB1"}]},
+            production={"sch": {"table": {"J1": {"pins": {"1": net}}}}},
+        )
+
+    def _write_revision(self, folder: Path, net: str) -> None:
+        folder.mkdir()
+        (folder / self.manifest.name).write_text(
+            json.dumps({"name": folder.name, "j1_pin1": net}), encoding="utf-8"
+        )
+        (folder / "board.epcb2").write_text("", encoding="utf-8")
+        (folder / "page.esch2").write_text("", encoding="utf-8")
+
+    def test_handoff_auto_compares_previous_version_and_writes_incremental(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        jobs = self.root / "jobs"
+        jobs.mkdir()
+        with patch("assertboard.handoff.collect", side_effect=self._capture_with_manifest_net):
+            for name, net, expected_status in [("rev-1", "GND", "passed"), ("rev-2", "GND", "passed"),
+                                               ("rev-3", "VCC", "rejected")]:
+                revision = self.root / name
+                self._write_revision(revision, net)
+                gate = run_handoff(revision, self.assertions, jobs / name)
+                saved = json.loads((jobs / name / "gate.json").read_text(encoding="utf-8"))
+                self.assertEqual(gate["status"], expected_status)
+                self.assertEqual(saved["incremental"], gate["incremental"])
+
+        first = json.loads((jobs / "rev-1" / "gate.json").read_text(encoding="utf-8"))
+        self.assertFalse(first["incremental"]["available"])
+        self.assertIn("上一版", first["incremental"]["reason"])
+
+        second = json.loads((jobs / "rev-2" / "gate.json").read_text(encoding="utf-8"))
+        inc2 = second["incremental"]
+        self.assertTrue(inc2["available"])
+        self.assertTrue(inc2["passed"])
+        self.assertEqual(inc2["policy"], "new-fail")
+        self.assertEqual(inc2["summary"]["new_fail"], 0)
+        self.assertEqual(inc2["summary"]["fixed"], 0)
+        self.assertEqual(inc2["summary"]["unchanged"], 1)
+        self.assertEqual(inc2["new_fail_ids"], [])
+        self.assertTrue((jobs / "rev-2" / "diff.json").is_file())
+        self.assertTrue((jobs / "rev-2" / "diff.md").is_file())
+
+        third = json.loads((jobs / "rev-3" / "gate.json").read_text(encoding="utf-8"))
+        inc3 = third["incremental"]
+        self.assertTrue(inc3["available"])
+        self.assertFalse(inc3["passed"])
+        self.assertEqual(inc3["new_fail_ids"], ["T1"])
+        self.assertEqual(inc3["summary"]["new_fail"], 1)
+        diff3 = json.loads((jobs / "rev-3" / "diff.json").read_text(encoding="utf-8"))
+        self.assertEqual([it["id"] for it in diff3["buckets"]["new_fail"]], ["T1"])
+        self.assertEqual(diff3["old"]["case"], "board")
+        self.assertEqual(diff3["new"]["case"], "board")
+
+    def test_handoff_explicit_since_and_invalid_baseline(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        jobs = self.root / "jobs"
+        jobs.mkdir()
+        with patch("assertboard.handoff.collect", side_effect=self._capture_with_manifest_net):
+            for name, net in [("rev-1", "VCC"), ("rev-2", "GND")]:
+                revision = self.root / name
+                self._write_revision(revision, net)
+                run_handoff(revision, self.assertions, jobs / name)
+            # rev-3 显式指定 rev-1 为基线（虽然同级 rev-2 更新），且使用 any-fail 策略
+            rev3 = self.root / "rev-3"
+            self._write_revision(rev3, "GND")
+            gate = run_handoff(
+                rev3, self.assertions, jobs / "rev-3",
+                since=jobs / "rev-1" / "report.json", fail_on="any-fail",
+            )
+        inc = gate["incremental"]
+        self.assertTrue(inc["available"])
+        self.assertEqual(inc["policy"], "any-fail")
+        self.assertEqual(inc["baseline_generated_at"], json.loads((jobs / "rev-1" / "report.json").read_text(encoding="utf-8"))["generated_at"])
+        self.assertEqual(inc["fixed_ids"], ["T1"])
+        self.assertTrue(inc["passed"])
+
+        out = jobs / "rev-bad"
+        with patch("assertboard.handoff.collect") as capture:
+            bad = run_handoff(self.root / "rev-3", self.assertions, out, since=jobs / "missing.json")
+            capture.assert_not_called()
+        self.assertEqual((bad["status"], bad["stage"], bad["exit_code"]), ("blocked", "input", 2))
+        self.assertIn("无法读取基线报告", bad["reason"])
+        self.assertFalse((out / "report.json").exists())
+
+    def test_watch_handoff_automatic_incremental_across_revisions(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        inbox = self.root / "inbox"
+        inbox.mkdir()
+        # 用两个不同的源目录构造收件箱
+        (inbox / "rev-1").mkdir()
+        (inbox / "rev-1" / self.manifest.name).write_text(json.dumps({"name": "rev-1", "j1_pin1": "GND"}), encoding="utf-8")
+        (inbox / "rev-1" / "board.epcb2").write_text("", encoding="utf-8")
+        (inbox / "rev-1" / "page.esch2").write_text("", encoding="utf-8")
+        (inbox / "rev-2").mkdir()
+        (inbox / "rev-2" / self.manifest.name).write_text(json.dumps({"name": "rev-2", "j1_pin1": "VCC"}), encoding="utf-8")
+        (inbox / "rev-2" / "board.epcb2").write_text("", encoding="utf-8")
+        (inbox / "rev-2" / "page.esch2").write_text("", encoding="utf-8")
+        for name in ("rev-1", "rev-2"):
+            (inbox / name / ".ready").touch()
+        output = self.root / "jobs-watch"
+        with patch("assertboard.handoff.collect", side_effect=self._capture_with_manifest_net):
+            gates = list(watch_handoffs(inbox, self.assertions, output, idle_timeout=0))
+        self.assertEqual(len(gates), 2)
+        first, second = gates
+        self.assertFalse(first["incremental"]["available"])
+        self.assertTrue(second["incremental"]["available"])
+        self.assertFalse(second["incremental"]["passed"])
+        self.assertEqual(second["incremental"]["new_fail_ids"], ["T1"])
+        disk_second = json.loads((output / "rev-2" / "gate.json").read_text(encoding="utf-8"))
+        self.assertEqual(disk_second["incremental"], second["incremental"])
+        self.assertTrue((output / "rev-2" / "diff.json").is_file())
+        self.assertTrue((output / "rev-2" / "diff.md").is_file())

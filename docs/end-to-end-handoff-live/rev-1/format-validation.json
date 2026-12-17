@@ -1,0 +1,259 @@
+{
+  "status": "passed",
+  "reason": "工程清单与源码通过格式预检",
+  "files": [
+    {
+      "path": "upstream-rc-filter.eprj3",
+      "validator": "json",
+      "status": "passed",
+      "problems": []
+    },
+    {
+      "path": "pcb/PCB1.epcb2",
+      "validator": "lceda-pro format validate",
+      "ok": true,
+      "records": 371,
+      "docs": 10,
+      "doc_types": [
+        "SYMBOL",
+        "FOOTPRINT",
+        "DEVICE",
+        "SYMBOL",
+        "FOOTPRINT",
+        "DEVICE",
+        "SYMBOL",
+        "FOOTPRINT",
+        "DEVICE",
+        "PCB"
+      ],
+      "pcb_records": 182,
+      "error_count": 0,
+      "warning_count": 5,
+      "lenient": true,
+      "problems": [
+        {
+          "severity": "warning",
+          "code": "SCHEMA_REQUIRED",
+          "message": "缺少必填字段 \"preferenceConfig\"",
+          "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+          "field": "preferenceConfig",
+          "docIndex": 9,
+          "docUuid": "0acf3c38ee20e4e5",
+          "docType": "PCB",
+          "recordIndex": 322,
+          "fileLine": 323,
+          "offset": 73641,
+          "type": "PREFERENCE",
+          "id": "PREFERENCE"
+        },
+        {
+          "severity": "warning",
+          "code": "SCHEMA_REQUIRED",
+          "message": "缺少必填字段 \"display\"",
+          "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+          "field": "display",
+          "docIndex": 9,
+          "docUuid": "0acf3c38ee20e4e5",
+          "docType": "PCB",
+          "recordIndex": 327,
+          "fileLine": 328,
+          "offset": 75587,
+          "type": "PRIMITIVE",
+          "id": "[\"PRIMITIVE\",\"DRC\",0]"
+        },
+        {
+          "severity": "warning",
+          "code": "SCHEMA_REQUIRED",
+          "message": "缺少必填字段 \"display\"",
+          "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+          "field": "display",
+          "docIndex": 9,
+          "docUuid": "0acf3c38ee20e4e5",
+          "docType": "PCB",
+          "recordIndex": 328,
+          "fileLine": 329,
+          "offset": 75676,
+          "type": "PRIMITIVE",
+          "id": "[\"PRIMITIVE\",\"PROHIBITEDREGION\",0]"
+        },
+        {
+          "severity": "warning",
+          "code": "SCHEMA_REQUIRED",
+          "message": "缺少必填字段 \"display\"",
+          "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+          "field": "display",
+          "docIndex": 9,
+          "docUuid": "0acf3c38ee20e4e5",
+          "docType": "PCB",
+          "recordIndex": 329,
+          "fileLine": 330,
+          "offset": 75778,
+          "type": "PRIMITIVE",
+          "id": "[\"PRIMITIVE\",\"BOARDSHAPE\",0]"
+        },
+        {
+          "severity": "warning",
+          "code": "SCHEMA_REQUIRED",
+          "message": "缺少必填字段 \"display\"",
+          "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+          "field": "display",
+          "docIndex": 9,
+          "docUuid": "0acf3c38ee20e4e5",
+          "docType": "PCB",
+          "recordIndex": 330,
+          "fileLine": 331,
+          "offset": 75874,
+          "type": "PRIMITIVE",
+          "id": "[\"PRIMITIVE\",\"PARTITION\",0]"
+        },
+        {
+          "severity": "info",
+          "code": "REF_UNVERIFIABLE",
+          "message": "META.board=\"ca8e37dbcbb5679f\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+          "field": "board",
+          "value": "ca8e37dbcbb5679f",
+          "docIndex": 9,
+          "docUuid": "0acf3c38ee20e4e5",
+          "docType": "PCB",
+          "recordIndex": 190,
+          "fileLine": 191,
+          "offset": 46871,
+          "type": "META",
+          "id": "META"
+        }
+      ],
+      "summary": {
+        "error": 0,
+        "warning": 5,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 5,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "path": "sch/Schematic1/P1.esch2",
+      "validator": "lceda-pro format validate",
+      "ok": false,
+      "records": 338,
+      "docs": 12,
+      "doc_types": [
+        "SYMBOL",
+        "DEVICE",
+        "FOOTPRINT",
+        "SYMBOL",
+        "DEVICE",
+        "FOOTPRINT",
+        "SYMBOL",
+        "DEVICE",
+        "FOOTPRINT",
+        "SYMBOL",
+        "DEVICE",
+        "SCH_PAGE"
+      ],
+      "pcb_records": 0,
+      "error_count": 1,
+      "warning_count": 1,
+      "lenient": true,
+      "problems": [
+        {
+          "severity": "error",
+          "code": "REF_DANGLING",
+          "message": "OBJ.content 引用的图片 BLOB \"56eab000776c877d1322f55b5cf782d47e0f458623dfd2bbcc2fb4c34ddd8233\" 不存在",
+          "hint": "eprj3 不单独存图片文件；BLOB 行要随引用它的文档一起写出。",
+          "field": "content",
+          "value": "blob:56eab000776c877d1322f55b5cf782d47e0f458623dfd2bbcc2fb4c34ddd8233",
+          "docIndex": 0,
+          "docUuid": "df519ca5d7501612",
+          "docType": "SYMBOL",
+          "recordIndex": 18,
+          "fileLine": 19,
+          "offset": 4649,
+          "type": "OBJ",
+          "id": "e727"
+        },
+        {
+          "severity": "warning",
+          "code": "COMPANION_MISSING",
+          "message": "SCH_PAGE 文档段缺少 CANVAS",
+          "hint": "生成的格式应包含 DOCHEAD → CANVAS → 其他图元；缺 CANVAS 时编辑器使用缺省画布配置。",
+          "docIndex": 11,
+          "docUuid": "c859b5f5b9a60528",
+          "docType": "SCH_PAGE"
+        },
+        {
+          "severity": "info",
+          "code": "REF_UNVERIFIABLE",
+          "message": "META.schematic=\"846512c09e0f313b\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+          "field": "schematic",
+          "value": "846512c09e0f313b",
+          "docIndex": 11,
+          "docUuid": "c859b5f5b9a60528",
+          "docType": "SCH_PAGE",
+          "recordIndex": 236,
+          "fileLine": 237,
+          "offset": 61869,
+          "type": "META",
+          "id": "META"
+        }
+      ],
+      "summary": {
+        "error": 1,
+        "warning": 1,
+        "info": 1,
+        "byCode": {
+          "REF_DANGLING": 1,
+          "COMPANION_MISSING": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "advisory": "符号引用的图片缺失，保留官方错误并继续电气验收",
+      "status": "passed"
+    },
+    {
+      "path": "sch/Schematic1/Schematic1.ecfg",
+      "validator": "lceda-pro format validate",
+      "ok": true,
+      "records": 2,
+      "docs": 1,
+      "doc_types": [
+        "SCH"
+      ],
+      "pcb_records": 0,
+      "error_count": 0,
+      "warning_count": 0,
+      "lenient": true,
+      "problems": [
+        {
+          "severity": "info",
+          "code": "REF_UNVERIFIABLE",
+          "message": "META.board=\"ca8e37dbcbb5679f\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+          "field": "board",
+          "value": "ca8e37dbcbb5679f",
+          "docIndex": 0,
+          "docUuid": "846512c09e0f313b",
+          "docType": "SCH",
+          "recordIndex": 1,
+          "fileLine": 2,
+          "offset": 189,
+          "type": "META",
+          "id": "META"
+        }
+      ],
+      "summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "status": "passed"
+    }
+  ],
+  "advisory_files": [
+    "sch/Schematic1/P1.esch2"
+  ]
+}

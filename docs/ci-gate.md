@@ -18,6 +18,25 @@ python -m assertboard gate current.json --fail-on any-fail
 
 退出码：`0` 通过；`1` 门禁阻断（有新增问题或全量策略下存在 FAIL）；`2` 报告无法读取。
 
+### 上游交接与 `watch` 自动增量门禁
+
+`handoff` 与 `watch` 在产出 `report.json` 后会自动对比同断言集的上一版报告，无需手工串联 `diff`/`gate`：
+
+```powershell
+# 单次交接：自动发现同级目录中同断言集上一版报告（也可用 --since 显式指定）
+python -m assertboard handoff path/to/board.eprj3 --assertions approved.json --out jobs/rev-2
+python -m assertboard handoff path/to/board.eprj3 --assertions approved.json --out jobs/rev-2 \
+    --since jobs/rev-1/report.json --fail-on new-fail-or-unverifiable
+
+# 监听交给目录：每个 revision 输出到 <out>/<revision.name>，自动与上一版同断言集报告对比
+python -m assertboard watch inbox --assertions approved.json --out jobs --fail-on new-fail
+```
+
+- 自动基线筛选条件：同父目录下、含 `report.json` 与 `gate.json`、`assertions_sha256` 相同、报告 `case` 相同；优先取字典序小于当前作业的最近一版，否则取候选中最新一版。
+- 成功对比时，作业目录额外写出 `diff.json` / `diff.md`，并在 `gate.json` 增加 `incremental` 字段：`available`、`baseline_report`（相对作业目录的 posix 路径）、`baseline_case`、`baseline_generated_at`、`policy`、`rule`、`passed`、`summary`、`new_fail_ids`、`fixed_ids`、`diff_json`、`diff_md`。
+- 找不到上一版时 `incremental.available=false`；显式 `--since` 指定的基线损坏会在 `input` 阶段直接 `blocked`（退出码 2），不会调用取证。
+- **注意**：`handoff`/`watch` 的 `gate.json` 顶层 `status` 与退出码仍按**全量**报告判定（`rejected`/`needs_review`/`passed`），`incremental.passed` 记录增量策略结论，二者不要混淆。现场两版 `watch` 实测（真实 `lceda-pro`）见 [`docs/end-to-end-handoff-live/`](end-to-end-handoff-live/README.md)。
+
 ## 2. 增量桶与策略
 
 `diff` 把断言结果分为：`fixed`（已修复）、`new_fail`（新引入 FAIL/ERROR）、`persisting`（仍存在）、`new_unverifiable`（可判定→不可判定）、`unverifiable_resolved`（不可判定→可判定）、`added`（新增断言）、`removed`（移除断言）。

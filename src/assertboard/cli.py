@@ -245,7 +245,13 @@ def _cmd_handoff(args: argparse.Namespace) -> int:
     from .handoff import run_handoff
 
     try:
-        gate = run_handoff(args.project, args.assertions, args.output)
+        gate = run_handoff(
+            args.project,
+            args.assertions,
+            args.output,
+            since=args.since,
+            fail_on=args.fail_on,
+        )
     except (OSError, ValueError, RuntimeError) as exc:
         gate = {"status": "blocked", "exit_code": 2, "stage": "output", "reason": str(exc)}
     print(json.dumps(gate, ensure_ascii=True))
@@ -261,7 +267,13 @@ def _cmd_watch(args: argparse.Namespace) -> int:
         print("错误: --idle-timeout 必须是非负秒数", file=sys.stderr)
         return 2
     try:
-        for gate in watch_handoffs(args.inbox, args.assertions, args.output, idle_timeout=args.idle_timeout):
+        for gate in watch_handoffs(
+            args.inbox,
+            args.assertions,
+            args.output,
+            idle_timeout=args.idle_timeout,
+            fail_on=args.fail_on,
+        ):
             print(json.dumps(gate, ensure_ascii=True), flush=True)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -293,6 +305,13 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
             print(_json.dumps(payload, ensure_ascii=False, indent=2))
             return 0
         print(f"{payload['kind']} — {payload['summary']}")
+        print(f"默认严重度: {payload['severity']}（{payload['severity_label']}）")
+        packs = payload.get("suggest_templates") or []
+        if packs:
+            pack_text = "、".join(f"{p['module']}（{p['name']}）" for p in packs)
+            print(f"suggest 模板包: {pack_text}")
+        else:
+            print("suggest 模板包: 无（仅专用断言，暂无通用模板候选）")
         if payload["params"]:
             print("参数:")
             for name, doc in payload["params"].items():
@@ -303,6 +322,9 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
             print("参数: 无")
         print("示例:")
         print("  " + _json.dumps(payload["example"], ensure_ascii=False))
+        print("UNVERIFIABLE 原因码与补齐建议:")
+        for item in payload.get("unverifiable_reason_codes") or []:
+            print(f"  - {item['code']}（{item['label']}）: {item['hint']}")
         return 0
 
     if as_json:
@@ -1172,6 +1194,9 @@ def main(argv: list[str] | None = None) -> int:
     p_handoff.add_argument("project", type=Path, help=".eprj3 文件或含单个 .eprj3 的工程目录")
     p_handoff.add_argument("--assertions", type=Path, required=True, help="独立验收断言集 JSON")
     p_handoff.add_argument("--out", dest="output", type=Path, required=True, help="独立且尚不存在的输出目录")
+    p_handoff.add_argument("--since", type=Path, help="上一版 report.json；省略时自动查找同级作业中同断言集的上一版")
+    p_handoff.add_argument("--fail-on", choices=["new-fail", "new-fail-or-unverifiable", "any-fail"],
+                           default="new-fail", help="增量门禁策略（默认 new-fail）")
     p_handoff.set_defaults(func=_cmd_handoff)
 
     p_watch = sub.add_parser("watch", help="持续验收已发布的工程版本")
@@ -1179,6 +1204,8 @@ def main(argv: list[str] | None = None) -> int:
     p_watch.add_argument("--assertions", type=Path, required=True, help="由验收方预设的断言集 JSON")
     p_watch.add_argument("--out", dest="output", type=Path, required=True, help="作业输出根目录")
     p_watch.add_argument("--idle-timeout", type=float, help="空闲自动退出秒数，0 表示只扫描一次")
+    p_watch.add_argument("--fail-on", choices=["new-fail", "new-fail-or-unverifiable", "any-fail"],
+                         default="new-fail", help="增量门禁策略（默认 new-fail）")
     p_watch.set_defaults(func=_cmd_watch)
 
     p_sug = sub.add_parser("suggest", help="按案例网表推荐领域断言模板候选（只读，不自动写入断言集）")

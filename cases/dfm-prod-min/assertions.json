@@ -547,7 +547,7 @@
     {
       "id": "DFM-08",
       "kind": "pcb_mounting_holes_present",
-      "description": "J1 的 1.05 mm 通孔孔径须落在 1.0–1.1 mm 窗口（本板无独立安装孔，仅按显式指定位号核对通孔孔径）",
+      "description": "J1 的 1.05 mm 通孔孔径须落在 1.0–1.1 mm 窗口（仅作显式指定位号通孔孔径窗口的历史回归；真实独立 M3 安装孔语义由 cases/mounting-holes-m3 覆盖）",
       "source": "intent.md「DFM 与生产交付意图」",
       "params": {
         "min_count": 1,

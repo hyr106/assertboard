@@ -1,0 +1,28 @@
+{
+  "seq": 2,
+  "attempt": 1,
+  "step": "open",
+  "command": [
+    "lceda-pro",
+    "open",
+    "--path",
+    "D:\\WorkBudyy1\\2026-12-04-22-13-55\\assertboard\\tmp\\live-handoff\\repair-work2\\source-repair-copy\\project\\upstream-rc-filter.eprj3",
+    "--headless",
+    "true"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 1436,
+  "recorded_at": "2026-12-17T10:53:32",
+  "payload": {
+    "ok": true,
+    "value": {
+      "sessionId": "3ce3d349-1c87-4141-bfd3-be34a38053c0",
+      "renderId": 4,
+      "path": "D:\\WorkBudyy1\\2026-12-04-22-13-55\\assertboard\\tmp\\live-handoff\\repair-work2\\source-repair-copy\\project\\upstream-rc-filter.eprj3",
+      "headless": true
+    },
+    "logs": [],
+    "durationMs": 484
+  }
+}

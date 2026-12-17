@@ -14,7 +14,16 @@ v1 的记录完整保留在 [`prompt-v1/`](prompt-v1/) 作对照——它是"发
 v2 是"修完三个问题后复跑"的那次运行。两版都不可互相替代：
 只留 v2 会掩盖问题是怎么发现的，只留 v1 会让人以为问题还没修。
 
-## 零、最新进展：5 厂商覆盖现行全部断言（2026-12-16，`v5-5vendor/` + `pass-all-5vendor/`）
+## 零、最新进展：v0.6 新 20 类断言盲审（2026-12-17，`v6-5vendor/`）
+
+对 v0.6 新增的 20 类断言做 5 厂商真盲审：`dfm-prod-min` 全量 54 条（`DFM-01..DFM-19` 覆盖 19 个新 kind，另 35 条为同案例既有断言）+ `ldo-3v3-min` 的 `D1-11`（第 20 个新 kind `led_current_limit_resistor`），共 **55 条 × 5 家 = 275 次真实调用**。复核员与参数沿用上一轮：`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`，`--blind --workers 5 --max-tokens 8192 --timeout 240`，提示词 `crosscheck-blind-prompt/1`（指纹 `9fe9a68021d5`）。
+
+- `dfm-prod-min`：54 条 / 270 次调用，**39 一致 / 15 分歧 / 0 失败 / 0 不完整 / 0 疑矛盾**；引擎判定零翻转。
+- `ldo-3v3-min` `D1-11`：1 条 / 5 次调用，**5/5 一致判 PASS**，0 分歧。
+- 合计 55 条：**40 一致 / 15 分歧 / 0 失败 / 0 不完整**，15 条分歧全部自动升级人工复核；`.json` / `.md` / `.record.json` 三件套归档于 [`v6-5vendor/`](v6-5vendor/)。
+- **如实说明盲审摘要边界**：`dfm-prod-min` 的 15 条分歧中有 11 条是 5 家全部返回 `UNVERIFIABLE`（9 条涉及 PCB 几何/丝印/钻孔明细，2 条涉及 Gerber/解析计数），原因是盲审工程摘要未包含逐项几何、丝印与压缩包条目明细，模型按硬规则 2 保守拒判——属于格式/摘要粒度差异，不是引擎改判，全部升级人工；详见[第四节之八](#四之八v06-新-20-类断言盲审2026-12-17v6-5vendor)。
+
+## 零（前一轮，2026-12-16）、5 厂商覆盖现行全部断言（`v5-5vendor/` + `pass-all-5vendor/`）
 
 在保留下文全部历史记录的基础上，本轮用同一组 5 家厂商（`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`）把案例 1 与案例 5 的**全部现行断言**复核了一遍：
 
@@ -577,6 +586,46 @@ v3 与 v4 两次运行都在修完检测器的代码下进行。
 - 5 家模型仍看不到工程文件（案例 1 只给脱敏摘要，案例 5 给运行时摘要），PASS 项分歧绝大多数是「摘要粒度不够 → 模型保守判 UNVERIFIABLE」，不是引擎判定错误；案例 5 非盲审同理。
 - 本轮消耗：合计 370 次调用。所有正式记录累计调用次数见各目录 `.record.json`。
 - 已知未修的两处启发式边界：`B1-21` / `PB-18` 的「理由写被违反却填 PASS」属真实矛盾（正确标记）；`B1-15c` 的「无…冲突」属误触发（见上表）。
+
+## 四之八、v0.6 新 20 类断言盲审（2026-12-17，`v6-5vendor/`）
+
+**口径**：`docs/crosscheck-runs/v6-5vendor/` 保存 v0.6 新增 20 类断言与 `dfm-prod-min` 全量断言的 5 厂商真盲审原始结果（`--blind --workers 5 --max-tokens 8192 --timeout 240`，提示词 `crosscheck-blind-prompt/1`，指纹 `9fe9a68021d5`）。
+
+| 案例 | 复核范围 | 条数 | 一致 | 分歧 | 疑矛盾 | 升级 | 真实调用 | 失败/不完整 | 摘要指纹 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `dfm-prod-min` | 全量 54 条（51 PASS / 0 FAIL / 3 UNV） | 54 | 39 | 15 | 0 | 15 | 270 | 0 / 0 | `c46cf0e25daa6037` |
+| `ldo-3v3-min` | `--ids D1-11` | 1 | 1 | 0 | 0 | 0 | 5 | 0 / 0 | `f857d40db6a04510` |
+| **合计** | 新 20 类全覆盖 | **55** | **40** | **15** | **0** | **15** | **275** | **0 / 0** | — |
+
+### `dfm-prod-min` 19 个新 kind（DFM-01..DFM-19）
+
+| ID | 新断言 kind | 引擎 | 5 家结论 | 汇总 |
+|---|---|---|---|---|
+| `DFM-01` | `pcb_silkscreen_over_via` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-02` | `pins_common_net` | PASS | 5 PASS | 一致 |
+| `DFM-03` | `netlist_designators_valid` | PASS | 5 PASS | 一致 |
+| `DFM-04` | `pcb_pad_annular_ring` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-05` | `cpl_designator_unique` | PASS | 5 PASS | 一致 |
+| `DFM-06` | `bom_supplier_part_present` | PASS | 5 PASS | 一致 |
+| `DFM-07` | `pcb_net_group_length_match` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-08` | `pcb_mounting_holes_present` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-09` | `cpl_excludes_dnp` | PASS | 5 PASS | 一致 |
+| `DFM-10` | `gerber_members_nonempty` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-11` | `component_value_parseable` | PASS | 5 PASS | 一致 |
+| `DFM-12` | `pcb_via_pad_clearance` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-13` | `pcb_hole_to_hole_clearance` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-14` | `pcb_track_width_window` | PASS | 5 PASS | 一致 |
+| `DFM-15` | `pcb_copper_net_sync` | PASS | 4 PASS + deepseek UNV | 分歧→人工 |
+| `DFM-16` | `pcb_track_pad_clearance` | PASS | 5 UNV | 分歧→人工 |
+| `DFM-17` | `component_attribute_present` | PASS | 5 PASS | 一致 |
+| `DFM-18` | `pcb_board_outline_valid` | PASS | 2 PASS（kimi/gemini）+ 3 UNV | 分歧→人工 |
+| `DFM-19` | `pcb_net_via_count_limit` | PASS | 5 PASS | 一致 |
+| `D1-11` | `led_current_limit_resistor`（`ldo-3v3-min`） | PASS | 5 PASS | 一致 |
+
+- **新 20 类结果**：19 条 DFM 新断言中 **9 条 5/5 一致 PASS**、10 条分歧升级；加上 `D1-11` 5/5 一致 PASS，新 20 类共 10 条直接一致、10 条分歧升级人工。`led_current_limit_resistor` 的 3V3→R1→LED_A→D1→GND 串联路径被 5 家全部准确复述并一致判 PASS。
+- **54 条全量中另外 35 条旧断言**：29 条一致（含 `C2-3` 5/5 UNV、`C3-0` 5/5 UNV），6 条分歧：`C1-1`（4 PASS + minimax UNV）、`C2-4`/`C2-5`/`C2-8`（各 5 UNV），`C3-1`（4 UNV + gemini PASS）。
+- **11 条 5/5 UNVERIFIABLE 的原因**：盲审摘要（`build_blind_digest`，7.6k 字符）包含网表、BOM/CPL 摘要、器件属性与部分生产文件计数，但**不包含**逐焊盘坐标/板框距离、逐段走线长度、安装孔焊盘明细、丝印与过孔几何、Gerber 压缩包逐条成员、PCB 解析失败计数等原始事实；模型按盲审硬规则「摘要缺失必须选 UNVERIFIABLE」保守拒判。这是摘要粒度边界，不应解读为引擎误判或模型否定断言；对应分歧全部自动升级人工复核。
+- **判定口径未变**：引擎基线仍是 `dfm-prod-min` 54 = 51 PASS / 0 FAIL / 3 UNVERIFIABLE（`exit 0`），`ldo-3v3-min` 的 `D1-11` 为 PASS；模型票数不翻转任何引擎判定。
 
 ## 五、v1 → v2 对照：三个问题是否真的被修掉
 

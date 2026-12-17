@@ -1,0 +1,161 @@
+{
+  "case": "ldo-3v3-min",
+  "generated_at": "2026-12-17T11:11:25",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 54,
+    "pass": 50,
+    "fail": 0,
+    "unverifiable": 4,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "items": [
+    {
+      "id": "D1-11",
+      "kind": "led_current_limit_resistor",
+      "description": "D1 指示灯必须经串联限流电阻 R1 接到第三个网络（非跨接 LED 两端的并联电阻）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 D1.2 接 LED_A，LED_A 仅含 D1.2 与 R1.2，R1.1 接 3V3，D1.1 接 GND，即 D1 经串联 1kΩ 电阻 R1 接到 3V3 网络，而非跨接 LED 两端的并联电阻。",
+          "confidence": "high",
+          "elapsed_ms": 15660,
+          "usage": {
+            "prompt_tokens": 4580,
+            "completion_tokens": 100,
+            "total_tokens": 4680,
+            "prompt_tokens_details": {
+              "cached_tokens": 128
+            },
+            "prompt_cache_hit_tokens": 128,
+            "prompt_cache_miss_tokens": 4452
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "LED_A 仅连接 D1.2 与 R1.2，D1.1 接 GND，R1.1 接第三个网络 3V3。因此，1 kΩ 的 R1 与 D1 串联限流，而非并联在 D1 两端。",
+          "confidence": "high",
+          "elapsed_ms": 28529,
+          "usage": {
+            "prompt_tokens": 4630,
+            "completion_tokens": 78,
+            "total_tokens": 4708,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致：D1.2 接 LED_A、D1.1 接 GND，而 R1.2 接 LED_A、R1.1 接 3V3，形成 3V3→R1→D1→GND 的串联限流路径。R1 未跨接 D1 两端，阻值为 1kΩ。",
+          "confidence": "high",
+          "elapsed_ms": 19109,
+          "usage": {
+            "prompt_tokens": 4011,
+            "completion_tokens": 233,
+            "total_tokens": 4244,
+            "prompt_tokens_details": {
+              "cached_tokens": 214,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘显示 D1.1=GND、D1.2=LED_A，R1.1=3V3、R1.2=LED_A，R1（1kΩ）串联在 3V3 与 D1 之间，构成 3V3→R1→LED_A→D1→GND 的限流路径，并非跨接 LED 两端的并联电阻。",
+          "confidence": "high",
+          "elapsed_ms": 18055,
+          "usage": {
+            "completion_tokens": 968,
+            "completion_tokens_details": {
+              "reasoning_tokens": 138
+            },
+            "prompt_tokens": 3700,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "total_tokens": 4668
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 R1 一端接 3V3（R1.1），另一端接 LED_A（R1.2），D1 阳极接 LED_A（D1.2）、阴极接 GND（D1.1），即 D1 经 1kΩ 串联电阻 R1 从 3V3 到地，构成串联限流结构而非跨接 LED 的并联电阻。",
+          "confidence": "high",
+          "elapsed_ms": 19273,
+          "usage": {
+            "prompt_tokens": 4197,
+            "completion_tokens": 137,
+            "total_tokens": 4334,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「电源指示」"
+    }
+  ],
+  "digest_sha256": "f857d40db6a04510"
+}

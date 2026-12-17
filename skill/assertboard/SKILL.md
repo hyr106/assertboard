@@ -9,7 +9,7 @@ description: >-
   "网表核对", "BOM 一致性", "PCB 连通性", "设计意图是否符合", "验收报告".
 ---
 
-# AssertBoard — 断言式板级验收（140 类断言 · 10 个可运行案例）
+# AssertBoard — 断言式板级验收（140 类断言 · 11 个可运行案例）
 
 投板前的**独立验收层**：不生成设计，只审计工程文件。
 判定基准是用户给出的**设计意图**，不是工艺规则——这正是 ERC/DRC 查不出的部分。
@@ -120,6 +120,23 @@ python -m assertboard doctor --no-eda
 
 普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准；报告同时给出风险分级（`severity`）、投板结论（`release.decision`：`NO_GO` / `CONDITIONAL` / `PASS`）、可判定率（`decidability`）与 UNVERIFIABLE 原因码/补齐建议。`suggest` 输出仅为候选建议（`auto_write: false`），需人工确认意图依据后再合并进断言集。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。`diff` / `gate` 的 1 表示门禁阻断，2 表示报告读取失败。
 
+### 元数据：严重度 / UNV 原因码 / 补齐建议 / `suggest` 模板包
+
+`python -m assertboard kinds --json` 与 `kinds --describe <kind> [--json]` 除摘要、参数说明、参数类型和示例外，还返回以下字段（`--describe` 文本模式同样打印）：
+
+- `severity` / `severity_label`：该类型默认严重度（`blocker` / `major` / `minor` / `info` 及中文标签）。断言集里的 `severity` 字段可覆盖它；`blocker`/`major` 的 FAIL 或 ERROR 直接使 `release.decision=NO_GO`，`minor` FAIL/ERROR 或任意 UNVERIFIABLE 使结论为 `CONDITIONAL`，全部 PASS 才是 `PASS`。
+- `unverifiable_reason_codes`：`UNVERIFIABLE` 的稳定原因码、中文标签与默认补齐建议数组：
+  - `EVIDENCE_MISSING`（证据缺失/不可取证）：补齐缺失的导出文件、运行时证据或系统库属性后重跑；
+  - `GEOMETRY_INCOMPLETE`（几何数据不完整）：检查封装/板框/铺铜几何记录，或在 EDA 中人工复核；
+  - `TOPOLOGY_UNDECIDABLE`（拓扑无法判定）：改用 `net_connectivity` / `same_name_pins` 或人工确认器件内部通路；
+  - `MANUAL_JUDGMENT`（需人工实测/工程判断）：按断言说明完成实测或工程核算后人工确认；
+  - `RULE_NOT_APPLICABLE`（对象不适用）：确认断言是否适用，必要时调整参数或移除；
+  - `MODEL_DISAGREEMENT`（多模型分歧）：由人工复核分歧项给定结论；
+  - `OTHER`（其他）：人工复核。断言 `note` 内写有「建议验证方法：…」时，报告优先采用该针对性建议。
+- `suggest_templates`：会产出该 `kind` 候选断言的领域模板包列表（`{"module","name"}`）。目前内置 6 个只读模板包：`mcu_min`（MCU 最小系统）、`i2c`（I2C 总线）、`usb_c`（USB Type-C）、`power`（LDO/Buck 电源）、`charger`（锂电充电）、`can_rs485`（CAN/RS-485）。`assertboard suggest <case> [--modules ...] [--all] [--json out.json] [--md out.md]` 只读输出候选，`auto_write=false`；候选 `source` 均为待补占位，`inferred=false` 的候选还带 `needs_input`，必须补齐意图依据后才能合并进 `assertions.json`。
+
+完整的分域断言目录、默认严重度列、UNV 原因码表和模板包清单见 `references/assertion-catalog-140.md` 附表。
+
 ## 报告怎么读
 
 | 判定 | 含义 | 你该怎么处理 |
@@ -194,7 +211,7 @@ python -m assertboard doctor --no-eda
 {"command": "python", "args": ["<仓库>/mcp/assertboard_mcp.py"]}
 ```
 
-工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`（可选 `describe=<kind>` 查询单类断言的摘要、参数说明、参数类型与示例）、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
+工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`（可选 `describe=<kind>` 查询单类断言的摘要、参数说明、参数类型、示例、默认严重度、UNV 原因码/补齐建议与关联 `suggest` 模板包）、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
 
 **故意不暴露** `crosscheck`、`generate` 与 `repair --apply-confirmed`——前两者会花钱调用外部模型，是否调用应由人决定；`repair --apply-confirmed` 涉及人工确认与 Source API 补丁写回，必须由人在 CLI 显式指定 `--confirm-proposal` 与 `--confirmed-by`。MCP 仅提供只读的 `propose_repairs`（呈报分级建议与连带影响），绝不修改工程文件。
 

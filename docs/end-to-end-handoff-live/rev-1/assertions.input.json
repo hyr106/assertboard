@@ -1,0 +1,24 @@
+{
+  "case": "upstream-rc-filter",
+  "description": "独立上游 Agent 生成的双层 RC 低通工程验收",
+  "project": {
+    "project_dir": "project",
+    "netlist": "export/schematic-netlist.net",
+    "export_dir": "export",
+    "production_detail_prefixes": ["J", "R", "C"]
+  },
+  "assertions": [
+    {"id": "RC-1", "kind": "net_connectivity", "description": "接口、串联电阻及旁路电容遵循 RC 拓扑", "source": "prompt.txt 电气需求", "params": {"connections": [
+      {"designator": "J1", "pin": "1", "net": "IN"}, {"designator": "J1", "pin": "2", "net": "OUT"}, {"designator": "J1", "pin": "3", "net": "GND"},
+      {"designator": "R1", "pin": "1", "net": "IN"}, {"designator": "R1", "pin": "2", "net": "OUT"},
+      {"designator": "C1", "pin": "1", "net": "OUT"}, {"designator": "C1", "pin": "2", "net": "GND"}
+    ]}},
+    {"id": "RC-2", "kind": "component_value", "description": "R1 为 10 kΩ", "source": "prompt.txt 阻值", "params": {"designator": "R1", "value": "10k"}},
+    {"id": "RC-3", "kind": "component_value", "description": "C1 为 100 nF", "source": "prompt.txt 容值", "params": {"designator": "C1", "value": "100nF"}},
+    {"id": "RC-4", "kind": "runtime_board_size", "description": "板框约为 25 × 20 mm", "source": "prompt.txt 机械要求", "params": {"width_mm": 25, "height_mm": 20, "tolerance_mm": 0.1}},
+    {"id": "RC-5", "kind": "pcb_stackup", "description": "铜层数为 2", "source": "prompt.txt 层数要求", "params": {"copper_layers": 2}},
+    {"id": "RC-6", "kind": "netlist_source_consistency", "description": "图页与 PCB 网表器件及引脚网络一致", "source": "prompt.txt 构建与网表核验要求", "params": {"max_pin_diffs": 0}},
+    {"id": "RC-7", "kind": "nets_all_routed", "description": "3 个网络全部布通", "source": "prompt.txt 布线检查要求", "params": {"expected_nets": 3, "max_unrouted": 0}},
+    {"id": "RC-8", "kind": "pcb_drc_detailed_clean", "description": "PCB 客户端详细 DRC 无违反项", "source": "prompt.txt 布线检查要求", "params": {}}
+  ]
+}

@@ -4,16 +4,56 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import time
 from collections.abc import Iterator
 
 from .engine import load_assertions, render_markdown, run_case
+from .diff import POLICIES, compare_reports, load_report, render_diff_markdown
 from .evidence.format_check import validate_project
 from .evidence.runtime import collect, project_manifest_sha256, save_archived
 from .html_report import render_html
 from .repair import build_proposals
+
+
+def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: str = "") -> Path | None:
+    """在同级作业目录里找同一案例、同一断言集的上一版报告（优先字典序更早的最近一版）。
+
+    只在 ``output.parent`` 下查找带 ``report.json`` 且 ``gate.json`` 中
+    ``assertions_sha256`` 相同的已完成作业，并核对报告 ``case`` 相同，
+    避免把不同板子/不同断言集的作业误当基线。
+    """
+    parent = output.parent
+    if not parent.is_dir():
+        return None
+    candidates: list[Path] = []
+    for job in parent.iterdir():
+        if not job.is_dir() or job.resolve() == output.resolve():
+            continue
+        report_path = job / "report.json"
+        gate_path = job / "gate.json"
+        if not report_path.is_file() or not gate_path.is_file():
+            continue
+        try:
+            saved = json.loads(gate_path.read_text(encoding="utf-8"))
+            if saved.get("assertions_sha256") != assertions_sha256:
+                continue
+            if not saved.get("report_json"):
+                continue
+            if case_name:
+                old = json.loads(report_path.read_text(encoding="utf-8"))
+                if str(old.get("case", "") or "") != case_name:
+                    continue
+        except (OSError, ValueError):
+            continue
+        candidates.append(job)
+    if not candidates:
+        return None
+    earlier = [job for job in candidates if job.name < output.name]
+    chosen = max(earlier or candidates, key=lambda job: job.name)
+    return chosen / "report.json"
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -56,9 +96,24 @@ def _project_netlist(production: dict) -> dict:
     return {"version": "5", "components": components}
 
 
-def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
-    """Reserve a job output, capture fresh evidence, and publish a final gate record."""
+def run_handoff(
+    project: Path,
+    assertions: Path | bytes,
+    output: Path,
+    *,
+    since: Path | str | None = None,
+    fail_on: str = "new-fail",
+) -> dict:
+    """Reserve a job output, capture fresh evidence, and publish a final gate record.
+
+    ``since`` 可显式指定上一版 ``report.json``；不指定时自动在同级作业目录中
+    寻找同一断言集的上一版报告。找到基线后在输出目录写入 ``diff.json`` /
+    ``diff.md``，并在 ``gate.json`` 的 ``incremental`` 字段记录增量门禁结论。
+    """
     project, output = project.resolve(), output.resolve()
+    if fail_on not in POLICIES:
+        raise ValueError(f"未知门禁策略: {fail_on}")
+    explicit_baseline = Path(since).resolve() if since is not None else None
     folder = project.parent if project.suffix.lower() == ".eprj3" else project
     if output.is_relative_to(folder):
         raise ValueError("输出目录必须位于工程目录之外")
@@ -73,6 +128,13 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
         contents = assertions if isinstance(assertions, bytes) else assertions.read_bytes()
         submitted.write_bytes(contents)
         gate["assertions_sha256"] = hashlib.sha256(contents).hexdigest()
+        if explicit_baseline is not None:
+            try:
+                baseline_report = load_report(str(explicit_baseline))
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"无法读取基线报告: {exc}") from exc
+        else:
+            baseline_report = None
         meta, checks = load_assertions(str(submitted))
         if not checks or any(not check.id or not check.kind or not check.source.strip() for check in checks):
             raise ValueError("交接需要非空断言集，每条断言须包含 ID、类型和意图依据")
@@ -184,6 +246,41 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
             raise ValueError("验收过程中上游工程已更新，当前报告对应交接快照")
         if _snapshot_manifest(snapshot) != manifest:
             raise ValueError("验收过程中工程快照发生变化")
+
+        baseline_path = explicit_baseline
+        if baseline_path is None and gate.get("assertions_sha256"):
+            baseline_path = _find_previous_report(
+                output, str(gate["assertions_sha256"]), case_name=report.case
+            )
+        if baseline_path is not None:
+            try:
+                old_report = baseline_report if baseline_report is not None else load_report(str(baseline_path))
+                diff = compare_reports(old_report, report.to_dict(), fail_on=fail_on)
+                _write_json(output / "diff.json", diff)
+                (output / "diff.md").write_text(render_diff_markdown(diff), encoding="utf-8")
+                try:
+                    baseline_display = Path(os.path.relpath(baseline_path, output)).as_posix()
+                except ValueError:
+                    baseline_display = str(baseline_path)
+                gate["incremental"] = {
+                    "available": True,
+                    "baseline_report": baseline_display,
+                    "baseline_case": diff["old"]["case"],
+                    "baseline_generated_at": diff["old"]["generated_at"],
+                    "policy": diff["gate"]["policy"],
+                    "rule": diff["gate"]["rule"],
+                    "passed": diff["gate"]["passed"],
+                    "summary": diff["summary"],
+                    "new_fail_ids": [it["id"] for it in diff["buckets"].get("new_fail", [])],
+                    "fixed_ids": [it["id"] for it in diff["buckets"].get("fixed", [])],
+                    "diff_json": "diff.json",
+                    "diff_md": "diff.md",
+                }
+            except (OSError, ValueError) as exc:
+                gate["incremental"] = {"available": False, "error": str(exc)}
+        else:
+            gate["incremental"] = {"available": False, "reason": "未找到同断言集的上一版报告"}
+
         gate["stage"] = "complete"
         if summary["error"]:
             gate.update(reason="存在取证或断言求值错误")
@@ -203,7 +300,12 @@ def run_handoff(project: Path, assertions: Path | bytes, output: Path) -> dict:
 
 
 def watch_handoffs(
-    inbox: Path, assertions: Path, output: Path, *, idle_timeout: float | None = None
+    inbox: Path,
+    assertions: Path,
+    output: Path,
+    *,
+    idle_timeout: float | None = None,
+    fail_on: str = "new-fail",
 ) -> Iterator[dict]:
     """Audit each explicitly published directory once, using the same assertion bytes."""
     inbox, output = inbox.resolve(), output.resolve()
@@ -211,6 +313,8 @@ def watch_handoffs(
         raise ValueError("交接收件目录不存在")
     if output.is_relative_to(inbox):
         raise ValueError("作业输出根目录必须位于收件目录之外")
+    if fail_on not in POLICIES:
+        raise ValueError(f"未知门禁策略: {fail_on}")
     policy = assertions.read_bytes()
     output.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + idle_timeout if idle_timeout is not None else None
@@ -223,7 +327,7 @@ def watch_handoffs(
             if job.exists():
                 continue
             try:
-                gate = run_handoff(revision, policy, job)
+                gate = run_handoff(revision, policy, job, fail_on=fail_on)
             except FileExistsError:
                 # Another worker already reserved this revision's output.
                 continue

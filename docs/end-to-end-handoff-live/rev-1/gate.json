@@ -1,0 +1,27 @@
+{
+  "status": "rejected",
+  "exit_code": 1,
+  "stage": "complete",
+  "reason": "存在断言违反",
+  "assertions_sha256": "3dca934c6749d999551c180e5796fcc11b161a16721aab49f4ec8f00cba79f4d",
+  "project_sha256": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+  "snapshot_files": "snapshot-files.json",
+  "format_validation": "format-validation.json",
+  "evidence": "runtime/evidence.json",
+  "runtime_steps_dir": "runtime/steps",
+  "report_json": "report.json",
+  "report_md": "report.md",
+  "summary": {
+    "total": 8,
+    "pass": 5,
+    "fail": 3,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "repair_proposals": "repair-proposals.json",
+  "report_html": "report.html",
+  "incremental": {
+    "available": false,
+    "reason": "未找到同断言集的上一版报告"
+  }
+}

@@ -84,6 +84,10 @@ class TestKindsSpecCli(unittest.TestCase):
             self.assertTrue(payload["summary"], kind)
             self.assertIsInstance(payload["params"], dict, kind)
             self.assertEqual(payload["example"].get("kind"), kind)
+            self.assertIn(payload["severity"], ("info", "minor", "major", "blocker"), kind)
+            self.assertTrue(payload["severity_label"], kind)
+            self.assertTrue(payload["unverifiable_reason_codes"], kind)
+            self.assertIsInstance(payload["suggest_templates"], list, kind)
 
     def test_describe_single_kind_text(self):
         code, out, _ = self._run(["kinds", "--describe", "pin_floating"])
@@ -92,6 +96,19 @@ class TestKindsSpecCli(unittest.TestCase):
         self.assertIn(KIND_SPECS["pin_floating"]["summary"], out)
         self.assertIn("expected", out)
         self.assertIn("allow_extra", out)
+        self.assertIn("默认严重度", out)
+        self.assertIn("UNVERIFIABLE 原因码与补齐建议", out)
+
+    def test_describe_json_includes_severity_reasons_and_templates(self):
+        code, out, _ = self._run(["kinds", "--describe", "i2c_pullup_bus_integrity", "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(out)
+        self.assertEqual(payload["severity"], "blocker")
+        codes = {item["code"] for item in payload["unverifiable_reason_codes"]}
+        self.assertIn("EVIDENCE_MISSING", codes)
+        self.assertIn("GEOMETRY_INCOMPLETE", codes)
+        self.assertTrue(all(item["hint"] for item in payload["unverifiable_reason_codes"]))
+        self.assertIn({"module": "i2c", "name": "I2C 总线"}, payload["suggest_templates"])
 
     def test_describe_json_matches_payload(self):
         code, out, _ = self._run(["kinds", "--describe", "pcb_track_width", "--json"])
@@ -120,6 +137,15 @@ class TestKindSpecConsistency(unittest.TestCase):
 
     def test_describe_kind_unknown_returns_none(self):
         self.assertIsNone(describe_kind("definitely_not_a_kind"))
+
+    def test_template_pack_kinds_are_registered(self):
+        from assertboard.templates import MODULE_NAMES, TEMPLATE_KINDS
+
+        self.assertEqual(set(TEMPLATE_KINDS), set(MODULE_NAMES))
+        registered = set(available_kinds())
+        for module, kinds in TEMPLATE_KINDS.items():
+            self.assertTrue(kinds, module)
+            self.assertTrue(set(kinds) <= registered, module)
 
     def test_system_prompt_uses_dynamic_kind_count(self):
         prompt = build_system_prompt()

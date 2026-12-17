@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kinds": 140,
-  "tests": 1012,
+  "tests": 1023,
   "cases": [
     {
       "name": "breath-led",
@@ -54,6 +54,15 @@
       "pass": 50,
       "fail": 0,
       "unverifiable": 4,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
+      "name": "mounting-holes-m3",
+      "total": 2,
+      "pass": 2,
+      "fail": 0,
+      "unverifiable": 0,
       "error": 0,
       "exit_code": 0
     },

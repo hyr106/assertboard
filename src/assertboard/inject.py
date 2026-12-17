@@ -1022,16 +1022,15 @@ def _verify_pcb_copper_layers(case: str, want: int) -> bool:
 
 
 def _f27(case: str) -> None:
-    """LED 无限流电阻：D1 阴极由 LED_A 改接 3V3，同时 R1 两端都接到孤立的 LED_A。
+    """LED 无限流电阻：只把 D1 的 pin2 由 LED_A 改接 3V3（LED 直接跨 3V3→GND）。
 
-    只改 D1 一侧时，R1 仍挂在 3V3 上，led_current_limit_resistor 会把 R1
-    误认为 LED 的串联电阻（3V3 一侧经 R1 到第三网络）；必须让 R1 脱离 LED
-    的两个网络，才能真实模拟「LED 直接跨电源、无限流电阻」。
+    R1 仍保持 3V3/LED_A；LED_A 现在只剩 R1 一个引脚（孤立网络），
+    led_current_limit_resistor 必须识别出这没有形成串联通路，而不是因为
+    「R1 有一端挂在 3V3」就放行。
     """
 
     def fn(data: dict) -> None:
         _comp(data, "D1")["pinInfoMap"]["2"]["net"] = "3V3"
-        _comp(data, "R1")["pinInfoMap"]["1"]["net"] = "LED_A"
 
     _edit_netlist(_netlist_path(case), fn)
 
@@ -1116,11 +1115,11 @@ LDO_DEFECTS_B2: list[Defect] = [
            verify=lambda c: _verify_netlist_corrupted(c),
            case=LDO_CASE),
     Defect("F27", "LED 无限流电阻（直接跨电源）", "netlist",
-           "D1 的 pin2 由 LED_A 改接 3V3，R1 两端都改接孤立 LED_A，LED 跨接 3V3→GND 且不再经电阻", _f27,
+           "D1 的 pin2 由 LED_A 改接 3V3，LED 跨接 3V3→GND；R1 仍挂在 3V3 但另一端 LED_A 只剩孤立单脚", _f27,
            ["D1-11"],
            note="验证 led_current_limit_resistor（D1-11）能抓出 LED 不经电阻直接跨电源的缺陷；"
-                "只改 D1 一侧不够，R1 仍挂在 3V3 上会被误认为串联电阻",
-           verify=lambda c: _verify_netlist_pin(c, "D1", "2", "3V3") and _verify_netlist_pin(c, "R1", "1", "LED_A"),
+                "只改 D1 一侧后 R1 仍有一端挂 3V3，收紧后的判定要求电阻另一端接到非孤立网络，因此仍能命中",
+           verify=lambda c: _verify_netlist_pin(c, "D1", "2", "3V3"),
            case=LDO_CASE),
 ]
 
@@ -1798,7 +1797,7 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     for fn in sorted(os.listdir(src_case)):
         if fn.lower().endswith((".eprj3", ".ecfg")):
             shutil.copy2(os.path.join(src_case, fn), os.path.join(dst_case, fn))
-    for sub in ("panel", "runtime"):
+    for sub in ("project", "panel", "runtime"):
         src_sub = os.path.join(src_case, sub)
         if os.path.isdir(src_sub):
             shutil.copytree(src_sub, os.path.join(dst_case, sub))
