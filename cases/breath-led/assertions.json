@@ -547,8 +547,8 @@
     {
       "id": "B1-20",
       "kind": "net_connectivity",
-      "description": "U2 的 DC（7 脚）与 TH（6 脚）必须经定时电阻 RB 相连，而非各自独立成网",
-      "source": "由 B1-19 缺陷复核：N2_DC 仅含 R4.1 与 U2.7，未与 N2_TH 相连",
+      "description": "U2 的 DC（7 脚）必须接到定时电阻 R4 的 1 脚（同属 N2_DC 网络）；RB（DC↔TH 之间的定时电阻）是否真正跨接由 B1-21 拓扑判定",
+      "source": "intent.md「TH 与 DC 不可直接短接，必须分别经定时电阻连接」；B1-21 负责判定 R4 是否跨接 DC↔TH，本条只核对 DC 与 R4.1 的网表归属",
       "params": {
         "connections": [
           {

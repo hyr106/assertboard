@@ -9,7 +9,7 @@ description: >-
   "网表核对", "BOM 一致性", "PCB 连通性", "设计意图是否符合", "验收报告".
 ---
 
-# AssertBoard — 断言式板级验收（140 类断言 · 8 个实测案例）
+# AssertBoard — 断言式板级验收（140 类断言 · 10 个可运行案例）
 
 投板前的**独立验收层**：不生成设计，只审计工程文件。
 判定基准是用户给出的**设计意图**，不是工艺规则——这正是 ERC/DRC 查不出的部分。
@@ -103,11 +103,22 @@ python -m assertboard repair cases/breath-led \
 # 7. 工程源码格式预检（不打开编辑器，本地校验 .eprj3/.esch2/.epcb2 结构）
 python -m assertboard format-check cases/upstream-rc-filter/project --json out.json
 
-# 8. 一键环境与就绪度自检（Python / 140 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
+# 8. 领域断言模板包建议（只读：按网表自动检测模块并输出候选断言，绝不自动写入 assertions.json）
+python -m assertboard suggest cases/i2c-pullup-min --modules i2c --md out/suggest.md
+python -m assertboard suggest cases/breath-led --all --json out/suggest.json
+
+# 9. 版本增量对比（旧版 vs 新版报告；可导出 Markdown / SARIF 2.1.0 / JUnit XML）
+python -m assertboard diff before.json after.json --md diff.md --sarif diff.sarif --junit diff.xml
+
+# 10. CI 门禁（策略 new-fail / new-fail-or-unverifiable / any-fail；退出码 0 通过 / 1 阻断 / 2 读失败）
+python -m assertboard gate after.json --since before.json --fail-on new-fail --json gate.json
+python -m assertboard gate after.json --fail-on any-fail --sarif gate.sarif --junit gate.xml
+
+# 11. 一键环境与就绪度自检（Python / 140 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
 python -m assertboard doctor --no-eda
 ```
 
-普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。
+普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准；报告同时给出风险分级（`severity`）、投板结论（`release.decision`：`NO_GO` / `CONDITIONAL` / `PASS`）、可判定率（`decidability`）与 UNVERIFIABLE 原因码/补齐建议。`suggest` 输出仅为候选建议（`auto_write: false`），需人工确认意图依据后再合并进断言集。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。`diff` / `gate` 的 1 表示门禁阻断，2 表示报告读取失败。
 
 ## 报告怎么读
 
@@ -115,8 +126,10 @@ python -m assertboard doctor --no-eda
 |---|---|---|
 | `PASS` | 断言成立 | 无需动作 |
 | `FAIL` | 断言被违反，附位号/引脚/网络/期望/实际，器件与引脚级违反项另附原理图页精确坐标（引脚级优先）与 PCB 坐标（mm） | 逐条报告给用户，**不要自行改板** |
-| `UNVERIFIABLE` | 无法机械判定 | 如实转述为"需人工确认"，**不得说成通过** |
+| `UNVERIFIABLE` | 无法机械判定（附稳定原因码与补齐建议，计入可判定率） | 如实转述为"需人工确认"，**不得说成通过** |
 | `ERROR` | 断言定义有误或取证失败 | 报告为工具问题，不要当成设计缺陷 |
+
+报告顶部的 `release` 是投板结论：存在 blocker/major 级 FAIL 或 ERROR → `NO_GO`（阻断项列入 `blocking_ids`）；无阻断但有 minor FAIL/ERROR 或任何 UNVERIFIABLE → `CONDITIONAL`；全部 PASS 才 `PASS`。比较 AI 改板前后时优先用 `diff` / `gate` 看新增 FAIL 与新增 UNVERIFIABLE。
 
 
 ### 一个容易误读的地方：拓扑断言的 UNVERIFIABLE

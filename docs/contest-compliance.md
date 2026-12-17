@@ -12,15 +12,16 @@ python tools/check_submission.py            # 全量：文件/README/验收表/p
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-16 本机复核：**31 项全部通过**（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 980 项全绿）。其中案例实跑输出：
+2026-12-16 本机复核：**31 项全部通过**（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1012 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
 | breath-led | 53 | 37 | 9 | 7 |
+| dfm-prod-min | 54 | 51 | 0 | 3 |
 | eight-layer-hs | 25 | 25 | 0 | 0 |
 | i2c-address-shared | 1 | 1 | 0 | 0 |
 | i2c-pullup-min | 35 | 32 | 0 | 3 |
-| ldo-3v3-min | 53 | 49 | 0 | 4 |
+| ldo-3v3-min | 54 | 50 | 0 | 4 |
 | official-6layer-esp32p4 | 15 | 12 | 1 | 2 |
 | prompt-badge-4layer | 21 | 17 | 2 | 2 |
 | six-layer-hs | 24 | 24 | 0 | 0 |

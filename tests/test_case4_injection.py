@@ -165,7 +165,7 @@ class TestCase4Detection(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def test_baseline_has_no_fail(self):
-        """案例 4 基线 0 FAIL（53 = 49 PASS / 0 FAIL / 4 UNVERIFIABLE）。"""
+        """案例 4 基线 0 FAIL（54 = 50 PASS / 0 FAIL / 4 UNVERIFIABLE）。"""
         self.assertEqual(self.study["summary"]["baseline_fail_ids"], [])
 
     def test_control_has_no_false_alarm(self):
@@ -173,8 +173,8 @@ class TestCase4Detection(unittest.TestCase):
 
     def test_all_defects_detected(self):
         s = self.study["summary"]
-        self.assertEqual(s["injected"], 26)
-        self.assertEqual(s["detected"], 26)
+        self.assertEqual(s["injected"], 27)
+        self.assertEqual(s["detected"], 27)
         self.assertEqual(s["undetected"], [])
         self.assertEqual(s["missed"], [], "存在「有预期但未命中」的缺陷")
 

@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "case": "upstream-rc-filter+REPAIR",
+  "generated_at": "2026-12-17T10:19:31",
+  "release": {
+    "decision": "NO_GO",
+    "label": "不可投板",
+    "reason": "1 项阻断/重大问题未通过或关键项无法验证",
+    "blocking_ids": [
+      "RC-8"
+    ],
+    "conditional_ids": [],
+    "severity_counts": {
+      "info": {
+        "PASS": 0,
+        "FAIL": 0,
+        "UNVERIFIABLE": 0,
+        "ERROR": 0
+      },
+      "minor": {
+        "PASS": 0,
+        "FAIL": 0,
+        "UNVERIFIABLE": 0,
+        "ERROR": 0
+      },
+      "major": {
+        "PASS": 4,
+        "FAIL": 1,
+        "UNVERIFIABLE": 0,
+        "ERROR": 0
+      },
+      "blocker": {
+        "PASS": 3,
+        "FAIL": 0,
+        "UNVERIFIABLE": 0,
+        "ERROR": 0
+      }
+    }
+  },
+  "gate": {
+    "policy": "new-fail",
+    "passed": true,
+    "rule": "仅新增 FAIL/ERROR 阻断"
+  },
+  "diff_summary": {
+    "old_total": 8,
+    "new_total": 8,
+    "fixed": 2,
+    "new_fail": 0,
+    "persisting": 1,
+    "new_unverifiable": 0,
+    "unverifiable_resolved": 0,
+    "unchanged": 5,
+    "added": 0,
+    "removed": 0,
+    "release_old": "NO_GO",
+    "release_new": "NO_GO"
+  }
+}

@@ -278,3 +278,13 @@ J1 / J2 的封装一致性**仍属需人工核对**，这一点写在断言描�
   `docs/baselines/signatures-breath-led.json`（新增 `K6` 签名、D01/D02 的 `expected_assertions`）、
   `docs/defect-injection/`、`docs/repair/`、验收表 D17 节。
 
+
+## 22. 2026-12-17：B1-20 口径校正
+
+- 问题：`B1-20`（`net_connectivity`）原描述称「U2 的 DC（7 脚）与 TH（6 脚）必须经定时电阻 RB 相连」，
+  但参数只核对 `U2.7` 与 `R4.1` 同属 `N2_DC`，因此本板缺 RB 时仍判 PASS，与描述不符；
+  5/5 盲审判 FAIL 是**描述与判定范围不一致**，不是引擎算错。
+- 处理：`B1-21`（`topology_path`，U2.7→U2.6 经 R 且排除 VCC/GND）已准确判 FAIL 并抓住缺 RB。
+  为避免重复判定并保持现有基线（37 PASS / 9 FAIL / 7 UNVERIFIABLE）不变，本次**仅校正 B1-20 的描述与来源**：
+  它只核对「DC 脚接到定时电阻 R4.1」这一网表归属事实，RB 是否真正跨接由 B1-21 负责。
+- 历史归档 `docs/crosscheck-runs/pass-all-5vendor/*` 记录的是当时原文，**不改写**；以本条修订为准。

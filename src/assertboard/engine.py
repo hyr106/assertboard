@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 from .assertion import Assertion, Report, Verdict
 from .evaluators import Context, evaluate
+from .reasons import annotation_for, decidability_summary
+from .severity import release_summary, resolve_severity
 
 if TYPE_CHECKING:
     from .evidence.runtime import RuntimeEvidence
@@ -151,7 +153,13 @@ def run_case(
     )
 
     for a in assertions:
-        report.add(evaluate(a, ctx))
+        result = evaluate(a, ctx)
+        result.severity = resolve_severity(a.kind, a.severity)
+        if result.verdict == Verdict.UNVERIFIABLE:
+            code, hint = annotation_for(result.kind, result.note, result.evidence)
+            result.reason_code = code
+            result.remediation = hint
+        report.add(result)
 
     return report
 
@@ -176,6 +184,24 @@ def render_markdown(report: Report) -> str:
         lines.append(f"| 求值错误 ERROR | {s['error']} |")
     lines.append("")
 
+    rel = release_summary(report.results)
+    dec = decidability_summary(report.results)
+    lines.append("## 投板结论")
+    lines.append("")
+    lines.append(f"**{rel['label']}（{rel['decision']}）** — {rel['reason']}")
+    lines.append("")
+    if rel["blocking_ids"]:
+        lines.append(f"- 阻断项：{', '.join(rel['blocking_ids'])}")
+    if rel["conditional_ids"]:
+        lines.append(f"- 待确认/改进项：{', '.join(rel['conditional_ids'])}")
+    lines.append(
+        f"- 可判定率：{dec['decidable']}/{dec['total']}（{dec['decidable_rate'] * 100:.1f}%）"
+    )
+    if dec["unverifiable_by_reason"]:
+        detail = "、".join(f"{k}×{v}" for k, v in dec["unverifiable_by_reason"].items())
+        lines.append(f"- UNVERIFIABLE 原因分布：{detail}")
+    lines.append("")
+
     fails = [r for r in report.results if r.verdict == Verdict.FAIL]
     if fails:
         lines.append("## 违反项（需修复）")
@@ -194,9 +220,14 @@ def render_markdown(report: Report) -> str:
         lines.append("## 需人工确认（无法机械判定）")
         lines.append("")
         for r in unver:
-            lines.append(f"- **{r.assertion_id}** {r.description}")
+            label = f"{r.assertion_id} [{r.severity}]"
+            if r.reason_code:
+                label += f" [{r.reason_code}]"
+            lines.append(f"- **{label}** {r.description}")
             if r.note:
                 lines.append(f"  - {r.note}")
+            if r.remediation:
+                lines.append(f"  - 补齐建议：{r.remediation}")
         lines.append("")
 
     errors = [r for r in report.results if r.verdict == Verdict.ERROR]

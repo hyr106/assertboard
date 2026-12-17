@@ -1019,6 +1019,23 @@ def _verify_pcb_copper_layers(case: str, want: int) -> bool:
     return len(load_pcb(_pcb_path(case)).copper_layers) == want
 
 
+
+
+def _f27(case: str) -> None:
+    """LED 无限流电阻：D1 阴极由 LED_A 改接 3V3，同时 R1 两端都接到孤立的 LED_A。
+
+    只改 D1 一侧时，R1 仍挂在 3V3 上，led_current_limit_resistor 会把 R1
+    误认为 LED 的串联电阻（3V3 一侧经 R1 到第三网络）；必须让 R1 脱离 LED
+    的两个网络，才能真实模拟「LED 直接跨电源、无限流电阻」。
+    """
+
+    def fn(data: dict) -> None:
+        _comp(data, "D1")["pinInfoMap"]["2"]["net"] = "3V3"
+        _comp(data, "R1")["pinInfoMap"]["1"]["net"] = "LED_A"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
 LDO_DEFECTS_B2: list[Defect] = [
     Defect("F13", "器件值错误", "netlist",
            "R1 的 Value 由 1kΩ 改为 10kΩ（LED 限流电阻偏大 10 倍）", _f13,
@@ -1097,6 +1114,13 @@ LDO_DEFECTS_B2: list[Defect] = [
                 "只能记为「执行出错」而无法检出；现已容错：依赖网表的断言降级为 ERROR，"
                 "由生产文件断言 D1-10b 检出，且不得把证据缺失误报成板子缺陷",
            verify=lambda c: _verify_netlist_corrupted(c),
+           case=LDO_CASE),
+    Defect("F27", "LED 无限流电阻（直接跨电源）", "netlist",
+           "D1 的 pin2 由 LED_A 改接 3V3，R1 两端都改接孤立 LED_A，LED 跨接 3V3→GND 且不再经电阻", _f27,
+           ["D1-11"],
+           note="验证 led_current_limit_resistor（D1-11）能抓出 LED 不经电阻直接跨电源的缺陷；"
+                "只改 D1 一侧不够，R1 仍挂在 3V3 上会被误认为串联电阻",
+           verify=lambda c: _verify_netlist_pin(c, "D1", "2", "3V3") and _verify_netlist_pin(c, "R1", "1", "LED_A"),
            case=LDO_CASE),
 ]
 
@@ -1456,6 +1480,268 @@ EIGHT_LAYER_DEFECTS: list[Defect] = [
 ]
 
 
+# --------------------------------------------------------------------------
+# 案例 10（dfm-prod-min）DFM / 生产交付专项缺陷
+# --------------------------------------------------------------------------
+
+DFM_CASE = "dfm-prod-min"
+
+
+def _append_pcb_line(case: str, line: str) -> None:
+    path = _pcb_path(case)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if not text.endswith("\n"):
+        text += "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text + line + "\n")
+
+
+def _pcb_line_record(rid: str, net: str, layer: int, x1: float, y1: float, x2: float, y2: float, width: float) -> str:
+    head = json.dumps({"type": "LINE", "ticket": 9800, "id": rid}, ensure_ascii=False, separators=(",", ":"))
+    body = {
+        "partitionId": "", "groupId": 0, "netName": net, "layerId": layer,
+        "startX": x1, "startY": y1, "endX": x2, "endY": y2,
+        "width": width, "locked": False, "zIndex": -1,
+    }
+    return head + "||" + json.dumps(body, ensure_ascii=False, separators=(",", ":")) + "|"
+
+
+def _pcb_via_record(rid: str, net: str, x: float, y: float, hole: float = 12.0, diameter: float = 24.0) -> str:
+    head = json.dumps({"type": "VIA", "ticket": 9801, "id": rid}, ensure_ascii=False, separators=(",", ":"))
+    body = {
+        "partitionId": "", "groupId": 0, "netName": net, "ruleName": "",
+        "centerX": x, "centerY": y, "holeDiameter": hole, "viaDiameter": diameter,
+        "viaType": "NORMAL", "topSolderExpansion": None, "bottomSolderExpansion": None,
+        "locked": False, "unusedInnerLayers": [], "propagationDelay": 0,
+    }
+    return head + "||" + json.dumps(body, ensure_ascii=False, separators=(",", ":")) + "|"
+
+
+def _verify_pcb_record_id(case: str, rid: str) -> bool:
+    with open(_pcb_path(case), encoding="utf-8") as f:
+        return any(f'"id":"{rid}"' in line for line in f.read().splitlines())
+
+
+def _verify_pcb_track_width_exists(case: str, net: str, width: float) -> bool:
+    from .evidence import load_pcb
+
+    return any(abs(t.width_mil - width) < 1e-6 for t in load_pcb(_pcb_path(case)).tracks_of(net))
+
+
+def _verify_pcb_via_count(case: str, net: str, want: int) -> bool:
+    from .evidence import load_pcb
+
+    return len(load_pcb(_pcb_path(case)).vias_of(net)) == want
+
+
+def _verify_cpl_duplicate(case: str, designator: str) -> bool:
+    from .evidence import load_cpl
+
+    des = [str(r.designator).strip() for r in load_cpl(_cpl_path(case))]
+    return des.count(designator) >= 2
+
+
+def _verify_bom_field(case: str, designator: str, column: str, want: str) -> bool:
+    for row in read_xlsx_dicts(_bom_path(case)):
+        if _des_in(row, designator):
+            return str(row.get(column, "")).strip() == want
+    return False
+
+
+def _verify_pcb_pad_geom(case: str, designator: str, *, field: str, want: float, tol: float = 0.05) -> bool:
+    from .evidence import load_pcb
+
+    for pad in load_pcb(_pcb_path(case)).pads:
+        if pad.designator == designator and pad.hole_mil > 0:
+            val = pad.hole_mil if field == "hole" else min(pad.width_mil, pad.height_mil)
+            return abs(val - want) < tol
+    return False
+
+
+def _verify_zip_member_size(case: str, suffix: str, max_size: int) -> bool:
+    path = _gerber_path(case)
+    with zipfile.ZipFile(path) as zf:
+        for info in zf.infolist():
+            if info.filename.lower().endswith(suffix.lower()):
+                return info.file_size <= max_size
+    return False
+
+
+def _verify_pcb_outline_bowtie(case: str) -> bool:
+    from .evidence import load_pcb
+
+    pts = load_pcb(_pcb_path(case)).outline_points
+    return len(pts) >= 4 and (1181.0, 0.0) in pts and (1181.0, 787.0) in pts
+
+
+def _dfm01(case: str) -> None:
+    """丝印压过孔：在顶层丝印跨过 GND 过孔 (625, 502.4)。"""
+    _append_pcb_line(case, _pcb_line_record("dfm_silk_over_via", "", 3, 610, 502.4, 640, 502.4, 6))
+
+
+def _dfm02(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "C1")["pinInfoMap"]["1"]["net"] = "GND"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm03(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "J1")["props"]["Designator"] = "J?"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm04(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") == "PAD" and body.get("layerId") == 12 and isinstance(body.get("hole"), dict):
+            pad = body.get("defaultPad") or {}
+            pad["width"] = 44.0
+            pad["height"] = 44.0
+            body["defaultPad"] = pad
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _dfm05(case: str) -> None:
+    _xlsx_set_cell_text(_cpl_path(case), lambda r: _des_in(r, "C1"), "A", "R1")
+
+
+def _dfm06(case: str) -> None:
+    _xlsx_set_cell_text(_bom_path(case), lambda r: _des_in(r, "C1"), "I", "TBD")
+
+
+def _dfm07(case: str) -> None:
+    _append_pcb_line(case, _pcb_line_record("dfm_sda_extra_len", "SDA", 1, 700, 700, 1100, 700, 10))
+
+
+def _dfm08(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") == "PAD" and body.get("layerId") == 12 and isinstance(body.get("hole"), dict):
+            hole = body["hole"]
+            hole["width"] = 20.0
+            hole["height"] = 20.0
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _dfm09(case: str) -> None:
+    _xlsx_set_cell_text(_bom_path(case), lambda r: _des_in(r, "C1"), "F", "DNP")
+
+
+def _dfm10(case: str) -> None:
+    path = _gerber_path(case)
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename.lower().endswith(".gtl"):
+                data = b"x"
+            dst.writestr(item.filename, data)
+    os.replace(tmp, path)
+
+
+def _dfm11(case: str) -> None:
+    def fn(data: dict) -> None:
+        _comp(data, "R1")["props"]["Value"] = "bad"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm12(case: str) -> None:
+    _append_pcb_line(case, _pcb_via_record("dfm_via_in_pad", "SCL", 725.0, 502.36))
+
+
+def _dfm13(case: str) -> None:
+    _append_pcb_line(case, _pcb_via_record("dfm_via_close_hole", "SCL", 447.3189, 237.7694))
+
+
+def _dfm14(case: str) -> None:
+    _append_pcb_line(case, _pcb_line_record("dfm_wide_track", "SDA", 1, 800, 700, 810, 700, 15))
+
+
+def _dfm15(case: str) -> None:
+    _append_pcb_line(case, _pcb_line_record("dfm_orphan_track", "GHOST_NET", 1, 900, 700, 950, 700, 10))
+
+
+def _dfm16(case: str) -> None:
+    _append_pcb_line(case, _pcb_line_record("dfm_track_through_pad", "GND", 1, 700, 502.36, 750, 502.36, 10))
+
+
+def _dfm17(case: str) -> None:
+    def fn(data: dict) -> None:
+        props = _comp(data, "U1")["props"]
+        props["Value"] = "TBD"
+        props["Manufacturer Part"] = "TBD"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _dfm18(case: str) -> None:
+    def fn(head: dict, body: dict):
+        if head.get("type") == "POLY" and body.get("layerId") == 11 and "path" in body:
+            body["path"] = [0, 0, "L", 0, 787, 1181, 0, 1181, 787, 0, 0]
+            return body
+        return None
+
+    _rewrite_pcb(_pcb_path(case), fn)
+
+
+def _dfm19(case: str) -> None:
+    _append_pcb_line(case, _pcb_via_record("dfm_extra_gnd_via", "GND", 900.0, 650.0))
+
+
+DFM_DEFECTS: list[Defect] = [
+    Defect("G00", "对照：DFM 专项板未改动", "control", "原始 dfm-prod-min 工程，应零误报", lambda _: None, [], case=DFM_CASE),
+    Defect("G01", "丝印压覆过孔铜环", "pcb", "在顶层丝印新增一条跨过 GND 过孔 (625,502.4) 的丝印线",
+           _dfm01, ["DFM-01"], verify=lambda c: _verify_pcb_record_id(c, "dfm_silk_over_via"), case=DFM_CASE),
+    Defect("G02", "公共电源节点断链", "netlist", "C1.1 由 VCC 改为 GND，与 R1/R2/U1/J1 的 VCC 节点不再同网",
+           _dfm02, ["DFM-02"], verify=lambda c: _verify_netlist_pin(c, "C1", "1", "GND"), case=DFM_CASE),
+    Defect("G03", "网表位号非法", "netlist", "J1 的位号改为含 ? 的未标注位号 J?",
+           _dfm03, ["DFM-03"], verify=lambda c: _verify_netlist_prop(c, "J?", "Designator", "J?"), case=DFM_CASE),
+    Defect("G04", "通孔焊盘孔环过窄", "pcb", "J1 通孔焊盘外径由 66.929mil 缩至 44mil，孔环约 0.034mm（<0.20mm）",
+           _dfm04, ["DFM-04"], verify=lambda c: _verify_pcb_pad_geom(c, "J1", field="pad", want=44.0), case=DFM_CASE),
+    Defect("G05", "CPL 位号重复", "cpl", "坐标文件中 C1 的位号改为 R1，R1 在 CPL 中出现两次",
+           _dfm05, ["DFM-05"], verify=lambda c: _verify_cpl_duplicate(c, "R1"), case=DFM_CASE),
+    Defect("G06", "BOM 缺失立创编号", "bom", "BOM 中 C1 的 Supplier Part 改为占位符 TBD",
+           _dfm06, ["DFM-06"], verify=lambda c: _verify_bom_field(c, "C1", "Supplier Part", "TBD"), case=DFM_CASE),
+    Defect("G07", "I2C 组内长度偏差超限", "pcb", "SDA 追加 400mil（10.16mm）走线，SDA/SCL 长度差约 6.0mm（>5.0mm）",
+           _dfm07, ["DFM-07"], verify=lambda c: _verify_pcb_record_id(c, "dfm_sda_extra_len"), case=DFM_CASE),
+    Defect("G08", "通孔孔径超出安装孔窗口", "pcb", "J1 通孔钻孔由 41.338mil（1.05mm）缩至 20mil（0.508mm）",
+           _dfm08, ["DFM-08"], verify=lambda c: _verify_pcb_pad_geom(c, "J1", field="hole", want=20.0), case=DFM_CASE),
+    Defect("G09", "DNP 位号仍出现在 CPL", "bom", "BOM 中 C1 的 Value 改为 DNP，但 CPL 仍保留 C1",
+           _dfm09, ["DFM-09"], verify=lambda c: _verify_bom_field(c, "C1", "Value", "DNP"), case=DFM_CASE),
+    Defect("G10", "Gerber 图层条目内容过短", "gerber", "Gerber ZIP 内顶层线路层 GTL 内容清空为 1 字节",
+           _dfm10, ["DFM-10"], verify=lambda c: _verify_zip_member_size(c, ".gtl", 1), case=DFM_CASE),
+    Defect("G11", "器件 Value 无法解析", "netlist", "R1 的 Value 由 4.7kΩ 改为非法字符串 bad",
+           _dfm11, ["DFM-11"], verify=lambda c: _verify_netlist_prop(c, "R1", "Value", "bad"), case=DFM_CASE),
+    Defect("G12", "过孔侵入异网焊盘", "pcb", "在 U1.5（SDA 焊盘）中心新增一颗 SCL 过孔，过孔-焊盘间距为负",
+           _dfm12, ["DFM-12"], verify=lambda c: _verify_pcb_record_id(c, "dfm_via_in_pad"), case=DFM_CASE),
+    Defect("G13", "孔到孔间距不足", "pcb", "在现有 SCL 过孔旁 20mil 处新增一颗 SCL 过孔，孔壁间距约 0.20mm（<0.90mm）",
+           _dfm13, ["DFM-13"], verify=lambda c: _verify_pcb_record_id(c, "dfm_via_close_hole"), case=DFM_CASE),
+    Defect("G14", "走线宽度超上限", "pcb", "在 SDA 网络新增一段 15mil（0.381mm）走线，超出 0.20–0.30mm 窗口",
+           _dfm14, ["DFM-14"], verify=lambda c: _verify_pcb_track_width_exists(c, "SDA", 15), case=DFM_CASE),
+    Defect("G15", "PCB 残留孤儿铜网络", "pcb", "新增一段网络名为 GHOST_NET 的走线，网表中不存在该网络",
+           _dfm15, ["DFM-15"], verify=lambda c: _verify_pcb_record_id(c, "dfm_orphan_track"), case=DFM_CASE),
+    Defect("G16", "走线穿越异网焊盘", "pcb", "GND 走线水平穿过 U1.5（SDA 焊盘）中心，走线-焊盘间距为负",
+           _dfm16, ["DFM-16"], verify=lambda c: _verify_pcb_record_id(c, "dfm_track_through_pad"), case=DFM_CASE),
+    Defect("G17", "关键属性为占位符", "netlist", "U1 的 Value 与 Manufacturer Part 同时改为 TBD",
+           _dfm17, ["DFM-17"],
+           verify=lambda c: _verify_netlist_prop(c, "U1", "Value", "TBD") and _verify_netlist_prop(c, "U1", "Manufacturer Part", "TBD"),
+           case=DFM_CASE),
+    Defect("G18", "板框自交", "pcb", "板框路径改为蝴蝶结自交多边形（顶点顺序 0,0→0,787→1181,0→1181,787→0,0）",
+           _dfm18, ["DFM-18"], verify=lambda c: _verify_pcb_outline_bowtie(c), case=DFM_CASE),
+    Defect("G19", "GND 过孔数量超上限", "pcb", "在板内空白处新增一颗 GND 过孔，GND 过孔总数由 5 增至 6（>5）",
+           _dfm19, ["DFM-19"], verify=lambda c: _verify_pcb_via_count(c, "GND", 6), case=DFM_CASE),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -1473,6 +1759,8 @@ def defects_for(case: str | None) -> list[Defect]:
         return SIX_LAYER_DEFECTS
     if name == EIGHT_LAYER_CASE:
         return EIGHT_LAYER_DEFECTS
+    if name == DFM_CASE:
+        return DFM_DEFECTS
     return DEFECTS
 
 

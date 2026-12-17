@@ -318,10 +318,15 @@ class TestConnectivity(unittest.TestCase):
         self.assertFalse(res["N2_LED"].fully_connected)
 
     def test_renet_track_detected(self):
+        # Type-C 异形焊盘解析出真实宽高后，A4B9 焊盘下方仍有下一段走线可连，
+        # 因此这里改掉整条 VBUS 走线的网络名，验证「网络名不匹配的走线不算连通」。
         b = copy.deepcopy(self.board)
-        i = next(k for k, t in enumerate(b.tracks) if t.net == "VBUS")
-        t = b.tracks[i]
-        b.tracks[i] = PcbTrack("VBUS_X", t.layer_id, t.width_mil, t.x1, t.y1, t.x2, t.y2)
+        renamed = 0
+        for i, t in enumerate(b.tracks):
+            if t.net == "VBUS":
+                b.tracks[i] = PcbTrack("VBUS_X", t.layer_id, t.width_mil, t.x1, t.y1, t.x2, t.y2)
+                renamed += 1
+        self.assertGreater(renamed, 0)
         res = analyze_board(b)
         self.assertFalse(res["VBUS"].fully_connected)
 

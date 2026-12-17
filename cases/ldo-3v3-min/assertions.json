@@ -24,22 +24,86 @@
       "source": "intent.md「电气意图」；引脚编号见 selection.md §2",
       "params": {
         "connections": [
-          { "designator": "J1", "pin": "1", "net": "VIN" },
-          { "designator": "J1", "pin": "2", "net": "GND" },
-          { "designator": "U1", "pin": "3", "net": "VIN" },
-          { "designator": "U1", "pin": "1", "net": "GND" },
-          { "designator": "U1", "pin": "2", "net": "3V3" },
-          { "designator": "U1", "pin": "4", "net": "3V3" },
-          { "designator": "C1", "pin": "1", "net": "VIN" },
-          { "designator": "C1", "pin": "2", "net": "GND" },
-          { "designator": "C2", "pin": "1", "net": "3V3" },
-          { "designator": "C2", "pin": "2", "net": "GND" },
-          { "designator": "R1", "pin": "1", "net": "3V3" },
-          { "designator": "R1", "pin": "2", "net": "LED_A" },
-          { "designator": "D1", "pin": "2", "net": "LED_A" },
-          { "designator": "D1", "pin": "1", "net": "GND" },
-          { "designator": "J2", "pin": "1", "net": "3V3" },
-          { "designator": "J2", "pin": "2", "net": "GND" }
+          {
+            "designator": "J1",
+            "pin": "1",
+            "net": "VIN"
+          },
+          {
+            "designator": "J1",
+            "pin": "2",
+            "net": "GND"
+          },
+          {
+            "designator": "U1",
+            "pin": "3",
+            "net": "VIN"
+          },
+          {
+            "designator": "U1",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "U1",
+            "pin": "2",
+            "net": "3V3"
+          },
+          {
+            "designator": "U1",
+            "pin": "4",
+            "net": "3V3"
+          },
+          {
+            "designator": "C1",
+            "pin": "1",
+            "net": "VIN"
+          },
+          {
+            "designator": "C1",
+            "pin": "2",
+            "net": "GND"
+          },
+          {
+            "designator": "C2",
+            "pin": "1",
+            "net": "3V3"
+          },
+          {
+            "designator": "C2",
+            "pin": "2",
+            "net": "GND"
+          },
+          {
+            "designator": "R1",
+            "pin": "1",
+            "net": "3V3"
+          },
+          {
+            "designator": "R1",
+            "pin": "2",
+            "net": "LED_A"
+          },
+          {
+            "designator": "D1",
+            "pin": "2",
+            "net": "LED_A"
+          },
+          {
+            "designator": "D1",
+            "pin": "1",
+            "net": "GND"
+          },
+          {
+            "designator": "J2",
+            "pin": "1",
+            "net": "3V3"
+          },
+          {
+            "designator": "J2",
+            "pin": "2",
+            "net": "GND"
+          }
         ]
       }
     },
@@ -50,10 +114,22 @@
       "source": "intent.md「连接器机械焊盘」；selection.md §2",
       "params": {
         "expected": [
-          { "designator": "J1", "pin": "3" },
-          { "designator": "J1", "pin": "4" },
-          { "designator": "J2", "pin": "3" },
-          { "designator": "J2", "pin": "4" }
+          {
+            "designator": "J1",
+            "pin": "3"
+          },
+          {
+            "designator": "J1",
+            "pin": "4"
+          },
+          {
+            "designator": "J2",
+            "pin": "3"
+          },
+          {
+            "designator": "J2",
+            "pin": "4"
+          }
         ],
         "allow_extra": false
       }
@@ -65,7 +141,10 @@
       "source": "intent.md「稳压」：散热片与输出同网络；selection.md §2（符号 pin2/pin4 同名 VOUT）",
       "params": {
         "designator": "U1",
-        "pins": ["2", "4"],
+        "pins": [
+          "2",
+          "4"
+        ],
         "net": "3V3"
       }
     },
@@ -292,9 +371,15 @@
       "description": "VIN 与 GND 之间必须经电容连通（输入电容 C1）",
       "source": "intent.md「输入电容」",
       "params": {
-        "from": { "net": "VIN" },
-        "to": { "net": "GND" },
-        "via": ["C"]
+        "from": {
+          "net": "VIN"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ]
       }
     },
     {
@@ -303,9 +388,15 @@
       "description": "3V3 与 GND 之间必须经电容连通（输出电容 C2）",
       "source": "intent.md「输出电容」",
       "params": {
-        "from": { "net": "3V3" },
-        "to": { "net": "GND" },
-        "via": ["C"]
+        "from": {
+          "net": "3V3"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "C"
+        ]
       }
     },
     {
@@ -314,9 +405,16 @@
       "description": "3V3 必须经限流电阻与 LED 连到 GND（指示灯链路，不得只接电阻或只接 LED）",
       "source": "intent.md「电源指示」",
       "params": {
-        "from": { "net": "3V3" },
-        "to": { "net": "GND" },
-        "via": ["R", "D"]
+        "from": {
+          "net": "3V3"
+        },
+        "to": {
+          "net": "GND"
+        },
+        "via": [
+          "R",
+          "D"
+        ]
       }
     },
     {
@@ -325,9 +423,15 @@
       "description": "VIN 必须经 U1 连到 3V3（稳压通路存在）",
       "source": "intent.md「稳压」",
       "params": {
-        "from": { "net": "VIN" },
-        "to": { "net": "3V3" },
-        "via": ["U1"]
+        "from": {
+          "net": "VIN"
+        },
+        "to": {
+          "net": "3V3"
+        },
+        "via": [
+          "U1"
+        ]
       }
     },
     {
@@ -336,10 +440,21 @@
       "description": "VIN 与 3V3 不得经无源器件短接（排除 GND 后不得存在通路）",
       "source": "intent.md「输入输出隔离」",
       "params": {
-        "from": { "net": "VIN" },
-        "to": { "net": "3V3" },
-        "via": ["R", "C", "L", "D"],
-        "exclude_nets": ["GND"]
+        "from": {
+          "net": "VIN"
+        },
+        "to": {
+          "net": "3V3"
+        },
+        "via": [
+          "R",
+          "C",
+          "L",
+          "D"
+        ],
+        "exclude_nets": [
+          "GND"
+        ]
       }
     },
     {
@@ -362,7 +477,13 @@
       "description": "BOM 的封装必须与网表一致（仅比对可跨来源比较的 U1/R1/C1/C2/D1；连接器封装名两套体系均无可比较 token）",
       "source": "交付要求：交叉验证；selection.md §4",
       "params": {
-        "designators": ["U1", "R1", "C1", "C2", "D1"]
+        "designators": [
+          "U1",
+          "R1",
+          "C1",
+          "C2",
+          "D1"
+        ]
       }
     },
     {
@@ -375,7 +496,11 @@
         "magic": "zip",
         "min_size": 1024,
         "min_entries": 10,
-        "require_layers": ["gtl", "gbl", "gko"]
+        "require_layers": [
+          "gtl",
+          "gbl",
+          "gko"
+        ]
       }
     },
     {
@@ -548,6 +673,17 @@
       "params": {
         "reason": "亮度无客观判据；断言只能证明限流电阻存在、阻值正确、极性正确",
         "method": "按 I=(3.3V−Vf)/1kΩ 估算电流（Vf 取 1.6–2.6V），并对照 LED 的发光强度曲线确认可见性"
+      }
+    },
+    {
+      "id": "D1-11",
+      "kind": "led_current_limit_resistor",
+      "description": "D1 指示灯必须经串联限流电阻 R1 接到第三个网络（非跨接 LED 两端的并联电阻）",
+      "source": "intent.md「电源指示」",
+      "params": {
+        "designators": [
+          "D1"
+        ]
       }
     }
   ]

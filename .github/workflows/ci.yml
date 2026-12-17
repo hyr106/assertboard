@@ -47,10 +47,15 @@ jobs:
           PYTHONPATH: src
         run: python tools/sync_doc_numbers.py --check
 
-      - name: "Assertion kind coverage guard (all 120 kinds actually evaluated by tests)"
+      - name: "Assertion kind coverage guard (all 140 kinds actually evaluated by tests)"
         env:
           PYTHONPATH: src
         run: python tools/check_kind_test_coverage.py
+
+      - name: "CI gate smoke (incremental diff from end-to-end upstream archive)"
+        env:
+          PYTHONPATH: src
+        run: python -m assertboard gate docs/end-to-end-upstream/after.json --since docs/end-to-end-upstream/before.json --json artifacts/gate.json --sarif artifacts/gate.sarif --junit artifacts/gate.junit.xml
 
       - name: "Static checks (ruff: undefined names / unused imports / bugbear)"
         run: |

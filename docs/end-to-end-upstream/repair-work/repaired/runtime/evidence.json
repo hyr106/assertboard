@@ -1,0 +1,2075 @@
+{
+  "available": true,
+  "reason": "",
+  "note": "",
+  "source": "fresh",
+  "cli": "lceda-pro",
+  "cli_version": "4.1.126",
+  "session_id": "21e179dc-fd0c-49f1-89da-ee037b440dd7",
+  "project_dir": "project",
+  "project_sha256": "8f271ff323cfbc50f367aaa2a18c81b1ebd4264eaf4e772b646d72b9567c4dbf",
+  "project_files": {
+    "pcb/PCB1.epcb2": "6599fb99cf6a93815b4f26b9595294216751f783559ddd9c4fd2c46cb2f9f517",
+    "sch/Schematic1/P1.esch2": "539afbfa7f5b96b7ff2d157d8dc91bc3f16141af5c2b6a77dc81ffd78f970963",
+    "sch/Schematic1/Schematic1.ecfg": "79e6939ad1dcb25e721f4e97795774eb3907d53525cae96d9de52818d283fcf2",
+    "upstream-rc-filter.eprj3": "72812ab627f6c49d381f5319c01a3021626d776294f43c0a59dca8a5e3f015cd"
+  },
+  "external_project": false,
+  "upstream": {},
+  "collected_at": "2026-12-07T19:39:25",
+  "env": {
+    "warnings": [],
+    "attempts": 5,
+    "ready": true,
+    "env": {
+      "version": "4.1.126",
+      "isClient": true,
+      "isHalfOfflineMode": true
+    },
+    "project": {
+      "itemType": "Project",
+      "uuid": "25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1",
+      "friendlyName": "upstream-rc-filter",
+      "name": "/upstream-rc-filter",
+      "teamUuid": "5bd1917f1e03209bab880f497d0e0396",
+      "description": "",
+      "data": [
+        {
+          "itemType": "Board",
+          "name": "Board1",
+          "schematic": {
+            "itemType": "Schematic",
+            "uuid": "846512c09e0f313b",
+            "name": "Schematic1",
+            "page": [
+              {
+                "itemType": "Schematic Page",
+                "uuid": "c859b5f5b9a60528",
+                "name": "P1",
+                "parentSchematicUuid": "846512c09e0f313b",
+                "showTitleBlock": false,
+                "titleBlockData": {
+                  "Symbol": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "Drawing-Symbol_A4"
+                  },
+                  "Company": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "嘉立创EDA"
+                  },
+                  "Drawed": {
+                    "showTitle": false,
+                    "showValue": true,
+                    "value": ""
+                  },
+                  "Reviewed": {
+                    "showTitle": false,
+                    "showValue": true,
+                    "value": ""
+                  },
+                  "Part Number": {
+                    "showTitle": false,
+                    "showValue": true,
+                    "value": ""
+                  },
+                  "Version": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "V1.0"
+                  },
+                  "Page Size": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "A4"
+                  },
+                  "@Project Name": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "upstream-rc-filter"
+                  },
+                  "@Update Date": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "2026-12-07"
+                  },
+                  "@Create Date": {
+                    "showTitle": false,
+                    "showValue": false,
+                    "value": "2026-12-07"
+                  },
+                  "Device": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "Drawing-Symbol_A4"
+                  },
+                  "@Board Name": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "Board1"
+                  },
+                  "@Page Name": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "P1"
+                  },
+                  "@Create Time": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "19:38:07"
+                  },
+                  "@Page Count": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 1
+                  },
+                  "@Page No": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 1
+                  },
+                  "@Schematic Name": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "Schematic1"
+                  },
+                  "@Update Time": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "19:38:07"
+                  },
+                  "@Assembly Variant": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "Basic"
+                  },
+                  "Border": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "1"
+                  },
+                  "Title Block Position": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "3"
+                  },
+                  "Size": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "A4"
+                  },
+                  "Width": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 1170
+                  },
+                  "Height": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 825
+                  },
+                  "Region Start": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "1"
+                  },
+                  "X Region Count": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 6
+                  },
+                  "Y Region Count": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 4
+                  },
+                  "Blade Width": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": 10
+                  },
+                  "Color": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": ""
+                  },
+                  "Title Block": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": "0"
+                  },
+                  "Name": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": ""
+                  },
+                  "Description": {
+                    "showTitle": null,
+                    "showValue": null,
+                    "value": ""
+                  },
+                  "ID": {}
+                }
+              }
+            ],
+            "parentProjectUuid": "25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1",
+            "parentBoardName": "Board1"
+          },
+          "pcb": {
+            "itemType": "PCB",
+            "name": "PCB1",
+            "uuid": "0acf3c38ee20e4e5",
+            "parentBoardName": "Board1",
+            "parentProjectUuid": "25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1"
+          },
+          "parentProjectUuid": "25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1"
+        }
+      ]
+    },
+    "schematics": [
+      {
+        "itemType": "Schematic",
+        "uuid": "846512c09e0f313b",
+        "page": [
+          {
+            "itemType": "Schematic Page",
+            "uuid": "c859b5f5b9a60528",
+            "name": "P1",
+            "parentSchematicUuid": "846512c09e0f313b",
+            "showTitleBlock": true,
+            "titleBlockData": {}
+          }
+        ],
+        "parentProjectUuid": "25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1",
+        "parentBoardName": "Board1",
+        "name": "Schematic1"
+      }
+    ],
+    "pcbs": [
+      {
+        "itemType": "PCB",
+        "uuid": "0acf3c38ee20e4e5",
+        "name": "PCB1",
+        "parentProjectUuid": "25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1",
+        "parentBoardName": "Board1"
+      }
+    ]
+  },
+  "discovery": {
+    "ready": true,
+    "attempts": 5,
+    "pages": [
+      {
+        "uuid": "c859b5f5b9a60528",
+        "name": "P1",
+        "schematic": "Schematic1"
+      }
+    ],
+    "pcbs": [
+      {
+        "uuid": "0acf3c38ee20e4e5",
+        "name": "PCB1"
+      }
+    ]
+  },
+  "sch": {
+    "pages": [
+      {
+        "uuid": "c859b5f5b9a60528",
+        "name": "P1",
+        "schematic": "Schematic1",
+        "tabId": "c859b5f5b9a60528@25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1",
+        "ready": true,
+        "wait": {
+          "ok": true,
+          "timeout": false,
+          "startTime": 1796643572755,
+          "endTime": 1796643573128
+        },
+        "ercGate": true,
+        "ercDetail": [],
+        "overlaps": {
+          "pageUuid": "c859b5f5b9a60528",
+          "checkedCount": 3,
+          "overlaps": [],
+          "uncheckedComponents": []
+        }
+      }
+    ],
+    "warnings": [],
+    "pageCount": 1
+  },
+  "pcb": {
+    "pcbs": [
+      {
+        "uuid": "0acf3c38ee20e4e5",
+        "name": "PCB1",
+        "tabId": "0acf3c38ee20e4e5@25c48bc678b86bf01156c1680697fd7771512aa910189084710c95a5699c47d1",
+        "ready": true,
+        "drcGate": false,
+        "drcTree": [
+          {
+            "name": "Netlist Error",
+            "list": [
+              {
+                "name": "Netlist Error",
+                "list": [
+                  {
+                    "visible": true,
+                    "errorType": "Netlist Error",
+                    "errorObjType": "Netlist Error",
+                    "ruleName": "Import Changes",
+                    "ruleTypeName": "Import Changes",
+                    "obj1": {
+                      "typeName": "Schematic Netlist",
+                      "suffix": ""
+                    },
+                    "obj2": {
+                      "typeName": "PCB Netlist",
+                      "suffix": ""
+                    },
+                    "objs": [
+                      "err1"
+                    ],
+                    "explanation": {
+                      "str": "PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+                      "param": {}
+                    },
+                    "globalIndex": "err1",
+                    "parentId": "DRCTab|_|Errors|_|Netlist Error|_|Netlist Error"
+                  }
+                ],
+                "count": 1,
+                "title": [
+                  "Netlist Error",
+                  "(1)"
+                ],
+                "visible": true
+              }
+            ],
+            "visible": true,
+            "count": 1,
+            "title": [
+              "Netlist Error",
+              "(1)"
+            ]
+          }
+        ],
+        "checkDetailed": {
+          "state": "failed",
+          "totalCount": 1,
+          "failedItems": 0,
+          "violations": [
+            {
+              "ruleName": "Import Changes",
+              "errorType": "Netlist Error",
+              "layerIds": [],
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "obj1": "",
+              "obj1Type": "Schematic Netlist",
+              "obj2Type": "PCB Netlist",
+              "explanation": "PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.",
+              "globalIndex": "err2"
+            }
+          ],
+          "checkedAt": 1796643581626,
+          "groups": [
+            {
+              "name": "Clearance Error",
+              "count": 0
+            },
+            {
+              "name": "Clearance Error in the same footprint",
+              "count": 0
+            },
+            {
+              "name": "Physical Error",
+              "count": 0
+            },
+            {
+              "name": "Differential Pair Error",
+              "count": 0
+            },
+            {
+              "name": "Connection Error",
+              "count": 0
+            },
+            {
+              "name": "Netlist Error",
+              "count": 1
+            },
+            {
+              "name": "Panel Interference",
+              "count": 0
+            },
+            {
+              "name": "Creepage Error",
+              "count": 0
+            }
+          ]
+        },
+        "copperLayerCount": 2,
+        "stackup": {
+          "layers": [
+            {
+              "layerId": 3,
+              "layerName": "Top Silkscreen Layer",
+              "layerType": "TOP_SILK",
+              "kind": "other",
+              "material": null,
+              "thickness": 0,
+              "permittivity": 0,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 1
+            },
+            {
+              "layerId": 7,
+              "layerName": "Top Paste Mask Layer",
+              "layerType": "TOP_PASTE_MASK",
+              "kind": "other",
+              "material": null,
+              "thickness": 0,
+              "permittivity": 0,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 2
+            },
+            {
+              "layerId": 5,
+              "layerName": "Top Solder Mask Layer",
+              "layerType": "TOP_SOLDER_MASK",
+              "kind": "other",
+              "material": "",
+              "thickness": 0.394,
+              "permittivity": 3.3,
+              "lossTangent": 0.02,
+              "isKeepIsland": true,
+              "zIndex": 3
+            },
+            {
+              "layerId": 1,
+              "layerName": "Top Layer",
+              "layerType": "TOP",
+              "kind": "copper",
+              "material": null,
+              "thickness": 1.379,
+              "permittivity": 0,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 1000
+            },
+            {
+              "layerId": 361,
+              "layerName": "Dielectric1",
+              "layerType": "SUBSTRATE",
+              "kind": "dielectric",
+              "material": "FR4",
+              "thickness": 59.449,
+              "permittivity": 4.5,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 1001
+            },
+            {
+              "layerId": 2,
+              "layerName": "Bottom Layer",
+              "layerType": "BOTTOM",
+              "kind": "copper",
+              "material": null,
+              "thickness": 1.3779999999999997,
+              "permittivity": 0,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 9000
+            },
+            {
+              "layerId": 6,
+              "layerName": "Bottom Solder Mask Layer",
+              "layerType": "BOT_SOLDER_MASK",
+              "kind": "other",
+              "material": "",
+              "thickness": 0.394,
+              "permittivity": 3.3,
+              "lossTangent": 0.02,
+              "isKeepIsland": true,
+              "zIndex": 10000
+            },
+            {
+              "layerId": 8,
+              "layerName": "Bottom Paste Mask Layer",
+              "layerType": "BOT_PASTE_MASK",
+              "kind": "other",
+              "material": null,
+              "thickness": 0,
+              "permittivity": 0,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 10001
+            },
+            {
+              "layerId": 4,
+              "layerName": "Bottom Silkscreen Layer",
+              "layerType": "BOT_SILK",
+              "kind": "other",
+              "material": null,
+              "thickness": 0,
+              "permittivity": 0,
+              "lossTangent": 0,
+              "isKeepIsland": true,
+              "zIndex": 10002
+            }
+          ],
+          "totalThickness": 62.994,
+          "unit": "mil"
+        },
+        "dfm": {
+          "available": false,
+          "reason": "NOT_PRIVATE",
+          "buildType": "unknown"
+        }
+      }
+    ],
+    "warnings": [],
+    "pcbCount": 1
+  },
+  "library": {},
+  "production": {
+    "warnings": [],
+    "errors": {},
+    "files": {
+      "schNetlist": {
+        "name": "assertboard_sch_netlist.enet",
+        "size": 6365
+      },
+      "schBom": {
+        "name": "assertboard_sch_bom.csv",
+        "size": 364,
+        "header": [
+          "No.",
+          "Quantity",
+          "Comment",
+          "Designator",
+          "Footprint",
+          "Value",
+          "Manufacturer Part",
+          "Manufacturer",
+          "Supplier Part",
+          "Supplier"
+        ],
+        "dataRows": 3,
+        "quantitySum": 3,
+        "rowsMissingLcsc": [
+          "C1",
+          "J1",
+          "R1"
+        ]
+      },
+      "pcbNetlist": {
+        "name": "assertboard_pcb_netlist.enet",
+        "size": 4145
+      },
+      "pcbInfo": {
+        "name": "assertboard_pcbinfo",
+        "size": 705
+      },
+      "gerber": {
+        "name": "assertboard_gerber",
+        "size": 10096
+      },
+      "pnp": {
+        "name": "assertboard_pnp",
+        "size": 1028,
+        "header": [
+          "Designator",
+          "Device",
+          "Footprint",
+          "Mid X",
+          "Mid Y",
+          "Ref X",
+          "Ref Y",
+          "Pad X",
+          "Pad Y",
+          "Pins",
+          "Layer",
+          "Rotation",
+          "SMD",
+          "Comment",
+          "Value",
+          "Type",
+          "Supplier",
+          "Datasheet"
+        ],
+        "dataRows": 3
+      },
+      "pcbBom": {
+        "name": "assertboard_pcb_bom.csv",
+        "size": 378,
+        "header": [
+          "No.",
+          "Quantity",
+          "Comment",
+          "Designator",
+          "Footprint",
+          "Value",
+          "Manufacturer Part",
+          "Manufacturer",
+          "Supplier Part",
+          "Supplier"
+        ],
+        "dataRows": 3,
+        "quantitySum": 3,
+        "rowsMissingLcsc": [
+          "C1",
+          "J1",
+          "R1"
+        ]
+      }
+    },
+    "board": {
+      "pcbInfoText": "工程标题: \t\tupstream-rc-filter\r\n板子标题: \t\tBoard1\r\nPCB 标题: \t\tPCB1\r\n时间: \t\t2026-12-07 19:39:44\r\n\r\n板子尺寸: \t\t984mil x 787mil\r\n板子面积: \t\t...\r\n铜箔面积: \t\t顶层 ... 利用率 ...\r\n露铜面积: \t\t总计 ... 利用率 ...\r\n层: \t\t总计 22, 铜箔层 2\r\n\r\n器件: \t\t3\r\n封装: \t\t3\r\n元件: \t\t总计 3,顶层 3,底层 0\r\n焊盘: \t\t总计 7, 顶面表贴 7,底面表贴 0,金属化孔 0, 非金属化孔 0\r\n网络: \t\t总计 3, 未布线 0\r\n测试点: \t\t网络总数 3, 有测试点的网络 0, 测试点覆盖率 0%\r\n \t\t总计 0, 顶面测试点 0, 底面测试点 0\r\n\r\n挖槽区域: \t\t0\r\n过孔: \t\t总计 0, 通孔 0, 盲埋孔 0\r\n铺铜区域: \t\t0\r\n导线长度: \t\t625.6mil\r\n\r\n",
+      "pours": [],
+      "layers": [
+        {
+          "id": 1,
+          "name": "Top Layer",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 2,
+          "name": "Bottom Layer",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 3,
+          "name": "Top Silkscreen Layer",
+          "type": "SILKSCREEN"
+        },
+        {
+          "id": 4,
+          "name": "Bottom Silkscreen Layer",
+          "type": "SILKSCREEN"
+        },
+        {
+          "id": 5,
+          "name": "Top Solder Mask Layer",
+          "type": "SOLDER_MASK"
+        },
+        {
+          "id": 6,
+          "name": "Bottom Solder Mask Layer",
+          "type": "SOLDER_MASK"
+        },
+        {
+          "id": 7,
+          "name": "Top Paste Mask Layer",
+          "type": "PASTE_MASK"
+        },
+        {
+          "id": 8,
+          "name": "Bottom Paste Mask Layer",
+          "type": "PASTE_MASK"
+        },
+        {
+          "id": 9,
+          "name": "Top Assembly Layer",
+          "type": "ASSEMBLY"
+        },
+        {
+          "id": 10,
+          "name": "Bottom Assembly Layer",
+          "type": "ASSEMBLY"
+        },
+        {
+          "id": 11,
+          "name": "Board Outline Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 12,
+          "name": "Multi-Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 13,
+          "name": "Document Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 14,
+          "name": "Mechanical Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 15,
+          "name": "Inner1",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 16,
+          "name": "Inner2",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 17,
+          "name": "Inner3",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 18,
+          "name": "Inner4",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 19,
+          "name": "Inner5",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 20,
+          "name": "Inner6",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 21,
+          "name": "Inner7",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 22,
+          "name": "Inner8",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 23,
+          "name": "Inner9",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 24,
+          "name": "Inner10",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 25,
+          "name": "Inner11",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 26,
+          "name": "Inner12",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 27,
+          "name": "Inner13",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 28,
+          "name": "Inner14",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 29,
+          "name": "Inner15",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 30,
+          "name": "Inner16",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 31,
+          "name": "Inner17",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 32,
+          "name": "Inner18",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 33,
+          "name": "Inner19",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 34,
+          "name": "Inner20",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 35,
+          "name": "Inner21",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 36,
+          "name": "Inner22",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 37,
+          "name": "Inner23",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 38,
+          "name": "Inner24",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 39,
+          "name": "Inner25",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 40,
+          "name": "Inner26",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 41,
+          "name": "Inner27",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 42,
+          "name": "Inner28",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 43,
+          "name": "Inner29",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 44,
+          "name": "Inner30",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 45,
+          "name": "Inner31",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 46,
+          "name": "Inner32",
+          "type": "SIGNAL"
+        },
+        {
+          "id": 47,
+          "name": "Hole Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 48,
+          "name": "Component Shape Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 49,
+          "name": "Component Marking Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 50,
+          "name": "Pin Soldering Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 51,
+          "name": "Pin Floating Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 52,
+          "name": "Component Model Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 53,
+          "name": "3D Shell Outline Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 54,
+          "name": "3D Top Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 55,
+          "name": "3D Bottom Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 56,
+          "name": "Drill Drawing Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 57,
+          "name": "Ratline Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 58,
+          "name": "Top Stiffener Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 59,
+          "name": "Bottom Stiffener Layer",
+          "type": "OTHER"
+        },
+        {
+          "id": 71,
+          "name": "Custom1",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 72,
+          "name": "Custom2",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 73,
+          "name": "Custom3",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 74,
+          "name": "Custom4",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 75,
+          "name": "Custom5",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 76,
+          "name": "Custom6",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 77,
+          "name": "Custom7",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 78,
+          "name": "Custom8",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 79,
+          "name": "Custom9",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 80,
+          "name": "Custom10",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 81,
+          "name": "Custom11",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 82,
+          "name": "Custom12",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 83,
+          "name": "Custom13",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 84,
+          "name": "Custom14",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 85,
+          "name": "Custom15",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 86,
+          "name": "Custom16",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 87,
+          "name": "Custom17",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 88,
+          "name": "Custom18",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 89,
+          "name": "Custom19",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 90,
+          "name": "Custom20",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 91,
+          "name": "Custom21",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 92,
+          "name": "Custom22",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 93,
+          "name": "Custom23",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 94,
+          "name": "Custom24",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 95,
+          "name": "Custom25",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 96,
+          "name": "Custom26",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 97,
+          "name": "Custom27",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 98,
+          "name": "Custom28",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 99,
+          "name": "Custom29",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 100,
+          "name": "Custom30",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 101,
+          "name": "Custom31",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 102,
+          "name": "Custom32",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 103,
+          "name": "Custom33",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 104,
+          "name": "Custom34",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 105,
+          "name": "Custom35",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 106,
+          "name": "Custom36",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 107,
+          "name": "Custom37",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 108,
+          "name": "Custom38",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 109,
+          "name": "Custom39",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 110,
+          "name": "Custom40",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 111,
+          "name": "Custom41",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 112,
+          "name": "Custom42",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 113,
+          "name": "Custom43",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 114,
+          "name": "Custom44",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 115,
+          "name": "Custom45",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 116,
+          "name": "Custom46",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 117,
+          "name": "Custom47",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 118,
+          "name": "Custom48",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 119,
+          "name": "Custom49",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 120,
+          "name": "Custom50",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 121,
+          "name": "Custom51",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 122,
+          "name": "Custom52",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 123,
+          "name": "Custom53",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 124,
+          "name": "Custom54",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 125,
+          "name": "Custom55",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 126,
+          "name": "Custom56",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 127,
+          "name": "Custom57",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 128,
+          "name": "Custom58",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 129,
+          "name": "Custom59",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 130,
+          "name": "Custom60",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 131,
+          "name": "Custom61",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 132,
+          "name": "Custom62",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 133,
+          "name": "Custom63",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 134,
+          "name": "Custom64",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 135,
+          "name": "Custom65",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 136,
+          "name": "Custom66",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 137,
+          "name": "Custom67",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 138,
+          "name": "Custom68",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 139,
+          "name": "Custom69",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 140,
+          "name": "Custom70",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 141,
+          "name": "Custom71",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 142,
+          "name": "Custom72",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 143,
+          "name": "Custom73",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 144,
+          "name": "Custom74",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 145,
+          "name": "Custom75",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 146,
+          "name": "Custom76",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 147,
+          "name": "Custom77",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 148,
+          "name": "Custom78",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 149,
+          "name": "Custom79",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 150,
+          "name": "Custom80",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 151,
+          "name": "Custom81",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 152,
+          "name": "Custom82",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 153,
+          "name": "Custom83",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 154,
+          "name": "Custom84",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 155,
+          "name": "Custom85",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 156,
+          "name": "Custom86",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 157,
+          "name": "Custom87",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 158,
+          "name": "Custom88",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 159,
+          "name": "Custom89",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 160,
+          "name": "Custom90",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 161,
+          "name": "Custom91",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 162,
+          "name": "Custom92",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 163,
+          "name": "Custom93",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 164,
+          "name": "Custom94",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 165,
+          "name": "Custom95",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 166,
+          "name": "Custom96",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 167,
+          "name": "Custom97",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 168,
+          "name": "Custom98",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 169,
+          "name": "Custom99",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 170,
+          "name": "Custom100",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 171,
+          "name": "Custom101",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 172,
+          "name": "Custom102",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 173,
+          "name": "Custom103",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 174,
+          "name": "Custom104",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 175,
+          "name": "Custom105",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 176,
+          "name": "Custom106",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 177,
+          "name": "Custom107",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 178,
+          "name": "Custom108",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 179,
+          "name": "Custom109",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 180,
+          "name": "Custom110",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 181,
+          "name": "Custom111",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 182,
+          "name": "Custom112",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 183,
+          "name": "Custom113",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 184,
+          "name": "Custom114",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 185,
+          "name": "Custom115",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 186,
+          "name": "Custom116",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 187,
+          "name": "Custom117",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 188,
+          "name": "Custom118",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 189,
+          "name": "Custom119",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 190,
+          "name": "Custom120",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 191,
+          "name": "Custom121",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 192,
+          "name": "Custom122",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 193,
+          "name": "Custom123",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 194,
+          "name": "Custom124",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 195,
+          "name": "Custom125",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 196,
+          "name": "Custom126",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 197,
+          "name": "Custom127",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 198,
+          "name": "Custom128",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 199,
+          "name": "Custom129",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 200,
+          "name": "Custom130",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 201,
+          "name": "Custom131",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 202,
+          "name": "Custom132",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 203,
+          "name": "Custom133",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 204,
+          "name": "Custom134",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 205,
+          "name": "Custom135",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 206,
+          "name": "Custom136",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 207,
+          "name": "Custom137",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 208,
+          "name": "Custom138",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 209,
+          "name": "Custom139",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 210,
+          "name": "Custom140",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 211,
+          "name": "Custom141",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 212,
+          "name": "Custom142",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 213,
+          "name": "Custom143",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 214,
+          "name": "Custom144",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 215,
+          "name": "Custom145",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 216,
+          "name": "Custom146",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 217,
+          "name": "Custom147",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 218,
+          "name": "Custom148",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 219,
+          "name": "Custom149",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 220,
+          "name": "Custom150",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 221,
+          "name": "Custom151",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 222,
+          "name": "Custom152",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 223,
+          "name": "Custom153",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 224,
+          "name": "Custom154",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 225,
+          "name": "Custom155",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 226,
+          "name": "Custom156",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 227,
+          "name": "Custom157",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 228,
+          "name": "Custom158",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 229,
+          "name": "Custom159",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 230,
+          "name": "Custom160",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 231,
+          "name": "Custom161",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 232,
+          "name": "Custom162",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 233,
+          "name": "Custom163",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 234,
+          "name": "Custom164",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 235,
+          "name": "Custom165",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 236,
+          "name": "Custom166",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 237,
+          "name": "Custom167",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 238,
+          "name": "Custom168",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 239,
+          "name": "Custom169",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 240,
+          "name": "Custom170",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 241,
+          "name": "Custom171",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 242,
+          "name": "Custom172",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 243,
+          "name": "Custom173",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 244,
+          "name": "Custom174",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 245,
+          "name": "Custom175",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 246,
+          "name": "Custom176",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 247,
+          "name": "Custom177",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 248,
+          "name": "Custom178",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 249,
+          "name": "Custom179",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 250,
+          "name": "Custom180",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 251,
+          "name": "Custom181",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 252,
+          "name": "Custom182",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 253,
+          "name": "Custom183",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 254,
+          "name": "Custom184",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 255,
+          "name": "Custom185",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 256,
+          "name": "Custom186",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 257,
+          "name": "Custom187",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 258,
+          "name": "Custom188",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 259,
+          "name": "Custom189",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 260,
+          "name": "Custom190",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 261,
+          "name": "Custom191",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 262,
+          "name": "Custom192",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 263,
+          "name": "Custom193",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 264,
+          "name": "Custom194",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 265,
+          "name": "Custom195",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 266,
+          "name": "Custom196",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 267,
+          "name": "Custom197",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 268,
+          "name": "Custom198",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 269,
+          "name": "Custom199",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 270,
+          "name": "Custom200",
+          "type": "CUSTOM"
+        },
+        {
+          "id": 361,
+          "name": "Dielectric1",
+          "type": "OTHER"
+        }
+      ],
+      "netNames": [
+        "IN",
+        "OUT",
+        "GND"
+      ],
+      "pcbComponentPrimitives": 3,
+      "pcbOnlyComponents": {}
+    },
+    "sch": {
+      "summary": {
+        "components": 3,
+        "pins": 7,
+        "nets": 3,
+        "missingLcsc": [
+          "C1",
+          "J1",
+          "R1"
+        ],
+        "uniqueLcsc": [],
+        "emptyNetPins": {}
+      },
+      "table": {
+        "J1": {
+          "device": "RC_HEADER",
+          "mpn": "",
+          "lcsc": "",
+          "footprint": "",
+          "value": "",
+          "partClass": "",
+          "pins": {
+            "1": "IN",
+            "2": "OUT",
+            "3": "GND"
+          }
+        },
+        "R1": {
+          "device": "RES",
+          "mpn": "",
+          "lcsc": "",
+          "footprint": "",
+          "value": "",
+          "partClass": "",
+          "pins": {
+            "1": "IN",
+            "2": "OUT"
+          }
+        },
+        "C1": {
+          "device": "CAP",
+          "mpn": "",
+          "lcsc": "",
+          "footprint": "",
+          "value": "",
+          "partClass": "",
+          "pins": {
+            "1": "OUT",
+            "2": "GND"
+          }
+        }
+      },
+      "detailPrefixes": [
+        "J",
+        "R",
+        "C"
+      ]
+    },
+    "pcb": {
+      "summary": {
+        "components": 3,
+        "pins": 7,
+        "nets": 3,
+        "missingLcsc": [
+          "C1",
+          "J1",
+          "R1"
+        ],
+        "uniqueLcsc": [],
+        "emptyNetPins": {}
+      }
+    },
+    "diff": {
+      "onlyInSchematic": [],
+      "onlyInPcb": [],
+      "pinDiffCount": 0,
+      "pinDiffs": []
+    },
+    "usedPage": {
+      "uuid": "c859b5f5b9a60528",
+      "name": "P1"
+    },
+    "usedPcb": {
+      "uuid": "0acf3c38ee20e4e5",
+      "name": "PCB1"
+    }
+  },
+  "steps": [
+    {
+      "name": "copy",
+      "ok": true,
+      "detail": "已在临时工程副本中取证"
+    },
+    {
+      "name": "open",
+      "ok": true,
+      "detail": "sessionId=21e179dc-fd0c-49f1-89da-ee037b440dd7"
+    },
+    {
+      "name": "probe_env",
+      "ok": true,
+      "detail": "编辑器 4.1.126，工程树就绪（第 5 次屏障），图页 1 / PCB 1"
+    },
+    {
+      "name": "probe_sch",
+      "ok": true,
+      "detail": "图页 1 张"
+    },
+    {
+      "name": "probe_pcb",
+      "ok": true,
+      "detail": "PCB 1 块"
+    },
+    {
+      "name": "probe_production",
+      "ok": true,
+      "detail": "原理图器件 3 / PCB 器件 3；仅 PCB 0 个；引脚级差异 0 条；导出文件 ['gerber', 'pcbBom', 'pcbInfo', 'pcbNetlist', 'pnp', 'schBom', 'schNetlist']"
+    },
+    {
+      "name": "session_close",
+      "ok": true,
+      "detail": "sessionId=21e179dc-fd0c-49f1-89da-ee037b440dd7"
+    },
+    {
+      "name": "cleanup",
+      "ok": true,
+      "detail": "已删除临时副本"
+    }
+  ]
+}

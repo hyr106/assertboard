@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssertBoard 验收报告 · upstream-rc-filter</title>
+<style>
+:root {
+  --bg: #0b1120; --card: #111827; --card2: #1e293b; --border: #263247;
+  --text: #e2e8f0; --muted: #94a3b8; --pass: #10b981; --fail: #f43f5e;
+  --warn: #f59e0b; --err: #c084fc; --accent: #38bdf8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.5;
+}
+.wrap { max-width: 1320px; margin: 0 auto; }
+header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+}
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 24px; letter-spacing: 0.2px; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.gate {
+  padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 14px;
+}
+.gate-pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+.gate-fail { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.45); }
+.gate-warn { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+.btn-print {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.btn-print:hover { border-color: var(--accent); color: var(--accent); }
+.btn-sm {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+}
+.btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpi {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  cursor: pointer; transition: border-color .15s, transform .15s;
+}
+.kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
+.kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+.kpi .val { font-size: 28px; font-weight: 800; margin-top: 4px; }
+.txt-pass { color: var(--pass); } .txt-fail { color: var(--fail); }
+.txt-warn { color: var(--warn); } .txt-err { color: var(--err); }
+.verdict-card { border-left: 4px solid var(--accent); }
+.verdict-nogo { border-left-color: var(--fail); }
+.verdict-cond { border-left-color: var(--warn); }
+.verdict-pass { border-left-color: var(--pass); }
+.verdict-badge { display: inline-block; padding: 5px 14px; border-radius: 999px; font-weight: 800; font-size: 16px; margin-right: 10px; }
+.verdict-nogo .verdict-badge { background: rgba(244,63,94,0.16); color: #fb7185; }
+.verdict-cond .verdict-badge { background: rgba(245,158,11,0.16); color: #fbbf24; }
+.verdict-pass .verdict-badge { background: rgba(16,185,129,0.16); color: #34d399; }
+.verdict-meta { color: var(--muted); font-size: 13px; margin-top: 8px; }
+.verdict-ids { margin-top: 8px; font-size: 12px; color: var(--text); }
+.sev { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
+.sev-blocker { color: #fb7185; border-color: rgba(244,63,94,0.45); }
+.sev-major { color: #fbbf24; border-color: rgba(245,158,11,0.45); }
+.sev-minor { color: #93c5fd; }
+.reason-tag { margin-top: 6px; font-size: 12px; color: #fbbf24; }
+.reason-tag .code { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 5px; background: rgba(245,158,11,0.14); font-family: ui-monospace, monospace; }
+.remediation { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 18px 20px; margin-bottom: 20px;
+}
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.card h2 { margin: 0; font-size: 17px; }
+.pcb-controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.layer-toggles { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text); }
+.layer-chip {
+  cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  background: var(--card2); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 10px; user-select: none;
+}
+.layer-chip:hover { border-color: var(--accent); }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.net-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.net-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.net-input, .net-select {
+  background: #0f172a; color: var(--text); border: 1px solid var(--border);
+  border-radius: 7px; padding: 5px 10px; font-size: 12px;
+}
+.net-input { width: 190px; }
+.net-select { min-width: 185px; max-width: 260px; }
+.svg-wrap {
+  background: #060b16; border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; overflow: auto; max-height: 540px; text-align: center;
+}
+#pcb-svg { width: 100%; max-height: 500px; height: auto; }
+#pcb-svg.net-filter-active .net-geom { opacity: 0.12 !important; transition: opacity .15s; }
+#pcb-svg.net-filter-active .net-geom.net-hi {
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 0.45px #38bdf8) drop-shadow(0 0 0.85px #fde047);
+}
+#pcb-svg.net-filter-active line.net-geom.net-hi { stroke: #fde047 !important; }
+#pcb-svg.net-filter-active rect.net-geom.net-hi { stroke: #fde047; stroke-width: 0.25; }
+#pcb-svg.net-filter-active g.via-item.net-hi circle:first-child { fill: #fde047 !important; }
+.defect-pin { cursor: pointer; }
+.pin-pulse { animation: pulse 1.8s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { 0% { opacity: .85; } 50% { opacity: .25; } 100% { opacity: .85; } }
+.hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.tab {
+  background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.tab.active { background: var(--accent); color: #0b1120; border-color: var(--accent); font-weight: 700; }
+.search {
+  flex: 1; min-width: 220px; background: #0f172a; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 600; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 11px 8px; border-bottom: 1px solid rgba(38,50,71,0.65); vertical-align: top; }
+tr.highlight { background: rgba(244,63,94,0.16); transition: background .4s; }
+.col-id { width: 165px; }
+.col-v { width: 125px; }
+.kind { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; margin-top: 2px; word-break: break-all; }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+.b-pass { background: rgba(16,185,129,0.16); color: #34d399; }
+.b-fail { background: rgba(244,63,94,0.18); color: #fb7185; }
+.b-unver { background: rgba(245,158,11,0.18); color: #fbbf24; }
+.b-err { background: rgba(192,132,252,0.18); color: #d8b4fe; }
+.desc { font-weight: 600; }
+.ev { margin-top: 5px; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+.note { margin-top: 5px; font-size: 12px; color: #fbbf24; }
+.viol-list { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.viol-item { background: rgba(244,63,94,0.08); border-left: 3px solid var(--fail); padding: 6px 10px; border-radius: 6px; }
+.tag { display: inline-block; padding: 1px 6px; margin-right: 5px; border-radius: 4px; font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+.tag-des { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+.tag-net { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+.clickable-net { cursor: pointer; text-decoration: underline dotted; }
+.clickable-net:hover { background: rgba(253,224,71,0.22); color: #fde047; }
+.tag-pcb { background: rgba(244,63,94,0.18); color: #fda4af; }
+.tag-sch { background: rgba(16,185,129,0.18); color: #6ee7b7; }
+.kv { margin-top: 3px; font-size: 12px; }
+.kv code { background: #0f172a; padding: 1px 5px; border-radius: 4px; color: #f8fafc; }
+.det { margin-top: 2px; font-size: 12px; color: #cbd5e1; }
+.prop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+.prop-card {
+  background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; cursor: pointer;
+}
+.prop-card:hover { border-color: var(--accent); }
+.prop-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lvl { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
+.lvl-mech { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+.lvl-dec { background: rgba(245,158,11,0.18); color: #fbbf24; }
+.lvl-des { background: rgba(244,63,94,0.18); color: #fb7185; }
+.prop-summary { font-size: 13px; color: #e2e8f0; }
+.eff-list { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #ffffff !important; color: #0f172a !important; padding: 0 !important; font-size: 11px; }
+  .no-print, .toolbar, .btn-print { display: none !important; }
+  .card, .kpi, .prop-card {
+    background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+    box-shadow: none !important; break-inside: avoid;
+  }
+  .sub, .kind, .ev, .eff-list, footer, th { color: #475569 !important; }
+  .det, .prop-summary { color: #1e293b !important; }
+  .kv code { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1; }
+  .svg-wrap { background: #f8fafc !important; border-color: #cbd5e1 !important; max-height: none !important; overflow: visible !important; }
+  .pcb-outline { fill: #f1f5f9 !important; stroke: #0284c7 !important; }
+  .layer-labels text { fill: #0f172a !important; }
+  .pin-pulse { animation: none !important; }
+  tr.a-row { display: table-row !important; break-inside: avoid; }
+  td { border-bottom-color: #e2e8f0 !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AssertBoard 板级验收报告 · upstream-rc-filter</h1>
+      <p class="sub">生成时间：2026-12-17T10:19:06 · 只信任工程文件真实数据，不采信生成过程自述</p>
+    </div>
+    <div class="header-right">
+      <button class="btn-print no-print" type="button" onclick="window.print()">打印 / 导出 PDF</button>
+      <div class="gate gate-fail">门禁拦截 · REJECTED</div>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi" onclick="setFilter('ALL')"><div class="label">断言总数</div><div class="val">8</div></div>
+    <div class="kpi" onclick="setFilter('PASS')"><div class="label">通过 PASS</div><div class="val txt-pass">5</div></div>
+    <div class="kpi" onclick="setFilter('FAIL')"><div class="label">违反 FAIL</div><div class="val txt-fail">3</div></div>
+    <div class="kpi" onclick="setFilter('UNVERIFIABLE')"><div class="label">需人工确认</div><div class="val txt-warn">0</div></div>
+    <div class="kpi" onclick="setFilter('ERROR')"><div class="label">求值错误 ERROR</div><div class="val txt-err">0</div></div>
+  </section>
+
+  
+  <section class="card verdict-card verdict-nogo">
+    <div class="card-head">
+      <div>
+        <span class="verdict-badge">投板结论：不可投板（NO_GO）</span>
+        <span class="sub">3 项阻断/重大问题未通过或关键项无法验证</span>
+      </div>
+      <span class="sub">可判定率 8/8（100.0%）</span>
+    </div>
+    <div class="verdict-ids">阻断项：<a class="tag tag-des" href="javascript:void(0)" onclick="focusAssertion('RC-2')">RC-2</a> <a class="tag tag-des" href="javascript:void(0)" onclick="focusAssertion('RC-3')">RC-3</a> <a class="tag tag-des" href="javascript:void(0)" onclick="focusAssertion('RC-8')">RC-8</a></div>
+    <div class="verdict-meta">风险分级：阻断 FAIL/ERROR 0 ·
+      重大 FAIL/ERROR 3 ·
+      一般 FAIL/ERROR 0 ·
+      UNVERIFIABLE 0</div>
+  </section>
+
+
+  
+  
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>分级修复提案与连带影响（3 项）</h2>
+              <p class="sub">引擎严格只读：所有写回操作必须在人工确认与副本回归通过后执行。</p>
+            </div>
+          </div>
+          <div class="prop-grid"><div class="prop-card" onclick="focusAssertion('RC-2')"><div class="prop-head"><strong>RC-2</strong><span class="lvl lvl-mech">机械属性修改（写回前须人工确认）</span></div><div class="prop-summary">把 R1 的值由 &#x27;&#x27; 改为 &#x27;10k&#x27;（网表属性 Value）</div><div class="det">属性级单值替换：目标值由断言的意图依据给出，可机械执行</div><ul class="eff-list"><li>立创编号需重新选型（当前为空）</li><li>BOM 中该位号缺失，需先核对 BOM</li></ul></div><div class="prop-card" onclick="focusAssertion('RC-3')"><div class="prop-head"><strong>RC-3</strong><span class="lvl lvl-mech">机械属性修改（写回前须人工确认）</span></div><div class="prop-summary">把 C1 的值由 &#x27;&#x27; 改为 &#x27;100nF&#x27;（网表属性 Value）</div><div class="det">属性级单值替换：目标值由断言的意图依据给出，可机械执行</div><ul class="eff-list"><li>立创编号需重新选型（当前为空）</li><li>BOM 中该位号缺失，需先核对 BOM</li></ul></div><div class="prop-card" onclick="focusAssertion('RC-8')"><div class="prop-head"><strong>RC-8</strong><span class="lvl lvl-des">需重新设计 / 布线</span></div><div class="prop-summary">需人工设计，引擎不给出具体改法</div><div class="det">该类断言的违反无法归因为单字段改动，必须由人重新设计</div></div></div>
+        </section>
+        
+
+  <section class="card">
+    <div class="card-head">
+      <h2>断言逐条判定明细</h2>
+      <span id="visible-count" class="sub">显示 8 / 8 条</span>
+    </div>
+    <div class="toolbar no-print">
+      <button class="tab active" data-f="ALL" onclick="setFilter('ALL')">全部 (8)</button>
+      <button class="tab" data-f="FAIL" onclick="setFilter('FAIL')">违反 (3)</button>
+      <button class="tab" data-f="UNVERIFIABLE" onclick="setFilter('UNVERIFIABLE')">需人工确认 (0)</button>
+      <button class="tab" data-f="PASS" onclick="setFilter('PASS')">通过 (5)</button>
+      <button class="tab" data-f="ERROR" onclick="setFilter('ERROR')">错误 (0)</button>
+      <input id="q" class="search" type="search" placeholder="搜索位号、网络、断言 ID 或关键词…" oninput="applyFilters()">
+    </div>
+    <table>
+      <thead><tr><th>ID / 类别</th><th>判定</th><th>意图描述 · 双坐标定位 · 取证依据</th></tr></thead>
+      <tbody><tr id="row-RC-1" class="a-row" data-verdict="PASS" data-severity="blocker" data-search="rc-1 net_connectivity 接口、串联电阻及旁路电容遵循 rc 拓扑 sch_netlist.getnetlist(&#x27;jlceda&#x27;)，核对 7/7 个引脚  blocker   "><td class="col-id"><strong>RC-1</strong><div class="kind">net_connectivity</div></td><td class="col-v"><span class="badge b-pass">PASS</span><span class="sev sev-blocker">阻断</span></td><td class="col-desc"><div class="desc">接口、串联电阻及旁路电容遵循 RC 拓扑</div><div class="ev">sch_Netlist.getNetlist(&#x27;JLCEDA&#x27;)，核对 7/7 个引脚</div></td></tr><tr id="row-RC-2" class="a-row" data-verdict="FAIL" data-severity="major" data-search="rc-2 component_value r1 为 10 kω lib_device otherproperty[&#x27;value&#x27;] = &#x27;&#x27;  major   r1 | 期望 &#x27;10k&#x27; / 实际 &#x27;&#x27; | 立创编号  / 型号 res"><td class="col-id"><strong>RC-2</strong><div class="kind">component_value</div></td><td class="col-v"><span class="badge b-fail">FAIL</span><span class="sev sev-major">重大</span></td><td class="col-desc"><div class="desc">R1 为 10 kΩ</div><div class="viol-list"><div class="viol-item"><div><span class="tag tag-des">R1</span></div><div class="kv">期望 <code>10k</code> · 实际 <code></code></div><div class="det">立创编号  / 型号 RES</div></div></div><div class="ev">lib_Device otherProperty[&#x27;Value&#x27;] = &#x27;&#x27;</div></td></tr><tr id="row-RC-3" class="a-row" data-verdict="FAIL" data-severity="major" data-search="rc-3 component_value c1 为 100 nf lib_device otherproperty[&#x27;value&#x27;] = &#x27;&#x27;  major   c1 | 期望 &#x27;100nf&#x27; / 实际 &#x27;&#x27; | 立创编号  / 型号 cap"><td class="col-id"><strong>RC-3</strong><div class="kind">component_value</div></td><td class="col-v"><span class="badge b-fail">FAIL</span><span class="sev sev-major">重大</span></td><td class="col-desc"><div class="desc">C1 为 100 nF</div><div class="viol-list"><div class="viol-item"><div><span class="tag tag-des">C1</span></div><div class="kv">期望 <code>100nF</code> · 实际 <code></code></div><div class="det">立创编号  / 型号 CAP</div></div></div><div class="ev">lib_Device otherProperty[&#x27;Value&#x27;] = &#x27;&#x27;</div></td></tr><tr id="row-RC-4" class="a-row" data-verdict="PASS" data-severity="major" data-search="rc-4 runtime_board_size 板框约为 25 × 20 mm 板信息文件：984mil x 787mil = 24.994mm x 19.99mm；来源 archived（cli 4.1.126）  major   "><td class="col-id"><strong>RC-4</strong><div class="kind">runtime_board_size</div></td><td class="col-v"><span class="badge b-pass">PASS</span><span class="sev sev-major">重大</span></td><td class="col-desc"><div class="desc">板框约为 25 × 20 mm</div><div class="ev">板信息文件：984mil x 787mil = 24.994mm x 19.99mm；来源 archived（CLI 4.1.126）</div></td></tr><tr id="row-RC-5" class="a-row" data-verdict="PASS" data-severity="major" data-search="rc-5 pcb_stackup 铜层数为 2 运行时叠层：pcb pcb1 铜层数=2，铜层序列=[&#x27;top&#x27;, &#x27;bottom&#x27;]，总厚 62.994 mil；来源 archived（cli 4.1.126）  major   "><td class="col-id"><strong>RC-5</strong><div class="kind">pcb_stackup</div></td><td class="col-v"><span class="badge b-pass">PASS</span><span class="sev sev-major">重大</span></td><td class="col-desc"><div class="desc">铜层数为 2</div><div class="ev">运行时叠层：PCB PCB1 铜层数=2，铜层序列=[&#x27;TOP&#x27;, &#x27;BOTTOM&#x27;]，总厚 62.994 mil；来源 archived（CLI 4.1.126）</div></td></tr><tr id="row-RC-6" class="a-row" data-verdict="PASS" data-severity="blocker" data-search="rc-6 netlist_source_consistency 图页与 pcb 网表器件及引脚网络一致 原理图↔pcb 网表差异：仅原理图 0 个、仅 pcb 0 个、引脚级差异 0 条；来源 archived（cli 4.1.126）  blocker   "><td class="col-id"><strong>RC-6</strong><div class="kind">netlist_source_consistency</div></td><td class="col-v"><span class="badge b-pass">PASS</span><span class="sev sev-blocker">阻断</span></td><td class="col-desc"><div class="desc">图页与 PCB 网表器件及引脚网络一致</div><div class="ev">原理图↔PCB 网表差异：仅原理图 0 个、仅 PCB 0 个、引脚级差异 0 条；来源 archived（CLI 4.1.126）</div></td></tr><tr id="row-RC-7" class="a-row" data-verdict="PASS" data-severity="blocker" data-search="rc-7 nets_all_routed 3 个网络全部布通 板信息文件：网络总计 3，未布线 0；来源 archived（cli 4.1.126）  blocker   "><td class="col-id"><strong>RC-7</strong><div class="kind">nets_all_routed</div></td><td class="col-v"><span class="badge b-pass">PASS</span><span class="sev sev-blocker">阻断</span></td><td class="col-desc"><div class="desc">3 个网络全部布通</div><div class="ev">板信息文件：网络总计 3，未布线 0；来源 archived（CLI 4.1.126）</div></td></tr><tr id="row-RC-8" class="a-row" data-verdict="FAIL" data-severity="major" data-search="rc-8 pcb_drc_detailed_clean pcb 客户端详细 drc 无违反项 运行时 pcb drc 详细结果：pcb pcb1 state=failed totalcount=1 faileditems=0；分组 clearance error=0、clearance error in the same footprint=0、physical error=0、differential pair error=0、connection error=0、netlist error=1、panel interference=0、creepage error=0；来源 archived（cli 4.1.126）  major   期望 &#x27;pcb drc 各类别违规数之和为 0&#x27; / 实际 &#x27;import changes / netlist error：pcb and schematic netlist does not match. you can click on the rule name &quot;import changes&quot; to view the difference.&#x27; | 对象 (schematic netlist)；图层 []；位置 mil(0,0)；pcb pcb1"><td class="col-id"><strong>RC-8</strong><div class="kind">pcb_drc_detailed_clean</div></td><td class="col-v"><span class="badge b-fail">FAIL</span><span class="sev sev-major">重大</span></td><td class="col-desc"><div class="desc">PCB 客户端详细 DRC 无违反项</div><div class="viol-list"><div class="viol-item"><div></div><div class="kv">期望 <code>PCB DRC 各类别违规数之和为 0</code> · 实际 <code>Import Changes / Netlist Error：PCB and schematic netlist does not match. You can click on the rule name &quot;Import Changes&quot; to view the difference.</code></div><div class="det">对象 (Schematic Netlist)；图层 []；位置 mil(0,0)；PCB PCB1</div></div></div><div class="ev">运行时 PCB DRC 详细结果：PCB PCB1 state=failed totalCount=1 failedItems=0；分组 Clearance Error=0、Clearance Error in the same footprint=0、Physical Error=0、Differential Pair Error=0、Connection Error=0、Netlist Error=1、Panel Interference=0、Creepage Error=0；来源 archived（CLI 4.1.126）</div></td></tr></tbody>
+    </table>
+  </section>
+
+  <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件报告（支持直接打印为 PDF）</footer>
+</div>
+<script>
+let currentFilter = 'ALL';
+const allNetOptions = [];
+(function initNetOptions() {
+  const sel = document.getElementById('net-select');
+  if (!sel) return;
+  for (let i = 1; i < sel.options.length; i++) {
+    allNetOptions.push({ value: sel.options[i].value, text: sel.options[i].textContent });
+  }
+})();
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.f === f));
+  applyFilters();
+}
+function applyFilters() {
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  let shown = 0, total = 0;
+  document.querySelectorAll('tr.a-row').forEach(tr => {
+    total++;
+    const vOk = currentFilter === 'ALL' || tr.dataset.verdict === currentFilter;
+    const qOk = !q || (tr.dataset.search || '').includes(q);
+    const vis = vOk && qOk;
+    tr.style.display = vis ? '' : 'none';
+    if (vis) shown++;
+  });
+  document.getElementById('visible-count').textContent = '显示 ' + shown + ' / ' + total + ' 条';
+}
+function focusAssertion(aid) {
+  setFilter('ALL');
+  document.getElementById('q').value = '';
+  applyFilters();
+  const row = document.getElementById('row-' + aid);
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('highlight');
+  setTimeout(() => row.classList.remove('highlight'), 2200);
+}
+function toggleLayer(name, on) {
+  document.querySelectorAll('.layer-' + name).forEach(el => {
+    el.style.display = on ? '' : 'none';
+  });
+}
+function toggleCopperLayer(layerId, on) {
+  document.querySelectorAll('.layer-id-' + layerId).forEach(el => {
+    el.style.display = on ? '' : 'none';
+  });
+}
+function setAllLayers(on) {
+  document.querySelectorAll('.layer-cb').forEach(cb => {
+    cb.checked = on;
+    if (cb.dataset.layerId) {
+      toggleCopperLayer(cb.dataset.layerId, on);
+    } else if (cb.dataset.layerGrp) {
+      toggleLayer(cb.dataset.layerGrp, on);
+    }
+  });
+}
+function filterNetOptions() {
+  const inp = document.getElementById('net-search');
+  const sel = document.getElementById('net-select');
+  if (!inp || !sel) return;
+  const kw = inp.value.trim().toLowerCase();
+  const cur = sel.value;
+  sel.innerHTML = '';
+  const def = document.createElement('option');
+  def.value = '';
+  const matched = allNetOptions.filter(o => !kw || o.value.toLowerCase().includes(kw));
+  def.textContent = '-- 选择网络高亮 (' + matched.length + ') --';
+  sel.appendChild(def);
+  matched.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.value;
+    opt.textContent = o.text;
+    sel.appendChild(opt);
+  });
+  if (matched.length === 1 && kw) {
+    sel.value = matched[0].value;
+    highlightNet(matched[0].value, false);
+  } else if (cur && matched.some(o => o.value === cur)) {
+    sel.value = cur;
+  } else if (!kw) {
+    highlightNet('', false);
+  }
+}
+function highlightNet(netName, scrollToPcb) {
+  const svg = document.getElementById('pcb-svg');
+  const sel = document.getElementById('net-select');
+  const status = document.getElementById('net-status');
+  if (!svg) return;
+  const target = (netName || '').trim();
+  if (sel) {
+    if (target && !Array.from(sel.options).some(o => o.value === target)) {
+      const inp = document.getElementById('net-search');
+      if (inp) inp.value = '';
+      filterNetOptions();
+    }
+    sel.value = target;
+  }
+  svg.querySelectorAll('.net-geom.net-hi').forEach(el => el.classList.remove('net-hi'));
+  if (!target) {
+    svg.classList.remove('net-filter-active');
+    if (status) status.textContent = '';
+    return;
+  }
+  svg.classList.add('net-filter-active');
+  let count = 0;
+  svg.querySelectorAll('.net-geom').forEach(el => {
+    if ((el.dataset.net || '') === target) {
+      el.classList.add('net-hi');
+      count++;
+    }
+  });
+  if (status) {
+    status.textContent = count > 0
+      ? ('已高亮网络 ' + target + '（命中 ' + count + ' 个图元）')
+      : ('网络 ' + target + ' 在 PCB 视图中未找到可绘制图元');
+  }
+  if (scrollToPcb) {
+    const sec = document.getElementById('pcb-section');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+function resetPcbView() {
+  setAllLayers(true);
+  const inp = document.getElementById('net-search');
+  if (inp) inp.value = '';
+  filterNetOptions();
+  highlightNet('', false);
+}
+</script>
+</body>
+</html>

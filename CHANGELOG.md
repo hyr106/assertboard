@@ -2,6 +2,30 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.6.0] — 2026-12-17
+
+### Added
+
+- **Risk grading and fab-release decision** (`severity.py`): 33 blocker kinds, 15 minor kinds, remaining kinds default major; reports now carry `release` (`NO_GO` / `CONDITIONAL` / `PASS`, label, reason, blocking/conditional IDs and severity counts) and per-result `severity`. CLI `run` and HTML report show the decision, blocking items, severity chips and decidability.
+- **Structured UNVERIFIABLE reason codes** (`reasons.py`): 7 stable codes (`EVIDENCE_MISSING`, `GEOMETRY_INCOMPLETE`, `TOPOLOGY_UNDECIDABLE`, `MANUAL_JUDGMENT`, `RULE_NOT_APPLICABLE`, `MODEL_DISAGREEMENT`, `OTHER`), remediation hints extracted from notes, and `decidability` summary (`(PASS+FAIL)/total`, counts by reason).
+- **Version diff and CI gate** (`diff.py`, CLI `diff` / `gate`): buckets `fixed` / `new_fail` / `persisting` / `new_unverifiable` / `unverifiable_resolved` / `unchanged` / `added` / `removed`; policies `new-fail`, `new-fail-or-unverifiable`, `any-fail`; exit codes 0 pass / 1 blocked / 2 read error; Markdown, SARIF 2.1.0 and JUnit XML output. Documented in `docs/ci-gate.md`; GitHub Actions adds an offline gate smoke test.
+- **Domain assertion template packs** (`templates.py`, CLI `suggest`): `mcu_min`, `i2c`, `usb_c`, `power`, `charger`, `can_rs485`; auto-detects modules from netlist part numbers and net names, validates candidate params against `check_param_types`, and is strictly read-only (`auto_write=False`).
+- **10th runnable case `dfm-prod-min`**: 54 assertions = 51 PASS / 0 FAIL / 3 UNVERIFIABLE, `DFM-01..DFM-19` cover 19 new assertion kinds; `led_current_limit_resistor` joins `ldo-3v3-min` as `D1-11` (case 4 baseline now 54 = 50 PASS / 0 FAIL / 4 UNVERIFIABLE).
+- **Defect injection for new assertions** (`inject.py`): `DFM_CASE` with control `G00` + `G01–G19` (19/19 detected, 0 false alarms in control); case 4 adds `F27` (LED without current-limit resistor) hitting `D1-11` (27/27 injected defects detected).
+- **End-to-end upstream archive** (`docs/end-to-end-upstream/`): acceptance → repair proposals → repaired copy → regression → incremental and full gates, based on `cases/upstream-rc-filter` (before 5 PASS / 3 FAIL `NO_GO`; after 7 PASS / 1 FAIL; RC-2/RC-3 fixed, RC-8 persists; incremental gate passes, full gate blocks). Explicitly notes mechanical repair only edits the exported netlist copy, not the `.eprj3` project.
+
+### Changed
+
+- `evidence/pcb.py`: `_polygon_pad_extent` derives bounding width/height for polygon pads (e.g. Type-C pads with no `width`/`height`), removing zero-size pad geometry and turning `pcb_via_pad_clearance` from UNVERIFIABLE to PASS on `breath-led`.
+- `cases/breath-led`: B1-20 description/source clarified to match its actual scope (U2 DC → R4.1 on `N2_DC`; RB bridging is judged by B1-21); baseline unchanged at 53 = 37 PASS / 9 FAIL / 7 UNVERIFIABLE; amendment section 22 records the rationale.
+- `tests/test_pcb.py`: renet test now renames the whole VBUS track set, reflecting realistic Type-C pad geometry after polygon pad parsing.
+- Baseline regenerated: 140 assertion kinds, 1012 unit tests, 10 runnable cases; README / Skill docs / snapshot numbers synchronized.
+
+### Fixed
+
+- Polygon pads parsed as 0×0 no longer cause false UNVERIFIABLE geometry results or invalid pad-clearance checks.
+- Legacy tests and comments updated for case 4's 54-assertion baseline and 27 injected defects.
+
 ## [0.5.0] — 2026-12-16
 
 ### Added

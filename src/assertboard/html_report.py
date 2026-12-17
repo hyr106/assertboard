@@ -19,7 +19,9 @@ from typing import Any
 
 from .assertion import Report, Verdict
 from .evidence.pcb import PcbBoard, load_pcb, mil_to_mm
+from .reasons import REASON_LABELS
 from .repair import build_proposals
+from .severity import SEVERITY_LABELS
 
 _LAYER_COLORS: dict[int, str] = {
     1: "#ef4444",   # TOP
@@ -341,6 +343,8 @@ def render_html(
 ) -> str:
     """渲染零依赖单文件交互式 HTML 验收报告。"""
     s = report.summary
+    rel = report.release
+    dec = report.decidability
     board = pcb if pcb is not None else _find_case_pcb(case_dir)
     svg_html, board_meta = _render_pcb_svg(board, report)
 
@@ -407,17 +411,28 @@ def render_html(
             viol_html = '<div class="viol-list">' + "".join(v_items) + "</div>"
 
         note_html = f'<div class="note">{html.escape(r.note)}</div>' if r.note else ""
+        reason_html = ""
+        if r.reason_code:
+            reason_html += (
+                f'<div class="reason-tag"><span class="code">{html.escape(r.reason_code)}</span>'
+                f'{html.escape(REASON_LABELS.get(r.reason_code, r.reason_code))}</div>'
+            )
+        if r.remediation:
+            reason_html += f'<div class="remediation">补齐建议：{html.escape(r.remediation)}</div>'
         ev_html = f'<div class="ev">{html.escape(r.evidence)}</div>' if r.evidence else ""
+        sev_label = SEVERITY_LABELS.get(r.severity, r.severity)
         search_blob = html.escape(
-            f"{r.assertion_id} {r.kind} {r.description} {r.evidence} {r.note} "
+            f"{r.assertion_id} {r.kind} {r.description} {r.evidence} {r.note} {r.severity} "
+            f"{r.reason_code} {r.remediation} "
             + " ".join(v.describe() for v in r.violations)
         ).lower()
 
         rows_html.append(
-            f'<tr id="row-{html.escape(r.assertion_id)}" class="a-row" data-verdict="{v_str}" data-search="{search_blob}">'
+            f'<tr id="row-{html.escape(r.assertion_id)}" class="a-row" data-verdict="{v_str}" data-severity="{html.escape(r.severity)}" data-search="{search_blob}">'
             f'<td class="col-id"><strong>{html.escape(r.assertion_id)}</strong><div class="kind">{html.escape(r.kind)}</div></td>'
-            f'<td class="col-v"><span class="badge {badge_cls}">{v_str}</span></td>'
-            f'<td class="col-desc"><div class="desc">{html.escape(r.description)}</div>{viol_html}{ev_html}{note_html}</td>'
+            f'<td class="col-v"><span class="badge {badge_cls}">{v_str}</span>'
+            f'<span class="sev sev-{html.escape(r.severity)}">{html.escape(sev_label)}</span></td>'
+            f'<td class="col-desc"><div class="desc">{html.escape(r.description)}</div>{viol_html}{ev_html}{note_html}{reason_html}</td>'
             f"</tr>"
         )
 
@@ -527,6 +542,41 @@ def render_html(
     case_esc = html.escape(report.case)
     gen_esc = html.escape(report.generated_at)
 
+    verdict_cls = {"NO_GO": "verdict-nogo", "CONDITIONAL": "verdict-cond", "PASS": "verdict-pass"}.get(
+        rel["decision"], "verdict-cond"
+    )
+    ids_bits: list[str] = []
+    if rel["blocking_ids"]:
+        links = " ".join(
+            f'<a class="tag tag-des" href="javascript:void(0)" onclick="focusAssertion(\'{html.escape(aid)}\')">{html.escape(aid)}</a>'
+            for aid in rel["blocking_ids"][:12]
+        )
+        more = f" …等 {len(rel['blocking_ids'])} 项" if len(rel["blocking_ids"]) > 12 else ""
+        ids_bits.append(f'<div class="verdict-ids">阻断项：{links}{more}</div>')
+    if rel["conditional_ids"]:
+        ids_bits.append(
+            f'<div class="verdict-ids">待确认/改进项：{html.escape(", ".join(rel["conditional_ids"][:12]))}'
+            + (f" …共 {len(rel['conditional_ids'])} 项" if len(rel["conditional_ids"]) > 12 else "")
+            + "</div>"
+        )
+    reason_breakdown = "、".join(f"{k}×{v}" for k, v in dec["unverifiable_by_reason"].items())
+    verdict_section = f"""
+  <section class="card verdict-card {verdict_cls}">
+    <div class="card-head">
+      <div>
+        <span class="verdict-badge">投板结论：{html.escape(rel['label'])}（{html.escape(rel['decision'])}）</span>
+        <span class="sub">{html.escape(rel['reason'])}</span>
+      </div>
+      <span class="sub">可判定率 {dec['decidable']}/{dec['total']}（{dec['decidable_rate'] * 100:.1f}%）</span>
+    </div>
+    {''.join(ids_bits)}
+    <div class="verdict-meta">风险分级：阻断 FAIL/ERROR {rel['severity_counts']['blocker']['FAIL'] + rel['severity_counts']['blocker']['ERROR']} ·
+      重大 FAIL/ERROR {rel['severity_counts']['major']['FAIL'] + rel['severity_counts']['major']['ERROR']} ·
+      一般 FAIL/ERROR {rel['severity_counts']['minor']['FAIL'] + rel['severity_counts']['minor']['ERROR']} ·
+      UNVERIFIABLE {dec['unverifiable']}{('（' + html.escape(reason_breakdown) + '）') if reason_breakdown else ''}</div>
+  </section>
+"""
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -579,6 +629,23 @@ h1 {{ margin: 0; font-size: 24px; letter-spacing: 0.2px; }}
 .kpi .val {{ font-size: 28px; font-weight: 800; margin-top: 4px; }}
 .txt-pass {{ color: var(--pass); }} .txt-fail {{ color: var(--fail); }}
 .txt-warn {{ color: var(--warn); }} .txt-err {{ color: var(--err); }}
+.verdict-card {{ border-left: 4px solid var(--accent); }}
+.verdict-nogo {{ border-left-color: var(--fail); }}
+.verdict-cond {{ border-left-color: var(--warn); }}
+.verdict-pass {{ border-left-color: var(--pass); }}
+.verdict-badge {{ display: inline-block; padding: 5px 14px; border-radius: 999px; font-weight: 800; font-size: 16px; margin-right: 10px; }}
+.verdict-nogo .verdict-badge {{ background: rgba(244,63,94,0.16); color: #fb7185; }}
+.verdict-cond .verdict-badge {{ background: rgba(245,158,11,0.16); color: #fbbf24; }}
+.verdict-pass .verdict-badge {{ background: rgba(16,185,129,0.16); color: #34d399; }}
+.verdict-meta {{ color: var(--muted); font-size: 13px; margin-top: 8px; }}
+.verdict-ids {{ margin-top: 8px; font-size: 12px; color: var(--text); }}
+.sev {{ display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }}
+.sev-blocker {{ color: #fb7185; border-color: rgba(244,63,94,0.45); }}
+.sev-major {{ color: #fbbf24; border-color: rgba(245,158,11,0.45); }}
+.sev-minor {{ color: #93c5fd; }}
+.reason-tag {{ margin-top: 6px; font-size: 12px; color: #fbbf24; }}
+.reason-tag .code {{ display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 5px; background: rgba(245,158,11,0.14); font-family: ui-monospace, monospace; }}
+.remediation {{ margin-top: 4px; font-size: 12px; color: var(--muted); }}
 .card {{
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
   padding: 18px 20px; margin-bottom: 20px;
@@ -712,6 +779,8 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
     <div class="kpi" onclick="setFilter('UNVERIFIABLE')"><div class="label">需人工确认</div><div class="val txt-warn">{s['unverifiable']}</div></div>
     <div class="kpi" onclick="setFilter('ERROR')"><div class="label">求值错误 ERROR</div><div class="val txt-err">{s['error']}</div></div>
   </section>
+
+  {verdict_section}
 
   {pcb_section}
   {repair_section}

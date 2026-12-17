@@ -1,0 +1,117 @@
+"""UNVERIFIABLE 的结构化原因码、补齐建议与可判定率。
+
+引擎对无法机械判定的断言返回 UNVERIFIABLE，但自由文本 note 不利于统计与
+批量处理。本模块把原因归入稳定的原因码，并给出可执行的补齐建议；
+同时计算报告的可判定率 ``(PASS + FAIL) / total``。
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable
+
+REASON_LABELS = {
+    "EVIDENCE_MISSING": "证据缺失/不可取证",
+    "GEOMETRY_INCOMPLETE": "几何数据不完整",
+    "TOPOLOGY_UNDECIDABLE": "拓扑无法判定",
+    "MANUAL_JUDGMENT": "需人工实测/工程判断",
+    "RULE_NOT_APPLICABLE": "对象不适用",
+    "MODEL_DISAGREEMENT": "多模型分歧",
+    "OTHER": "其他",
+}
+
+REASON_HINTS = {
+    "EVIDENCE_MISSING": "补齐缺失的导出文件、运行时证据或系统库属性后重新运行断言",
+    "GEOMETRY_INCOMPLETE": "检查封装/板框/铺铜几何记录，或在 EDA 中人工复核该区域",
+    "TOPOLOGY_UNDECIDABLE": "改用 net_connectivity / same_name_pins 判定引脚归属，或人工确认器件内部通路",
+    "MANUAL_JUDGMENT": "按断言说明完成实测或工程核算后人工确认",
+    "RULE_NOT_APPLICABLE": "确认断言是否适用于当前板型，必要时调整参数或移除",
+    "MODEL_DISAGREEMENT": "由人工复核分歧项并给定结论",
+    "OTHER": "人工复核该断言",
+}
+
+
+def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
+    """把 UNVERIFIABLE 的自由文本归入稳定原因码。"""
+    k = str(kind or "").strip()
+    text = f"{note or ''} {evidence or ''}"
+    low = text.lower()
+
+    if "分歧" in text or "disagree" in low:
+        return "MODEL_DISAGREEMENT"
+    if (
+        "两侧均无" in text
+        or "未能比对" in text
+        or "没有库存" in text
+        or "无任何可取证的" in text
+        or "不可用" in text
+        or "缺失" in text
+        or "未归档" in text
+        or "缺少" in text
+    ):
+        return "EVIDENCE_MISSING"
+    if any(w in text for w in ("铺铜", "铜皮", "几何未知", "几何数据", "零尺寸", "孔径/坐标未知", "层信息未知")):
+        return "GEOMETRY_INCOMPLETE"
+    if any(w in text for w in ("通路无法判定", "多引脚器件", "拓扑无法", "内部导通关系")):
+        return "TOPOLOGY_UNDECIDABLE"
+    if any(w in text for w in ("没有匹配", "仅提取到", "没有适用", "不适用")):
+        return "RULE_NOT_APPLICABLE"
+    if k == "manual_confirm" or any(w in text for w in ("人工", "实测", "SPICE", "无客观判据", "取决于", "需确认")):
+        return "MANUAL_JUDGMENT"
+    return "OTHER"
+
+
+def extract_remediation(note: str, code: str) -> str:
+    """从 note 中抽取「建议验证方法：」后的内容；没有则按原因码给默认建议。"""
+    text = str(note or "").strip()
+    for marker in ("建议验证方法：", "建议验证方法:"):
+        if marker in text:
+            tail = text.split(marker, 1)[1].strip()
+            if tail:
+                return tail
+    return REASON_HINTS.get(code, REASON_HINTS["OTHER"])
+
+
+def annotation_for(kind: str, note: str = "", evidence: str = "") -> tuple[str, str]:
+    """返回 (原因码, 补齐建议)。"""
+    code = classify_unverifiable(kind, note, evidence)
+    return code, extract_remediation(note, code)
+
+
+def decidability_summary(results: Iterable[Any]) -> dict[str, Any]:
+    """统计可判定率与 UNVERIFIABLE 原因分布。
+
+    ``results`` 可以是 Result 对象或报告 JSON 里的 result dict。
+    """
+    items = list(results)
+    by_reason: dict[str, int] = {}
+    pass_n = fail_n = unv_n = error_n = 0
+    for r in items:
+        if isinstance(r, dict):
+            verdict = str(r.get("verdict", "") or "").upper()
+            code = str(r.get("reason_code", "") or "")
+        else:
+            verdict = getattr(getattr(r, "verdict", ""), "value", str(getattr(r, "verdict", "")))
+            verdict = str(verdict).upper()
+            code = str(getattr(r, "reason_code", "") or "")
+        if verdict == "PASS":
+            pass_n += 1
+        elif verdict == "FAIL":
+            fail_n += 1
+        elif verdict == "UNVERIFIABLE":
+            unv_n += 1
+            code = code or "OTHER"
+            by_reason[code] = by_reason.get(code, 0) + 1
+        elif verdict == "ERROR":
+            error_n += 1
+    total = len(items)
+    decidable = pass_n + fail_n
+    return {
+        "total": total,
+        "decidable": decidable,
+        "decidable_rate": round(decidable / total, 4) if total else 0.0,
+        "pass": pass_n,
+        "fail": fail_n,
+        "unverifiable": unv_n,
+        "error": error_n,
+        "unverifiable_by_reason": dict(sorted(by_reason.items())),
+    }

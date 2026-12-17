@@ -1,0 +1,425 @@
+"""领域断言模板包：按常见电路模块给出静态候选断言。
+
+设计原则：
+- 只做「候选建议」，绝不自动写入 ``assertions.json``；
+- 每条候选的 ``source`` 都是待补占位符，必须由工程师补齐意图依据后才可进入断言集；
+- 能从网表推断的位号/网络自动填入（``inferred=True``）；其余使用官方规格示例，
+  并在 ``needs_input`` 中标出仍需补充的字段；
+- 参数结构与 ``assertboard kinds --describe <kind>`` 保持一致。
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from .llm.prompt import KIND_SPECS
+
+MODULE_NAMES = {
+    "mcu_min": "MCU 最小系统",
+    "i2c": "I2C 总线",
+    "usb_c": "USB Type-C",
+    "power": "LDO / Buck 电源",
+    "charger": "锂电充电",
+    "can_rs485": "CAN / RS-485 总线",
+}
+
+MODULE_ORDER = ("mcu_min", "i2c", "usb_c", "power", "charger", "can_rs485")
+
+
+def _norm_net(s: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
+
+
+def _all_nets(ctx: Any) -> list[str]:
+    out: list[str] = []
+    for comp, pin in ctx.netlist.all_pins():
+        if pin.net and pin.net not in out:
+            out.append(pin.net)
+    return sorted(out)
+
+
+def _find_net(nets: list[str], candidates: tuple[str, ...], *, contains: bool = False) -> str:
+    norm_map = {_norm_net(n): n for n in nets}
+    for cand in candidates:
+        if not contains:
+            if cand in nets:
+                return cand
+            if _norm_net(cand) in norm_map:
+                return norm_map[_norm_net(cand)]
+        else:
+            for n in nets:
+                if _norm_net(cand) in _norm_net(n):
+                    return n
+    return ""
+
+
+def _gnd_net(nets: list[str]) -> str:
+    return _find_net(nets, ("GND", "AGND", "DGND", "VSS")) or "GND"
+
+
+def _rail_net(nets: list[str], prefer: tuple[str, ...] = ("3V3", "+3V3", "VCC", "VDD", "5V", "+5V")) -> str:
+    return _find_net(nets, prefer) or (prefer[0] if prefer else "VCC")
+
+
+def _components(ctx: Any) -> list[Any]:
+    return sorted(ctx.netlist.components.values(), key=lambda c: c.designator)
+
+
+def _component_text(c: Any) -> str:
+    return " ".join(
+        str(x or "") for x in (c.designator, c.value, c.device_name, c.supplier_part, c.supplier_footprint)
+    ).upper()
+
+
+def _example_params(kind: str) -> dict[str, Any]:
+    spec = KIND_SPECS.get(kind) or {}
+    example = spec.get("example") or {}
+    return dict(example.get("params") or {})
+
+
+def _candidate(
+    module: str,
+    index: int,
+    kind: str,
+    description: str,
+    params: dict[str, Any],
+    *,
+    inferred: bool,
+    needs_input: list[str] | None = None,
+    note: str = "",
+) -> dict[str, Any]:
+    spec = KIND_SPECS.get(kind) or {}
+    return {
+        "id": f"SUG-{module.upper().replace('_', '-')}-{index:02d}",
+        "module": module,
+        "module_name": MODULE_NAMES.get(module, module),
+        "kind": kind,
+        "description": description or str(spec.get("summary", "")),
+        "params": params,
+        "source": "<待补：intent.md 对应条款 / 数据手册依据>",
+        "requires_intent": True,
+        "inferred": bool(inferred),
+        "needs_input": list(needs_input or []),
+        "note": note or "候选建议，不自动写入断言集；确认意图依据后再合并",
+    }
+
+
+def detect_modules(ctx: Any) -> list[str]:
+    """根据网表器件型号与网络名检测适用的领域模板包。"""
+    nets = _all_nets(ctx)
+    comps = _components(ctx)
+    texts = [_component_text(c) for c in comps]
+    norm_nets = {_norm_net(n) for n in nets}
+    found: list[str] = []
+
+    if any(re.search(r"STM32|CH32|ESP32|ATmega|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8", t) for t in texts):
+        found.append("mcu_min")
+    if any(k in norm_nets for k in ("SDA", "SCL")) or any(n.endswith("SDA") or n.endswith("SCL") for n in norm_nets):
+        found.append("i2c")
+    if ("CC1" in norm_nets and "CC2" in norm_nets) or any("TYPE-C" in t or "TYPEC" in t for t in texts):
+        found.append("usb_c")
+    if any(re.search(r"AMS1117|LM1117|ME6211|XC6206|LM317|TPS7|LDO|LM2596|MP1584|MP2307|TPS54|BUCK", t) for t in texts):
+        found.append("power")
+    if any(re.search(r"TP4056|TP5100|IP2312|CN3791|LP4068|BQ2\d+|4056", t) for t in texts) or any(
+        "VBAT" in n or "BAT" in n for n in norm_nets
+    ):
+        found.append("charger")
+    if any("CAN" in n or "RS485" in n for n in norm_nets):
+        found.append("can_rs485")
+    return found
+
+
+def _mcu_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
+    comps = _components(ctx)
+    mcu = next(
+        (c for c in comps if re.search(r"STM32|CH32|ESP32|ATmega|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8", _component_text(c))),
+        None,
+    )
+    gnd = _gnd_net(nets)
+    rail = _rail_net(nets)
+    out: list[dict[str, Any]] = []
+
+    # 调试接口
+    req_nets = [n for n in nets if any(k in _norm_net(n) for k in ("SWDIO", "SWCLK", "TCK", "TMS"))]
+    if not req_nets:
+        req_nets = ["SWDIO", "SWCLK", gnd]
+    params = {"required_nets": req_nets}
+    out.append(_candidate(
+        "mcu_min", len(out) + 1, "debug_swd_jtag_header_present",
+        "MCU 的 SWD/JTAG 调试信号必须引出到调试座或测试点",
+        params, inferred=bool(req_nets and req_nets != ["SWDIO", "SWCLK", gnd]),
+        needs_input=[] if (req_nets and req_nets != ["SWDIO", "SWCLK", gnd]) else ["required_nets（按实际 MCU 数据手册核对）"],
+    ))
+
+    # 复位与 BOOT
+    if mcu is not None:
+        rpins = [p for p in mcu.pins.values() if re.search(r"NRST|RESET|RST", p.name or "", re.I)]
+        reset_pin = rpins[0].number if rpins else str(_example_params("reset_rc_and_boot_strap").get("reset_pin", "7"))
+        boot_pins: list[dict[str, Any]] = []
+        for p in mcu.pins.values():
+            if re.search(r"BOOT|NBOOT", p.name or "", re.I) and p.net:
+                boot_pins.append({"pin": p.number, "target_net": p.net, "via_resistor": False})
+        params = {"mcu": mcu.designator, "reset_pin": reset_pin, "vcc_net": rail, "gnd_net": gnd}
+        if boot_pins:
+            params["boot_pins"] = boot_pins
+        inferred = bool(rpins)
+        out.append(_candidate(
+            "mcu_min", len(out) + 1, "reset_rc_and_boot_strap",
+            f"{mcu.designator} 复位脚配置上拉/滤波电容，BOOT 启动脚电平确定",
+            params, inferred=inferred,
+            needs_input=[] if inferred else ["reset_pin（数据手册复位脚号）", "boot_pins（启动脚配置）"],
+        ))
+        # 电源去耦：默认取芯片上接入供电网络的第一个引脚号作为待核对占位
+        power_pin = next((p.number for p in mcu.pins.values() if p.net == rail), "8")
+        out.append(_candidate(
+            "mcu_min", len(out) + 1, "decoupling_cap_present",
+            f"{mcu.designator} 的电源引脚需配对地去耦电容（100nF 量级）",
+            {"designator": mcu.designator, "power_pin": power_pin, "power_net": rail, "gnd_net": gnd},
+            inferred=False, needs_input=[f"power_pin（当前占位 {power_pin}，按数据手册电源脚号核对）", "cap_range_f / max_distance_mm"],
+        ))
+    elif explicit:
+        spec = KIND_SPECS["reset_rc_and_boot_strap"]["example"]
+        out.append(_candidate(
+            "mcu_min", len(out) + 1, "reset_rc_and_boot_strap", spec["description"],
+            dict(spec["params"]), inferred=False,
+            needs_input=["mcu", "reset_pin", "vcc_net", "gnd_net", "boot_pins"],
+        ))
+    return out
+
+
+def _i2c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
+    sda_found = _find_net(nets, ("SDA", "I2C_SDA", "I2C1_SDA"), contains=True)
+    scl_found = _find_net(nets, ("SCL", "I2C_SCL", "I2C1_SCL"), contains=True)
+    sda = sda_found or "SDA"
+    scl = scl_found or "SCL"
+    rail = _rail_net(nets)
+    inferred = bool(sda_found and scl_found)
+    out: list[dict[str, Any]] = [
+        _candidate(
+            "i2c", 1, "i2c_pullup_bus_integrity",
+            f"I2C 总线 {sda} / {scl} 必须经对称上拉电阻接至 {rail}",
+            {"sda_net": sda, "scl_net": scl, "vcc_net": rail, "value_range_ohm": [2200, 10000]},
+            inferred=inferred,
+            needs_input=[] if inferred else ["sda_net", "scl_net", "vcc_net"],
+        )
+    ]
+    if inferred:
+        out.append(_candidate(
+            "i2c", 2, "pull_resistor_present",
+            f"{sda} / {scl} 各经 1k–10kΩ 上拉电阻接至 {rail}",
+            {"nets": [sda, scl], "rail_net": rail, "value_range_ohm": [1000, 10000]},
+            inferred=True,
+        ))
+    elif explicit:
+        spec = KIND_SPECS["pull_resistor_present"]["example"]
+        out.append(_candidate(
+            "i2c", 2, "pull_resistor_present", spec["description"], dict(spec["params"]),
+            inferred=False, needs_input=["nets", "rail_net"],
+        ))
+    # 多从机地址唯一性：给出数据结构示例，必须由工程师按数据手册填写
+    out.append(_candidate(
+        "i2c", len(out) + 1, "i2c_address_unique",
+        "同一 I2C 总线上的从机 7 位地址必须唯一（按数据手册填写各地址脚）",
+        _example_params("i2c_address_unique"), inferred=False,
+        needs_input=["devices（designator / sda_pin / scl_pin / base_address / address_pins）", "low_net", "high_net"],
+    ))
+    return out
+
+
+def _usb_c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
+    conn = None
+    for c in _components(ctx):
+        text = _component_text(c)
+        if "TYPE-C" in text or "TYPEC" in text or "USB-C" in text:
+            conn = c
+            break
+    gnd = _gnd_net(nets)
+    cc1 = _find_net(nets, ("CC1", "USB_CC1")) or "CC1"
+    cc2 = _find_net(nets, ("CC2", "USB_CC2")) or "CC2"
+    vbus = _find_net(nets, ("VBUS", "USB_VBUS", "5V")) or "VBUS"
+    conn_des = conn.designator if conn is not None else "J1"
+    cc1_pin = next((p.number for p in (conn.pins.values() if conn else []) if p.net == cc1), "A5")
+    cc2_pin = next((p.number for p in (conn.pins.values() if conn else []) if p.net == cc2), "B5")
+    inferred = conn is not None and conn.designator == conn_des and any(p.net == cc1 for p in conn.pins.values())
+    out = [
+        _candidate(
+            "usb_c", 1, "usb_cc_and_vbus_protection",
+            f"Type-C {conn_des} 的 CC1/CC2 各经独立 5.1kΩ 下拉电阻接地，VBUS 配对地去耦",
+            {
+                "connector": conn_des, "cc1_pin": cc1_pin, "cc2_pin": cc2_pin,
+                "gnd_net": gnd, "vbus_net": vbus, "require_vbus_cap": True,
+            },
+            inferred=inferred,
+            needs_input=[] if inferred else ["connector", "cc1_pin", "cc2_pin"],
+        )
+    ]
+    diff_nets = [n for n in nets if any(k in _norm_net(n) for k in ("USBDP", "USBDM", "DP", "DN", "D+", "D-"))]
+    if diff_nets or explicit:
+        out.append(_candidate(
+            "usb_c", 2, "esd_tvs_protection_present",
+            "USB 差分信号需接至对地 ESD/TVS 保护器件",
+            {"nets": diff_nets or ["USB_DP", "USB_DM"], "gnd_net": gnd},
+            inferred=bool(diff_nets),
+            needs_input=[] if diff_nets else ["nets", "esd_designators"],
+        ))
+    return out
+
+
+def _power_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
+    reg = None
+    for c in _components(ctx):
+        if re.search(r"AMS1117|LM1117|ME6211|XC6206|LM317|TPS7|LDO|LM2596|MP1584|MP2307|TPS54|BUCK", _component_text(c)):
+            reg = c
+            break
+    gnd = _gnd_net(nets)
+    vin = _find_net(nets, ("VIN", "VBUS", "5V", "+5V", "VIN_5V")) or "VBUS"
+    vout = _find_net(nets, ("3V3", "+3V3", "VOUT", "1V8", "5V_OUT")) or "3V3"
+    if reg is not None:
+        params = {"regulator": reg.designator, "vin_net": vin, "vout_net": vout, "gnd_net": gnd}
+        return [_candidate(
+            "power", 1, "ldo_buck_in_out_caps",
+            f"{reg.designator} 的 {vin} 输入与 {vout} 输出均须配对地电容（容值/距离按规格核定）",
+            params, inferred=True,
+            needs_input=["vin_cap_range_f / vout_cap_range_f", "en_pin", "max_distance_mm（可选）"],
+        )]
+    if not explicit:
+        return []
+    spec = KIND_SPECS["ldo_buck_in_out_caps"]["example"]
+    return [_candidate(
+        "power", 1, "ldo_buck_in_out_caps", spec["description"], dict(spec["params"]),
+        inferred=False, needs_input=["regulator", "vin_net", "vout_net", "gnd_net"],
+    )]
+
+
+def _charger_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
+    charger = None
+    for c in _components(ctx):
+        if re.search(r"TP4056|TP5100|IP2312|CN3791|LP4068|BQ2\d+|4056", _component_text(c)):
+            charger = c
+            break
+    gnd = _gnd_net(nets)
+    vin = _find_net(nets, ("VBUS", "VIN", "5V", "+5V")) or "VBUS"
+    bat = _find_net(nets, ("BAT", "VBAT", "BATTERY")) or "BAT"
+    if charger is not None:
+        prog_pin = next((p.number for p in charger.pins.values() if "PROG" in _norm_net(p.net)), None)
+        temp_pin = next((p.number for p in charger.pins.values() if "TEMP" in _norm_net(p.net) or "NTC" in _norm_net(p.net)), None)
+        params: dict[str, Any] = {
+            "charger": charger.designator, "vin_net": vin, "bat_net": bat, "gnd_net": gnd,
+        }
+        needs = ["prog_range_ohm（按目标充电电流核算）"]
+        if prog_pin:
+            params["prog_pin"] = prog_pin
+        else:
+            needs.append("prog_pin（数据手册 PROG 引脚号）")
+        if temp_pin:
+            params["temp_pin"] = temp_pin
+        else:
+            needs.append("temp_pin（若使用 NTC 则按数据手册填写，否则可省略）")
+        return [_candidate(
+            "charger", 1, "battery_charger_safety_network",
+            f"{charger.designator} 输入/电池去耦、PROG 电阻窗口与 TEMP 防悬空检查",
+            params, inferred=bool(prog_pin), needs_input=needs,
+        )]
+    if not explicit:
+        return []
+    spec = KIND_SPECS["battery_charger_safety_network"]["example"]
+    return [_candidate(
+        "charger", 1, "battery_charger_safety_network", spec["description"], dict(spec["params"]),
+        inferred=False, needs_input=["charger", "vin_net", "bat_net", "gnd_net"],
+    )]
+
+
+def _can_rs485_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
+    pairs = (("CANH", "CANL"), ("CAN_H", "CAN_L"), ("RS485A", "RS485B"), ("RS485_A", "RS485_B"))
+    norm_map = {_norm_net(n): n for n in nets}
+    net_p = net_n = ""
+    for p, n in pairs:
+        if _norm_net(p) in norm_map and _norm_net(n) in norm_map:
+            net_p, net_n = norm_map[_norm_net(p)], norm_map[_norm_net(n)]
+            break
+    if not net_p and not explicit:
+        return []
+    net_p = net_p or "CAN_H"
+    net_n = net_n or "CAN_L"
+    inferred = bool(net_p in nets and net_n in nets)
+    return [_candidate(
+        "can_rs485", 1, "can_rs485_termination_present",
+        f"{net_p} 与 {net_n} 之间须跨接 120Ω 终端匹配电阻（或 2×60Ω 分裂终端）",
+        {"net_p": net_p, "net_n": net_n, "resistor_range_ohm": [108, 132]},
+        inferred=inferred, needs_input=[] if inferred else ["net_p", "net_n"],
+    )]
+
+
+_PACK_BUILDERS = {
+    "mcu_min": _mcu_candidates,
+    "i2c": _i2c_candidates,
+    "usb_c": _usb_c_candidates,
+    "power": _power_candidates,
+    "charger": _charger_candidates,
+    "can_rs485": _can_rs485_candidates,
+}
+
+
+def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs: bool = False) -> dict[str, Any]:
+    """为已构建的 Context 生成候选断言列表（不写文件、不修改工程）。"""
+    detected = detect_modules(ctx)
+    if all_packs:
+        selected = list(MODULE_ORDER)
+    elif modules:
+        unknown = [m for m in modules if m not in _PACK_BUILDERS]
+        if unknown:
+            raise ValueError(f"未知模块: {', '.join(unknown)}；可选: {', '.join(MODULE_ORDER)}")
+        selected = list(dict.fromkeys(modules))
+    else:
+        selected = detected
+    nets = _all_nets(ctx)
+    candidates: list[dict[str, Any]] = []
+    for mod in selected:
+        explicit = all_packs or (modules is not None and mod in modules)
+        candidates.extend(_PACK_BUILDERS[mod](ctx, nets, explicit))
+    return {
+        "schema": 1,
+        "case": str(getattr(ctx, "case_name", "") or getattr(ctx, "case_dir", "")),
+        "detected_modules": detected,
+        "selected_modules": selected,
+        "auto_write": False,
+        "policy": "仅生成候选建议，不自动写入断言集；请补齐意图依据后再纳入 assertions.json",
+        "candidates": candidates,
+    }
+
+
+def render_suggest_markdown(result: dict[str, Any]) -> str:
+    lines = [
+        f"# 领域断言候选建议：{result.get('case', '')}",
+        "",
+        f"- 自动检测到的模块：{', '.join(result.get('detected_modules') or []) or '（无）'}",
+        f"- 本次展示模块：{', '.join(result.get('selected_modules') or []) or '（无）'}",
+        "- 说明：仅生成候选建议，**不自动写入断言集**；所有候选的 `source` 均为待补占位，必须补齐设计意图依据后才可合并。",
+        "",
+    ]
+    items = result.get("candidates") or []
+    if not items:
+        lines.append("未检测到匹配的领域模板，可使用 `--modules` 指定模块（如 `--modules i2c`）或 `--all`。")
+        return "\n".join(lines)
+    for mod in result.get("selected_modules") or []:
+        mod_items = [c for c in items if c["module"] == mod]
+        if not mod_items:
+            continue
+        lines.append(f"## {MODULE_NAMES.get(mod, mod)}（{len(mod_items)} 条候选）")
+        lines.append("")
+        lines.append("| 候选 ID | 断言类型 | 参数摘要 | 推断状态 | 仍需补充 |")
+        lines.append("|---|---|---|---|---|")
+        for c in mod_items:
+            params_short = ", ".join(f"{k}={v}" for k, v in c["params"].items())
+            if len(params_short) > 100:
+                params_short = params_short[:97] + "…"
+            params_short = params_short.replace("|", "\\|")
+            state = "已从网表推断" if c["inferred"] else "需人工填写"
+            needs = "；".join(c.get("needs_input") or []) or "—"
+            lines.append(f"| {c['id']} | `{c['kind']}` | {params_short} | {state} | {needs} |")
+        lines.append("")
+        for c in mod_items:
+            lines.append(f"- **{c['id']}** {c['description']}（来源：`{c['source']}`）")
+        lines.append("")
+    return "\n".join(lines)

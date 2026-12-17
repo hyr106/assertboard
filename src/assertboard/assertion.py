@@ -18,6 +18,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from .reasons import decidability_summary
+from .severity import kind_severity, normalize_severity, release_summary
+
 
 class Verdict(str, Enum):
     PASS = "PASS"
@@ -95,21 +98,34 @@ class Result:
     violations: list[Violation] = field(default_factory=list)
     evidence: str = ""
     note: str = ""
+    severity: str = ""
+    reason_code: str = ""
+    remediation: str = ""
+
+    def __post_init__(self) -> None:
+        if not normalize_severity(self.severity):
+            self.severity = kind_severity(self.kind)
 
     @property
     def passed(self) -> bool:
         return self.verdict == Verdict.PASS
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "id": self.assertion_id,
             "kind": self.kind,
             "description": self.description,
             "verdict": self.verdict.value,
+            "severity": self.severity,
             "violations": [v.to_dict() for v in self.violations],
             "evidence": self.evidence,
             "note": self.note,
         }
+        if self.reason_code:
+            out["reason_code"] = self.reason_code
+        if self.remediation:
+            out["remediation"] = self.remediation
+        return out
 
 
 @dataclass
@@ -129,6 +145,7 @@ class Assertion:
     description: str
     params: dict[str, Any] = field(default_factory=dict)
     source: str = ""
+    severity: str = ""
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Assertion:
@@ -138,6 +155,7 @@ class Assertion:
             description=str(d.get("description", "")),
             params=dict(d.get("params") or {}),
             source=str(d.get("source", "")),
+            severity=normalize_severity(d.get("severity")),
         )
 
 
@@ -165,11 +183,21 @@ class Report:
             "error": self.count(Verdict.ERROR),
         }
 
+    @property
+    def release(self) -> dict[str, Any]:
+        return release_summary(self.results)
+
+    @property
+    def decidability(self) -> dict[str, Any]:
+        return decidability_summary(self.results)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "case": self.case,
             "generated_at": self.generated_at,
             "summary": self.summary,
+            "release": self.release,
+            "decidability": self.decidability,
             "results": [r.to_dict() for r in self.results],
         }
 

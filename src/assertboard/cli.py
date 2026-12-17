@@ -82,13 +82,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"需人工确认      {s['unverifiable']}")
         if s["error"]:
             print(f"求值错误 ERROR  {s['error']}")
+        rel = report.release
+        dec = report.decidability
+        print(f"投板结论        {rel['label']}（{rel['decision']}）— {rel['reason']}")
+        print(f"可判定率        {dec['decidable']}/{dec['total']} ({dec['decidable_rate'] * 100:.1f}%)")
+        if rel["blocking_ids"]:
+            print(f"阻断项          {', '.join(rel['blocking_ids'])}")
         print()
 
         fails = [r for r in report.results if r.verdict == Verdict.FAIL]
         if fails:
             print("=== 违反项 ===")
             for r in fails:
-                print(f"[FAIL] {r.assertion_id}  {r.description}")
+                print(f"[FAIL][{r.severity}] {r.assertion_id}  {r.description}")
                 for v in r.violations:
                     print(f"       {v.describe()}")
                 print()
@@ -97,7 +103,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if unver:
             print("=== 需人工确认 ===")
             for r in unver:
-                print(f"[UNVERIFIABLE] {r.assertion_id}  {r.description}")
+                tag = f" [{r.reason_code}]" if r.reason_code else ""
+                print(f"[UNVERIFIABLE][{r.severity}]{tag} {r.assertion_id}  {r.description}")
+                if r.remediation:
+                    print(f"       补齐建议: {r.remediation}")
             print()
 
         errors = [r for r in report.results if r.verdict == Verdict.ERROR]
@@ -111,6 +120,105 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if s["fail"] or s["error"]:
         return 1
     return 0
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    import json
+
+    from .diff import (
+        compare_reports,
+        diff_to_sarif,
+        junit_for_diff,
+        load_report,
+        render_diff_markdown,
+        write_text,
+    )
+
+    try:
+        old = load_report(args.old)
+        new = load_report(args.new)
+        diff = compare_reports(old, new, fail_on=args.fail_on)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        write_text(args.json, json.dumps(diff, ensure_ascii=False, indent=2) + "\n")
+        print(f"增量 JSON 已写入: {args.json}")
+    if args.md:
+        write_text(args.md, render_diff_markdown(diff))
+        print(f"增量 Markdown 已写入: {args.md}")
+    if args.sarif:
+        write_text(args.sarif, json.dumps(diff_to_sarif(diff), ensure_ascii=False, indent=2) + "\n")
+        print(f"SARIF 已写入: {args.sarif}")
+    if args.junit:
+        write_text(args.junit, junit_for_diff(diff, new))
+        print(f"JUnit 已写入: {args.junit}")
+
+    s = diff["summary"]
+    g = diff["gate"]
+    print(f"版本对比: {diff['old']['case']} ({diff['old']['generated_at']}) → {diff['new']['case']} ({diff['new']['generated_at']})")
+    print(
+        f"已修复 {s['fixed']} · 新引入 FAIL {s['new_fail']} · 仍存在 {s['persisting']} · "
+        f"新变为 UNVERIFIABLE {s['new_unverifiable']} · 可判定化 {s['unverifiable_resolved']}"
+    )
+    print(f"门禁({g['policy']}): {'通过' if g['passed'] else '阻断'} — {g['rule']}")
+    return 0 if g["passed"] else 1
+
+
+def _cmd_gate(args: argparse.Namespace) -> int:
+    import json
+
+    from .diff import (
+        compare_reports,
+        diff_to_sarif,
+        gate_report,
+        junit_for_diff,
+        load_report,
+        report_to_junit,
+        report_to_sarif,
+        write_text,
+    )
+
+    try:
+        new = load_report(args.report)
+        if args.since:
+            old = load_report(args.since)
+            policy = args.fail_on or "new-fail"
+            diff = compare_reports(old, new, fail_on=policy)
+            payload = {
+                "schema": 1,
+                "case": new.get("case", ""),
+                "generated_at": new.get("generated_at", ""),
+                "release": diff["new"]["release"],
+                "gate": diff["gate"],
+                "diff_summary": diff["summary"],
+            }
+            sarif_obj = diff_to_sarif(diff)
+            junit_text = junit_for_diff(diff, new)
+        else:
+            policy = args.fail_on or "any-fail"
+            payload = gate_report(new, fail_on=policy)
+            sarif_obj = report_to_sarif(new)
+            junit_text = report_to_junit(new)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        write_text(args.json, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    if args.sarif:
+        write_text(args.sarif, json.dumps(sarif_obj, ensure_ascii=False, indent=2) + "\n")
+    if args.junit:
+        write_text(args.junit, junit_text)
+    if not args.quiet:
+        g = payload["gate"]
+        rel = payload.get("release") or {}
+        print(f"案例: {payload.get('case', '')}")
+        if rel:
+            print(f"投板结论: {rel.get('label', '')}（{rel.get('decision', '')}）— {rel.get('reason', '')}")
+        print(f"门禁: {'PASS' if g['passed'] else 'BLOCK'} (policy={g['policy']} · {g['rule']})")
+    return 0 if payload["gate"]["passed"] else 1
 
 
 def _cmd_format_check(args: argparse.Namespace) -> int:
@@ -205,6 +313,61 @@ def _cmd_kinds(args: argparse.Namespace) -> int:
     print("可用的断言类型:")
     for k in kinds:
         print(f"  {k}")
+    return 0
+
+
+def _cmd_suggest(args: argparse.Namespace) -> int:
+    """按案例网表推荐领域断言模板候选（只读，不写回案例）。"""
+    import json
+
+    from .engine import build_context
+    from .templates import MODULE_NAMES, render_suggest_markdown, suggest_for_context
+
+    case_dir = args.case
+    if not os.path.isdir(case_dir):
+        print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+    try:
+        _, _, ctx = build_context(case_dir)
+    except Exception as exc:
+        print(f"错误: 读取案例失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+    modules = None
+    if args.modules:
+        modules = [m.strip() for m in args.modules.split(",") if m.strip()]
+    try:
+        result = suggest_for_context(ctx, modules=modules, all_packs=args.all)
+    except ValueError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        _ensure_parent(args.json)
+        with open(args.json, "w", encoding="utf-8") as f:
+            f.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        print(f"候选 JSON 已写入: {args.json}")
+    if args.md:
+        _ensure_parent(args.md)
+        with open(args.md, "w", encoding="utf-8") as f:
+            f.write(render_suggest_markdown(result))
+        print(f"候选 Markdown 已写入: {args.md}")
+
+    if not args.quiet:
+        detected = ", ".join(result["detected_modules"]) or "（无）"
+        selected = ", ".join(MODULE_NAMES.get(m, m) for m in result["selected_modules"]) or "（无）"
+        print(f"案例: {case_dir}")
+        print(f"检测到的模块: {detected}")
+        print(f"本次展示: {selected}")
+        if not result["candidates"]:
+            print("未生成候选；可用 --modules i2c 手动指定模块，或 --all 查看全部模板包。")
+            return 0
+        for c in result["candidates"]:
+            flag = "推断" if c["inferred"] else "待填"
+            print(f"- [{flag}] {c['id']} {c['kind']}: {c['description']}")
+            if c.get("needs_input"):
+                print(f"    仍需补充: {'；'.join(c['needs_input'])}")
+        print("说明: 候选建议不自动写入断言集；所有 source 均为待补占位，请补齐意图依据后再合并。")
     return 0
 
 
@@ -970,6 +1133,36 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_run.set_defaults(func=_cmd_run)
 
+    p_diff = sub.add_parser("diff", help="对比前后两份验收报告：已修复 / 新引入 / 仍存在 / 新 UNVERIFIABLE")
+    p_diff.add_argument("old", help="旧版报告 JSON（assertboard run --json 产物）")
+    p_diff.add_argument("new", help="新版报告 JSON")
+    p_diff.add_argument(
+        "--fail-on",
+        choices=["new-fail", "new-fail-or-unverifiable", "any-fail"],
+        default="new-fail",
+        help="门禁阻断策略（默认 new-fail：仅新引入 FAIL/ERROR 阻断）",
+    )
+    p_diff.add_argument("--json", help="输出增量 JSON 路径")
+    p_diff.add_argument("--md", help="输出增量 Markdown 路径")
+    p_diff.add_argument("--sarif", help="输出 SARIF 2.1.0 路径")
+    p_diff.add_argument("--junit", help="输出 JUnit XML 路径")
+    p_diff.set_defaults(func=_cmd_diff)
+
+    p_gate = sub.add_parser("gate", help="CI 门禁：按报告或 --since 增量结论返回退出码，支持 SARIF/JUnit")
+    p_gate.add_argument("report", help="待门禁的报告 JSON")
+    p_gate.add_argument("--since", help="基线报告 JSON；提供后只阻断新增问题")
+    p_gate.add_argument(
+        "--fail-on",
+        choices=["new-fail", "new-fail-or-unverifiable", "any-fail"],
+        default=None,
+        help="阻断策略（无 --since 默认 any-fail；有 --since 默认 new-fail）",
+    )
+    p_gate.add_argument("--json", help="输出门禁结论 JSON 路径")
+    p_gate.add_argument("--sarif", help="输出 SARIF 2.1.0 路径")
+    p_gate.add_argument("--junit", help="输出 JUnit XML 路径")
+    p_gate.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
+    p_gate.set_defaults(func=_cmd_gate)
+
     p_format = sub.add_parser("format-check", help="用嘉立创官方校验器预检 .eprj3 的源文件")
     p_format.add_argument("project", type=Path, help=".eprj3 文件或含单个 .eprj3 的工程目录")
     p_format.add_argument("--json", type=Path, help="将逐文件诊断写入新建的 JSON 文件")
@@ -987,6 +1180,18 @@ def main(argv: list[str] | None = None) -> int:
     p_watch.add_argument("--out", dest="output", type=Path, required=True, help="作业输出根目录")
     p_watch.add_argument("--idle-timeout", type=float, help="空闲自动退出秒数，0 表示只扫描一次")
     p_watch.set_defaults(func=_cmd_watch)
+
+    p_sug = sub.add_parser("suggest", help="按案例网表推荐领域断言模板候选（只读，不自动写入断言集）")
+    p_sug.add_argument("case", help="案例目录路径，如 cases/i2c-pullup-min")
+    p_sug.add_argument(
+        "--modules",
+        help="指定模块（逗号分隔）：mcu_min,i2c,usb_c,power,charger,can_rs485；默认按网表自动检测",
+    )
+    p_sug.add_argument("--all", action="store_true", help="列出全部 6 个模板包（未推断项为待填占位）")
+    p_sug.add_argument("--json", help="输出候选 JSON 到指定路径")
+    p_sug.add_argument("--md", help="输出候选 Markdown 到指定路径")
+    p_sug.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
+    p_sug.set_defaults(func=_cmd_suggest)
 
     p_kinds = sub.add_parser("kinds", help="列出可用的断言类型；--describe 查看单类规格（参数说明与示例）")
     p_kinds.add_argument("--json", action="store_true", help="输出机器可读 JSON（全部规格或配合 --describe 的单类规格）")

@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "old": {
+    "case": "upstream-rc-filter",
+    "generated_at": "2026-12-17T10:19:06",
+    "release": {
+      "decision": "NO_GO",
+      "label": "不可投板",
+      "reason": "3 项阻断/重大问题未通过或关键项无法验证",
+      "blocking_ids": [
+        "RC-2",
+        "RC-3",
+        "RC-8"
+      ],
+      "conditional_ids": [],
+      "severity_counts": {
+        "info": {
+          "PASS": 0,
+          "FAIL": 0,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        },
+        "minor": {
+          "PASS": 0,
+          "FAIL": 0,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        },
+        "major": {
+          "PASS": 2,
+          "FAIL": 3,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        },
+        "blocker": {
+          "PASS": 3,
+          "FAIL": 0,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        }
+      }
+    }
+  },
+  "new": {
+    "case": "upstream-rc-filter+REPAIR",
+    "generated_at": "2026-12-17T10:19:31",
+    "release": {
+      "decision": "NO_GO",
+      "label": "不可投板",
+      "reason": "1 项阻断/重大问题未通过或关键项无法验证",
+      "blocking_ids": [
+        "RC-8"
+      ],
+      "conditional_ids": [],
+      "severity_counts": {
+        "info": {
+          "PASS": 0,
+          "FAIL": 0,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        },
+        "minor": {
+          "PASS": 0,
+          "FAIL": 0,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        },
+        "major": {
+          "PASS": 4,
+          "FAIL": 1,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        },
+        "blocker": {
+          "PASS": 3,
+          "FAIL": 0,
+          "UNVERIFIABLE": 0,
+          "ERROR": 0
+        }
+      }
+    }
+  },
+  "summary": {
+    "old_total": 8,
+    "new_total": 8,
+    "fixed": 2,
+    "new_fail": 0,
+    "persisting": 1,
+    "new_unverifiable": 0,
+    "unverifiable_resolved": 0,
+    "unchanged": 5,
+    "added": 0,
+    "removed": 0,
+    "release_old": "NO_GO",
+    "release_new": "NO_GO"
+  },
+  "gate": {
+    "policy": "new-fail",
+    "passed": true,
+    "rule": "仅新增 FAIL/ERROR 阻断"
+  },
+  "buckets": {
+    "fixed": [
+      {
+        "id": "RC-2",
+        "kind": "component_value",
+        "description": "R1 为 10 kΩ",
+        "severity": "major",
+        "old_verdict": "FAIL",
+        "new_verdict": "PASS"
+      },
+      {
+        "id": "RC-3",
+        "kind": "component_value",
+        "description": "C1 为 100 nF",
+        "severity": "major",
+        "old_verdict": "FAIL",
+        "new_verdict": "PASS"
+      }
+    ],
+    "new_fail": [],
+    "persisting": [
+      {
+        "id": "RC-8",
+        "kind": "pcb_drc_detailed_clean",
+        "description": "PCB 客户端详细 DRC 无违反项",
+        "severity": "major",
+        "old_verdict": "FAIL",
+        "new_verdict": "FAIL"
+      }
+    ],
+    "new_unverifiable": [],
+    "unverifiable_resolved": [],
+    "unchanged": [
+      {
+        "id": "RC-1",
+        "kind": "net_connectivity",
+        "description": "接口、串联电阻及旁路电容遵循 RC 拓扑",
+        "severity": "blocker",
+        "old_verdict": "PASS",
+        "new_verdict": "PASS"
+      },
+      {
+        "id": "RC-4",
+        "kind": "runtime_board_size",
+        "description": "板框约为 25 × 20 mm",
+        "severity": "major",
+        "old_verdict": "PASS",
+        "new_verdict": "PASS"
+      },
+      {
+        "id": "RC-5",
+        "kind": "pcb_stackup",
+        "description": "铜层数为 2",
+        "severity": "major",
+        "old_verdict": "PASS",
+        "new_verdict": "PASS"
+      },
+      {
+        "id": "RC-6",
+        "kind": "netlist_source_consistency",
+        "description": "图页与 PCB 网表器件及引脚网络一致",
+        "severity": "blocker",
+        "old_verdict": "PASS",
+        "new_verdict": "PASS"
+      },
+      {
+        "id": "RC-7",
+        "kind": "nets_all_routed",
+        "description": "3 个网络全部布通",
+        "severity": "blocker",
+        "old_verdict": "PASS",
+        "new_verdict": "PASS"
+      }
+    ],
+    "added": [],
+    "removed": []
+  }
+}

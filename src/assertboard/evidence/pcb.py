@@ -504,6 +504,32 @@ def _rotate(dx: float, dy: float, angle_deg: float) -> tuple[float, float]:
     return (dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a))
 
 
+def _polygon_pad_extent(default_pad: dict) -> tuple[float, float]:
+    """异形焊盘（defaultPad.padType=POLYGON）的外接矩形宽高。
+
+    嘉立创 Type-C 等封装的异形焊盘没有 width/height，只在 path 里给多边形顶点
+    （格式 ``[x, y, "L", x, y, ...]``）。不解析它们会得到 0×0 焊盘，使间距、
+    孔环等几何断言把本可判定的对象误降级为 UNVERIFIABLE。
+    """
+    path = default_pad.get("path")
+    if not isinstance(path, list):
+        return 0.0, 0.0
+    pts: list[tuple[float, float]] = []
+    i = 0
+    while i + 1 < len(path):
+        a, b = path[i], path[i + 1]
+        if isinstance(a, (int, float)) and not isinstance(a, bool) and isinstance(b, (int, float)) and not isinstance(b, bool):
+            pts.append((float(a), float(b)))
+            i += 2
+        else:
+            i += 1
+    if len(pts) < 2:
+        return 0.0, 0.0
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return max(xs) - min(xs), max(ys) - min(ys)
+
+
 def load_pcb(path: str) -> PcbBoard:
     """解析 .epcb2 文件，返回 PCB 取证结果。"""
     recs, stats = _read_records(path)
@@ -797,6 +823,14 @@ def load_pcb(path: str) -> PcbBoard:
         default_pad = geo.get("defaultPad") or {}
         hole = geo.get("hole") or {}
         hole_w = float(hole.get("width", 0) or 0) if isinstance(hole, dict) else 0.0
+        pad_w = float(default_pad.get("width", 0) or 0)
+        pad_h = float(default_pad.get("height", 0) or 0)
+        if pad_w <= 0 or pad_h <= 0:
+            poly_w, poly_h = _polygon_pad_extent(default_pad)
+            if pad_w <= 0:
+                pad_w = poly_w
+            if pad_h <= 0:
+                pad_h = poly_h
 
         # 焊盘实际所在层：
         # - 通孔焊盘（有孔或 layerId=12）跨所有层，保持库定义；
@@ -823,8 +857,8 @@ def load_pcb(path: str) -> PcbBoard:
                 net=net,
                 x_mil=comp.x_mil + rx,
                 y_mil=comp.y_mil + ry,
-                width_mil=float(default_pad.get("width", 0) or 0),
-                height_mil=float(default_pad.get("height", 0) or 0),
+                width_mil=pad_w,
+                height_mil=pad_h,
                 layer_id=pad_layer,
                 hole_mil=hole_w,
                 hole_type=str(hole.get("holeType", "") or "") if isinstance(hole, dict) else "",

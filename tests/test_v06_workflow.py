@@ -1,0 +1,438 @@
+"""v0.6 工作流增强测试：风险分级、原因码、版本对比/门禁、模板包、异形焊盘。"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import os
+import shutil
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+from assertboard import __version__
+from assertboard.assertion import Result, Verdict
+from assertboard.cli import main
+from assertboard.diff import (
+    compare_reports,
+    diff_to_sarif,
+    gate_report,
+    junit_for_diff,
+    render_diff_markdown,
+    report_to_junit,
+    report_to_sarif,
+)
+from assertboard.engine import build_context, run_case
+from assertboard.evaluators import available_kinds
+from assertboard.evidence.pcb import _polygon_pad_extent, load_pcb
+from assertboard.llm.prompt import check_param_types
+from assertboard.reasons import (
+    REASON_LABELS,
+    annotation_for,
+    classify_unverifiable,
+    decidability_summary,
+    extract_remediation,
+)
+from assertboard.severity import (
+    BLOCKER_KINDS,
+    DECISION_LABELS,
+    MINOR_KINDS,
+    SEVERITIES,
+    release_summary,
+    resolve_severity,
+)
+from assertboard.templates import MODULE_ORDER, detect_modules, suggest_for_context
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _case(name: str) -> str:
+    return os.path.join(REPO, "cases", name)
+
+
+def _report_result(rid: str, verdict: str, kind: str = "component_value", severity: str = "") -> dict:
+    d = {"id": rid, "kind": kind, "description": rid, "verdict": verdict}
+    if severity:
+        d["severity"] = severity
+    return d
+
+
+class TestSeverity(unittest.TestCase):
+    def test_severity_sets_are_consistent(self):
+        kinds = set(available_kinds())
+        self.assertEqual(len(kinds), 140)
+        self.assertFalse(BLOCKER_KINDS & MINOR_KINDS, "blocker 与 minor 集合不得重叠")
+        for kind in kinds:
+            self.assertIn(resolve_severity(kind), SEVERITIES)
+        for kind in BLOCKER_KINDS:
+            self.assertIn(kind, kinds, f"BLOCKER_KINDS 含未知 kind: {kind}")
+        for kind in MINOR_KINDS:
+            self.assertIn(kind, kinds, f"MINOR_KINDS 含未知 kind: {kind}")
+
+    def test_override(self):
+        self.assertEqual(resolve_severity("net_connectivity"), "blocker")
+        self.assertEqual(resolve_severity("net_connectivity", "minor"), "minor")
+        self.assertEqual(resolve_severity("net_connectivity", "bogus"), "blocker")
+        self.assertEqual(resolve_severity("manual_confirm"), "minor")
+        self.assertEqual(resolve_severity("some_unknown_kind"), "major")
+
+    def test_release_summary_decisions(self):
+        self.assertEqual(release_summary([])["decision"], "NO_GO")
+        pass_all = release_summary([
+            Result(assertion_id="A", kind="component_value", description="", verdict=Verdict.PASS),
+            Result(assertion_id="B", kind="net_connectivity", description="", verdict=Verdict.PASS),
+        ])
+        self.assertEqual(pass_all["decision"], "PASS")
+        self.assertEqual(pass_all["label"], DECISION_LABELS["PASS"])
+        self.assertEqual(pass_all["blocking_ids"], [])
+
+        blocker_fail = release_summary([
+            Result(assertion_id="A", kind="net_connectivity", description="", verdict=Verdict.FAIL),
+        ])
+        self.assertEqual(blocker_fail["decision"], "NO_GO")
+        self.assertEqual(blocker_fail["blocking_ids"], ["A"])
+
+        minor_fail = release_summary([
+            Result(assertion_id="M", kind="manual_confirm", description="", verdict=Verdict.FAIL),
+        ])
+        self.assertEqual(minor_fail["decision"], "CONDITIONAL")
+        self.assertEqual(minor_fail["conditional_ids"], ["M"])
+
+        any_unv = release_summary([
+            Result(assertion_id="U", kind="component_value", description="", verdict=Verdict.UNVERIFIABLE),
+        ])
+        self.assertEqual(any_unv["decision"], "CONDITIONAL")
+        self.assertEqual(any_unv["conditional_ids"], ["U"])
+        self.assertEqual(any_unv["severity_counts"]["major"]["UNVERIFIABLE"], 1)
+
+    def test_release_summary_accepts_dict_and_reads_id_or_assertion_id(self):
+        items = [
+            {"id": "X", "kind": "net_connectivity", "verdict": "FAIL"},
+            {"assertion_id": "Y", "kind": "manual_confirm", "verdict": "UNVERIFIABLE"},
+        ]
+        r = release_summary(items)
+        self.assertEqual(r["decision"], "NO_GO")
+        self.assertEqual(r["blocking_ids"], ["X"])
+        self.assertEqual(r["conditional_ids"], ["Y"])
+
+    def test_report_and_cli_release_fields(self):
+        report = run_case(_case("ldo-3v3-min"))
+        data = report.to_dict()
+        self.assertEqual(data["summary"]["total"], 54)
+        self.assertEqual(data["release"]["decision"], "CONDITIONAL")
+        self.assertEqual(data["release"]["blocking_ids"], [])
+        self.assertEqual(len(data["release"]["conditional_ids"]), 4)
+        self.assertNotIn("release", data["summary"])
+        self.assertEqual(data["decidability"]["total"], 54)
+        self.assertEqual(data["decidability"]["unverifiable"], 4)
+        # 每条结果都带默认分级
+        self.assertTrue(all(r.get("severity") in SEVERITIES for r in data["results"]))
+        # 旧版报告（无 severity / reason_code）仍可计算结论
+        legacy = {"results": [{"id": "L", "kind": "net_connectivity", "verdict": "FAIL"}]}
+        self.assertEqual(release_summary(legacy["results"])["decision"], "NO_GO")
+
+
+class TestReasons(unittest.TestCase):
+    def test_classify(self):
+        self.assertEqual(classify_unverifiable("manual_confirm", "", ""), "MANUAL_JUDGMENT")
+        self.assertEqual(classify_unverifiable("pcb_net_routed", "GND 只靠铺铜连通"), "GEOMETRY_INCOMPLETE")
+        self.assertEqual(classify_unverifiable("topology_path", "多引脚器件内部导通关系不可判定"), "TOPOLOGY_UNDECIDABLE")
+        self.assertEqual(classify_unverifiable("foo", "证据缺失，未归档"), "EVIDENCE_MISSING")
+        self.assertEqual(classify_unverifiable("foo", "没有适用的对象"), "RULE_NOT_APPLICABLE")
+        self.assertEqual(classify_unverifiable("foo", "模型结论分歧"), "MODEL_DISAGREEMENT")
+        self.assertEqual(classify_unverifiable("foo", "完全未知原因"), "OTHER")
+
+    def test_remediation_extract_and_default(self):
+        code, rem = annotation_for("manual_confirm", "无客观判据；建议验证方法：实测电流并对照曲线")
+        self.assertEqual(code, "MANUAL_JUDGMENT")
+        self.assertEqual(rem, "实测电流并对照曲线")
+        self.assertIn("示波器", extract_remediation("建议验证方法: 用示波器测波形", "MANUAL_JUDGMENT"))
+        self.assertEqual(extract_remediation("", "EVIDENCE_MISSING"), "补齐缺失的导出文件、运行时证据或系统库属性后重新运行断言")
+        self.assertEqual(extract_remediation("没有建议", "OTHER"), "人工复核该断言")
+        for code in REASON_LABELS:
+            self.assertIsInstance(extract_remediation("", code), str)
+            self.assertTrue(extract_remediation("", code))
+
+    def test_decidability_summary(self):
+        rows = [
+            {"verdict": "PASS", "reason_code": ""},
+            {"verdict": "FAIL", "reason_code": ""},
+            {"verdict": "UNVERIFIABLE", "reason_code": "MANUAL_JUDGMENT"},
+            {"verdict": "UNVERIFIABLE", "reason_code": "EVIDENCE_MISSING"},
+            {"verdict": "UNVERIFIABLE", "reason_code": ""},
+            {"verdict": "ERROR", "reason_code": ""},
+        ]
+        s = decidability_summary(rows)
+        self.assertEqual((s["total"], s["decidable"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (6, 2, 1, 1, 3, 1))
+        self.assertEqual(s["decidable_rate"], round(2 / 6, 4))
+        self.assertEqual(s["unverifiable_by_reason"], {"EVIDENCE_MISSING": 1, "MANUAL_JUDGMENT": 1, "OTHER": 1})
+        self.assertEqual(decidability_summary([])["decidable_rate"], 0.0)
+
+    def test_real_case_decidability(self):
+        report = run_case(_case("ldo-3v3-min"))
+        s = report.decidability
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"]), (54, 50, 0, 4))
+        self.assertEqual(s["unverifiable_by_reason"], {"MANUAL_JUDGMENT": 3, "TOPOLOGY_UNDECIDABLE": 1})
+        unv = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
+        self.assertTrue(all(r.reason_code for r in unv))
+        self.assertTrue(all(r.remediation for r in unv))
+
+
+class TestDiffAndGate(unittest.TestCase):
+    def _reports(self):
+        old = {
+            "case": "board-v1", "generated_at": "t1",
+            "results": [
+                _report_result("A", "PASS"),
+                _report_result("B", "FAIL"),
+                _report_result("C", "FAIL"),
+                _report_result("D", "PASS"),
+                _report_result("E", "UNVERIFIABLE"),
+                _report_result("F", "PASS"),
+                _report_result("H", "FAIL"),
+            ],
+        }
+        new = {
+            "case": "board-v2", "generated_at": "t2",
+            "results": [
+                _report_result("A", "FAIL"),
+                _report_result("B", "PASS"),
+                _report_result("C", "FAIL"),
+                _report_result("D", "UNVERIFIABLE"),
+                _report_result("E", "PASS"),
+                _report_result("F", "PASS"),
+                _report_result("G", "FAIL"),
+            ],
+        }
+        return old, new
+
+    def test_buckets_and_summary(self):
+        old, new = self._reports()
+        diff = compare_reports(old, new)
+        b = diff["buckets"]
+        self.assertEqual([x["id"] for x in b["fixed"]], ["B"])
+        self.assertEqual([x["id"] for x in b["new_fail"]], ["A", "G"])
+        self.assertEqual([x["id"] for x in b["persisting"]], ["C"])
+        self.assertEqual([x["id"] for x in b["new_unverifiable"]], ["D"])
+        self.assertEqual([x["id"] for x in b["unverifiable_resolved"]], ["E"])
+        self.assertEqual([x["id"] for x in b["unchanged"]], ["F"])
+        self.assertEqual([x["id"] for x in b["removed"]], ["H"])
+        s = diff["summary"]
+        self.assertEqual((s["old_total"], s["new_total"], s["fixed"], s["new_fail"], s["persisting"]), (7, 7, 1, 2, 1))
+        self.assertEqual((s["new_unverifiable"], s["unverifiable_resolved"], s["unchanged"], s["removed"]), (1, 1, 1, 1))
+        self.assertEqual(s["release_old"], "NO_GO")
+        self.assertEqual(s["release_new"], "NO_GO")
+
+    def test_policies(self):
+        old, new = self._reports()
+        d_new = compare_reports(old, new, fail_on="new-fail")
+        self.assertFalse(d_new["gate"]["passed"])
+        # 仅新增 UNVERIFIABLE：new-fail 通过，new-fail-or-unverifiable 阻断
+        old2 = {"case": "a", "results": [_report_result("A", "PASS")]}
+        new2 = {"case": "a", "results": [_report_result("A", "UNVERIFIABLE")]}
+        self.assertTrue(compare_reports(old2, new2, fail_on="new-fail")["gate"]["passed"])
+        self.assertFalse(compare_reports(old2, new2, fail_on="new-fail-or-unverifiable")["gate"]["passed"])
+        # 全量 any-fail：无新增但存量 FAIL 仍阻断；全部 PASS 才通过
+        old3 = {"case": "b", "results": [_report_result("X", "FAIL")]}
+        new3 = {"case": "b", "results": [_report_result("X", "FAIL")]}
+        self.assertTrue(compare_reports(old3, new3, fail_on="new-fail")["gate"]["passed"])
+        self.assertFalse(compare_reports(old3, new3, fail_on="any-fail")["gate"]["passed"])
+        all_pass = {"case": "c", "results": [_report_result("X", "PASS")]}
+        self.assertTrue(compare_reports(all_pass, all_pass, fail_on="any-fail")["gate"]["passed"])
+        with self.assertRaises(ValueError):
+            compare_reports(old, new, fail_on="bogus")
+
+    def test_sarif_and_junit(self):
+        old, new = self._reports()
+        diff = compare_reports(old, new)
+        md = render_diff_markdown(diff)
+        self.assertIn("版本增量验收报告", md)
+        self.assertIn("新引入 FAIL/ERROR", md)
+
+        sarif = diff_to_sarif(diff)
+        self.assertEqual(sarif["version"], "2.1.0")
+        self.assertEqual(sarif["runs"][0]["tool"]["driver"]["name"], "AssertBoard")
+        self.assertEqual(sarif["runs"][0]["tool"]["driver"]["version"], __version__)
+        levels = {r["properties"]["assertion_id"]: r["level"] for r in sarif["runs"][0]["results"]}
+        self.assertEqual(levels, {"A": "error", "G": "error", "D": "warning"})
+
+        sarif_full = report_to_sarif(new)
+        self.assertEqual({r["properties"]["assertion_id"] for r in sarif_full["runs"][0]["results"]}, {"A", "C", "G", "D"})
+
+        junit = junit_for_diff(diff, new)
+        root = ET.fromstring(junit)
+        suite = root.find("testsuite")
+        self.assertIsNotNone(suite)
+        self.assertEqual(suite.get("tests"), "7")
+        self.assertEqual(suite.get("failures"), "2")  # A, G 新增
+        self.assertEqual(suite.get("skipped"), "2")  # C 存量 FAIL + D 新 UNV
+        self.assertEqual(len(suite.findall("testcase")), 7)
+
+    def test_junit_full_report(self):
+        new = {"case": "x", "results": [
+            _report_result("A", "PASS"), _report_result("B", "FAIL"),
+            _report_result("C", "ERROR"), _report_result("D", "UNVERIFIABLE"),
+        ]}
+        root = ET.fromstring(report_to_junit(new))
+        suite = root.find("testsuite")
+        self.assertEqual((suite.get("tests"), suite.get("failures"), suite.get("errors"), suite.get("skipped")), ("4", "1", "1", "1"))
+
+    def test_gate_report(self):
+        r = {"case": "x", "results": [_report_result("A", "PASS"), _report_result("B", "UNVERIFIABLE")]}
+        g = gate_report(r, fail_on="any-fail")
+        self.assertTrue(g["gate"]["passed"])
+        self.assertEqual(g["gate"]["policy"], "any-fail")
+        self.assertEqual(g["unverifiable_ids"], ["B"])
+        r2 = {"case": "x", "results": [_report_result("A", "FAIL")]}
+        g2 = gate_report(r2, fail_on="any-fail")
+        self.assertFalse(g2["gate"]["passed"])
+        self.assertEqual(g2["fail_ids"], ["A"])
+        with self.assertRaises(ValueError):
+            gate_report(r, fail_on="bogus")
+
+    def test_cli_diff_and_gate_exit_codes(self):
+        tmp = tempfile.mkdtemp(prefix="assertboard-test-diff-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        old = {"case": "a", "generated_at": "t1", "results": [_report_result("A", "PASS")]}
+        new_pass = {"case": "a", "generated_at": "t2", "results": [_report_result("A", "PASS")]}
+        new_fail = {"case": "a", "generated_at": "t3", "results": [_report_result("A", "FAIL")]}
+        p_old = os.path.join(tmp, "old.json")
+        p_pass = os.path.join(tmp, "pass.json")
+        p_fail = os.path.join(tmp, "fail.json")
+        for p, d in ((p_old, old), (p_pass, new_pass), (p_fail, new_fail)):
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(main(["diff", p_old, p_pass]), 0)
+            self.assertEqual(main(["diff", p_old, p_fail]), 1)
+            self.assertEqual(main(["gate", p_pass]), 0)
+            self.assertEqual(main(["gate", p_fail]), 1)
+            self.assertEqual(main(["gate", p_fail, "--since", p_old]), 1)
+            self.assertEqual(main(["gate", p_fail, "--since", p_fail]), 0)
+
+        # 输出文件落盘与格式
+        out = os.path.join(tmp, "out")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = main([
+                "diff", p_old, p_fail,
+                "--json", os.path.join(out, "d.json"),
+                "--md", os.path.join(out, "d.md"),
+                "--sarif", os.path.join(out, "d.sarif"),
+                "--junit", os.path.join(out, "d.xml"),
+            ])
+            rc_gate = main([
+                "gate", p_fail, "--since", p_old,
+                "--json", os.path.join(out, "g.json"),
+                "--sarif", os.path.join(out, "g.sarif"),
+                "--junit", os.path.join(out, "g.xml"),
+                "--quiet",
+            ])
+        self.assertEqual(rc, 1)
+        self.assertEqual(rc_gate, 1)
+        for fn in ("d.json", "d.md", "d.sarif", "d.xml", "g.json", "g.sarif", "g.xml"):
+            self.assertTrue(os.path.isfile(os.path.join(out, fn)), fn)
+        self.assertEqual(json.load(open(os.path.join(out, "d.json"), encoding="utf-8"))["summary"]["new_fail"], 1)
+        self.assertEqual(json.load(open(os.path.join(out, "g.json"), encoding="utf-8"))["gate"]["policy"], "new-fail")
+        ET.fromstring(open(os.path.join(out, "d.xml"), encoding="utf-8").read())
+        ET.fromstring(open(os.path.join(out, "g.xml"), encoding="utf-8").read())
+
+        # 读不到报告 → 退出码 2
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["gate", os.path.join(tmp, "missing.json")]), 2)
+            self.assertEqual(main(["diff", os.path.join(tmp, "missing.json"), p_pass]), 2)
+
+
+class TestTemplatesAndSuggest(unittest.TestCase):
+    CASES = ["i2c-pullup-min", "ldo-3v3-min", "breath-led"]
+
+    def test_detect_modules(self):
+        _, _, ctx = build_context(_case("i2c-pullup-min"))
+        self.assertIn("i2c", detect_modules(ctx))
+        _, _, ctx2 = build_context(_case("ldo-3v3-min"))
+        self.assertIn("power", detect_modules(ctx2))
+        _, _, ctx3 = build_context(_case("breath-led"))
+        self.assertIn("usb_c", detect_modules(ctx3))
+        self.assertIn("charger", detect_modules(ctx3))
+
+    def test_all_candidates_params_valid(self):
+        for name in self.CASES:
+            _, _, ctx = build_context(_case(name))
+            res = suggest_for_context(ctx, all_packs=True)
+            self.assertEqual(res["selected_modules"], list(MODULE_ORDER))
+            self.assertTrue(res["candidates"])
+            for c in res["candidates"]:
+                self.assertFalse(check_param_types(c["kind"], c["params"]), f"{name} {c['id']} 参数不合法")
+                self.assertTrue(c["source"].startswith("<待补"))
+                self.assertTrue(c["requires_intent"])
+                self.assertFalse(res["auto_write"])
+                self.assertEqual(c["note"], "候选建议，不自动写入断言集；确认意图依据后再合并")
+
+    def test_auto_selection_and_explicit_unknown(self):
+        _, _, ctx = build_context(_case("i2c-pullup-min"))
+        res = suggest_for_context(ctx)
+        self.assertEqual(res["selected_modules"], ["i2c"])
+        self.assertEqual(len(res["candidates"]), 3)
+        kinds = [c["kind"] for c in res["candidates"]]
+        self.assertEqual(kinds, ["i2c_pullup_bus_integrity", "pull_resistor_present", "i2c_address_unique"])
+        explicit = suggest_for_context(ctx, modules=["can_rs485"])
+        self.assertEqual(explicit["selected_modules"], ["can_rs485"])
+        self.assertEqual(explicit["candidates"][0]["kind"], "can_rs485_termination_present")
+        with self.assertRaises(ValueError):
+            suggest_for_context(ctx, modules=["bogus"])
+        # 未指定的显式单包不应自动带入其他模块
+        _, _, ctx_power = build_context(_case("ldo-3v3-min"))
+        p = suggest_for_context(ctx_power, modules=["power"])
+        self.assertEqual(len(p["candidates"]), 1)
+        self.assertEqual(p["candidates"][0]["kind"], "ldo_buck_in_out_caps")
+        self.assertTrue(p["candidates"][0]["inferred"])
+
+    def test_cli_suggest_read_only(self):
+        tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        case_dir = _case("i2c-pullup-min")
+        apath = os.path.join(case_dir, "assertions.json")
+        before = hashlib.sha256(open(apath, "rb").read()).hexdigest()
+        out_json = os.path.join(tmp, "suggest.json")
+        out_md = os.path.join(tmp, "suggest.md")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["suggest", case_dir, "--json", out_json, "--md", out_md, "--quiet"])
+        self.assertEqual(rc, 0)
+        after = hashlib.sha256(open(apath, "rb").read()).hexdigest()
+        self.assertEqual(before, after, "suggest 不得写入案例目录")
+        data = json.load(open(out_json, encoding="utf-8"))
+        self.assertEqual(data["detected_modules"], ["i2c"])
+        self.assertEqual(data["selected_modules"], ["i2c"])
+        self.assertFalse(data["auto_write"])
+        self.assertEqual(len(data["candidates"]), 3)
+        md = open(out_md, encoding="utf-8").read()
+        self.assertIn("SUG-I2C-01", md)
+        self.assertIn("不自动写入断言集", md)
+        # 未知模块 → 退出码 2；不存在案例 → 退出码 2
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["suggest", case_dir, "--modules", "bogus"]), 2)
+            self.assertEqual(main(["suggest", os.path.join(tmp, "nope")]), 2)
+
+
+class TestPolygonPadExtent(unittest.TestCase):
+    def test_polygon_extent(self):
+        self.assertEqual(
+            _polygon_pad_extent({"padType": "POLYGON", "path": [0, 0, "L", 10, 0, 10, 5, 0, 5, 0, 0]}),
+            (10.0, 5.0),
+        )
+        self.assertEqual(_polygon_pad_extent({"path": [3, 4, "L", 9, 8]}), (6.0, 4.0))
+        self.assertEqual(_polygon_pad_extent({"padType": "ELLIPSE", "width": 10, "height": 20}), (0.0, 0.0))
+        self.assertEqual(_polygon_pad_extent({}), (0.0, 0.0))
+
+    def test_breath_led_zero_size_pads_resolved(self):
+        board = load_pcb(os.path.join(_case("breath-led"), "pcb", "PCB1.epcb2"))
+        zero = [p for p in board.pads if p.width_mil <= 0 or p.height_mil <= 0]
+        self.assertEqual(zero, [], "breath-led 所有焊盘宽高都应可解析（含 Type-C 异形焊盘）")
+
+
+if __name__ == "__main__":
+    unittest.main()

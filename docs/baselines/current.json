@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kinds": 140,
-  "tests": 980,
+  "tests": 1012,
   "cases": [
     {
       "name": "breath-led",
@@ -11,6 +11,15 @@
       "unverifiable": 7,
       "error": 0,
       "exit_code": 1
+    },
+    {
+      "name": "dfm-prod-min",
+      "total": 54,
+      "pass": 51,
+      "fail": 0,
+      "unverifiable": 3,
+      "error": 0,
+      "exit_code": 0
     },
     {
       "name": "eight-layer-hs",
@@ -41,8 +50,8 @@
     },
     {
       "name": "ldo-3v3-min",
-      "total": 53,
-      "pass": 49,
+      "total": 54,
+      "pass": 50,
       "fail": 0,
       "unverifiable": 4,
       "error": 0,

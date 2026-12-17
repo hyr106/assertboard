@@ -1,0 +1,115 @@
+{
+  "case": "upstream-rc-filter",
+  "proposals": [
+    {
+      "assertion_id": "RC-2",
+      "kind": "component_value",
+      "description": "R1 为 10 kΩ",
+      "source": "prompt.txt 阻值",
+      "level": "mechanical",
+      "designator": "R1",
+      "action": "把 R1 的值由 '' 改为 '10k'（网表属性 Value）",
+      "field": "Value",
+      "from": "",
+      "to": "10k",
+      "side_effects": [
+        "立创编号需重新选型（当前为空）",
+        "BOM 中该位号缺失，需先核对 BOM"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "R1 | 期望 '10k' / 实际 '' | 立创编号  / 型号 RES"
+    },
+    {
+      "assertion_id": "RC-3",
+      "kind": "component_value",
+      "description": "C1 为 100 nF",
+      "source": "prompt.txt 容值",
+      "level": "mechanical",
+      "designator": "C1",
+      "action": "把 C1 的值由 '' 改为 '100nF'（网表属性 Value）",
+      "field": "Value",
+      "from": "",
+      "to": "100nF",
+      "side_effects": [
+        "立创编号需重新选型（当前为空）",
+        "BOM 中该位号缺失，需先核对 BOM"
+      ],
+      "reason": "属性级单值替换：目标值由断言的意图依据给出，可机械执行",
+      "location": "C1 | 期望 '100nF' / 实际 '' | 立创编号  / 型号 CAP"
+    },
+    {
+      "assertion_id": "RC-8",
+      "kind": "pcb_drc_detailed_clean",
+      "description": "PCB 客户端详细 DRC 无违反项",
+      "source": "prompt.txt 布线检查要求",
+      "level": "needs_design",
+      "designator": "",
+      "action": "需人工设计，引擎不给出具体改法",
+      "field": "",
+      "from": "",
+      "to": "",
+      "side_effects": [],
+      "reason": "该类断言的违反无法归因为单字段改动，必须由人重新设计",
+      "location": "期望 'PCB DRC 各类别违规数之和为 0' / 实际 'Import Changes / Netlist Error：PCB and schematic netlist does not match. You can click on the rule name \"Import Changes\" to view the difference.' | 对象 (Schematic Netlist)；图层 []；位置 mil(0,0)；PCB PCB1"
+    }
+  ],
+  "applied": [
+    "RC-2",
+    "RC-3"
+  ],
+  "runtime_refresh": null,
+  "regression": {
+    "passed": false,
+    "fixed": [
+      "RC-2",
+      "RC-3"
+    ],
+    "still_violated": [],
+    "unverified_after": [
+      "RC-8"
+    ],
+    "new_violation": [],
+    "new_error": [],
+    "verdict_changed": [
+      {
+        "id": "RC-4",
+        "before": "PASS",
+        "after": "UNVERIFIABLE"
+      },
+      {
+        "id": "RC-5",
+        "before": "PASS",
+        "after": "UNVERIFIABLE"
+      },
+      {
+        "id": "RC-6",
+        "before": "PASS",
+        "after": "UNVERIFIABLE"
+      },
+      {
+        "id": "RC-7",
+        "before": "PASS",
+        "after": "UNVERIFIABLE"
+      },
+      {
+        "id": "RC-8",
+        "before": "FAIL",
+        "after": "UNVERIFIABLE"
+      }
+    ],
+    "before_summary": {
+      "total": 8,
+      "pass": 5,
+      "fail": 3,
+      "unverifiable": 0,
+      "error": 0
+    },
+    "after_summary": {
+      "total": 8,
+      "pass": 3,
+      "fail": 0,
+      "unverifiable": 5,
+      "error": 0
+    }
+  }
+}
