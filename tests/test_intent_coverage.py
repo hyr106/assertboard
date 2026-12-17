@@ -46,7 +46,7 @@ class IntentCoverageTest(unittest.TestCase):
             intent = (
                 "# demo\n\n## 1. 电气意图\n\n| 项 | 要求 |\n|---|---|\n"
                 "| **上拉** | 4.7k |\n| 去耦 | 100n |\n\n"
-                "## 6. DFM 交付（专项）\n\n正文\n\n## 3. 未覆盖章节\n\n正文\n"
+                "## 6. DFM 交付（专项）\n\n正文\n\n## 3. I2C 上拉与去耦\n\n| 项 | 要求 |\n|---|---|\n| 去耦电容 | 100nF |\n"
             )
             assertions = [
                 {"id": "A1", "kind": "component_value", "description": "上拉", "source": "intent.md「上拉」"},
@@ -58,14 +58,23 @@ class IntentCoverageTest(unittest.TestCase):
             s = rep["summary"]
             self.assertEqual(s["intent_sections"], 3)
             self.assertEqual(s["covered_sections"], 2)
-            self.assertEqual(s["uncovered_sections"], ["3. 未覆盖章节"])
-            self.assertEqual(s["table_subitems"], 2)
+            self.assertEqual(s["uncovered_sections"], ["3. I2C 上拉与去耦"])
+            self.assertEqual(s["table_subitems"], 3)
             self.assertEqual(s["covered_subitems"], 1)
             self.assertEqual(s["traceable_assertions"], 2)
             self.assertEqual(s["unknown_kinds"], {"not_a_kind": 1})
+            self.assertEqual(
+                [(u["section"], u["label"]) for u in s["uncovered_subitems"]],
+                [("1. 电气意图", "去耦"), ("3. I2C 上拉与去耦", "去耦电容")],
+            )
+            uncovered_sec = next(r for r in rep["sections"] if not r["covered"])
+            self.assertTrue(uncovered_sec["uncovered_subitems"])
+            self.assertIn("i2c_pullup_bus_integrity", uncovered_sec["suggested_kinds"])
             md = render_intent_coverage_markdown(rep)
             self.assertIn("未覆盖章节", md)
-            self.assertIn("3. 未覆盖章节", md)
+            self.assertIn("3. I2C 上拉与去耦", md)
+            self.assertIn("未覆盖表格细项", md)
+            self.assertIn("可参考 kind", md)
 
     def test_real_case_and_cli(self):
         from assertboard.cli import main

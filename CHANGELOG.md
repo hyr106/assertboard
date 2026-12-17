@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.4] — 2026-12-17
+
+### Added
+
+- **Crosscheck quota circuit breaker** (`crosscheck.py`, `llm/provider.py`): `is_quota_error_text` recognizes HTTP 402 / `insufficient_quota` / 余额不足 formatted errors; a quota failure is **never retried** and marks the reviewer exhausted via thread-safe `ReviewerHealth`, skipping the remaining call slots of that reviewer across all assertions (recorded as `skipped_reason="quota_exhausted"` with `attempts=0`). Study/record/report expose `quota_circuit_breaker` (`triggered`, `reviewers`, `skipped_calls`); a fault mid-batch no longer burns `1+retries` calls per remaining item.
+- **Crosscheck call budget hard limit** (`--max-calls N`): thread-safe `CallBudget` caps real model requests for the whole batch (including retries and conflict rechecks); once exhausted, remaining slots are skipped without issuing requests (`skipped_reason="call_budget"`), study/record expose `call_budget` (`limit`, `used`, `blocked`, `exhausted`), fixture mode records `mode="fixture_ignored"`. Intended for controlled API validation batches.
+- **Intent coverage v2** (`intent_coverage.py`): `summary.uncovered_subitems` lists every uncovered Markdown table sub-item with section and line; each uncovered section carries `suggested_kinds` from the deterministic `recommend_kinds_for_intent` router; Markdown report adds the suggestion inline and a dedicated uncovered-sub-item table. 4 new tests in `tests/test_crosscheck.py` and updated coverage tests.
+
 ## [0.7.3] — 2026-12-17
 
 ### Added

@@ -118,6 +118,11 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
 
     from .evaluators import available_kinds
 
+    try:
+        from .llm.prompt import recommend_kinds_for_intent
+    except Exception:  # pragma: no cover - 推荐模块不可用时降级为不推荐
+        recommend_kinds_for_intent = None  # type: ignore[assignment]
+
     known = set(available_kinds())
     section_hits: dict[str, list[str]] = {s["normalized"]: [] for s in sections}
     subitem_hits: dict[tuple[str, str], list[str]] = {
@@ -154,29 +159,43 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
     covered = 0
     sub_total = 0
     sub_covered = 0
+    uncovered_subitems: list[dict[str, Any]] = []
     for s in sections:
         title = s["normalized"]
         hits = sorted(set(section_hits[title]))
         if hits:
             covered += 1
         sub_rows = []
+        section_uncovered: list[str] = []
         for sub in s["subitems"]:
             sub_ids = sorted(set(subitem_hits[(title, sub["normalized"])]))
             sub_total += 1
             if sub_ids:
                 sub_covered += 1
+            else:
+                section_uncovered.append(sub["label"])
+                uncovered_subitems.append({
+                    "section": s["title"],
+                    "label": sub["label"],
+                    "line": sub["line"],
+                })
             sub_rows.append({
                 "label": sub["label"],
                 "line": sub["line"],
                 "covered": bool(sub_ids),
                 "assertion_ids": sub_ids,
             })
+        suggested: list[str] = []
+        if recommend_kinds_for_intent is not None and not hits:
+            suggested = recommend_kinds_for_intent(f"{s['title']}\n{s['body']}")[:8]
         section_rows.append({
             "title": s["title"],
             "normalized": title,
             "line": s["line"],
             "covered": bool(hits),
             "assertion_ids": hits,
+            "uncovered_subitems": section_uncovered,
+            "suggested_kinds": suggested,
             "subitems": sub_rows,
         })
     uncovered = [r for r in section_rows if not r["covered"]]
@@ -194,6 +213,7 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
             "table_subitems": sub_total,
             "covered_subitems": sub_covered,
             "subitem_coverage_rate": round(sub_covered / sub_total, 4) if sub_total else 0.0,
+            "uncovered_subitems": uncovered_subitems,
             "traceable_assertions": traceable,
             "source_trace_rate": round(traceable / len(assertions), 4) if assertions else 0.0,
             "distinct_kinds": len([k for k in kind_counts if k]),
@@ -231,6 +251,22 @@ def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
         )
     if s["uncovered_sections"]:
         lines += ["", "## 未覆盖章节（生成器/作者需补断言或说明为何不适用）", ""]
-        lines += [f"- {t}" for t in s["uncovered_sections"]]
+        for sec in report["sections"]:
+            if sec["covered"]:
+                continue
+            suggested = sec.get("suggested_kinds") or []
+            hint = f" — 可参考 kind：{', '.join('`' + k + '`' for k in suggested)}" if suggested else ""
+            lines.append(f"- {sec['title']}{hint}")
+    unc_sub = s.get("uncovered_subitems") or []
+    if unc_sub:
+        lines += [
+            "",
+            f"## 未覆盖表格细项（{len(unc_sub)} 项：source 未直接引用细项名）",
+            "",
+            "| 意图章节 | 未覆盖细项 | 行号 |",
+            "|---|---|---:|",
+        ]
+        for item in unc_sub:
+            lines.append(f"| {item['section']} | {item['label']} | {item['line']} |")
     lines.append("")
     return "\n".join(lines)

@@ -839,6 +839,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             retries=max(0, args.retries or 0),
             retry_delay=max(0.0, args.retry_delay),
             conflict_recheck=bool(getattr(args, "conflict_recheck", True)),
+            max_calls=max(0, int(getattr(args, "max_calls", 0) or 0)),
         )
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -893,6 +894,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "conflict_recheck_error": rv.get("conflict_recheck_error", ""),
                     "elapsed_ms": rv.get("elapsed_ms", 0),
                     "usage": rv.get("usage", {}),
+                    "quota_exhausted": rv.get("quota_exhausted", False),
+                    "skipped_reason": rv.get("skipped_reason", ""),
                     "error": rv.get("error", ""),
                 }
                 for it in study["items"]
@@ -903,6 +906,10 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             record["retry_policy"] = study["retry_policy"]
         if study.get("conflict_recheck"):
             record["conflict_recheck"] = study["conflict_recheck"]
+        if study.get("quota_circuit_breaker"):
+            record["quota_circuit_breaker"] = study["quota_circuit_breaker"]
+        if study.get("call_budget"):
+            record["call_budget"] = study["call_budget"]
         with open(args.record, "w", encoding="utf-8") as f:
             _json.dump(record, f, ensure_ascii=False, indent=2)
             f.write("\n")
@@ -931,6 +938,18 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     f"重试策略: 失败/不合法复核员最多重试 {rp.get('retries', 0)} 次"
                     f"（间隔 {rp.get('retry_delay_s', 0):g} 秒）"
                 )
+        quota = study.get("quota_circuit_breaker")
+        if quota and quota.get("triggered"):
+            print(
+                f"配额熔断: 已跳过 {quota.get('skipped_calls', 0)} 次同复核员后续调用"
+                f"（{', '.join((quota.get('reviewers') or {}).keys())}）"
+            )
+        budget_policy = study.get("call_budget")
+        if budget_policy and budget_policy.get("mode") == "live":
+            print(
+                f"模型调用预算: {budget_policy.get('used', 0)}/{budget_policy.get('limit', 0)}"
+                f"（预算耗尽跳过 {budget_policy.get('blocked', 0)} 次）"
+            )
         print()
         print(f"真实模型调用    {study.get('real_model_calls', 0)}")
         print(f"复核条数        {s['reviewed']}")
@@ -1487,6 +1506,12 @@ def main(argv: list[str] | None = None) -> int:
         action=argparse.BooleanOptionalAction,
         default=True,
         help="复核员理由与结论疑似矛盾时自动澄清复核 1 次（默认开启；--no-conflict-recheck 关闭）",
+    )
+    p_cc.add_argument(
+        "--max-calls",
+        type=int,
+        default=0,
+        help="整批真实模型调用硬上限（默认 0=不限）；用尽后剩余调用位跳过不发请求，用于控制 API 预算",
     )
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)

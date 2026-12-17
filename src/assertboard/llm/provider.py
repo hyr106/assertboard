@@ -265,6 +265,14 @@ def _is_quota_error(code: int, detail: str) -> bool:
     return any(k in low for k in _QUOTA_KEYWORDS)
 
 
+def is_quota_error_text(text: str) -> bool:
+    """兜底识别已经格式化成字符串的余额/配额不足错误（用于熔断重试与并发调度）。"""
+    low = (text or "").lower()
+    if any(k in low for k in _QUOTA_KEYWORDS):
+        return True
+    return any(tok in low for tok in ("http 402", "status 402", "code 402", "error 402"))
+
+
 def _is_transient_transport_error(exc: BaseException) -> bool:
     """判断是否为远端瞬断/连接重置等可安全重试的传输层异常。"""
     if isinstance(

@@ -25,13 +25,14 @@ import datetime
 import json
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .assertion import Assertion, Report, Result, Verdict
 from .engine import load_assertions, run_case
-from .llm.provider import LLMError, chat
+from .llm.provider import LLMError, chat, is_quota_error_text
 
 VALID_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
 CONFIDENCES = ("high", "medium", "low")
@@ -56,6 +57,68 @@ ESCALATED_OUTCOMES = (
 
 class CrosscheckError(RuntimeError):
     """交叉验证无法执行（配置错误、断言 ID 不存在等）。"""
+
+
+class ReviewerHealth:
+    """同一批复核内的复核员级熔断状态（线程安全）。
+
+    当某复核员返回余额/配额不足（HTTP 402 / insufficient_quota 等）时，
+    说明继续重试或对其他断言再次调用只会白白消耗配额，因此后续该复核员的
+    调用位直接标记为跳过，并在结果中保留首次错误原因。
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._quota_exhausted: dict[str, str] = {}
+        self.skipped_calls = 0
+
+    def quota_error(self, reviewer: str) -> str:
+        with self._lock:
+            return self._quota_exhausted.get(reviewer, "")
+
+    def mark_quota(self, reviewer: str, error: str) -> None:
+        with self._lock:
+            if reviewer not in self._quota_exhausted:
+                self._quota_exhausted[reviewer] = error
+
+    def count_skip(self) -> None:
+        with self._lock:
+            self.skipped_calls += 1
+
+    def summary(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "triggered": bool(self._quota_exhausted),
+                "reviewers": dict(self._quota_exhausted),
+                "skipped_calls": self.skipped_calls,
+            }
+
+
+class CallBudget:
+    """整批交叉验证的硬性模型调用次数上限（线程安全，0 表示不限）。"""
+
+    def __init__(self, limit: int = 0) -> None:
+        self.limit = max(0, int(limit or 0))
+        self.used = 0
+        self.blocked = 0
+        self._lock = threading.Lock()
+
+    def reserve(self) -> bool:
+        with self._lock:
+            if self.limit and self.used >= self.limit:
+                self.blocked += 1
+                return False
+            self.used += 1
+            return True
+
+    def summary(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "limit": self.limit,
+                "used": self.used,
+                "blocked": self.blocked,
+                "exhausted": bool(self.limit and self.blocked),
+            }
 
 
 class ReviewParseError(ValueError):
@@ -830,6 +893,10 @@ class ReviewOutcome:
     conflict_initial: dict[str, str] | None = None
     #: 矛盾复核调用失败时的错误（保留首次回答）
     conflict_recheck_error: str = ""
+    #: 是否因余额/配额不足被判定为不可再调用（触发熔断）
+    quota_exhausted: bool = False
+    #: 未真正发起调用的原因（quota_exhausted / call_budget），空串表示实际调用过
+    skipped_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
@@ -850,6 +917,10 @@ class ReviewOutcome:
             out["conflict_initial"] = dict(self.conflict_initial)
         if self.conflict_recheck_error:
             out["conflict_recheck_error"] = self.conflict_recheck_error
+        if self.quota_exhausted:
+            out["quota_exhausted"] = True
+        if self.skipped_reason:
+            out["skipped_reason"] = self.skipped_reason
         if self.elapsed_ms:
             out["elapsed_ms"] = self.elapsed_ms
         if self.usage:
@@ -939,12 +1010,16 @@ def _call_single_reviewer(
     retries: int = 0,
     retry_delay: float = 0.0,
     conflict_recheck: bool = False,
+    budget: CallBudget | None = None,
 ) -> ReviewOutcome:
     """调用单个复核员；失败/不合法响应重试，理由与结论矛盾时可选澄清复核一次。
 
     只对**该复核员自己**的失败重试，不改变其它复核员，也不把失败当同意。
     每次尝试都会累计进 ``attempts`` 与 ``real_model_calls``；
     失败原因保留在 ``previous_errors``，矛盾复核保留首次回答在 ``conflict_initial``。
+    余额/配额不足（HTTP 402 / insufficient_quota 等）属于不可恢复错误：
+    **不重试**并直接标记 ``quota_exhausted=True``，由外层熔断同一批复核的后续调用。
+    ``budget`` 设置了硬上限时，一旦额度用尽后续调用位直接跳过且不发起请求。
     """
     max_attempts = 1 + max(0, int(retries or 0))
     delay = max(0.0, float(retry_delay or 0.0))
@@ -955,6 +1030,17 @@ def _call_single_reviewer(
     failed_attempts = 0
 
     while True:
+        if budget is not None and not budget.reserve():
+            return ReviewOutcome(
+                rv.name,
+                False,
+                error="已达到模型调用上限（--max-calls），未发起该次调用",
+                attempts=calls_made,
+                previous_errors=previous_errors,
+                skipped_reason="call_budget",
+                elapsed_ms=total_elapsed_ms,
+                usage=total_usage,
+            )
         calls_made += 1
         outcome = _call_single_reviewer_once(
             rv, messages, call=call, timeout=timeout, max_tokens=max_tokens
@@ -964,7 +1050,10 @@ def _call_single_reviewer(
 
         if not outcome.ok:
             failed_attempts += 1
-            if failed_attempts <= max_attempts - 1:
+            quota = is_quota_error_text(outcome.error)
+            if quota:
+                outcome.quota_exhausted = True
+            if not quota and failed_attempts <= max_attempts - 1:
                 previous_errors.append(outcome.error or "未知失败")
                 if delay > 0:
                     time.sleep(delay)
@@ -981,6 +1070,14 @@ def _call_single_reviewer(
                 "reason": outcome.reason,
                 "conflict_hint": outcome.conflict_hint,
             }
+            if budget is not None and not budget.reserve():
+                outcome.conflict_initial = initial
+                outcome.conflict_recheck_error = "已达到模型调用上限（--max-calls），未发起矛盾复核调用"
+                outcome.attempts = calls_made
+                outcome.previous_errors = previous_errors
+                outcome.elapsed_ms = total_elapsed_ms
+                outcome.usage = total_usage
+                return outcome
             calls_made += 1
             second = _call_single_reviewer_once(
                 rv,
@@ -1005,6 +1102,53 @@ def _call_single_reviewer(
         return outcome
 
 
+def _call_with_guards(
+    rv: Reviewer,
+    messages: list[dict[str, str]],
+    *,
+    call: Callable[..., Any],
+    timeout: float,
+    max_tokens: int,
+    retries: int,
+    retry_delay: float,
+    conflict_recheck: bool,
+    health: ReviewerHealth | None,
+    budget: CallBudget | None,
+) -> ReviewOutcome:
+    """在单次复核调用外加上复核员级配额熔断与整批调用预算。"""
+    if health is not None:
+        first_error = health.quota_error(rv.name)
+        if first_error:
+            health.count_skip()
+            return ReviewOutcome(
+                rv.name,
+                False,
+                error=(
+                    "已跳过：同一复核员此前返回余额/配额不足"
+                    f"（{_short(first_error, 100)}）；本批复核不再重复调用"
+                ),
+                attempts=0,
+                quota_exhausted=True,
+                skipped_reason="quota_exhausted",
+            )
+    outcome = _call_single_reviewer(
+        rv,
+        messages,
+        call=call,
+        timeout=timeout,
+        max_tokens=max_tokens,
+        retries=retries,
+        retry_delay=retry_delay,
+        conflict_recheck=conflict_recheck,
+        budget=budget,
+    )
+    if not outcome.ok and is_quota_error_text(outcome.error):
+        outcome.quota_exhausted = True
+        if health is not None:
+            health.mark_quota(rv.name, outcome.error)
+    return outcome
+
+
 def review_one(
     result: Result,
     assertion: Assertion | None,
@@ -1021,6 +1165,8 @@ def review_one(
     retries: int = 0,
     retry_delay: float = 0.0,
     conflict_recheck: bool = False,
+    health: ReviewerHealth | None = None,
+    budget: CallBudget | None = None,
 ) -> list[ReviewOutcome]:
     """让每个复核员独立复核一条断言。
 
@@ -1031,6 +1177,7 @@ def review_one(
     workers > 1 时并发调用多位复核员，结果仍严格按 reviewers 原顺序返回。
     retries > 0 时仅对失败或响应不合法的单个复核员重试（夹具模式不重试）。
     conflict_recheck=True 时对理由与结论疑似矛盾的复核自动澄清复核一次。
+    health / budget 为跨断言共享的复核员配额熔断与整批调用预算（夹具模式忽略）。
     """
     if blind:
         messages = build_blind_messages(result, assertion, engineering_digest, intent_excerpt)
@@ -1061,7 +1208,7 @@ def review_one(
     n_workers = max(1, min(int(workers or 1), len(reviewers)))
     if n_workers == 1:
         return [
-            _call_single_reviewer(
+            _call_with_guards(
                 rv,
                 messages,
                 call=call,
@@ -1070,6 +1217,8 @@ def review_one(
                 retries=retries,
                 retry_delay=retry_delay,
                 conflict_recheck=conflict_recheck,
+                health=health,
+                budget=budget,
             )
             for rv in reviewers
         ]
@@ -1077,7 +1226,7 @@ def review_one(
     with ThreadPoolExecutor(max_workers=n_workers) as pool:
         futs = [
             pool.submit(
-                _call_single_reviewer,
+                _call_with_guards,
                 rv,
                 messages,
                 call=call,
@@ -1086,6 +1235,8 @@ def review_one(
                 retries=retries,
                 retry_delay=retry_delay,
                 conflict_recheck=conflict_recheck,
+                health=health,
+                budget=budget,
             )
             for rv in reviewers
         ]
@@ -1174,6 +1325,7 @@ def run_crosscheck(
     retries: int = 0,
     retry_delay: float = 0.0,
     conflict_recheck: bool = False,
+    max_calls: int = 0,
 ) -> dict[str, Any]:
     """执行交叉验证，返回可序列化的结果字典。
 
@@ -1184,11 +1336,13 @@ def run_crosscheck(
     workers > 1 时并发调度各 (断言, 复核员) 独立任务，输出顺序严格确定。
     retries > 0 时对失败/响应不合法的单个复核员重试（夹具模式不重试）；
     real_model_calls 统计真实尝试次数（含重试），并保留每次失败原因。
+    max_calls > 0 时整批真实模型调用硬上限，用尽后的调用位跳过不发请求。
     """
     import hashlib
 
     retries = max(0, int(retries or 0))
     retry_delay = max(0.0, float(retry_delay or 0.0))
+    max_calls = max(0, int(max_calls or 0))
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
 
@@ -1216,6 +1370,8 @@ def run_crosscheck(
     items: list[dict[str, Any]] = []
     real_calls = 0
     eff_workers = 1 if fixture is not None else max(1, int(workers or 1))
+    health = ReviewerHealth()
+    budget = CallBudget(max_calls)
 
     if eff_workers > 1 and fixture is None:
         live_jobs: list[tuple[int, int, Result, Reviewer, list[dict[str, str]]]] = []
@@ -1240,7 +1396,7 @@ def run_crosscheck(
                         idx,
                         rv_idx,
                         pool.submit(
-                            _call_single_reviewer,
+                            _call_with_guards,
                             rv,
                             msgs,
                             call=call,
@@ -1249,6 +1405,8 @@ def run_crosscheck(
                             retries=retries,
                             retry_delay=retry_delay,
                             conflict_recheck=conflict_recheck,
+                            health=health,
+                            budget=budget,
                         ),
                     )
                     for idx, rv_idx, _r, rv, msgs in live_jobs
@@ -1299,6 +1457,8 @@ def run_crosscheck(
                     retries=retries,
                     retry_delay=retry_delay,
                     conflict_recheck=conflict_recheck,
+                    health=health,
+                    budget=budget,
                 )
                 real_calls += sum(o.attempts for o in outcomes)
 
@@ -1352,6 +1512,13 @@ def run_crosscheck(
             "applies_to": "reason_verdict_conflict_single_reviewer",
             "mode": "fixture_ignored" if fixture is not None else "live",
         }
+    quota_summary = health.summary()
+    if quota_summary["triggered"]:
+        study["quota_circuit_breaker"] = quota_summary
+    if max_calls > 0:
+        budget_summary = budget.summary()
+        budget_summary["mode"] = "fixture_ignored" if fixture is not None else "live"
+        study["call_budget"] = budget_summary
     return study
 
 
@@ -1395,6 +1562,25 @@ def render_report(study: dict[str, Any]) -> str:
             lines.append(
                 "矛盾复核策略：理由与结论疑似矛盾时对该复核员自动澄清复核 1 次"
                 "（保留首次回答于 conflict_initial，仍矛盾则继续升级人工）"
+            )
+    quota = study.get("quota_circuit_breaker")
+    if quota and quota.get("triggered"):
+        reviewers_txt = "；".join(
+            f"{name}: {_short(err, 100)}" for name, err in (quota.get("reviewers") or {}).items()
+        )
+        lines.append(
+            f"配额熔断：以下复核员返回余额/配额不足后不再重试，并跳过后续调用位 "
+            f"{quota.get('skipped_calls', 0)} 次 — {reviewers_txt}"
+        )
+    budget_policy = study.get("call_budget")
+    if budget_policy:
+        if budget_policy.get("mode") == "fixture_ignored":
+            lines.append("模型调用预算：夹具模式忽略（未发起模型调用）")
+        else:
+            lines.append(
+                f"模型调用预算：上限 {budget_policy.get('limit', 0)} 次，"
+                f"实际使用 {budget_policy.get('used', 0)} 次，"
+                f"预算耗尽跳过 {budget_policy.get('blocked', 0)} 次"
             )
     lines.append("")
 

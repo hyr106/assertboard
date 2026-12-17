@@ -930,5 +930,131 @@ class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
         self.assertIn("矛盾复核策略", render_report(study))
 
 
+class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
+    def test_quota_error_not_retried_and_breaks_circuit(self):
+        from assertboard.crosscheck import ReviewerHealth, _call_single_reviewer
+
+        n = {"calls": 0}
+
+        def call(messages, **kw):
+            n["calls"] += 1
+            raise LLMError("模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足")
+
+        out = _call_single_reviewer(
+            R1,
+            [{"role": "user", "content": "x"}],
+            call=call,
+            timeout=5,
+            max_tokens=100,
+            retries=3,
+            retry_delay=0.0,
+        )
+        self.assertFalse(out.ok)
+        self.assertTrue(out.quota_exhausted)
+        self.assertEqual(out.attempts, 1)  # 402 不重试：不会白烧 1+retries 次
+        self.assertEqual(n["calls"], 1)
+
+        health = ReviewerHealth()
+        health.mark_quota(R1.name, out.error)
+        self.assertIn("余额不足", health.quota_error(R1.name))
+        self.assertEqual(health.summary()["triggered"], True)
+
+    def test_run_crosscheck_skips_exhausted_reviewer_across_assertions(self):
+        import threading
+
+        for workers in (1, 2):
+            calls: dict[str, int] = {R1.name: 0, R2.name: 0}
+            lock = threading.Lock()
+
+            def call(messages, _calls=calls, _lock=lock, **kw):
+                name = f"{kw['provider']}/{kw['model']}"
+                with _lock:
+                    _calls[name] += 1
+                if name == R1.name:
+                    raise LLMError("模型调用失败 HTTP 402（deepseek / deepseek-chat）：账户余额不足")
+                return ChatResult(resp("FAIL"), kw["model"], kw["provider"], 10, {})
+
+            study = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3", "B1-21"],
+                call=call,
+                workers=workers,
+                retries=2,
+                retry_delay=0.0,
+            )
+            self.assertEqual(calls[R1.name], 1, f"workers={workers} 时 402 后应熔断")
+            self.assertEqual(calls[R2.name], 2)
+            self.assertEqual(study["real_model_calls"], 3)
+            self.assertTrue(study["quota_circuit_breaker"]["triggered"])
+            self.assertEqual(study["quota_circuit_breaker"]["skipped_calls"], 1)
+            skipped = [
+                rv for it in study["items"] for rv in it["reviews"]
+                if rv["reviewer"] == R1.name and rv.get("skipped_reason") == "quota_exhausted"
+            ]
+            self.assertEqual(len(skipped), 1)
+            self.assertIn("配额熔断", render_report(study))
+
+    def test_call_budget_is_hard_limit_across_parallel_slots(self):
+        calls = {"n": 0}
+
+        def call(messages, **kw):
+            calls["n"] += 1
+            return ChatResult(resp("FAIL"), kw["model"], kw["provider"], 10, {})
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3", "B1-21"],
+            call=call,
+            workers=1,
+            max_calls=1,
+        )
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual(study["real_model_calls"], 1)
+        self.assertEqual(study["call_budget"]["limit"], 1)
+        self.assertEqual(study["call_budget"]["used"], 1)
+        self.assertEqual(study["call_budget"]["blocked"], 3)
+        self.assertTrue(study["call_budget"]["exhausted"])
+        skipped = [
+            rv for it in study["items"] for rv in it["reviews"]
+            if rv.get("skipped_reason") == "call_budget"
+        ]
+        self.assertEqual(len(skipped), 3)
+        self.assertTrue(all(s["ok"] is False for s in skipped))
+        md = render_report(study)
+        self.assertIn("模型调用预算", md)
+        self.assertIn("上限 1 次", md)
+
+    def test_cli_passes_max_calls_and_records_budget(self):
+        import tempfile
+        from assertboard.cli import main
+
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = os.path.join(tmp, "fx.json")
+            rec_json = os.path.join(tmp, "rec.json")
+            with open(fx, "w", encoding="utf-8") as f:
+                json.dump(fixture, f, ensure_ascii=False)
+            code = main(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", R1.name,
+                    "--reviewer", R2.name,
+                    "--responses", fx,
+                    "--ids", "B1-3",
+                    "--max-calls", "10",
+                    "--record", rec_json,
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 0)
+            with open(rec_json, encoding="utf-8") as f:
+                rec = json.load(f)
+            self.assertEqual(rec["call_budget"]["limit"], 10)
+            self.assertEqual(rec["call_budget"]["mode"], "fixture_ignored")
+            self.assertEqual(rec["call_budget"]["used"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

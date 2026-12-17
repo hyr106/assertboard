@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1060 项 | 11 个 |
+| 140 类 | 1064 项 | 11 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -45,6 +45,10 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.4 交叉验证预算保护与意图覆盖下钻（2026-12-17）**：
+  - **配额熔断**：复核员返回 HTTP 402 / 配额不足时**不再重试**，并在本批后续断言中跳过该复核员的调用位（`skipped_reason=quota_exhausted`、`attempts=0`），报告/记录输出 `quota_circuit_breaker`；避免余额耗尽后仍按 `1+retries` 空烧请求。
+  - **调用预算硬上限**：`crosscheck --max-calls N` 对整批真实模型调用（含重试与矛盾复核）设置线程安全上限，耗尽后的调用位直接跳过并记录 `call_budget`（`limit/used/blocked/exhausted`），适合 2027-02-11 统一 API 检验时控制开销。
+  - **意图覆盖下钻**：`intent-coverage` 新增 `uncovered_subitems` 逐项行号清单与未覆盖章节的 `suggested_kinds` 确定性补盲建议，Markdown 报告增加未覆盖细项表。
 - **v0.7.3 精确几何 / 盲审覆盖 / 100+ 缺陷基准 / 意图覆盖（2026-12-17）**：
   - **精确 PCB 几何**：新增 `evidence/geometry.py`，焊盘按旋转后矩形（解析焊盘旋转角 + 器件角）、走线/圆弧精确求距并支持 `DOT`/`CENT` 圆弧采样；`pcb_track_pad_clearance` 同时核对直线与圆弧，`pcb_via_pad_clearance` 取消轴对齐包围盒预筛。盲审摘要新增 `4.12`（同层异网走线/圆弧–焊盘最小净距，实测 407 对、最小 `0.0361 mm`）与 `4.13`（走线交叉 0 处、最小线间距 `0.1047 mm`），并明确不含覆铜实际铜皮；7 项几何单测。
   - **盲审提示词 /2 与矛盾复核**：payload 附带从 `intent.md` 抽取且过滤判定词的 `intent_excerpt`（仅助理解语义）；`--conflict-recheck`（默认开启）在单家理由与结论自相矛盾时追加一次澄清追问并保留 `conflict_initial`；`dfm-prod-min` 摘要 18,078 字符 / 314 行（sha256 `993997264787542f`）。15 条历史争议项复跑归档 [`docs/crosscheck-runs/v7-5vendor-digest4/`](docs/crosscheck-runs/v7-5vendor-digest4/README.md)：主轮 deepseek 中途 HTTP 402 余额不足如实记为 8 条不完整，4 家补跑后合并 **13/15 一致、2 条升级人工（`C3-1`、`DFM-12`）、引擎零翻转**。
