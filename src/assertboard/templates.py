@@ -33,7 +33,7 @@ def _norm_net(s: str) -> str:
 
 def _all_nets(ctx: Any) -> list[str]:
     out: list[str] = []
-    for comp, pin in ctx.netlist.all_pins():
+    for _comp, pin in ctx.netlist.all_pins():
         if pin.net and pin.net not in out:
             out.append(pin.net)
     return sorted(out)
