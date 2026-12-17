@@ -1,0 +1,192 @@
+"""复核员 API 预检测试（全程离线，不发真实网络请求）。"""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from assertboard.crosscheck import (  # noqa: E402
+    CrosscheckError,
+    Reviewer,
+    parse_probe_reviewers,
+    parse_reviewers,
+)
+from assertboard.llm.preflight import (  # noqa: E402
+    PROBE_PROMPT_VERSION,
+    probe_reviewers,
+    render_probe_text,
+)
+from assertboard.llm.provider import ChatResult, LLMError  # noqa: E402
+
+R1 = Reviewer("deepseek", "deepseek-chat")
+R2 = Reviewer("zeoapi", "gpt-6.2-astra")
+R3 = Reviewer("minimax", "minimax-m4")
+
+
+class TestParseProbeReviewers(unittest.TestCase):
+    def test_single_reviewer_allowed(self):
+        rs = parse_probe_reviewers([R1.name])
+        self.assertEqual([r.name for r in rs], [R1.name])
+
+    def test_crosscheck_still_requires_two(self):
+        with self.assertRaises(CrosscheckError) as cm:
+            parse_reviewers([R1.name])
+        self.assertIn("至少需要 2 个", str(cm.exception))
+
+    def test_probe_rejects_duplicate_and_unknown(self):
+        with self.assertRaises(CrosscheckError) as cm:
+            parse_probe_reviewers([R1.name, R1.name])
+        self.assertIn("重复", str(cm.exception))
+        with self.assertRaises(CrosscheckError) as cm:
+            parse_probe_reviewers(["nosuchvendor/m"])
+        self.assertIn("未知厂商", str(cm.exception))
+
+    def test_probe_rejects_empty(self):
+        with self.assertRaises(CrosscheckError):
+            parse_probe_reviewers(None)
+
+
+class TestProbeReviewers(unittest.TestCase):
+    def test_success_failure_and_quota_are_reported_without_retry(self):
+        calls = []
+
+        def fake(messages, **kw):
+            calls.append(kw["provider"] + "/" + kw["model"])
+            if kw["provider"] == R1.provider:
+                return ChatResult(
+                    content="OK",
+                    model=kw["model"],
+                    provider=kw["provider"],
+                    elapsed_ms=12,
+                    usage={"prompt_tokens": 10, "completion_tokens": 2},
+                    raw_finish_reason="stop",
+                )
+            if kw["provider"] == R2.provider:
+                raise LLMError("HTTP 402: insufficient_quota")
+            raise LLMError("timeout after 30s")
+
+        report = probe_reviewers([R1, R2, R3], call=fake, timeout=30.0)
+        self.assertEqual(report["probe_version"], PROBE_PROMPT_VERSION)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["probed"], 3)
+        self.assertEqual(report["passed"], 1)
+        self.assertEqual(report["failed"], 2)
+        self.assertEqual(report["quota_exhausted"], [R2.name])
+        # 每家恰好 1 次，不重试
+        self.assertEqual(calls, [R1.name, R2.name, R3.name])
+        by_name = {r["reviewer"]: r for r in report["results"]}
+        self.assertTrue(by_name[R1.name]["ok"])
+        self.assertEqual(by_name[R1.name]["reply"], "OK")
+        self.assertEqual(by_name[R1.name]["usage"]["prompt_tokens"], 10)
+        self.assertEqual(by_name[R1.name]["elapsed_ms"], 12)
+        self.assertFalse(by_name[R2.name]["ok"])
+        self.assertTrue(by_name[R2.name]["quota_exhausted"])
+        self.assertIn("402", by_name[R2.name]["error"])
+        self.assertFalse(by_name[R3.name]["quota_exhausted"])
+        self.assertIn("timeout", by_name[R3.name]["error"])
+        text = render_probe_text(report)
+        self.assertIn("NOT_READY", text)
+        self.assertIn(R2.name, text)
+        self.assertIn("余额/配额不足", text)
+
+    def test_empty_reply_is_treated_as_failure(self):
+        def fake(messages, **kw):
+            return ChatResult(
+                content="   ",
+                model=kw["model"],
+                provider=kw["provider"],
+                elapsed_ms=5,
+            )
+
+        report = probe_reviewers([R1], call=fake)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["failed"], 1)
+        self.assertIn("空内容", report["results"][0]["error"])
+
+    def test_unexpected_exception_does_not_abort_other_reviewers(self):
+        def fake(messages, **kw):
+            if kw["provider"] == R1.provider:
+                raise RuntimeError("boom")
+            return ChatResult(
+                content="OK",
+                model=kw["model"],
+                provider=kw["provider"],
+                elapsed_ms=7,
+            )
+
+        report = probe_reviewers([R1, R2], call=fake)
+        self.assertEqual(report["passed"], 1)
+        self.assertEqual(report["failed"], 1)
+        self.assertFalse(report["ok"])
+        self.assertIn("RuntimeError", report["results"][0]["error"])
+
+    def test_cli_writes_json_and_returns_zero_when_all_pass(self):
+        from assertboard.cli import main
+
+        def fake(messages, **kw):
+            return ChatResult(
+                content="OK",
+                model=kw["model"],
+                provider=kw["provider"],
+                elapsed_ms=9,
+                usage={"total_tokens": 12},
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "sub", "probe.json")
+            with patch("assertboard.llm.preflight.chat", fake):
+                code = main(
+                    [
+                        "probe-reviewers",
+                        "--reviewer",
+                        R1.name,
+                        "--reviewer",
+                        R2.name,
+                        "--json",
+                        out,
+                        "--quiet",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            with open(out, encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["passed"], 2)
+            self.assertEqual([r["reviewer"] for r in data["results"]], [R1.name, R2.name])
+
+    def test_cli_returns_nonzero_on_failure_and_two_on_bad_args(self):
+        from assertboard.cli import main
+
+        def fake(messages, **kw):
+            raise LLMError("HTTP 402: 余额不足")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "probe.json")
+            with patch("assertboard.llm.preflight.chat", fake):
+                code = main(
+                    [
+                        "probe-reviewers",
+                        "--reviewer",
+                        R1.name,
+                        "--json",
+                        out,
+                        "--quiet",
+                    ]
+                )
+            self.assertEqual(code, 1)
+            with open(out, encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertFalse(data["ok"])
+            self.assertEqual(data["quota_exhausted"], [R1.name])
+
+        # 单复核员在预检里合法；无 --reviewer 或未知厂商才算参数错误
+        code = main(["probe-reviewers"])
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

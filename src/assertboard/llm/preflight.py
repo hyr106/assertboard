@@ -1,0 +1,128 @@
+"""复核员 API 预检（`assertboard probe-reviewers`）。
+
+在正式多模型交叉验证前，用一条极小的请求逐一探测复核员是否可用：
+- 每家只发 1 次请求，不重试（避免配额/余额不足时重复空烧）；
+- 只回报通过/失败、耗时、token 用量与是否疑似余额/配额不足；
+- 绝不输出任何 API key。
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any, Callable
+
+from ..crosscheck import Reviewer
+from .provider import ChatResult, LLMError, chat, is_quota_error_text
+
+PROBE_PROMPT_VERSION = "reviewer-probe/1"
+
+PROBE_MESSAGES: list[dict[str, str]] = [
+    {
+        "role": "user",
+        "content": "这是一次 API 连通性预检。请只回复两个字母：OK",
+    }
+]
+
+
+def probe_reviewers(
+    reviewers: list[Reviewer],
+    *,
+    call: Callable[..., ChatResult] | None = None,
+    timeout: float = 30.0,
+    max_tokens: int = 256,
+) -> dict[str, Any]:
+    """逐个探测复核员连通性；每次只调用一次，不做重试，不抛单员异常。"""
+    caller = call or chat
+    results: list[dict[str, Any]] = []
+    for rv in reviewers:
+        started = time.monotonic()
+        item: dict[str, Any] = {
+            "reviewer": rv.name,
+            "provider": rv.provider,
+            "model": rv.model,
+            "ok": False,
+            "error": "",
+            "quota_exhausted": False,
+            "reply": "",
+            "model_seen": "",
+            "finish_reason": "",
+            "elapsed_ms": 0,
+            "usage": {},
+        }
+        try:
+            res = caller(
+                PROBE_MESSAGES,
+                provider=rv.provider,
+                model=rv.model,
+                temperature=0.0,
+                max_tokens=max_tokens,
+                timeout=timeout,
+            )
+        except LLMError as exc:
+            err = str(exc)
+            item["error"] = err
+            item["quota_exhausted"] = is_quota_error_text(err)
+            item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
+        except Exception as exc:  # 单员失败不影响其他复核员预检
+            item["error"] = f"{type(exc).__name__}: {exc}"
+            item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
+        else:
+            reply = (res.content or "").strip()
+            item["reply"] = reply[:120]
+            item["model_seen"] = res.model
+            item["finish_reason"] = res.raw_finish_reason
+            item["elapsed_ms"] = int(res.elapsed_ms or 0) or int(
+                (time.monotonic() - started) * 1000
+            )
+            item["usage"] = dict(res.usage or {})
+            if reply:
+                item["ok"] = True
+            else:
+                item["error"] = "模型返回空内容"
+        results.append(item)
+
+    passed = sum(1 for r in results if r["ok"])
+    failed = len(results) - passed
+    return {
+        "probe_version": PROBE_PROMPT_VERSION,
+        "ok": failed == 0,
+        "probed": len(results),
+        "passed": passed,
+        "failed": failed,
+        "quota_exhausted": [
+            r["reviewer"] for r in results if r.get("quota_exhausted")
+        ],
+        "results": results,
+    }
+
+
+def render_probe_text(report: dict[str, Any]) -> str:
+    """渲染人类可读的预检摘要（不含密钥）。"""
+    lines = [
+        f"复核员 API 预检 · {report.get('probe_version', '')}",
+        (
+            f"探测 {report.get('probed', 0)} 家：通过 {report.get('passed', 0)}，"
+            f"失败 {report.get('failed', 0)}"
+            + (
+                f"；疑似余额/配额不足：{', '.join(report.get('quota_exhausted') or [])}"
+                if report.get("quota_exhausted")
+                else ""
+            )
+        ),
+    ]
+    for item in report.get("results") or []:
+        if item.get("ok"):
+            detail = f"OK（{item.get('elapsed_ms', 0)} ms"
+            if item.get("reply"):
+                detail += f"，回复 {item.get('reply', '')[:30]!r}"
+            detail += "）"
+        else:
+            detail = f"失败（{item.get('elapsed_ms', 0)} ms）：{item.get('error', '')[:160]}"
+            if item.get("skipped_reason"):
+                detail += f" [{item.get('skipped_reason')}]"
+            if item.get("quota_exhausted"):
+                detail += " [余额/配额不足]"
+        lines.append(f"  - {item.get('reviewer')}: {detail}")
+    lines.append("")
+    lines.append(f"总体状态: {'READY' if report.get('ok') else 'NOT_READY'}")
+    return "\n".join(lines)

@@ -410,6 +410,35 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if diag["ok"] else 1
 
 
+def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from .crosscheck import CrosscheckError, parse_probe_reviewers
+    from .llm.preflight import probe_reviewers, render_probe_text
+
+    try:
+        reviewers = parse_probe_reviewers(args.reviewer)
+    except CrosscheckError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    report = probe_reviewers(
+        reviewers,
+        timeout=args.timeout,
+        max_tokens=args.max_tokens,
+    )
+    if args.json:
+        parent = os.path.dirname(os.path.abspath(args.json))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(args.json, "w", encoding="utf-8") as f:
+            _json.dump(report, f, ensure_ascii=False, indent=2)
+        print(f"预检记录已写入: {args.json}")
+    if not args.quiet:
+        print(render_probe_text(report))
+    return 0 if report["ok"] else 1
+
+
 def _find_netlist(case_dir: str) -> str:
     """在案例目录中定位网表文件。
 
@@ -1366,6 +1395,22 @@ def main(argv: list[str] | None = None) -> int:
     p_doc.add_argument("--cases-root", help="指定案例根目录（默认仓库 cases/）")
     p_doc.add_argument("--timeout", type=float, default=15.0, help="CLI 探测超时秒数（默认 15）")
     p_doc.set_defaults(func=_cmd_doctor)
+
+    p_probe = sub.add_parser(
+        "probe-reviewers",
+        help="复核员 API 预检：逐个发 1 条极小请求，确认模型可用性、延迟与余额/配额状态（不重试）",
+    )
+    p_probe.add_argument(
+        "--reviewer",
+        action="append",
+        metavar="厂商/模型",
+        help="待预检的复核员，可重复；至少 1 个，如 --reviewer deepseek/deepseek-chat",
+    )
+    p_probe.add_argument("--timeout", type=float, default=30.0, help="单家请求超时秒数（默认 30）")
+    p_probe.add_argument("--max-tokens", type=int, default=256, help="单次预检最大输出 token（默认 256）")
+    p_probe.add_argument("--json", metavar="PATH", help="将预检结果写入 JSON 文件（便于留证）")
+    p_probe.add_argument("--quiet", action="store_true", help="不打印文本摘要（配合 --json 使用）")
+    p_probe.set_defaults(func=_cmd_probe_reviewers)
 
     p_rt = sub.add_parser(
         "runtime",

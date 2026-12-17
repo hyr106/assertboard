@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.6] — 2026-12-17
+
+### Added
+
+- **Reviewer API preflight (`assertboard probe-reviewers`)**: before the unified 5-vendor validation window, probe one or more reviewers with a single minimal request each (`--reviewer vendor/model`, repeatable; preflight allows a single reviewer while `crosscheck` still requires ≥2). No retries are performed, quota/balance errors (`HTTP 402`, `insufficient_quota`, `余额不足`) are labeled via `quota_exhausted`, and results record ok/error, latency, token usage, observed model and truncated reply. Supports `--timeout`, `--max-tokens`, `--json PATH` (archiveable evidence) and `--quiet`; exit code 0 = all ready, 1 = any failure, 2 = bad arguments. 9 offline tests in `tests/test_preflight.py` (no real API calls).
+
 ## [0.7.5] — 2026-12-17
 
 ### Added

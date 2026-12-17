@@ -118,7 +118,10 @@ python -m assertboard gate after.json --fail-on any-fail --sarif gate.sarif --ju
 # 11. 一键环境与就绪度自检（Python / 140 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
 python -m assertboard doctor --no-eda
 
-# 12. 意图 → 断言覆盖率评测（章节覆盖 / 来源可追溯 / 表格细项命中，可配合 generate 输出）
+# 12. 复核员 API 预检（正式多模型检验前逐个探测可用性/余额，每次每家仅 1 条极小请求、不重试）
+python -m assertboard probe-reviewers --reviewer deepseek/deepseek-chat --reviewer zeoapi/gpt-6.2-astra --json out/probe.json
+
+# 13. 意图 → 断言覆盖率评测（章节覆盖 / 来源可追溯 / 表格细项命中，可配合 generate 输出）
 python -m assertboard intent-coverage cases/dfm-prod-min --json out/intent-coverage.json --md out/intent-coverage.md
 python -m assertboard generate cases/breath-led --intent-file cases/breath-led/intent.md \
     --with-engineering-evidence --out out/assertions.json \
@@ -130,6 +133,8 @@ python -m assertboard generate cases/breath-led --intent-file cases/breath-led/i
 调用预算保护（v0.7.4+）：`--max-calls N` 为整批真实调用（含重试/矛盾复核）硬上限，用尽后剩余调用位跳过并记 `skipped_reason=call_budget`；复核员一旦返回 HTTP 402/余额或配额不足，**不重试**并在本批后续断言中熔断跳过该复核员（`skipped_reason=quota_exhausted`、`attempts=0`），记录与报告输出 `quota_circuit_breaker` / `call_budget`。`intent-coverage` 额外输出 `uncovered_subitems`（细项+行号）与未覆盖章节的 `suggested_kinds` 确定性补盲建议。
 
 断点续跑（v0.7.5+）：`--resume <上次 --json 输出>` 在同案例/同盲审口径/同提示词版本与指纹/同盲审摘要指纹下复用已成功（`ok=true`）的复核，仅补跑缺失/失败调用位；复用项标记 `reused=true`，`real_model_calls` 只计本次新增，study/记录/报告输出 `resume`（`reused/new_model_calls/prior_real_model_calls`）。夹具模式、口径不一致或文件不合法时直接报错拒绝。
+
+复核员预检（v0.7.6+）：`probe-reviewers --reviewer 厂商/模型 ...` 逐家发 1 条极小请求（不重试），报告 `ok/error/elapsed_ms/usage/quota_exhausted`，`--json PATH` 留证；退出码 0 全通过、1 有失败、2 参数错误。预检允许单个复核员；真实调用请留到统一 API 检验窗口，日常离线测试用假调用注入。
 
 普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准；报告同时给出风险分级（`severity`）、投板结论（`release.decision`：`NO_GO` / `CONDITIONAL` / `PASS`）、可判定率（`decidability`）与 UNVERIFIABLE 原因码/补齐建议。`suggest` 输出仅为候选建议（`auto_write: false`），需人工确认意图依据后再合并进断言集。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。`diff` / `gate` 的 1 表示门禁阻断，2 表示报告读取失败。
 

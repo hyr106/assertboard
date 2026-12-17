@@ -137,11 +137,8 @@ class Reviewer:
         return f"{self.provider}/{self.model}"
 
 
-def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
-    """解析 ``--reviewer 厂商/模型`` 列表。
-
-    至少 2 个：单模型属"自查"，不构成交叉验证，混进来会让报告名不副实。
-    """
+def _parse_reviewer_list(items: list[str] | None) -> list[Reviewer]:
+    """解析 ``--reviewer 厂商/模型`` 列表（不检查最少数量）。"""
     from .llm.provider import PROVIDERS
 
     if not items:
@@ -168,12 +165,25 @@ def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
             raise CrosscheckError(f"复核员重复: {r.name}（同一模型复核两次不构成交叉验证）")
         seen.add(r.name)
         out.append(r)
+    return out
 
+
+def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
+    """解析交叉验证复核员列表；至少 2 个，单模型属自查。"""
+    out = _parse_reviewer_list(items)
     if len(out) < 2:
         raise CrosscheckError(
             f"交叉验证至少需要 2 个复核员，当前只有 {len(out)} 个。"
             "单模型属自查，不构成交叉验证。"
         )
+    return out
+
+
+def parse_probe_reviewers(items: list[str] | None, *, minimum: int = 1) -> list[Reviewer]:
+    """解析预检复核员列表；预检允许逐个探测单个复核员。"""
+    out = _parse_reviewer_list(items)
+    if len(out) < max(1, minimum):
+        raise CrosscheckError(f"至少需要 {minimum} 个复核员，当前只有 {len(out)} 个。")
     return out
 
 
