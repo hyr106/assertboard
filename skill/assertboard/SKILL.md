@@ -129,6 +129,8 @@ python -m assertboard generate cases/breath-led --intent-file cases/breath-led/i
 
 调用预算保护（v0.7.4+）：`--max-calls N` 为整批真实调用（含重试/矛盾复核）硬上限，用尽后剩余调用位跳过并记 `skipped_reason=call_budget`；复核员一旦返回 HTTP 402/余额或配额不足，**不重试**并在本批后续断言中熔断跳过该复核员（`skipped_reason=quota_exhausted`、`attempts=0`），记录与报告输出 `quota_circuit_breaker` / `call_budget`。`intent-coverage` 额外输出 `uncovered_subitems`（细项+行号）与未覆盖章节的 `suggested_kinds` 确定性补盲建议。
 
+断点续跑（v0.7.5+）：`--resume <上次 --json 输出>` 在同案例/同盲审口径/同提示词版本与指纹/同盲审摘要指纹下复用已成功（`ok=true`）的复核，仅补跑缺失/失败调用位；复用项标记 `reused=true`，`real_model_calls` 只计本次新增，study/记录/报告输出 `resume`（`reused/new_model_calls/prior_real_model_calls`）。夹具模式、口径不一致或文件不合法时直接报错拒绝。
+
 普通 `run` 在仅有 `UNVERIFIABLE` 时仍返回 0，逐条结果以报告为准；报告同时给出风险分级（`severity`）、投板结论（`release.decision`：`NO_GO` / `CONDITIONAL` / `PASS`）、可判定率（`decidability`）与 UNVERIFIABLE 原因码/补齐建议。`suggest` 输出仅为候选建议（`auto_write: false`），需人工确认意图依据后再合并进断言集。`crosscheck` 的 1 表示升级复核。`repair --regress` 的 3 表示副本回归未通过。`diff` / `gate` 的 1 表示门禁阻断，2 表示报告读取失败。
 
 ### 元数据：严重度 / UNV 原因码 / 补齐建议 / `suggest` 模板包

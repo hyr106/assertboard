@@ -897,6 +897,8 @@ class ReviewOutcome:
     quota_exhausted: bool = False
     #: 未真正发起调用的原因（quota_exhausted / call_budget），空串表示实际调用过
     skipped_reason: str = ""
+    #: 断点续跑复用的既有成功结果（本次未重新调用模型）
+    reused: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
@@ -921,11 +923,41 @@ class ReviewOutcome:
             out["quota_exhausted"] = True
         if self.skipped_reason:
             out["skipped_reason"] = self.skipped_reason
+        if self.reused:
+            out["reused"] = True
         if self.elapsed_ms:
             out["elapsed_ms"] = self.elapsed_ms
         if self.usage:
             out["usage"] = self.usage
         return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], *, reused: bool = False) -> "ReviewOutcome":
+        """从 study JSON 的 review 对象恢复 ReviewOutcome（用于断点续跑）。"""
+        attempts = data.get("attempts", 1)
+        return cls(
+            reviewer=str(data.get("reviewer", "")),
+            ok=bool(data.get("ok")),
+            verdict=str(data.get("verdict", "")),
+            reason=str(data.get("reason", "")),
+            confidence=str(data.get("confidence", "")),
+            error=str(data.get("error", "")),
+            elapsed_ms=int(data.get("elapsed_ms", 0) or 0),
+            usage=dict(data.get("usage") or {}),
+            reason_conflict=bool(data.get("reason_conflict", False)),
+            conflict_hint=str(data.get("conflict_hint", "")),
+            attempts=int(attempts if isinstance(attempts, int) else 1),
+            previous_errors=list(data.get("previous_errors") or []),
+            conflict_initial=(
+                dict(data["conflict_initial"])
+                if isinstance(data.get("conflict_initial"), dict)
+                else None
+            ),
+            conflict_recheck_error=str(data.get("conflict_recheck_error", "")),
+            quota_exhausted=bool(data.get("quota_exhausted", False)),
+            skipped_reason=str(data.get("skipped_reason", "")),
+            reused=bool(reused or data.get("reused", False)),
+        )
 
 
 def _call_single_reviewer_once(
@@ -1326,6 +1358,7 @@ def run_crosscheck(
     retry_delay: float = 0.0,
     conflict_recheck: bool = False,
     max_calls: int = 0,
+    resume_from: str | None = None,
 ) -> dict[str, Any]:
     """执行交叉验证，返回可序列化的结果字典。
 
@@ -1337,6 +1370,8 @@ def run_crosscheck(
     retries > 0 时对失败/响应不合法的单个复核员重试（夹具模式不重试）；
     real_model_calls 统计真实尝试次数（含重试），并保留每次失败原因。
     max_calls > 0 时整批真实模型调用硬上限，用尽后的调用位跳过不发请求。
+    resume_from 指向上次 `--json` 结果时，复用同案例/同提示词/同盲审摘要下
+    已成功（ok=true）的复核，仅补跑缺失或失败的调用位；real_model_calls 只计本次新增。
     """
     import hashlib
 
@@ -1354,11 +1389,55 @@ def run_crosscheck(
 
     engineering_digest = ""
     digest_sha256 = ""
+    prompt_version = BLIND_PROMPT_VERSION if blind else PROMPT_VERSION
+    prompt_sha = prompt_fingerprint(blind=blind)
     if blind:
-        engineering_digest = build_blind_digest(case_dir, meta.get("project") if isinstance(meta, dict) else None)
+        engineering_digest = build_blind_digest(
+            case_dir, meta.get("project") if isinstance(meta, dict) else None
+        )
         digest_sha256 = hashlib.sha256(engineering_digest.encode("utf-8")).hexdigest()[:16]
 
     targets = select_results(report, scope=scope, ids=ids)
+    reused: dict[tuple[str, str], ReviewOutcome] = {}
+    prior_study: dict[str, Any] | None = None
+    prior_real_calls = 0
+    if resume_from:
+        if fixture is not None:
+            raise CrosscheckError("夹具模式不能与断点续跑（--resume）同时使用")
+        try:
+            with open(resume_from, encoding="utf-8") as f:
+                prior_study = json.load(f)
+        except FileNotFoundError as exc:
+            raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
+        except json.JSONDecodeError as exc:
+            raise CrosscheckError(f"续跑文件不是合法 JSON: {exc}") from exc
+        if not isinstance(prior_study, dict):
+            raise CrosscheckError("续跑文件顶层必须是 study JSON 对象（crosscheck --json 的输出）")
+        if prior_study.get("mode") != "live":
+            raise CrosscheckError("续跑文件不是真实模型运行结果（mode=live），不能复用")
+        if prior_study.get("case") != report.case:
+            raise CrosscheckError(
+                f"续跑文件案例不一致：{prior_study.get('case')!r} != {report.case!r}"
+            )
+        if bool(prior_study.get("blind")) != bool(blind):
+            raise CrosscheckError("续跑文件的 blind 口径与本次不一致，拒绝复用")
+        if prior_study.get("prompt_version") != prompt_version:
+            raise CrosscheckError("续跑文件的提示词版本与本次不一致，拒绝复用")
+        if prior_study.get("prompt_sha256") != prompt_sha:
+            raise CrosscheckError("续跑文件的提示词指纹与本次不一致，拒绝复用")
+        if blind and prior_study.get("digest_sha256") != digest_sha256:
+            raise CrosscheckError("续跑文件的盲审摘要指纹与本次不一致，拒绝复用")
+        prior_real_calls = int(prior_study.get("real_model_calls", 0) or 0)
+        for it in prior_study.get("items") or []:
+            if not isinstance(it, dict):
+                continue
+            aid = str(it.get("id", ""))
+            for rv_data in it.get("reviews") or []:
+                if not isinstance(rv_data, dict) or not rv_data.get("ok"):
+                    continue
+                rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
+                if rv_obj.reviewer:
+                    reused[(aid, rv_obj.reviewer)] = rv_obj
     intent_map: dict[str, str] = {}
     if blind:
         for r in targets:
@@ -1387,7 +1466,11 @@ def run_crosscheck(
             )
             outcomes_by_idx[idx] = [None] * len(reviewers)
             for rv_idx, rv in enumerate(reviewers):
-                live_jobs.append((idx, rv_idx, r, rv, msgs))
+                cached = reused.get((r.assertion_id, rv.name))
+                if cached is not None:
+                    outcomes_by_idx[idx][rv_idx] = cached
+                else:
+                    live_jobs.append((idx, rv_idx, r, rv, msgs))
 
         if live_jobs:
             with ThreadPoolExecutor(max_workers=min(eff_workers, len(live_jobs))) as pool:
@@ -1419,7 +1502,7 @@ def run_crosscheck(
                 items.append(summarize_item(r, []))
                 continue
             outcomes = [o for o in outcomes_by_idx[idx] if o is not None]
-            real_calls += sum(o.attempts for o in outcomes)
+            real_calls += sum(o.attempts for o in outcomes if not o.reused)
             item = summarize_item(r, outcomes)
             a = amap.get(r.assertion_id)
             item["intent_source"] = a.source if a else ""
@@ -1444,23 +1527,35 @@ def run_crosscheck(
                     intent_excerpt=intent_map.get(r.assertion_id, ""),
                 )
             else:
-                outcomes = review_one(
-                    r,
-                    amap.get(r.assertion_id),
-                    reviewers,
-                    call=call,
-                    timeout=timeout,
-                    max_tokens=max_tokens,
-                    blind=blind,
-                    engineering_digest=engineering_digest,
-                    intent_excerpt=intent_map.get(r.assertion_id, ""),
-                    retries=retries,
-                    retry_delay=retry_delay,
-                    conflict_recheck=conflict_recheck,
-                    health=health,
-                    budget=budget,
-                )
-                real_calls += sum(o.attempts for o in outcomes)
+                slot_outcomes: list[ReviewOutcome | None] = [
+                    reused.get((r.assertion_id, rv.name)) for rv in reviewers
+                ]
+                missing = [
+                    rv for rv, slot in zip(reviewers, slot_outcomes) if slot is None
+                ]
+                if missing:
+                    fresh_outcomes = review_one(
+                        r,
+                        amap.get(r.assertion_id),
+                        missing,
+                        call=call,
+                        timeout=timeout,
+                        max_tokens=max_tokens,
+                        blind=blind,
+                        engineering_digest=engineering_digest,
+                        intent_excerpt=intent_map.get(r.assertion_id, ""),
+                        retries=retries,
+                        retry_delay=retry_delay,
+                        conflict_recheck=conflict_recheck,
+                        health=health,
+                        budget=budget,
+                    )
+                    fresh_map = {o.reviewer: o for o in fresh_outcomes}
+                    for i, rv in enumerate(reviewers):
+                        if slot_outcomes[i] is None:
+                            slot_outcomes[i] = fresh_map[rv.name]
+                    real_calls += sum(o.attempts for o in fresh_outcomes if not o.reused)
+                outcomes = [o for o in slot_outcomes if o is not None]
 
             item = summarize_item(r, outcomes)
             a = amap.get(r.assertion_id)
@@ -1475,8 +1570,8 @@ def run_crosscheck(
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "mode": "fixture" if fixture is not None else "live",
         "blind": bool(blind),
-        "prompt_version": BLIND_PROMPT_VERSION if blind else PROMPT_VERSION,
-        "prompt_sha256": prompt_fingerprint(blind=blind),
+        "prompt_version": prompt_version,
+        "prompt_sha256": prompt_sha,
         "real_model_calls": real_calls,
         "reviewers": [rv.name for rv in reviewers],
         "scope": "ids" if ids else scope,
@@ -1519,6 +1614,17 @@ def run_crosscheck(
         budget_summary = budget.summary()
         budget_summary["mode"] = "fixture_ignored" if fixture is not None else "live"
         study["call_budget"] = budget_summary
+    if prior_study is not None:
+        reused_count = sum(
+            1 for it in items for rev in it["reviews"] if rev.get("reused")
+        )
+        study["resume"] = {
+            "source": os.path.basename(resume_from or ""),
+            "prior_generated_at": prior_study.get("generated_at", ""),
+            "reused": reused_count,
+            "new_model_calls": real_calls,
+            "prior_real_model_calls": prior_real_calls,
+        }
     return study
 
 
@@ -1582,6 +1688,14 @@ def render_report(study: dict[str, Any]) -> str:
                 f"实际使用 {budget_policy.get('used', 0)} 次，"
                 f"预算耗尽跳过 {budget_policy.get('blocked', 0)} 次"
             )
+    resume = study.get("resume")
+    if resume:
+        lines.append(
+            f"断点续跑：复用前次成功复核 {resume.get('reused', 0)} 条"
+            f"（来源 {resume.get('source') or '?'}，前次调用 "
+            f"{resume.get('prior_real_model_calls', 0)} 次），本次新增调用 "
+            f"{resume.get('new_model_calls', 0)} 次"
+        )
     lines.append("")
 
     if study["mode"] == "fixture":

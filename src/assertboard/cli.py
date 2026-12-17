@@ -840,6 +840,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             retry_delay=max(0.0, args.retry_delay),
             conflict_recheck=bool(getattr(args, "conflict_recheck", True)),
             max_calls=max(0, int(getattr(args, "max_calls", 0) or 0)),
+            resume_from=getattr(args, "resume", None),
         )
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -889,6 +890,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "reason_conflict": rv.get("reason_conflict", False),
                     "conflict_hint": rv.get("conflict_hint", ""),
                     "attempts": rv.get("attempts", 1),
+                    "reused": rv.get("reused", False),
                     "previous_errors": rv.get("previous_errors", []),
                     "conflict_initial": rv.get("conflict_initial"),
                     "conflict_recheck_error": rv.get("conflict_recheck_error", ""),
@@ -910,6 +912,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             record["quota_circuit_breaker"] = study["quota_circuit_breaker"]
         if study.get("call_budget"):
             record["call_budget"] = study["call_budget"]
+        if study.get("resume"):
+            record["resume"] = study["resume"]
         with open(args.record, "w", encoding="utf-8") as f:
             _json.dump(record, f, ensure_ascii=False, indent=2)
             f.write("\n")
@@ -949,6 +953,13 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             print(
                 f"模型调用预算: {budget_policy.get('used', 0)}/{budget_policy.get('limit', 0)}"
                 f"（预算耗尽跳过 {budget_policy.get('blocked', 0)} 次）"
+            )
+        resume_info = study.get("resume")
+        if resume_info:
+            print(
+                f"断点续跑: 复用 {resume_info.get('reused', 0)} 条"
+                f"（来源 {resume_info.get('source') or '?'}），"
+                f"本次新增调用 {resume_info.get('new_model_calls', 0)} 次"
             )
         print()
         print(f"真实模型调用    {study.get('real_model_calls', 0)}")
@@ -1512,6 +1523,10 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=0,
         help="整批真实模型调用硬上限（默认 0=不限）；用尽后剩余调用位跳过不发请求，用于控制 API 预算",
+    )
+    p_cc.add_argument(
+        "--resume",
+        help="从上次 --json 结果断点续跑：复用同案例/同提示词/同摘要下已成功的复核，仅补跑缺失或失败调用位",
     )
     p_cc.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_cc.set_defaults(func=_cmd_crosscheck)

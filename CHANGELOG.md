@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.5] — 2026-12-17
+
+### Added
+
+- **Crosscheck resumable runs (`--resume <prior-study.json>`)**: reuses successful (`ok=true`) reviews from a prior `crosscheck --json` study when case, blind mode, prompt version/fingerprint and blind digest fingerprint all match; only missing or failed call slots are re-run. `real_model_calls` counts only new calls this run, `ReviewOutcome.from_dict` restores prior verdict/reason/confidence/attempt metadata, each reused review is tagged `reused=true`, and study/record/report expose `resume` (`source`, `prior_generated_at`, `reused`, `new_model_calls`, `prior_real_model_calls`). Fixture mode and incompatible studies are rejected with `CrosscheckError`. 3 new tests cover sequential/parallel resume, rejection, and zero-call CLI resume.
+- **Optimization plan 2026-12-17 → 2027-02-10** (`docs/optimization-plan-2027-02-10.md`): offline hardening → coverage expansion → quality/demo video → unified 5-vendor API validation (Feb 1–5) → freeze & submit (deadline Feb 10).
+
 ## [0.7.4] — 2026-12-17
 
 ### Added

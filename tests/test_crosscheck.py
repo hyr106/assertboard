@@ -1056,5 +1056,141 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
             self.assertEqual(rec["call_budget"]["used"], 0)
 
 
+class TestResumeFromCheckpoint(unittest.TestCase):
+    def _ok(self, kw, verdict="FAIL"):
+        return ChatResult(
+            resp(verdict), kw["model"], kw["provider"], 2, {"total_tokens": 1}
+        )
+
+    def test_resume_reuses_successful_reviews_and_retries_only_missing(self):
+        import tempfile
+
+        first_counts: dict[str, int] = {R1.name: 0, R2.name: 0}
+
+        def first_call(messages, **kw):
+            name = f"{kw['provider']}/{kw['model']}"
+            first_counts[name] += 1
+            if name == R2.name and first_counts[name] == 2:
+                raise LLMError("临时网络错误")
+            return self._ok(kw)
+
+        study1 = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3", "B2-5"],
+            call=first_call,
+            workers=1,
+        )
+        self.assertEqual(study1["real_model_calls"], 4)
+        self.assertGreaterEqual(study1["summary"]["escalated"], 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(study1, f, ensure_ascii=False)
+
+            for workers in (1, 2):
+                with self.subTest(workers=workers):
+                    second_calls: list[str] = []
+
+                    def second_call(messages, _calls=second_calls, **kw):
+                        _calls.append(f"{kw['provider']}/{kw['model']}")
+                        return self._ok(kw)
+
+                    study2 = run_crosscheck(
+                        CASE,
+                        reviewers=[R1, R2],
+                        ids=["B1-3", "B2-5"],
+                        call=second_call,
+                        workers=workers,
+                        resume_from=prior,
+                    )
+                    self.assertEqual(second_calls, [R2.name])
+                    self.assertEqual(study2["real_model_calls"], 1)
+                    resume = study2["resume"]
+                    self.assertEqual(resume["source"], "prior.json")
+                    self.assertEqual(resume["reused"], 3)
+                    self.assertEqual(resume["new_model_calls"], 1)
+                    self.assertEqual(resume["prior_real_model_calls"], 4)
+                    reused_n = sum(
+                        1 for it in study2["items"] for rv in it["reviews"]
+                        if rv.get("reused")
+                    )
+                    self.assertEqual(reused_n, 3)
+                    self.assertEqual(study2["summary"]["incomplete"], 0)
+                    self.assertEqual(study2["summary"]["failed"], 0)
+                    self.assertEqual(study2["summary"]["escalated"], 1)
+                    md = render_report(study2)
+                    self.assertIn("断点续跑：复用前次成功复核 3 条", md)
+
+    def test_resume_rejects_incompatible_study(self):
+        import tempfile
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(study, f, ensure_ascii=False)
+            with self.assertRaises(CrosscheckError) as ctx:
+                run_crosscheck(
+                    CASE,
+                    reviewers=[R1, R2],
+                    ids=["B1-3"],
+                    blind=True,
+                    call=lambda messages, **kw: self._ok(kw),
+                    resume_from=prior,
+                )
+            self.assertIn("blind", str(ctx.exception))
+            with self.assertRaises(CrosscheckError):
+                run_crosscheck(
+                    CASE,
+                    reviewers=[R1, R2],
+                    ids=["B1-3"],
+                    fixture={"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}},
+                    resume_from=prior,
+                )
+
+    def test_cli_resume_all_reused_makes_no_model_call(self):
+        import tempfile
+        from assertboard.cli import main
+
+        baseline = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3", "B2-5"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            rec_json = os.path.join(tmp, "rec.json")
+            out_json = os.path.join(tmp, "out.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(baseline, f, ensure_ascii=False)
+            main([
+                "crosscheck", CASE,
+                "--reviewer", R1.name,
+                "--reviewer", R2.name,
+                "--ids", "B1-3,B2-5",
+                "--resume", prior,
+                "--json", out_json,
+                "--record", rec_json,
+                "--quiet",
+            ])
+            with open(rec_json, encoding="utf-8") as f:
+                rec = json.load(f)
+            self.assertEqual(rec["real_model_calls"], 0)
+            self.assertEqual(rec["resume"]["reused"], 4)
+            self.assertEqual(rec["resume"]["new_model_calls"], 0)
+            self.assertTrue(all(c["reused"] for c in rec["calls"]))
+            self.assertTrue(os.path.exists(out_json))
+
+
 if __name__ == "__main__":
     unittest.main()
