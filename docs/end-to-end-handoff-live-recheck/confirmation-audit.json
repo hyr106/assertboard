@@ -1,0 +1,10 @@
+{
+  "confirmed_by": "user-directed-v0.7.1-recheck",
+  "confirmed_at": "2026-12-17T11:51:39",
+  "confirmed_proposals": [
+    "RC-2",
+    "RC-3"
+  ],
+  "source_sha256_before": "31fb0c8061774ab81cae18622a0b135f0338469256813b00755042c98fd8355a",
+  "script_sha256": "fd1662425fbddcaebf94979959fa2f028cebbb8c95a2a2155f69f2b8b07657a5"
+}

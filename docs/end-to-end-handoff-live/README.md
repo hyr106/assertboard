@@ -28,6 +28,8 @@ watch 收件箱（rev-1 / rev-2）
 `rev-2` 的写回证据见 `live-source-api-patch.json` 与 `live-source-api-steps/`：
 `eda.sch_PrimitiveComponent.modify` 修改 `R1.Value` / `C1.Value`，`get` 回读 `verified: ["RC-2","RC-3"]`，且 `format_validation.status = passed`（lceda-pro format validate）。
 说明：该次 `repair --apply-confirmed --live-source-api` 命令自身的回归步骤没有在写回后刷新运行时证据，所以它自己的 `regression` 字段把运行时断言记为 UNVERIFIABLE 并返回 `regression_failed`；本归档不采用它的回归结论，而是把修复后的工程副本作为 `rev-2` 重新走真实 `handoff` 采集 fresh 证据，最终结果以 `rev-2/report.json` 为准。
+
+更新（v0.7.1）：上述限制已修复并完成现场复验（`status=passed / exit 0`，副本回归 5 PASS/3 FAIL → 7 PASS/1 FAIL，仅剩存量 `RC-8`），证据见 [`../end-to-end-handoff-live-recheck/`](../end-to-end-handoff-live-recheck/)；本目录历史记录保持原样。
 另修复了 `make_variant` 未复制案例内 `project/` 子目录的问题（否则 live Source API 在副本上找不到 `.eprj3`）。
 
 ## 命令

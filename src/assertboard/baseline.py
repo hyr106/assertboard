@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import random
 import shutil
@@ -35,7 +36,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Iterable
 
 from .evidence.netlist import load_netlist
-from .evidence.pcb import load_pcb
+from .evidence.pcb import load_pcb, mil_to_mm
 from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
 from .evidence.track_rules import track_rule_summary
 from .inject import Defect, InjectionError, defects_for, make_variant
@@ -110,6 +111,182 @@ def _gerber_path(case_dir: str) -> str:
     return _find_one(case_dir, "export", "-gerber.zip")
 
 
+def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
+    """向摘要追加盲审/评审需要的 PCB 原始几何事实（只列数据，不做判定）。
+
+    覆盖 166–185 类新增断言所需事实：板框原始顶点、器件旋转角、焊盘尺寸/孔径、
+    走线端点/线宽/长度、圆弧、过孔位置/接触层、丝印图元采样点与铜图元网络清单。
+    单节超限时截断并显式标注「展示 N/共 M」，绝不把未展示的事实写成不存在。
+    """
+    from .evidence.via_layers import load_via_layers
+
+    def mm(value: float) -> str:
+        return f"{mil_to_mm(value):.3f}"
+
+    # 4.6 板框原始顶点与范围
+    raw_outline = [(float(x), float(y)) for x, y in (board.outline_points or [])]
+    out.append("")
+    out.append("### 4.6 板框原始顶点与范围（坐标 mm；按文件顺序，首尾闭合点可能重复）")
+    out.append("")
+    if raw_outline:
+        pts_mm = [(mil_to_mm(x), mil_to_mm(y)) for x, y in raw_outline]
+        xs = [p[0] for p in pts_mm]
+        ys = [p[1] for p in pts_mm]
+        out.append(
+            f"- 顶点数 {len(pts_mm)}，含圆弧 {'是' if board.outline_has_arc else '否'}，"
+            f"X 范围 {min(xs):.3f}..{max(xs):.3f} mm，Y 范围 {min(ys):.3f}..{max(ys):.3f} mm"
+        )
+        out.append("- 顶点: " + "; ".join(f"{i}:({x:.3f},{y:.3f})" for i, (x, y) in enumerate(pts_mm)))
+    else:
+        out.append("- 未解析到板框顶点")
+
+    # 4.7 焊盘几何（含尺寸、孔径、所在铜层）
+    pads = sorted(
+        board.pads,
+        key=lambda p: (p.designator, str(p.pin), p.layer_id, p.x_mil, p.y_mil),
+    )
+    pad_limit = 120
+    shown_pads = pads[:pad_limit]
+    out.append("")
+    out.append(
+        f"### 4.7 焊盘几何（共 {len(pads)} 个，展示 {len(shown_pads)} 个；坐标/焊盘宽高/孔径 mm，空网络记为 `(空)`）"
+    )
+    out.append("")
+    if shown_pads:
+        out.append("| 位号.引脚 | 网络 | 铜层 | X | Y | 焊盘宽×高 | 钻孔 | 孔类型 |")
+        out.append("|---|---|---|---|---|---|---|---|")
+        for p in shown_pads:
+            out.append(
+                f"| {p.designator}.{p.pin} | {p.net or '(空)'} | {p.layer_id} | {mm(p.x_mil)} | {mm(p.y_mil)} "
+                f"| {mm(p.width_mil)}×{mm(p.height_mil)} | {mm(p.hole_mil)} | {p.hole_type or '-'} |"
+            )
+        if len(pads) > pad_limit:
+            out.append("")
+            out.append(f"（焊盘仅展示前 {pad_limit} 个；剩余 {len(pads) - pad_limit} 个未展示，不代表不存在）")
+    else:
+        out.append("- 未解析到焊盘")
+
+    # 4.8 走线/圆弧几何
+    tracks = sorted(
+        board.tracks,
+        key=lambda t: (t.net or "", t.layer_id, t.record_id or "", t.x1, t.y1),
+    )
+    track_limit = 120
+    shown_tracks = tracks[:track_limit]
+    out.append("")
+    out.append(
+        f"### 4.8 走线几何（共 {len(tracks)} 段，展示 {len(shown_tracks)} 段；坐标/线宽/长度 mm；层为层 ID）"
+    )
+    out.append("")
+    if shown_tracks:
+        for t in shown_tracks:
+            net = t.net or "(空)"
+            geom_ok = getattr(t, "source_geometry_known", True) and all(
+                math.isfinite(float(v)) for v in (t.x1, t.y1, t.x2, t.y2)
+            )
+            if geom_ok:
+                length = math.hypot(t.x2 - t.x1, t.y2 - t.y1) * 0.0254
+                out.append(
+                    f"- net={net} layer={t.layer_id} width={mm(t.width_mil)}mm: "
+                    f"({mm(t.x1)},{mm(t.y1)})→({mm(t.x2)},{mm(t.y2)}) length={length:.3f}mm"
+                )
+            else:
+                out.append(
+                    f"- net={net} layer={t.layer_id} width={mm(t.width_mil)}mm: 坐标几何未知（record={t.record_id or '-'}）"
+                )
+        if len(tracks) > track_limit:
+            out.append(f"（走线仅展示前 {track_limit} 段；剩余 {len(tracks) - track_limit} 段未展示，不代表不存在）")
+    else:
+        out.append("- 未解析到走线段")
+    if getattr(board, "arcs", None):
+        out.append("")
+        out.append(f"- 圆弧走线（TPcbArc）共 {len(board.arcs)} 段:")
+        for arc in board.arcs:
+            arc_len = getattr(arc, "length_mil", float("nan"))
+            len_txt = f"{mil_to_mm(arc_len):.3f}mm" if math.isfinite(arc_len) else "未知"
+            out.append(
+                f"  - net={arc.net or '(空)'} layer={arc.layer_id} width={mm(arc.width_mil)}mm "
+                f"({mm(arc.x1)},{mm(arc.y1)})→({mm(arc.x2)},{mm(arc.y2)}) "
+                f"角度={arc.angle_deg:g}° 类型={arc.arc_type} length={len_txt}"
+            )
+
+    # 4.9 过孔位置、几何与接触面
+    vias = sorted(board.vias, key=lambda v: (v.net or "", v.record_id or "", v.x_mil, v.y_mil))
+    via_limit = 80
+    shown_vias = vias[:via_limit]
+    out.append("")
+    out.append(
+        f"### 4.9 过孔位置、几何与接触层（共 {len(vias)} 个，展示 {len(shown_vias)} 个；坐标/孔径/外径 mm）"
+    )
+    out.append("")
+    if shown_vias:
+        try:
+            layout = load_via_layers(board)
+        except Exception:  # 层模型异常不影响其它几何事实输出
+            layout = None
+        out.append("| 记录 | 网络 | X | Y | 孔径/外径 | 规则 | 接触铜层 ID |")
+        out.append("|---|---|---|---|---|---|---|")
+        for v in shown_vias:
+            contacts: tuple[int, ...] | None = None
+            if layout is not None:
+                try:
+                    contacts = layout.contact_layers(v)
+                except Exception:
+                    contacts = None
+            contact_txt = ",".join(str(c) for c in contacts) if contacts else "未知"
+            out.append(
+                f"| {v.record_id or '-'} | {v.net or '(空)'} | {mm(v.x_mil)} | {mm(v.y_mil)} "
+                f"| {mm(v.hole_mil)}/{mm(v.diameter_mil)} | {v.rule_name or 'THROUGH'} | {contact_txt} |"
+            )
+        out.append("")
+        out.append("> 接触铜层 ID：1=顶层、2=底层，其余为内层 ID；未知表示钻孔跨层信息不完整。")
+        if len(vias) > via_limit:
+            out.append(f"（过孔仅展示前 {via_limit} 个；剩余 {len(vias) - via_limit} 个未展示，不代表不存在）")
+    else:
+        out.append("- 未解析到过孔")
+
+    # 4.10 丝印图元几何
+    marks = sorted(
+        list(getattr(board, "silk_marks", []) or []),
+        key=lambda m: (m.layer_id, m.owner_designator or "", m.record_id or "", m.x_mil, m.y_mil),
+    )
+    silk_limit = 80
+    shown_marks = marks[:silk_limit]
+    out.append("")
+    out.append(
+        f"### 4.10 丝印图元几何（共 {len(marks)} 条，展示 {len(shown_marks)} 条；坐标 mm；"
+        "丝印层 ID 3=顶层、4=底层）"
+    )
+    out.append("")
+    if shown_marks:
+        for mk in shown_marks:
+            raw_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
+            pts_txt = "→".join(f"({mm(x)},{mm(y)})" for x, y in raw_pts[:8])
+            if len(raw_pts) > 8:
+                pts_txt += f"…（另 {len(raw_pts) - 8} 点）"
+            out.append(
+                f"- L{mk.layer_id} {mk.record_id or '-'} {mk.kind} "
+                f"owner={mk.owner_designator or '-'} text={mk.text or '-'}: {pts_txt}"
+            )
+        if len(marks) > silk_limit:
+            out.append(f"（丝印仅展示前 {silk_limit} 条；剩余 {len(marks) - silk_limit} 条未展示，不代表不存在）")
+    else:
+        out.append("- 未解析到丝印图元")
+
+    # 4.11 铜图元网络清单（与网表网络对照）
+    def _nets(items: Iterable[Any]) -> str:
+        names = sorted({str(getattr(x, "net", "") or "").strip() for x in items} - {""})
+        return ", ".join(names) if names else "(无)"
+
+    out.append("")
+    out.append("### 4.11 铜图元网络清单（供与 1.2 网表网络对照）")
+    out.append("")
+    out.append(f"- 走线网络: {_nets(board.tracks)}")
+    out.append(f"- 圆弧网络: {_nets(getattr(board, 'arcs', []) or [])}")
+    out.append(f"- 过孔网络: {_nets(board.vias)}")
+    out.append(f"- 铺铜网络: {_nets(board.pours)}")
+
+
 def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> str:
     """把案例目录整理成评审员可读的数据摘要。
 
@@ -165,13 +342,24 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         bom = load_bom(bom_path)
         out.append(f"## 2. BOM（{os.path.basename(bom_path)}）")
         out.append("")
-        out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
-        out.append("|---|---|---|---|---|---|")
-        for r in bom:
-            out.append(
-                f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
-                f" | {r.manufacturer_part} | {r.quantity} |"
-            )
+        if include_track_rule_scope:
+            from .evaluators_coverage import _is_dnp_row
+
+            out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 | DNP 标记 |")
+            out.append("|---|---|---|---|---|---|---|")
+            for r in bom:
+                out.append(
+                    f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
+                    f" | {r.manufacturer_part} | {r.quantity} | {'是' if _is_dnp_row(r) else '否'} |"
+                )
+        else:
+            out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
+            out.append("|---|---|---|---|---|---|")
+            for r in bom:
+                out.append(
+                    f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
+                    f" | {r.manufacturer_part} | {r.quantity} |"
+                )
     else:
         out.append("## 2. BOM")
         out.append("")
@@ -212,6 +400,17 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append(f"- 铜层: {', '.join(board.copper_layers) or '(未取到)'}")
     out.append(f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
                f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个")
+    _ps = getattr(board, "parse_stats", None)
+    if _ps is not None:
+        out.append(
+            f"- PCB 解析统计: 总行 {_ps.lines}，坏头 {_ps.bad_head}，坏体 {_ps.bad_body}，"
+            f"空体 {json.dumps(_ps.empty_body, ensure_ascii=False, sort_keys=True)}"
+        )
+    if include_track_rule_scope:
+        out.append(
+            f"- PCB 文档数: {getattr(board, 'doc_count', 0)}，"
+            f"板框文档记录: {getattr(board, 'board_doc_records', 0)}"
+        )
     if board.rules:
         out.append("- 设计规则（节选自 PCB 文件）:")
         for key in sorted(board.rules):
@@ -260,12 +459,15 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("")
     out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
     out.append("")
-    out.append("| 位号 | X | Y | 面 | 板上封装 |")
-    out.append("|---|---|---|---|---|")
+    out.append("| 位号 | X | Y | 面 | 旋转(°) | 板上封装 |")
+    out.append("|---|---|---|---|---|---|")
     for d in sorted(board.components):
         comp = board.components[d]
         fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
-        out.append(f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} | {fp} |")
+        out.append(
+            f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} "
+            f"| {float(getattr(comp, 'angle', 0.0)):g} | {fp} |"
+        )
     out.append("")
     out.append("### 4.2 板上焊盘网络（位号.引脚号=网络）")
     out.append("")
@@ -332,6 +534,9 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                 f"| {v.rule_name or 'THROUGH'} | {span_txt} |"
             )
 
+    if include_track_rule_scope:
+        _append_pcb_geometry_sections(out, board)
+
     # ---------------- 生产文件 ----------------
     out.append("")
     out.append("## 5. 生产文件")
@@ -364,6 +569,11 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                    f"ZIP 魔数{'正常' if g.magic_ok else '异常'} |")
         out.append("")
         out.append(f"Gerber 压缩包条目（{g.entry_count} 个）: {', '.join(g.entries) if g.entries else '(无法读取)'}")
+        if g.entry_sizes:
+            out.append("")
+            out.append("Gerber 各条目字节数:")
+            for name in sorted(g.entry_sizes):
+                out.append(f"- {name}: {g.entry_sizes[name]} 字节")
     else:
         out.append("")
         out.append("Gerber 压缩包: 本工程未导出")

@@ -597,6 +597,13 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
     from .evidence import runtime as rt
 
     archive = os.path.join(case_dir, "runtime", "evidence.json")
+    # 案例目录通常把 .eprj3 放在 <case>/project/ 下；rt.collect 要的是工程目录本身。
+    project_dir = os.path.join(case_dir, "project")
+    if not (
+        os.path.isdir(project_dir)
+        and any(fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir))
+    ):
+        project_dir = case_dir
     if not rt.cli_available():
         return {
             "refreshed": False,
@@ -615,7 +622,7 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
         ids = []
         netlist = f"(网表不可读：{type(exc).__name__})"
 
-    ev = rt.collect(case_dir, lcsc_ids=ids)
+    ev = rt.collect(project_dir, lcsc_ids=ids)
     if not ev.available:
         return {"refreshed": False, "reason": ev.reason}
     rt.save_archived(ev, archive)

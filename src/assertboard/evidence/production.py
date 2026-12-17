@@ -103,6 +103,7 @@ class GerberInfo:
     size_bytes: int
     magic_ok: bool
     entries: list[str]
+    entry_sizes: dict[str, int] = field(default_factory=dict)
 
     @property
     def entry_count(self) -> int:
@@ -115,17 +116,20 @@ class GerberInfo:
 
 
 def inspect_gerber(path: str) -> GerberInfo:
-    """检查 Gerber zip：大小、魔数、条目清单。"""
+    """检查 Gerber zip：大小、魔数、条目清单与各条目字节数（不读取内容）。"""
     size = os.path.getsize(path)
     with open(path, "rb") as f:
         magic = f.read(4)
     magic_ok = magic == MAGIC_ZIP
 
     entries: list[str] = []
+    entry_sizes: dict[str, int] = {}
     if magic_ok:
         try:
             with zipfile.ZipFile(path) as zf:
-                entries = sorted(zf.namelist())
+                infos = sorted(zf.infolist(), key=lambda i: i.filename)
+                entries = [i.filename for i in infos]
+                entry_sizes = {i.filename: int(i.file_size) for i in infos if not i.is_dir()}
         except zipfile.BadZipFile:
             magic_ok = False
 
@@ -134,6 +138,7 @@ def inspect_gerber(path: str) -> GerberInfo:
         size_bytes=size,
         magic_ok=magic_ok,
         entries=entries,
+        entry_sizes=entry_sizes,
     )
 
 

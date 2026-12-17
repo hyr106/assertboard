@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1023 项 | 11 个 |
+| 140 类 | 1028 项 | 11 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -45,6 +45,10 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.1 盲审摘要补全与 live 修复闭环（2026-12-17）**：
+  - **盲审工程摘要增强**：摘要新增板框顶点、焊盘几何与钻孔、走线/圆弧长度、过孔接触层、丝印图元、铜图元网络、器件旋转角、BOM DNP、PCB 解析统计与 Gerber 条目字节数；`dfm-prod-min` 摘要由约 7.6k 增至 16705 字符，且不泄露判定/断言编号，新增 4 项专项测试。
+  - **15 条盲审分歧项复跑**：新摘要下首轮 75 次真实调用（8 一致 / 6 分歧 / 1 不完整），对超时影响的 `C1-1`、`C2-4` 以 420 秒超时重试取得 5/5 一致 PASS；合并后 **10/15 转为 5/5 一致 PASS、5 条仍分歧升级人工、引擎零翻转**，归档 [`docs/crosscheck-runs/v6-5vendor-digest2/`](docs/crosscheck-runs/v6-5vendor-digest2/README.md)。
+  - **live Source API 修复回归刷新运行时证据**：写回副本后、回归前重新采集运行时证据，同时修正 `<case>/project/*.eprj3` 目录解析；真实 `lceda-pro 4.1.128` 复验 `upstream-rc-filter` 返回 `passed / exit 0`（5 PASS/3 FAIL → 7 PASS/1 FAIL，仅剩 `RC-8`），证据归档 [`docs/end-to-end-handoff-live-recheck/`](docs/end-to-end-handoff-live-recheck/README.md)。
 - **v0.7.0 现场闭环与可发现性增强（2026-12-17）**：
   - **第 11 个案例 `mounting-holes-m3`**：真实追加 H1/H2 两个独立 M3 安装孔（孔径 3.2 mm）及封装/Device 文档，2 条断言（显式位号 `MH-1` 与无位号前缀扫描 `MH-2`）均 PASS；`tests/test_mounting_holes.py` 6 项正/负例覆盖缺孔、孔径过大/过小、数量不足；`dfm-prod-min` 的 `DFM-08` 仅保留作历史回归并指向新案例。
   - **`led_current_limit_resistor` 判定收紧**：串联电阻另一端网络除该电阻外必须至少还有其它器件引脚，防止单端悬空被真空判 PASS；补单端悬空/正常/GPIO 串联用例，`F27` 注入改为制造单端悬空并复跑 1/1 检出。

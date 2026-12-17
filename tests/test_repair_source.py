@@ -226,6 +226,12 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
                 calls.append(cmd)
                 return responses.pop(0)
 
+            refreshed_paths: list[str] = []
+
+            def fake_refresher(path: str) -> dict[str, object]:
+                refreshed_paths.append(path)
+                return {"refreshed": True, "project_sha256": "test-copy-sha"}
+
             res = apply_confirmed_via_source_api(
                 str(case),
                 str(root / "work"),
@@ -234,12 +240,15 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
                 execute_live=True,
                 runner=fake_runner,
                 format_validator=lambda _p: {"status": "passed", "files": []},
+                runtime_refresher=fake_refresher,
             )
             self.assertEqual(res["execution_mode"], "live_source_api")
             self.assertEqual(res["status"], "passed")
             self.assertEqual(res["exit_code"], 0)
             self.assertIn("M-1", res["regression"]["fixed"])
             self.assertEqual(res["format_validation"]["status"], "passed")
+            self.assertEqual(refreshed_paths, [str(root / "work" / "source-repair-copy")])
+            self.assertTrue(res["runtime_refresh"]["refreshed"])
             steps = sorted(p.name for p in Path(res["steps_dir"]).glob("*.json"))
             self.assertEqual(
                 steps,
@@ -288,6 +297,47 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
                 ]
             )
             self.assertEqual(code_ok, 0)
+
+
+class TestRuntimeEvidenceRefresh(unittest.TestCase):
+    def test_refresh_resolves_project_subdir_with_eprj3(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from assertboard.repair import _refresh_runtime_evidence
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            project = case / "project"
+            project.mkdir(parents=True)
+            (project / "demo.eprj3").write_text("{}", encoding="utf-8")
+            (case / "runtime").mkdir()
+            seen: dict[str, object] = {}
+
+            def fake_collect(project_dir, lcsc_ids=None, **kwargs):
+                seen["project_dir"] = project_dir
+                seen["ids"] = lcsc_ids
+                return SimpleNamespace(
+                    available=True,
+                    cli_version="4.1.test",
+                    collected_at="2026-12-17T00:00:00+08:00",
+                    project_sha256="a" * 64,
+                    reason="",
+                )
+
+            def fake_save(ev, archive):
+                seen["archive"] = archive
+
+            with (
+                patch("assertboard.evidence.runtime.cli_available", return_value=True),
+                patch("assertboard.evidence.runtime.collect", side_effect=fake_collect),
+                patch("assertboard.evidence.runtime.save_archived", side_effect=fake_save),
+            ):
+                res = _refresh_runtime_evidence(str(case))
+            self.assertTrue(res["refreshed"])
+            self.assertEqual(seen["project_dir"], str(project))
+            self.assertEqual(seen["archive"], str(case / "runtime" / "evidence.json"))
+            self.assertEqual(res["archive"], "runtime/evidence.json")
 
 
 if __name__ == "__main__":

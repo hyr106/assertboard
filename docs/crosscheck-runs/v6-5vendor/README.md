@@ -37,3 +37,4 @@ python -m assertboard crosscheck cases/ldo-3v3-min --ids D1-11 \
 - 新 20 类 = `DFM-01..DFM-19`（19 个新 kind）+ `D1-11`（`led_current_limit_resistor`）。DFM 新断言 9 条 5/5 一致 + 10 条分歧；`D1-11` 5/5 一致 PASS。
 - 15 条分歧中 11 条是 5/5 `UNVERIFIABLE`（盲审摘要不含逐焊盘坐标/板框距离、走线长度、安装孔明细、丝印过孔几何、Gerber 成员明细、PCB 解析计数等），其余 4 条为 `C1-1`（4 PASS + minimax UNV）、`C3-1`（4 UNV + gemini PASS）、`DFM-15`（4 PASS + deepseek UNV）、`DFM-18`（2 PASS + 3 UNV）。摘要粒度不足导致保守拒判，全部升级人工，不代表引擎改判。
 - 文件：`dfm-prod-min.{json,md,record.json}`、`ldo-d1-11.{json,md,record.json}`；完整分析见 `../README.md` 第四节之八。
+- 后续（v0.7.1）：已增强工程摘要并对这 15 条分歧复跑，结果见 [`../v6-5vendor-digest2/`](../v6-5vendor-digest2/)（合并重试后 10 条 5/5 一致 PASS、5 条仍分歧升级人工；本目录旧记录保持原样）。

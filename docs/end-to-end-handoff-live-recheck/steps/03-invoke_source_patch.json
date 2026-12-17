@@ -1,0 +1,80 @@
+{
+  "seq": 3,
+  "attempt": 1,
+  "step": "invoke_source_patch",
+  "command": [
+    "lceda-pro",
+    "invoke",
+    "--session",
+    "24353985-2adc-4be4-aec1-58d05a1dc688",
+    "--code-file",
+    "D:\\Workbudyy1\\2026-12-04-22-13-55\\assertboard\\tmp\\live-repair-v071b\\source-api-patch.js",
+    "--timeout",
+    "170000"
+  ],
+  "ok": true,
+  "error": "",
+  "duration_ms": 7607,
+  "recorded_at": "2026-12-17T11:51:49",
+  "payload": {
+    "ok": true,
+    "value": {
+      "ready": true,
+      "attempts": 7,
+      "persistBefore": {
+        "ok": true,
+        "value": {
+          "waitedMs": 0,
+          "pendingDocs": []
+        }
+      },
+      "modified": [
+        {
+          "assertion_id": "RC-2",
+          "designator": "R1",
+          "primitiveId": "67485f15cf977f5b",
+          "page": "P1",
+          "field": "Value",
+          "to_value": "10k"
+        },
+        {
+          "assertion_id": "RC-3",
+          "designator": "C1",
+          "primitiveId": "0f2ff2fdb42ef2e6",
+          "page": "P1",
+          "field": "Value",
+          "to_value": "100nF"
+        }
+      ],
+      "verified": [
+        "RC-2",
+        "RC-3"
+      ],
+      "missing": [],
+      "savedPages": [
+        {
+          "page": "P1",
+          "uuid": "c859b5f5b9a60528",
+          "saved": true
+        }
+      ],
+      "consistentAfter": {
+        "ok": true,
+        "timeout": false,
+        "startTime": 1797479509320,
+        "endTime": 1797479509335
+      },
+      "persistAfter": {
+        "ok": true,
+        "value": {
+          "waitedMs": 0,
+          "pendingDocs": []
+        }
+      },
+      "netlistText": "{\n    \"version\": \"2.0.0\",\n    \"projectId\": \"b2d35f0ca1ef984e4cf2a4f591aeea2520a3d6b215d09ffb15a198ebd82a1c8b\",\n    \"components\": {\n        \"gge1\": {\n            \"props\": {\n                \"Add into BOM\": \"yes\",\n                \"Convert to PCB\": \"yes\",\n                \"Device\": \"261fac9f0b4acb91\",\n                \"Footprint\": \"46575c892a532f23\",\n                \"PCB Layer\": \"Default\",\n                \"Name\": \"RC_HEADER\",\n                \"Designator\": \"J1\",\n                \"Symbol\": \"5d08d20cb17ad694\",\n                \"Unique ID\": \"gge1\",\n                \"Relevance\": \"[]\",\n                \"Reuse Block\": \"\",\n                \"Group ID\": \"\",\n                \"Channel ID\": \"$1I2\",\n                \"Description\": \"\",\n                \"DeviceName\": \"RC_HEADER\",\n                \"FootprintName\": \"RC_HEADER_3P\"\n            },\n            \"altLibs\": {\n                \"devices\": [],\n                \"footprints\": []\n            },\n            \"pinInfoMap\": {\n                \"1\": {\n                    \"name\": \"IN\",\n                    \"number\": \"1\",\n                    \"net\": \"IN\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"1\"\n                    }\n                },\n                \"2\": {\n                    \"name\": \"OUT\",\n                    \"number\": \"2\",\n                    \"net\": \"OUT\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"2\"\n                    }\n                },\n                \"3\": {\n                    \"name\": \"GND\",\n                    \"number\": \"3\",\n                    \"net\": \"GND\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"3\"\n                    }\n                }\n            }\n        },\n        \"gge2\": {\n            \"props\": {\n                \"Add into BOM\": \"yes\",\n                \"Convert to PCB\": \"yes\",\n                \"Designator\": \"R1\",\n                \"Device\": \"20f6748306f7c84c\",\n                \"Footprint\": \"6fc3a9e2015d7e9d\",\n                \"PCB Layer\": \"Default\",\n                \"Symbol\": \"dd106a1f05582744\",\n                \"Unique ID\": \"gge2\",\n                \"Relevance\": \"[]\",\n                \"Name\": \"RES\",\n                \"Reuse Block\": \"\",\n                \"Group ID\": \"\",\n                \"Channel ID\": \"$1I3\",\n                \"Description\": \"\",\n                \"Manufacturer\": \"\",\n                \"Manufacturer Part\": \"\",\n                \"Supplier\": \"\",\n                \"Supplier Part\": \"\",\n                \"Value\": \"10k\",\n                \"DeviceName\": \"RES\",\n                \"FootprintName\": \"R0603\"\n            },\n            \"altLibs\": {\n                \"devices\": [],\n                \"footprints\": []\n            },\n            \"pinInfoMap\": {\n                \"1\": {\n                    \"name\": \"1\",\n                    \"number\": \"1\",\n                    \"net\": \"IN\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"1\"\n                    }\n                },\n                \"2\": {\n                    \"name\": \"2\",\n                    \"number\": \"2\",\n                    \"net\": \"OUT\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"2\"\n                    }\n                }\n            }\n        },\n        \"gge3\": {\n            \"props\": {\n                \"Add into BOM\": \"yes\",\n                \"Convert to PCB\": \"yes\",\n                \"Designator\": \"C1\",\n                \"Device\": \"a007685e3776973f\",\n                \"Footprint\": \"f11fd053052c204d\",\n                \"PCB Layer\": \"Default\",\n                \"Symbol\": \"84d5bcea93c1d8f2\",\n                \"Unique ID\": \"gge3\",\n                \"Relevance\": \"[]\",\n                \"Name\": \"CAP\",\n                \"Reuse Block\": \"\",\n                \"Group ID\": \"\",\n                \"Channel ID\": \"$1I4\",\n                \"Description\": \"\",\n                \"Manufacturer\": \"\",\n                \"Manufacturer Part\": \"\",\n                \"Supplier\": \"\",\n                \"Supplier Part\": \"\",\n                \"Value\": \"100nF\",\n                \"DeviceName\": \"CAP\",\n                \"FootprintName\": \"C0603\"\n            },\n            \"altLibs\": {\n                \"devices\": [],\n                \"footprints\": []\n            },\n            \"pinInfoMap\": {\n                \"1\": {\n                    \"name\": \"1\",\n                    \"number\": \"1\",\n                    \"net\": \"OUT\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"1\"\n                    }\n                },\n                \"2\": {\n                    \"name\": \"2\",\n                    \"number\": \"2\",\n                    \"net\": \"GND\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"2\"\n                    }\n                }\n            }\n        }\n    },\n    \"designRule\": {\n        \"trackPhysics\": {\n            \"copperThickness1oz\": {\n                \"name\": \"copperThickness1oz\",\n                \"isDefault\": true,\n                \"unit\": \"mm\",\n                \"strokeValue\": {\n                    \"common\": {\n                        \"min\": 0.127,\n                        \"max\": 2.54,\n                        \"default\": 0.254\n                    }\n                }\n            },\n            \"copperThickness2oz\": {\n                \"name\": \"copperThickness2oz\",\n                \"isDefault\": false,\n                \"unit\": \"mm\",\n                \"strokeValue\": {\n                    \"common\": {\n                        \"min\": 0.203,\n                        \"max\": 2.54,\n                        \"default\": 0.254\n                    }\n                }\n            }\n        },\n        \"netRule\": {\n            \"IN\": {\n                \"net\": \"IN\",\n                \"ruleMap\": {\n                    \"TrackPhysics\": \"\"\n                }\n            },\n            \"OUT\": {\n                \"net\": \"OUT\",\n                \"ruleMap\": {\n                    \"TrackPhysics\": \"\"\n                }\n            },\n            \"GND\": {\n                \"net\": \"GND\",\n                \"ruleMap\": {\n                    \"TrackPhysics\": \"\"\n                }\n            }\n        }\n    },\n    \"differentialPair\": {},\n    \"netClass\": {},\n    \"equalLengthNetGroup\": {},\n    \"differentialPairGroups\": {}\n}",
+      "errors": []
+    },
+    "logs": [],
+    "durationMs": 6661
+  }
+}

@@ -14,7 +14,17 @@ v1 的记录完整保留在 [`prompt-v1/`](prompt-v1/) 作对照——它是"发
 v2 是"修完三个问题后复跑"的那次运行。两版都不可互相替代：
 只留 v2 会掩盖问题是怎么发现的，只留 v1 会让人以为问题还没修。
 
-## 零、最新进展：v0.6 新 20 类断言盲审（2026-12-17，`v6-5vendor/`）
+## 零、最新进展：增强工程摘要后复跑 15 条分歧项（v0.7.1，2026-12-17，`v6-5vendor-digest2/`）
+
+在 `v6-5vendor/` 的 15 条分歧基础上，v0.7.1 先增强盲审工程摘要（补齐板框顶点、焊盘几何与孔径、走线/圆弧长度、过孔接触层、丝印图元、铜图元网络、器件旋转角、BOM DNP、PCB 解析统计、Gerber 各条目字节数），再用同一 5 家厂商与同一盲审提示词（`crosscheck-blind-prompt/1`，指纹 `9fe9a68021d5`）复跑，摘要指纹由 `c46cf0e25daa6037` 变为 `8d6f487aad858086`（`dfm-prod-min`，16705 字符）。
+
+- 首轮 15 条 × 5 家 = 75 次真实调用：8 一致 / 6 分歧 / 1 不完整 / 0 失败；`zeoapi` 在 `C1-1`、`C2-4` 超时 240s，`moonshot` 在 `C2-4` 返回空响应。
+- 对受影响 2 条用 420s 超时重试（10 次真实调用）：`C1-1`、`C2-4` 均 **5/5 PASS**，0 分歧 / 0 不完整。
+- 合并重试后 15 条：**10 条 5/5 一致 PASS / 5 条分歧升级人工 / 0 不完整 / 0 失败**；相比旧摘要时 15 条全部分歧（11 条 5/5 `UNVERIFIABLE`），8 条从 5/5 拒判转为一致 PASS，另有 `C1-1`、`C2-4` 经重试转为一致。全部 10 条一致项均与引擎 PASS 一致，引擎判定零翻转。
+- 剩余 5 条分歧如实保留：`C2-8`（4 PASS + zeoapi FAIL，空体 `NET`/`RULE_SELECTOR` 是否算坏记录）、`C3-1`（4 UNV + gemini PASS，仍缺覆铜裁剪后实际铜皮几何）、`DFM-01`（3 PASS + 2 UNV，摘要未含丝印线宽）、`DFM-07`（4 PASS + deepseek FAIL，理由与结论矛盾已标 `suspect`）、`DFM-16`（4 PASS + deepseek UNV，要求直接给出实测间距）。
+- 归档见 [`v6-5vendor-digest2/`](v6-5vendor-digest2/)；完整数据与命令见该目录 README。
+
+## 零（前一版）、v0.6 新 20 类断言盲审（2026-12-17，`v6-5vendor/`）
 
 对 v0.6 新增的 20 类断言做 5 厂商真盲审：`dfm-prod-min` 全量 54 条（`DFM-01..DFM-19` 覆盖 19 个新 kind，另 35 条为同案例既有断言）+ `ldo-3v3-min` 的 `D1-11`（第 20 个新 kind `led_current_limit_resistor`），共 **55 条 × 5 家 = 275 次真实调用**。复核员与参数沿用上一轮：`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`，`--blind --workers 5 --max-tokens 8192 --timeout 240`，提示词 `crosscheck-blind-prompt/1`（指纹 `9fe9a68021d5`）。
 

@@ -1,0 +1,2035 @@
+{
+  "case": "dfm-prod-min",
+  "generated_at": "2026-12-17T11:54:55",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 75,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 54,
+    "pass": 51,
+    "fail": 0,
+    "unverifiable": 3,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 15,
+    "consensus": 8,
+    "disputed": 6,
+    "suspect": 0,
+    "suspect_flagged": 1,
+    "incomplete": 1,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 7
+  },
+  "items": [
+    {
+      "id": "C1-1",
+      "kind": "net_connectivity",
+      "description": "全部 18 个引脚的归属必须与意图一致",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致：U1.8=VCC、U1.4/7/1/2/3=GND、U1.5=SDA、U1.6=SCL；J1.1=VCC、J1.2=SDA、J1.3=SCL、J1.4=GND；R1.1=SDA/R1.2=VCC、R2.1=SCL/R2.2=VCC；C1.1=VCC/C1.2=GND，18 个引脚归属全部与断言一致且无悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 1606,
+          "usage": {
+            "prompt_tokens": 9647,
+            "completion_tokens": 152,
+            "total_tokens": 9799,
+            "prompt_tokens_details": {
+              "cached_tokens": 1152
+            },
+            "prompt_cache_hit_tokens": 1152,
+            "prompt_cache_miss_tokens": 8495
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": false,
+          "error": "模型调用超时（240.0s）：https://www.zeoapi.com/v1/chat/completions"
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "网表与 PCB 焊盘网络均显示 18 个引脚，U1.8=VCC、U1.4/7=GND、U1.5=SDA、U1.6=SCL，且 J1、R1、R2、C1 的连接也与断言所列一致。但摘要未提供 intent.md「电气意图」及 24C02 数据手册内容，无法确认这些归属是否均符合意图与引脚定义。",
+          "confidence": "high",
+          "elapsed_ms": 5443,
+          "usage": {
+            "prompt_tokens": 9088,
+            "completion_tokens": 223,
+            "total_tokens": 9311,
+            "prompt_tokens_details": {
+              "cached_tokens": 94,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "断言列出的 18 个引脚连接与摘要 1.2 网表网络成员完全一致：GND 含 C1.2/J1.4/U1.1-4/U1.7，SDA 含 J1.2/R1.1/U1.5，SCL 含 J1.3/R2.1/U1.6，VCC 含 C1.1/J1.1/R1.2/R2.2/U1.8；4.2 板上焊盘网络与 4.7 焊盘几何表亦逐脚吻合，且无悬空引脚。同时该分配符合 24C02 标准引脚定义（1-3 地址、4 GND、5 SDA、6 SCL、7 WP、8 VCC）。",
+          "confidence": "high",
+          "elapsed_ms": 12771,
+          "usage": {
+            "prompt_tokens": 9603,
+            "completion_tokens": 573,
+            "total_tokens": 10176,
+            "completion_tokens_details": {
+              "reasoning_tokens": 372
+            },
+            "prompt_tokens_details": {}
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.2/4.7 焊盘网络与断言逐项一致：U1.8=VCC、U1.4/7/1/2/3=GND、U1.5=SDA、U1.6=SCL，J1.1=VCC、J1.2=SDA、J1.3=SCL、J1.4=GND，R1.1=SDA、R1.2=VCC，R2.1=SCL、R2.2=VCC，C1.1=VCC、C1.2=GND；18 个引脚均无悬空，归属与断言完全吻合。",
+          "confidence": "high",
+          "elapsed_ms": 5046,
+          "usage": {
+            "prompt_tokens": 9833,
+            "completion_tokens": 171,
+            "total_tokens": 10004,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「电气意图」；24C02 数据手册引脚定义"
+    },
+    {
+      "id": "C2-4",
+      "kind": "pcb_component_inside_board",
+      "description": "全部焊盘中心必须落在板框内",
+      "engine_verdict": "PASS",
+      "outcome": "incomplete",
+      "escalated": true,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [
+        "zeoapi/gpt-6.2-astra",
+        "moonshot/kimi-k3"
+      ],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框范围为 X 0.000..29.997 mm、Y 0.000..19.990 mm，18 个焊盘中心坐标全部落在该矩形内（最靠边为 J1.4 的 X=1.330 mm，其余如 C1.1 的 X=24.130 mm、U1.5 的 Y=12.760 mm 均在范围内），满足 margin_mm=0 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 965,
+          "usage": {
+            "prompt_tokens": 9131,
+            "completion_tokens": 114,
+            "total_tokens": 9245,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 8491
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": false,
+          "error": "模型调用超时（240.0s）：https://www.zeoapi.com/v1/chat/completions"
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框范围为 X=0.000~29.997 mm、Y=0.000~19.990 mm，且摘要列出的全部18个焊盘中心坐标均在该范围内，例如最靠左的J1.4为(1.330,10.160)、最靠右的C1.1/C1.2为(24.130,9.460/10.860)。因此在margin_mm=0条件下，全部焊盘中心均落在板框内。",
+          "confidence": "high",
+          "elapsed_ms": 4275,
+          "usage": {
+            "prompt_tokens": 8556,
+            "completion_tokens": 176,
+            "total_tokens": 8732,
+            "prompt_tokens_details": {
+              "cached_tokens": 468,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": false,
+          "error": "verdict 取值非法: None",
+          "elapsed_ms": 7003,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 42,
+            "completion_tokens": 180,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 42,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 5.98,
+            "prompt_cache_hit_tokens": 512,
+            "prompt_cache_miss_tokens": 8747,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 9259,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 512,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "quota": null,
+            "total_tokens": 9439
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框范围为 X 0.000..29.997、Y 0.000..19.990 mm。摘要 4.7 列出全部 18 个焊盘中心坐标，最贴近边界的为 J1.4 (1.330,10.160)、C1.2 (24.130,10.860)、C1.1 (24.130,9.460)，均落在板框内且距边界有明显余量，故全部焊盘中心位于板框内，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 6268,
+          "usage": {
+            "prompt_tokens": 9313,
+            "completion_tokens": 200,
+            "total_tokens": 9513,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "交付要求"
+    },
+    {
+      "id": "C2-5",
+      "kind": "pcb_cpl_match",
+      "description": "PCB 器件坐标/层/角度必须与坐标文件一致（含底层 90° 的 C1，用于证伪旋转与镜像假设）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "CPL 与 PCB 板上器件逐项一致：C1 为 24.13/10.16、B 面、90°，J1 为 5.08/10.16、T 面、0°，R1 为 13.97/15.748、T 面、0°，R2 为 13.97/4.572、T 面、0°，U1 为 16.51/10.16、T 面、0°，坐标差均为 0 mm，在 0.05 mm 容差内，层与角度亦完全吻合。",
+          "confidence": "high",
+          "elapsed_ms": 1593,
+          "usage": {
+            "prompt_tokens": 9166,
+            "completion_tokens": 151,
+            "total_tokens": 9317,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8398
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "逐位号对照 PCB 与坐标文件，C1、J1、R1、R2、U1 的坐标偏差均为 0 mm，在 0.05 mm 容差内。两份记录中的 C1 均位于 (24.130, 10.160) mm、底层、旋转 90°；其余四个器件均为顶层、旋转 0°。",
+          "confidence": "high",
+          "elapsed_ms": 222305,
+          "usage": {
+            "prompt_tokens": 9351,
+            "completion_tokens": 111,
+            "total_tokens": 9462,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "坐标文件中5个器件的坐标、层、角度与PCB板上器件数据均一致，偏差为0 mm，满足0.05 mm容差。包括C1位于BOTTOM/底层、坐标(24.130, 10.160) mm且旋转角为90°，与PCB记录完全相符。",
+          "confidence": "high",
+          "elapsed_ms": 10289,
+          "usage": {
+            "prompt_tokens": 8589,
+            "completion_tokens": 121,
+            "total_tokens": 8710,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "坐标文件与 PCB 板上器件逐项一致：C1 为 24.13/10.16、B 面、90°（PCB 24.130/10.160、BOTTOM、90），J1 为 5.08/10.16、T、0°，R1 为 13.97/15.748、T、0°，R2 为 13.97/4.572、T、0°，U1 为 16.51/10.16、T、0°，全部偏差为 0，远小于 0.05 mm 容差，底层 C1 的 90° 旋转与面别也完全吻合。",
+          "confidence": "high",
+          "elapsed_ms": 4498,
+          "usage": {
+            "prompt_tokens": 17674,
+            "completion_tokens": 552,
+            "total_tokens": 18226,
+            "prompt_tokens_details": {
+              "cached_tokens": 4
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "对比 4.1 板上器件与 CPL 文件：C1 (24.130,10.160,BOTTOM,90°)、J1 (5.080,10.160,TOP,0°)、R1 (13.970,15.748)、R2 (13.970,4.572)、U1 (16.510,10.160) 的坐标、层与旋转全部一致，偏差为 0，远小于 0.05mm 容差；封装名也与 BOM/CPL 对应。断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 5120,
+          "usage": {
+            "prompt_tokens": 9353,
+            "completion_tokens": 143,
+            "total_tokens": 9496,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「C1 摆放」：独立反向校验"
+    },
+    {
+      "id": "C2-8",
+      "kind": "pcb_parse_integrity",
+      "description": "PCB 解析必须完整：不得有解析失败记录（墓碑记录不算失败）",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 解析统计显示总行 703、坏头 0、坏体 0，即解析失败记录为 0，满足 max_bad_records=0；空体记录（LINE 29、NET 1、RULE_SELECTOR 1、VIA 6）属墓碑记录，按断言口径不计为失败。",
+          "confidence": "high",
+          "elapsed_ms": 1324,
+          "usage": {
+            "prompt_tokens": 9163,
+            "completion_tokens": 91,
+            "total_tokens": 9254,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8395
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "PCB 解析统计虽显示坏头 0、坏体 0，但空体记录除已知的 29 条 LINE 和 6 条 VIA 外，还存在 1 条 NET 与 1 条 RULE_SELECTOR；摘要未将后两类标注为墓碑记录，因此存在未被豁免的解析失败记录，超过 max_bad_records=0。",
+          "confidence": "high",
+          "elapsed_ms": 233706,
+          "usage": {
+            "prompt_tokens": 9332,
+            "completion_tokens": 566,
+            "total_tokens": 10368,
+            "completion_tokens_details": {
+              "reasoning_tokens": 470
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 的解析统计为“坏头 0，坏体 0”，不存在解析失败记录；摘要中的 29 条空 body LINE 和 6 条空 body VIA 属于墓碑/空体记录，按断言口径不算失败。",
+          "confidence": "high",
+          "elapsed_ms": 4531,
+          "usage": {
+            "prompt_tokens": 8582,
+            "completion_tokens": 128,
+            "total_tokens": 8710,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第4节 PCB 解析统计显示：总行 703，坏头 0，坏体 0，即解析失败记录数为 0，满足 max_bad_records=0；空体记录（LINE 29 条、VIA 6 条、NET 1 条、RULE_SELECTOR 1 条）按断言定义属墓碑记录，不计为失败，与 intent.md 已知遗留一致。",
+          "confidence": "high",
+          "elapsed_ms": 10662,
+          "usage": {
+            "prompt_tokens": 9122,
+            "completion_tokens": 356,
+            "total_tokens": 9478,
+            "completion_tokens_details": {
+              "reasoning_tokens": 242
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要第 4 节 PCB 解析统计显示坏头 0、坏体 0，空体记录为 LINE 29 条、VIA 6 条、NET 1 条、RULE_SELECTOR 1 条，与断言「空 body 记录为遗留墓碑、不算失败」及 max_bad_records=0 一致，故无解析失败记录，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 4800,
+          "usage": {
+            "prompt_tokens": 9340,
+            "completion_tokens": 104,
+            "total_tokens": 9444,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「已知遗留」：29 条空 body LINE + 6 条空 body VIA"
+    },
+    {
+      "id": "C3-1",
+      "kind": "manual_confirm",
+      "description": "GND 铺铜是否确实把 7 个 GND 焊盘连通，需人工确认",
+      "engine_verdict": "UNVERIFIABLE",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "gemini/gemini-4-neon"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出 GND 覆铜边框（层 2，GND_BOTTOM）及 5 个 GND 过孔，并明确标注“覆铜裁剪后的实际铜皮几何（只给了边框）”未提供，无法确认铺铜是否实际连通 C1.2、J1.4、U1.1/2/3/4/7 这 7 个 GND 焊盘，需按断言所述在 EDA 或 Gerber 中人工核对。",
+          "confidence": "unknown",
+          "elapsed_ms": 1485,
+          "usage": {
+            "prompt_tokens": 9224,
+            "completion_tokens": 123,
+            "total_tokens": 9347,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8456
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "C1.2、J1.4、U1.1～U1.4 和 U1.7 共 7 个焊盘均标为 GND，但网络归属和 5 个 GND 过孔不能证明焊盘间实际连通。摘要仅给出底层 GND_BOTTOM 铺铜边框，未提供裁剪后的铜皮几何，因此无法确认这 7 个焊盘是否由同一片连续铜皮连通。",
+          "confidence": "high",
+          "elapsed_ms": 188349,
+          "usage": {
+            "prompt_tokens": 9409,
+            "completion_tokens": 124,
+            "total_tokens": 9533,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要列出 GND 的 7 个焊盘成员，并在底层 2 设置了 GND_BOTTOM 铺铜及 5 个 GND 过孔，但明确未提供覆铜裁剪后的实际铜皮几何，仅给出铺铜边框。因此无法确认该铺铜是否实际连通全部 7 个 GND 焊盘，需在 EDA 中查看或核对 Gerber_GBL 层。",
+          "confidence": "high",
+          "elapsed_ms": 5873,
+          "usage": {
+            "prompt_tokens": 8643,
+            "completion_tokens": 207,
+            "total_tokens": 8850,
+            "prompt_tokens_details": {
+              "cached_tokens": 234,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要仅给出 GND 铺铜边框（GND_BOTTOM，层 2）与 5 个 GND 过孔位置，明确标注未提供裁剪后的实际铜皮几何，也无 ERC/DRC 报告；虽然 4.11 显示铺铜网络为 GND，但无法确认 7 个 GND 焊盘（如 J1.4、C1.2、U1.1-4、U1.7）是否被实际铜皮全部连通，需按断言要求在 EDA/Gerber 中人工核对。",
+          "confidence": "high",
+          "elapsed_ms": 5962,
+          "usage": {
+            "prompt_tokens": 9184,
+            "completion_tokens": 192,
+            "total_tokens": 9376,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 43,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 9184,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 43,
+            "credit": 3.29,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797485776",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要明确指出覆铜仅有 GND_BOTTOM 边框（4.4 节）且未提供裁剪后的实际铜皮几何（第 6 节），GND 网络无走线（4.3 节走线 0 段），仅靠 5 个 GND 过孔（4.9 节）无法证明 7 个 GND 焊盘（C1.2、J1.4、U1.1~U1.4、U1.7）已被铺铜连通，也没有 DRC 报告佐证。因此铺铜连通性确需人工在 EDA 或 Gerber（GBL）中核对，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 8897,
+          "usage": {
+            "prompt_tokens": 9408,
+            "completion_tokens": 316,
+            "total_tokens": 9724,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「GND 连通方式」"
+    },
+    {
+      "id": "DFM-01",
+      "kind": "pcb_silkscreen_over_via",
+      "description": "同面丝印图元不得压覆接触外层过孔铜环",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "zeoapi/gpt-6.2-astra",
+        "minimax/minimax-m4"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "6 个过孔（GND 5 个、SCL 1 个）外径均为 0.610mm，坐标集中在 (14.605~18.415, 7.559~12.761) 与 (10.854, 6.039)；顶层丝印（L3）中 U1 的图元位于 y=8.639~11.681、x=13.984~19.036 的边框线及引脚短线，与各过孔中心距离均大于 0.305mm 焊环半径，J1/R1/R2 丝印亦远离过孔，底层丝印（L4）仅 C1 位于 x=23.42~24.84，与所有过孔无交叠，故无丝印压覆过孔铜环。",
+          "confidence": "unknown",
+          "elapsed_ms": 2207,
+          "usage": {
+            "prompt_tokens": 9149,
+            "completion_tokens": 189,
+            "total_tokens": 9338,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8381
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "SCL 过孔中心 (10.854, 6.039) 到 J1 顶层丝印线段 e18 的距离为 0.696 mm，扣除铜环外半径 0.305 mm 后，丝印中心线距铜环外缘 0.391 mm。摘要未给出丝印笔画宽度，因此无法确定实际丝印边缘是否接触或压覆铜环。",
+          "confidence": "high",
+          "elapsed_ms": 5107,
+          "usage": {
+            "prompt_tokens": 9324,
+            "completion_tokens": 113,
+            "total_tokens": 9437,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要给出了6个过孔的坐标、孔径/外径（均为0.305/0.610 mm）及52条丝印折线坐标，但未提供丝印图元的实际线宽，无法按0 mm裕量精确判断丝印是否压覆同面的过孔铜环。",
+          "confidence": "unknown",
+          "elapsed_ms": 10394,
+          "usage": {
+            "prompt_tokens": 8573,
+            "completion_tokens": 884,
+            "total_tokens": 9457,
+            "prompt_tokens_details": {
+              "cached_tokens": 468,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "逐一核对 6 个过孔（外径 0.610mm，半径约 0.305mm）与 52 条丝印图元：顶层 U1 丝印最近线为 y=8.639 与 y=11.681，而 GND 过孔行在 y=7.559、y=12.761，间距约 1.08mm，大于铜环半径；SCL 过孔 (10.854,6.039) 距 J1 丝印底边 y=6.735 约 0.696mm，亦不接触；底层 C1 丝印区域 (x 23.42–24.84, y 8.77–11.55) 附近无任何过孔。margin=0 下同面丝印均未压覆过孔铜环。",
+          "confidence": "high",
+          "elapsed_ms": 11828,
+          "usage": {
+            "prompt_tokens": 9110,
+            "completion_tokens": 534,
+            "total_tokens": 9644,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 329,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8854,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 329,
+            "credit": 3.74,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797482416",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "逐点核算：顶层过孔位于 (14.605/15.875/17.145/18.415, 7.559)、(15.875, 12.761)、(10.854, 6.039)，外径 0.610mm（半径 0.305mm）。最近的丝印为 U1 边框 y=8.639 与 y=11.681 线，距过孔中心约 1.08mm；J1 边框底边 y=6.735 距 SCL 过孔中心约 0.696mm，均大于 0.305mm。底层丝印（C1，x 23.420..24.840）与底层过孔位置无重叠，故同面丝印未压覆过孔铜环。",
+          "confidence": "medium",
+          "elapsed_ms": 15351,
+          "usage": {
+            "prompt_tokens": 9330,
+            "completion_tokens": 759,
+            "total_tokens": 10089,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-04",
+      "kind": "pcb_pad_annular_ring",
+      "description": "J1 通孔焊盘最小孔环宽度不得小于 0.20 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "J1 四个通孔焊盘（J1.1~J1.4）焊盘尺寸均为 1.700×1.700 mm、钻孔 1.050 mm，单边孔环宽度为 (1.700-1.050)/2 = 0.325 mm，大于 0.20 mm 的最小要求。",
+          "confidence": "high",
+          "elapsed_ms": 1206,
+          "usage": {
+            "prompt_tokens": 9156,
+            "completion_tokens": 92,
+            "total_tokens": 9248,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8388
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "J1.1 至 J1.4 的焊盘尺寸均为 1.700 × 1.700 mm，圆形钻孔直径均为 1.050 mm。最小孔环宽度为 (1.700 − 1.050) / 2 = 0.325 mm，高于 0.20 mm 下限。",
+          "confidence": "high",
+          "elapsed_ms": 5637,
+          "usage": {
+            "prompt_tokens": 9328,
+            "completion_tokens": 94,
+            "total_tokens": 9422,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "J1.1～J1.4 均为圆形通孔焊盘，焊盘尺寸为 1.700×1.700 mm、钻孔为 1.050 mm，因此各焊盘孔环宽度为 (1.700−1.050)/2=0.325 mm，均不小于要求的 0.20 mm。",
+          "confidence": "high",
+          "elapsed_ms": 6450,
+          "usage": {
+            "prompt_tokens": 8576,
+            "completion_tokens": 145,
+            "total_tokens": 8721,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.7 给出 J1 四个通孔焊盘（J1.1~J1.4）焊盘宽×高均为 1.700×1.700 mm、钻孔 1.050 mm，孔环宽度=(1.700-1.050)/2=0.325 mm，大于断言要求的 0.20 mm，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 11394,
+          "usage": {
+            "prompt_tokens": 9114,
+            "completion_tokens": 230,
+            "total_tokens": 9344,
+            "completion_tokens_details": {
+              "reasoning_tokens": 123
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.7 显示 J1.1~J1.4 四个通孔焊盘均为 1.700×1.700 mm、钻孔 1.050 mm，最小孔环宽度 = (1.700−1.050)/2 = 0.325 mm，大于断言要求的 0.20 mm。",
+          "confidence": "high",
+          "elapsed_ms": 4990,
+          "usage": {
+            "prompt_tokens": 9332,
+            "completion_tokens": 138,
+            "total_tokens": 9470,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-07",
+      "kind": "pcb_net_group_length_match",
+      "description": "I2C 的 SDA/SCL 走线长度差不得超过 5.0 mm",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [
+        "deepseek/deepseek-chat"
+      ],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "按 4.8 走线几何累加，SCL 网络 9 段总长约 20.72 mm（1.536+1.276+5.556+0.381+1.192+1.536+0.514+2.903+5.827），SDA 网络 6 段总长约 16.56 mm（4.727+0.667+1.324+1.192+2.623+6.030），两者长度差约 4.16 mm，未超过 5.0 mm 限值，断言成立。",
+          "confidence": "medium",
+          "reason_conflict": true,
+          "conflict_hint": "成立",
+          "elapsed_ms": 1331,
+          "usage": {
+            "prompt_tokens": 9175,
+            "completion_tokens": 146,
+            "total_tokens": 9321,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8407
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按摘要 4.8 所列走线段长度求和，SDA 的 6 段共 16.563 mm，SCL 的 9 段共 20.721 mm。两者长度差为 4.158 mm，未超过 5.0 mm 上限。",
+          "confidence": "high",
+          "elapsed_ms": 7389,
+          "usage": {
+            "prompt_tokens": 9344,
+            "completion_tokens": 191,
+            "total_tokens": 9535,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 106
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要给出的 SDA 全部 6 段走线总长约为 16.563 mm，SCL 全部 9 段走线总长约为 20.721 mm，长度差约为 4.158 mm，低于 5.0 mm 的限值。",
+          "confidence": "high",
+          "elapsed_ms": 4817,
+          "usage": {
+            "prompt_tokens": 8596,
+            "completion_tokens": 265,
+            "total_tokens": 8861,
+            "prompt_tokens_details": {
+              "cached_tokens": 188,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "根据4.8走线几何，SCL共9段合计约20.72mm（1.536+1.276+5.556+0.381+1.192+1.536+0.514+2.903+5.827），SDA共6段合计约16.56mm（4.727+0.667+1.324+1.192+2.623+6.030），长度差约4.16mm，未超过5.0mm限值。",
+          "confidence": "high",
+          "elapsed_ms": 10208,
+          "usage": {
+            "prompt_tokens": 9135,
+            "completion_tokens": 252,
+            "total_tokens": 9387,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 114,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8879,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 114,
+            "credit": 3.29,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797486095",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SDA 走线总长 4.727+0.667+1.324+1.192+2.623+6.030=16.563mm，SCL 走线总长 1.536+1.276+5.556+0.381+1.192+1.536+0.514+2.903+5.827=20.721mm，长度差约 4.158mm，不超过 5.0mm。",
+          "confidence": "high",
+          "elapsed_ms": 5807,
+          "usage": {
+            "prompt_tokens": 9353,
+            "completion_tokens": 246,
+            "total_tokens": 9599,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-08",
+      "kind": "pcb_mounting_holes_present",
+      "description": "J1 的 1.05 mm 通孔孔径须落在 1.0–1.1 mm 窗口（仅作显式指定位号通孔孔径窗口的历史回归；真实独立 M3 安装孔语义由 cases/mounting-holes-m3 覆盖）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.7 焊盘几何显示 J1 的 4 个引脚（J1.1–J1.4）钻孔均为 1.050 mm、孔类型 ROUND，落在 1.0–1.1 mm 窗口内，且数量 4 ≥ min_count 1。",
+          "confidence": "high",
+          "elapsed_ms": 990,
+          "usage": {
+            "prompt_tokens": 9233,
+            "completion_tokens": 86,
+            "total_tokens": 9319,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8465
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "第 4.7 节显示，J1.1 至 J1.4 的四个圆形通孔孔径均为 1.050 mm，均落在 1.0–1.1 mm 窗口内，满足至少 1 个的要求。",
+          "confidence": "high",
+          "elapsed_ms": 4653,
+          "usage": {
+            "prompt_tokens": 9411,
+            "completion_tokens": 78,
+            "total_tokens": 9489,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB焊盘几何显示 J1.1、J1.2、J1.3、J1.4 均为 ROUND 通孔，钻孔径均为 1.050 mm，落在 1.0–1.1 mm 窗口内，且数量为 4，满足 min_count=1。",
+          "confidence": "high",
+          "elapsed_ms": 5544,
+          "usage": {
+            "prompt_tokens": 8654,
+            "completion_tokens": 151,
+            "total_tokens": 8805,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "焊盘几何表中 J1 的 4 个通孔焊盘（J1.1–J1.4）钻孔均为 1.050 mm，落在断言要求的 1.0–1.1 mm 窗口内，且数量≥1，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 6142,
+          "usage": {
+            "prompt_tokens": 9195,
+            "completion_tokens": 111,
+            "total_tokens": 9306,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 23,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8939,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 23,
+            "credit": 3.08,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 7,
+              "reset_at": "1797490082",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.7 焊盘几何显示 J1 的 4 个引脚（J1.1–J1.4）钻孔孔径均为 1.050 mm，落在断言要求的 1.0–1.1 mm 窗口内，且指定位号 J1 存在通孔数量 ≥1。",
+          "confidence": "high",
+          "elapsed_ms": 6956,
+          "usage": {
+            "prompt_tokens": 9415,
+            "completion_tokens": 95,
+            "total_tokens": 9510,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-10",
+      "kind": "gerber_members_nonempty",
+      "description": "Gerber ZIP 内 Gerber/钻孔条目必须非空（>=32 字节）且至少含 .gtl/.gbl/.gts/.gbs/.drl",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Gerber 压缩包 15 个条目均非空且最小为 PCB下单必读.txt 的 94 字节（>=32），并包含 Gerber_TopLayer.GTL(2283)、Gerber_BottomLayer.GBL(7729)、Gerber_TopSolderMaskLayer.GTS(1353)、Gerber_BottomSolderMaskLayer.GBS(1080) 及 Drill_PTH_Through.DRL(447) 等 .drl 钻孔文件，满足全部必需扩展名要求。",
+          "confidence": "high",
+          "elapsed_ms": 1358,
+          "usage": {
+            "prompt_tokens": 9201,
+            "completion_tokens": 132,
+            "total_tokens": 9333,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8433
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "dfm-prod-min-gerber.zip 包含所需的 .GTL、.GBL、.GTS、.GBS 和 .DRL 条目。所有 Gerber 与钻孔条目中，最小的是 Drill_PTH_Through_Via.DRL（345 字节），仍高于 32 字节下限。",
+          "confidence": "high",
+          "elapsed_ms": 4693,
+          "usage": {
+            "prompt_tokens": 9375,
+            "completion_tokens": 88,
+            "total_tokens": 9463,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Gerber ZIP 共 15 个条目，相关制造文件均非空且不小于 32 字节：Gerber_TopLayer.GTL 2283 字节、Gerber_BottomLayer.GBL 7729 字节、Gerber_TopSolderMaskLayer.GTS 1353 字节、Gerber_BottomSolderMaskLayer.GBS 1080 字节，以及 Drill_PTH_Through.DRL 447 字节、Drill_PTH_Through_Via.DRL 345 字节，满足所需扩展名及最小字节数要求。",
+          "confidence": "high",
+          "elapsed_ms": 4163,
+          "usage": {
+            "prompt_tokens": 8623,
+            "completion_tokens": 265,
+            "total_tokens": 8888,
+            "prompt_tokens_details": {
+              "cached_tokens": 47,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Gerber ZIP 共 15 个条目，包含 Gerber_TopLayer.GTL（2283 字节）、Gerber_BottomLayer.GBL（7729 字节）、Gerber_TopSolderMaskLayer.GTS（1353 字节）、Gerber_BottomSolderMaskLayer.GBS（1080 字节）及 Drill_PTH_Through.DRL（447 字节）等钻孔文件，所有必需扩展名齐全且每个条目均 >=32 字节。",
+          "confidence": "high",
+          "elapsed_ms": 10602,
+          "usage": {
+            "prompt_tokens": 9162,
+            "completion_tokens": 191,
+            "total_tokens": 9353,
+            "completion_tokens_details": {
+              "reasoning_tokens": 63
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Gerber ZIP 内条目 Gerber_TopLayer.GTL(2283字节)、Gerber_BottomLayer.GBL(7729字节)、Gerber_TopSolderMaskLayer.GTS(1353字节)、Gerber_BottomSolderMaskLayer.GBS(1080字节)及钻孔文件 Drill_PTH_Through.DRL(447字节)、Drill_PTH_Through_Via.DRL(345字节)均存在且大于32字节，满足断言要求的必需扩展名与非空条件。",
+          "confidence": "high",
+          "elapsed_ms": 5059,
+          "usage": {
+            "prompt_tokens": 9382,
+            "completion_tokens": 127,
+            "total_tokens": 9509,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-12",
+      "kind": "pcb_via_pad_clearance",
+      "description": "过孔铜环边缘到异网焊盘边缘的间距不得小于 0.10 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "6 个过孔外径均为 0.610 mm（半径 0.305 mm），其中 5 个 GND 过孔位于 U1 的 GND 焊盘（U1.1~U1.4、U1.7）中心附近，与同网焊盘重合属同网连接；唯一异网过孔为 SCL 过孔 (10.854, 6.039)，其最近的异网焊盘为 R2.1（SCL，同网）与 J1.2（SDA，6.330,10.160），中心距约 6.0 mm，扣除过孔半径 0.305 mm 与焊盘半宽 0.85 mm 后间距约 4.8 mm，远大于 0.10 mm，其余焊盘距离更远，故不存在小于 0.10 mm 的异网过孔-焊盘间距。",
+          "confidence": "medium",
+          "elapsed_ms": 2038,
+          "usage": {
+            "prompt_tokens": 9159,
+            "completion_tokens": 219,
+            "total_tokens": 9378,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8391
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按接触铜层比较全部 6 个过孔与异网焊盘，最小边缘间距出现在 (15.875, 12.761) mm 的 GND 过孔与 U1.6（SCL）、U1.8（VCC）之间。两处的横向中心距均为 1.270 mm，扣除过孔外半径和焊盘半宽后，净距为 1.270 − 0.305 − 0.294 = 0.671 mm，大于 0.10 mm。",
+          "confidence": "high",
+          "elapsed_ms": 6094,
+          "usage": {
+            "prompt_tokens": 9334,
+            "completion_tokens": 141,
+            "total_tokens": 9475,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要给出6个过孔的外径均为0.610 mm，以及全部18个异网焊盘的坐标和尺寸；按矩形焊盘边缘与过孔铜环边缘计算，最小间距出现在GND过孔(15.875,12.761)与SCL网络U1.6焊盘之间，约为0.671 mm，大于0.10 mm。",
+          "confidence": "high",
+          "elapsed_ms": 11942,
+          "usage": {
+            "prompt_tokens": 8580,
+            "completion_tokens": 1192,
+            "total_tokens": 9772,
+            "prompt_tokens_details": {
+              "cached_tokens": 68,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "6 个过孔外径均为 0.610mm（半径 0.305mm）。5 个 GND 过孔位于 U1 的 GND 焊盘（同网络）处，与最近的异网焊盘（如 U1.6 SCL，中心距 1.27mm）的铜环边缘到焊盘边缘间距约 1.27−0.305−0.294≈0.67mm；SCL 过孔 (10.854,6.039) 周围数毫米内无异网焊盘。均远大于 0.10mm 要求。",
+          "confidence": "high",
+          "elapsed_ms": 22205,
+          "usage": {
+            "prompt_tokens": 9118,
+            "completion_tokens": 938,
+            "total_tokens": 10056,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 780,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8862,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 780,
+            "credit": 4.4,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797497614",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要给出全部 6 个过孔与 18 个焊盘几何。GND 网络的 5 个过孔（如 14.605/15.875/17.145/18.415,7.559 与 15.875,12.761）均落在同名 GND 焊盘 U1.1–U1.4、U1.7 上，与最近异网焊盘 U1.8(VCC)、U1.5(SDA) 的中心距约 5.2 mm；SCL 过孔 61a6f0 位于 (10.854,6.039)，到最近异网焊盘 R2.1(13.217,4.572) 中心距约 2.90 mm。即使按过孔最大外径 0.610 mm（环边缘半径 0.305 mm）与焊盘半宽计算，所有过孔铜环到异网焊盘边缘的间距均远大于 0.10 mm，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 14262,
+          "usage": {
+            "prompt_tokens": 9336,
+            "completion_tokens": 664,
+            "total_tokens": 10000,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-13",
+      "kind": "pcb_hole_to_hole_clearance",
+      "description": "任意两个钻孔的孔壁间距不得小于 0.90 mm",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要给出全部钻孔坐标与孔径：J1 四个 1.050 mm 通孔间距 2.5 mm（孔壁间距 1.45 mm），6 个过孔孔径 0.305 mm，最近一对过孔（15.875,7.559）与（15.875,12.761）中心距 5.202 mm、孔壁间距约 4.90 mm，过孔与 J1 焊盘孔最近中心距亦远大于 1.355 mm，所有孔壁间距均不小于 0.90 mm。",
+          "confidence": "unknown",
+          "elapsed_ms": 1437,
+          "usage": {
+            "prompt_tokens": 9154,
+            "completion_tokens": 135,
+            "total_tokens": 9289,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8386
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按孔心距减去两孔半径之和核对 J1 的 4 个插件孔和板上 6 个过孔，最小孔壁间距出现在 Y=7.559 mm 的相邻 GND 过孔之间。这些过孔的孔心距为 1.270 mm，孔径均为 0.305 mm，故最小孔壁间距为 0.965 mm，高于 0.90 mm 下限。",
+          "confidence": "high",
+          "elapsed_ms": 5097,
+          "usage": {
+            "prompt_tokens": 9329,
+            "completion_tokens": 119,
+            "total_tokens": 9448,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "全部钻孔包括 J1 的4个 Ø1.050 mm 通孔及6个 Ø0.305 mm 过孔。J1 相邻孔中心距为2.500 mm，孔壁间距为1.450 mm；过孔最小中心距为1.270 mm，对应孔壁间距0.965 mm，且其余孔对间距更大，均不小于0.90 mm。",
+          "confidence": "high",
+          "elapsed_ms": 5852,
+          "usage": {
+            "prompt_tokens": 8577,
+            "completion_tokens": 409,
+            "total_tokens": 8986,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要给出了全部钻孔坐标与孔径：J1 四个插件孔（Ø1.050mm）孔距 2.5mm，孔壁间距 1.45mm；6 个过孔（Ø0.305mm）中最近的是 (17.145,7.559) 与 (18.415,7.559)，中心距 1.27mm，孔壁间距约 0.965mm，其余钻孔间距更远；最小孔壁间距约 0.965mm ≥ 0.90mm，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 9205,
+          "usage": {
+            "prompt_tokens": 9115,
+            "completion_tokens": 311,
+            "total_tokens": 9426,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 165,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8859,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 165,
+            "credit": 3.38,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797496940",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "全板钻孔仅有 J1 四个 1.05mm 通孔（相邻孔中心距 2.5mm，孔壁间距 2.5−1.05=1.45mm）和 6 个 0.305mm 过孔；同排过孔最小中心距约 1.27mm（如 14.605/15.875/17.145/18.415, y≈7.559），孔壁间距 1.27−0.305=0.965mm，均不小于 0.90mm。",
+          "confidence": "high",
+          "elapsed_ms": 10297,
+          "usage": {
+            "prompt_tokens": 9333,
+            "completion_tokens": 384,
+            "total_tokens": 9717,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-15",
+      "kind": "pcb_copper_net_sync",
+      "description": "PCB 铜图元网络名必须存在于网表中，不得残留孤儿走线",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表网络为 GND、SCL、SDA、VCC；4.11 铜图元网络清单中走线网络 SCL/SDA/VCC、过孔网络 GND/SCL、铺铜网络 GND 均属于网表网络，未出现网表之外的孤儿网络名。",
+          "confidence": "high",
+          "elapsed_ms": 1288,
+          "usage": {
+            "prompt_tokens": 9139,
+            "completion_tokens": 85,
+            "total_tokens": 9224,
+            "prompt_tokens_details": {
+              "cached_tokens": 640
+            },
+            "prompt_cache_hit_tokens": 640,
+            "prompt_cache_miss_tokens": 8499
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "全部 36 段走线均归属网表中的网络：SCL 9 段、SDA 6 段、VCC 21 段，无空网络或网表外网络的走线。6 个过孔归属 GND 或 SCL，底层覆铜归属 GND，均在网表第 1.2 节中，且无铜圆弧。",
+          "confidence": "high",
+          "elapsed_ms": 4617,
+          "usage": {
+            "prompt_tokens": 9314,
+            "completion_tokens": 109,
+            "total_tokens": 9423,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB 的 36 段走线均分配至 SCL、SDA、VCC，过孔为 GND、SCL，铺铜为 GND；这些网络名均存在于网表的 GND、SCL、SDA、VCC 四个网络中，未见空网络或网表外网络的铜图元。",
+          "confidence": "high",
+          "elapsed_ms": 4678,
+          "usage": {
+            "prompt_tokens": 8561,
+            "completion_tokens": 157,
+            "total_tokens": 8718,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.11 列出全部铜图元网络为 SCL、SDA、VCC（走线）、GND、SCL（过孔）、GND（铺铜），而 1.2 网表网络为 GND、SCL、SDA、VCC，所有铜图元网络均存在于网表中，无孤儿网络；GND 虽无走线但有 5 个过孔和底层铺铜，网络名仍合法。",
+          "confidence": "high",
+          "elapsed_ms": 7578,
+          "usage": {
+            "prompt_tokens": 9102,
+            "completion_tokens": 182,
+            "total_tokens": 9284,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 58,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8846,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 58,
+            "credit": 3.17,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797495056",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.11 铜图元网络清单为走线 SCL/SDA/VCC、过孔 GND/SCL、铺铜 GND，全部存在于 1.2 网表的 GND/SCL/SDA/VCC 四个网络中，无孤儿铜图元。",
+          "confidence": "high",
+          "elapsed_ms": 3864,
+          "usage": {
+            "prompt_tokens": 9321,
+            "completion_tokens": 108,
+            "total_tokens": 9429,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-16",
+      "kind": "pcb_track_pad_clearance",
+      "description": "走线边缘到异网焊盘边缘的间距不得小于 0.01 mm",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-chat"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要虽给出 36 段走线坐标/线宽与 18 个焊盘几何，但未提供任何走线到异网焊盘边缘间距的实测或 DRC 检查结果，且明确标注缺少 ERC/DRC 报告与覆铜裁剪后实际铜皮几何，无法据此确认最小间距是否不小于 0.01 mm。",
+          "confidence": "medium",
+          "elapsed_ms": 1302,
+          "usage": {
+            "prompt_tokens": 9157,
+            "completion_tokens": 99,
+            "total_tokens": 9256,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8389
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按同层异网配对核对全部36段走线与18个焊盘，以焊盘宽高外接矩形保守估算，扣除走线半宽0.127 mm后，各边缘间距均大于0.01 mm。其中，顶层VCC斜段（17.780,13.549）至（17.378,13.952）与U1.6（SCL）焊盘外接矩形的边缘净距约为0.036 mm。",
+          "confidence": "high",
+          "elapsed_ms": 8047,
+          "usage": {
+            "prompt_tokens": 9331,
+            "completion_tokens": 283,
+            "total_tokens": 9614,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 150
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要完整列出了36段走线及18个异网焊盘的层、坐标、线宽和几何尺寸，可核算最小净距。其中较紧处为VCC走线边缘与U1.6的SCL焊盘边缘，间距约0.165 mm，仍大于要求的0.01 mm。",
+          "confidence": "medium",
+          "elapsed_ms": 18171,
+          "usage": {
+            "prompt_tokens": 8577,
+            "completion_tokens": 2835,
+            "total_tokens": 11412,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "依据 4.7 焊盘几何与 4.8 走线几何抽查所有异网邻近情形：走线网络仅 SCL/SDA/VCC，GND 无走线；各走线与异网焊盘的最近间距（如 VCC 顶层 x=19.053 纵线与 U1.4 GND 焊盘右缘 18.709 之间约 0.22mm、SCL 走线与 U1.7 GND 焊盘约 0.79mm、SDA 斜线与 J1.1 VCC 焊盘约 1mm 以上）均远大于 0.01mm，未发现任何走线边缘触碰或小于 0.01mm 贴近异网焊盘的情形。",
+          "confidence": "medium",
+          "elapsed_ms": 37925,
+          "usage": {
+            "prompt_tokens": 9116,
+            "completion_tokens": 2064,
+            "total_tokens": 11180,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 1876,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 0
+            },
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0,
+              "cached_tokens": 256
+            },
+            "prompt_cache_hit_tokens": 256,
+            "prompt_cache_miss_tokens": 8860,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "prompt_cache_write_tokens": 0,
+            "completion_thinking_tokens": 1876,
+            "credit": 6.22,
+            "cached_tokens": 0,
+            "quota": {
+              "model": "kimi-k3",
+              "percent": 0,
+              "reset_at": "1797486898",
+              "shared_models": []
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "依据4.7焊盘几何与4.8走线几何逐段核算，各走线段边缘到异网焊盘边缘的最小间距均大于0.01 mm：最紧处为VCC走线段(14.694,13.952)→(14.605,13.863)相对U1.8焊盘(VCC同网除外最近异网如U1.7、U1.6)及U1.8自身同网，其余异网对如U1.6(17.145,12.760)与VCC走线(17.780,11.641)→(17.780,13.549)间距约0.214 mm、U1.8上方VCC短段到U1.7间距约1 mm以上，均远大于0.01 mm阈值，未发现任何走线-异网焊盘间距低于0.01 mm的情形。",
+          "confidence": "medium",
+          "elapsed_ms": 57587,
+          "usage": {
+            "prompt_tokens": 9334,
+            "completion_tokens": 3329,
+            "total_tokens": 12663,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    },
+    {
+      "id": "DFM-18",
+      "kind": "pcb_board_outline_valid",
+      "description": "板框必须为闭合简单多边形（至少 4 顶点、面积 >=100 mm²、无自交）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框顶点为 (0,0)→(0,19.990)→(29.997,19.990)→(29.997,0)→(0,0)，首尾闭合构成 4 个顶点的矩形简单多边形，无自交，面积约 29.997×19.990≈599.6 mm²，满足至少 4 顶点且面积≥100 mm² 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 3425,
+          "usage": {
+            "prompt_tokens": 9166,
+            "completion_tokens": 106,
+            "total_tokens": 9272,
+            "prompt_tokens_details": {
+              "cached_tokens": 768
+            },
+            "prompt_cache_hit_tokens": 768,
+            "prompt_cache_miss_tokens": 8398
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "第 4.6 节的板框依次连接矩形的 4 个不同顶点，末点回到起点 (0.000, 0.000)，形成无自交的闭合多边形。矩形面积为 29.997 mm × 19.990 mm ≈ 599.64 mm²，大于 100 mm²。",
+          "confidence": "high",
+          "elapsed_ms": 4470,
+          "usage": {
+            "prompt_tokens": 9341,
+            "completion_tokens": 97,
+            "total_tokens": 9438,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "PCB1.epcb2 板框记录 5 个顶点且首尾点重复闭合，实际形成矩形四角；无圆弧，各边仅水平或垂直，不存在自交。板框尺寸 29.997 × 19.990 mm，面积约 599.66 mm²，满足至少 4 顶点及面积 ≥100 mm² 的要求。",
+          "confidence": "high",
+          "elapsed_ms": 5877,
+          "usage": {
+            "prompt_tokens": 8589,
+            "completion_tokens": 160,
+            "total_tokens": 8749,
+            "prompt_tokens_details": {
+              "cached_tokens": 281,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要 4.6 给出板框原始顶点 5 个（含首尾闭合重复点），独立顶点 4 个 (0,0)/(0,19.990)/(29.997,19.990)/(29.997,0.000)，构成闭合矩形，无弧段；面积 29.997×19.990≈599.6 mm² ≥ 100 mm²，且为简单矩形不存在自交，满足 min_vertices=4 与 min_area_mm2=100 的全部条件。",
+          "confidence": "high",
+          "elapsed_ms": 10527,
+          "usage": {
+            "prompt_tokens": 9126,
+            "completion_tokens": 338,
+            "total_tokens": 9464,
+            "completion_tokens_details": {
+              "reasoning_tokens": 199
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框顶点为 (0,0)→(0,19.990)→(29.997,19.990)→(29.997,0)→(0,0)，首尾闭合，为简单矩形（4 个独立顶点、无自交、无弧段），面积约 29.997×19.990≈599.6 mm²，远大于 100 mm²。满足断言全部参数。",
+          "confidence": "high",
+          "elapsed_ms": 4711,
+          "usage": {
+            "prompt_tokens": 9347,
+            "completion_tokens": 120,
+            "total_tokens": 9467,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「DFM 与生产交付意图」"
+    }
+  ],
+  "digest_sha256": "8d6f487aad858086"
+}

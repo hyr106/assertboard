@@ -1,0 +1,268 @@
+{
+  "case": "dfm-prod-min",
+  "generated_at": "2026-12-17T14:36:28",
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/1",
+  "prompt_sha256": "9fe9a68021d5",
+  "real_model_calls": 10,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "scope": "ids",
+  "engine_summary": {
+    "total": 54,
+    "pass": 51,
+    "fail": 0,
+    "unverifiable": 3,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 2,
+    "consensus": 2,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "items": [
+    {
+      "id": "C1-1",
+      "kind": "net_connectivity",
+      "description": "全部 18 个引脚的归属必须与意图一致",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上焊盘网络一致：U1.8=VCC、U1.4/7/1/2/3=GND、U1.5=SDA、U1.6=SCL；J1.1=VCC、J1.2=SDA、J1.3=SCL、J1.4=GND；R1.1=SDA/R1.2=VCC、R2.1=SCL/R2.2=VCC、C1.1=VCC/C1.2=GND，18 个引脚归属全部与断言一致且无悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 2388,
+          "usage": {
+            "prompt_tokens": 9647,
+            "completion_tokens": 152,
+            "total_tokens": 9799,
+            "prompt_tokens_details": {
+              "cached_tokens": 9472
+            },
+            "prompt_cache_hit_tokens": 9472,
+            "prompt_cache_miss_tokens": 175
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表（1.2）和板上焊盘网络（4.2）均显示：GND 包含 U1 的 1、2、3、4、7 脚及 C1.2、J1.4；VCC 包含 U1.8、J1.1、R1.2、R2.2、C1.1。SDA 包含 U1.5、J1.2、R1.1；SCL 包含 U1.6、J1.3、R2.1，全部 18 个引脚的网络归属均与断言逐项一致。",
+          "confidence": "high",
+          "elapsed_ms": 7135,
+          "usage": {
+            "prompt_tokens": 9825,
+            "completion_tokens": 155,
+            "total_tokens": 9980,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表与板上 18 个焊盘网络均与断言逐项一致：U1.8=VCC、U1.4/7/1/2/3=GND、U1.5=SDA、U1.6=SCL；J1.1～4 分别为 VCC/SDA/SCL/GND，R1、R2 上拉至 VCC，C1.1/2 为 VCC/GND，且无悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 8251,
+          "usage": {
+            "prompt_tokens": 9088,
+            "completion_tokens": 230,
+            "total_tokens": 9318,
+            "prompt_tokens_details": {
+              "cached_tokens": 68,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中网表 1.2 与 PCB 焊盘网络 4.2 完全一致：U1 的 1/2/3/4/7 脚均为 GND、5 脚为 SDA、6 脚为 SCL、8 脚为 VCC；J1 的 1/2/3/4 脚分别为 VCC/SDA/SCL/GND；R1.1=SDA、R1.2=VCC、R2.1=SCL、R2.2=VCC；C1.1=VCC、C1.2=GND，18 个引脚归属与断言逐条吻合，且无悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 7394,
+          "usage": {
+            "prompt_tokens": 18660,
+            "completion_tokens": 700,
+            "total_tokens": 19360,
+            "prompt_tokens_details": {
+              "cached_tokens": 4
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表（1.2 节）与 PCB 板上焊盘网络（4.2 及 4.7 节）一致显示，全部 18 个引脚的网络归属与断言完全吻合：GND 包含 C1.2、J1.4 及 U1.1/2/3/4/7（共 7 个），VCC 包含 C1.1、J1.1、R1.2、R2.2、U1.8（共 5 个），SDA 包含 J1.2、R1.1、U1.5（共 3 个），SCL 包含 J1.3、R2.1、U1.6（共 3 个），且 1.3 节确认无悬空引脚。",
+          "confidence": "high",
+          "elapsed_ms": 47925,
+          "usage": {
+            "prompt_tokens": 11978,
+            "completion_tokens": 205,
+            "total_tokens": 12183,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 12
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「电气意图」；24C02 数据手册引脚定义"
+    },
+    {
+      "id": "C2-4",
+      "kind": "pcb_component_inside_board",
+      "description": "全部焊盘中心必须落在板框内",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-chat",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框范围为 X 0.000..29.997 mm、Y 0.000..19.990 mm，摘要4.7列出的全部18个焊盘中心坐标（如J1.4的X=1.330、C1.1的X=24.130、U1.5的Y=12.760等）均落在该矩形范围内，无越界焊盘。",
+          "confidence": "high",
+          "elapsed_ms": 1188,
+          "usage": {
+            "prompt_tokens": 9131,
+            "completion_tokens": 105,
+            "total_tokens": 9236,
+            "prompt_tokens_details": {
+              "cached_tokens": 8960
+            },
+            "prompt_cache_hit_tokens": 8960,
+            "prompt_cache_miss_tokens": 171
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "矩形板框的 X 范围为 0.000–29.997 mm，Y 范围为 0.000–19.990 mm。全部 18 个焊盘中心的 X 范围为 1.330 mm（J1.4）至 24.130 mm（C1.1、C1.2），Y 范围为 4.572 mm（R2 两焊盘）至 15.748 mm（R1 两焊盘），因此所有中心均严格位于板框内。",
+          "confidence": "high",
+          "elapsed_ms": 6744,
+          "usage": {
+            "prompt_tokens": 9305,
+            "completion_tokens": 137,
+            "total_tokens": 9442,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "cache_write_tokens_details": {
+                "ttl_30m_tokens": 0,
+                "ttl_12h_tokens": 0
+              }
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框为 X=0..29.997 mm、Y=0..19.990 mm 的矩形；摘要列出的18个焊盘中心坐标均在范围内，最小 X 为 J1.4 的1.330 mm，最大 X 为 C1.1/C1.2 的24.130 mm，最小 Y 为 R2.1/R2.2 的4.572 mm，最大 Y 为 R1.1/R1.2 的15.748 mm，因此在0 mm边距要求下全部焊盘中心均落在板框内。",
+          "confidence": "high",
+          "elapsed_ms": 5960,
+          "usage": {
+            "prompt_tokens": 8556,
+            "completion_tokens": 200,
+            "total_tokens": 8756,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "text_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0
+            }
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框范围为 X 0.000..29.997 mm、Y 0.000..19.990 mm，摘要 4.7 列出的 18 个焊盘中心坐标均落在该范围内，最靠边的是 J1.4（X=1.330, Y=10.160）和 C1.1/C1.2（X=24.130），未出现越界焊盘，因此 margin_mm=0 下断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 5856,
+          "usage": {
+            "prompt_tokens": 17595,
+            "completion_tokens": 534,
+            "total_tokens": 18129,
+            "prompt_tokens_details": {
+              "cached_tokens": 4
+            }
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "板框范围为 X: 0.000~29.997 mm, Y: 0.000~19.990 mm。检查所有焊盘中心坐标（如 C1.1/2: (24.130, 9.460/10.860), J1.1-4: X 1.330~8.830, R1/R2: X 13.217/14.723, U1: X 14.605~18.415），所有焊盘中心的 X 和 Y 坐标均严格落在板框边界内，无越界情况。",
+          "confidence": "high",
+          "elapsed_ms": 7529,
+          "usage": {
+            "prompt_tokens": 4509,
+            "completion_tokens": 185,
+            "total_tokens": 4694,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      ],
+      "intent_source": "交付要求"
+    }
+  ],
+  "digest_sha256": "8d6f487aad858086"
+}

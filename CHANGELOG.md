@@ -2,6 +2,20 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.1] — 2026-12-17
+
+### Added
+
+- **Enriched blind-review digest**: `build_digest(..., include_track_rule_scope=True)` now includes board outline vertices/range, pad geometry and drill holes, track/arc segment lengths, via positions/contact layers, silkscreen geometry, copper-primitive net inventory, component rotation, BOM DNP flag, PCB parse statistics, and per-entry Gerber byte sizes; `GerberInfo.entry_sizes` records zip member sizes. For `dfm-prod-min` the blind digest grows from ~7.6k to 16,705 chars with no verdict/assertion-ID leakage; bounded tables explicitly state truncation counts. Four new tests in `tests/test_digest_geometry.py`.
+- **Re-run of the 15 disputed blind-review items with the enriched digest** (`docs/crosscheck-runs/v6-5vendor-digest2/`): 75 real calls first round (8 consensus / 6 disputed / 1 incomplete) plus a 420s retry for `C1-1`/`C2-4` (2 consensus, 10 calls); merged 10 of 15 now 5/5 consensus PASS, 5 remain disputed and escalated, engine verdicts unchanged (85 real calls total, 0 failed in merged result).
+- **Live repair recheck archive** (`docs/end-to-end-handoff-live-recheck/`): after fixing runtime evidence refresh, real `lceda-pro 4.1.128` run on `upstream-rc-filter` returns `passed / exit 0`; copy regression 5 PASS/3 FAIL → 7 PASS/1 FAIL (only residual `RC-8`), runtime evidence refreshed (`90577e6f68f92b35`), source project untouched.
+
+### Fixed
+
+- **Live Source API repair now refreshes runtime evidence on the copy** before regression (`repair_source.apply_confirmed_via_source_api`), preventing runtime assertions from degrading to `UNVERIFIABLE` after a successful write-back; result JSON exposes `runtime_refresh` and CLI reports refresh status.
+- **`repair._refresh_runtime_evidence` resolves `<case>/project/*.eprj3`** instead of passing the case root to `runtime.collect`; this affected both offline `--refresh-runtime` and live repair and was surfaced by the first live recheck attempt (`工程目录下没有 .eprj3 文件`).
+- Baseline regenerated: 140 assertion kinds, 1028 unit tests, 11 runnable cases.
+
 ## [0.7.0] — 2026-12-17
 
 ### Added

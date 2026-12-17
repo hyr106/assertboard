@@ -1,0 +1,375 @@
+{
+  "case": "upstream-rc-filter",
+  "status": "passed",
+  "exit_code": 0,
+  "reason": "副本回归通过（无新增违反与求值错误）",
+  "execution_mode": "live_source_api",
+  "confirmation": {
+    "confirmed_by": "user-directed-v0.7.1-recheck",
+    "confirmed_at": "2026-12-17T11:51:39",
+    "confirmed_proposals": [
+      "RC-2",
+      "RC-3"
+    ],
+    "source_sha256_before": "31fb0c8061774ab81cae18622a0b135f0338469256813b00755042c98fd8355a",
+    "script_sha256": "fd1662425fbddcaebf94979959fa2f028cebbb8c95a2a2155f69f2b8b07657a5"
+  },
+  "applied": [
+    "RC-2",
+    "RC-3"
+  ],
+  "script_path": "D:\\Workbudyy1\\2026-12-04-22-13-55\\assertboard\\tmp\\live-repair-v071b\\source-api-patch.js",
+  "confirmation_audit_path": "D:\\Workbudyy1\\2026-12-04-22-13-55\\assertboard\\tmp\\live-repair-v071b\\confirmation-audit.json",
+  "steps_dir": "D:\\Workbudyy1\\2026-12-04-22-13-55\\assertboard\\tmp\\live-repair-v071b\\steps",
+  "live_result": {
+    "ready": true,
+    "attempts": 7,
+    "persistBefore": {
+      "ok": true,
+      "value": {
+        "waitedMs": 0,
+        "pendingDocs": []
+      }
+    },
+    "modified": [
+      {
+        "assertion_id": "RC-2",
+        "designator": "R1",
+        "primitiveId": "67485f15cf977f5b",
+        "page": "P1",
+        "field": "Value",
+        "to_value": "10k"
+      },
+      {
+        "assertion_id": "RC-3",
+        "designator": "C1",
+        "primitiveId": "0f2ff2fdb42ef2e6",
+        "page": "P1",
+        "field": "Value",
+        "to_value": "100nF"
+      }
+    ],
+    "verified": [
+      "RC-2",
+      "RC-3"
+    ],
+    "missing": [],
+    "savedPages": [
+      {
+        "page": "P1",
+        "uuid": "c859b5f5b9a60528",
+        "saved": true
+      }
+    ],
+    "consistentAfter": {
+      "ok": true,
+      "timeout": false,
+      "startTime": 1797479509320,
+      "endTime": 1797479509335
+    },
+    "persistAfter": {
+      "ok": true,
+      "value": {
+        "waitedMs": 0,
+        "pendingDocs": []
+      }
+    },
+    "netlistText": "{\n    \"version\": \"2.0.0\",\n    \"projectId\": \"b2d35f0ca1ef984e4cf2a4f591aeea2520a3d6b215d09ffb15a198ebd82a1c8b\",\n    \"components\": {\n        \"gge1\": {\n            \"props\": {\n                \"Add into BOM\": \"yes\",\n                \"Convert to PCB\": \"yes\",\n                \"Device\": \"261fac9f0b4acb91\",\n                \"Footprint\": \"46575c892a532f23\",\n                \"PCB Layer\": \"Default\",\n                \"Name\": \"RC_HEADER\",\n                \"Designator\": \"J1\",\n                \"Symbol\": \"5d08d20cb17ad694\",\n                \"Unique ID\": \"gge1\",\n                \"Relevance\": \"[]\",\n                \"Reuse Block\": \"\",\n                \"Group ID\": \"\",\n                \"Channel ID\": \"$1I2\",\n                \"Description\": \"\",\n                \"DeviceName\": \"RC_HEADER\",\n                \"FootprintName\": \"RC_HEADER_3P\"\n            },\n            \"altLibs\": {\n                \"devices\": [],\n                \"footprints\": []\n            },\n            \"pinInfoMap\": {\n                \"1\": {\n                    \"name\": \"IN\",\n                    \"number\": \"1\",\n                    \"net\": \"IN\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"1\"\n                    }\n                },\n                \"2\": {\n                    \"name\": \"OUT\",\n                    \"number\": \"2\",\n                    \"net\": \"OUT\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"2\"\n                    }\n                },\n                \"3\": {\n                    \"name\": \"GND\",\n                    \"number\": \"3\",\n                    \"net\": \"GND\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"3\"\n                    }\n                }\n            }\n        },\n        \"gge2\": {\n            \"props\": {\n                \"Add into BOM\": \"yes\",\n                \"Convert to PCB\": \"yes\",\n                \"Designator\": \"R1\",\n                \"Device\": \"20f6748306f7c84c\",\n                \"Footprint\": \"6fc3a9e2015d7e9d\",\n                \"PCB Layer\": \"Default\",\n                \"Symbol\": \"dd106a1f05582744\",\n                \"Unique ID\": \"gge2\",\n                \"Relevance\": \"[]\",\n                \"Name\": \"RES\",\n                \"Reuse Block\": \"\",\n                \"Group ID\": \"\",\n                \"Channel ID\": \"$1I3\",\n                \"Description\": \"\",\n                \"Manufacturer\": \"\",\n                \"Manufacturer Part\": \"\",\n                \"Supplier\": \"\",\n                \"Supplier Part\": \"\",\n                \"Value\": \"10k\",\n                \"DeviceName\": \"RES\",\n                \"FootprintName\": \"R0603\"\n            },\n            \"altLibs\": {\n                \"devices\": [],\n                \"footprints\": []\n            },\n            \"pinInfoMap\": {\n                \"1\": {\n                    \"name\": \"1\",\n                    \"number\": \"1\",\n                    \"net\": \"IN\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"1\"\n                    }\n                },\n                \"2\": {\n                    \"name\": \"2\",\n                    \"number\": \"2\",\n                    \"net\": \"OUT\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"2\"\n                    }\n                }\n            }\n        },\n        \"gge3\": {\n            \"props\": {\n                \"Add into BOM\": \"yes\",\n                \"Convert to PCB\": \"yes\",\n                \"Designator\": \"C1\",\n                \"Device\": \"a007685e3776973f\",\n                \"Footprint\": \"f11fd053052c204d\",\n                \"PCB Layer\": \"Default\",\n                \"Symbol\": \"84d5bcea93c1d8f2\",\n                \"Unique ID\": \"gge3\",\n                \"Relevance\": \"[]\",\n                \"Name\": \"CAP\",\n                \"Reuse Block\": \"\",\n                \"Group ID\": \"\",\n                \"Channel ID\": \"$1I4\",\n                \"Description\": \"\",\n                \"Manufacturer\": \"\",\n                \"Manufacturer Part\": \"\",\n                \"Supplier\": \"\",\n                \"Supplier Part\": \"\",\n                \"Value\": \"100nF\",\n                \"DeviceName\": \"CAP\",\n                \"FootprintName\": \"C0603\"\n            },\n            \"altLibs\": {\n                \"devices\": [],\n                \"footprints\": []\n            },\n            \"pinInfoMap\": {\n                \"1\": {\n                    \"name\": \"1\",\n                    \"number\": \"1\",\n                    \"net\": \"OUT\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"1\"\n                    }\n                },\n                \"2\": {\n                    \"name\": \"2\",\n                    \"number\": \"2\",\n                    \"net\": \"GND\",\n                    \"pinClass\": \"\",\n                    \"pinDifferentialPairClass\": \"\",\n                    \"props\": {\n                        \"Pin Number\": \"2\"\n                    }\n                }\n            }\n        }\n    },\n    \"designRule\": {\n        \"trackPhysics\": {\n            \"copperThickness1oz\": {\n                \"name\": \"copperThickness1oz\",\n                \"isDefault\": true,\n                \"unit\": \"mm\",\n                \"strokeValue\": {\n                    \"common\": {\n                        \"min\": 0.127,\n                        \"max\": 2.54,\n                        \"default\": 0.254\n                    }\n                }\n            },\n            \"copperThickness2oz\": {\n                \"name\": \"copperThickness2oz\",\n                \"isDefault\": false,\n                \"unit\": \"mm\",\n                \"strokeValue\": {\n                    \"common\": {\n                        \"min\": 0.203,\n                        \"max\": 2.54,\n                        \"default\": 0.254\n                    }\n                }\n            }\n        },\n        \"netRule\": {\n            \"IN\": {\n                \"net\": \"IN\",\n                \"ruleMap\": {\n                    \"TrackPhysics\": \"\"\n                }\n            },\n            \"OUT\": {\n                \"net\": \"OUT\",\n                \"ruleMap\": {\n                    \"TrackPhysics\": \"\"\n                }\n            },\n            \"GND\": {\n                \"net\": \"GND\",\n                \"ruleMap\": {\n                    \"TrackPhysics\": \"\"\n                }\n            }\n        }\n    },\n    \"differentialPair\": {},\n    \"netClass\": {},\n    \"equalLengthNetGroup\": {},\n    \"differentialPairGroups\": {}\n}",
+    "errors": []
+  },
+  "format_validation": {
+    "status": "passed",
+    "reason": "工程清单与源码通过格式预检",
+    "files": [
+      {
+        "path": "upstream-rc-filter.eprj3",
+        "validator": "json",
+        "status": "passed",
+        "problems": []
+      },
+      {
+        "path": "pcb/PCB1.epcb2",
+        "validator": "lceda-pro format validate",
+        "ok": true,
+        "records": 371,
+        "docs": 10,
+        "doc_types": [
+          "SYMBOL",
+          "FOOTPRINT",
+          "DEVICE",
+          "SYMBOL",
+          "FOOTPRINT",
+          "DEVICE",
+          "SYMBOL",
+          "FOOTPRINT",
+          "DEVICE",
+          "PCB"
+        ],
+        "pcb_records": 182,
+        "error_count": 0,
+        "warning_count": 5,
+        "lenient": true,
+        "problems": [
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"preferenceConfig\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "preferenceConfig",
+            "docIndex": 9,
+            "docUuid": "0acf3c38ee20e4e5",
+            "docType": "PCB",
+            "recordIndex": 322,
+            "fileLine": 323,
+            "offset": 73641,
+            "type": "PREFERENCE",
+            "id": "PREFERENCE"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 9,
+            "docUuid": "0acf3c38ee20e4e5",
+            "docType": "PCB",
+            "recordIndex": 327,
+            "fileLine": 328,
+            "offset": 75587,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"DRC\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 9,
+            "docUuid": "0acf3c38ee20e4e5",
+            "docType": "PCB",
+            "recordIndex": 328,
+            "fileLine": 329,
+            "offset": 75676,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PROHIBITEDREGION\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 9,
+            "docUuid": "0acf3c38ee20e4e5",
+            "docType": "PCB",
+            "recordIndex": 329,
+            "fileLine": 330,
+            "offset": 75778,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"BOARDSHAPE\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 9,
+            "docUuid": "0acf3c38ee20e4e5",
+            "docType": "PCB",
+            "recordIndex": 330,
+            "fileLine": 331,
+            "offset": 75874,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PARTITION\",0]"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"ca8e37dbcbb5679f\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "ca8e37dbcbb5679f",
+            "docIndex": 9,
+            "docUuid": "0acf3c38ee20e4e5",
+            "docType": "PCB",
+            "recordIndex": 190,
+            "fileLine": 191,
+            "offset": 46871,
+            "type": "META",
+            "id": "META"
+          }
+        ],
+        "summary": {
+          "error": 0,
+          "warning": 5,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 5,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "status": "passed"
+      },
+      {
+        "path": "sch/Schematic1/P1.esch2",
+        "validator": "lceda-pro format validate",
+        "ok": false,
+        "records": 354,
+        "docs": 12,
+        "doc_types": [
+          "SYMBOL",
+          "SYMBOL",
+          "SYMBOL",
+          "SYMBOL",
+          "FOOTPRINT",
+          "FOOTPRINT",
+          "FOOTPRINT",
+          "DEVICE",
+          "DEVICE",
+          "DEVICE",
+          "DEVICE",
+          "SCH_PAGE"
+        ],
+        "pcb_records": 0,
+        "error_count": 1,
+        "warning_count": 1,
+        "lenient": true,
+        "problems": [
+          {
+            "severity": "error",
+            "code": "REF_DANGLING",
+            "message": "OBJ.content 引用的图片 BLOB \"56eab000776c877d1322f55b5cf782d47e0f458623dfd2bbcc2fb4c34ddd8233\" 不存在",
+            "hint": "eprj3 不单独存图片文件；BLOB 行要随引用它的文档一起写出。",
+            "field": "content",
+            "value": "blob:56eab000776c877d1322f55b5cf782d47e0f458623dfd2bbcc2fb4c34ddd8233",
+            "docIndex": 3,
+            "docUuid": "df519ca5d7501612",
+            "docType": "SYMBOL",
+            "recordIndex": 80,
+            "fileLine": 81,
+            "offset": 20240,
+            "type": "OBJ",
+            "id": "e727"
+          },
+          {
+            "severity": "warning",
+            "code": "COMPANION_MISSING",
+            "message": "SCH_PAGE 文档段缺少 CANVAS",
+            "hint": "生成的格式应包含 DOCHEAD → CANVAS → 其他图元；缺 CANVAS 时编辑器使用缺省画布配置。",
+            "docIndex": 11,
+            "docUuid": "c859b5f5b9a60528",
+            "docType": "SCH_PAGE"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.schematic=\"846512c09e0f313b\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "schematic",
+            "value": "846512c09e0f313b",
+            "docIndex": 11,
+            "docUuid": "c859b5f5b9a60528",
+            "docType": "SCH_PAGE",
+            "recordIndex": 236,
+            "fileLine": 237,
+            "offset": 62375,
+            "type": "META",
+            "id": "META"
+          }
+        ],
+        "summary": {
+          "error": 1,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "REF_DANGLING": 1,
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "advisory": "符号引用的图片缺失，保留官方错误并继续电气验收",
+        "status": "passed"
+      },
+      {
+        "path": "sch/Schematic1/Schematic1.ecfg",
+        "validator": "lceda-pro format validate",
+        "ok": true,
+        "records": 2,
+        "docs": 1,
+        "doc_types": [
+          "SCH"
+        ],
+        "pcb_records": 0,
+        "error_count": 0,
+        "warning_count": 0,
+        "lenient": true,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"ca8e37dbcbb5679f\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "ca8e37dbcbb5679f",
+            "docIndex": 0,
+            "docUuid": "846512c09e0f313b",
+            "docType": "SCH",
+            "recordIndex": 1,
+            "fileLine": 2,
+            "offset": 189,
+            "type": "META",
+            "id": "META"
+          }
+        ],
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "status": "passed"
+      }
+    ],
+    "advisory_files": [
+      "sch/Schematic1/P1.esch2"
+    ]
+  },
+  "runtime_refresh": {
+    "refreshed": true,
+    "cli_version": "4.1.128",
+    "collected_at": "2026-12-17T11:51:54",
+    "project_sha256": "90577e6f68f92b35",
+    "archive": "runtime/evidence.json"
+  },
+  "regression": {
+    "passed": true,
+    "fixed": [
+      "RC-2",
+      "RC-3"
+    ],
+    "still_violated": [
+      "RC-8"
+    ],
+    "unverified_after": [],
+    "new_violation": [],
+    "new_error": [],
+    "verdict_changed": [],
+    "before_summary": {
+      "total": 8,
+      "pass": 5,
+      "fail": 3,
+      "unverifiable": 0,
+      "error": 0
+    },
+    "after_summary": {
+      "total": 8,
+      "pass": 7,
+      "fail": 1,
+      "unverifiable": 0,
+      "error": 0
+    }
+  },
+  "source_immutable": true
+}

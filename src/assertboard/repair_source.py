@@ -35,10 +35,11 @@ from .repair import (
     LEVEL_MECHANICAL,
     Proposal,
     RepairError,
+    _netlist_path,
+    _refresh_runtime_evidence,
     apply_to_copy,
     build_proposals,
     compare_reports,
-    _netlist_path,
 )
 
 
@@ -395,6 +396,7 @@ def apply_confirmed_via_source_api(
     runner: Callable[..., tuple[dict | None, str]] | None = None,
     format_validator: Callable[[Path], dict[str, Any]] | None = None,
     case_runner: Callable[[str, str | None], Report] = run_case,
+    runtime_refresher: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """人工确认门禁 + Source API 脚本生成/副本写回 + 格式校验 + 全量回归。"""
     source_digest_before = _case_fingerprint(case_dir)
@@ -422,6 +424,7 @@ def apply_confirmed_via_source_api(
     copy_dir = work / "source-repair-copy"
     steps_dir = work / "steps"
     format_result: dict[str, Any] | None = None
+    runtime_refresh: dict[str, Any] | None = None
     live_detail: dict[str, Any] = {}
     execution_mode = "live_source_api" if execute_live else "script_and_copy_regression"
 
@@ -487,8 +490,13 @@ def apply_confirmed_via_source_api(
                     "live_result": live_detail,
                     "format_validation": format_result,
                     "regression": None,
+                    "runtime_refresh": None,
                     "source_immutable": source_digest_after == source_digest_before,
                 }
+        # Source API 写回只改工程文件；副本若继承旧运行时证据，必须在使用前重新采集，
+        # 否则运行时断言会因证据与工程指纹不一致而降级为 UNVERIFIABLE。
+        refresher = runtime_refresher or _refresh_runtime_evidence
+        runtime_refresh = refresher(str(copy_dir))
     else:
         apply_to_copy(case_dir, str(copy_dir), selected)
 
@@ -524,6 +532,7 @@ def apply_confirmed_via_source_api(
         "steps_dir": str(steps_dir) if steps_dir.is_dir() else "",
         "live_result": live_detail,
         "format_validation": format_result,
+        "runtime_refresh": runtime_refresh,
         "regression": regression,
         "source_immutable": True,
     }

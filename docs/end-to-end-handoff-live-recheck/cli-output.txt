@@ -1,0 +1,11 @@
+经确认写回与回归结果已写入: tmp/live-repair-v071b-result.json
+案例: upstream-rc-filter
+执行模式: live_source_api
+确认人: user-directed-v0.7.1-recheck
+确认提案: RC-2, RC-3
+状态: passed — 副本回归通过（无新增违反与求值错误）
+运行时证据刷新: 成功（工程 90577e6f68f92b35）
+已修复: RC-2, RC-3
+新增违反: 无
+新增求值错误: 无
+EXIT=0

@@ -940,6 +940,12 @@ def _cmd_repair(args: argparse.Namespace) -> int:
             print(f"确认人: {res['confirmation']['confirmed_by']}")
             print(f"确认提案: {', '.join(res['applied'])}")
             print(f"状态: {res['status']} — {res['reason']}")
+            refresh = res.get("runtime_refresh")
+            if refresh is not None:
+                if refresh.get("refreshed"):
+                    print(f"运行时证据刷新: 成功（工程 {refresh.get('project_sha256', '')}）")
+                else:
+                    print(f"运行时证据刷新: 未完成 — {refresh.get('reason', '未知原因')}")
             reg = res.get("regression")
             if reg is not None:
                 print(f"已修复: {', '.join(reg['fixed']) or '无'}")
