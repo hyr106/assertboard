@@ -241,6 +241,55 @@
           }
         }
       ]
+    },
+    {
+      "case": "breath-led",
+      "assertions": [
+        {
+          "id": "X-BREATH-1",
+          "kind": "usb_cc_and_vbus_protection",
+          "description": "Type-C 母座 J1 的 CC1 与 CC2 各经 5.1kΩ 下拉电阻接 GND",
+          "source": "intent.md「供电与充电」：Type-C 的 CC1 与 CC2 必须各自接一个 5.1kΩ 下拉电阻到 GND",
+          "params": {
+            "connector": "J1",
+            "cc1_pin": "A5",
+            "cc2_pin": "B5",
+            "gnd_net": "GND",
+            "cc_resistor_range_ohm": [4590, 5610]
+          }
+        },
+        {
+          "id": "X-BREATH-2",
+          "kind": "net_single_pin_orphan_check",
+          "description": "除意图列明的悬空引脚外，网表不得出现单引脚孤立命名网络",
+          "source": "intent.md「已知且可接受的悬空引脚」：除所列引脚外不应有悬空引脚",
+          "params": {}
+        }
+      ]
+    },
+    {
+      "case": "dfm-prod-min",
+      "assertions": [
+        {
+          "id": "X-DFM-1",
+          "kind": "bom_dnp_and_value_sanity",
+          "description": "BOM 行位号唯一、无占位位号，非 DNP 行的 Value/MPN 不得为空或占位符",
+          "source": "intent.md §6「BOM / CPL」「位号」「属性」：位号唯一、非 DNP 行有效、Value/MPN 至少一项有效",
+          "params": {
+            "require_value": true,
+            "require_footprint": false
+          }
+        },
+        {
+          "id": "X-DFM-2",
+          "kind": "pcb_via_to_via_clearance",
+          "description": "任意两过孔孔壁到孔壁净距 >= 0.90mm",
+          "source": "intent.md §6「间距」：孔-孔 >= 0.90 mm",
+          "params": {
+            "min_hole_wall_mm": 0.9
+          }
+        }
+      ]
     }
   ]
 }

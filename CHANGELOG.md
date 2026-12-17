@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.8] — 2026-12-17
+
+### Added
+
+- **Blind-review expansion staging, batch 2** (`docs/crosscheck-expansion/`): adds 4 intent-traceable candidates across 2 more blind-capable cases — `breath-led` (`usb_cc_and_vbus_protection`, `net_single_pin_orphan_check`) and `dfm-prod-min` (`bom_dnp_and_value_sanity`, `pcb_via_to_via_clearance`). The staging area now holds **23 candidates / 4 cases / 14 `no_local_case` kinds** (65 → 51 gaps remaining); all 23 evaluate to PASS offline with zero drift in existing assertion verdicts. Candidates remain unmerged until the Feb 1–5 unified API window; `check_crosscheck_expansion.py --check` archive refreshed.
+
 ## [0.7.7] — 2026-12-17
 
 ### Added

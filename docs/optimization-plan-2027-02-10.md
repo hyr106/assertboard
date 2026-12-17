@@ -14,6 +14,7 @@
 - 针对 `docs/crosscheck-coverage` 中 **65 个 `no_local_case` kind**，按“可本地复现、可盲审、可缺陷注入”优先补案例或覆盖夹具。
 - **暂存机制**：`docs/crosscheck-expansion/candidates.json` 保存逐条追溯到意图的候选断言；`tools/check_crosscheck_expansion.py --check` 离线预演“候选可判定 + 既有断言不变 + 仅针对开放缺口”。不直接并入 `cases/*/assertions.json`，以免在真实盲审前触发覆盖矩阵 `missing` 门禁。
 - **已预演第一批（2026-12-17）**：`i2c-pullup-min` 7 条 + `ldo-3v3-min` 12 条，共 19 条、覆盖 10 个 `no_local_case` kind，全部离线 PASS；正式 `covered` 数仍为 75/140，提升发生在阶段 4 真实盲审并入之后。
+- **已预演第二批（2026-12-17）**：`breath-led` 2 条（`usb_cc_and_vbus_protection`、`net_single_pin_orphan_check`）+ `dfm-prod-min` 2 条（`bom_dnp_and_value_sanity`、`pcb_via_to_via_clearance`），累计 **23 条 / 4 案例 / 14 个 `no_local_case` kind**（65 → 51 个待补），全部离线 PASS 且既有断言零变化。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）
