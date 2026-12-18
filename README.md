@@ -46,6 +46,9 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.10 盲审扩面第四批（PCB DFM 几何，2026-12-17）**：
+  - **`docs/crosscheck-expansion/`**：新增 12 条可追溯候选（`dfm-prod-min` 10 + `six-layer-hs` 1 + `mounting-holes-m3` 1），覆盖丝印压焊盘、旋转角、Courtyard、立碑对称、锐角酸陷阱、阻焊桥、焊盘净距、外层铜长均衡、IPC-2221 走线载流、去耦电容焊盘距离、高速悬空残桩、安装孔净空共 12 个 PCB `no_local_case` kind；暂存累计 **53 条 / 7 案例 / 44 个缺口 kind**（65 → 21 个待补），全部离线 PASS 且既有断言零变化。
+  - 同步在 `dfm-prod-min` 增补 §7 通用 DFM 工艺验收基线、`six-layer-hs` 增补 §4 高速残桩工艺基线、`mounting-holes-m3` 增补螺帽净空口径，使候选参数可逐条回溯该案例 `intent.md`。
 - **v0.7.9 原理图覆盖夹具与盲审扩面第三批（2026-12-17）**：
   - **第 12 个案例 `schematic-blocks-min`**：57 器件的纯网表覆盖夹具（`intent.md` 逐模块写明电路要求，不含 PCB/生产文件/运行时取证），把 18 个原理图 `no_local_case` kind（充电管理、DC-DC、电源时序、分压、引脚电压窗口、复位/启动、晶振、SWD、UART、ESD、USB 匹配、CAN 终端、音频耦合、检流、运放反馈、MOSFET 驱动、SPI、SD 上拉）变成可本地复现、可盲审的候选场景；基础断言 `component_count` 离线 PASS。
   - **`docs/crosscheck-expansion/`**：暂存候选累计 **41 条 / 5 案例 / 32 个 `no_local_case` kind**（65 → 33 个待补）；全部离线判定 PASS 且既有断言零变化，统一 API 窗口再并入并补盲审记录。

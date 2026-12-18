@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.10] — 2026-12-17
+
+### Added
+
+- **Blind-review expansion staging, batch 4 (PCB DFM geometry)**: adds 12 intent-traceable candidates across `dfm-prod-min` (10: `pcb_silkscreen_over_pad`, `pcb_component_rotation_alignment`, `pcb_component_courtyard_clearance`, `pcb_tombstone_pad_symmetry`, `pcb_acid_trap_acute_angle`, `pcb_solder_mask_bridge_check`, `pcb_pad_to_pad_clearance`, `pcb_layer_copper_usage_balance`, `pcb_trace_current_capacity`, `pcb_pad_distance`), `six-layer-hs` (1: `pcb_stub_trace_max_length`) and `mounting-holes-m3` (1: `pcb_mounting_hole_clearance`). Staging area now holds **53 candidates / 7 cases / 44 `no_local_case` kinds** (65 → 21 remaining); all 53 evaluate to PASS offline with zero drift in existing verdicts; `verification.json` refreshed. Intent docs add §7 DFM process baseline on `dfm-prod-min`, a high-speed stub clause on `six-layer-hs`, and keepout-radius clauses on `mounting-holes-m3`. No real model API calls.
+
 ## [0.7.9] — 2026-12-17
 
 ### Added

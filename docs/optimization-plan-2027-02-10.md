@@ -16,6 +16,7 @@
 - **已预演第一批（2026-12-17）**：`i2c-pullup-min` 7 条 + `ldo-3v3-min` 12 条，共 19 条、覆盖 10 个 `no_local_case` kind，全部离线 PASS；正式 `covered` 数仍为 75/140，提升发生在阶段 4 真实盲审并入之后。
 - **已预演第二批（2026-12-17）**：`breath-led` 2 条（`usb_cc_and_vbus_protection`、`net_single_pin_orphan_check`）+ `dfm-prod-min` 2 条（`bom_dnp_and_value_sanity`、`pcb_via_to_via_clearance`），累计 **23 条 / 4 案例 / 14 个 `no_local_case` kind**（65 → 51 个待补），全部离线 PASS 且既有断言零变化。
 - **已预演第三批（2026-12-17）**：新增纯网表覆盖夹具 `cases/schematic-blocks-min`（57 器件，18 个模块化原理图断言场景），一次覆盖 **18 个原理图缺口 kind**（充电管理、DC-DC、电源时序、分压、引脚电压窗口、复位/启动、晶振、SWD、UART、ESD、USB 匹配、CAN 终端、音频耦合、检流、运放反馈、MOSFET 驱动、SPI、SD 上拉）；累计 **41 条候选 / 5 案例 / 32 个 `no_local_case` kind**（65 → 33 个待补），全部离线 PASS 且既有断言零变化。
+- **已预演第四批（2026-12-17）**：`dfm-prod-min` 10 条 PCB DFM 候选（丝印压焊盘、旋转角、Courtyard、立碑对称、锐角酸陷阱、阻焊桥、焊盘净距、外层铜长均衡、走线载流、去耦焊盘距离）+ `six-layer-hs` 1 条（高速悬空残桩）+ `mounting-holes-m3` 1 条（安装孔净空）；累计 **53 条候选 / 7 案例 / 44 个 `no_local_case` kind**（65 → 21 个待补），全部离线 PASS 且既有断言零变化。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）
