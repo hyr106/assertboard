@@ -24,16 +24,16 @@ class TestCrosscheckExpansion(unittest.TestCase):
             a["kind"] for t in data["targets"] for a in t["assertions"]
         }
         self.assertEqual(kinds - gaps, set())
-        self.assertGreaterEqual(len(kinds), 44)
-        self.assertEqual(sum(len(t["assertions"]) for t in data["targets"]), 53)
+        self.assertGreaterEqual(len(kinds), 51)
+        self.assertEqual(sum(len(t["assertions"]) for t in data["targets"]), 61)
 
     def test_verification_archive_matches_current_runs(self):
         result = expansion.build_verification()
         self.assertTrue(result["summary"]["all_ok"])
         self.assertEqual(result["coverage_status"], "staged_not_merged")
-        self.assertEqual(result["summary"]["cases"], 7)
-        self.assertEqual(result["summary"]["assertions"], 53)
-        self.assertEqual(len(result["summary"]["open_gap_kinds"]), 44)
+        self.assertEqual(result["summary"]["cases"], 8)
+        self.assertEqual(result["summary"]["assertions"], 61)
+        self.assertEqual(len(result["summary"]["open_gap_kinds"]), 51)
         archived = expansion._load_json(expansion.DEFAULT_OUT)
         self.assertEqual(archived, result)
         for target in result["targets"]:

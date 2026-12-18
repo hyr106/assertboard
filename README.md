@@ -46,6 +46,9 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.11 盲审扩面第五批（运行时与盘中孔，2026-12-18）**：
+  - **`docs/crosscheck-expansion/`**：新增 8 条可追溯候选（`upstream-rc-filter` 7 条：`runtime_component_count`、`sch_erc_clean`、`pcb_stackup_thickness`、`bom_quantity_matches_components`、`manufacture_files_nonempty`、`key_part_present`；`six-layer-hs` 1 条：`pcb_via_in_pad_check`）；暂存累计 **61 条 / 8 案例 / 51 个缺口 kind**（65 → 14 个待补），全部离线 PASS 且既有断言零变化。
+  - 修复 `check_crosscheck_expansion.py` 对案例内相对路径的解析（先仓库根、再案例目录），使 `upstream-rc-filter` 的 `project_dir=project` 等案例内路径可正确预演。
 - **v0.7.10 盲审扩面第四批（PCB DFM 几何，2026-12-17）**：
   - **`docs/crosscheck-expansion/`**：新增 12 条可追溯候选（`dfm-prod-min` 10 + `six-layer-hs` 1 + `mounting-holes-m3` 1），覆盖丝印压焊盘、旋转角、Courtyard、立碑对称、锐角酸陷阱、阻焊桥、焊盘净距、外层铜长均衡、IPC-2221 走线载流、去耦电容焊盘距离、高速悬空残桩、安装孔净空共 12 个 PCB `no_local_case` kind；暂存累计 **53 条 / 7 案例 / 44 个缺口 kind**（65 → 21 个待补），全部离线 PASS 且既有断言零变化。
   - 同步在 `dfm-prod-min` 增补 §7 通用 DFM 工艺验收基线、`six-layer-hs` 增补 §4 高速残桩工艺基线、`mounting-holes-m3` 增补螺帽净空口径，使候选参数可逐条回溯该案例 `intent.md`。

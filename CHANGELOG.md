@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.11] — 2026-12-18
+
+### Added
+
+- **Blind-review expansion staging, batch 5 (runtime + via-in-pad)**: adds 8 intent-traceable candidates — `upstream-rc-filter` 7 (`runtime_component_count`, `sch_erc_clean`, `pcb_stackup_thickness`, `bom_quantity_matches_components` ×2, `manufacture_files_nonempty`, `key_part_present`) and `six-layer-hs` 1 (`pcb_via_in_pad_check`). Staging now holds **61 candidates / 8 cases / 51 `no_local_case` kinds** (65 → 14 remaining); all 61 PASS offline with zero verdict drift; `verification.json` refreshed.
+- **Expansion guard path resolution**: candidate preflight now resolves relative `project` paths against repo root first, then case directory, so case-local projects (e.g. `upstream-rc-filter`) preview correctly.
+
 ## [0.7.10] — 2026-12-17
 
 ### Added

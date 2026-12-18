@@ -15,7 +15,7 @@
 - 到 2027-02-01 ~ 02-05 统一 API 检验窗口，再并入案例、补 5 厂商盲审记录并刷新覆盖矩阵，
   把对应 `kind` 从 `no_local_case` 转为 `covered`。
 
-## 当前批次（53 条候选 / 7 个案例 / 44 个缺口 kind）
+## 当前批次（61 条候选 / 8 个案例 / 51 个缺口 kind）
 
 | 案例 | 既有断言 | 并入候选后 | 候选数 | 覆盖的 `no_local_case` kind |
 |---|---:|---:|---:|---|
@@ -24,11 +24,12 @@
 | `breath-led` | 53 | 55 | 2 | `usb_cc_and_vbus_protection`、`net_single_pin_orphan_check` |
 | `dfm-prod-min` | 54 | 66 | 12 | `bom_dnp_and_value_sanity`、`pcb_acid_trap_acute_angle`、`pcb_component_courtyard_clearance`、`pcb_component_rotation_alignment`、`pcb_layer_copper_usage_balance`、`pcb_pad_distance`、`pcb_pad_to_pad_clearance`、`pcb_silkscreen_over_pad`、`pcb_solder_mask_bridge_check`、`pcb_tombstone_pad_symmetry`、`pcb_trace_current_capacity`、`pcb_via_to_via_clearance` |
 | `schematic-blocks-min` | 1 | 19 | 18 | `audio_rf_ac_coupling_cap`、`battery_charger_safety_network`、`buck_boost_inductor_and_diode`、`can_rs485_termination_present`、`crystal_load_network`、`current_sense_kelvin_and_shunt`、`debug_swd_jtag_header_present`、`esd_tvs_protection_present`、`ethernet_usb_differential_termination`、`mosfet_gate_drive_network`、`opamp_feedback_stability`、`pin_voltage_window`、`power_sequencing_enable_pull`、`reset_rc_and_boot_strap`、`sd_emmc_bus_pullups`、`spi_bus_integrity`、`uart_tx_rx_crossover`、`voltage_divider_ratio` |
-| `six-layer-hs` | 24 | 25 | 1 | `pcb_stub_trace_max_length` |
+| `six-layer-hs` | 24 | 26 | 2 | `pcb_stub_trace_max_length`、`pcb_via_in_pad_check` |
 | `mounting-holes-m3` | 2 | 3 | 1 | `pcb_mounting_hole_clearance` |
+| `upstream-rc-filter` | 8 | 15 | 7 | `bom_quantity_matches_components`、`key_part_present`、`manufacture_files_nonempty`、`pcb_stackup_thickness`、`runtime_component_count`、`sch_erc_clean` |
 
-去重后共 44 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 21 个待补），
-53 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
+去重后共 51 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 14 个待补），
+61 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
 
 ## 逐条来源
 
@@ -43,9 +44,12 @@
   Value/MPN 至少一项有效；`§6「间距」`要求孔-孔 >= 0.90 mm；`§7 通用 DFM 工艺验收基线`声明
   丝印不压焊盘、旋转角、Courtyard 0.10 mm、立碑线宽比、酸陷阱、阻焊桥 0.15 mm、焊盘净距 0.10 mm、
   外层铜长均衡 3.0×、VCC 0.1 A 载流与 C1→U1.8 中心距 <=10 mm。
-- `six-layer-hs`：`intent.md §4 高速残桩工艺基线`要求 `HS_P/HS_N` 悬空分叉残桩 <=0.50 mm。
+- `six-layer-hs`：`intent.md §4 高速残桩工艺基线`要求 `HS_P/HS_N` 悬空分叉残桩 <=0.50 mm；
+  `§4 工艺与间距`要求贴片焊盘禁止盘中孔（Via-in-Pad）。
 - `mounting-holes-m3`：`intent.md「螺帽净空检查口径」`要求 H1/H2 半径 2.5 mm 净空区内无非 GND
   铜皮/其他器件，且距板边 >=3.0 mm。
+- `upstream-rc-filter`：`intent.md「交付与生产验收」`要求 3 个器件、ERC 无 error/fatalError、
+  叠层总厚 1.5–1.7 mm、BOM 数量合计等于网表器件数、gerber/pcbBom/pnp 非空、J1/R1/C1 关键器件在位。
 - `schematic-blocks-min`：纯网表覆盖夹具（57 器件），`intent.md` 六个模块逐条声明电路要求：
   电源与充电（充电管理/DC-DC/使能上拉）、分压与引脚电压、复位/启动/晶振、调试/UART/ESD/USB 匹配、
   CAN/音频/检流/运放反馈、MOSFET 驱动/SPI/SD 上拉。该案例不包含 PCB、BOM/CPL/Gerber 或运行时

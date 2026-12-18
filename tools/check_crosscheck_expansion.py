@@ -142,7 +142,14 @@ def build_verification(
             merged = copy.deepcopy(base_doc)
             for key, value in list((merged.get("project") or {}).items()):
                 if isinstance(value, str) and value and not os.path.isabs(value):
-                    merged["project"][key] = str((ROOT / value).resolve())
+                    root_candidate = ROOT / value
+                    case_candidate = case_dir / value
+                    if root_candidate.exists():
+                        merged["project"][key] = str(root_candidate.resolve())
+                    elif case_candidate.exists():
+                        merged["project"][key] = str(case_candidate.resolve())
+                    else:
+                        merged["project"][key] = str(root_candidate.resolve())
             merged["assertions"].extend(copy.deepcopy(target["assertions"]))
             merged_path = tmp / f"{case}-merged.json"
             with open(merged_path, "w", encoding="utf-8") as f:

@@ -809,6 +809,13 @@
             ],
             "max_stub_mm": 0.5
           }
+        },
+        {
+          "id": "X-6L-2",
+          "kind": "pcb_via_in_pad_check",
+          "description": "贴片焊盘禁止盘中孔（Via-in-Pad）",
+          "source": "intent.md §4 工艺与间距：贴片焊盘禁止盘中孔（Via-in-Pad）",
+          "params": {}
         }
       ]
     },
@@ -829,6 +836,97 @@
             "min_board_edge_mm": 3.0,
             "exempt_nets": [
               "GND"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "case": "upstream-rc-filter",
+      "assertions": [
+        {
+          "id": "X-UP-1",
+          "kind": "runtime_component_count",
+          "description": "原理图网表器件数必须为 3（J1/R1/C1）",
+          "source": "intent.md「交付与生产验收」：本板共 3 个器件：接口 J1、电阻 R1、电容 C1",
+          "params": {
+            "side": "schematic",
+            "count": 3
+          }
+        },
+        {
+          "id": "X-UP-2",
+          "kind": "sch_erc_clean",
+          "description": "原理图 ERC 不得有 error / fatalError（warning 不阻断）",
+          "source": "intent.md「交付与生产验收」：原理图 ERC 不得有 error / fatalError",
+          "params": {
+            "fail_on_warning": false
+          }
+        },
+        {
+          "id": "X-UP-3",
+          "kind": "pcb_stackup_thickness",
+          "description": "编辑器叠层总厚须落在 1.5–1.7 mm",
+          "source": "intent.md「交付与生产验收」：叠层总厚须落在 1.5–1.7 mm",
+          "params": {
+            "range_mm": [
+              1.5,
+              1.7
+            ]
+          }
+        },
+        {
+          "id": "X-UP-4",
+          "kind": "bom_quantity_matches_components",
+          "description": "schBom 数量合计等于原理图网表器件数 3",
+          "source": "intent.md「交付与生产验收」：BOM 数量合计均须等于对应网表器件数",
+          "params": {
+            "bom": "schBom",
+            "side": "schematic",
+            "tolerance": 0
+          }
+        },
+        {
+          "id": "X-UP-5",
+          "kind": "bom_quantity_matches_components",
+          "description": "pcbBom 数量合计等于 PCB 网表器件数 3",
+          "source": "intent.md「交付与生产验收」：BOM 数量合计均须等于对应网表器件数",
+          "params": {
+            "bom": "pcbBom",
+            "side": "pcb",
+            "tolerance": 0
+          }
+        },
+        {
+          "id": "X-UP-6",
+          "kind": "manufacture_files_nonempty",
+          "description": "生产导出 gerber、pcbBom、pnp 必须存在且非空",
+          "source": "intent.md「交付与生产验收」：生产导出 gerber、pcbBom、pnp 必须存在且非空",
+          "params": {
+            "required": [
+              "gerber",
+              "pcbBom",
+              "pnp"
+            ],
+            "min_bytes": 1
+          }
+        },
+        {
+          "id": "X-UP-7",
+          "kind": "key_part_present",
+          "description": "关键器件 J1、R1、C1 必须存在于原理图网表",
+          "source": "intent.md「交付与生产验收」与电路描述：J1 三路接口、R1 10kΩ、C1 100nF 均须在原理图网表中",
+          "params": {
+            "parts": [
+              {
+                "designator": "J1"
+              },
+              {
+                "designator": "R1"
+              },
+              {
+                "designator": "C1"
+              }
             ]
           }
         }
