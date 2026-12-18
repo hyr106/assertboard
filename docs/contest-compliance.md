@@ -26,6 +26,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | mounting-holes-m3 | 2 | 2 | 0 | 0 |
 | official-6layer-esp32p4 | 15 | 12 | 1 | 2 |
 | prompt-badge-4layer | 21 | 17 | 2 | 2 |
+| qfn-fanout-min | 1 | 1 | 0 | 0 |
 | schematic-blocks-min | 1 | 1 | 0 | 0 |
 | six-layer-hs | 24 | 24 | 0 | 0 |
 | smt-fiducial-min | 1 | 1 | 0 | 0 |

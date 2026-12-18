@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.15] — 2026-12-18
+
+### Added
+
+- **15th runnable case `qfn-fanout-min`**: deterministic PCB fixture variant (`tools/build_qfn_fanout_case.py`, board 30×20 mm) adding an 8-pad QFN geometric placeholder `U2` at `(26.0, 15.0) mm` with two fanout vias (1.3 mm pitch, 0.3048 mm hole, 0.6096 mm diameter; empty nets). Base assertion `pcb_board_size` PASS; case supports blind digest.
+- **Blind-review expansion staging, batch 9 (QFN fanout via pitch)**: adds `X-QFN-1` (`pcb_bga_escape_via_pitch`) traceable to `qfn-fanout-min/intent.md`; staging now holds **65 candidates / 11 cases / 55 `no_local_case` kinds** (65 → 10 remaining), all PASS offline with zero verdict drift; `verification.json` refreshed.
+
 ## [0.7.14] — 2026-12-18
 
 ### Added

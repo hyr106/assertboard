@@ -3,9 +3,9 @@
   "candidates": "docs/crosscheck-expansion/candidates.json",
   "coverage_status": "staged_not_merged",
   "summary": {
-    "cases": 10,
-    "assertions": 64,
-    "kinds": 54,
+    "cases": 11,
+    "assertions": 65,
+    "kinds": 55,
     "open_gap_kinds": [
       "audio_rf_ac_coupling_cap",
       "battery_charger_safety_network",
@@ -33,6 +33,7 @@
       "opamp_feedback_stability",
       "pcb_acid_trap_acute_angle",
       "pcb_antenna_and_crystal_guard",
+      "pcb_bga_escape_via_pitch",
       "pcb_component_courtyard_clearance",
       "pcb_component_height_zone",
       "pcb_component_rotation_alignment",
@@ -763,6 +764,39 @@
           "kind": "pcb_antenna_and_crystal_guard",
           "verdict": "PASS",
           "evidence": "晶振/天线下方隔离区检查（1 颗器件）：发现 0 处无关走线穿越"
+        }
+      ]
+    },
+    {
+      "case": "qfn-fanout-min",
+      "base_total": 1,
+      "merged_total": 2,
+      "base_summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 2,
+        "pass": 2,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "pcb_bga_escape_via_pitch"
+      ],
+      "candidates": [
+        {
+          "id": "X-QFN-1",
+          "kind": "pcb_bga_escape_via_pitch",
+          "verdict": "PASS",
+          "evidence": "BGA/QFN 扇出过孔检查（U2，区域内 2 个过孔）：最小中心距 1.3000 mm，要求 >= 1 mm"
         }
       ]
     }

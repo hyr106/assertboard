@@ -15,7 +15,7 @@
 - 到 2027-02-01 ~ 02-05 统一 API 检验窗口，再并入案例、补 5 厂商盲审记录并刷新覆盖矩阵，
   把对应 `kind` 从 `no_local_case` 转为 `covered`。
 
-## 当前批次（64 条候选 / 10 个案例 / 54 个缺口 kind）
+## 当前批次（65 条候选 / 11 个案例 / 55 个缺口 kind）
 
 | 案例 | 既有断言 | 并入候选后 | 候选数 | 覆盖的 `no_local_case` kind |
 |---|---:|---:|---:|---|
@@ -29,9 +29,10 @@
 | `upstream-rc-filter` | 8 | 15 | 7 | `bom_quantity_matches_components`、`key_part_present`、`manufacture_files_nonempty`、`pcb_stackup_thickness`、`runtime_component_count`、`sch_erc_clean` |
 | `smt-fiducial-min` | 1 | 2 | 1 | `pcb_fiducial_markers_present` |
 | `crystal-guard-min` | 1 | 2 | 1 | `pcb_antenna_and_crystal_guard` |
+| `qfn-fanout-min` | 1 | 2 | 1 | `pcb_bga_escape_via_pitch` |
 
-去重后共 54 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 11 个待补），
-64 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
+去重后共 55 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 10 个待补），
+65 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
 
 ## 逐条来源
 
@@ -58,6 +59,8 @@
   任意两颗间距 >=10.0 mm、距板边 >=3.0 mm 且不得共线。
 - `crystal-guard-min`：`intent.md「晶振净空要求」`要求 `Y1` 焊盘外包络外扩 0.5 mm 的净空区内
   不得有非 GND 走线穿越。
+- `qfn-fanout-min`：`intent.md「QFN 扇出过孔要求」`要求 `U2` 扇出区域过孔中心距 >=1.0 mm、
+  钻孔 <=0.40 mm、外径 <=0.80 mm。
 - `schematic-blocks-min`：纯网表覆盖夹具（57 器件），`intent.md` 六个模块逐条声明电路要求：
   电源与充电（充电管理/DC-DC/使能上拉）、分压与引脚电压、复位/启动/晶振、调试/UART/ESD/USB 匹配、
   CAN/音频/检流/运放反馈、MOSFET 驱动/SPI/SD 上拉。该案例不包含 PCB、BOM/CPL/Gerber 或运行时

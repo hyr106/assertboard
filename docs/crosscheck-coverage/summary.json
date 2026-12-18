@@ -11,6 +11,7 @@
     "i2c-pullup-min": 18092,
     "ldo-3v3-min": 18915,
     "mounting-holes-m3": 18104,
+    "qfn-fanout-min": 18148,
     "schematic-blocks-min": 5319,
     "six-layer-hs": 12478,
     "smt-fiducial-min": 18474,
@@ -1008,8 +1009,8 @@
         "zeoapi/gpt-6.2-astra"
       ],
       "vendor_count": 5,
-      "case_count": 8,
-      "assertion_count": 8,
+      "case_count": 9,
+      "assertion_count": 9,
       "local_cases": [
         "breath-led",
         "crystal-guard-min",
@@ -1017,6 +1018,7 @@
         "eight-layer-hs",
         "i2c-pullup-min",
         "ldo-3v3-min",
+        "qfn-fanout-min",
         "six-layer-hs",
         "smt-fiducial-min"
       ],

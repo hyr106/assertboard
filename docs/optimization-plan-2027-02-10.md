@@ -21,6 +21,7 @@
 - **已预演第六批（2026-12-18）**：新增第 13 个可运行案例 `smt-fiducial-min`（由 `dfm-prod-min` PCB 确定性追加 FID1/FID2/FID3 三颗 Mark 点，脚本 `tools/build_smt_fiducial_case.py`），并暂存 `X-FID-1`（`pcb_fiducial_markers_present`）；累计 **62 条候选 / 9 案例 / 52 个 `no_local_case` kind**（65 → 13 个待补），全部离线 PASS 且既有断言零变化。
 - **已预演第七批（2026-12-18）**：新增第 14 个可运行案例 `crystal-guard-min`（由 `dfm-prod-min` PCB 在空区追加两焊盘晶振占位 `Y1`，脚本 `tools/build_crystal_guard_case.py`），并暂存 `X-CRY-1`（`pcb_antenna_and_crystal_guard`）；累计 **63 条候选 / 10 案例 / 53 个 `no_local_case` kind**（65 → 12 个待补），全部离线 PASS 且既有断言零变化。
 - **已预演第八批（2026-12-18）**：`dfm-prod-min/intent.md` 增补 §8 结构限高口径（TOP 主区域限高 2.0 mm 与器件高度表），暂存 `X-DFM-13`（`pcb_component_height_zone`）；累计 **64 条候选 / 10 案例 / 54 个 `no_local_case` kind**（65 → 11 个待补），全部离线 PASS 且既有断言零变化。
+- **已预演第九批（2026-12-18）**：新增第 15 个可运行案例 `qfn-fanout-min`（由 `dfm-prod-min` PCB 在右侧空区追加 8 焊盘 QFN 占位 `U2` 与 2 个扇出过孔，脚本 `tools/build_qfn_fanout_case.py`），并暂存 `X-QFN-1`（`pcb_bga_escape_via_pitch`）；累计 **65 条候选 / 11 案例 / 55 个 `no_local_case` kind**（65 → 10 个待补），全部离线 PASS 且既有断言零变化。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）

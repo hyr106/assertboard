@@ -1,0 +1,22 @@
+{
+  "case": "qfn-fanout-min",
+  "project": {
+    "eprj3": "cases/qfn-fanout-min/qfn-fanout-min.eprj3",
+    "netlist": "cases/qfn-fanout-min/export/qfn-fanout-min-netlist.net",
+    "export_dir": "cases/qfn-fanout-min/export",
+    "pcb": "cases/qfn-fanout-min/pcb/PCB1.epcb2"
+  },
+  "assertions": [
+    {
+      "id": "QFN-BASE-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 30×20mm",
+      "source": "intent.md「板框基准」",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    }
+  ]
+}

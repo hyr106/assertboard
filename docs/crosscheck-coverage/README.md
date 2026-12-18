@@ -14,7 +14,7 @@
 | 指标 | 数值 |
 |---|---|
 | 断言种类总数 | 140 |
-| 可盲审案例 | 12 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `eight-layer-hs`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `mounting-holes-m3`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
+| 可盲审案例 | 13 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `eight-layer-hs`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `mounting-holes-m3`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
 | 盲审记录文件（扫描 / 含有效盲审调用） | 35 / 14 |
 | covered（≥3 家） | 75 |
 | partial | 0 |
@@ -49,7 +49,7 @@
 | `netlist_source_consistency` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | upstream-rc-filter |
 | `nets_all_routed` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | upstream-rc-filter |
 | `pcb_board_outline_valid` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
-| `pcb_board_size` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, crystal-guard-min, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min, six-layer-hs, smt-fiducial-min |
+| `pcb_board_size` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, crystal-guard-min, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min, qfn-fanout-min, six-layer-hs, smt-fiducial-min |
 | `pcb_component_footprint` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `pcb_component_inside_board` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min |
 | `pcb_copper_edge_clearance` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | eight-layer-hs, six-layer-hs |
