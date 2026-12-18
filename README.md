@@ -25,18 +25,20 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1080 项 | 16 个 |
+| 140 类 | 1080 项 | 18 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
 | `breath-led` | 53 | 37 | 9 | 7 | 0 | 1 |
 | `crystal-guard-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `dfm-prod-min` | 54 | 51 | 0 | 3 | 0 | 0 |
+| `diff-pair-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `eight-layer-hs` | 25 | 25 | 0 | 0 | 0 | 0 |
 | `hv-creepage-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `i2c-address-shared` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `i2c-pullup-min` | 35 | 32 | 0 | 3 | 0 | 0 |
 | `ldo-3v3-min` | 54 | 50 | 0 | 4 | 0 | 0 |
+| `led-matrix-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `mounting-holes-m3` | 2 | 2 | 0 | 0 | 0 | 0 |
 | `official-6layer-esp32p4` | 15 | 12 | 1 | 2 | 0 | 1 |
 | `prompt-badge-4layer` | 21 | 17 | 2 | 2 | 0 | 1 |
@@ -50,6 +52,10 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.17 第 17/18 个案例与盲审扩面第十一批（运行时 LCSC / 底层覆铜 / 差分等长 / LED 矩阵，2026-12-18）**：
+  - **第 17 个案例 `diff-pair-min`**：由 `dfm-prod-min` PCB 在左侧空区确定性追加两对差分焊盘并布线，生成脚本 `tools/build_diff_pair_case.py`；`intent.md「等长要求」`要求 `DIFF_SDA_SCL` 正线（J1:2→U1:5）与负线（J1:3→U1:6）最短导线长度差 <=4.0 mm（实测约 3.566 mm），基础断言 `pcb_board_size` PASS。
+  - **第 18 个案例 `led-matrix-min`**：由 `breath-led` 扩展，在原理图空白区确定性追加 8×32=256 颗 LED（`LED1`–`LED256`，1 脚 A 接 `ROW0`–`ROW7`、2 脚 K 接 `COL0`–`COL31`），导出网表与 BOM 均为 276 器件；重新采运行时证据确认 256 颗 LED 的 512 个引脚网络无缺无重（`leds 256 / bad 0 / cells 256 / dups 0`），基础断言 `pcb_board_size`（40×30 mm）PASS。
+  - **`docs/crosscheck-expansion/`**：刷新 `breath-led` 运行时证据并新增 `X-BREATH-5`（`lcsc_coverage`）、`X-BREATH-6`（`runtime_lcsc_reselection`）；新增 `dfm-prod-min` `X-DFM-15`（`pcb_pour_net`）、`diff-pair-min` `X-DIFF-1`（`pcb_diff_pair_skew`）、`led-matrix-min` `X-LED-1`（`led_matrix_connectivity`）。暂存累计 **74 条 / 14 案例 / 64 个缺口 kind**（65 → 1 个待补，仅余 `pcb_format_crosscheck`），全部离线 PASS 且既有断言零变化。
 - **v0.7.16 第 16 个案例与盲审扩面第十批（DRC 分组 / 板内开槽 / 高压安规净距，2026-12-18）**：
   - **第 16 个案例 `hv-creepage-min`**：由 `dfm-prod-min` PCB 在右上空区确定性追加 0603 两焊盘占位 `U2`（中心 `(27.0, 17.0) mm`，两焊盘接 `HV_DC` 网络），生成脚本 `tools/build_hv_creepage_case.py`；基础断言 `pcb_board_size` PASS，可构造盲审摘要。
   - **`docs/crosscheck-expansion/`**：`breath-led` 补 2 条运行时 DRC 候选（`pcb_drc_gate`、`pcb_drc_groups`）；`dfm-prod-min/intent.md` 增补 §9 右上铣槽净空口径并暂存 `X-DFM-14`（`pcb_slot_and_board_cutout_clearance`）；`hv-creepage-min` 暂存 `X-HV-1`（`pcb_creepage_hv_clearance`，实测最小铜边净距 7.3118 mm）。暂存累计 **69 条 / 12 案例 / 59 个缺口 kind**（65 → 6 个待补），全部离线 PASS 且既有断言零变化。
@@ -166,7 +172,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 140 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **15/15** | **15 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`）；全仓回归 **1080 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1080 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -178,7 +184,7 @@
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
-**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 15 个案例），`--skip-run` 静态 22/22、全量 37/37 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 18 个案例），`--skip-run` 静态 22/22、全量 40/40 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 

@@ -3,9 +3,9 @@
   "candidates": "docs/crosscheck-expansion/candidates.json",
   "coverage_status": "staged_not_merged",
   "summary": {
-    "cases": 12,
-    "assertions": 69,
-    "kinds": 59,
+    "cases": 14,
+    "assertions": 74,
+    "kinds": 64,
     "open_gap_kinds": [
       "audio_rf_ac_coupling_cap",
       "battery_charger_safety_network",
@@ -24,7 +24,9 @@
       "ethernet_usb_differential_termination",
       "i2c_pullup_bus_integrity",
       "key_part_present",
+      "lcsc_coverage",
       "ldo_buck_in_out_caps",
+      "led_matrix_connectivity",
       "manufacture_files_nonempty",
       "mosfet_gate_drive_network",
       "net_forbidden_members",
@@ -38,6 +40,7 @@
       "pcb_component_height_zone",
       "pcb_component_rotation_alignment",
       "pcb_creepage_hv_clearance",
+      "pcb_diff_pair_skew",
       "pcb_drc_gate",
       "pcb_drc_groups",
       "pcb_fiducial_markers_present",
@@ -45,6 +48,7 @@
       "pcb_mounting_hole_clearance",
       "pcb_pad_distance",
       "pcb_pad_to_pad_clearance",
+      "pcb_pour_net",
       "pcb_silkscreen_over_pad",
       "pcb_slot_and_board_cutout_clearance",
       "pcb_solder_mask_bridge_check",
@@ -60,6 +64,7 @@
       "pull_resistor_present",
       "reset_rc_and_boot_strap",
       "runtime_component_count",
+      "runtime_lcsc_reselection",
       "sch_erc_clean",
       "sd_emmc_bus_pullups",
       "spi_bus_integrity",
@@ -252,7 +257,7 @@
     {
       "case": "breath-led",
       "base_total": 53,
-      "merged_total": 57,
+      "merged_total": 59,
       "base_summary": {
         "total": 53,
         "pass": 37,
@@ -261,8 +266,8 @@
         "error": 0
       },
       "merged_summary": {
-        "total": 57,
-        "pass": 41,
+        "total": 59,
+        "pass": 43,
         "fail": 9,
         "unverifiable": 7,
         "error": 0
@@ -271,9 +276,11 @@
       "all_decidable": true,
       "ok": true,
       "kinds": [
+        "lcsc_coverage",
         "net_single_pin_orphan_check",
         "pcb_drc_gate",
         "pcb_drc_groups",
+        "runtime_lcsc_reselection",
         "usb_cc_and_vbus_protection"
       ],
       "candidates": [
@@ -293,20 +300,32 @@
           "id": "X-BREATH-3",
           "kind": "pcb_drc_gate",
           "verdict": "PASS",
-          "evidence": "运行时 PCB DRC 门禁：PCB PCB1 门禁=True；checkDetailed state=passed totalCount=0 failedItems=0；来源 archived（CLI 4.1.126）"
+          "evidence": "运行时 PCB DRC 门禁：PCB PCB1 门禁=True；checkDetailed state=passed totalCount=0 failedItems=0；来源 archived（CLI 4.1.128）"
         },
         {
           "id": "X-BREATH-4",
           "kind": "pcb_drc_groups",
           "verdict": "PASS",
-          "evidence": "运行时 PCB DRC 分组：PCB PCB1 state=passed totalCount=0；分组 Clearance Error=0、Clearance Error in the same footprint=0、Physical Error=0、Differential Pair Error=0、Connection Error=0、Netlist Error=0、Panel Interference=0、Creepage Error=0；来源 archived（CLI 4.1.126）"
+          "evidence": "运行时 PCB DRC 分组：PCB PCB1 state=passed totalCount=0；分组 Clearance Error=0、Clearance Error in the same footprint=0、Physical Error=0、Differential Pair Error=0、Connection Error=0、Netlist Error=0、Panel Interference=0、Creepage Error=0；来源 archived（CLI 4.1.128）"
+        },
+        {
+          "id": "X-BREATH-5",
+          "kind": "lcsc_coverage",
+          "verdict": "PASS",
+          "evidence": "schematic 侧：器件 20 个、唯一立创编号 12 个、缺编号 0 个；系统库 0819f05c4eef4c71ace90d822a990e87 命中 12/12 个编号；来源 archived（CLI 4.1.128）"
+        },
+        {
+          "id": "X-BREATH-6",
+          "kind": "runtime_lcsc_reselection",
+          "verdict": "PASS",
+          "evidence": "运行时库核对：范围 20 个器件，可核对 20 个，字段 ['Supplier Footprint', 'Manufacturer Part']；来源 archived（CLI 4.1.128）；比对字段合计 40、差异 0 项、每器件比中字段数 2~2；按字段覆盖：Supplier Footprint 20/20、Manufacturer Part 20/20；逐器件比中字段数：C1=2、C2=2、C3=2、C4=2、C5=2、C6=2、D1=2、J1=2、J2=2、R1=2、R2=2、R3=2、R4=2、R5=2、R6=2、R7=2、R8=2、U1=2、U2=2、U3=2"
         }
       ]
     },
     {
       "case": "dfm-prod-min",
       "base_total": 54,
-      "merged_total": 68,
+      "merged_total": 69,
       "base_summary": {
         "total": 54,
         "pass": 51,
@@ -315,8 +334,8 @@
         "error": 0
       },
       "merged_summary": {
-        "total": 68,
-        "pass": 65,
+        "total": 69,
+        "pass": 66,
         "fail": 0,
         "unverifiable": 3,
         "error": 0
@@ -333,6 +352,7 @@
         "pcb_layer_copper_usage_balance",
         "pcb_pad_distance",
         "pcb_pad_to_pad_clearance",
+        "pcb_pour_net",
         "pcb_silkscreen_over_pad",
         "pcb_slot_and_board_cutout_clearance",
         "pcb_solder_mask_bridge_check",
@@ -424,6 +444,12 @@
           "kind": "pcb_slot_and_board_cutout_clearance",
           "verdict": "PASS",
           "evidence": "板内开槽安全铜距检查（1 处开槽）：实测最小净距 3.0537 mm，要求 >= 1 mm"
+        },
+        {
+          "id": "X-DFM-15",
+          "kind": "pcb_pour_net",
+          "verdict": "PASS",
+          "evidence": "覆铜 1 块；Bottom Layer(id=2):GND；来源 archived（CLI 4.1.128）"
         }
       ]
     },
@@ -855,6 +881,72 @@
           "kind": "pcb_creepage_hv_clearance",
           "verdict": "PASS",
           "evidence": "高压安规净距检查（高压 ['HV_DC']，图元 2×60）：实测最小净距 7.3118 mm，要求 >= 2 mm"
+        }
+      ]
+    },
+    {
+      "case": "diff-pair-min",
+      "base_total": 1,
+      "merged_total": 2,
+      "base_summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 2,
+        "pass": 2,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "pcb_diff_pair_skew"
+      ],
+      "candidates": [
+        {
+          "id": "X-DIFF-1",
+          "kind": "pcb_diff_pair_skew",
+          "verdict": "PASS",
+          "evidence": "PCB PCB1，焊盘对组 DIFF_SDA_SCL，正线 J1:2 → U1:5 = 15.2385 mm，负线 J1:3 → U1:6 = 18.8047 mm，差值 3.56626 mm（CLI 4.1.128）"
+        }
+      ]
+    },
+    {
+      "case": "led-matrix-min",
+      "base_total": 1,
+      "merged_total": 2,
+      "base_summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 2,
+        "pass": 2,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "led_matrix_connectivity"
+      ],
+      "candidates": [
+        {
+          "id": "X-LED-1",
+          "kind": "led_matrix_connectivity",
+          "verdict": "PASS",
+          "evidence": "256 颗 LED（每颗 2 脚）；行号 8 种 / 列号 32 种；(行,列) 组合 256 个，重复 0 组；来源 archived（CLI 4.1.128）"
         }
       ]
     }

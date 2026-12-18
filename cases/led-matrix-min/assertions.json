@@ -1,0 +1,25 @@
+{
+  "case": "led-matrix-min",
+  "project": {
+    "eprj3": "cases/led-matrix-min/led-matrix-min.eprj3",
+    "netlist": "cases/led-matrix-min/export/led-matrix-min-netlist.net",
+    "export_dir": "cases/led-matrix-min/export",
+    "pcb": "cases/led-matrix-min/pcb/PCB1.epcb2",
+    "production_detail_prefixes": [
+      "LED"
+    ]
+  },
+  "assertions": [
+    {
+      "id": "LED-BASE-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 40×30mm",
+      "source": "intent.md「板框基准」",
+      "params": {
+        "width_mm": 40,
+        "height_mm": 30,
+        "tolerance_mm": 0.1
+      }
+    }
+  ]
+}

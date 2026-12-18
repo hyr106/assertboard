@@ -327,6 +327,29 @@
             "ignore_groups": [],
             "max_count": 0
           }
+        },
+        {
+          "id": "X-BREATH-5",
+          "kind": "lcsc_coverage",
+          "description": "原理图侧全部 20 颗器件都有立创编号且 12 个唯一编号全部命中系统库",
+          "source": "intent.md「设计约束」：全部器件必须有立创编号（LCSC），便于采购与贴片",
+          "params": {
+            "side": "schematic",
+            "require_all": true,
+            "require_in_library": true
+          }
+        },
+        {
+          "id": "X-BREATH-6",
+          "kind": "runtime_lcsc_reselection",
+          "description": "运行时器件属性表与系统库按 Supplier Footprint / Manufacturer Part 全量自洽（Value 字段在连接器/IC 两侧均无，按规格限定可比对字段）",
+          "source": "intent.md「设计约束」与 2026-12-05 补充三：换值或换封装后必须重新选型，立创编号须与值/封装/型号自洽",
+          "params": {
+            "fields": [
+              "Supplier Footprint",
+              "Manufacturer Part"
+            ]
+          }
         }
       ]
     },
@@ -508,6 +531,20 @@
               }
             ],
             "min_clearance_mm": 1.0
+          }
+        },
+        {
+          "id": "X-DFM-15",
+          "kind": "pcb_pour_net",
+          "description": "Bottom Layer 底层覆铜网络必须为 GND",
+          "source": "intent.md §1「设计要点」：GND 只靠底层铺铜连通，不走线",
+          "params": {
+            "expect": [
+              {
+                "layer": "Bottom Layer",
+                "net": "GND"
+              }
+            ]
           }
         }
       ]
@@ -1069,6 +1106,49 @@
               "HV_DC"
             ],
             "min_clearance_mm": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "diff-pair-min",
+      "assertions": [
+        {
+          "id": "X-DIFF-1",
+          "kind": "pcb_diff_pair_skew",
+          "description": "焊盘对组 DIFF_SDA_SCL 正线 J1:2→U1:5 与负线 J1:3→U1:6 最短导线长度差 <= 4.0 mm",
+          "source": "intent.md「等长要求」：正线 J1:2→U1:5 与负线 J1:3→U1:6 最短导线长度差须 <= 4.0 mm",
+          "params": {
+            "pad_pair_group": "DIFF_SDA_SCL",
+            "positive_pads": [
+              "J1:2",
+              "U1:5"
+            ],
+            "negative_pads": [
+              "J1:3",
+              "U1:6"
+            ],
+            "max_skew_mm": 4.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "led-matrix-min",
+      "assertions": [
+        {
+          "id": "X-LED-1",
+          "kind": "led_matrix_connectivity",
+          "description": "256 颗 LED 必须组成 8×32 矩阵，每颗两脚分别接行网络 ROW0–ROW7 与列网络 COL0–COL31，且 (行,列) 无缺无重",
+          "source": "intent.md「LED 矩阵连通要求」：256 颗 LED 每颗一脚接行网络、一脚接列网络，8×32 个交点全部存在且唯一",
+          "params": {
+            "prefix": "LED",
+            "count": 256,
+            "pins_per_led": 2,
+            "row_net_regex": "^(?:L|R)?ROW(\\d+)$",
+            "col_net_regex": "^COL(\\d+)$",
+            "rows": 8,
+            "cols": 32
           }
         }
       ]

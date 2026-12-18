@@ -8,7 +8,7 @@
 ## 一、一键自检
 
 ```bash
-python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 16 个案例实跑
+python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 18 个案例实跑
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
@@ -19,11 +19,13 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | breath-led | 53 | 37 | 9 | 7 |
 | crystal-guard-min | 1 | 1 | 0 | 0 |
 | dfm-prod-min | 54 | 51 | 0 | 3 |
+| diff-pair-min | 1 | 1 | 0 | 0 |
 | eight-layer-hs | 25 | 25 | 0 | 0 |
 | hv-creepage-min | 1 | 1 | 0 | 0 |
 | i2c-address-shared | 1 | 1 | 0 | 0 |
 | i2c-pullup-min | 35 | 32 | 0 | 3 |
 | ldo-3v3-min | 54 | 50 | 0 | 4 |
+| led-matrix-min | 1 | 1 | 0 | 0 |
 | mounting-holes-m3 | 2 | 2 | 0 | 0 |
 | official-6layer-esp32p4 | 15 | 12 | 1 | 2 |
 | prompt-badge-4layer | 21 | 17 | 2 | 2 |
@@ -52,7 +54,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | GitHub 公开仓库，评审期间可访问 | `https://github.com/hyr106/assertboard` 公开可访问 | GitHub 页面 | ✅ |
 | 中文 README + 目标验收表 | README 1440 行；验收表 1346 行 | `README.md`、`docs/acceptance-table.md` | ✅ |
 | 真实、连续的 Commit/PR 记录 | 2026-12-04 起逐次提交，无临期一次性上传 | `git log` | ✅ |
-| 至少 3 个可运行案例 | **9 个**（双层/四层/六层/八层/外部工程/最小板 + 官方六层示例） | `cases/*/assertions.json` | ✅ |
+| 至少 3 个可运行案例 | **18 个**（双层/四层/六层/八层/外部工程/最小板/官方六层示例与 7 个确定性几何/矩阵夹具） | `cases/*/assertions.json` | ✅ |
 | README 写明安装、运行命令、各案例预期结果 | 第三节「安装与运行」含三种运行方式与预期结果表 | `README.md` 第三节 | ✅ |
 | 项目演示视频，清晰展示实际功能 | 已发布 v1 阶段演示（B站/抖音/快手/小红书） | `README.md` 赛事要求表 | ⚠️ 最终版待补 |
 | 视频内容含：使用场景 / 操作演示 / 完成情况（含限制与复现） | 脚本已按赛事要求逐条对齐并做语速校验 | `docs/demo-video/` | ⚠️ 需核对成片是否覆盖三项 |
@@ -97,4 +99,4 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | 缺陷注入标尺 | 7 组统一基准 **102/102 非对照缺陷检出、预期断言 122/122 命中、0 次 UNVERIFIABLE、0 误报**（双层/六层/八层/最小板/DFM/I2C/共享地址）；`DEFECT_BENCHMARK_GUARD: PASS` |
 | 判定不臆造 | 证据缺失一律 `UNVERIFIABLE`；网表损坏时依赖网表的断言降级 `ERROR`，不误报成板子缺陷 |
 | 现场取证 | `lceda-pro 4.1.128` 下 8 步原始 CLI JSON 逐条落盘，`gate.json` 双向索引 |
-| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 16 个案例 |
+| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 18 个案例 |

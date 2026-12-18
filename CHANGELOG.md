@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.17] — 2026-12-18
+
+### Added
+
+- **17th runnable case `diff-pair-min`**: deterministic fixture variant of `dfm-prod-min` (`tools/build_diff_pair_case.py`, board 30×20 mm) adding differential pair pads `DIFF_SDA_SCL` with J1:2→U1:5 positive and J1:3→U1:6 negative tracks; `intent.md` requires skew ≤4.0 mm (measured ≈3.566 mm). Base assertion `pcb_board_size` PASS; candidate `X-DIFF-1` (`pcb_diff_pair_skew`) PASS.
+- **18th runnable case `led-matrix-min`**: generated from `breath-led` with 8×32=256 LEDs (`LED1`–`LED256`, anodes on `ROW0`–`ROW7`, cathodes on `COL0`–`COL31`, 512 wired segments) added deterministically in the blank schematic area; exported netlist and BOM contain 276 components. Fresh `lceda-pro 4.1.128` runtime evidence confirms 256/256 LEDs and 512/512 pins map uniquely to row/column nets (`bad 0`, `duplicates 0`). Base assertion `pcb_board_size` (40×30 mm) PASS; candidate `X-LED-1` (`led_matrix_connectivity`) PASS.
+- **Blind-review expansion staging, batch 11**: refreshes `breath-led` runtime evidence on CLI 4.1.128 and adds `X-BREATH-5` (`lcsc_coverage`), `X-BREATH-6` (`runtime_lcsc_reselection`, fields limited to `Supplier Footprint`/`Manufacturer Part`); adds `dfm-prod-min` `X-DFM-15` (`pcb_pour_net`, Bottom Layer GND), `diff-pair-min` `X-DIFF-1`, and `led-matrix-min` `X-LED-1`. Staging now holds **74 candidates / 14 cases / 64 `no_local_case` kinds** (65 → 1 remaining, `pcb_format_crosscheck`), all PASS offline with zero verdict drift; `verification.json` refreshed.
+
 ## [0.7.16] — 2026-12-18
 
 ### Added

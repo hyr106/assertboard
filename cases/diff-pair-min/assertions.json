@@ -1,0 +1,22 @@
+{
+  "case": "diff-pair-min",
+  "project": {
+    "eprj3": "cases/diff-pair-min/diff-pair-min.eprj3",
+    "netlist": "cases/diff-pair-min/export/diff-pair-min-netlist.net",
+    "export_dir": "cases/diff-pair-min/export",
+    "pcb": "cases/diff-pair-min/pcb/PCB1.epcb2"
+  },
+  "assertions": [
+    {
+      "id": "DP-BASE-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 30×20mm",
+      "source": "intent.md「板框基准」",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    }
+  ]
+}
