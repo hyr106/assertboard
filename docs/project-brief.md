@@ -121,4 +121,4 @@ PCB_Dfm.getDfmRules()        → SYS_ApiError: DFM 仅在私有化构建可用
 - **Agent 与模块化 Skill / MCP**：升级 120 类意图驱动 `kind` 路由、B1–B10 静态盲区审计、零定义 `ERROR` dry-run 闭环；`skill/assertboard/` 升级为含 120 类速查表、4 大流程、意图模板、`preflight.py` 与 `repair_preview.py` 的模块化 Skill 包；零依赖只读 MCP 扩展至 8 工具（`propose_repairs` 支持可选 `include_regression=true` 临时副本回归预览）。
 - **5 家厂商跨板型实测**：双层 `breath-led` **5 厂商 6 模型全线 13/13**；6 层 + 8 层高速板 **4 厂商全部 0 参数定义 ERROR**，跨三板型（31 种缺陷）累计检出 `gemini-4-neon` **31/31**、`kimi-k3` **31/31**、`minimax-m4` **30/31**、`deepseek-chat` **30/31**；5 厂商并行真盲审 25/25 零失败（42 秒，8.0× 加速）。
 - **交互式 HTML 可视化报告**：零依赖单文件支持**逐铜层独立开关**、**网表检索与双向高亮**及**打印 / 导出 PDF 浅色排版**。
-- **最新版 EDA 实测**：已在本机 **嘉立创 EDA Pro `4.1.128.eafc08c8`** 上完成 `assertboard doctor`、`format validate`（28/28 测试）、6/8 层运行时证据刷新与全量回归测试（**1085 项全绿**，2026-12-16 复核），并接入 GitHub Actions CI（Python 3.10 & 3.12 全绿）。
+- **最新版 EDA 实测**：已在本机 **嘉立创 EDA Pro `4.1.128.eafc08c8`** 上完成 `assertboard doctor`、`format validate`（33/33 测试）、6/8 层运行时证据刷新与全量回归测试（**1087 项全绿**，2026-12-18 复核），并接入 GitHub Actions CI（Python 3.10 & 3.12 全绿）。

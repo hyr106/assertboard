@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.21] — 2026-12-18
+
+### Fixed
+
+- **Document-number guard extended beyond the baseline block**: `tools/sync_doc_numbers.py` now also checks and syncs README's acceptance-table `全仓回归 **N 项全绿**` line, `docs/goal-alignment.md`'s `check_submission.py` static/full check counts, and `docs/project-brief.md`'s `format validate（N/N 测试）` count. The baseline JSON gains `format_tests`, `submission_static` and `submission_full`; fixed the stale README `1084` line and stale `33/33` / `28/28` counts. Added two regression tests for stale acceptance/submission/format numbers (1087 tests total).
+
 ## [0.7.20] — 2026-12-18
 
 ### Added

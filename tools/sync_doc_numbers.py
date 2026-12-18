@@ -13,10 +13,13 @@ README、验收表、提交说明、目标对齐与赛事合规等十几处。�
 
 校验范围
 --------
-1. `docs/baselines/current.json` 与仓库实算一致（断言类数 / 测试数 / 9 个案例逐项计数）；
-2. README 中 `<!-- ASSERTBOARD:BASELINE:BEGIN -->` 标记块与基线逐字一致；
+1. `docs/baselines/current.json` 与仓库实算一致（断言类数 / 全量测试数 / 格式校验测试数 /
+   提交检查静态与全量项数 / 全部案例逐项计数）；
+2. README 中 `<!-- ASSERTBOARD:BASELINE:BEGIN -->` 标记块与基线逐字一致，且「全仓回归 N 项全绿」
+   与基线测试数一致；
 3. 四份「当前状态」文档（提交说明 / 项目简述 / 目标对齐 / 赛事合规）里的
-   `N 项全绿` 必须等于基线测试数。
+   `N 项全绿` 必须等于基线测试数；目标对齐中的提交检查项数、项目简述中的
+   格式校验测试数也必须与基线一致。
 
 历史记录（`docs/practice-log.md`、README 里带日期的流水条目、`docs/crosscheck-runs/`
 归档）不在校验范围——历史条目保留当时的数字，不随现行基线改写。
@@ -76,12 +79,26 @@ def compute_baseline(root: str) -> dict:
         suite = unittest.defaultTestLoader.discover(
             os.path.join(root, "tests"), pattern="test_*.py"
         )
+        format_suite = unittest.defaultTestLoader.discover(
+            os.path.join(root, "tests"), pattern="test_format_crosscheck.py"
+        )
     finally:
         os.chdir(cwd)
+
+    tools_dir = os.path.join(root, "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import check_submission
+
+    submission_static = len(check_submission.collect(root, run_cases=False))
+    submission_full = submission_static + len(cases)
     return {
         "schema": 1,
         "kinds": len(available_kinds()),
         "tests": int(suite.countTestCases()),
+        "format_tests": int(format_suite.countTestCases()),
+        "submission_static": submission_static,
+        "submission_full": submission_full,
         "cases": cases,
     }
 
@@ -179,6 +196,18 @@ def check_docs(root: str, baseline: dict | None = None) -> list[tuple[str, bool,
     needle = f"{baseline['kinds']} 类断言"
     out.append(("README 断言类数与基线一致", needle in readme, needle))
 
+    m = re.search(r"全仓回归\s*\*\*(\d+)\s*项全绿\*\*", readme)
+    expect_tests = int(baseline["tests"])
+    if not m:
+        out.append(("README 全仓回归测试数与基线一致", False, "未找到「全仓回归 **N 项全绿**」"))
+    else:
+        got = int(m.group(1))
+        out.append((
+            "README 全仓回归测试数与基线一致",
+            got == expect_tests,
+            f"{got} vs 基线 {expect_tests}",
+        ))
+
     for rel in SNAPSHOT_DOCS:
         text = _read(os.path.join(root, *rel.split("/")))
         if not text:
@@ -192,6 +221,43 @@ def check_docs(root: str, baseline: dict | None = None) -> list[tuple[str, bool,
             ok = nums == [expect]
             out.append((f"{rel} 测试数与基线一致", ok,
                         f"{nums} vs 基线 {expect}" if not ok else f"{expect} 项全绿"))
+
+        if rel.endswith("goal-alignment.md"):
+            sm = re.search(r"静态\s*\*\*(\d+)/\d+\*\*、全量\s*\*\*(\d+)/\d+\*\*", text)
+            if not sm:
+                out.append(("目标对齐提交检查项数与基线一致", False,
+                            "未找到「静态 **N/N**、全量 **M/M**」"))
+            else:
+                got_static, got_full = int(sm.group(1)), int(sm.group(2))
+                ok = got_static == int(baseline["submission_static"]) and got_full == int(
+                    baseline["submission_full"]
+                )
+                out.append((
+                    "目标对齐提交检查项数与基线一致",
+                    ok,
+                    f"静态 {got_static}/{got_static}、全量 {got_full}/{got_full} vs 基线 "
+                    f"静态 {baseline['submission_static']}/{baseline['submission_static']}、全量 "
+                    f"{baseline['submission_full']}/{baseline['submission_full']}"
+                    if not ok else
+                    f"静态 {got_static}/{got_static}、全量 {got_full}/{got_full}",
+                ))
+
+        if rel.endswith("project-brief.md"):
+            fm = re.search(r"format validate`?（(\d+)/(\d+)\s*测试）", text)
+            if not fm:
+                out.append(("项目简述格式校验测试数与基线一致", False,
+                            "未找到「format validate（N/N 测试）」"))
+            else:
+                got_num, got_den = int(fm.group(1)), int(fm.group(2))
+                expect_fmt = int(baseline["format_tests"])
+                ok = got_num == expect_fmt and got_den == expect_fmt
+                out.append((
+                    "项目简述格式校验测试数与基线一致",
+                    ok,
+                    f"{got_num}/{got_den} vs 基线 {expect_fmt}/{expect_fmt}" if not ok
+                    else f"{expect_fmt}/{expect_fmt}",
+                ))
+
         if rel.endswith("contest-compliance.md"):
             m = _CASE_TABLE_RE.search(text)
             if not m:
@@ -217,6 +283,9 @@ def check_all(root: str) -> tuple[dict, list[tuple[str, bool, str]]]:
         same = (
             stored.get("kinds") == computed["kinds"]
             and stored.get("tests") == computed["tests"]
+            and stored.get("format_tests") == computed["format_tests"]
+            and stored.get("submission_static") == computed["submission_static"]
+            and stored.get("submission_full") == computed["submission_full"]
             and stored.get("cases") == computed["cases"]
         )
         out.append((f"{BASELINE_REL} 与仓库实算一致", same,
@@ -236,6 +305,12 @@ def sync(root: str) -> dict:
     readme = _read(readme_path)
     block = render_block(baseline)
     updated = update_readme_block(readme, block)
+    if updated is not None:
+        updated = re.sub(
+            r"(全仓回归\s*\*\*)\d+(\s*项全绿\*\*)",
+            lambda m: f"{m.group(1)}{baseline['tests']}{m.group(2)}",
+            updated,
+        )
     if updated is not None and updated != readme:
         _write_text(readme_path, updated)
 
@@ -246,6 +321,22 @@ def sync(root: str) -> dict:
         if not text:
             continue
         fixed = re.sub(r"\d+(\s*项全绿)", lambda m: f"{baseline['tests']}{m.group(1)}", text)
+        if rel.endswith("goal-alignment.md"):
+            if re.search(r"静态\s*\*\*\d+/\d+\*\*、全量\s*\*\*\d+/\d+\*\*", fixed):
+                fixed = re.sub(
+                    r"静态\s*\*\*\d+/\d+\*\*、全量\s*\*\*\d+/\d+\*\*",
+                    f"静态 **{baseline['submission_static']}/{baseline['submission_static']}**、"
+                    f"全量 **{baseline['submission_full']}/{baseline['submission_full']}**",
+                    fixed,
+                )
+        if rel.endswith("project-brief.md"):
+            if re.search(r"format validate`?（\d+/\d+\s*测试）", fixed):
+                fmt = baseline["format_tests"]
+                fixed = re.sub(
+                    r"format validate(`?)（\d+/\d+\s*测试）",
+                    lambda m, _fmt=fmt: f"format validate{m.group(1)}（{_fmt}/{_fmt} 测试）",
+                    fixed,
+                )
         if rel.endswith("contest-compliance.md"):
             fixed = update_compliance_table(fixed, baseline)
         if fixed != text:

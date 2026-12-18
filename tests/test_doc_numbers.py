@@ -1,9 +1,11 @@
 """文档数字自动化校验（tools/sync_doc_numbers.py）的回归测试。
 
-锁住三件事：
-1. 仓库里的 `docs/baselines/current.json` 与实算一致，README 基线块与四份当前状态文档数字一致；
-2. 文档里残留过期数字（例如旧的「946 项全绿」）必须被检出失败，不能静默通过；
-3. README 基线块可被 sync 正确替换。
+锁住四件事：
+1. 仓库里的 `docs/baselines/current.json` 与实算一致，README 基线块与当前状态文档数字一致；
+2. 文档里残留过期数字（例如旧的「946 项全绿」、README 验收表的旧回归数、旧提交检查项数、
+   旧格式校验测试数）必须被检出失败，不能静默通过；
+3. README 基线块可被 sync 正确替换；
+4. 基线文件包含格式校验测试数与提交检查项数。
 """
 
 from __future__ import annotations
@@ -37,43 +39,81 @@ class TestDocNumbers(unittest.TestCase):
         self.assertEqual(failed, [], f"文档数字校验未通过: {failed}")
         self.assertEqual(computed["kinds"], 140)
 
+    def _baseline(self, tests: int = 954) -> dict:
+        return {
+            "schema": 1,
+            "kinds": 120,
+            "tests": tests,
+            "format_tests": 33,
+            "submission_static": 22,
+            "submission_full": 40,
+            "cases": [{"name": "demo", "total": 1, "pass": 1, "fail": 0,
+                       "unverifiable": 0, "error": 0, "exit_code": 0}],
+        }
+
+    def _write_docs(self, work: str, baseline: dict, *, readme_extra: str = "",
+                    goal_extra: str = "", brief_extra: str = "",
+                    intro_body: str = "全量回归 **954 项全绿**\n",
+                    readme_block: str | None = None) -> None:
+        block = readme_block or self.mod.render_block(baseline)
+        with open(os.path.join(work, "README.md"), "w", encoding="utf-8") as f:
+            f.write("# t\n\n120 类断言\n\n" + readme_extra + "\n" + block + "\n")
+        os.makedirs(os.path.join(work, "docs"))
+        for rel in self.mod.SNAPSHOT_DOCS:
+            if rel.endswith("submission-intro.md"):
+                body = intro_body
+            elif rel.endswith("contest-compliance.md"):
+                body = "全量回归 **954 项全绿**\n\n" + self.mod.render_case_table(baseline) + "\n"
+            elif rel.endswith("goal-alignment.md"):
+                body = "全量回归 **954 项全绿**\n" + (goal_extra or
+                                                       "静态 **22/22**、全量 **40/40**\n")
+            elif rel.endswith("project-brief.md"):
+                body = "全量回归 **954 项全绿**\n" + (brief_extra or
+                                                       "format validate（33/33 测试）\n")
+            else:
+                body = "全量回归 **954 项全绿**\n"
+            with open(os.path.join(work, *rel.split("/")), "w", encoding="utf-8") as f:
+                f.write(body)
+
     def test_stale_snapshot_doc_number_fails(self):
-        baseline = {"schema": 1, "kinds": 120, "tests": 954,
-                    "cases": [{"name": "demo", "total": 1, "pass": 1, "fail": 0,
-                               "unverifiable": 0, "error": 0, "exit_code": 0}]}
+        baseline = self._baseline()
         with tempfile.TemporaryDirectory(prefix="assertboard-docnum-") as work:
-            with open(os.path.join(work, "README.md"), "w", encoding="utf-8") as f:
-                f.write("# t\n\n120 类断言\n\n" + self.mod.render_block(baseline) + "\n")
-            os.makedirs(os.path.join(work, "docs"))
-            for rel in self.mod.SNAPSHOT_DOCS:
-                if rel.endswith("submission-intro.md"):
-                    body = "全量回归 **946 项全绿**（旧数字）\n"
-                elif rel.endswith("contest-compliance.md"):
-                    body = "全量回归 **954 项全绿**\n\n" + self.mod.render_case_table(baseline) + "\n"
-                else:
-                    body = "全量回归 **954 项全绿**\n"
-                with open(os.path.join(work, *rel.split("/")), "w", encoding="utf-8") as f:
-                    f.write(body)
+            self._write_docs(work, baseline,
+                             readme_extra="全仓回归 **954 项全绿**",
+                             intro_body="全量回归 **946 项全绿**（旧数字）\n")
             checks = self.mod.check_docs(work, baseline)
         bad = [n for n, ok, _d in checks if not ok]
         self.assertEqual(len(bad), 1, bad)
         self.assertIn("submission-intro.md", bad[0])
 
+    def test_stale_readme_acceptance_number_fails(self):
+        baseline = self._baseline()
+        with tempfile.TemporaryDirectory(prefix="assertboard-docnum-") as work:
+            self._write_docs(work, baseline, readme_extra="全仓回归 **946 项全绿**")
+            checks = self.mod.check_docs(work, baseline)
+        bad = [n for n, ok, _d in checks if not ok]
+        self.assertEqual(bad, ["README 全仓回归测试数与基线一致"], bad)
+
+    def test_stale_submission_and_format_counts_fail(self):
+        baseline = self._baseline()
+        with tempfile.TemporaryDirectory(prefix="assertboard-docnum-") as work:
+            self._write_docs(work, baseline,
+                             readme_extra="全仓回归 **954 项全绿**",
+                             goal_extra="静态 **33/33**、全量 **33/33**\n",
+                             brief_extra="format validate（28/28 测试）\n")
+            checks = self.mod.check_docs(work, baseline)
+        bad = [n for n, ok, _d in checks if not ok]
+        self.assertIn("目标对齐提交检查项数与基线一致", bad)
+        self.assertIn("项目简述格式校验测试数与基线一致", bad)
+        self.assertEqual(len(bad), 2, bad)
+
     def test_stale_readme_block_fails(self):
-        baseline = {"schema": 1, "kinds": 120, "tests": 954,
-                    "cases": [{"name": "demo", "total": 1, "pass": 1, "fail": 0,
-                               "unverifiable": 0, "error": 0, "exit_code": 0}]}
+        baseline = self._baseline()
         stale = self.mod.render_block({"schema": 1, "kinds": 120, "tests": 946, "cases": []})
         with tempfile.TemporaryDirectory(prefix="assertboard-docnum-") as work:
-            with open(os.path.join(work, "README.md"), "w", encoding="utf-8") as f:
-                f.write("# t\n\n120 类断言\n\n" + stale + "\n")
-            os.makedirs(os.path.join(work, "docs"))
-            for rel in self.mod.SNAPSHOT_DOCS:
-                body = "全量回归 954 项全绿\n"
-                if rel.endswith("contest-compliance.md"):
-                    body += "\n" + self.mod.render_case_table(baseline) + "\n"
-                with open(os.path.join(work, *rel.split("/")), "w", encoding="utf-8") as f:
-                    f.write(body)
+            self._write_docs(work, baseline,
+                             readme_extra="全仓回归 **954 项全绿**",
+                             readme_block=stale)
             checks = self.mod.check_docs(work, baseline)
         bad = [n for n, ok, _d in checks if not ok]
         self.assertEqual(len(bad), 1, bad)
