@@ -3,9 +3,9 @@
   "candidates": "docs/crosscheck-expansion/candidates.json",
   "coverage_status": "staged_not_merged",
   "summary": {
-    "cases": 11,
-    "assertions": 65,
-    "kinds": 55,
+    "cases": 12,
+    "assertions": 69,
+    "kinds": 59,
     "open_gap_kinds": [
       "audio_rf_ac_coupling_cap",
       "battery_charger_safety_network",
@@ -37,12 +37,16 @@
       "pcb_component_courtyard_clearance",
       "pcb_component_height_zone",
       "pcb_component_rotation_alignment",
+      "pcb_creepage_hv_clearance",
+      "pcb_drc_gate",
+      "pcb_drc_groups",
       "pcb_fiducial_markers_present",
       "pcb_layer_copper_usage_balance",
       "pcb_mounting_hole_clearance",
       "pcb_pad_distance",
       "pcb_pad_to_pad_clearance",
       "pcb_silkscreen_over_pad",
+      "pcb_slot_and_board_cutout_clearance",
       "pcb_solder_mask_bridge_check",
       "pcb_stackup_thickness",
       "pcb_stub_trace_max_length",
@@ -248,7 +252,7 @@
     {
       "case": "breath-led",
       "base_total": 53,
-      "merged_total": 55,
+      "merged_total": 57,
       "base_summary": {
         "total": 53,
         "pass": 37,
@@ -257,8 +261,8 @@
         "error": 0
       },
       "merged_summary": {
-        "total": 55,
-        "pass": 39,
+        "total": 57,
+        "pass": 41,
         "fail": 9,
         "unverifiable": 7,
         "error": 0
@@ -268,6 +272,8 @@
       "ok": true,
       "kinds": [
         "net_single_pin_orphan_check",
+        "pcb_drc_gate",
+        "pcb_drc_groups",
         "usb_cc_and_vbus_protection"
       ],
       "candidates": [
@@ -282,13 +288,25 @@
           "kind": "net_single_pin_orphan_check",
           "verdict": "PASS",
           "evidence": "单引脚孤立命名网络检查：扫描 16 个网络，发现 0 个未豁免孤立网络"
+        },
+        {
+          "id": "X-BREATH-3",
+          "kind": "pcb_drc_gate",
+          "verdict": "PASS",
+          "evidence": "运行时 PCB DRC 门禁：PCB PCB1 门禁=True；checkDetailed state=passed totalCount=0 failedItems=0；来源 archived（CLI 4.1.126）"
+        },
+        {
+          "id": "X-BREATH-4",
+          "kind": "pcb_drc_groups",
+          "verdict": "PASS",
+          "evidence": "运行时 PCB DRC 分组：PCB PCB1 state=passed totalCount=0；分组 Clearance Error=0、Clearance Error in the same footprint=0、Physical Error=0、Differential Pair Error=0、Connection Error=0、Netlist Error=0、Panel Interference=0、Creepage Error=0；来源 archived（CLI 4.1.126）"
         }
       ]
     },
     {
       "case": "dfm-prod-min",
       "base_total": 54,
-      "merged_total": 67,
+      "merged_total": 68,
       "base_summary": {
         "total": 54,
         "pass": 51,
@@ -297,8 +315,8 @@
         "error": 0
       },
       "merged_summary": {
-        "total": 67,
-        "pass": 64,
+        "total": 68,
+        "pass": 65,
         "fail": 0,
         "unverifiable": 3,
         "error": 0
@@ -316,6 +334,7 @@
         "pcb_pad_distance",
         "pcb_pad_to_pad_clearance",
         "pcb_silkscreen_over_pad",
+        "pcb_slot_and_board_cutout_clearance",
         "pcb_solder_mask_bridge_check",
         "pcb_tombstone_pad_symmetry",
         "pcb_trace_current_capacity",
@@ -399,6 +418,12 @@
           "kind": "pcb_component_height_zone",
           "verdict": "PASS",
           "evidence": "结构限高区检查（1 个区域，核对 3 颗器件）：超限 0 颗"
+        },
+        {
+          "id": "X-DFM-14",
+          "kind": "pcb_slot_and_board_cutout_clearance",
+          "verdict": "PASS",
+          "evidence": "板内开槽安全铜距检查（1 处开槽）：实测最小净距 3.0537 mm，要求 >= 1 mm"
         }
       ]
     },
@@ -797,6 +822,39 @@
           "kind": "pcb_bga_escape_via_pitch",
           "verdict": "PASS",
           "evidence": "BGA/QFN 扇出过孔检查（U2，区域内 2 个过孔）：最小中心距 1.3000 mm，要求 >= 1 mm"
+        }
+      ]
+    },
+    {
+      "case": "hv-creepage-min",
+      "base_total": 1,
+      "merged_total": 2,
+      "base_summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 2,
+        "pass": 2,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "pcb_creepage_hv_clearance"
+      ],
+      "candidates": [
+        {
+          "id": "X-HV-1",
+          "kind": "pcb_creepage_hv_clearance",
+          "verdict": "PASS",
+          "evidence": "高压安规净距检查（高压 ['HV_DC']，图元 2×60）：实测最小净距 7.3118 mm，要求 >= 2 mm"
         }
       ]
     }

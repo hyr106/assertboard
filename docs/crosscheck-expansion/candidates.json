@@ -307,6 +307,26 @@
           "description": "除意图列明的悬空引脚外，网表不得出现单引脚孤立命名网络",
           "source": "intent.md「已知且可接受的悬空引脚」：除所列引脚外不应有悬空引脚",
           "params": {}
+        },
+        {
+          "id": "X-BREATH-3",
+          "kind": "pcb_drc_gate",
+          "description": "PCB1 的 DRC 门禁必须通过（pcb_Drc.check 返回 true）",
+          "source": "intent.md「已知遗留」旁注：当前设计 ERC 0 error、DRC 0 项错误",
+          "params": {
+            "pcb_name": "PCB1"
+          }
+        },
+        {
+          "id": "X-BREATH-4",
+          "kind": "pcb_drc_groups",
+          "description": "PCB1 的 DRC 各分组违规数均为 0，不豁免任何分组",
+          "source": "intent.md「已知遗留」旁注：当前设计 ERC 0 error、DRC 0 项错误",
+          "params": {
+            "pcb_name": "PCB1",
+            "ignore_groups": [],
+            "max_count": 0
+          }
         }
       ]
     },
@@ -470,6 +490,24 @@
               "U1": 1.75,
               "J1": 7.0
             }
+          }
+        },
+        {
+          "id": "X-DFM-14",
+          "kind": "pcb_slot_and_board_cutout_clearance",
+          "description": "板内右上铣槽区 x=22–25 mm、y=15–17 mm 周边铜边净距 >= 1.0 mm",
+          "source": "intent.md §9「板内开槽铣槽净空验收口径」：铣槽区 x=22.0–25.0 mm、y=15.0–17.0 mm，铜边净距 >= 1.0 mm",
+          "params": {
+            "cutouts": [
+              {
+                "name": "右上铣槽",
+                "x_min_mm": 22.0,
+                "y_min_mm": 15.0,
+                "x_max_mm": 25.0,
+                "y_max_mm": 17.0
+              }
+            ],
+            "min_clearance_mm": 1.0
           }
         }
       ]
@@ -1014,6 +1052,23 @@
             "max_hole_mm": 0.4,
             "max_diameter_mm": 0.8,
             "margin_mm": 2.0
+          }
+        }
+      ]
+    },
+    {
+      "case": "hv-creepage-min",
+      "assertions": [
+        {
+          "id": "X-HV-1",
+          "kind": "pcb_creepage_hv_clearance",
+          "description": "高压网络 HV_DC 与其余低压网络安全铜边净距 >= 2.0 mm",
+          "source": "intent.md「高压安规净距要求」：HV_DC 与其余网络铜图元最小铜边净距 >= 2.0 mm",
+          "params": {
+            "hv_nets": [
+              "HV_DC"
+            ],
+            "min_clearance_mm": 2.0
           }
         }
       ]

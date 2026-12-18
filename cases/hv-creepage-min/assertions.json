@@ -1,0 +1,22 @@
+{
+  "case": "hv-creepage-min",
+  "project": {
+    "eprj3": "cases/hv-creepage-min/hv-creepage-min.eprj3",
+    "netlist": "cases/hv-creepage-min/export/hv-creepage-min-netlist.net",
+    "export_dir": "cases/hv-creepage-min/export",
+    "pcb": "cases/hv-creepage-min/pcb/PCB1.epcb2"
+  },
+  "assertions": [
+    {
+      "id": "HV-BASE-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 30×20mm",
+      "source": "intent.md「板框基准」",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    }
+  ]
+}

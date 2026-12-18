@@ -40,6 +40,15 @@
       "exit_code": 0
     },
     {
+      "name": "hv-creepage-min",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "unverifiable": 0,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
       "name": "i2c-address-shared",
       "total": 1,
       "pass": 1,

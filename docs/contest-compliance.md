@@ -8,7 +8,7 @@
 ## 一、一键自检
 
 ```bash
-python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 15 个案例实跑
+python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 16 个案例实跑
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
@@ -20,6 +20,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | crystal-guard-min | 1 | 1 | 0 | 0 |
 | dfm-prod-min | 54 | 51 | 0 | 3 |
 | eight-layer-hs | 25 | 25 | 0 | 0 |
+| hv-creepage-min | 1 | 1 | 0 | 0 |
 | i2c-address-shared | 1 | 1 | 0 | 0 |
 | i2c-pullup-min | 35 | 32 | 0 | 3 |
 | ldo-3v3-min | 54 | 50 | 0 | 4 |
@@ -96,4 +97,4 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | 缺陷注入标尺 | 7 组统一基准 **102/102 非对照缺陷检出、预期断言 122/122 命中、0 次 UNVERIFIABLE、0 误报**（双层/六层/八层/最小板/DFM/I2C/共享地址）；`DEFECT_BENCHMARK_GUARD: PASS` |
 | 判定不臆造 | 证据缺失一律 `UNVERIFIABLE`；网表损坏时依赖网表的断言降级 `ERROR`，不误报成板子缺陷 |
 | 现场取证 | `lceda-pro 4.1.128` 下 8 步原始 CLI JSON 逐条落盘，`gate.json` 双向索引 |
-| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 15 个案例 |
+| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 16 个案例 |

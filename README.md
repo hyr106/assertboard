@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1080 项 | 15 个 |
+| 140 类 | 1080 项 | 16 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -33,6 +33,7 @@
 | `crystal-guard-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `dfm-prod-min` | 54 | 51 | 0 | 3 | 0 | 0 |
 | `eight-layer-hs` | 25 | 25 | 0 | 0 | 0 | 0 |
+| `hv-creepage-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `i2c-address-shared` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `i2c-pullup-min` | 35 | 32 | 0 | 3 | 0 | 0 |
 | `ldo-3v3-min` | 54 | 50 | 0 | 4 | 0 | 0 |
@@ -49,6 +50,9 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.16 第 16 个案例与盲审扩面第十批（DRC 分组 / 板内开槽 / 高压安规净距，2026-12-18）**：
+  - **第 16 个案例 `hv-creepage-min`**：由 `dfm-prod-min` PCB 在右上空区确定性追加 0603 两焊盘占位 `U2`（中心 `(27.0, 17.0) mm`，两焊盘接 `HV_DC` 网络），生成脚本 `tools/build_hv_creepage_case.py`；基础断言 `pcb_board_size` PASS，可构造盲审摘要。
+  - **`docs/crosscheck-expansion/`**：`breath-led` 补 2 条运行时 DRC 候选（`pcb_drc_gate`、`pcb_drc_groups`）；`dfm-prod-min/intent.md` 增补 §9 右上铣槽净空口径并暂存 `X-DFM-14`（`pcb_slot_and_board_cutout_clearance`）；`hv-creepage-min` 暂存 `X-HV-1`（`pcb_creepage_hv_clearance`，实测最小铜边净距 7.3118 mm）。暂存累计 **69 条 / 12 案例 / 59 个缺口 kind**（65 → 6 个待补），全部离线 PASS 且既有断言零变化。
 - **v0.7.15 第 15 个案例与盲审扩面第九批（QFN 扇出过孔，2026-12-18）**：
   - **第 15 个案例 `qfn-fanout-min`**：由 `dfm-prod-min` PCB 在右侧空区确定性追加 8 焊盘 QFN 占位 `U2` 与 2 个扇出过孔（中心距 1.3 mm、孔径 0.3048 mm、外径 0.6096 mm），生成脚本 `tools/build_qfn_fanout_case.py`；基础断言 `pcb_board_size` PASS，可构造盲审摘要。
   - **`docs/crosscheck-expansion/`**：新增 `X-QFN-1`（`pcb_bga_escape_via_pitch`），暂存累计 **65 条 / 11 案例 / 55 个缺口 kind**（65 → 10 个待补），全部离线 PASS 且既有断言零变化。
@@ -123,7 +127,7 @@
   - 升级 [connectivity.py](src/assertboard/evidence/connectivity.py) 支持合法 `TPcbArc`（`DOT` / `CENT`）圆弧走线按弦段离散纳入并查集铜连通性重建，彻底消除高速蛇形圆弧走线的假分裂/假降级，同时保持裸无效 `ARC` 保守降级为 `UNVERIFIABLE`；
   - 升级 [handoff.py](src/assertboard/handoff.py) 在无人值守交接与 `watch` 作业目录中自动产出零依赖交互式 `report.html` 与只读 `repair-proposals.json`（失败时）并双向索引至 `gate.json`；
   - 升级 [baseline.py](src/assertboard/baseline.py) 在多层/盲埋孔工程摘要中输出 `4.5 过孔明细`（含 `via_id` / 坐标 / 盲埋孔规则 / 钻孔跨层），支撑模型直接生成 `pcb_via_stub_max` 与 `pcb_return_via_proximity` 断言；
-  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、140 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 15 个本地案例健康度。
+  - 新增 `assertboard doctor [--json] [--no-eda]`（[doctor.py](src/assertboard/doctor.py)）一键自检 Python、140 类断言引擎、`lceda-pro` CLI 桥接（已实测解析 `v4.1.128.eafc08c8`）、**16 家模型厂商**（含本地免 Key 的 `ollama`）环境变量状态（绝不输出任何密钥明文）与全部 16 个本地案例健康度。
 - **零依赖单文件交互式 HTML 可视化报告（`assertboard run --html`）**：[html_report.py](src/assertboard/html_report.py) 直接解析 `.epcb2` 真实坐标渲染交互式 2D SVG PCB 视图（顶/底/逐内层走线、圆弧、过孔、焊盘、禁布区、位号 + 点击联动高亮的红色脉动缺陷坐标钉），支持**按实际物理叠层逐铜层独立开关（Top / Inner1..Inner6 / Bottom / 焊盘 / 过孔 / 禁布区 / 位号 / 缺陷钉 + 全选/重置）**、**网表实时检索与双向联动高亮（下拉搜索 + 点击断言表格网络标签自动高亮对应走线/弧线/焊盘/过孔）**及**打印 / 导出 PDF 浅色排版优化（`@media print` + 顶部一键打印按钮）**，无外部 CDN 可离线直接分发。实测生成案例示例：[breath-led.html](docs/demo-reports/breath-led.html) · [six-layer-hs.html](docs/demo-reports/six-layer-hs.html) · [eight-layer-hs.html](docs/demo-reports/eight-layer-hs.html)。
 - **只读 MCP Server（8 工具含副本回归预览）与 6/8 层高速板 4 厂商跨板型实测**：[assertboard_mcp.py](mcp/assertboard_mcp.py) 提供 `propose_repairs`（支持可选 `include_regression=true` 在临时目录副本预览回归影响）、`audit_assertions`（零成本 5 层静态规范与 B1–B10 盲区审计）与 `inspect_board_summary`（结构化工程事实摘要），严格只读、零外部模型调用、零写回（`tests/test_mcp.py` 40 项全绿）；并在 **6 层（8 缺陷）+ 8 层（10 缺陷）高速板** 完成 4 厂商实测（全部 0 参数定义 ERROR）：**`gemini-4-neon` 31/31（100%）**、**`kimi-k3` 31/31（100%）**、**`minimax-m4` 30/31（96.8%）**、**`deepseek-chat` 30/31（96.8%）**，详见 [6 层 4 厂商量化报告](docs/model-runs/six-layer-hs/quality.md) 与 [8 层 4 厂商量化报告](docs/model-runs/eight-layer-hs/quality.md)。
 - **经人工确认的 Source API 写回门禁（`repair --apply-confirmed`）**：新增 `repair_source.py`，强制要求 `--confirm-proposal <ID>` 与 `--confirmed-by <确认人>`，拒绝非 `mechanical` 提案，源工程严格只读，生成含官方 `waitForReady` / `waitForAllDocsConsistent` / `waitForPersistReady` 屏障与 `SCH_PrimitiveComponent.modify` + `get` 回读校验的脚本并在副本上做格式校验与全量回归（新增违反即退出码 3 阻断），且严格不暴露给 MCP 宿主。

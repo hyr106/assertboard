@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.16] — 2026-12-18
+
+### Added
+
+- **16th runnable case `hv-creepage-min`**: deterministic PCB fixture variant (`tools/build_hv_creepage_case.py`, board 30×20 mm) adding a 0603 two-pad geometric placeholder `U2` at `(27.0, 17.0) mm` whose both pads carry net `HV_DC`. Base assertion `pcb_board_size` PASS; candidate `X-HV-1` (`pcb_creepage_hv_clearance`, ≥2.0 mm) PASS with measured minimum copper-edge clearance 7.3118 mm.
+- **Blind-review expansion staging, batch 10**: adds two runtime DRC candidates on `breath-led` (`X-BREATH-3` `pcb_drc_gate`, `X-BREATH-4` `pcb_drc_groups` with no ignored groups), a slot-cutout candidate on `dfm-prod-min` (`X-DFM-14` `pcb_slot_and_board_cutout_clearance`, §9 cutout x=22–25 mm/y=15–17 mm, ≥1.0 mm copper clearance), and `X-HV-1`; staging now holds **69 candidates / 12 cases / 59 `no_local_case` kinds** (65 → 6 remaining), all PASS offline with zero verdict drift; `verification.json` refreshed.
+
 ## [0.7.15] — 2026-12-18
 
 ### Added

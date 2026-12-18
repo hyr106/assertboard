@@ -7,7 +7,7 @@
 
 - `crosscheck --resume <上次 --json>`：同案例/同提示词/同盲审摘要下复用已成功（`ok=true`）复核，仅补跑缺失或失败调用位；`real_model_calls` 只计本次新增，记录 `resume` 元数据与 `reused` 标记。
 - 统一 API 检验前的复核员预检：已提供 `assertboard probe-reviewers --reviewer 厂商/模型 ... --json PATH`（每次每家仅 1 条极小请求、不重试，回报延迟/用量/配额状态；离线单元测试不调用真实 API）；正式探测留到阶段 4 执行。
-- 保持 140 类断言、可运行案例（当前 15 个）、全量测试与各门禁全绿。
+- 保持 140 类断言、可运行案例（当前 16 个）、全量测试与各门禁全绿。
 
 ## 阶段 2：盲审覆盖与案例扩面（2027-01-01 ~ 2027-01-18）
 
@@ -22,6 +22,7 @@
 - **已预演第七批（2026-12-18）**：新增第 14 个可运行案例 `crystal-guard-min`（由 `dfm-prod-min` PCB 在空区追加两焊盘晶振占位 `Y1`，脚本 `tools/build_crystal_guard_case.py`），并暂存 `X-CRY-1`（`pcb_antenna_and_crystal_guard`）；累计 **63 条候选 / 10 案例 / 53 个 `no_local_case` kind**（65 → 12 个待补），全部离线 PASS 且既有断言零变化。
 - **已预演第八批（2026-12-18）**：`dfm-prod-min/intent.md` 增补 §8 结构限高口径（TOP 主区域限高 2.0 mm 与器件高度表），暂存 `X-DFM-13`（`pcb_component_height_zone`）；累计 **64 条候选 / 10 案例 / 54 个 `no_local_case` kind**（65 → 11 个待补），全部离线 PASS 且既有断言零变化。
 - **已预演第九批（2026-12-18）**：新增第 15 个可运行案例 `qfn-fanout-min`（由 `dfm-prod-min` PCB 在右侧空区追加 8 焊盘 QFN 占位 `U2` 与 2 个扇出过孔，脚本 `tools/build_qfn_fanout_case.py`），并暂存 `X-QFN-1`（`pcb_bga_escape_via_pitch`）；累计 **65 条候选 / 11 案例 / 55 个 `no_local_case` kind**（65 → 10 个待补），全部离线 PASS 且既有断言零变化。
+- **已预演第十批（2026-12-18）**：`breath-led` 补 2 条运行时 DRC 候选（`pcb_drc_gate`、`pcb_drc_groups`）；`dfm-prod-min/intent.md` 增补 §9 右上铣槽净空口径并暂存 `X-DFM-14`（`pcb_slot_and_board_cutout_clearance`）；新增第 16 个可运行案例 `hv-creepage-min`（由 `dfm-prod-min` PCB 追加 0603 两焊盘占位 `U2` 接 `HV_DC`，脚本 `tools/build_hv_creepage_case.py`）并暂存 `X-HV-1`（`pcb_creepage_hv_clearance`）；累计 **69 条候选 / 12 案例 / 59 个 `no_local_case` kind**（65 → 6 个待补），全部离线 PASS 且既有断言零变化。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）
