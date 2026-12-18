@@ -1,10 +1,13 @@
 """阶段 2 盲审扩面候选断言守护测试（纯离线）。"""
 
 import copy
+import hashlib
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +68,50 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertIn("不是当前 no_local_case 缺口", text)
         self.assertIn("source 未追溯到", text)
         self.assertIn("候选 ID 冲突", text)
+
+    def test_stage_candidates_writes_merged_assertions_and_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            manifest = expansion.stage_candidates(out)
+            self.assertEqual(
+                manifest["summary"],
+                {
+                    "cases": 14,
+                    "candidates": 75,
+                    "base_calls": 375,
+                    "worst_case_calls_with_conflict_recheck": 750,
+                    "preflight_calls": 5,
+                },
+            )
+            self.assertEqual(
+                manifest["reviewers"],
+                [
+                    "deepseek/deepseek-chat",
+                    "zeoapi/gpt-6.2-astra",
+                    "minimax/minimax-m4",
+                    "moonshot/kimi-k3",
+                    "gemini/gemini-4-neon",
+                ],
+            )
+            self.assertTrue((out / "manifest.json").is_file())
+            for target in manifest["targets"]:
+                path = out / target["assertions_file"]
+                raw = path.read_bytes()
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), target["assertions_sha256"])
+                doc = json.loads(raw.decode("utf-8"))
+                self.assertEqual(len(doc["assertions"]), target["merged_total"])
+                ids = {a["id"] for a in doc["assertions"]}
+                self.assertTrue(set(target["candidate_ids"]) <= ids)
+                self.assertEqual(target["candidate_count"], len(target["candidate_ids"]))
+                self.assertEqual(target["base_calls"], target["candidate_count"] * 5)
+                for value in (doc.get("project") or {}).values():
+                    if isinstance(value, str) and value:
+                        self.assertTrue(Path(value).is_absolute(), value)
+
+    def test_stage_dir_rejects_check_mode_combination(self):
+        with redirect_stdout(io.StringIO()):
+            code = expansion.main(["--check", "--stage-dir", "unused"])
+        self.assertEqual(code, 2)
 
     def test_check_mode_passes_on_committed_archive(self):
         self.assertEqual(expansion.main(["--check"]), 0)

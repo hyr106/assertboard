@@ -11,13 +11,16 @@
 2. 将候选临时并入该案例断言集跑完整引擎：候选必须是 PASS/FAIL（不得
    ERROR/UNVERIFIABLE），既有断言逐条判定保持不变；且 PASS 候选的证据必须
    含实测量化信息（至少一个数字），防止“空泛证据真空通过”；
-3. 汇总写入 ``verification.json``；``--check`` 校验归档与当前实算一致。
+3. 汇总写入 ``verification.json``；``--check`` 校验归档与当前实算一致；
+4. ``--stage-dir DIR`` 把 14 个案例合并后的断言集与 ``manifest.json`` 写入目录，
+   供阶段 4 盲审用 ``--assertions`` 引用（不改动 ``cases/*/assertions.json``）。
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import re
@@ -124,6 +127,90 @@ def _run_case(case_dir: Path, assertions_path: Path, report_path: Path) -> dict[
     return _load_json(report_path)
 
 
+def _merged_assertions_doc(case_dir: Path, base_doc: dict, target: dict) -> dict:
+    """把候选断言并入案例断言集副本，并把相对工程路径解析为绝对路径。"""
+    merged = copy.deepcopy(base_doc)
+    for key, value in list((merged.get("project") or {}).items()):
+        if isinstance(value, str) and value and not os.path.isabs(value):
+            root_candidate = ROOT / value
+            case_candidate = case_dir / value
+            if root_candidate.exists():
+                merged["project"][key] = str(root_candidate.resolve())
+            elif case_candidate.exists():
+                merged["project"][key] = str(case_candidate.resolve())
+            else:
+                merged["project"][key] = str(root_candidate.resolve())
+    merged["assertions"].extend(copy.deepcopy(target["assertions"]))
+    return merged
+
+
+def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) -> dict[str, Any]:
+    """把 14 个案例的「既有断言 + 候选断言」写入 out_dir，供阶段 4 盲审直接引用。
+
+    不改动 cases/*/assertions.json；每个案例输出一个合并后的断言集文件与一份
+    manifest.json（含候选 ID、基础调用数、文件 sha256），便于 --assertions 传入
+    crosscheck 与断点续跑。
+    """
+    errors = validate_candidates(candidates_path)
+    if errors:
+        raise ValueError("; ".join(errors))
+    data = _load_json(candidates_path)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    targets_out: list[dict[str, Any]] = []
+    total_candidates = 0
+    for target in data["targets"]:
+        case = str(target["case"])
+        case_dir = ROOT / "cases" / case
+        base_doc = _load_json(case_dir / "assertions.json")
+        merged = _merged_assertions_doc(case_dir, base_doc, target)
+        assertions_path = out_dir / f"{case}.assertions.json"
+        raw = (json.dumps(merged, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        assertions_path.write_bytes(raw)
+        ids = [str(a["id"]) for a in target["assertions"]]
+        total_candidates += len(ids)
+        targets_out.append(
+            {
+                "case": case,
+                "assertions_file": assertions_path.name,
+                "assertions_sha256": hashlib.sha256(raw).hexdigest(),
+                "base_total": len(base_doc.get("assertions") or []),
+                "merged_total": len(merged.get("assertions") or []),
+                "candidate_ids": ids,
+                "candidate_count": len(ids),
+                "base_calls": len(ids) * 5,
+                "worst_case_calls_with_conflict_recheck": len(ids) * 10,
+            }
+        )
+    manifest = {
+        "schema": 1,
+        "source_candidates": str(candidates_path),
+        "coverage_status": "staged_not_merged",
+        "reviewers": [
+            "deepseek/deepseek-chat",
+            "zeoapi/gpt-6.2-astra",
+            "minimax/minimax-m4",
+            "moonshot/kimi-k3",
+            "gemini/gemini-4-neon",
+        ],
+        "summary": {
+            "cases": len(targets_out),
+            "candidates": total_candidates,
+            "base_calls": sum(t["base_calls"] for t in targets_out),
+            "worst_case_calls_with_conflict_recheck": sum(
+                t["worst_case_calls_with_conflict_recheck"] for t in targets_out
+            ),
+            "preflight_calls": 5,
+        },
+        "targets": targets_out,
+    }
+    manifest_path = out_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
 def build_verification(
     candidates_path: Path = DEFAULT_CANDIDATES,
 ) -> dict[str, Any]:
@@ -146,18 +233,7 @@ def build_verification(
             base_doc = copy.deepcopy(_load_json(base_path))
             base_report = _run_case(case_dir, base_path, tmp / f"{case}-base.json")
 
-            merged = copy.deepcopy(base_doc)
-            for key, value in list((merged.get("project") or {}).items()):
-                if isinstance(value, str) and value and not os.path.isabs(value):
-                    root_candidate = ROOT / value
-                    case_candidate = case_dir / value
-                    if root_candidate.exists():
-                        merged["project"][key] = str(root_candidate.resolve())
-                    elif case_candidate.exists():
-                        merged["project"][key] = str(case_candidate.resolve())
-                    else:
-                        merged["project"][key] = str(root_candidate.resolve())
-            merged["assertions"].extend(copy.deepcopy(target["assertions"]))
+            merged = _merged_assertions_doc(case_dir, base_doc, target)
             merged_path = tmp / f"{case}-merged.json"
             with open(merged_path, "w", encoding="utf-8") as f:
                 json.dump(merged, f, ensure_ascii=False, indent=2)
@@ -228,7 +304,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--candidates", default=str(DEFAULT_CANDIDATES))
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--check", action="store_true", help="只校验归档是否与当前实算一致")
+    parser.add_argument(
+        "--stage-dir",
+        help="将所有案例的「既有断言 + 候选断言」写入该目录（含 manifest.json），供阶段 4 盲审引用；不改 cases/",
+    )
     args = parser.parse_args(argv)
+    if args.check and args.stage_dir:
+        print("[FAIL] --check 与 --stage-dir 不能同时使用")
+        return 2
 
     cand_path = Path(args.candidates).resolve()
     out_path = Path(args.out).resolve()
@@ -265,6 +348,19 @@ def main(argv: list[str] | None = None) -> int:
             f"(cases={summary['cases']}, assertions={summary['assertions']}, "
             f"open_gap_kinds={len(summary['open_gap_kinds'])})"
         )
+        return 0
+
+    if args.stage_dir:
+        manifest = stage_candidates(Path(args.stage_dir).resolve(), cand_path)
+        ms = manifest["summary"]
+        print(
+            f"阶段 4 候选断言集已写入: {Path(args.stage_dir).resolve()} "
+            f"(manifest.json; cases={ms['cases']}, candidates={ms['candidates']}, "
+            f"base_calls={ms['base_calls']}, worst_case_calls={ms['worst_case_calls_with_conflict_recheck']})"
+        )
+        if not summary["all_ok"]:
+            print("[FAIL] 存在未通过候选")
+            return 1
         return 0
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

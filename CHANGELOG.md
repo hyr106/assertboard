@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.26] — 2026-12-18
+
+### Added
+
+- **Unified-API verification preparation**: `tools/check_crosscheck_expansion.py --stage-dir DIR` generates merged assertion sets (`existing + staged candidates`) for all 14 cases and a `manifest.json` with candidate IDs, file sha256 values, base call budgets (375) and worst-case conflict-recheck budgets (750), without touching `cases/`. Added `docs/api-verification-plan.md` with the fixed 5 reviewers, 375 base calls + 5 preflight calls + 750 worst-case cap, exact per-case breakdown, `probe-reviewers` / `crosscheck --blind --max-calls` / `--resume` command templates, and failure handling. Added 2 offline tests (1095 tests total).
+
 ## [0.7.25] — 2026-12-18
 
 ### Fixed

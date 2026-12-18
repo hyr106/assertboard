@@ -1,0 +1,143 @@
+# 统一 API 检验执行手册（阶段 4：2027-02-01 ~ 2027-02-05）
+
+> 本手册只准备离线步骤与预算表；**2027-02-01 之前不调用任何真实模型 API**。
+> 断点与中间产物写入 `.verify/`（已在 `.gitignore` 忽略），正式证据归档到 `docs/crosscheck-runs/`。
+
+## 1. 固定复核员（5 厂商）
+
+| 厂商 | 复核员标识 | API key 环境变量 |
+|---|---|---|
+| DeepSeek | `deepseek/deepseek-chat` | `DEEPSEEK_API_KEY` |
+| zeoapi | `zeoapi/gpt-6.2-astra` | `ZEOAPI_API_KEY` |
+| MiniMax | `minimax/minimax-m4` | `MINIMAX_API_KEY` |
+| Moonshot | `moonshot/kimi-k3` | `MOONSHOT_API_KEY` |
+| Gemini | `gemini/gemini-4-neon` | `GEMINI_API_KEY` |
+
+> 网关可用 `ASSERTBOARD_LLM_BASE_URL_<PROVIDER>` 按厂商覆盖；密钥只放环境变量，不入库。
+
+## 2. 调用预算总表
+
+暂存候选共 **75 条 / 14 个案例 / 65 个 `no_local_case` kind**，全部为 PASS 且证据含量化数字。
+
+| 项目 | 调用数 | 说明 |
+|---|---:|---|
+| 预检 | 5 | 每厂商 1 条极小请求，不重试 |
+| 候选基础盲审 | 375 | 75 条 × 5 厂商 |
+| 矛盾自动复核最坏上限 | 375 | 每条最多 1 次澄清复核，最坏翻倍 |
+| 合计硬上限 | 755 | 5 次预检 + 750 次最坏候选调用 |
+
+`crosscheck --retries` 保持默认 **0**（失败通过下一轮 `--resume` 补齐），不要用重试放大调用数。
+
+### 按案例拆分
+
+| 案例 | 候选数 | 基础调用（×5） | 含矛盾复核硬上限（×10） |
+|---|---:|---:|---:|
+| `i2c-pullup-min` | 7 | 35 | 70 |
+| `ldo-3v3-min` | 12 | 60 | 120 |
+| `breath-led` | 6 | 30 | 60 |
+| `dfm-prod-min` | 16 | 80 | 160 |
+| `schematic-blocks-min` | 18 | 90 | 180 |
+| `six-layer-hs` | 2 | 10 | 20 |
+| `mounting-holes-m3` | 1 | 5 | 10 |
+| `upstream-rc-filter` | 7 | 35 | 70 |
+| `smt-fiducial-min` | 1 | 5 | 10 |
+| `crystal-guard-min` | 1 | 5 | 10 |
+| `qfn-fanout-min` | 1 | 5 | 10 |
+| `hv-creepage-min` | 1 | 5 | 10 |
+| `diff-pair-min` | 1 | 5 | 10 |
+| `led-matrix-min` | 1 | 5 | 10 |
+| **合计** | **75** | **375** | **750** |
+
+**`--max-calls` 建议**：每案例先用「含矛盾复核硬上限」作为单批硬顶，或按更紧预算设为「基础调用」并接受本轮可能有调用位被跳过、下一轮 `--resume` 再补齐。无论选哪种，单轮实际花费不会超过传入的 `--max-calls`。
+
+## 3. 执行步骤
+
+### 3.1 离线生成阶段 4 断言集（不调用 API、不改 `cases/`）
+
+```bash
+python tools/check_crosscheck_expansion.py --check
+python tools/check_crosscheck_expansion.py --stage-dir .verify/crosscheck-stage
+```
+
+生成 14 个 `<case>.assertions.json`（既有断言 + 候选断言，工程路径已转绝对路径）和 `manifest.json`：
+
+- `targets[].candidate_ids`：该案例本轮要复核的候选 ID，传给 `--ids`；
+- `targets[].assertions_file` / `assertions_sha256`：断点前核对文件未被改动；
+- `summary.base_calls=375`、`summary.worst_case_calls_with_conflict_recheck=750`、`summary.preflight_calls=5`。
+
+### 3.2 预检余额与连通性（5 次调用）
+
+```bash
+python -m assertboard probe-reviewers \
+  --reviewer deepseek/deepseek-chat \
+  --reviewer zeoapi/gpt-6.2-astra \
+  --reviewer minimax/minimax-m4 \
+  --reviewer moonshot/kimi-k3 \
+  --reviewer gemini/gemini-4-neon \
+  --timeout 60 --json .verify/crosscheck-preflight/preflight.json
+```
+
+- 退出码 `0` = 5 家全部 ready；`1` = 有失败，按 `quota_exhausted` / 延迟 / 错误决定是否跳过该厂商或补足余额；
+- 预检归档复制到 `docs/crosscheck-runs/preflight-2027-02-01.json`；
+- 预检失败不要直接开始候选复核。
+
+### 3.3 分案例盲审（每条候选 × 5 厂商）
+
+以 `i2c-pullup-min` 为例（`--ids` 从 `manifest.json` 该案例的 `candidate_ids` 取，以逗号连接）：
+
+```bash
+python -m assertboard crosscheck cases/i2c-pullup-min \
+  --assertions .verify/crosscheck-stage/i2c-pullup-min.assertions.json \
+  --ids X-I2C-1,X-I2C-2,X-I2C-3,X-I2C-4,X-I2C-5,X-I2C-6,X-I2C-7 \
+  --reviewer deepseek/deepseek-chat \
+  --reviewer zeoapi/gpt-6.2-astra \
+  --reviewer minimax/minimax-m4 \
+  --reviewer moonshot/kimi-k3 \
+  --reviewer gemini/gemini-4-neon \
+  --blind --workers 5 --max-tokens 8192 --timeout 240 \
+  --max-calls 70 \
+  --json .verify/crosscheck-runs/i2c-pullup-min.json \
+  --md .verify/crosscheck-runs/i2c-pullup-min.md \
+  --record docs/crosscheck-runs/expansion-2027-02-01/i2c-pullup-min.record.json
+```
+
+- 14 个案例全部按上表依次执行（每个案例换 `case`、`--assertions`、`--ids` 与 `--max-calls`）；
+- 14 个案例均为 `blind_capable`，统一加 `--blind`；
+- 首次先跑完整 5 厂商；若中途断网或触发 `--max-calls`，保留 `.verify/crosscheck-runs/<case>.json` 并执行断点续跑：
+
+```bash
+python -m assertboard crosscheck cases/i2c-pullup-min \
+  --assertions .verify/crosscheck-stage/i2c-pullup-min.assertions.json \
+  --ids X-I2C-1,X-I2C-2,X-I2C-3,X-I2C-4,X-I2C-5,X-I2C-6,X-I2C-7 \
+  --reviewer deepseek/deepseek-chat \
+  --reviewer zeoapi/gpt-6.2-astra \
+  --reviewer minimax/minimax-m4 \
+  --reviewer moonshot/kimi-k3 \
+  --reviewer gemini/gemini-4-neon \
+  --blind --workers 5 --max-tokens 8192 --timeout 240 \
+  --resume .verify/crosscheck-runs/i2c-pullup-min.json \
+  --max-calls 70 \
+  --json .verify/crosscheck-runs/i2c-pullup-min.pass2.json \
+  --md .verify/crosscheck-runs/i2c-pullup-min.pass2.md \
+  --record docs/crosscheck-runs/expansion-2027-02-01/i2c-pullup-min.record.json
+```
+
+- `--resume` 只复用同案例/同提示词/同摘要下已成功（`ok=true`）的复核，记录里 `real_model_calls` 只计本次新增；
+- 每轮结束后检查记录中的 `real_model_calls`、`resume.reused`、`resume.new_model_calls` 与失败/跳过项；失败项留到下一轮续跑，不手工伪造成功。
+
+### 3.4 收口与并入案例
+
+1. 14 个案例的 5 厂商记录全部完整（无失败/不完整；分歧与矛盾复核按既有规则升级人工）；
+2. 用 `manifest.json` 的 `assertions_sha256` 确认本轮传入的 staged 断言集未被改动；确认所有记录 `blind=true`，且 `calls` 覆盖该案例全部 `candidate_ids` 与 5 家复核员；
+3. 将 `candidates.json` 候选并入对应 `cases/<case>/assertions.json`，刷新 `assertions` 哈希、基线数字与文档；
+4. 重建覆盖矩阵并确认 `no_local_case` 清零（`python tools/build_crosscheck_coverage.py`），再提交归档。
+
+## 4. 异常处理
+
+| 现象 | 处理 |
+|---|---|
+| 预检返回 `quota_exhausted` | 停止该厂商调用，充值或换 key 后重新预检；不要用重试刷请求 |
+| 单条调用失败/不完整 | 保留记录，下一轮 `--resume` 补齐；不在归档中手工改结论 |
+| 触发 `--max-calls` | 记录 `call_budget.blocked`，下一轮提高/沿用上限并 `--resume` |
+| 模型结论与引擎不一致 | 仅升级人工复核，**模型投票不得翻转引擎判定** |
+| 网络中断 | 已写入的 JSON 保留，按同一断言集与同一 `--ids` 续跑 |

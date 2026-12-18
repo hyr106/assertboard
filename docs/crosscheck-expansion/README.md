@@ -86,6 +86,11 @@
 
 ## 后续步骤（阶段 4）
 
+> 执行细节、5 厂商预算表与 `--max-calls` / `--resume` 命令模板见
+> [`docs/api-verification-plan.md`](../api-verification-plan.md)。可先离线运行
+> `python tools/check_crosscheck_expansion.py --stage-dir .verify/crosscheck-stage`
+> 生成 14 个案例的合并断言集与调用预算 `manifest.json`（不修改 `cases/`、不调用 API）。
+
 1. 将 `candidates.json` 中每个 target 的断言并入 `cases/<case>/assertions.json`，
    同步已归档的 `assertions.sha256` / 基线 / 文档数字；
 2. 5 厂商盲审这些新增断言并写入 `docs/crosscheck-runs/` 的 `*.record.json`（`blind=true`）；
