@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from .runtime import _last_json, cli_available, cli_path
@@ -106,6 +109,85 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
         lenient=lenient,
         raw_summary=summary,
         problems=problems,
+    )
+
+
+def _sha256_file(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def save_validation_archive(pcb_path: str, archive_path: str) -> dict | None:
+    """用真实官方 CLI 跑一次 format validate，并把结构性计数归档为 JSON。
+
+    归档只在 CLI 真实可用时生成，绝不由本解析器伪造官方结果。
+    返回写入的 payload；CLI 不可用或输出不可解析时返回 None。
+    """
+    fv = validate_file(pcb_path, lenient=True)
+    if fv is None:
+        return None
+    payload = {
+        "schema": 1,
+        "tool": "lceda-pro format validate",
+        "collected_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "pcb_file": os.path.basename(pcb_path),
+        "pcb_sha256": _sha256_file(pcb_path),
+        "lenient": True,
+        "result": fv.to_dict(),
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(archive_path)), exist_ok=True)
+    with open(archive_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return payload
+
+
+def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidation | None:
+    """读归档的官方 format validate 结果，并严格核对 PCB 文件 sha256。
+
+    文件缺失、JSON 损坏、sha256 不一致、字段类型不符均返回 None——
+    调用方必须降级为 UNVERIFIABLE，不得把过期/不可信的归档当作交叉验证。
+    """
+    try:
+        with open(archive_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        return None
+    if not pcb_path or not os.path.isfile(pcb_path):
+        return None
+    try:
+        if data.get("pcb_sha256") != _sha256_file(pcb_path):
+            return None
+    except OSError:
+        return None
+    res = data.get("result")
+    if not isinstance(res, dict):
+        return None
+    if not (
+        isinstance(res.get("ok"), bool)
+        and type(res.get("records")) is int and res["records"] >= 0
+        and type(res.get("docs")) is int and res["docs"] >= 0
+        and type(res.get("pcb_records", 0)) is int and res.get("pcb_records", 0) >= 0
+        and type(res.get("error_count", 0)) is int and res.get("error_count", 0) >= 0
+        and type(res.get("warning_count", 0)) is int and res.get("warning_count", 0) >= 0
+        and isinstance(res.get("doc_types", []), list)
+        and bool(data.get("lenient", True))
+    ):
+        return None
+    return FormatValidation(
+        ok=res["ok"],
+        records=res["records"],
+        docs=res["docs"],
+        doc_types=[str(t) for t in (res.get("doc_types") or [])],
+        pcb_records=res.get("pcb_records", 0),
+        error_count=res.get("error_count", 0),
+        warning_count=res.get("warning_count", 0),
+        lenient=bool(data.get("lenient", True)),
     )
 
 

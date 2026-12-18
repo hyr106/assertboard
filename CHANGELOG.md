@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.18] — 2026-12-18
+
+### Added
+
+- **Archived official format-validation fallback**: `pcb_format_crosscheck` now falls back to `runtime/format-validation.json` only when `lceda-pro` is unavailable AND the archive's PCB sha256 matches the current `.epcb2`. Archived evidence is labelled explicitly; missing, malformed or stale archives still yield `UNVERIFIABLE`. Added `tools/build_format_validation_archive.py` and `cases/dfm-prod-min/runtime/format-validation.json` (official result: records 703 / docs 13 / PCB records 273 / error 0 / warning 5).
+- **Blind-review expansion staging, batch 12**: `dfm-prod-min/intent.md` gains §10 parser structural-count acceptance criteria and stages `X-DFM-16` (`pcb_format_crosscheck`). Staging now holds **75 candidates / 14 cases / 65 `no_local_case` kinds** (65 → 0 remaining), all decidable offline with zero verdict drift; `verification.json` refreshed. Added four archive-fallback and tamper-rejection unit tests (1084 tests total).
+
 ## [0.7.17] — 2026-12-18
 
 ### Added

@@ -4,8 +4,8 @@
   "coverage_status": "staged_not_merged",
   "summary": {
     "cases": 14,
-    "assertions": 74,
-    "kinds": 64,
+    "assertions": 75,
+    "kinds": 65,
     "open_gap_kinds": [
       "audio_rf_ac_coupling_cap",
       "battery_charger_safety_network",
@@ -44,6 +44,7 @@
       "pcb_drc_gate",
       "pcb_drc_groups",
       "pcb_fiducial_markers_present",
+      "pcb_format_crosscheck",
       "pcb_layer_copper_usage_balance",
       "pcb_mounting_hole_clearance",
       "pcb_pad_distance",
@@ -325,7 +326,7 @@
     {
       "case": "dfm-prod-min",
       "base_total": 54,
-      "merged_total": 69,
+      "merged_total": 70,
       "base_summary": {
         "total": 54,
         "pass": 51,
@@ -334,8 +335,8 @@
         "error": 0
       },
       "merged_summary": {
-        "total": 69,
-        "pass": 66,
+        "total": 70,
+        "pass": 67,
         "fail": 0,
         "unverifiable": 3,
         "error": 0
@@ -349,6 +350,7 @@
         "pcb_component_courtyard_clearance",
         "pcb_component_height_zone",
         "pcb_component_rotation_alignment",
+        "pcb_format_crosscheck",
         "pcb_layer_copper_usage_balance",
         "pcb_pad_distance",
         "pcb_pad_to_pad_clearance",
@@ -450,6 +452,12 @@
           "kind": "pcb_pour_net",
           "verdict": "PASS",
           "evidence": "覆铜 1 块；Bottom Layer(id=2):GND；来源 archived（CLI 4.1.128）"
+        },
+        {
+          "id": "X-DFM-16",
+          "kind": "pcb_format_crosscheck",
+          "verdict": "PASS",
+          "evidence": "官方 format validate：记录 703 / 文档 13 / PCB 文档记录 273；本解析器：记录 703 / 文档 13 / PCB 文档记录 273；官方 error 0、warning 5（字段级问题不采纳）"
         }
       ]
     },

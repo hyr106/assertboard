@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import sys
 import unittest
@@ -231,6 +233,97 @@ class TestJudgement(unittest.TestCase):
     def test_official_not_ok_is_unverifiable(self):
         r = self._run_with(self._matching(ok=False))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+
+class TestArchiveFallback(unittest.TestCase):
+    """CLI 不可用时允许使用归档官方结果，但必须与当前 PCB sha256 严格一致。"""
+
+    def _make_case(self, root: Path) -> Path:
+        pcb = root / "pcb" / "PCB1.epcb2"
+        pcb.parent.mkdir(parents=True)
+        pcb.write_bytes((Path(CASE3) / "pcb" / "PCB1.epcb2").read_bytes())
+        return pcb
+
+    def _write_archive(self, root: Path, pcb: Path, sha: str | None = None) -> None:
+        runtime = root / "runtime"
+        runtime.mkdir(exist_ok=True)
+        payload = {
+            "schema": 1,
+            "tool": "lceda-pro format validate",
+            "pcb_file": "PCB1.epcb2",
+            "pcb_sha256": sha or hashlib.sha256(pcb.read_bytes()).hexdigest(),
+            "lenient": True,
+            "result": {
+                "ok": True,
+                "records": 703,
+                "docs": 13,
+                "doc_types": ["SYMBOL", "PCB"],
+                "pcb_records": 273,
+                "error_count": 0,
+                "warning_count": 5,
+                "lenient": True,
+            },
+        }
+        (runtime / "format-validation.json").write_text(
+            json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+        )
+
+    def _ctx(self, root: Path, pcb: Path) -> Context:
+        return Context(
+            case_dir=str(root),
+            netlist_path=os.path.join(CASE3, "export", "i2c-pullup-min-netlist.net"),
+            export_dir=os.path.join(CASE3, "export"),
+            pcb_path=str(pcb),
+        )
+
+    def test_cli_missing_uses_verified_archive(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = self._make_case(root)
+            self._write_archive(root, pcb)
+            with patch.object(format_check, "cli_available", return_value=False):
+                r = evaluate(_assertion(), self._ctx(root, pcb))
+            self.assertEqual(r.verdict, Verdict.PASS, r.note)
+            self.assertIn("归档官方 format validate", r.evidence)
+            self.assertIn("703", r.evidence)
+
+    def test_cli_missing_rejects_stale_archive_hash(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = self._make_case(root)
+            self._write_archive(root, pcb, sha="0" * 64)
+            with patch.object(format_check, "cli_available", return_value=False):
+                r = evaluate(_assertion(), self._ctx(root, pcb))
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("未做交叉验证", r.note)
+
+    def test_cli_missing_rejects_malformed_archive(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = self._make_case(root)
+            runtime = root / "runtime"
+            runtime.mkdir()
+            (runtime / "format-validation.json").write_text("{bad", encoding="utf-8")
+            with patch.object(format_check, "cli_available", return_value=False):
+                r = evaluate(_assertion(), self._ctx(root, pcb))
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_save_validation_archive_roundtrip(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = self._make_case(root)
+            archive = root / "runtime" / "format-validation.json"
+            fv_in = FormatValidation(
+                ok=True, records=703, docs=13, doc_types=["PCB"], pcb_records=273,
+                error_count=0, warning_count=5, lenient=True,
+            )
+            with patch.object(format_check, "validate_file", return_value=fv_in):
+                payload = format_check.save_validation_archive(str(pcb), str(archive))
+            self.assertIsNotNone(payload)
+            fv = format_check.load_validation_archive(str(archive), str(pcb))
+            self.assertIsNotNone(fv)
+            self.assertEqual((fv.records, fv.docs, fv.pcb_records), (703, 13, 273))
+            self.assertEqual(fv.warning_count, 5)
 
 
 class TestValidateFileParsing(unittest.TestCase):

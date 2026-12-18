@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "tool": "lceda-pro format validate",
+  "collected_at": "2026-12-18T15:43:52+08:00",
+  "pcb_file": "PCB1.epcb2",
+  "pcb_sha256": "f0305d3e13cda1cbd86331294674a5156bd96b90e1a01efad73bcb1d3127c37d",
+  "lenient": true,
+  "result": {
+    "ok": true,
+    "records": 703,
+    "docs": 13,
+    "doc_types": [
+      "SYMBOL",
+      "SYMBOL",
+      "SYMBOL",
+      "SYMBOL",
+      "FOOTPRINT",
+      "FOOTPRINT",
+      "FOOTPRINT",
+      "FOOTPRINT",
+      "DEVICE",
+      "DEVICE",
+      "DEVICE",
+      "DEVICE",
+      "PCB"
+    ],
+    "pcb_records": 273,
+    "error_count": 0,
+    "warning_count": 5,
+    "lenient": true
+  }
+}

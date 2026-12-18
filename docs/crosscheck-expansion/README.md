@@ -15,14 +15,14 @@
 - 到 2027-02-01 ~ 02-05 统一 API 检验窗口，再并入案例、补 5 厂商盲审记录并刷新覆盖矩阵，
   把对应 `kind` 从 `no_local_case` 转为 `covered`。
 
-## 当前批次（74 条候选 / 14 个案例 / 64 个缺口 kind）
+## 当前批次（75 条候选 / 14 个案例 / 65 个缺口 kind）
 
 | 案例 | 既有断言 | 并入候选后 | 候选数 | 覆盖的 `no_local_case` kind |
 |---|---:|---:|---:|---|
 | `i2c-pullup-min` | 35 | 42 | 7 | `i2c_pullup_bus_integrity`、`pull_resistor_present`、`decoupling_cap_present`、`component_value_range`、`component_mpn_allowlist` |
 | `ldo-3v3-min` | 54 | 66 | 12 | `ldo_buck_in_out_caps`、`decoupling_cap_present`、`component_value_range`、`component_mpn_allowlist`、`component_mpn_pcb_footprint_pair`、`polarized_component_orientation`、`net_no_short_between_rails`、`net_forbidden_members` |
 | `breath-led` | 53 | 59 | 6 | `usb_cc_and_vbus_protection`、`net_single_pin_orphan_check`、`pcb_drc_gate`、`pcb_drc_groups`、`lcsc_coverage`、`runtime_lcsc_reselection` |
-| `dfm-prod-min` | 54 | 69 | 15 | `bom_dnp_and_value_sanity`、`pcb_acid_trap_acute_angle`、`pcb_component_courtyard_clearance`、`pcb_component_height_zone`、`pcb_component_rotation_alignment`、`pcb_layer_copper_usage_balance`、`pcb_pad_distance`、`pcb_pad_to_pad_clearance`、`pcb_pour_net`、`pcb_silkscreen_over_pad`、`pcb_slot_and_board_cutout_clearance`、`pcb_solder_mask_bridge_check`、`pcb_tombstone_pad_symmetry`、`pcb_trace_current_capacity`、`pcb_via_to_via_clearance` |
+| `dfm-prod-min` | 54 | 70 | 16 | `bom_dnp_and_value_sanity`、`pcb_acid_trap_acute_angle`、`pcb_component_courtyard_clearance`、`pcb_component_height_zone`、`pcb_component_rotation_alignment`、`pcb_format_crosscheck`、`pcb_layer_copper_usage_balance`、`pcb_pad_distance`、`pcb_pad_to_pad_clearance`、`pcb_pour_net`、`pcb_silkscreen_over_pad`、`pcb_slot_and_board_cutout_clearance`、`pcb_solder_mask_bridge_check`、`pcb_tombstone_pad_symmetry`、`pcb_trace_current_capacity`、`pcb_via_to_via_clearance` |
 | `schematic-blocks-min` | 1 | 19 | 18 | `audio_rf_ac_coupling_cap`、`battery_charger_safety_network`、`buck_boost_inductor_and_diode`、`can_rs485_termination_present`、`crystal_load_network`、`current_sense_kelvin_and_shunt`、`debug_swd_jtag_header_present`、`esd_tvs_protection_present`、`ethernet_usb_differential_termination`、`mosfet_gate_drive_network`、`opamp_feedback_stability`、`pin_voltage_window`、`power_sequencing_enable_pull`、`reset_rc_and_boot_strap`、`sd_emmc_bus_pullups`、`spi_bus_integrity`、`uart_tx_rx_crossover`、`voltage_divider_ratio` |
 | `six-layer-hs` | 24 | 26 | 2 | `pcb_stub_trace_max_length`、`pcb_via_in_pad_check` |
 | `mounting-holes-m3` | 2 | 3 | 1 | `pcb_mounting_hole_clearance` |
@@ -34,8 +34,8 @@
 | `diff-pair-min` | 1 | 2 | 1 | `pcb_diff_pair_skew` |
 | `led-matrix-min` | 1 | 2 | 1 | `led_matrix_connectivity` |
 
-去重后共 64 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 1 个待补），
-74 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
+去重后共 65 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 0 个待补），
+75 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
 
 ## 逐条来源
 
@@ -56,6 +56,8 @@
 - `dfm-prod-min`：`intent.md §8「结构限高验收口径」`定义 TOP 主区域 `x=8–30 mm`、`y=0–20 mm`
   限高 <=2.0 mm，并给出 C1/R1/R2=0.55 mm、U1=1.75 mm、J1=7.00 mm 的器件高度表；
   `§9「板内开槽铣槽净空验收口径」`定义右上铣槽区 `x=22–25 mm`、`y=15–17 mm`，周边铜边净距 >=1.0 mm；
+  `§10「解析器结构性计数验收口径」`要求本解析器三项结构计数与官方 `format validate` 一致，
+  给出 `X-DFM-16`（`pcb_format_crosscheck`；无 CLI 时回退到 PCB sha256 匹配的归档官方结果）；
   `§1「设计要点」`要求 GND 只靠底层铺铜连通、不走线，给出 `X-DFM-15`（`pcb_pour_net`，Bottom Layer 覆铜为 GND）。
 - `six-layer-hs`：`intent.md §4 高速残桩工艺基线`要求 `HS_P/HS_N` 悬空分叉残桩 <=0.50 mm；
   `§4 工艺与间距`要求贴片焊盘禁止盘中孔（Via-in-Pad）。
@@ -86,4 +88,4 @@
 1. 将 `candidates.json` 中每个 target 的断言并入 `cases/<case>/assertions.json`，
    同步已归档的 `assertions.sha256` / 基线 / 文档数字；
 2. 5 厂商盲审这些新增断言并写入 `docs/crosscheck-runs/` 的 `*.record.json`（`blind=true`）；
-3. 覆盖矩阵重建后，确认这 64 个 kind 变为 `covered`，再把本批候选从暂存区移出。
+3. 覆盖矩阵重建后，确认这 65 个 kind 变为 `covered`，再把本批候选从暂存区移出。

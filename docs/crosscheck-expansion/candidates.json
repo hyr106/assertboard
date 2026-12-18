@@ -546,6 +546,13 @@
               }
             ]
           }
+        },
+        {
+          "id": "X-DFM-16",
+          "kind": "pcb_format_crosscheck",
+          "description": "官方 format validate 与本解析器的文件记录数/文档数/PCB 文档记录数三项结构性计数一致",
+          "source": "intent.md §10「解析器结构性计数验收口径」：以 lceda-pro format validate 独立实现为基准核对三项结构计数，归档结果仅在 CLI 不可用且 PCB sha256 一致时回退",
+          "params": {}
         }
       ]
     },

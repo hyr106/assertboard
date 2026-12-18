@@ -1878,6 +1878,8 @@ def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
       - 官方在 lenient 模式下仍报 error → UNVERIFIABLE（本工具不解释其字段级语义，
         既不能判通过，也不敢判失败）
       - CLI 不可用 / 超时 / 输出不可解析 → UNVERIFIABLE（**未做交叉验证**，不得当作通过）
+      - CLI 不可用但存在与当前 PCB sha256 一致的归档官方结果（`runtime/format-validation.json`）
+        → 允许使用归档结果做同样的三项结构比对，证据中明确标注「归档」；归档缺失或哈希不符仍 UNVERIFIABLE
 
     params: 无。
     """
@@ -1885,22 +1887,27 @@ def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
     if board is None:
         return res
 
-    from .evidence.format_check import cli_available, validate_file
+    from .evidence.format_check import cli_available, load_validation_archive, validate_file
 
-    if not cli_available():
-        return _unverifiable(
-            a,
-            "未做交叉验证：lceda-pro 不在 PATH 中。"
-            "本断言依赖官方 format validate，缺失时不得当作通过",
-        )
-
-    fv = validate_file(ctx.pcb_path, lenient=True)
-    if fv is None:
-        return _unverifiable(
-            a,
-            "未做交叉验证：format validate 未返回可解析结果（超时或输出异常）。"
-            "不得当作通过",
-        )
+    source_prefix = "官方 format validate："
+    if cli_available():
+        fv = validate_file(ctx.pcb_path, lenient=True)
+        if fv is None:
+            return _unverifiable(
+                a,
+                "未做交叉验证：format validate 未返回可解析结果（超时或输出异常）。"
+                "不得当作通过",
+            )
+    else:
+        archive = os.path.join(ctx.case_dir, "runtime", "format-validation.json")
+        fv = load_validation_archive(archive, ctx.pcb_path)
+        if fv is None:
+            return _unverifiable(
+                a,
+                "未做交叉验证：lceda-pro 不在 PATH 中，且没有与当前 PCB 哈希一致的归档官方校验结果。"
+                "本断言依赖官方 format validate，缺失时不得当作通过",
+            )
+        source_prefix = "归档官方 format validate（CLI 不可用，PCB sha256 已核对）："
 
     stats = board.parse_stats
     comparisons = [
@@ -1924,7 +1931,7 @@ def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
             )
 
     ev = (
-        f"官方 format validate：记录 {fv.records} / 文档 {fv.docs} / PCB 文档记录 {fv.pcb_records}；"
+        f"{source_prefix}记录 {fv.records} / 文档 {fv.docs} / PCB 文档记录 {fv.pcb_records}；"
         f"本解析器：记录 {stats.lines} / 文档 {board.doc_count} / PCB 文档记录 {board.board_doc_records}；"
         f"官方 error {fv.error_count}、warning {fv.warning_count}（字段级问题不采纳）"
     )
