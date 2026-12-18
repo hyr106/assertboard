@@ -9,7 +9,8 @@
 1. 每个候选用例存在，候选 ID 与既有断言及彼此不冲突，kind 属于当前覆盖矩阵的
    ``no_local_case`` 缺口，source 可追溯到 ``intent.md`` / ``selection.md``；
 2. 将候选临时并入该案例断言集跑完整引擎：候选必须是 PASS/FAIL（不得
-   ERROR/UNVERIFIABLE），且既有断言逐条判定保持不变；
+   ERROR/UNVERIFIABLE），既有断言逐条判定保持不变；且 PASS 候选的证据必须
+   含实测量化信息（至少一个数字），防止“空泛证据真空通过”；
 3. 汇总写入 ``verification.json``；``--check`` 校验归档与当前实算一致。
 """
 
@@ -19,6 +20,7 @@ import argparse
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -39,6 +41,11 @@ def _load_json(path: Path) -> Any:
 def _open_gap_kinds() -> set[str]:
     data = _load_json(COVERAGE_SUMMARY)
     return {r["kind"] for r in data["kinds"] if r["status"] == "no_local_case"}
+
+
+def evidence_substantive(evidence: str) -> bool:
+    """PASS 证据必须带实测量化信息（至少一个数字），不能只有空泛结论。"""
+    return bool(re.search(r"\d", evidence or ""))
 
 
 def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]:
@@ -177,6 +184,11 @@ def build_verification(
             all_decidable = all(
                 r["verdict"] in ("PASS", "FAIL") for r in cand_results
             )
+            all_evidence_substantive = all(
+                evidence_substantive(r["evidence"])
+                for r in cand_results
+                if r["verdict"] == "PASS"
+            )
             kinds = sorted({a["kind"] for a in target["assertions"]})
             all_kinds.update(kinds)
             total_candidates += len(cand_ids)
@@ -189,7 +201,8 @@ def build_verification(
                     "merged_summary": merged_report["summary"],
                     "existing_unchanged": existing_unchanged,
                     "all_decidable": all_decidable,
-                    "ok": existing_unchanged and all_decidable,
+                    "all_evidence_substantive": all_evidence_substantive,
+                    "ok": existing_unchanged and all_decidable and all_evidence_substantive,
                     "kinds": kinds,
                     "candidates": cand_results,
                 }
@@ -229,7 +242,8 @@ def main(argv: list[str] | None = None) -> int:
         mark = "PASS" if target["ok"] else "FAIL"
         print(
             f"[{mark}] {target['case']}: 候选 {len(target['candidates'])} 条 "
-            f"（既有断言保持 {target['existing_unchanged']}，候选全可判定 {target['all_decidable']}），"
+            f"（既有断言保持 {target['existing_unchanged']}，候选全可判定 {target['all_decidable']}，"
+            f"证据量化 {target['all_evidence_substantive']}），"
             f"总数 {target['base_total']} -> {target['merged_total']}，"
             f"kinds={', '.join(target['kinds'])}"
         )

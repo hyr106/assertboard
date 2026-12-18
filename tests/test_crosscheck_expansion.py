@@ -39,9 +39,16 @@ class TestCrosscheckExpansion(unittest.TestCase):
         for target in result["targets"]:
             self.assertTrue(target["existing_unchanged"])
             self.assertTrue(target["all_decidable"])
+            self.assertTrue(target["all_evidence_substantive"])
             self.assertEqual(
                 target["merged_total"] - target["base_total"], len(target["candidates"])
             )
+
+    def test_evidence_substantive_requires_quantified_evidence(self):
+        self.assertFalse(expansion.evidence_substantive(""))
+        self.assertFalse(expansion.evidence_substantive("原理图网表核对 VIN 的禁止成员"))
+        self.assertTrue(expansion.evidence_substantive("核对 3 个禁止成员"))
+        self.assertTrue(expansion.evidence_substantive("间距 0.35 mm >= 0.2 mm"))
 
     def test_validate_rejects_bad_kind_duplicate_and_missing_source(self):
         bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))

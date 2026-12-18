@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.24] — 2026-12-18
+
+### Added
+
+- **Anti-vacuous evidence guard for staged crosscheck candidates**: `tools/check_crosscheck_expansion.py` now requires every PASS candidate's evidence to contain at least one numeric measurement (`all_evidence_substantive`), closing the gap where an empty/generic PASS message could hide an assertion that checked nothing. `net_forbidden_members` PASS evidence now reports both checked forbidden-member count and existing pin count on the target net (`X-LDO-11` becomes quantified); regenerated `docs/crosscheck-expansion/verification.json` and added a guard unit test (1092 tests total).
+
 ## [0.7.23] — 2026-12-18
 
 ### Added

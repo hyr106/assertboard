@@ -96,6 +96,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "component_mpn_allowlist",
@@ -169,6 +170,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "component_mpn_allowlist",
@@ -245,13 +247,13 @@
           "id": "X-LDO-11",
           "kind": "net_forbidden_members",
           "verdict": "PASS",
-          "evidence": "原理图网表核对 VIN 的禁止成员"
+          "evidence": "原理图网表核对 VIN 的禁止成员 5 个（VIN 现有 3 个引脚）"
         },
         {
           "id": "X-LDO-12",
           "kind": "net_forbidden_members",
           "verdict": "PASS",
-          "evidence": "原理图网表核对 3V3 的禁止成员"
+          "evidence": "原理图网表核对 3V3 的禁止成员 3 个（3V3 现有 5 个引脚）"
         }
       ]
     },
@@ -275,6 +277,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "lcsc_coverage",
@@ -343,6 +346,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "bom_dnp_and_value_sanity",
@@ -481,6 +485,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "audio_rf_ac_coupling_cap",
@@ -633,6 +638,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_stub_trace_max_length",
@@ -673,6 +679,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_mounting_hole_clearance"
@@ -706,6 +713,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "bom_quantity_matches_components",
@@ -780,6 +788,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_fiducial_markers_present"
@@ -813,6 +822,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_antenna_and_crystal_guard"
@@ -846,6 +856,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_bga_escape_via_pitch"
@@ -879,6 +890,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_creepage_hv_clearance"
@@ -912,6 +924,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "pcb_diff_pair_skew"
@@ -945,6 +958,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
         "led_matrix_connectivity"

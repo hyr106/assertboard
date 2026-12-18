@@ -568,11 +568,13 @@ def eval_net_forbidden_members(a: Assertion, ctx: Context) -> Result:
             or any(not isinstance(member, str) or not re.fullmatch(r"\S+\.[^.\s]+", member)
                    for member in members)):
         return _error(a, "需要 net 和非空的位号.引脚号成员数组")
-    if net not in ctx.netlist.net_members():
+    net_members = ctx.netlist.net_members()
+    if net not in net_members:
         return _unverifiable(a, f"原理图网表未取得目标网络 {net}")
     violations = []
     missing = []
-    for member in dict.fromkeys(members):
+    unique_members = list(dict.fromkeys(members))
+    for member in unique_members:
         designator, _, number = member.rpartition(".")
         comp = ctx.netlist.by_designator(designator)
         pin = comp.pin(number) if comp else None
@@ -581,7 +583,10 @@ def eval_net_forbidden_members(a: Assertion, ctx: Context) -> Result:
         elif pin.net == net:
             violations.append(Violation(designator=designator, pin=number, net=net,
                                         expected=f"不连接到 {net}", actual=net))
-    evidence = f"原理图网表核对 {net} 的禁止成员"
+    evidence = (
+        f"原理图网表核对 {net} 的禁止成员 {len(unique_members)} 个"
+        f"（{net} 现有 {len(net_members[net])} 个引脚）"
+    )
     if missing:
         evidence += f"，缺少引脚证据：{', '.join(missing)}"
     if violations:
