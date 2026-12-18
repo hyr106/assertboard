@@ -43,8 +43,12 @@ class TestDocNumbers(unittest.TestCase):
         return {
             "schema": 1,
             "kinds": 120,
+            "pcb_kinds": 69,
             "tests": tests,
             "format_tests": 33,
+            "location_tests": 21,
+            "crosscheck_tests": 82,
+            "crosscheck_guard_tests": 52,
             "submission_static": 22,
             "submission_full": 40,
             "cases": [{"name": "demo", "total": 1, "pass": 1, "fail": 0,
@@ -56,8 +60,14 @@ class TestDocNumbers(unittest.TestCase):
                     intro_body: str = "全量回归 **954 项全绿**\n",
                     readme_block: str | None = None) -> None:
         block = readme_block or self.mod.render_block(baseline)
+        standard = (
+            f"\n{baseline['pcb_kinds']} 类 PCB 断言\n"
+            f"定位失败不改变判定（{baseline['location_tests']} 项测试）\n"
+            f"三条硬规则 + {baseline['crosscheck_tests'] + baseline['crosscheck_guard_tests']} "
+            f"项测试（{baseline['crosscheck_tests']} + {baseline['crosscheck_guard_tests']}）\n"
+        )
         with open(os.path.join(work, "README.md"), "w", encoding="utf-8") as f:
-            f.write("# t\n\n120 类断言\n\n" + readme_extra + "\n" + block + "\n")
+            f.write("# t\n\n120 类断言\n\n" + readme_extra + standard + block + "\n")
         os.makedirs(os.path.join(work, "docs"))
         for rel in self.mod.SNAPSHOT_DOCS:
             if rel.endswith("submission-intro.md"):
@@ -106,6 +116,29 @@ class TestDocNumbers(unittest.TestCase):
         self.assertIn("目标对齐提交检查项数与基线一致", bad)
         self.assertIn("项目简述格式校验测试数与基线一致", bad)
         self.assertEqual(len(bad), 2, bad)
+
+    def test_stale_readme_subsystem_test_counts_fail(self):
+        baseline = self._baseline()
+        with tempfile.TemporaryDirectory(prefix="assertboard-docnum-") as work:
+            self._write_docs(
+                work, baseline,
+                readme_extra=(
+                    "全仓回归 **954 项全绿**\n"
+                    "9 类 PCB 断言\n"
+                    "定位失败不改变判定（20 项测试）\n"
+                    "三条硬规则 + 112 项测试（60 + 52）\n"
+                ),
+            )
+            checks = self.mod.check_docs(work, baseline)
+        bad = [n for n, ok, _d in checks if not ok]
+        self.assertEqual(
+            sorted(bad),
+            sorted([
+                "README PCB 断言类数与基线一致",
+                "README 定位测试数与基线一致",
+                "README 交叉验证测试数与基线一致",
+            ]),
+        )
 
     def test_stale_readme_block_fails(self):
         baseline = self._baseline()

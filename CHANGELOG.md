@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.25] — 2026-12-18
+
+### Fixed
+
+- **Stale subsystem counts in README now guarded and synced**: `tools/sync_doc_numbers.py` adds four computed baseline fields (`pcb_kinds`, `location_tests`, `crosscheck_tests`, `crosscheck_guard_tests`) and checks/syncs three more README current-state numbers: `N 类 PCB 断言`, `定位失败不改变判定（N 项测试）`, and `三条硬规则 + N 项测试（A + B）`. Fixed drifted values `9 → 69` PCB kinds, `20 → 21` locator tests, and `112 (60 + 52) → 134 (82 + 52)` crosscheck + guard tests. Added a regression test that stale values of all three patterns must fail (1093 tests total).
+
 ## [0.7.24] — 2026-12-18
 
 ### Added

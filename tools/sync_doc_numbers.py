@@ -13,10 +13,11 @@ README、验收表、提交说明、目标对齐与赛事合规等十几处。�
 
 校验范围
 --------
-1. `docs/baselines/current.json` 与仓库实算一致（断言类数 / 全量测试数 / 格式校验测试数 /
-   提交检查静态与全量项数 / 全部案例逐项计数）；
-2. README 中 `<!-- ASSERTBOARD:BASELINE:BEGIN -->` 标记块与基线逐字一致，且「全仓回归 N 项全绿」
-   与基线测试数一致；
+1. `docs/baselines/current.json` 与仓库实算一致（断言类数 / PCB 断言类数 / 全量测试数 /
+   格式校验·定位·交叉验证·交叉验证守护测试数 / 提交检查静态与全量项数 / 全部案例逐项计数）；
+2. README 中 `<!-- ASSERTBOARD:BASELINE:BEGIN -->` 标记块与基线逐字一致，且「全仓回归 N 项全绿」、
+   「N 类 PCB 断言」、「定位失败不改变判定（N 项测试）」与「三条硬规则 + N 项测试（A + B）」
+   与基线一致；
 3. 四份「当前状态」文档（提交说明 / 项目简述 / 目标对齐 / 赛事合规）里的
    `N 项全绿` 必须等于基线测试数；目标对齐中的提交检查项数、项目简述中的
    格式校验测试数也必须与基线一致。
@@ -55,6 +56,7 @@ def compute_baseline(root: str) -> dict:
     from assertboard.engine import run_case
     from assertboard.evaluators import available_kinds
 
+    kinds = available_kinds()
     cases = []
     for path in sorted(glob.glob(os.path.join(root, "cases", "*", "assertions.json"))):
         case_dir = os.path.dirname(path)
@@ -82,6 +84,15 @@ def compute_baseline(root: str) -> dict:
         format_suite = unittest.defaultTestLoader.discover(
             os.path.join(root, "tests"), pattern="test_format_crosscheck.py"
         )
+        location_suite = unittest.defaultTestLoader.discover(
+            os.path.join(root, "tests"), pattern="test_location.py"
+        )
+        crosscheck_suite = unittest.defaultTestLoader.discover(
+            os.path.join(root, "tests"), pattern="test_crosscheck.py"
+        )
+        crosscheck_guard_suite = unittest.defaultTestLoader.discover(
+            os.path.join(root, "tests"), pattern="test_crosscheck_guard.py"
+        )
     finally:
         os.chdir(cwd)
 
@@ -94,9 +105,13 @@ def compute_baseline(root: str) -> dict:
     submission_full = submission_static + len(cases)
     return {
         "schema": 1,
-        "kinds": len(available_kinds()),
+        "kinds": len(kinds),
+        "pcb_kinds": sum(1 for k in kinds if k.startswith("pcb_")),
         "tests": int(suite.countTestCases()),
         "format_tests": int(format_suite.countTestCases()),
+        "location_tests": int(location_suite.countTestCases()),
+        "crosscheck_tests": int(crosscheck_suite.countTestCases()),
+        "crosscheck_guard_tests": int(crosscheck_guard_suite.countTestCases()),
         "submission_static": submission_static,
         "submission_full": submission_full,
         "cases": cases,
@@ -208,6 +223,50 @@ def check_docs(root: str, baseline: dict | None = None) -> list[tuple[str, bool,
             f"{got} vs 基线 {expect_tests}",
         ))
 
+    m = re.search(r"(\d+)\s*类 PCB 断言", readme)
+    expect_pcb = int(baseline["pcb_kinds"])
+    if not m:
+        out.append(("README PCB 断言类数与基线一致", False, "未找到「N 类 PCB 断言」"))
+    else:
+        got = int(m.group(1))
+        out.append((
+            "README PCB 断言类数与基线一致",
+            got == expect_pcb,
+            f"{got} vs 基线 {expect_pcb}",
+        ))
+
+    m = re.search(r"定位失败不改变判定（(\d+)\s*项测试）", readme)
+    expect_loc = int(baseline["location_tests"])
+    if not m:
+        out.append(("README 定位测试数与基线一致", False, "未找到「定位失败不改变判定（N 项测试）」"))
+    else:
+        got = int(m.group(1))
+        out.append((
+            "README 定位测试数与基线一致",
+            got == expect_loc,
+            f"{got} vs 基线 {expect_loc}",
+        ))
+
+    m = re.search(r"三条硬规则 \+ (\d+)\s*项测试（(\d+)\s*\+\s*(\d+)）", readme)
+    expect_cc = int(baseline["crosscheck_tests"])
+    expect_guard = int(baseline["crosscheck_guard_tests"])
+    if not m:
+        out.append(("README 交叉验证测试数与基线一致", False,
+                    "未找到「三条硬规则 + N 项测试（A + B）」"))
+    else:
+        got_total, got_core, got_guard = (int(m.group(i)) for i in (1, 2, 3))
+        ok = (
+            got_total == expect_cc + expect_guard
+            and got_core == expect_cc
+            and got_guard == expect_guard
+        )
+        out.append((
+            "README 交叉验证测试数与基线一致",
+            ok,
+            f"{got_total}（{got_core} + {got_guard}） vs 基线 "
+            f"{expect_cc + expect_guard}（{expect_cc} + {expect_guard}）",
+        ))
+
     for rel in SNAPSHOT_DOCS:
         text = _read(os.path.join(root, *rel.split("/")))
         if not text:
@@ -282,8 +341,12 @@ def check_all(root: str) -> tuple[dict, list[tuple[str, bool, str]]]:
         # 不比较整份 JSON 的键序，只比较实算字段
         same = (
             stored.get("kinds") == computed["kinds"]
+            and stored.get("pcb_kinds") == computed["pcb_kinds"]
             and stored.get("tests") == computed["tests"]
             and stored.get("format_tests") == computed["format_tests"]
+            and stored.get("location_tests") == computed["location_tests"]
+            and stored.get("crosscheck_tests") == computed["crosscheck_tests"]
+            and stored.get("crosscheck_guard_tests") == computed["crosscheck_guard_tests"]
             and stored.get("submission_static") == computed["submission_static"]
             and stored.get("submission_full") == computed["submission_full"]
             and stored.get("cases") == computed["cases"]
@@ -309,6 +372,25 @@ def sync(root: str) -> dict:
         updated = re.sub(
             r"(全仓回归\s*\*\*)\d+(\s*项全绿\*\*)",
             lambda m: f"{m.group(1)}{baseline['tests']}{m.group(2)}",
+            updated,
+        )
+        updated = re.sub(
+            r"\d+(\s*类 PCB 断言)",
+            lambda m: f"{baseline['pcb_kinds']}{m.group(1)}",
+            updated,
+        )
+        updated = re.sub(
+            r"(定位失败不改变判定（)\d+(\s*项测试）)",
+            lambda m: f"{m.group(1)}{baseline['location_tests']}{m.group(2)}",
+            updated,
+        )
+        updated = re.sub(
+            r"(三条硬规则 \+ )\d+(\s*项测试（)\d+(\s*\+\s*)\d+(）)",
+            lambda m: (
+                f"{m.group(1)}{baseline['crosscheck_tests'] + baseline['crosscheck_guard_tests']}"
+                f"{m.group(2)}{baseline['crosscheck_tests']}{m.group(3)}"
+                f"{baseline['crosscheck_guard_tests']}{m.group(4)}"
+            ),
             updated,
         )
     if updated is not None and updated != readme:
