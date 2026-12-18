@@ -17,6 +17,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
 | breath-led | 53 | 37 | 9 | 7 |
+| crystal-guard-min | 1 | 1 | 0 | 0 |
 | dfm-prod-min | 54 | 51 | 0 | 3 |
 | eight-layer-hs | 25 | 25 | 0 | 0 |
 | i2c-address-shared | 1 | 1 | 0 | 0 |

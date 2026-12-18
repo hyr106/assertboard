@@ -1,0 +1,22 @@
+{
+  "case": "crystal-guard-min",
+  "project": {
+    "eprj3": "cases/crystal-guard-min/crystal-guard-min.eprj3",
+    "netlist": "cases/crystal-guard-min/export/crystal-guard-min-netlist.net",
+    "export_dir": "cases/crystal-guard-min/export",
+    "pcb": "cases/crystal-guard-min/pcb/PCB1.epcb2"
+  },
+  "assertions": [
+    {
+      "id": "CRY-BASE-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 30×20mm",
+      "source": "intent.md「板框基准」",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    }
+  ]
+}

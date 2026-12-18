@@ -19,6 +19,7 @@
 - **已预演第四批（2026-12-17）**：`dfm-prod-min` 10 条 PCB DFM 候选（丝印压焊盘、旋转角、Courtyard、立碑对称、锐角酸陷阱、阻焊桥、焊盘净距、外层铜长均衡、走线载流、去耦焊盘距离）+ `six-layer-hs` 1 条（高速悬空残桩）+ `mounting-holes-m3` 1 条（安装孔净空）；累计 **53 条候选 / 7 案例 / 44 个 `no_local_case` kind**（65 → 21 个待补），全部离线 PASS 且既有断言零变化。
 - **已预演第五批（2026-12-18）**：`upstream-rc-filter` 7 条本地运行时取证候选（器件数、ERC、叠层总厚、BOM 数量、生产文件、关键器件）+ `six-layer-hs` 1 条（盘中孔）；累计 **61 条候选 / 8 案例 / 51 个 `no_local_case` kind**（65 → 14 个待补），全部离线 PASS 且既有断言零变化；同批修复扩面守护对案例内相对路径的解析。
 - **已预演第六批（2026-12-18）**：新增第 13 个可运行案例 `smt-fiducial-min`（由 `dfm-prod-min` PCB 确定性追加 FID1/FID2/FID3 三颗 Mark 点，脚本 `tools/build_smt_fiducial_case.py`），并暂存 `X-FID-1`（`pcb_fiducial_markers_present`）；累计 **62 条候选 / 9 案例 / 52 个 `no_local_case` kind**（65 → 13 个待补），全部离线 PASS 且既有断言零变化。
+- **已预演第七批（2026-12-18）**：新增第 14 个可运行案例 `crystal-guard-min`（由 `dfm-prod-min` PCB 在空区追加两焊盘晶振占位 `Y1`，脚本 `tools/build_crystal_guard_case.py`），并暂存 `X-CRY-1`（`pcb_antenna_and_crystal_guard`）；累计 **63 条候选 / 10 案例 / 53 个 `no_local_case` kind**（65 → 12 个待补），全部离线 PASS 且既有断言零变化。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）

@@ -4,6 +4,7 @@
   "total_kinds": 140,
   "blind_capable_cases": {
     "breath-led": 35068,
+    "crystal-guard-min": 16839,
     "dfm-prod-min": 18078,
     "eight-layer-hs": 17790,
     "i2c-address-shared": 857,
@@ -1007,10 +1008,11 @@
         "zeoapi/gpt-6.2-astra"
       ],
       "vendor_count": 5,
-      "case_count": 7,
-      "assertion_count": 7,
+      "case_count": 8,
+      "assertion_count": 8,
       "local_cases": [
         "breath-led",
+        "crystal-guard-min",
         "dfm-prod-min",
         "eight-layer-hs",
         "i2c-pullup-min",

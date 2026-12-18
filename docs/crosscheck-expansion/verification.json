@@ -3,9 +3,9 @@
   "candidates": "docs/crosscheck-expansion/candidates.json",
   "coverage_status": "staged_not_merged",
   "summary": {
-    "cases": 9,
-    "assertions": 62,
-    "kinds": 52,
+    "cases": 10,
+    "assertions": 63,
+    "kinds": 53,
     "open_gap_kinds": [
       "audio_rf_ac_coupling_cap",
       "battery_charger_safety_network",
@@ -32,6 +32,7 @@
       "net_single_pin_orphan_check",
       "opamp_feedback_stability",
       "pcb_acid_trap_acute_angle",
+      "pcb_antenna_and_crystal_guard",
       "pcb_component_courtyard_clearance",
       "pcb_component_rotation_alignment",
       "pcb_fiducial_markers_present",
@@ -721,6 +722,39 @@
           "kind": "pcb_fiducial_markers_present",
           "verdict": "PASS",
           "evidence": "SMT Mark 点检查：发现 3 个（['FID1', 'FID2', 'FID3']），要求 >= 3 个"
+        }
+      ]
+    },
+    {
+      "case": "crystal-guard-min",
+      "base_total": 1,
+      "merged_total": 2,
+      "base_summary": {
+        "total": 1,
+        "pass": 1,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "merged_summary": {
+        "total": 2,
+        "pass": 2,
+        "fail": 0,
+        "unverifiable": 0,
+        "error": 0
+      },
+      "existing_unchanged": true,
+      "all_decidable": true,
+      "ok": true,
+      "kinds": [
+        "pcb_antenna_and_crystal_guard"
+      ],
+      "candidates": [
+        {
+          "id": "X-CRY-1",
+          "kind": "pcb_antenna_and_crystal_guard",
+          "verdict": "PASS",
+          "evidence": "晶振/天线下方隔离区检查（1 颗器件）：发现 0 处无关走线穿越"
         }
       ]
     }

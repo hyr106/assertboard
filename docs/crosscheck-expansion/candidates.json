@@ -953,6 +953,26 @@
           }
         }
       ]
+    },
+    {
+      "case": "crystal-guard-min",
+      "assertions": [
+        {
+          "id": "X-CRY-1",
+          "kind": "pcb_antenna_and_crystal_guard",
+          "description": "晶振 Y1 焊盘外包络外扩 0.5 mm 的净空区内不得有非 GND 走线穿越",
+          "source": "intent.md「晶振净空要求」：Y1 焊盘外包络外扩 0.5 mm 内禁止非 GND 走线",
+          "params": {
+            "designators": [
+              "Y1"
+            ],
+            "margin_mm": 0.5,
+            "exempt_nets": [
+              "GND"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

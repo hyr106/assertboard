@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.13] — 2026-12-18
+
+### Added
+
+- **14th runnable case `crystal-guard-min`**: deterministic PCB fixture variant (`tools/build_crystal_guard_case.py`, board 30×20 mm) adding a two-pad crystal placeholder `Y1` in an empty top-left area (2.0 mm pad pitch, 0.5 mm guard margin) with no non-GND tracks crossing its keepout box. Base assertion `pcb_board_size` PASS; case supports blind digest.
+- **Blind-review expansion staging, batch 7 (crystal keepout)**: adds `X-CRY-1` (`pcb_antenna_and_crystal_guard`) traceable to `crystal-guard-min/intent.md`; staging now holds **63 candidates / 10 cases / 53 `no_local_case` kinds** (65 → 12 remaining), all PASS offline with zero verdict drift; `verification.json` refreshed.
+
 ## [0.7.12] — 2026-12-18
 
 ### Added
