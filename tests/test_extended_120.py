@@ -136,14 +136,20 @@ class TestCircuitAndBusKinds101To110(unittest.TestCase):
 
     def test_battery_charger_safety_network_real_breath_led(self):
         _meta, _as, ctx1 = build_context(CASE1)
-        r = evaluate(
-            _a(
-                "battery_charger_safety_network",
-                {"charger": "U3", "vin_net": "VBUS", "bat_net": "BAT", "gnd_net": "GND", "prog_pin": "2", "prog_range_ohm": [1800, 2200], "temp_pin": "1"},
-            ),
-            ctx1,
-        )
+        params = {"charger": "U3", "vin_net": "VBUS", "bat_net": "BAT", "gnd_net": "GND", "prog_pin": "2", "prog_range_ohm": [1800, 2200], "temp_pin": "1"}
+        r = evaluate(_a("battery_charger_safety_network", params), ctx1)
         self.assertEqual(r.verdict, Verdict.PASS, r.evidence)
+
+        # 负例：PROG 阻值超窗 + TEMP 悬空 -> FAIL（两个独立违规）
+        bad = _ctx([
+            _comp("U3", {"1": "", "2": "PROG", "IN": "VBUS", "BAT": "BAT", "GND": "GND"}),
+            _comp("C1", {"1": "VBUS", "2": "GND"}, value="10uF"),
+            _comp("C2", {"1": "BAT", "2": "GND"}, value="10uF"),
+            _comp("R1", {"1": "PROG", "2": "GND"}, value="100kΩ"),
+        ])
+        r_bad = evaluate(_a("battery_charger_safety_network", params), bad)
+        self.assertEqual(r_bad.verdict, Verdict.FAIL)
+        self.assertEqual(len(r_bad.violations), 2, r_bad.evidence)
 
     def test_power_sequencing_enable_pull(self):
         ok = _ctx([
@@ -207,11 +213,22 @@ class TestCircuitAndBusKinds101To110(unittest.TestCase):
 
     def test_i2c_pullup_bus_integrity_real_case3(self):
         _meta, _as, ctx3 = build_context(CASE3)
-        r = evaluate(
-            _a("i2c_pullup_bus_integrity", {"sda_net": "SDA", "scl_net": "SCL", "vcc_net": "VCC", "value_range_ohm": [2200, 10000]}),
-            ctx3,
-        )
+        params = {"sda_net": "SDA", "scl_net": "SCL", "vcc_net": "VCC", "value_range_ohm": [2200, 10000]}
+        r = evaluate(_a("i2c_pullup_bus_integrity", params), ctx3)
         self.assertEqual(r.verdict, Verdict.PASS, r.evidence)
+
+        # 负例：SCL 缺上拉 -> FAIL
+        bad_missing = _ctx([
+            _comp("R1", {"1": "SDA", "2": "VCC"}, value="4.7kΩ"),
+        ])
+        self.assertEqual(evaluate(_a("i2c_pullup_bus_integrity", params), bad_missing).verdict, Verdict.FAIL)
+
+        # 负例：双线均有上拉但阻值不对称 -> FAIL
+        bad_asym = _ctx([
+            _comp("R1", {"1": "SDA", "2": "VCC"}, value="4.7kΩ"),
+            _comp("R2", {"1": "SCL", "2": "VCC"}, value="10kΩ"),
+        ])
+        self.assertEqual(evaluate(_a("i2c_pullup_bus_integrity", params), bad_asym).verdict, Verdict.FAIL)
 
 
 class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
@@ -282,19 +299,41 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         self.assertEqual(evaluate(_a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.1}), ctx1).verdict, Verdict.PASS)
         self.assertEqual(evaluate(_a("pcb_component_rotation_alignment", {}), ctx1).verdict, Verdict.PASS)
 
+        # 焊盘净距：两异网焊盘铜边相距 10 mil = 0.254mm < 0.5mm -> FAIL；相距 40 mil = 1.016mm -> PASS
+        close_pads = [
+            PcbPad("U1", "1", "N1", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U1", "2", "N2", 130.0, 100.0, 20.0, 20.0, 1),
+        ]
+        self.assertEqual(
+            evaluate(_a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.5}), _ctx([], PcbBoard("p.epcb2", pads=close_pads))).verdict,
+            Verdict.FAIL,
+        )
+        far_pads = [
+            PcbPad("U1", "1", "N1", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U1", "2", "N2", 160.0, 100.0, 20.0, 20.0, 1),
+        ]
+        self.assertEqual(
+            evaluate(_a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.5}), _ctx([], PcbBoard("p.epcb2", pads=far_pads))).verdict,
+            Verdict.PASS,
+        )
+
         # 非标准角度 37° -> FAIL
         b_rot = PcbBoard(path="r.epcb2", components={"U1": PcbComponent("U1", 100, 100, 37.0, 1)})
         self.assertEqual(evaluate(_a("pcb_component_rotation_alignment", {}), _ctx([], b_rot)).verdict, Verdict.FAIL)
 
-        # 铜层均衡：L1 1000 mil vs L2 100 mil (10x > 3x) -> FAIL
+        # 铜层均衡：L1 1000 mil vs L2 100 mil (10x > 3x) -> FAIL；L1 1000 mil vs L2 800 mil (1.25x) -> PASS
         b_bal = PcbBoard(
             path="bal.epcb2",
             tracks=[PcbTrack("A", 1, 6, 0, 0, 1000, 0), PcbTrack("B", 2, 6, 0, 0, 100, 0)],
         )
-        self.assertEqual(
-            evaluate(_a("pcb_layer_copper_usage_balance", {"layer_pairs": [[1, 2]], "max_length_ratio": 3.0}), _ctx([], b_bal)).verdict,
-            Verdict.FAIL,
+        balance_params = {"layer_pairs": [[1, 2]], "max_length_ratio": 3.0}
+        self.assertEqual(evaluate(_a("pcb_layer_copper_usage_balance", balance_params), _ctx([], b_bal)).verdict, Verdict.FAIL)
+        b_bal_ok = PcbBoard(
+            path="bal_ok.epcb2",
+            tracks=[PcbTrack("A", 1, 6, 0, 0, 1000, 0), PcbTrack("B", 2, 6, 0, 0, 800, 0)],
         )
+        r_bal = evaluate(_a("pcb_layer_copper_usage_balance", balance_params), _ctx([], b_bal_ok))
+        self.assertEqual(r_bal.verdict, Verdict.PASS, r_bal.evidence)
 
     def test_net_single_pin_orphan_check_catches_label_typo(self):
         _meta, _as, ctx1 = build_context(CASE1)

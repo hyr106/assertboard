@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """用官方 `lceda-pro format validate` 生成 PCB 结构性计数归档。
 
-用途：CI 环境没有 lceda-pro 时，`pcb_format_crosscheck` 断言可回退到
-`runtime/format-validation.json`，但必须满足 PCB 文件 sha256 一致。
+用途：为 `pcb_format_crosscheck` 生成可复用的官方校验归档（例如 CI 无 lceda-pro 时）。
+`runtime/format-validation.json` 仅在 PCB 文件 sha256 与当前工程一致时才被采纳。
 本脚本是唯一生成入口，归档内容完全来自官方 CLI 的真实输出。
 
 用法：

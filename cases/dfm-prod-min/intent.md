@@ -118,5 +118,6 @@
 `lceda-pro format validate --lenient true` 的独立实现为基准，要求本解析器统计的
 三项结构性事实与官方一致——文件记录数、文档数、PCB 文档记录数；官方在 lenient
 模式下仍报 error 时不判通过（需人工确认），warning 不采纳为失败依据。
-归档官方结果（`runtime/format-validation.json`）仅在 CLI 不可用且当前 PCB 的
-sha256 与归档一致时作为回退证据；归档缺失、损坏或哈希不一致均不得当作通过。
+归档官方结果（`runtime/format-validation.json`）在当前 PCB 的 sha256 与归档一致时
+优先作为官方证据使用（保证本地与 CI 判定一致）；未附带哈希一致的归档时才现场
+调用 CLI；归档缺失、损坏、哈希不一致且无 CLI 时均不得当作通过。

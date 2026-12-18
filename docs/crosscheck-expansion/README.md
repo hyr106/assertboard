@@ -57,7 +57,7 @@
   限高 <=2.0 mm，并给出 C1/R1/R2=0.55 mm、U1=1.75 mm、J1=7.00 mm 的器件高度表；
   `§9「板内开槽铣槽净空验收口径」`定义右上铣槽区 `x=22–25 mm`、`y=15–17 mm`，周边铜边净距 >=1.0 mm；
   `§10「解析器结构性计数验收口径」`要求本解析器三项结构计数与官方 `format validate` 一致，
-  给出 `X-DFM-16`（`pcb_format_crosscheck`；无 CLI 时回退到 PCB sha256 匹配的归档官方结果）；
+  给出 `X-DFM-16`（`pcb_format_crosscheck`；PCB sha256 一致的归档官方结果优先使用，无归档时才现场调用 CLI）；
   `§1「设计要点」`要求 GND 只靠底层铺铜连通、不走线，给出 `X-DFM-15`（`pcb_pour_net`，Bottom Layer 覆铜为 GND）。
 - `six-layer-hs`：`intent.md §4 高速残桩工艺基线`要求 `HS_P/HS_N` 悬空分叉残桩 <=0.50 mm；
   `§4 工艺与间距`要求贴片焊盘禁止盘中孔（Via-in-Pad）。

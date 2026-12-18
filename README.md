@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1084 项 | 18 个 |
+| 140 类 | 1085 项 | 18 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -52,6 +52,11 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.20 断言 PASS/FAIL 双向覆盖守护（2026-12-18）**：
+  - **双向覆盖门禁**：`tools/check_kind_test_coverage.py` 除确认 140 类断言均被真实求值外，还要求除纯人工判定的 `manual_confirm` 外每类都至少被测试求值出一次 PASS 和一次 FAIL，防止“只会通过/只会失败”的空断言。
+  - **补齐测试**：为 `battery_charger_safety_network`（PROG 超窗 + TEMP 悬空）、`i2c_pullup_bus_integrity`（缺上拉 + 阻值不对称）、`pcb_pad_to_pad_clearance`（净距不足）补负例，为 `pcb_layer_copper_usage_balance` 补均衡正例；新增归档证据在有无 CLI 时完全一致的回归测试（1085 tests）。
+- **v0.7.19 归档证据 CI 确定性修复（2026-12-18）**：
+  - **归档优先**：`pcb_format_crosscheck` 在案例附带 PCB sha256 一致的 `runtime/format-validation.json` 时优先使用归档官方结果（本地与无 CLI 的 CI 证据文本完全一致），无归档时才现场调用 `lceda-pro`；修复 v0.7.18 CI 的 `test_verification_archive_matches_current_runs` 失败并恢复全绿。
 - **v0.7.18 官方格式校验归档回退与盲审扩面第十二批（最后 1 个缺口收口，2026-12-18）**：
   - **归档回退**：`pcb_format_crosscheck` 在无 `lceda-pro` 的环境（如 CI）可读取 `runtime/format-validation.json` 中的官方 `format validate` 结果，但必须先核对当前 PCB sha256 与归档一致；证据明确标注「归档官方 format validate」。生成工具 `tools/build_format_validation_archive.py`；`dfm-prod-min` 归档记录 703 / 文档 13 / PCB 文档记录 273 / error 0 / warning 5。归档缺失、损坏或哈希不符仍为 `UNVERIFIABLE`。
   - **`docs/crosscheck-expansion/`**：`dfm-prod-min/intent.md` 增补 §10 解析器结构性计数验收口径并暂存 `X-DFM-16`（`pcb_format_crosscheck`）。暂存累计 **75 条 / 14 案例 / 65 个缺口 kind**（65 → 0 个待补），全部离线 PASS 且既有断言零变化。

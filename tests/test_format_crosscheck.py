@@ -236,7 +236,7 @@ class TestJudgement(unittest.TestCase):
 
 
 class TestArchiveFallback(unittest.TestCase):
-    """CLI 不可用时允许使用归档官方结果，但必须与当前 PCB sha256 严格一致。"""
+    """PCB sha256 一致的归档官方结果优先使用，且无归档时才现场调用 CLI。"""
 
     def _make_case(self, root: Path) -> Path:
         pcb = root / "pcb" / "PCB1.epcb2"
@@ -286,6 +286,24 @@ class TestArchiveFallback(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.PASS, r.note)
             self.assertIn("归档官方 format validate", r.evidence)
             self.assertIn("703", r.evidence)
+
+    def test_verified_archive_wins_over_live_cli_for_identical_evidence(self):
+        """有哈希一致的归档时，无论 CLI 是否在 PATH 中都必须给出同一份证据文本（CI 确定性）。"""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = self._make_case(root)
+            self._write_archive(root, pcb)
+            ctx = self._ctx(root, pcb)
+            with patch.object(format_check, "cli_available", return_value=False):
+                offline = evaluate(_assertion(), ctx)
+            with patch.object(format_check, "cli_available", return_value=True), patch.object(
+                format_check, "validate_file", side_effect=AssertionError("归档有效时不应调用现场 CLI")
+            ):
+                online = evaluate(_assertion(), ctx)
+            self.assertEqual(offline.verdict, Verdict.PASS)
+            self.assertEqual(online.verdict, offline.verdict)
+            self.assertEqual(online.evidence, offline.evidence)
+            self.assertIn("归档官方 format validate", online.evidence)
 
     def test_cli_missing_rejects_stale_archive_hash(self):
         with TemporaryDirectory() as folder:

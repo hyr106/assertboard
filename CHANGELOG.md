@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.20] — 2026-12-18
+
+### Added
+
+- **Bidirectional PASS/FAIL kind-coverage guard**: `tools/check_kind_test_coverage.py` now records each evaluator's actual verdict during the full regression suite and fails if any kind other than `manual_confirm` lacks either a PASS or a FAIL evaluation. This closes the gap where 4 kinds had only PASS tests and 1 kind had only FAIL tests.
+- **Tests for the four gaps**: negative cases for `battery_charger_safety_network` (PROG out of range + floating TEMP, expecting two violations), `i2c_pullup_bus_integrity` (missing pull-up and asymmetric values), `pcb_pad_to_pad_clearance` (copper-edge gap below threshold), plus a balanced PASS case for `pcb_layer_copper_usage_balance` and a regression test that archived `pcb_format_crosscheck` evidence is identical whether or not the CLI is on PATH (1085 tests total).
+
 ## [0.7.19] — 2026-12-18
 
 ### Fixed
