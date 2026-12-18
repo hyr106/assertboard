@@ -1,0 +1,22 @@
+{
+  "case": "smt-fiducial-min",
+  "project": {
+    "eprj3": "cases/smt-fiducial-min/smt-fiducial-min.eprj3",
+    "netlist": "cases/smt-fiducial-min/export/smt-fiducial-min-netlist.net",
+    "export_dir": "cases/smt-fiducial-min/export",
+    "pcb": "cases/smt-fiducial-min/pcb/PCB1.epcb2"
+  },
+  "assertions": [
+    {
+      "id": "FID-BASE-1",
+      "kind": "pcb_board_size",
+      "description": "PCB 板框应为 30×20mm",
+      "source": "intent.md「板框基准」",
+      "params": {
+        "width_mm": 30,
+        "height_mm": 20,
+        "tolerance_mm": 0.1
+      }
+    }
+  ]
+}

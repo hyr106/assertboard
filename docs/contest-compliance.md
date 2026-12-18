@@ -27,6 +27,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | prompt-badge-4layer | 21 | 17 | 2 | 2 |
 | schematic-blocks-min | 1 | 1 | 0 | 0 |
 | six-layer-hs | 24 | 24 | 0 | 0 |
+| smt-fiducial-min | 1 | 1 | 0 | 0 |
 | upstream-rc-filter | 8 | 5 | 3 | 0 |> FAIL 不是缺陷：`breath-led` 的 9 条 FAIL 是仓库刻意保留的真实设计缺陷（U2 缺 RB、VCC 无供电来源等），
 > `prompt-badge-4layer` / `upstream-rc-filter` 是外部工程的真实问题，用于证明「工具能检出问题」。
 

@@ -12,6 +12,7 @@
     "mounting-holes-m3": 18104,
     "schematic-blocks-min": 5319,
     "six-layer-hs": 12478,
+    "smt-fiducial-min": 18474,
     "upstream-rc-filter": 9622
   },
   "non_blind_cases": [
@@ -1006,15 +1007,16 @@
         "zeoapi/gpt-6.2-astra"
       ],
       "vendor_count": 5,
-      "case_count": 6,
-      "assertion_count": 6,
+      "case_count": 7,
+      "assertion_count": 7,
       "local_cases": [
         "breath-led",
         "dfm-prod-min",
         "eight-layer-hs",
         "i2c-pullup-min",
         "ldo-3v3-min",
-        "six-layer-hs"
+        "six-layer-hs",
+        "smt-fiducial-min"
       ],
       "no_local_fact_cases": [],
       "records": [

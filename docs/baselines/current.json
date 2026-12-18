@@ -103,6 +103,15 @@
       "exit_code": 0
     },
     {
+      "name": "smt-fiducial-min",
+      "total": 1,
+      "pass": 1,
+      "fail": 0,
+      "unverifiable": 0,
+      "error": 0,
+      "exit_code": 0
+    },
+    {
       "name": "upstream-rc-filter",
       "total": 8,
       "pass": 5,

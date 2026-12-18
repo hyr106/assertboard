@@ -931,6 +931,28 @@
           }
         }
       ]
+    },
+    {
+      "case": "smt-fiducial-min",
+      "assertions": [
+        {
+          "id": "X-FID-1",
+          "kind": "pcb_fiducial_markers_present",
+          "description": "板面必须至少 3 颗 SMT 光学定位 Mark 点 FID1/FID2/FID3，距板边 >=3.0 mm、彼此间距 >=10.0 mm 且非共线",
+          "source": "intent.md「SMT 定位 Mark 点」：3 颗 FID1/FID2/FID3，距板边 >=3.0 mm、间距 >=10.0 mm、不得共线",
+          "params": {
+            "min_count": 3,
+            "designators": [
+              "FID1",
+              "FID2",
+              "FID3"
+            ],
+            "min_edge_mm": 3.0,
+            "min_spacing_mm": 10.0,
+            "require_non_collinear": true
+          }
+        }
+      ]
     }
   ]
 }

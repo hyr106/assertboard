@@ -15,7 +15,7 @@
 - 到 2027-02-01 ~ 02-05 统一 API 检验窗口，再并入案例、补 5 厂商盲审记录并刷新覆盖矩阵，
   把对应 `kind` 从 `no_local_case` 转为 `covered`。
 
-## 当前批次（61 条候选 / 8 个案例 / 51 个缺口 kind）
+## 当前批次（62 条候选 / 9 个案例 / 52 个缺口 kind）
 
 | 案例 | 既有断言 | 并入候选后 | 候选数 | 覆盖的 `no_local_case` kind |
 |---|---:|---:|---:|---|
@@ -27,9 +27,10 @@
 | `six-layer-hs` | 24 | 26 | 2 | `pcb_stub_trace_max_length`、`pcb_via_in_pad_check` |
 | `mounting-holes-m3` | 2 | 3 | 1 | `pcb_mounting_hole_clearance` |
 | `upstream-rc-filter` | 8 | 15 | 7 | `bom_quantity_matches_components`、`key_part_present`、`manufacture_files_nonempty`、`pcb_stackup_thickness`、`runtime_component_count`、`sch_erc_clean` |
+| `smt-fiducial-min` | 1 | 2 | 1 | `pcb_fiducial_markers_present` |
 
-去重后共 51 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 14 个待补），
-61 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
+去重后共 52 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 13 个待补），
+62 条候选全部离线判定为 `PASS`，并入前后既有断言逐条判定一致。
 
 ## 逐条来源
 
@@ -50,6 +51,8 @@
   铜皮/其他器件，且距板边 >=3.0 mm。
 - `upstream-rc-filter`：`intent.md「交付与生产验收」`要求 3 个器件、ERC 无 error/fatalError、
   叠层总厚 1.5–1.7 mm、BOM 数量合计等于网表器件数、gerber/pcbBom/pnp 非空、J1/R1/C1 关键器件在位。
+- `smt-fiducial-min`：`intent.md「SMT 定位 Mark 点」`要求 3 颗 `FID1/FID2/FID3` 圆形表贴 Mark 点，
+  任意两颗间距 >=10.0 mm、距板边 >=3.0 mm 且不得共线。
 - `schematic-blocks-min`：纯网表覆盖夹具（57 器件），`intent.md` 六个模块逐条声明电路要求：
   电源与充电（充电管理/DC-DC/使能上拉）、分压与引脚电压、复位/启动/晶振、调试/UART/ESD/USB 匹配、
   CAN/音频/检流/运放反馈、MOSFET 驱动/SPI/SD 上拉。该案例不包含 PCB、BOM/CPL/Gerber 或运行时

@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.12] — 2026-12-18
+
+### Added
+
+- **13th runnable case `smt-fiducial-min`**: deterministic PCB fixture variant (`tools/build_smt_fiducial_case.py`, board 30×20 mm) adding three 1.0 mm circular SMT fiducial markers `FID1/FID2/FID3` (3.5 mm from board edge, ≥12 mm apart, non-collinear). Base assertion `pcb_board_size` PASS; case supports blind digest (18,474 chars).
+- **Blind-review expansion staging, batch 6 (fiducial markers)**: adds `X-FID-1` (`pcb_fiducial_markers_present`) traceable to `smt-fiducial-min/intent.md`; staging now holds **62 candidates / 9 cases / 52 `no_local_case` kinds** (65 → 13 remaining), all PASS offline with zero verdict drift; `verification.json` refreshed.
+
 ## [0.7.11] — 2026-12-18
 
 ### Added
