@@ -1878,8 +1878,9 @@ def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
       - 官方在 lenient 模式下仍报 error → UNVERIFIABLE（本工具不解释其字段级语义，
         既不能判通过，也不敢判失败）
       - CLI 不可用 / 超时 / 输出不可解析 → UNVERIFIABLE（**未做交叉验证**，不得当作通过）
-      - CLI 不可用但存在与当前 PCB sha256 一致的归档官方结果（`runtime/format-validation.json`）
-        → 允许使用归档结果做同样的三项结构比对，证据中明确标注「归档」；归档缺失或哈希不符仍 UNVERIFIABLE
+      - 若案例存在 `runtime/format-validation.json` 且其中 PCB sha256 与当前文件一致，
+        优先使用该归档官方结果做同样的三项结构比对（保证本地与 CI 判定完全一致），
+        证据中明确标注「归档」；归档缺失时现场调用 CLI；归档损坏/哈希不符且无 CLI 仍 UNVERIFIABLE
 
     params: 无。
     """
@@ -1889,8 +1890,11 @@ def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
 
     from .evidence.format_check import cli_available, load_validation_archive, validate_file
 
-    source_prefix = "官方 format validate："
-    if cli_available():
+    archive = os.path.join(ctx.case_dir, "runtime", "format-validation.json")
+    fv = load_validation_archive(archive, ctx.pcb_path)
+    if fv is not None:
+        source_prefix = "归档官方 format validate（PCB sha256 已核对）："
+    elif cli_available():
         fv = validate_file(ctx.pcb_path, lenient=True)
         if fv is None:
             return _unverifiable(
@@ -1898,16 +1902,13 @@ def eval_pcb_format_crosscheck(a: Assertion, ctx: Context) -> Result:
                 "未做交叉验证：format validate 未返回可解析结果（超时或输出异常）。"
                 "不得当作通过",
             )
+        source_prefix = "官方 format validate："
     else:
-        archive = os.path.join(ctx.case_dir, "runtime", "format-validation.json")
-        fv = load_validation_archive(archive, ctx.pcb_path)
-        if fv is None:
-            return _unverifiable(
-                a,
-                "未做交叉验证：lceda-pro 不在 PATH 中，且没有与当前 PCB 哈希一致的归档官方校验结果。"
-                "本断言依赖官方 format validate，缺失时不得当作通过",
-            )
-        source_prefix = "归档官方 format validate（CLI 不可用，PCB sha256 已核对）："
+        return _unverifiable(
+            a,
+            "未做交叉验证：lceda-pro 不在 PATH 中，且没有与当前 PCB 哈希一致的归档官方校验结果。"
+            "本断言依赖官方 format validate，缺失时不得当作通过",
+        )
 
     stats = board.parse_stats
     comparisons = [

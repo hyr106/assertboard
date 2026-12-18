@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.19] — 2026-12-18
+
+### Fixed
+
+- **CI determinism for `pcb_format_crosscheck`**: when a case ships `runtime/format-validation.json` whose PCB sha256 matches, the evaluator now prefers that archived official result in both local and CLI-less CI environments (live `lceda-pro` is only called when no verified archive exists). Evidence text and `docs/crosscheck-expansion/verification.json` therefore stay byte-identical with or without the CLI; fixes the v0.7.18 CI failure in `test_verification_archive_matches_current_runs` and `test_check_mode_passes_on_committed_archive`. Stale or tampered archives still fail hashing and fall back to live CLI / `UNVERIFIABLE`.
+
 ## [0.7.18] — 2026-12-18
 
 ### Added

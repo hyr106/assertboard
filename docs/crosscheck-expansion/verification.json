@@ -457,7 +457,7 @@
           "id": "X-DFM-16",
           "kind": "pcb_format_crosscheck",
           "verdict": "PASS",
-          "evidence": "官方 format validate：记录 703 / 文档 13 / PCB 文档记录 273；本解析器：记录 703 / 文档 13 / PCB 文档记录 273；官方 error 0、warning 5（字段级问题不采纳）"
+          "evidence": "归档官方 format validate（PCB sha256 已核对）：记录 703 / 文档 13 / PCB 文档记录 273；本解析器：记录 703 / 文档 13 / PCB 文档记录 273；官方 error 0、warning 5（字段级问题不采纳）"
         }
       ]
     },
