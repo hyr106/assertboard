@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.23] — 2026-12-18
+
+### Added
+
+- **MCP incremental gate after baseline comparison**: `run_acceptance` accepts optional `since_report` (path to a previous `assertboard run --json` report) and `fail_on` (`new-fail` default / `new-fail-or-unverifiable` / `any-fail`). Response adds `baseline_comparison` with old/new release decisions, increment summary, gate pass/fail, new failures, persisting failures, new UNVERIFIABLE, fixed and resolved items, plus `gate_exit_code_would_be`. Malformed baselines, missing files and unknown policies return readable MCP errors. Added 3 tests (identical baseline passes, regression against clean baseline blocks, invalid baseline/policy errors); 1091 tests total.
+
 ## [0.7.22] — 2026-12-18
 
 ### Added

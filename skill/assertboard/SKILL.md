@@ -229,7 +229,7 @@ python -m assertboard generate cases/breath-led --intent-file cases/breath-led/i
 {"command": "python", "args": ["<仓库>/mcp/assertboard_mcp.py"]}
 ```
 
-工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`（可选 `describe=<kind>` 查询单类断言的摘要、参数说明、参数类型、示例、默认严重度、UNV 原因码/补齐建议与关联 `suggest` 模板包）、`list_cases`、`run_acceptance`（返回 `release` 投板结论与 `decidability` 可判定率摘要）、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
+工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`（可选 `describe=<kind>` 查询单类断言的摘要、参数说明、参数类型、示例、默认严重度、UNV 原因码/补齐建议与关联 `suggest` 模板包）、`list_cases`、`run_acceptance`（返回 `release` 投板结论与 `decidability` 可判定率摘要；可选 `since_report=<旧版报告JSON>` + `fail_on` 返回增量对比 `baseline_comparison` 与 `gate_exit_code_would_be`）、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
 
 **故意不暴露** `crosscheck`、`generate` 与 `repair --apply-confirmed`——前两者会花钱调用外部模型，是否调用应由人决定；`repair --apply-confirmed` 涉及人工确认与 Source API 补丁写回，必须由人在 CLI 显式指定 `--confirm-proposal` 与 `--confirmed-by`。MCP 仅提供只读的 `propose_repairs`（呈报分级建议与连带影响），绝不修改工程文件。
 

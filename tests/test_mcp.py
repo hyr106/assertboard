@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -291,6 +292,71 @@ class TestRunAcceptance(unittest.TestCase):
         )
         self.assertTrue(r["isError"])
         self.assertIn("断言集文件不存在", tool_text(r))
+
+
+class TestRunAcceptanceBaseline(unittest.TestCase):
+    def _write(self, path: str, payload: object) -> str:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+        return path
+
+    def test_identical_baseline_gate_passes(self):
+        with tempfile.TemporaryDirectory(prefix="ab-mcp-base-") as work:
+            old_path = self._write(
+                os.path.join(work, "old.json"), mcp.run_case(CASE1).to_dict()
+            )
+            r = call_tool("run_acceptance", {"case_dir": CASE1, "since_report": old_path})
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        bc = data["baseline_comparison"]
+        self.assertTrue(bc["gate"]["passed"])
+        self.assertEqual(data["gate_exit_code_would_be"], 0)
+        self.assertEqual(bc["summary"]["new_fail"], 0)
+        self.assertEqual(bc["summary"]["new_unverifiable"], 0)
+        self.assertEqual(bc["summary"]["old_total"], 53)
+        self.assertEqual(bc["summary"]["new_total"], 53)
+
+    def test_regression_against_clean_baseline_blocks(self):
+        old = mcp.run_case(CASE1).to_dict()
+        for result in old["results"]:
+            if result.get("id") == "B1-3":
+                result["verdict"] = "PASS"
+        with tempfile.TemporaryDirectory(prefix="ab-mcp-base-") as work:
+            old_path = self._write(os.path.join(work, "old.json"), old)
+            r = call_tool("run_acceptance", {"case_dir": CASE1, "since_report": old_path})
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        bc = data["baseline_comparison"]
+        self.assertFalse(bc["gate"]["passed"])
+        self.assertEqual(bc["gate"]["policy"], "new-fail")
+        self.assertEqual(data["gate_exit_code_would_be"], 1)
+        new_fail_ids = [item["id"] for item in bc["new_fail"]]
+        self.assertIn("B1-3", new_fail_ids)
+        self.assertEqual(bc["summary"]["new_fail"], len(bc["new_fail"]))
+
+    def test_invalid_baseline_and_policy_are_readable_errors(self):
+        with tempfile.TemporaryDirectory(prefix="ab-mcp-base-") as work:
+            bad = self._write(os.path.join(work, "bad.json"), {"case": "x"})
+            r_bad = call_tool("run_acceptance", {"case_dir": CASE1, "since_report": bad})
+            self.assertTrue(r_bad["isError"])
+            self.assertIn("格式无效", tool_text(r_bad))
+
+            good = self._write(
+                os.path.join(work, "old.json"), mcp.run_case(CASE1).to_dict()
+            )
+            r_policy = call_tool(
+                "run_acceptance",
+                {"case_dir": CASE1, "since_report": good, "fail_on": "bogus"},
+            )
+            self.assertTrue(r_policy["isError"])
+            self.assertIn("未知门禁策略", tool_text(r_policy))
+
+            r_missing = call_tool(
+                "run_acceptance",
+                {"case_dir": CASE1, "since_report": os.path.join(work, "nope.json")},
+            )
+            self.assertTrue(r_missing["isError"])
+            self.assertIn("基线报告不存在", tool_text(r_missing))
 
 
 class TestRunDefectInjection(unittest.TestCase):

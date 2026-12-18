@@ -36,6 +36,7 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 from assertboard import __version__  # noqa: E402
+from assertboard.diff import compare_reports  # noqa: E402
 from assertboard.engine import render_markdown, run_case  # noqa: E402
 from assertboard.evaluators import available_kinds  # noqa: E402
 from assertboard.handoff import run_handoff  # noqa: E402
@@ -157,6 +158,48 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
     }
     if report.runtime_provenance is not None:
         payload["runtime_provenance"] = report.runtime_provenance
+
+    since_report = args.get("since_report")
+    if since_report is not None:
+        if not isinstance(since_report, str) or not since_report.strip():
+            return "参数 since_report 必须是非空的报告 JSON 路径", True
+        baseline_path = os.path.abspath(since_report)
+        if not os.path.isfile(baseline_path):
+            return f"基线报告不存在: {baseline_path}", True
+        try:
+            with open(baseline_path, encoding="utf-8") as f:
+                old_report = json.load(f)
+        except Exception as exc:
+            return f"基线报告读取失败: {type(exc).__name__}: {exc}", True
+        if not isinstance(old_report, dict) or not isinstance(old_report.get("results"), list):
+            return "基线报告格式无效：需要 assertboard run --json 产出的报告（含 results 列表）", True
+        policy = str(args.get("fail_on") or "new-fail")
+        try:
+            diff = compare_reports(old_report, report.to_dict(), fail_on=policy)
+        except ValueError as exc:
+            return f"{exc}（可选 new-fail / new-fail-or-unverifiable / any-fail）", True
+        buckets = diff["buckets"]
+        payload["baseline_comparison"] = {
+            "old": {
+                "case": diff["old"]["case"],
+                "generated_at": diff["old"]["generated_at"],
+                "release": diff["old"]["release"],
+            },
+            "new": {
+                "case": diff["new"]["case"],
+                "generated_at": diff["new"]["generated_at"],
+                "release": diff["new"]["release"],
+            },
+            "summary": diff["summary"],
+            "gate": diff["gate"],
+            "new_fail": buckets["new_fail"],
+            "persisting": buckets["persisting"],
+            "new_unverifiable": buckets["new_unverifiable"],
+            "fixed": buckets["fixed"],
+            "unverifiable_resolved": buckets["unverifiable_resolved"],
+        }
+        payload["gate_exit_code_would_be"] = 0 if diff["gate"]["passed"] else 1
+
     if args.get("include_markdown"):
         payload["markdown"] = render_markdown(report)
 
@@ -389,7 +432,8 @@ TOOLS: dict[str, dict[str, Any]] = {
             "对一个案例执行断言式验收。只读工程文件，返回 PASS/FAIL/UNVERIFIABLE 汇总、"
             "投板结论（release：PASS/CONDITIONAL/NO_GO、阻断项与分级计数）、可判定率摘要"
             "（decidability，含 UNVERIFIABLE 原因码）、违反项定位（位号/引脚/网络/期望/实际）"
-            "与需人工确认项。"
+            "与需人工确认项。提供 since_report（旧版报告 JSON）时额外返回增量对比和"
+            "门禁结论 baseline_comparison（新引入/仍存在/已修复/新 UNV 与 gate 是否通过）。"
         ),
         "inputSchema": {
             "type": "object",
@@ -402,6 +446,15 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "include_markdown": {
                     "type": "boolean",
                     "description": "是否附带人可读的 Markdown 报告",
+                },
+                "since_report": {
+                    "type": "string",
+                    "description": "可选：旧版验收报告 JSON（assertboard run --json 产物）。提供后返回相对该基线的增量对比与门禁结论",
+                },
+                "fail_on": {
+                    "type": "string",
+                    "enum": ["new-fail", "new-fail-or-unverifiable", "any-fail"],
+                    "description": "增量门禁策略，默认 new-fail（仅新增 FAIL/ERROR 阻断）",
                 },
             },
             "required": ["case_dir"],

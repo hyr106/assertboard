@@ -668,7 +668,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 | Skill 包 | `skill/assertboard/SKILL.md` | 供宿主 Agent 加载：命令、报告读法、7 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说、不得只看检出率、证据缺失不得当作通过或缺陷） |
 | MCP 模式 | `mcp/assertboard_mcp.py` | 零依赖 stdio JSON-RPC server，支持已准备案例和新工程交接 |
 
-MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`、`audit_assertions` 和 `inspect_board_summary`。`run_acceptance` 返回体包含 `release`（投板结论、阻断项、严重度计数）与 `decidability`（可判定率及 UNVERIFIABLE 原因码）。
+MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`、`audit_assertions` 和 `inspect_board_summary`。`run_acceptance` 返回体包含 `release`（投板结论、阻断项、严重度计数）与 `decidability`（可判定率及 UNVERIFIABLE 原因码）；传入可选 `since_report` 时返回 `baseline_comparison`（增量分类与 `gate.passed`）。
 
 **MCP 的安全约束（均由测试固化）**：
 

@@ -28,6 +28,7 @@
 - **质量补强（2026-12-18，v0.7.20）**：`tools/check_kind_test_coverage.py` 在“140 类均被真实求值”之上新增 **PASS/FAIL 双向覆盖守护**（仅 `manual_confirm` 豁免）；为 `battery_charger_safety_network`、`i2c_pullup_bus_integrity`、`pcb_pad_to_pad_clearance` 补负例测试，为 `pcb_layer_copper_usage_balance` 补正例测试，消除“只会通过/只会失败”的空断言风险（1085 tests）。
 - **文档数字守卫扩展（2026-12-18，v0.7.21）**：`sync_doc_numbers.py` 增加 README 验收表「全仓回归 N 项全绿」、目标对齐的提交检查项数、项目简述的 `format validate` 测试数校验/同步；基线新增 `format_tests` / `submission_static` / `submission_full`，修复 README 1084、目标对齐 33/33、项目简述 28/28 等残留旧数字（1087 tests）。
 - **MCP 投板结论闭环（2026-12-18，v0.7.22）**：MCP `run_acceptance` 返回 `release`（PASS/CONDITIONAL/NO_GO、阻断项、严重度计数）、`decidability`（可判定率及 UNV 原因码）并透传 `runtime_provenance`；宿主 Agent 可由 MCP 直接获得“能否投板”结论（1088 tests）。
+- **MCP 增量门禁闭环（2026-12-18，v0.7.23）**：`run_acceptance` 支持可选 `since_report`（旧版报告 JSON）与 `fail_on` 策略，返回 `baseline_comparison`（新旧投板结论、增量汇总、gate 通过与否、新 FAIL/仍存在/新 UNV/已修复/已解决）和 `gate_exit_code_would_be`；宿主 Agent 可仅以 MCP 完成“验收 → 相对基线是否退步 → 是否放行”闭环（1091 tests）。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）
