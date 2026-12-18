@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.14] — 2026-12-18
+
+### Added
+
+- **Blind-review expansion staging, batch 8 (component height zone)**: `dfm-prod-min/intent.md` gains §8 structural height baseline (TOP main area x=8–30 mm, y=0–20 mm limited to ≤2.0 mm; height table C1/R1/R2=0.55 mm, U1=1.75 mm, J1=7.00 mm). Candidate `X-DFM-13` (`pcb_component_height_zone`) staged; staging now holds **64 candidates / 10 cases / 54 `no_local_case` kinds** (65 → 11 remaining), all PASS offline with zero verdict drift; `verification.json` refreshed.
+
 ## [0.7.13] — 2026-12-18
 
 ### Added

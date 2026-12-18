@@ -4,8 +4,8 @@
   "coverage_status": "staged_not_merged",
   "summary": {
     "cases": 10,
-    "assertions": 63,
-    "kinds": 53,
+    "assertions": 64,
+    "kinds": 54,
     "open_gap_kinds": [
       "audio_rf_ac_coupling_cap",
       "battery_charger_safety_network",
@@ -34,6 +34,7 @@
       "pcb_acid_trap_acute_angle",
       "pcb_antenna_and_crystal_guard",
       "pcb_component_courtyard_clearance",
+      "pcb_component_height_zone",
       "pcb_component_rotation_alignment",
       "pcb_fiducial_markers_present",
       "pcb_layer_copper_usage_balance",
@@ -286,7 +287,7 @@
     {
       "case": "dfm-prod-min",
       "base_total": 54,
-      "merged_total": 66,
+      "merged_total": 67,
       "base_summary": {
         "total": 54,
         "pass": 51,
@@ -295,8 +296,8 @@
         "error": 0
       },
       "merged_summary": {
-        "total": 66,
-        "pass": 63,
+        "total": 67,
+        "pass": 64,
         "fail": 0,
         "unverifiable": 3,
         "error": 0
@@ -308,6 +309,7 @@
         "bom_dnp_and_value_sanity",
         "pcb_acid_trap_acute_angle",
         "pcb_component_courtyard_clearance",
+        "pcb_component_height_zone",
         "pcb_component_rotation_alignment",
         "pcb_layer_copper_usage_balance",
         "pcb_pad_distance",
@@ -390,6 +392,12 @@
           "kind": "pcb_pad_distance",
           "verdict": "PASS",
           "evidence": "最近焊盘对 C1.2–U1.8，中心距 9.713mm（阈值 ≤ 10.0mm）；from 2 个焊盘 × to 1 个焊盘；层 Bottom Layer/Top Layer；两层不同，2D 距离可能低估真实回路长度；坐标 (24.130, 10.860)mm 与 (14.605, 12.760)mm"
+        },
+        {
+          "id": "X-DFM-13",
+          "kind": "pcb_component_height_zone",
+          "verdict": "PASS",
+          "evidence": "结构限高区检查（1 个区域，核对 3 颗器件）：超限 0 颗"
         }
       ]
     },

@@ -48,6 +48,9 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.14 盲审扩面第八批（结构限高，2026-12-18）**：
+  - **`dfm-prod-min` §8 结构限高口径**：明确 TOP 主区域（`x=8–30 mm`、`y=0–20 mm`）限高 <=2.0 mm，并给出器件高度表（C1/R1/R2=0.55 mm、U1=1.75 mm、J1=7.00 mm）。
+  - **`docs/crosscheck-expansion/`**：新增 `X-DFM-13`（`pcb_component_height_zone`），暂存累计 **64 条 / 10 案例 / 54 个缺口 kind**（65 → 11 个待补），全部离线 PASS 且既有断言零变化。
 - **v0.7.13 第 14 个案例与盲审扩面第七批（晶振净空，2026-12-18）**：
   - **第 14 个案例 `crystal-guard-min`**：由 `dfm-prod-min` PCB 在左上无走线区确定性追加两焊盘晶振占位 `Y1`（焊盘中心距 2.0 mm），验证焊盘外包络外扩 0.5 mm 内无走线穿越的净空几何语义，生成脚本 `tools/build_crystal_guard_case.py`；基础断言 `pcb_board_size` PASS，可构造盲审摘要。
   - **`docs/crosscheck-expansion/`**：新增 `X-CRY-1`（`pcb_antenna_and_crystal_guard`），暂存累计 **63 条 / 10 案例 / 53 个缺口 kind**（65 → 12 个待补），全部离线 PASS 且既有断言零变化。
