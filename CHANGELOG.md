@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.22] — 2026-12-18
+
+### Added
+
+- **MCP `run_acceptance` now returns release verdict and decidability**: payload includes `release` (`PASS` / `CONDITIONAL` / `NO_GO`, label, reason, blocking/conditional IDs, per-severity counts) and `decidability` (decidable rate plus UNVERIFIABLE reason breakdown), and passes through `runtime_provenance` when the case uses runtime evidence. Host agents no longer have to infer whether a board can be released from raw summary counts. Tests cover `NO_GO` (`breath-led`), `CONDITIONAL` (`i2c-pullup-min`) and runtime provenance passthrough (`six-layer-hs`); 1088 tests total.
+
 ## [0.7.21] — 2026-12-18
 
 ### Fixed

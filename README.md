@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1087 项 | 18 个 |
+| 140 类 | 1088 项 | 18 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -52,6 +52,9 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.22 MCP `run_acceptance` 返回投板结论与可判定率（2026-12-18）**：
+  - **宿主 Agent 直接拿到能否投板**：`run_acceptance` 返回体新增 `release`（`PASS` / `CONDITIONAL` / `NO_GO`、标签、原因、阻断/条件项 ID、严重度计数）与 `decidability`（可判定率及 UNVERIFIABLE 原因码分布），并在案例使用运行时证据时透传 `runtime_provenance`。
+  - **回归覆盖**：`breath-led` 断言 `NO_GO` 与阻断项、`i2c-pullup-min` 断言 `CONDITIONAL`、`six-layer-hs` 断言运行时来源透传（共 1088 项测试）。
 - **v0.7.21 文档数字守卫扩展到验收表/提交检查/格式校验（2026-12-18）**：
   - **自动校验范围扩大**：`tools/sync_doc_numbers.py` 除基线块与四份现状文档外，现同时校验并自动同步 README 验收表的「全仓回归 N 项全绿」、`docs/goal-alignment.md` 的 `check_submission.py` 静态/全量项数、`docs/project-brief.md` 的 `format validate（N/N 测试）`；基线新增 `format_tests` / `submission_static` / `submission_full` 三个实算字段。
   - **修复过时数字**：README 验收表 1084 → 1087（同步后最新测试数），目标对齐 33/33 → 静态 22/22、全量 40/40，项目简述格式校验 28/28 → 33/33；新增 2 项过期数字检出回归测试（共 1087 项测试）。
@@ -183,7 +186,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；9 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 140 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（28/28）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1087 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1088 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（20 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -1371,7 +1374,7 @@ IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通
 | **Skill 包** | [`skill/assertboard/SKILL.md`](skill/assertboard/SKILL.md) | 供宿主 Agent 按需加载：命令、报告读法、5 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说） |
 | **MCP 模式** | [`mcp/assertboard_mcp.py`](mcp/assertboard_mcp.py) | 零依赖 stdio JSON-RPC server，提供 5 个工具，交接只写新作业目录 |
 
-MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff` 和 `run_defect_injection`。
+MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`、`audit_assertions` 和 `inspect_board_summary`。其中 `run_acceptance` 直接返回风险分级投板结论（`release`：`PASS` / `CONDITIONAL` / `NO_GO`、阻断项与分级计数）和可判定率摘要（`decidability`，含 UNVERIFIABLE 原因码），宿主 Agent 无须自己从 summary 推断能否投板。
 
 **故意不暴露 `crosscheck` 与 `generate`**——它们会花钱调用外部模型，
 是否调用应由人决定，不该由宿主 Agent 自行触发。该约束由测试固化

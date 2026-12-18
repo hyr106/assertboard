@@ -27,6 +27,7 @@
 - **已预演第十二批（2026-12-18）**：`pcb_format_crosscheck` 增加官方校验归档（`runtime/format-validation.json`：PCB sha256 一致时优先使用以保证本地与 CI 证据一致，无归档时才现场调用 CLI；归档缺失/损坏/哈希不符仍 UNVERIFIABLE），新增 `tools/build_format_validation_archive.py` 与 `cases/dfm-prod-min/runtime/format-validation.json`；`dfm-prod-min/intent.md` 增补 §10 并暂存 `X-DFM-16`；累计 **75 条候选 / 14 案例 / 65 个 `no_local_case` kind**（65 → 0 个待补），全部离线 PASS 且既有断言零变化。
 - **质量补强（2026-12-18，v0.7.20）**：`tools/check_kind_test_coverage.py` 在“140 类均被真实求值”之上新增 **PASS/FAIL 双向覆盖守护**（仅 `manual_confirm` 豁免）；为 `battery_charger_safety_network`、`i2c_pullup_bus_integrity`、`pcb_pad_to_pad_clearance` 补负例测试，为 `pcb_layer_copper_usage_balance` 补正例测试，消除“只会通过/只会失败”的空断言风险（1085 tests）。
 - **文档数字守卫扩展（2026-12-18，v0.7.21）**：`sync_doc_numbers.py` 增加 README 验收表「全仓回归 N 项全绿」、目标对齐的提交检查项数、项目简述的 `format validate` 测试数校验/同步；基线新增 `format_tests` / `submission_static` / `submission_full`，修复 README 1084、目标对齐 33/33、项目简述 28/28 等残留旧数字（1087 tests）。
+- **MCP 投板结论闭环（2026-12-18，v0.7.22）**：MCP `run_acceptance` 返回 `release`（PASS/CONDITIONAL/NO_GO、阻断项、严重度计数）、`decidability`（可判定率及 UNV 原因码）并透传 `runtime_provenance`；宿主 Agent 可由 MCP 直接获得“能否投板”结论（1088 tests）。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）

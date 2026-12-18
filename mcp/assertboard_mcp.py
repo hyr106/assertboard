@@ -136,6 +136,8 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
         "case": report.case,
         "generated_at": report.generated_at,
         "summary": report.summary,
+        "release": report.release,
+        "decidability": report.decidability,
         "failures": [
             {
                 "id": r.assertion_id,
@@ -153,6 +155,8 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
         "errors": [{"id": r.assertion_id, "note": r.note} for r in errors],
         "exit_code_would_be": 1 if (fails or errors) else 0,
     }
+    if report.runtime_provenance is not None:
+        payload["runtime_provenance"] = report.runtime_provenance
     if args.get("include_markdown"):
         payload["markdown"] = render_markdown(report)
 
@@ -383,7 +387,9 @@ TOOLS: dict[str, dict[str, Any]] = {
         "handler": _tool_run_acceptance,
         "description": (
             "对一个案例执行断言式验收。只读工程文件，返回 PASS/FAIL/UNVERIFIABLE 汇总、"
-            "违反项定位（位号/引脚/网络/期望/实际）与需人工确认项。"
+            "投板结论（release：PASS/CONDITIONAL/NO_GO、阻断项与分级计数）、可判定率摘要"
+            "（decidability，含 UNVERIFIABLE 原因码）、违反项定位（位号/引脚/网络/期望/实际）"
+            "与需人工确认项。"
         ),
         "inputSchema": {
             "type": "object",

@@ -230,6 +230,12 @@ class TestRunAcceptance(unittest.TestCase):
         self.assertEqual(data["summary"]["fail"], 9)
         self.assertEqual(data["summary"]["unverifiable"], 7)
         self.assertEqual(data["exit_code_would_be"], 1)
+        self.assertEqual(data["release"]["decision"], "NO_GO")
+        self.assertIn("B1-3", data["release"]["blocking_ids"])
+        self.assertEqual(data["release"]["label"], "不可投板")
+        self.assertEqual(data["decidability"]["total"], 53)
+        self.assertEqual(data["decidability"]["decidable_rate"], 0.8679)
+        self.assertIn("MANUAL_JUDGMENT", data["decidability"]["unverifiable_by_reason"])
 
     def test_case1_failures_have_locator_fields(self):
         r = call_tool("run_acceptance", {"case_dir": CASE1})
@@ -248,6 +254,17 @@ class TestRunAcceptance(unittest.TestCase):
         self.assertEqual(data["summary"]["fail"], 0)
         self.assertEqual(data["summary"]["unverifiable"], 3)
         self.assertEqual(data["exit_code_would_be"], 0)
+        self.assertEqual(data["release"]["decision"], "CONDITIONAL")
+        self.assertEqual(data["release"]["blocking_ids"], [])
+        self.assertEqual(data["release"]["label"], "有条件放行")
+
+    def test_runtime_provenance_passthrough_when_present(self):
+        # 官方六层案例带运行时取证来源摘要，MCP 必须原样透传而不是丢弃
+        case6 = os.path.join(REPO, "cases", "six-layer-hs")
+        r = call_tool("run_acceptance", {"case_dir": case6})
+        self.assertFalse(r["isError"])
+        data = json.loads(tool_text(r))
+        self.assertIn("runtime_provenance", data)
 
     def test_markdown_included_on_request(self):
         r = call_tool("run_acceptance", {"case_dir": CASE1, "include_markdown": True})
