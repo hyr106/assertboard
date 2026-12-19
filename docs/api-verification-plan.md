@@ -124,13 +124,23 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
   --record docs/crosscheck-runs/expansion-2027-02-01/i2c-pullup-min.record.json
 ```
 
-- `--resume` 只复用同案例/同提示词/同摘要下已成功（`ok=true`）的复核，记录里 `real_model_calls` 只计本次新增；
-- 每轮结束后检查记录中的 `real_model_calls`、`resume.reused`、`resume.new_model_calls` 与失败/跳过项；失败项留到下一轮续跑，不手工伪造成功。
+- `--resume` 只复用同案例/同提示词/同摘要下已成功（`ok=true`）的复核，记录里 `real_model_calls` 只计本次新增；**逐条核对断言规格指纹（`spec_sha256`）**，同 ID 但描述/参数/来源已变的断言不复用旧结论，并计入 `resume.stale_spec_skipped`；旧版没有规格指纹的续跑文件一律不复用；
+- `--record` 额外写入 `digest_sha256`（盲审摘要指纹）、`assertions_sha256`（所用断言集文件 sha256，与 manifest 对齐）、`reviewed_ids` 与 `assertion_specs_sha256`（逐条断言规格指纹），供阶段 4 离线校验；
+- 每轮结束后检查记录中的 `real_model_calls`、`resume.reused`、`resume.stale_spec_skipped`、`resume.new_model_calls` 与失败/跳过项；失败项留到下一轮续跑，不手工伪造成功。
 
 ### 3.4 收口与并入案例
 
 1. 14 个案例的 5 厂商记录全部完整（无失败/不完整；分歧与矛盾复核按既有规则升级人工）；
-2. 用 `manifest.json` 的 `assertions_sha256` 确认本轮传入的 staged 断言集未被改动；确认所有记录 `blind=true`，且 `calls` 覆盖该案例全部 `candidate_ids` 与 5 家复核员；
+2. 运行记录完整性校验器（只读、离线）：
+
+```bash
+python tools/check_expansion_records.py \
+  --manifest .verify/crosscheck-stage/manifest.json \
+  --records-dir docs/crosscheck-runs/expansion-2027-02-01 \
+  --json .verify/crosscheck-records-report.json
+```
+
+   退出码 `0` 表示 14 个案例全部完整（每个案例的 `mode=live`、`blind=true`、提示词版本匹配、`digest_sha256` 合法、`assertions_sha256` 与 manifest 一致、每条候选规格指纹一致、全部候选 × 5 家复核员均有 `ok=true` 的合法结论）；否则逐案例列出缺失/失败/绑定不一致项，先 `--resume` 补齐再合并；
 3. 将 `candidates.json` 候选并入对应 `cases/<case>/assertions.json`，刷新 `assertions` 哈希、基线数字与文档；
 4. 重建覆盖矩阵并确认 `no_local_case` 清零（`python tools/build_crosscheck_coverage.py`），再提交归档。
 
@@ -141,5 +151,6 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
 | 预检返回 `quota_exhausted` | 停止该厂商调用，充值或换 key 后重新预检；不要用重试刷请求 |
 | 单条调用失败/不完整 | 保留记录，下一轮 `--resume` 补齐；不在归档中手工改结论 |
 | 触发 `--max-calls` | 记录 `call_budget.blocked`，下一轮提高/沿用上限并 `--resume` |
+| 续跑时 `stale_spec_skipped > 0` | 同 ID 断言的规格指纹已变化（或旧版记录没有指纹），这些调用位不复用并重新调用；属保护行为，不要关闭 |
 | 模型结论与引擎不一致 | 仅升级人工复核，**模型投票不得翻转引擎判定** |
 | 网络中断 | 已写入的 JSON 保留，按同一断言集与同一 `--ids` 续跑 |

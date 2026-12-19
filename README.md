@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1096 项 | 18 个 |
+| 140 类 | 1103 项 | 18 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -52,6 +52,9 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.28 阶段 4 盲审记录可审计与断点续跑规格守卫（2026-12-19）**：
+  - **记录强制绑定**：`crosscheck --record` 写入 `digest_sha256`、`assertions_sha256`、`reviewed_ids` 与逐条 `assertion_specs_sha256`；新增只读校验器 `tools/check_expansion_records.py`，逐案例核对 `mode=live`、`blind=true`、提示词版本、摘要指纹、staged 断言集哈希、逐条规格指纹，以及全部候选 × 5 家复核员均有合法 `ok=true` 结论。
+  - **断点续跑不再误复用**：`--resume` 逐条比对断言规格指纹，同 ID 但描述/参数/来源已变（或旧版无指纹）的复核位重新调用并计入 `resume.stale_spec_skipped`；新增 7 项离线单测，全量 1103 项测试。
 - **v0.7.27 阶段 4 分阶段断言集离线集成守卫（2026-12-19）**：
   - 新增集成测试验证 14 个 staged 合并断言集全部可构造盲审摘要，并以 fixture 走通 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 通路（离线、零真实 API 调用）。
   - 固化 [`docs/api-verification-plan.md`](docs/api-verification-plan.md) 中 staged 断言集与 `--assertions` / `--ids` 命令的兼容性，全量 1096 项测试。
@@ -201,13 +204,13 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 140 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1096 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1103 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（21 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
-| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 134 项测试（82 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
+| 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 137 项测试（85 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
 | 交付形态：CLI + Skill + MCP | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`pyproject.toml` 可安装）、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 140 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 8 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe` 查询单类规格；`run_acceptance` 返回 `release` 投板结论、`decidability` 可判定率与可选 `since_report` 基线增量门禁） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 

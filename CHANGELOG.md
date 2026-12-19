@@ -2,6 +2,17 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.28] — 2026-12-19
+
+### Added
+
+- **Stage-4 blind-record completeness guard (offline)**: new `tools/check_expansion_records.py` validates a full round of 5-vendor records against the `--stage-dir` manifest: per-case `mode=live`, `blind=true`, prompt version, `digest_sha256`, `assertions_sha256` matching the manifest, per-candidate assertion-spec fingerprints, and complete `ok=true` verdict coverage for every candidate × reviewer slot; reports missing/failed/binding-mismatch items with exit code 1.
+- **Auditable record binding**: `crosscheck --record` now writes `digest_sha256`, `assertion_file`, `assertions_sha256`, `reviewed_ids`, and `assertion_specs_sha256` so archived records can be tied to the exact staged assertion set; each study item carries `spec_sha256`.
+
+### Fixed
+
+- **`crosscheck --resume` no longer reuses stale reviews after an assertion spec changes**: resume now compares a per-assertion semantic fingerprint (`id/kind/description/params/source/severity`). Reviews for a changed (or legacy fingerprint-less) assertion are re-called instead of reused, and counted in `resume.stale_spec_skipped`; results keep engine verdicts unchanged. Added 7 offline tests (1103 tests total).
+
 ## [0.7.27] — 2026-12-19
 
 ### Added

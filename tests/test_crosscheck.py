@@ -1191,6 +1191,133 @@ class TestResumeFromCheckpoint(unittest.TestCase):
             self.assertTrue(all(c["reused"] for c in rec["calls"]))
             self.assertTrue(os.path.exists(out_json))
 
+    def test_resume_does_not_reuse_stale_assertion_spec(self):
+        """同 ID 的断言描述/参数变了，旧复核结论不得复用；未变的断言仍复用。"""
+        import tempfile
+
+        study1 = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3", "B2-5"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        self.assertTrue(all(it.get("spec_sha256") for it in study1["items"]))
+        self.assertTrue(study1.get("assertions_sha256"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(study1, f, ensure_ascii=False)
+
+            apath = os.path.join(CASE, "assertions.json")
+            with open(apath, encoding="utf-8") as f:
+                doc = json.load(f)
+            changed = False
+            for a in doc["assertions"]:
+                if a.get("id") == "B1-3":
+                    # 只改描述也会改变盲审提示词与判定说明，必须重新复核
+                    a["description"] = str(a.get("description", "")) + "（规格已修订）"
+                    changed = True
+            self.assertTrue(changed)
+            # 断言集里的工程相对路径按断言集所在目录解析，临时文件需放在案例目录内
+            modified = os.path.join(CASE, ".tmp-assertions-modified.json")
+            try:
+                with open(modified, "w", encoding="utf-8") as f:
+                    json.dump(doc, f, ensure_ascii=False, indent=2)
+
+                calls: list[str] = []
+
+                def call(messages, **kw):
+                    calls.append(f"{kw['provider']}/{kw['model']}")
+                    return self._ok(kw)
+
+                study2 = run_crosscheck(
+                    CASE,
+                    assertion_file=modified,
+                    reviewers=[R1, R2],
+                    ids=["B1-3", "B2-5"],
+                    call=call,
+                    workers=1,
+                    resume_from=prior,
+                )
+            finally:
+                if os.path.exists(modified):
+                    os.remove(modified)
+            # B1-3 规格变化 → 2 家重新调用；B2-5 规格未变 → 2 家复用
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(study2["real_model_calls"], 2)
+            self.assertEqual(study2["resume"]["reused"], 2)
+            self.assertEqual(study2["resume"]["stale_spec_skipped"], 2)
+            self.assertNotEqual(study2["assertions_sha256"], study1["assertions_sha256"])
+            by_id = {it["id"]: it for it in study2["items"]}
+            self.assertNotEqual(by_id["B1-3"]["spec_sha256"], next(
+                it for it in study1["items"] if it["id"] == "B1-3"
+            )["spec_sha256"])
+            self.assertTrue(all(not rv.get("reused", False) for rv in by_id["B1-3"]["reviews"]))
+            self.assertTrue(all(rv.get("reused") is True for rv in by_id["B2-5"]["reviews"]))
+
+    def test_resume_legacy_study_without_spec_hash_is_not_reused(self):
+        """旧版续跑文件没有规格指纹时按“不可复用”处理，而不是默认相容。"""
+        import tempfile
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        for it in study["items"]:
+            it.pop("spec_sha256", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "legacy.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(study, f, ensure_ascii=False)
+            calls: list[str] = []
+            study2 = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3"],
+                call=lambda messages, _calls=calls, **kw: (_calls.append(kw["model"]), self._ok(kw))[1],
+                workers=1,
+                resume_from=prior,
+            )
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(study2["resume"]["reused"], 0)
+            self.assertEqual(study2["resume"]["stale_spec_skipped"], 2)
+
+    def test_cli_record_carries_assertion_and_spec_fingerprints(self):
+        """运行记录必须能绑定断言集哈希、盲审摘要指纹与逐条规格指纹。"""
+        import tempfile
+        from assertboard.cli import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rec_json = os.path.join(tmp, "rec.json")
+            out_json = os.path.join(tmp, "out.json")
+            fixture = os.path.join(tmp, "fixture.json")
+            with open(fixture, "w", encoding="utf-8") as f:
+                json.dump({"B1-3": {R1.name: resp("PASS"), R2.name: resp("PASS")}}, f)
+            main([
+                "crosscheck", CASE,
+                "--reviewer", R1.name,
+                "--reviewer", R2.name,
+                "--ids", "B1-3",
+                "--blind",
+                "--responses", fixture,
+                "--json", out_json,
+                "--record", rec_json,
+                "--quiet",
+            ])
+            with open(rec_json, encoding="utf-8") as f:
+                rec = json.load(f)
+            self.assertTrue(rec["blind"])
+            self.assertEqual(rec["reviewed_ids"], ["B1-3"])
+            self.assertEqual(len(rec["digest_sha256"]), 16)
+            self.assertEqual(len(rec["assertions_sha256"]), 64)
+            self.assertEqual(len(rec["assertion_specs_sha256"]["B1-3"]), 16)
+            self.assertEqual(rec["assertion_file"], "assertions.json")
+
 
 if __name__ == "__main__":
     unittest.main()

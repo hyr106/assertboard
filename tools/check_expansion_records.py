@@ -1,0 +1,352 @@
+"""校验阶段 4 盲审扩面记录是否完整、可审计（离线，不调用真实模型 API）。
+
+阶段 4 用 5 家厂商对 ``--stage-dir`` 生成的 14 份合并断言集做盲审后，需要确认：
+
+1. 每个案例的记录文件都存在，``mode=live``、``blind=true``，提示词版本与
+   ``BLIND_PROMPT_VERSION`` 一致；
+2. 记录绑定的是本轮 staged 断言集（``assertions_sha256`` 与 manifest 一致），
+   且每条候选断言的规格指纹（``assertion_specs_sha256``）与 staged 文件实算一致；
+3. manifest 里的全部复核员 × 全部候选 ID 都有 ``ok=true`` 的合法结论，
+   没有缺失、失败、跳过或结论非法。
+
+只做校验，不改记录、不并入案例。用法：
+
+    python tools/check_expansion_records.py \\
+        --manifest .verify/crosscheck-stage/manifest.json \\
+        --records-dir docs/crosscheck-runs/expansion-2027-02-01
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from assertboard.crosscheck import (  # noqa: E402
+    BLIND_PROMPT_VERSION,
+    VALID_VERDICTS,
+    assertion_spec_sha256,
+)
+from assertboard.engine import load_assertions  # noqa: E402
+
+
+def _load_json(path: Path) -> Any:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _valid_hex(value: Any, length: int) -> bool:
+    if not isinstance(value, str) or len(value) != length:
+        return False
+    return all(c in "0123456789abcdef" for c in value.lower())
+
+
+def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[str]]:
+    """读取 manifest 并核对每个 staged 断言集存在且 sha256 未变。"""
+    errors: list[str] = []
+    try:
+        manifest = _load_json(manifest_path)
+    except FileNotFoundError:
+        return None, [f"manifest 不存在: {manifest_path}"]
+    except json.JSONDecodeError as exc:
+        return None, [f"manifest 不是合法 JSON: {exc}"]
+    if not isinstance(manifest, dict) or manifest.get("schema") != 1:
+        return None, ["manifest 顶层必须是 schema=1 的对象"]
+    reviewers = manifest.get("reviewers")
+    if (
+        not isinstance(reviewers, list)
+        or len(reviewers) < 2
+        or not all(isinstance(r, str) and "/" in r for r in reviewers)
+    ):
+        errors.append("manifest.reviewers 必须是至少 2 个 '厂商/模型' 标识")
+    targets = manifest.get("targets")
+    if not isinstance(targets, list) or not targets:
+        return None, errors + ["manifest.targets 必须是非空数组"]
+
+    base = manifest_path.parent
+    for target in targets:
+        if not isinstance(target, dict):
+            errors.append("manifest.targets 存在非对象条目")
+            continue
+        case = str(target.get("case", ""))
+        if not case:
+            errors.append("manifest.targets 有条目缺少 case")
+            continue
+        afile = base / str(target.get("assertions_file", ""))
+        if not afile.is_file():
+            errors.append(f"{case}: staged 断言集不存在: {afile}")
+            continue
+        actual = _sha256_file(afile)
+        if actual != target.get("assertions_sha256"):
+            errors.append(
+                f"{case}: staged 断言集 sha256 与 manifest 不一致"
+                f"（manifest={target.get('assertions_sha256')} 实算={actual}）"
+            )
+        ids = target.get("candidate_ids")
+        if not isinstance(ids, list) or not ids:
+            errors.append(f"{case}: candidate_ids 必须是非空数组")
+        elif len(set(ids)) != len(ids):
+            errors.append(f"{case}: candidate_ids 存在重复")
+    return manifest, errors
+
+
+def verify_records(
+    manifest_path: Path, records_dir: Path
+) -> tuple[dict[str, Any], list[str]]:
+    """校验全部案例记录；返回 (报告, 错误列表)。"""
+    manifest, errors = verify_manifest(manifest_path)
+    report: dict[str, Any] = {
+        "schema": 1,
+        "manifest": str(manifest_path),
+        "records_dir": str(records_dir),
+        "coverage_status": "staged_not_merged",
+        "summary": {
+            "cases": 0,
+            "cases_complete": 0,
+            "cases_incomplete": 0,
+            "expected_calls": 0,
+            "ok_calls": 0,
+            "missing_calls": 0,
+            "failed_calls": 0,
+            "all_complete": False,
+        },
+        "targets": [],
+    }
+    if manifest is None or not isinstance(manifest.get("targets"), list):
+        return report, errors
+
+    expected_reviewers = [str(r) for r in (manifest.get("reviewers") or [])]
+    base = manifest_path.parent
+    target_reports: list[dict[str, Any]] = []
+    total_expected = total_ok = total_missing = total_failed = 0
+    complete_cases = 0
+
+    for target in manifest["targets"]:
+        if not isinstance(target, dict):
+            continue
+        case = str(target.get("case", ""))
+        candidate_ids = [str(i) for i in (target.get("candidate_ids") or [])]
+        case_errors: list[str] = []
+        record_path = records_dir / f"{case}.record.json"
+        expected_calls = len(candidate_ids) * len(expected_reviewers)
+        total_expected += expected_calls
+        missing_calls = 0
+        failed_calls = 0
+        ok_calls = 0
+        record_reviewers: list[str] = []
+
+        if not record_path.is_file():
+            case_errors.append(f"缺少记录文件: {record_path}")
+            missing_calls = expected_calls
+        else:
+            try:
+                record = _load_json(record_path)
+            except json.JSONDecodeError as exc:
+                record = None
+                case_errors.append(f"记录不是合法 JSON: {exc}")
+            if record is not None:
+                if not isinstance(record, dict):
+                    case_errors.append("记录顶层必须是 JSON 对象")
+                    record = None
+            if isinstance(record, dict):
+                record_reviewers = [str(r) for r in (record.get("reviewers") or [])]
+                if record.get("mode") != "live":
+                    case_errors.append(f"mode 必须为 live，实际 {record.get('mode')!r}")
+                if record.get("blind") is not True:
+                    case_errors.append("blind 必须为 true（阶段 4 统一盲审）")
+                if record.get("case") != case:
+                    case_errors.append(f"case 不一致: {record.get('case')!r} != {case!r}")
+                if record.get("prompt_version") != BLIND_PROMPT_VERSION:
+                    case_errors.append(
+                        f"提示词版本不一致: {record.get('prompt_version')!r} "
+                        f"!= {BLIND_PROMPT_VERSION!r}"
+                    )
+                if not _valid_hex(record.get("digest_sha256"), 16):
+                    case_errors.append("缺少合法 digest_sha256（盲审摘要指纹）")
+                if record.get("assertions_sha256") != target.get("assertions_sha256"):
+                    case_errors.append(
+                        "assertions_sha256 与 manifest 不一致"
+                        f"（record={record.get('assertions_sha256')!r} "
+                        f"manifest={target.get('assertions_sha256')!r}）"
+                    )
+                lacking_reviewers = [r for r in expected_reviewers if r not in record_reviewers]
+                if lacking_reviewers:
+                    case_errors.append(f"记录缺少复核员: {lacking_reviewers}")
+
+                # 逐条候选核对规格指纹
+                afile = base / str(target.get("assertions_file", ""))
+                specs = record.get("assertion_specs_sha256")
+                if not isinstance(specs, dict):
+                    case_errors.append("缺少 assertion_specs_sha256（逐条断言规格指纹）")
+                elif afile.is_file():
+                    try:
+                        _meta, assertions = load_assertions(str(afile))
+                        amap = {a.id: a for a in assertions}
+                        for cid in candidate_ids:
+                            a = amap.get(cid)
+                            if a is None:
+                                case_errors.append(f"staged 断言集缺少候选 {cid}")
+                                continue
+                            expected_spec = assertion_spec_sha256(a)
+                            if specs.get(cid) != expected_spec:
+                                case_errors.append(
+                                    f"{cid}: 规格指纹不一致（record={specs.get(cid)!r} "
+                                    f"实算={expected_spec}）"
+                                )
+                    except Exception as exc:  # noqa: BLE001 - 校验器需给出可读原因
+                        case_errors.append(f"读取 staged 断言集失败: {type(exc).__name__}: {exc}")
+
+                calls = record.get("calls")
+                by_slot: dict[tuple[str, str], dict[str, Any]] = {}
+                if isinstance(calls, list):
+                    for c in calls:
+                        if not isinstance(c, dict):
+                            continue
+                        key = (str(c.get("assertion_id", "")), str(c.get("reviewer", "")))
+                        # 同一调用位若出现多次（历史遗留），以最后一次为准
+                        by_slot[key] = c
+                else:
+                    case_errors.append("缺少 calls 数组")
+
+                for cid in candidate_ids:
+                    for rv in expected_reviewers:
+                        c = by_slot.get((cid, rv))
+                        if c is None:
+                            missing_calls += 1
+                            case_errors.append(f"{cid} × {rv}: 缺少调用记录")
+                            continue
+                        if c.get("skipped_reason"):
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: 被跳过（{c.get('skipped_reason')}）"
+                            )
+                            continue
+                        if c.get("ok") is not True:
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: 调用失败（{c.get('error') or '无错误信息'}）"
+                            )
+                            continue
+                        verdict = c.get("verdict")
+                        if verdict not in VALID_VERDICTS:
+                            failed_calls += 1
+                            case_errors.append(f"{cid} × {rv}: 结论非法 {verdict!r}")
+                            continue
+                        ok_calls += 1
+
+        total_ok += ok_calls
+        total_missing += missing_calls
+        total_failed += failed_calls
+        complete = not case_errors and ok_calls == expected_calls
+        if complete:
+            complete_cases += 1
+        for e in case_errors:
+            errors.append(f"{case}: {e}")
+        target_reports.append(
+            {
+                "case": case,
+                "candidate_count": len(candidate_ids),
+                "expected_reviewers": expected_reviewers,
+                "record_reviewers": record_reviewers,
+                "expected_calls": expected_calls,
+                "ok_calls": ok_calls,
+                "missing_calls": missing_calls,
+                "failed_calls": failed_calls,
+                "record": str(record_path),
+                "ok": complete,
+                "errors": case_errors,
+            }
+        )
+
+    cases_total = len(target_reports)
+    report["targets"] = target_reports
+    report["summary"] = {
+        "cases": cases_total,
+        "cases_complete": complete_cases,
+        "cases_incomplete": cases_total - complete_cases,
+        "expected_calls": total_expected,
+        "ok_calls": total_ok,
+        "missing_calls": total_missing,
+        "failed_calls": total_failed,
+        "all_complete": complete_cases == cases_total and cases_total > 0 and not errors,
+    }
+    return report, errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="校验阶段 4 扩面盲审记录完整性（离线）")
+    parser.add_argument(
+        "--manifest",
+        default=".verify/crosscheck-stage/manifest.json",
+        help="--stage-dir 生成的 manifest.json 路径",
+    )
+    parser.add_argument(
+        "--records-dir",
+        required=True,
+        help="本轮 5 厂商记录目录（每个案例一个 <case>.record.json）",
+    )
+    parser.add_argument("--json", help="把校验报告写入该路径")
+    args = parser.parse_args(argv)
+
+    manifest_path = Path(args.manifest).resolve()
+    records_dir = Path(args.records_dir).resolve()
+    report, errors = verify_records(manifest_path, records_dir)
+    if args.json:
+        out = Path(args.json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+
+    s = report.get("summary", {})
+    for t in report.get("targets", []):
+        status = "PASS" if t["ok"] else "FAIL"
+        print(
+            f"[{status}] {t['case']}: 候选 {t['candidate_count']} × 复核员 "
+            f"{len(t['expected_reviewers'])} = {t['expected_calls']}；"
+            f"ok={t['ok_calls']} missing={t['missing_calls']} failed={t['failed_calls']}"
+        )
+        for e in t["errors"][:8]:
+            print(f"    - {e}")
+        if len(t["errors"]) > 8:
+            print(f"    ... 另有 {len(t['errors']) - 8} 条")
+    shown = {
+        f"{t['case']}: {e}"
+        for t in report.get("targets", [])
+        for e in (t.get("errors") or [])
+    }
+    for e in errors[:20]:
+        if e not in shown:
+            print(f"[FAIL] {e}")
+    if not errors:
+        print(
+            f"EXPANSION_RECORDS_GUARD: PASS (cases={s.get('cases')}, "
+            f"expected_calls={s.get('expected_calls')}, ok_calls={s.get('ok_calls')}, "
+            "missing=0, failed=0)"
+        )
+        return 0
+    print(
+        f"EXPANSION_RECORDS_GUARD: FAIL (cases_complete={s.get('cases_complete')}/"
+        f"{s.get('cases')}, ok_calls={s.get('ok_calls')}/{s.get('expected_calls')}, "
+        f"missing={s.get('missing_calls')}, failed={s.get('failed_calls')}, "
+        f"errors={len(errors)})"
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

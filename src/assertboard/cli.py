@@ -904,6 +904,13 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             "blind": bool(study.get("blind")),
             "prompt_version": study.get("prompt_version", ""),
             "prompt_sha256": study.get("prompt_sha256", ""),
+            "digest_sha256": study.get("digest_sha256", ""),
+            "assertion_file": study.get("assertion_file", ""),
+            "assertions_sha256": study.get("assertions_sha256", ""),
+            "reviewed_ids": [it["id"] for it in study["items"]],
+            "assertion_specs_sha256": {
+                it["id"]: it.get("spec_sha256", "") for it in study["items"]
+            },
             "real_model_calls": study["real_model_calls"],
             "reviewers": study["reviewers"],
             "case": study["case"],

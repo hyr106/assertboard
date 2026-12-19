@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -57,6 +58,27 @@ ESCALATED_OUTCOMES = (
 
 class CrosscheckError(RuntimeError):
     """交叉验证无法执行（配置错误、断言 ID 不存在等）。"""
+
+
+def assertion_spec_sha256(a: Assertion | None) -> str:
+    """断言定义的语义指纹（16 位十六进制）。
+
+    断点续跑（--resume）必须确认「同一条断言的规格没有变化」，
+    否则只改参数/描述不改 ID 时会误复用旧复核结论。只取影响提示词
+    与判定的字段，与 JSON 键顺序和空白无关。
+    """
+    if a is None:
+        return ""
+    payload = {
+        "id": a.id,
+        "kind": a.kind,
+        "description": a.description,
+        "params": a.params,
+        "source": a.source,
+        "severity": a.severity,
+    }
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 class ReviewerHealth:
@@ -1380,11 +1402,10 @@ def run_crosscheck(
     retries > 0 时对失败/响应不合法的单个复核员重试（夹具模式不重试）；
     real_model_calls 统计真实尝试次数（含重试），并保留每次失败原因。
     max_calls > 0 时整批真实模型调用硬上限，用尽后的调用位跳过不发请求。
-    resume_from 指向上次 `--json` 结果时，复用同案例/同提示词/同盲审摘要下
-    已成功（ok=true）的复核，仅补跑缺失或失败的调用位；real_model_calls 只计本次新增。
+    resume_from 指向上次 `--json` 结果时，复用同案例/同提示词/同盲审摘要且
+    断言规格指纹（spec_sha256）一致的成功（ok=true）复核，仅补跑缺失、失败或
+    规格已变的调用位；real_model_calls 只计本次新增。
     """
-    import hashlib
-
     retries = max(0, int(retries or 0))
     retry_delay = max(0.0, float(retry_delay or 0.0))
     max_calls = max(0, int(max_calls or 0))
@@ -1394,8 +1415,11 @@ def run_crosscheck(
     if report is None:
         report = run_case(case_dir, assertion_file)
 
+    with open(assertion_file, "rb") as f:
+        assertions_sha256 = hashlib.sha256(f.read()).hexdigest()
     meta, assertions = load_assertions(assertion_file)
     amap = {a.id: a for a in assertions}
+    spec_hashes = {a.id: assertion_spec_sha256(a) for a in assertions}
 
     engineering_digest = ""
     digest_sha256 = ""
@@ -1411,6 +1435,7 @@ def run_crosscheck(
     reused: dict[tuple[str, str], ReviewOutcome] = {}
     prior_study: dict[str, Any] | None = None
     prior_real_calls = 0
+    stale_spec_skipped = 0
     if resume_from:
         if fixture is not None:
             raise CrosscheckError("夹具模式不能与断点续跑（--resume）同时使用")
@@ -1438,12 +1463,21 @@ def run_crosscheck(
         if blind and prior_study.get("digest_sha256") != digest_sha256:
             raise CrosscheckError("续跑文件的盲审摘要指纹与本次不一致，拒绝复用")
         prior_real_calls = int(prior_study.get("real_model_calls", 0) or 0)
+        stale_spec_skipped = 0
         for it in prior_study.get("items") or []:
             if not isinstance(it, dict):
                 continue
             aid = str(it.get("id", ""))
+            current_spec = spec_hashes.get(aid, "")
+            prior_spec = str(it.get("spec_sha256", "") or "")
+            spec_matches = bool(current_spec) and prior_spec == current_spec
             for rv_data in it.get("reviews") or []:
                 if not isinstance(rv_data, dict) or not rv_data.get("ok"):
+                    continue
+                if not spec_matches:
+                    # 同 ID 但断言规格/参数已变（或旧版续跑文件没有规格指纹）：
+                    # 旧结论是针对旧规格给出的，不能复用。
+                    stale_spec_skipped += 1
                     continue
                 rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
                 if rv_obj.reviewer:
@@ -1516,6 +1550,7 @@ def run_crosscheck(
             item = summarize_item(r, outcomes)
             a = amap.get(r.assertion_id)
             item["intent_source"] = a.source if a else ""
+            item["spec_sha256"] = spec_hashes.get(r.assertion_id, "")
             items.append(item)
     else:
         for r in targets:
@@ -1570,6 +1605,7 @@ def run_crosscheck(
             item = summarize_item(r, outcomes)
             a = amap.get(r.assertion_id)
             item["intent_source"] = a.source if a else ""
+            item["spec_sha256"] = spec_hashes.get(r.assertion_id, "")
             items.append(item)
 
     def _n(outcome: str) -> int:
@@ -1580,6 +1616,8 @@ def run_crosscheck(
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "mode": "fixture" if fixture is not None else "live",
         "blind": bool(blind),
+        "assertion_file": os.path.basename(assertion_file),
+        "assertions_sha256": assertions_sha256,
         "prompt_version": prompt_version,
         "prompt_sha256": prompt_sha,
         "real_model_calls": real_calls,
@@ -1634,6 +1672,7 @@ def run_crosscheck(
             "reused": reused_count,
             "new_model_calls": real_calls,
             "prior_real_model_calls": prior_real_calls,
+            "stale_spec_skipped": stale_spec_skipped,
         }
     return study
 

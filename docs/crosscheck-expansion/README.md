@@ -90,6 +90,9 @@
 > [`docs/api-verification-plan.md`](../api-verification-plan.md)。可先离线运行
 > `python tools/check_crosscheck_expansion.py --stage-dir .verify/crosscheck-stage`
 > 生成 14 个案例的合并断言集与调用预算 `manifest.json`（不修改 `cases/`、不调用 API）。
+> 盲审完成后用 `python tools/check_expansion_records.py --manifest .verify/crosscheck-stage/manifest.json --records-dir docs/crosscheck-runs/expansion-2027-02-01`
+> 校验记录完整性：`mode=live`、`blind=true`、提示词版本、盲审摘要指纹、
+> `assertions_sha256` 与 manifest 一致、逐条候选规格指纹一致、全部候选 × 5 家均有合法 `ok=true` 结论。
 
 1. 将 `candidates.json` 中每个 target 的断言并入 `cases/<case>/assertions.json`，
    同步已归档的 `assertions.sha256` / 基线 / 文档数字；
