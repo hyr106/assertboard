@@ -47,5 +47,26 @@ class CoverageLedgerTest(unittest.TestCase):
             self.assertEqual(f.read(), md)
 
 
+    def test_strict_call_counting_rules(self):
+        good = {
+            "assertion_id": "X-1",
+            "reviewer": "deepseek/deepseek-chat",
+            "ok": True,
+            "verdict": "PASS",
+        }
+        self.assertTrue(cov._is_countable_call(good))
+        for bad in (
+            "not-a-dict",
+            {**good, "assertion_id": ["unhashable"]},
+            {**good, "reviewer": ""},
+            {**good, "ok": "true"},
+            {**good, "error": "HTTP 500"},
+            {**good, "skipped_reason": "call_budget"},
+            {**good, "quota_exhausted": True},
+            {**good, "verdict": "MAYBE"},
+        ):
+            self.assertFalse(cov._is_countable_call(bad), bad)
+
+
 if __name__ == "__main__":
     unittest.main()

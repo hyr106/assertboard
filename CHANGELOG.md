@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.49] — 2026-12-19
+
+### Fixed
+
+- **Coverage-matrix call counting robustness**: `build_crosscheck_coverage.py` now requires `mode=live` and strict boolean `blind=true`, and counts only call entries with non-empty string `assertion_id`/`reviewer`, strict boolean `ok=true`, no `error`/`skipped_reason`/`quota_exhausted`, and a legal verdict. Malformed records (including an unhashable `assertion_id`) can no longer crash the matrix build or be counted as coverage evidence. Added 1 guard test (1128 tests total).
+
 ## [0.7.48] — 2026-12-19
 
 ### Changed

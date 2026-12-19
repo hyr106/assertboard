@@ -46,6 +46,23 @@ def _rel(path: Path) -> str:
     return path.resolve().relative_to(ROOT.resolve()).as_posix()
 
 
+def _is_countable_call(call: object) -> bool:
+    """仅把字段类型严格合法的成功盲审调用计入覆盖矩阵。"""
+    if not isinstance(call, dict):
+        return False
+    aid = call.get("assertion_id")
+    reviewer = call.get("reviewer")
+    if not isinstance(aid, str) or not aid:
+        return False
+    if not isinstance(reviewer, str) or not reviewer:
+        return False
+    if call.get("ok") is not True:
+        return False
+    if call.get("error") or call.get("skipped_reason") or call.get("quota_exhausted"):
+        return False
+    return call.get("verdict") in VALID_VERDICTS
+
+
 def collect() -> dict:
     kinds = sorted(available_kinds())
     kind_set = set(kinds)
@@ -87,7 +104,7 @@ def collect() -> dict:
         except (OSError, json.JSONDecodeError):
             continue
         scanned_records += 1
-        if not rec.get("blind"):
+        if rec.get("mode") != "live" or rec.get("blind") is not True:
             continue
         case = rec.get("case", "")
         if case not in case_meta:
@@ -98,14 +115,15 @@ def collect() -> dict:
             if a.get("kind") in kind_set
         }
         rel = _rel(path)
-        for call in rec.get("calls", []):
-            if not call.get("ok") or call.get("error"):
+        raw_calls = rec.get("calls", [])
+        if not isinstance(raw_calls, list):
+            continue
+        for call in raw_calls:
+            if not _is_countable_call(call):
                 continue
-            if call.get("verdict") not in VALID_VERDICTS:
-                continue
-            k = id_to_kind.get(call.get("assertion_id"))
-            reviewer = call.get("reviewer")
-            if k and reviewer:
+            k = id_to_kind.get(call["assertion_id"])
+            reviewer = call["reviewer"]
+            if k:
                 kind_reviewers[k].add(reviewer)
                 kind_records[k].add(rel)
                 used_records.add(rel)
