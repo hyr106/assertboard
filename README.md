@@ -52,6 +52,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.46 合并落盘自检与文件哈希（2026-12-19）**：`merge_expansion_candidates.py` 在 dry-run 阶段也给出计划写入后的 `sha256_after`，落盘前核对临时文件 sha256、经断言引擎加载且断言 ID 序列一致，原子替换后再复核最终文件 sha256，报告记录 `sha256_before` / `sha256_after` 便于审计（1124 tests）。
 - **v0.7.45 暂存候选新鲜度守卫（2026-12-19）**：`check_expansion_records.py` 逐条比对 staged 候选定义与 `manifest.source_candidates` 当前候选档案；staged 之后候选被改或删除时拒绝记录并提示重新 `--stage-dir` 重跑盲审，避免合入过期审过的候选（1124 tests）。
 - **v0.7.44 暂存清单与预检归档一致性加固（2026-12-19）**：`check_expansion_records.py` 拒绝 manifest 重复案例/跨案例重复候选 ID、核对 `manifest.summary` 计数与调用预算，并要求预检 `results` 为数组、复核员唯一且已知、`probed`/`passed` 与实际条目一致（1123 tests）。
 - **v0.7.43 断点续跑拒绝歧义复核记录（2026-12-19）**：`crosscheck --resume` 遇到前次结果中同一「断言 × 复核员」出现多次时直接报错拒绝复用；带 `skipped_reason` 或 `quota_exhausted` 标记的旧记录即使 `ok=true` 也不再复用（1121 tests）。

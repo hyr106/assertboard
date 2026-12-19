@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.46] — 2026-12-19
+
+### Changed
+
+- **Merge write-path self-check and file hashes**: `merge_expansion_candidates.py` now serializes planned outputs during dry-run as well and records `sha256_before` / `sha256_after` for every target assertions file. Before atomic replacement, each temp file must match the planned sha256, load successfully through the assertion engine, and preserve the exact assertion ID sequence; after replacement the final file sha256 is re-checked. The idempotence test now locks these hashes (1124 tests total).
+
 ## [0.7.45] — 2026-12-19
 
 ### Added

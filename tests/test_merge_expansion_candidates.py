@@ -136,22 +136,33 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             root, mpath, records = self._make(tmp)
             case_path = root / "cases" / "demo" / "assertions.json"
             before = case_path.read_text(encoding="utf-8")
+            before_sha = hashlib.sha256(case_path.read_bytes()).hexdigest()
 
             dry = merger.merge_candidates(mpath, records, root=root, dry_run=True)
             self.assertTrue(dry["dry_run"])
             self.assertEqual(dry["summary"]["would_add"], 2)
             self.assertEqual(dry["summary"]["added"], 0)
             self.assertEqual(case_path.read_text(encoding="utf-8"), before)
+            self.assertEqual(dry["targets"][0]["sha256_before"], before_sha)
+            planned_sha = dry["targets"][0]["sha256_after"]
+            self.assertNotEqual(planned_sha, before_sha)
 
             merged = merger.merge_candidates(mpath, records, root=root)
             self.assertEqual(merged["summary"]["added"], 2)
             self.assertEqual(merged["summary"]["skipped_existing"], 0)
+            self.assertEqual(merged["targets"][0]["sha256_before"], before_sha)
+            self.assertEqual(merged["targets"][0]["sha256_after"], planned_sha)
+            self.assertEqual(
+                hashlib.sha256(case_path.read_bytes()).hexdigest(), planned_sha
+            )
             doc = json.loads(case_path.read_text(encoding="utf-8"))
             self.assertEqual([a["id"] for a in doc["assertions"]], ["BASE-1", "X-1", "X-2"])
 
             again = merger.merge_candidates(mpath, records, root=root)
             self.assertEqual(again["summary"]["added"], 0)
             self.assertEqual(again["summary"]["skipped_existing"], 2)
+            self.assertEqual(again["targets"][0]["sha256_before"], planned_sha)
+            self.assertEqual(again["targets"][0]["sha256_after"], planned_sha)
             doc2 = json.loads(case_path.read_text(encoding="utf-8"))
             self.assertEqual(doc2, doc)
 

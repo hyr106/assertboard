@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -51,7 +52,7 @@ def merge_candidates(
     manifest = _load_json(manifest_path)
     stage_dir = manifest_path.parent
     targets_out: list[dict[str, Any]] = []
-    pending_writes: list[tuple[Path, str]] = []
+    pending_writes: list[tuple[Path, str, list[str], str, str]] = []
     total_add = total_skip = 0
 
     # 第一阶段：校验并规划全部案例，任何冲突都在写盘前拒绝（避免部分并入）
@@ -104,10 +105,22 @@ def merge_candidates(
                 raise ValueError(f"{case}: 候选 {cid} 已存在但内容不同，拒绝覆盖")
             additions.append(cand)
 
-        if additions and not dry_run:
+        before_sha = hashlib.sha256(out_path.read_bytes()).hexdigest()
+        after_sha = before_sha
+        if additions:
             out_doc["assertions"] = assertions + additions
             text = json.dumps(out_doc, ensure_ascii=False, indent=2) + "\n"
-            pending_writes.append((out_path, text))
+            after_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            if not dry_run:
+                pending_writes.append(
+                    (
+                        out_path,
+                        text,
+                        [str(a.get("id", "")) for a in out_doc["assertions"]],
+                        before_sha,
+                        after_sha,
+                    )
+                )
         total_add += len(additions)
         total_skip += len(skipped)
         targets_out.append(
@@ -117,22 +130,42 @@ def merge_candidates(
                 "skipped_existing": skipped,
                 "added": 0 if dry_run else len(additions),
                 "assertions_file": str(out_path),
+                "sha256_before": before_sha,
+                "sha256_after": after_sha,
             }
         )
 
-    # 第二阶段：全部案例校验/序列化通过后才落盘（先写临时文件再原子替换）
+    # 第二阶段：全部案例校验/序列化通过后才落盘（临时文件先过引擎加载与哈希自检，再原子替换）
     if pending_writes:
-        temps: list[tuple[Path, Path]] = []
+        from assertboard.engine import load_assertions
+
+        temps: list[tuple[Path, Path, str, str]] = []
         try:
-            for out_path, text in pending_writes:
+            for out_path, text, expected_ids, _before_sha, expected_sha in pending_writes:
                 tmp = out_path.with_name(out_path.name + ".merge.tmp")
                 with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
-                temps.append((tmp, out_path))
-            for tmp, out_path in temps:
+                actual_tmp_sha = hashlib.sha256(tmp.read_bytes()).hexdigest()
+                if actual_tmp_sha != expected_sha:
+                    raise ValueError(
+                        f"{out_path}: 临时文件 sha256 与预期不一致"
+                        f"（实算={actual_tmp_sha} 预期={expected_sha}）"
+                    )
+                try:
+                    _meta, parsed = load_assertions(str(tmp))
+                except Exception as exc:  # noqa: BLE001 - 给出可读的合并失败原因
+                    raise ValueError(
+                        f"{out_path}: 合并结果无法通过引擎加载: {type(exc).__name__}: {exc}"
+                    ) from exc
+                if [a.id for a in parsed] != expected_ids:
+                    raise ValueError(f"{out_path}: 合并结果加载后的断言 ID 序列不一致")
+                temps.append((tmp, out_path, expected_sha, expected_ids))
+            for tmp, out_path, expected_sha, _expected_ids in temps:
                 os.replace(tmp, out_path)
+                if hashlib.sha256(out_path.read_bytes()).hexdigest() != expected_sha:
+                    raise ValueError(f"{out_path}: 落盘后 sha256 自检失败")
         finally:
-            for tmp, _out_path in temps:
+            for tmp, _out_path, _sha, _ids in temps:
                 if tmp.exists():
                     tmp.unlink()
 
