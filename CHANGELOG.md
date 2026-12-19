@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.40] — 2026-12-19
+
+### Changed
+
+- **Full stage-4 rehearsal now verifies blind digests**: the 14-case pipeline rehearsal test computes each case's real blind digest (`build_blind_digest`) for its synthetic 5-reviewer record and runs both the first merge and the idempotent second merge with `verify_digest=True`. All 14 cases / 75 candidates pass strict digest, prompt-fingerprint, record-binding and base-drift gates end-to-end in the temp copy (1116 tests total).
+
 ## [0.7.39] — 2026-12-19
 
 ### Added

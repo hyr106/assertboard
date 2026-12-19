@@ -3,6 +3,7 @@
 所有写操作仅在临时目录的 ``cases/`` 副本上完成，不修改仓库真实案例，不调用 API。
 """
 
+import hashlib
 import json
 import shutil
 import sys
@@ -20,6 +21,7 @@ from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     VALID_VERDICTS,
     assertion_spec_sha256,
+    build_blind_digest,
     prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
@@ -51,12 +53,18 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 base_by_case[case] = list(base_doc["assertions"])
 
                 afile = stage / target["assertions_file"]
-                _meta, assertions = load_assertions(str(afile))
+                meta, assertions = load_assertions(str(afile))
                 by_id = {a.id: a for a in assertions}
                 candidate_ids = list(target["candidate_ids"])
                 specs = {
                     cid: assertion_spec_sha256(by_id[cid]) for cid in candidate_ids
                 }
+                digest = hashlib.sha256(
+                    build_blind_digest(
+                        str(repo / "cases" / case),
+                        meta.get("project") if isinstance(meta, dict) else None,
+                    ).encode("utf-8")
+                ).hexdigest()[:16]
                 calls = [
                     {
                         "assertion_id": cid,
@@ -73,7 +81,7 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                     "case": case,
                     "prompt_version": BLIND_PROMPT_VERSION,
                     "prompt_sha256": prompt_fingerprint(blind=True),
-                    "digest_sha256": "0123456789abcdef",
+                    "digest_sha256": digest,
                     "assertion_file": target["assertions_file"],
                     "assertions_sha256": target["assertions_sha256"],
                     "reviewed_ids": candidate_ids,
@@ -105,6 +113,7 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 records,
                 preflight_path=preflight,
                 root=repo,
+                verify_digest=True,
             )
             self.assertEqual(report["summary"]["cases"], 14)
             self.assertEqual(report["summary"]["total_candidates"], 75)
@@ -136,6 +145,7 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 records,
                 preflight_path=preflight,
                 root=repo,
+                verify_digest=True,
             )
             self.assertEqual(again["summary"]["added"], 0)
             self.assertEqual(again["summary"]["skipped_existing"], 75)
