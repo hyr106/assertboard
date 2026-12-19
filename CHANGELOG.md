@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.44] — 2026-12-19
+
+### Changed
+
+- **Manifest/preflight ambiguity and count guards**: `check_expansion_records.py` now rejects duplicate case targets or candidate IDs across the staged manifest, validates optional `manifest.summary` counts/budgets against recomputed values, and requires preflight `results` to be a list with unique known reviewers and `probed`/`passed` counts consistent with the actual entries. Added 2 guard tests (1123 tests total).
+
 ## [0.7.43] — 2026-12-19
 
 ### Changed

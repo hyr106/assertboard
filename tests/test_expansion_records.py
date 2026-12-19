@@ -213,6 +213,74 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             _report3, errors3 = guard.verify_records(mpath, records, missing_path)
             self.assertIn("预检文件不存在", "\n".join(errors3))
 
+    def test_manifest_duplicates_and_summary_drift_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, _record = self._make(tmp)
+            manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            manifest["summary"] = {
+                "cases": 1,
+                "candidates": 99,
+                "base_calls": 4,
+                "worst_case_calls_with_conflict_recheck": 8,
+                "preflight_calls": 2,
+            }
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            report, errors = guard.verify_records(mpath, records)
+            self.assertFalse(report["summary"]["all_complete"])
+            joined = "\n".join(errors)
+            self.assertIn("manifest.summary.candidates 与实算不一致", joined)
+
+            manifest["targets"].append(dict(manifest["targets"][0]))
+            manifest["summary"] = {
+                "cases": 2,
+                "candidates": 4,
+                "base_calls": 8,
+                "worst_case_calls_with_conflict_recheck": 16,
+                "preflight_calls": 2,
+            }
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _report2, errors2 = guard.verify_records(mpath, records)
+            joined2 = "\n".join(errors2)
+            self.assertIn("manifest 中重复出现同一案例", joined2)
+            self.assertIn("候选 ID 在 manifest 中跨案例重复", joined2)
+
+    def test_preflight_duplicates_unknown_and_count_mismatch_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, _record = self._make(tmp)
+            preflight = {
+                "probe_version": PROBE_PROMPT_VERSION,
+                "ok": True,
+                "probed": 4,
+                "passed": 99,
+                "failed": 0,
+                "quota_exhausted": [],
+                "results": [
+                    {"reviewer": REVIEWERS[0], "ok": True, "error": ""},
+                    {"reviewer": REVIEWERS[0], "ok": True, "error": ""},
+                    {"reviewer": "other/extra-model", "ok": True, "error": ""},
+                    "not-an-object",
+                ],
+            }
+            pf = tmp / "preflight-bad-shape.json"
+            pf.write_text(json.dumps(preflight), encoding="utf-8")
+            report, errors = guard.verify_records(mpath, records, pf)
+            self.assertFalse(report["summary"]["all_complete"])
+            joined = "\n".join(errors)
+            self.assertIn("预检结果重复列出复核员", joined)
+            self.assertIn("预检结果含期望之外的复核员", joined)
+            self.assertIn("预检 results[3] 缺少合法 reviewer", joined)
+            self.assertIn("预检 passed 与 results 不一致", joined)
+            self.assertIn("预检结果缺少复核员", joined)
+
+            preflight["results"] = "not-a-list"
+            preflight["probed"] = 0
+            preflight["passed"] = 0
+            pf.write_text(json.dumps(preflight), encoding="utf-8")
+            _report2, errors2 = guard.verify_records(mpath, records, pf)
+            self.assertIn("预检 results 必须是数组", "\n".join(errors2))
+
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

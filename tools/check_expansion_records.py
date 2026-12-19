@@ -81,6 +81,9 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         return None, errors + ["manifest.targets 必须是非空数组"]
 
     base = manifest_path.parent
+    seen_cases: set[str] = set()
+    seen_candidate_ids: set[str] = set()
+    total_candidates = 0
     for target in targets:
         if not isinstance(target, dict):
             errors.append("manifest.targets 存在非对象条目")
@@ -89,6 +92,9 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         if not case:
             errors.append("manifest.targets 有条目缺少 case")
             continue
+        if case in seen_cases:
+            errors.append(f"{case}: manifest 中重复出现同一案例")
+        seen_cases.add(case)
         afile = base / str(target.get("assertions_file", ""))
         if not afile.is_file():
             errors.append(f"{case}: staged 断言集不存在: {afile}")
@@ -104,6 +110,32 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
             errors.append(f"{case}: candidate_ids 必须是非空数组")
         elif len(set(ids)) != len(ids):
             errors.append(f"{case}: candidate_ids 存在重复")
+        else:
+            total_candidates += len(ids)
+            for cid in (str(i) for i in ids):
+                if cid in seen_candidate_ids:
+                    errors.append(f"{case}: 候选 ID 在 manifest 中跨案例重复: {cid}")
+                seen_candidate_ids.add(cid)
+
+    summary = manifest.get("summary")
+    if summary is not None:
+        if not isinstance(summary, dict):
+            errors.append("manifest.summary 必须是对象")
+        elif isinstance(reviewers, list) and reviewers and len(reviewers) >= 2:
+            n_reviewers = len(reviewers)
+            expected_summary = {
+                "cases": len(targets),
+                "candidates": total_candidates,
+                "base_calls": total_candidates * n_reviewers,
+                "worst_case_calls_with_conflict_recheck": total_candidates * n_reviewers * 2,
+                "preflight_calls": n_reviewers,
+            }
+            for key, expected in expected_summary.items():
+                if key in summary and summary[key] != expected:
+                    errors.append(
+                        f"manifest.summary.{key} 与实算不一致"
+                        f"（manifest={summary[key]!r} 实算={expected}）"
+                    )
     return manifest, errors
 
 
@@ -128,10 +160,35 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
         errors.append(f"预检存在失败项: failed={data.get('failed')!r}")
     if data.get("quota_exhausted"):
         errors.append(f"预检报告余额/配额不足: {data.get('quota_exhausted')}")
+    results = data.get("results")
+    if not isinstance(results, list):
+        errors.append("预检 results 必须是数组")
+        results = []
     by_reviewer: dict[str, dict[str, Any]] = {}
-    for item in data.get("results") or []:
-        if isinstance(item, dict) and item.get("reviewer"):
-            by_reviewer[str(item["reviewer"])] = item
+    for idx, item in enumerate(results):
+        reviewer = item.get("reviewer") if isinstance(item, dict) else None
+        if not isinstance(reviewer, str) or not reviewer:
+            errors.append(f"预检 results[{idx}] 缺少合法 reviewer")
+            continue
+        if reviewer in by_reviewer:
+            errors.append(f"预检结果重复列出复核员: {reviewer}")
+        by_reviewer[reviewer] = item
+        if reviewer not in expected_reviewers:
+            errors.append(f"预检结果含期望之外的复核员: {reviewer}")
+    if "probed" in data and data.get("probed") != len(results):
+        errors.append(
+            f"预检 probed 与 results 数量不一致（probed={data.get('probed')!r} "
+            f"results={len(results)}）"
+        )
+    if "passed" in data:
+        actual_passed = sum(
+            1 for item in results if isinstance(item, dict) and item.get("ok") is True
+        )
+        if data.get("passed") != actual_passed:
+            errors.append(
+                f"预检 passed 与 results 不一致（passed={data.get('passed')!r} "
+                f"实算={actual_passed}）"
+            )
     for rv in expected_reviewers:
         item = by_reviewer.get(rv)
         if item is None:
