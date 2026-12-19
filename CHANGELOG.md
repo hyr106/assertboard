@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.38] — 2026-12-19
+
+### Added
+
+- **Optional blind-digest recomputation check**: `tools/check_expansion_records.py --verify-digest` now rebuilds each case's blind engineering digest from the current `cases/<case>` project + staged assertions via `build_blind_digest` and compares its sha256 prefix against `record.digest_sha256`. Catches records produced from a different/stale project snapshot even if all other hashes look valid. Added a test using the real staged `i2c-pullup-min` case (1115 tests total).
+
 ## [0.7.37] — 2026-12-19
 
 ### Added

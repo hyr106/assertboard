@@ -138,10 +138,11 @@ python tools/check_expansion_records.py \
   --manifest .verify/crosscheck-stage/manifest.json \
   --records-dir docs/crosscheck-runs/expansion-2027-02-01 \
   --preflight docs/crosscheck-runs/preflight-2027-02-01.json \
+  --verify-digest \
   --json .verify/crosscheck-records-report.json
 ```
 
-   退出码 `0` 表示预检归档 5 家全部 ready（`probe_version=reviewer-probe/1`、`ok=true`、无 `quota_exhausted`），且 14 个案例全部完整（每个案例的 `mode=live`、`blind=true`、提示词版本匹配、`prompt_sha256` 与当前盲审提示词指纹一致、`digest_sha256` 合法、`assertions_sha256` 与 manifest 一致、`assertion_file` 与 manifest 一致、`reviewed_ids` 与 `candidate_ids` 完全一致、每条候选规格指纹一致、全部候选 × 5 家复核员均有 `ok=true` 的合法结论）；否则逐项列出缺失/失败/绑定不一致项，先 `--resume` 补齐再合并；
+   `--verify-digest` 额外按当前 `cases/<case>` 工程与 staged 断言重算盲审摘要指纹并与记录比对（需完整案例工程；记录须为当前工程快照生成）。退出码 `0` 表示预检归档 5 家全部 ready（`probe_version=reviewer-probe/1`、`ok=true`、无 `quota_exhausted`），且 14 个案例全部完整（每个案例的 `mode=live`、`blind=true`、提示词版本匹配、`prompt_sha256` 与当前盲审提示词指纹一致、`digest_sha256` 合法且与重算结果一致、`assertions_sha256` 与 manifest 一致、`assertions_sha256` 与 manifest 一致、`assertion_file` 与 manifest 一致、`reviewed_ids` 与 `candidate_ids` 完全一致、每条候选规格指纹一致、全部候选 × 5 家复核员均有 `ok=true` 的合法结论）；否则逐项列出缺失/失败/绑定不一致项，先 `--resume` 补齐再合并；
 3. 用 `tools/merge_expansion_candidates.py` 并入候选（内置同一套记录/预检校验，任何一项未通过都拒绝写入；支持先 `--dry-run` 预览，重复执行幂等，同 ID 内容冲突拒绝覆盖）：
 
 ```bash

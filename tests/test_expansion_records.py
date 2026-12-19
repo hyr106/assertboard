@@ -15,6 +15,7 @@ import check_expansion_records as guard  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     assertion_spec_sha256,
+    build_blind_digest,
     prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
@@ -244,6 +245,87 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             report, errors = guard.verify_records(mpath, records)
             self.assertFalse(report["summary"]["all_complete"])
             self.assertIn("提示词指纹不一致", "\n".join(errors))
+
+    def test_optional_digest_recompute_catches_mismatch(self):
+        import check_crosscheck_expansion as expansion
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            stage = tmp / "stage"
+            full_manifest = expansion.stage_candidates(stage)
+            target = next(
+                t for t in full_manifest["targets"] if t["case"] == "i2c-pullup-min"
+            )
+            reviewers = list(full_manifest["reviewers"][:2])
+            mpath = stage / "mini-manifest.json"
+            mpath.write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "reviewers": reviewers,
+                        "targets": [target],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            afile = stage / target["assertions_file"]
+            meta, assertions = load_assertions(str(afile))
+            by_id = {a.id: a for a in assertions}
+            candidate_ids = list(target["candidate_ids"])
+            digest = hashlib.sha256(
+                build_blind_digest(
+                    str(ROOT / "cases" / "i2c-pullup-min"),
+                    meta.get("project") if isinstance(meta, dict) else None,
+                ).encode("utf-8")
+            ).hexdigest()[:16]
+            record = {
+                "mode": "live",
+                "blind": True,
+                "case": "i2c-pullup-min",
+                "prompt_version": BLIND_PROMPT_VERSION,
+                "prompt_sha256": prompt_fingerprint(blind=True),
+                "digest_sha256": digest,
+                "assertion_file": target["assertions_file"],
+                "assertions_sha256": target["assertions_sha256"],
+                "reviewed_ids": candidate_ids,
+                "reviewers": reviewers,
+                "assertion_specs_sha256": {
+                    cid: assertion_spec_sha256(by_id[cid]) for cid in candidate_ids
+                },
+                "calls": [
+                    {
+                        "assertion_id": cid,
+                        "reviewer": rv,
+                        "ok": True,
+                        "verdict": "PASS",
+                    }
+                    for cid in candidate_ids
+                    for rv in reviewers
+                ],
+            }
+            records = tmp / "records"
+            records.mkdir()
+            rpath = records / "i2c-pullup-min.record.json"
+            rpath.write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report, errors = guard.verify_records(
+                mpath, records, verify_digest=True, repo_root=ROOT
+            )
+            self.assertEqual(errors, [])
+            self.assertTrue(report["summary"]["all_complete"])
+
+            record["digest_sha256"] = "0" * 16
+            rpath.write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report2, errors2 = guard.verify_records(
+                mpath, records, verify_digest=True, repo_root=ROOT
+            )
+            self.assertFalse(report2["summary"]["all_complete"])
+            self.assertIn("盲审摘要指纹与当前工程摘要不一致", "\n".join(errors2))
 
     def test_tampered_staged_assertions_and_missing_record(self):
         with tempfile.TemporaryDirectory() as td:

@@ -32,6 +32,7 @@ from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     VALID_VERDICTS,
     assertion_spec_sha256,
+    build_blind_digest,
     prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
@@ -146,6 +147,9 @@ def verify_records(
     manifest_path: Path,
     records_dir: Path,
     preflight_path: Path | None = None,
+    *,
+    verify_digest: bool = False,
+    repo_root: Path | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """校验全部案例记录（可选同时校验预检归档）；返回 (报告, 错误列表)。"""
     manifest, errors = verify_manifest(manifest_path)
@@ -231,6 +235,34 @@ def verify_records(
                         f"（record={record.get('prompt_sha256')!r} "
                         f"期望={expected_prompt_sha!r}）"
                     )
+                afile = base / str(target.get("assertions_file", ""))
+                if verify_digest:
+                    try:
+                        meta_for_digest, _a = load_assertions(str(afile))
+                        case_dir = (repo_root or ROOT) / "cases" / case
+                        digest_text = build_blind_digest(
+                            str(case_dir),
+                            meta_for_digest.get("project")
+                            if isinstance(meta_for_digest, dict)
+                            else None,
+                        )
+                        expected_digest = hashlib.sha256(
+                            digest_text.encode("utf-8")
+                        ).hexdigest()[:16]
+                    except Exception as exc:  # noqa: BLE001 - 给出可读原因
+                        case_errors.append(
+                            f"计算盲审摘要指纹失败: {type(exc).__name__}: {exc}"
+                        )
+                        expected_digest = None
+                    if (
+                        expected_digest is not None
+                        and record.get("digest_sha256") != expected_digest
+                    ):
+                        case_errors.append(
+                            "盲审摘要指纹与当前工程摘要不一致"
+                            f"（record={record.get('digest_sha256')!r} "
+                            f"实算={expected_digest}）"
+                        )
                 if not _valid_hex(record.get("digest_sha256"), 16):
                     case_errors.append("缺少合法 digest_sha256（盲审摘要指纹）")
                 if record.get("assertions_sha256") != target.get("assertions_sha256"):
@@ -260,7 +292,6 @@ def verify_records(
                     case_errors.append(f"记录缺少复核员: {lacking_reviewers}")
 
                 # 逐条候选核对规格指纹
-                afile = base / str(target.get("assertions_file", ""))
                 specs = record.get("assertion_specs_sha256")
                 if not isinstance(specs, dict):
                     case_errors.append("缺少 assertion_specs_sha256（逐条断言规格指纹）")
@@ -376,12 +407,28 @@ def main(argv: list[str] | None = None) -> int:
         help="可选：probe-reviewers 写入的预检 JSON；提供时校验 5 家复核员均 ready",
     )
     parser.add_argument("--json", help="把校验报告写入该路径")
+    parser.add_argument(
+        "--verify-digest",
+        action="store_true",
+        help="重算每个案例的盲审摘要指纹并与记录比对（需完整 cases 工程）",
+    )
+    parser.add_argument(
+        "--repo-root",
+        default=str(ROOT),
+        help="仓库根目录（与 --verify-digest 搭配，测试可指定临时目录）",
+    )
     args = parser.parse_args(argv)
 
     manifest_path = Path(args.manifest).resolve()
     records_dir = Path(args.records_dir).resolve()
     preflight_path = Path(args.preflight).resolve() if args.preflight else None
-    report, errors = verify_records(manifest_path, records_dir, preflight_path)
+    report, errors = verify_records(
+        manifest_path,
+        records_dir,
+        preflight_path,
+        verify_digest=args.verify_digest,
+        repo_root=Path(args.repo_root).resolve(),
+    )
     if args.json:
         out = Path(args.json)
         out.parent.mkdir(parents=True, exist_ok=True)
