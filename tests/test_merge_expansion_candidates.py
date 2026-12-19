@@ -88,6 +88,8 @@ class TestMergeExpansionCandidates(unittest.TestCase):
                 "verdict": "PASS" if record_ok else "",
                 "skipped_reason": "",
                 "error": "" if record_ok else "HTTP 500",
+                "attempts": 1,
+                "reused": False,
             }
             for aid in ("X-1", "X-2")
             for rv in REVIEWERS
@@ -105,6 +107,18 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             "reviewers": list(REVIEWERS),
             "assertion_specs_sha256": specs,
             "calls": calls,
+            "real_model_calls": len(calls),
+            "summary": {
+                "reviewed": 2,
+                "consensus": 2 if record_ok else 0,
+                "disputed": 0,
+                "suspect": 0,
+                "suspect_flagged": 0,
+                "incomplete": 0,
+                "failed": 0 if record_ok else 2,
+                "skipped": 0,
+                "escalated": 0,
+            },
         }
         records = tmp / "records"
         records.mkdir()
@@ -271,9 +285,23 @@ class TestMergeExpansionCandidates(unittest.TestCase):
                             "reviewer": rv,
                             "ok": True,
                             "verdict": "PASS",
+                            "attempts": 1,
+                            "reused": False,
                         }
                         for rv in REVIEWERS
                     ],
+                    "real_model_calls": len(REVIEWERS),
+                    "summary": {
+                        "reviewed": 1,
+                        "consensus": 1,
+                        "disputed": 0,
+                        "suspect": 0,
+                        "suspect_flagged": 0,
+                        "incomplete": 0,
+                        "failed": 0,
+                        "skipped": 0,
+                        "escalated": 0,
+                    },
                 }
                 (records / f"{case}.record.json").write_text(
                     json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"

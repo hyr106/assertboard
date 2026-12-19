@@ -88,10 +88,24 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                     "verdict": "PASS",
                     "skipped_reason": "",
                     "error": "",
+                    "attempts": 1,
+                    "reused": False,
                 }
                 for aid in ("X-1", "X-2")
                 for rv in REVIEWERS
             ],
+            "real_model_calls": 4,
+            "summary": {
+                "reviewed": 2,
+                "consensus": 2,
+                "disputed": 0,
+                "suspect": 0,
+                "suspect_flagged": 0,
+                "incomplete": 0,
+                "failed": 0,
+                "skipped": 0,
+                "escalated": 0,
+            },
         }
         records = tmp / "records"
         records.mkdir()
@@ -396,10 +410,24 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                         "reviewer": rv,
                         "ok": True,
                         "verdict": "PASS",
+                        "attempts": 1,
+                        "reused": False,
                     }
                     for cid in candidate_ids
                     for rv in reviewers
                 ],
+                "real_model_calls": len(candidate_ids) * len(reviewers),
+                "summary": {
+                    "reviewed": len(candidate_ids),
+                    "consensus": len(candidate_ids),
+                    "disputed": 0,
+                    "suspect": 0,
+                    "suspect_flagged": 0,
+                    "incomplete": 0,
+                    "failed": 0,
+                    "skipped": 0,
+                    "escalated": 0,
+                },
             }
             records = tmp / "records"
             records.mkdir()
@@ -477,6 +505,62 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("sha256 与 manifest 不一致", joined)
             self.assertIn("缺少记录文件", joined)
             self.assertFalse(report["summary"]["all_complete"])
+
+
+    def test_record_summary_and_real_calls_must_be_consistent(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["summary"]["consensus"] = 0
+            record["summary"]["suspect"] = 1
+            record["summary"]["suspect_flagged"] = 0
+            record["summary"]["escalated"] = 3
+            record["real_model_calls"] = 3
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report, errors = guard.verify_records(mpath, records)
+            joined = "\n".join(errors)
+            self.assertFalse(report["summary"]["all_complete"])
+            self.assertIn("summary 各结论计数之和与 reviewed 不一致", joined)
+            self.assertIn("summary.suspect_flagged", joined)
+            self.assertIn("summary.escalated 不能大于 reviewed", joined)
+            self.assertIn("real_model_calls 与 calls 中未复用条目的 attempts 总和不一致", joined)
+
+    def test_record_real_calls_excludes_reused_and_validates_attempt_fields(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["calls"][0]["attempts"] = 2
+            record["calls"][0]["reused"] = True
+            record["real_model_calls"] = 3  # 复用条目不计数，仅 2 条非复用 × 1 次
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report, errors = guard.verify_records(mpath, records)
+            self.assertEqual(errors, [])
+            self.assertTrue(report["summary"]["all_complete"])
+
+            record["real_model_calls"] = 5  # 错把复用条目的 attempts 也算进去
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report2, errors2 = guard.verify_records(mpath, records)
+            self.assertIn(
+                "real_model_calls 与 calls 中未复用条目的 attempts 总和不一致",
+                "\n".join(errors2),
+            )
+
+            record["calls"][1]["attempts"] = -1
+            record["calls"][1]["reused"] = "no"
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report3, errors3 = guard.verify_records(mpath, records)
+            joined = "\n".join(errors3)
+            self.assertFalse(report3["summary"]["all_complete"])
+            self.assertIn("attempts 必须是非负整数", joined)
+            self.assertIn("reused 必须是布尔值", joined)
 
 
 if __name__ == "__main__":

@@ -71,6 +71,8 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                         "reviewer": rv,
                         "ok": True,
                         "verdict": VALID_VERDICTS[0],
+                        "attempts": 1,
+                        "reused": False,
                     }
                     for cid in candidate_ids
                     for rv in reviewers
@@ -88,6 +90,18 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                     "reviewers": reviewers,
                     "assertion_specs_sha256": specs,
                     "calls": calls,
+                    "real_model_calls": len(calls),
+                    "summary": {
+                        "reviewed": len(candidate_ids),
+                        "consensus": len(candidate_ids),
+                        "disputed": 0,
+                        "suspect": 0,
+                        "suspect_flagged": 0,
+                        "incomplete": 0,
+                        "failed": 0,
+                        "skipped": 0,
+                        "escalated": 0,
+                    },
                 }
                 (records / f"{case}.record.json").write_text(
                     json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"

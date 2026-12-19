@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.47] — 2026-12-19
+
+### Added
+
+- **Record-level summary and real-call consistency guards**: `check_expansion_records.py` now requires every live record to carry `summary` (valid `reviewed`, outcome counts summing to `reviewed`, `suspect_flagged` bounds, `escalated <= reviewed`) and an integer `real_model_calls`; each `calls[]` entry must have non-negative integer `attempts` and boolean `reused`, and `real_model_calls` must equal the sum of `attempts` across non-reused calls so resumed studies cannot inflate or under-report real API usage. Added 2 guard tests (1126 tests total).
+
 ## [0.7.46] — 2026-12-19
 
 ### Changed

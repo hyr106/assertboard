@@ -441,12 +441,31 @@ def verify_records(
                 by_slot: dict[tuple[str, str], dict[str, Any]] = {}
                 slot_counts: dict[tuple[str, str], int] = {}
                 unexpected_slots: list[tuple[str, str]] = []
+                fresh_attempts = 0
+                attempts_complete = True
                 if isinstance(calls, list):
-                    for c in calls:
+                    for idx, c in enumerate(calls):
                         if not isinstance(c, dict):
                             case_errors.append("calls 存在非对象条目")
                             continue
                         key = (str(c.get("assertion_id", "")), str(c.get("reviewer", "")))
+                        attempts = c.get("attempts")
+                        if (
+                            not isinstance(attempts, int)
+                            or isinstance(attempts, bool)
+                            or attempts < 0
+                        ):
+                            attempts_complete = False
+                            case_errors.append(
+                                f"calls[{idx}] attempts 必须是非负整数，实际 {attempts!r}"
+                            )
+                        if not isinstance(c.get("reused"), bool):
+                            attempts_complete = False
+                            case_errors.append(
+                                f"calls[{idx}] reused 必须是布尔值，实际 {c.get('reused')!r}"
+                            )
+                        elif c.get("reused") is False and isinstance(attempts, int) and not isinstance(attempts, bool):
+                            fresh_attempts += attempts
                         slot_counts[key] = slot_counts.get(key, 0) + 1
                         if key[0] not in candidate_ids or key[1] not in expected_reviewers:
                             if key not in unexpected_slots:
@@ -496,6 +515,78 @@ def verify_records(
                             case_errors.append(f"{cid} × {rv}: 结论非法 {verdict!r}")
                             continue
                         ok_calls += 1
+
+                summary = record.get("summary")
+                summary_keys = (
+                    "reviewed",
+                    "consensus",
+                    "disputed",
+                    "suspect",
+                    "suspect_flagged",
+                    "incomplete",
+                    "failed",
+                    "skipped",
+                    "escalated",
+                )
+                if not isinstance(summary, dict):
+                    case_errors.append("缺少 summary 对象（本轮汇总计数）")
+                else:
+                    bad_keys = [
+                        k
+                        for k in summary_keys
+                        if not isinstance(summary.get(k), int)
+                        or isinstance(summary.get(k), bool)
+                        or summary.get(k) < 0
+                    ]
+                    if bad_keys:
+                        case_errors.append(
+                            f"summary 字段必须是非负整数: {bad_keys}"
+                        )
+                    else:
+                        if summary["reviewed"] != len(candidate_ids):
+                            case_errors.append(
+                                "summary.reviewed 与候选数不一致"
+                                f"（summary={summary['reviewed']} 候选={len(candidate_ids)}）"
+                            )
+                        outcomes = sum(
+                            summary[k]
+                            for k in (
+                                "consensus",
+                                "disputed",
+                                "suspect",
+                                "incomplete",
+                                "failed",
+                                "skipped",
+                            )
+                        )
+                        if outcomes != summary["reviewed"]:
+                            case_errors.append(
+                                "summary 各结论计数之和与 reviewed 不一致"
+                                f"（合计={outcomes} reviewed={summary['reviewed']}）"
+                            )
+                        if not summary["suspect"] <= summary["suspect_flagged"] <= summary["reviewed"]:
+                            case_errors.append(
+                                "summary.suspect_flagged 必须介于 suspect 与 reviewed 之间"
+                            )
+                        if summary["escalated"] > summary["reviewed"]:
+                            case_errors.append(
+                                "summary.escalated 不能大于 reviewed"
+                            )
+
+                real_calls = record.get("real_model_calls")
+                if (
+                    not isinstance(real_calls, int)
+                    or isinstance(real_calls, bool)
+                    or real_calls < 0
+                ):
+                    case_errors.append(
+                        f"real_model_calls 必须是非负整数，实际 {real_calls!r}"
+                    )
+                elif attempts_complete and isinstance(calls, list) and real_calls != fresh_attempts:
+                    case_errors.append(
+                        "real_model_calls 与 calls 中未复用条目的 attempts 总和不一致"
+                        f"（record={real_calls} 实算={fresh_attempts}）"
+                    )
 
         total_ok += ok_calls
         total_missing += missing_calls
