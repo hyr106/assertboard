@@ -227,5 +227,25 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertEqual(expansion.main(["--check"]), 0)
 
 
+    def test_validate_rejects_duplicate_target_case_and_bad_shapes(self):
+        bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))
+        bad["targets"].append(copy.deepcopy(bad["targets"][0]))
+        bad["targets"].append("not-an-object")
+        bad["targets"][0]["assertions"].append("not-an-assertion")
+        bad["targets"][0]["assertions"].append(
+            {"id": 123, "kind": "component_count", "source": "intent.md", "params": {}}
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "bad-shape.json"
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(bad, f, ensure_ascii=False)
+            errors = expansion.validate_candidates(p)
+        text = "\n".join(errors)
+        self.assertIn("候选目标重复案例", text)
+        self.assertIn("candidates.targets 存在非对象条目", text)
+        self.assertIn("候选断言条目必须是对象", text)
+        self.assertIn("候选断言缺少非空字符串 id", text)
+
+
 if __name__ == "__main__":
     unittest.main()

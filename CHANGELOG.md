@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.53] — 2026-12-19
+
+### Changed
+
+- **Expansion candidate schema guards**: `check_crosscheck_expansion.py` now rejects duplicate case targets and malformed entries (non-object target/assertion, non-string or blank case/id/kind/source) during static validation, so bad candidate archives fail with readable errors instead of crashing validation/staging or silently overwriting one staged case with another. Added 1 guard test (1132 tests total).
+
 ## [0.7.52] — 2026-12-19
 
 ### Fixed

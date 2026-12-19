@@ -63,8 +63,19 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
 
     gaps = _open_gap_kinds()
     seen_ids: dict[str, str] = {}
+    seen_cases: set[str] = set()
     for target in targets:
-        case = str(target.get("case", ""))
+        if not isinstance(target, dict):
+            errors.append("candidates.targets 存在非对象条目")
+            continue
+        raw_case = target.get("case")
+        if not isinstance(raw_case, str) or not raw_case.strip():
+            errors.append(f"候选目标缺少合法 case: {raw_case!r}")
+            continue
+        case = raw_case
+        if case in seen_cases:
+            errors.append(f"候选目标重复案例: {case}")
+        seen_cases.add(case)
         case_dir = ROOT / "cases" / case
         base_path = case_dir / "assertions.json"
         if not case or not base_path.is_file():
@@ -77,20 +88,25 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
             errors.append(f"{case}: 候选断言为空")
             continue
         for a in assertions:
-            aid = str(a.get("id", ""))
-            kind = str(a.get("kind", ""))
-            source = str(a.get("source", ""))
-            if not aid:
-                errors.append(f"{case}: 候选断言缺少 id")
+            if not isinstance(a, dict):
+                errors.append(f"{case}: 候选断言条目必须是对象")
                 continue
+            aid = a.get("id")
+            if not isinstance(aid, str) or not aid.strip():
+                errors.append(f"{case}: 候选断言缺少非空字符串 id")
+                continue
+            kind = a.get("kind")
+            source = a.get("source")
             if aid in seen_ids:
                 errors.append(f"候选 ID 冲突: {aid}（{seen_ids[aid]} / {case}）")
             seen_ids[aid] = case
             if aid in base_ids:
                 errors.append(f"{case}: 候选 ID 与既有断言冲突: {aid}")
-            if kind not in gaps:
+            if not isinstance(kind, str) or kind not in gaps:
                 errors.append(f"{case}/{aid}: kind {kind!r} 不是当前 no_local_case 缺口")
-            if "intent.md" not in source and "selection.md" not in source:
+            if not isinstance(source, str) or (
+                "intent.md" not in source and "selection.md" not in source
+            ):
                 errors.append(f"{case}/{aid}: source 未追溯到 intent.md / selection.md")
             if not isinstance(a.get("params"), dict):
                 errors.append(f"{case}/{aid}: params 必须是对象")
