@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.67] — 2026-12-19
+
+### Changed
+
+- **All remaining CLI report artifacts are atomic**: `intent-coverage`, `inject`, `quality`, `repair`, and `generate` (`--out`/`--coverage-json`/`--coverage-md`/`--record`) now use the shared atomic text writer, so failed or interrupted writes preserve prior reports and clean temp files. Added 1 regression test (1144 tests total).
+
 ## [0.7.66] — 2026-12-19
 
 ### Changed

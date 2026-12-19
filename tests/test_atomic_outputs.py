@@ -76,5 +76,28 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertEqual(leftovers, [])
 
 
+    def test_intent_coverage_json_failure_preserves_existing_report(self):
+        from types import SimpleNamespace
+
+        from assertboard import cli
+
+        case_dir = ROOT / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "coverage.json"
+            out.write_text("old-coverage\n", encoding="utf-8")
+            ns = SimpleNamespace(
+                case=str(case_dir),
+                assertions=None,
+                json=str(out),
+                md=None,
+            )
+            with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    cli._cmd_intent_coverage(ns)
+            self.assertEqual(out.read_text(encoding="utf-8"), "old-coverage\n")
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+
 if __name__ == "__main__":
     unittest.main()

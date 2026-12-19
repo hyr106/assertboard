@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import json
 import math
 import os
 import sys
@@ -497,16 +498,11 @@ def _cmd_intent_coverage(args: argparse.Namespace) -> int:
     if s["unknown_kinds"]:
         print(f"未知 kind: {s['unknown_kinds']}")
     if args.json:
-        _ensure_parent(args.json)
-        import json as _json
-
-        with open(args.json, "w", encoding="utf-8") as f:
-            _json.dump(report, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_text_atomic(
+            args.json, json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+        )
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_intent_coverage_markdown(report))
+        _write_text_atomic(args.md, render_intent_coverage_markdown(report))
     return 0
 
 
@@ -627,12 +623,9 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         )
         return 2
 
-    _ensure_parent(out_path)
-    import json as _json
-
-    with open(out_path, "w", encoding="utf-8") as f:
-        _json.dump(result.assertions, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    _write_text_atomic(
+        str(out_path), json.dumps(result.assertions, ensure_ascii=False, indent=2) + "\n"
+    )
     print(f"\n断言集已写入: {out_path}")
 
     cov_json = getattr(args, "coverage_json", None)
@@ -652,20 +645,17 @@ def _cmd_generate(args: argparse.Namespace) -> int:
                 f"（{cs['subitem_coverage_rate'] * 100:.1f}%）"
             )
         if cov_json:
-            _ensure_parent(cov_json)
-            with open(cov_json, "w", encoding="utf-8") as f:
-                _json.dump(cov, f, ensure_ascii=False, indent=2)
-                f.write("\n")
+            _write_text_atomic(
+                cov_json, json.dumps(cov, ensure_ascii=False, indent=2) + "\n"
+            )
         if cov_md:
-            _ensure_parent(cov_md)
-            with open(cov_md, "w", encoding="utf-8") as f:
-                f.write(render_intent_coverage_markdown(cov))
+            _write_text_atomic(cov_md, render_intent_coverage_markdown(cov))
 
     if args.record:
-        _ensure_parent(args.record)
-        with open(args.record, "w", encoding="utf-8") as f:
-            _json.dump(result.to_record(), f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_text_atomic(
+            args.record,
+            json.dumps(result.to_record(), ensure_ascii=False, indent=2) + "\n",
+        )
         print(f"模型运行记录已写入: {args.record}")
 
     if args.verify:
@@ -684,7 +674,6 @@ def _cmd_generate(args: argparse.Namespace) -> int:
 
 def _cmd_inject(args: argparse.Namespace) -> int:
     """缺陷注入对照实验。"""
-    import json as _json
     import shutil
     import tempfile
 
@@ -716,14 +705,12 @@ def _cmd_inject(args: argparse.Namespace) -> int:
 
     s = study["summary"]
     if args.json:
-        _ensure_parent(args.json)
-        with open(args.json, "w", encoding="utf-8") as f:
-            _json.dump(study, f, ensure_ascii=False, indent=2)
+        _write_text_atomic(
+            args.json, json.dumps(study, ensure_ascii=False, indent=2)
+        )
         print(f"实验结果已写入: {args.json}")
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_report(study))
+        _write_text_atomic(args.md, render_report(study))
         print(f"实验报告已写入: {args.md}")
 
     if not args.quiet:
@@ -753,7 +740,6 @@ def _cmd_inject(args: argparse.Namespace) -> int:
 
 def _cmd_quality(args: argparse.Namespace) -> int:
     """断言集质量量化：同一批注入缺陷上比较不同断言集的检出能力。"""
-    import json as _json
     import shutil
     import tempfile
 
@@ -794,14 +780,12 @@ def _cmd_quality(args: argparse.Namespace) -> int:
             shutil.rmtree(work, ignore_errors=True)
 
     if args.json:
-        _ensure_parent(args.json)
-        with open(args.json, "w", encoding="utf-8") as f:
-            _json.dump(study, f, ensure_ascii=False, indent=2)
+        _write_text_atomic(
+            args.json, json.dumps(study, ensure_ascii=False, indent=2)
+        )
         print(f"量化结果已写入: {args.json}")
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_report(study))
+        _write_text_atomic(args.md, render_report(study))
         print(f"量化报告已写入: {args.md}")
 
     if not args.quiet:
@@ -1055,7 +1039,6 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     退出码：0 = 无违反项；1 = 有违反项（提案已生成）；2 = 执行失败；
     3 = 回归验证未通过（出现新增违反 / 新增求值错误）。
     """
-    import json as _json
     import shutil
     import tempfile
 
@@ -1099,10 +1082,9 @@ def _cmd_repair(args: argparse.Namespace) -> int:
                 shutil.rmtree(work, ignore_errors=True)
 
         if args.json:
-            _ensure_parent(args.json)
-            with open(args.json, "w", encoding="utf-8") as f:
-                _json.dump(res, f, ensure_ascii=False, indent=2)
-                f.write("\n")
+            _write_text_atomic(
+                args.json, json.dumps(res, ensure_ascii=False, indent=2) + "\n"
+            )
             print(f"经确认写回与回归结果已写入: {args.json}")
         if not args.quiet:
             print(f"案例: {res['case']}")
@@ -1149,14 +1131,12 @@ def _cmd_repair(args: argparse.Namespace) -> int:
             shutil.rmtree(work, ignore_errors=True)
 
     if args.json:
-        _ensure_parent(args.json)
-        with open(args.json, "w", encoding="utf-8") as f:
-            _json.dump(study, f, ensure_ascii=False, indent=2)
+        _write_text_atomic(
+            args.json, json.dumps(study, ensure_ascii=False, indent=2)
+        )
         print(f"提案与回归结果已写入: {args.json}")
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_repair_markdown(study))
+        _write_text_atomic(args.md, render_repair_markdown(study))
         print(f"提案与回归报告已写入: {args.md}")
 
     props = study["proposals"]
