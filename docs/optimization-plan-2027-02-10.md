@@ -35,6 +35,7 @@
 - **阶段 4 分阶段断言集集成守卫（2026-12-19，v0.7.27）**：新增离线集成测试验证 14 个 staged 合并断言集全部可构造盲审摘要，并以 fixture 走通 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 通路，确保手册命令与 `--stage-dir` 产物兼容（1096 tests）。
 - **阶段 4 盲审记录可审计与断点续跑规格守卫（2026-12-19，v0.7.28）**：`crosscheck --record` 写入 `digest_sha256` / `assertions_sha256` / `reviewed_ids` / 逐条 `assertion_specs_sha256`；新增 `tools/check_expansion_records.py` 离线校验 14 个案例记录的 `mode=live`、`blind=true`、提示词版本、摘要指纹、manifest 哈希、逐条规格指纹及候选 × 5 家 `ok=true` 完整覆盖；`--resume` 改为逐条比对规格指纹，规格变化或旧版无指纹时重新调用并记录 `resume.stale_spec_skipped`，堵住“同 ID 改规格仍复用旧结论”的漏洞（1103 tests）。
 - **阶段 4 预检归档校验（2026-12-19，v0.7.29）**：`check_expansion_records.py` 新增 `--preflight`，校验 `probe-reviewers` 归档版本、总体 `ok=true`、无失败与配额不足，且 manifest 的 5 家复核员全部预检通过（1104 tests）。
+- **阶段 4 暂存候选新鲜度守卫（2026-12-19，v0.7.45）**：`check_expansion_records.py` 逐条比对 staged 候选定义与 `manifest.source_candidates` 当前候选档案；staged 后候选被改或删除时拒绝记录并提示重新 `--stage-dir` 重跑盲审（新增 1 项守护测试，共 1124 tests）。
 - **阶段 4 暂存清单与预检归档一致性加固（2026-12-19，v0.7.44）**：`check_expansion_records.py` 拒绝 manifest 重复案例/跨案例重复候选 ID、核对 `manifest.summary` 计数与调用预算，并要求预检 `results` 为数组、复核员唯一且已知、`probed`/`passed` 与实际条目一致（新增 2 项守护测试，共 1123 tests）。
 - **阶段 4 续跑复核槽位去歧义（2026-12-19，v0.7.43）**：`crosscheck --resume` 遇到前次结果重复出现同一「断言 × 复核员」时拒绝复用并报错；带 `skipped_reason` / `quota_exhausted` 标记的旧记录即使 `ok=true` 也不再复用，必须重新调用（新增 1 项测试，共 1121 tests）。
 - **阶段 4 记录调用位去歧义（2026-12-19，v0.7.42）**：`check_expansion_records.py` 对重复的「候选 × 复核员」调用位不再静默取最后一次，改为报告重复调用位、范围外调用、非对象条目、重复/额外复核员与 `quota_exhausted=true` 调用标记（新增 2 项守护测试，共 1120 tests）。

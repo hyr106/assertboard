@@ -83,6 +83,7 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
     base = manifest_path.parent
     seen_cases: set[str] = set()
     seen_candidate_ids: set[str] = set()
+    staged_by_case: dict[str, dict[str, Any]] = {}
     total_candidates = 0
     for target in targets:
         if not isinstance(target, dict):
@@ -105,6 +106,15 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
                 f"{case}: staged 断言集 sha256 与 manifest 不一致"
                 f"（manifest={target.get('assertions_sha256')} 实算={actual}）"
             )
+        try:
+            staged_doc = _load_json(afile)
+            staged_by_case[case] = {
+                str(a.get("id", "")): a
+                for a in (staged_doc.get("assertions") or [])
+                if isinstance(a, dict)
+            }
+        except (OSError, json.JSONDecodeError, AttributeError):
+            pass  # sha/内容校验步骤会报告具体错误；这里只缺候选新鲜度比对
         ids = target.get("candidate_ids")
         if not isinstance(ids, list) or not ids:
             errors.append(f"{case}: candidate_ids 必须是非空数组")
@@ -136,6 +146,51 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
                         f"manifest.summary.{key} 与实算不一致"
                         f"（manifest={summary[key]!r} 实算={expected}）"
                     )
+
+    # 候选档案漂移守卫：staged 后若 candidates.json 被改，盲审对象已变化，必须重新暂存与盲审
+    source = manifest.get("source_candidates")
+    if isinstance(source, str) and source:
+        src_path = Path(source)
+        if not src_path.is_absolute():
+            src_path = base / src_path
+        cand_doc: Any = None
+        if not src_path.is_file():
+            errors.append(f"manifest.source_candidates 候选档案不存在: {src_path}")
+        else:
+            try:
+                cand_doc = _load_json(src_path)
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"manifest.source_candidates 候选档案不可读: {src_path}: {exc}")
+        if isinstance(cand_doc, dict):
+            archive_cases: dict[str, dict[str, Any]] = {}
+            for ct in cand_doc.get("targets") or []:
+                if isinstance(ct, dict):
+                    archive_cases[str(ct.get("case", ""))] = {
+                        str(a.get("id", "")): a
+                        for a in (ct.get("assertions") or [])
+                        if isinstance(a, dict)
+                    }
+            for target in targets:
+                if not isinstance(target, dict):
+                    continue
+                case = str(target.get("case", ""))
+                staged_map = staged_by_case.get(case)
+                ids = target.get("candidate_ids")
+                if staged_map is None or not isinstance(ids, list):
+                    continue
+                for raw_cid in ids:
+                    cid = str(raw_cid)
+                    current = archive_cases.get(case, {}).get(cid)
+                    if current is None:
+                        errors.append(
+                            f"{case}/{cid}: 当前候选档案已无此候选，"
+                            "请重新 --stage-dir 并重跑盲审"
+                        )
+                    elif staged_map.get(cid) != current:
+                        errors.append(
+                            f"{case}/{cid}: staged 候选定义与当前候选档案不一致，"
+                            "请重新 --stage-dir 并重跑盲审"
+                        )
     return manifest, errors
 
 

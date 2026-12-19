@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.45] — 2026-12-19
+
+### Added
+
+- **Staged-candidate freshness guard**: `check_expansion_records.py` now compares each staged candidate definition against `manifest.source_candidates` (the candidate archive used by `--stage-dir`). If a candidate was edited or removed after staging, records are rejected with a re-stage/re-review hint instead of merging stale reviewed candidates. Added 1 guard test (1124 tests total).
+
 ## [0.7.44] — 2026-12-19
 
 ### Changed

@@ -245,6 +245,34 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("manifest 中重复出现同一案例", joined2)
             self.assertIn("候选 ID 在 manifest 中跨案例重复", joined2)
 
+    def test_staged_candidates_must_match_current_candidates_archive(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, _record = self._make(tmp)
+            manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            staged_doc = json.loads(
+                (mpath.parent / "demo.assertions.json").read_text(encoding="utf-8")
+            )
+            cand = {"targets": [{"case": "demo", "assertions": staged_doc["assertions"]}]}
+            cand_path = tmp / "candidates.json"
+            cand_path.write_text(json.dumps(cand, ensure_ascii=False), encoding="utf-8")
+            manifest["source_candidates"] = str(cand_path)
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _report, errors = guard.verify_records(mpath, records)
+            self.assertEqual(errors, [])
+
+            cand["targets"][0]["assertions"][0]["description"] = "候选文本已改动"
+            cand_path.write_text(json.dumps(cand, ensure_ascii=False), encoding="utf-8")
+            _report2, errors2 = guard.verify_records(mpath, records)
+            joined2 = "\n".join(errors2)
+            self.assertIn("staged 候选定义与当前候选档案不一致", joined2)
+
+            cand["targets"][0]["assertions"] = cand["targets"][0]["assertions"][1:]
+            cand_path.write_text(json.dumps(cand, ensure_ascii=False), encoding="utf-8")
+            _report3, errors3 = guard.verify_records(mpath, records)
+            joined3 = "\n".join(errors3)
+            self.assertIn("当前候选档案已无此候选", joined3)
+
     def test_preflight_duplicates_unknown_and_count_mismatch_are_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
