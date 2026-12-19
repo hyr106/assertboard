@@ -7,7 +7,7 @@
 2. 记录绑定的是本轮 staged 断言集（``assertions_sha256`` 与 manifest 一致），
    且每条候选断言的规格指纹（``assertion_specs_sha256``）与 staged 文件实算一致；
 3. manifest 里的全部复核员 × 全部候选 ID 都有 ``ok=true`` 的合法结论，
-   没有缺失、失败、跳过或结论非法。
+   没有缺失、失败、跳过、结论非法、配额不足、重复调用位或范围外调用记录。
 
 只做校验，不改记录、不并入案例。用法：
 
@@ -216,7 +216,14 @@ def verify_records(
                     case_errors.append("记录顶层必须是 JSON 对象")
                     record = None
             if isinstance(record, dict):
-                record_reviewers = [str(r) for r in (record.get("reviewers") or [])]
+                raw_reviewers = record.get("reviewers")
+                if not isinstance(raw_reviewers, list) or not all(
+                    isinstance(r, str) for r in raw_reviewers
+                ):
+                    case_errors.append("reviewers 必须是复核员标识字符串数组")
+                    record_reviewers = []
+                else:
+                    record_reviewers = list(raw_reviewers)
                 if record.get("mode") != "live":
                     case_errors.append(f"mode 必须为 live，实际 {record.get('mode')!r}")
                 if record.get("blind") is not True:
@@ -290,6 +297,11 @@ def verify_records(
                 lacking_reviewers = [r for r in expected_reviewers if r not in record_reviewers]
                 if lacking_reviewers:
                     case_errors.append(f"记录缺少复核员: {lacking_reviewers}")
+                extra_reviewers = [r for r in record_reviewers if r not in expected_reviewers]
+                if extra_reviewers:
+                    case_errors.append(f"记录含 manifest 之外的复核员: {extra_reviewers}")
+                if len(set(record_reviewers)) != len(record_reviewers):
+                    case_errors.append("reviewers 存在重复条目")
 
                 # 逐条候选核对规格指纹
                 specs = record.get("assertion_specs_sha256")
@@ -315,13 +327,24 @@ def verify_records(
 
                 calls = record.get("calls")
                 by_slot: dict[tuple[str, str], dict[str, Any]] = {}
+                slot_counts: dict[tuple[str, str], int] = {}
+                unexpected_slots: list[tuple[str, str]] = []
                 if isinstance(calls, list):
                     for c in calls:
                         if not isinstance(c, dict):
+                            case_errors.append("calls 存在非对象条目")
                             continue
                         key = (str(c.get("assertion_id", "")), str(c.get("reviewer", "")))
-                        # 同一调用位若出现多次（历史遗留），以最后一次为准
+                        slot_counts[key] = slot_counts.get(key, 0) + 1
+                        if key[0] not in candidate_ids or key[1] not in expected_reviewers:
+                            if key not in unexpected_slots:
+                                unexpected_slots.append(key)
+                            continue
                         by_slot[key] = c
+                    for cid, rv in unexpected_slots:
+                        case_errors.append(
+                            f"{cid} × {rv}: 调用记录不在本轮候选/复核员范围内"
+                        )
                 else:
                     case_errors.append("缺少 calls 数组")
 
@@ -332,11 +355,22 @@ def verify_records(
                             missing_calls += 1
                             case_errors.append(f"{cid} × {rv}: 缺少调用记录")
                             continue
+                        if slot_counts.get((cid, rv), 0) > 1:
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: 调用记录重复 "
+                                f"{slot_counts[(cid, rv)]} 次，无法确定哪次有效"
+                            )
+                            continue
                         if c.get("skipped_reason"):
                             failed_calls += 1
                             case_errors.append(
                                 f"{cid} × {rv}: 被跳过（{c.get('skipped_reason')}）"
                             )
+                            continue
+                        if c.get("quota_exhausted"):
+                            failed_calls += 1
+                            case_errors.append(f"{cid} × {rv}: 标记余额/配额不足")
                             continue
                         if c.get("ok") is not True:
                             failed_calls += 1

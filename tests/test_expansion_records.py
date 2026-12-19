@@ -327,6 +327,47 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertFalse(report2["summary"]["all_complete"])
             self.assertIn("盲审摘要指纹与当前工程摘要不一致", "\n".join(errors2))
 
+    def test_duplicate_unexpected_and_quota_blocked_calls_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["reviewers"].append("other/extra-model")
+            record["calls"].append(dict(record["calls"][0]))  # 同一调用位重复两次
+            record["calls"][1]["quota_exhausted"] = True  # X-1 × 第二家
+            record["calls"].append(
+                {"assertion_id": "X-99", "reviewer": REVIEWERS[0], "ok": True, "verdict": "PASS"}
+            )
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report, errors = guard.verify_records(mpath, records)
+            s = report["summary"]
+            self.assertFalse(s["all_complete"])
+            self.assertEqual(s["expected_calls"], 4)
+            self.assertEqual(s["ok_calls"], 2)
+            self.assertEqual(s["failed_calls"], 2)
+            joined = "\n".join(errors)
+            self.assertIn("调用记录重复 2 次", joined)
+            self.assertIn("标记余额/配额不足", joined)
+            self.assertIn("调用记录不在本轮候选/复核员范围内", joined)
+            self.assertIn("记录含 manifest 之外的复核员", joined)
+
+    def test_malformed_reviewers_and_call_entries_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["reviewers"] = "bad-shape"
+            record["calls"].append("not-an-object")
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report, errors = guard.verify_records(mpath, records)
+            joined = "\n".join(errors)
+            self.assertFalse(report["summary"]["all_complete"])
+            self.assertIn("reviewers 必须是复核员标识字符串数组", joined)
+            self.assertIn("记录缺少复核员", joined)
+            self.assertIn("calls 存在非对象条目", joined)
+
     def test_tampered_staged_assertions_and_missing_record(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

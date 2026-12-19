@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.42] — 2026-12-19
+
+### Changed
+
+- **Stage-4 record guard rejects ambiguous call slots**: `check_expansion_records.py` no longer silently keeps the last entry when a `(candidate, reviewer)` slot appears multiple times; duplicates, calls outside the staged candidate/reviewer scope, malformed `reviewers`/`calls` entries, extra/duplicate reviewer IDs and `quota_exhausted` call flags are now reported as failures. Added 2 guard tests (1120 tests total).
+
 ## [0.7.41] — 2026-12-19
 
 ### Added
