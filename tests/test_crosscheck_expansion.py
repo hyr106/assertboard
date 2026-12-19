@@ -268,5 +268,48 @@ class TestCrosscheckExpansion(unittest.TestCase):
             self.assertIn("归档不可读或不是合法 JSON", buf.getvalue())
 
 
+    def test_stage_dir_is_not_written_when_verification_has_failures(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / "stage"
+            fake = {
+                "targets": [
+                    {
+                        "case": "demo",
+                        "candidates": [],
+                        "existing_unchanged": True,
+                        "all_decidable": False,
+                        "all_evidence_substantive": True,
+                        "ok": False,
+                        "base_total": 1,
+                        "merged_total": 1,
+                        "kinds": ["component_count"],
+                    }
+                ],
+                "summary": {
+                    "all_ok": False,
+                    "cases": 1,
+                    "assertions": 0,
+                    "open_gap_kinds": [],
+                },
+            }
+            buf = io.StringIO()
+            with mock.patch.object(
+                expansion, "build_verification", return_value=fake
+            ), redirect_stdout(buf):
+                rc = expansion.main(
+                    [
+                        "--stage-dir",
+                        str(stage),
+                        "--candidates",
+                        str(expansion.DEFAULT_CANDIDATES),
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            self.assertIn("拒绝生成阶段 4 暂存断言集", buf.getvalue())
+            self.assertFalse((stage / "manifest.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

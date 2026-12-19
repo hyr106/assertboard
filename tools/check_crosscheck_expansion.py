@@ -393,6 +393,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.stage_dir:
+        if not summary["all_ok"]:
+            print("[FAIL] 存在未通过候选，拒绝生成阶段 4 暂存断言集")
+            return 1
         manifest = stage_candidates(Path(args.stage_dir).resolve(), cand_path)
         ms = manifest["summary"]
         print(
@@ -400,9 +403,6 @@ def main(argv: list[str] | None = None) -> int:
             f"(manifest.json; cases={ms['cases']}, candidates={ms['candidates']}, "
             f"base_calls={ms['base_calls']}, worst_case_calls={ms['worst_case_calls_with_conflict_recheck']})"
         )
-        if not summary["all_ok"]:
-            print("[FAIL] 存在未通过候选")
-            return 1
         return 0
 
     _write_bytes_atomic(

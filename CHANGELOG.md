@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.61] — 2026-12-19
+
+### Fixed
+
+- **Refuse staging when offline verification fails**: `check_crosscheck_expansion.py --stage-dir` now checks `summary.all_ok` before writing anything; previously it wrote merged assertions and `manifest.json` even when a candidate failed the offline engine run and only then returned non-zero. Added 1 regression test (1138 tests total).
+
 ## [0.7.60] — 2026-12-19
 
 ### Fixed
