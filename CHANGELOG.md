@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.32] — 2026-12-19
+
+### Added
+
+- **Full stage-4 pipeline rehearsal test**: an offline test stages all 14 cases / 75 candidates, synthesizes complete 5-reviewer records and a ready preflight archive in a temp directory, runs the gated merger against a temp copy of `cases/*/assertions.json`, and asserts exactly 75 candidates appended (base assertions untouched, order preserved, merged files parse), plus idempotent second run with 75 skips. Real cases remain untouched and no API is called (1110 tests total).
+
 ## [0.7.31] — 2026-12-19
 
 ### Added
