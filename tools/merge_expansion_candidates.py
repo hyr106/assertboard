@@ -1,0 +1,163 @@
+"""在阶段 4 盲审记录全部通过后，把暂存候选安全并入 ``cases/*/assertions.json``。
+
+默认先调用 ``check_expansion_records.verify_records`` 做完整性/预检门禁：
+记录不完整、非盲审、哈希/规格指纹不一致或预检未 ready 时一律拒绝合并。
+支持 ``--dry-run`` 只打印计划；重复执行幂等（已并入且内容一致则跳过），
+同 ID 但内容不一致时拒绝覆盖。只改断言集，不改基线/文档/候选档案。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import check_expansion_records as records_guard  # noqa: E402
+
+
+def _load_json(path: Path) -> Any:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def merge_candidates(
+    manifest_path: Path,
+    records_dir: Path,
+    *,
+    preflight_path: Path | None = None,
+    root: Path = ROOT,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """校验记录后合并候选；返回合并报告。记录不完整/冲突时抛 ValueError。"""
+    report, errors = records_guard.verify_records(
+        manifest_path, records_dir, preflight_path
+    )
+    if errors:
+        raise ValueError(
+            f"记录校验未通过（{len(errors)} 项），拒绝合并：{errors[0]}"
+        )
+    manifest = _load_json(manifest_path)
+    stage_dir = manifest_path.parent
+    targets_out: list[dict[str, Any]] = []
+    total_add = total_skip = 0
+
+    for target in manifest.get("targets") or []:
+        case = str(target["case"])
+        candidate_ids = [str(i) for i in (target.get("candidate_ids") or [])]
+        staged_doc = _load_json(stage_dir / str(target["assertions_file"]))
+        by_id = {
+            str(a.get("id", "")): a
+            for a in (staged_doc.get("assertions") or [])
+            if isinstance(a, dict)
+        }
+        out_path = root / "cases" / case / "assertions.json"
+        if not out_path.is_file():
+            raise ValueError(f"{case}: 案例断言集不存在: {out_path}")
+        out_doc = _load_json(out_path)
+        assertions = out_doc.get("assertions")
+        if not isinstance(assertions, list):
+            raise ValueError(f"{case}: 断言集缺少 assertions 数组")
+        existing = {
+            str(a.get("id", "")): a for a in assertions if isinstance(a, dict)
+        }
+        additions: list[dict[str, Any]] = []
+        skipped: list[str] = []
+        for cid in candidate_ids:
+            cand = by_id.get(cid)
+            if cand is None:
+                raise ValueError(f"{case}: staged 断言集缺少候选 {cid}")
+            if cid in existing:
+                if existing[cid] == cand:
+                    skipped.append(cid)
+                    continue
+                raise ValueError(f"{case}: 候选 {cid} 已存在但内容不同，拒绝覆盖")
+            additions.append(cand)
+
+        if additions and not dry_run:
+            out_doc["assertions"] = assertions + additions
+            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(out_doc, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+        total_add += len(additions)
+        total_skip += len(skipped)
+        targets_out.append(
+            {
+                "case": case,
+                "would_add": [str(a["id"]) for a in additions],
+                "skipped_existing": skipped,
+                "added": 0 if dry_run else len(additions),
+                "assertions_file": str(out_path),
+            }
+        )
+
+    return {
+        "schema": 1,
+        "dry_run": bool(dry_run),
+        "manifest": str(manifest_path),
+        "records_dir": str(records_dir),
+        "summary": {
+            "cases": len(targets_out),
+            "total_candidates": total_add + total_skip,
+            "added": 0 if dry_run else total_add,
+            "would_add": total_add,
+            "skipped_existing": total_skip,
+        },
+        "targets": targets_out,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="阶段 4 记录通过后并入暂存候选断言")
+    parser.add_argument(
+        "--manifest",
+        default=".verify/crosscheck-stage/manifest.json",
+        help="--stage-dir 生成的 manifest.json 路径",
+    )
+    parser.add_argument("--records-dir", required=True, help="5 厂商盲审记录目录")
+    parser.add_argument("--preflight", help="可选：probe-reviewers 预检 JSON")
+    parser.add_argument("--root", default=str(ROOT), help="仓库根目录（测试可指定临时目录）")
+    parser.add_argument("--dry-run", action="store_true", help="只校验并打印计划，不写文件")
+    parser.add_argument("--json", help="把合并报告写入该路径")
+    args = parser.parse_args(argv)
+
+    try:
+        report = merge_candidates(
+            Path(args.manifest).resolve(),
+            Path(args.records_dir).resolve(),
+            preflight_path=Path(args.preflight).resolve() if args.preflight else None,
+            root=Path(args.root).resolve(),
+            dry_run=args.dry_run,
+        )
+    except ValueError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        out = Path(args.json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    for t in report["targets"]:
+        mode = "DRY_RUN" if report["dry_run"] else "MERGED"
+        print(
+            f"[{mode}] {t['case']}: 待并入 {len(t['would_add'])} 条，"
+            f"已存在跳过 {len(t['skipped_existing'])} 条"
+        )
+    s = report["summary"]
+    verb = "将并入" if report["dry_run"] else "已并入"
+    print(
+        f"MERGE_EXPANSION: {verb} {s['would_add']} 条候选 / {s['cases']} 个案例"
+        f"（已存在跳过 {s['skipped_existing']}，候选合计 {s['total_candidates']}）"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

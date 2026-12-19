@@ -94,7 +94,6 @@
 > 校验（`--preflight` 可选）：预检 5 家全部 ready，记录 `mode=live`、`blind=true`、提示词版本、
 > 盲审摘要指纹、`assertions_sha256` 与 manifest 一致、逐条候选规格指纹一致、全部候选 × 5 家均有合法 `ok=true` 结论。
 
-1. 将 `candidates.json` 中每个 target 的断言并入 `cases/<case>/assertions.json`，
-   同步已归档的 `assertions.sha256` / 基线 / 文档数字；
-2. 5 厂商盲审这些新增断言并写入 `docs/crosscheck-runs/` 的 `*.record.json`（`blind=true`）；
+1. 5 厂商盲审这些新增断言并写入 `docs/crosscheck-runs/expansion-2027-02-01/` 的 `<case>.record.json`（`blind=true`），用 `check_expansion_records.py` 校验记录与预检全部通过；
+2. 用 `python tools/merge_expansion_candidates.py --manifest .verify/crosscheck-stage/manifest.json --records-dir docs/crosscheck-runs/expansion-2027-02-01 --preflight docs/crosscheck-runs/preflight-2027-02-01.json`（可先加 `--dry-run`）把候选并入对应 `cases/<case>/assertions.json`——该工具重跑同一套门禁，不通过即拒绝写入且重复执行幂等；并入后同步 `assertions.sha256` / 基线 / 文档数字；
 3. 覆盖矩阵重建后，确认这 65 个 kind 变为 `covered`，再把本批候选从暂存区移出。

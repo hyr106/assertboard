@@ -1,0 +1,186 @@
+"""暂存候选合并工具测试（仅操作临时目录，纯离线）。"""
+
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import check_expansion_records as records_guard  # noqa: E402
+import merge_expansion_candidates as merger  # noqa: E402
+from assertboard.crosscheck import (  # noqa: E402
+    BLIND_PROMPT_VERSION,
+    assertion_spec_sha256,
+)
+from assertboard.engine import load_assertions  # noqa: E402
+
+REVIEWERS = ["deepseek/deepseek-chat", "zeoapi/gpt-6.2-astra"]
+
+
+class TestMergeExpansionCandidates(unittest.TestCase):
+    def _make(self, tmp: Path, *, record_ok: bool = True):
+        base_assertion = {
+            "id": "BASE-1",
+            "kind": "component_count",
+            "description": "基础断言",
+            "params": {"count": 2},
+            "source": "intent.md",
+        }
+        cand1 = {
+            "id": "X-1",
+            "kind": "component_count",
+            "description": "候选 1",
+            "params": {"count": 2},
+            "source": "intent.md §1",
+        }
+        cand2 = {
+            "id": "X-2",
+            "kind": "component_count",
+            "description": "候选 2",
+            "params": {"count": 2},
+            "source": "intent.md §2",
+        }
+        root = tmp / "repo"
+        case_dir = root / "cases" / "demo"
+        case_dir.mkdir(parents=True)
+        base_doc = {"case": "demo", "project": {"name": "demo"}, "assertions": [base_assertion]}
+        (case_dir / "assertions.json").write_text(
+            json.dumps(base_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        stage = tmp / "stage"
+        stage.mkdir()
+        staged_doc = {
+            "case": "demo",
+            "project": {"name": "demo"},
+            "assertions": [base_assertion, cand1, cand2],
+        }
+        staged_path = stage / "demo.assertions.json"
+        raw = (json.dumps(staged_doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        staged_path.write_bytes(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        manifest = {
+            "schema": 1,
+            "reviewers": REVIEWERS,
+            "targets": [
+                {
+                    "case": "demo",
+                    "assertions_file": staged_path.name,
+                    "assertions_sha256": sha,
+                    "candidate_ids": ["X-1", "X-2"],
+                }
+            ],
+        }
+        mpath = stage / "manifest.json"
+        mpath.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        _meta, assertions = load_assertions(str(staged_path))
+        specs = {a.id: assertion_spec_sha256(a) for a in assertions if a.id.startswith("X-")}
+        calls = [
+            {
+                "assertion_id": aid,
+                "reviewer": rv,
+                "ok": record_ok,
+                "verdict": "PASS" if record_ok else "",
+                "skipped_reason": "",
+                "error": "" if record_ok else "HTTP 500",
+            }
+            for aid in ("X-1", "X-2")
+            for rv in REVIEWERS
+        ]
+        record = {
+            "mode": "live",
+            "blind": True,
+            "case": "demo",
+            "prompt_version": BLIND_PROMPT_VERSION,
+            "digest_sha256": "0123456789abcdef",
+            "assertions_sha256": sha,
+            "reviewers": list(REVIEWERS),
+            "assertion_specs_sha256": specs,
+            "calls": calls,
+        }
+        records = tmp / "records"
+        records.mkdir()
+        (records / "demo.record.json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        return root, mpath, records
+
+    def test_refuses_when_records_are_incomplete(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp, record_ok=False)
+            case_path = root / "cases" / "demo" / "assertions.json"
+            before = case_path.read_text(encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                merger.merge_candidates(mpath, records, root=root)
+            self.assertIn("记录校验未通过", str(ctx.exception))
+            self.assertEqual(case_path.read_text(encoding="utf-8"), before)
+            rc = merger.main([
+                "--manifest", str(mpath),
+                "--records-dir", str(records),
+                "--root", str(root),
+            ])
+            self.assertEqual(rc, 1)
+
+    def test_dry_run_then_merge_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            case_path = root / "cases" / "demo" / "assertions.json"
+            before = case_path.read_text(encoding="utf-8")
+
+            dry = merger.merge_candidates(mpath, records, root=root, dry_run=True)
+            self.assertTrue(dry["dry_run"])
+            self.assertEqual(dry["summary"]["would_add"], 2)
+            self.assertEqual(dry["summary"]["added"], 0)
+            self.assertEqual(case_path.read_text(encoding="utf-8"), before)
+
+            merged = merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(merged["summary"]["added"], 2)
+            self.assertEqual(merged["summary"]["skipped_existing"], 0)
+            doc = json.loads(case_path.read_text(encoding="utf-8"))
+            self.assertEqual([a["id"] for a in doc["assertions"]], ["BASE-1", "X-1", "X-2"])
+
+            again = merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(again["summary"]["added"], 0)
+            self.assertEqual(again["summary"]["skipped_existing"], 2)
+            doc2 = json.loads(case_path.read_text(encoding="utf-8"))
+            self.assertEqual(doc2, doc)
+
+    def test_conflicting_existing_candidate_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            case_path = root / "cases" / "demo" / "assertions.json"
+            doc = json.loads(case_path.read_text(encoding="utf-8"))
+            doc["assertions"].append({
+                "id": "X-1",
+                "kind": "component_count",
+                "description": "已有但描述不同",
+                "params": {"count": 2},
+                "source": "intent.md §1",
+            })
+            case_path.write_text(
+                json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            before = case_path.read_text(encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                merger.merge_candidates(mpath, records, root=root)
+            self.assertIn("内容不同", str(ctx.exception))
+            self.assertEqual(case_path.read_text(encoding="utf-8"), before)
+
+    def test_guard_accepts_matching_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records = self._make(tmp)[1:]
+            report, errors = records_guard.verify_records(mpath, records)
+            self.assertEqual(errors, [])
+            self.assertTrue(report["summary"]["all_complete"])
+
+
+if __name__ == "__main__":
+    unittest.main()

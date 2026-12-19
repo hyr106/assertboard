@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.31] — 2026-12-19
+
+### Added
+
+- **Gated candidate merger (`tools/merge_expansion_candidates.py`)**: after stage-4 blind records and preflight pass, this tool re-runs the same `verify_records` guard, refuses to write on any incomplete/failed/mismatched record, supports `--dry-run`, merges only candidate IDs from each staged combined assertion set into `cases/<case>/assertions.json`, is idempotent for identical existing assertions, and refuses to overwrite an existing ID whose content differs. Added 4 offline tests (1109 tests total).
+
 ## [0.7.30] — 2026-12-19
 
 ### Added
