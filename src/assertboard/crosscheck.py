@@ -1454,7 +1454,8 @@ def run_crosscheck(
             raise CrosscheckError(
                 f"续跑文件案例不一致：{prior_study.get('case')!r} != {report.case!r}"
             )
-        if bool(prior_study.get("blind")) != bool(blind):
+        prior_blind = prior_study.get("blind")
+        if not isinstance(prior_blind, bool) or prior_blind != bool(blind):
             raise CrosscheckError("续跑文件的 blind 口径与本次不一致，拒绝复用")
         if prior_study.get("prompt_version") != prompt_version:
             raise CrosscheckError("续跑文件的提示词版本与本次不一致，拒绝复用")

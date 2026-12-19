@@ -52,6 +52,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.60 续跑 blind 字段严格布尔校验（2026-12-19）**：`crosscheck --resume` 要求旧 study 的 `blind` 必须是真实布尔值且与本次一致，拒绝 `0`/字符串等经 `bool()` 隐式转真值混过校验（1137 tests）。
 - **v0.7.59 扩面暂存与归档原子写入（2026-12-19）**：`check_crosscheck_expansion.py` 的暂存断言集、`manifest.json`、`verification.json` 改为原子替换写入；`--check` 遇到坏归档给出明确 FAIL 而不是崩溃（1137 tests）。
 - **v0.7.58 阶段 4 证据输出原子写入（2026-12-19）**：`probe-reviewers --json`、`crosscheck --json/--md` 与 `--record` 改为同目录临时文件 + 原子替换，写入中断不再截断旧 study/记录/预检归档，失败时清理临时文件（1136 tests）。
 - **v0.7.57 断点续跑非法结论拒绝（2026-12-19）**：`crosscheck --resume` 对 `ok=true` 但 `verdict` 不在 PASS/FAIL/UNVERIFIABLE 的旧复核拒绝复用并抛明确错误，防止被篡改的旧结论混入新研究（1134 tests）。

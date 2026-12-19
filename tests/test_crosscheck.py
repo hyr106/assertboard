@@ -1151,6 +1151,7 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     )
                 self.assertIn(expected, str(ctx.exception))
 
+            assert_rejected(lambda d: d.__setitem__("blind", 0), "blind 口径")
             assert_rejected(lambda d: d.__setitem__("real_model_calls", "bad"), "real_model_calls")
             assert_rejected(lambda d: d.__setitem__("items", {}), "items 必须是数组")
             assert_rejected(lambda d: d.__setitem__("items", ["bad-item"]), "items 存在非对象条目")

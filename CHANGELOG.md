@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.60] — 2026-12-19
+
+### Fixed
+
+- **Strict boolean blind flag on resume**: `run_crosscheck(..., resume_from=...)` now requires the prior study `blind` field to be a real JSON boolean equal to the current mode; values like `0` or `"false"` that previously coerced via `bool()` and could pass a non-blind resume check are rejected with a clear `CrosscheckError`. Extended the resume malformed-input test (1137 tests total).
+
 ## [0.7.59] — 2026-12-19
 
 ### Fixed
