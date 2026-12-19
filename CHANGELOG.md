@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.39] — 2026-12-19
+
+### Added
+
+- **Digest verification flag on the candidate merger**: `tools/merge_expansion_candidates.py --verify-digest` passes digest recomputation into the pre-merge record guard (using the same `cases/<case>` root being merged), so the final merge step itself can reject records from a stale project snapshot. Added a wiring test (1116 tests total).
+
 ## [0.7.38] — 2026-12-19
 
 ### Added

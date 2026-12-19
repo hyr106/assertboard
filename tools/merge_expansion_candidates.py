@@ -34,10 +34,15 @@ def merge_candidates(
     preflight_path: Path | None = None,
     root: Path = ROOT,
     dry_run: bool = False,
+    verify_digest: bool = False,
 ) -> dict[str, Any]:
     """校验记录后合并候选；返回合并报告。记录不完整/冲突时抛 ValueError。"""
     report, errors = records_guard.verify_records(
-        manifest_path, records_dir, preflight_path
+        manifest_path,
+        records_dir,
+        preflight_path,
+        verify_digest=verify_digest,
+        repo_root=root,
     )
     if errors:
         raise ValueError(
@@ -158,6 +163,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--preflight", help="可选：probe-reviewers 预检 JSON")
     parser.add_argument("--root", default=str(ROOT), help="仓库根目录（测试可指定临时目录）")
     parser.add_argument("--dry-run", action="store_true", help="只校验并打印计划，不写文件")
+    parser.add_argument(
+        "--verify-digest",
+        action="store_true",
+        help="并入前按当前 cases/<case> 工程重算盲审摘要指纹并与记录比对",
+    )
     parser.add_argument("--json", help="把合并报告写入该路径")
     args = parser.parse_args(argv)
 
@@ -168,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
             preflight_path=Path(args.preflight).resolve() if args.preflight else None,
             root=Path(args.root).resolve(),
             dry_run=args.dry_run,
+            verify_digest=args.verify_digest,
         )
     except ValueError as exc:
         print(f"错误: {exc}", file=sys.stderr)

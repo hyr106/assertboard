@@ -150,8 +150,9 @@ python tools/merge_expansion_candidates.py \
   --manifest .verify/crosscheck-stage/manifest.json \
   --records-dir docs/crosscheck-runs/expansion-2027-02-01 \
   --preflight docs/crosscheck-runs/preflight-2027-02-01.json \
+  --verify-digest \
   --dry-run
-# 确认计划无误后去掉 --dry-run 执行并入
+# 确认计划无误后去掉 --dry-run 执行并入（保留 --verify-digest）
 ```
 
    并入后刷新 `assertions` 哈希、基线数字与文档；

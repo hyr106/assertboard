@@ -310,6 +310,19 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             self.assertIn("基础断言集与 staged 合并集不一致", str(ctx.exception))
             self.assertEqual(case_path.read_text(encoding="utf-8"), before)
 
+    def test_verify_digest_flag_wires_digest_recompute_into_merge(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            case_path = root / "cases" / "demo" / "assertions.json"
+            before = case_path.read_text(encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                merger.merge_candidates(
+                    mpath, records, root=root, verify_digest=True
+                )
+            self.assertIn("计算盲审摘要指纹失败", str(ctx.exception))
+            self.assertEqual(case_path.read_text(encoding="utf-8"), before)
+
     def test_guard_accepts_matching_records(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
