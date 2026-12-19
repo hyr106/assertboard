@@ -73,23 +73,20 @@ def _cmd_run(args: argparse.Namespace) -> int:
     s = report.summary
 
     if args.json:
-        _ensure_parent(args.json)
-        with open(args.json, "w", encoding="utf-8") as f:
-            f.write(report.to_json())
+        _write_text_atomic(args.json, report.to_json())
         print(f"JSON 报告已写入: {args.json}")
 
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_markdown(report))
+        _write_text_atomic(args.md, render_markdown(report))
         print(f"Markdown 报告已写入: {args.md}")
 
     if getattr(args, "html", None):
         from .html_report import render_html
 
-        _ensure_parent(args.html)
-        with open(args.html, "w", encoding="utf-8") as f:
-            f.write(render_html(report, case_dir=args.case, assertion_file=args.assertions))
+        _write_text_atomic(
+            args.html,
+            render_html(report, case_dir=args.case, assertion_file=args.assertions),
+        )
         print(f"HTML 交互报告已写入: {args.html}")
 
     if not args.quiet:
@@ -385,14 +382,10 @@ def _cmd_suggest(args: argparse.Namespace) -> int:
         return 2
 
     if args.json:
-        _ensure_parent(args.json)
-        with open(args.json, "w", encoding="utf-8") as f:
-            f.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        _write_text_atomic(args.json, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
         print(f"候选 JSON 已写入: {args.json}")
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_suggest_markdown(result))
+        _write_text_atomic(args.md, render_suggest_markdown(result))
         print(f"候选 Markdown 已写入: {args.md}")
 
     if not args.quiet:

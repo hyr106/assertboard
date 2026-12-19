@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.65] — 2026-12-19
+
+### Changed
+
+- **Atomic primary CLI reports**: `assertboard run --json/--md/--html` and `assertboard suggest --json/--md` now use the shared atomic text writer. A failed or interrupted report write preserves the previous report and removes temporary files. Added 1 regression test (1142 tests total).
+
 ## [0.7.64] — 2026-12-19
 
 ### Changed
