@@ -69,6 +69,23 @@ def merge_candidates(
         existing = {
             str(a.get("id", "")): a for a in assertions if isinstance(a, dict)
         }
+        # 基础断言漂移守卫：staged 合并集去掉候选后必须与当前案例断言集完全一致
+        candidate_set = set(candidate_ids)
+        staged_base = [
+            a
+            for a in (staged_doc.get("assertions") or [])
+            if isinstance(a, dict) and str(a.get("id", "")) not in candidate_set
+        ]
+        current_base = [
+            a
+            for a in assertions
+            if isinstance(a, dict) and str(a.get("id", "")) not in candidate_set
+        ]
+        if current_base != staged_base:
+            raise ValueError(
+                f"{case}: 基础断言集与 staged 合并集不一致（staged 生成后案例被修改？），"
+                "请重新运行 check_crosscheck_expansion.py --stage-dir 生成暂存集"
+            )
         additions: list[dict[str, Any]] = []
         skipped: list[str] = []
         for cid in candidate_ids:

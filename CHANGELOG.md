@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.34] — 2026-12-19
+
+### Fixed
+
+- **Base-assertion drift guard before stage-4 merge**: `tools/merge_expansion_candidates.py` now verifies that the staged combined assertion set minus candidate IDs exactly equals the current case assertions (excluding already-merged candidate IDs) before appending anything. If a base case was edited after `--stage-dir` staging, merge refuses with a clear re-stage message instead of silently merging onto drifted assertions. Added a regression test (1112 tests total).
+
 ## [0.7.33] — 2026-12-19
 
 ### Fixed

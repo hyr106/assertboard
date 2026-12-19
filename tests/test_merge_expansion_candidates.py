@@ -287,6 +287,22 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             )
             self.assertEqual(list(root.rglob("*.merge.tmp")), [])
 
+    def test_base_assertion_drift_after_staging_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            case_path = root / "cases" / "demo" / "assertions.json"
+            doc = json.loads(case_path.read_text(encoding="utf-8"))
+            doc["assertions"][0]["description"] = "staged 之后被修改的基础断言"
+            case_path.write_text(
+                json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            before = case_path.read_text(encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                merger.merge_candidates(mpath, records, root=root)
+            self.assertIn("基础断言集与 staged 合并集不一致", str(ctx.exception))
+            self.assertEqual(case_path.read_text(encoding="utf-8"), before)
+
     def test_guard_accepts_matching_records(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
