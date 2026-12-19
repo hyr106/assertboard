@@ -62,5 +62,19 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertEqual(leftovers, [])
 
 
+    def test_diff_write_text_failure_preserves_existing_report(self):
+        from assertboard.diff import write_text
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "diff.json"
+            path.write_text("old-diff\n", encoding="utf-8")
+            with mock.patch("assertboard.diff.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    write_text(str(path), "new-diff\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "old-diff\n")
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+
 if __name__ == "__main__":
     unittest.main()

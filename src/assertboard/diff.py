@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import xml.sax.saxutils as saxutils
 from typing import Any
 
@@ -391,11 +392,24 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
 
 
 def write_text(path: str, text: str) -> None:
+    """原子写出 diff/gate 报告：失败时保留旧报告并清理临时文件。"""
     parent = os.path.dirname(os.path.abspath(path))
     if parent:
         os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    directory = parent or "."
+    fd, tmp_path = tempfile.mkstemp(
+        prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def gate_report(report: dict[str, Any], *, fail_on: str = "any-fail") -> dict[str, Any]:

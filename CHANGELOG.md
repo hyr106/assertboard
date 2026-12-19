@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.66] — 2026-12-19
+
+### Changed
+
+- **Atomic diff/gate CI artifacts**: `diff.write_text` now writes JSON/Markdown/SARIF/JUnit outputs atomically (same-directory temp file + replace), so interrupted `diff`/`gate` writes cannot leave truncated CI artifacts. Added 1 regression test (1143 tests total).
+
 ## [0.7.65] — 2026-12-19
 
 ### Changed
