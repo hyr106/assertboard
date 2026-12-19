@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.63] — 2026-12-19
+
+### Fixed
+
+- **Merge temp-file cleanup on validation failure**: `merge_expansion_candidates.py` registered a `.merge.tmp` file only after writing and validating it, so a failure while writing or loading the temp file left a stale `.merge.tmp` in `cases/<case>/`. The temp path is now registered before writing, guaranteeing cleanup while leaving the original `assertions.json` untouched. Added 1 regression test (1140 tests total).
+
 ## [0.7.62] — 2026-12-19
 
 ### Changed

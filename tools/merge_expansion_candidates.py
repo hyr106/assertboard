@@ -164,6 +164,8 @@ def merge_candidates(
         try:
             for out_path, text, expected_ids, _before_sha, expected_sha in pending_writes:
                 tmp = out_path.with_name(out_path.name + ".merge.tmp")
+                # 先登记再写入：后续哈希/引擎/落盘任一环节失败都能在 finally 清理
+                temps.append((tmp, out_path, expected_sha, expected_ids))
                 with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
                 actual_tmp_sha = hashlib.sha256(tmp.read_bytes()).hexdigest()
@@ -180,7 +182,6 @@ def merge_candidates(
                     ) from exc
                 if [a.id for a in parsed] != expected_ids:
                     raise ValueError(f"{out_path}: 合并结果加载后的断言 ID 序列不一致")
-                temps.append((tmp, out_path, expected_sha, expected_ids))
             for tmp, out_path, expected_sha, _expected_ids in temps:
                 os.replace(tmp, out_path)
                 if hashlib.sha256(out_path.read_bytes()).hexdigest() != expected_sha:

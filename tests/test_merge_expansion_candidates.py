@@ -371,6 +371,30 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             self.assertTrue(report["summary"]["all_complete"])
 
 
+    def test_failed_temp_validation_cleans_up_temp_file(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            before = (root / "cases" / "demo" / "assertions.json").read_text(
+                encoding="utf-8"
+            )
+            with mock.patch(
+                "assertboard.engine.load_assertions",
+                side_effect=RuntimeError("boom"),
+            ):
+                with self.assertRaises(ValueError):
+                    merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(
+                (root / "cases" / "demo" / "assertions.json").read_text(
+                    encoding="utf-8"
+                ),
+                before,
+            )
+            leftovers = list(root.rglob("*.merge.tmp"))
+            self.assertEqual(leftovers, [])
+
     def test_cli_json_report_writes_complete_file_without_temp_leftovers(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
