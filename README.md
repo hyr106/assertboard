@@ -52,6 +52,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.55 案例名路径穿越防护（2026-12-19）**：`check_expansion_records.py` 与 `check_crosscheck_expansion.py` 拒绝含 `/`、`\` 或为 `.`/`..` 的案例名，防止 manifest/候选目标越出 `cases/` 目录读取或写入（1133 tests）。
 - **v0.7.54 缺陷基准归档自洽校验（2026-12-19）**：`check_defect_benchmark.py` 增加 `case_count` 校验、汇总/明细重复及缺失案例检查、`results` 必须为对象数组，并容错归档坏编码/非对象顶层，堵住缺失明细或畸形 results 静默通过（1133 tests）。
 - **v0.7.53 扩面候选清单结构校验（2026-12-19）**：`check_crosscheck_expansion.py` 静态校验阶段拒绝重复案例目标和畸形条目（非对象 target/assertion、非字符串或空白的 case/id/kind/source），坏候选档案给出可读错误而非崩溃或在暂存时互相覆盖（1132 tests）。
 - **v0.7.52 非法编码与读取失败容错（2026-12-19）**：`check_expansion_records.py` 与 `build_crosscheck_coverage.py` 读取 manifest、暂存断言集、预检归档、盲审记录和覆盖台账时同时捕获 `UnicodeDecodeError`/`OSError`，坏编码或截断文件现在报明确校验错误或在扫描时安全跳过，不再使离线门禁崩溃（1131 tests）。

@@ -615,6 +615,11 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             _m, errors = guard.verify_manifest(mpath)
             self.assertIn("case 必须是非空字符串", "\n".join(errors))
 
+            manifest["targets"][0]["case"] = "../escape"
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _m, errors_case = guard.verify_manifest(mpath)
+            self.assertIn("case 必须是单级案例目录名", "\n".join(errors_case))
+
             manifest["targets"][0]["case"] = "demo"
             mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
             _m, errors2 = guard.verify_manifest(mpath)

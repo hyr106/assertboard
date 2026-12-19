@@ -100,6 +100,9 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
             errors.append("manifest.targets 的 case 必须是非空字符串")
             continue
         case = raw_case
+        if any(sep in case for sep in ("/", "\\")) or case in (".", ".."):
+            errors.append(f"{case}: case 必须是单级案例目录名")
+            continue
         if case in seen_cases:
             errors.append(f"{case}: manifest 中重复出现同一案例")
         seen_cases.add(case)

@@ -73,6 +73,9 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
             errors.append(f"候选目标缺少合法 case: {raw_case!r}")
             continue
         case = raw_case
+        if any(sep in case for sep in ("/", "\\")) or case in (".", ".."):
+            errors.append(f"{case}: case 必须是单级目录名")
+            continue
         if case in seen_cases:
             errors.append(f"候选目标重复案例: {case}")
         seen_cases.add(case)

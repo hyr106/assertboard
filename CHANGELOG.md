@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.55] — 2026-12-19
+
+### Security
+
+- **Case-name path traversal guard**: `check_expansion_records.py` and `check_crosscheck_expansion.py` now reject case names containing `/`, `\`, or equal to `.`/`..`, preventing manifest/candidate targets from escaping the `cases/` directory during staging, record verification or merging. Existing guard tests were extended (1133 tests total).
+
 ## [0.7.54] — 2026-12-19
 
 ### Fixed

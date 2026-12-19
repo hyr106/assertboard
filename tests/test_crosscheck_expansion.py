@@ -231,6 +231,9 @@ class TestCrosscheckExpansion(unittest.TestCase):
         bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))
         bad["targets"].append(copy.deepcopy(bad["targets"][0]))
         bad["targets"].append("not-an-object")
+        bad["targets"].append(
+            {**copy.deepcopy(bad["targets"][0]), "case": "../escape"}
+        )
         bad["targets"][0]["assertions"].append("not-an-assertion")
         bad["targets"][0]["assertions"].append(
             {"id": 123, "kind": "component_count", "source": "intent.md", "params": {}}
@@ -243,6 +246,7 @@ class TestCrosscheckExpansion(unittest.TestCase):
         text = "\n".join(errors)
         self.assertIn("候选目标重复案例", text)
         self.assertIn("candidates.targets 存在非对象条目", text)
+        self.assertIn("case 必须是单级目录名", text)
         self.assertIn("候选断言条目必须是对象", text)
         self.assertIn("候选断言缺少非空字符串 id", text)
 
