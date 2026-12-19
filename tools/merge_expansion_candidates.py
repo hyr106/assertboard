@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -45,8 +46,10 @@ def merge_candidates(
     manifest = _load_json(manifest_path)
     stage_dir = manifest_path.parent
     targets_out: list[dict[str, Any]] = []
+    pending_writes: list[tuple[Path, str]] = []
     total_add = total_skip = 0
 
+    # 第一阶段：校验并规划全部案例，任何冲突都在写盘前拒绝（避免部分并入）
     for target in manifest.get("targets") or []:
         case = str(target["case"])
         candidate_ids = [str(i) for i in (target.get("candidate_ids") or [])]
@@ -81,9 +84,8 @@ def merge_candidates(
 
         if additions and not dry_run:
             out_doc["assertions"] = assertions + additions
-            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(out_doc, f, ensure_ascii=False, indent=2)
-                f.write("\n")
+            text = json.dumps(out_doc, ensure_ascii=False, indent=2) + "\n"
+            pending_writes.append((out_path, text))
         total_add += len(additions)
         total_skip += len(skipped)
         targets_out.append(
@@ -95,6 +97,22 @@ def merge_candidates(
                 "assertions_file": str(out_path),
             }
         )
+
+    # 第二阶段：全部案例校验/序列化通过后才落盘（先写临时文件再原子替换）
+    if pending_writes:
+        temps: list[tuple[Path, Path]] = []
+        try:
+            for out_path, text in pending_writes:
+                tmp = out_path.with_name(out_path.name + ".merge.tmp")
+                with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+                temps.append((tmp, out_path))
+            for tmp, out_path in temps:
+                os.replace(tmp, out_path)
+        finally:
+            for tmp, _out_path in temps:
+                if tmp.exists():
+                    tmp.unlink()
 
     return {
         "schema": 1,

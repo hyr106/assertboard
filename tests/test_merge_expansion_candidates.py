@@ -173,6 +173,120 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             self.assertIn("内容不同", str(ctx.exception))
             self.assertEqual(case_path.read_text(encoding="utf-8"), before)
 
+    def test_conflict_in_later_case_leaves_earlier_case_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "repo"
+            stage = tmp / "stage"
+            records = tmp / "records"
+            stage.mkdir()
+            records.mkdir()
+            targets = []
+            for case, conflict in (("a", False), ("b", True)):
+                base = {
+                    "id": "BASE-1",
+                    "kind": "component_count",
+                    "description": "基础断言",
+                    "params": {"count": 2},
+                    "source": "intent.md",
+                }
+                cand = {
+                    "id": "X-1",
+                    "kind": "component_count",
+                    "description": f"{case} 候选",
+                    "params": {"count": 2},
+                    "source": "intent.md §1",
+                }
+                case_dir = root / "cases" / case
+                case_dir.mkdir(parents=True)
+                existing = [base]
+                if conflict:
+                    existing.append({**cand, "description": "已有但内容不同"})
+                (case_dir / "assertions.json").write_text(
+                    json.dumps(
+                        {"case": case, "project": {"name": case}, "assertions": existing},
+                        ensure_ascii=False,
+                        indent=2,
+                    ) + "\n",
+                    encoding="utf-8",
+                )
+                staged_path = stage / f"{case}.assertions.json"
+                raw = (
+                    json.dumps(
+                        {
+                            "case": case,
+                            "project": {"name": case},
+                            "assertions": [base, cand],
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    ) + "\n"
+                ).encode("utf-8")
+                staged_path.write_bytes(raw)
+                sha = hashlib.sha256(raw).hexdigest()
+                targets.append(
+                    {
+                        "case": case,
+                        "assertions_file": staged_path.name,
+                        "assertions_sha256": sha,
+                        "candidate_ids": ["X-1"],
+                    }
+                )
+                _meta, assertions = load_assertions(str(staged_path))
+                specs = {
+                    a.id: assertion_spec_sha256(a)
+                    for a in assertions
+                    if a.id == "X-1"
+                }
+                record = {
+                    "mode": "live",
+                    "blind": True,
+                    "case": case,
+                    "prompt_version": BLIND_PROMPT_VERSION,
+                    "digest_sha256": "0123456789abcdef",
+                    "assertions_sha256": sha,
+                    "reviewers": list(REVIEWERS),
+                    "assertion_specs_sha256": specs,
+                    "calls": [
+                        {
+                            "assertion_id": "X-1",
+                            "reviewer": rv,
+                            "ok": True,
+                            "verdict": "PASS",
+                        }
+                        for rv in REVIEWERS
+                    ],
+                }
+                (records / f"{case}.record.json").write_text(
+                    json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+            mpath = stage / "manifest.json"
+            mpath.write_text(
+                json.dumps(
+                    {"schema": 1, "reviewers": REVIEWERS, "targets": targets},
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            before_a = (root / "cases" / "a" / "assertions.json").read_text(
+                encoding="utf-8"
+            )
+            before_b = (root / "cases" / "b" / "assertions.json").read_text(
+                encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(
+                (root / "cases" / "a" / "assertions.json").read_text(encoding="utf-8"),
+                before_a,
+            )
+            self.assertEqual(
+                (root / "cases" / "b" / "assertions.json").read_text(encoding="utf-8"),
+                before_b,
+            )
+            self.assertEqual(list(root.rglob("*.merge.tmp")), [])
+
     def test_guard_accepts_matching_records(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

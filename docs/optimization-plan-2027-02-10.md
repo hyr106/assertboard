@@ -35,6 +35,7 @@
 - **阶段 4 分阶段断言集集成守卫（2026-12-19，v0.7.27）**：新增离线集成测试验证 14 个 staged 合并断言集全部可构造盲审摘要，并以 fixture 走通 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 通路，确保手册命令与 `--stage-dir` 产物兼容（1096 tests）。
 - **阶段 4 盲审记录可审计与断点续跑规格守卫（2026-12-19，v0.7.28）**：`crosscheck --record` 写入 `digest_sha256` / `assertions_sha256` / `reviewed_ids` / 逐条 `assertion_specs_sha256`；新增 `tools/check_expansion_records.py` 离线校验 14 个案例记录的 `mode=live`、`blind=true`、提示词版本、摘要指纹、manifest 哈希、逐条规格指纹及候选 × 5 家 `ok=true` 完整覆盖；`--resume` 改为逐条比对规格指纹，规格变化或旧版无指纹时重新调用并记录 `resume.stale_spec_skipped`，堵住“同 ID 改规格仍复用旧结论”的漏洞（1103 tests）。
 - **阶段 4 预检归档校验（2026-12-19，v0.7.29）**：`check_expansion_records.py` 新增 `--preflight`，校验 `probe-reviewers` 归档版本、总体 `ok=true`、无失败与配额不足，且 manifest 的 5 家复核员全部预检通过（1104 tests）。
+- **阶段 4 并入工具两阶段落盘（2026-12-19，v0.7.33）**：`merge_expansion_candidates.py` 改为先校验/序列化全部案例，再写 `.merge.tmp` 并原子替换；任一后续案例冲突时先前案例保持零改动，避免半并入状态（新增 1 项回归测试，共 1111 tests）。
 - **阶段 4 全流程离线演练（2026-12-19，v0.7.32）**：新增离线测试在临时目录完整走通「14 案例 / 75 候选暂存 → 合成 5 家完整记录与预检 → 门禁合并到 `cases` 副本 → 二次执行幂等跳过 75 条」，校验既有断言与顺序不变、合并文件可正常解析；真实案例零改动、零 API 调用（新增 1 项测试，共 1110 tests）。
 - **阶段 4 受门禁候选并入工具（2026-12-19，v0.7.31）**：新增 `tools/merge_expansion_candidates.py`，在盲审记录与预检全部通过后才允许把 staged 候选并入 `cases/*/assertions.json`；任何缺调用/失败/哈希或规格指纹不一致都拒绝写入，`--dry-run` 可预览，重复执行幂等，同 ID 内容冲突拒绝覆盖（新增 4 项离线测试，共 1109 tests）。
 - **阶段 4 全量 14 案例离线盲审演练（2026-12-19，v0.7.30）**：新增离线测试把 14 个 staged 合并断言集 × 75 条候选 × 5 家固定复核员全部走通 `run_crosscheck` 盲审夹具通路，校验 0 次真实调用、`assertions_sha256` 与 manifest 一致、摘要/逐条规格指纹非空、75/75 consensus 且无 failed/incomplete/skipped（1105 tests）。

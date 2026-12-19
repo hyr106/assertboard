@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.33] — 2026-12-19
+
+### Fixed
+
+- **Two-phase merge prevents partial writes**: `tools/merge_expansion_candidates.py` now validates and serializes every case before writing anything, then writes `.merge.tmp` files and atomically replaces targets. A content conflict in a later case leaves all earlier `assertions.json` files untouched (previously earlier cases could already be modified). Added a regression test (1111 tests total).
+
 ## [0.7.32] — 2026-12-19
 
 ### Added
