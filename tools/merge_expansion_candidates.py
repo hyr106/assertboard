@@ -23,6 +23,27 @@ sys.path.insert(0, str(ROOT / "tools"))
 import check_expansion_records as records_guard  # noqa: E402
 
 
+def _write_json_atomic(path: Path, payload: Any) -> None:
+    """阶段 4 报告原子写入，失败时保留旧报告并清理临时文件。"""
+    import tempfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _load_json(path: Path) -> Any:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -218,11 +239,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.json:
-        out = Path(args.json)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        with open(out, "w", encoding="utf-8") as f:
-            json.dump(report, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_json_atomic(Path(args.json), report)
     for t in report["targets"]:
         mode = "DRY_RUN" if report["dry_run"] else "MERGED"
         print(

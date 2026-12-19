@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,27 @@ from assertboard.crosscheck import (  # noqa: E402
 )
 from assertboard.engine import load_assertions  # noqa: E402
 from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
+
+
+def _write_json_atomic(path: Path, payload: Any) -> None:
+    """阶段 4 报告原子写入，失败时保留旧报告并清理临时文件。"""
+    import tempfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def _load_json(path: Path) -> Any:
@@ -702,11 +724,7 @@ def main(argv: list[str] | None = None) -> int:
         repo_root=Path(args.repo_root).resolve(),
     )
     if args.json:
-        out = Path(args.json)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        with open(out, "w", encoding="utf-8") as f:
-            json.dump(report, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_json_atomic(Path(args.json), report)
 
     s = report.get("summary", {})
     for t in report.get("targets", []):

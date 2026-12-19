@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.62] — 2026-12-19
+
+### Changed
+
+- **Atomic stage-4 JSON reports**: `check_expansion_records.py --json` and `merge_expansion_candidates.py --json` now write reports through same-directory temp files plus `os.replace`, so interrupted report generation cannot truncate a prior audit report. Added 1 CLI JSON regression test (1139 tests total).
+
 ## [0.7.61] — 2026-12-19
 
 ### Fixed

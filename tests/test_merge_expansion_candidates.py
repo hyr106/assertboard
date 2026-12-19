@@ -371,5 +371,29 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             self.assertTrue(report["summary"]["all_complete"])
 
 
+    def test_cli_json_report_writes_complete_file_without_temp_leftovers(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            out = tmp / "merge-report.json"
+            rc = merger.main(
+                [
+                    "--manifest",
+                    str(mpath),
+                    "--records-dir",
+                    str(records),
+                    "--root",
+                    str(root),
+                    "--json",
+                    str(out),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            report = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(report["summary"]["added"], 2)
+            leftovers = [p.name for p in tmp.iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+
 if __name__ == "__main__":
     unittest.main()
