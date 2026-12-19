@@ -17,6 +17,7 @@ from assertboard.crosscheck import (  # noqa: E402
     assertion_spec_sha256,
 )
 from assertboard.engine import load_assertions  # noqa: E402
+from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
 
 REVIEWERS = ["deepseek/deepseek-chat", "zeoapi/gpt-6.2-astra"]
 
@@ -155,6 +156,57 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("规格指纹不一致", joined)
             self.assertIn("blind 必须为 true", joined)
             self.assertIn("提示词版本不一致", joined)
+
+    def test_optional_preflight_archive_must_be_all_ready(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, _record = self._make(tmp)
+            good = {
+                "probe_version": PROBE_PROMPT_VERSION,
+                "ok": True,
+                "probed": len(REVIEWERS),
+                "passed": len(REVIEWERS),
+                "failed": 0,
+                "quota_exhausted": [],
+                "results": [
+                    {"reviewer": rv, "ok": True, "error": "", "quota_exhausted": False}
+                    for rv in REVIEWERS
+                ],
+            }
+            good_path = tmp / "preflight-good.json"
+            good_path.write_text(json.dumps(good), encoding="utf-8")
+            report, errors = guard.verify_records(mpath, records, good_path)
+            self.assertEqual(errors, [])
+            self.assertTrue(report["preflight"]["ok"])
+            self.assertTrue(report["summary"]["all_complete"])
+
+            bad = dict(good)
+            bad["ok"] = False
+            bad["passed"] = 1
+            bad["failed"] = 1
+            bad["quota_exhausted"] = [REVIEWERS[1]]
+            bad["results"] = [
+                {"reviewer": REVIEWERS[0], "ok": True, "error": "", "quota_exhausted": False},
+                {
+                    "reviewer": REVIEWERS[1],
+                    "ok": False,
+                    "error": "HTTP 402",
+                    "quota_exhausted": True,
+                },
+            ]
+            bad_path = tmp / "preflight-bad.json"
+            bad_path.write_text(json.dumps(bad), encoding="utf-8")
+            report2, errors2 = guard.verify_records(mpath, records, bad_path)
+            joined = "\n".join(errors2)
+            self.assertFalse(report2["preflight"]["ok"])
+            self.assertFalse(report2["summary"]["all_complete"])
+            self.assertIn("预检总状态 ok 不为 true", joined)
+            self.assertIn("余额/配额不足", joined)
+            self.assertIn("预检未通过", joined)
+
+            missing_path = tmp / "no-such-preflight.json"
+            _report3, errors3 = guard.verify_records(mpath, records, missing_path)
+            self.assertIn("预检文件不存在", "\n".join(errors3))
 
     def test_tampered_staged_assertions_and_missing_record(self):
         with tempfile.TemporaryDirectory() as td:

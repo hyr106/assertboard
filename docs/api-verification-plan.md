@@ -137,10 +137,11 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
 python tools/check_expansion_records.py \
   --manifest .verify/crosscheck-stage/manifest.json \
   --records-dir docs/crosscheck-runs/expansion-2027-02-01 \
+  --preflight docs/crosscheck-runs/preflight-2027-02-01.json \
   --json .verify/crosscheck-records-report.json
 ```
 
-   退出码 `0` 表示 14 个案例全部完整（每个案例的 `mode=live`、`blind=true`、提示词版本匹配、`digest_sha256` 合法、`assertions_sha256` 与 manifest 一致、每条候选规格指纹一致、全部候选 × 5 家复核员均有 `ok=true` 的合法结论）；否则逐案例列出缺失/失败/绑定不一致项，先 `--resume` 补齐再合并；
+   退出码 `0` 表示预检归档 5 家全部 ready（`probe_version=reviewer-probe/1`、`ok=true`、无 `quota_exhausted`），且 14 个案例全部完整（每个案例的 `mode=live`、`blind=true`、提示词版本匹配、`digest_sha256` 合法、`assertions_sha256` 与 manifest 一致、每条候选规格指纹一致、全部候选 × 5 家复核员均有 `ok=true` 的合法结论）；否则逐项列出缺失/失败/绑定不一致项，先 `--resume` 补齐再合并；
 3. 将 `candidates.json` 候选并入对应 `cases/<case>/assertions.json`，刷新 `assertions` 哈希、基线数字与文档；
 4. 重建覆盖矩阵并确认 `no_local_case` 清零（`python tools/build_crosscheck_coverage.py`），再提交归档。
 

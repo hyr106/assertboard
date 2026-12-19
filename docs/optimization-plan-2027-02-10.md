@@ -34,6 +34,7 @@
 - **统一 API 检验手册与分案例断言集（2026-12-18，v0.7.26）**：新增 [`docs/api-verification-plan.md`](api-verification-plan.md)，固化 5 家复核员、75 条候选 × 5 = 375 基础调用、含矛盾复核最坏 750 次与预检 5 次的预算表，以及 `probe-reviewers` / `crosscheck --max-calls` / `--resume` 命令模板；`tools/check_crosscheck_expansion.py` 新增 `--stage-dir DIR`，离线生成 14 个案例的「既有断言 + 候选断言」合并文件与 `manifest.json`（含候选 ID、sha256、预算），不改 `cases/`、不调用真实 API（1095 tests）。
 - **阶段 4 分阶段断言集集成守卫（2026-12-19，v0.7.27）**：新增离线集成测试验证 14 个 staged 合并断言集全部可构造盲审摘要，并以 fixture 走通 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 通路，确保手册命令与 `--stage-dir` 产物兼容（1096 tests）。
 - **阶段 4 盲审记录可审计与断点续跑规格守卫（2026-12-19，v0.7.28）**：`crosscheck --record` 写入 `digest_sha256` / `assertions_sha256` / `reviewed_ids` / 逐条 `assertion_specs_sha256`；新增 `tools/check_expansion_records.py` 离线校验 14 个案例记录的 `mode=live`、`blind=true`、提示词版本、摘要指纹、manifest 哈希、逐条规格指纹及候选 × 5 家 `ok=true` 完整覆盖；`--resume` 改为逐条比对规格指纹，规格变化或旧版无指纹时重新调用并记录 `resume.stale_spec_skipped`，堵住“同 ID 改规格仍复用旧结论”的漏洞（1103 tests）。
+- **阶段 4 预检归档校验（2026-12-19，v0.7.29）**：`check_expansion_records.py` 新增 `--preflight`，校验 `probe-reviewers` 归档版本、总体 `ok=true`、无失败与配额不足，且 manifest 的 5 家复核员全部预检通过（1104 tests）。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）

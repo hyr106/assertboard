@@ -34,6 +34,7 @@ from assertboard.crosscheck import (  # noqa: E402
     assertion_spec_sha256,
 )
 from assertboard.engine import load_assertions  # noqa: E402
+from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
 
 
 def _load_json(path: Path) -> Any:
@@ -104,15 +105,54 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
     return manifest, errors
 
 
+def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> list[str]:
+    """校验预检归档：5 家复核员在结果中全部 ok，且无配额不足。"""
+    try:
+        data = _load_json(preflight_path)
+    except FileNotFoundError:
+        return [f"预检文件不存在: {preflight_path}"]
+    except json.JSONDecodeError as exc:
+        return [f"预检文件不是合法 JSON: {exc}"]
+    if not isinstance(data, dict):
+        return ["预检文件顶层必须是 JSON 对象"]
+    errors: list[str] = []
+    if data.get("probe_version") != PROBE_PROMPT_VERSION:
+        errors.append(
+            f"预检版本不一致: {data.get('probe_version')!r} != {PROBE_PROMPT_VERSION!r}"
+        )
+    if data.get("ok") is not True:
+        errors.append("预检总状态 ok 不为 true")
+    if data.get("failed") not in (0, None):
+        errors.append(f"预检存在失败项: failed={data.get('failed')!r}")
+    if data.get("quota_exhausted"):
+        errors.append(f"预检报告余额/配额不足: {data.get('quota_exhausted')}")
+    by_reviewer: dict[str, dict[str, Any]] = {}
+    for item in data.get("results") or []:
+        if isinstance(item, dict) and item.get("reviewer"):
+            by_reviewer[str(item["reviewer"])] = item
+    for rv in expected_reviewers:
+        item = by_reviewer.get(rv)
+        if item is None:
+            errors.append(f"预检结果缺少复核员: {rv}")
+        elif item.get("ok") is not True:
+            errors.append(f"预检未通过: {rv}（{item.get('error') or '无错误信息'}）")
+        elif item.get("quota_exhausted"):
+            errors.append(f"预检疑似余额/配额不足: {rv}")
+    return errors
+
+
 def verify_records(
-    manifest_path: Path, records_dir: Path
+    manifest_path: Path,
+    records_dir: Path,
+    preflight_path: Path | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    """校验全部案例记录；返回 (报告, 错误列表)。"""
+    """校验全部案例记录（可选同时校验预检归档）；返回 (报告, 错误列表)。"""
     manifest, errors = verify_manifest(manifest_path)
     report: dict[str, Any] = {
         "schema": 1,
         "manifest": str(manifest_path),
         "records_dir": str(records_dir),
+        "preflight": None,
         "coverage_status": "staged_not_merged",
         "summary": {
             "cases": 0,
@@ -130,6 +170,14 @@ def verify_records(
         return report, errors
 
     expected_reviewers = [str(r) for r in (manifest.get("reviewers") or [])]
+    if preflight_path is not None:
+        pf_errors = verify_preflight(preflight_path, expected_reviewers)
+        report["preflight"] = {
+            "path": str(preflight_path),
+            "ok": not pf_errors,
+            "errors": pf_errors,
+        }
+        errors.extend(f"preflight: {e}" for e in pf_errors)
     base = manifest_path.parent
     target_reports: list[dict[str, Any]] = []
     total_expected = total_ok = total_missing = total_failed = 0
@@ -299,12 +347,17 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="本轮 5 厂商记录目录（每个案例一个 <case>.record.json）",
     )
+    parser.add_argument(
+        "--preflight",
+        help="可选：probe-reviewers 写入的预检 JSON；提供时校验 5 家复核员均 ready",
+    )
     parser.add_argument("--json", help="把校验报告写入该路径")
     args = parser.parse_args(argv)
 
     manifest_path = Path(args.manifest).resolve()
     records_dir = Path(args.records_dir).resolve()
-    report, errors = verify_records(manifest_path, records_dir)
+    preflight_path = Path(args.preflight).resolve() if args.preflight else None
+    report, errors = verify_records(manifest_path, records_dir, preflight_path)
     if args.json:
         out = Path(args.json)
         out.parent.mkdir(parents=True, exist_ok=True)

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.29] — 2026-12-19
+
+### Added
+
+- **Optional preflight archive check in the stage-4 record guard**: `tools/check_expansion_records.py --preflight <probe-reviewers JSON>` now verifies that all expected reviewers are present and `ok=true` in the preflight report (`probe_version=reviewer-probe/1`, overall `ok=true`, no `quota_exhausted`, no failed probes) before any records are accepted for merge. Added a guard test (1104 tests total).
+
 ## [0.7.28] — 2026-12-19
 
 ### Added
