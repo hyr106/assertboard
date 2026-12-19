@@ -76,6 +76,10 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         or not all(isinstance(r, str) and "/" in r for r in reviewers)
     ):
         errors.append("manifest.reviewers 必须是至少 2 个 '厂商/模型' 标识")
+    elif len(set(reviewers)) != len(reviewers):
+        errors.append("manifest.reviewers 存在重复复核员")
+    elif any(not all(part.strip() for part in r.split("/", 1)) for r in reviewers):
+        errors.append("manifest.reviewers 每项都必须是 '厂商/模型'（两侧非空）")
     targets = manifest.get("targets")
     if not isinstance(targets, list) or not targets:
         return None, errors + ["manifest.targets 必须是非空数组"]
@@ -118,11 +122,13 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         ids = target.get("candidate_ids")
         if not isinstance(ids, list) or not ids:
             errors.append(f"{case}: candidate_ids 必须是非空数组")
+        elif any(not isinstance(i, str) or not i.strip() for i in ids):
+            errors.append(f"{case}: candidate_ids 每项必须是非空字符串")
         elif len(set(ids)) != len(ids):
             errors.append(f"{case}: candidate_ids 存在重复")
         else:
             total_candidates += len(ids)
-            for cid in (str(i) for i in ids):
+            for cid in ids:
                 if cid in seen_candidate_ids:
                     errors.append(f"{case}: 候选 ID 在 manifest 中跨案例重复: {cid}")
                 seen_candidate_ids.add(cid)
@@ -149,7 +155,9 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
 
     # 候选档案漂移守卫：staged 后若 candidates.json 被改，盲审对象已变化，必须重新暂存与盲审
     source = manifest.get("source_candidates")
-    if isinstance(source, str) and source:
+    if source is not None and (not isinstance(source, str) or not source.strip()):
+        errors.append("manifest.source_candidates 必须是非空路径字符串")
+    elif isinstance(source, str) and source:
         src_path = Path(source)
         if not src_path.is_absolute():
             src_path = base / src_path

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.48] — 2026-12-19
+
+### Changed
+
+- **Strict staged-manifest schema guards**: `check_expansion_records.py` now rejects duplicate reviewer identifiers, malformed `vendor/model` reviewer entries with an empty side, non-string or blank `candidate_ids`, and non-string/blank `source_candidates`; duplicate reviewers previously could distort preflight coverage and call-budget totals. Added 1 guard test (1127 tests total).
+
 ## [0.7.47] — 2026-12-19
 
 ### Added

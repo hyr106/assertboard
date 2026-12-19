@@ -563,5 +563,26 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("reused 必须是布尔值", joined)
 
 
+    def test_manifest_reviewer_and_candidate_id_schema_is_strict(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, _records, _record = self._make(tmp)
+            manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            manifest["reviewers"] = [REVIEWERS[0], REVIEWERS[0]]
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _m, errors = guard.verify_manifest(mpath)
+            self.assertIn("manifest.reviewers 存在重复复核员", "\n".join(errors))
+
+            manifest["reviewers"] = [REVIEWERS[0], "missing-model-part/"]
+            manifest["targets"][0]["candidate_ids"] = ["X-1", ""]
+            manifest["source_candidates"] = ["bad-shape"]
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _m, errors2 = guard.verify_manifest(mpath)
+            joined = "\n".join(errors2)
+            self.assertIn("每项都必须是 '厂商/模型'", joined)
+            self.assertIn("candidate_ids 每项必须是非空字符串", joined)
+            self.assertIn("source_candidates 必须是非空路径字符串", joined)
+
+
 if __name__ == "__main__":
     unittest.main()
