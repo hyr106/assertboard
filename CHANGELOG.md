@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.36] — 2026-12-19
+
+### Changed
+
+- **Clarified project brief historical snapshot**: relabeled the 2026-12-09 section in `docs/project-brief.md` as a dated snapshot (120 kinds / 8 cases / 64/64 were that day's numbers) with a pointer to the current baseline in `docs/submission-intro.md` and README, and refreshed the EDA recheck date to 2026-12-19. Prevents readers from mistaking archived numbers for the current 140-kind / 18-case baseline.
+
 ## [0.7.35] — 2026-12-19
 
 ### Added
