@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.41] — 2026-12-19
+
+### Added
+
+- **API verification plan drift guard**: new offline tests parse `docs/api-verification-plan.md` and assert its 5-reviewer table matches the staged manifest reviewers, its 14-case budget rows match every target's candidate/base/worst-case counts, and totals equal 75 candidates / 375 base calls / 750 worst-case calls / 5 preflight / 755 hard cap. Added 2 tests (1118 tests total).
+
 ## [0.7.40] — 2026-12-19
 
 ### Changed
