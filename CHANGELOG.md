@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.30] — 2026-12-19
+
+### Added
+
+- **Full 14-case offline blind rehearsal**: new test runs every staged merged assertion set through `run_crosscheck` in fixture mode with all 5 reviewers and all 75 candidate IDs, asserting zero real model calls, matching `assertions_sha256`, non-empty digest/spec fingerprints, and 75/75 consensus reviews with zero failed/incomplete/skipped outcomes. Catches ID/path/manifest mismatches before the 375-call API window. 1105 tests total.
+
 ## [0.7.29] — 2026-12-19
 
 ### Added

@@ -15,7 +15,12 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import check_crosscheck_expansion as expansion  # noqa: E402
-from assertboard.crosscheck import BLIND_PROMPT_VERSION, build_blind_digest  # noqa: E402
+from assertboard.crosscheck import (  # noqa: E402
+    BLIND_PROMPT_VERSION,
+    build_blind_digest,
+    parse_reviewers,
+    run_crosscheck,
+)
 
 
 class TestCrosscheckExpansion(unittest.TestCase):
@@ -156,6 +161,62 @@ class TestCrosscheckExpansion(unittest.TestCase):
             self.assertEqual(saved["prompt_version"], BLIND_PROMPT_VERSION)
             self.assertEqual(saved["summary"]["consensus"], 1)
             self.assertEqual(saved["items"][0]["id"], "X-FID-1")
+
+    def test_all_staged_cases_complete_offline_blind_rehearsal(self):
+        """14 个案例 × 75 条候选 × 5 家复核员，用夹具走完整条盲审通路。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            manifest = expansion.stage_candidates(out)
+            reviewers = parse_reviewers(manifest["reviewers"])
+            total_candidates = 0
+            for target in manifest["targets"]:
+                case = target["case"]
+                ids = target["candidate_ids"]
+                total_candidates += len(ids)
+                assertion_path = out / target["assertions_file"]
+                fixture = {
+                    aid: {
+                        rv.name: json.dumps(
+                            {
+                                "verdict": "PASS",
+                                "reason": "离线演练：证据与结论一致",
+                                "confidence": "high",
+                            },
+                            ensure_ascii=False,
+                        )
+                        for rv in reviewers
+                    }
+                    for aid in ids
+                }
+                study = run_crosscheck(
+                    str(ROOT / "cases" / case),
+                    assertion_file=str(assertion_path),
+                    reviewers=reviewers,
+                    ids=ids,
+                    fixture=fixture,
+                    blind=True,
+                    workers=1,
+                )
+                self.assertEqual(study["mode"], "fixture", case)
+                self.assertTrue(study["blind"], case)
+                self.assertEqual(study["real_model_calls"], 0, case)
+                self.assertEqual(
+                    study["assertions_sha256"], target["assertions_sha256"], case
+                )
+                self.assertEqual(study["assertion_file"], target["assertions_file"], case)
+                self.assertEqual(len(study.get("digest_sha256", "")), 16, case)
+                self.assertEqual(study["summary"]["reviewed"], len(ids), case)
+                self.assertEqual(study["summary"]["consensus"], len(ids), case)
+                self.assertEqual(study["summary"]["failed"], 0, case)
+                self.assertEqual(study["summary"]["incomplete"], 0, case)
+                self.assertEqual(study["summary"]["skipped"], 0, case)
+                self.assertEqual(
+                    [it["id"] for it in study["items"]], ids, case
+                )
+                for item in study["items"]:
+                    self.assertEqual(len(item["spec_sha256"]), 16, case)
+            self.assertEqual(total_candidates, 75)
+            self.assertEqual(len(manifest["targets"]), 14)
 
     def test_stage_dir_rejects_check_mode_combination(self):
         with redirect_stdout(io.StringIO()):
