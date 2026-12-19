@@ -41,6 +41,24 @@ def _load_json(path: Path) -> Any:
         return json.load(f)
 
 
+def _write_bytes_atomic(path: Path, raw: bytes) -> None:
+    """同目录临时文件 + 原子替换，失败时清理临时文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _open_gap_kinds() -> set[str]:
     data = _load_json(COVERAGE_SUMMARY)
     return {r["kind"] for r in data["kinds"] if r["status"] == "no_local_case"}
@@ -185,7 +203,7 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         merged = _merged_assertions_doc(case_dir, base_doc, target)
         assertions_path = out_dir / f"{case}.assertions.json"
         raw = (json.dumps(merged, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        assertions_path.write_bytes(raw)
+        _write_bytes_atomic(assertions_path, raw)
         ids = [str(a["id"]) for a in target["assertions"]]
         total_candidates += len(ids)
         targets_out.append(
@@ -224,8 +242,9 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         "targets": targets_out,
     }
     manifest_path = out_dir / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    _write_bytes_atomic(
+        manifest_path,
+        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
     )
     return manifest
 
@@ -355,7 +374,11 @@ def main(argv: list[str] | None = None) -> int:
         if not out_path.is_file():
             print(f"[FAIL] 缺少归档文件: {out_path}")
             return 1
-        current = _load_json(out_path)
+        try:
+            current = _load_json(out_path)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            print(f"[FAIL] 归档不可读或不是合法 JSON: {out_path}: {exc}")
+            return 1
         if current != result:
             print(f"[FAIL] 归档已过期（请运行 python tools/check_crosscheck_expansion.py 重建）: {out_path}")
             return 1
@@ -382,10 +405,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    _write_bytes_atomic(
+        out_path,
+        (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+    )
     print(f"扩面预演记录已写入: {out_path}")
     if not summary["all_ok"]:
         print("[FAIL] 存在未通过候选")

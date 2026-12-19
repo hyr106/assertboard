@@ -251,5 +251,22 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertIn("候选断言缺少非空字符串 id", text)
 
 
+    def test_check_mode_reports_corrupt_archive_without_crashing(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "verification.json"
+            out.write_bytes(b"\xff\xfe")
+            buf = io.StringIO()
+            with mock.patch.object(
+                expansion,
+                "build_verification",
+                return_value={"targets": [], "summary": {"all_ok": True}},
+            ), redirect_stdout(buf):
+                rc = expansion.main(["--check", "--out", str(out)])
+            self.assertEqual(rc, 1)
+            self.assertIn("归档不可读或不是合法 JSON", buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

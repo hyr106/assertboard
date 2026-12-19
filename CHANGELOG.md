@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.59] — 2026-12-19
+
+### Fixed
+
+- **Expansion staging/archive atomic writes and corrupt-archive handling**: `check_crosscheck_expansion.py` now writes staged assertions, `manifest.json` and `verification.json` via same-directory temp files plus `os.replace`, and `--check` reports unreadable or malformed archives with a clear FAIL instead of crashing. Added 1 guard test (1137 tests total).
+
 ## [0.7.58] — 2026-12-19
 
 ### Changed
