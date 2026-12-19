@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.54] — 2026-12-19
+
+### Fixed
+
+- **Defect-benchmark archive validation completeness**: `check_defect_benchmark.py` now validates `summary.case_count`, duplicate/missing/extra case rows in both `cases_summary` and `cases`, requires `results` to be an array of objects, and reports unreadable/non-object archive files cleanly instead of raising `KeyError`/`TypeError` or silently ignoring missing detail cases. Added 1 guard test (1133 tests total).
+
 ## [0.7.53] — 2026-12-19
 
 ### Changed
