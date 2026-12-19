@@ -1156,6 +1156,54 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     resume_from=prior,
                 )
 
+    def test_resume_rejects_duplicate_review_slots_and_flags(self):
+        import tempfile
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            dup = json.loads(json.dumps(study))
+            dup["items"][0]["reviews"].append(dict(dup["items"][0]["reviews"][0]))
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(dup, f, ensure_ascii=False)
+            with self.assertRaises(CrosscheckError) as ctx:
+                run_crosscheck(
+                    CASE,
+                    reviewers=[R1, R2],
+                    ids=["B1-3"],
+                    call=lambda messages, **kw: self._ok(kw),
+                    workers=1,
+                    resume_from=prior,
+                )
+            self.assertIn("重复复核记录", str(ctx.exception))
+
+            flagged = json.loads(json.dumps(study))
+            flagged["items"][0]["reviews"][0]["skipped_reason"] = "budget"
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(flagged, f, ensure_ascii=False)
+            calls: list[str] = []
+
+            def second_call(messages, **kw):
+                calls.append(f"{kw['provider']}/{kw['model']}")
+                return self._ok(kw)
+
+            resumed = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3"],
+                call=second_call,
+                workers=1,
+                resume_from=prior,
+            )
+            self.assertEqual(resumed["resume"]["reused"], 1)
+            self.assertEqual(calls, [flagged["items"][0]["reviews"][0]["reviewer"]])
+
     def test_cli_resume_all_reused_makes_no_model_call(self):
         import tempfile
         from assertboard.cli import main

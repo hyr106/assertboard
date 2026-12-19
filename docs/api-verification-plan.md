@@ -124,7 +124,7 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
   --record docs/crosscheck-runs/expansion-2027-02-01/i2c-pullup-min.record.json
 ```
 
-- `--resume` 只复用同案例/同提示词/同摘要下已成功（`ok=true`）的复核，记录里 `real_model_calls` 只计本次新增；**逐条核对断言规格指纹（`spec_sha256`）**，同 ID 但描述/参数/来源已变的断言不复用旧结论，并计入 `resume.stale_spec_skipped`；旧版没有规格指纹的续跑文件一律不复用；
+- `--resume` 只复用同案例/同提示词/同摘要下已成功（`ok=true`）且未被标记 `skipped_reason` / `quota_exhausted` 的复核，记录里 `real_model_calls` 只计本次新增；**逐条核对断言规格指纹（`spec_sha256`）**，同 ID 但描述/参数/来源已变的断言不复用旧结论，并计入 `resume.stale_spec_skipped`；旧版没有规格指纹的续跑文件一律不复用；同一「断言 × 复核员」在续跑文件中重复出现时直接报错拒绝复用，绝不静默取最后一条；
 - `--record` 额外写入 `digest_sha256`（盲审摘要指纹）、`assertions_sha256`（所用断言集文件 sha256，与 manifest 对齐）、`reviewed_ids` 与 `assertion_specs_sha256`（逐条断言规格指纹），供阶段 4 离线校验；
 - 每轮结束后检查记录中的 `real_model_calls`、`resume.reused`、`resume.stale_spec_skipped`、`resume.new_model_calls` 与失败/跳过项；失败项留到下一轮续跑，不手工伪造成功。
 

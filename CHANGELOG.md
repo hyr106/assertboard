@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.43] — 2026-12-19
+
+### Changed
+
+- **Resume refuses ambiguous duplicate reviews**: `crosscheck --resume` now raises `CrosscheckError` if the prior study contains the same `(assertion, reviewer)` slot more than once instead of silently keeping the last one, and it no longer reuses a prior review that is flagged `skipped_reason` or `quota_exhausted` even when `ok=true`. Added 1 cross-check test (1121 tests total).
+
 ## [0.7.42] — 2026-12-19
 
 ### Changed

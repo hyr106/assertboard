@@ -1472,16 +1472,23 @@ def run_crosscheck(
             prior_spec = str(it.get("spec_sha256", "") or "")
             spec_matches = bool(current_spec) and prior_spec == current_spec
             for rv_data in it.get("reviews") or []:
-                if not isinstance(rv_data, dict) or not rv_data.get("ok"):
+                if not isinstance(rv_data, dict) or rv_data.get("ok") is not True:
                     continue
                 if not spec_matches:
                     # 同 ID 但断言规格/参数已变（或旧版续跑文件没有规格指纹）：
                     # 旧结论是针对旧规格给出的，不能复用。
                     stale_spec_skipped += 1
                     continue
+                if rv_data.get("skipped_reason") or rv_data.get("quota_exhausted"):
+                    continue
                 rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
                 if rv_obj.reviewer:
-                    reused[(aid, rv_obj.reviewer)] = rv_obj
+                    key = (aid, rv_obj.reviewer)
+                    if key in reused:
+                        raise CrosscheckError(
+                            f"续跑文件存在重复复核记录：{aid} × {rv_obj.reviewer}，拒绝复用"
+                        )
+                    reused[key] = rv_obj
     intent_map: dict[str, str] = {}
     if blind:
         for r in targets:
