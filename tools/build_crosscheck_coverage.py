@@ -101,7 +101,7 @@ def collect() -> dict:
         path = Path(rp)
         try:
             rec = _load_json(path)
-        except (OSError, json.JSONDecodeError):
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             continue
         scanned_records += 1
         if rec.get("mode") != "live" or rec.get("blind") is not True:
@@ -254,8 +254,8 @@ def main() -> int:
         else:
             try:
                 committed = _load_json(summary_path)
-            except json.JSONDecodeError as e:
-                errors.append(f"summary.json 不是合法 JSON: {e}")
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+                errors.append(f"summary.json 不可读或不是合法 JSON: {e}")
                 committed = None
             if committed != summary:
                 errors.append("summary.json 已过期（请运行 python tools/build_crosscheck_coverage.py 重建）")

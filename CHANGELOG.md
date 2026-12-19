@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.52] — 2026-12-19
+
+### Fixed
+
+- **Malformed-encoding JSON inputs reported cleanly**: `check_expansion_records.py` and `build_crosscheck_coverage.py` now catch `UnicodeDecodeError`/`OSError` alongside `JSONDecodeError` when reading manifests, staged assertions, preflight archives, live records and coverage ledgers, so binary or truncated files produce explicit validation errors/skips instead of crashing the offline gates. Added 1 guard test (1131 tests total).
+
 ## [0.7.51] — 2026-12-19
 
 ### Changed

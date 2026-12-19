@@ -629,5 +629,25 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("重复指向同一文件", "\n".join(errors3))
 
 
+    def test_malformed_encoding_is_reported_not_crash(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, _record = self._make(tmp)
+            (records / "demo.record.json").write_bytes(b"\xff\xfe\x00")
+            report, errors = guard.verify_records(mpath, records)
+            self.assertFalse(report["summary"]["all_complete"])
+            self.assertIn("记录不可读或不是合法 JSON", "\n".join(errors))
+
+            pf = tmp / "preflight.bin"
+            pf.write_bytes(b"\xff\xfe\x00")
+            pf_errors = guard.verify_preflight(pf, REVIEWERS)
+            self.assertIn("预检文件不可读或不是合法 JSON", "\n".join(pf_errors))
+
+            mpath.write_bytes(b"\xff\xfe\x00")
+            manifest, errors2 = guard.verify_manifest(mpath)
+            self.assertIsNone(manifest)
+            self.assertIn("manifest 不可读或不是合法 JSON", "\n".join(errors2))
+
+
 if __name__ == "__main__":
     unittest.main()

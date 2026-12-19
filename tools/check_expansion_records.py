@@ -65,8 +65,8 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         manifest = _load_json(manifest_path)
     except FileNotFoundError:
         return None, [f"manifest 不存在: {manifest_path}"]
-    except json.JSONDecodeError as exc:
-        return None, [f"manifest 不是合法 JSON: {exc}"]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return None, [f"manifest 不可读或不是合法 JSON: {exc}"]
     if not isinstance(manifest, dict) or manifest.get("schema") != 1:
         return None, ["manifest 顶层必须是 schema=1 的对象"]
     reviewers = manifest.get("reviewers")
@@ -135,7 +135,7 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
                 for a in (staged_doc.get("assertions") or [])
                 if isinstance(a, dict)
             }
-        except (OSError, json.JSONDecodeError, AttributeError):
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
             pass  # sha/内容校验步骤会报告具体错误；这里只缺候选新鲜度比对
         ids = target.get("candidate_ids")
         if not isinstance(ids, list) or not ids:
@@ -185,7 +185,7 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         else:
             try:
                 cand_doc = _load_json(src_path)
-            except (OSError, json.JSONDecodeError) as exc:
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 errors.append(f"manifest.source_candidates 候选档案不可读: {src_path}: {exc}")
         if isinstance(cand_doc, dict):
             archive_cases: dict[str, dict[str, Any]] = {}
@@ -226,8 +226,8 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
         data = _load_json(preflight_path)
     except FileNotFoundError:
         return [f"预检文件不存在: {preflight_path}"]
-    except json.JSONDecodeError as exc:
-        return [f"预检文件不是合法 JSON: {exc}"]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [f"预检文件不可读或不是合法 JSON: {exc}"]
     if not isinstance(data, dict):
         return ["预检文件顶层必须是 JSON 对象"]
     errors: list[str] = []
@@ -346,9 +346,9 @@ def verify_records(
         else:
             try:
                 record = _load_json(record_path)
-            except json.JSONDecodeError as exc:
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 record = None
-                case_errors.append(f"记录不是合法 JSON: {exc}")
+                case_errors.append(f"记录不可读或不是合法 JSON: {exc}")
             if record is not None:
                 if not isinstance(record, dict):
                     case_errors.append("记录顶层必须是 JSON 对象")
