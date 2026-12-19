@@ -407,12 +407,13 @@ def verify_records(
                 reviewed_ids = record.get("reviewed_ids")
                 if not isinstance(reviewed_ids, list):
                     case_errors.append("缺少 reviewed_ids 数组（本轮实际复核的断言 ID）")
+                elif not all(isinstance(i, str) for i in reviewed_ids):
+                    case_errors.append("reviewed_ids 每项必须是字符串")
                 else:
-                    reviewed_str = [str(i) for i in reviewed_ids]
-                    if reviewed_str != candidate_ids:
+                    if reviewed_ids != candidate_ids:
                         case_errors.append(
                             "reviewed_ids 与 manifest.candidate_ids 不一致"
-                            f"（record={reviewed_str!r} manifest={candidate_ids!r}）"
+                            f"（record={reviewed_ids!r} manifest={candidate_ids!r}）"
                         )
                 lacking_reviewers = [r for r in expected_reviewers if r not in record_reviewers]
                 if lacking_reviewers:
@@ -431,6 +432,11 @@ def verify_records(
                     try:
                         _meta, assertions = load_assertions(str(afile))
                         amap = {a.id: a for a in assertions}
+                        extra_specs = sorted(set(specs) - set(candidate_ids))
+                        if extra_specs:
+                            case_errors.append(
+                                f"规格指纹含候选范围之外的 ID: {extra_specs}"
+                            )
                         for cid in candidate_ids:
                             a = amap.get(cid)
                             if a is None:

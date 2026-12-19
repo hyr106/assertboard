@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.50] — 2026-12-19
+
+### Changed
+
+- **Strict review-id and spec-fingerprint scope**: `check_expansion_records.py` now requires every entry of `reviewed_ids` to be a string (no implicit integer coercion) and rejects `assertion_specs_sha256` keys outside the manifest candidate set, closing a misbinding gap where stale or unrelated specs could hide alongside valid ones. Added 1 guard test (1129 tests total).
+
 ## [0.7.49] — 2026-12-19
 
 ### Fixed

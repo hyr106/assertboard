@@ -584,5 +584,25 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("source_candidates 必须是非空路径字符串", joined)
 
 
+    def test_reviewed_ids_types_and_extra_specs_are_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["reviewed_ids"] = ["X-1", 2]
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            _report, errors = guard.verify_records(mpath, records)
+            self.assertIn("reviewed_ids 每项必须是字符串", "\n".join(errors))
+
+            record["reviewed_ids"] = ["X-1", "X-2"]
+            record["assertion_specs_sha256"]["X-99"] = "0" * 64
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            _report2, errors2 = guard.verify_records(mpath, records)
+            self.assertIn("规格指纹含候选范围之外的 ID: ['X-99']", "\n".join(errors2))
+
+
 if __name__ == "__main__":
     unittest.main()
