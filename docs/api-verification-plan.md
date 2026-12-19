@@ -65,6 +65,8 @@ python tools/check_crosscheck_expansion.py --stage-dir .verify/crosscheck-stage
 - `targets[].assertions_file` / `assertions_sha256`：断点前核对文件未被改动；
 - `summary.base_calls=375`、`summary.worst_case_calls_with_conflict_recheck=750`、`summary.preflight_calls=5`。
 
+该通路有离线守卫：`tests/test_crosscheck_expansion.py` 验证 14 个 staged 断言集均可构造盲审摘要，并用 fixture 验证 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 能正常产出盲审结果（不调用真实模型）。
+
 ### 3.2 预检余额与连通性（5 次调用）
 
 ```bash

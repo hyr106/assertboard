@@ -32,6 +32,7 @@
 - **候选证据非真空守护（2026-12-18，v0.7.24）**：`check_crosscheck_expansion.py` 强制 75 条 PASS 候选证据含实测量化数字（`all_evidence_substantive`）；加细 `net_forbidden_members` 证据为“核对禁止成员 N 个（目标网络现有 M 个引脚）”，重生成归档（1092 tests）。
 - **README 子系统数字守护（2026-12-18，v0.7.25）**：`sync_doc_numbers.py` 新增 `pcb_kinds`、`location_tests`、`crosscheck_tests`、`crosscheck_guard_tests` 实算字段，校验并同步 README 的 PCB 断言类数、定位测试数与交叉验证/守护测试数；修正已漂移的 `9 → 69` 类 PCB 断言、`20 → 21` 项定位测试、`112（60 + 52）→ 134（82 + 52）` 项交叉验证测试，并补过期数字回归测试（1093 tests）。
 - **统一 API 检验手册与分案例断言集（2026-12-18，v0.7.26）**：新增 [`docs/api-verification-plan.md`](api-verification-plan.md)，固化 5 家复核员、75 条候选 × 5 = 375 基础调用、含矛盾复核最坏 750 次与预检 5 次的预算表，以及 `probe-reviewers` / `crosscheck --max-calls` / `--resume` 命令模板；`tools/check_crosscheck_expansion.py` 新增 `--stage-dir DIR`，离线生成 14 个案例的「既有断言 + 候选断言」合并文件与 `manifest.json`（含候选 ID、sha256、预算），不改 `cases/`、不调用真实 API（1095 tests）。
+- **阶段 4 分阶段断言集集成守卫（2026-12-19，v0.7.27）**：新增离线集成测试验证 14 个 staged 合并断言集全部可构造盲审摘要，并以 fixture 走通 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 通路，确保手册命令与 `--stage-dir` 产物兼容（1096 tests）。
 - 继续扩充暂存候选，覆盖更多可在现有案例上离线验证的 `no_local_case` kind；不调用真实 API，不降低门禁。
 
 ## 阶段 3：质量收口与演示视频（2027-01-19 ~ 2027-01-31）

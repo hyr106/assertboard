@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.27] — 2026-12-19
+
+### Added
+
+- **Offline integration guard for staged assertion sets**: `tests/test_crosscheck_expansion.py` now verifies that all 14 staged merged assertion sets can build a blind digest, and runs the `crosscheck --assertions <staged> --ids X-FID-1 --blind` fixture path end-to-end (no real API calls), matching the unified-API runbook commands. 1096 tests total.
+
 ## [0.7.26] — 2026-12-18
 
 ### Added

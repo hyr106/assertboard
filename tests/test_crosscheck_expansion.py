@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import check_crosscheck_expansion as expansion  # noqa: E402
+from assertboard.crosscheck import BLIND_PROMPT_VERSION, build_blind_digest  # noqa: E402
 
 
 class TestCrosscheckExpansion(unittest.TestCase):
@@ -107,6 +108,54 @@ class TestCrosscheckExpansion(unittest.TestCase):
                 for value in (doc.get("project") or {}).values():
                     if isinstance(value, str) and value:
                         self.assertTrue(Path(value).is_absolute(), value)
+
+    def test_staged_assertions_are_blind_capable_and_crosscheckable(self):
+        from assertboard.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            manifest = expansion.stage_candidates(out)
+            for target in manifest["targets"]:
+                doc = json.loads((out / target["assertions_file"]).read_text(encoding="utf-8"))
+                digest = build_blind_digest(
+                    str(ROOT / "cases" / target["case"]), doc.get("project")
+                )
+                self.assertTrue(digest.strip(), target["case"])
+
+            case = "smt-fiducial-min"
+            fixture = {
+                "X-FID-1": {
+                    "deepseek/deepseek-chat": json.dumps(
+                        {"verdict": "PASS", "reason": "三颗 Mark 点满足口径", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    "zeoapi/gpt-6.2-astra": json.dumps(
+                        {"verdict": "PASS", "reason": "三颗 Mark 点满足口径", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                }
+            }
+            fixture_path = out / "fixture.json"
+            fixture_path.write_text(json.dumps(fixture, ensure_ascii=False), encoding="utf-8")
+            result_path = out / "crosscheck.json"
+            code = cli_main([
+                "crosscheck", str(ROOT / "cases" / case),
+                "--assertions", str(out / f"{case}.assertions.json"),
+                "--ids", "X-FID-1",
+                "--reviewer", "deepseek/deepseek-chat",
+                "--reviewer", "zeoapi/gpt-6.2-astra",
+                "--responses", str(fixture_path),
+                "--blind",
+                "--json", str(result_path),
+                "--quiet",
+            ])
+            self.assertEqual(code, 0)
+            saved = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["mode"], "fixture")
+            self.assertTrue(saved["blind"])
+            self.assertEqual(saved["prompt_version"], BLIND_PROMPT_VERSION)
+            self.assertEqual(saved["summary"]["consensus"], 1)
+            self.assertEqual(saved["items"][0]["id"], "X-FID-1")
 
     def test_stage_dir_rejects_check_mode_combination(self):
         with redirect_stdout(io.StringIO()):
