@@ -604,5 +604,30 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("规格指纹含候选范围之外的 ID: ['X-99']", "\n".join(errors2))
 
 
+    def test_manifest_case_and_assertions_file_paths_are_strict(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, _records, _record = self._make(tmp)
+            manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            manifest["targets"][0]["case"] = 123
+            manifest["targets"][0]["assertions_file"] = "../escape.json"
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _m, errors = guard.verify_manifest(mpath)
+            self.assertIn("case 必须是非空字符串", "\n".join(errors))
+
+            manifest["targets"][0]["case"] = "demo"
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _m, errors2 = guard.verify_manifest(mpath)
+            self.assertIn("assertions_file 不得越出 manifest 所在目录", "\n".join(errors2))
+
+            manifest["targets"][0]["assertions_file"] = "demo.assertions.json"
+            manifest["targets"].append(
+                {**manifest["targets"][0], "case": "demo-copy", "candidate_ids": ["X-9"]}
+            )
+            mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            _m, errors3 = guard.verify_manifest(mpath)
+            self.assertIn("重复指向同一文件", "\n".join(errors3))
+
+
 if __name__ == "__main__":
     unittest.main()

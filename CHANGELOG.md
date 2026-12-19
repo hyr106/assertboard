@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.51] — 2026-12-19
+
+### Changed
+
+- **Manifest case names and staged-file paths tightened**: `check_expansion_records.py` now requires `targets[].case` and `targets[].assertions_file` to be non-empty strings, rejects `assertions_file` escaping the manifest directory via `..`/absolute paths, and rejects two different cases pointing at the same staged assertions file. Added 1 guard test (1130 tests total).
+
 ## [0.7.50] — 2026-12-19
 
 ### Changed

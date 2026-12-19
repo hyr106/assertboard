@@ -85,22 +85,40 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         return None, errors + ["manifest.targets 必须是非空数组"]
 
     base = manifest_path.parent
+    base_resolved = base.resolve()
     seen_cases: set[str] = set()
     seen_candidate_ids: set[str] = set()
+    seen_assertion_files: dict[Path, str] = {}
     staged_by_case: dict[str, dict[str, Any]] = {}
     total_candidates = 0
     for target in targets:
         if not isinstance(target, dict):
             errors.append("manifest.targets 存在非对象条目")
             continue
-        case = str(target.get("case", ""))
-        if not case:
-            errors.append("manifest.targets 有条目缺少 case")
+        raw_case = target.get("case")
+        if not isinstance(raw_case, str) or not raw_case.strip():
+            errors.append("manifest.targets 的 case 必须是非空字符串")
             continue
+        case = raw_case
         if case in seen_cases:
             errors.append(f"{case}: manifest 中重复出现同一案例")
         seen_cases.add(case)
-        afile = base / str(target.get("assertions_file", ""))
+        raw_af = target.get("assertions_file")
+        if not isinstance(raw_af, str) or not raw_af.strip():
+            errors.append(f"{case}: assertions_file 必须是非空字符串")
+            continue
+        afile = (base / raw_af).resolve()
+        try:
+            afile.relative_to(base_resolved)
+        except ValueError:
+            errors.append(f"{case}: assertions_file 不得越出 manifest 所在目录: {raw_af}")
+            continue
+        prior_case = seen_assertion_files.get(afile)
+        if prior_case is not None and prior_case != case:
+            errors.append(
+                f"{case}: assertions_file 与案例 {prior_case} 重复指向同一文件: {raw_af}"
+            )
+        seen_assertion_files[afile] = case
         if not afile.is_file():
             errors.append(f"{case}: staged 断言集不存在: {afile}")
             continue
