@@ -1444,8 +1444,8 @@ def run_crosscheck(
                 prior_study = json.load(f)
         except FileNotFoundError as exc:
             raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
-        except json.JSONDecodeError as exc:
-            raise CrosscheckError(f"续跑文件不是合法 JSON: {exc}") from exc
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise CrosscheckError(f"续跑文件不可读或不是合法 JSON: {exc}") from exc
         if not isinstance(prior_study, dict):
             raise CrosscheckError("续跑文件顶层必须是 study JSON 对象（crosscheck --json 的输出）")
         if prior_study.get("mode") != "live":
@@ -1462,17 +1462,38 @@ def run_crosscheck(
             raise CrosscheckError("续跑文件的提示词指纹与本次不一致，拒绝复用")
         if blind and prior_study.get("digest_sha256") != digest_sha256:
             raise CrosscheckError("续跑文件的盲审摘要指纹与本次不一致，拒绝复用")
-        prior_real_calls = int(prior_study.get("real_model_calls", 0) or 0)
+        prior_calls_raw = prior_study.get("real_model_calls", 0) or 0
+        if (
+            not isinstance(prior_calls_raw, int)
+            or isinstance(prior_calls_raw, bool)
+            or prior_calls_raw < 0
+        ):
+            raise CrosscheckError(
+                f"续跑文件 real_model_calls 必须是非负整数，实际 {prior_calls_raw!r}"
+            )
+        prior_real_calls = prior_calls_raw
         stale_spec_skipped = 0
-        for it in prior_study.get("items") or []:
+        prior_items = prior_study.get("items", [])
+        if prior_items is None:
+            prior_items = []
+        if not isinstance(prior_items, list):
+            raise CrosscheckError("续跑文件 items 必须是数组")
+        for it in prior_items:
             if not isinstance(it, dict):
-                continue
+                raise CrosscheckError("续跑文件 items 存在非对象条目")
             aid = str(it.get("id", ""))
             current_spec = spec_hashes.get(aid, "")
             prior_spec = str(it.get("spec_sha256", "") or "")
             spec_matches = bool(current_spec) and prior_spec == current_spec
-            for rv_data in it.get("reviews") or []:
-                if not isinstance(rv_data, dict) or rv_data.get("ok") is not True:
+            prior_reviews = it.get("reviews", [])
+            if prior_reviews is None:
+                prior_reviews = []
+            if not isinstance(prior_reviews, list):
+                raise CrosscheckError(f"续跑文件 {aid or '?'} 的 reviews 必须是数组")
+            for rv_data in prior_reviews:
+                if not isinstance(rv_data, dict):
+                    raise CrosscheckError(f"续跑文件 {aid or '?'} 的 reviews 存在非对象条目")
+                if rv_data.get("ok") is not True:
                     continue
                 if not spec_matches:
                     # 同 ID 但断言规格/参数已变（或旧版续跑文件没有规格指纹）：
@@ -1481,14 +1502,20 @@ def run_crosscheck(
                     continue
                 if rv_data.get("skipped_reason") or rv_data.get("quota_exhausted"):
                     continue
-                rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
-                if rv_obj.reviewer:
-                    key = (aid, rv_obj.reviewer)
-                    if key in reused:
-                        raise CrosscheckError(
-                            f"续跑文件存在重复复核记录：{aid} × {rv_obj.reviewer}，拒绝复用"
-                        )
-                    reused[key] = rv_obj
+                try:
+                    rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
+                except (TypeError, ValueError, AttributeError) as exc:
+                    raise CrosscheckError(
+                        f"续跑文件条目无法解析：{aid or '?'} × {rv_data.get('reviewer')!r}: {exc}"
+                    ) from exc
+                if not rv_obj.reviewer:
+                    raise CrosscheckError(f"续跑文件条目缺少 reviewer：{aid or '?'}")
+                key = (aid, rv_obj.reviewer)
+                if key in reused:
+                    raise CrosscheckError(
+                        f"续跑文件存在重复复核记录：{aid} × {rv_obj.reviewer}，拒绝复用"
+                    )
+                reused[key] = rv_obj
     intent_map: dict[str, str] = {}
     if blind:
         for r in targets:

@@ -1123,6 +1123,65 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     md = render_report(study2)
                     self.assertIn("断点续跑：复用前次成功复核 3 条", md)
 
+    def test_resume_malformed_prior_study_is_rejected_cleanly(self):
+        import tempfile
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+
+            def assert_rejected(mutator, expected):
+                bad = json.loads(json.dumps(study))
+                mutator(bad)
+                with open(prior, "w", encoding="utf-8") as f:
+                    json.dump(bad, f, ensure_ascii=False)
+                with self.assertRaises(CrosscheckError) as ctx:
+                    run_crosscheck(
+                        CASE,
+                        reviewers=[R1, R2],
+                        ids=["B1-3"],
+                        call=lambda messages, **kw: self._ok(kw),
+                        resume_from=prior,
+                    )
+                self.assertIn(expected, str(ctx.exception))
+
+            assert_rejected(lambda d: d.__setitem__("real_model_calls", "bad"), "real_model_calls")
+            assert_rejected(lambda d: d.__setitem__("items", {}), "items 必须是数组")
+            assert_rejected(lambda d: d.__setitem__("items", ["bad-item"]), "items 存在非对象条目")
+            assert_rejected(
+                lambda d: d["items"][0].__setitem__("reviews", "bad-reviews"),
+                "reviews 必须是数组",
+            )
+            assert_rejected(
+                lambda d: d["items"][0]["reviews"].append("bad-review"),
+                "reviews 存在非对象条目",
+            )
+            assert_rejected(
+                lambda d: d["items"][0]["reviews"][0].__setitem__("elapsed_ms", "bad"),
+                "续跑文件条目无法解析",
+            )
+            assert_rejected(
+                lambda d: d["items"][0]["reviews"][0].__setitem__("reviewer", ""),
+                "缺少 reviewer",
+            )
+            with open(prior, "wb") as f:
+                f.write(b"\xff\xfe")
+            with self.assertRaises(CrosscheckError) as ctx:
+                run_crosscheck(
+                    CASE,
+                    reviewers=[R1, R2],
+                    ids=["B1-3"],
+                    call=lambda messages, **kw: self._ok(kw),
+                    resume_from=prior,
+                )
+            self.assertIn("不可读或不是合法 JSON", str(ctx.exception))
+
     def test_resume_rejects_incompatible_study(self):
         import tempfile
 

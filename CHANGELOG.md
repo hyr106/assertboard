@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.56] — 2026-12-19
+
+### Fixed
+
+- **Resume-file malformed-shape guards**: `run_crosscheck(..., resume_from=...)` now reports bad encoding/read errors, non-integer `real_model_calls`, non-array `items`/`reviews`, non-object entries, unparsable review fields and missing reviewer names as clear `CrosscheckError` messages instead of crashing or silently skipping malformed prior reviews. Added 1 resume test (1134 tests total).
+
 ## [0.7.55] — 2026-12-19
 
 ### Security
