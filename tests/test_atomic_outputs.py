@@ -1,0 +1,41 @@
+"""CLI 原子输出写入测试（纯离线）。"""
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from assertboard.cli import _write_text_atomic  # noqa: E402
+
+
+class AtomicOutputTest(unittest.TestCase):
+    def test_atomic_write_replaces_and_leaves_no_temp_on_success(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "nested", "out.json")
+            _write_text_atomic(path, "first\n")
+            _write_text_atomic(path, "second\n")
+            self.assertEqual(Path(path).read_text(encoding="utf-8"), "second\n")
+            leftovers = [
+                p for p in os.listdir(os.path.dirname(path)) if p.endswith(".tmp")
+            ]
+            self.assertEqual(leftovers, [])
+
+    def test_atomic_write_failure_preserves_existing_file_and_cleans_temp(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "out.json")
+            Path(path).write_text("old\n", encoding="utf-8")
+            with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    _write_text_atomic(path, "new\n")
+            self.assertEqual(Path(path).read_text(encoding="utf-8"), "old\n")
+            leftovers = [p for p in os.listdir(td) if p.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

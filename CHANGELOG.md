@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.58] — 2026-12-19
+
+### Changed
+
+- **Atomic CLI evidence outputs**: `probe-reviewers --json`, `crosscheck --json/--md` and `crosscheck --record` now write via a same-directory temporary file plus `os.replace`; a crash or write failure preserves the previous study/record/preflight file instead of truncating it, and temp files are cleaned up on failure. Added 2 atomic-output tests (1136 tests total).
+
 ## [0.7.57] — 2026-12-19
 
 ### Fixed

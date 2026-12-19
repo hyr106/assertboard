@@ -17,6 +17,7 @@ import glob
 import math
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from . import __version__
@@ -33,6 +34,25 @@ def _ensure_parent(path: str) -> None:
     parent = os.path.dirname(os.path.abspath(path))
     if parent:
         os.makedirs(parent, exist_ok=True)
+
+
+def _write_text_atomic(path: str, text: str) -> None:
+    """原子写入文本输出：中断或失败时不破坏同路径的既有文件。"""
+    _ensure_parent(path)
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    fd, tmp_path = tempfile.mkstemp(
+        prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
@@ -428,11 +448,9 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
         max_tokens=args.max_tokens,
     )
     if args.json:
-        parent = os.path.dirname(os.path.abspath(args.json))
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(args.json, "w", encoding="utf-8") as f:
-            _json.dump(report, f, ensure_ascii=False, indent=2)
+        _write_text_atomic(
+            args.json, _json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+        )
         print(f"预检记录已写入: {args.json}")
     if not args.quiet:
         print(render_probe_text(report))
@@ -885,16 +903,13 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         return 2
 
     if args.json:
-        _ensure_parent(args.json)
-        with open(args.json, "w", encoding="utf-8") as f:
-            _json.dump(study, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_text_atomic(
+            args.json, _json.dumps(study, ensure_ascii=False, indent=2) + "\n"
+        )
         print(f"交叉验证结果已写入: {args.json}")
 
     if args.md:
-        _ensure_parent(args.md)
-        with open(args.md, "w", encoding="utf-8") as f:
-            f.write(render_report(study))
+        _write_text_atomic(args.md, render_report(study))
         print(f"交叉验证报告已写入: {args.md}")
 
     if args.record:
@@ -950,9 +965,9 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             record["call_budget"] = study["call_budget"]
         if study.get("resume"):
             record["resume"] = study["resume"]
-        with open(args.record, "w", encoding="utf-8") as f:
-            _json.dump(record, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_text_atomic(
+            args.record, _json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+        )
         print(f"运行记录已写入: {args.record}")
 
     s = study["summary"]
