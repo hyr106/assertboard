@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.35] — 2026-12-19
+
+### Added
+
+- **Record binding checks for reviewed IDs and assertion file**: `tools/check_expansion_records.py` now requires each stage-4 record's `assertion_file` to equal the manifest target's `assertions_file` and `reviewed_ids` to exactly equal `manifest.candidate_ids`, closing an audit gap where a record could list extra/missing reviewed IDs or reference a different input file. Added a guard test (1113 tests total).
+
 ## [0.7.34] — 2026-12-19
 
 ### Fixed

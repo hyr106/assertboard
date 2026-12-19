@@ -231,6 +231,22 @@ def verify_records(
                         f"（record={record.get('assertions_sha256')!r} "
                         f"manifest={target.get('assertions_sha256')!r}）"
                     )
+                if record.get("assertion_file") != target.get("assertions_file"):
+                    case_errors.append(
+                        "assertion_file 与 manifest 不一致"
+                        f"（record={record.get('assertion_file')!r} "
+                        f"manifest={target.get('assertions_file')!r}）"
+                    )
+                reviewed_ids = record.get("reviewed_ids")
+                if not isinstance(reviewed_ids, list):
+                    case_errors.append("缺少 reviewed_ids 数组（本轮实际复核的断言 ID）")
+                else:
+                    reviewed_str = [str(i) for i in reviewed_ids]
+                    if reviewed_str != candidate_ids:
+                        case_errors.append(
+                            "reviewed_ids 与 manifest.candidate_ids 不一致"
+                            f"（record={reviewed_str!r} manifest={candidate_ids!r}）"
+                        )
                 lacking_reviewers = [r for r in expected_reviewers if r not in record_reviewers]
                 if lacking_reviewers:
                     case_errors.append(f"记录缺少复核员: {lacking_reviewers}")

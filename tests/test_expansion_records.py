@@ -72,7 +72,9 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             "case": "demo",
             "prompt_version": BLIND_PROMPT_VERSION,
             "digest_sha256": "0123456789abcdef",
+            "assertion_file": afile.name,
             "assertions_sha256": sha,
+            "reviewed_ids": ["X-1", "X-2"],
             "reviewers": list(REVIEWERS),
             "assertion_specs_sha256": specs,
             "calls": [
@@ -207,6 +209,27 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             missing_path = tmp / "no-such-preflight.json"
             _report3, errors3 = guard.verify_records(mpath, records, missing_path)
             self.assertIn("预检文件不存在", "\n".join(errors3))
+
+    def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["assertion_file"] = "other.assertions.json"
+            record["reviewed_ids"] = ["X-1", "X-2", "X-99"]
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            _report, errors = guard.verify_records(mpath, records)
+            joined = "\n".join(errors)
+            self.assertIn("assertion_file 与 manifest 不一致", joined)
+            self.assertIn("reviewed_ids 与 manifest.candidate_ids 不一致", joined)
+
+            record.pop("reviewed_ids")
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            _report2, errors2 = guard.verify_records(mpath, records)
+            self.assertIn("缺少 reviewed_ids 数组", "\n".join(errors2))
 
     def test_tampered_staged_assertions_and_missing_record(self):
         with tempfile.TemporaryDirectory() as td:
