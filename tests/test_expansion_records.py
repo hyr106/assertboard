@@ -15,6 +15,7 @@ import check_expansion_records as guard  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     assertion_spec_sha256,
+    prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
 from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
@@ -71,6 +72,7 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             "blind": True,
             "case": "demo",
             "prompt_version": BLIND_PROMPT_VERSION,
+            "prompt_sha256": prompt_fingerprint(blind=True),
             "digest_sha256": "0123456789abcdef",
             "assertion_file": afile.name,
             "assertions_sha256": sha,
@@ -230,6 +232,18 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             )
             _report2, errors2 = guard.verify_records(mpath, records)
             self.assertIn("缺少 reviewed_ids 数组", "\n".join(errors2))
+
+    def test_prompt_sha256_must_match_current_blind_prompt(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            record["prompt_sha256"] = "0" * 12
+            (records / "demo.record.json").write_text(
+                json.dumps(record, ensure_ascii=False), encoding="utf-8"
+            )
+            report, errors = guard.verify_records(mpath, records)
+            self.assertFalse(report["summary"]["all_complete"])
+            self.assertIn("提示词指纹不一致", "\n".join(errors))
 
     def test_tampered_staged_assertions_and_missing_record(self):
         with tempfile.TemporaryDirectory() as td:

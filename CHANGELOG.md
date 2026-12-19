@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.37] — 2026-12-19
+
+### Added
+
+- **Prompt fingerprint enforced for stage-4 records**: `tools/check_expansion_records.py` now requires `prompt_sha256` to equal `prompt_fingerprint(blind=True)`, so a record cannot pass merely by declaring the right `prompt_version` string while using a different blind prompt body. Added a guard test (1114 tests total).
+
 ## [0.7.36] — 2026-12-19
 
 ### Changed

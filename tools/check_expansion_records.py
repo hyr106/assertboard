@@ -32,6 +32,7 @@ from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     VALID_VERDICTS,
     assertion_spec_sha256,
+    prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
 from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
@@ -222,6 +223,13 @@ def verify_records(
                     case_errors.append(
                         f"提示词版本不一致: {record.get('prompt_version')!r} "
                         f"!= {BLIND_PROMPT_VERSION!r}"
+                    )
+                expected_prompt_sha = prompt_fingerprint(blind=True)
+                if record.get("prompt_sha256") != expected_prompt_sha:
+                    case_errors.append(
+                        "提示词指纹不一致"
+                        f"（record={record.get('prompt_sha256')!r} "
+                        f"期望={expected_prompt_sha!r}）"
                     )
                 if not _valid_hex(record.get("digest_sha256"), 16):
                     case_errors.append("缺少合法 digest_sha256（盲审摘要指纹）")

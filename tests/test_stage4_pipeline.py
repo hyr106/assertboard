@@ -20,6 +20,7 @@ from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     VALID_VERDICTS,
     assertion_spec_sha256,
+    prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
 from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
@@ -71,6 +72,7 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                     "blind": True,
                     "case": case,
                     "prompt_version": BLIND_PROMPT_VERSION,
+                    "prompt_sha256": prompt_fingerprint(blind=True),
                     "digest_sha256": "0123456789abcdef",
                     "assertion_file": target["assertions_file"],
                     "assertions_sha256": target["assertions_sha256"],

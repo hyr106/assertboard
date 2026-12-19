@@ -16,6 +16,7 @@ import merge_expansion_candidates as merger  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     assertion_spec_sha256,
+    prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
 
@@ -96,6 +97,7 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             "blind": True,
             "case": "demo",
             "prompt_version": BLIND_PROMPT_VERSION,
+            "prompt_sha256": prompt_fingerprint(blind=True),
             "digest_sha256": "0123456789abcdef",
             "assertion_file": staged_path.name,
             "assertions_sha256": sha,
@@ -245,6 +247,7 @@ class TestMergeExpansionCandidates(unittest.TestCase):
                     "blind": True,
                     "case": case,
                     "prompt_version": BLIND_PROMPT_VERSION,
+                    "prompt_sha256": prompt_fingerprint(blind=True),
                     "digest_sha256": "0123456789abcdef",
                     "assertion_file": staged_path.name,
                     "assertions_sha256": sha,
