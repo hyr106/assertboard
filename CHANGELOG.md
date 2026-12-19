@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.57] — 2026-12-19
+
+### Fixed
+
+- **Resume rejects illegal prior verdicts**: `run_crosscheck(..., resume_from=...)` now refuses to reuse an `ok=true` prior review whose `verdict` is not one of PASS/FAIL/UNVERIFIABLE, raising a clear `CrosscheckError` instead of silently accepting a tampered/invalid verdict into the new study. Extended the resume malformed-input test (1134 tests total).
+
 ## [0.7.56] — 2026-12-19
 
 ### Fixed

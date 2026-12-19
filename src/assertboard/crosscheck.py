@@ -1510,6 +1510,11 @@ def run_crosscheck(
                     ) from exc
                 if not rv_obj.reviewer:
                     raise CrosscheckError(f"续跑文件条目缺少 reviewer：{aid or '?'}")
+                if rv_obj.verdict not in VALID_VERDICTS:
+                    raise CrosscheckError(
+                        f"续跑文件复核结论非法：{aid or '?'} × {rv_obj.reviewer}: "
+                        f"{rv_obj.verdict!r}"
+                    )
                 key = (aid, rv_obj.reviewer)
                 if key in reused:
                     raise CrosscheckError(

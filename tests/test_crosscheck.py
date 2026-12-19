@@ -1170,6 +1170,10 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                 lambda d: d["items"][0]["reviews"][0].__setitem__("reviewer", ""),
                 "缺少 reviewer",
             )
+            assert_rejected(
+                lambda d: d["items"][0]["reviews"][0].__setitem__("verdict", "MAYBE"),
+                "续跑文件复核结论非法",
+            )
             with open(prior, "wb") as f:
                 f.write(b"\xff\xfe")
             with self.assertRaises(CrosscheckError) as ctx:

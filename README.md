@@ -52,6 +52,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 140 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.7.57 断点续跑非法结论拒绝（2026-12-19）**：`crosscheck --resume` 对 `ok=true` 但 `verdict` 不在 PASS/FAIL/UNVERIFIABLE 的旧复核拒绝复用并抛明确错误，防止被篡改的旧结论混入新研究（1134 tests）。
 - **v0.7.56 断点续跑畸形旧记录校验（2026-12-19）**：`run_crosscheck` 对续跑文件坏编码、非法 `real_model_calls`、非数组 `items`/`reviews`、非对象条目、无法解析的复核字段与缺失 reviewer 统一抛明确 `CrosscheckError`，不再崩溃或静默跳过（1134 tests）。
 - **v0.7.55 案例名路径穿越防护（2026-12-19）**：`check_expansion_records.py` 与 `check_crosscheck_expansion.py` 拒绝含 `/`、`\` 或为 `.`/`..` 的案例名，防止 manifest/候选目标越出 `cases/` 目录读取或写入（1133 tests）。
 - **v0.7.54 缺陷基准归档自洽校验（2026-12-19）**：`check_defect_benchmark.py` 增加 `case_count` 校验、汇总/明细重复及缺失案例检查、`results` 必须为对象数组，并容错归档坏编码/非对象顶层，堵住缺失明细或畸形 results 静默通过（1133 tests）。
