@@ -218,6 +218,34 @@ class TestCrosscheckExpansion(unittest.TestCase):
             self.assertEqual(total_candidates, 75)
             self.assertEqual(len(manifest["targets"]), 14)
 
+    def test_stage_candidates_build_failure_leaves_existing_manifest_untouched(self):
+        from unittest import mock
+
+        calls = {"n": 0}
+        real_merged = expansion._merged_assertions_doc
+
+        def flaky(case_dir, base_doc, target):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise ValueError("boom on second case")
+            return real_merged(case_dir, base_doc, target)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            old_manifest = out / "manifest.json"
+            old_manifest.write_text('{"old": true}\n', encoding="utf-8")
+            old_case = out / "alpha.assertions.json"
+            old_case.write_text('{"old": true}\n', encoding="utf-8")
+            with mock.patch.object(
+                expansion, "_merged_assertions_doc", side_effect=flaky
+            ):
+                with self.assertRaises(ValueError):
+                    expansion.stage_candidates(out)
+            self.assertEqual(old_manifest.read_text(encoding="utf-8"), '{"old": true}\n')
+            self.assertEqual(old_case.read_text(encoding="utf-8"), '{"old": true}\n')
+            leftovers = [p.name for p in out.iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
     def test_stage_dir_rejects_check_mode_combination(self):
         with redirect_stdout(io.StringIO()):
             code = expansion.main(["--check", "--stage-dir", "unused"])

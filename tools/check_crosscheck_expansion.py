@@ -193,9 +193,10 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         raise ValueError("; ".join(errors))
     data = _load_json(candidates_path)
     out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
     targets_out: list[dict[str, Any]] = []
+    prepared: list[tuple[Path, bytes]] = []
     total_candidates = 0
+    # 第一阶段：全部案例先在内存中构造完毕，任何构造错误都不触碰目标目录
     for target in data["targets"]:
         case = str(target["case"])
         case_dir = ROOT / "cases" / case
@@ -203,7 +204,7 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         merged = _merged_assertions_doc(case_dir, base_doc, target)
         assertions_path = out_dir / f"{case}.assertions.json"
         raw = (json.dumps(merged, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        _write_bytes_atomic(assertions_path, raw)
+        prepared.append((assertions_path, raw))
         ids = [str(a["id"]) for a in target["assertions"]]
         total_candidates += len(ids)
         targets_out.append(
@@ -241,6 +242,10 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         },
         "targets": targets_out,
     }
+    # 第二阶段：先逐个原子写入断言集，最后写入 manifest（清单最后落地）
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for assertions_path, raw in prepared:
+        _write_bytes_atomic(assertions_path, raw)
     manifest_path = out_dir / "manifest.json"
     _write_bytes_atomic(
         manifest_path,

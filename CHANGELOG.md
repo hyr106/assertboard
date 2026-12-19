@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.64] — 2026-12-19
+
+### Changed
+
+- **Two-phase stage-4 staging**: `stage_candidates()` now builds all merged assertion documents in memory before touching the output directory, then atomically writes assertion files followed by `manifest.json` last. A construction failure on any later case leaves an existing staged manifest/assertion files unchanged. Added 1 regression test (1141 tests total).
+
 ## [0.7.63] — 2026-12-19
 
 ### Fixed
