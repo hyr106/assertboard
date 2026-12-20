@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.8] — 2026-12-20
+
+### Fixed
+
+- **Repair netlist reads wrap I/O and JSON errors**: `repair.apply_to_copy` now loads the copy's netlist through `_read_netlist_json`, converting `OSError`/`UnicodeDecodeError`/`JSONDecodeError` into a clear `RepairError("网表不可读: ...")` instead of leaking `InjectionError`/`JSONDecodeError`. Added 1 regression test (1193 tests total).
+
 ## [0.8.7] — 2026-12-20
 
 ### Fixed

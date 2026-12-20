@@ -423,6 +423,33 @@ class TestApplyVerification(unittest.TestCase):
         with self.assertRaisesRegex(RepairError, "props 必须是 JSON 对象"):
             _find_comp({"components": {"R1": {"props": []}}}, "R1")
 
+    def test_unreadable_netlist_raises_repair_error(self):
+        import json as _json
+        from pathlib import Path
+        from assertboard.repair import RepairError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "case"
+            (src / "export").mkdir(parents=True)
+            (src / "export" / "x-netlist.net").write_text("{not json", encoding="utf-8")
+            (src / "assertions.json").write_text(
+                _json.dumps({"assertions": [{"id": "A", "kind": "component_count"}]}),
+                encoding="utf-8",
+            )
+            proposal = Proposal(
+                assertion_id="A",
+                kind="component_value",
+                description="test",
+                source="test",
+                level=LEVEL_MECHANICAL,
+                designator="R1",
+                field_name="Value",
+                from_value="1",
+                to_value="2",
+            )
+            with self.assertRaisesRegex(RepairError, "网表不可读"):
+                apply_to_copy(str(src), os.path.join(tmp, "dst"), [proposal])
+
     def test_apply_is_idempotent_on_source(self):
         work = tempfile.mkdtemp(prefix="assertboard-test-apply2-")
         try:

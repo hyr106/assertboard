@@ -420,8 +420,7 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
 
     def _apply(case: str) -> None:
         netlist = _netlist_path(case)
-        with open(netlist, encoding="utf-8") as f:
-            data = json.load(f)
+        data = _read_netlist_json(netlist)
         for p in applied:
             comp = _find_comp(data, p.designator)
             props = comp.setdefault("props", {})
@@ -430,8 +429,7 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
 
     def _verify(case: str) -> bool:
         netlist = _netlist_path(case)
-        with open(netlist, encoding="utf-8") as f:
-            data = json.load(f)
+        data = _read_netlist_json(netlist)
         for p in applied:
             comp = _find_comp(data, p.designator)
             if str((comp.get("props") or {}).get(p.field_name, "")) != p.to_value:
@@ -464,6 +462,14 @@ def _netlist_path(case: str) -> str:
     if len(hits) != 1:
         raise RepairError(f"{d} 中匹配 -netlist.net 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
     return os.path.join(d, hits[0])
+
+
+def _read_netlist_json(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RepairError(f"网表不可读: {path}: {exc}") from exc
 
 
 def _find_comp(data: dict, designator: str) -> dict:
