@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.0] — 2026-12-20
+
+### Fixed
+
+- **`generate` reports unreadable netlists cleanly**: `_cmd_generate` now wraps `load_netlist` in a `try/except`, printing `错误: 网表不可读: ...` and returning exit code 2 instead of leaking a Python traceback on malformed JSON or non-object netlist input. Added 1 regression test (1195 tests total).
+
 ## [0.8.9] — 2026-12-20
 
 ### Fixed

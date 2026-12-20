@@ -345,5 +345,25 @@ class TestVariantApplyErrors(unittest.TestCase):
                 inject.make_variant(str(src), str(Path(tmp) / "dst"), defect)
 
 
+class TestGenerateMalformedNetlist(unittest.TestCase):
+    """边界：generate 遇到畸形网表应报错退出，不打印 Python 堆栈。"""
+
+    def test_generate_reports_unreadable_netlist(self):
+        import contextlib
+        import io
+        from assertboard import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            (case / "export").mkdir(parents=True)
+            (case / "export" / "bad-netlist.net").write_text("{not json", encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = cli.main(["generate", str(case), "--intent", "test"])
+            self.assertEqual(code, 2)
+            self.assertIn("网表不可读", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

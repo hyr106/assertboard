@@ -567,7 +567,14 @@ def _cmd_generate(args: argparse.Namespace) -> int:
 
     from .evidence import load_netlist
 
-    nl = load_netlist(netlist_path)
+    try:
+        nl = load_netlist(netlist_path)
+    except Exception as exc:
+        print(
+            f"错误: 网表不可读: {netlist_path}: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
     print(f"网表: {netlist_path}")
     print(f"器件 {len(nl.components)} 个 / 网络 {len(nl.net_names())} 个")
     print()
