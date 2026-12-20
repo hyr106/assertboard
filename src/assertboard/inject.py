@@ -2089,13 +2089,23 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     if os.path.exists(dst_case):
         if not os.path.isdir(dst_case):
             raise InjectionError(f"变体输出路径已存在但不是目录: {dst_case}")
-        if os.listdir(dst_case) and not _is_generated_variant_dir(dst_case, defect.id):
+        try:
+            existing_entries = os.listdir(dst_case)
+        except OSError as exc:
+            raise InjectionError(f"变体输出目录不可读: {dst_case}: {exc}") from exc
+        if existing_entries and not _is_generated_variant_dir(dst_case, defect.id):
             raise InjectionError(
                 "变体输出目录已存在且非空，拒绝覆盖非本工具生成的目录: "
                 f"{dst_case}（请更换工作目录或手动清理）"
             )
-        shutil.rmtree(dst_case)
-    os.makedirs(dst_case)
+        try:
+            shutil.rmtree(dst_case)
+        except OSError as exc:
+            raise InjectionError(f"无法清理旧变体目录 {dst_case}: {exc}") from exc
+    try:
+        os.makedirs(dst_case)
+    except OSError as exc:
+        raise InjectionError(f"无法创建变体目录 {dst_case}: {exc}") from exc
     try:
         return _populate_variant(src_case, dst_case, defect)
     except BaseException:
@@ -2121,7 +2131,11 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     # 注入器本身**不改**这些文件，因此复制它们不会掩盖任何注入缺陷：
     # 只改导出文件（网表 / BOM / 坐标）的变体仍与归档证据一致；
     # 改了 .epcb2 / .esch2 的变体哈希会变，运行时断言如实降级为 UNVERIFIABLE。
-    for fn in sorted(os.listdir(src_case)):
+    try:
+        src_entries = sorted(os.listdir(src_case))
+    except OSError as exc:
+        raise InjectionError(f"源案例目录不可读: {src_case}: {exc}") from exc
+    for fn in src_entries:
         if fn.lower().endswith((".eprj3", ".ecfg")):
             shutil.copy2(os.path.join(src_case, fn), os.path.join(dst_case, fn))
     for sub in ("project", "panel", "runtime"):

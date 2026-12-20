@@ -120,6 +120,27 @@ class TestInjectionIntegrity(unittest.TestCase):
                 make_variant(CASE, dst, defect_by_id("D01"))
             self.assertTrue(os.path.isfile(os.path.join(dst, "assertions.json")))
 
+    def test_make_variant_wraps_listing_and_cleanup_oserrors(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "case")
+            os.makedirs(os.path.join(src, "export"))
+            dst = os.path.join(tmp, "variant")
+            os.makedirs(dst)
+            with mock.patch("assertboard.inject.os.listdir", side_effect=PermissionError("denied")):
+                with self.assertRaisesRegex(InjectionError, "变体输出目录不可读"):
+                    make_variant(src, dst, defect_by_id("D07"))
+            self.assertTrue(os.path.isdir(dst))
+            with mock.patch("assertboard.inject.shutil.rmtree", side_effect=PermissionError("busy")):
+                with self.assertRaisesRegex(InjectionError, "无法清理旧变体目录"):
+                    make_variant(src, dst, defect_by_id("D07"))
+            fresh = os.path.join(tmp, "fresh")
+            with mock.patch("assertboard.inject.os.listdir", side_effect=PermissionError("denied")):
+                with self.assertRaisesRegex(InjectionError, "源案例目录不可读"):
+                    make_variant(src, fresh, defect_by_id("D07"))
+            self.assertFalse(os.path.exists(fresh))
+
     def test_make_variant_verify_failure_raises(self):
         """校验不通过的注入必须抛错，不能静默当成「未检出」。"""
         bad = defect_by_id("D01")

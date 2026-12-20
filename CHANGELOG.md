@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.45] — 2026-12-20
+
+### Fixed
+
+- **Variant injection wraps filesystem errors as `InjectionError`**: unreadable output/source directories, failed cleanup of a previously generated variant, and failed output directory creation now surface with clear path-specific messages; a failed variant population still cleans up its partial directory. Added regression tests.
+
 ## [0.9.44] — 2026-12-20
 
 ### Fixed
