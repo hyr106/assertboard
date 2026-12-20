@@ -35,10 +35,9 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
                 f"{source} results[{idx}] 必须是对象，实际为 {type(item).__name__}"
             )
         for field in ("id", "verdict"):
-            if field in item and not isinstance(item[field], str):
-                raise ValueError(
-                    f"{source} results[{idx}].{field} 必须是字符串，实际为 {type(item[field]).__name__}"
-                )
+            value = item.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{source} results[{idx}].{field} 必须是非空字符串")
     return data
 
 
@@ -75,6 +74,8 @@ def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = 
     """对比前后两份报告并给出增量分类与门禁结论。"""
     if fail_on not in POLICIES:
         raise ValueError(f"未知门禁策略: {fail_on}")
+    validate_report(old, source="旧报告")
+    validate_report(new, source="新报告")
     old_map, new_map = _index(old), _index(new)
 
     buckets: dict[str, list[dict[str, Any]]] = {
@@ -135,7 +136,10 @@ def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = 
     summary["release_old"] = rel_old["decision"]
     summary["release_new"] = rel_new["decision"]
 
-    if fail_on == "new-fail":
+    if not (new.get("results") or []):
+        passed = False
+        rule = "新报告断言结果为空，拒绝放行"
+    elif fail_on == "new-fail":
         passed = len(buckets["new_fail"]) == 0
         rule = "仅新增 FAIL/ERROR 阻断"
     elif fail_on == "new-fail-or-unverifiable":
@@ -440,10 +444,14 @@ def gate_report(report: dict[str, Any], *, fail_on: str = "any-fail") -> dict[st
     """单报告门禁（无基线时）：根据现有 verdict 直接判定。"""
     if fail_on not in POLICIES:
         raise ValueError(f"未知门禁策略: {fail_on}")
+    validate_report(report, source="报告")
     results = report.get("results") or []
     fails = [str(r.get("id", "")) for r in results if str(r.get("verdict", "")).upper() in FAIL_VERDICTS]
     unvs = [str(r.get("id", "")) for r in results if str(r.get("verdict", "")).upper() == "UNVERIFIABLE"]
-    if fail_on == "any-fail":
+    if not results:
+        passed = False
+        rule = "报告断言结果为空，拒绝放行"
+    elif fail_on == "any-fail":
         passed = len(fails) == 0
         rule = "任何 FAIL/ERROR 均阻断"
     elif fail_on == "new-fail-or-unverifiable":

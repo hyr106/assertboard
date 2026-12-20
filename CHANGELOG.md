@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.81] — 2026-12-20
+
+### Fixed
+
+- **Empty assertion results no longer vacuum-pass gates**: `gate_report` and `compare_reports` now refuse to pass a report whose `results` list is empty (or a new report that is empty), returning a readable rule instead of a contradictory PASS alongside `NO_GO`.
+- **Stricter report validation**: `validate_report` now requires every `results[i]` to carry non-empty string `id` and `verdict`; `gate_report` and `compare_reports` validate both reports at entry so malformed dicts passed via API cannot be silently skipped by diff indexing. Added 1 test and strengthened the malformed-report test (1163 tests total).
+
 ## [0.7.80] — 2026-12-20
 
 ### Fixed

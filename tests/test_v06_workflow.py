@@ -292,7 +292,26 @@ class TestDiffAndGate(unittest.TestCase):
                 json.dump({"case": "x", "results": [{"id": 123, "verdict": "PASS"}]}, f)
             with self.assertRaises(ValueError) as cm:
                 load_report(bad)
-            self.assertIn("results[0].id 必须是字符串", str(cm.exception))
+            self.assertIn("results[0].id 必须是非空字符串", str(cm.exception))
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump({"case": "x", "results": [{"id": "", "verdict": "PASS"}]}, f)
+            with self.assertRaises(ValueError) as cm:
+                load_report(bad)
+            self.assertIn("results[0].id 必须是非空字符串", str(cm.exception))
+
+    def test_empty_results_never_pass_gate(self):
+        empty = {"case": "x", "results": []}
+        g = gate_report(empty, fail_on="any-fail")
+        self.assertFalse(g["gate"]["passed"])
+        self.assertEqual(g["release"]["decision"], "NO_GO")
+        self.assertIn("为空", g["gate"]["rule"])
+
+        good = {"case": "x", "results": [_report_result("A", "PASS")]}
+        for old, new in ((empty, empty), (good, empty)):
+            d = compare_reports(old, new)
+            self.assertFalse(d["gate"]["passed"])
+            self.assertIn("为空", d["gate"]["rule"])
+        self.assertTrue(compare_reports(empty, good)["gate"]["passed"])
 
     def test_cli_gate_reports_malformed_baseline_without_traceback(self):
         with tempfile.TemporaryDirectory() as td:
