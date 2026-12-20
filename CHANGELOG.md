@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.0] — 2026-12-20
+
+### Fixed
+
+- **PCB injector tolerates non-object JSON lines**: `inject._rewrite_pcb` now skips lines whose head or body is valid JSON but not an object (arrays, strings, scalars) instead of raising `AttributeError`; such lines are preserved verbatim. Added 1 regression test (1185 tests total).
+
 ## [0.7.99] — 2026-12-20
 
 ### Fixed

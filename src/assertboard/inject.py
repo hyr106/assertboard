@@ -80,6 +80,8 @@ def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
             body = json.loads(rest.rstrip("|")) if rest.strip() else {}
         except json.JSONDecodeError:
             continue
+        if not isinstance(head, dict) or not isinstance(body, dict):
+            continue
         if head.get("type") == "ATTR" and body.get("key") == "Designator":
             designator_of[str(body.get("parentId", ""))] = str(body.get("value", ""))
 
@@ -98,6 +100,9 @@ def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
         try:
             body = json.loads(body_raw) if body_raw.strip() else {}
         except json.JSONDecodeError:
+            out.append(line)
+            continue
+        if not isinstance(head, dict) or not isinstance(body, dict):
             out.append(line)
             continue
 

@@ -219,5 +219,25 @@ class TestQualityMalformedSet(unittest.TestCase):
                 quality.evaluate_set("bad", str(p), "case", {}, {})
 
 
+class TestRewritePcbMalformedJson(unittest.TestCase):
+    """边界：PCB 行是合法 JSON 但不是对象时，注入改写不得崩溃，原行原样保留。"""
+
+    def test_non_object_head_or_body_lines_are_preserved(self):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "board.epcb2"
+            content = (
+                '[1,2]||{}|\n'
+                '{"type":"ATTR"}||[1]|\n'
+                '{"type":"COMPONENT","id":"c1"}||{"x":1}|\n'
+            )
+            p.write_text(content, encoding="utf-8")
+            seen = []
+            inject._rewrite_pcb(str(p), lambda head, body: seen.append(head) or None)
+            self.assertEqual(len(seen), 1)
+            self.assertEqual(p.read_text(encoding="utf-8"), content)
+
+
 if __name__ == "__main__":
     unittest.main()
