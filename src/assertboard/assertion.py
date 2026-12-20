@@ -149,12 +149,27 @@ class Assertion:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Assertion:
+        if not isinstance(d, dict):
+            raise ValueError(f"断言定义必须是 JSON 对象，实际为 {type(d).__name__}")
+        raw_params = d.get("params")
+        if raw_params is None:
+            params: dict[str, Any] = {}
+        elif isinstance(raw_params, dict):
+            params = dict(raw_params)
+        else:
+            raise ValueError(
+                f"断言 params 必须是 JSON 对象，实际为 {type(raw_params).__name__}"
+            )
+
+        def _text(value: Any) -> str:
+            return "" if value is None else str(value)
+
         return cls(
-            id=str(d.get("id", "")),
-            kind=str(d.get("kind", "")),
-            description=str(d.get("description", "")),
-            params=dict(d.get("params") or {}),
-            source=str(d.get("source", "")),
+            id=_text(d.get("id")),
+            kind=_text(d.get("kind")),
+            description=_text(d.get("description")),
+            params=params,
+            source=_text(d.get("source")),
             severity=normalize_severity(d.get("severity")),
         )
 

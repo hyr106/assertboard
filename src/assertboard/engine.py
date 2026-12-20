@@ -22,8 +22,13 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
     空断言集、非对象顶层、缺失/重复/空 ID 均直接报错，避免空报告或歧义 ID
     流入门禁/增量对比。
     """
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"断言集不可读或不是合法 JSON: {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"断言集顶层必须是 JSON 对象: {path}")
     if data.get("project") is not None and not isinstance(data.get("project"), dict):
@@ -125,10 +130,10 @@ def build_context(
     # 由求值器在证据缺失时如实降级为 UNVERIFIABLE。
     runtime_only = bool(project.get("runtime_only"))
 
-    netlist_path = _resolve(base, str(project.get("netlist", "")))
-    export_dir = _resolve(base, str(project.get("export_dir", "")))
-    pcb_path = _resolve(base, str(project.get("pcb", ""))) if project.get("pcb") else ""
-    sch_dir = _resolve(base, str(project.get("sch_dir", ""))) if project.get("sch_dir") else ""
+    netlist_path = _resolve(base, str(project.get("netlist") or ""))
+    export_dir = _resolve(base, str(project.get("export_dir") or ""))
+    pcb_path = _resolve(base, str(project.get("pcb") or "")) if project.get("pcb") else ""
+    sch_dir = _resolve(base, str(project.get("sch_dir") or "")) if project.get("sch_dir") else ""
 
     if runtime_only:
         if not netlist_path or not os.path.exists(netlist_path):
@@ -179,7 +184,7 @@ def run_case(
     base = ctx.case_dir
 
     report = Report(
-        case=str(meta.get("case", os.path.basename(base))),
+        case=str(meta.get("case") or os.path.basename(base)),
         generated_at=datetime.datetime.now().isoformat(timespec="seconds"),
     )
 

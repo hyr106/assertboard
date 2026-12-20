@@ -355,6 +355,36 @@ class TestRuntimeProjectMeta(unittest.TestCase):
             self.assertIn("断言集 project 必须是 JSON 对象", err.getvalue())
 
 
+class TestAssertionFromDict(unittest.TestCase):
+    """边界：直接调用 Assertion.from_dict 时也应校验形状并归一化 null。"""
+
+    def test_null_text_fields_and_params_normalized(self):
+        from assertboard.assertion import Assertion
+
+        a = Assertion.from_dict({
+            "id": "A-1",
+            "kind": None,
+            "description": None,
+            "source": None,
+            "params": None,
+            "severity": None,
+        })
+        self.assertEqual(a.id, "A-1")
+        self.assertEqual(a.kind, "")
+        self.assertEqual(a.description, "")
+        self.assertEqual(a.source, "")
+        self.assertEqual(a.params, {})
+        self.assertEqual(a.severity, "")
+
+    def test_non_mapping_or_non_object_params_rejected(self):
+        from assertboard.assertion import Assertion
+
+        with self.assertRaisesRegex(ValueError, "断言定义必须是 JSON 对象"):
+            Assertion.from_dict(["not-a-dict"])  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, "params 必须是 JSON 对象"):
+            Assertion.from_dict({"id": "A", "kind": "k", "params": []})
+
+
 class TestMakeVariantMalformedCase(unittest.TestCase):
     """边界：派生变体前需校验案例断言集，畸形输入统一报 InjectionError。"""
 
@@ -381,6 +411,19 @@ class TestMakeVariantMalformedCase(unittest.TestCase):
             self._run(
                 {"assertions": [{"id": "A", "kind": "component_count"}], "project": []}
             )
+
+    def test_failed_variant_leaves_no_partial_directory(self):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / "assertions.json").write_text(json.dumps([]), encoding="utf-8")
+            dst = Path(tmp) / "dst"
+            defect = inject.Defect("X", "noop", "netlist", "", lambda c: None, [])
+            with self.assertRaises(inject.InjectionError):
+                inject.make_variant(str(src), str(dst), defect)
+            self.assertFalse(dst.exists())
 
 
 class TestVariantVerifyErrors(unittest.TestCase):

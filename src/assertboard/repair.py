@@ -466,7 +466,10 @@ def _netlist_path(case: str) -> str:
     d = os.path.join(case, "export")
     if not os.path.isdir(d):
         raise RepairError(f"案例缺少目录: {d}")
-    hits = sorted(f for f in os.listdir(d) if f.endswith("-netlist.net"))
+    try:
+        hits = sorted(f for f in os.listdir(d) if f.endswith("-netlist.net"))
+    except OSError as exc:
+        raise RepairError(f"导出目录不可读: {d}: {exc}") from exc
     if len(hits) != 1:
         raise RepairError(f"{d} 中匹配 -netlist.net 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
     return os.path.join(d, hits[0])

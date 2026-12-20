@@ -443,6 +443,19 @@ class TestApplyVerification(unittest.TestCase):
         with self.assertRaisesRegex(RepairError, "props 必须是 JSON 对象"):
             _find_comp({"components": {"R1": {"props": []}}}, "R1")
 
+    def test_unreadable_export_dir_raises_repair_error(self):
+        from pathlib import Path
+        from unittest import mock
+        from assertboard.repair import RepairError, _netlist_path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "export").mkdir()
+            with mock.patch(
+                "assertboard.repair.os.listdir", side_effect=PermissionError("denied")
+            ):
+                with self.assertRaisesRegex(RepairError, "导出目录不可读"):
+                    _netlist_path(tmp)
+
     def test_unreadable_netlist_raises_repair_error(self):
         import json as _json
         from pathlib import Path

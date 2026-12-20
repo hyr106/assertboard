@@ -2096,6 +2096,15 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
             )
         shutil.rmtree(dst_case)
     os.makedirs(dst_case)
+    try:
+        return _populate_variant(src_case, dst_case, defect)
+    except BaseException:
+        # 任何一步失败都不能留下带 marker 的半成品变体目录，避免后续统计/重跑误认。
+        shutil.rmtree(dst_case, ignore_errors=True)
+        raise
+
+
+def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     _write_text_atomic(
         os.path.join(dst_case, _VARIANT_MARKER),
         json.dumps({"defect_id": defect.id, "name": defect.name}, ensure_ascii=False),

@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.29] — 2026-12-20
+
+### Fixed
+
+- **Assertion model validates shape and normalizes null fields**: `Assertion.from_dict` now rejects non-mapping definitions and non-object `params` with descriptive `ValueError`s, and converts JSON `null` in `id`/`kind`/`description`/`source` to empty strings instead of literal `"None"`. Added regression tests.
+- **Engine assertion loading wraps read errors and normalizes project metadata**: `engine.load_assertions` converts unreadable/non-UTF-8/bad-JSON assertion files into `ValueError("断言集不可读或不是合法 JSON: ...")` (missing files stay `FileNotFoundError`); `build_context` treats `null` project paths as empty instead of resolving a literal `"None"` path; `run_case` falls back to the case directory name when `case` is null. Added regression tests.
+- **Repair netlist lookup wraps directory listing failures**: `repair._netlist_path` converts `os.listdir` `OSError` into `RepairError("导出目录不可读: ...")`, matching its other error paths. Added regression test.
+- **Failed variant generation cleans up partial directories**: `inject.make_variant` now delegates population to `_populate_variant` and removes the newly created destination directory on any validation/apply/verify failure, so no marked half-built variant is left behind for later runs to mistake for a valid one. Added regression test.
+
 ## [0.9.28] — 2026-12-20
 
 ### Fixed

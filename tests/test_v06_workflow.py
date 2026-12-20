@@ -404,6 +404,46 @@ class TestDiffAndGate(unittest.TestCase):
         with self.assertRaises(ValueError):
             report_to_junit(dup)
 
+    def test_load_assertions_read_errors_become_value_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad_utf8 = os.path.join(td, "bad-utf8.json")
+            with open(bad_utf8, "wb") as f:
+                f.write(b"\xff\xfe\x00")
+            bad_json = os.path.join(td, "bad-json.json")
+            with open(bad_json, "w", encoding="utf-8") as f:
+                f.write("{not json")
+            for path in (bad_utf8, bad_json):
+                with self.subTest(name=os.path.basename(path)):
+                    with self.assertRaisesRegex(ValueError, "断言集不可读或不是合法 JSON"):
+                        load_assertions(path)
+            with self.assertRaises(FileNotFoundError):
+                load_assertions(os.path.join(td, "missing.json"))
+
+    def test_build_context_normalizes_null_project_paths_and_case(self):
+        with tempfile.TemporaryDirectory() as td:
+            case = os.path.join(td, "case-dir")
+            os.makedirs(case)
+            with open(os.path.join(case, "assertions.json"), "w", encoding="utf-8") as f:
+                json.dump({
+                    "case": None,
+                    "project": {
+                        "runtime_only": True,
+                        "netlist": None,
+                        "export_dir": None,
+                        "pcb": None,
+                        "sch_dir": None,
+                    },
+                    "assertions": [{"id": "A", "kind": "component_count"}],
+                }, f)
+            meta, _assertions, ctx = build_context(case)
+            self.assertIsNone(meta.get("case"))
+            self.assertEqual(ctx.netlist_path, "")
+            self.assertEqual(ctx.export_dir, "")
+            self.assertEqual(ctx.pcb_path, "")
+            self.assertEqual(ctx.sch_dir, "")
+            report = run_case(case)
+            self.assertEqual(report.case, "case-dir")
+
     def test_assertion_file_rejects_empty_duplicate_and_bad_shapes(self):
         bad_cases = [
             ([], "顶层必须是 JSON 对象"),
