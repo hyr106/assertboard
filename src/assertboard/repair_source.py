@@ -311,17 +311,19 @@ def _execute_live_source_patch(
         return payload, err
 
     doctor, err = run_step("doctor", [cli, "doctor"], timeout=45)
-    if doctor is None or doctor.get("ok") is not True:
-        return False, f"doctor 失败：{err or (doctor or {}).get('error')}", {}
+    doctor_payload = doctor if isinstance(doctor, dict) else {}
+    if doctor_payload.get("ok") is not True:
+        return False, f"doctor 失败：{err or doctor_payload.get('error')}", {}
 
     opened, err = run_step(
         "open",
         [cli, "open", "--path", str(eprj), "--headless", "true"],
     )
-    if opened is None or opened.get("ok") is not True:
-        return False, f"open 副本失败：{err or (opened or {}).get('error')}", {}
+    opened_payload = opened if isinstance(opened, dict) else {}
+    if opened_payload.get("ok") is not True:
+        return False, f"open 副本失败：{err or opened_payload.get('error')}", {}
 
-    val = opened.get("value")
+    val = opened_payload.get("value")
     session_id = str(val.get("sessionId") or val.get("session") or "") if isinstance(val, dict) else str(val or "")
     if not session_id:
         return False, "open 未返回 sessionId", {}
@@ -344,16 +346,30 @@ def _execute_live_source_patch(
             ],
             timeout=int(rt.INVOKE_TIMEOUT_MS / 1000) + 30,
         )
-        if invoked is None or invoked.get("ok") is not True:
-            reason = f"invoke 执行失败：{err or (invoked or {}).get('error')}"
+        if not isinstance(invoked, dict):
+            reason = "invoke 返回值不是对象"
+        elif invoked.get("ok") is not True:
+            reason = f"invoke 执行失败：{err or invoked.get('error')}"
         elif not isinstance(invoked.get("value"), dict):
             reason = "invoke 返回值不是对象"
         else:
             invoke_value = invoked["value"]
-            errs = invoke_value.get("errors") or []
-            missing = invoke_value.get("missing") or []
-            consistent_ok = (invoke_value.get("consistentAfter") or {}).get("ok") is True
-            persist_ok = (invoke_value.get("persistAfter") or {}).get("ok") is True
+            raw_errs = invoke_value.get("errors")
+            errs = (
+                raw_errs
+                if isinstance(raw_errs, list)
+                else ([raw_errs] if raw_errs else [])
+            )
+            raw_missing = invoke_value.get("missing")
+            missing = (
+                raw_missing
+                if isinstance(raw_missing, list)
+                else ([raw_missing] if raw_missing else [])
+            )
+            consistent = invoke_value.get("consistentAfter")
+            persist = invoke_value.get("persistAfter")
+            consistent_ok = isinstance(consistent, dict) and consistent.get("ok") is True
+            persist_ok = isinstance(persist, dict) and persist.get("ok") is True
             if not invoke_value.get("ready"):
                 reason = "waitForReady 未就绪，未执行写回"
             elif errs:
@@ -377,9 +393,10 @@ def _execute_live_source_patch(
             [cli, "session", "close", "--session", session_id, "--destroy"],
             timeout=60,
         )
-        if closed is None or closed.get("ok") is not True:
+        closed_payload = closed if isinstance(closed, dict) else {}
+        if closed_payload.get("ok") is not True:
             ok = False
-            close_msg = f"session close 失败：{cerr or (closed or {}).get('error')}"
+            close_msg = f"session close 失败：{cerr or closed_payload.get('error')}"
             reason = f"{reason}；{close_msg}" if reason else close_msg
 
     return ok, reason, invoke_value

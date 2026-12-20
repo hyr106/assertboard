@@ -434,6 +434,54 @@ class TestBuildContextMalformedRuntimeMeta(unittest.TestCase):
         self.assertEqual(ctx.runtime_detail_prefixes, [])
 
 
+class TestXlsxReaderMalformed(unittest.TestCase):
+    """BOM/坐标 xlsx 结构损坏时给出明确 ValueError，坏索引不崩溃。"""
+
+    NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+
+    def _make(self, tmp, shared_xml, sheet_xml, *, include_sheet=True):
+        import zipfile
+
+        path = os.path.join(tmp, "book.xlsx")
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("xl/sharedStrings.xml", shared_xml)
+            if include_sheet:
+                zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+        return path
+
+    def test_bad_shared_string_index_becomes_empty_cell(self):
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        shared = f'<sst xmlns="{self.NS}"><si><t>Designator</t></si></sst>'
+        sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="A1" t="s"><v>oops</v></c><c r="B1"><v>ok</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = read_xlsx_rows(self._make(tmp, shared, sheet))
+        self.assertEqual(rows, [["", "ok"]])
+
+    def test_non_zip_missing_sheet_and_bad_xml_raise_value_error(self):
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        shared = f'<sst xmlns="{self.NS}"/>'
+        with tempfile.TemporaryDirectory() as tmp:
+            not_zip = os.path.join(tmp, "not-zip.xlsx")
+            with open(not_zip, "wb") as f:
+                f.write(b"this is not a zip")
+            with self.assertRaisesRegex(ValueError, "xlsx 文件不可读或结构不合法"):
+                read_xlsx_rows(not_zip)
+
+            missing_sheet = self._make(tmp, shared, "", include_sheet=False)
+            with self.assertRaisesRegex(ValueError, "xlsx 文件不可读或结构不合法"):
+                read_xlsx_rows(missing_sheet)
+
+            bad_xml = self._make(tmp, shared, "<worksheet>")
+            with self.assertRaisesRegex(ValueError, "工作表不是合法 XML"):
+                read_xlsx_rows(bad_xml)
+
+
 class TestNetlistStructureValidation(unittest.TestCase):
     """网表顶层/字段结构畸形时应给出明确 ValueError，而不是 AttributeError。"""
 

@@ -48,11 +48,19 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
 
     缺失单元格以空字符串填充，保证每行列数一致，便于按表头取列。
     """
-    with zipfile.ZipFile(path) as zf:
-        shared = _read_shared_strings(zf)
-        sheet_xml = zf.read("xl/worksheets/sheet1.xml")
+    try:
+        with zipfile.ZipFile(path) as zf:
+            shared = _read_shared_strings(zf)
+            sheet_xml = zf.read("xl/worksheets/sheet1.xml")
+    except FileNotFoundError:
+        raise
+    except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+        raise ValueError(f"xlsx 文件不可读或结构不合法: {path}: {exc}") from exc
 
-    root = ET.fromstring(sheet_xml)
+    try:
+        root = ET.fromstring(sheet_xml)
+    except ET.ParseError as exc:
+        raise ValueError(f"xlsx 工作表不是合法 XML: {path}: {exc}") from exc
     sheet_data = root.find(f"{_NS}sheetData")
     if sheet_data is None:
         return []
@@ -75,7 +83,10 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
                 v = c.find(f"{_NS}v")
                 text = ""
                 if v is not None and v.text is not None:
-                    idx = int(v.text)
+                    try:
+                        idx = int(v.text)
+                    except (TypeError, ValueError):
+                        idx = -1
                     text = shared[idx] if 0 <= idx < len(shared) else ""
             elif ctype == "inlineStr":
                 is_el = c.find(f"{_NS}is")

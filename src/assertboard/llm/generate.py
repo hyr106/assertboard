@@ -182,6 +182,8 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
     errs: list[str] = []
 
     # ---- 1. 结构 ----
+    if not isinstance(data, dict):
+        return [f"断言集顶层必须是 JSON 对象，实际为 {type(data).__name__}"]
     raw = data.get("assertions")
     if not isinstance(raw, list):
         return ["顶层缺少 assertions 数组，或它不是数组"]

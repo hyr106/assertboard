@@ -660,6 +660,19 @@ class TestCoverageBlindspotCritic(unittest.TestCase):
         self.assertEqual(ds_key, "dummy-deepseek")
 
 
+class TestValidateAssertionsShape(unittest.TestCase):
+    def test_non_object_top_level_returns_error_not_crash(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import validate_assertions
+
+        nl = parse_netlist({})
+        for payload in ([], "oops", 123, None):
+            with self.subTest(payload=payload):
+                errs = validate_assertions(payload, nl)
+                self.assertEqual(len(errs), 1)
+                self.assertIn("顶层必须是 JSON 对象", errs[0])
+
+
 class TestProviderMalformedResponses(unittest.TestCase):
     """网关/代理返回畸形 JSON 时应抛 LLMError，而不是 AttributeError/UnicodeDecodeError。"""
 

@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.22] — 2026-12-20
+
+### Fixed
+
+- **PCB record reader rejects non-object JSON without crashing**: `evidence/pcb.py::_read_records` now counts lines whose head or body parses to a JSON array/string/number as `bad_head` / `bad_body` instead of letting `list.get` raise `AttributeError` in document splitting or board parsing. Added a regression test alongside the existing integrity cases.
+- **XLSX reader tolerates malformed cells and reports bad archives clearly**: `evidence/xlsx_reader.py` turns non-numeric shared-string indexes into an empty cell instead of raising `ValueError` mid-parse, and wraps non-zip files, missing worksheet entries and broken XML into descriptive `ValueError` messages with the file path (missing files still raise `FileNotFoundError`). Added regression tests for malformed shared-string indexes, non-zip input, missing sheets and invalid XML.
+- **Live Source API repair validates CLI JSON shapes**: `repair_source.py::_execute_live_source_patch` now treats non-object doctor/open/invoke/session-close payloads as blocked steps instead of calling `.get` on lists/strings, normalizes non-list `errors` / `missing` values before joining them, and requires `consistentAfter` / `persistAfter` to be objects before reading `ok`. Added regression tests with malformed runner payloads.
+- **Assertion validator handles non-object documents**: `llm/generate.py::validate_assertions` returns a clear schema error when the top-level document is a list/string/number/null instead of raising `AttributeError`. Added a regression test.
+
 ## [0.9.21] — 2026-12-20
 
 ### Fixed

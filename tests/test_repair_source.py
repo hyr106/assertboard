@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
@@ -16,6 +17,7 @@ from assertboard.repair import LEVEL_MECHANICAL, Proposal  # noqa: E402
 from assertboard.repair_source import (  # noqa: E402
     ConfirmationGateError,
     _case_fingerprint,
+    _execute_live_source_patch,
     apply_confirmed_via_source_api,
     build_source_api_patch_script,
     validate_confirmed_proposals,
@@ -271,6 +273,93 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
                 ],
             )
             self.assertIn("--destroy", calls[-1])
+
+    def test_live_source_patch_tolerates_non_dict_runner_payloads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy = root / "copy"
+            copy.mkdir()
+            (copy / "demo.eprj3").write_text("{}", encoding="utf-8")
+            steps = root / "steps"
+            steps.mkdir()
+            with mock.patch(
+                "assertboard.repair_source.rt.cli_path", return_value="fake-cli"
+            ):
+                ok, reason, detail = _execute_live_source_patch(
+                    copy,
+                    root / "script.js",
+                    steps,
+                    runner=lambda cmd, timeout=180: (["not", "a", "dict"], "raw error"),
+                )
+        self.assertFalse(ok)
+        self.assertIn("doctor 失败", reason)
+        self.assertEqual(detail, {})
+
+    def test_live_source_patch_normalizes_non_list_errors_and_barriers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy = root / "copy"
+            copy.mkdir()
+            (copy / "demo.eprj3").write_text("{}", encoding="utf-8")
+            steps = root / "steps"
+            steps.mkdir()
+            responses = [
+                ({"ok": True, "value": {}}, ""),
+                ({"ok": True, "value": {"sessionId": "sid-x"}}, ""),
+                (
+                    {
+                        "ok": True,
+                        "value": {
+                            "ready": True,
+                            "errors": "",
+                            "missing": "M-1",
+                            "consistentAfter": "bad",
+                            "persistAfter": [],
+                        },
+                    },
+                    "",
+                ),
+                ({"ok": True}, ""),
+            ]
+            with mock.patch(
+                "assertboard.repair_source.rt.cli_path", return_value="fake-cli"
+            ):
+                ok, reason, _detail = _execute_live_source_patch(
+                    copy,
+                    root / "script.js",
+                    steps,
+                    runner=lambda cmd, timeout=180: responses.pop(0),
+                )
+        self.assertFalse(ok)
+        self.assertIn("部分确认提案未能在原理图中定位并回读确认", reason)
+        self.assertIn("M-1", reason)
+
+    def test_live_source_patch_reports_non_dict_invoke_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy = root / "copy"
+            copy.mkdir()
+            (copy / "demo.eprj3").write_text("{}", encoding="utf-8")
+            steps = root / "steps"
+            steps.mkdir()
+            responses = [
+                ({"ok": True, "value": {}}, ""),
+                ({"ok": True, "value": {"sessionId": "sid-x"}}, ""),
+                (["not", "a", "dict"], ""),
+                ({"ok": True}, ""),
+            ]
+            with mock.patch(
+                "assertboard.repair_source.rt.cli_path", return_value="fake-cli"
+            ):
+                ok, reason, detail = _execute_live_source_patch(
+                    copy,
+                    root / "script.js",
+                    steps,
+                    runner=lambda cmd, timeout=180: responses.pop(0),
+                )
+        self.assertFalse(ok)
+        self.assertIn("invoke 返回值不是对象", reason)
+        self.assertEqual(detail, {})
 
     def test_cli_apply_confirmed_enforces_gate_and_exit_codes(self):
         # Missing --confirmed-by -> exit 2

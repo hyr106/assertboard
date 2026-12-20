@@ -384,6 +384,9 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
             except json.JSONDecodeError:
                 stats.bad_head += 1
                 continue
+            if not isinstance(head, dict):
+                stats.bad_head += 1
+                continue
             body_raw = rest.rstrip("|").strip()
             body: dict = {}
             if body_raw:
@@ -392,6 +395,10 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
                 except json.JSONDecodeError:
                     stats.bad_body += 1
                     body = {}
+                else:
+                    if not isinstance(body, dict):
+                        stats.bad_body += 1
+                        body = {}
             else:
                 t = str(head.get("type", "?"))
                 stats.empty_body[t] = stats.empty_body.get(t, 0) + 1

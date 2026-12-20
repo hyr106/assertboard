@@ -107,6 +107,20 @@ class TestParseStats(unittest.TestCase):
         self.assertEqual(b.parse_stats.bad_body, 1)
         self.assertEqual(b.parse_stats.bad_records, 2)
 
+    def test_non_object_head_and_body_json_are_counted_not_crashing(self):
+        with open(PCB, encoding="utf-8") as f:
+            raw = f.read()
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "wrong-types.epcb2")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("[1,2,3]||{}\n")
+                f.write('{"type":"LINE","id":"x"}||[1,2,3]\n')
+                f.write(raw)
+            b = load_pcb(p)
+        self.assertEqual(b.parse_stats.bad_head, 1)
+        self.assertEqual(b.parse_stats.bad_body, 1)
+        self.assertEqual(b.parse_stats.bad_records, 2)
+
 
 class TestParseIntegrityAssertion(unittest.TestCase):
     """pcb_parse_integrity 必须能 FAIL，且不能把空 body 误判为失败。"""
