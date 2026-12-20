@@ -120,6 +120,13 @@ class SignatureTest(unittest.TestCase):
         self.assertFalse(match_signature("R5 阻值与意图不符", sig))
         self.assertFalse(match_signature("R8 封装与 BOM 不一致", sig))
 
+    def test_designator_match_requires_whole_token(self):
+        sig = {"designators": ["R8"], "keywords_any": ["阻值"]}
+        self.assertFalse(match_signature("R80 阻值与意图不符", sig))
+        self.assertFalse(match_signature("R8A 阻值与意图不符", sig))
+        self.assertTrue(match_signature("位号R8的阻值与意图不符", sig))
+        self.assertTrue(match_signature("R8. 阻值异常", sig))
+
     def test_match_without_designator_is_keyword_only(self):
         sig = {"designators": [], "keywords_any": ["gerber", "损坏"]}
         self.assertTrue(match_signature("Gerber 压缩包损坏", sig))

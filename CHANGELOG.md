@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.11] — 2026-12-20
+
+### Fixed
+
+- **Baseline signature matching no longer matches designator substrings**: `match_signature` now requires a whole alphanumeric token for each designator (e.g. signature `R8` no longer matches `R80` / `R8A` in reviewer text), while still accepting adjacency to Chinese text or punctuation. Reduces false-positive detection scoring in single-model baseline reports. Added 1 regression test (1206 tests total).
+
 ## [0.9.10] — 2026-12-20
 
 ### Fixed

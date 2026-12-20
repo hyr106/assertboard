@@ -31,6 +31,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
@@ -840,8 +841,12 @@ def finding_text(finding: dict[str, str]) -> str:
 def match_signature(text: str, sig: dict[str, Any]) -> bool:
     """签名命中规则：位号任一命中（若签名给了位号）且关键词任一命中。"""
     low = text.lower()
-    designators = [str(d) for d in (sig.get("designators") or []) if str(d).strip()]
-    if designators and not any(d.lower() in low for d in designators):
+    designators = [str(d).strip() for d in (sig.get("designators") or []) if str(d).strip()]
+    # 位号必须按完整 token 匹配，避免 R8 命中 R80/R8A 之类的误报。
+    if designators and not any(
+        re.search(rf"(?<![a-z0-9]){re.escape(d.lower())}(?![a-z0-9])", low)
+        for d in designators
+    ):
         return False
     keywords = [str(k) for k in (sig.get("keywords_any") or []) if str(k).strip()]
     return any(k.lower() in low for k in keywords)
