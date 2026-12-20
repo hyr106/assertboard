@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.72] — 2026-12-20
+
+### Changed
+
+- **Atomic runtime evidence archives**: runtime audit records, probe scripts, `save_archived`, and official `format validate` archives now write atomically, so interrupted evidence collection cannot leave truncated JSON that would later be mistaken for valid archived evidence. Added 2 regression tests (1150 tests total).
+
 ## [0.7.71] — 2026-12-20
 
 ### Changed

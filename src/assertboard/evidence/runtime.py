@@ -714,6 +714,23 @@ def project_manifest_sha256(project_dir: str) -> str:
 # --------------------------------------------------------------------------
 
 
+def _write_text_atomic(path: str, text: str) -> None:
+    """原子写入运行时留证/归档文件：失败时保留旧文件并清理临时文件。"""
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _last_json(stdout: str) -> dict | None:
     """取 stdout 中最后一个完整 JSON 行（CLI 会混入 electron 噪声行）。"""
     for line in reversed((stdout or "").splitlines()):
@@ -785,9 +802,7 @@ class _AuditWriter:
             "payload": payload,
         }
         full_path = os.path.join(self.audit_dir, filename)
-        with open(full_path, "w", encoding="utf-8") as f:
-            json.dump(record, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        _write_text_atomic(full_path, json.dumps(record, ensure_ascii=False, indent=2) + "\n")
         return filename
 
 
@@ -806,8 +821,7 @@ def _invoke(
     global _LAST_INVOKE_RAW
     _LAST_INVOKE_RAW = None
     path = os.path.join(workdir, f"probe-{name}.js")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(code)
+    _write_text_atomic(path, code)
     payload, err = _run(
         [
             cli_path(),
@@ -1195,9 +1209,7 @@ def _collect_once(
 
 
 def save_archived(ev: RuntimeEvidence, path: str) -> None:
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(ev.to_dict(), f, ensure_ascii=False, indent=2)
+    _write_text_atomic(path, json.dumps(ev.to_dict(), ensure_ascii=False, indent=2))
 
 
 def load_archived(path: str, project_dir: str) -> RuntimeEvidence:

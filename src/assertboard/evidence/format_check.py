@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .runtime import _last_json, cli_available, cli_path
+from .runtime import _last_json, _write_text_atomic, cli_available, cli_path
 
 # format validate 单文件耗时实测约 0.13s；留足余量
 TIMEOUT_SEC = 60
@@ -138,10 +138,7 @@ def save_validation_archive(pcb_path: str, archive_path: str) -> dict | None:
         "lenient": True,
         "result": fv.to_dict(),
     }
-    os.makedirs(os.path.dirname(os.path.abspath(archive_path)), exist_ok=True)
-    with open(archive_path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    _write_text_atomic(archive_path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     return payload
 
 

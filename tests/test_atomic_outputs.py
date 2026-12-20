@@ -99,6 +99,37 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertEqual(leftovers, [])
 
 
+    def test_runtime_archive_and_audit_write_failure_preserves_existing_file(self):
+        from types import SimpleNamespace
+        from assertboard.evidence import runtime
+
+        with tempfile.TemporaryDirectory() as td:
+            archive = Path(td) / "evidence.json"
+            archive.write_text("old-evidence\n", encoding="utf-8")
+            with mock.patch("assertboard.evidence.runtime.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    runtime.save_archived(SimpleNamespace(to_dict=lambda: {"available": True}), str(archive))
+            self.assertEqual(archive.read_text(encoding="utf-8"), "old-evidence\n")
+            audit = runtime._AuditWriter(td).record("probe", ["lceda-pro", "invoke"], {"ok": True})
+            self.assertTrue((Path(td) / audit).exists())
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+    def test_format_validation_archive_write_failure_preserves_existing_file(self):
+        from assertboard.evidence import format_check as fc
+
+        with tempfile.TemporaryDirectory() as td:
+            archive = Path(td) / "format-validation.json"
+            archive.write_text("old-validation\n", encoding="utf-8")
+            fake = fc.FormatValidation(ok=True, records=1, docs=1, doc_types=["PCB"])
+            with mock.patch.object(fc, "validate_file", return_value=fake):
+                with mock.patch("assertboard.evidence.runtime.os.replace", side_effect=OSError("disk full")):
+                    with self.assertRaises(OSError):
+                        fc.save_validation_archive("board.epcb2", str(archive))
+            self.assertEqual(archive.read_text(encoding="utf-8"), "old-validation\n")
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
     def test_handoff_write_json_failure_preserves_existing_file(self):
         from assertboard.handoff import _write_json
 
