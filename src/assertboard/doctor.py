@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .engine import load_assertions
 from .evaluators import available_kinds
 from .evidence.runtime import cli_available, cli_path
 from .llm.provider import PROVIDERS
@@ -117,8 +118,8 @@ def _probe_cases(cases_root: str | None) -> list[dict[str, Any]]:
         count = 0
         valid_json = True
         try:
-            data = json.loads(apath.read_text(encoding="utf-8"))
-            count = len(data.get("assertions") or [])
+            _meta, loaded = load_assertions(str(apath))
+            count = len(loaded)
         except Exception:
             valid_json = False
         has_eprj3 = any(child.glob("*.eprj3")) or any((child / "project").glob("*.eprj3"))

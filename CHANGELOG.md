@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.88] — 2026-12-20
+
+### Fixed
+
+- **`doctor` case health now matches engine assertion validation**: `_probe_cases` delegates to `load_assertions` instead of assuming any parseable JSON is healthy, so empty assertion sets, duplicate IDs, non-object entries and non-object top-level files are reported in `cases.invalid` and make `doctor` return `ok=false` rather than READY. Added 1 regression test (1171 tests total).
+
 ## [0.7.87] — 2026-12-20
 
 ### Fixed

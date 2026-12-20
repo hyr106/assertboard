@@ -159,6 +159,35 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertNotIn(sentinel, text)
         self.assertNotIn(sentinel, raw_json)
 
+    def test_doctor_flags_empty_duplicate_and_bad_shape_cases(self):
+        from assertboard.doctor import _probe_cases
+
+        payloads = {
+            "ok": {"case": "ok", "project": {}, "assertions": [
+                {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}}
+            ]},
+            "empty": {"case": "empty", "project": {}, "assertions": []},
+            "dup": {"case": "dup", "project": {}, "assertions": [
+                {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}},
+                {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}},
+            ]},
+            "array": [],
+        }
+        with tempfile.TemporaryDirectory() as td:
+            for name, payload in payloads.items():
+                case_dir = Path(td) / name
+                case_dir.mkdir()
+                (case_dir / "assertions.json").write_text(json.dumps(payload), encoding="utf-8")
+            rows = {r["case"]: r for r in _probe_cases(td)}
+            self.assertTrue(rows["ok"]["valid_json"])
+            self.assertEqual(rows["ok"]["assertions"], 1)
+            for bad in ("empty", "dup", "array"):
+                self.assertFalse(rows[bad]["valid_json"])
+                self.assertEqual(rows[bad]["assertions"], 0)
+            diag = run_doctor(check_eda=False, cases_root=td)
+            self.assertFalse(diag["ok"])
+            self.assertEqual(sorted(diag["cases"]["invalid"]), ["array", "dup", "empty"])
+
     def test_doctor_cli_json_exit_zero(self):
         import io
         from contextlib import redirect_stdout
