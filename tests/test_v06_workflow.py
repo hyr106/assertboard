@@ -337,6 +337,22 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(rel["invalid_ids"], ["A"])
         self.assertIn("判定值无效", rel["reason"])
 
+    def test_duplicate_report_result_ids_are_rejected(self):
+        dup = {"case": "x", "results": [
+            _report_result("A", "PASS"), _report_result("A", "FAIL"),
+        ]}
+        with self.assertRaises(ValueError) as cm:
+            validate_report(dup)
+        self.assertIn("重复断言 ID: A", str(cm.exception))
+        with self.assertRaises(ValueError):
+            gate_report(dup)
+        with self.assertRaises(ValueError):
+            compare_reports({"case": "x", "results": [_report_result("A", "PASS")]}, dup)
+        with self.assertRaises(ValueError):
+            report_to_sarif(dup)
+        with self.assertRaises(ValueError):
+            report_to_junit(dup)
+
     def test_assertion_file_rejects_empty_duplicate_and_bad_shapes(self):
         bad_cases = [
             ([], "顶层必须是 JSON 对象"),

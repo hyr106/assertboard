@@ -30,6 +30,7 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
     """校验报告 JSON 的基础结构，避免畸形 results 条目在门禁/增量路径中崩溃。"""
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):
         raise ValueError(f"{source}缺少 results 列表")
+    seen: set[str] = set()
     for idx, item in enumerate(data["results"]):
         if not isinstance(item, dict):
             raise ValueError(
@@ -43,6 +44,9 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
             raise ValueError(
                 f"{source} results[{idx}].verdict 必须是 {'/'.join(VALID_REPORT_VERDICTS)} 之一，实际为 {item['verdict']!r}"
             )
+        if item["id"] in seen:
+            raise ValueError(f"{source} results 存在重复断言 ID: {item['id']}")
+        seen.add(item["id"])
     return data
 
 

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.90] — 2026-12-20
+
+### Fixed
+
+- **Duplicate result IDs in reports are rejected**: `diff.validate_report` now enforces unique non-empty `results[i].id`. Previously `_index` silently kept only the last duplicate while `release_summary` counted all rows, so tampered or merged reports could pass gates with conflicting verdicts. `gate_report`, `compare_reports`, `report_to_sarif` and `report_to_junit` inherit the guard. Added 1 regression test (1173 tests total).
+
 ## [0.7.89] — 2026-12-20
 
 ### Fixed
