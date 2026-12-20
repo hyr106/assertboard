@@ -367,6 +367,8 @@ def audit_assertion_coverage(
     注意：本函数**绝不自行注入断言**，只输出待模型对照设计意图自查的盲区提示；
     若设计意图确实未包含对应要求，模型应保持不加（严守「无意图依据不加断言」纪律）。
     """
+    if not isinstance(data, dict):
+        return []
     items = [a for a in (data.get("assertions") or []) if isinstance(a, dict)]
     kinds_present = {str(a.get("kind", "")).strip() for a in items}
     warnings: list[str] = []

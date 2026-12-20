@@ -83,6 +83,29 @@ class TestSchematicEvidence(unittest.TestCase):
     def test_unknown_designator_returns_none(self):
         self.assertIsNone(load_schematic(SCH3).by_designator("R99"))
 
+    def test_non_object_head_and_body_are_counted_separately(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "broken.esch2")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("[1,2]||{}\n")
+                f.write('{"type":"X"}||[1,2]\n')
+                f.write('{"type":"DOCHEAD"}||{}\n')
+            sch = parse_schematic(path)
+        self.assertEqual(sch.stats["bad_head"], 1)
+        self.assertEqual(sch.stats["bad_body"], 1)
+
+    def test_non_utf8_file_raises_schematic_parse_error(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "bad.esch2")
+            with open(path, "wb") as f:
+                f.write(b"\xff\xfe\x00")
+            with self.assertRaisesRegex(SchematicParseError, "原理图不可读"):
+                parse_schematic(path)
+
     def test_missing_dir_raises(self):
         with self.assertRaises(SchematicParseError):
             load_schematic(os.path.join(ROOT, "no-such-sch-dir"))

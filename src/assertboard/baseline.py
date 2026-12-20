@@ -33,6 +33,7 @@ import os
 import random
 import re
 import shutil
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
 
@@ -1071,13 +1072,19 @@ def run_single_model_baseline(
                 continue
 
             real_calls += 1
-            entry["elapsed_ms"] = getattr(res, "elapsed_ms", None)
-            entry["usage"] = getattr(res, "usage", {})
-            entry["raw_response"] = res.content
             try:
-                findings = parse_findings(res.content)
+                entry["elapsed_ms"] = getattr(res, "elapsed_ms", None)
+                raw_usage = getattr(res, "usage", None)
+                entry["usage"] = raw_usage if isinstance(raw_usage, dict) else {}
+                raw_content = getattr(res, "content", None)
+                entry["raw_response"] = raw_content if isinstance(raw_content, str) else ""
+                findings = parse_findings(raw_content)
             except BaselineParseError as exc:
                 entry["error"] = f"解析失败: {exc}"
+                model_results.append(entry)
+                continue
+            except Exception as exc:
+                entry["error"] = f"响应结构异常: {type(exc).__name__}: {exc}"
                 model_results.append(entry)
                 continue
 
@@ -1359,6 +1366,13 @@ def prepare_manual_pack(
     - ``<out_dir>-key.json``（编号 → 缺陷映射，**不得**给评审员；默认放在包外）
     """
     signatures = load_signatures(sig_path)
+    src_abs = Path(src_case).resolve()
+    for label, candidate in (
+        ("盲评包输出目录", Path(out_dir).resolve()),
+        ("变体工作目录", Path(work_dir).resolve()),
+    ):
+        if candidate == src_abs or candidate.is_relative_to(src_abs) or src_abs.is_relative_to(candidate):
+            raise BaselineError(f"{label}不能与源案例目录重叠: {candidate}")
     if os.path.exists(out_dir):
         if not os.path.isdir(out_dir):
             raise BaselineError(f"盲评包输出路径已存在但不是目录: {out_dir}")

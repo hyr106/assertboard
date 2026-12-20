@@ -560,11 +560,12 @@ def apply_confirmed_via_source_api(
     # 回归重跑：保留与源案例相同的外部断言集（如有）
     copy_assertion_file = None
     if assertion_file is not None:
-        if os.path.abspath(assertion_file).startswith(os.path.abspath(case_dir) + os.sep):
-            rel = os.path.relpath(assertion_file, case_dir)
-            copy_assertion_file = str(copy_dir / rel)
-        else:
+        try:
+            rel = Path(assertion_file).resolve().relative_to(Path(case_dir).resolve())
+        except ValueError:
             copy_assertion_file = assertion_file
+        else:
+            copy_assertion_file = str(Path(copy_dir) / rel)
 
     after = case_runner(str(copy_dir), copy_assertion_file)
     regression = compare_reports(before, after)

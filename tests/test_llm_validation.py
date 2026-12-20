@@ -673,6 +673,17 @@ class TestValidateAssertionsShape(unittest.TestCase):
                 self.assertIn("顶层必须是 JSON 对象", errs[0])
 
 
+class TestAuditCoverageMalformedInput(unittest.TestCase):
+    def test_non_object_document_returns_empty_warnings(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import audit_assertion_coverage
+
+        nl = parse_netlist({})
+        for payload in ([], "oops", 123, None):
+            with self.subTest(payload=payload):
+                self.assertEqual(audit_assertion_coverage(payload, nl), [])
+
+
 class TestProviderMalformedResponses(unittest.TestCase):
     """网关/代理返回畸形 JSON 时应抛 LLMError，而不是 AttributeError/UnicodeDecodeError。"""
 

@@ -383,6 +383,42 @@ class RunBaselineTest(unittest.TestCase):
         slot = study["summary"]["per_model"]["fake/fake-model"]
         self.assertTrue(slot["errors"])
 
+    def test_malformed_response_object_is_recorded_not_fatal(self):
+        def returns_none(messages, **kwargs):
+            return None
+
+        study = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=returns_none,
+            work_dir=os.path.join(self.tmp, "work_malformed_1"),
+        )
+        slot = study["summary"]["per_model"]["fake/fake-model"]
+        self.assertTrue(slot["errors"])
+        self.assertEqual(study["real_model_calls"], len(study["variants"]))
+        for rec in study["variants"]:
+            entry = rec["model_results"][0]
+            self.assertEqual(entry["raw_response"], "")
+            self.assertEqual(entry["usage"], {})
+            self.assertIn("解析失败", entry["error"])
+
+        class Broken:
+            @property
+            def content(self):
+                raise RuntimeError("bad payload")
+
+        study2 = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=lambda messages, **kwargs: Broken(),
+            work_dir=os.path.join(self.tmp, "work_malformed_2"),
+        )
+        slot2 = study2["summary"]["per_model"]["fake/fake-model"]
+        self.assertTrue(slot2["errors"])
+        self.assertIn("响应结构异常", study2["variants"][0]["model_results"][0]["error"])
+
     def test_report_declares_rules_and_boundaries(self):
         study = run_single_model_baseline(
             CASE1,
@@ -472,6 +508,21 @@ class ManualPackTest(unittest.TestCase):
                 head = f.read().split("## 1.")[0]
             self.assertIn("intent.md", head)
             self.assertIn(label, head)
+
+    def test_output_or_work_dir_overlapping_source_case_is_rejected(self):
+        nested_out = os.path.join(CASE1, "_manual_pack_nested")
+        with self.assertRaisesRegex(BaselineError, "不能与源案例目录重叠"):
+            prepare_manual_pack(
+                CASE1, SIG, nested_out, work_dir=os.path.join(self.tmp, "work6")
+            )
+        self.assertFalse(os.path.exists(nested_out))
+
+        out = os.path.join(self.tmp, "pack6")
+        nested_work = os.path.join(CASE1, "_manual_work_nested")
+        with self.assertRaisesRegex(BaselineError, "不能与源案例目录重叠"):
+            prepare_manual_pack(CASE1, SIG, out, work_dir=nested_work)
+        self.assertFalse(os.path.exists(out))
+        self.assertFalse(os.path.exists(nested_work))
 
     def test_blank_forms_are_reported_as_incomplete(self):
         """空白表单与「确实没发现问题」在文件里一样，必须标为未填写，防止提前出一个 0/13。"""

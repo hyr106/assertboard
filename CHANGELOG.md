@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.23] — 2026-12-20
+
+### Fixed
+
+- **Single-model baseline survives malformed model responses**: `run_single_model_baseline` now reads `content`/`usage` defensively inside the per-call try block, normalizes non-string content and non-dict usage, and records malformed response objects (`None` or attribute errors) as per-model errors instead of aborting the entire baseline run. Added regression tests.
+- **Manual review pack refuses source-case overlap**: `prepare_manual_pack` now rejects an `out_dir` or `work_dir` that equals, is inside, or contains the source case directory before creating anything, preventing blind-pack files from being written into the source case. Added regression tests.
+- **Schematic record errors are classified correctly**: `evidence/schematic.py` counts non-object JSON heads as `bad_head` (previously `bad_body`) and wraps unreadable/non-UTF-8 schematic files in `SchematicParseError` with the path. Added regression tests.
+- **Coverage audit tolerates non-object documents**: `llm/generate.py::audit_assertion_coverage` returns no warnings for a list/string/number/null document instead of crashing; `repair_source.py` also replaces the string-prefix containment check for assertion files with resolved `Path.relative_to`, making in-case relocation robust to path normalization.
+
 ## [0.9.22] — 2026-12-20
 
 ### Fixed

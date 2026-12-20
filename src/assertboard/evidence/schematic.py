@@ -115,8 +115,13 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
 
     空 body 不算解析失败（删除图元后残留的墓碑记录），与 PCB 解析口径一致。
     """
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().split("\n")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SchematicParseError(f"原理图不可读: {path}: {exc}") from exc
 
     recs: list[tuple[dict, dict]] = []
     stats = {"lines": 0, "bad_head": 0, "bad_body": 0, "empty_body": 0}
@@ -130,6 +135,9 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
         except json.JSONDecodeError:
             stats["bad_head"] += 1
             continue
+        if not isinstance(head, dict):
+            stats["bad_head"] += 1
+            continue
         body_raw = rest.rstrip("|")
         if not body_raw.strip():
             stats["empty_body"] += 1
@@ -140,9 +148,9 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
             except json.JSONDecodeError:
                 stats["bad_body"] += 1
                 continue
-        if not isinstance(head, dict) or not isinstance(body, dict):
-            stats["bad_body"] += 1
-            continue
+            if not isinstance(body, dict):
+                stats["bad_body"] += 1
+                continue
         recs.append((head, body))
     return recs, stats
 
