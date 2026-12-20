@@ -794,11 +794,16 @@ def parse_findings(text: str) -> list[dict[str, str]]:
 def load_signatures(path: str) -> dict[str, Any]:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    if not isinstance(data, dict):
+        raise BaselineError(f"签名文件顶层必须是 JSON 对象: {path}")
     for key in ("case", "injected", "known_real"):
         if key not in data:
             raise BaselineError(f"签名文件缺少字段 {key}: {path}")
     for group in ("injected", "known_real"):
-        for sid, sig in (data.get(group) or {}).items():
+        entries = data.get(group)
+        if not isinstance(entries, dict):
+            raise BaselineError(f"签名 {group} 必须是对象: {path}")
+        for sid, sig in entries.items():
             if not isinstance(sig, dict):
                 raise BaselineError(f"签名 {group}.{sid} 不是对象")
             kws = sig.get("keywords_any")
@@ -1396,14 +1401,20 @@ def score_manual_pack(
     final_key_path = key_path or default_key_path(pack_dir)
     with open(final_key_path, encoding="utf-8") as f:
         key = json.load(f)
+    if not isinstance(key, dict) or not key:
+        raise BaselineError(f"盲评 key 必须是非空 JSON 对象: {final_key_path}")
+    for label, defect_id in key.items():
+        if not isinstance(defect_id, str) or not defect_id.strip():
+            raise BaselineError(f"盲评 key.{label} 的缺陷编号必须是非空字符串: {final_key_path}")
 
     records: list[dict[str, Any]] = []
     for label in sorted(key):
+        defect_id = key[label]
         fpath = os.path.join(pack_dir, label, "findings.json")
         if not os.path.isfile(fpath):
             records.append(
                 {
-                    "defect_id": key[label],
+                    "defect_id": defect_id,
                     "label": label,
                     "error": "缺少 findings.json",
                     "filled": False,
@@ -1417,7 +1428,7 @@ def score_manual_pack(
         except BaselineParseError as exc:
             records.append(
                 {
-                    "defect_id": key[label],
+                    "defect_id": defect_id,
                     "label": label,
                     "error": f"解析失败: {exc}",
                     "filled": False,
@@ -1427,12 +1438,12 @@ def score_manual_pack(
         score = score_findings(
             findings,
             signatures,
-            control=(key[label] == "D00"),
-            defect_id=key[label],
+            control=(defect_id == "D00"),
+            defect_id=defect_id,
         )
         records.append(
             {
-                "defect_id": key[label],
+                "defect_id": defect_id,
                 "label": label,
                 "error": "",
                 "filled": bool(findings),

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.95] — 2026-12-20
+
+### Fixed
+
+- **Baseline signature and blind-key loaders validate shapes**: `load_signatures` rejects non-object top-level JSON and non-object `injected`/`known_real` groups with `BaselineError` instead of raising `TypeError`/`AttributeError`; `score_manual_pack` rejects non-object/empty key files and non-string defect IDs. Added 2 regression tests (1179 tests total).
+
 ## [0.7.94] — 2026-12-20
 
 ### Fixed

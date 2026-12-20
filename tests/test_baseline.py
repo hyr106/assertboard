@@ -26,6 +26,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from assertboard.baseline import (  # noqa: E402
+    BaselineError,
     BaselineParseError,
     build_digest,
     load_signatures,
@@ -127,6 +128,31 @@ class SignatureTest(unittest.TestCase):
     def test_match_is_case_insensitive(self):
         sig = {"designators": ["R8"], "keywords_any": ["Footprint"]}
         self.assertTrue(match_signature("r8 footprint 不一致", sig))
+
+    def test_load_signatures_rejects_malformed_shapes(self):
+        payloads = [
+            [],
+            {},
+            {"case": "x", "injected": [], "known_real": {}},
+            {"case": "x", "injected": {}, "known_real": None},
+            {"case": "x", "injected": {"D01": {"keywords_any": []}}, "known_real": {}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for idx, payload in enumerate(payloads):
+                path = os.path.join(tmp, f"bad{idx}.json")
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(payload, f)
+                with self.assertRaises(BaselineError):
+                    load_signatures(path)
+
+    def test_score_manual_pack_rejects_malformed_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for idx, payload in enumerate(([], {}, {"L1": ""}, {"L1": 3})):
+                key_path = os.path.join(tmp, f"key{idx}.json")
+                with open(key_path, "w", encoding="utf-8") as f:
+                    json.dump(payload, f)
+                with self.assertRaises(BaselineError):
+                    score_manual_pack(tmp, SIG, key_path=key_path)
 
     def test_signatures_cover_every_injected_defect(self):
         sig = load_signatures(SIG)
