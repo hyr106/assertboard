@@ -331,6 +331,31 @@ class AtomicOutputTest(unittest.TestCase):
                     self.assertIn("路径是目录", err.getvalue())
                     self.assertNotIn("Traceback", err.getvalue())
 
+    def test_report_commands_preflight_outputs_before_running(self):
+        from assertboard import cli
+
+        case_dir = ROOT / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "outdir"
+            out_dir.mkdir()
+            with (
+                mock.patch("assertboard.cli.run_case", side_effect=AssertionError("run_case ran")),
+                mock.patch("assertboard.diff.load_report", side_effect=AssertionError("load_report ran")),
+                mock.patch("assertboard.engine.build_context", side_effect=AssertionError("build_context ran")),
+            ):
+                for argv in (
+                    ["run", str(case_dir), "--json", str(out_dir)],
+                    ["diff", "old.json", "new.json", "--sarif", str(out_dir)],
+                    ["gate", "report.json", "--junit", str(out_dir)],
+                    ["suggest", str(case_dir), "--md", str(out_dir)],
+                ):
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                        code = cli.main(argv)
+                    self.assertEqual(code, 2, argv)
+                    self.assertIn("路径是目录", err.getvalue())
+                    self.assertNotIn("Traceback", err.getvalue())
+
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace
         import contextlib

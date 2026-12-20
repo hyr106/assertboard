@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.49] — 2026-12-21
+
+### Improved
+
+- **Report commands preflight output paths before evaluating**: `run`, `diff`, `gate`, and `suggest` now validate their `--json` / `--md` / `--html` / `--sarif` / `--junit` targets up front and fail fast with exit code 2 on an invalid path instead of doing the work first. Added CLI regression tests.
+
 ## [0.9.48] — 2026-12-21
 
 ### Improved

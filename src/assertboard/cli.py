@@ -87,6 +87,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    for target, label in (
+        (args.json, "JSON 报告"),
+        (args.md, "Markdown 报告"),
+        (getattr(args, "html", None), "HTML 报告"),
+    ):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
     try:
         report = run_case(case_dir, args.assertions)
     except FileNotFoundError as exc:
@@ -181,6 +192,18 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         write_text,
     )
 
+    for target, label in (
+        (args.json, "增量 JSON"),
+        (args.md, "增量 Markdown"),
+        (args.sarif, "SARIF"),
+        (args.junit, "JUnit"),
+    ):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
     try:
         old = load_report(args.old)
         new = load_report(args.new)
@@ -231,6 +254,17 @@ def _cmd_gate(args: argparse.Namespace) -> int:
         write_text,
     )
 
+    for target, label in (
+        (args.json, "门禁 JSON"),
+        (args.sarif, "SARIF"),
+        (args.junit, "JUnit"),
+    ):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
     try:
         new = load_report(args.report)
         if args.since:
@@ -408,6 +442,16 @@ def _cmd_suggest(args: argparse.Namespace) -> int:
     if not os.path.isdir(case_dir):
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
+    for target, label in (
+        (args.json, "候选 JSON"),
+        (args.md, "候选 Markdown"),
+    ):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
     try:
         _, _, ctx = build_context(case_dir)
     except Exception as exc:
