@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.99] — 2026-12-20
+
+### Fixed
+
+- **Quality evaluation rejects malformed assertion sets cleanly**: `quality._load_assertion_set` validates the top-level object, `project` object shape, and delegates to `engine.load_assertions`; `evaluate_set`/`_prepare_assertion_file` now raise a readable `ValueError` instead of `AttributeError`/`TypeError` on malformed input. Added 2 regression tests (1184 tests total).
+
 ## [0.7.98] — 2026-12-20
 
 ### Fixed

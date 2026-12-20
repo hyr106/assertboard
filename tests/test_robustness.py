@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import inspect
 import json
 import os
@@ -190,6 +192,31 @@ class TestMissingNetlist(unittest.TestCase):
         case = _build_case(self.work, None, "missing")
         with self.assertRaises(FileNotFoundError):
             run_case(case)
+
+
+class TestQualityMalformedSet(unittest.TestCase):
+    """边界：质量量化收到畸形断言集时应给出明确错误，而不是模糊属性异常。"""
+
+    def test_top_level_list_rejected(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "bad.json"
+            p.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "断言集顶层必须是 JSON 对象"):
+                quality.evaluate_set("bad", str(p), "case", {}, {})
+
+    def test_non_object_project_rejected(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "bad.json"
+            p.write_text(
+                json.dumps({"assertions": [{"id": "A", "kind": "component_count"}], "project": []}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "断言集 project 必须是 JSON 对象"):
+                quality.evaluate_set("bad", str(p), "case", {}, {})
 
 
 if __name__ == "__main__":

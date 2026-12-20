@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 from .cli import _write_text_atomic
 from .assertion import Verdict
-from .engine import run_case
+from .engine import load_assertions, run_case
 from .inject import defects_for, make_variant
 
 # 案例 1 已知的真实缺陷特征，用于区分「检出真实缺陷」与「疑似误报」
@@ -119,9 +119,21 @@ class SetResult:
         }
 
 
-def _prepare_assertion_file(src_path: str, variant_dir: str, tag: str) -> str:
+def _load_assertion_set(src_path: str) -> dict:
+    """加载并校验断言集，避免畸形输入落到 AttributeError 等模糊异常。"""
     with open(src_path, encoding="utf-8") as f:
         data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError(f"断言集顶层必须是 JSON 对象: {src_path}")
+    project = data.get("project")
+    if project is not None and not isinstance(project, dict):
+        raise ValueError(f"断言集 project 必须是 JSON 对象: {src_path}")
+    load_assertions(src_path)
+    return data
+
+
+def _prepare_assertion_file(src_path: str, variant_dir: str, tag: str) -> str:
+    data = _load_assertion_set(src_path)
     data = _rewrite_project(data, variant_dir)
     out = os.path.join(variant_dir, f"assertions.{tag}.json")
     _write_text_atomic(out, json.dumps(data, ensure_ascii=False, indent=2))
@@ -142,8 +154,7 @@ def evaluate_set(
     """
     res = SetResult(name=name, path=src_path, layers=dict(layers or {}))
 
-    with open(src_path, encoding="utf-8") as f:
-        res.assertion_count = len(json.load(f).get("assertions") or [])
+    res.assertion_count = len(_load_assertion_set(src_path)["assertions"])
 
     # 对照组编号随案例而变（案例 1 是 D00，案例 3 是 E00），按层识别而非写死编号
     control_id = next((d for d, l in res.layers.items() if l == "control"), None)

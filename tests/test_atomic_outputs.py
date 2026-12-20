@@ -179,7 +179,10 @@ class AtomicOutputTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             src = Path(td) / "assertions.json"
-            src.write_text('{"case": "old", "assertions": []}', encoding="utf-8")
+            src.write_text(
+                '{"case": "old", "assertions": [{"id": "A", "kind": "component_count"}]}',
+                encoding="utf-8",
+            )
             out = Path(td) / "assertions.fixed.json"
             out.write_text("old-quality\n", encoding="utf-8")
             with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
