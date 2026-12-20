@@ -1204,6 +1204,30 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     return 1 if props else 0
 
 
+def _runtime_project_meta(case_dir: str) -> dict:
+    """读取断言集中的 project 元信息；不可读或形状错误时告警并返回空字典。"""
+    apath = os.path.join(case_dir, "assertions.json")
+    if not os.path.isfile(apath):
+        return {}
+    try:
+        with open(apath, encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            raise ValueError("断言集顶层必须是 JSON 对象")
+        project = raw.get("project")
+        if project is None:
+            return {}
+        if not isinstance(project, dict):
+            raise ValueError("断言集 project 必须是 JSON 对象")
+        return project
+    except Exception as exc:
+        print(
+            f"警告: 断言集不可读，忽略其中的工程元信息（{type(exc).__name__}: {exc}）",
+            file=sys.stderr,
+        )
+        return {}
+
+
 def _cmd_runtime(args: argparse.Namespace) -> int:
     """采集运行时证据（lceda-pro CLI）并写入归档。
 
@@ -1219,19 +1243,7 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
 
     # 断言集里的工程元信息是 provenance 的第一来源（外部工程 / 上游 commit / 明细前缀），
     # 命令行参数只做覆盖，避免「证据里写的来源」与「案例声明的来源」两处漂移。
-    meta_project: dict = {}
-    apath = os.path.join(case_dir, "assertions.json")
-    if os.path.isfile(apath):
-        try:
-            import json as _json
-
-            with open(apath, encoding="utf-8") as f:
-                meta_project = (_json.load(f).get("project") or {})
-        except Exception as exc:
-            print(
-                f"警告: 断言集不可读，忽略其中的工程元信息（{type(exc).__name__}: {exc}）",
-                file=sys.stderr,
-            )
+    meta_project = _runtime_project_meta(case_dir)
 
     project_dir = args.project or case_dir
     ids: list[str] = []
@@ -1249,14 +1261,16 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         print("提示: 未找到网表文件，立创编号改由生产探针从网表摘要推导", file=sys.stderr)
 
     external = bool(args.external_project or meta_project.get("external_project"))
-    upstream = dict(meta_project.get("upstream") or {})
+    upstream_raw = meta_project.get("upstream")
+    upstream = dict(upstream_raw) if isinstance(upstream_raw, dict) else {}
     if args.upstream_repo:
         upstream["repo"] = args.upstream_repo
     if args.upstream_commit:
         upstream["commit"] = args.upstream_commit
     if args.upstream_path:
         upstream["path"] = args.upstream_path
-    prefixes = [str(p) for p in (meta_project.get("production_detail_prefixes") or [])]
+    prefixes_raw = meta_project.get("production_detail_prefixes")
+    prefixes = [str(p) for p in prefixes_raw] if isinstance(prefixes_raw, list) else []
     for p in args.detail_prefix or []:
         if p not in prefixes:
             prefixes.append(p)

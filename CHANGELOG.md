@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.1] — 2026-12-20
+
+### Fixed
+
+- **Runtime project metadata reading tolerates malformed shapes**: `_cmd_runtime` now loads `project` metadata via `_runtime_project_meta`, warning and ignoring non-object top-level/project values instead of crashing at `meta_project.get(...)`; non-object `upstream` and non-list `production_detail_prefixes` also degrade safely. Added 2 regression tests (1187 tests total).
+
 ## [0.8.0] — 2026-12-20
 
 ### Fixed

@@ -239,5 +239,37 @@ class TestRewritePcbMalformedJson(unittest.TestCase):
             self.assertEqual(p.read_text(encoding="utf-8"), content)
 
 
+class TestRuntimeProjectMeta(unittest.TestCase):
+    """边界：runtime 读取断言集 project 元信息时，畸形形状只告警并忽略。"""
+
+    def test_non_object_top_level_is_ignored(self):
+        import io
+        from contextlib import redirect_stderr
+        from assertboard import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "assertions.json").write_text("[]", encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                meta = cli._runtime_project_meta(tmp)
+            self.assertEqual(meta, {})
+            self.assertIn("断言集顶层必须是 JSON 对象", err.getvalue())
+
+    def test_non_object_project_is_ignored(self):
+        import io
+        from contextlib import redirect_stderr
+        from assertboard import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "assertions.json").write_text(
+                json.dumps({"project": []}), encoding="utf-8"
+            )
+            err = io.StringIO()
+            with redirect_stderr(err):
+                meta = cli._runtime_project_meta(tmp)
+            self.assertEqual(meta, {})
+            self.assertIn("断言集 project 必须是 JSON 对象", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
