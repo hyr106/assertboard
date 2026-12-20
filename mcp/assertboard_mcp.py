@@ -82,8 +82,12 @@ def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
     if not os.path.isdir(root):
         return f"案例根目录不存在: {root}", True
 
+    try:
+        entries = sorted(os.listdir(root))
+    except OSError as exc:
+        return f"案例根目录不可读: {root}: {exc}", True
     out = []
-    for name in sorted(os.listdir(root)):
+    for name in entries:
         apath = os.path.join(root, name, "assertions.json")
         if not os.path.isfile(apath):
             continue
@@ -594,11 +598,16 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     """处理一条 JSON-RPC 消息。通知（无 id）返回 None。"""
     method = str(msg.get("method") or "")
     msg_id = msg.get("id")
-    params = msg.get("params") or {}
 
     if msg_id is None:
         # 通知（如 notifications/initialized）不需要响应
         return None
+
+    params = msg.get("params")
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return _error(msg_id, -32602, "params 必须是对象")
 
     if method == "initialize":
         wanted = str(params.get("protocolVersion") or "")

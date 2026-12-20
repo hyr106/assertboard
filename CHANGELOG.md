@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.37] — 2026-12-20
+
+### Fixed
+
+- **MCP server rejects non-object `params` without crashing**: `handle_message` previously called `params.get(...)` on a list/string and killed the stdio loop. It now returns JSON-RPC `-32602` for invalid params while still ignoring notifications with no `id`.
+- **MCP `list_cases` reports unreadable roots cleanly**: an `OSError` from `os.listdir` becomes a readable `isError` result instead of escaping the handler. Added regression tests.
+
 ## [0.9.36] — 2026-12-20
 
 ### Fixed

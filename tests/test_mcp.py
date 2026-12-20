@@ -486,6 +486,28 @@ class TestProtocolErrors(unittest.TestCase):
         )
         self.assertEqual(resp["error"]["code"], -32602)
 
+    def test_non_object_params_returns_protocol_error(self):
+        for method in ("initialize", "ping", "tools/list", "tools/call"):
+            with self.subTest(method=method):
+                resp = mcp.handle_message(
+                    {"jsonrpc": "2.0", "id": 5, "method": method, "params": ["bad"]}
+                )
+                self.assertEqual(resp["error"]["code"], -32602)
+                self.assertIn("params", resp["error"]["message"])
+        self.assertIsNone(
+            mcp.handle_message(
+                {"jsonrpc": "2.0", "method": "notifications/initialized", "params": ["bad"]}
+            )
+        )
+
+    def test_list_cases_unreadable_root_returns_error(self):
+        from unittest.mock import patch
+
+        with patch.object(mcp.os, "listdir", side_effect=PermissionError("denied")):
+            text, is_error = mcp._tool_list_cases({})
+        self.assertTrue(is_error)
+        self.assertIn("案例根目录不可读", text)
+
     def test_tool_exception_becomes_readable_error(self):
         """工具内部异常不得让 server 崩掉，必须变成 isError 文本。"""
         import contextlib
