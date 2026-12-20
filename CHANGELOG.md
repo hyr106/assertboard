@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.39] — 2026-12-20
+
+### Fixed
+
+- **Handoff snapshot read/traverse errors carry context**: `_snapshot_manifest` wraps `OSError` when walking the project tree or hashing a file with a readable `ValueError` naming the directory/file instead of leaking a raw platform error into `gate.json`.
+- **Watcher reports unreadable inbox clearly**: `watch_handoffs` converts `inbox.iterdir()` `OSError` into a readable `ValueError` instead of terminating the watch loop with an unexplained traceback. Added regression tests.
+
 ## [0.9.38] — 2026-12-20
 
 ### Fixed

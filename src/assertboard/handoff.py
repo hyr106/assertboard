@@ -96,15 +96,23 @@ def _write_json(path: Path, data: dict) -> None:
 def _snapshot_manifest(folder: Path) -> dict[str, str]:
     """Hash every delivered file, including variant data outside the runtime archive hash."""
     files = {}
-    for path in sorted(folder.rglob("*")):
+    try:
+        paths = sorted(folder.rglob("*"))
+    except OSError as exc:
+        raise ValueError(f"无法遍历工程目录 {folder}: {exc}") from exc
+    for path in paths:
         if not path.resolve().is_relative_to(folder):
             raise ValueError(f"工程内容指向目录之外：{path.relative_to(folder)}")
         if path.is_file():
+            rel = path.relative_to(folder).as_posix()
             digest = hashlib.sha256()
-            with path.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    digest.update(chunk)
-            files[path.relative_to(folder).as_posix()] = digest.hexdigest()
+            try:
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+            except OSError as exc:
+                raise ValueError(f"无法读取工程文件 {rel}: {exc}") from exc
+            files[rel] = digest.hexdigest()
     return files
 
 
@@ -363,7 +371,11 @@ def watch_handoffs(
     output.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + idle_timeout if idle_timeout is not None else None
     while True:
-        for revision in sorted(inbox.iterdir()):
+        try:
+            revisions = sorted(inbox.iterdir())
+        except OSError as exc:
+            raise ValueError(f"交接收件目录不可读: {inbox}: {exc}") from exc
+        for revision in revisions:
             if (not revision.is_dir() or revision.resolve().parent != inbox
                     or not (revision / ".ready").is_file()):
                 continue

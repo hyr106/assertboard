@@ -54,6 +54,25 @@ class TestHandoff(unittest.TestCase):
         saved = json.loads((output / "gate.json").read_text(encoding="utf-8"))
         self.assertEqual(saved, gate)
 
+    def test_snapshot_manifest_read_error_has_file_context(self):
+        from assertboard.handoff import _snapshot_manifest
+
+        folder = (self.root / "snap").resolve()
+        folder.mkdir()
+        (folder / "board.eprj3").write_text("{}", encoding="utf-8")
+        with patch.object(Path, "open", side_effect=PermissionError("locked")):
+            with self.assertRaisesRegex(ValueError, "无法读取工程文件 board.eprj3"):
+                _snapshot_manifest(folder)
+
+    def test_watch_unreadable_inbox_has_readable_error(self):
+        inbox = self.root / "inbox"
+        inbox.mkdir()
+        self.assertions.write_text('{"assertions": []}', encoding="utf-8")
+        out = self.root / "watcher-out"
+        with patch.object(Path, "iterdir", side_effect=PermissionError("denied")):
+            with self.assertRaisesRegex(ValueError, "交接收件目录不可读"):
+                list(watch_handoffs(inbox, self.assertions, out, idle_timeout=0.01))
+
     def test_report_and_strict_gate_statuses(self):
         for i, (kind, params, status, exit_code) in enumerate([
             ("net_exists", {"net": "GND"}, "passed", 0),
