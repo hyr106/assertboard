@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.87] — 2026-12-20
+
+### Fixed
+
+- **CLI `main` catches unhandled `OSError`**: remaining commands that write outputs outside `run`/`diff`/`gate` (e.g. `suggest --json/--md`) now print a readable `文件操作失败` error to stderr and return exit code 2 instead of a traceback; atomic writers still preserve existing files. Added 1 regression test using `suggest` (1170 tests total).
+
 ## [0.7.86] — 2026-12-20
 
 ### Fixed

@@ -240,6 +240,21 @@ class AtomicOutputTest(unittest.TestCase):
             inject._write_bytes_atomic(str(path), b"UPDATED")
             self.assertEqual(path.read_bytes(), b"UPDATED")
 
+    def test_cli_main_catches_unhandled_output_oserror(self):
+        from assertboard.cli import main
+
+        case_dir = ROOT / "cases" / "crystal-guard-min"
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "suggest.json"
+            out.write_text("old-suggest\n", encoding="utf-8")
+            err = io.StringIO()
+            with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
+                with contextlib.redirect_stderr(err):
+                    code = main(["suggest", str(case_dir), "--json", str(out), "--quiet"])
+            self.assertEqual(code, 2)
+            self.assertIn("文件操作失败", err.getvalue())
+            self.assertEqual(out.read_text(encoding="utf-8"), "old-suggest\n")
+
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace
         import contextlib

@@ -1643,7 +1643,11 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.set_defaults(func=_cmd_repair)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except OSError as exc:
+        print(f"错误: 文件操作失败: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
