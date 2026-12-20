@@ -660,5 +660,87 @@ class TestCoverageBlindspotCritic(unittest.TestCase):
         self.assertEqual(ds_key, "dummy-deepseek")
 
 
+class TestProviderMalformedResponses(unittest.TestCase):
+    """网关/代理返回畸形 JSON 时应抛 LLMError，而不是 AttributeError/UnicodeDecodeError。"""
+
+    class _FakeResp:
+        def __init__(self, raw: bytes):
+            self._raw = raw
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self._raw
+
+    def _chat_with(self, raw: bytes):
+        from assertboard.llm.provider import chat
+
+        with mock.patch(
+            "assertboard.llm.provider.urllib.request.urlopen",
+            return_value=self._FakeResp(raw),
+        ):
+            return chat(
+                [{"role": "user", "content": "hi"}],
+                provider="deepseek",
+                model="deepseek-chat",
+                api_key="dummy",
+                base_url="https://example.invalid/v1",
+                transport_retries=0,
+            )
+
+    def test_non_stream_malformed_shapes_raise_llm_error(self):
+        from assertboard.llm.provider import LLMError
+
+        cases = [
+            (b"not json", "不是合法 JSON"),
+            (b"\xff\xfe", "不是合法 JSON"),
+            (b'["not", "an", "object"]', "顶层不是 JSON 对象"),
+            (b'{"choices": "oops"}', "缺少 choices"),
+            (b'{"choices": ["oops"]}', "choices[0]"),
+            (b'{"choices": [{"message": "oops"}]}', "message"),
+        ]
+        for raw, needle in cases:
+            with self.subTest(raw=raw[:30]):
+                with self.assertRaises(LLMError) as cm:
+                    self._chat_with(raw)
+                self.assertIn(needle, str(cm.exception))
+
+    def test_non_stream_tolerates_non_object_usage_and_model(self):
+        body = json.dumps(
+            {
+                "model": 123,
+                "choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}],
+                "usage": ["bad"],
+            }
+        ).encode("utf-8")
+        res = self._chat_with(body)
+        self.assertEqual(res.content, "OK")
+        self.assertEqual(res.model, "deepseek-chat")
+        self.assertEqual(res.usage, {})
+
+
+class TestSseMalformedFrames(unittest.TestCase):
+    def test_malformed_frames_are_skipped_without_aborting_stream(self):
+        from assertboard.llm.provider import _parse_sse_stream
+
+        lines = [
+            b'data: ["not", "dict"]\n',
+            b'data: {"choices": "oops"}\n',
+            b'data: {"choices": [null]}\n',
+            b'data: {"choices": [{"delta": "oops"}]}\n',
+            b'data: {"choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}], "usage": {"total_tokens": 3}}\n',
+            b"data: [DONE]\n",
+        ]
+        content, model, reason, usage = _parse_sse_stream(lines)
+        self.assertEqual(content, "OK")
+        self.assertEqual(model, "")
+        self.assertEqual(reason, "stop")
+        self.assertEqual(usage["total_tokens"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()

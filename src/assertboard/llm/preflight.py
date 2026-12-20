@@ -69,18 +69,33 @@ def probe_reviewers(
             item["error"] = f"{type(exc).__name__}: {exc}"
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         else:
-            reply = (res.content or "").strip()
-            item["reply"] = reply[:120]
-            item["model_seen"] = res.model
-            item["finish_reason"] = res.raw_finish_reason
-            item["elapsed_ms"] = int(res.elapsed_ms or 0) or int(
-                (time.monotonic() - started) * 1000
-            )
-            item["usage"] = dict(res.usage or {})
-            if reply:
-                item["ok"] = True
-            else:
-                item["error"] = "模型返回空内容"
+            try:
+                content = getattr(res, "content", "")
+                reply = content.strip() if isinstance(content, str) else ""
+                item["reply"] = reply[:120]
+                model_seen = getattr(res, "model", "")
+                item["model_seen"] = model_seen if isinstance(model_seen, str) else ""
+                finish = getattr(res, "raw_finish_reason", "")
+                item["finish_reason"] = finish if isinstance(finish, str) else ""
+                raw_elapsed = getattr(res, "elapsed_ms", 0)
+                if isinstance(raw_elapsed, bool) or not isinstance(
+                    raw_elapsed, (int, float)
+                ):
+                    raw_elapsed = 0
+                item["elapsed_ms"] = int(raw_elapsed) or int(
+                    (time.monotonic() - started) * 1000
+                )
+                raw_usage = getattr(res, "usage", None)
+                item["usage"] = dict(raw_usage) if isinstance(raw_usage, dict) else {}
+                if reply:
+                    item["ok"] = True
+                else:
+                    item["error"] = "模型返回空内容"
+            except Exception as exc:
+                # 单员返回畸形对象不能中断整批预检，更不能被当成可用。
+                item["ok"] = False
+                item["error"] = f"预检响应结构异常: {type(exc).__name__}: {exc}"
+                item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         results.append(item)
 
     passed = sum(1 for r in results if r["ok"])

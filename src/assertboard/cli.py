@@ -876,6 +876,9 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         except _json.JSONDecodeError as exc:
             print(f"错误: 夹具文件不是合法 JSON: {exc}", file=sys.stderr)
             return 2
+        except OSError as exc:
+            print(f"错误: 夹具文件不可读: {exc}", file=sys.stderr)
+            return 2
         if not isinstance(fixture, dict):
             print("错误: 夹具顶层必须是对象（断言ID → 复核员 → 响应）", file=sys.stderr)
             return 2

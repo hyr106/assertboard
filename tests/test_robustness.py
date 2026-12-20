@@ -434,5 +434,42 @@ class TestBuildContextMalformedRuntimeMeta(unittest.TestCase):
         self.assertEqual(ctx.runtime_detail_prefixes, [])
 
 
+class TestNetlistStructureValidation(unittest.TestCase):
+    """网表顶层/字段结构畸形时应给出明确 ValueError，而不是 AttributeError。"""
+
+    def test_malformed_shapes_raise_value_error_with_field_context(self):
+        from assertboard.evidence import parse_netlist
+
+        cases = [
+            ([], "顶层"),
+            ({"components": []}, "components"),
+            ({"components": {"U1": "oops"}}, "器件"),
+            ({"components": {"U1": {"props": []}}}, "props"),
+            ({"components": {"U1": {"pinInfoMap": []}}}, "pinInfoMap"),
+            ({"components": {"U1": {"pinInfoMap": {"1": "oops"}}}}, "引脚"),
+        ]
+        for payload, needle in cases:
+            with self.subTest(needle=needle):
+                with self.assertRaises(ValueError) as cm:
+                    parse_netlist(payload)
+                self.assertIn(needle, str(cm.exception))
+
+    def test_load_netlist_non_utf8_and_bad_json_raise_value_error(self):
+        from assertboard.evidence import load_netlist
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_utf8 = os.path.join(tmp, "bad-utf8.net")
+            with open(bad_utf8, "wb") as f:
+                f.write(b"\xff\xfe\x00")
+            bad_json = os.path.join(tmp, "bad-json.net")
+            with open(bad_json, "w", encoding="utf-8") as f:
+                f.write("{not json")
+            for path in (bad_utf8, bad_json):
+                with self.subTest(name=os.path.basename(path)):
+                    with self.assertRaises(ValueError) as cm:
+                        load_netlist(path)
+                    self.assertIn("网表不可读或不是合法 JSON", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

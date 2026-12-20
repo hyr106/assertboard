@@ -207,7 +207,11 @@ def resolve_config(
 
 
 def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
-    """零依赖解析 OpenAI 兼容 SSE 流，返回 (content, model, finish_reason, usage)。"""
+    """零依赖解析 OpenAI 兼容 SSE 流，返回 (content, model, finish_reason, usage)。
+
+    网关/代理可能插入非对象 JSON、非数组 choices 或非对象 delta；这类帧
+    一律跳过，不能因为一个坏帧让整次复核抛 AttributeError/TypeError。
+    """
     chunks: list[str] = []
     reasoning_chunks: list[str] = []
     model_seen = ""
@@ -224,23 +228,69 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             obj = json.loads(payload_s)
         except json.JSONDecodeError:
             continue
+        if not isinstance(obj, dict):
+            continue
         if isinstance(obj.get("model"), str) and obj["model"]:
             model_seen = obj["model"]
         if isinstance(obj.get("usage"), dict) and obj["usage"]:
             usage = obj["usage"]
-        choices = obj.get("choices") or []
-        if not choices:
+        choices = obj.get("choices")
+        if not isinstance(choices, list) or not choices:
             continue
         c0 = choices[0]
+        if not isinstance(c0, dict):
+            continue
         if c0.get("finish_reason"):
             finish_reason = str(c0["finish_reason"])
-        delta = c0.get("delta") or {}
+        delta = c0.get("delta")
+        if not isinstance(delta, dict):
+            continue
         if isinstance(delta.get("content"), str) and delta["content"]:
             chunks.append(delta["content"])
         elif isinstance(delta.get("reasoning_content"), str) and delta["reasoning_content"]:
             reasoning_chunks.append(delta["reasoning_content"])
     text = "".join(chunks) or "".join(reasoning_chunks)
     return text, model_seen, finish_reason, usage
+
+
+def _parse_chat_json(
+    raw: str, final_model: str
+) -> tuple[str, str, str, dict[str, Any]]:
+    """解析非流式 chat/completions 响应，所有结构异常统一转成 LLMError。"""
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
+    if not isinstance(data, dict):
+        raise LLMError(
+            f"模型响应顶层不是 JSON 对象（{type(data).__name__}，前 400 字符）：{raw[:400]}"
+        )
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
+    c0 = choices[0]
+    if not isinstance(c0, dict):
+        raise LLMError(
+            f"模型响应 choices[0] 不是 JSON 对象（{type(c0).__name__}）："
+            f"{json.dumps(data, ensure_ascii=False)[:400]}"
+        )
+    msg = c0.get("message")
+    if msg is None:
+        msg = {}
+    if not isinstance(msg, dict):
+        raise LLMError(
+            f"模型响应 choices[0].message 不是 JSON 对象（{type(msg).__name__}）："
+            f"{json.dumps(data, ensure_ascii=False)[:400]}"
+        )
+    raw_usage = data.get("usage")
+    usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
+    content = msg.get("content")
+    if content is None:
+        content = msg.get("reasoning_content")
+    raw_model = data.get("model")
+    model_seen = raw_model if isinstance(raw_model, str) and raw_model else final_model
+    finish_reason = str(c0.get("finish_reason") or "")
+    return (content if isinstance(content, str) else ""), model_seen, finish_reason, usage
 
 
 _TRANSIENT_HTTP_CODES = (502, 503, 504, 520, 522, 524)
@@ -370,26 +420,10 @@ def chat(
                 content, model_seen, finish_reason, usage = _parse_sse_stream(resp)
                 elapsed_ms = int((time.monotonic() - started) * 1000)
                 return content, model_seen or final_model, finish_reason, usage, elapsed_ms
-            raw = resp.read().decode("utf-8")
+            raw = resp.read().decode("utf-8", errors="replace")
         elapsed_ms = int((time.monotonic() - started) * 1000)
-
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
-
-        choices = data.get("choices") or []
-        if not choices:
-            raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
-
-        msg = choices[0].get("message") or {}
-        finish_reason = str(choices[0].get("finish_reason") or "")
-        usage = data.get("usage") or {}
-        content = msg.get("content")
-        if content is None:
-            content = msg.get("reasoning_content")
-        model_seen = str(data.get("model") or final_model)
-        return (content if isinstance(content, str) else ""), model_seen, finish_reason, usage, elapsed_ms
+        content, model_seen, finish_reason, usage = _parse_chat_json(raw, final_model)
+        return content, model_seen, finish_reason, usage, elapsed_ms
 
     url = f"{final_base}/chat/completions"
     use_stream = use_stream_init
@@ -454,7 +488,8 @@ def chat(
             raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
 
     def _truncated() -> LLMError:
-        reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+        details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
+        reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
         return LLMError(
             f"模型输出被 max_tokens={max_tokens} 截断（finish_reason='length'）。"
             f"已生成 {usage.get('completion_tokens')} tokens"

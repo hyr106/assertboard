@@ -532,6 +532,21 @@ class TestCli(unittest.TestCase):
         )
         self.assertEqual(code, 2)
 
+    def test_fixture_path_is_directory_exits_2(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            code = self._run(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", "deepseek/deepseek-chat",
+                    "--reviewer", "zeoapi/gpt-6.2-astra",
+                    "--responses", td,
+                    "--quiet",
+                ]
+            )
+        self.assertEqual(code, 2)
+
     def test_fixture_all_consensus_exits_0(self):
         import tempfile
 

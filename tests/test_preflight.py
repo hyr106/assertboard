@@ -111,6 +111,47 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertEqual(report["failed"], 1)
         self.assertIn("空内容", report["results"][0]["error"])
 
+    def test_malformed_result_object_marks_failed_without_aborting_others(self):
+        class Broken:
+            @property
+            def content(self):
+                raise RuntimeError("bad payload")
+
+        def fake(messages, **kw):
+            if kw["provider"] == R1.provider:
+                return Broken()
+            return ChatResult(
+                content="OK",
+                model=kw["model"],
+                provider=kw["provider"],
+                elapsed_ms=7,
+            )
+
+        report = probe_reviewers([R1, R2], call=fake)
+        by_name = {r["reviewer"]: r for r in report["results"]}
+        self.assertFalse(by_name[R1.name]["ok"])
+        self.assertIn("结构异常", by_name[R1.name]["error"])
+        self.assertTrue(by_name[R2.name]["ok"])
+        self.assertEqual(report["passed"], 1)
+        self.assertEqual(report["failed"], 1)
+
+    def test_non_string_fields_and_non_dict_usage_are_normalized(self):
+        class Odd:
+            content = 123
+            model = None
+            raw_finish_reason = 456
+            elapsed_ms = "oops"
+            usage = ["not", "a", "dict"]
+
+        report = probe_reviewers([R1], call=lambda messages, **kw: Odd())
+        item = report["results"][0]
+        self.assertFalse(item["ok"])
+        self.assertIn("空内容", item["error"])
+        self.assertEqual(item["model_seen"], "")
+        self.assertEqual(item["finish_reason"], "")
+        self.assertEqual(item["usage"], {})
+        self.assertGreaterEqual(item["elapsed_ms"], 0)
+
     def test_unexpected_exception_does_not_abort_other_reviewers(self):
         def fake(messages, **kw):
             if kw["provider"] == R1.provider:

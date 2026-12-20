@@ -138,21 +138,56 @@ def _prop(props: dict, key: str) -> str:
 
 
 def load_netlist(path: str) -> Netlist:
-    """从文件加载 JLCEDA 网表。"""
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    """从文件加载 JLCEDA 网表；读取/解码/JSON 错误统一抛 ValueError 说明路径。"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"网表不可读或不是合法 JSON: {path}: {exc}") from exc
     return parse_netlist(data)
 
 
 def parse_netlist(data: dict) -> Netlist:
-    """从已解析的 JSON 构造 Netlist。"""
+    """从已解析的 JSON 构造 Netlist；畸形结构抛带字段路径的 ValueError。"""
+    if not isinstance(data, dict):
+        raise ValueError(f"网表顶层必须是 JSON 对象，实际为 {type(data).__name__}")
+    raw_components = data.get("components")
+    if raw_components is None:
+        raw_components = {}
+    if not isinstance(raw_components, dict):
+        raise ValueError(
+            f"网表 components 必须是 JSON 对象，实际为 {type(raw_components).__name__}"
+        )
     components: dict[str, Component] = {}
 
-    for uid, cdata in (data.get("components") or {}).items():
-        props = cdata.get("props") or {}
+    for uid, cdata in raw_components.items():
+        if not isinstance(cdata, dict):
+            raise ValueError(
+                f"网表器件 {uid!r} 必须是 JSON 对象，实际为 {type(cdata).__name__}"
+            )
+        props = cdata.get("props")
+        if props is None:
+            props = {}
+        if not isinstance(props, dict):
+            raise ValueError(
+                f"网表器件 {uid!r}.props 必须是 JSON 对象，实际为 {type(props).__name__}"
+            )
+        raw_pins = cdata.get("pinInfoMap")
+        if raw_pins is None:
+            raw_pins = {}
+        if not isinstance(raw_pins, dict):
+            raise ValueError(
+                f"网表器件 {uid!r}.pinInfoMap 必须是 JSON 对象，实际为 {type(raw_pins).__name__}"
+            )
         pins: dict[str, Pin] = {}
 
-        for pnum, pinfo in (cdata.get("pinInfoMap") or {}).items():
+        for pnum, pinfo in raw_pins.items():
+            if not isinstance(pinfo, dict):
+                raise ValueError(
+                    f"网表器件 {uid!r} 引脚 {pnum!r} 必须是 JSON 对象，实际为 {type(pinfo).__name__}"
+                )
             pins[str(pnum)] = Pin(
                 number=str(pinfo.get("number", pnum)),
                 name=str(pinfo.get("name", "") or ""),

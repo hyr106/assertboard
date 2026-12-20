@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.21] — 2026-12-20
+
+### Fixed
+
+- **Model provider parser hardened against malformed gateway responses**: `llm/provider.py` now extracts non-stream response parsing into `_parse_chat_json`, returning clear `LLMError` instead of `AttributeError`/`UnicodeDecodeError` when the endpoint returns a non-object top level, non-list `choices`, non-object `choices[0]`/`message`, or non-UTF-8 bytes; non-object `usage`/`model` degrade safely. SSE frames with non-object JSON, non-list `choices`, non-object choice objects or non-object `delta` are skipped instead of aborting the whole stream. Truncation diagnostics also tolerate non-object usage details. Added regression tests covering malformed non-stream bodies and SSE frames.
+- **Reviewer preflight survives malformed per-reviewer results**: `llm/preflight.py` normalizes non-string `content`/`model`/`finish_reason`, invalid `elapsed_ms` and non-dict `usage`, and catches malformed result objects so one broken reviewer cannot abort probing the rest. Added regression tests.
+- **Netlist parser validates structure with field-level errors**: `evidence/netlist.py` now raises descriptive `ValueError` when the top level, `components`, component entries, `props`, `pinInfoMap` or pin entries have wrong JSON types, and wraps read/decode/JSON errors with the netlist path. Engine degradation to netlist-dependent `ERROR` is unchanged. Added regression tests for malformed shapes and non-UTF-8 files.
+- **Crosscheck CLI reports unreadable fixture paths cleanly**: a directory or unreadable `--responses` path now exits with code 2 and an explicit message instead of relying on the generic top-level handler. Added a regression test.
+
 ## [0.9.20] — 2026-12-20
 
 ### Fixed
