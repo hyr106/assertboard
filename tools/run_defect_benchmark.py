@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from assertboard.cli import _write_text_atomic  # noqa: E402
 from assertboard.inject import run_study  # noqa: E402
 
 BENCHMARK_CASES = [
@@ -225,9 +226,9 @@ def main() -> int:
     summary = build_summary()
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_text_atomic(str(outdir / "summary.json"), json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
     if not args.json_only:
-        (outdir / "README.md").write_text(render_markdown(summary), encoding="utf-8")
+        _write_text_atomic(str(outdir / "README.md"), render_markdown(summary))
     s = summary["summary"]
     print(
         f"统一缺陷基准已写入 {outdir}: cases={s['case_count']} injected={s['injected_defects']} "

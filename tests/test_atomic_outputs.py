@@ -130,6 +130,17 @@ class AtomicOutputTest(unittest.TestCase):
             leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
 
+    def test_skill_preflight_and_repair_preview_outputs_write_atomically(self):
+        from assertboard.cli import _write_text_atomic
+        import importlib.util
+
+        root = ROOT / "skill" / "assertboard" / "scripts"
+        for name in ("preflight.py", "repair_preview.py"):
+            spec = importlib.util.spec_from_file_location(name[:-3] + "_atomic_probe", root / name)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            self.assertIs(mod._write_text_atomic, _write_text_atomic)
+
     def test_handoff_write_json_failure_preserves_existing_file(self):
         from assertboard.handoff import _write_json
 

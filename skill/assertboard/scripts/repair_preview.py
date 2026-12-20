@@ -24,6 +24,7 @@ _SRC_DIR = _REPO_ROOT / "src"
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from assertboard.cli import _write_text_atomic  # noqa: E402
 from assertboard.repair import render_markdown, run_repair_study  # noqa: E402
 
 
@@ -42,8 +43,7 @@ def preview_repairs(
         )
 
     if md_out is not None:
-        md_out.parent.mkdir(parents=True, exist_ok=True)
-        md_out.write_text(render_markdown(study), encoding="utf-8")
+        _write_text_atomic(str(md_out), render_markdown(study))
 
     proposals = study.get("proposals") or []
     by_level: dict[str, int] = {}
@@ -116,8 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.json_out:
         out_path = Path(args.json_out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(text + "\n", encoding="utf-8")
+        _write_text_atomic(str(out_path), text + "\n")
     print(text)
     return 0 if payload["regression_ok"] else 3
 

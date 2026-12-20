@@ -28,7 +28,7 @@ if str(_SRC_DIR) not in sys.path:
 
 from assertboard.assertion import Verdict  # noqa: E402
 from assertboard.baseline import build_digest  # noqa: E402
-from assertboard.cli import _find_netlist  # noqa: E402
+from assertboard.cli import _find_netlist, _write_text_atomic  # noqa: E402
 from assertboard.doctor import run_doctor  # noqa: E402
 from assertboard.engine import render_markdown, run_case  # noqa: E402
 from assertboard.evidence import load_netlist  # noqa: E402
@@ -103,14 +103,12 @@ def run_preflight(
     report = run_case(str(case_dir), str(assertions_path))
 
     if md_out is not None:
-        md_out.parent.mkdir(parents=True, exist_ok=True)
-        md_out.write_text(render_markdown(report), encoding="utf-8")
+        _write_text_atomic(str(md_out), render_markdown(report))
 
     if html_out is not None:
-        html_out.parent.mkdir(parents=True, exist_ok=True)
-        html_out.write_text(
+        _write_text_atomic(
+            str(html_out),
             render_html(report, case_dir=str(case_dir), assertion_file=str(assertions_path)),
-            encoding="utf-8",
         )
 
     summary = report.summary
@@ -177,8 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.json_out:
         out_path = Path(args.json_out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(text + "\n", encoding="utf-8")
+        _write_text_atomic(str(out_path), text + "\n")
     print(text)
     return int(payload["exit_code"])
 

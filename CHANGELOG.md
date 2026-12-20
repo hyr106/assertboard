@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.73] — 2026-12-20
+
+### Changed
+
+- **Atomic Skill helper and benchmark outputs**: `skill/assertboard/scripts/preflight.py` (`--md`/`--html`/`--json`), `repair_preview.py` (`--md`/`--json`), and `tools/run_defect_benchmark.py` (`summary.json`/`README.md`) now write atomically via the shared writer. Added 1 regression test (1151 tests total).
+
 ## [0.7.72] — 2026-12-20
 
 ### Changed
