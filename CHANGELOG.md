@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.44] — 2026-12-20
+
+### Fixed
+
+- **Runtime evidence capture tolerates unreadable project directories**: `collect()` now returns an `available=false` evidence record with the folder and OS error when listing the project directory raises `OSError`, instead of aborting the whole capture. Added regression test.
+
 ## [0.9.43] — 2026-12-20
 
 ### Fixed

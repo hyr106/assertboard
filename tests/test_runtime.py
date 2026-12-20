@@ -1340,6 +1340,16 @@ class TestRuntimeCliParsingRobustness(unittest.TestCase):
             self.assertIsNone(value)
             self.assertEqual(message, "invoke 返回 ok=false: E_BUSY try later")
 
+    def test_collect_returns_unavailable_when_project_listing_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            with (
+                mock.patch.object(rt, "cli_available", return_value=True),
+                mock.patch.object(rt.os, "listdir", side_effect=PermissionError("denied")),
+            ):
+                ev = rt.collect(td)
+        self.assertFalse(ev.available)
+        self.assertIn("工程目录不可读", ev.reason)
+
 
 if __name__ == "__main__":
     unittest.main()

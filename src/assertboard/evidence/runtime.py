@@ -978,9 +978,12 @@ def _collect_once(
     if not os.path.isdir(project_dir):
         return unavailable(f"工程目录不存在: {project_dir}", steps)
 
-    eprj = sorted(
-        fn for fn in os.listdir(project_dir) if fn.lower().endswith(".eprj3")
-    )
+    try:
+        eprj = sorted(
+            fn for fn in os.listdir(project_dir) if fn.lower().endswith(".eprj3")
+        )
+    except OSError as exc:
+        return unavailable(f"工程目录不可读: {project_dir}: {exc}", steps)
     if not eprj:
         return unavailable(f"工程目录下没有 .eprj3 文件: {project_dir}", steps)
 
