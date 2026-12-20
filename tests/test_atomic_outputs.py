@@ -219,7 +219,21 @@ class AtomicOutputTest(unittest.TestCase):
                 with self.assertRaises(OSError):
                     inject._xlsx_rewrite(str(path), "<new/>")
             self.assertEqual(path.read_bytes(), original)
-            self.assertFalse(Path(str(path) + ".tmp").exists())
+            self.assertEqual([p.name for p in Path(td).iterdir()], [path.name])
+
+    def test_inject_bytes_atomic_failure_preserves_existing_and_cleans_temp(self):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "sample.bin"
+            path.write_bytes(b"ORIGINAL")
+            with mock.patch("assertboard.inject.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    inject._write_bytes_atomic(str(path), b"NEW")
+            self.assertEqual(path.read_bytes(), b"ORIGINAL")
+            self.assertEqual([p.name for p in Path(td).iterdir()], [path.name])
+            inject._write_bytes_atomic(str(path), b"UPDATED")
+            self.assertEqual(path.read_bytes(), b"UPDATED")
 
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.85] — 2026-12-20
+
+### Fixed
+
+- **Defect injector binary/zip rewrites are fully atomic**: `_rewrite_zip_atomic` now uses a unique `mkstemp` temp file, preserves the original file mode, flushes/fsyncs before `os.replace`, and cleans temp files on failure; the two Gerber corruption injectors now go through a new fsync'd `_write_bytes_atomic` helper instead of direct `open(..., "wb")` overwrites. Added 1 test and strengthened the zip-failure test (1169 tests total).
+
 ## [0.7.84] — 2026-12-20
 
 ### Fixed

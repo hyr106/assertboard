@@ -31,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from typing import Callable
@@ -141,14 +142,48 @@ def _parse_id(raw) -> list[str]:
 
 
 def _rewrite_zip_atomic(path: str, rewrite) -> None:
-    """原子重写 zip 变体：落盘前 fsync，失败时保留原文件并清理临时文件。"""
-    tmp = path + ".tmp"
+    """原子重写 zip 变体：独立临时文件、落盘前 fsync、保留权限，失败时清理临时文件。"""
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
+    fd, tmp = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory)
+    os.close(fd)
     try:
         with open(tmp, "wb") as raw:
             with zipfile.ZipFile(path) as src, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as dst:
                 rewrite(src, dst)
             raw.flush()
             os.fsync(raw.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp, existing_mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _write_bytes_atomic(path: str, data: bytes) -> None:
+    """原子重写二进制变体：落盘前 fsync、保留权限，失败时保留原文件并清理临时文件。"""
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
+    fd, tmp = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp, existing_mode)
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -399,8 +434,7 @@ def _d13(case: str) -> None:
     with open(path, "rb") as f:
         data = bytearray(f.read())
     data[0:4] = b"PK\x05\x06"  # 空 zip 的魔数，破坏 ZIP 结构
-    with open(path, "wb") as f:
-        f.write(bytes(data))
+    _write_bytes_atomic(path, bytes(data))
 
 
 # --------------------------------------------------------------------------
@@ -715,8 +749,7 @@ def _f11(case: str) -> None:
     with open(path, "rb") as f:
         data = bytearray(f.read())
     data[0:4] = b"PK\x05\x06"
-    with open(path, "wb") as f:
-        f.write(bytes(data))
+    _write_bytes_atomic(path, bytes(data))
 
 
 def _f12(case: str) -> None:
