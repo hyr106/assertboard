@@ -657,10 +657,16 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
     archive = os.path.join(case_dir, "runtime", "evidence.json")
     # 案例目录通常把 .eprj3 放在 <case>/project/ 下；rt.collect 要的是工程目录本身。
     project_dir = os.path.join(case_dir, "project")
-    if not (
-        os.path.isdir(project_dir)
-        and any(fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir))
-    ):
+    try:
+        has_project_manifest = os.path.isdir(project_dir) and any(
+            fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir)
+        )
+    except OSError as exc:
+        return {
+            "refreshed": False,
+            "reason": f"工程目录不可读: {project_dir}: {exc}",
+        }
+    if not has_project_manifest:
         project_dir = case_dir
     if not rt.cli_available():
         return {

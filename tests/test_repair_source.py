@@ -522,6 +522,19 @@ class TestRuntimeEvidenceRefresh(unittest.TestCase):
             self.assertEqual(seen["archive"], str(case / "runtime" / "evidence.json"))
             self.assertEqual(res["archive"], "runtime/evidence.json")
 
+    def test_refresh_returns_unavailable_when_project_dir_listing_fails(self):
+        from unittest.mock import patch
+
+        from assertboard.repair import _refresh_runtime_evidence
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            (case / "project").mkdir(parents=True)
+            with patch("assertboard.repair.os.listdir", side_effect=PermissionError("denied")):
+                res = _refresh_runtime_evidence(str(case))
+        self.assertFalse(res["refreshed"])
+        self.assertIn("工程目录不可读", res["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

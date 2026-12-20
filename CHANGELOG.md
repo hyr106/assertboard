@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.43] — 2026-12-20
+
+### Fixed
+
+- **Runtime evidence refresh honors its no-throw contract**: an unreadable `<case>/project` directory during repair verification now returns `refreshed: false` with the folder and OS error in `reason` instead of letting `OSError` abort the repair regression. Added regression test.
+
 ## [0.9.42] — 2026-12-20
 
 ### Fixed
