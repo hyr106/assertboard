@@ -299,5 +299,29 @@ class TestMakeVariantMalformedCase(unittest.TestCase):
             )
 
 
+class TestVariantVerifyErrors(unittest.TestCase):
+    """边界：回读校验函数自身抛异常时，统一包装成 InjectionError。"""
+
+    def test_verify_exception_is_wrapped(self):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / "assertions.json").write_text(
+                json.dumps({"assertions": [{"id": "A", "kind": "component_count"}]}),
+                encoding="utf-8",
+            )
+
+            def broken_verify(case):
+                raise ValueError("bad shape")
+
+            defect = inject.Defect(
+                "X", "noop", "netlist", "", lambda c: None, [], verify=broken_verify
+            )
+            with self.assertRaisesRegex(inject.InjectionError, "回读校验失败.*ValueError"):
+                inject.make_variant(str(src), str(Path(tmp) / "dst"), defect)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.4] — 2026-12-20
+
+### Fixed
+
+- **Variant verification exceptions wrapped as InjectionError**: `inject.make_variant` now catches exceptions raised by a defect's `verify` callback (e.g. malformed netlist shapes) and re-raises them as `InjectionError` with the original exception type/message, instead of leaking `AttributeError`/`ValueError`. Added 1 regression test (1191 tests total).
+
 ## [0.8.3] — 2026-12-20
 
 ### Fixed

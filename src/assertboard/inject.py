@@ -2075,10 +2075,17 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
 
     # 注入后必须回读校验：脚本跑完不等于注入生效。
     # D07 曾因 PAD_NET 取不到位号而静默失效，靠这条校验才能发现。
-    if defect.verify is not None and not defect.verify(dst_case):
-        raise InjectionError(
-            f"{defect.id} 注入后回读校验失败：目标数据未改变或文件不可解析（{defect.name}）"
-        )
+    if defect.verify is not None:
+        try:
+            verified = defect.verify(dst_case)
+        except Exception as exc:
+            raise InjectionError(
+                f"{defect.id} 注入后回读校验失败：{type(exc).__name__}: {exc}（{defect.name}）"
+            ) from exc
+        if not verified:
+            raise InjectionError(
+                f"{defect.id} 注入后回读校验失败：目标数据未改变或文件不可解析（{defect.name}）"
+            )
 
     return dst_case
 
