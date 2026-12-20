@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.4] — 2026-12-20
+
+### Fixed
+
+- **MCP `audit_assertions` reports unreadable default `intent.md` cleanly**: reading the case default intent file now catches `OSError` and `UnicodeDecodeError`, returning a clear `设计意图文件不可读` tool error instead of leaking a raw exception through the MCP dispatcher. Added 1 regression test (1199 tests total).
+
 ## [0.9.3] — 2026-12-20
 
 ### Fixed

@@ -633,6 +633,21 @@ class TestNewReadOnlyTools(unittest.TestCase):
         self.assertGreaterEqual(len(d2["coverage_warnings"]), 1)
         self.assertEqual(before, dir_digest(CASE1))
 
+    def test_audit_assertions_reports_unreadable_default_intent_cleanly(self):
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = os.path.join(tmp, "breath-led")
+            shutil.copytree(CASE1, case)
+            with open(os.path.join(case, "intent.md"), "wb") as f:
+                f.write(b"\xff\xfe\x00bad")
+            res = call_tool("audit_assertions", {"case_dir": case})
+        self.assertTrue(res["isError"])
+        text = tool_text(res)
+        self.assertIn("设计意图文件不可读", text)
+        self.assertNotIn("UnicodeDecodeError", text)
+
     def test_inspect_board_summary_read_only(self):
         before = dir_digest(CASE1)
         res = call_tool("inspect_board_summary", {"case_dir": CASE1})

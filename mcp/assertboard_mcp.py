@@ -326,8 +326,11 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
     if not intent_text:
         default_intent = os.path.join(case_dir, "intent.md")
         if os.path.isfile(default_intent):
-            with open(default_intent, encoding="utf-8") as f:
-                intent_text = f.read()
+            try:
+                with open(default_intent, encoding="utf-8") as f:
+                    intent_text = f.read()
+            except (OSError, UnicodeDecodeError) as exc:
+                return f"设计意图文件不可读: {default_intent}: {exc}", True
 
     from assertboard.cli import _find_netlist
     from assertboard.evidence import load_netlist
