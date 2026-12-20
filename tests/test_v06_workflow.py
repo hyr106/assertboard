@@ -359,6 +359,8 @@ class TestDiffAndGate(unittest.TestCase):
             ({"case": "x", "project": {}}, "缺少 assertions 列表"),
             ({"case": "x", "assertions": []}, "断言集为空"),
             ({"case": "x", "assertions": ["not-a-dict"]}, "必须是对象"),
+            ({"case": "x", "assertions": [{"id": 123, "kind": "k"}]}, "id 必须是字符串"),
+            ({"case": "x", "assertions": [{"id": "A", "kind": "k", "params": []}]}, "params 必须是对象"),
             ({"case": "x", "assertions": [{"id": "  ", "kind": "k"}]}, "id 不能为空"),
             ({"case": "x", "assertions": [{"id": "A", "kind": "k"}, {"id": "A", "kind": "k"}]}, "重复断言 ID"),
         ]

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.98] — 2026-12-20
+
+### Fixed
+
+- **Assertion loader rejects non-string IDs and non-object params**: `engine.load_assertions` now requires `assertions[i].id` to be a JSON string (numeric IDs are no longer silently coerced to `"123"`) and `params` to be an object when present (lists/strings/scalars rejected with a readable `ValueError`). Extended the existing bad-shape test cases (1182 tests total).
+
 ## [0.7.97] — 2026-12-20
 
 ### Fixed

@@ -38,6 +38,10 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
     for idx, raw in enumerate(raw_assertions):
         if not isinstance(raw, dict):
             raise ValueError(f"断言集 assertions[{idx}] 必须是对象: {type(raw).__name__}")
+        if not isinstance(raw.get("id"), str):
+            raise ValueError(f"断言集 assertions[{idx}].id 必须是字符串")
+        if raw.get("params") is not None and not isinstance(raw.get("params"), dict):
+            raise ValueError(f"断言集 assertions[{idx}].params 必须是对象")
         item = Assertion.from_dict(raw)
         if not item.id.strip():
             raise ValueError(f"断言集 assertions[{idx}].id 不能为空")
