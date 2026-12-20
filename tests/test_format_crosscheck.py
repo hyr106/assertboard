@@ -315,6 +315,21 @@ class TestArchiveFallback(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
             self.assertIn("未做交叉验证", r.note)
 
+    def test_cli_missing_rejects_non_utf8_archive(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = self._make_case(root)
+            runtime = root / "runtime"
+            runtime.mkdir()
+            (runtime / "format-validation.json").write_bytes(b"\xff\xfe\x00not-utf8")
+            self.assertIsNone(
+                format_check.load_validation_archive(str(runtime / "format-validation.json"), str(pcb))
+            )
+            with patch.object(format_check, "cli_available", return_value=False):
+                r = evaluate(_assertion(), self._ctx(root, pcb))
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+            self.assertIn("未做交叉验证", r.note)
+
     def test_cli_missing_rejects_malformed_archive(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

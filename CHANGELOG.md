@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.15] — 2026-12-20
+
+### Fixed
+
+- **Non-UTF-8 format-validation archives degrade cleanly**: `load_validation_archive` now catches `UnicodeDecodeError` and returns `None` as documented, so a corrupted archive falls back to live CLI or `UNVERIFIABLE` instead of surfacing as an assertion evaluation `ERROR`. Added a regression test covering direct loading and the offline evaluator path (1210 tests total).
+
 ## [0.9.14] — 2026-12-20
 
 ### Fixed
