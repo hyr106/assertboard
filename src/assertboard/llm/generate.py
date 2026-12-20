@@ -103,8 +103,8 @@ _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
 def extract_json(text: str) -> dict[str, Any]:
     """从模型输出中提取 JSON 对象。
 
-    容忍三种常见情况：纯 JSON、markdown 代码块包裹、JSON 前后有说明文字。
-    不容忍：多个 JSON 对象并列（无法判断该用哪个）。
+    容忍四种常见情况：纯 JSON、markdown 代码块包裹、JSON 前后有说明文字、
+    说明文字中夹带大括号。多个合法对象并列时取第一个可解析的对象。
     """
     if not isinstance(text, str):
         raise GenerationError(f"模型输出不是字符串（{type(text).__name__}）")
@@ -116,18 +116,30 @@ def extract_json(text: str) -> dict[str, Any]:
         candidates.append(text.strip())
 
     for cand in candidates:
-        # 截取第一个 { 到最后一个 } 之间的内容
         start = cand.find("{")
+        if start == -1:
+            continue
+        # 先走 O(1) 的常规路径：第一个 { 到最后一个 } 正好是 JSON
         end = cand.rfind("}")
-        if start == -1 or end == -1 or end <= start:
-            continue
-        blob = cand[start : end + 1]
-        try:
-            data = json.loads(blob)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(data, dict):
-            return data
+        if end > start:
+            try:
+                data = json.loads(cand[start : end + 1])
+            except json.JSONDecodeError:
+                data = None
+            if isinstance(data, dict):
+                return data
+        # 说明文字带大括号或多个对象时，逐个 { 用 raw_decode 尝试
+        decoder = json.JSONDecoder()
+        pos = start
+        while pos != -1:
+            try:
+                data, _ = decoder.raw_decode(cand, pos)
+            except json.JSONDecodeError:
+                pos = cand.find("{", pos + 1)
+                continue
+            if isinstance(data, dict):
+                return data
+            pos = cand.find("{", pos + 1)
 
     raise GenerationError(
         "模型输出中找不到合法 JSON 对象。前 400 字符：\n" + text[:400]

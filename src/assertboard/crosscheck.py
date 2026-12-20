@@ -586,6 +586,8 @@ def parse_review(text: str) -> dict[str, str]:
     校验不通过就抛 ReviewParseError——不合法响应会被记为该复核员失败，
     从而让该项进入 incomplete，而不是被当成"同意"。
     """
+    if not isinstance(text, str):
+        raise ReviewParseError(f"响应不是字符串（{type(text).__name__}）")
     raw = _strip_fence(text)
     if not raw:
         raise ReviewParseError("响应为空")
@@ -599,10 +601,23 @@ def parse_review(text: str) -> dict[str, str]:
         start, end = raw.find("{"), raw.rfind("}")
         if start == -1 or end <= start:
             raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
+        data = None
         try:
             data = json.loads(raw[start : end + 1])
         except json.JSONDecodeError:
-            data = _recover_review_json_with_unescaped_quotes(raw[start : end + 1])
+            decoder = json.JSONDecoder()
+            pos = start
+            while pos != -1:
+                try:
+                    candidate, _ = decoder.raw_decode(raw, pos)
+                except json.JSONDecodeError:
+                    candidate = None
+                if isinstance(candidate, dict):
+                    data = candidate
+                    break
+                pos = raw.find("{", pos + 1)
+            if data is None:
+                data = _recover_review_json_with_unescaped_quotes(raw[start : end + 1])
             if data is None:
                 raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
 

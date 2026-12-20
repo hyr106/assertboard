@@ -148,6 +148,16 @@ class TestParseReview(unittest.TestCase):
         text = "我的判断如下：\n" + resp("UNVERIFIABLE") + "\n以上。"
         self.assertEqual(parse_review(text)["verdict"], "UNVERIFIABLE")
 
+    def test_prose_with_stray_braces_before_json(self):
+        text = "格式示例 {verdict} 忽略；实际结论：\n" + resp("PASS") + "\n以上。"
+        self.assertEqual(parse_review(text)["verdict"], "PASS")
+
+    def test_non_string_response_rejected(self):
+        for bad in (None, 123, ["x"]):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ReviewParseError, "不是字符串"):
+                    parse_review(bad)
+
     def test_verdict_case_insensitive(self):
         self.assertEqual(parse_review(resp("fail"))["verdict"], "FAIL")
 

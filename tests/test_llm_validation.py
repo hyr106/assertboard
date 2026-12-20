@@ -118,6 +118,13 @@ class ExtractJsonTest(unittest.TestCase):
         with self.assertRaises(GenerationError):
             extract_json("[1, 2, 3]")
 
+    def test_prose_with_stray_braces_before_json(self):
+        text = '说明：{不是JSON} 忽略。最终结果：{"assertions": [{"id": "A1"}]} 完毕。'
+        self.assertEqual(extract_json(text), {"assertions": [{"id": "A1"}]})
+
+    def test_multiple_objects_returns_first_valid(self):
+        self.assertEqual(extract_json('{"a": 1} {"b": 2}'), {"a": 1})
+
     def test_non_string_input_raises_generation_error(self):
         for bad in (None, 123, [{"a": 1}], {"a": 1}):
             with self.subTest(bad=bad):

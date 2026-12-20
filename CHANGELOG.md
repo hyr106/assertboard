@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.50] — 2026-12-21
+
+### Improved
+
+- **Tolerant JSON extraction from model prose**: `extract_json()` keeps the fast first-`{`-to-last-`}` path but now falls back to `JSONDecoder.raw_decode` scanning when prose contains stray braces or multiple candidate objects, returning the first valid JSON object instead of retrying. Added tests.
+- **Tolerant reviewer-response parsing**: `parse_review()` now scans candidate JSON objects with `JSONDecoder.raw_decode` when prose contains stray braces before the real verdict object, and rejects non-string responses with `ReviewParseError` instead of `AttributeError`. Added tests.
+
 ## [0.9.49] — 2026-12-21
 
 ### Improved
