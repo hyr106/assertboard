@@ -24,6 +24,7 @@ from assertboard.diff import (
     render_diff_markdown,
     report_to_junit,
     report_to_sarif,
+    validate_report,
 )
 from assertboard.engine import build_context, run_case
 from assertboard.evaluators import available_kinds
@@ -312,6 +313,25 @@ class TestDiffAndGate(unittest.TestCase):
             self.assertFalse(d["gate"]["passed"])
             self.assertIn("为空", d["gate"]["rule"])
         self.assertTrue(compare_reports(empty, good)["gate"]["passed"])
+
+    def test_unknown_verdict_is_rejected_and_never_releases_pass(self):
+        for bad_verdict in ("MAYBE", "FIAL", "pass", ""):
+            bad = {"case": "x", "results": [{"id": "A", "verdict": bad_verdict}]}
+            with self.assertRaises(ValueError):
+                validate_report(bad)
+            with self.assertRaises(ValueError):
+                gate_report(bad)
+        with tempfile.TemporaryDirectory() as td:
+            bad = os.path.join(td, "bad.json")
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump({"case": "x", "results": [{"id": "A", "verdict": "MAYBE"}]}, f)
+            with self.assertRaises(ValueError) as cm:
+                load_report(bad)
+            self.assertIn("verdict 必须是", str(cm.exception))
+        rel = release_summary([{"id": "A", "kind": "net_connectivity", "verdict": "MAYBE"}])
+        self.assertEqual(rel["decision"], "NO_GO")
+        self.assertEqual(rel["invalid_ids"], ["A"])
+        self.assertIn("判定值无效", rel["reason"])
 
     def test_cli_gate_reports_malformed_baseline_without_traceback(self):
         with tempfile.TemporaryDirectory() as td:

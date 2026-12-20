@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.82] — 2026-12-20
+
+### Fixed
+
+- **Unknown verdict values no longer vacuum-pass**: `validate_report` now restricts `results[i].verdict` to `PASS/FAIL/UNVERIFIABLE/ERROR`; `load_report`, `gate_report`, `compare_reports` and MCP baseline validation reject typos such as `MAYBE`/`FIAL` instead of treating them as non-failing entries.
+- **`release_summary` defense in depth**: unknown verdicts are collected in `invalid_ids` and force `NO_GO` ("判定值无效"), so a non-empty list of unrecognized verdicts can never be reported as "全部断言通过". Added 1 test (1164 tests total).
+
 ## [0.7.81] — 2026-12-20
 
 ### Fixed

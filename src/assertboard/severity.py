@@ -129,6 +129,7 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
     }
     blocking: list[str] = []
     conditional: list[str] = []
+    invalid: list[str] = []
 
     for item in items:
         raw_verdict = _field(item, "verdict", "")
@@ -136,8 +137,10 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
         kind = str(_field(item, "kind", "") or "")
         severity = resolve_severity(kind, _field(item, "severity", ""))
         rid = str(_field(item, "id", "") or _field(item, "assertion_id", "") or "?")
-        if verdict in counts[severity]:
-            counts[severity][verdict] += 1
+        if verdict not in counts[severity]:
+            invalid.append(rid)
+            continue
+        counts[severity][verdict] += 1
         if verdict in ("FAIL", "ERROR"):
             if severity in ("blocker", "major"):
                 blocking.append(rid)
@@ -149,6 +152,9 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
     if not items:
         decision = "NO_GO"
         reason = "断言集为空，不能给出通过结论"
+    elif invalid:
+        decision = "NO_GO"
+        reason = f"{len(invalid)} 项判定值无效，不能给出通过结论"
     elif blocking:
         decision = "NO_GO"
         reason = f"{len(blocking)} 项阻断/重大问题未通过或关键项无法验证"
@@ -165,5 +171,6 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
         "reason": reason,
         "blocking_ids": blocking,
         "conditional_ids": conditional,
+        "invalid_ids": invalid,
         "severity_counts": counts,
     }

@@ -22,6 +22,7 @@ from . import __version__
 from .severity import release_summary, resolve_severity
 
 FAIL_VERDICTS = ("FAIL", "ERROR")
+VALID_REPORT_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
 POLICIES = ("new-fail", "new-fail-or-unverifiable", "any-fail")
 
 
@@ -38,6 +39,10 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
             value = item.get(field)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{source} results[{idx}].{field} 必须是非空字符串")
+        if item["verdict"] not in VALID_REPORT_VERDICTS:
+            raise ValueError(
+                f"{source} results[{idx}].verdict 必须是 {'/'.join(VALID_REPORT_VERDICTS)} 之一，实际为 {item['verdict']!r}"
+            )
     return data
 
 
