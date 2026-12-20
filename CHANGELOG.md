@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.86] — 2026-12-20
+
+### Fixed
+
+- **`assertboard run` report write failures return exit 2 with a readable error**: `--json` / `--md` / `--html` writes are wrapped in `OSError` handling; the atomic writer preserves any existing output file and the CLI no longer raises a traceback on disk-full or permission errors. Updated the existing run-write-failure regression test to assert exit code 2 + stderr (1169 tests total).
+
 ## [0.7.85] — 2026-12-20
 
 ### Fixed

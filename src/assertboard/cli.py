@@ -82,22 +82,26 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
     s = report.summary
 
-    if args.json:
-        _write_text_atomic(args.json, report.to_json())
-        print(f"JSON 报告已写入: {args.json}")
+    try:
+        if args.json:
+            _write_text_atomic(args.json, report.to_json())
+            print(f"JSON 报告已写入: {args.json}")
 
-    if args.md:
-        _write_text_atomic(args.md, render_markdown(report))
-        print(f"Markdown 报告已写入: {args.md}")
+        if args.md:
+            _write_text_atomic(args.md, render_markdown(report))
+            print(f"Markdown 报告已写入: {args.md}")
 
-    if getattr(args, "html", None):
-        from .html_report import render_html
+        if getattr(args, "html", None):
+            from .html_report import render_html
 
-        _write_text_atomic(
-            args.html,
-            render_html(report, case_dir=args.case, assertion_file=args.assertions),
-        )
-        print(f"HTML 交互报告已写入: {args.html}")
+            _write_text_atomic(
+                args.html,
+                render_html(report, case_dir=args.case, assertion_file=args.assertions),
+            )
+            print(f"HTML 交互报告已写入: {args.html}")
+    except OSError as exc:
+        print(f"错误: 无法写入输出文件: {exc}", file=sys.stderr)
+        return 2
 
     if not args.quiet:
         print(f"案例: {report.case}")

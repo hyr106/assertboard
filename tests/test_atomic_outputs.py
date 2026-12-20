@@ -1,5 +1,7 @@
 """CLI 原子输出写入测试（纯离线）。"""
 
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -75,9 +77,12 @@ class AtomicOutputTest(unittest.TestCase):
                 html=None,
                 quiet=True,
             )
+            err = io.StringIO()
             with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
-                with self.assertRaises(OSError):
-                    cli._cmd_run(ns)
+                with contextlib.redirect_stderr(err):
+                    code = cli._cmd_run(ns)
+            self.assertEqual(code, 2)
+            self.assertIn("无法写入输出文件", err.getvalue())
             self.assertEqual(out.read_text(encoding="utf-8"), "old-report\n")
             leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
