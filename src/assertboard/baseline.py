@@ -1431,6 +1431,16 @@ def score_manual_pack(
     if not isinstance(key, dict) or not key:
         raise BaselineError(f"盲评 key 必须是非空 JSON 对象: {final_key_path}")
     for label, defect_id in key.items():
+        if (
+            not isinstance(label, str)
+            or not label
+            or label in (".", "..")
+            or "/" in label
+            or "\\" in label
+            or "\x00" in label
+            or os.path.basename(label) != label
+        ):
+            raise BaselineError(f"盲评 key 标签必须是单级目录名: {label!r}（{final_key_path}）")
         if not isinstance(defect_id, str) or not defect_id.strip():
             raise BaselineError(f"盲评 key.{label} 的缺陷编号必须是非空字符串: {final_key_path}")
 

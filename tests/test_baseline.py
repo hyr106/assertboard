@@ -188,7 +188,10 @@ class SignatureTest(unittest.TestCase):
 
     def test_score_manual_pack_rejects_malformed_key(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for idx, payload in enumerate(([], {}, {"L1": ""}, {"L1": 3})):
+            for idx, payload in enumerate((
+                [], {}, {"L1": ""}, {"L1": 3},
+                {"../outside": "D01"}, {"sub/V01": "D01"}, {"sub\\V01": "D01"}, {"..": "D01"},
+            )):
                 key_path = os.path.join(tmp, f"key{idx}.json")
                 with open(key_path, "w", encoding="utf-8") as f:
                     json.dump(payload, f)

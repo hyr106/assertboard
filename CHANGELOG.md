@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.18] — 2026-12-20
+
+### Fixed
+
+- **Manual baseline key labels are constrained to single path components**: `score_manual_pack` now rejects labels containing `/`, `\\`, NUL, `.`/`..` or otherwise resolving outside the label name, preventing a malformed key file from reading `findings.json` outside the blind-review pack. Expanded the malformed-key regression test with traversal labels (1212 tests total).
+
 ## [0.9.17] — 2026-12-20
 
 ### Fixed
