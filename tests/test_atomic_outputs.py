@@ -221,6 +221,41 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(), original)
             self.assertFalse(Path(str(path) + ".tmp").exists())
 
+    def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
+        from argparse import Namespace
+        import contextlib
+        import io
+        import json
+        from assertboard import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "format.json"
+            out.write_text("old\n", encoding="utf-8")
+            fake = {"status": "passed", "files": []}
+            args = Namespace(project=Path("demo.eprj3"), json=out)
+            with mock.patch("assertboard.evidence.format_check.validate_project", return_value=fake):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = cli._cmd_format_check(args)
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8")), fake)
+
+    def test_format_check_json_write_failure_preserves_old_report(self):
+        from argparse import Namespace
+        import contextlib
+        import io
+        from assertboard import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "format.json"
+            out.write_text("old-report\n", encoding="utf-8")
+            args = Namespace(project=Path("demo.eprj3"), json=out)
+            with mock.patch("assertboard.evidence.format_check.validate_project", return_value={"status": "passed"}):
+                with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        code = cli._cmd_format_check(args)
+            self.assertEqual(code, 2)
+            self.assertEqual(out.read_text(encoding="utf-8"), "old-report\n")
+
     def test_handoff_write_json_failure_preserves_existing_file(self):
         from assertboard.handoff import _write_json
 

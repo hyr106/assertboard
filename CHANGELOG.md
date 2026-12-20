@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.79] — 2026-12-20
+
+### Fixed
+
+- **`format-check --json` atomic overwrite + separated error path**: the JSON report is now written via the shared atomic writer and can overwrite an older report; a write failure returns exit code 2 with a readable stderr message instead of being misreported as a validation `unavailable` status. Added 2 regression tests (1160 tests total).
+
 ## [0.7.78] — 2026-12-20
 
 ### Fixed
