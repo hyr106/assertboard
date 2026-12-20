@@ -568,6 +568,10 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(explicit["candidates"][0]["kind"], "can_rs485_termination_present")
         with self.assertRaises(ValueError):
             suggest_for_context(ctx, modules=["bogus"])
+        with self.assertRaisesRegex(ValueError, "模块名列表"):
+            suggest_for_context(ctx, modules="i2c")
+        with self.assertRaisesRegex(ValueError, "字符串模块名"):
+            suggest_for_context(ctx, modules=["i2c", 123])
         # 显式空列表表示「不选任何模块」，不得退化成自动检测
         empty = suggest_for_context(ctx, modules=[])
         self.assertEqual(empty["selected_modules"], [])

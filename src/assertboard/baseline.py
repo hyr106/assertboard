@@ -1180,16 +1180,36 @@ def rescore_study(study: dict[str, Any], signatures: dict[str, Any]) -> dict[str
     用途：打分规则或签名修订后重算历史结果。原始响应必须已在 ``raw/`` 落盘，
     重算不产生新的模型调用。
     """
-    for rec in study.get("variants", []):
+    if not isinstance(study, dict):
+        raise BaselineError(f"基线结果顶层必须是 JSON 对象，实际为 {type(study).__name__}")
+    variants = study.get("variants")
+    if variants is None:
+        variants = []
+    if not isinstance(variants, list):
+        raise BaselineError("基线结果 variants 必须是列表")
+    for idx, rec in enumerate(variants):
+        if not isinstance(rec, dict):
+            raise BaselineError(f"基线结果 variants[{idx}] 必须是对象")
+        model_results = rec.get("model_results")
+        if model_results is None:
+            model_results = []
+        if not isinstance(model_results, list):
+            raise BaselineError(f"基线结果 variants[{idx}].model_results 必须是列表")
         did = rec.get("defect_id")
-        for mr in rec.get("model_results", []):
+        for j, mr in enumerate(model_results):
+            if not isinstance(mr, dict):
+                raise BaselineError(f"基线结果 variants[{idx}].model_results[{j}] 必须是对象")
             findings = mr.get("findings")
             if findings is None:
                 continue
+            if not isinstance(findings, list) or any(not isinstance(f, dict) for f in findings):
+                raise BaselineError(
+                    f"基线结果 variants[{idx}].model_results[{j}].findings 必须是对象列表"
+                )
             mr["score"] = score_findings(
                 findings, signatures, control=(did == "D00"), defect_id=did
             )
-    study["summary"] = summarize(study.get("variants", []), signatures)
+    study["summary"] = summarize(variants, signatures)
     study["rescored"] = True
     return study
 

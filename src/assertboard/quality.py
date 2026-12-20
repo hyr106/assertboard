@@ -121,8 +121,13 @@ class SetResult:
 
 def _load_assertion_set(src_path: str) -> dict:
     """加载并校验断言集，避免畸形输入落到 AttributeError 等模糊异常。"""
-    with open(src_path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(src_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"断言集不可读或不是合法 JSON: {src_path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"断言集顶层必须是 JSON 对象: {src_path}")
     project = data.get("project")

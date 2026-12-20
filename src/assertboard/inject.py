@@ -2005,6 +2005,31 @@ def defects_for(case: str | None) -> list[Defect]:
 # --------------------------------------------------------------------------
 
 
+_VARIANT_MARKER = ".assertboard-variant.json"
+
+
+def _is_generated_variant_dir(path: str, defect_id: str) -> bool:
+    """判断已存在的输出目录是否是本工具生成的变体，避免 rmtree 误删用户目录。"""
+    marker = os.path.join(path, _VARIANT_MARKER)
+    if os.path.isfile(marker):
+        try:
+            with open(marker, encoding="utf-8") as f:
+                meta = json.load(f)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return False
+        return isinstance(meta, dict) and meta.get("defect_id") == defect_id
+    # 兼容旧版本生成的变体：没有 marker，但 assertions.json 的 case 以 +缺陷号 结尾且有 export/。
+    apath = os.path.join(path, "assertions.json")
+    if not os.path.isfile(apath) or not os.path.isdir(os.path.join(path, "export")):
+        return False
+    try:
+        with open(apath, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(data, dict) and str(data.get("case", "")).endswith(f"+{defect_id}")
+
+
 def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     """从源案例派生一个注入缺陷的变体案例目录。
 
@@ -2028,8 +2053,19 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
             f"src={src_case}, dst={dst_case}"
         )
     if os.path.exists(dst_case):
+        if not os.path.isdir(dst_case):
+            raise InjectionError(f"变体输出路径已存在但不是目录: {dst_case}")
+        if os.listdir(dst_case) and not _is_generated_variant_dir(dst_case, defect.id):
+            raise InjectionError(
+                "变体输出目录已存在且非空，拒绝覆盖非本工具生成的目录: "
+                f"{dst_case}（请更换工作目录或手动清理）"
+            )
         shutil.rmtree(dst_case)
     os.makedirs(dst_case)
+    _write_text_atomic(
+        os.path.join(dst_case, _VARIANT_MARKER),
+        json.dumps({"defect_id": defect.id, "name": defect.name}, ensure_ascii=False),
+    )
 
     for sub in ("export", "pcb", "sch"):
         src_sub = os.path.join(src_case, sub)

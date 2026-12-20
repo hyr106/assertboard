@@ -397,6 +397,10 @@ def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs
     if all_packs:
         selected = list(MODULE_ORDER)
     elif modules is not None:
+        if isinstance(modules, str) or not isinstance(modules, (list, tuple)):
+            raise ValueError("modules 必须是模块名列表，例如 ['i2c']")
+        if any(not isinstance(m, str) for m in modules):
+            raise ValueError("modules 里的每一项都必须是字符串模块名")
         unknown = [m for m in modules if m not in _PACK_BUILDERS]
         if unknown:
             raise ValueError(f"未知模块: {', '.join(unknown)}；可选: {', '.join(MODULE_ORDER)}")

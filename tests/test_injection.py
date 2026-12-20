@@ -98,7 +98,29 @@ class TestInjectionIntegrity(unittest.TestCase):
             with open(sentinel, encoding="utf-8") as f:
                 self.assertEqual(f.read(), "keep")
 
-    def test_verify_failure_raises(self):
+    def test_make_variant_refuses_existing_non_variant_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = os.path.join(tmp, "user-dir")
+            os.makedirs(dst)
+            sentinel = os.path.join(dst, "keep.txt")
+            with open(sentinel, "w", encoding="utf-8") as f:
+                f.write("keep")
+            with self.assertRaisesRegex(InjectionError, "拒绝覆盖非本工具生成的目录"):
+                make_variant(CASE, dst, defect_by_id("D07"))
+            with open(sentinel, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "keep")
+
+    def test_make_variant_overwrites_marked_variant_but_not_other_defect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = os.path.join(tmp, "variant")
+            make_variant(CASE, dst, defect_by_id("D07"))
+            self.assertTrue(os.path.isfile(os.path.join(dst, ".assertboard-variant.json")))
+            make_variant(CASE, dst, defect_by_id("D07"))
+            with self.assertRaisesRegex(InjectionError, "拒绝覆盖非本工具生成的目录"):
+                make_variant(CASE, dst, defect_by_id("D01"))
+            self.assertTrue(os.path.isfile(os.path.join(dst, "assertions.json")))
+
+    def test_make_variant_verify_failure_raises(self):
         """校验不通过的注入必须抛错，不能静默当成「未检出」。"""
         bad = defect_by_id("D01")
         broken = type(bad)(

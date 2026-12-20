@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.24] — 2026-12-20
+
+### Fixed
+
+- **Variant generation no longer deletes arbitrary existing directories**: `inject.make_variant` now writes an `.assertboard-variant.json` marker and, when the destination already exists, only overwrites it if it is empty or recognized as a previously generated variant (marker matching the same defect, or legacy `assertions.json` case ending in `+<defect_id>` with an `export/` directory). Non-empty user directories and variants belonging to another defect are refused with `InjectionError`, preserving their contents. Added regression tests for refusal and safe re-generation.
+- **Quality assertion-set loader reports unreadable input clearly**: `quality._load_assertion_set` wraps `OSError`/`UnicodeDecodeError`/`JSONDecodeError` into `ValueError("断言集不可读或不是合法 JSON: ...")` while keeping missing files as `FileNotFoundError`. Added regression tests for bad JSON and non-UTF-8 files.
+- **Template suggestion validates `modules` argument type**: `templates.suggest_for_context` rejects a bare string or non-list `modules` value and non-string module entries with clear `ValueError` messages instead of iterating characters or failing on `join`. Extended existing test.
+- **Baseline rescore validates archived study structure**: `baseline.rescore_study` now raises descriptive `BaselineError` when the study is not an object or `variants`/`model_results`/`findings` have wrong shapes, rather than crashing with `AttributeError`. Added regression tests.
+
 ## [0.9.23] — 2026-12-20
 
 ### Fixed

@@ -433,6 +433,27 @@ class RunBaselineTest(unittest.TestCase):
         self.assertIn(study["prompt_fingerprint"], text)
 
 
+class RescoreStudyMalformedTest(unittest.TestCase):
+    def test_malformed_study_shapes_raise_baseline_error(self):
+        from assertboard.baseline import rescore_study
+
+        sig = load_signatures(SIG)
+        for payload in ([], "oops", 123):
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(BaselineError, "顶层必须是 JSON 对象"):
+                    rescore_study(payload, sig)
+        with self.assertRaisesRegex(BaselineError, "variants 必须是列表"):
+            rescore_study({"variants": {}}, sig)
+        with self.assertRaisesRegex(BaselineError, "model_results 必须是列表"):
+            rescore_study({"variants": [{"model_results": "oops"}]}, sig)
+        with self.assertRaisesRegex(BaselineError, "findings 必须是对象列表"):
+            rescore_study(
+                {"variants": [{"defect_id": "D01", "model_results": [{"findings": ["oops"]}]}]},
+                sig,
+            )
+        self.assertEqual(rescore_study({"variants": []}, sig)["rescored"], True)
+
+
 class ManualPackTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

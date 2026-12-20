@@ -218,6 +218,19 @@ class TestQualityMalformedSet(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "断言集 project 必须是 JSON 对象"):
                 quality.evaluate_set("bad", str(p), "case", {}, {})
 
+    def test_bad_json_or_non_utf8_set_raises_clear_value_error(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_json = Path(tmp) / "bad-json.json"
+            bad_json.write_text("{not json", encoding="utf-8")
+            bad_utf8 = Path(tmp) / "bad-utf8.json"
+            bad_utf8.write_bytes(b"\xff\xfe\x00")
+            for path in (bad_json, bad_utf8):
+                with self.subTest(name=path.name):
+                    with self.assertRaisesRegex(ValueError, "断言集不可读或不是合法 JSON"):
+                        quality.evaluate_set("bad", str(path), "case", {}, {})
+
     def test_run_quality_validates_sets_before_building_variants(self):
         from assertboard import quality
 
