@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.91] — 2026-12-20
+
+### Fixed
+
+- **`doctor --cases-root` no longer reports READY for a missing/invalid path**: explicitly supplied roots that do not exist, are not directories, or are empty now set `cases.root_ok=false`, populate `cases.error`, and force `ok=false` / `DEGRADED` instead of showing "0 个案例（全部合法）". Added 1 regression test (1174 tests total).
+
 ## [0.7.90] — 2026-12-20
 
 ### Fixed

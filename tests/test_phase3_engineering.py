@@ -188,6 +188,28 @@ class TestDoctorCommand(unittest.TestCase):
             self.assertFalse(diag["ok"])
             self.assertEqual(sorted(diag["cases"]["invalid"]), ["array", "dup", "empty"])
 
+    def test_doctor_rejects_missing_or_non_directory_explicit_cases_root(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = os.path.join(td, "missing")
+            diag = run_doctor(check_eda=False, cases_root=missing)
+            self.assertFalse(diag["ok"])
+            self.assertFalse(diag["cases"]["root_ok"])
+            self.assertEqual(diag["cases"]["count"], 0)
+            self.assertIn("不存在", diag["cases"]["error"])
+            text = render_doctor_text(diag)
+            self.assertIn("DEGRADED", text)
+            self.assertIn("不可用", text)
+
+            a_file = Path(td) / "not-a-dir.txt"
+            a_file.write_text("x", encoding="utf-8")
+            diag2 = run_doctor(check_eda=False, cases_root=str(a_file))
+            self.assertFalse(diag2["ok"])
+            self.assertFalse(diag2["cases"]["root_ok"])
+
+            diag3 = run_doctor(check_eda=False, cases_root="")
+            self.assertFalse(diag3["ok"])
+            self.assertFalse(diag3["cases"]["root_ok"])
+
     def test_doctor_cli_json_exit_zero(self):
         import io
         from contextlib import redirect_stdout

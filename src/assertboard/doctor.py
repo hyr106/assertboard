@@ -150,15 +150,21 @@ def run_doctor(
     providers = _probe_llm_providers()
     configured_vendors = [p["provider"] for p in providers if p["configured"]]
 
+    explicit_root = cases_root is not None
     if cases_root is None:
         default_cases = Path(__file__).resolve().parents[2] / "cases"
         if default_cases.is_dir():
             cases_root = str(default_cases)
+    root_ok = True
+    root_error = ""
+    if explicit_root and (not cases_root or not Path(cases_root).is_dir()):
+        root_ok = False
+        root_error = f"指定的案例根目录不存在或不是目录: {cases_root or '(空路径)'}"
     cases = _probe_cases(cases_root)
     bad_cases = [c["case"] for c in cases if not c["valid_json"]]
 
     return {
-        "ok": py_ok and len(kinds) > 0 and not bad_cases,
+        "ok": py_ok and len(kinds) > 0 and not bad_cases and root_ok,
         "assertboard_version": __version__,
         "python": {"version": py_ver, "ok": py_ok},
         "assertion_kinds_count": len(kinds),
@@ -171,6 +177,8 @@ def run_doctor(
         },
         "cases": {
             "root": cases_root or "",
+            "root_ok": root_ok,
+            "error": root_error,
             "count": len(cases),
             "invalid": bad_cases,
             "items": cases,
@@ -204,10 +212,13 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
     )
 
     cinfo = diag["cases"]
-    lines.append(
-        f"  本地案例健康度  {cinfo['count']} 个案例"
-        + (f"（异常: {cinfo['invalid']}）" if cinfo["invalid"] else "（全部合法）")
-    )
+    if cinfo.get("root_ok", True):
+        lines.append(
+            f"  本地案例健康度  {cinfo['count']} 个案例"
+            + (f"（异常: {cinfo['invalid']}）" if cinfo["invalid"] else "（全部合法）")
+        )
+    else:
+        lines.append(f"  本地案例健康度  不可用（{cinfo.get('error') or '案例根目录无效'}）")
     for item in cinfo["items"]:
         tags = []
         if item["has_eprj3"]:
