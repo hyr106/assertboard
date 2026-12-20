@@ -246,6 +246,47 @@ class TestCrosscheckExpansion(unittest.TestCase):
             leftovers = [p.name for p in out.iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
 
+    def test_validate_candidates_rejects_malformed_base_assertions_without_crash(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            case_dir = root / "cases" / "badbase"
+            case_dir.mkdir(parents=True)
+            (case_dir / "assertions.json").write_text(
+                json.dumps({"case": "badbase", "assertions": {"bad": 1}}),
+                encoding="utf-8",
+            )
+            candidates = root / "candidates.json"
+            candidates.write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "targets": [
+                            {
+                                "case": "badbase",
+                                "assertions": [
+                                    {
+                                        "id": "X-1",
+                                        "kind": "pcb_track_width",
+                                        "description": "d",
+                                        "params": {},
+                                        "source": "intent.md",
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.object(expansion, "ROOT", root), mock.patch.object(
+                expansion, "_open_gap_kinds", return_value={"pcb_track_width"}
+            ):
+                errors = expansion.validate_candidates(candidates)
+            self.assertIn("基础断言集缺少 assertions 数组", "\n".join(errors))
+
+
     def test_stage_dir_rejects_check_mode_combination(self):
         with redirect_stdout(io.StringIO()):
             code = expansion.main(["--check", "--stage-dir", "unused"])

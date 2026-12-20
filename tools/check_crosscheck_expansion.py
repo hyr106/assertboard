@@ -102,8 +102,23 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
         if not case or not base_path.is_file():
             errors.append(f"候选指向不存在的案例: {case!r}")
             continue
-        base = _load_json(base_path)
-        base_ids = {a.get("id") for a in base.get("assertions") or []}
+        try:
+            base = _load_json(base_path)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            errors.append(f"{case}: 基础断言集不可读或不是合法 JSON: {exc}")
+            continue
+        if not isinstance(base, dict):
+            errors.append(f"{case}: 基础断言集顶层必须是对象")
+            continue
+        base_assertions = base.get("assertions")
+        if not isinstance(base_assertions, list):
+            errors.append(f"{case}: 基础断言集缺少 assertions 数组")
+            continue
+        base_ids = {
+            a.get("id")
+            for a in base_assertions
+            if isinstance(a, dict) and isinstance(a.get("id"), str)
+        }
         assertions = target.get("assertions")
         if not isinstance(assertions, list) or not assertions:
             errors.append(f"{case}: 候选断言为空")

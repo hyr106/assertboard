@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.68] — 2026-12-20
+
+### Fixed
+
+- **Malformed base assertions no longer crash candidate validation**: `check_crosscheck_expansion.validate_candidates` now catches unreadable/invalid-JSON `cases/<case>/assertions.json`, non-object top levels, and non-array `assertions` fields, returning explicit validation errors instead of raising `AttributeError`/`TypeError`. Added 1 regression test (1145 tests total).
+
 ## [0.7.67] — 2026-12-19
 
 ### Changed
