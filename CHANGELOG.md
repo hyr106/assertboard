@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.9] — 2026-12-20
+
+### Fixed
+
+- **`inject.run_study` rejects unknown defect IDs instead of returning an empty study**: when given IDs outside the target case's defect pool, it now raises `InjectionError` listing valid IDs for that case, before running the baseline and before writing any files. This closes a vacuous-success path for library callers (CLI/MCP already validated). Added 1 regression test (1203 tests total).
+
 ## [0.9.8] — 2026-12-20
 
 ### Fixed

@@ -2183,8 +2183,13 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
 
 def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None) -> dict:
     """执行完整注入实验，返回结果字典。"""
-    base = baseline_fail_ids(src_case)
     pool = defects_for(src_case)
+    if defect_ids:
+        known = {d.id for d in pool}
+        unknown = [i for i in defect_ids if i not in known]
+        if unknown:
+            raise InjectionError(f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}")
+    base = baseline_fail_ids(src_case)
     defects = [d for d in pool if not defect_ids or d.id in defect_ids]
 
     results: list[VariantResult] = []

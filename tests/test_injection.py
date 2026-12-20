@@ -227,5 +227,15 @@ class TestDetection(unittest.TestCase):
             self.assertIn("B3-2", self.by_id[did]["collateral"], did)
 
 
+class TestRunStudyValidation(unittest.TestCase):
+    """边界：run_study 收到不属于当前案例的缺陷编号时不得静默返回空实验。"""
+
+    def test_unknown_defect_id_raises_instead_of_empty_study(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(InjectionError, "未知的缺陷编号.*D01"):
+                run_study(CASE, tmp, ["NO_SUCH_DEFECT"])
+            self.assertEqual(os.listdir(tmp), [])
+
+
 if __name__ == "__main__":
     unittest.main()
