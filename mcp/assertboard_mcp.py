@@ -36,7 +36,7 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 from assertboard import __version__  # noqa: E402
-from assertboard.diff import compare_reports  # noqa: E402
+from assertboard.diff import compare_reports, validate_report  # noqa: E402
 from assertboard.engine import render_markdown, run_case  # noqa: E402
 from assertboard.evaluators import available_kinds  # noqa: E402
 from assertboard.handoff import run_handoff  # noqa: E402
@@ -171,8 +171,10 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
                 old_report = json.load(f)
         except Exception as exc:
             return f"基线报告读取失败: {type(exc).__name__}: {exc}", True
-        if not isinstance(old_report, dict) or not isinstance(old_report.get("results"), list):
-            return "基线报告格式无效：需要 assertboard run --json 产出的报告（含 results 列表）", True
+        try:
+            validate_report(old_report, source="基线报告")
+        except ValueError as exc:
+            return f"基线报告格式无效：{exc}", True
         policy = str(args.get("fail_on") or "new-fail")
         try:
             diff = compare_reports(old_report, report.to_dict(), fail_on=policy)

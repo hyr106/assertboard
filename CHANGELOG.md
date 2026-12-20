@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.80] — 2026-12-20
+
+### Fixed
+
+- **Malformed report entries no longer crash diff/gate/MCP**: added `validate_report` requiring every `results[i]` to be an object with string `id`/`verdict` when present; `load_report` and the MCP `run_acceptance --since_report` path now reject bad entries with a readable error instead of raising `AttributeError`. Added 2 tests and extended the MCP baseline test (1162 tests total).
+
 ## [0.7.79] — 2026-12-20
 
 ### Fixed

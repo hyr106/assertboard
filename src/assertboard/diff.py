@@ -25,12 +25,27 @@ FAIL_VERDICTS = ("FAIL", "ERROR")
 POLICIES = ("new-fail", "new-fail-or-unverifiable", "any-fail")
 
 
+def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
+    """校验报告 JSON 的基础结构，避免畸形 results 条目在门禁/增量路径中崩溃。"""
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise ValueError(f"{source}缺少 results 列表")
+    for idx, item in enumerate(data["results"]):
+        if not isinstance(item, dict):
+            raise ValueError(
+                f"{source} results[{idx}] 必须是对象，实际为 {type(item).__name__}"
+            )
+        for field in ("id", "verdict"):
+            if field in item and not isinstance(item[field], str):
+                raise ValueError(
+                    f"{source} results[{idx}].{field} 必须是字符串，实际为 {type(item[field]).__name__}"
+                )
+    return data
+
+
 def load_report(path: str) -> dict[str, Any]:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-        raise ValueError(f"报告缺少 results 列表: {path}")
-    return data
+    return validate_report(data, source=f"报告 {path} ")
 
 
 def _index(report: dict[str, Any]) -> dict[str, dict[str, Any]]:

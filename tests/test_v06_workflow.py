@@ -19,6 +19,7 @@ from assertboard.diff import (
     compare_reports,
     diff_to_sarif,
     gate_report,
+    load_report,
     junit_for_diff,
     render_diff_markdown,
     report_to_junit,
@@ -278,6 +279,31 @@ class TestDiffAndGate(unittest.TestCase):
         root = ET.fromstring(report_to_junit(new))
         suite = root.find("testsuite")
         self.assertEqual((suite.get("tests"), suite.get("failures"), suite.get("errors"), suite.get("skipped")), ("4", "1", "1", "1"))
+
+    def test_load_report_rejects_malformed_result_entries(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = os.path.join(td, "bad.json")
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump({"case": "x", "results": ["not-a-dict"]}, f)
+            with self.assertRaises(ValueError) as cm:
+                load_report(bad)
+            self.assertIn("results[0] 必须是对象", str(cm.exception))
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump({"case": "x", "results": [{"id": 123, "verdict": "PASS"}]}, f)
+            with self.assertRaises(ValueError) as cm:
+                load_report(bad)
+            self.assertIn("results[0].id 必须是字符串", str(cm.exception))
+
+    def test_cli_gate_reports_malformed_baseline_without_traceback(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = os.path.join(td, "bad.json")
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump({"case": "x", "results": ["not-a-dict"]}, f)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main(["gate", bad])
+            self.assertEqual(code, 2)
+            self.assertIn("results[0] 必须是对象", err.getvalue())
 
     def test_gate_report(self):
         r = {"case": "x", "results": [_report_result("A", "PASS"), _report_result("B", "UNVERIFIABLE")]}

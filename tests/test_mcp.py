@@ -341,6 +341,15 @@ class TestRunAcceptanceBaseline(unittest.TestCase):
             self.assertTrue(r_bad["isError"])
             self.assertIn("格式无效", tool_text(r_bad))
 
+            bad_items = self._write(
+                os.path.join(work, "bad-items.json"), {"case": "x", "results": ["not-a-dict"]}
+            )
+            r_bad_items = call_tool(
+                "run_acceptance", {"case_dir": CASE1, "since_report": bad_items}
+            )
+            self.assertTrue(r_bad_items["isError"])
+            self.assertIn("results[0] 必须是对象", tool_text(r_bad_items))
+
             good = self._write(
                 os.path.join(work, "old.json"), mcp.run_case(CASE1).to_dict()
             )
