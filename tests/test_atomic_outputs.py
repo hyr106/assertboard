@@ -113,5 +113,21 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertEqual(leftovers, [])
 
 
+    def test_repair_source_audit_write_failure_preserves_existing_file(self):
+        from assertboard.repair_source import _write_text_atomic as repair_write
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "confirmation-audit.json"
+            path.write_text("old-audit\n", encoding="utf-8")
+            with mock.patch(
+                "assertboard.repair_source.os.replace", side_effect=OSError("disk full")
+            ):
+                with self.assertRaises(OSError):
+                    repair_write(path, "new-audit\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "old-audit\n")
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.70] — 2026-12-20
+
+### Changed
+
+- **Atomic source-repair audit artifacts**: confirmed-repair script (`source-api-patch.js`), `confirmation-audit.json`, and the regenerated copy netlist now use atomic text writes, so interrupted confirmation/audit output cannot truncate an existing audit file. Added 1 regression test (1147 tests total).
+
 ## [0.7.69] — 2026-12-20
 
 ### Changed

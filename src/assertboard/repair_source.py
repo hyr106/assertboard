@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -367,8 +368,7 @@ def _execute_live_source_patch(
                 if isinstance(netlist_text, str) and netlist_text.strip():
                     try:
                         nl_path = _netlist_path(str(copy_dir))
-                        with open(nl_path, "w", encoding="utf-8") as f:
-                            f.write(netlist_text)
+                        _write_text_atomic(Path(nl_path), netlist_text)
                     except RepairError:
                         pass
     finally:
@@ -383,6 +383,24 @@ def _execute_live_source_patch(
             reason = f"{reason}；{close_msg}" if reason else close_msg
 
     return ok, reason, invoke_value
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    """原子写入修复脚本/确认审计等留证文件，失败不破坏既有文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def apply_confirmed_via_source_api(
@@ -409,7 +427,7 @@ def apply_confirmed_via_source_api(
     work.mkdir(parents=True, exist_ok=True)
     script = build_source_api_patch_script(selected)
     script_path = work / "source-api-patch.js"
-    script_path.write_text(script, encoding="utf-8")
+    _write_text_atomic(script_path, script)
 
     confirmation = {
         "confirmed_by": (confirmed_by or "").strip(),
@@ -419,7 +437,9 @@ def apply_confirmed_via_source_api(
         "script_sha256": hashlib.sha256(script.encode("utf-8")).hexdigest(),
     }
     audit_path = work / "confirmation-audit.json"
-    audit_path.write_text(json.dumps(confirmation, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_text_atomic(
+        audit_path, json.dumps(confirmation, ensure_ascii=False, indent=2) + "\n"
+    )
 
     copy_dir = work / "source-repair-copy"
     steps_dir = work / "steps"
