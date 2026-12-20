@@ -279,6 +279,34 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertIn("文件编码错误", err.getvalue())
             self.assertNotIn("Traceback", err.getvalue())
 
+    def test_generate_rejects_existing_or_invalid_outputs_before_model_call(self):
+        from assertboard import cli
+        import contextlib
+        import io
+
+        case_dir = ROOT / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            existing = Path(td) / "assertions.generated.json"
+            existing.write_text("{}\n", encoding="utf-8")
+            out_dir = Path(td) / "outdir"
+            out_dir.mkdir()
+            with mock.patch(
+                "assertboard.llm.generate_assertions",
+                side_effect=AssertionError("model should not be called"),
+            ):
+                for argv in (
+                    ["generate", str(case_dir), "--intent", "x", "--out", str(existing)],
+                    ["generate", str(case_dir), "--intent", "x", "--out", str(out_dir), "--force"],
+                    ["generate", str(case_dir), "--intent", "x", "--out", str(Path(td) / "a.json"),
+                     "--record", str(out_dir)],
+                ):
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                        code = cli.main(argv)
+                    self.assertEqual(code, 2)
+                    self.assertNotIn("Traceback", err.getvalue())
+            self.assertEqual(existing.read_text(encoding="utf-8"), "{}\n")
+
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace
         import contextlib

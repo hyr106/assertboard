@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.38] — 2026-12-20
+
+### Fixed
+
+- **Generate validates outputs before spending model calls**: `generate` now checks `--out` existence (`--force` required to overwrite) and preflights `--out`, `--coverage-json`, `--coverage-md` and `--record` before invoking the model. Previously an existing output file was rejected only after generation finished. Added regression test asserting zero calls on invalid targets.
+
 ## [0.9.37] — 2026-12-20
 
 ### Fixed

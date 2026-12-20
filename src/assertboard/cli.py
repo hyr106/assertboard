@@ -652,6 +652,25 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             print(f"错误: 无法生成工程证据摘要: {exc}", file=sys.stderr)
             return 2
 
+    out_path = args.out or os.path.join(case_dir, "assertions.generated.json")
+    if os.path.exists(out_path) and not args.force:
+        print(
+            f"错误: {out_path} 已存在。确认要覆盖请加 --force。",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        _preflight_output_target(str(out_path), "断言集")
+        if getattr(args, "coverage_json", None):
+            _preflight_output_target(args.coverage_json, "覆盖率 JSON")
+        if getattr(args, "coverage_md", None):
+            _preflight_output_target(args.coverage_md, "覆盖率 Markdown")
+        if args.record:
+            _preflight_output_target(args.record, "模型运行记录")
+    except OSError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
     try:
         result = generate_assertions(
             intent,
@@ -671,14 +690,6 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         )
     except (GenerationError, LLMError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
-        return 2
-
-    out_path = args.out or os.path.join(case_dir, "assertions.generated.json")
-    if os.path.exists(out_path) and not args.force:
-        print(
-            f"错误: {out_path} 已存在。确认要覆盖请加 --force。",
-            file=sys.stderr,
-        )
         return 2
 
     _write_text_atomic(
