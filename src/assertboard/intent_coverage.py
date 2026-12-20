@@ -93,8 +93,13 @@ def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
 
 def load_assertions(path: str) -> list[dict[str, Any]]:
     """加载并校验断言集；空集、重复/空 ID、非对象条目直接报错。"""
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"断言集不可读或不是合法 JSON: {path}: {exc}") from exc
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
@@ -131,8 +136,12 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
     if not os.path.isfile(assertions_path):
         raise FileNotFoundError(f"断言集不存在: {assertions_path}")
 
-    with open(intent_path, encoding="utf-8") as f:
-        sections = parse_intent_sections(f.read())
+    try:
+        with open(intent_path, encoding="utf-8") as f:
+            intent_text = f.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"设计意图文件不可读: {intent_path}: {exc}") from exc
+    sections = parse_intent_sections(intent_text)
     assertions = load_assertions(assertions_path)
 
     from .evaluators import available_kinds

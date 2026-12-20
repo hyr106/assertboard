@@ -124,6 +124,27 @@ class IntentCoverageTest(unittest.TestCase):
                 evaluate_intent_coverage(case)
             self.assertEqual(main(["intent-coverage", case]), 2)
 
+    def test_non_utf8_intent_and_assertions_report_clear_errors(self):
+        from assertboard.cli import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            intent = os.path.join(tmp, "intent.md")
+            assertions = os.path.join(tmp, "assertions.json")
+            with open(intent, "wb") as f:
+                f.write(b"\xff\xfenot-utf8")
+            with open(assertions, "w", encoding="utf-8") as f:
+                json.dump({"assertions": [{"id": "A", "kind": "component_present"}]}, f)
+            with self.assertRaisesRegex(ValueError, "设计意图文件不可读"):
+                evaluate_intent_coverage(tmp)
+            self.assertEqual(main(["intent-coverage", tmp]), 2)
+            with open(intent, "w", encoding="utf-8") as f:
+                f.write("## 1. 电气意图\n\n正文\n")
+            with open(assertions, "wb") as f:
+                f.write(b"\xff\xfenot-utf8")
+            with self.assertRaisesRegex(ValueError, "断言集不可读"):
+                evaluate_intent_coverage(tmp)
+            self.assertEqual(main(["intent-coverage", tmp]), 2)
+
     def test_missing_files_raise_or_return_2(self):
         from assertboard.cli import main
 

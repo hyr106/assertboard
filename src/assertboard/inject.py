@@ -34,6 +34,7 @@ import shutil
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
 from .assertion import Verdict
@@ -2015,6 +2016,17 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     sch 必须一并复制：缺了它，变体里的违反项会丢失图页定位，
     让注入实验的定位能力看起来比真实引擎弱。
     """
+    src_abs = Path(src_case).resolve()
+    dst_abs = Path(dst_case).resolve()
+    if (
+        dst_abs == src_abs
+        or dst_abs.is_relative_to(src_abs)
+        or src_abs.is_relative_to(dst_abs)
+    ):
+        raise InjectionError(
+            "变体输出目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
+            f"src={src_case}, dst={dst_case}"
+        )
     if os.path.exists(dst_case):
         shutil.rmtree(dst_case)
     os.makedirs(dst_case)

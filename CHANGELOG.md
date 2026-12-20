@@ -2,6 +2,16 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.19] — 2026-12-20
+
+### Fixed
+
+- **Variant output can no longer overlap the source case**: `make_variant` now rejects a destination equal to, inside, or containing the source directory before calling `rmtree`, preventing accidental deletion of the source case when `inject`/`quality`/`repair` receive a bad output path. Added a regression test covering same-dir, parent-dir and nested destination cases.
+- **Manual blind-review pack generation refuses to overwrite existing files**: `prepare_manual_pack` now errors when the output directory is non-empty or is a file, so re-running pack generation cannot silently erase filled `findings.json` forms. Added a regression test verifying the existing review file is preserved.
+- **Intent coverage reports clear file errors**: non-UTF-8 or unreadable `intent.md` and assertion-set files now raise contextual `ValueError` messages ("设计意图文件不可读" / "断言集不可读或不是合法 JSON") instead of raw codec/JSON errors, with CLI returning exit code 2. Added a regression test for both files.
+- **Runtime archive loading handles unreadable project directories**: `load_archived` catches `OSError` from `os.listdir(project_dir)` and returns unavailable runtime evidence instead of propagating an exception. Added a regression test via mocked permission failure.
+- **Markdown diff rendering tolerates legacy report metadata**: `render_diff_markdown` accepts missing or non-object `release` fields, and escapes `|` and newlines in table cells so report metadata cannot break the generated Markdown table. Added a regression test.
+
 ## [0.9.18] — 2026-12-20
 
 ### Fixed

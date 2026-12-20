@@ -1244,9 +1244,16 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     if not ev.available:
         return unavailable(f"归档证据本身标记为不可用：{ev.reason}")
 
-    has_local_project = bool(project_dir) and os.path.isdir(project_dir) and any(
-        fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir)
-    )
+    has_local_project = False
+    if project_dir and os.path.isdir(project_dir):
+        try:
+            has_local_project = any(
+                fn.lower().endswith(".eprj3") for fn in os.listdir(project_dir)
+            )
+        except OSError as exc:
+            return unavailable(
+                f"归档证据不可读：无法读取工程目录: {type(exc).__name__}: {exc}"
+            )
     if ev.external_project and not has_local_project:
         # 外部工程（无 LICENSE，不随仓库分发）：本地没有工程文件时无从校验哈希。
         # 这时归档证据仍然是「取证当时那份工程」的记录，可用于判定，

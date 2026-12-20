@@ -1196,6 +1196,17 @@ class TestArchive(unittest.TestCase):
             self.assertFalse(got.available, raw)
             self.assertIn("归档证据不可读", got.reason)
 
+    def test_unreadable_project_dir_is_unavailable(self):
+        p = self._project()
+        path = os.path.join(p, "runtime", "evidence.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"available": True, "project_sha256": "x"}, f)
+        with mock.patch.object(rt.os, "listdir", side_effect=PermissionError("denied")):
+            got = rt.load_archived(path, p)
+        self.assertFalse(got.available)
+        self.assertIn("无法读取工程目录", got.reason)
+
     def test_missing_archive_is_unavailable(self):
         p = self._project()
         got = rt.load_archived(os.path.join(p, "nope.json"), p)

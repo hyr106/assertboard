@@ -179,14 +179,25 @@ def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = 
     }
 
 
+def _release_label(report: dict[str, Any]) -> str:
+    rel = report.get("release")
+    return str(rel.get("label", "") or "") if isinstance(rel, dict) else ""
+
+
+def _md_cell(value: object) -> str:
+    text = str(value if value is not None else "")
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+    return text.replace("|", "\\|")
+
+
 def render_diff_markdown(diff: dict[str, Any]) -> str:
     s = diff["summary"]
     old, new = diff["old"], diff["new"]
     lines = [
         "# AssertBoard 版本增量验收报告",
         "",
-        f"- 旧版本：`{old.get('case', '')}` · {old.get('generated_at', '')} · {old.get('release', {}).get('label', '')}",
-        f"- 新版本：`{new.get('case', '')}` · {new.get('generated_at', '')} · {new.get('release', {}).get('label', '')}",
+        f"- 旧版本：`{old.get('case', '')}` · {old.get('generated_at', '')} · {_release_label(old)}",
+        f"- 新版本：`{new.get('case', '')}` · {new.get('generated_at', '')} · {_release_label(new)}",
         f"- 门禁策略：`{diff['gate']['policy']}`（{diff['gate']['rule']}）→ "
         f"**{'通过' if diff['gate']['passed'] else '阻断'}**",
         "",
@@ -215,9 +226,11 @@ def render_diff_markdown(diff: dict[str, Any]) -> str:
         lines.append("| ID | 类型 | 严重度 | 旧判定 | 新判定 | 描述 |")
         lines.append("|---|---|---|---|---|---|")
         for it in items:
+            kind = _md_cell(it["kind"]).replace("`", "\\`")
             lines.append(
-                f"| {it['id']} | `{it['kind']}` | {it['severity']} | "
-                f"{it['old_verdict'] or '—'} | {it['new_verdict'] or '—'} | {it['description']} |"
+                f"| {_md_cell(it['id'])} | `{kind}` | {_md_cell(it['severity'])} | "
+                f"{_md_cell(it['old_verdict'] or '—')} | {_md_cell(it['new_verdict'] or '—')} | "
+                f"{_md_cell(it['description'])} |"
             )
         lines.append("")
     if not any(diff["buckets"].get(k) for k, _ in sections):

@@ -246,6 +246,18 @@ class TestDiffAndGate(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_reports(old, new, fail_on="bogus")
 
+    def test_diff_markdown_tolerates_missing_release_and_table_chars(self):
+        old = {"case": "c", "release": None, "results": [{
+            "id": "A|1", "kind": "k|x", "description": "line1\nline2|x", "verdict": "PASS",
+        }]}
+        new = {"case": "c", "release": "legacy", "results": [{
+            "id": "A|1", "kind": "k|x", "description": "line1\nline2|x", "verdict": "FAIL",
+        }]}
+        md = render_diff_markdown(compare_reports(old, new))
+        self.assertIn("A\\|1", md)
+        self.assertIn("line1<br>line2\\|x", md)
+        self.assertIn("`k\\|x`", md)
+
     def test_sarif_and_junit(self):
         old, new = self._reports()
         diff = compare_reports(old, new)

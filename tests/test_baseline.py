@@ -186,6 +186,28 @@ class SignatureTest(unittest.TestCase):
                 prepare_manual_pack(case, SIG, out_dir, work_dir=os.path.join(tmp, "work"))
             self.assertFalse(os.path.exists(out_dir))
 
+    def test_prepare_manual_pack_refuses_non_empty_output_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "pack")
+            vdir = os.path.join(out_dir, "V01")
+            os.makedirs(vdir)
+            sentinel = os.path.join(vdir, "findings.json")
+            with open(sentinel, "w", encoding="utf-8") as f:
+                f.write('{"findings": [{"designator": "R8", "issue": "keep"}]}')
+            with self.assertRaisesRegex(BaselineError, "已存在且非空"):
+                prepare_manual_pack(
+                    CASE1, SIG, out_dir, work_dir=os.path.join(tmp, "work")
+                )
+            with open(sentinel, encoding="utf-8") as f:
+                self.assertIn("keep", f.read())
+            file_target = os.path.join(tmp, "not-a-dir")
+            with open(file_target, "w", encoding="utf-8") as f:
+                f.write("x")
+            with self.assertRaisesRegex(BaselineError, "不是目录"):
+                prepare_manual_pack(
+                    CASE1, SIG, file_target, work_dir=os.path.join(tmp, "work2")
+                )
+
     def test_score_manual_pack_rejects_malformed_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             for idx, payload in enumerate((

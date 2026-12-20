@@ -84,6 +84,20 @@ class TestInjectionIntegrity(unittest.TestCase):
         for f in files:
             self.assertEqual(before[f], _digest(f), f"源文件被修改: {f}")
 
+    def test_make_variant_rejects_overlapping_output_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "case")
+            os.makedirs(src)
+            sentinel = os.path.join(src, "keep.txt")
+            with open(sentinel, "w", encoding="utf-8") as f:
+                f.write("keep")
+            for dst in (src, tmp, os.path.join(src, "nested")):
+                with self.assertRaisesRegex(InjectionError, "不能与源案例目录重叠"):
+                    make_variant(src, dst, defect_by_id("D07"))
+            self.assertTrue(os.path.isfile(sentinel))
+            with open(sentinel, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "keep")
+
     def test_verify_failure_raises(self):
         """校验不通过的注入必须抛错，不能静默当成「未检出」。"""
         bad = defect_by_id("D01")

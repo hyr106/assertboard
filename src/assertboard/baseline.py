@@ -1359,6 +1359,17 @@ def prepare_manual_pack(
     - ``<out_dir>-key.json``（编号 → 缺陷映射，**不得**给评审员；默认放在包外）
     """
     signatures = load_signatures(sig_path)
+    if os.path.exists(out_dir):
+        if not os.path.isdir(out_dir):
+            raise BaselineError(f"盲评包输出路径已存在但不是目录: {out_dir}")
+        try:
+            non_empty = bool(os.listdir(out_dir))
+        except OSError as exc:
+            raise BaselineError(f"盲评包输出目录不可读: {out_dir}: {exc}") from exc
+        if non_empty:
+            raise BaselineError(
+                f"盲评包输出目录已存在且非空，拒绝覆盖已有评审材料: {out_dir}"
+            )
     # 设计意图：所有变体共用同一份（来自源案例），放在包根目录。
     # 单模型基线拿到的是「意图 + 摘要」，评审员必须拿到同样的输入，否则无法判断「与意图不符」。
     intent_text = _read_intent_text(src_case)
