@@ -376,6 +376,19 @@ class ManualPackTest(unittest.TestCase):
         slot = result["summary"]["per_model"]["manual"]
         self.assertEqual(slot["detected"], ["D01"])
 
+    def test_malformed_findings_file_is_recorded_not_fatal(self):
+        out = os.path.join(self.tmp, "pack-bad-json")
+        info = prepare_manual_pack(CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work-bad"))
+        label = info["labels"][0]
+        with open(os.path.join(out, label, "findings.json"), "w", encoding="utf-8") as f:
+            f.write("{not-json")
+        result = score_manual_pack(out, SIG)
+        record = next(r for r in result["records"] if r["label"] == label)
+        self.assertFalse(record["filled"])
+        self.assertIn("解析失败", record["error"])
+        self.assertIn(label, result["unfilled_labels"])
+        self.assertTrue(result["incomplete"])
+
     def test_pack_ships_design_intent(self):
         """评审员必须拿到设计意图：单模型基线拿到的是「意图 + 摘要」，人工基线不能只给摘要。"""
         out = os.path.join(self.tmp, "pack3")

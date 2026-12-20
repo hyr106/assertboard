@@ -1421,11 +1421,11 @@ def score_manual_pack(
                 }
             )
             continue
-        with open(fpath, encoding="utf-8") as f:
-            data = json.load(f)
         try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
             findings = parse_findings(json.dumps(data, ensure_ascii=False))
-        except BaselineParseError as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, BaselineParseError) as exc:
             records.append(
                 {
                     "defect_id": defect_id,

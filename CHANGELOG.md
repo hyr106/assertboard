@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.97] — 2026-12-20
+
+### Fixed
+
+- **Manual blind scoring tolerates malformed findings files**: `score_manual_pack` now catches unreadable or invalid JSON in a reviewer's `findings.json`, records the label as unfilled with a parse error, and continues scoring the remaining forms instead of aborting the whole baseline. Added 1 regression test (1182 tests total).
+
 ## [0.7.96] — 2026-12-20
 
 ### Fixed
