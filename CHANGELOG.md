@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.16] — 2026-12-20
+
+### Fixed
+
+- **Non-UTF-8 runtime evidence archives degrade cleanly**: `load_archived` now catches `UnicodeDecodeError` and returns an unavailable `RuntimeEvidence` with the standard "归档证据不可读" reason instead of propagating an exception that turned runtime assertions into `ERROR` and blocked `auto` mode fallback. Added a regression test (1211 tests total).
+
 ## [0.9.15] — 2026-12-20
 
 ### Fixed

@@ -1175,6 +1175,16 @@ class TestArchive(unittest.TestCase):
         self.assertFalse(got.available)
         self.assertIn("不一致", got.reason)
 
+    def test_non_utf8_archive_is_unavailable(self):
+        p = self._project()
+        path = os.path.join(p, "runtime", "evidence.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfenot-utf8")
+        got = rt.load_archived(path, p)
+        self.assertFalse(got.available)
+        self.assertIn("归档证据不可读", got.reason)
+
     def test_missing_archive_is_unavailable(self):
         p = self._project()
         got = rt.load_archived(os.path.join(p, "nope.json"), p)

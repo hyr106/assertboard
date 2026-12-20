@@ -1232,7 +1232,7 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
 
     ev = RuntimeEvidence.from_dict(data)
