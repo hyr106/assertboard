@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import glob
 import html
+import json
 import os
 from typing import Any
 
@@ -35,6 +36,19 @@ _LAYER_COLORS: dict[int, str] = {
     21: "#f97316",  # Inner7
     22: "#14b8a6",  # Inner8
 }
+
+
+def _event_attr(handler: str, *args: object) -> str:
+    """构造内联 onclick 属性：参数用 JSON 编码后再做 HTML 属性转义，避免引号/换行逃逸。"""
+    encoded_args: list[str] = []
+    for arg in args:
+        value = arg if isinstance(arg, bool) else str(arg)
+        encoded = json.dumps(value, ensure_ascii=False)
+        for ch, repl in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+            encoded = encoded.replace(ch, repl)
+        encoded_args.append(encoded)
+    code = f"{handler}({', '.join(encoded_args)})"
+    return f'onclick="{html.escape(code, quote=True)}"'
 
 
 def _find_case_pcb(case_dir: str | None) -> PcbBoard | None:
@@ -296,7 +310,7 @@ def _render_pcb_svg(
             label = f"{r.assertion_id} {v.designator or v.net or ''}".strip()
             parts.append(
                 f'<g class="defect-pin" data-aid="{html.escape(r.assertion_id)}" '
-                f'onclick="focusAssertion(\'{html.escape(r.assertion_id)}\')">'
+                f'{_event_attr("focusAssertion", r.assertion_id)}>'
                 f'<circle class="pin-pulse" cx="{cx:.3f}" cy="{cy:.3f}" r="{pin_r * 1.9:.3f}" '
                 f'fill="rgba(244,63,94,0.22)" stroke="#fb7185" stroke-width="{max(0.16, stroke_scale * 0.35):.3f}"/>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{pin_r * 0.72:.3f}" fill="#f43f5e" '
@@ -395,10 +409,9 @@ def render_html(
                     coords.append(f'<span class="tag tag-des">{html.escape(d_txt)}</span>')
                 if v.net:
                     net_esc = html.escape(v.net)
-                    net_js = html.escape(v.net.replace("\\", "\\\\").replace("'", "\\'"))
                     coords.append(
                         f'<span class="tag tag-net clickable-net" title="点击在 PCB 视图中高亮该网络" '
-                        f'onclick="highlightNet(\'{net_js}\', true)">net={net_esc}</span>'
+                        f'{_event_attr("highlightNet", v.net, True)}>net={net_esc}</span>'
                     )
                 exp_act = ""
                 if v.expected or v.actual:
@@ -458,7 +471,7 @@ def render_html(
         reason_txt = str(p.get("reason") or "")
         reason_div = f'<div class="det">{html.escape(reason_txt)}</div>' if reason_txt and reason_txt != summary_txt else ""
         prop_cards.append(
-            f'<div class="prop-card" onclick="focusAssertion(\'{aid}\')">'
+            f'<div class="prop-card" {_event_attr("focusAssertion", p.get("assertion_id") or "")}>'
             f'<div class="prop-head"><strong>{aid}</strong>'
             f'<span class="lvl {lvl_cls}">{html.escape(lvl_text)}</span></div>'
             f'<div class="prop-summary">{html.escape(summary_txt or reason_txt)}</div>'
@@ -548,7 +561,7 @@ def render_html(
     ids_bits: list[str] = []
     if rel["blocking_ids"]:
         links = " ".join(
-            f'<a class="tag tag-des" href="javascript:void(0)" onclick="focusAssertion(\'{html.escape(aid)}\')">{html.escape(aid)}</a>'
+            f'<a class="tag tag-des" href="javascript:void(0)" {_event_attr("focusAssertion", aid)}>{html.escape(aid)}</a>'
             for aid in rel["blocking_ids"][:12]
         )
         more = f" …等 {len(rel['blocking_ids'])} 项" if len(rel["blocking_ids"]) > 12 else ""

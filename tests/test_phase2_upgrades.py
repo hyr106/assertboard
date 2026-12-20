@@ -163,6 +163,21 @@ class TestHtmlReport(unittest.TestCase):
         self.assertNotIn("https://cdn", doc)
         self.assertNotIn("<script src=", doc)
 
+    def test_html_inline_handlers_escape_untrusted_text(self):
+        from assertboard.assertion import Report, Result, Verdict, Violation
+        evil = "A');alert(1);//\n</script>"
+        report = Report(case="x", results=[Result(
+            assertion_id=evil, kind="component_present", description="d",
+            verdict=Verdict.FAIL, violations=[Violation(net="N');alert(2);//")],
+        )])
+        proposals = [{"assertion_id": evil, "level": "mechanical", "action": "fix"}]
+        doc = render_html(report, proposals=proposals)
+        self.assertNotIn("onclick=\"focusAssertion('", doc)
+        self.assertNotIn("onclick=\"highlightNet('", doc)
+        self.assertIn('onclick="focusAssertion(&quot;A&#x27;);alert(1);//', doc)
+        self.assertIn('onclick="highlightNet(&quot;N&#x27;);alert(2);//', doc)
+        self.assertNotIn(evil, doc)
+
     def test_eight_layer_html_renders_keepout_and_approved_gate(self):
         report = run_case(CASE8)
         doc = render_html(report, case_dir=CASE8)

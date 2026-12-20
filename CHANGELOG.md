@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.14] — 2026-12-20
+
+### Fixed
+
+- **HTML report inline handlers no longer break on quotes/newlines**: all dynamic `onclick` arguments (`focusAssertion` for assertion/proposal IDs and `highlightNet` for net names) are now JSON-encoded and HTML-attribute-escaped, preventing malformed reports or script injection when IDs/nets contain quotes, backslashes or control characters. Added a regression test with quote/payload/newline inputs (1209 tests total).
+
 ## [0.9.13] — 2026-12-20
 
 ### Fixed
