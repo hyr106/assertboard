@@ -26,7 +26,7 @@ from assertboard.diff import (
     report_to_sarif,
     validate_report,
 )
-from assertboard.engine import build_context, run_case
+from assertboard.engine import build_context, load_assertions, run_case
 from assertboard.evaluators import available_kinds
 from assertboard.evidence.pcb import _polygon_pad_extent, load_pcb
 from assertboard.llm.prompt import check_param_types
@@ -321,6 +321,10 @@ class TestDiffAndGate(unittest.TestCase):
                 validate_report(bad)
             with self.assertRaises(ValueError):
                 gate_report(bad)
+            with self.assertRaises(ValueError):
+                report_to_sarif(bad)
+            with self.assertRaises(ValueError):
+                report_to_junit(bad)
         with tempfile.TemporaryDirectory() as td:
             bad = os.path.join(td, "bad.json")
             with open(bad, "w", encoding="utf-8") as f:
@@ -332,6 +336,39 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(rel["decision"], "NO_GO")
         self.assertEqual(rel["invalid_ids"], ["A"])
         self.assertIn("判定值无效", rel["reason"])
+
+    def test_assertion_file_rejects_empty_duplicate_and_bad_shapes(self):
+        bad_cases = [
+            ([], "顶层必须是 JSON 对象"),
+            ({"case": "x", "project": {}}, "缺少 assertions 列表"),
+            ({"case": "x", "assertions": []}, "断言集为空"),
+            ({"case": "x", "assertions": ["not-a-dict"]}, "必须是对象"),
+            ({"case": "x", "assertions": [{"id": "  ", "kind": "k"}]}, "id 不能为空"),
+            ({"case": "x", "assertions": [{"id": "A", "kind": "k"}, {"id": "A", "kind": "k"}]}, "重复断言 ID"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for idx, (payload, expected) in enumerate(bad_cases):
+                path = os.path.join(td, f"bad{idx}.json")
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(payload, f, ensure_ascii=False)
+                with self.assertRaises(ValueError) as cm:
+                    load_assertions(path)
+                self.assertIn(expected, str(cm.exception))
+
+    def test_cli_run_empty_assertion_file_exits_2(self):
+        case = _case("crystal-guard-min")
+        with open(os.path.join(case, "assertions.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        data["assertions"] = []
+        with tempfile.TemporaryDirectory() as td:
+            empty = os.path.join(td, "empty.json")
+            with open(empty, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["run", case, "--assertions", empty, "--quiet"])
+        self.assertEqual(code, 2)
+        self.assertIn("断言集为空", err.getvalue())
 
     def test_cli_gate_reports_malformed_baseline_without_traceback(self):
         with tempfile.TemporaryDirectory() as td:

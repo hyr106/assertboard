@@ -17,12 +17,34 @@ if TYPE_CHECKING:
 
 
 def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
-    """加载断言集文件。返回 (case 元信息, 断言列表)。"""
+    """加载断言集文件。返回 (case 元信息, 断言列表)。
+
+    空断言集、非对象顶层、缺失/重复/空 ID 均直接报错，避免空报告或歧义 ID
+    流入门禁/增量对比。
+    """
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError(f"断言集顶层必须是 JSON 对象: {path}")
+    raw_assertions = data.get("assertions")
+    if not isinstance(raw_assertions, list):
+        raise ValueError(f"断言集缺少 assertions 列表: {path}")
+    if not raw_assertions:
+        raise ValueError(f"断言集为空，至少需要 1 条断言: {path}")
 
     meta = {k: v for k, v in data.items() if k != "assertions"}
-    assertions = [Assertion.from_dict(a) for a in (data.get("assertions") or [])]
+    assertions: list[Assertion] = []
+    seen: set[str] = set()
+    for idx, raw in enumerate(raw_assertions):
+        if not isinstance(raw, dict):
+            raise ValueError(f"断言集 assertions[{idx}] 必须是对象: {type(raw).__name__}")
+        item = Assertion.from_dict(raw)
+        if not item.id.strip():
+            raise ValueError(f"断言集 assertions[{idx}].id 不能为空")
+        if item.id in seen:
+            raise ValueError(f"断言集存在重复断言 ID: {item.id}")
+        seen.add(item.id)
+        assertions.append(item)
     return meta, assertions
 
 

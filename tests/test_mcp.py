@@ -286,6 +286,18 @@ class TestRunAcceptance(unittest.TestCase):
         self.assertTrue(r["isError"])
         self.assertIn("不存在", tool_text(r))
 
+    def test_empty_assertions_file_is_error(self):
+        with open(os.path.join(CASE3, "assertions.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        data["assertions"] = []
+        with tempfile.TemporaryDirectory(prefix="ab-mcp-empty-") as work:
+            empty = os.path.join(work, "empty.json")
+            with open(empty, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            r = call_tool("run_acceptance", {"case_dir": CASE3, "assertions_file": empty})
+        self.assertTrue(r["isError"])
+        self.assertIn("断言集为空", tool_text(r))
+
     def test_nonexistent_assertions_file_is_error(self):
         r = call_tool(
             "run_acceptance", {"case_dir": CASE1, "assertions_file": "no/such.json"}

@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.83] — 2026-12-20
+
+### Fixed
+
+- **Empty/invalid assertion sets blocked at load time**: `load_assertions` now rejects non-object top-level JSON, missing `assertions` list, empty assertion sets, non-object entries, empty IDs and duplicate assertion IDs with readable `ValueError`s. `assertboard run` therefore exits `2` instead of `0` for an empty assertion file, and MCP `run_acceptance` returns a readable error; duplicate IDs can no longer collapse silently in diff indexing.
+- **SARIF/JUnit exporters validate input**: `report_to_sarif` and `report_to_junit` now call `validate_report`, so direct API callers cannot turn an unknown verdict into a silently omitted SARIF result or a passing JUnit testcase. Added 3 tests and extended the unknown-verdict test (1167 tests total).
+
 ## [0.7.82] — 2026-12-20
 
 ### Fixed

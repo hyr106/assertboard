@@ -856,7 +856,7 @@ class TestExternalProject(unittest.TestCase):
 
     def test_non_runtime_only_case_still_requires_netlist(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-ro2-")
-        data = {"case": "x", "project": {}, "assertions": []}
+        data = {"case": "x", "project": {}, "assertions": [{"id": "X-1", "kind": "nets_all_routed", "description": "d", "params": {}}]}
         with open(os.path.join(tmp, "assertions.json"), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
         with self.assertRaises(FileNotFoundError):

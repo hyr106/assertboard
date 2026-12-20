@@ -242,6 +242,7 @@ def _rules_for(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True) -> dict[str, Any]:
     """把单份报告转成 SARIF 2.1.0。"""
+    validate_report(report, source="报告")
     case = str(report.get("case", "") or "report")
     chosen: list[dict[str, Any]] = []
     for r in report.get("results") or []:
@@ -331,6 +332,7 @@ def _xml_text(text: str) -> str:
 
 def report_to_junit(report: dict[str, Any]) -> str:
     """把单份报告转成 JUnit XML；FAIL→failure，ERROR→error，UNV→skipped。"""
+    validate_report(report, source="报告")
     case = str(report.get("case", "") or "report")
     rows = report.get("results") or []
     failures = errors = skipped = 0
