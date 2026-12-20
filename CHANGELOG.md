@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.25] — 2026-12-20
+
+### Fixed
+
+- **Live Source API repair no longer deletes pre-existing `source-repair-copy`**: `repair_source.apply_confirmed_via_source_api` stopped unconditionally calling `shutil.rmtree(copy_dir)` before `make_variant`. It now relies on the variant marker check, so a non-empty user directory named `source-repair-copy` inside the work directory is refused and preserved instead of being silently removed. Added regression test.
+- **Baseline variant cleanup only removes tool-generated directories**: `baseline.build_variant_digests` previously deleted `variant-<id>` on any exception when `keep=False`, which would also delete a pre-existing external directory that `make_variant` had just refused to overwrite. Cleanup now requires `inject.is_generated_variant_dir` (new public read-only wrapper around the marker/legacy check), preserving external directories while still cleaning partial generated variants. Added regression test.
+- **Doctor probes tolerate malformed CLI JSON and unreadable case directories**: `_probe_lceda_cli` reports non-object JSON payloads as `doctor_ok=False` with an explicit `doctor_error` instead of an `AttributeError`; `_probe_cases` returns an empty list when the case root cannot be listed (`OSError`) instead of aborting `doctor`. Added regression tests.
+
 ## [0.9.24] — 2026-12-20
 
 ### Fixed

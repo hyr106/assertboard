@@ -399,6 +399,28 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
             self.assertEqual(code_ok, 0)
 
 
+    def test_live_mode_refuses_to_delete_unmarked_existing_copy_dir(self):
+        from assertboard.inject import InjectionError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = self._make_clean_mechanical_case(root)
+            work = root / "work"
+            copy = work / "source-repair-copy"
+            copy.mkdir(parents=True)
+            sentinel = copy / "keep.txt"
+            sentinel.write_text("user data", encoding="utf-8")
+            with self.assertRaisesRegex(InjectionError, "拒绝覆盖非本工具生成的目录"):
+                apply_confirmed_via_source_api(
+                    str(case),
+                    str(work),
+                    confirm_ids=["M-1"],
+                    confirmed_by="reviewer-li",
+                    execute_live=True,
+                )
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "user data")
+
+
 class TestRuntimeEvidenceRefresh(unittest.TestCase):
     def test_refresh_resolves_project_subdir_with_eprj3(self):
         from types import SimpleNamespace

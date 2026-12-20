@@ -572,5 +572,24 @@ class ManualPackTest(unittest.TestCase):
         self.assertEqual(result["unfilled_labels"], [])
 
 
+class VariantDirSafetyTest(unittest.TestCase):
+    def test_build_variant_digests_keeps_preexisting_external_dir_on_error(self):
+        from assertboard.baseline import build_variant_digests
+
+        with tempfile.TemporaryDirectory() as td:
+            work = os.path.join(td, "work")
+            os.makedirs(work)
+            d = defects_for(CASE1)[0]
+            dst = os.path.join(work, f"variant-{d.id}")
+            os.makedirs(dst)
+            sentinel = os.path.join(dst, "keep.txt")
+            with open(sentinel, "w", encoding="utf-8") as f:
+                f.write("user data")
+            rows = build_variant_digests(CASE1, work, keep=False, defects=[d])
+            self.assertEqual(len(rows), 1)
+            self.assertIn("拒绝覆盖非本工具生成的目录", rows[0].error)
+            self.assertTrue(os.path.isfile(sentinel))
+
+
 if __name__ == "__main__":
     unittest.main()

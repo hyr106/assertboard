@@ -2030,6 +2030,11 @@ def _is_generated_variant_dir(path: str, defect_id: str) -> bool:
     return isinstance(data, dict) and str(data.get("case", "")).endswith(f"+{defect_id}")
 
 
+def is_generated_variant_dir(path: str, defect_id: str) -> bool:
+    """公开的只读判定：目录是否为本工具为指定缺陷生成的变体。"""
+    return _is_generated_variant_dir(path, defect_id)
+
+
 def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     """从源案例派生一个注入缺陷的变体案例目录。
 

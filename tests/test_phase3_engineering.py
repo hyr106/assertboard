@@ -330,5 +330,32 @@ class TestHandoffHtmlAndProposals(unittest.TestCase):
             self.assertEqual(prop_data["proposals"][0]["level"], "mechanical")
 
 
+class TestDoctorProbeShapes(unittest.TestCase):
+    def test_probe_lceda_cli_rejects_non_object_json_without_exception(self):
+        from assertboard import doctor
+
+        completed = mock.Mock(returncode=0, stdout='{"ok": true}', stderr="")
+        with (
+            mock.patch.object(doctor, "cli_available", return_value=True),
+            mock.patch.object(doctor, "cli_path", return_value="/fake/lceda-pro"),
+            mock.patch.object(doctor.subprocess, "run", return_value=completed),
+            mock.patch.object(doctor.json, "loads", return_value=[1, 2, 3]),
+        ):
+            info = doctor._probe_lceda_cli()
+        self.assertTrue(info["available"])
+        self.assertFalse(info["doctor_ok"])
+        self.assertIn("顶层不是对象", info["doctor_error"])
+
+    def test_doctor_survives_unreadable_cases_directory(self):
+        from assertboard.doctor import _probe_cases
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("pathlib.Path.iterdir", side_effect=PermissionError("denied")):
+                self.assertEqual(_probe_cases(td), [])
+                diag = run_doctor(check_eda=False, cases_root=td)
+            self.assertEqual(diag["cases"]["count"], 0)
+            self.assertEqual(diag["cases"]["invalid"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

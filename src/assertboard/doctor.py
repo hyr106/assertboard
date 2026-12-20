@@ -52,6 +52,10 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
         end = raw.rfind("}")
         if start != -1 and end > start:
             parsed = json.loads(raw[start : end + 1])
+            if not isinstance(parsed, dict):
+                info["doctor_ok"] = False
+                info["doctor_error"] = "doctor 输出 JSON 顶层不是对象"
+                return info
             info["doctor_ok"] = bool(parsed.get("ok"))
             data = parsed.get("value") if isinstance(parsed.get("value"), dict) else (
                 parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
@@ -111,7 +115,11 @@ def _probe_cases(cases_root: str | None) -> list[dict[str, Any]]:
         return []
     out: list[dict[str, Any]] = []
     root = Path(cases_root)
-    for child in sorted(root.iterdir()):
+    try:
+        children = sorted(root.iterdir())
+    except OSError:
+        return []
+    for child in children:
         if not child.is_dir():
             continue
         apath = child / "assertions.json"

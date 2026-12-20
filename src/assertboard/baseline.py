@@ -42,7 +42,7 @@ from .evidence.netlist import load_netlist
 from .evidence.pcb import load_pcb, mil_to_mm
 from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
 from .evidence.track_rules import track_rule_summary
-from .inject import Defect, InjectionError, defects_for, make_variant
+from .inject import Defect, InjectionError, defects_for, is_generated_variant_dir, make_variant
 
 PROMPT_VERSION = "baseline-single-model/1"
 
@@ -976,7 +976,8 @@ def build_variant_digests(
                     error=f"{type(exc).__name__}: {exc}",
                 )
             )
-            if not keep and os.path.isdir(dst):
+            # 只清理确实由本工具生成的变体；若 dst 是拒绝覆盖的外部目录，绝不能顺手删掉。
+            if not keep and is_generated_variant_dir(dst, d.id):
                 shutil.rmtree(dst, ignore_errors=True)
             continue
 

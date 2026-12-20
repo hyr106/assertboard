@@ -22,7 +22,6 @@ import datetime
 import hashlib
 import json
 import os
-import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -488,8 +487,8 @@ def apply_confirmed_via_source_api(
     if execute_live:
         from .inject import Defect, make_variant
 
-        if copy_dir.exists():
-            shutil.rmtree(copy_dir)
+        # 不在 make_variant 之前自行清理：由它按标记确认是否本工具生成的旧副本，
+        # 避免 work 目录里已有同名用户目录时被无条件删除。
         make_variant(
             case_dir,
             str(copy_dir),
