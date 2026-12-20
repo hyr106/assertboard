@@ -2071,7 +2071,14 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
 
     _write_text_atomic(os.path.join(dst_case, "assertions.json"), json.dumps(data, ensure_ascii=False, indent=2))
 
-    defect.apply(dst_case)
+    try:
+        defect.apply(dst_case)
+    except InjectionError:
+        raise
+    except Exception as exc:
+        raise InjectionError(
+            f"{defect.id} 注入执行失败：{type(exc).__name__}: {exc}（{defect.name}）"
+        ) from exc
 
     # 注入后必须回读校验：脚本跑完不等于注入生效。
     # D07 曾因 PAD_NET 取不到位号而静默失效，靠这条校验才能发现。

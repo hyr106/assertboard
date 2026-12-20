@@ -323,5 +323,27 @@ class TestVariantVerifyErrors(unittest.TestCase):
                 inject.make_variant(str(src), str(Path(tmp) / "dst"), defect)
 
 
+class TestVariantApplyErrors(unittest.TestCase):
+    """边界：缺陷注入函数自身抛异常时，统一包装成 InjectionError。"""
+
+    def test_apply_exception_is_wrapped(self):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / "assertions.json").write_text(
+                json.dumps({"assertions": [{"id": "A", "kind": "component_count"}]}),
+                encoding="utf-8",
+            )
+
+            def broken_apply(case):
+                raise KeyError("R1")
+
+            defect = inject.Defect("X", "noop", "netlist", "", broken_apply, [])
+            with self.assertRaisesRegex(inject.InjectionError, "注入执行失败.*KeyError"):
+                inject.make_variant(str(src), str(Path(tmp) / "dst"), defect)
+
+
 if __name__ == "__main__":
     unittest.main()

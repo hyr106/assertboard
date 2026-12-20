@@ -414,7 +414,7 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
     BOM / PCB 的连带同步**不做**：那是需要人工确认的连带影响，
     自动改会让「回归验证」失去意义（它正是用来暴露这些连带矛盾的）。
     """
-    from .inject import Defect, make_variant  # 同包复用，避免两套复制逻辑漂移
+    from .inject import Defect, InjectionError, make_variant  # 同包复用，避免两套复制逻辑漂移
 
     applied = [p for p in proposals if p.level == LEVEL_MECHANICAL and p.field_name and p.designator]
 
@@ -447,7 +447,12 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
         expected=[p.assertion_id for p in applied],
         verify=_verify if applied else None,
     )
-    make_variant(src_case, dst_case, defect)
+    try:
+        make_variant(src_case, dst_case, defect)
+    except InjectionError as exc:
+        if isinstance(exc.__cause__, RepairError):
+            raise exc.__cause__ from exc
+        raise
     return applied
 
 
