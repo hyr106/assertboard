@@ -113,6 +113,30 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
             self.assertEqual(res.content, "ok")
             self.assertEqual(captured_urls, [f"{spec.base_url.rstrip('/')}/chat/completions"])
 
+    def test_full_chat_completions_base_url_is_normalized(self) -> None:
+        env = {k: v for k, v in os.environ.items()
+               if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        env["ZEOAPI_API_KEY"] = "dummy-token"
+        payload = {
+            "model": "gpt-6.2-astra",
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"total_tokens": 1},
+        }
+        captured = []
+
+        def fake_urlopen(req, timeout=120.0):
+            captured.append(req.full_url)
+            return _FakeHttpResponse(payload)
+
+        with mock.patch.dict(os.environ, env, clear=True):
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                chat(
+                    [{"role": "user", "content": "ping"}],
+                    provider="zeoapi",
+                    base_url="https://gateway.example.test/v1/chat/completions/",
+                )
+        self.assertEqual(captured, ["https://gateway.example.test/v1/chat/completions"])
+
     def test_invalid_transport_retries_falls_back_and_url_timeout_is_reported(self) -> None:
         env = {k: v for k, v in os.environ.items()
                if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}

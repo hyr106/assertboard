@@ -21,7 +21,7 @@ from . import __version__
 from .engine import load_assertions
 from .evaluators import available_kinds
 from .evidence.runtime import cli_available, cli_path
-from .llm.provider import PROVIDERS
+from .llm.provider import PROVIDERS, normalize_base_url
 
 
 def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[str, Any]:
@@ -95,7 +95,7 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
         spec = PROVIDERS[name]
         has_own = bool(os.environ.get(spec.key_env, "").strip())
         prov_base = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{name.upper()}", "").strip()
-        eff_base = (prov_base or generic_base or spec.base_url).rstrip("/")
+        eff_base = normalize_base_url(prov_base or generic_base or spec.base_url)
         rows.append(
             {
                 "provider": name,

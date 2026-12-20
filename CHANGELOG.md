@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.40] — 2026-12-20
+
+### Fixed
+
+- **Full `/chat/completions` base URLs are normalized**: gateways often advertise the complete endpoint URL (as pasted in API docs). `resolve_config` / `doctor` now strip a trailing `/chat/completions` and slashes before `chat()` appends its own path, avoiding duplicated `/chat/completions/chat/completions` requests. Added regression test.
+
 ## [0.9.39] — 2026-12-20
 
 ### Fixed

@@ -154,6 +154,20 @@ class ChatResult:
         }
 
 
+def normalize_base_url(url: str) -> str:
+    """Normalize an OpenAI-compatible base URL.
+
+    Users often paste the full ``.../chat/completions`` endpoint advertised by a
+    gateway.  ``chat()`` appends ``/chat/completions`` itself, so strip the suffix
+    and trailing slashes to avoid requesting ``.../chat/completions/chat/completions``.
+    """
+    base = (url or "").strip().rstrip("/")
+    suffix = "/chat/completions"
+    if base.lower().endswith(suffix):
+        base = base[: -len(suffix)].rstrip("/")
+    return base
+
+
 def resolve_config(
     provider: str | None = None,
     model: str | None = None,
@@ -200,7 +214,12 @@ def resolve_config(
             raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
 
     prov_base_env = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", "").strip()
-    final_base = (base_url or prov_base_env or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip() or spec.base_url).rstrip("/")
+    final_base = normalize_base_url(
+        base_url
+        or prov_base_env
+        or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
+        or spec.base_url
+    )
     final_model = model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
 
     return spec, final_base, final_model, key
