@@ -522,6 +522,26 @@ class TestRuntimeEvidenceRefresh(unittest.TestCase):
             self.assertEqual(seen["archive"], str(case / "runtime" / "evidence.json"))
             self.assertEqual(res["archive"], "runtime/evidence.json")
 
+    def test_refresh_returns_unavailable_when_archive_write_fails(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from assertboard.repair import _refresh_runtime_evidence
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            ev = SimpleNamespace(available=True, reason="", cli_version="4",
+                                  collected_at="2026-12-20T00:00:00+08:00", project_sha256="a" * 64)
+            with (
+                patch("assertboard.evidence.runtime.cli_available", return_value=True),
+                patch("assertboard.evidence.runtime.collect", return_value=ev),
+                patch("assertboard.evidence.runtime.save_archived", side_effect=PermissionError("denied")),
+            ):
+                res = _refresh_runtime_evidence(str(case))
+        self.assertFalse(res["refreshed"])
+        self.assertIn("运行时证据归档写入失败", res["reason"])
+
     def test_refresh_returns_unavailable_when_project_dir_listing_fails(self):
         from unittest.mock import patch
 

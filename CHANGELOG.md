@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.47] — 2026-12-20
+
+### Fixed
+
+- **Runtime evidence refresh never raises from capture/archive failures**: `_refresh_runtime_evidence()` now catches unexpected capture exceptions and archive write `OSError`s and returns `refreshed: false` with a descriptive reason, keeping the repair regression alive. Added regression test.
+
 ## [0.9.46] — 2026-12-20
 
 ### Fixed

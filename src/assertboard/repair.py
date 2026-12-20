@@ -686,10 +686,22 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
         ids = []
         netlist = f"(网表不可读：{type(exc).__name__})"
 
-    ev = rt.collect(project_dir, lcsc_ids=ids)
+    try:
+        ev = rt.collect(project_dir, lcsc_ids=ids)
+    except Exception as exc:
+        return {
+            "refreshed": False,
+            "reason": f"运行时证据采集异常: {type(exc).__name__}: {exc}",
+        }
     if not ev.available:
         return {"refreshed": False, "reason": ev.reason}
-    rt.save_archived(ev, archive)
+    try:
+        rt.save_archived(ev, archive)
+    except OSError as exc:
+        return {
+            "refreshed": False,
+            "reason": f"运行时证据归档写入失败: {archive}: {exc}",
+        }
     return {
         "refreshed": True,
         "cli_version": ev.cli_version,
