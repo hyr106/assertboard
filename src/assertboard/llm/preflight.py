@@ -115,26 +115,37 @@ def probe_reviewers(
 
 def render_probe_text(report: dict[str, Any]) -> str:
     """渲染人类可读的预检摘要（不含密钥）。"""
+    if not isinstance(report, dict):
+        report = {}
+    quota = report.get("quota_exhausted")
+    quota_text = ", ".join(str(x) for x in quota) if isinstance(quota, list) else ""
     lines = [
         f"复核员 API 预检 · {report.get('probe_version', '')}",
         (
             f"探测 {report.get('probed', 0)} 家：通过 {report.get('passed', 0)}，"
             f"失败 {report.get('failed', 0)}"
             + (
-                f"；疑似余额/配额不足：{', '.join(report.get('quota_exhausted') or [])}"
-                if report.get("quota_exhausted")
+                f"；疑似余额/配额不足：{quota_text}"
+                if quota_text
                 else ""
             )
         ),
     ]
-    for item in report.get("results") or []:
+    results = report.get("results")
+    if not isinstance(results, list):
+        results = []
+    for item in results:
+        if not isinstance(item, dict):
+            continue
         if item.get("ok"):
             detail = f"OK（{item.get('elapsed_ms', 0)} ms"
-            if item.get("reply"):
-                detail += f"，回复 {item.get('reply', '')[:30]!r}"
+            reply = item.get("reply")
+            if reply:
+                detail += f"，回复 {str(reply)[:30]!r}"
             detail += "）"
         else:
-            detail = f"失败（{item.get('elapsed_ms', 0)} ms）：{item.get('error', '')[:160]}"
+            error = item.get("error")
+            detail = f"失败（{item.get('elapsed_ms', 0)} ms）：{str(error or '')[:160]}"
             if item.get("skipped_reason"):
                 detail += f" [{item.get('skipped_reason')}]"
             if item.get("quota_exhausted"):

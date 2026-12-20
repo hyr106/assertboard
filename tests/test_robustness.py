@@ -231,6 +231,18 @@ class TestQualityMalformedSet(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "断言集不可读或不是合法 JSON"):
                         quality.evaluate_set("bad", str(path), "case", {}, {})
 
+    def test_control_layer_without_variant_dir_rejected(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "set.json"
+            p.write_text(
+                json.dumps({"assertions": [{"id": "A", "kind": "component_count", "params": {"count": 0}}]}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "缺陷集缺少对照组目录"):
+                quality.evaluate_set("bad", str(p), "case", {}, {"D00": "control"})
+
     def test_run_quality_validates_sets_before_building_variants(self):
         from assertboard import quality
 

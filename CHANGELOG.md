@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.31] — 2026-12-20
+
+### Fixed
+
+- **Probe preflight rendering tolerates malformed reports**: `llm.preflight.render_probe_text` now handles non-dict reports, non-list/malformed `results` entries, non-list `quota_exhausted`, and non-string `reply`/`error` values without crashing while keeping the normal summary format. Added regression tests.
+- **Quality evaluation names missing control variant directory**: `quality.evaluate_set` now raises a clear `ValueError("缺陷集缺少对照组目录...")` when the control layer exists but its variant directory is absent, instead of leaking `KeyError`. Added regression test.
+- **Confirmation gate normalizes confirm-id input safely**: `repair_source.validate_confirmed_proposals` accepts a single string as one proposal ID and skips non-string items instead of raising `AttributeError` on `.strip()`. Added regression test.
+
 ## [0.9.30] — 2026-12-20
 
 ### Fixed

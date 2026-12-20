@@ -233,5 +233,28 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+class TestRenderProbeTextMalformed(unittest.TestCase):
+    """预检摘要渲染遇到畸形/缺字段报告时不能崩溃。"""
+
+    def test_malformed_results_and_quota_do_not_crash(self):
+        text = render_probe_text({
+            "probe_version": "v1",
+            "ok": False,
+            "quota_exhausted": "not-a-list",
+            "results": [None, 5, {"reviewer": "a/b", "ok": True, "reply": 123},
+                        {"reviewer": "c/d", "ok": False, "error": 500}],
+        })
+        self.assertIn("NOT_READY", text)
+        self.assertIn("a/b", text)
+        self.assertIn("回复 '123'", text)
+        self.assertIn("c/d", text)
+        self.assertIn("500", text)
+        self.assertNotIn("not-a-list", text)
+
+    def test_non_dict_report_renders_not_ready(self):
+        text = render_probe_text(None)  # type: ignore[arg-type]
+        self.assertIn("NOT_READY", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -74,6 +74,14 @@ class TestConfirmationGate(unittest.TestCase):
         selected = validate_confirmed_proposals(self._sample_proposals(), ["B1-3"], "alice")
         self.assertEqual([p.assertion_id for p in selected], ["B1-3"])
 
+    def test_string_or_mixed_confirm_ids_are_normalized(self):
+        selected = validate_confirmed_proposals(self._sample_proposals(), " B1-3 ", "alice")
+        self.assertEqual([p.assertion_id for p in selected], ["B1-3"])
+        selected2 = validate_confirmed_proposals(
+            self._sample_proposals(), [None, 123, " B1-3 ", ""], "alice"
+        )
+        self.assertEqual([p.assertion_id for p in selected2], ["B1-3"])
+
 
 class TestSourceApiScriptAndRegression(unittest.TestCase):
     def test_generated_script_uses_official_source_api_and_wait_barriers(self):

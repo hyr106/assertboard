@@ -59,7 +59,15 @@ def validate_confirmed_proposals(
             "写回前必须人工确认：请通过 --confirmed-by <确认人> 明确记录确认人"
         )
 
-    wanted = [i.strip() for i in (confirm_ids or []) if i and i.strip()]
+    if isinstance(confirm_ids, str):
+        confirm_ids = [confirm_ids]
+    wanted: list[str] = []
+    for item in confirm_ids or []:
+        if not isinstance(item, str):
+            continue
+        text = item.strip()
+        if text:
+            wanted.append(text)
     if not wanted:
         raise ConfirmationGateError(
             "写回前必须人工确认：请通过 --confirm-proposal <断言ID> 显式指定要应用的提案"

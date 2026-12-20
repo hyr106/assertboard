@@ -166,6 +166,8 @@ def evaluate_set(
     control_id = next((d for d, l in res.layers.items() if l == "control"), None)
     if control_id is None:
         raise ValueError("缺陷集缺少对照组（layer=control），无法建立基线")
+    if control_id not in variants:
+        raise ValueError(f"缺陷集缺少对照组目录（{control_id}），无法建立基线")
 
     # 基线：原始案例
     base_path = _prepare_assertion_file(src_path, variants[control_id], "base")
