@@ -93,6 +93,10 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertIn(R2.name, text)
         self.assertIn("余额/配额不足", text)
 
+    def test_empty_reviewer_list_is_rejected_not_vacuously_ready(self):
+        with self.assertRaisesRegex(ValueError, "至少需要 1 个复核员"):
+            probe_reviewers([])
+
     def test_empty_reply_is_treated_as_failure(self):
         def fake(messages, **kw):
             return ChatResult(

@@ -32,6 +32,8 @@ def probe_reviewers(
     max_tokens: int = 256,
 ) -> dict[str, Any]:
     """逐个探测复核员连通性；每次只调用一次，不做重试，不抛单员异常。"""
+    if not reviewers:
+        raise ValueError("至少需要 1 个复核员进行 API 预检，空列表不能判定为 READY")
     caller = call or chat
     results: list[dict[str, Any]] = []
     for rv in reviewers:

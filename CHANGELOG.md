@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.7] — 2026-12-20
+
+### Fixed
+
+- **Empty reviewer list can no longer pass API preflight vacuously**: `probe_reviewers([])` previously returned `ok: true` / READY with 0 probed reviewers. It now raises `ValueError("至少需要 1 个复核员进行 API 预检...")`. Added 1 regression test (1201 tests total).
+
 ## [0.9.6] — 2026-12-20
 
 ### Fixed
