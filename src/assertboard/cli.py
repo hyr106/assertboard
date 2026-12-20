@@ -41,6 +41,11 @@ def _write_text_atomic(path: str, text: str) -> None:
     """原子写入文本输出：中断或失败时不破坏同路径的既有文件。"""
     _ensure_parent(path)
     directory = os.path.dirname(os.path.abspath(path)) or "."
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
     fd, tmp_path = tempfile.mkstemp(
         prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory
     )
@@ -49,6 +54,8 @@ def _write_text_atomic(path: str, text: str) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp_path, existing_mode)
         os.replace(tmp_path, path)
     except BaseException:
         try:

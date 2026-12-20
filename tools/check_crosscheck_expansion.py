@@ -44,6 +44,11 @@ def _load_json(path: Path) -> Any:
 def _write_bytes_atomic(path: Path, raw: bytes) -> None:
     """同目录临时文件 + 原子替换，失败时清理临时文件。"""
     path.parent.mkdir(parents=True, exist_ok=True)
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
     fd, tmp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -52,6 +57,8 @@ def _write_bytes_atomic(path: Path, raw: bytes) -> None:
             f.write(raw)
             f.flush()
             os.fsync(f.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp_name, existing_mode)
         os.replace(tmp_name, path)
     except BaseException:
         try:

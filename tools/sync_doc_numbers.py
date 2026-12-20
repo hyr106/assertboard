@@ -161,6 +161,11 @@ def render_block(baseline: dict) -> str:
 def _write_text_atomic(path: Path, text: str) -> None:
     """原子写入文档/台账文件：失败时保留旧文件并清理临时文件。"""
     path.parent.mkdir(parents=True, exist_ok=True)
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
     fd, tmp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -169,6 +174,8 @@ def _write_text_atomic(path: Path, text: str) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp_name, existing_mode)
         os.replace(tmp_name, path)
     except BaseException:
         try:

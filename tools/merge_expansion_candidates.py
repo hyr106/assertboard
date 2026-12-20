@@ -28,6 +28,11 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
     import tempfile
 
     path.parent.mkdir(parents=True, exist_ok=True)
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
     fd, tmp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -37,6 +42,8 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp_name, existing_mode)
         os.replace(tmp_name, path)
     except BaseException:
         try:

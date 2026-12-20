@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.78] — 2026-12-20
+
+### Fixed
+
+- **Atomic writers preserve existing file permissions**: all atomic text writers now read the target's current mode before `mkstemp` (which defaults to `0600`) and restore it on the temp file before `os.replace`, so regenerating shared docs/reports on POSIX no longer silently tightens their permissions. Added 1 regression test (1158 tests total).
+
 ## [0.7.77] — 2026-12-20
 
 ### Changed

@@ -388,6 +388,11 @@ def _execute_live_source_patch(
 def _write_text_atomic(path: Path, text: str) -> None:
     """原子写入修复脚本/确认审计等留证文件，失败不破坏既有文件。"""
     path.parent.mkdir(parents=True, exist_ok=True)
+    existing_mode = None
+    try:
+        existing_mode = os.stat(path).st_mode & 0o7777
+    except OSError:
+        pass
     fd, tmp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -396,6 +401,8 @@ def _write_text_atomic(path: Path, text: str) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if existing_mode is not None:
+            os.chmod(tmp_name, existing_mode)
         os.replace(tmp_name, path)
     except BaseException:
         try:

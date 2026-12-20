@@ -25,6 +25,19 @@ class AtomicOutputTest(unittest.TestCase):
             ]
             self.assertEqual(leftovers, [])
 
+    def test_atomic_write_preserves_existing_mode(self):
+        import stat as stat_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "shared.json")
+            Path(path).write_text("old\n", encoding="utf-8")
+            expected = stat_mod.S_IMODE(os.stat(path).st_mode)
+            with mock.patch("assertboard.cli.os.chmod") as chmod:
+                _write_text_atomic(path, "new\n")
+            chmod.assert_called_once()
+            self.assertEqual(chmod.call_args.args[1], expected)
+            self.assertEqual(Path(path).read_text(encoding="utf-8"), "new\n")
+
     def test_atomic_write_fsyncs_before_replace(self):
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, "durable.json")
