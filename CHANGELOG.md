@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.6] — 2026-12-20
+
+### Fixed
+
+- **Assertion loader validates optional `project` object**: `engine.load_assertions` now rejects a non-object top-level `project` (e.g. string) with a clear `ValueError`, preventing `AttributeError` later in `build_context`/`run_case` when resolving project paths. Extended the bad-shape regression cases (1191 tests total).
+
 ## [0.8.5] — 2026-12-20
 
 ### Fixed

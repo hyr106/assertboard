@@ -26,6 +26,8 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
         data = json.load(f)
     if not isinstance(data, dict):
         raise ValueError(f"断言集顶层必须是 JSON 对象: {path}")
+    if data.get("project") is not None and not isinstance(data.get("project"), dict):
+        raise ValueError(f"断言集 project 必须是 JSON 对象: {path}")
     raw_assertions = data.get("assertions")
     if not isinstance(raw_assertions, list):
         raise ValueError(f"断言集缺少 assertions 列表: {path}")
