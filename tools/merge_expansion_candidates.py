@@ -170,6 +170,8 @@ def merge_candidates(
                 temps.append((tmp, out_path, expected_sha, expected_ids))
                 with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
+                    f.flush()
+                    os.fsync(f.fileno())
                 actual_tmp_sha = hashlib.sha256(tmp.read_bytes()).hexdigest()
                 if actual_tmp_sha != expected_sha:
                     raise ValueError(

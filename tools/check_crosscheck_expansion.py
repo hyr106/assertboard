@@ -50,6 +50,8 @@ def _write_bytes_atomic(path: Path, raw: bytes) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp_name, path)
     except BaseException:
         try:

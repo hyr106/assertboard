@@ -183,6 +183,31 @@ class AtomicOutputTest(unittest.TestCase):
             leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
 
+    def test_diff_write_text_fsyncs_before_replace(self):
+        from assertboard import diff
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "report.md")
+            with mock.patch("assertboard.diff.os.fsync") as fsync:
+                diff.write_text(path, "report\n")
+            fsync.assert_called_once()
+            self.assertEqual(Path(path).read_text(encoding="utf-8"), "report\n")
+
+    def test_inject_zip_rewrite_failure_preserves_original_and_cleans_temp(self):
+        import zipfile
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "sample.xlsx"
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.writestr("xl/worksheets/sheet1.xml", "<old/>")
+            original = path.read_bytes()
+            with mock.patch("assertboard.inject.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    inject._xlsx_rewrite(str(path), "<new/>")
+            self.assertEqual(path.read_bytes(), original)
+            self.assertFalse(Path(str(path) + ".tmp").exists())
+
     def test_handoff_write_json_failure_preserves_existing_file(self):
         from assertboard.handoff import _write_json
 

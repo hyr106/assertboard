@@ -140,10 +140,27 @@ def _parse_id(raw) -> list[str]:
     return []
 
 
+def _rewrite_zip_atomic(path: str, rewrite) -> None:
+    """原子重写 zip 变体：落盘前 fsync，失败时保留原文件并清理临时文件。"""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "wb") as raw:
+            with zipfile.ZipFile(path) as src, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as dst:
+                rewrite(src, dst)
+            raw.flush()
+            os.fsync(raw.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def _xlsx_rewrite(path: str, sheet_xml: str, shared_xml: str | None = None) -> None:
     """把改写后的 sheet1.xml（及可选的 sharedStrings.xml）写回 xlsx。"""
-    tmp = path + ".tmp"
-    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+    def _rewrite(src: zipfile.ZipFile, dst: zipfile.ZipFile) -> None:
         for item in src.infolist():
             data = src.read(item.filename)
             if item.filename == "xl/worksheets/sheet1.xml":
@@ -151,7 +168,8 @@ def _xlsx_rewrite(path: str, sheet_xml: str, shared_xml: str | None = None) -> N
             elif shared_xml is not None and item.filename == "xl/sharedStrings.xml":
                 data = shared_xml.encode("utf-8")
             dst.writestr(item, data)
-    os.replace(tmp, path)
+
+    _rewrite_zip_atomic(path, _rewrite)
 
 
 def _xlsx_row_numbers(path: str) -> list[int]:
@@ -1625,14 +1643,15 @@ def _dfm09(case: str) -> None:
 
 def _dfm10(case: str) -> None:
     path = _gerber_path(case)
-    tmp = path + ".tmp"
-    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+
+    def _rewrite(src: zipfile.ZipFile, dst: zipfile.ZipFile) -> None:
         for item in src.infolist():
             data = src.read(item.filename)
             if item.filename.lower().endswith(".gtl"):
                 data = b"x"
             dst.writestr(item.filename, data)
-    os.replace(tmp, path)
+
+    _rewrite_zip_atomic(path, _rewrite)
 
 
 def _dfm11(case: str) -> None:
@@ -1764,14 +1783,15 @@ def _dfm27(case: str) -> None:
 def _dfm28(case: str) -> None:
     """Gerber 图层条目内容过短（第二种形态）：底层线路层 GBL 清空为 1 字节。"""
     path = _gerber_path(case)
-    tmp = path + ".tmp"
-    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+
+    def _rewrite(src: zipfile.ZipFile, dst: zipfile.ZipFile) -> None:
         for item in src.infolist():
             data = src.read(item.filename)
             if item.filename.lower().endswith(".gbl"):
                 data = b"x"
             dst.writestr(item.filename, data)
-    os.replace(tmp, path)
+
+    _rewrite_zip_atomic(path, _rewrite)
 
 
 def _dfm29(case: str) -> None:
