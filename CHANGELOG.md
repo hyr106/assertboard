@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.1] — 2026-12-20
+
+### Fixed
+
+- **Quality evaluation validates all assertion sets before variant generation**: `quality.run_quality` now pre-validates every input assertion set, so malformed sets fail immediately instead of after generating all defect variants and leaving useless work directories. Added 1 regression test (1196 tests total).
+
 ## [0.9.0] — 2026-12-20
 
 ### Fixed

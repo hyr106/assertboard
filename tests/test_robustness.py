@@ -218,6 +218,19 @@ class TestQualityMalformedSet(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "断言集 project 必须是 JSON 对象"):
                 quality.evaluate_set("bad", str(p), "case", {}, {})
 
+    def test_run_quality_validates_sets_before_building_variants(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.json"
+            bad.write_text("[]", encoding="utf-8")
+            work = Path(tmp) / "work"
+            work.mkdir()
+            case = Path(__file__).resolve().parents[1] / "cases" / "breath-led"
+            with self.assertRaisesRegex(ValueError, "断言集顶层必须是 JSON 对象"):
+                quality.run_quality(str(case), str(work), {"bad": str(bad)})
+            self.assertEqual(list(work.iterdir()), [])
+
 
 class TestRewritePcbMalformedJson(unittest.TestCase):
     """边界：PCB 行是合法 JSON 但不是对象时，注入改写不得崩溃，原行原样保留。"""
