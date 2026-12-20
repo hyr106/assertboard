@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.96] — 2026-12-20
+
+### Fixed
+
+- **Crosscheck fixture shapes are validated before use**: `run_crosscheck` rejects non-object fixture roots and non-object per-assertion entries with `CrosscheckError`, so malformed fixture JSON (e.g. `{"B1-3": "oops"}`) exits 2 with a readable error instead of raising `AttributeError`. Added 2 regression tests (1181 tests total).
+
 ## [0.7.95] — 2026-12-20
 
 ### Fixed

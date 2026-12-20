@@ -1409,6 +1409,14 @@ def run_crosscheck(
     retries = max(0, int(retries or 0))
     retry_delay = max(0.0, float(retry_delay or 0.0))
     max_calls = max(0, int(max_calls or 0))
+    if fixture is not None:
+        if not isinstance(fixture, dict):
+            raise CrosscheckError("夹具顶层必须是对象（断言ID → 复核员 → 响应）")
+        for aid, entry in fixture.items():
+            if not isinstance(entry, dict):
+                raise CrosscheckError(
+                    f"夹具中断言 {aid!r} 的响应必须是对象（复核员 → 响应），实际为 {type(entry).__name__}"
+                )
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
 

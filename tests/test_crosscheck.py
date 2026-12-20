@@ -386,6 +386,14 @@ class TestSelectResults(unittest.TestCase):
 
 
 class TestRunCrosscheck(unittest.TestCase):
+    def test_malformed_fixture_shapes_raise_crosscheck_error(self):
+        with self.assertRaises(CrosscheckError):
+            run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=["bad"])
+        with self.assertRaises(CrosscheckError):
+            run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture={"B1-3": "oops"})
+        with self.assertRaises(CrosscheckError):
+            run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture={"B1-3": []})
+
     def test_fixture_mode_marks_no_real_calls(self):
         fixture = {
             "B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")},
@@ -545,6 +553,29 @@ class TestCli(unittest.TestCase):
                 ]
             )
             self.assertEqual(code, 0)
+        finally:
+            os.unlink(path)
+
+    def test_malformed_fixture_entry_exits_2(self):
+        import tempfile
+
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".json", delete=False, encoding="utf-8"
+        ) as f:
+            json.dump({"B1-3": "oops"}, f, ensure_ascii=False)
+            path = f.name
+        try:
+            code = self._run(
+                [
+                    "crosscheck", CASE,
+                    "--reviewer", "deepseek/deepseek-chat",
+                    "--reviewer", "zeoapi/gpt-6.2-astra",
+                    "--responses", path,
+                    "--ids", "B1-3",
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 2)
         finally:
             os.unlink(path)
 
