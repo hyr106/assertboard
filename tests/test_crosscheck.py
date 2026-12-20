@@ -547,6 +547,39 @@ class TestCli(unittest.TestCase):
             )
         self.assertEqual(code, 2)
 
+    def test_unwritable_output_path_fails_before_model_calls(self):
+        import tempfile
+        from unittest.mock import patch
+
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        with tempfile.TemporaryDirectory() as td:
+            with tempfile.NamedTemporaryFile(
+                "w", suffix=".json", delete=False, encoding="utf-8"
+            ) as f:
+                json.dump(fixture, f, ensure_ascii=False)
+                path = f.name
+            try:
+                for flag in ("--json", "--md", "--record"):
+                    with self.subTest(flag=flag):
+                        with patch(
+                            "assertboard.crosscheck.run_crosscheck",
+                            side_effect=AssertionError("should not be called"),
+                        ):
+                            code = self._run(
+                                [
+                                    "crosscheck", CASE,
+                                    "--reviewer", "deepseek/deepseek-chat",
+                                    "--reviewer", "zeoapi/gpt-6.2-astra",
+                                    "--responses", path,
+                                    "--ids", "B1-3",
+                                    flag, td,
+                                    "--quiet",
+                                ]
+                            )
+                        self.assertEqual(code, 2)
+            finally:
+                os.unlink(path)
+
     def test_fixture_all_consensus_exits_0(self):
         import tempfile
 

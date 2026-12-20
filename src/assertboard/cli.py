@@ -27,6 +27,22 @@ from .engine import render_markdown, run_case
 from .evaluators import available_kinds
 
 
+def _preflight_output_target(path: str, label: str) -> None:
+    """在发起付费模型调用前检查输出路径；不可写时尽早失败。"""
+    if not path:
+        return
+    target = os.path.abspath(path)
+    if os.path.isdir(target):
+        raise OSError(f"{label}路径是目录: {path}")
+    directory = os.path.dirname(target) or "."
+    try:
+        os.makedirs(directory, exist_ok=True)
+    except OSError as exc:
+        raise OSError(f"{label}目录不可创建: {directory}: {exc}") from exc
+    if not os.access(directory, os.W_OK):
+        raise OSError(f"{label}目录不可写: {directory}")
+
+
 def _ensure_parent(path: str) -> None:
     """确保输出文件的父目录存在。
 
@@ -891,6 +907,17 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
     workers = args.workers if args.workers and args.workers > 0 else min(len(reviewers), 5)
 
     try:
+        if args.json:
+            _preflight_output_target(args.json, "交叉验证结果")
+        if args.md:
+            _preflight_output_target(args.md, "交叉验证报告")
+        if args.record:
+            _preflight_output_target(args.record, "运行记录")
+    except OSError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    try:
         study = run_crosscheck(
             case_dir,
             assertion_file=args.assertions,
@@ -921,18 +948,26 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         print(f"错误: 交叉验证执行失败: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
-    if args.json:
-        _write_text_atomic(
-            args.json, _json.dumps(study, ensure_ascii=False, indent=2) + "\n"
-        )
-        print(f"交叉验证结果已写入: {args.json}")
+    try:
+        if args.json:
+            _write_text_atomic(
+                args.json, _json.dumps(study, ensure_ascii=False, indent=2) + "\n"
+            )
+            print(f"交叉验证结果已写入: {args.json}")
 
-    if args.md:
-        _write_text_atomic(args.md, render_report(study))
-        print(f"交叉验证报告已写入: {args.md}")
+        if args.md:
+            _write_text_atomic(args.md, render_report(study))
+            print(f"交叉验证报告已写入: {args.md}")
+    except OSError as exc:
+        print(f"错误: 无法写入交叉验证输出文件: {exc}", file=sys.stderr)
+        return 2
 
     if args.record:
-        _ensure_parent(args.record)
+        try:
+            _ensure_parent(args.record)
+        except OSError as exc:
+            print(f"错误: 无法创建运行记录目录: {exc}", file=sys.stderr)
+            return 2
         record = {
             "mode": study["mode"],
             "blind": bool(study.get("blind")),
@@ -984,9 +1019,13 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             record["call_budget"] = study["call_budget"]
         if study.get("resume"):
             record["resume"] = study["resume"]
-        _write_text_atomic(
-            args.record, _json.dumps(record, ensure_ascii=False, indent=2) + "\n"
-        )
+        try:
+            _write_text_atomic(
+                args.record, _json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+            )
+        except OSError as exc:
+            print(f"错误: 无法写入运行记录: {exc}", file=sys.stderr)
+            return 2
         print(f"运行记录已写入: {args.record}")
 
     s = study["summary"]

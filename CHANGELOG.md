@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.35] — 2026-12-20
+
+### Fixed
+
+- **Crosscheck validates output targets before paid model calls**: `crosscheck --json/--md/--record` now preflights each output path (existing directory, uncreatable or unwritable parent) before invoking any reviewer, returns exit code 2 with a readable error, and wraps unexpected write-time `OSError`s cleanly. This avoids spending API calls only to lose the archived report. Added regression test.
+
 ## [0.9.34] — 2026-12-20
 
 ### Fixed
