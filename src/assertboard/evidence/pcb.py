@@ -436,6 +436,30 @@ def _parse_id(raw) -> list[str]:
     return []
 
 
+def _finite_number(value) -> bool:
+    return type(value) in (int, float) and math.isfinite(float(value))
+
+
+def _safe_float(value, default: float = 0.0) -> float:
+    """把 JSON 数值安全转为有限 float；非法/非有限值回退默认值。"""
+    if isinstance(value, bool):
+        return default
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return default
+    return result if math.isfinite(result) else default
+
+
+def _safe_int(value, default: int = 1) -> int:
+    if isinstance(value, bool):
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
     """解析 POLY.path 为点序列，返回 (点集, 是否含圆弧/曲线)。
 
@@ -453,14 +477,16 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
     first = path[0]
     if isinstance(first, str):
         tag = first.upper()
-        if tag == "R" and len(path) >= 5 and all(isinstance(v, (int, float)) for v in path[1:5]):
+        if tag == "R" and len(path) >= 5 and all(_finite_number(v) for v in path[1:5]):
             x, y, w, h = (float(v) for v in path[1:5])
-            rot = float(path[5]) if len(path) >= 6 and isinstance(path[5], (int, float)) else 0.0
-            radius = float(path[6]) if len(path) >= 7 and isinstance(path[6], (int, float)) else 0.0
+            rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
+            radius = float(path[6]) if len(path) >= 7 and _finite_number(path[6]) else 0.0
             pts = [(x, y), (x + w, y), (x + w, y - h), (x, y - h), (x, y)]
             has_arc = (radius != 0.0) or (rot != 0.0)
             return pts, has_arc
-        if tag == "CIRCLE" and len(path) >= 4 and all(isinstance(v, (int, float)) for v in path[1:4]):
+        if tag == "CIRCLE" and len(path) >= 4:
+            if not all(_finite_number(v) for v in path[1:4]):
+                return [], True
             cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
             return [(cx - r, cy - r), (cx + r, cy + r)], True
 
@@ -472,7 +498,7 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
             cmd = item.upper()
             if cmd in {"ARC", "CARC", "A"}:
                 has_arc = True
-                if cmd in {"ARC", "CARC"} and i + 3 < n and all(isinstance(path[k], (int, float)) for k in (i + 1, i + 2, i + 3)):
+                if cmd in {"ARC", "CARC"} and i + 3 < n and all(_finite_number(path[k]) for k in (i + 1, i + 2, i + 3)):
                     pts.append((float(path[i + 2]), float(path[i + 3])))
                     i += 4
                     continue
@@ -480,7 +506,7 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
                 has_arc = True
             i += 1
             continue
-        if isinstance(item, (int, float)) and i + 1 < n and isinstance(path[i + 1], (int, float)):
+        if _finite_number(item) and i + 1 < n and _finite_number(path[i + 1]):
             pts.append((float(item), float(path[i + 1])))
             i += 2
             continue
@@ -531,7 +557,7 @@ def _polygon_pad_extent(default_pad: dict) -> tuple[float, float]:
     i = 0
     while i + 1 < len(path):
         a, b = path[i], path[i + 1]
-        if isinstance(a, (int, float)) and not isinstance(a, bool) and isinstance(b, (int, float)) and not isinstance(b, bool):
+        if _finite_number(a) and _finite_number(b):
             pts.append((float(a), float(b)))
             i += 2
         else:
@@ -784,16 +810,17 @@ def load_pcb(path: str) -> PcbBoard:
         if not des:
             # 没有位号的实例（机械件/安装孔等）不参与电气断言
             continue
+        comp_layer_id = _safe_int(c.get("layerId", 1) or 1, 1)
         board.components[des] = PcbComponent(
             designator=des,
-            x_mil=float(c.get("x", 0) or 0),
-            y_mil=float(c.get("y", 0) or 0),
-            angle=float(c.get("angle", 0) or 0),
-            layer_id=int(c.get("layerId", 1) or 1),
+            x_mil=_safe_float(c.get("x")),
+            y_mil=_safe_float(c.get("y")),
+            angle=_safe_float(c.get("angle")),
+            layer_id=comp_layer_id,
             footprint_uuid=footprint_of.get(cid, ""),
             device_uuid=device_of.get(cid, ""),
             designator_visible=designator_vis_of.get(cid, True),
-            designator_layer_id=designator_layer_of.get(cid, 4 if int(c.get("layerId", 1) or 1) == BOTTOM_LAYER_ID else 3),
+            designator_layer_id=designator_layer_of.get(cid, 4 if comp_layer_id == BOTTOM_LAYER_ID else 3),
         )
 
     # 焊盘网络：id = ["PAD_NET", componentId, pinNumber, padId]
@@ -830,14 +857,20 @@ def load_pcb(path: str) -> PcbBoard:
         seen.add(key)
 
         geo = fp_pads.get(comp.footprint_uuid, {}).get(pad_id, {})
-        dx = float(geo.get("centerX", 0) or 0)
-        dy = float(geo.get("centerY", 0) or 0)
+        if not isinstance(geo, dict):
+            geo = {}
+        dx = _safe_float(geo.get("centerX"))
+        dy = _safe_float(geo.get("centerY"))
         rx, ry = _rotate(dx, dy, comp.angle)
-        default_pad = geo.get("defaultPad") or {}
-        hole = geo.get("hole") or {}
-        hole_w = float(hole.get("width", 0) or 0) if isinstance(hole, dict) else 0.0
-        pad_w = float(default_pad.get("width", 0) or 0)
-        pad_h = float(default_pad.get("height", 0) or 0)
+        default_pad = geo.get("defaultPad")
+        if not isinstance(default_pad, dict):
+            default_pad = {}
+        hole = geo.get("hole")
+        if not isinstance(hole, dict):
+            hole = {}
+        hole_w = _safe_float(hole.get("width"))
+        pad_w = _safe_float(default_pad.get("width"))
+        pad_h = _safe_float(default_pad.get("height"))
         if pad_w <= 0 or pad_h <= 0:
             poly_w, poly_h = _polygon_pad_extent(default_pad)
             if pad_w <= 0:
@@ -857,17 +890,14 @@ def load_pcb(path: str) -> PcbBoard:
         if geo_layer != MULTI_LAYER_ID and hole_w < 1.0:
             hole_w = 0.0
         if hole_w > 0 or geo_layer == MULTI_LAYER_ID:
-            pad_layer = int(geo_layer or MULTI_LAYER_ID)
+            pad_layer = _safe_int(geo_layer or MULTI_LAYER_ID, MULTI_LAYER_ID)
         elif comp.layer_id == BOTTOM_LAYER_ID:
             pad_layer = BOTTOM_LAYER_ID
         else:
-            pad_layer = int(geo_layer or comp.layer_id)
+            pad_layer = _safe_int(geo_layer or comp.layer_id, comp.layer_id)
 
         raw_angle = default_pad.get("rotation", default_pad.get("angle", 0))
-        try:
-            local_pad_angle = float(raw_angle or 0)
-        except (TypeError, ValueError):
-            local_pad_angle = 0.0
+        local_pad_angle = _safe_float(raw_angle)
         board.pads.append(
             PcbPad(
                 designator=des,
@@ -893,16 +923,16 @@ def load_pcb(path: str) -> PcbBoard:
             board.tracks.append(
                 PcbTrack(
                     net=str(b.get("netName")),
-                    layer_id=int(b.get("layerId", 1) or 1),
-                    width_mil=float(b.get("width", 0) or 0),
-                    x1=float(b.get("startX", 0) or 0),
-                    y1=float(b.get("startY", 0) or 0),
-                    x2=float(b.get("endX", 0) or 0),
-                    y2=float(b.get("endY", 0) or 0),
+                    layer_id=_safe_int(b.get("layerId", 1) or 1, 1),
+                    width_mil=_safe_float(b.get("width")),
+                    x1=_safe_float(b.get("startX")),
+                    y1=_safe_float(b.get("startY")),
+                    x2=_safe_float(b.get("endX")),
+                    y2=_safe_float(b.get("endY")),
                     source_layer_known=type(b.get("layerId")) is int and b["layerId"] > 0,
                     record_id=str(h.get("id", "")),
                     source_geometry_known=all(
-                        type(b.get(key)) in (int, float)
+                        _finite_number(b.get(key))
                         for key in ("startX", "startY", "endX", "endY", "width")
                     ),
                 )
@@ -912,14 +942,14 @@ def load_pcb(path: str) -> PcbBoard:
             board.vias.append(
                 PcbVia(
                     net=str(b.get("netName", "") or ""),
-                    x_mil=float(b.get("centerX", 0) or 0),
-                    y_mil=float(b.get("centerY", 0) or 0),
-                    hole_mil=float(b.get("holeDiameter", 0) or 0),
-                    diameter_mil=float(b.get("viaDiameter", 0) or 0),
+                    x_mil=_safe_float(b.get("centerX")),
+                    y_mil=_safe_float(b.get("centerY")),
+                    hole_mil=_safe_float(b.get("holeDiameter")),
+                    diameter_mil=_safe_float(b.get("viaDiameter")),
                     record_id=str(h.get("id", "")),
                     via_type=b["viaType"] if isinstance(b.get("viaType"), str) else "",
                     rule_name=b["ruleName"] if isinstance(b.get("ruleName"), str) else None,
-                    source_position_known=all(type(b.get(key)) in (int, float) for key in ("centerX", "centerY")),
+                    source_position_known=all(_finite_number(b.get(key)) for key in ("centerX", "centerY")),
                     unused_inner_layers=(
                         tuple(hidden_layers) if isinstance(hidden_layers, list)
                         and all(type(layer) is int and layer > 0 for layer in hidden_layers) else None

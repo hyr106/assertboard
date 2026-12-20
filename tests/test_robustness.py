@@ -21,6 +21,7 @@ from pathlib import Path
 
 import inspect
 import json
+import math
 import os
 import shutil
 import sys
@@ -192,6 +193,70 @@ class TestMissingNetlist(unittest.TestCase):
         case = _build_case(self.work, None, "missing")
         with self.assertRaises(FileNotFoundError):
             run_case(case)
+
+
+class TestPcbNumericRobustness(unittest.TestCase):
+    """边界：PCB 数值字段为非法类型/NaN/Inf 时应降级为默认值，不崩溃也不污染几何。"""
+
+    def test_parse_path_and_polygon_extent_skip_non_finite_values(self):
+        from assertboard.evidence.pcb import _parse_path, _polygon_pad_extent
+
+        self.assertEqual(_parse_path(["CIRCLE", float("nan"), 0, 1]), ([], True))
+        pts, has_arc = _parse_path([0, 0, "L", 5, 5])
+        self.assertFalse(has_arc)
+        self.assertEqual(pts, [(0.0, 0.0), (5.0, 5.0)])
+        bad_pts, bad_arc = _parse_path(["ARC", 90, float("inf"), 5])
+        self.assertTrue(bad_arc)
+        self.assertEqual(bad_pts, [])
+        self.assertEqual(_polygon_pad_extent({"path": [0, 0, float("nan"), 10]}), (0.0, 0.0))
+        w, h = _polygon_pad_extent({"path": [0, 0, 10, 2, float("nan"), 99]})
+        self.assertEqual((w, h), (10.0, 2.0))
+
+        def rec(head, body):
+            return json.dumps(head, ensure_ascii=False) + "||" + json.dumps(body, ensure_ascii=False) + "|"
+
+        lines = [
+            rec({"type": "DOCHEAD", "id": "d1"}, {"uuid": "fp1", "docType": "FOOTPRINT"}),
+            rec({"type": "META"}, {"title": "R0603"}),
+            rec({"type": "PAD", "id": "pad1"}, {
+                "centerX": "bad", "centerY": [],
+                "defaultPad": "not-a-dict", "hole": "not-a-dict",
+            }),
+            rec({"type": "DOCHEAD", "id": "d2"}, {"uuid": "board", "docType": "PCB"}),
+            rec({"type": "COMPONENT", "id": "c1"}, {
+                "x": [], "y": "nan", "angle": {}, "layerId": "oops",
+            }),
+            rec({"type": "ATTR"}, {"parentId": "c1", "key": "Designator", "value": "R1"}),
+            rec({"type": "ATTR"}, {"parentId": "c1", "key": "Footprint", "value": "R0603"}),
+            rec({"type": "LINE", "id": "l1"}, {
+                "netName": "VCC", "layerId": "bad", "width": "bad",
+                "startX": None, "startY": [], "endX": "NaN", "endY": {},
+            }),
+            rec({"type": "VIA", "id": "v1"}, {
+                "netName": "VCC", "centerX": "bad", "centerY": {},
+                "holeDiameter": [], "viaDiameter": None, "viaType": 123,
+            }),
+            rec({"type": "PAD_NET", "id": json.dumps(["PAD_NET", "c1", "1", "pad1"])}, {"padNet": "VCC"}),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.epcb2"
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            from assertboard.evidence.pcb import load_pcb
+
+            board = load_pcb(str(path))
+        comp = board.components["R1"]
+        self.assertEqual((comp.x_mil, comp.y_mil, comp.angle, comp.layer_id), (0.0, 0.0, 0.0, 1))
+        self.assertEqual(len(board.pads), 1)
+        self.assertTrue(math.isfinite(board.pads[0].width_mil) and math.isfinite(board.pads[0].height_mil))
+        self.assertEqual(len(board.tracks), 1)
+        self.assertFalse(board.tracks[0].source_geometry_known)
+        self.assertTrue(all(math.isfinite(v) for v in (
+            board.tracks[0].x1, board.tracks[0].y1, board.tracks[0].x2, board.tracks[0].y2,
+            board.tracks[0].width_mil,
+        )))
+        self.assertEqual(len(board.vias), 1)
+        self.assertFalse(board.vias[0].source_position_known)
+        self.assertTrue(math.isfinite(board.vias[0].x_mil) and math.isfinite(board.vias[0].diameter_mil))
 
 
 class TestQualityMalformedSet(unittest.TestCase):

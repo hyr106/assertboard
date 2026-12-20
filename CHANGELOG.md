@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.32] — 2026-12-20
+
+### Fixed
+
+- **PCB parsing safely degrades malformed numeric fields**: `evidence/pcb.py` now centralizes tolerant `_safe_float`/`_safe_int`/`_finite_number` helpers and uses them for component positions/angles/layers, pad geometry and rotation, track geometry, and via dimensions. Invalid types or `NaN`/`Inf` values fall back to defaults instead of raising during `load_pcb`, while `source_geometry_known`/`source_position_known` become `False` so downstream assertions degrade conservatively. Non-dict `defaultPad`/`hole` payloads no longer cause attribute errors.
+- **PCB polygon paths and polygon pad extents ignore non-finite coordinates**: `_parse_path` and `_polygon_pad_extent` reject booleans, `NaN`, and `Inf` numbers so poisoned coordinates cannot enter geometry checks or pad dimensions. Added regression tests covering malformed paths and a synthetic board with invalid numeric fields.
+
 ## [0.9.31] — 2026-12-20
 
 ### Fixed
