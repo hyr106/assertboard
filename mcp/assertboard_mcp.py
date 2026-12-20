@@ -37,7 +37,7 @@ if SRC not in sys.path:
 
 from assertboard import __version__  # noqa: E402
 from assertboard.diff import compare_reports, validate_report  # noqa: E402
-from assertboard.engine import render_markdown, run_case  # noqa: E402
+from assertboard.engine import load_assertions, render_markdown, run_case  # noqa: E402
 from assertboard.evaluators import available_kinds  # noqa: E402
 from assertboard.handoff import run_handoff  # noqa: E402
 
@@ -88,18 +88,16 @@ def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
         if not os.path.isfile(apath):
             continue
         try:
-            with open(apath, encoding="utf-8") as f:
-                data = json.load(f)
+            meta, assertions = load_assertions(apath)
         except Exception as exc:
             out.append({"case": name, "error": f"{type(exc).__name__}: {exc}"})
             continue
-        assertions = data.get("assertions") or []
         out.append(
             {
-                "case": data.get("case", name),
+                "case": meta.get("case", name),
                 "dir": os.path.join(root, name),
                 "assertion_count": len(assertions),
-                "kinds_used": sorted({str(a.get("kind", "")) for a in assertions}),
+                "kinds_used": sorted({a.kind for a in assertions}),
             }
         )
 

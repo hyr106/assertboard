@@ -220,6 +220,33 @@ class TestListTools(unittest.TestCase):
         self.assertTrue(r["isError"])
         self.assertIn("不存在", tool_text(r))
 
+    def test_list_cases_reports_malformed_cases_without_crashing(self):
+        payloads = {
+            "ok": {"case": "ok", "assertions": [
+                {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}}
+            ]},
+            "empty": {"case": "empty", "assertions": []},
+            "dup": {"case": "dup", "assertions": [
+                {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}},
+                {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}},
+            ]},
+            "array": [],
+            "string_assertions": {"case": "bad", "assertions": "oops"},
+            "bad_entry": {"case": "bad2", "assertions": ["not-a-dict"]},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            for name, payload in payloads.items():
+                case_dir = Path(td) / name
+                case_dir.mkdir()
+                (case_dir / "assertions.json").write_text(json.dumps(payload), encoding="utf-8")
+            r = call_tool("list_cases", {"cases_root": td})
+            self.assertFalse(r["isError"])
+            by_name = {c["case"]: c for c in json.loads(tool_text(r))["cases"]}
+            self.assertEqual(by_name["ok"]["assertion_count"], 1)
+            self.assertEqual(by_name["ok"]["kinds_used"], ["net_connectivity"])
+            for bad in ("empty", "dup", "array", "string_assertions", "bad_entry"):
+                self.assertIn("error", by_name[bad])
+
 
 class TestRunAcceptance(unittest.TestCase):
     def test_case1_summary(self):

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.94] — 2026-12-20
+
+### Fixed
+
+- **MCP `list_cases` validates each case via `load_assertions`**: malformed case files (non-object top-level, missing/non-list `assertions`, empty set, duplicate/empty IDs, non-object entries) now appear as per-case `error` entries instead of crashing the whole listing with `AttributeError`. Added 1 regression test (1177 tests total).
+
 ## [0.7.93] — 2026-12-20
 
 ### Fixed
