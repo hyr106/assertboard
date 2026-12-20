@@ -799,6 +799,8 @@ def load_signatures(path: str) -> dict[str, Any]:
     for key in ("case", "injected", "known_real"):
         if key not in data:
             raise BaselineError(f"签名文件缺少字段 {key}: {path}")
+    if not isinstance(data.get("case"), str) or not data["case"].strip():
+        raise BaselineError(f"签名文件 case 必须是非空字符串: {path}")
     for group in ("injected", "known_real"):
         entries = data.get(group)
         if not isinstance(entries, dict):
@@ -807,8 +809,18 @@ def load_signatures(path: str) -> dict[str, Any]:
             if not isinstance(sig, dict):
                 raise BaselineError(f"签名 {group}.{sid} 不是对象")
             kws = sig.get("keywords_any")
-            if not isinstance(kws, list) or not kws:
-                raise BaselineError(f"签名 {group}.{sid} 缺少 keywords_any")
+            if (
+                not isinstance(kws, list)
+                or not kws
+                or not all(isinstance(k, str) and k.strip() for k in kws)
+            ):
+                raise BaselineError(f"签名 {group}.{sid} 缺少 keywords_any 或含非字符串/空项")
+            designators = sig.get("designators")
+            if designators is not None and (
+                not isinstance(designators, list)
+                or not all(isinstance(d, str) and d.strip() for d in designators)
+            ):
+                raise BaselineError(f"签名 {group}.{sid} 的 designators 必须是非空字符串列表")
     return data
 
 

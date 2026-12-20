@@ -136,6 +136,18 @@ class SignatureTest(unittest.TestCase):
             {"case": "x", "injected": [], "known_real": {}},
             {"case": "x", "injected": {}, "known_real": None},
             {"case": "x", "injected": {"D01": {"keywords_any": []}}, "known_real": {}},
+            {"case": "x", "injected": {"D01": {"keywords_any": ["ok", 123]}}, "known_real": {}},
+            {"case": "x", "injected": {"D01": {"keywords_any": [""]}}, "known_real": {}},
+            {
+                "case": "x",
+                "injected": {"D01": {"keywords_any": ["ok"], "designators": "R1"}},
+                "known_real": {},
+            },
+            {
+                "case": "x",
+                "injected": {"D01": {"keywords_any": ["ok"], "designators": ["R1", 2]}},
+                "known_real": {},
+            },
         ]
         with tempfile.TemporaryDirectory() as tmp:
             for idx, payload in enumerate(payloads):

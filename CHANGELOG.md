@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.5] — 2026-12-20
+
+### Fixed
+
+- **Baseline signatures validate element types**: `baseline.load_signatures` now requires non-empty string `case`, all `keywords_any` entries to be non-empty strings, and optional `designators` to be a list of non-empty strings; previously malformed elements were silently stringified and could distort matching. Extended malformed-shape regression payloads (1191 tests total).
+
 ## [0.8.4] — 2026-12-20
 
 ### Fixed
