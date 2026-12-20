@@ -378,5 +378,34 @@ class TestGenerateMalformedNetlist(unittest.TestCase):
             self.assertNotIn("Traceback", err.getvalue())
 
 
+class TestBuildContextMalformedRuntimeMeta(unittest.TestCase):
+    """project.upstream / production_detail_prefixes 形状错误时应安全降级。"""
+
+    def test_malformed_upstream_and_prefixes_degrade_to_empty(self):
+        from assertboard.engine import build_context
+
+        repo = Path(__file__).resolve().parents[1]
+        export_dir = repo / "cases" / "breath-led" / "export"
+        netlist = sorted(export_dir.glob("*-netlist.net"))[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            ap = Path(tmp) / "assertions.json"
+            ap.write_text(
+                json.dumps({
+                    "case": "tmp",
+                    "project": {
+                        "netlist": str(netlist),
+                        "export_dir": str(export_dir),
+                        "upstream": 123,
+                        "production_detail_prefixes": 456,
+                    },
+                    "assertions": [{"id": "A-1", "kind": "component_count", "params": {"min": 1}}],
+                }),
+                encoding="utf-8",
+            )
+            _, _, ctx = build_context(repo / "cases" / "breath-led", str(ap))
+        self.assertEqual(ctx.runtime_upstream, {})
+        self.assertEqual(ctx.runtime_detail_prefixes, [])
+
+
 if __name__ == "__main__":
     unittest.main()

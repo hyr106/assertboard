@@ -158,10 +158,13 @@ def build_context(
     )
     # 外部工程：本地通常没有工程文件，归档证据仍可用但要写明来源。
     ctx.runtime_external = bool(project.get("external_project"))
-    ctx.runtime_upstream = dict(project.get("upstream") or {})
-    ctx.runtime_detail_prefixes = [
-        str(p) for p in (project.get("production_detail_prefixes") or [])
-    ]
+    upstream_raw = project.get("upstream")
+    # 畸形元信息只降级为空值，不能在取证上下文构造阶段崩溃。
+    ctx.runtime_upstream = dict(upstream_raw) if isinstance(upstream_raw, dict) else {}
+    prefixes_raw = project.get("production_detail_prefixes")
+    ctx.runtime_detail_prefixes = (
+        [str(p) for p in prefixes_raw] if isinstance(prefixes_raw, list) else []
+    )
     return meta, assertions, ctx
 
 
