@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.30] — 2026-12-20
+
+### Fixed
+
+- **LLM assertion validation treats null fields as missing and rejects null required params**: `llm.generate.validate_assertions` now normalizes JSON `null` in `id`/`kind`/`description` to empty strings instead of literal `"None"`, and `_check_required_params` rejects required params whose value is `None` instead of counting the key as present. `audit_assertion_coverage` ignores non-list `assertions` and treats `intent=None` as empty instead of raising `TypeError`. Added regression tests.
+- **Handoff previous-report lookup tolerates unreadable job directories**: `handoff._find_previous_report` returns `None` when listing sibling jobs raises `OSError`, so incremental lookup falls back cleanly. Added regression test.
+- **Format project validation reports missing/unreadable directories as `ValueError`**: `evidence.format_check.validate_project` raises path-contextual `ValueError` when the project folder does not exist or cannot be listed, matching other evidence loaders. Added regression tests.
+- **Live source patch handles unreadable copy directory**: `repair_source._execute_live_source_patch` returns a blocked reason instead of letting `OSError` escape from `_find_eprj`. Added regression test.
+
 ## [0.9.29] — 2026-12-20
 
 ### Fixed

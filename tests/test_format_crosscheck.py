@@ -454,6 +454,17 @@ class TestProjectFormat(unittest.TestCase):
             self.assertEqual(report["status"], "invalid")
             self.assertEqual(report["files"][0]["problems"][0]["fileLine"], 2)
 
+    def test_missing_or_unreadable_project_dir_raises_value_error(self):
+        with TemporaryDirectory() as folder:
+            missing = Path(folder) / "no-such-project"
+            with self.assertRaisesRegex(ValueError, "工程目录不存在或不是目录"):
+                format_check.validate_project(missing)
+            existing = Path(folder) / "existing"
+            existing.mkdir()
+            with patch.object(Path, "iterdir", side_effect=PermissionError("denied")):
+                with self.assertRaisesRegex(ValueError, "工程目录不可读"):
+                    format_check.validate_project(existing)
+
     def test_only_known_symbol_image_error_is_advisory(self):
         problem = {"severity": "error", "code": "REF_DANGLING", "docType": "SYMBOL",
                    "type": "OBJ", "field": "content", "value": "blob:abc", "fileLine": 19}

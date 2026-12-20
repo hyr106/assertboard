@@ -172,7 +172,7 @@ def _check_required_params(kind: str, params: dict[str, Any], where: str) -> lis
         "power_net_supply_source": ["power_net", "entry_nets"],
     }
     for key in required.get(kind, []):
-        if key not in params:
+        if key not in params or params[key] is None:
             errs.append(f"{where}: 缺少必填参数 {key!r}（kind={kind}）")
     return errs
 
@@ -201,9 +201,12 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
             errs.append(f"{where}: 不是对象")
             continue
 
-        aid = str(item.get("id", "")).strip()
-        kind = str(item.get("kind", "")).strip()
-        desc = str(item.get("description", "")).strip()
+        def _text(value: Any) -> str:
+            return "" if value is None else str(value)
+
+        aid = _text(item.get("id")).strip()
+        kind = _text(item.get("kind")).strip()
+        desc = _text(item.get("description")).strip()
         params = item.get("params")
 
         # ---- 2. 字段 ----
@@ -369,8 +372,12 @@ def audit_assertion_coverage(
     """
     if not isinstance(data, dict):
         return []
-    items = [a for a in (data.get("assertions") or []) if isinstance(a, dict)]
-    kinds_present = {str(a.get("kind", "")).strip() for a in items}
+    raw_assertions = data.get("assertions")
+    if not isinstance(raw_assertions, list):
+        return []
+    items = [a for a in raw_assertions if isinstance(a, dict)]
+    intent = intent if isinstance(intent, str) else ""
+    kinds_present = {str(a.get("kind", "") or "").strip() for a in items}
     warnings: list[str] = []
 
     # 收集所有正向拓扑通路断言覆盖的器件、引脚与网络

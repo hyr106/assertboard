@@ -421,6 +421,24 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "user data")
 
 
+class TestLiveSourcePatchReadErrors(unittest.TestCase):
+    def test_unreadable_copy_dir_returns_blocked_instead_of_raising(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_dir = Path(tmp) / "copy"
+            copy_dir.mkdir()
+            with mock.patch(
+                "assertboard.repair_source._find_eprj",
+                side_effect=PermissionError("denied"),
+            ):
+                ok, reason, detail = _execute_live_source_patch(
+                    copy_dir, copy_dir / "patch.js", copy_dir / "steps",
+                    lambda *a, **k: ({}, ""),
+                )
+        self.assertFalse(ok)
+        self.assertIn("副本目录不可读", reason)
+        self.assertEqual(detail, {})
+
+
 class TestRuntimeEvidenceRefresh(unittest.TestCase):
     def test_refresh_resolves_project_subdir_with_eprj3(self):
         from types import SimpleNamespace

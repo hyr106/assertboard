@@ -235,7 +235,12 @@ def validate_project(project: Path) -> dict:
     """校验工程清单和现有文档，保留逐文件诊断。"""
     requested = project.suffix.lower() == ".eprj3"
     folder = (project.parent if requested else project).resolve()
-    manifests = sorted(path for path in folder.iterdir() if path.suffix.lower() == ".eprj3" and path.is_file())
+    if not folder.is_dir():
+        raise ValueError(f"工程目录不存在或不是目录: {folder}")
+    try:
+        manifests = sorted(path for path in folder.iterdir() if path.suffix.lower() == ".eprj3" and path.is_file())
+    except OSError as exc:
+        raise ValueError(f"工程目录不可读: {folder}: {exc}") from exc
     if len(manifests) != 1 or (requested and project.resolve() != manifests[0].resolve()):
         raise ValueError("工程目录须包含唯一一份 .eprj3 工程清单")
     manifest = manifests[0]

@@ -29,8 +29,12 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
     parent = output.parent
     if not parent.is_dir():
         return None
+    try:
+        jobs = list(parent.iterdir())
+    except OSError:
+        return None
     candidates: list[Path] = []
-    for job in parent.iterdir():
+    for job in jobs:
         if not job.is_dir() or job.resolve() == output.resolve():
             continue
         report_path = job / "report.json"

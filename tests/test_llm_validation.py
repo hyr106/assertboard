@@ -660,6 +660,51 @@ class TestCoverageBlindspotCritic(unittest.TestCase):
         self.assertEqual(ds_key, "dummy-deepseek")
 
 
+class TestValidateAssertionsNullFields(unittest.TestCase):
+    """模型输出中的 null 不能被 str(None) 伪装成合法字段或已填必填参数。"""
+
+    def test_null_id_kind_description_rejected(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import validate_assertions
+
+        nl = parse_netlist({})
+        errs = validate_assertions(
+            {"assertions": [{
+                "id": None,
+                "kind": "component_count",
+                "description": None,
+                "params": {"count": 0},
+            }]},
+            nl,
+        )
+        joined = "\n".join(errs)
+        self.assertIn("缺少 id", joined)
+        self.assertIn("缺少 description", joined)
+        self.assertNotIn("'None'", joined)
+
+        errs_kind = validate_assertions(
+            {"assertions": [{"id": "A", "kind": None, "description": "d"}]},
+            nl,
+        )
+        self.assertTrue(any("缺少 kind" in e for e in errs_kind))
+
+    def test_required_param_null_rejected(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import validate_assertions
+
+        nl = parse_netlist({})
+        errs = validate_assertions(
+            {"assertions": [{
+                "id": "A",
+                "kind": "net_connectivity",
+                "description": "d",
+                "params": {"connections": None},
+            }]},
+            nl,
+        )
+        self.assertTrue(any("缺少必填参数 'connections'" in e for e in errs))
+
+
 class TestValidateAssertionsShape(unittest.TestCase):
     def test_non_object_top_level_returns_error_not_crash(self):
         from assertboard.evidence import parse_netlist
@@ -674,6 +719,16 @@ class TestValidateAssertionsShape(unittest.TestCase):
 
 
 class TestAuditCoverageMalformedInput(unittest.TestCase):
+    def test_non_list_assertions_and_none_intent_return_empty_warnings(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import audit_assertion_coverage
+
+        nl = parse_netlist({})
+        for payload in ({"assertions": 5}, {"assertions": "oops"}, {"assertions": {"id": "A"}}):
+            with self.subTest(payload=payload):
+                self.assertEqual(audit_assertion_coverage(payload, nl), [])
+        self.assertEqual(audit_assertion_coverage({"assertions": []}, nl, intent=None), [])
+
     def test_non_object_document_returns_empty_warnings(self):
         from assertboard.evidence import parse_netlist
         from assertboard.llm.generate import audit_assertion_coverage

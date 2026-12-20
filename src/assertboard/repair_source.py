@@ -295,7 +295,10 @@ def _execute_live_source_patch(
     runner: Callable[..., tuple[dict | None, str]],
 ) -> tuple[bool, str, dict[str, Any]]:
     """通过 lceda-pro CLI 在副本上执行 Source API 脚本，每步原始 JSON 落盘留证。"""
-    eprj = _find_eprj(copy_dir)
+    try:
+        eprj = _find_eprj(copy_dir)
+    except OSError as exc:
+        return False, f"副本目录不可读，无法定位 .eprj3：{copy_dir}: {exc}", {}
     if eprj is None:
         return False, f"副本目录缺少 .eprj3 工程文件：{copy_dir}", {}
 

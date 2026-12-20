@@ -387,3 +387,11 @@ class TestHandoff(unittest.TestCase):
         self.assertEqual(disk_second["incremental"], second["incremental"])
         self.assertTrue((output / "rev-2" / "diff.json").is_file())
         self.assertTrue((output / "rev-2" / "diff.md").is_file())
+
+    def test_previous_report_lookup_tolerates_unreadable_parent(self):
+        from assertboard.handoff import _find_previous_report
+
+        jobs = self.root / "jobs-unreadable"
+        jobs.mkdir()
+        with patch.object(Path, "iterdir", side_effect=PermissionError("denied")):
+            self.assertIsNone(_find_previous_report(jobs / "job-b", "abc"))
