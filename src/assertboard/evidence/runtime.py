@@ -1235,7 +1235,12 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
 
-    ev = RuntimeEvidence.from_dict(data)
+    if not isinstance(data, dict):
+        return unavailable("归档证据不可读：顶层必须是 JSON 对象")
+    try:
+        ev = RuntimeEvidence.from_dict(data)
+    except (AttributeError, TypeError, ValueError) as exc:
+        return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
     if not ev.available:
         return unavailable(f"归档证据本身标记为不可用：{ev.reason}")
 

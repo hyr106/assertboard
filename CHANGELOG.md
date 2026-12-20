@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.17] — 2026-12-20
+
+### Fixed
+
+- **Structurally malformed runtime archives are treated as unavailable**: `load_archived` now rejects non-object JSON and catches `AttributeError`/`TypeError`/`ValueError` from `RuntimeEvidence.from_dict` (e.g. non-object `project_files` or unexpected `steps` keys), returning the standard unavailable evidence instead of propagating exceptions. Added a regression test over three malformed archive shapes (1212 tests total).
+
 ## [0.9.16] — 2026-12-20
 
 ### Fixed

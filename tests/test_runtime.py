@@ -1185,6 +1185,17 @@ class TestArchive(unittest.TestCase):
         self.assertFalse(got.available)
         self.assertIn("归档证据不可读", got.reason)
 
+    def test_structurally_malformed_archive_is_unavailable(self):
+        p = self._project()
+        path = os.path.join(p, "runtime", "evidence.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        for raw in ("[]", '{"project_files": ["x"]}', '{"steps": [{"bogus": 1}]}'):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(raw)
+            got = rt.load_archived(path, p)
+            self.assertFalse(got.available, raw)
+            self.assertIn("归档证据不可读", got.reason)
+
     def test_missing_archive_is_unavailable(self):
         p = self._project()
         got = rt.load_archived(os.path.join(p, "nope.json"), p)
