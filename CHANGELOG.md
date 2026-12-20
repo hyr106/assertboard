@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.42] — 2026-12-20
+
+### Fixed
+
+- **Format pre-check directory traversal errors**: an `OSError` while walking the project tree for source documents is now reported as a readable `ValueError` with the project folder and OS details, instead of a raw unhandled exception. Added regression test.
+
 ## [0.9.41] — 2026-12-20
 
 ### Fixed

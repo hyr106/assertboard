@@ -244,7 +244,14 @@ def validate_project(project: Path) -> dict:
     if len(manifests) != 1 or (requested and project.resolve() != manifests[0].resolve()):
         raise ValueError("工程目录须包含唯一一份 .eprj3 工程清单")
     manifest = manifests[0]
-    documents = sorted(path for path in folder.rglob("*") if path.suffix.lower() in DOCUMENT_TYPES and path.is_file())
+    try:
+        documents = sorted(
+            path
+            for path in folder.rglob("*")
+            if path.suffix.lower() in DOCUMENT_TYPES and path.is_file()
+        )
+    except OSError as exc:
+        raise ValueError(f"工程目录遍历失败: {folder}: {exc}") from exc
     for path in [manifest, *documents]:
         if not path.resolve().is_relative_to(folder):
             raise ValueError(f"工程内容指向目录之外：{path.relative_to(folder)}")

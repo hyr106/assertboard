@@ -465,6 +465,14 @@ class TestProjectFormat(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "工程目录不可读"):
                     format_check.validate_project(existing)
 
+    def test_project_tree_scan_oserror_raises_value_error(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "board.eprj3").write_text("{}", encoding="utf-8")
+            with patch.object(Path, "rglob", side_effect=PermissionError("denied")):
+                with self.assertRaisesRegex(ValueError, "工程目录遍历失败"):
+                    format_check.validate_project(root)
+
     def test_only_known_symbol_image_error_is_advisory(self):
         problem = {"severity": "error", "code": "REF_DANGLING", "docType": "SYMBOL",
                    "type": "OBJ", "field": "content", "value": "blob:abc", "fileLine": 19}
