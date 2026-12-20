@@ -132,9 +132,13 @@ class Netlist:
         return sorted(out)
 
 
+def _text(value: object) -> str:
+    """JSON null 归一化为空串，避免 str(None) 变成字面量 "None" 污染取证。"""
+    return "" if value is None else str(value)
+
+
 def _prop(props: dict, key: str) -> str:
-    v = props.get(key, "")
-    return v if isinstance(v, str) else str(v)
+    return _text(props.get(key, ""))
 
 
 def load_netlist(path: str) -> Netlist:
@@ -188,10 +192,11 @@ def parse_netlist(data: dict) -> Netlist:
                 raise ValueError(
                     f"网表器件 {uid!r} 引脚 {pnum!r} 必须是 JSON 对象，实际为 {type(pinfo).__name__}"
                 )
+            raw_number = pinfo.get("number")
             pins[str(pnum)] = Pin(
-                number=str(pinfo.get("number", pnum)),
-                name=str(pinfo.get("name", "") or ""),
-                net=str(pinfo.get("net", "") or ""),
+                number=str(pnum) if raw_number in (None, "") else _text(raw_number),
+                name=_text(pinfo.get("name")),
+                net=_text(pinfo.get("net")),
             )
 
         components[uid] = Component(
@@ -210,8 +215,8 @@ def parse_netlist(data: dict) -> Netlist:
         )
 
     return Netlist(
-        version=str(data.get("version", "")),
-        project_id=str(data.get("projectId", "")),
+        version=_text(data.get("version")),
+        project_id=_text(data.get("projectId")),
         components=components,
         raw=data,
     )

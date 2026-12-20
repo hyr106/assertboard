@@ -266,6 +266,8 @@ def parse_schematic(path: str) -> Schematic:
             rot = float(body.get("rotation", 0) or 0)
         except (TypeError, ValueError):
             continue
+        if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(rot)):
+            continue  # NaN/Inf 坐标会让后续版面与距离计算得出假结果
         mirror = bool(body.get("isMirror"))
         part_id = str(body.get("partId") or "")
         sym_uuid = str(a.get("Symbol") or "")
@@ -305,7 +307,10 @@ def load_schematic(sch_dir: str) -> Schematic:
     if not os.path.isdir(sch_dir):
         raise SchematicParseError(f"原理图目录不存在: {sch_dir}")
 
-    files = sorted(f for f in os.listdir(sch_dir) if f.endswith(".esch2"))
+    try:
+        files = sorted(f for f in os.listdir(sch_dir) if f.endswith(".esch2"))
+    except OSError as exc:
+        raise SchematicParseError(f"原理图目录不可读: {sch_dir}: {exc}") from exc
     if not files:
         raise SchematicParseError(f"原理图目录下没有 .esch2 文件: {sch_dir}")
 

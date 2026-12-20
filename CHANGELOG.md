@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.28] — 2026-12-20
+
+### Fixed
+
+- **Netlist null fields normalize to empty strings instead of literal `"None"`**: `evidence/netlist._prop` and `parse_netlist` now treat JSON `null` in `version`, `projectId`, component props, and pin `number`/`name`/`net` as empty (pin number falls back to its map key), so null fields cannot masquerade as real designators, values, or nets. Added regression test.
+- **Schematic parsing skips non-finite geometry and wraps unreadable directories**: `parse_schematic` drops components whose `x`/`y`/`rotation` is NaN or infinite instead of letting them poison layout and distance checks; `load_schematic` wraps `os.listdir` `OSError` into `SchematicParseError("原理图目录不可读: ...")`. Added regression tests.
+- **Corrupt Gerber archives degrade gracefully**: `evidence/production.inspect_gerber` catches `OSError`/`EOFError` alongside `BadZipFile`, returning `magic_ok=False` with empty entries instead of aborting the audit. Added regression test.
+- **Report loader wraps read/decode/JSON errors with path context**: `diff.load_report` converts non-encoding/parse failures into `ValueError("报告不可读或不是合法 JSON: ...")` while keeping missing files as `FileNotFoundError`, matching the rest of the evidence loaders. Added regression test.
+
 ## [0.9.27] — 2026-12-20
 
 ### Fixed

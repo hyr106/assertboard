@@ -106,6 +106,27 @@ class TestSchematicEvidence(unittest.TestCase):
             with self.assertRaisesRegex(SchematicParseError, "原理图不可读"):
                 parse_schematic(path)
 
+    def test_non_finite_component_coordinates_are_skipped(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "nan.esch2")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"type":"DOCHEAD","id":"d1"}||{}\n')
+                f.write('{"type":"COMPONENT","id":"c1"}||{"x":NaN,"y":0,"rotation":0}\n')
+                f.write('{"type":"ATTR","id":"a1"}||{"parentId":"c1","key":"Designator","value":"R1"}\n')
+            sch = parse_schematic(path)
+        self.assertIsNone(sch.by_designator("R1"))
+
+    def test_unreadable_dir_is_wrapped_as_schematic_error(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("assertboard.evidence.schematic.os.listdir", side_effect=PermissionError("denied")):
+                with self.assertRaisesRegex(SchematicParseError, "原理图目录不可读"):
+                    load_schematic(td)
+
     def test_missing_dir_raises(self):
         with self.assertRaises(SchematicParseError):
             load_schematic(os.path.join(ROOT, "no-such-sch-dir"))

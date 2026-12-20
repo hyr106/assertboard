@@ -546,6 +546,34 @@ class TestNetlistStructureValidation(unittest.TestCase):
                     parse_netlist(payload)
                 self.assertIn(needle, str(cm.exception))
 
+    def test_null_fields_normalize_to_empty_not_literal_none(self):
+        from assertboard.evidence import parse_netlist
+
+        nl = parse_netlist({
+            "version": None,
+            "projectId": None,
+            "components": {
+                "u1": {
+                    "props": {"Designator": "R1", "Value": None, "FootprintName": None},
+                    "pinInfoMap": {
+                        "1": {"number": None, "name": None, "net": None},
+                        "2": {"number": "", "name": 5, "net": 3},
+                    },
+                }
+            },
+        })
+        self.assertEqual(nl.version, "")
+        self.assertEqual(nl.project_id, "")
+        self.assertEqual(nl.components["u1"].value, "")
+        self.assertEqual(nl.components["u1"].footprint_name, "")
+        self.assertEqual(nl.components["u1"].pins["1"].number, "1")
+        self.assertEqual(nl.components["u1"].pins["1"].name, "")
+        self.assertEqual(nl.components["u1"].pins["1"].net, "")
+        self.assertEqual(nl.components["u1"].pins["2"].number, "2")
+        self.assertEqual(nl.components["u1"].pins["2"].name, "5")
+        self.assertEqual(nl.components["u1"].pins["2"].net, "3")
+        self.assertNotIn("None", nl.components["u1"].raw_props.values())
+
     def test_load_netlist_non_utf8_and_bad_json_raise_value_error(self):
         from assertboard.evidence import load_netlist
 
@@ -561,6 +589,33 @@ class TestNetlistStructureValidation(unittest.TestCase):
                     with self.assertRaises(ValueError) as cm:
                         load_netlist(path)
                     self.assertIn("网表不可读或不是合法 JSON", str(cm.exception))
+
+
+class TestGerberInspectRobustness(unittest.TestCase):
+    """损坏或不可读的 Gerber 压缩包应降级为 magic_ok=False，而不是让验收崩溃。"""
+
+    def test_truncated_zip_and_os_error_degrade_gracefully(self):
+        from assertboard.evidence.production import inspect_gerber
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = os.path.join(tmp, "broken-gerber.zip")
+            with open(fake, "wb") as f:
+                f.write(b"PK\x03\x04garbage")
+            info = inspect_gerber(fake)
+            self.assertFalse(info.magic_ok)
+            self.assertEqual(info.entries, [])
+            self.assertEqual(info.entry_sizes, {})
+
+            with open(fake, "wb") as f:
+                f.write(b"PK\x03\x04" + b"\x00" * 16)
+            with mock.patch(
+                "assertboard.evidence.production.zipfile.ZipFile",
+                side_effect=OSError("disk read error"),
+            ):
+                info = inspect_gerber(fake)
+            self.assertFalse(info.magic_ok)
+            self.assertEqual(info.entries, [])
 
 
 if __name__ == "__main__":

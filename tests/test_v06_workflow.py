@@ -338,6 +338,19 @@ class TestDiffAndGate(unittest.TestCase):
                 load_report(bad)
             self.assertIn("results[0].id 必须是非空字符串", str(cm.exception))
 
+    def test_load_report_read_errors_become_value_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad_utf8 = os.path.join(td, "bad-utf8.json")
+            with open(bad_utf8, "wb") as f:
+                f.write(b"\xff\xfe\x00")
+            bad_json = os.path.join(td, "bad-json.json")
+            with open(bad_json, "w", encoding="utf-8") as f:
+                f.write("{not json")
+            for path in (bad_utf8, bad_json):
+                with self.subTest(name=os.path.basename(path)):
+                    with self.assertRaisesRegex(ValueError, "报告不可读或不是合法 JSON"):
+                        load_report(path)
+
     def test_empty_results_never_pass_gate(self):
         empty = {"case": "x", "results": []}
         g = gate_report(empty, fail_on="any-fail")

@@ -51,8 +51,13 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
 
 
 def load_report(path: str) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"报告不可读或不是合法 JSON: {path}: {exc}") from exc
     return validate_report(data, source=f"报告 {path} ")
 
 
