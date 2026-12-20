@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.2] — 2026-12-20
+
+### Fixed
+
+- **Variant builder validates case assertion sets**: `inject.make_variant` now validates the source `assertions.json` via `load_assertions` and checks `project` is an object before rewriting paths, raising a clear `InjectionError` instead of `AttributeError`/`JSONDecodeError`. Added 2 regression tests (1189 tests total).
+
 ## [0.8.1] — 2026-12-20
 
 ### Fixed

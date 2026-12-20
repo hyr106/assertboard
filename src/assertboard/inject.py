@@ -38,7 +38,7 @@ from typing import Callable
 
 from .assertion import Verdict
 from .cli import _write_text_atomic
-from .engine import run_case
+from .engine import load_assertions, run_case
 from .evidence.xlsx_reader import read_xlsx_dicts
 
 # --------------------------------------------------------------------------
@@ -2038,13 +2038,23 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         if os.path.isdir(src_sub):
             shutil.copytree(src_sub, os.path.join(dst_case, sub))
 
-    with open(os.path.join(src_case, "assertions.json"), encoding="utf-8") as f:
-        data = json.load(f)
+    apath = os.path.join(src_case, "assertions.json")
+    try:
+        load_assertions(apath)
+        with open(apath, encoding="utf-8") as f:
+            data = json.load(f)
+    except json.JSONDecodeError as exc:
+        raise InjectionError(f"案例断言集不是合法 JSON: {apath}: {exc}") from exc
+    except (OSError, ValueError) as exc:
+        raise InjectionError(f"案例断言集无效: {exc}") from exc
+    proj_raw = data.get("project")
+    if proj_raw is not None and not isinstance(proj_raw, dict):
+        raise InjectionError(f"案例断言集 project 必须是 JSON 对象: {apath}")
 
     def _base(p: str) -> str:
         return os.path.basename(str(p).replace("\\", "/"))
 
-    proj = data.get("project") or {}
+    proj = dict(proj_raw) if isinstance(proj_raw, dict) else {}
     proj["netlist"] = os.path.join("export", _base(proj.get("netlist", "")))
     proj["export_dir"] = "export"
     if proj.get("pcb"):

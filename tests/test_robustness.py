@@ -271,5 +271,33 @@ class TestRuntimeProjectMeta(unittest.TestCase):
             self.assertIn("断言集 project 必须是 JSON 对象", err.getvalue())
 
 
+class TestMakeVariantMalformedCase(unittest.TestCase):
+    """边界：派生变体前需校验案例断言集，畸形输入统一报 InjectionError。"""
+
+    def _run(self, payload):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / "assertions.json").write_text(json.dumps(payload), encoding="utf-8")
+            defect = inject.Defect("X", "noop", "netlist", "", lambda c: None, [])
+            inject.make_variant(str(src), str(Path(tmp) / "dst"), defect)
+
+    def test_top_level_list_rejected(self):
+        from assertboard import inject
+
+        with self.assertRaisesRegex(inject.InjectionError, "断言集顶层必须是 JSON 对象"):
+            self._run([])
+
+    def test_non_object_project_rejected(self):
+        from assertboard import inject
+
+        with self.assertRaisesRegex(inject.InjectionError, "project 必须是 JSON 对象"):
+            self._run(
+                {"assertions": [{"id": "A", "kind": "component_count"}], "project": []}
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
