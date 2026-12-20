@@ -282,6 +282,41 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
             )
             self.assertIn("--destroy", calls[-1])
 
+    def test_live_source_post_write_scan_error_returns_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = self._make_clean_mechanical_case(root)
+            nl = json.loads((case / "export" / "mini-netlist.net").read_text(encoding="utf-8"))
+            nl["components"]["gge1"]["props"]["Value"] = "220Ω"
+            repaired = json.dumps(nl, ensure_ascii=False)
+            responses = [
+                ({"ok": True, "value": {"connected": False}}, ""),
+                ({"ok": True, "value": {"sessionId": "sid"}}, ""),
+                ({"ok": True, "value": {"ready": True,
+                    "modified": [{"assertion_id": "M-1", "designator": "R1"}],
+                    "verified": ["M-1"], "missing": [],
+                    "savedPages": [{"page": "P1", "saved": True}],
+                    "consistentAfter": {"ok": True}, "persistAfter": {"ok": True},
+                    "netlistText": repaired, "errors": []}}, ""),
+                ({"ok": True}, ""),
+            ]
+            with mock.patch(
+                "assertboard.repair_source._find_eprj",
+                side_effect=[root / "work" / "source-repair-copy" / "mini.eprj3",
+                              PermissionError("denied")],
+            ):
+                res = apply_confirmed_via_source_api(
+                    str(case), str(root / "work"),
+                    confirm_ids=["M-1"], confirmed_by="reviewer-li",
+                    execute_live=True,
+                    runner=lambda cmd, timeout=180: responses.pop(0),
+                    format_validator=lambda _p: {"status": "passed", "files": []},
+                )
+            self.assertEqual(res["status"], "blocked")
+            self.assertEqual(res["exit_code"], 2)
+            self.assertIn("写回后无法读取副本工程目录", res["reason"])
+            self.assertTrue(res["source_immutable"])
+
     def test_live_source_patch_tolerates_non_dict_runner_payloads(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

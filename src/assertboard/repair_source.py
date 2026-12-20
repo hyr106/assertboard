@@ -537,7 +537,27 @@ def apply_confirmed_via_source_api(
                 "source_immutable": source_digest_after == source_digest_before,
             }
 
-        eprj = _find_eprj(copy_dir)
+        try:
+            eprj = _find_eprj(copy_dir)
+        except OSError as exc:
+            source_digest_after = _case_fingerprint(case_dir)
+            return {
+                "case": before.case,
+                "status": "blocked",
+                "exit_code": 2,
+                "reason": f"写回后无法读取副本工程目录: {exc}",
+                "execution_mode": execution_mode,
+                "confirmation": confirmation,
+                "applied": [p.assertion_id for p in selected],
+                "script_path": str(script_path),
+                "confirmation_audit_path": str(audit_path),
+                "steps_dir": str(steps_dir) if steps_dir.is_dir() else "",
+                "live_result": live_detail,
+                "format_validation": None,
+                "regression": None,
+                "runtime_refresh": None,
+                "source_immutable": source_digest_after == source_digest_before,
+            }
         if eprj is not None:
             validator = format_validator or validate_project
             format_result = validator(eprj.parent)

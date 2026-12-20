@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.41] — 2026-12-20
+
+### Fixed
+
+- **Post-write repair scan failure returns a blocked result**: after a live Source API patch, an `OSError` from locating the copied `.eprj3` now yields a structured `blocked` result with the original source immutability flag, instead of escaping and losing the audit result. Added regression test.
+
 ## [0.9.40] — 2026-12-20
 
 ### Fixed
