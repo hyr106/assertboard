@@ -1315,5 +1315,31 @@ class TestRuntimeProvenance(unittest.TestCase):
         self.assertIn("f" * 64, md)
 
 
+class TestRuntimeCliParsingRobustness(unittest.TestCase):
+    def test_run_wraps_unicode_decode_error(self):
+        err = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        with mock.patch.object(rt.subprocess, "run", side_effect=err):
+            payload, message = rt._run(["lceda-pro", "doctor"])
+        self.assertIsNone(payload)
+        self.assertIn("UnicodeDecodeError", message)
+
+    def test_invoke_normalizes_non_dict_error_payload(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(
+                rt, "_run", return_value=({"ok": False, "error": "gateway down"}, "")
+            ):
+                value, message = rt._invoke("sid", "1+1", td, "probe")
+            self.assertIsNone(value)
+            self.assertEqual(message, "invoke 返回 ok=false: gateway down")
+
+    def test_invoke_formats_dict_error_payload(self):
+        with tempfile.TemporaryDirectory() as td:
+            payload = {"ok": False, "error": {"code": "E_BUSY", "message": "try later"}}
+            with mock.patch.object(rt, "_run", return_value=(payload, "")):
+                value, message = rt._invoke("sid", "1+1", td, "probe")
+            self.assertIsNone(value)
+            self.assertEqual(message, "invoke 返回 ok=false: E_BUSY try later")
+
+
 if __name__ == "__main__":
     unittest.main()

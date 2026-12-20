@@ -105,10 +105,18 @@ def _snapshot_manifest(folder: Path) -> dict[str, str]:
 
 
 def _project_netlist(production: dict) -> dict:
-    table = (production.get("sch") or {}).get("table")
+    if not isinstance(production, dict):
+        raise ValueError("客户端生产数据不是 JSON 对象")
+    sch = production.get("sch")
+    table = sch.get("table") if isinstance(sch, dict) else None
     if not isinstance(table, dict) or not table:
-        errors = production.get("errors") or {}
-        raise ValueError(errors.get("__probe__") or errors.get("schNetlist") or "客户端未返回原理图网表器件明细")
+        errors = production.get("errors")
+        if not isinstance(errors, dict):
+            errors = {}
+        raise ValueError(
+            errors.get("__probe__") or errors.get("schNetlist")
+            or "客户端未返回原理图网表器件明细"
+        )
     components = {}
     for name, component in table.items():
         pins = component.get("pins") if isinstance(component, dict) else None
@@ -256,8 +264,9 @@ def run_handoff(
                     },
                 )
                 gate["repair_proposals"] = "repair-proposals.json"
-            except Exception:
+            except Exception as exc:
                 proposals_dicts = []
+                gate["repair_proposals_error"] = f"{type(exc).__name__}: {exc}"
 
         try:
             from .evidence.pcb import load_pcb
@@ -268,8 +277,8 @@ def run_handoff(
                 render_html(report, case_dir=str(output), pcb=board_obj, proposals=proposals_dicts),
             )
             gate["report_html"] = "report.html"
-        except Exception:
-            pass
+        except Exception as exc:
+            gate["report_html_error"] = f"{type(exc).__name__}: {exc}"
 
         gate["stage"] = "verify_version"
         if _snapshot_manifest(folder) != manifest:

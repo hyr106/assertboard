@@ -763,7 +763,7 @@ def _run(cmd: list[str], timeout: int = CMD_TIMEOUT_SEC) -> tuple[dict | None, s
         )
     except subprocess.TimeoutExpired:
         return None, f"超时（>{timeout}s）: {' '.join(cmd[:3])}"
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         return None, f"无法执行 CLI: {type(exc).__name__}: {exc}"
 
     payload = _last_json(proc.stdout)
@@ -848,8 +848,15 @@ def _invoke(
     if payload is None:
         return None, err
     if not payload.get("ok"):
-        e = payload.get("error") or {}
-        return None, f"invoke 返回 ok=false: {e.get('code', '')} {e.get('message', '')}".strip()
+        raw_err = payload.get("error")
+        if isinstance(raw_err, dict):
+            code = str(raw_err.get("code", "") or "").strip()
+            message = str(raw_err.get("message", "") or "").strip()
+        else:
+            code = ""
+            message = str(raw_err or "").strip()
+        detail = " ".join(part for part in (code, message) if part)
+        return None, f"invoke 返回 ok=false: {detail}".rstrip(": ")
     value = payload.get("value")
     if not isinstance(value, dict):
         return None, f"invoke 返回值不是对象（{type(value).__name__}）"

@@ -357,5 +357,24 @@ class TestDoctorProbeShapes(unittest.TestCase):
             self.assertEqual(diag["cases"]["invalid"], [])
 
 
+class TestDoctorCaseGlobErrors(unittest.TestCase):
+    def test_probe_cases_survives_per_case_glob_failure(self):
+        from assertboard.doctor import _probe_cases
+
+        payload = {"case": "ok", "project": {}, "assertions": [
+            {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}}
+        ]}
+        with tempfile.TemporaryDirectory() as td:
+            case_dir = Path(td) / "ok"
+            case_dir.mkdir()
+            (case_dir / "assertions.json").write_text(json.dumps(payload), encoding="utf-8")
+            with mock.patch("pathlib.Path.glob", side_effect=PermissionError("denied")):
+                rows = _probe_cases(td)
+            self.assertEqual(len(rows), 1)
+            self.assertFalse(rows[0]["has_eprj3"])
+            self.assertFalse(rows[0]["has_archived_runtime"])
+            self.assertTrue(rows[0]["valid_json"])
+
+
 if __name__ == "__main__":
     unittest.main()

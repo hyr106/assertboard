@@ -255,6 +255,37 @@ class TestQualityMalformedSet(unittest.TestCase):
                 quality.run_quality(str(case), str(work), {})
             self.assertEqual(list(work.iterdir()), [])
 
+    def test_run_quality_rejects_missing_control_before_variants(self):
+        from assertboard import quality
+        from assertboard.inject import defects_for
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            work.mkdir()
+            case = Path(__file__).resolve().parents[1] / "cases" / "breath-led"
+            non_control = next(d.id for d in defects_for(str(case)) if d.layer != "control")
+            with self.assertRaisesRegex(ValueError, "缺少对照组"):
+                quality.run_quality(
+                    str(case),
+                    str(work),
+                    {"手写": str(case / "assertions.json")},
+                    [non_control],
+                )
+            self.assertEqual(list(work.iterdir()), [])
+
+    def test_run_quality_rejects_work_dir_overlapping_source_case(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            nested = case / "quality-work"
+            bad = Path(tmp) / "bad.json"
+            bad.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "工作目录不能与源案例目录重叠"):
+                quality.run_quality(str(case), str(nested), {"bad": str(bad)})
+            self.assertFalse(nested.exists())
+
     def test_run_quality_rejects_unknown_defect_ids_before_variants(self):
         from assertboard import quality
 

@@ -84,6 +84,39 @@ class TestHandoff(unittest.TestCase):
                 self.assertTrue((output / saved["runtime_steps_dir"] / "01-doctor.json").is_file())
                 self.assertTrue((output / saved["format_validation"]).is_file())
 
+    def test_project_netlist_rejects_malformed_production_shapes(self):
+        from assertboard.handoff import _project_netlist
+
+        for payload in (
+            [],
+            {"sch": []},
+            {"sch": {"table": []}},
+            {"sch": {}},
+            {"errors": ["boom"]},
+            {"errors": "boom"},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    _project_netlist(payload)
+        netlist = _project_netlist({"sch": {"table": {"R1": {"pins": {"1": "GND"}}}}})
+        self.assertEqual(netlist["components"]["R1"]["pinInfoMap"]["1"]["net"], "GND")
+        with self.assertRaisesRegex(ValueError, "完整引脚明细"):
+            _project_netlist({"sch": {"table": {"R1": "not-an-object"}}})
+
+    def test_optional_artifact_failures_recorded_in_gate(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "MISSING"}}])
+        output = self.root / "job-artifacts"
+        with patch("assertboard.handoff.collect", side_effect=self._capture), \
+             patch("assertboard.evidence.pcb.load_pcb", return_value=None), \
+             patch("assertboard.handoff.build_proposals", side_effect=RuntimeError("proposal boom")), \
+             patch("assertboard.handoff.render_html", side_effect=RuntimeError("html boom")):
+            gate = run_handoff(self.project, self.assertions, output)
+        self.assertEqual(gate["status"], "rejected")
+        self.assertIn("proposal boom", gate["repair_proposals_error"])
+        self.assertIn("html boom", gate["report_html_error"])
+        self.assertNotIn("repair_proposals", gate)
+        self.assertNotIn("report_html", gate)
+
     def test_find_previous_report_skips_malformed_sibling_jobs(self):
         from assertboard.handoff import _find_previous_report
 

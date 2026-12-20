@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .cli import _write_text_atomic
 from .assertion import Verdict
@@ -211,6 +212,17 @@ def run_quality(
     """生成变体并评估全部断言集。"""
     if not assertion_sets:
         raise ValueError("没有可比较的断言集，至少需要 1 个断言集")
+    src_abs = Path(src_case).resolve()
+    work_abs = Path(work_dir).resolve()
+    if (
+        work_abs == src_abs
+        or work_abs.is_relative_to(src_abs)
+        or src_abs.is_relative_to(work_abs)
+    ):
+        raise ValueError(
+            "质量量化工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
+            f"case={src_case}, work={work_dir}"
+        )
     # 先校验全部断言集，避免畸形输入在生成全部缺陷变体后才失败、留下无效工作目录。
     for path in assertion_sets.values():
         _load_assertion_set(path)
@@ -221,6 +233,8 @@ def run_quality(
         if unknown:
             raise ValueError(f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}")
     defects = [d for d in pool if not defect_ids or d.id in defect_ids]
+    if not any(d.layer == "control" for d in defects):
+        raise ValueError("所选缺陷集缺少对照组（layer=control），无法建立基线")
     variants: dict[str, str] = {}
     layers: dict[str, str] = {}
     for d in defects:

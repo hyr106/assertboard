@@ -132,8 +132,12 @@ def _probe_cases(cases_root: str | None) -> list[dict[str, Any]]:
             count = len(loaded)
         except Exception:
             valid_json = False
-        has_eprj3 = any(child.glob("*.eprj3")) or any((child / "project").glob("*.eprj3"))
-        has_runtime = (child / "runtime" / "evidence.json").is_file()
+        try:
+            has_eprj3 = any(child.glob("*.eprj3")) or any((child / "project").glob("*.eprj3"))
+            has_runtime = (child / "runtime" / "evidence.json").is_file()
+        except OSError:
+            has_eprj3 = False
+            has_runtime = False
         out.append(
             {
                 "case": child.name,

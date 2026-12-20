@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.26] — 2026-12-20
+
+### Fixed
+
+- **Runtime CLI helpers tolerate decode failures and malformed error payloads**: `evidence/runtime._run` now catches `UnicodeError` alongside `OSError` so undecodable CLI stdout returns an explicit failure instead of crashing; `_invoke` normalizes non-object `error` values (string/list/null) into readable text and keeps `{code, message}` formatting for object errors. Added regression tests.
+- **Handoff validates production netlist input and records optional artifact failures**: `_project_netlist` rejects non-object `production` / `sch` shapes and non-dict `errors` values with clear `ValueError` messages; `run_handoff` now writes `repair_proposals_error` / `report_html_error` into `gate.json` when optional proposal generation or HTML rendering fails instead of silently omitting the artifacts. Added regression tests.
+- **Quality study validates output scope and control group before generating variants**: `run_quality` rejects a `work_dir` that equals, is inside, or contains the source case directory, and rejects defect selections without a `control` defect before creating any variant directories. Added regression tests confirming no files are created on failure.
+- **Doctor case scan tolerates per-case glob failures**: `_probe_cases` catches `OSError` from per-case `.eprj3` / runtime scans and reports the flags as false instead of aborting the whole doctor diagnosis. Added regression test.
+
 ## [0.9.25] — 2026-12-20
 
 ### Fixed
