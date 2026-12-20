@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.75] — 2026-12-20
+
+### Changed
+
+- **Atomic defect-injection writes**: every file rewrite in `assertboard.inject` (netlist/PCB/XLSX/Gerber/BOM variants and derived `assertions.json`) and `tools/verify_local_cases.py` JSON outputs now write atomically, so an interrupted injection or verification pass cannot leave a half-written variant file. Added 1 regression test (1154 tests total).
+
 ## [0.7.74] — 2026-12-20
 
 ### Changed

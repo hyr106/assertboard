@@ -161,6 +161,20 @@ class AtomicOutputTest(unittest.TestCase):
                     quality._prepare_assertion_file(str(src), td, "fixed")
             self.assertEqual(out.read_text(encoding="utf-8"), "old-quality\n")
 
+    def test_inject_netlist_rewrite_failure_preserves_existing_file(self):
+        from assertboard import inject
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "netlist.json"
+            original = '{"version": "JLCEDA", "components": {"R1": {"value": "10k"}}}\n'
+            path.write_text(original, encoding="utf-8")
+            with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    inject._edit_netlist(str(path), lambda data: data["components"]["R1"].update({"value": "99k"}))
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
     def test_handoff_write_json_failure_preserves_existing_file(self):
         from assertboard.handoff import _write_json
 

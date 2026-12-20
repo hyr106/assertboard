@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from .assertion import Verdict
+from .cli import _write_text_atomic
 from .engine import run_case
 from .evidence.xlsx_reader import read_xlsx_dicts
 
@@ -48,8 +49,7 @@ def _edit_netlist(path: str, fn: Callable[[dict], None]) -> None:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     fn(data)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    _write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
 def _comp(data: dict, designator: str) -> dict:
@@ -124,8 +124,7 @@ def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
                 + "|"
             )
 
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(out))
+    _write_text_atomic(path, "\n".join(out))
 
 
 def _parse_id(raw) -> list[str]:
@@ -529,8 +528,7 @@ def _e06(case: str) -> None:
     hits = text.count(old)
     if hits != 1:
         raise InjectionError(f"U1 板上封装标题锚点应恰好命中 1 次，实际 {hits} 次")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace(old, new, 1))
+    _write_text_atomic(path, text.replace(old, new, 1))
 
 
 I2C_DEFECTS: list[Defect] = [
@@ -673,8 +671,7 @@ def _f08(case: str) -> None:
     hits = text.count(old)
     if hits != 1:
         raise InjectionError(f"板上封装标题锚点应恰好命中 1 次，实际 {hits} 次")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace(old, new, 1))
+    _write_text_atomic(path, text.replace(old, new, 1))
 
 
 def _f09(case: str) -> None:
@@ -883,14 +880,12 @@ def _f18(case: str) -> None:
     if not text.endswith("\n"):
         text += "\n"
     bad = '{"type":"LINE","ticket":9999,"id":"badbadbadbadbad0"}||{"broken": }|\n'
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text + bad)
+    _write_text_atomic(path, text + bad)
 
 
 def _f19(case: str) -> None:
     """网表导出被截断：网表文件内容替换为空 JSON（远小于 1024 字节）。"""
-    with open(_netlist_path(case), "w", encoding="utf-8") as f:
-        f.write('{"version":"JLCEDA","components":{}}')
+    _write_text_atomic(_netlist_path(case), '{"version":"JLCEDA","components":{}}')
 
 
 def _f20(case: str) -> None:
@@ -933,8 +928,7 @@ def _f23(case: str) -> None:
         '"holeDiameter":5,"viaDiameter":10,"viaType":"NORMAL","topSolderExpansion":null,'
         '"bottomSolderExpansion":null,"locked":false,"unusedInnerLayers":[],"propagationDelay":0}|\n'
     )
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text + via)
+    _write_text_atomic(path, text + via)
 
 
 def _f24(case: str) -> None:
@@ -947,8 +941,7 @@ def _f24(case: str) -> None:
     hits = text.count(old)
     if hits != 1:
         raise InjectionError(f"U1 板上封装标题锚点应恰好命中 1 次，实际 {hits} 次")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace(old, new, 1))
+    _write_text_atomic(path, text.replace(old, new, 1))
 
 
 def _f25(case: str) -> None:
@@ -970,8 +963,7 @@ def _f26(case: str) -> None:
     与 F19 的区别：F19 仍是合法 JSON（空对象），F26 连 JSON 都不是。
     首字节不是「{」，因此生产文件断言的 JSON 魔数校验也会失败。
     """
-    with open(_netlist_path(case), "w", encoding="utf-8") as f:
-        f.write('NETLIST EXPORT FAILED\n{"version":"JLCEDA","components":\n')
+    _write_text_atomic(_netlist_path(case), 'NETLIST EXPORT FAILED\n{"version":"JLCEDA","components":\n')
 
 
 def _verify_pcb_board_width(case: str, want_mm: float) -> bool:
@@ -1260,8 +1252,7 @@ def _s04(case: str) -> None:
         '{"partitionId":"","groupId":0,"netName":"HS_P","layerId":16,'
         '"startX":435,"startY":450,"endX":395,"endY":450,"width":8,"locked":false,"zIndex":-1}|\n'
     )
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text + extra)
+    _write_text_atomic(path, text + extra)
 
 
 def _s05(case: str) -> None:
@@ -1460,8 +1451,7 @@ def _el10(case: str) -> None:
         '{"partitionId":"","groupId":0,"netName":"CLK_A","layerId":1,'
         '"startX":1600,"startY":1250,"endX":1800,"endY":1250,"width":6,"locked":false,"zIndex":-1}|\n'
     )
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text + intruder)
+    _write_text_atomic(path, text + intruder)
 
 
 EIGHT_LAYER_DEFECTS: list[Defect] = [
@@ -1492,8 +1482,7 @@ def _append_pcb_line(case: str, line: str) -> None:
         text = f.read()
     if not text.endswith("\n"):
         text += "\n"
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text + line + "\n")
+    _write_text_atomic(path, text + line + "\n")
 
 
 def _pcb_line_record(rid: str, net: str, layer: int, x1: float, y1: float, x2: float, y2: float, width: float) -> str:
@@ -2012,8 +2001,7 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     data["project"] = proj
     data["case"] = f"{data.get('case', 'case')}+{defect.id}"
 
-    with open(os.path.join(dst_case, "assertions.json"), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    _write_text_atomic(os.path.join(dst_case, "assertions.json"), json.dumps(data, ensure_ascii=False, indent=2))
 
     defect.apply(dst_case)
 

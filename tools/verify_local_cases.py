@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from assertboard.assertion import Report
+from assertboard.cli import _write_text_atomic
 from assertboard.engine import build_context, run_case
 from assertboard.evaluators import Context, evaluate
 from assertboard.evidence.format_check import validate_project
@@ -23,7 +24,7 @@ INJECTIONS = ("breath-led", "i2c-pullup-min", "ldo-3v3-min", I2C, "six-layer-hs"
 
 
 def write_json(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_text_atomic(str(path), json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def verify(work: Path, official: Path | None) -> tuple[dict, bool]:
