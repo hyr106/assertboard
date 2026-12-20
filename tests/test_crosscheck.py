@@ -1164,6 +1164,82 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     md = render_report(study2)
                     self.assertIn("断点续跑：复用前次成功复核 3 条", md)
 
+    def test_resume_does_not_reuse_when_item_prompt_context_changes(self):
+        import tempfile
+        from assertboard.engine import run_case
+
+        study1 = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3", "B2-5"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        report = run_case(CASE)
+        changed = next(r for r in report.results if r.assertion_id == "B1-3")
+        changed.evidence = changed.evidence + "（引擎证据更新）"
+        calls: list[str] = []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(study1, f, ensure_ascii=False)
+
+            def second_call(messages, **kw):
+                calls.append(f"{kw['provider']}/{kw['model']}")
+                return self._ok(kw)
+
+            study2 = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3", "B2-5"],
+                report=report,
+                call=second_call,
+                workers=1,
+                resume_from=prior,
+            )
+        self.assertEqual(sorted(calls), sorted([R1.name, R2.name]))
+        self.assertEqual(study2["real_model_calls"], 2)
+        self.assertEqual(study2["resume"]["reused"], 2)
+        self.assertEqual(study2["resume"]["stale_context_skipped"], 2)
+        by_id = {it["id"]: it for it in study2["items"]}
+        self.assertTrue(all(not rv.get("reused") for rv in by_id["B1-3"]["reviews"]))
+        self.assertTrue(all(rv.get("reused") for rv in by_id["B2-5"]["reviews"]))
+
+    def test_resume_legacy_study_without_messages_hash_is_not_reused(self):
+        import tempfile
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3"],
+            call=lambda messages, **kw: self._ok(kw),
+            workers=1,
+        )
+        for it in study["items"]:
+            it.pop("messages_sha256", None)
+        calls: list[str] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            prior = os.path.join(tmp, "prior.json")
+            with open(prior, "w", encoding="utf-8") as f:
+                json.dump(study, f, ensure_ascii=False)
+
+            def second_call(messages, **kw):
+                calls.append(f"{kw['provider']}/{kw['model']}")
+                return self._ok(kw)
+
+            study2 = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3"],
+                call=second_call,
+                workers=1,
+                resume_from=prior,
+            )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(study2["resume"]["reused"], 0)
+        self.assertEqual(study2["resume"]["stale_context_skipped"], 2)
+
     def test_resume_malformed_prior_study_is_rejected_cleanly(self):
         import tempfile
 

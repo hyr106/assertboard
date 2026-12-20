@@ -426,6 +426,17 @@ def apply_confirmed_via_source_api(
     runtime_refresher: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """人工确认门禁 + Source API 脚本生成/副本写回 + 格式校验 + 全量回归。"""
+    case_abs = Path(case_dir).resolve()
+    work_abs = Path(work_dir).resolve()
+    if (
+        work_abs == case_abs
+        or work_abs.is_relative_to(case_abs)
+        or case_abs.is_relative_to(work_abs)
+    ):
+        raise ValueError(
+            "修复工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
+            f"case={case_dir}, work={work_dir}"
+        )
     source_digest_before = _case_fingerprint(case_dir)
 
     before = case_runner(case_dir, assertion_file)

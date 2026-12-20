@@ -188,6 +188,26 @@ class TestDoctorCommand(unittest.TestCase):
             self.assertFalse(diag["ok"])
             self.assertEqual(sorted(diag["cases"]["invalid"]), ["array", "dup", "empty"])
 
+    def test_probe_lceda_cli_tolerates_non_object_client_field(self):
+        from assertboard import doctor
+
+        completed = mock.Mock(
+            returncode=0,
+            stdout=json.dumps(
+                {"ok": True, "value": {"cliVersion": "1.2.3", "client": "legacy-client"}}
+            ),
+            stderr="",
+        )
+        with (
+            mock.patch.object(doctor, "cli_available", return_value=True),
+            mock.patch.object(doctor, "cli_path", return_value="/fake/lceda-pro"),
+            mock.patch.object(doctor.subprocess, "run", return_value=completed),
+        ):
+            info = doctor._probe_lceda_cli()
+        self.assertTrue(info["doctor_ok"])
+        self.assertTrue(info["available"])
+        self.assertEqual(info["version"], "1.2.3")
+
     def test_doctor_rejects_missing_or_non_directory_explicit_cases_root(self):
         with tempfile.TemporaryDirectory() as td:
             missing = os.path.join(td, "missing")

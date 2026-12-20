@@ -127,6 +127,26 @@ class TestProposalLevels(unittest.TestCase):
                 counts[p.assertion_id] = counts.get(p.assertion_id, 0) + 1
         self.assertTrue(all(n == 1 for n in counts.values()), counts)
 
+    def test_merge_design_proposals_uses_exact_location_and_designator_tokens(self):
+        from assertboard.repair import (
+            LEVEL_NEEDS_DESIGN,
+            Proposal,
+            _merge_design_proposals,
+        )
+
+        first = Proposal(
+            assertion_id="X", kind="k", description="", source="",
+            level=LEVEL_NEEDS_DESIGN, designator="U10, U2", location="U10",
+        )
+        second = Proposal(
+            assertion_id="X", kind="k", description="", source="",
+            level=LEVEL_NEEDS_DESIGN, designator="U1, U2", location="U1",
+        )
+        merged = _merge_design_proposals([first, second])
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0].location, "U10；U1")
+        self.assertEqual(merged[0].designator, "U10, U2,U1")
+
     def test_mechanical_target_comes_from_assertion_params(self):
         # 目标值必须来自断言参数（意图依据），不是引擎推断
         self.assertEqual(self.by_id["B1-3"].to_value, "220Ω")

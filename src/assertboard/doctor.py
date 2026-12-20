@@ -56,11 +56,13 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
             data = parsed.get("value") if isinstance(parsed.get("value"), dict) else (
                 parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
             )
+            client = data.get("client")
+            client_version = client.get("version") if isinstance(client, dict) else ""
             ver = (
                 data.get("bridgeVersion")
                 or data.get("cliVersion")
                 or data.get("version")
-                or (data.get("client") or {}).get("version")
+                or client_version
                 or parsed.get("version")
                 or ""
             )

@@ -318,14 +318,22 @@ def _merge_design_proposals(proposals: list[Proposal]) -> list[Proposal]:
             design_by_id[p.assertion_id] = p
             merged.append(p)
             continue
+        existing_locs = {
+            loc.strip() for loc in (first.location or "").split("；") if loc.strip()
+        }
         for loc in (p.location or "").split("；"):
             loc = loc.strip()
-            if loc and loc not in first.location:
+            if loc and loc not in existing_locs:
                 first.location = f"{first.location}；{loc}" if first.location else loc
+                existing_locs.add(loc)
+        existing_des = {
+            des.strip() for des in (first.designator or "").split(",") if des.strip()
+        }
         for des in (p.designator or "").split(","):
             des = des.strip()
-            if des and des not in first.designator.split(","):
+            if des and des not in existing_des:
                 first.designator = f"{first.designator},{des}" if first.designator else des
+                existing_des.add(des)
     return merged
 
 

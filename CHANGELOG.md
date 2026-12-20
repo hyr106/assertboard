@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.20] — 2026-12-20
+
+### Fixed
+
+- **Crosscheck resume now binds to the exact per-item prompt context**: each study item records `messages_sha256` (the full system+user messages actually sent to reviewers). `--resume` no longer reuses a prior review when only the assertion spec hash matches but non-blind engine verdict/evidence/note or blind intent excerpt changed; legacy study files without the hash are treated as stale rather than reused. `resume` reports `stale_context_skipped`. Added regression tests for changed evidence and legacy records.
+- **Design-proposal merging preserves distinct locations/designators**: `_merge_design_proposals` now deduplicates `location` and `designator` tokens by exact split values instead of substring checks, so `"U1"` is no longer dropped when `"U10"` is already present. Added a regression test.
+- **Confirmed repair rejects overlapping work directories**: `apply_confirmed_via_source_api` now fails before reading or writing when `work_dir` equals, is inside, or contains the source case directory. Added a regression test verifying the source hash and no directory creation.
+- **Doctor tolerates legacy non-object `client` field**: `_probe_lceda_cli` no longer crashes when `lceda-pro doctor` returns `"client"` as a string; it falls back to other version fields. Added a regression test.
+
 ## [0.9.19] — 2026-12-20
 
 ### Fixed

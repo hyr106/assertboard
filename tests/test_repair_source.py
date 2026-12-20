@@ -96,6 +96,17 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
         self.assertIn('"designator": "R5"', script)
         self.assertIn('"to_value": "220Ω"', script)
 
+    def test_overlapping_work_dir_is_rejected_before_reading_or_writing(self):
+        before = _case_fingerprint(CASE1)
+        nested = os.path.join(CASE1, "_repair_work_overlap")
+        for work in (CASE1, nested):
+            with self.assertRaisesRegex(ValueError, "工作目录不能与源案例目录重叠"):
+                apply_confirmed_via_source_api(
+                    CASE1, work, confirm_ids=["B1-3"], confirmed_by="engineer-zhang"
+                )
+        self.assertFalse(os.path.exists(nested))
+        self.assertEqual(before, _case_fingerprint(CASE1))
+
     def test_copy_regression_blocks_when_side_effect_causes_new_violation_and_keeps_source_immutable(self):
         """只改 R6 封装（B1-4a）不改 BOM，必触发 B1-15c（bom_footprint_match）新增违反 → 退出码 3 且源目录不变。"""
         before_hash = _case_fingerprint(CASE1)

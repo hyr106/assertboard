@@ -1440,10 +1440,32 @@ def run_crosscheck(
         digest_sha256 = hashlib.sha256(engineering_digest.encode("utf-8")).hexdigest()[:16]
 
     targets = select_results(report, scope=scope, ids=ids)
+    intent_map: dict[str, str] = {}
+    if blind:
+        for r in targets:
+            a = amap.get(r.assertion_id)
+            intent_map[r.assertion_id] = extract_intent_excerpt(
+                case_dir, a.source if a else ""
+            )
+    messages_sha_by_id: dict[str, str] = {}
+    for r in targets:
+        if r.verdict == Verdict.ERROR:
+            continue
+        a = amap.get(r.assertion_id)
+        msgs = (
+            build_blind_messages(r, a, engineering_digest, intent_map.get(r.assertion_id, ""))
+            if blind
+            else build_messages(r, a)
+        )
+        canonical = json.dumps(msgs, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        messages_sha_by_id[r.assertion_id] = hashlib.sha256(
+            canonical.encode("utf-8")
+        ).hexdigest()
     reused: dict[tuple[str, str], ReviewOutcome] = {}
     prior_study: dict[str, Any] | None = None
     prior_real_calls = 0
     stale_spec_skipped = 0
+    stale_context_skipped = 0
     if resume_from:
         if fixture is not None:
             raise CrosscheckError("夹具模式不能与断点续跑（--resume）同时使用")
@@ -1494,6 +1516,9 @@ def run_crosscheck(
             current_spec = spec_hashes.get(aid, "")
             prior_spec = str(it.get("spec_sha256", "") or "")
             spec_matches = bool(current_spec) and prior_spec == current_spec
+            current_msg_sha = messages_sha_by_id.get(aid, "")
+            prior_msg_sha = str(it.get("messages_sha256", "") or "")
+            context_matches = bool(current_msg_sha) and prior_msg_sha == current_msg_sha
             prior_reviews = it.get("reviews", [])
             if prior_reviews is None:
                 prior_reviews = []
@@ -1508,6 +1533,11 @@ def run_crosscheck(
                     # 同 ID 但断言规格/参数已变（或旧版续跑文件没有规格指纹）：
                     # 旧结论是针对旧规格给出的，不能复用。
                     stale_spec_skipped += 1
+                    continue
+                if not context_matches:
+                    # 同规格但实际发给复核员的提示词上下文变了（非盲审的引擎判定/证据/备注、
+                    # 盲审的意图摘录等），旧复核结论不可复用；旧版文件无输入指纹同样拒绝复用。
+                    stale_context_skipped += 1
                     continue
                 if rv_data.get("skipped_reason") or rv_data.get("quota_exhausted"):
                     continue
@@ -1530,14 +1560,6 @@ def run_crosscheck(
                         f"续跑文件存在重复复核记录：{aid} × {rv_obj.reviewer}，拒绝复用"
                     )
                 reused[key] = rv_obj
-    intent_map: dict[str, str] = {}
-    if blind:
-        for r in targets:
-            a = amap.get(r.assertion_id)
-            intent_map[r.assertion_id] = extract_intent_excerpt(
-                case_dir, a.source if a else ""
-            )
-
     items: list[dict[str, Any]] = []
     real_calls = 0
     eff_workers = 1 if fixture is not None else max(1, int(workers or 1))
@@ -1599,6 +1621,7 @@ def run_crosscheck(
             a = amap.get(r.assertion_id)
             item["intent_source"] = a.source if a else ""
             item["spec_sha256"] = spec_hashes.get(r.assertion_id, "")
+            item["messages_sha256"] = messages_sha_by_id.get(r.assertion_id, "")
             items.append(item)
     else:
         for r in targets:
@@ -1654,6 +1677,7 @@ def run_crosscheck(
             a = amap.get(r.assertion_id)
             item["intent_source"] = a.source if a else ""
             item["spec_sha256"] = spec_hashes.get(r.assertion_id, "")
+            item["messages_sha256"] = messages_sha_by_id.get(r.assertion_id, "")
             items.append(item)
 
     def _n(outcome: str) -> int:
@@ -1721,6 +1745,7 @@ def run_crosscheck(
             "new_model_calls": real_calls,
             "prior_real_model_calls": prior_real_calls,
             "stale_spec_skipped": stale_spec_skipped,
+            "stale_context_skipped": stale_context_skipped,
         }
     return study
 
