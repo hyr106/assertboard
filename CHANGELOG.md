@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.76] — 2026-12-20
+
+### Changed
+
+- **Durable atomic writes**: all atomic text/JSON writers (`cli`, `handoff`, `repair_source`, runtime evidence, doc sync, coverage ledger, expansion merge/record tools) now `flush` + `os.fsync` the temp file before `os.replace`, so a host crash after rename cannot leave a zero-length or stale report. Added 1 regression test (1155 tests total).
+
 ## [0.7.75] — 2026-12-20
 
 ### Changed

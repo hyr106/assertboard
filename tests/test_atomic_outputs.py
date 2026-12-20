@@ -25,6 +25,14 @@ class AtomicOutputTest(unittest.TestCase):
             ]
             self.assertEqual(leftovers, [])
 
+    def test_atomic_write_fsyncs_before_replace(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "durable.json")
+            with mock.patch("assertboard.cli.os.fsync") as fsync:
+                _write_text_atomic(path, "durable\n")
+            fsync.assert_called_once()
+            self.assertEqual(Path(path).read_text(encoding="utf-8"), "durable\n")
+
     def test_atomic_write_failure_preserves_existing_file_and_cleans_temp(self):
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, "out.json")
