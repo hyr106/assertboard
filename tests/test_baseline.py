@@ -170,6 +170,15 @@ class SignatureTest(unittest.TestCase):
             with self.assertRaisesRegex(BaselineError, "盲评 key 不可读"):
                 score_manual_pack(tmp, SIG, key_path=bad_key)
 
+    def test_prepare_manual_pack_missing_intent_fails_before_creating_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = os.path.join(tmp, "case")
+            os.makedirs(case)
+            out_dir = os.path.join(tmp, "pack")
+            with self.assertRaisesRegex(BaselineError, "设计意图文件不可读"):
+                prepare_manual_pack(case, SIG, out_dir, work_dir=os.path.join(tmp, "work"))
+            self.assertFalse(os.path.exists(out_dir))
+
     def test_score_manual_pack_rejects_malformed_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             for idx, payload in enumerate(([], {}, {"L1": ""}, {"L1": 3})):

@@ -997,6 +997,15 @@ def build_variant_digests(
 # --------------------------------------------------------------------------
 
 
+def _read_intent_text(src_case: str, intent_file: str | None = None) -> str:
+    path = intent_file or os.path.join(src_case, "intent.md")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise BaselineError(f"设计意图文件不可读: {path}: {exc}") from exc
+
+
 def run_single_model_baseline(
     src_case: str,
     sig_path: str,
@@ -1015,9 +1024,7 @@ def run_single_model_baseline(
     不做多模型汇总，也不参考引擎判定。
     """
     signatures = load_signatures(sig_path)
-    intent_path = intent_file or os.path.join(src_case, "intent.md")
-    with open(intent_path, encoding="utf-8") as f:
-        intent = f.read()
+    intent = _read_intent_text(src_case, intent_file)
 
     variants = build_variant_digests(src_case, work_dir, keep=keep)
     records: list[dict[str, Any]] = []
@@ -1347,6 +1354,9 @@ def prepare_manual_pack(
     - ``<out_dir>-key.json``（编号 → 缺陷映射，**不得**给评审员；默认放在包外）
     """
     signatures = load_signatures(sig_path)
+    # 设计意图：所有变体共用同一份（来自源案例），放在包根目录。
+    # 单模型基线拿到的是「意图 + 摘要」，评审员必须拿到同样的输入，否则无法判断「与意图不符」。
+    intent_text = _read_intent_text(src_case)
     variants = build_variant_digests(src_case, work_dir, keep=False)
     ok = [v for v in variants if not v.error]
     if not ok:
@@ -1357,12 +1367,6 @@ def prepare_manual_pack(
     rng.shuffle(order)
 
     os.makedirs(out_dir, exist_ok=True)
-
-    # 设计意图：所有变体共用同一份（来自源案例），放在包根目录。
-    # 单模型基线拿到的是「意图 + 摘要」，评审员必须拿到同样的输入，否则无法判断「与意图不符」。
-    intent_src = os.path.join(src_case, "intent.md")
-    with open(intent_src, encoding="utf-8") as f:
-        intent_text = f.read()
     intent_dst = os.path.join(out_dir, "intent.md")
     _write_text_atomic(intent_dst, intent_text)
 

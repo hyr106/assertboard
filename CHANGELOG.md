@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.2] — 2026-12-20
+
+### Fixed
+
+- **Baseline intent reading wraps errors and fails early**: added `baseline._read_intent_text` used by both single-model baseline and manual pack preparation; missing/unreadable/non-UTF-8 `intent.md` now raises `BaselineError("设计意图文件不可读: ...")`. Manual pack preparation also reads intent before creating the output directory/variants, avoiding partial output directories on failure. Added 1 regression test (1197 tests total).
+
 ## [0.9.1] — 2026-12-20
 
 ### Fixed
