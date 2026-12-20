@@ -39,14 +39,15 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
             continue
         try:
             saved = json.loads(gate_path.read_text(encoding="utf-8"))
+            if not isinstance(saved, dict):
+                continue
             if saved.get("assertions_sha256") != assertions_sha256:
                 continue
             if not saved.get("report_json"):
                 continue
-            if case_name:
-                old = json.loads(report_path.read_text(encoding="utf-8"))
-                if str(old.get("case", "") or "") != case_name:
-                    continue
+            old = load_report(str(report_path))
+            if case_name and str(old.get("case", "") or "") != case_name:
+                continue
         except (OSError, ValueError):
             continue
         candidates.append(job)

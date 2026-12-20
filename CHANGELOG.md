@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.92] — 2026-12-20
+
+### Fixed
+
+- **`handoff` auto-baseline skips malformed sibling jobs**: `_find_previous_report` now requires `gate.json` to be a JSON object and validates each candidate `report.json` through `load_report`. A corrupted newer sibling job can no longer crash the current handoff with `AttributeError` or block fallback to an older valid baseline. Added 1 regression test (1175 tests total).
+
 ## [0.7.91] — 2026-12-20
 
 ### Fixed

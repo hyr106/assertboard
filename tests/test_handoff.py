@@ -74,6 +74,42 @@ class TestHandoff(unittest.TestCase):
                 self.assertTrue((output / saved["runtime_steps_dir"] / "01-doctor.json").is_file())
                 self.assertTrue((output / saved["format_validation"]).is_file())
 
+    def test_find_previous_report_skips_malformed_sibling_jobs(self):
+        from assertboard.handoff import _find_previous_report
+
+        parent = self.root / "jobs"
+        parent.mkdir()
+        report = {"case": "demo", "results": [{"id": "A", "kind": "net_exists", "verdict": "PASS"}]}
+        gate = {"assertions_sha256": "abc", "report_json": "report.json"}
+
+        good = parent / "job-1"
+        good.mkdir()
+        (good / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        (good / "gate.json").write_text(json.dumps(gate), encoding="utf-8")
+
+        bad_gate = parent / "job-2"
+        bad_gate.mkdir()
+        (bad_gate / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        (bad_gate / "gate.json").write_text("[]", encoding="utf-8")
+
+        bad_report = parent / "job-3"
+        bad_report.mkdir()
+        (bad_report / "report.json").write_text("[]", encoding="utf-8")
+        (bad_report / "gate.json").write_text(json.dumps(gate), encoding="utf-8")
+
+        bad_shape = parent / "job-4"
+        bad_shape.mkdir()
+        (bad_shape / "report.json").write_text(
+            json.dumps({"case": "demo", "results": [{"id": "A", "verdict": "MAYBE"}]}),
+            encoding="utf-8",
+        )
+        (bad_shape / "gate.json").write_text(json.dumps(gate), encoding="utf-8")
+
+        current = parent / "job-5"
+        current.mkdir()
+        chosen = _find_previous_report(current, "abc", case_name="demo")
+        self.assertEqual(chosen, good / "report.json")
+
     def test_format_defects_and_missing_evidence_stop_before_editor(self):
         self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
         malformed = FormatValidation(False, 1, 1, ["PCB"], error_count=1, problems=[
