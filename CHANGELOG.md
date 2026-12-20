@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.13] — 2026-12-20
+
+### Fixed
+
+- **JUnit XML strips characters illegal in XML 1.0**: `report_to_junit` and `junit_for_diff` now sanitize control characters and lone surrogates in case names, assertion IDs, descriptions, evidence and notes before escaping, so reports whose evidence contains raw bytes/ANSI codes remain parseable by CI report consumers. Added a regression test covering both single-report and diff JUnit output (1208 tests total).
+
 ## [0.9.12] — 2026-12-20
 
 ### Fixed

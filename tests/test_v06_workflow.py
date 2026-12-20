@@ -281,6 +281,32 @@ class TestDiffAndGate(unittest.TestCase):
         suite = root.find("testsuite")
         self.assertEqual((suite.get("tests"), suite.get("failures"), suite.get("errors"), suite.get("skipped")), ("4", "1", "1", "1"))
 
+    def test_junit_strips_xml_control_characters(self):
+        report = {"case": "bad\x00case", "results": [{
+            "id": "A\x07", "kind": "k\x1b", "verdict": "FAIL",
+            "description": "desc\x00text", "evidence": "ev\x02idence", "note": "no\x0bte",
+        }]}
+        junit = report_to_junit(report)
+        root = ET.fromstring(junit)
+        suite = root.find("testsuite")
+        self.assertEqual(suite.get("name"), "assertboard.badcase")
+        case = suite.find("testcase")
+        self.assertEqual(case.get("name"), "A k")
+        self.assertEqual(case.find("failure").get("message"), "desctext")
+        for bad in ("\x00", "\x02", "\x07", "\x0b", "\x1b"):
+            self.assertNotIn(bad, junit)
+
+        old = {"case": "x", "results": [_report_result("A", "UNVERIFIABLE")]}
+        new = {"case": "x", "results": [{
+            "id": "A", "kind": "k", "verdict": "FAIL",
+            "description": "d\x00", "evidence": "e\x01", "note": "n\x08",
+        }]}
+        diff_junit = junit_for_diff(compare_reports(old, new), new)
+        diff_root = ET.fromstring(diff_junit)
+        self.assertEqual(diff_root.find("testsuite").get("failures"), "1")
+        for bad in ("\x00", "\x01", "\x08"):
+            self.assertNotIn(bad, diff_junit)
+
     def test_load_report_rejects_malformed_result_entries(self):
         with tempfile.TemporaryDirectory() as td:
             bad = os.path.join(td, "bad.json")

@@ -326,12 +326,20 @@ def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _xml_attr(text: str) -> str:
-    return saxutils.quoteattr(str(text))
+def _xml_clean(text: object) -> str:
+    """移除 XML 1.0 不允许的字符（控制字符、孤立代理项等），避免 JUnit 报告无法解析。"""
+    return "".join(
+        ch for ch in str(text)
+        if ch in "\t\n\r" or 0x20 <= ord(ch) <= 0xD7FF or 0xE000 <= ord(ch) <= 0xFFFD or 0x10000 <= ord(ch) <= 0x10FFFF
+    )
 
 
-def _xml_text(text: str) -> str:
-    return saxutils.escape(str(text))
+def _xml_attr(text: object) -> str:
+    return saxutils.quoteattr(_xml_clean(text))
+
+
+def _xml_text(text: object) -> str:
+    return saxutils.escape(_xml_clean(text))
 
 
 def report_to_junit(report: dict[str, Any]) -> str:
