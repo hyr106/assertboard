@@ -411,6 +411,18 @@ class TestApplyVerification(unittest.TestCase):
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
+    def test_malformed_netlist_shapes_raise_repair_error(self):
+        from assertboard.repair import RepairError, _find_comp
+
+        with self.assertRaisesRegex(RepairError, "网表顶层必须是 JSON 对象"):
+            _find_comp([], "R1")
+        with self.assertRaisesRegex(RepairError, "components 必须是 JSON 对象"):
+            _find_comp({"components": []}, "R1")
+        with self.assertRaisesRegex(RepairError, "components 条目必须是 JSON 对象"):
+            _find_comp({"components": {"R1": []}}, "R1")
+        with self.assertRaisesRegex(RepairError, "props 必须是 JSON 对象"):
+            _find_comp({"components": {"R1": {"props": []}}}, "R1")
+
     def test_apply_is_idempotent_on_source(self):
         work = tempfile.mkdtemp(prefix="assertboard-test-apply2-")
         try:

@@ -462,8 +462,18 @@ def _netlist_path(case: str) -> str:
 
 
 def _find_comp(data: dict, designator: str) -> dict:
-    for c in (data.get("components") or {}).values():
-        if (c.get("props") or {}).get("Designator") == designator:
+    if not isinstance(data, dict):
+        raise RepairError("网表顶层必须是 JSON 对象")
+    comps = data.get("components")
+    if comps is not None and not isinstance(comps, dict):
+        raise RepairError("网表 components 必须是 JSON 对象")
+    for c in (comps or {}).values():
+        if not isinstance(c, dict):
+            raise RepairError("网表 components 条目必须是 JSON 对象")
+        props = c.get("props")
+        if props is not None and not isinstance(props, dict):
+            raise RepairError("网表器件 props 必须是 JSON 对象")
+        if isinstance(props, dict) and props.get("Designator") == designator:
             return c
     raise RepairError(f"网表中找不到器件 {designator}")
 

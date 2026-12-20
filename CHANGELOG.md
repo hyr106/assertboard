@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.3] — 2026-12-20
+
+### Fixed
+
+- **Repair netlist lookup validates shape**: `repair._find_comp` now rejects non-object top-level, non-object `components`, non-object component entries and non-object `props` with clear `RepairError` messages instead of `AttributeError`/`TypeError`. Added 1 regression test covering all four shapes (1190 tests total).
+
 ## [0.8.2] — 2026-12-20
 
 ### Fixed
