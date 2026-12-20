@@ -878,6 +878,16 @@ class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
         self.assertEqual(extract_intent_excerpt(dfm, "无章节引用"), "")
         self.assertEqual(extract_intent_excerpt(dfm, ""), "")
 
+    def test_intent_excerpt_returns_empty_when_intent_file_is_not_utf8(self):
+        from assertboard.crosscheck import extract_intent_excerpt
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            with open(os.path.join(td, "intent.md"), "wb") as f:
+                f.write(b"\xff\xfe\x00bad")
+            self.assertEqual(extract_intent_excerpt(td, "intent.md「电气意图」"), "")
+
     def test_blind_messages_include_intent_excerpt_without_engine_verdict(self):
         r = make_result(verdict=Verdict.PASS)
         a = Assertion(id="T-1", kind="net_connectivity", description="全部引脚与意图一致",

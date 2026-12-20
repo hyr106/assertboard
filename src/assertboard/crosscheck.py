@@ -460,7 +460,7 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
     try:
         with open(path, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return ""
     tokens = [t.strip() for t in _INTENT_QUOTE_RE.findall(source) if t.strip()]
     if not tokens:

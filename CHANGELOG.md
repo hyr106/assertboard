@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.3] — 2026-12-20
+
+### Fixed
+
+- **Non-UTF-8 intent.md no longer crashes crosscheck excerpt extraction**: `crosscheck.extract_intent_excerpt` now treats `UnicodeDecodeError` like an unreadable file and returns an empty excerpt. Added 1 regression test (1198 tests total).
+
 ## [0.9.2] — 2026-12-20
 
 ### Fixed
