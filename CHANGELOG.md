@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.46] — 2026-12-20
+
+### Fixed
+
+- **Generation audit tolerates malformed optional `nets` fields**: `audit_assertion_coverage()` now only iterates `params.nets` when it is a list, so a model returning a number for an untyped optional field cannot crash the audit with `TypeError`. Also `extract_json()` and `generate_assertions()` now raise `GenerationError` on non-string model output / intent instead of `TypeError`/`AttributeError`. Added regression tests.
+
 ## [0.9.45] — 2026-12-20
 
 ### Fixed

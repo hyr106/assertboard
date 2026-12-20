@@ -118,6 +118,12 @@ class ExtractJsonTest(unittest.TestCase):
         with self.assertRaises(GenerationError):
             extract_json("[1, 2, 3]")
 
+    def test_non_string_input_raises_generation_error(self):
+        for bad in (None, 123, [{"a": 1}], {"a": 1}):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(GenerationError, "不是字符串"):
+                    extract_json(bad)
+
 
 class ValidateAssertionsTest(unittest.TestCase):
     @classmethod
@@ -728,6 +734,22 @@ class TestAuditCoverageMalformedInput(unittest.TestCase):
             with self.subTest(payload=payload):
                 self.assertEqual(audit_assertion_coverage(payload, nl), [])
         self.assertEqual(audit_assertion_coverage({"assertions": []}, nl, intent=None), [])
+
+    def test_non_list_nets_in_untyped_kind_does_not_crash_audit(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import audit_assertion_coverage
+
+        nl = parse_netlist({})
+        payload = {
+            "assertions": [
+                {
+                    "id": "D1",
+                    "kind": "decoupling_cap_present",
+                    "params": {"designator": "U1", "nets": 123},
+                }
+            ]
+        }
+        self.assertEqual(audit_assertion_coverage(payload, nl), [])
 
     def test_non_object_document_returns_empty_warnings(self):
         from assertboard.evidence import parse_netlist

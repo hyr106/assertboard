@@ -106,6 +106,8 @@ def extract_json(text: str) -> dict[str, Any]:
     容忍三种常见情况：纯 JSON、markdown 代码块包裹、JSON 前后有说明文字。
     不容忍：多个 JSON 对象并列（无法判断该用哪个）。
     """
+    if not isinstance(text, str):
+        raise GenerationError(f"模型输出不是字符串（{type(text).__name__}）")
     candidates: list[str] = []
 
     for m in _FENCE.finditer(text):
@@ -413,9 +415,11 @@ def audit_assertion_coverage(
             for key in ("net", "input_net", "mid_net", "power_net"):
                 if isinstance(p.get(key), str) and p[key].strip():
                     path_tokens.add(f"N:{p[key].strip()}")
-            for n in p.get("nets") or []:
-                if isinstance(n, str) and n.strip():
-                    path_tokens.add(f"N:{n.strip()}")
+            raw_nets = p.get("nets")
+            if isinstance(raw_nets, list):
+                for n in raw_nets:
+                    if isinstance(n, str) and n.strip():
+                        path_tokens.add(f"N:{n.strip()}")
             for key in ("designator", "crystal_designator", "mcu_designator"):
                 d = str(p.get(key, "") or "").strip()
                 if d:
@@ -681,7 +685,7 @@ def generate_assertions(
              定位网表——因此调用方应尽量传入。
     engineering_evidence: 可选的 PCB 与导出文件事实摘要，不含已有验收结论。
     """
-    if not intent.strip():
+    if not isinstance(intent, str) or not intent.strip():
         raise GenerationError("设计意图为空")
 
     system = build_system_prompt()
