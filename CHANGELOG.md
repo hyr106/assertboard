@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.89] — 2026-12-20
+
+### Fixed
+
+- **Non-UTF-8 input files now fail readably instead of tracebacking**: `cli.main` catches `UnicodeDecodeError` and prints `错误: 文件编码错误（需要 UTF-8）` with exit 2; `crosscheck --responses` additionally reports `夹具文件不是合法 UTF-8`. Covers `generate --intent-file`, fixtures, and other text inputs. Added 1 regression test (1172 tests total).
+
 ## [0.7.88] — 2026-12-20
 
 ### Fixed

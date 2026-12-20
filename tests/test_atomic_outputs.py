@@ -255,6 +255,27 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertIn("文件操作失败", err.getvalue())
             self.assertEqual(out.read_text(encoding="utf-8"), "old-suggest\n")
 
+    def test_cli_main_reports_non_utf8_fixture_and_intent_files(self):
+        from assertboard import cli
+
+        case_dir = ROOT / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "bad.txt"
+            bad.write_bytes(b"\xff\xfe\x00bad")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = cli.main(["crosscheck", str(case_dir), "--reviewer", "deepseek/deepseek-chat", "--reviewer", "zeoapi/gpt-6.2-astra", "--responses", str(bad)])
+            self.assertEqual(code, 2)
+            self.assertIn("不是合法 UTF-8", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = cli.main(["generate", str(case_dir), "--intent-file", str(bad)])
+            self.assertEqual(code, 2)
+            self.assertIn("文件编码错误", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace
         import contextlib

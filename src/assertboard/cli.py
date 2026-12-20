@@ -863,6 +863,9 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         try:
             with open(args.responses, encoding="utf-8") as f:
                 fixture = _json.load(f)
+        except UnicodeDecodeError as exc:
+            print(f"错误: 夹具文件不是合法 UTF-8: {exc}", file=sys.stderr)
+            return 2
         except _json.JSONDecodeError as exc:
             print(f"错误: 夹具文件不是合法 JSON: {exc}", file=sys.stderr)
             return 2
@@ -1645,6 +1648,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.func(args)
+    except UnicodeDecodeError as exc:
+        print(f"错误: 文件编码错误（需要 UTF-8）: {exc}", file=sys.stderr)
+        return 2
     except OSError as exc:
         print(f"错误: 文件操作失败: {exc}", file=sys.stderr)
         return 2
