@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.12] — 2026-12-20
+
+### Fixed
+
+- **Handoff always writes `gate.json` even on unexpected exceptions**: `run_handoff` now catches any `Exception` during snapshot/capture/evaluation and records a blocked gate, preventing a half-written job directory without `gate.json` from stalling `watch_handoffs` (which skips existing job directories). Added 1 regression test with an injected `KeyError` (1207 tests total).
+
 ## [0.9.11] — 2026-12-20
 
 ### Fixed

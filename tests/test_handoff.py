@@ -44,6 +44,16 @@ class TestHandoff(unittest.TestCase):
             production={"sch": {"table": {"J1": {"pins": {"1": "GND"}}}}},
         )
 
+    def test_unexpected_exception_still_writes_blocked_gate(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        output = self.root / "job-unexpected"
+        with patch("assertboard.handoff._snapshot_manifest", side_effect=KeyError("boom")):
+            gate = run_handoff(self.project, self.assertions, output)
+        self.assertEqual((gate["status"], gate["stage"], gate["exit_code"]), ("blocked", "snapshot", 2))
+        self.assertIn("boom", gate["reason"])
+        saved = json.loads((output / "gate.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved, gate)
+
     def test_report_and_strict_gate_statuses(self):
         for i, (kind, params, status, exit_code) in enumerate([
             ("net_exists", {"net": "GND"}, "passed", 0),

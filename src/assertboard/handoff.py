@@ -320,7 +320,8 @@ def run_handoff(
             gate.update(status="needs_review", exit_code=3, reason="存在需人工确认的断言")
         else:
             gate.update(status="passed", exit_code=0, reason="提交的断言全部通过")
-    except (OSError, ValueError, RuntimeError, AttributeError, TypeError) as exc:
+    except Exception as exc:
+        # 任何未预期异常也必须落 gate.json，否则作业目录残留半成品且 watcher 会永久跳过。
         gate["reason"] = str(exc)
 
     temporary = output / "gate.json.tmp"
