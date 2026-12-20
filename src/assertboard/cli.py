@@ -753,6 +753,14 @@ def _cmd_inject(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    for target, label in ((args.json, "实验结果"), (args.md, "实验报告")):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
+
     ids = [s.strip() for s in (args.defects or "").split(",") if s.strip()]
     pool = defects_for(case_dir)
     known = {d.id for d in pool}
@@ -818,6 +826,14 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     if not os.path.isdir(case_dir):
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
+
+    for target, label in ((args.json, "量化结果"), (args.md, "量化报告")):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
 
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     sets: dict[str, str] = {}
@@ -1153,6 +1169,17 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     if not os.path.isdir(case_dir):
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
+
+    preflight_targets = [(args.json, "修复结果")]
+    if not args.apply_confirmed:
+        preflight_targets.append((args.md, "修复报告"))
+    for target, label in preflight_targets:
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
 
     work = ""
     if args.apply_confirmed:

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.48] — 2026-12-21
+
+### Improved
+
+- **Local study commands preflight output paths before running**: `inject`, `quality`, and `repair` now validate `--json` / `--md` output targets up front, so an invalid path fails fast with code 2 instead of after running the whole injection/quality/regression study. Added CLI regression tests.
+
 ## [0.9.47] — 2026-12-20
 
 ### Fixed
