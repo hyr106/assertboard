@@ -169,18 +169,22 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
         return 2
 
-    if args.json:
-        write_text(args.json, json.dumps(diff, ensure_ascii=False, indent=2) + "\n")
-        print(f"增量 JSON 已写入: {args.json}")
-    if args.md:
-        write_text(args.md, render_diff_markdown(diff))
-        print(f"增量 Markdown 已写入: {args.md}")
-    if args.sarif:
-        write_text(args.sarif, json.dumps(diff_to_sarif(diff), ensure_ascii=False, indent=2) + "\n")
-        print(f"SARIF 已写入: {args.sarif}")
-    if args.junit:
-        write_text(args.junit, junit_for_diff(diff, new))
-        print(f"JUnit 已写入: {args.junit}")
+    try:
+        if args.json:
+            write_text(args.json, json.dumps(diff, ensure_ascii=False, indent=2) + "\n")
+            print(f"增量 JSON 已写入: {args.json}")
+        if args.md:
+            write_text(args.md, render_diff_markdown(diff))
+            print(f"增量 Markdown 已写入: {args.md}")
+        if args.sarif:
+            write_text(args.sarif, json.dumps(diff_to_sarif(diff), ensure_ascii=False, indent=2) + "\n")
+            print(f"SARIF 已写入: {args.sarif}")
+        if args.junit:
+            write_text(args.junit, junit_for_diff(diff, new))
+            print(f"JUnit 已写入: {args.junit}")
+    except OSError as exc:
+        print(f"错误: 无法写入输出文件: {exc}", file=sys.stderr)
+        return 2
 
     s = diff["summary"]
     g = diff["gate"]
@@ -232,12 +236,16 @@ def _cmd_gate(args: argparse.Namespace) -> int:
         print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
         return 2
 
-    if args.json:
-        write_text(args.json, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
-    if args.sarif:
-        write_text(args.sarif, json.dumps(sarif_obj, ensure_ascii=False, indent=2) + "\n")
-    if args.junit:
-        write_text(args.junit, junit_text)
+    try:
+        if args.json:
+            write_text(args.json, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+        if args.sarif:
+            write_text(args.sarif, json.dumps(sarif_obj, ensure_ascii=False, indent=2) + "\n")
+        if args.junit:
+            write_text(args.junit, junit_text)
+    except OSError as exc:
+        print(f"错误: 无法写入输出文件: {exc}", file=sys.stderr)
+        return 2
     if not args.quiet:
         g = payload["gate"]
         rel = payload.get("release") or {}

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.84] — 2026-12-20
+
+### Fixed
+
+- **`diff` / `gate` output write failures return exit 2 with a readable error**: wrapping `--json` / `--md` / `--sarif` / `--junit` writes in `OSError` handling prevents tracebacks on disk-full or permission errors; the atomic writer still preserves any existing output file. Added 1 CLI regression test (1168 tests total).
+
 ## [0.7.83] — 2026-12-20
 
 ### Fixed

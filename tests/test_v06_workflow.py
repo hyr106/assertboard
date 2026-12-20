@@ -355,6 +355,30 @@ class TestDiffAndGate(unittest.TestCase):
                     load_assertions(path)
                 self.assertIn(expected, str(cm.exception))
 
+    def test_cli_gate_and_diff_write_failure_returns_2_without_traceback(self):
+        from unittest import mock
+
+        report = {"case": "x", "generated_at": "t", "results": [_report_result("A", "PASS")]}
+        baseline = {"case": "x", "generated_at": "t0", "results": [_report_result("A", "PASS")]}
+        with tempfile.TemporaryDirectory() as td:
+            new_path = os.path.join(td, "new.json")
+            old_path = os.path.join(td, "old.json")
+            out_path = os.path.join(td, "out.json")
+            with open(new_path, "w", encoding="utf-8") as f:
+                json.dump(report, f)
+            with open(old_path, "w", encoding="utf-8") as f:
+                json.dump(baseline, f)
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write("old-output\n")
+            with mock.patch("assertboard.diff.os.replace", side_effect=OSError("disk full")):
+                for argv in (["gate", new_path, "--json", out_path], ["diff", old_path, new_path, "--json", out_path]):
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        code = main(argv)
+                    self.assertEqual(code, 2)
+                    self.assertIn("无法写入输出文件", err.getvalue())
+            self.assertEqual(open(out_path, encoding="utf-8").read(), "old-output\n")
+
     def test_cli_run_empty_assertion_file_exits_2(self):
         case = _case("crystal-guard-min")
         with open(os.path.join(case, "assertions.json"), encoding="utf-8") as f:
