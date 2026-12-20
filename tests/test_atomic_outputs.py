@@ -99,5 +99,19 @@ class AtomicOutputTest(unittest.TestCase):
             self.assertEqual(leftovers, [])
 
 
+    def test_handoff_write_json_failure_preserves_existing_file(self):
+        from assertboard.handoff import _write_json
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "gate.json"
+            path.write_text("old-gate\n", encoding="utf-8")
+            with mock.patch("assertboard.handoff.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    _write_json(path, {"status": "blocked"})
+            self.assertEqual(path.read_text(encoding="utf-8"), "old-gate\n")
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
+
 if __name__ == "__main__":
     unittest.main()

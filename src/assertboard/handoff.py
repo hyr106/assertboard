@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import tempfile
 import time
 from collections.abc import Iterator
 
@@ -56,8 +57,26 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
     return chosen / "report.json"
 
 
+def _write_text_atomic(path: Path, text: str) -> None:
+    """原子写入交接交付物：中断或失败时保留旧文件并清理临时文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _write_json(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def _snapshot_manifest(folder: Path) -> dict[str, str]:
@@ -209,7 +228,7 @@ def run_handoff(
         _write_json(output / "assertions.json", meta)
         report = run_case(str(output), runtime_evidence=capture)
         _write_json(output / "report.json", report.to_dict())
-        (output / "report.md").write_text(render_markdown(report), encoding="utf-8")
+        _write_text_atomic(output / "report.md", render_markdown(report))
         summary = report.summary
         gate.update(report_json="report.json", report_md="report.md", summary=summary)
 
@@ -234,9 +253,9 @@ def run_handoff(
             from .evidence.pcb import load_pcb
 
             board_obj = load_pcb(str(pcbs[0]))
-            (output / "report.html").write_text(
+            _write_text_atomic(
+                output / "report.html",
                 render_html(report, case_dir=str(output), pcb=board_obj, proposals=proposals_dicts),
-                encoding="utf-8",
             )
             gate["report_html"] = "report.html"
         except Exception:
@@ -258,7 +277,7 @@ def run_handoff(
                 old_report = baseline_report if baseline_report is not None else load_report(str(baseline_path))
                 diff = compare_reports(old_report, report.to_dict(), fail_on=fail_on)
                 _write_json(output / "diff.json", diff)
-                (output / "diff.md").write_text(render_diff_markdown(diff), encoding="utf-8")
+                _write_text_atomic(output / "diff.md", render_diff_markdown(diff))
                 try:
                     baseline_display = Path(os.path.relpath(baseline_path, output)).as_posix()
                 except ValueError:

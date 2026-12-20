@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.69] — 2026-12-20
+
+### Changed
+
+- **Atomic handoff deliverables**: `handoff._write_json` (gate/result/report/proposals JSON) and the handoff `report.md` / `report.html` / `diff.md` writers now use same-directory temp files plus `os.replace`; interrupted handoff output preserves prior files and cleans temp files. Added 1 regression test (1146 tests total).
+
 ## [0.7.68] — 2026-12-20
 
 ### Fixed
