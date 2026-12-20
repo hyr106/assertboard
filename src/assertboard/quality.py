@@ -204,10 +204,18 @@ def run_quality(
     defect_ids: list[str] | None = None,
 ) -> dict:
     """生成变体并评估全部断言集。"""
+    if not assertion_sets:
+        raise ValueError("没有可比较的断言集，至少需要 1 个断言集")
     # 先校验全部断言集，避免畸形输入在生成全部缺陷变体后才失败、留下无效工作目录。
     for path in assertion_sets.values():
         _load_assertion_set(path)
-    defects = [d for d in defects_for(src_case) if not defect_ids or d.id in defect_ids]
+    pool = defects_for(src_case)
+    if defect_ids:
+        known = {d.id for d in pool}
+        unknown = [i for i in defect_ids if i not in known]
+        if unknown:
+            raise ValueError(f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}")
+    defects = [d for d in pool if not defect_ids or d.id in defect_ids]
     variants: dict[str, str] = {}
     layers: dict[str, str] = {}
     for d in defects:

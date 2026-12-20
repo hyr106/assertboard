@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.10] — 2026-12-20
+
+### Fixed
+
+- **`quality.run_quality` rejects empty assertion-set maps and unknown defect IDs before building variants**: an empty `assertion_sets` dict previously produced an empty study with no error; unknown `defect_ids` previously fell through to a misleading missing-control error or empty study. Both now raise clear `ValueError`s up front, leaving the work directory untouched. Added 2 regression tests (1205 tests total).
+
 ## [0.9.9] — 2026-12-20
 
 ### Fixed

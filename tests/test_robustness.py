@@ -231,6 +231,33 @@ class TestQualityMalformedSet(unittest.TestCase):
                 quality.run_quality(str(case), str(work), {"bad": str(bad)})
             self.assertEqual(list(work.iterdir()), [])
 
+    def test_run_quality_rejects_empty_assertion_sets(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            work.mkdir()
+            case = Path(__file__).resolve().parents[1] / "cases" / "breath-led"
+            with self.assertRaisesRegex(ValueError, "至少需要 1 个断言集"):
+                quality.run_quality(str(case), str(work), {})
+            self.assertEqual(list(work.iterdir()), [])
+
+    def test_run_quality_rejects_unknown_defect_ids_before_variants(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            work.mkdir()
+            case = Path(__file__).resolve().parents[1] / "cases" / "breath-led"
+            with self.assertRaisesRegex(ValueError, "未知的缺陷编号.*D01"):
+                quality.run_quality(
+                    str(case),
+                    str(work),
+                    {"手写": str(case / "assertions.json")},
+                    ["NO_SUCH_DEFECT"],
+                )
+            self.assertEqual(list(work.iterdir()), [])
+
 
 class TestRewritePcbMalformedJson(unittest.TestCase):
     """边界：PCB 行是合法 JSON 但不是对象时，注入改写不得崩溃，原行原样保留。"""
