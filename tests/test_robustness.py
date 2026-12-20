@@ -626,6 +626,24 @@ class TestXlsxReaderMalformed(unittest.TestCase):
             rows = read_xlsx_rows(self._make(tmp, shared, sheet))
         self.assertEqual(rows, [["", "ok"]])
 
+    def test_absurd_column_reference_raises_value_error(self):
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        shared = f'<sst xmlns="{self.NS}"/>'
+        sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="XFE1"><v>1</v></c></row>'
+            '</sheetData></worksheet>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._make(tmp, shared, sheet)
+            with self.assertRaisesRegex(ValueError, "列号超出 Excel 上限"):
+                read_xlsx_rows(path)
+            long_sheet = sheet.replace("XFE1", "A" * 5000 + "1")
+            path = self._make(tmp, shared, long_sheet)
+            with self.assertRaisesRegex(ValueError, "列号超出 Excel 上限"):
+                read_xlsx_rows(path)
+
     def test_non_zip_missing_sheet_and_bad_xml_raise_value_error(self):
         from assertboard.evidence.xlsx_reader import read_xlsx_rows
 

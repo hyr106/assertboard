@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.36] — 2026-12-20
+
+### Fixed
+
+- **Probe output path is validated before any API call**: `probe-reviewers --json` now uses the same output-target preflight as `crosscheck`, so an invalid path returns exit code 2 without spending model calls. Expanded the regression test to assert zero calls.
+- **XLSX reader rejects absurd column references**: `evidence.xlsx_reader.read_xlsx_rows` now rejects cell references beyond Excel's 16384-column limit with a clear `ValueError`, preventing huge allocations from malformed BOM/CPL workbooks. Added regression test.
+
 ## [0.9.35] — 2026-12-20
 
 ### Fixed

@@ -476,6 +476,12 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
+    if args.json:
+        try:
+            _preflight_output_target(args.json, "预检记录")
+        except OSError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
 
     report = probe_reviewers(
         reviewers,

@@ -237,13 +237,7 @@ class TestProbeReviewers(unittest.TestCase):
         from assertboard.cli import main
 
         def fake(messages, **kw):
-            return ChatResult(
-                content="OK",
-                model=kw["model"],
-                provider=kw["provider"],
-                elapsed_ms=9,
-                usage={"total_tokens": 12},
-            )
+            raise AssertionError("model should not be called for an invalid output path")
 
         with tempfile.TemporaryDirectory() as tmp:
             with patch("assertboard.llm.preflight.chat", fake):
