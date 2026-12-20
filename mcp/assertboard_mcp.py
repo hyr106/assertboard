@@ -228,7 +228,7 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {case_dir}", True
 
-    from assertboard.inject import DEFECTS, run_study
+    from assertboard.inject import defects_for, run_study
 
     raw = args.get("defects") or ""
     if isinstance(raw, list):
@@ -236,10 +236,12 @@ def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
     else:
         ids = [s.strip() for s in str(raw).split(",") if s.strip()]
 
-    known = {d.id for d in DEFECTS}
+    # 缺陷编号与位号/网络名是案例专属的：必须按当前案例的缺陷池校验，
+    # 不能拿案例 1 的 DEFECTS 列表拒绝其它案例的合法编号（如 E01）。
+    known = {d.id for d in defects_for(case_dir)}
     unknown = [i for i in ids if i not in known]
     if unknown:
-        return f"未知的缺陷编号 {unknown}；可选: {sorted(known)}", True
+        return f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}", True
 
     work = tempfile.mkdtemp(prefix="assertboard-mcp-inject-")
     try:

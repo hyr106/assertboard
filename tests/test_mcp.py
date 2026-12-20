@@ -439,6 +439,18 @@ class TestRunDefectInjection(unittest.TestCase):
         r = call_tool("run_defect_injection", {})
         self.assertTrue(r["isError"])
 
+    def test_case_specific_defect_ids_are_validated_against_that_case(self):
+        # E01 属于 i2c-pullup-min 的缺陷池，MCP 不能拿案例 1 的 D* 池误判为未知。
+        bad = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "E01"})
+        self.assertTrue(bad["isError"])
+        self.assertIn("该案例可选", tool_text(bad))
+        self.assertIn("D01", tool_text(bad))
+
+        good = call_tool("run_defect_injection", {"case_dir": CASE3, "defects": "E01"})
+        self.assertFalse(good["isError"])
+        data = json.loads(tool_text(good))
+        self.assertEqual(data["summary"]["injected"], 1)
+
     def test_no_temp_dirs_left_behind(self):
         """临时副本用完即删，不能在系统临时目录里堆垃圾。"""
         import glob

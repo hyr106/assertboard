@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.5] — 2026-12-20
+
+### Fixed
+
+- **MCP `run_defect_injection` validates defect IDs against the target case's defect pool**: previously it checked IDs against the global `DEFECTS` list (case 1 only), rejecting valid case-specific IDs such as `E01` for `i2c-pullup-min` and listing the wrong available set. It now uses `defects_for(case_dir)`, matching the CLI behavior. Added 1 regression test (1200 tests total).
+
 ## [0.9.4] — 2026-12-20
 
 ### Fixed
