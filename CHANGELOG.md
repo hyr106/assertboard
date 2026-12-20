@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.34] — 2026-12-20
+
+### Fixed
+
+- **Nominal value parser tolerates non-string input**: `evidence.nominal.nominal_si` now returns `None` for `None`, numbers or empty strings instead of raising `AttributeError`, and guards `Decimal` conversion against invalid values.
+- **Probe record write failure returns a clean CLI error**: `probe-reviewers --json` now catches `OSError` when the output path cannot be written (e.g. points at a directory), prints a readable error and exits 2 instead of crashing with a traceback. Added regression tests.
+
 ## [0.9.33] — 2026-12-20
 
 ### Fixed

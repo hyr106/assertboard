@@ -233,6 +233,27 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+    def test_cli_probe_record_write_error_returns_two(self):
+        from assertboard.cli import main
+
+        def fake(messages, **kw):
+            return ChatResult(
+                content="OK",
+                model=kw["model"],
+                provider=kw["provider"],
+                elapsed_ms=9,
+                usage={"total_tokens": 12},
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("assertboard.llm.preflight.chat", fake):
+                code = main(
+                    ["probe-reviewers", "--reviewer", R1.name, "--json", tmp, "--quiet"]
+                )
+            self.assertEqual(code, 2)
+            self.assertTrue(os.path.isdir(tmp))
+
+
 class TestRenderProbeTextMalformed(unittest.TestCase):
     """预检摘要渲染遇到畸形/缺字段报告时不能崩溃。"""
 

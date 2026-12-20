@@ -1,6 +1,6 @@
 """Parse passive component nominal values without guessing an electrical dimension."""
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import re
 
 
@@ -12,6 +12,8 @@ _COMPACT = re.compile(r"(?P<whole>[0-9]*)(?P<prefix>[RpnumkMG])(?P<frac>[0-9]+)\
 
 def nominal_si(value: str, unit: str) -> Decimal | None:
     """Return a nominal quantity in ohms, farads or henries."""
+    if not isinstance(value, str) or not value.strip():
+        return None
     value = value.strip().replace("µ", "u").replace("μ", "u").replace("Ω", "Ω").replace("K", "k")
     value = re.sub(r"(?i:ohm)", "ohm", value)
     if unit == "ohm" and re.fullmatch(r"[0-9]+R", value):
@@ -31,4 +33,7 @@ def nominal_si(value: str, unit: str) -> Decimal | None:
         return None
     if unit != "ohm" and (prefix == "R" or not dimension):
         return None
-    return Decimal(number).scaleb(_SCALE[prefix])
+    try:
+        return Decimal(number).scaleb(_SCALE[prefix])
+    except (InvalidOperation, KeyError):
+        return None

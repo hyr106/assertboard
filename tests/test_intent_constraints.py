@@ -25,6 +25,8 @@ class TestIntentConstraints(unittest.TestCase):
                 self.assertEqual(nominal_si(value, unit), Decimal(numeric))
         for value in ("", "100", "100n", "10uH", "10kΩ", "100nF/50V"):
             self.assertIsNone(nominal_si(value, "F"))
+        self.assertIsNone(nominal_si(None, "ohm"))  # type: ignore[arg-type]
+        self.assertIsNone(nominal_si(100, "ohm"))  # type: ignore[arg-type]
 
     def test_value_range_pass_fail_and_no_evidence(self):
         kind = "component_value_range"

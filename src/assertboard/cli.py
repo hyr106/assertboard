@@ -467,9 +467,13 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
         max_tokens=args.max_tokens,
     )
     if args.json:
-        _write_text_atomic(
-            args.json, _json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-        )
+        try:
+            _write_text_atomic(
+                args.json, _json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+            )
+        except OSError as exc:
+            print(f"错误: 预检记录写入失败: {exc}", file=sys.stderr)
+            return 2
         print(f"预检记录已写入: {args.json}")
     if not args.quiet:
         print(render_probe_text(report))
