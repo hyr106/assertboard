@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.33] — 2026-12-20
+
+### Fixed
+
+- **Baseline fixture lookup wraps unreadable directories**: `baseline._find_one` converts `os.listdir` `OSError` into `BaselineError("案例目录不可读: ...")` instead of leaking a raw permission/platform error. Added regression test.
+- **LLM provider transport handling tolerates bad retry input and reports URL timeouts clearly**: `llm.provider.chat` falls back to the default retry count when `transport_retries` is not an integer, and `URLError` wrapping a `TimeoutError` now raises the same readable `模型调用超时（...s）` error as a direct timeout. Added regression tests.
+
 ## [0.9.32] — 2026-12-20
 
 ### Fixed

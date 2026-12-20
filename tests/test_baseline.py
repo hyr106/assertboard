@@ -22,6 +22,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
@@ -589,6 +590,18 @@ class VariantDirSafetyTest(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertIn("拒绝覆盖非本工具生成的目录", rows[0].error)
             self.assertTrue(os.path.isfile(sentinel))
+
+
+class FindOneReadErrorTest(unittest.TestCase):
+    def test_unreadable_case_subdir_raises_baseline_error(self):
+        from assertboard.baseline import _find_one
+
+        with tempfile.TemporaryDirectory() as td:
+            export_dir = os.path.join(td, "export")
+            os.makedirs(export_dir)
+            with patch("assertboard.baseline.os.listdir", side_effect=PermissionError("denied")):
+                with self.assertRaisesRegex(BaselineError, "案例目录不可读"):
+                    _find_one(td, "export", "-netlist.net")
 
 
 if __name__ == "__main__":

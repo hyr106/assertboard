@@ -88,7 +88,10 @@ def _find_one(case_dir: str, sub: str, suffix: str) -> str:
             d = alt
         else:
             raise BaselineError(f"案例缺少目录: {d}")
-    hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
+    try:
+        hits = sorted(f for f in os.listdir(d) if f.endswith(suffix))
+    except OSError as exc:
+        raise BaselineError(f"案例目录不可读: {d}: {exc}") from exc
     if len(hits) != 1:
         raise BaselineError(f"{d} 中匹配 {suffix} 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
     return os.path.join(d, hits[0])

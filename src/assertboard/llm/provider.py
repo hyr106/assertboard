@@ -386,7 +386,10 @@ def chat(
         except ValueError:
             max_transport_retries = 2
     else:
-        max_transport_retries = max(0, min(5, int(transport_retries)))
+        try:
+            max_transport_retries = max(0, min(5, int(transport_retries)))
+        except (TypeError, ValueError):
+            max_transport_retries = 2
 
     def _do_request(use_stream: bool) -> tuple[str, str, str, dict[str, Any], int]:
         payload: dict[str, Any] = {
@@ -475,6 +478,8 @@ def chat(
             http.client.RemoteDisconnected,
             http.client.IncompleteRead,
         ) as exc:
+            if isinstance(exc, urllib.error.URLError) and isinstance(exc.reason, TimeoutError):
+                raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
             if _is_transient_transport_error(exc) and attempt < max_transport_retries:
                 attempt += 1
                 time.sleep(min(4.0, 1.5 * attempt))

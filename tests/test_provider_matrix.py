@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -111,6 +112,28 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
             self.assertEqual(res.provider, name)
             self.assertEqual(res.content, "ok")
             self.assertEqual(captured_urls, [f"{spec.base_url.rstrip('/')}/chat/completions"])
+
+    def test_invalid_transport_retries_falls_back_and_url_timeout_is_reported(self) -> None:
+        env = {k: v for k, v in os.environ.items()
+               if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        env["DEEPSEEK_API_KEY"] = "dummy-token"
+        payload = {
+            "model": "deepseek-chat",
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"total_tokens": 1},
+        }
+        with mock.patch.dict(os.environ, env, clear=True):
+            with mock.patch("urllib.request.urlopen", return_value=_FakeHttpResponse(payload)):
+                res = chat([{"role": "user", "content": "ping"}],
+                           provider="deepseek", transport_retries="not-a-number")
+            self.assertEqual(res.content, "ok")
+            with mock.patch(
+                "urllib.request.urlopen",
+                side_effect=urllib.error.URLError(TimeoutError("timed out")),
+            ):
+                with self.assertRaisesRegex(LLMError, "模型调用超时"):
+                    chat([{"role": "user", "content": "ping"}],
+                         provider="deepseek", transport_retries=0, timeout=0.01)
 
     def test_doctor_reports_16_vendors_and_never_leaks_keys(self) -> None:
         sentinel = "sk-SHOULD-NEVER-APPEAR-IN-DOCTOR-OUTPUT-1234567890"
