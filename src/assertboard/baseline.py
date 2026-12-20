@@ -792,8 +792,11 @@ def parse_findings(text: str) -> list[dict[str, str]]:
 
 
 def load_signatures(path: str) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BaselineError(f"签名文件不可读: {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise BaselineError(f"签名文件顶层必须是 JSON 对象: {path}")
     for key in ("case", "injected", "known_real"):
@@ -1411,8 +1414,11 @@ def score_manual_pack(
     """给填好的盲评包打分（与模型基线同一套签名规则）。"""
     signatures = load_signatures(sig_path)
     final_key_path = key_path or default_key_path(pack_dir)
-    with open(final_key_path, encoding="utf-8") as f:
-        key = json.load(f)
+    try:
+        with open(final_key_path, encoding="utf-8") as f:
+            key = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BaselineError(f"盲评 key 不可读: {final_key_path}: {exc}") from exc
     if not isinstance(key, dict) or not key:
         raise BaselineError(f"盲评 key 必须是非空 JSON 对象: {final_key_path}")
     for label, defect_id in key.items():

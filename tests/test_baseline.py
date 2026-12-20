@@ -157,6 +157,19 @@ class SignatureTest(unittest.TestCase):
                 with self.assertRaises(BaselineError):
                     load_signatures(path)
 
+    def test_unreadable_signature_or_key_raises_baseline_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_sig = os.path.join(tmp, "bad-sig.json")
+            with open(bad_sig, "w", encoding="utf-8") as f:
+                f.write("{not json")
+            with self.assertRaisesRegex(BaselineError, "签名文件不可读"):
+                load_signatures(bad_sig)
+            bad_key = os.path.join(tmp, "bad-key.json")
+            with open(bad_key, "w", encoding="utf-8") as f:
+                f.write("{not json")
+            with self.assertRaisesRegex(BaselineError, "盲评 key 不可读"):
+                score_manual_pack(tmp, SIG, key_path=bad_key)
+
     def test_score_manual_pack_rejects_malformed_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             for idx, payload in enumerate(([], {}, {"L1": ""}, {"L1": 3})):

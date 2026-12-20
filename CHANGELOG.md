@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.8.9] — 2026-12-20
+
+### Fixed
+
+- **Baseline signature/key file errors wrapped**: `baseline.load_signatures` and `score_manual_pack` now convert file read, encoding and JSON decode failures into clear `BaselineError` messages (`签名文件不可读` / `盲评 key 不可读`) instead of leaking `FileNotFoundError`/`JSONDecodeError`. Added 1 regression test (1194 tests total).
+
 ## [0.8.8] — 2026-12-20
 
 ### Fixed
