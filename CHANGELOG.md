@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.74] — 2026-12-20
+
+### Changed
+
+- **Atomic blind-review package and repair/quality artifacts**: baseline blind-review packages (`intent.md`, `README.md`, per-variant `digest.md`/`findings.json`, answer key), quality assertion rewrites, and repaired-copy netlists now write atomically via the shared writer. Added 2 regression tests (1153 tests total).
+
 ## [0.7.73] — 2026-12-20
 
 ### Changed

@@ -141,6 +141,26 @@ class AtomicOutputTest(unittest.TestCase):
             spec.loader.exec_module(mod)
             self.assertIs(mod._write_text_atomic, _write_text_atomic)
 
+    def test_blind_package_and_repair_use_shared_atomic_writer(self):
+        from assertboard import baseline, repair
+        from assertboard.cli import _write_text_atomic
+
+        self.assertIs(baseline._write_text_atomic, _write_text_atomic)
+        self.assertIs(repair._write_text_atomic, _write_text_atomic)
+
+    def test_quality_assertion_rewrite_failure_preserves_existing_file(self):
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "assertions.json"
+            src.write_text('{"case": "old", "assertions": []}', encoding="utf-8")
+            out = Path(td) / "assertions.fixed.json"
+            out.write_text("old-quality\n", encoding="utf-8")
+            with mock.patch("assertboard.cli.os.replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    quality._prepare_assertion_file(str(src), td, "fixed")
+            self.assertEqual(out.read_text(encoding="utf-8"), "old-quality\n")
+
     def test_handoff_write_json_failure_preserves_existing_file(self):
         from assertboard.handoff import _write_json
 

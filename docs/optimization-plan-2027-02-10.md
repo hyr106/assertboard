@@ -35,6 +35,7 @@
 - **阶段 4 分阶段断言集集成守卫（2026-12-19，v0.7.27）**：新增离线集成测试验证 14 个 staged 合并断言集全部可构造盲审摘要，并以 fixture 走通 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 通路，确保手册命令与 `--stage-dir` 产物兼容（1096 tests）。
 - **阶段 4 盲审记录可审计与断点续跑规格守卫（2026-12-19，v0.7.28）**：`crosscheck --record` 写入 `digest_sha256` / `assertions_sha256` / `reviewed_ids` / 逐条 `assertion_specs_sha256`；新增 `tools/check_expansion_records.py` 离线校验 14 个案例记录的 `mode=live`、`blind=true`、提示词版本、摘要指纹、manifest 哈希、逐条规格指纹及候选 × 5 家 `ok=true` 完整覆盖；`--resume` 改为逐条比对规格指纹，规格变化或旧版无指纹时重新调用并记录 `resume.stale_spec_skipped`，堵住“同 ID 改规格仍复用旧结论”的漏洞（1103 tests）。
 - **阶段 4 预检归档校验（2026-12-19，v0.7.29）**：`check_expansion_records.py` 新增 `--preflight`，校验 `probe-reviewers` 归档版本、总体 `ok=true`、无失败与配额不足，且 manifest 的 5 家复核员全部预检通过（1104 tests）。
+- **盲评包与修复副本原子写入（2026-12-20，v0.7.74）**：盲评包（意图/须知/摘要/空白表单/答案键）、修复副本网表、质量评测断言重写统一走共享原子写入（新增 2 项测试，共 1153 tests）。
 - **技能脚本与基准归档原子写入（2026-12-20，v0.7.73）**：技能预检/修复预览脚本与统一缺陷基准输出统一走共享原子写入（新增 1 项测试，共 1151 tests）。
 - **运行时证据归档原子写入（2026-12-20，v0.7.72）**：运行时审计/探针/证据归档及格式校验归档改为原子写出，避免半截证据被误当作有效归档（新增 2 项测试，共 1150 tests）。
 - **文档基线与覆盖台账原子写入（2026-12-20，v0.7.71）**：文档数字同步、基线 JSON、覆盖矩阵 summary/README 全部原子写出（新增 1 项测试，共 1148 tests）。

@@ -33,6 +33,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from .cli import _write_text_atomic
 from .assertion import Assertion, Report, Result, Verdict, Violation
 from .engine import build_context, run_case
 from .evidence import load_netlist
@@ -425,8 +426,7 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
             comp = _find_comp(data, p.designator)
             props = comp.setdefault("props", {})
             props[p.field_name] = p.to_value
-        with open(netlist, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+        _write_text_atomic(netlist, json.dumps(data, ensure_ascii=False, indent=2))
 
     def _verify(case: str) -> bool:
         netlist = _netlist_path(case)

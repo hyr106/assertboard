@@ -26,6 +26,7 @@ import json
 import os
 from dataclasses import dataclass, field
 
+from .cli import _write_text_atomic
 from .assertion import Verdict
 from .engine import run_case
 from .inject import defects_for, make_variant
@@ -123,8 +124,7 @@ def _prepare_assertion_file(src_path: str, variant_dir: str, tag: str) -> str:
         data = json.load(f)
     data = _rewrite_project(data, variant_dir)
     out = os.path.join(variant_dir, f"assertions.{tag}.json")
-    with open(out, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    _write_text_atomic(out, json.dumps(data, ensure_ascii=False, indent=2))
     return out
 
 

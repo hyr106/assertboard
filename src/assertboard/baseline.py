@@ -35,6 +35,7 @@ import shutil
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
 
+from .cli import _write_text_atomic
 from .evidence.netlist import load_netlist
 from .evidence.pcb import load_pcb, mil_to_mm
 from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
@@ -1343,12 +1344,10 @@ def prepare_manual_pack(
     with open(intent_src, encoding="utf-8") as f:
         intent_text = f.read()
     intent_dst = os.path.join(out_dir, "intent.md")
-    with open(intent_dst, "w", encoding="utf-8") as f:
-        f.write(intent_text)
+    _write_text_atomic(intent_dst, intent_text)
 
     guide_dst = os.path.join(out_dir, "README.md")
-    with open(guide_dst, "w", encoding="utf-8") as f:
-        f.write(REVIEWER_GUIDE)
+    _write_text_atomic(guide_dst, REVIEWER_GUIDE)
 
     key: dict[str, str] = {}
     for i, idx in enumerate(order, start=1):
@@ -1357,21 +1356,24 @@ def prepare_manual_pack(
         key[label] = v.defect_id
         vdir = os.path.join(out_dir, label)
         os.makedirs(vdir, exist_ok=True)
-        with open(os.path.join(vdir, "digest.md"), "w", encoding="utf-8") as f:
-            f.write(
+        _write_text_atomic(
+            os.path.join(vdir, "digest.md"),
+            (
                 f"# 盲评材料 {label}\n\n"
                 "> 设计意图见**上一级目录**的 `intent.md`（所有编号共用同一份设计意图）。\n"
                 "> 你要判断的是：这份工程数据是否满足设计意图。\n"
                 "> 本文件只含工程事实，不含任何判定结论。\n\n"
                 "---\n\n"
             )
-            f.write(v.digest)
-        with open(os.path.join(vdir, "findings.json"), "w", encoding="utf-8") as f:
-            json.dump({"findings": []}, f, ensure_ascii=False, indent=2)
+            + v.digest,
+        )
+        _write_text_atomic(
+            os.path.join(vdir, "findings.json"),
+            json.dumps({"findings": []}, ensure_ascii=False, indent=2),
+        )
 
     final_key_path = key_path or default_key_path(out_dir)
-    with open(final_key_path, "w", encoding="utf-8") as f:
-        json.dump(key, f, ensure_ascii=False, indent=2)
+    _write_text_atomic(final_key_path, json.dumps(key, ensure_ascii=False, indent=2))
 
     return {
         "out_dir": out_dir,
