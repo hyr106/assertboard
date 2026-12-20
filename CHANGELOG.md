@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.71] — 2026-12-20
+
+### Changed
+
+- **Atomic doc-baseline and coverage-ledger writes**: `tools/sync_doc_numbers.py` and `tools/build_crosscheck_coverage.py` now write baseline JSON, README/doc number updates, and coverage `summary.json` / `README.md` atomically, so an interrupted sync/build cannot leave a truncated doc or ledger. Added 1 regression test (1148 tests total).
+
 ## [0.7.70] — 2026-12-20
 
 ### Changed

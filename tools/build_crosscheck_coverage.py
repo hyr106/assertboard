@@ -23,7 +23,9 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +37,24 @@ from assertboard.evaluators import available_kinds  # noqa: E402
 DEFAULT_OUT = ROOT / "docs" / "crosscheck-coverage"
 DEFAULT_MIN = 3
 VALID_VERDICTS = {"PASS", "FAIL", "UNVERIFIABLE"}
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    """原子写入文档/台账文件：失败时保留旧文件并清理临时文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def _load_json(path: Path):
@@ -284,8 +304,8 @@ def main() -> int:
         return 0
 
     outdir.mkdir(parents=True, exist_ok=True)
-    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    md_path.write_text(md, encoding="utf-8")
+    _write_text_atomic(summary_path, json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+    _write_text_atomic(md_path, md)
     print(
         f"盲审覆盖矩阵已写入: {summary_path} 与 {md_path} "
         f"(covered={summary['counts']['covered']}, partial={summary['counts']['partial']}, "

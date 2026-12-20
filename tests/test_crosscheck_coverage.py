@@ -47,6 +47,21 @@ class CoverageLedgerTest(unittest.TestCase):
             self.assertEqual(f.read(), md)
 
 
+    def test_coverage_summary_write_failure_preserves_existing_file(self):
+        from unittest import mock
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "summary.json"
+            path.write_text("old-summary\n", encoding="utf-8")
+            with mock.patch.object(cov.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    cov._write_text_atomic(path, "new-summary\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "old-summary\n")
+            leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+
     def test_strict_call_counting_rules(self):
         good = {
             "assertion_id": "X-1",

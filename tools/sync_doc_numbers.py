@@ -34,6 +34,8 @@ import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 
 BASELINE_REL = "docs/baselines/current.json"
 BEGIN = "<!-- ASSERTBOARD:BASELINE:BEGIN -->"
@@ -156,6 +158,24 @@ def render_block(baseline: dict) -> str:
     return "\n".join(lines)
 
 
+def _write_text_atomic(path: Path, text: str) -> None:
+    """原子写入文档/台账文件：失败时保留旧文件并清理临时文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _read(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as f:
@@ -165,9 +185,7 @@ def _read(path: str) -> str:
 
 
 def _write_text(path: str, text: str) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    _write_text_atomic(Path(path), text)
 
 
 def update_readme_block(readme: str, block: str) -> str | None:
