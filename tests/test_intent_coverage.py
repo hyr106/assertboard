@@ -93,6 +93,37 @@ class IntentCoverageTest(unittest.TestCase):
             self.assertIn("DFM 与生产交付意图", " ".join(r["title"] for r in saved["sections"]))
             self.assertTrue(os.path.exists(out_md))
 
+    def test_malformed_or_empty_assertion_sets_are_rejected(self):
+        from assertboard.cli import main
+        from assertboard.intent_coverage import load_assertions
+
+        payloads = [
+            [],
+            {},
+            {"assertions": []},
+            {"assertions": "oops"},
+            {"assertions": ["not-a-dict"]},
+            {"assertions": [{"id": " ", "kind": "k"}]},
+            {"assertions": [{"id": "A", "kind": "k"}, {"id": "A", "kind": "k"}]},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for idx, payload in enumerate(payloads):
+                path = os.path.join(tmp, f"bad{idx}.json")
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(payload, f)
+                with self.assertRaises(ValueError):
+                    load_assertions(path)
+
+            case = os.path.join(tmp, "case")
+            os.makedirs(case)
+            with open(os.path.join(case, "intent.md"), "w", encoding="utf-8") as f:
+                f.write("## 1. 电气意图\n\n正文\n")
+            with open(os.path.join(case, "assertions.json"), "w", encoding="utf-8") as f:
+                json.dump({"assertions": []}, f)
+            with self.assertRaises(ValueError):
+                evaluate_intent_coverage(case)
+            self.assertEqual(main(["intent-coverage", case]), 2)
+
     def test_missing_files_raise_or_return_2(self):
         from assertboard.cli import main
 

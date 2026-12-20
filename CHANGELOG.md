@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.7.93] — 2026-12-20
+
+### Fixed
+
+- **`intent-coverage` rejects empty or malformed assertion sets**: `intent_coverage.load_assertions` now enforces non-empty lists of object entries with unique non-empty string IDs (and validates `assertions` is a list when using the object form), instead of silently dropping invalid entries and reporting zero-assertion coverage with exit 0. Added 1 regression test (1176 tests total).
+
 ## [0.7.92] — 2026-12-20
 
 ### Fixed

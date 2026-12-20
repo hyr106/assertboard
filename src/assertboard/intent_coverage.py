@@ -92,15 +92,34 @@ def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
 
 
 def load_assertions(path: str) -> list[dict[str, Any]]:
+    """加载并校验断言集；空集、重复/空 ID、非对象条目直接报错。"""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
-        items = data.get("assertions") or []
+        if "assertions" not in data:
+            raise ValueError(f"断言集缺少 assertions 列表: {path}")
+        items = data["assertions"]
+        if not isinstance(items, list):
+            raise ValueError(f"断言集 assertions 必须是列表: {path}")
     else:
-        items = []
-    return [a for a in items if isinstance(a, dict)]
+        raise ValueError(f"断言集顶层必须是 JSON 对象或列表: {path}")
+    if not items:
+        raise ValueError(f"断言集为空，至少需要 1 条断言: {path}")
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ValueError(f"断言集 assertions[{idx}] 必须是对象: {type(item).__name__}")
+        aid = item.get("id")
+        if not isinstance(aid, str) or not aid.strip():
+            raise ValueError(f"断言集 assertions[{idx}].id 不能为空")
+        if aid in seen:
+            raise ValueError(f"断言集存在重复断言 ID: {aid}")
+        seen.add(aid)
+        out.append(item)
+    return out
 
 
 def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) -> dict[str, Any]:
