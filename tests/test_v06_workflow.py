@@ -530,6 +530,10 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(explicit["candidates"][0]["kind"], "can_rs485_termination_present")
         with self.assertRaises(ValueError):
             suggest_for_context(ctx, modules=["bogus"])
+        # 显式空列表表示「不选任何模块」，不得退化成自动检测
+        empty = suggest_for_context(ctx, modules=[])
+        self.assertEqual(empty["selected_modules"], [])
+        self.assertEqual(empty["candidates"], [])
         # 未指定的显式单包不应自动带入其他模块
         _, _, ctx_power = build_context(_case("ldo-3v3-min"))
         p = suggest_for_context(ctx_power, modules=["power"])

@@ -396,7 +396,7 @@ def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs
     detected = detect_modules(ctx)
     if all_packs:
         selected = list(MODULE_ORDER)
-    elif modules:
+    elif modules is not None:
         unknown = [m for m in modules if m not in _PACK_BUILDERS]
         if unknown:
             raise ValueError(f"未知模块: {', '.join(unknown)}；可选: {', '.join(MODULE_ORDER)}")

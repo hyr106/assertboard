@@ -6,7 +6,7 @@
 零依赖：仅使用 Python 标准库。
 """
 
-__version__ = "0.9.5"
+__version__ = "0.9.6"
 
 from .assertion import Assertion, Report, Result, Verdict, Violation
 from .engine import render_markdown, run_case
