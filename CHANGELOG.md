@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.27] — 2026-12-20
+
+### Fixed
+
+- **Repair regression keeps a custom assertion file consistent before/after**: extracted `inject.rewrite_variant_assertions` from `make_variant`; `repair.run_repair_study` now rewrites an external/custom assertion set into the repaired copy before the after-run, instead of silently evaluating the repaired copy with the case's default `assertions.json`. Regression comparison now uses the same assertion set on both sides. Added regression test.
+- **PCB reader wraps file and UTF-8 decoding errors with path context**: `evidence/pcb._read_records` catches `OSError` / `UnicodeDecodeError` and raises `ValueError("PCB 文件不可读或不是合法 UTF-8: ...")`, so malformed encodings produce an auditable error instead of a bare codec exception. Added regression test.
 ## [0.9.26] — 2026-12-20
 
 ### Fixed

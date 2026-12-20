@@ -2008,6 +2008,35 @@ def defects_for(case: str | None) -> list[Defect]:
 _VARIANT_MARKER = ".assertboard-variant.json"
 
 
+def rewrite_variant_assertions(data: dict, defect_id: str) -> dict:
+    """返回把断言集 project 路径改写为变体内部相对路径的新对象（不修改入参）。"""
+    if not isinstance(data, dict):
+        raise InjectionError("断言集顶层必须是 JSON 对象")
+    proj_raw = data.get("project")
+    if proj_raw is not None and not isinstance(proj_raw, dict):
+        raise InjectionError("断言集 project 必须是 JSON 对象")
+
+    def _base(p: str) -> str:
+        return os.path.basename(str(p).replace("\\", "/"))
+
+    proj = dict(proj_raw) if isinstance(proj_raw, dict) else {}
+    proj["netlist"] = os.path.join("export", _base(proj.get("netlist", "")))
+    proj["export_dir"] = "export"
+    if proj.get("pcb"):
+        proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
+    if proj.get("sch_dir"):
+        # sch_dir 指向 sch/<SheetName>，变体里保持同样的相对结构
+        tail = str(proj["sch_dir"]).replace("\\", "/").split("/")
+        if "sch" in tail:
+            proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
+        else:
+            proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
+    out = dict(data)
+    out["project"] = proj
+    out["case"] = f"{data.get('case', 'case')}+{defect_id}"
+    return out
+
+
 def _is_generated_variant_dir(path: str, defect_id: str) -> bool:
     """判断已存在的输出目录是否是本工具生成的变体，避免 rmtree 误删用户目录。"""
     marker = os.path.join(path, _VARIANT_MARKER)
@@ -2100,29 +2129,14 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         raise InjectionError(f"案例断言集不是合法 JSON: {apath}: {exc}") from exc
     except (OSError, ValueError) as exc:
         raise InjectionError(f"案例断言集无效: {exc}") from exc
-    proj_raw = data.get("project")
-    if proj_raw is not None and not isinstance(proj_raw, dict):
-        raise InjectionError(f"案例断言集 project 必须是 JSON 对象: {apath}")
-
-    def _base(p: str) -> str:
-        return os.path.basename(str(p).replace("\\", "/"))
-
-    proj = dict(proj_raw) if isinstance(proj_raw, dict) else {}
-    proj["netlist"] = os.path.join("export", _base(proj.get("netlist", "")))
-    proj["export_dir"] = "export"
-    if proj.get("pcb"):
-        proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
-    if proj.get("sch_dir"):
-        # sch_dir 指向 sch/<SheetName>，变体里保持同样的相对结构
-        tail = str(proj["sch_dir"]).replace("\\", "/").split("/")
-        if "sch" in tail:
-            proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
-        else:
-            proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
-    data["project"] = proj
-    data["case"] = f"{data.get('case', 'case')}+{defect.id}"
-
-    _write_text_atomic(os.path.join(dst_case, "assertions.json"), json.dumps(data, ensure_ascii=False, indent=2))
+    try:
+        rewritten = rewrite_variant_assertions(data, defect.id)
+    except InjectionError as exc:
+        raise InjectionError(f"案例断言集 {exc}: {apath}") from exc
+    _write_text_atomic(
+        os.path.join(dst_case, "assertions.json"),
+        json.dumps(rewritten, ensure_ascii=False, indent=2),
+    )
 
     try:
         defect.apply(dst_case)

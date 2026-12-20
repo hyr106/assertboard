@@ -231,5 +231,15 @@ class TestUnmodeledCopperDowngrade(unittest.TestCase):
         self.assertFalse(any(c.uncertain for c in ctx.connectivity().values()))
 
 
+class TestPcbReadErrors(unittest.TestCase):
+    def test_non_utf8_pcb_raises_clear_value_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "bad.epcb2")
+            with open(p, "wb") as f:
+                f.write(b"\xff\xfe\x00\x01")
+            with self.assertRaisesRegex(ValueError, "PCB 文件不可读或不是合法 UTF-8"):
+                load_pcb(p)
+
+
 if __name__ == "__main__":
     unittest.main()

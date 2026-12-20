@@ -35,7 +35,7 @@ from typing import Any
 
 from .cli import _write_text_atomic
 from .assertion import Assertion, Report, Result, Verdict, Violation
-from .engine import build_context, run_case
+from .engine import build_context, load_assertions, run_case
 from .evidence import load_netlist
 
 # 提案级别
@@ -607,6 +607,7 @@ def run_repair_study(
 
     dst = os.path.join(work_dir, "repaired")
     applied = apply_to_copy(case_dir, dst, proposals)
+    _install_study_assertions(case_dir, dst, assertion_file)
 
     runtime_refresh = _refresh_runtime_evidence(dst) if refresh_runtime else None
     after = run_case(dst, os.path.join(dst, "assertions.json"))
@@ -619,6 +620,31 @@ def run_repair_study(
         "runtime_refresh": runtime_refresh,
         "regression": regression,
     }
+
+
+def _install_study_assertions(src_case: str, dst_case: str, assertion_file: str | None) -> None:
+    """回归验证使用的断言集必须与修复前一致；自定义断言集也要重写路径后写入副本。"""
+    if assertion_file is None:
+        return
+    src_default = os.path.join(src_case, "assertions.json")
+    try:
+        if os.path.samefile(assertion_file, src_default):
+            return
+    except OSError:
+        pass
+    load_assertions(assertion_file)
+    try:
+        with open(assertion_file, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RepairError(f"断言集不可读: {assertion_file}: {exc}") from exc
+    from .inject import rewrite_variant_assertions
+
+    rewritten = rewrite_variant_assertions(data, "REPAIR")
+    _write_text_atomic(
+        os.path.join(dst_case, "assertions.json"),
+        json.dumps(rewritten, ensure_ascii=False, indent=2),
+    )
 
 
 def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:

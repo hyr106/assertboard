@@ -487,5 +487,37 @@ class TestApplyVerification(unittest.TestCase):
             shutil.rmtree(work, ignore_errors=True)
 
 
+class TestRepairWithCustomAssertions(unittest.TestCase):
+    def test_run_repair_study_keeps_custom_assertion_file_after_repair(self):
+        import json
+
+        with open(os.path.join(CASE1, "assertions.json"), encoding="utf-8") as f:
+            source_doc = json.load(f)
+        b13 = next(a for a in source_doc["assertions"] if a["id"] == "B1-3")
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "breath-led")
+            shutil.copytree(CASE1, src)
+            custom = os.path.join(src, "custom.json")
+            project = {
+                "netlist": "export/breath-led-netlist.net",
+                "export_dir": "export",
+                "pcb": "pcb/PCB1.epcb2",
+                "sch_dir": "sch/Schematic1",
+            }
+            with open(custom, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"case": "custom", "project": project, "assertions": [b13]},
+                    f,
+                    ensure_ascii=False,
+                )
+            work = os.path.join(tmp, "work")
+            study = run_repair_study(src, work, custom)
+        reg = study["regression"]
+        self.assertEqual(reg["before_summary"]["total"], 1)
+        self.assertEqual(reg["after_summary"]["total"], 1)
+        self.assertEqual(reg["fixed"], ["B1-3"])
+        self.assertTrue(reg["passed"])
+
+
 if __name__ == "__main__":
     unittest.main()
