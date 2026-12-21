@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import platform
 import subprocess
@@ -21,7 +22,7 @@ from . import __version__
 from .engine import load_assertions
 from .evaluators import available_kinds
 from .evidence.runtime import cli_available, cli_path
-from .llm.provider import PROVIDERS, normalize_base_url
+from .llm.provider import PROVIDERS, base_url_problem, normalize_base_url
 
 
 def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[str, Any]:
@@ -96,6 +97,7 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
         has_own = bool(os.environ.get(spec.key_env, "").strip())
         prov_base = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{name.upper()}", "").strip()
         eff_base = normalize_base_url(prov_base or generic_base or spec.base_url)
+        problem = base_url_problem(eff_base)
         rows.append(
             {
                 "provider": name,
@@ -105,6 +107,7 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
                 "default_model": spec.default_model,
                 "effective_base_url": eff_base,
                 "custom_base_url": bool(prov_base or generic_base),
+                "base_url_valid": problem is None,
             }
         )
     return rows
@@ -160,12 +163,24 @@ def run_doctor(
     timeout: float = 15.0,
 ) -> dict[str, Any]:
     """执行完整环境自检并返回可序列化的诊断字典（绝不含任何密钥值）。"""
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError(f"timeout 必须是有限正数，实际 {timeout!r}")
     kinds = available_kinds()
     py_ver = platform.python_version()
     py_ok = sys.version_info >= (3, 9)
     eda = _probe_lceda_cli(check_eda=check_eda, timeout=timeout)
     providers = _probe_llm_providers()
     configured_vendors = [p["provider"] for p in providers if p["configured"]]
+    invalid_base_urls = [
+        p["provider"]
+        for p in providers
+        if p["configured"] and not p["base_url_valid"]
+    ]
 
     explicit_root = cases_root is not None
     if cases_root is None:
@@ -181,7 +196,7 @@ def run_doctor(
     bad_cases = [c["case"] for c in cases if not c["valid_json"]]
 
     return {
-        "ok": py_ok and len(kinds) > 0 and not bad_cases and root_ok,
+        "ok": py_ok and len(kinds) > 0 and not bad_cases and root_ok and not invalid_base_urls,
         "assertboard_version": __version__,
         "python": {"version": py_ver, "ok": py_ok},
         "assertion_kinds_count": len(kinds),
@@ -189,6 +204,7 @@ def run_doctor(
         "llm": {
             "registered_count": len(providers),
             "configured_vendors": configured_vendors,
+            "invalid_base_urls": invalid_base_urls,
             "stream_enabled": os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes"),
             "providers": providers,
         },
@@ -227,6 +243,12 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
     lines.append(
         f"  模型厂商配置    已注册 {llm['registered_count']} 家 | 当前已配置 key: {v_txt}"
     )
+    if llm.get("invalid_base_urls"):
+        lines.append(
+            "  模型端点配置    地址无效: "
+            + ", ".join(llm["invalid_base_urls"])
+            + "（需以 http:// 或 https:// 开头并包含主机名）"
+        )
 
     cinfo = diag["cases"]
     if cinfo.get("root_ok", True):

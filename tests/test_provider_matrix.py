@@ -182,6 +182,16 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
                         transport_retries=0,
                     )
 
+    def test_malformed_base_url_including_ipv6_reports_llm_error(self) -> None:
+        env = {k: v for k, v in os.environ.items()
+               if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        env["DEEPSEEK_API_KEY"] = "dummy-token"
+        with mock.patch.dict(os.environ, env, clear=True):
+            for bad in ("gateway.example.test/v1", "http://[::1"):
+                with self.subTest(base_url=bad):
+                    with self.assertRaisesRegex(LLMError, "端点地址无效"):
+                        resolve_config(provider="deepseek", base_url=bad)
+
     def test_doctor_reports_16_vendors_and_never_leaks_keys(self) -> None:
         sentinel = "sk-SHOULD-NEVER-APPEAR-IN-DOCTOR-OUTPUT-1234567890"
         with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": sentinel}, clear=False):

@@ -242,7 +242,7 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["assertion_kinds_count"], 140)
 
-    def test_doctor_cli_rejects_invalid_timeout(self):
+    def test_doctor_rejects_invalid_timeout_at_cli_and_library_level(self):
         import io
         from contextlib import redirect_stderr
 
@@ -253,6 +253,32 @@ class TestDoctorCommand(unittest.TestCase):
                     rc = cli_main(["doctor", "--no-eda", "--timeout", value])
                 self.assertEqual(rc, 2)
                 self.assertIn("--timeout", err.getvalue())
+        for value in (float("nan"), float("inf"), 0, -1, True, "15"):
+            with self.subTest(library_value=value):
+                with self.assertRaisesRegex(ValueError, "timeout"):
+                    run_doctor(check_eda=False, timeout=value)
+
+    def test_doctor_flags_invalid_configured_base_url(self):
+        sentinel = "sk-TOPSECRET-BASE-URL-CHECK-1234567890"
+        for bad in ("gateway.example.test/v1", "http://[::1"):
+            with self.subTest(base_url=bad):
+                env = {
+                    "DEEPSEEK_API_KEY": sentinel,
+                    "ASSERTBOARD_LLM_BASE_URL_DEEPSEEK": bad,
+                }
+                with mock.patch.dict(os.environ, env, clear=False):
+                    diag = run_doctor(check_eda=False)
+                    text = render_doctor_text(diag)
+                    raw_json = json.dumps(diag, ensure_ascii=False)
+                row = next(
+                    p for p in diag["llm"]["providers"] if p["provider"] == "deepseek"
+                )
+                self.assertFalse(row["base_url_valid"])
+                self.assertIn("deepseek", diag["llm"]["invalid_base_urls"])
+                self.assertFalse(diag["ok"])
+                self.assertIn("DEGRADED", text)
+                self.assertIn("模型端点配置", text)
+                self.assertNotIn(sentinel, text + raw_json)
 
 
 class TestHandoffHtmlAndProposals(unittest.TestCase):

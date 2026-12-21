@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.61] — 2026-12-21
+
+### Fixed
+
+- **Doctor offline base-URL readiness**: `doctor` now flags configured providers whose effective base URL is invalid or fails URL parsing (including malformed IPv6 URLs), reports them in `llm.invalid_base_urls`, degrades overall `ok` / text status, and `resolve_config()` wraps `urlparse` failures as readable `LLMError` instead of raw `ValueError`. Added tests.
+- **Doctor library timeout validation**: `run_doctor()` now rejects non-numeric, boolean, non-finite or non-positive `timeout` directly, matching the CLI preflight.
+
 ## [0.9.60] — 2026-12-21
 
 ### Fixed

@@ -170,6 +170,20 @@ def normalize_base_url(url: str) -> str:
     return base
 
 
+def base_url_problem(base_url: str) -> str | None:
+    """返回 base URL 的配置问题；合法时返回 None。"""
+    try:
+        parsed = urlparse(str(base_url))
+    except ValueError as exc:
+        return f"模型端点地址无效：{base_url!r}（{exc}）"
+    if not base_url or parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return (
+            f"模型端点地址无效：{base_url!r}"
+            "（需要以 http:// 或 https:// 开头并包含主机名）"
+        )
+    return None
+
+
 def resolve_config(
     provider: str | None = None,
     model: str | None = None,
@@ -229,11 +243,9 @@ def resolve_config(
     final_model = (
         explicit_model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
     )
-    parsed_base = urlparse(final_base)
-    if not final_base or parsed_base.scheme.lower() not in ("http", "https") or not parsed_base.netloc:
-        raise LLMError(
-            f"模型端点地址无效：{final_base!r}（需要以 http:// 或 https:// 开头并包含主机名）"
-        )
+    problem = base_url_problem(final_base)
+    if problem:
+        raise LLMError(problem)
 
     return spec, final_base, final_model, key
 
