@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.63] — 2026-12-21
+
+### Fixed
+
+- **Generated assertion field normalization**: after `generate_assertions()` validates a model response, `id` / `kind` / `description` / `source` are trimmed and valid `severity` values are canonicalized to lowercase before dry-run and return. Previously a response like `"kind": " component_count "` passed validation (which trimmed internally) but was written with padding and could fail when loaded by the engine. Added test.
+
 ## [0.9.62] — 2026-12-21
 
 ### Fixed

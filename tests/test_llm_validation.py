@@ -328,6 +328,31 @@ class GenerateRetryTest(unittest.TestCase):
                         generate_assertions("测试意图", self.nl, **kwargs)
                     chat.assert_not_called()
 
+    def test_generated_fields_are_trimmed_and_severity_canonicalized(self):
+        payload = json.dumps(
+            {
+                "assertions": [
+                    {
+                        "id": " A1 ",
+                        "kind": " component_count ",
+                        "description": "  说明  ",
+                        "source": " intent.md ",
+                        "severity": " Major ",
+                        "params": {"count": 0},
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        )
+        r = self._run([payload])
+        self.assertTrue(r.attempts[0].accepted)
+        a = r.assertions["assertions"][0]
+        self.assertEqual(a["id"], "A1")
+        self.assertEqual(a["kind"], "component_count")
+        self.assertEqual(a["description"], "说明")
+        self.assertEqual(a["source"], "intent.md")
+        self.assertEqual(a["severity"], "major")
+
     def test_run_record_contains_model_info(self):
         r = self._run([GOOD])
         rec = r.to_record()

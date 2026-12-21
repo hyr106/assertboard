@@ -206,6 +206,25 @@ def _strip_text_field(
     return value.strip()
 
 
+def _normalize_generated_fields(data: dict[str, Any]) -> None:
+    """校验通过后规范化生成字段，保证写出文件能直接回灌引擎。"""
+    items = data.get("assertions")
+    if not isinstance(items, list):
+        return
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        for key in ("id", "kind", "description", "source"):
+            value = item.get(key)
+            if isinstance(value, str):
+                item[key] = value.strip()
+        severity = item.get("severity")
+        if isinstance(severity, str):
+            normalized = normalize_severity(severity)
+            if normalized:
+                item["severity"] = normalized
+
+
 def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
     """四层校验中的前三层。返回错误列表，空列表表示通过。"""
     errs: list[str] = []
@@ -858,6 +877,7 @@ def generate_assertions(
             continue
 
         # ---- 4. 加载为引擎使用的断言对象 + 零 ERROR 干跑校验 ----
+        _normalize_generated_fields(data)
         from ..assertion import Assertion
 
         dry_errors: list[str] = []
@@ -931,6 +951,7 @@ def generate_assertions(
                 c_data = extract_json(c_res.content)
                 c_errs = validate_assertions(c_data, nl)
                 if not c_errs:
+                    _normalize_generated_fields(c_data)
                     c_assertions = [Assertion.from_dict(a) for a in c_data["assertions"]]
                     c_probe = dict(c_data)
                     c_probe.setdefault("case", case_name)
