@@ -500,6 +500,23 @@ class TestPathResolution(unittest.TestCase):
 
         self.assertEqual(_resolve(".", ""), "")
 
+    def test_resolve_prefers_innermost_case_name_anchor(self):
+        import tempfile
+        from pathlib import Path
+
+        from assertboard.engine import _resolve
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "case-a" / "nested" / "case-a"
+            wrong = base / "old" / "case-a" / "export" / "x.net"
+            right = base / "export" / "x.net"
+            wrong.parent.mkdir(parents=True)
+            right.parent.mkdir(parents=True)
+            wrong.write_text("wrong", encoding="utf-8")
+            right.write_text("right", encoding="utf-8")
+            got = _resolve(str(base), "case-a/old/case-a/export/x.net")
+            self.assertEqual(Path(got).resolve(), right.resolve())
+
 
 class TestGeneratedSetIsSelfContained(unittest.TestCase):
     """生成器必须注入 project 元信息，否则生成的断言集无法被 run 消费。"""

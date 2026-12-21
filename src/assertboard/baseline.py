@@ -1468,12 +1468,24 @@ def prepare_manual_pack(
     """
     signatures = load_signatures(sig_path)
     src_abs = Path(src_case).resolve()
+    out_abs = Path(out_dir).resolve()
+    work_abs = Path(work_dir).resolve()
     for label, candidate in (
-        ("盲评包输出目录", Path(out_dir).resolve()),
-        ("变体工作目录", Path(work_dir).resolve()),
+        ("盲评包输出目录", out_abs),
+        ("变体工作目录", work_abs),
     ):
         if candidate == src_abs or candidate.is_relative_to(src_abs) or src_abs.is_relative_to(candidate):
             raise BaselineError(f"{label}不能与源案例目录重叠: {candidate}")
+    if out_abs == work_abs or out_abs.is_relative_to(work_abs) or work_abs.is_relative_to(out_abs):
+        raise BaselineError(f"盲评包输出目录不能与变体工作目录重叠: {out_abs} / {work_abs}")
+    final_key_path = key_path or default_key_path(out_dir)
+    key_abs = Path(final_key_path).resolve()
+    if key_abs == out_abs or key_abs.is_relative_to(out_abs):
+        raise BaselineError(f"盲评 key 必须放在盲评包目录之外: {key_abs}")
+    if key_abs.is_relative_to(src_abs):
+        raise BaselineError(f"盲评 key 不能写入源案例目录: {key_abs}")
+    if os.path.exists(final_key_path):
+        raise BaselineError(f"盲评 key 已存在，拒绝覆盖已有评审映射: {final_key_path}")
     if os.path.exists(out_dir):
         if not os.path.isdir(out_dir):
             raise BaselineError(f"盲评包输出路径已存在但不是目录: {out_dir}")
@@ -1527,7 +1539,6 @@ def prepare_manual_pack(
             json.dumps({"findings": []}, ensure_ascii=False, indent=2),
         )
 
-    final_key_path = key_path or default_key_path(out_dir)
     _write_text_atomic(final_key_path, json.dumps(key, ensure_ascii=False, indent=2))
 
     return {

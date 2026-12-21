@@ -655,6 +655,33 @@ class ManualPackTest(unittest.TestCase):
         self.assertFalse(os.path.exists(out))
         self.assertFalse(os.path.exists(nested_work))
 
+    def test_pack_key_must_live_outside_pack_and_never_overwrite_existing(self):
+        out = os.path.join(self.tmp, "pack7")
+        with self.assertRaisesRegex(BaselineError, "盲评 key 必须放在盲评包目录之外"):
+            prepare_manual_pack(
+                CASE1,
+                SIG,
+                out,
+                work_dir=os.path.join(self.tmp, "work7"),
+                key_path=os.path.join(out, "key.json"),
+            )
+        self.assertFalse(os.path.exists(out))
+
+        existing = os.path.join(self.tmp, "existing-key.json")
+        with open(existing, "w", encoding="utf-8") as f:
+            f.write("{}\n")
+        with self.assertRaisesRegex(BaselineError, "拒绝覆盖"):
+            prepare_manual_pack(
+                CASE1,
+                SIG,
+                out,
+                work_dir=os.path.join(self.tmp, "work7"),
+                key_path=existing,
+            )
+        self.assertFalse(os.path.exists(out))
+        with open(existing, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "{}\n")
+
     def test_blank_forms_are_reported_as_incomplete(self):
         """空白表单与「确实没发现问题」在文件里一样，必须标为未填写，防止提前出一个 0/13。"""
         out = os.path.join(self.tmp, "pack4")

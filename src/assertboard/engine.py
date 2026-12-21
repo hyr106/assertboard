@@ -80,8 +80,10 @@ def _resolve(base: str, rel: str) -> str:
 
     parts = rel_norm.split("/")
     base_name = os.path.basename(base.rstrip("/\\"))
-    if base_name in parts:
-        idx = parts.index(base_name)
+    indices = [i for i, part in enumerate(parts) if part == base_name] if base_name else []
+    if indices:
+        # 使用最内层（最后一个）案例目录名锚点，父目录同名时不能截断到错误层级。
+        idx = indices[-1]
         tail = parts[idx + 1 :]
         if tail:
             candidate = os.path.join(base, *tail)
