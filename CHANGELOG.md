@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.64] — 2026-12-21
+
+### Fixed
+
+- **Skill preflight malformed-case handling**: `skill/assertboard/scripts/preflight.py` now returns structured JSON with `gate=blocked` and exit code 2 when `assertions.json` is missing, unreadable, invalid JSON, or when the engine fails to run, instead of emitting a traceback; unreadable `intent.md` is treated as empty intent. Added subprocess test.
+
 ## [0.9.63] — 2026-12-21
 
 ### Fixed

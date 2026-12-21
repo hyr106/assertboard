@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -248,6 +249,37 @@ class TestModularSkillPackage(unittest.TestCase):
         payload2 = json.loads(res_fail.stdout)
         self.assertEqual(payload2["gate"], "rejected")
         self.assertGreater(len(payload2["failed_ids"]), 0)
+
+    def test_preflight_missing_or_invalid_assertions_reports_structured_error(self) -> None:
+        script = str(REPO_ROOT / "skill" / "assertboard" / "scripts" / "preflight.py")
+        with tempfile.TemporaryDirectory() as td:
+            case_dir = Path(td) / "empty-case"
+            case_dir.mkdir()
+            res = subprocess.run(
+                [sys.executable, script, str(case_dir)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(res.returncode, 2, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["gate"], "blocked")
+            self.assertIn("error", payload)
+            self.assertIn("找不到断言文件", payload["assertion_audit"]["schema_errors"][0])
+
+            (case_dir / "assertions.json").write_text("{bad json", encoding="utf-8")
+            res2 = subprocess.run(
+                [sys.executable, script, str(case_dir)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(res2.returncode, 2, res2.stderr)
+            payload2 = json.loads(res2.stdout)
+            self.assertEqual(payload2["gate"], "blocked")
+            self.assertIn("格式无效", payload2["assertion_audit"]["schema_errors"][0])
 
 
 if __name__ == "__main__":

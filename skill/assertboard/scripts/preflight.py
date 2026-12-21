@@ -49,8 +49,11 @@ def _audit_case_assertions(case_dir: Path, assertions_path: Path) -> dict[str, A
 
     intent_text = ""
     intent_file = case_dir / "intent.md"
-    if intent_file.exists():
-        intent_text = intent_file.read_text(encoding="utf-8")
+    if intent_file.is_file():
+        try:
+            intent_text = intent_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            intent_text = ""
 
     eng_evidence = ""
     try:
@@ -90,7 +93,16 @@ def run_preflight(
     assertions_path = assertions_file or (case_dir / "assertions.json")
 
     if assertions_path.exists():
-        audit_info = _audit_case_assertions(case_dir, assertions_path)
+        try:
+            audit_info = _audit_case_assertions(case_dir, assertions_path)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            audit_info = {
+                "assertions_file": str(assertions_path),
+                "count": 0,
+                "schema_errors": [f"断言文件不可读或格式无效: {assertions_path}: {exc}"],
+                "blindspot_warnings": [],
+                "audit_ok": False,
+            }
     else:
         audit_info = {
             "assertions_file": str(assertions_path),
@@ -100,7 +112,23 @@ def run_preflight(
             "audit_ok": False,
         }
 
-    report = run_case(str(case_dir), str(assertions_path))
+    try:
+        report = run_case(str(case_dir), str(assertions_path))
+    except Exception as exc:
+        return {
+            "case": str(case_dir),
+            "gate": "blocked",
+            "exit_code": 2,
+            "doctor_ok": bool(doctor_report.get("ok")),
+            "assertion_kinds_count": doctor_report.get("assertion_kinds_count"),
+            "assertion_audit": audit_info,
+            "summary": {},
+            "failed_ids": [],
+            "error_ids": [],
+            "unverifiable_ids": [],
+            "outputs": {"md": None, "html": None},
+            "error": f"验收执行失败: {type(exc).__name__}: {exc}",
+        }
 
     if md_out is not None:
         _write_text_atomic(str(md_out), render_markdown(report))
