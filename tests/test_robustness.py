@@ -2844,6 +2844,29 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_parallel_overlap_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        b = self._blank_board(
+            tracks=[
+                PcbTrack("A", 1, 10.0, -1e308, 0.0, 1e308, 0.0, record_id="t1"),
+                PcbTrack("B", 1, 10.0, -1e308, 20.0, 1e308, 20.0, record_id="t2"),
+            ]
+        )
+        r1 = E.evaluate(
+            self._a("pcb_parallel_crosstalk_3w", {"nets": ["A", "B"], "min_parallel_run_mm": 1.0}),
+            self._ctx(b),
+        )
+        self.assertEqual(r1.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("溢出", r1.note)
+        r2 = E.evaluate(
+            self._a("pcb_diff_pair_coupling_and_split", {
+                "positive_net": "A", "negative_net": "B", "gap_range_mm": [0.1, 0.5],
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+
     def test_voltage_divider_huge_resistance_is_unverifiable_not_error(self):
         huge = "9" * 400 + "R"
         nl = {"version": "5", "components": {

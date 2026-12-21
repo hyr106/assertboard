@@ -3961,16 +3961,26 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
 def _parallel_overlap_and_center_dist_mil(
     t1: PcbTrack, t2: PcbTrack, max_angle_deg: float = 5.0
 ) -> tuple[float, float, tuple[float, float]] | None:
-    """若两段直线夹角 <= max_angle_deg，返回 (平行重叠长度 mil, 中心距 mil, 重叠中点 mil)，否则 None。"""
+    """若两段直线夹角 <= max_angle_deg，返回 (平行重叠长度 mil, 中心距 mil, 重叠中点 mil)，否则 None。
+
+    任一派生量因极端坐标溢出/非有限时，返回全 NaN 三元组，由调用方记为不确定证据而非静默通过。
+    """
+    nan_ov = (math.nan, math.nan, (math.nan, math.nan))
     dx1, dy1 = t1.x2 - t1.x1, t1.y2 - t1.y1
     dx2, dy2 = t2.x2 - t2.x1, t2.y2 - t2.y1
     l1 = math.hypot(dx1, dy1)
     l2 = math.hypot(dx2, dy2)
+    if not all(math.isfinite(v) for v in (dx1, dy1, dx2, dy2, l1, l2)):
+        return nan_ov
     if l1 <= 1e-6 or l2 <= 1e-6:
         return None
     ux1, uy1 = dx1 / l1, dy1 / l1
     ux2, uy2 = dx2 / l2, dy2 / l2
+    if not all(math.isfinite(v) for v in (ux1, uy1, ux2, uy2)):
+        return nan_ov
     cos_ang = abs(ux1 * ux2 + uy1 * uy2)
+    if not math.isfinite(cos_ang):
+        return nan_ov
     if cos_ang < math.cos(math.radians(max_angle_deg)) - 1e-9:
         return None
     # 投影到 t1 方向单位向量
@@ -3978,9 +3988,13 @@ def _parallel_overlap_and_center_dist_mil(
     s1_b = t1.x2 * ux1 + t1.y2 * uy1
     s2_a = t2.x1 * ux1 + t2.y1 * uy1
     s2_b = t2.x2 * ux1 + t2.y2 * uy1
+    if not all(math.isfinite(v) for v in (s1_a, s1_b, s2_a, s2_b)):
+        return nan_ov
     lo = max(min(s1_a, s1_b), min(s2_a, s2_b))
     hi = min(max(s1_a, s1_b), max(s2_a, s2_b))
     overlap = hi - lo
+    if not math.isfinite(overlap):
+        return nan_ov
     if overlap <= 1e-6:
         return None
     # 在重叠区间中点处计算两段中心线的垂直距离
@@ -3994,7 +4008,11 @@ def _parallel_overlap_and_center_dist_mil(
     p2x = t2.x1 + frac2 * dx2
     p2y = t2.y1 + frac2 * dy2
     center_dist = abs((p2x - p1x) * nx + (p2y - p1y) * ny)
-    return overlap, center_dist, (0.5 * (p1x + p2x), 0.5 * (p1y + p2y))
+    mid_x = p1x / 2.0 + p2x / 2.0
+    mid_y = p1y / 2.0 + p2y / 2.0
+    if not all(math.isfinite(v) for v in (frac1, frac2, p1x, p1y, p2x, p2y, center_dist, mid_x, mid_y)):
+        return nan_ov
+    return overlap, center_dist, (mid_x, mid_y)
 
 
 @evaluator("pcb_parallel_crosstalk_3w")
@@ -4061,6 +4079,11 @@ def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
                 if ov is None:
                     continue
                 run_mil, cdist_mil, mid_mil = ov
+                if not all(math.isfinite(float(v)) for v in (run_mil, cdist_mil, mid_mil[0], mid_mil[1])):
+                    uncertain.append(
+                        f"走线 {t1.record_id or '?'} 与 {t2.record_id or '?'} 的平行重叠/中心距数值溢出，未能核对"
+                    )
+                    continue
                 run_mm = mil_to_mm(run_mil)
                 if run_mm + 1e-6 < min_run_mm:
                     continue
@@ -4167,6 +4190,11 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                 if ov is None:
                     continue
                 run_mil, cdist_mil, mid_mil = ov
+                if not all(math.isfinite(float(v)) for v in (run_mil, cdist_mil, mid_mil[0], mid_mil[1])):
+                    uncertain.append(
+                        f"差分对走线 {tp.record_id or '?'} 与 {tn.record_id or '?'} 的平行重叠/中心距数值溢出，未能核对"
+                    )
+                    continue
                 if mil_to_mm(run_mil) + 1e-6 < min_run_mm:
                     continue
                 edge_mm = mil_to_mm(max(0.0, cdist_mil - 0.5 * (tp.width_mil + tn.width_mil)))
