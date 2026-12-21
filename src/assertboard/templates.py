@@ -376,10 +376,13 @@ def _power_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[st
         if re.search(r"AMS1117|LM1117|ME6211|XC6206|LM317|TPS7|LDO|LM2596|MP1584|MP2307|TPS54|BUCK", _component_text(c)):
             reg = c
             break
-    gnd_found = _find_net(nets, ("GND", "AGND", "DGND", "VSS"))
-    gnd = gnd_found or "GND"
+    gnd = _gnd_net(nets)
+    gnd_found = gnd if gnd in nets else None
     vin_found = _find_net(nets, ("VIN", "VBUS", "5V", "+5V", "VIN_5V"))
-    vout_found = _find_net(nets, ("3V3", "+3V3", "VOUT", "1V8", "5V_OUT"))
+    vout_found = _find_net(nets, (
+        "3V3", "+3V3", "VOUT", "1V8", "5V_OUT",
+        "VCC_3V3", "VCC3V3", "VDD33", "3V3A", "3V3D",
+    ))
     vin = vin_found or "VBUS"
     vout = vout_found or "3V3"
     if reg is not None:
@@ -418,8 +421,17 @@ def _charger_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[
     vin = _find_net(nets, ("VBUS", "VIN", "5V", "+5V")) or "VBUS"
     bat = _find_net(nets, ("BAT", "VBAT", "BATTERY")) or "BAT"
     if charger is not None:
-        prog_pin = next((p.number for p in charger.pins.values() if "PROG" in _norm_net(p.net)), None)
-        temp_pin = next((p.number for p in charger.pins.values() if "TEMP" in _norm_net(p.net) or "NTC" in _norm_net(p.net)), None)
+        def _pin_tokens(pin: Any) -> str:
+            return _norm_net(getattr(pin, "name", "") or "") + " " + _norm_net(getattr(pin, "net", "") or "")
+
+        prog_pin = next(
+            (p.number for p in charger.pins.values() if any(k in _pin_tokens(p) for k in ("PROG", "ISET"))),
+            None,
+        )
+        temp_pin = next(
+            (p.number for p in charger.pins.values() if any(k in _pin_tokens(p) for k in ("TEMP", "NTC"))),
+            None,
+        )
         params: dict[str, Any] = {
             "charger": charger.designator, "vin_net": vin, "bat_net": bat, "gnd_net": gnd,
         }

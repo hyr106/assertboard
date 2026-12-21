@@ -821,6 +821,69 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         real = suggest_for_context(real_ctx, modules=["power"])["candidates"][0]
         self.assertTrue(real["inferred"])
 
+    def test_power_template_uses_ground_family_and_vout_alias(self):
+        from types import SimpleNamespace
+
+        class _Comp:
+            designator = "U1"
+            value = "AMS1117-3.3"
+            device_name = ""
+            supplier_part = ""
+            supplier_footprint = "SOT-223"
+            pins = {}
+
+        class _Netlist:
+            components = {"U1": _Comp()}
+
+            def all_pins(self):
+                return [(None, SimpleNamespace(net=n)) for n in ("VIN", "VCC_3V3", "GNDA")]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        cand = suggest_for_context(ctx, modules=["power"])["candidates"][0]
+        # GNDA 属于地网络家族，VCC_3V3 是 3V3 的紧凑命名，均应视为已推断。
+        self.assertTrue(cand["inferred"])
+        self.assertEqual(cand["params"]["gnd_net"], "GNDA")
+        self.assertEqual(cand["params"]["vout_net"], "VCC_3V3")
+        self.assertFalse(any(x.startswith(("vin_net", "vout_net", "gnd_net")) for x in cand["needs_input"]))
+
+    def test_charger_template_uses_pin_names_when_nets_are_generic(self):
+        from types import SimpleNamespace
+
+        class _Pin:
+            def __init__(self, number, name, net):
+                self.number = number
+                self.name = name
+                self.net = net
+
+        class _Charger:
+            designator = "U2"
+            value = "TP4056"
+            device_name = ""
+            supplier_part = ""
+            supplier_footprint = "SOP-8"
+            pins = {
+                "1": _Pin("1", "TEMP", "THERM"),
+                "2": _Pin("2", "PROG", "ISET"),
+                "3": _Pin("3", "GND", "GND"),
+                "4": _Pin("4", "VCC", "VBUS"),
+                "5": _Pin("5", "BAT", "VBAT"),
+            }
+
+        class _Netlist:
+            components = {"U2": _Charger()}
+
+            def all_pins(self):
+                return [(self.components["U2"], p) for p in self.components["U2"].pins.values()]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        cand = [c for c in suggest_for_context(ctx, modules=["charger"])["candidates"]
+                if c["kind"] == "battery_charger_safety_network"][0]
+        # 网络名为 ISET/THERM 时不能靠网络名识别，需回退到引脚名 PROG/TEMP。
+        self.assertEqual(cand["params"]["prog_pin"], "2")
+        self.assertEqual(cand["params"]["temp_pin"], "1")
+        self.assertEqual(cand["params"]["gnd_net"], "GND")
+        self.assertTrue(cand["inferred"])
+
     def test_inferred_candidate_with_missing_net_is_downgraded(self):
         from types import SimpleNamespace
 

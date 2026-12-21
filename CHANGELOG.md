@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.80] - 2026-12-21
+
+### Fixed
+- `templates._power_candidates` 统一使用 `_gnd_net()` 识别 GNDA/GND1/PGND 等地网络家族，并扩展 `VCC_3V3`/`VDD33`/`3V3A` 等输出电源别名，避免已存在的电源网络被误标为待补占位。
+- `templates._charger_candidates` 识别 PROG/TEMP 引脚时同时匹配引脚名与网络名（兼容 ISET、THERM 等网络命名），不再因网络名不含关键字而漏掉引脚号。
+
+### Tests
+- 新增电源模板地家族/输出别名回归测试与充电模板引脚名回退回归测试（tests 1370→1372）。
+
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
 ## [0.9.79] — 2026-12-21
