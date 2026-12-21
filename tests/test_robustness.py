@@ -2172,6 +2172,138 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_copper_edge_clearance_nan_pad_angle_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(
+            pads=[PcbPad("U1", "1", "", 1000.0, 1000.0, 20.0, 20.0, 1, angle_deg=float("nan"))],
+        )
+        r = E.evaluate(self._a("pcb_copper_edge_clearance", {"min_clearance_mm": 0.2}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_keepout_zone_clear_nan_pad_angle_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbKeepout, PcbPad
+
+        b = self._blank_board(
+            components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)},
+            pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1, angle_deg=float("nan"))],
+            keepouts=[PcbKeepout(
+                record_id="k1", name="KO1", layer_id=1, prohibit_types=("COMPONENT",),
+                polygons=[[(1000.0, 1000.0), (2000.0, 1000.0), (2000.0, 2000.0), (1000.0, 2000.0)]],
+            )],
+        )
+        r = E.evaluate(self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        nan = float("nan")
+        stackup = {
+            "unit": "mm", "totalThickness": 0.47,
+            "layers": [
+                {"layerId": 1, "layerName": "Top", "layerType": "TOP", "kind": "copper", "zIndex": 1000, "thickness": 0.035},
+                {"layerId": 101, "layerName": "Core", "layerType": "DIELECTRIC", "kind": "dielectric", "zIndex": 1001, "thickness": 0.4},
+                {"layerId": 2, "layerName": "Bottom", "layerType": "BOTTOM", "kind": "copper", "zIndex": 9000, "thickness": 0.035},
+            ],
+        }
+        rt = RuntimeEvidence(
+            available=True, source="fresh", cli_version="test",
+            pcb={"pcbs": [{"name": "PCB", "uuid": "pcb", "ready": True, "copperLayerCount": 2, "stackup": stackup}]},
+            production={"board": {"pours": []}},
+        )
+        via = PcbVia("SIG", 300.0, 300.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")
+        t_top = PcbTrack("SIG", 1, 6.0, 100.0, 300.0, 300.0, 300.0, record_id="t1")
+        t_bot = PcbTrack("SIG", 2, 6.0, 300.0, 300.0, 500.0, 300.0, record_id="t2")
+        params = {"net": "SIG", "max_stub_mm": 0.3}
+        ctx_ok = self._ctx(self._blank_board(tracks=[t_top, t_bot], vias=[via]))
+        ctx_ok._runtime = rt
+        ctx_ok._runtime_loaded = True
+        r_ok = E.evaluate(self._a("pcb_via_stub_max", params), ctx_ok)
+        self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.note)
+
+        t_bad = PcbTrack("SIG", 2, 6.0, nan, nan, nan, nan, record_id="t3")
+        ctx_track = self._ctx(self._blank_board(tracks=[t_top, t_bot, t_bad], vias=[via]))
+        ctx_track._runtime = rt
+        ctx_track._runtime_loaded = True
+        r_track = E.evaluate(self._a("pcb_via_stub_max", params), ctx_track)
+        self.assertEqual(r_track.verdict, Verdict.UNVERIFIABLE)
+
+        pad_bad = PcbPad("U1", "1", "SIG", 350.0, 300.0, 20.0, 20.0, 2, angle_deg=nan)
+        ctx_pad = self._ctx(self._blank_board(pads=[pad_bad], tracks=[t_top, t_bot], vias=[via]))
+        ctx_pad._runtime = rt
+        ctx_pad._runtime_loaded = True
+        r_pad = E.evaluate(self._a("pcb_via_stub_max", params), ctx_pad)
+        self.assertEqual(r_pad.verdict, Verdict.UNVERIFIABLE)
+
+    def test_via_in_pad_nan_pad_angle_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        nan = float("nan")
+        b = self._blank_board(
+            pads=[
+                PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1, angle_deg=nan),
+                PcbPad("U2", "1", "", 1000.0, 1000.0, 20.0, 20.0, 1),
+            ],
+            vias=[PcbVia("GND", 100.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        r = E.evaluate(self._a("pcb_via_in_pad_check", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_mounting_hole_clearance_nan_pad_angle_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        b = self._blank_board(
+            pads=[
+                PcbPad("H1", "1", "GND", 2000.0, 2000.0, 120.0, 120.0, 12, hole_mil=120.0),
+                PcbPad("U1", "1", "", 1000.0, 1000.0, 20.0, 20.0, 1, angle_deg=float("nan")),
+            ],
+            components={"U1": PcbComponent("U1", 1000.0, 1000.0, 0.0, 1)},
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_mounting_hole_clearance",
+                {"designators": ["H1"], "keepout_radius_mm": 3.2, "min_board_edge_mm": 3.0},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_creepage_nan_pad_angle_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(
+            pads=[
+                PcbPad("H1", "1", "HV", 100.0, 100.0, 20.0, 20.0, 1, angle_deg=float("nan")),
+                PcbPad("L1", "1", "LV", 100.0, 1000.0, 20.0, 20.0, 1),
+            ],
+        )
+        r = E.evaluate(
+            self._a("pcb_creepage_hv_clearance", {"hv_nets": ["HV"], "lv_nets": ["LV"], "min_clearance_mm": 1.0}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_tombstone_nan_track_width_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
+
+        nan = float("nan")
+        b = self._blank_board(
+            components={"R1": PcbComponent("R1", 110.0, 100.0, 0.0, 1)},
+            pads=[
+                PcbPad("R1", "1", "A", 100.0, 100.0, 10.0, 10.0, 1),
+                PcbPad("R1", "2", "B", 120.0, 100.0, 10.0, 10.0, 1),
+            ],
+            tracks=[
+                PcbTrack("A", 1, 10.0, 100.0, 100.0, 80.0, 100.0, record_id="ta"),
+                PcbTrack("B", 1, nan, 120.0, 100.0, 160.0, 100.0, record_id="tb_bad"),
+                PcbTrack("B", 1, 15.0, 120.0, 100.0, 160.0, 100.0, record_id="tb_ok"),
+            ],
+        )
+        r = E.evaluate(self._a("pcb_tombstone_pad_symmetry", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

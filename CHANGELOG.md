@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.120] - 2026-12-21
+
+- 完成字段级 NaN/Infinity 边界加固（v0.9.119 同批审计确认的 7 个断言函数）：
+  - `pcb_copper_edge_clearance`：焊盘旋转角、边距计算与非有限圆弧角纳入守卫，避免 NaN 比较静默给出 PASS。
+  - `pcb_keepout_zone_clear`：器件焊盘旋转角非有限或矩形-多边形距离计算异常时记入 uncertain，不再静默跳过。
+  - `pcb_via_stub_max`：校验过孔外径有限性；接触层同网走线/圆弧/焊盘的坐标、线宽、角度非有限或无法采样时记 uncertain，跳过该过孔并在无确定结果时返回 UNVERIFIABLE。
+  - `pcb_via_in_pad_check`：逐焊盘校验坐标/尺寸/钻孔/旋转角有限性，距离非有限记 uncertain，避免 NaN 距离被当成“不在盘中”。
+  - `pcb_mounting_hole_clearance`：焊盘旋转角与旋转矩形距离纳入有限性检查。
+  - `pcb_creepage_hv_clearance`：走线、圆弧、焊盘、过孔的铜层/坐标/尺寸/角度非有限或间距计算非有限时统一累计 uncertain；保留确定违规优先 FAIL。
+  - `pcb_tombstone_pad_symmetry`：焊盘几何/角度与同网走线坐标/线宽非有限时记 uncertain，跳过该器件并在无确定结果时返回 UNVERIFIABLE。
+  - 新增 7 项回归测试覆盖以上边界，基线 1474→1481；18 个本地案例判定与基线保持一致。
+
 ## [0.9.119] - 2026-12-21
 
 - 继续收口分几何类别 NaN/Infinity 场景下的剩余静默 PASS 与漏检，并补齐丝印图元/实际覆铜填充探针：

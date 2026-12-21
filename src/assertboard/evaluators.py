@@ -2885,6 +2885,9 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 缺少有效几何")
                 continue
             p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+            if not math.isfinite(p_ang):
+                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 旋转角非有限，无法计算铜边到板框净距")
+                continue
             edge_dist_mil = min(
                 segment_rect_distance(
                     e[0][0], e[0][1], e[1][0], e[1][1],
@@ -2892,6 +2895,9 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 )
                 for e in edges
             )
+            if not math.isfinite(edge_dist_mil):
+                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 铜边到板框距离无法计算")
+                continue
             inside = _point_in_polygon(pad.x_mil, pad.y_mil, poly)
             # 旋转矩形到板框边界的精确距离；中心在板内为正净距，中心在板外记为负值。
             # 若焊盘与板框相交，距离为 0，在 min_clearance_mm > 0 时同样判违规。
@@ -2954,7 +2960,8 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and arc.source_layer_known and arc.layer_id not in layer_filter:
                 continue
-            if not (arc.source_layer_known and arc.source_geometry_known and arc.width_mil > 0 and math.isfinite(arc.length_mil)):
+            if not (arc.source_layer_known and arc.source_geometry_known and math.isfinite(arc.width_mil)
+                    and arc.width_mil > 0 and math.isfinite(arc.angle_deg) and math.isfinite(arc.length_mil)):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效铜层或几何")
                 continue
             # Sample points along circular arc (chord endpoints + midpoint + sagitta bulge) conservatively
@@ -3509,7 +3516,8 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
     worst_stub_mm = 0.0
 
     for via in target_vias:
-        if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil) and via.diameter_mil > 0):
+        if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)
+                and math.isfinite(via.diameter_mil) and via.diameter_mil > 0):
             uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
             continue
         span = via_layers.drill_span(via)
@@ -3523,34 +3531,72 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
 
         used_layers: set[int] = set()
         via_r = via.diameter_mil / 2.0
+        geometry_unknown = False
         for tr in net_tracks:
             if tr.layer_id not in contacts:
                 continue
+            if not all(
+                math.isfinite(float(v))
+                for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            ) or tr.width_mil < 0:
+                geometry_unknown = True
+                break
             d_mil = point_to_segment(via.x_mil, via.y_mil, tr.x1, tr.y1, tr.x2, tr.y2)
+            if not math.isfinite(d_mil):
+                geometry_unknown = True
+                break
             if d_mil <= via_r + tr.width_mil / 2.0 + 1e-2:
                 used_layers.add(tr.layer_id)
-        for ar in net_arcs:
-            if ar.layer_id not in contacts:
-                continue
-            # 圆弧可能在中段经过过孔，仅比较两个端点会漏判连接层，进而错估残桩。
-            for sx1, sy1, sx2, sy2 in sample_arc_segments(ar):
-                if point_to_segment(via.x_mil, via.y_mil, sx1, sy1, sx2, sy2) <= via_r + ar.width_mil / 2.0 + 1e-2:
-                    used_layers.add(ar.layer_id)
+        if not geometry_unknown:
+            for ar in net_arcs:
+                if ar.layer_id not in contacts:
+                    continue
+                if not all(
+                    math.isfinite(float(v))
+                    for v in (ar.x1, ar.y1, ar.x2, ar.y2, ar.width_mil, ar.angle_deg)
+                ) or ar.width_mil < 0:
+                    geometry_unknown = True
                     break
-        for pad in net_pads:
-            if pad.layer_id == 12:
-                pad_layers = contacts
-            elif pad.layer_id in contacts:
-                pad_layers = {pad.layer_id}
-            else:
-                continue
-            # 焊盘按旋转矩形到孔心最近距离判定；外接圆会把长条焊盘附近本不相连的过孔误算为连接层。
-            d_pad = point_rect_distance(
-                via.x_mil, via.y_mil, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
-                float(getattr(pad, "angle_deg", 0.0) or 0.0),
-            )
-            if math.isfinite(d_pad) and d_pad <= via_r + 1e-2:
-                used_layers.update(pad_layers)
+                segs = list(sample_arc_segments(ar))
+                if not segs or not all(
+                    math.isfinite(float(v)) for seg in segs for v in seg
+                ):
+                    geometry_unknown = True
+                    break
+                # 圆弧可能在中段经过过孔，仅比较两个端点会漏判连接层，进而错估残桩。
+                for sx1, sy1, sx2, sy2 in segs:
+                    if point_to_segment(via.x_mil, via.y_mil, sx1, sy1, sx2, sy2) <= via_r + ar.width_mil / 2.0 + 1e-2:
+                        used_layers.add(ar.layer_id)
+                        break
+        if not geometry_unknown:
+            for pad in net_pads:
+                if pad.layer_id == 12:
+                    pad_layers = contacts
+                elif pad.layer_id in contacts:
+                    pad_layers = {pad.layer_id}
+                else:
+                    continue
+                p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+                if not all(
+                    math.isfinite(float(v))
+                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang)
+                ) or pad.width_mil < 0 or pad.height_mil < 0:
+                    geometry_unknown = True
+                    break
+                # 焊盘按旋转矩形到孔心最近距离判定；外接圆会把长条焊盘附近本不相连的过孔误算为连接层。
+                d_pad = point_rect_distance(
+                    via.x_mil, via.y_mil, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                    p_ang,
+                )
+                if not math.isfinite(d_pad):
+                    geometry_unknown = True
+                    break
+                if d_pad <= via_r + 1e-2:
+                    used_layers.update(pad_layers)
+
+        if geometry_unknown:
+            uncertain.append(f"过孔 {via.record_id or '?'} 同网同层走线/圆弧/焊盘几何非有限，无法确认实际连接铜层")
+            continue
 
         if len(used_layers) < 2:
             uncertain.append(
@@ -4720,17 +4766,27 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         detail = f"器件位于铜层 {comp.layer_id}"
                     else:
                         for pad in board.pads_of(des):
+                            p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
                             if not all(
                                 math.isfinite(float(v))
-                                for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)
+                                for v in (
+                                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang,
+                                )
                             ):
                                 pad_unknown = True
                                 continue
-                            d_pad = rect_polygon_distance(
-                                pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
-                                float(getattr(pad, "angle_deg", 0.0) or 0.0), poly,
-                            )
-                            if math.isfinite(d_pad) and d_pad <= 1e-6:
+                            try:
+                                d_pad = rect_polygon_distance(
+                                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                                    p_ang, poly,
+                                )
+                            except (ValueError, OverflowError):
+                                pad_unknown = True
+                                continue
+                            if not math.isfinite(d_pad):
+                                pad_unknown = True
+                                continue
+                            if d_pad <= 1e-6:
                                 actual = f"器件 {des} 焊盘 {pad.designator}.{pad.pin} 侵入禁布区"
                                 detail = f"器件位于铜层 {comp.layer_id}，旋转焊盘矩形与禁布区重叠"
                                 break
@@ -5770,17 +5826,27 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
     allow_nets = set(n.strip() for n in a.params.get("allow_nets") or [])
     via_layers = load_via_layers(board)
 
-    smd_pads = [
-        p for p in board.pads
-        if p.hole_mil <= 1e-6 and p.layer_id in (1, 2)
-        and p.designator not in allow_des and p.net not in allow_nets
-    ]
+    smd_pads: list[tuple[Any, float]] = []
+    uncertain: list[str] = []
+    for p in board.pads:
+        if p.layer_id not in (1, 2) or p.designator in allow_des or p.net in allow_nets:
+            continue
+        p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
+        if not all(
+            math.isfinite(float(v))
+            for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang)
+        ):
+            uncertain.append(f"焊盘 {p.designator}.{p.pin} 几何/钻孔非有限，无法判定是否 SMD 盘中孔")
+            continue
+        if p.hole_mil > 1e-6:
+            continue
+        smd_pads.append((p, p_ang))
     if not smd_pads:
+        if uncertain:
+            return _unverifiable(a, "；".join(uncertain[:6]))
         return _unverifiable(a, "PCB 中未找到可检查的贴片 SMD 焊盘")
 
     violations: list[Violation] = []
-    uncertain: list[str] = []
-
     for via in board.vias:
         if via.net in allow_nets:
             continue
@@ -5791,13 +5857,16 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         if contacts is None:
             uncertain.append(f"过孔 {via.record_id or '?'} 无法解析可接触铜层")
             continue
-        for pad in smd_pads:
+        for pad, p_ang in smd_pads:
             if pad.layer_id not in contacts:
                 continue
             dist = point_rect_distance(
                 via.x_mil, via.y_mil, pad.x_mil, pad.y_mil,
-                pad.width_mil, pad.height_mil, float(getattr(pad, "angle_deg", 0.0) or 0.0),
+                pad.width_mil, pad.height_mil, p_ang,
             )
+            if not math.isfinite(dist):
+                uncertain.append(f"过孔 {via.record_id or '?'} 到焊盘 {pad.designator}.{pad.pin} 距离无法计算")
+                continue
             if dist <= min_edge_mil + 1e-6:
                 violations.append(
                     Violation(
@@ -5900,17 +5969,25 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
             nearest_pad = None
             pad_unknown = False
             for pad in board.pads_of(des):
+                p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
                 if not all(
                     math.isfinite(float(v))
-                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)
+                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang)
                 ):
                     pad_unknown = True
                     continue
-                d_pad = point_rect_distance(
-                    hx, hy, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
-                    float(getattr(pad, "angle_deg", 0.0) or 0.0),
-                )
-                if math.isfinite(d_pad) and d_pad < d_mil:
+                try:
+                    d_pad = point_rect_distance(
+                        hx, hy, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                        p_ang,
+                    )
+                except (ValueError, OverflowError):
+                    pad_unknown = True
+                    continue
+                if not math.isfinite(d_pad):
+                    pad_unknown = True
+                    continue
+                if d_pad < d_mil:
                     d_mil = d_pad
                     nearest_pad = pad
             d_mm = mil_to_mm(d_mil)
@@ -8248,7 +8325,7 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
     #   ("rect", net, layers, cx, cy, width, height, angle_deg, label)
     hv_prims: list[tuple] = []
     lv_prims: list[tuple] = []
-    uncertain_pad = False
+    uncertain_geom: list[str] = []
 
     def _add(target: list, item: tuple) -> None:
         if layer_filter and not (item[2] & layer_filter):
@@ -8256,7 +8333,14 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         target.append(item)
 
     for tr in board.tracks:
-        if not (tr.source_layer_known and tr.source_geometry_known and tr.width_mil > 0):
+        relevant = tr.net in hv_nets or _is_lv(tr.net)
+        if not (
+            tr.source_layer_known and tr.source_geometry_known
+            and math.isfinite(tr.width_mil) and tr.width_mil > 0
+            and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2))
+        ):
+            if relevant:
+                uncertain_geom.append(f"走线 {tr.record_id or '?'} 缺少有效铜层/几何")
             continue
         item = ("seg", tr.net, {tr.layer_id}, tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil / 2.0, f"走线 {tr.record_id or '?'}")
         if tr.net in hv_nets:
@@ -8265,7 +8349,24 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             _add(lv_prims, item)
 
     for arc in board.arcs:
-        for sx1, sy1, sx2, sy2 in sample_arc_segments(arc):
+        relevant = arc.net in hv_nets or _is_lv(arc.net)
+        if not relevant:
+            continue
+        if not (
+            getattr(arc, "source_layer_known", True) and getattr(arc, "source_geometry_known", True)
+            and math.isfinite(arc.width_mil) and arc.width_mil > 0
+            and all(
+                math.isfinite(float(v))
+                for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)
+            )
+        ):
+            uncertain_geom.append(f"弧线 {arc.record_id or '?'} 缺少有效铜层/几何")
+            continue
+        segs = list(sample_arc_segments(arc))
+        if not segs or not all(math.isfinite(float(v)) for seg in segs for v in seg):
+            uncertain_geom.append(f"弧线 {arc.record_id or '?'} 无法采样出有效线段")
+            continue
+        for sx1, sy1, sx2, sy2 in segs:
             item = ("seg", arc.net, {arc.layer_id}, sx1, sy1, sx2, sy2, arc.width_mil / 2.0, f"弧线 {arc.record_id or '?'}")
             if arc.net in hv_nets:
                 _add(hv_prims, item)
@@ -8273,25 +8374,42 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
                 _add(lv_prims, item)
 
     for pad in board.pads:
-        layers = all_layers if (pad.layer_id == 12 or pad.hole_mil > 0) else {pad.layer_id}
-        if not all(math.isfinite(v) for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)):
-            if pad.net in hv_nets or _is_lv(pad.net):
-                uncertain_pad = True
+        relevant = pad.net in hv_nets or _is_lv(pad.net)
+        if not relevant:
             continue
-        angle = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+        p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+        if not all(
+            math.isfinite(float(v))
+            for v in (
+                pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang,
+            )
+        ):
+            uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 几何/钻孔非有限")
+            continue
+        layers = all_layers if (pad.layer_id == 12 or pad.hole_mil > 0) else {pad.layer_id}
         # 焊盘按可旋转矩形参与精确铜边净距计算，不能用 max(W,H)/2 圆形近似：
         # 旋转方形的外角会伸出圆外（漏报），长条焊盘短边方向又会被圆放大（误报）。
         item = ("rect", pad.net, layers, pad.x_mil, pad.y_mil,
-                pad.width_mil, pad.height_mil, angle, f"焊盘 {pad.designator}.{pad.pin}")
+                pad.width_mil, pad.height_mil, p_ang, f"焊盘 {pad.designator}.{pad.pin}")
         if pad.net in hv_nets:
             _add(hv_prims, item)
         elif _is_lv(pad.net):
             _add(lv_prims, item)
 
     for via in board.vias:
-        if not (via.source_position_known and via.diameter_mil > 0):
+        relevant = via.net in hv_nets or _is_lv(via.net)
+        if not relevant:
+            continue
+        if not (
+            via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)
+            and math.isfinite(via.diameter_mil) and via.diameter_mil > 0
+        ):
+            uncertain_geom.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
             continue
         contacts = via_layers.contact_layers(via)
+        if contacts is None:
+            uncertain_geom.append(f"过孔 {via.record_id or '?'} 无法解析可接触铜层")
+            continue
         if not contacts:
             continue
         item = ("pt", via.net, contacts, via.x_mil, via.y_mil, via.diameter_mil / 2.0, f"过孔 {via.record_id or '?'}")
@@ -8301,9 +8419,10 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             _add(lv_prims, item)
 
     if not hv_prims or not lv_prims:
+        extra = "；" + "；".join(uncertain_geom[:6]) if uncertain_geom else ""
         return _unverifiable(
             a,
-            f"高压安规净距无法核对：高压图元 {len(hv_prims)} 个，低压/异网图元 {len(lv_prims)} 个",
+            f"高压安规净距无法核对：高压图元 {len(hv_prims)} 个，低压/异网图元 {len(lv_prims)} 个{extra}",
         )
 
     def _rect_pt_gap(rect: tuple, pt: tuple) -> tuple[float, float, float]:
@@ -8357,6 +8476,9 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             if not shared:
                 continue
             gap_mm, mx, my = _prim_gap_mm(hp, lp)
+            if not (math.isfinite(gap_mm) and math.isfinite(mx) and math.isfinite(my)):
+                uncertain_geom.append(f"{hp[-1]} 与 {lp[-1]} 间距无法计算")
+                continue
             if gap_mm < worst_mm:
                 worst_mm = gap_mm
             if gap_mm + 1e-6 < min_mm:
@@ -8382,8 +8504,8 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
     )
     if violations:
         return _fail(a, violations[:20], evidence)
-    if uncertain_pad:
-        return _unverifiable(a, evidence + "；存在几何数据不完整的焊盘，未能全部核对")
+    if uncertain_geom:
+        return _unverifiable(a, evidence + "；存在几何数据不完整的图元：" + "；".join(uncertain_geom[:6]))
     return _ok(a, evidence)
 
 
@@ -8403,6 +8525,7 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
     small_pad_max_mm = float(a.params.get("small_pad_max_mm", 1.3))
 
     violations: list[Violation] = []
+    uncertain_geom: list[str] = []
     checked = 0
     for des, comp in sorted(board.components.items()):
         if des_filter is not None:
@@ -8411,26 +8534,57 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
         elif not _matches_prefixes(des, prefixes):
             continue
         pads = board.pads_of(des)
-        if len(pads) != 2 or any(p.layer_id == 12 or p.hole_mil > 0 for p in pads):
+        if len(pads) != 2:
+            continue
+        if any(not _finite_nums(p.hole_mil) for p in pads):
+            uncertain_geom.append(f"器件 {des} 焊盘钻孔信息非有限，无法判定贴片类型")
+            continue
+        if any(p.layer_id == 12 or p.hole_mil > 0 for p in pads):
+            continue
+        if any(
+            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil)
+            or p.width_mil <= 0 or p.height_mil <= 0
+            for p in pads
+        ):
+            uncertain_geom.append(f"器件 {des} 焊盘几何非有限或非正，无法核对立碑热对称")
             continue
         if max(mil_to_mm(max(p.width_mil, p.height_mil)) for p in pads) > small_pad_max_mm + 1e-6:
             continue
 
         pad_widths: list[float] = []
+        pad_geom_ok = True
         for p in pads:
             max_w = 0.0
             pad_angle = float(getattr(p, "angle_deg", 0.0) or 0.0)
+            if not _finite_nums(pad_angle):
+                uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 旋转角非有限")
+                pad_geom_ok = False
+                break
             for tr in board.tracks_of(p.net):
-                if tr.layer_id != p.layer_id or tr.width_mil <= 0:
+                if tr.layer_id != p.layer_id:
+                    continue
+                if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
+                    uncertain_geom.append(f"器件 {des} 同网走线 {tr.record_id or '?'} 几何/线宽非有限")
+                    pad_geom_ok = False
+                    break
+                if tr.width_mil <= 0:
                     continue
                 # 用走线中心线到旋转焊盘矩形的精确距离判断相连，避免外接圆把附近宽线误算成热连接。
                 d = segment_rect_distance(
                     tr.x1, tr.y1, tr.x2, tr.y2,
                     p.x_mil, p.y_mil, p.width_mil, p.height_mil, pad_angle,
                 )
-                if math.isfinite(d) and d <= tr.width_mil / 2.0 + 1.0:
+                if not math.isfinite(d):
+                    uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 与走线距离无法计算")
+                    pad_geom_ok = False
+                    break
+                if d <= tr.width_mil / 2.0 + 1.0:
                     max_w = max(max_w, mil_to_mm(tr.width_mil))
+            if not pad_geom_ok:
+                break
             pad_widths.append(max_w)
+        if not pad_geom_ok:
+            continue
 
         if pad_widths[0] <= 0 or pad_widths[1] <= 0:
             continue
@@ -8445,15 +8599,21 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
                     expected=f"两焊盘相连走线最大宽度比 <= {max_ratio:g}（防回流焊热不对称立碑）",
                     actual=f"{w_max:.3f}mm / {w_min:.3f}mm = {ratio:.2f}x",
                     detail=f"焊盘 {pads[0].pin}({pads[0].net})={pad_widths[0]:.3f}mm vs 焊盘 {pads[1].pin}({pads[1].net})={pad_widths[1]:.3f}mm",
-                    pcb_x_mm=f"{comp.x_mm:.4f}",
-                    pcb_y_mm=f"{comp.y_mm:.4f}",
+                    pcb_x_mm=f"{mil_to_mm(comp.x_mil):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(comp.y_mil):.4f}",
                 )
             )
 
     if checked == 0:
+        if uncertain_geom:
+            return _unverifiable(a, "；".join(uncertain_geom[:6]))
         return _unverifiable(a, "未找到符合条件且两焊盘均有连接走线的小封装二端贴片阻容")
     evidence = f"贴片阻容立碑热对称检查：核对 {checked} 颗器件，最大线宽比上限 {max_ratio:g}x，违反 {len(violations)} 颗"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain_geom:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_geom[:6]))
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_fiducial_markers_present")
