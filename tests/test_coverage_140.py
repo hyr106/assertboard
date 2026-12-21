@@ -295,6 +295,31 @@ class TestPcbGeometryCoverage(unittest.TestCase):
             Verdict.FAIL,
         )
 
+    def test_extended_param_validators_reject_huge_numbers_without_overflow(self):
+        from assertboard.intent_params import (
+            antenna_and_crystal_guard_intent_error,
+            component_height_zone_intent_error,
+            component_rotation_alignment_intent_error,
+            keepout_zone_clear_intent_error,
+            silkscreen_over_pad_intent_error,
+            slot_and_board_cutout_clearance_intent_error,
+        )
+
+        huge = 10**400
+        box = {"x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 1, "y_max_mm": 1}
+        cases = (
+            (keepout_zone_clear_intent_error, {"zones": [{**box, "x_max_mm": huge}]}, "有限数值坐标"),
+            (silkscreen_over_pad_intent_error, {"margin_mm": huge}, "margin_mm"),
+            (slot_and_board_cutout_clearance_intent_error, {"cutouts": [{**box, "x_max_mm": huge}], "min_clearance_mm": 1}, "有限数值坐标"),
+            (component_height_zone_intent_error, {"zones": [{**box, "max_height_mm": huge}]}, "有限数值字段"),
+            (antenna_and_crystal_guard_intent_error, {"designators": ["Y1"], "margin_mm": huge}, "margin_mm"),
+            (component_rotation_alignment_intent_error, {"allowed_angles_deg": [0, huge]}, "allowed_angles_deg"),
+            (component_rotation_alignment_intent_error, {"allowed_angles_deg": [0], "tolerance_deg": huge}, "tolerance_deg"),
+        )
+        for fn, params, needle in cases:
+            with self.subTest(fn=fn.__name__, needle=needle):
+                self.assertIn(needle, fn(params))
+
     def test_pcb_net_group_length_match(self):
         t_a = PcbTrack("DQ0", 1, 6.0, 0.0, 0.0, 100.0, 0.0)
         t_b = PcbTrack("DQ1", 1, 6.0, 0.0, 0.0, 180.0, 0.0)  # 80 mil = 2.032 mm 差

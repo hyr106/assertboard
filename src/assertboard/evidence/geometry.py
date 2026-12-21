@@ -14,7 +14,15 @@ from .connectivity import segment_to_segment
 
 
 def _finite(*vals: float) -> bool:
-    return all(isinstance(v, (int, float)) and math.isfinite(v) for v in vals)
+    for v in vals:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        try:
+            if not math.isfinite(v):
+                return False
+        except OverflowError:
+            return False
+    return True
 
 
 def point_rect_distance(

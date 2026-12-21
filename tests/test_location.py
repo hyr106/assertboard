@@ -118,6 +118,22 @@ class TestSchematicEvidence(unittest.TestCase):
             sch = parse_schematic(path)
         self.assertIsNone(sch.by_designator("R1"))
 
+    def test_huge_integer_component_coordinates_are_skipped(self):
+        import tempfile
+
+        huge = "1" + "0" * 400
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "huge.esch2")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"type":"DOCHEAD","id":"d1"}||{}\n')
+                f.write(
+                    '{"type":"COMPONENT","id":"c1"}||'
+                    + '{"x":' + huge + ',"y":0,"rotation":0}\n'
+                )
+                f.write('{"type":"ATTR","id":"a1"}||{"parentId":"c1","key":"Designator","value":"R2"}\n')
+            sch = parse_schematic(path)
+        self.assertIsNone(sch.by_designator("R2"))
+
     def test_unreadable_dir_is_wrapped_as_schematic_error(self):
         import tempfile
         from unittest import mock

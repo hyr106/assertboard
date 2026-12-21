@@ -437,7 +437,12 @@ def _parse_id(raw) -> list[str]:
 
 
 def _finite_number(value) -> bool:
-    return type(value) in (int, float) and math.isfinite(float(value))
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _safe_float(value, default: float = 0.0) -> float:
@@ -446,7 +451,7 @@ def _safe_float(value, default: float = 0.0) -> float:
         return default
     try:
         result = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
     return result if math.isfinite(result) else default
 
@@ -456,7 +461,7 @@ def _safe_int(value, default: int = 1) -> int:
         return default
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -740,7 +745,7 @@ def load_pcb(path: str) -> PcbBoard:
             continue  # A keepout constrains copper; it cannot connect two pads.
         elif t == "ARC" and (on_copper or net) and b.get("layerId") not in board.plane_layer_ids:
             req_nums = ("startX", "startY", "endX", "endY", "angle", "width")
-            geom_ok = all(type(b.get(k)) in (int, float) and math.isfinite(float(b[k])) for k in req_nums)
+            geom_ok = all(_finite_number(b.get(k)) for k in req_nums)
             angle_val = float(b.get("angle", 0) or 0) if geom_ok else 0.0
             valid_arc = geom_ok and 1e-9 < abs(angle_val) < 360.0 - 1e-9
             layer_known = type(lid) is int and lid > 0
@@ -979,7 +984,7 @@ def load_pcb(path: str) -> PcbBoard:
 
         if rt == "STRING":
             xv, yv = rec_b.get("x"), rec_b.get("y")
-            if type(xv) in (int, float) and type(yv) in (int, float):
+            if _finite_number(xv) and _finite_number(yv):
                 bx, by = _xform(float(xv), float(yv))
                 board.silk_marks.append(
                     PcbSilkMark(
@@ -994,7 +999,7 @@ def load_pcb(path: str) -> PcbBoard:
                     )
                 )
         elif rt in ("LINE", "ARC"):
-            if all(type(rec_b.get(k)) in (int, float) for k in ("startX", "startY", "endX", "endY")):
+            if all(_finite_number(rec_b.get(k)) for k in ("startX", "startY", "endX", "endY")):
                 p1 = _xform(float(rec_b["startX"]), float(rec_b["startY"]))
                 p2 = _xform(float(rec_b["endX"]), float(rec_b["endY"]))
                 board.silk_marks.append(

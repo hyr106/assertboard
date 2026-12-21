@@ -37,7 +37,13 @@ def project_track_minima(board: PcbBoard) -> tuple[str, dict[int, float], str]:
         return name, {}, "默认 TRACK 规则的分层配置尚无法确认实际生效的线宽下限"
     # 单行 layerId=1 在双层、四层工程的原生 DRC 中覆盖全部启用的铜层。
     width = rows[0].get("stroMin")
-    if type(width) not in (int, float) or not math.isfinite(width) or width <= 0:
+    if type(width) not in (int, float):
+        return name, {}, "默认 TRACK 规则缺少有效的正数线宽下限"
+    try:
+        finite_width = math.isfinite(width)
+    except OverflowError:
+        finite_width = False
+    if not finite_width or width <= 0:
         return name, {}, "默认 TRACK 规则缺少有效的正数线宽下限"
     return name, {layer_id: float(width) for layer_id in board.copper_layer_ids}, ""
 

@@ -202,7 +202,7 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
             try:
                 px = float(body["x"])
                 py = float(body["y"])
-            except (KeyError, TypeError, ValueError):
+            except (KeyError, TypeError, ValueError, OverflowError):
                 continue
             if not (math.isfinite(px) and math.isfinite(py)):
                 continue
@@ -264,7 +264,7 @@ def parse_schematic(path: str) -> Schematic:
             x = float(body.get("x", 0) or 0)
             y = float(body.get("y", 0) or 0)
             rot = float(body.get("rotation", 0) or 0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(rot)):
             continue  # NaN/Inf 坐标会让后续版面与距离计算得出假结果

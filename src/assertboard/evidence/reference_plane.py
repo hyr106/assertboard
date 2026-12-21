@@ -45,9 +45,15 @@ class MergedReferenceGap:
 
 
 def _number(value: object) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float):
         raise ValueError("覆铜轮廓缺少有效数值")
-    return float(value)
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise ValueError("覆铜轮廓缺少有效数值") from exc
+    if not math.isfinite(result):
+        raise ValueError("覆铜轮廓缺少有效数值")
+    return result
 
 
 def _line_crossing(a: Point, b: Point, length: float) -> list[float]:

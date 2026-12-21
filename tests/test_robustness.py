@@ -258,6 +258,28 @@ class TestPcbNumericRobustness(unittest.TestCase):
         self.assertFalse(board.vias[0].source_position_known)
         self.assertTrue(math.isfinite(board.vias[0].x_mil) and math.isfinite(board.vias[0].diameter_mil))
 
+    def test_huge_integer_numeric_fields_do_not_overflow(self):
+        from assertboard.evidence.pcb import (
+            _finite_number,
+            _parse_path,
+            _polygon_pad_extent,
+            _safe_float,
+            _safe_int,
+        )
+        from assertboard.evidence.reference_plane import _number
+
+        huge = 10**400
+        self.assertFalse(_finite_number(huge))
+        rect_pts, rect_arc = _parse_path(["R", huge, 0, 10, 10])
+        self.assertFalse(rect_arc)
+        self.assertTrue(all(math.isfinite(x) and math.isfinite(y) for x, y in rect_pts))
+        self.assertEqual(_parse_path(["CIRCLE", huge, 0, 1]), ([], True))
+        self.assertEqual(_polygon_pad_extent({"path": [0, 0, huge, 2]}), (0.0, 0.0))
+        self.assertEqual(_safe_float(huge, 7.5), 7.5)
+        self.assertEqual(_safe_int(float("inf"), 5), 5)
+        with self.assertRaises(ValueError):
+            _number(huge)
+
 
 class TestQualityMalformedSet(unittest.TestCase):
     """边界：质量量化收到畸形断言集时应给出明确错误，而不是模糊属性异常。"""

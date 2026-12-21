@@ -421,7 +421,7 @@ def keepout_zone_clear_intent_error(params: dict) -> str:
             return "zones 若传入须为非空矩形坐标字典列表（查工程自带 PROHIBIT REGION 请省略 zones，改用 zone_names）"
         for z in zs:
             for k in ("x_min_mm", "y_min_mm", "x_max_mm", "y_max_mm"):
-                if type(z.get(k)) not in (int, float) or not math.isfinite(float(z[k])):
+                if not _finite_number(z.get(k)):
                     return f"zones 条目缺少有限数值坐标 {k}"
             if float(z["x_min_mm"]) >= float(z["x_max_mm"]) or float(z["y_min_mm"]) >= float(z["y_max_mm"]):
                 return "zones 条目须满足 x_min_mm < x_max_mm 且 y_min_mm < y_max_mm"
@@ -845,7 +845,7 @@ def via_to_via_clearance_intent_error(params: dict) -> str:
 def silkscreen_over_pad_intent_error(params: dict) -> str:
     if "margin_mm" in params:
         m = params["margin_mm"]
-        if type(m) not in (int, float) or not math.isfinite(float(m)) or float(m) < 0:
+        if not _finite_number(m) or m < 0:
             return "margin_mm 须为非负有限数"
     if "exempt_designators" in params and not _str_list_ok(params["exempt_designators"], allow_empty=True):
         return "exempt_designators 须为字符串列表"
@@ -1034,7 +1034,7 @@ def slot_and_board_cutout_clearance_intent_error(params: dict) -> str:
         return "cutouts 须为非空开槽矩形列表 [{name?, x_min_mm, y_min_mm, x_max_mm, y_max_mm}]"
     for z in cuts:
         for k in ("x_min_mm", "y_min_mm", "x_max_mm", "y_max_mm"):
-            if type(z.get(k)) not in (int, float) or not math.isfinite(float(z[k])):
+            if not _finite_number(z.get(k)):
                 return f"cutouts 条目缺少有限数值坐标 {k}"
         if float(z["x_min_mm"]) >= float(z["x_max_mm"]) or float(z["y_min_mm"]) >= float(z["y_max_mm"]):
             return "cutouts 条目须满足 x_min_mm < x_max_mm 且 y_min_mm < y_max_mm"
@@ -1049,7 +1049,7 @@ def component_height_zone_intent_error(params: dict) -> str:
         return "zones 须为非空限高区列表 [{name?, x_min_mm, y_min_mm, x_max_mm, y_max_mm, max_height_mm, side?}]"
     for z in zones:
         for k in ("x_min_mm", "y_min_mm", "x_max_mm", "y_max_mm", "max_height_mm"):
-            if type(z.get(k)) not in (int, float) or not math.isfinite(float(z[k])):
+            if not _finite_number(z.get(k)):
                 return f"zones 条目缺少有限数值字段 {k}"
         if float(z["x_min_mm"]) >= float(z["x_max_mm"]) or float(z["y_min_mm"]) >= float(z["y_max_mm"]):
             return "zones 条目须满足 x_min_mm < x_max_mm 且 y_min_mm < y_max_mm"
@@ -1066,7 +1066,7 @@ def antenna_and_crystal_guard_intent_error(params: dict) -> str:
         return "designators 须为非空晶振/天线/RF 器件位号列表"
     if "margin_mm" in params:
         m = params["margin_mm"]
-        if type(m) not in (int, float) or not math.isfinite(float(m)) or float(m) < 0:
+        if not _finite_number(m) or m < 0:
             return "margin_mm 须为非负有限数"
     if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
         return "layer_ids 须为非空正整数铜层 ID 列表"
@@ -1099,11 +1099,11 @@ def pad_to_pad_clearance_intent_error(params: dict) -> str:
 
 def component_rotation_alignment_intent_error(params: dict) -> str:
     allowed = params.get("allowed_angles_deg", [0, 90, 180, 270])
-    if not (isinstance(allowed, list) and allowed and all(type(x) in (int, float) and math.isfinite(float(x)) for x in allowed)):
+    if not (isinstance(allowed, list) and allowed and all(_finite_number(x) for x in allowed)):
         return "allowed_angles_deg 须为非空有限角度数组（如 [0, 90, 180, 270]）"
     if "tolerance_deg" in params:
         t = params["tolerance_deg"]
-        if type(t) not in (int, float) or not math.isfinite(float(t)) or float(t) < 0:
+        if not _finite_number(t) or t < 0:
             return "tolerance_deg 须为非负有限数"
     if "designators" in params and not _str_list_ok(params["designators"]):
         return "designators 须为非空器件位号列表"

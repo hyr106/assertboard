@@ -50,7 +50,15 @@ _COVERAGE_NETLIST_KINDS = {
 
 
 def _finite(*values: float) -> bool:
-    return all(isinstance(v, (int, float)) and math.isfinite(v) for v in values)
+    for v in values:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        try:
+            if not math.isfinite(v):
+                return False
+        except OverflowError:
+            return False
+    return True
 
 
 def _split_designators(text: object) -> list[str]:
