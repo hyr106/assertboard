@@ -31,7 +31,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from assertboard import evaluators as E  # noqa: E402
-from assertboard.assertion import Verdict  # noqa: E402
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
 from assertboard.engine import run_case  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1327,6 +1327,263 @@ class TestVariantErrorWrapping(unittest.TestCase):
         )
         self.assertNotIn("netlist", missing["project"])
         self.assertEqual(missing["project"]["export_dir"], "export")
+
+
+class TestPathologicalCliAndManifestJson(unittest.TestCase):
+    """病态 JSON（超深嵌套、超长整数）在 CLI 夹具与工程清单校验中必须优雅降级。"""
+
+    def test_crosscheck_fixture_pathological_json_errors_exit_2_without_traceback(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        from assertboard import cli
+
+        case_dir = Path(HERE).parent / "cases" / "breath-led"
+        argv = [
+            "crosscheck", str(case_dir),
+            "--reviewer", "deepseek/deepseek-chat",
+            "--reviewer", "zeoapi/gpt-6.2-astra",
+            "--responses", "fixture.json",
+        ]
+        for exc in (
+            RecursionError("maximum recursion depth exceeded while decoding a JSON array"),
+            ValueError("Exceeds the limit (4300 digits) for integer string conversion"),
+        ):
+            with self.subTest(exc=type(exc).__name__):
+                err = io.StringIO()
+                with mock.patch("json.load", side_effect=exc):
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                        # 夹具文件不存在会先被拦截，这里改为临时存在的路径并 mock json.load
+                        with tempfile.TemporaryDirectory() as td:
+                            fp = Path(td) / "fixture.json"
+                            fp.write_text("{}", encoding="utf-8")
+                            argv[-1] = str(fp)
+                            code = cli.main(argv)
+                self.assertEqual(code, 2)
+                self.assertIn("夹具文件不是合法 JSON（数值或嵌套过深）", err.getvalue())
+                self.assertNotIn("Traceback", err.getvalue())
+
+    def test_crosscheck_fixture_real_deep_json_exits_2_without_traceback(self):
+        import contextlib
+        import io
+
+        from assertboard import cli
+
+        case_dir = Path(HERE).parent / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            fp = Path(td) / "deep.json"
+            fp.write_text("[" * 3000 + "]" * 3000, encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                code = cli.main([
+                    "crosscheck", str(case_dir),
+                    "--reviewer", "deepseek/deepseek-chat",
+                    "--reviewer", "zeoapi/gpt-6.2-astra",
+                    "--responses", str(fp),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("错误: 夹具文件", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
+    def test_validate_manifest_pathological_json_marks_invalid(self):
+        from unittest import mock
+
+        from assertboard.evidence import format_check
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "project.eprj3"
+            path.write_text("{}", encoding="utf-8")
+            for exc in (
+                RecursionError("maximum recursion depth exceeded"),
+                ValueError("Exceeds the limit (4300 digits) for integer string conversion"),
+            ):
+                with self.subTest(exc=type(exc).__name__):
+                    with mock.patch.object(format_check.json, "loads", side_effect=exc):
+                        entry = format_check._validate_manifest(path)
+                    self.assertEqual(entry["status"], "invalid")
+                    self.assertEqual(entry["problems"][0]["code"], "MANIFEST_NOT_JSON")
+
+            path.write_text("[" * 3000 + "]" * 3000, encoding="utf-8")
+            entry = format_check._validate_manifest(path)
+            self.assertEqual(entry["status"], "invalid")
+            self.assertEqual(entry["problems"][0]["code"], "MANIFEST_NOT_JSON")
+
+
+class TestVacuousPassGuards(unittest.TestCase):
+    """证据为零或几何未知时不得真空 PASS，也不得把非有限几何误报为板子缺陷。"""
+
+    @staticmethod
+    def _a(kind: str, params: dict) -> Assertion:
+        return Assertion(id="T-GUARD", kind=kind, description=kind, params=params, source="test")
+
+    @staticmethod
+    def _ctx_board(board):
+        ctx = E.Context(
+            case_dir=".",
+            netlist_path=os.path.join(HERE, "no-such-netlist.net"),
+            export_dir=".",
+            pcb_path="synthetic.epcb2",
+        )
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        return ctx
+
+    def test_via_pad_clearance_non_finite_pad_angle_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbVia
+
+        pad = PcbPad("U1", "1", "GND", 40.0, 0.0, 20.0, 20.0, 1, angle_deg=float("nan"))
+        via = PcbVia(net="SIG", x_mil=0.0, y_mil=0.0, hole_mil=10.0, diameter_mil=20.0, record_id="v1")
+        board = PcbBoard("x.epcb2", pads=[pad], vias=[via])
+        result = E.evaluate(self._a("pcb_via_pad_clearance", {"min_clearance_mm": 0.3}), self._ctx_board(board))
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(result.violations, [])
+
+    def test_track_pad_clearance_non_finite_angle_and_empty_layer_filter(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbTrack
+
+        track = PcbTrack("SIG", 1, 10.0, 0.0, 0.0, 100.0, 0.0, record_id="t1")
+        bad_pad = PcbPad("U1", "1", "GND", 100.0, 30.0, 20.0, 20.0, 1, angle_deg=float("nan"))
+        r_nan = E.evaluate(
+            self._a("pcb_track_pad_clearance", {"min_clearance_mm": 0.2}),
+            self._ctx_board(PcbBoard("x.epcb2", tracks=[track], pads=[bad_pad])),
+        )
+        self.assertEqual(r_nan.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(r_nan.violations, [])
+
+        pad = PcbPad("U1", "1", "GND", 100.0, 30.0, 20.0, 20.0, 1)
+        r_layer = E.evaluate(
+            self._a("pcb_track_pad_clearance", {"min_clearance_mm": 0.2, "layer_ids": [2]}),
+            self._ctx_board(PcbBoard("x.epcb2", tracks=[track], pads=[pad])),
+        )
+        self.assertEqual(r_layer.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("指定层", r_layer.note)
+
+    def test_solder_mask_bridge_all_same_net_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPad
+
+        comp = PcbComponent("U1", 0.0, 0.0, 0.0, 1)
+        pads = [PcbPad("U1", str(i), "GND", i * 30.0, 0.0, 20.0, 20.0, 1) for i in range(6)]
+        board = PcbBoard("x.epcb2", components={"U1": comp}, pads=pads)
+        result = E.evaluate(
+            self._a("pcb_solder_mask_bridge_check", {"min_pad_gap_mm": 0.2}),
+            self._ctx_board(board),
+        )
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(result.violations, [])
+
+    def test_slot_cutout_clearance_without_copper_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard
+
+        cutouts = [{"name": "SLOT1", "x_min_mm": 10.0, "y_min_mm": 10.0, "x_max_mm": 20.0, "y_max_mm": 12.0}]
+        result = E.evaluate(
+            self._a("pcb_slot_and_board_cutout_clearance", {"cutouts": cutouts, "min_clearance_mm": 0.5}),
+            self._ctx_board(PcbBoard("x.epcb2")),
+        )
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+
+    def test_height_zone_without_mapped_component_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent
+
+        board = PcbBoard("x.epcb2", components={"C1": PcbComponent("C1", 10.0, 10.0, 0.0, 1)})
+        zones = [{"name": "LOW", "x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 20, "y_max_mm": 20, "max_height_mm": 2.0}]
+        result = E.evaluate(
+            self._a("pcb_component_height_zone", {"zones": zones, "heights_mm": {"C9": 1.0}}),
+            self._ctx_board(board),
+        )
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+
+    def test_antenna_guard_unknown_track_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbTrack
+
+        pads = [
+            PcbPad("Y1", "1", "XTAL_I", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("Y1", "2", "XTAL_O", 200.0, 100.0, 20.0, 20.0, 1),
+        ]
+        track = PcbTrack("SPI_CLK", 2, 6.0, 0.0, 300.0, 300.0, 300.0, source_geometry_known=False)
+        board = PcbBoard("x.epcb2", pads=pads, tracks=[track])
+        result = E.evaluate(
+            self._a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"]}),
+            self._ctx_board(board),
+        )
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+
+    def test_stub_trace_without_tracks_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbTrack
+
+        empty = E.evaluate(
+            self._a("pcb_stub_trace_max_length", {"nets": ["HS_P"], "max_stub_mm": 0.5}),
+            self._ctx_board(PcbBoard("x.epcb2", pads=[PcbPad("U1", "1", "HS_P", 0.0, 0.0, 20.0, 20.0, 1)])),
+        )
+        self.assertEqual(empty.verdict, Verdict.UNVERIFIABLE)
+
+        pads = [
+            PcbPad("U1", "1", "HS_P", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U2", "1", "HS_P", 300.0, 100.0, 20.0, 20.0, 1),
+        ]
+        track = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 300.0, 100.0, record_id="main")
+        partial = E.evaluate(
+            self._a("pcb_stub_trace_max_length", {"nets": ["HS_P", "MISSING"], "max_stub_mm": 0.5}),
+            self._ctx_board(PcbBoard("x.epcb2", pads=pads, tracks=[track])),
+        )
+        self.assertEqual(partial.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("MISSING", partial.note)
+
+    def test_pad_to_pad_clearance_without_comparable_pairs_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad
+
+        same_net = [
+            PcbPad("U1", "1", "GND", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U1", "2", "GND", 160.0, 100.0, 20.0, 20.0, 1),
+        ]
+        r_same = E.evaluate(
+            self._a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.5}),
+            self._ctx_board(PcbBoard("x.epcb2", pads=same_net)),
+        )
+        self.assertEqual(r_same.verdict, Verdict.UNVERIFIABLE)
+
+        nan_pads = [
+            PcbPad("U1", "1", "N1", 100.0, 100.0, 20.0, 20.0, 1, angle_deg=float("nan")),
+            PcbPad("U1", "2", "N2", 160.0, 100.0, 20.0, 20.0, 1),
+        ]
+        r_nan = E.evaluate(
+            self._a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.5}),
+            self._ctx_board(PcbBoard("x.epcb2", pads=nan_pads)),
+        )
+        self.assertEqual(r_nan.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(r_nan.violations, [])
+
+    def test_layer_copper_balance_below_min_total_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbTrack
+
+        board = PcbBoard(
+            "x.epcb2",
+            tracks=[
+                PcbTrack("A", 1, 6.0, 0.0, 0.0, 10.0, 0.0),
+                PcbTrack("B", 2, 6.0, 0.0, 0.0, 10.0, 0.0),
+            ],
+        )
+        result = E.evaluate(
+            self._a("pcb_layer_copper_usage_balance", {"layer_pairs": [[1, 2]], "min_total_length_mm": 5.0}),
+            self._ctx_board(board),
+        )
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+
+    def test_net_single_pin_orphan_empty_netlist_is_unverifiable(self):
+        with tempfile.TemporaryDirectory() as td:
+            netlist = os.path.join(td, "empty.net")
+            with open(netlist, "w", encoding="utf-8") as f:
+                f.write('{"version": "5", "components": {}}')
+            ctx = E.Context(
+                case_dir=td,
+                netlist_path=netlist,
+                export_dir=td,
+                pcb_path="synthetic.epcb2",
+            )
+            ctx._pcb = None
+            ctx._pcb_loaded = True
+            result = E.evaluate(self._a("net_single_pin_orphan_check", {}), ctx)
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
 
 
 if __name__ == "__main__":

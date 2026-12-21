@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.114] - 2026-12-21
+
+- 清理 8 类“证据不足却真空 PASS / 几何未知却误报 FAIL”的判定边界：
+  - `pcb_via_pad_clearance`：焊盘角度为 `NaN`/`Infinity` 时 `max(0.0, nan)` 会把未知间距误报成 0 mm 违规；现显式检查有限几何并降级为 UNVERIFIABLE，同时层过滤后没有任何可核对过孔-焊盘对时不再真空 PASS。
+  - `pcb_track_pad_clearance`：焊盘角度纳入有限性检查；`layer_ids` 过滤后若没有任何位于目标层的走线/圆弧，返回 UNVERIFIABLE。
+  - `pcb_solder_mask_bridge_check`、`pcb_pad_to_pad_clearance`：同层异网焊盘对为空（全同网或不同层）时不再以“最小间距 无”判 PASS；存在非有限角度的焊盘时降级为 UNVERIFIABLE。
+  - `pcb_slot_and_board_cutout_clearance`：PCB 无焊盘/过孔/走线或几何未知时不再真空 PASS。
+  - `pcb_component_height_zone`：限高区与高度表没有交集（核对 0 颗器件）时不再真空 PASS。
+  - `pcb_antenna_and_crystal_guard`：存在层/几何信息未知的走线时降级为 UNVERIFIABLE。
+  - `pcb_stub_trace_max_length`：目标网络无可用走线或部分网络缺走线数据时不再以 0 mm 残桩真空 PASS。
+  - `pcb_layer_copper_usage_balance`、`net_single_pin_orphan_check`：所有层对总长不足阈值 / 网表没有任何网络时不再真空 PASS。
+- 病态 JSON 输入加固：CLI `crosscheck --responses` 夹具读取、工程清单 `_validate_manifest` 均捕获超长整数 `ValueError` 与深层嵌套 `RecursionError`，分别返回可读错误（exit 2 / 清单标记 invalid），不再泄漏 traceback。
+- 新增 13 项回归测试，基线 1439→1452。
+
 ## [0.9.113] - 2026-12-21
 
 - 修复 GitHub Actions 在 Python 3.12.16 上的 4 项测试失败：病态 JSON 测试原先假定 3000 层嵌套必然触发解释器 `RecursionError`，但该版本可正常解析；改为用 mock 稳定覆盖 `ValueError`/`RecursionError` 两条错误包装路径，同时保留无对象超长整数与无效输入的真实失败断言，测试不再依赖解释器递归阈值。

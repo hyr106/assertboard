@@ -1033,6 +1033,11 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         except _json.JSONDecodeError as exc:
             print(f"错误: 夹具文件不是合法 JSON: {exc}", file=sys.stderr)
             return 2
+        except (ValueError, RecursionError) as exc:
+            # 超长整数字面量会触发 ValueError，深层嵌套会触发 RecursionError；
+            # 两者都属于病态 JSON 输入，应按普通文件错误返回 2，而不是抛 traceback。
+            print(f"错误: 夹具文件不是合法 JSON（数值或嵌套过深）: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
         except OSError as exc:
             print(f"错误: 夹具文件不可读: {exc}", file=sys.stderr)
             return 2

@@ -766,6 +766,7 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     checked_ics = 0
+    unknown = False
     worst_mm = float("inf")
     for des in sorted(board.components):
         if des_filter is not None and des not in des_filter:
@@ -782,6 +783,9 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
                 if p1.net and p1.net == p2.net:
                     continue
                 gap = _pad_edge_gap_mm(p1, p2)
+                if not math.isfinite(gap):
+                    unknown = True
+                    continue
                 if gap < worst_mm:
                     worst_mm = gap
                 if gap + 1e-6 < min_gap:
@@ -799,9 +803,17 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
                     )
     if checked_ics == 0:
         return _unverifiable(a, f"未找到焊盘数 >= {min_pins} 的贴片多脚器件")
-    worst_s = f"{worst_mm:.4f} mm" if math.isfinite(worst_mm) else "无"
+    if not math.isfinite(worst_mm):
+        return _unverifiable(
+            a, f"核对 {checked_ics} 颗密脚器件，但没有可比较的同层异网焊盘对"
+        )
+    worst_s = f"{worst_mm:.4f} mm"
     ev = f"阻焊桥检查：核对 {checked_ics} 颗密脚器件，实测最小异网焊盘间隙 {worst_s}，要求 >= {min_gap:g} mm"
-    return _fail(a, violations[:20], ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations[:20], ev)
+    if unknown:
+        return _unverifiable(a, ev + "；存在几何数据不完整的焊盘，未能全部核对")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_bga_escape_via_pitch")
@@ -905,6 +917,8 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
     cutouts = a.params["cutouts"]
     violations: list[Violation] = []
     worst_mm = float("inf")
+    checked_entities = 0
+    unknown = False
 
     for idx, c in enumerate(cutouts):
         cname = str(c.get("name") or f"cutout-{idx + 1}")
@@ -912,6 +926,19 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
         x1, y1 = float(c["x_max_mm"]), float(c["y_max_mm"])
 
         for pad in board.pads:
+            if not (
+                isinstance(pad.x_mil, (int, float))
+                and isinstance(pad.y_mil, (int, float))
+                and isinstance(pad.width_mil, (int, float))
+                and isinstance(pad.height_mil, (int, float))
+                and math.isfinite(pad.x_mil)
+                and math.isfinite(pad.y_mil)
+                and math.isfinite(pad.width_mil)
+                and math.isfinite(pad.height_mil)
+            ):
+                unknown = True
+                continue
+            checked_entities += 1
             px, py = mil_to_mm(pad.x_mil), mil_to_mm(pad.y_mil)
             r_mm = mil_to_mm(max(pad.width_mil, pad.height_mil) / 2.0)
             gap = max(0.0, _point_to_rect_mm(px, py, x0, y0, x1, y1) - r_mm)
@@ -930,7 +957,15 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                 )
         for via in board.vias:
             if not via.source_position_known:
+                unknown = True
                 continue
+            if not all(
+                isinstance(v, (int, float)) and math.isfinite(v)
+                for v in (via.x_mil, via.y_mil, via.diameter_mil)
+            ):
+                unknown = True
+                continue
+            checked_entities += 1
             vx, vy = mil_to_mm(via.x_mil), mil_to_mm(via.y_mil)
             r_mm = mil_to_mm(via.diameter_mil / 2.0)
             gap = max(0.0, _point_to_rect_mm(vx, vy, x0, y0, x1, y1) - r_mm)
@@ -954,8 +989,13 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
         from .evidence.connectivity import segment_to_segment
 
         for tr in board.tracks:
-            if not (tr.source_geometry_known and tr.width_mil > 0):
+            if not tr.source_geometry_known:
+                unknown = True
                 continue
+            if not tr.width_mil > 0:
+                unknown = True
+                continue
+            checked_entities += 1
             inside = (
                 x0 <= mil_to_mm(tr.x1) <= x1 and y0 <= mil_to_mm(tr.y1) <= y1
             ) or (
@@ -980,7 +1020,13 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
 
     worst_s = f"{worst_mm:.4f} mm" if math.isfinite(worst_mm) else "无图元"
     ev = f"板内开槽安全铜距检查（{len(cutouts)} 处开槽）：实测最小净距 {worst_s}，要求 >= {min_clr:g} mm"
-    return _fail(a, violations[:20], ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations[:20], ev)
+    if checked_entities == 0:
+        return _unverifiable(a, ev + "；PCB 中没有可用于核对铜距的焊盘/过孔/走线")
+    if unknown:
+        return _unverifiable(a, ev + "；存在几何数据不完整的铜图元，未能全部核对")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_component_height_zone")
@@ -1026,7 +1072,11 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
                 )
 
     ev = f"结构限高区检查（{len(zones)} 个区域，核对 {checked} 颗器件）：超限 {len(violations)} 颗"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations, ev)
+    if checked == 0:
+        return _unverifiable(a, ev + "；限高区/高度表中没有可核对的器件")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_antenna_and_crystal_guard")
@@ -1046,6 +1096,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     guarded = 0
+    unknown_track_geometry = False
     for des in targets:
         pads = board.pads_of(des)
         if not pads:
@@ -1076,6 +1127,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
 
         for tr in board.tracks:
             if not (tr.source_layer_known and tr.source_geometry_known):
+                unknown_track_geometry = True
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
@@ -1095,7 +1147,11 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
                 )
 
     ev = f"晶振/天线下方隔离区检查（{guarded} 颗器件）：发现 {len(violations)} 处无关走线穿越"
-    return _fail(a, violations[:20], ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations[:20], ev)
+    if unknown_track_geometry:
+        return _unverifiable(a, ev + "；存在层/几何信息未知的走线，未能全部核对")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_stub_trace_max_length")
@@ -1115,13 +1171,17 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     worst_mm = 0.0
+    evaluated_nets: list[str] = []
+    nets_without_tracks: list[str] = []
     for net in nets:
         trs = [
             tr for tr in board.tracks_of(net)
             if tr.source_geometry_known and tr.source_layer_known and (not layer_filter or tr.layer_id in layer_filter)
         ]
         if not trs:
+            nets_without_tracks.append(net)
             continue
+        evaluated_nets.append(net)
         pads = [p for p in board.pads if p.net == net]
         vias = board.vias_of(net)
 
@@ -1164,7 +1224,13 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
                         )
 
     ev = f"高速走线残桩检查（网络 {nets}）：实测最长悬空残桩 {worst_mm:.4f} mm，上限 {max_stub:g} mm"
-    return _fail(a, violations[:20], ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations[:20], ev)
+    if not evaluated_nets:
+        return _unverifiable(a, ev + "；目标网络均无可用走线数据")
+    if nets_without_tracks:
+        return _unverifiable(a, ev + f"；网络 {nets_without_tracks} 缺少走线数据，未能全部核对")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_pad_to_pad_clearance")
@@ -1191,6 +1257,7 @@ def eval_pcb_pad_to_pad_clearance(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"范围内焊盘仅 {len(pads)} 个，无法两两比对")
 
     violations: list[Violation] = []
+    unknown = False
     worst_mm = float("inf")
     for i in range(len(pads)):
         for j in range(i + 1, len(pads)):
@@ -1200,6 +1267,9 @@ def eval_pcb_pad_to_pad_clearance(a: Assertion, ctx: Context) -> Result:
             if same_exempt and p1.net and p1.net == p2.net:
                 continue
             gap = _pad_edge_gap_mm(p1, p2)
+            if not math.isfinite(gap):
+                unknown = True
+                continue
             worst_mm = min(worst_mm, gap)
             if gap + 1e-6 < min_clr:
                 violations.append(
@@ -1216,7 +1286,13 @@ def eval_pcb_pad_to_pad_clearance(a: Assertion, ctx: Context) -> Result:
 
     worst_s = f"{worst_mm:.4f} mm" if math.isfinite(worst_mm) else "无"
     ev = f"焊盘间最小净距检查（{len(pads)} 个焊盘）：实测最小净距 {worst_s}，要求 >= {min_clr:g} mm"
-    return _fail(a, violations[:20], ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations[:20], ev)
+    if not math.isfinite(worst_mm):
+        return _unverifiable(a, ev + "；没有可比较的同层异网焊盘对")
+    if unknown:
+        return _unverifiable(a, ev + "；存在几何数据不完整的焊盘，未能全部核对")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_component_rotation_alignment")
@@ -1284,12 +1360,14 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     notes: list[str] = []
+    evaluated_pairs = 0
     for la, lb in a.params["layer_pairs"]:
         la_mm = len_by_layer.get(int(la), 0.0)
         lb_mm = len_by_layer.get(int(lb), 0.0)
         if la_mm + lb_mm < min_total:
             notes.append(f"L{la}/L{lb}: 总长不足 {min_total:g}mm 跳过")
             continue
+        evaluated_pairs += 1
         hi = max(la_mm, lb_mm)
         lo = min(la_mm, lb_mm)
         ratio = float("inf") if lo <= 1e-6 else hi / lo
@@ -1303,7 +1381,11 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
                 )
             )
     ev = f"对称铜层布线均衡检查：{'; '.join(notes)}"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations, ev)
+    if evaluated_pairs == 0:
+        return _unverifiable(a, ev + "；所有对称层对铜总长均不足阈值，无法比较")
+    return _ok(a, ev)
 
 
 @evaluator("net_single_pin_orphan_check")
@@ -1317,6 +1399,8 @@ def eval_net_single_pin_orphan_check(a: Assertion, ctx: Context) -> Result:
     exempt_prefixes = tuple(p.strip().upper() for p in a.params.get("exempt_prefixes", ["NC", "TP", "TEST", "DNP"]))
     nl = ctx.netlist
     members = nl.net_members()
+    if not members:
+        return _unverifiable(a, "网表中没有可核对的网络")
 
     violations: list[Violation] = []
     for net, pins in sorted(members.items()):

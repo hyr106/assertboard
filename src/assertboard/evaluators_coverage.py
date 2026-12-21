@@ -500,6 +500,17 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "PCB 中没有匹配过滤条件的走线")
     if not pads:
         return _unverifiable(a, "PCB 中没有匹配过滤条件的焊盘")
+    if layer_filter:
+        objects = [*tracks, *arcs]
+        known_on_layer = [
+            obj for obj in objects
+            if getattr(obj, "source_layer_known", True) and obj.layer_id in layer_filter
+        ]
+        unknown_layer = any(not getattr(obj, "source_layer_known", True) for obj in objects)
+        if not known_on_layer and not unknown_layer:
+            return _unverifiable(
+                a, f"PCB 中没有位于指定层 {sorted(layer_filter)} 的匹配走线/圆弧"
+            )
 
     uncertain = False
     violations: list[Violation] = []
@@ -540,7 +551,8 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         txmin, txmax = min(t.x1, t.x2), max(t.x1, t.x2)
         tymin, tymax = min(t.y1, t.y2), max(t.y1, t.y2)
         for p in pads:
-            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil):
+            angle_raw = getattr(p, "angle_deg", 0.0)
+            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw):
                 uncertain = True
                 continue
             if p.width_mil <= 0 or p.height_mil <= 0:
@@ -555,7 +567,7 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             # 包围盒下界预筛：仅对可能小于阈值的对做精确几何。
             # 焊盘可能带旋转角度，必须用旋转后的轴对齐包围盒（AABB）做下界；
             # 否则 45° 等角度下投影变大时会被按未旋转宽高算出的下界误筛掉。
-            angle = float(getattr(p, "angle_deg", 0.0) or 0.0)
+            angle = float(angle_raw or 0.0)
             rad = math.radians(angle)
             cos_a, sin_a = abs(math.cos(rad)), abs(math.sin(rad))
             pad_hx = (p.width_mil * cos_a + p.height_mil * sin_a) / 2.0
@@ -566,7 +578,7 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             dist = _segment_rect_distance(
                 t.x1, t.y1, t.x2, t.y2, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2,
-                float(getattr(p, "angle_deg", 0.0) or 0.0),
+                angle,
             )
             if not _finite(dist):
                 uncertain = True
@@ -586,7 +598,8 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             continue
         half_w = max(arc.width_mil, 0.0) / 2.0
         for p in pads:
-            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil):
+            angle_raw = getattr(p, "angle_deg", 0.0)
+            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw):
                 uncertain = True
                 continue
             if p.width_mil <= 0 or p.height_mil <= 0:
@@ -601,7 +614,7 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             dist = arc_rect_distance(
                 arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg, getattr(arc, "arc_type", "DOT"),
                 p.x_mil, p.y_mil, p.width_mil, p.height_mil,
-                float(getattr(p, "angle_deg", 0.0) or 0.0),
+                float(angle_raw or 0.0),
             )
             if not _finite(dist):
                 uncertain = True
@@ -664,7 +677,12 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
             continue
         r_via = v.diameter_mil / 2.0
         for p in pads:
-            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil) or p.width_mil <= 0 or p.height_mil <= 0:
+            angle_raw = getattr(p, "angle_deg", 0.0)
+            if (
+                not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw)
+                or p.width_mil <= 0
+                or p.height_mil <= 0
+            ):
                 uncertain = True
                 continue
             if p.layer_id == 12:
@@ -677,11 +695,16 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if same_exempt and p.net.strip() and p.net.strip() == v.net.strip():
                 continue
-            near_pairs += 1
             dist = _point_rect_distance(
                 v.x_mil, v.y_mil, p.x_mil, p.y_mil, p.width_mil / 2, p.height_mil / 2,
-                float(getattr(p, "angle_deg", 0.0) or 0.0),
+                float(angle_raw or 0.0),
             )
+            if not _finite(dist):
+                # max(0.0, nan) 在 Python 中会返回 0.0，若直接继续会把几何未知
+                # 误报成 0 mm 间距违规；必须显式降级为不确定。
+                uncertain = True
+                continue
+            near_pairs += 1
             gap = max(0.0, dist - r_via)
             min_gap = min(min_gap, gap)
             if gap + 1e-6 < min_mil:
@@ -705,6 +728,8 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
         return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 处不足")
     if uncertain:
         return _unverifiable(a, evidence + "；存在几何/层信息未知的过孔或焊盘，未能全部核对")
+    if layer_filter and near_pairs == 0:
+        return _unverifiable(a, evidence + f"；层过滤 {sorted(layer_filter)} 后没有可核对的过孔-焊盘对")
     return _ok(a, evidence)
 
 

@@ -201,7 +201,7 @@ def _validate_manifest(path: Path) -> dict:
             raise ValueError("工程清单必须是 JSON 对象")
     except OSError as exc:
         entry.update(status="unavailable", reason=str(exc))
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         entry["status"] = "invalid"
         problem = {"code": "MANIFEST_NOT_JSON", "severity": "error", "message": str(exc)}
         if isinstance(exc, json.JSONDecodeError):
