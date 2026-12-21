@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.72] — 2026-12-21
+
+### Fixed
+
+- **MCU debug template partial signal inference**: `debug_swd_jtag_header_present` previously marked `inferred=true` as soon as any single debug-like net (for example `SWDIO` without `SWCLK`) was found. Now inference requires a complete pair (`SWDIO`+`SWCLK` or `TCK`+`TMS`); otherwise `inferred=false` and the specific missing line is written into `needs_input`. Added a regression test covering partial and complete netlists.
+
 ## [0.9.71] — 2026-12-21
 
 ### Fixed

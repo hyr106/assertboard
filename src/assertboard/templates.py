@@ -140,16 +140,36 @@ def _mcu_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str,
     rail = _rail_net(nets)
     out: list[dict[str, Any]] = []
 
-    # 调试接口
+    # 调试接口：SWD 需 SWDIO+SWCLK 成对，JTAG 需 TCK+TMS 成对；只有半对不能算已推断
+    norm_to_net = {}
+    for n in nets:
+        norm_to_net.setdefault(_norm_net(n), n)
+    swdio = [norm_to_net[k] for k in norm_to_net if "SWDIO" in k]
+    swclk = [norm_to_net[k] for k in norm_to_net if "SWCLK" in k]
+    tck = [norm_to_net[k] for k in norm_to_net if "TCK" in k]
+    tms = [norm_to_net[k] for k in norm_to_net if "TMS" in k]
     req_nets = [n for n in nets if any(k in _norm_net(n) for k in ("SWDIO", "SWCLK", "TCK", "TMS"))]
     if not req_nets:
         req_nets = ["SWDIO", "SWCLK", gnd]
+    pair_ok = bool((swdio and swclk) or (tck and tms))
+    debug_needs: list[str] = []
+    if not pair_ok:
+        if swdio and not swclk:
+            debug_needs.append("SWCLK（已有 SWDIO，缺少时钟线）")
+        elif swclk and not swdio:
+            debug_needs.append("SWDIO（已有 SWCLK，缺少数据线）")
+        if tck and not tms:
+            debug_needs.append("TMS（已有 TCK，缺少模式选择线）")
+        elif tms and not tck:
+            debug_needs.append("TCK（已有 TMS，缺少时钟线）")
+        if not debug_needs:
+            debug_needs.append("required_nets（未识别到成对的 SWDIO/SWCLK 或 TCK/TMS）")
     params = {"required_nets": req_nets}
     out.append(_candidate(
         "mcu_min", len(out) + 1, "debug_swd_jtag_header_present",
         "MCU 的 SWD/JTAG 调试信号必须引出到调试座或测试点",
-        params, inferred=bool(req_nets and req_nets != ["SWDIO", "SWCLK", gnd]),
-        needs_input=[] if (req_nets and req_nets != ["SWDIO", "SWCLK", gnd]) else ["required_nets（按实际 MCU 数据手册核对）"],
+        params, inferred=pair_ok,
+        needs_input=debug_needs if not pair_ok else [],
     ))
 
     # 复位与 BOOT

@@ -761,6 +761,42 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertIn("vcc_net", joined)
         self.assertIn("gnd_net", joined)
 
+    def test_debug_template_requires_complete_signal_pair_for_inference(self):
+        from types import SimpleNamespace
+
+        class _Netlist:
+            components = {}
+
+            def all_pins(self):
+                return [
+                    (None, SimpleNamespace(net="SWDIO")),
+                    (None, SimpleNamespace(net="GND")),
+                    (None, SimpleNamespace(net="3V3")),
+                ]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        res = suggest_for_context(ctx, modules=["mcu_min"])
+        dbg = [c for c in res["candidates"] if c["kind"] == "debug_swd_jtag_header_present"][0]
+        # 只有 SWDIO 没有 SWCLK，不能因为找到了一个调试网络就当作已推断。
+        self.assertFalse(dbg["inferred"])
+        self.assertTrue(any("SWCLK" in x for x in dbg["needs_input"]))
+
+        class _NetlistBoth(_Netlist):
+            def all_pins(self):
+                return [
+                    (None, SimpleNamespace(net="SWDIO")),
+                    (None, SimpleNamespace(net="SWCLK")),
+                    (None, SimpleNamespace(net="GND")),
+                ]
+
+        ctx2 = SimpleNamespace(netlist=_NetlistBoth(), case_name="fake", case_dir="")
+        dbg2 = [
+            c for c in suggest_for_context(ctx2, modules=["mcu_min"])["candidates"]
+            if c["kind"] == "debug_swd_jtag_header_present"
+        ][0]
+        self.assertTrue(dbg2["inferred"])
+        self.assertEqual(dbg2["needs_input"], [])
+
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
         self.addCleanup(shutil.rmtree, tmp, True)
