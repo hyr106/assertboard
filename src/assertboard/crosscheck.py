@@ -1422,6 +1422,33 @@ def run_crosscheck(
     断言规格指纹（spec_sha256）一致的成功（ok=true）复核，仅补跑缺失、失败或
     规格已变的调用位；real_model_calls 只计本次新增。
     """
+    if not isinstance(reviewers, (list, tuple)):
+        raise CrosscheckError("reviewers 必须是复核员列表")
+    if len(reviewers) < 2:
+        raise CrosscheckError(
+            f"交叉验证至少需要 2 个复核员，当前只有 {len(reviewers)} 个。"
+            "单模型属自查，不构成交叉验证。"
+        )
+    seen_reviewers: set[str] = set()
+    for rv in reviewers:
+        if not isinstance(rv, Reviewer):
+            raise CrosscheckError(
+                f"复核员必须是 Reviewer 对象，实际为 {type(rv).__name__}"
+            )
+        if (
+            not isinstance(rv.provider, str)
+            or not isinstance(rv.model, str)
+            or not rv.provider.strip()
+            or not rv.model.strip()
+        ):
+            raise CrosscheckError(f"复核员厂商和模型名不能为空：{rv!r}")
+        if rv.name in seen_reviewers:
+            raise CrosscheckError(
+                f"复核员重复: {rv.name}（同一模型复核两次不构成交叉验证）"
+            )
+        seen_reviewers.add(rv.name)
+    if not isinstance(blind, bool):
+        raise CrosscheckError(f"blind 必须是布尔值，实际 {blind!r}")
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))

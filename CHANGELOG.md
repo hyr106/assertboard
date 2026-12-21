@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.58] — 2026-12-21
+
+### Fixed
+
+- **Crosscheck reviewer list validation**: `run_crosscheck()` now validates its `reviewers` argument directly (must be a list/tuple with at least 2 distinct `Reviewer` objects, non-empty provider/model names) and requires `blind` to be a boolean, instead of relying solely on the CLI parser and silently running an invalid one-model "crosscheck". Added tests.
+
 ## [0.9.57] — 2026-12-21
 
 ### Fixed

@@ -426,6 +426,34 @@ class TestRunCrosscheck(unittest.TestCase):
                         CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture, **kwargs
                     )
 
+    def test_reviewer_list_and_blind_validated_before_work(self):
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+
+        bad_reviewers = [
+            ([], "至少需要 2 个复核员"),
+            ([R1], "至少需要 2 个复核员"),
+            ("not-a-list", "复核员列表"),
+            ([R1, R1], "复核员重复"),
+            ([R1, object()], "Reviewer 对象"),
+            ([Reviewer("", "m"), R2], "不能为空"),
+            ([Reviewer("deepseek", "  "), R2], "不能为空"),
+        ]
+        for reviewers, needle in bad_reviewers:
+            with self.subTest(reviewers=reviewers):
+                with self.assertRaisesRegex(CrosscheckError, needle):
+                    run_crosscheck(
+                        CASE, reviewers=reviewers, ids=["B1-3"], fixture=fixture
+                    )
+
+        with self.assertRaisesRegex(CrosscheckError, "blind 必须是布尔值"):
+            run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3"],
+                fixture=fixture,
+                blind="yes",
+            )
+
     def test_fixture_mode_marks_no_real_calls(self):
         fixture = {
             "B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")},
