@@ -115,6 +115,95 @@ def rect_rect_distance(
     )
 
 
+def point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
+    """Return True when a point lies inside or on the boundary of a polygon."""
+    if (
+        not _finite(px, py)
+        or not isinstance(poly, (list, tuple))
+        or len(poly) < 3
+        or any(not _finite(p[0], p[1]) for p in poly)
+    ):
+        return False
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if segment_to_segment(px, py, px, py, x1, y1, x2, y2) <= 1e-6:
+            return True
+        if (y1 > py) != (y2 > py):
+            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
+            if px <= x_int:
+                inside = not inside
+    return inside
+
+
+def segment_polygon_distance(
+    x1: float, y1: float, x2: float, y2: float, poly: list[tuple[float, float]]
+) -> float:
+    """Shortest distance between a line segment and a filled polygon (0 if intersecting)."""
+    if (
+        not _finite(x1, y1, x2, y2)
+        or not isinstance(poly, (list, tuple))
+        or len(poly) < 3
+        or any(not _finite(p[0], p[1]) for p in poly)
+    ):
+        return math.nan
+    if point_in_polygon(x1, y1, poly) or point_in_polygon(x2, y2, poly):
+        return 0.0
+    n = len(poly)
+    best = math.inf
+    for i in range(n):
+        px1, py1 = poly[i]
+        px2, py2 = poly[(i + 1) % n]
+        d = segment_to_segment(x1, y1, x2, y2, px1, py1, px2, py2)
+        if d <= 1e-9:
+            return 0.0
+        if d < best:
+            best = d
+    return best
+
+
+def rect_polygon_distance(
+    cx: float,
+    cy: float,
+    width: float,
+    height: float,
+    angle_deg: float,
+    poly: list[tuple[float, float]],
+) -> float:
+    """Shortest distance between an oriented rectangle and a filled polygon (0 if overlapping)."""
+    if (
+        not _finite(cx, cy, width, height, angle_deg)
+        or width < 0
+        or height < 0
+        or not isinstance(poly, (list, tuple))
+        or len(poly) < 3
+        or any(not _finite(p[0], p[1]) for p in poly)
+    ):
+        return math.nan
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    hw, hh = width / 2.0, height / 2.0
+    corners = [
+        (cx + u * ca - v * sa, cy + u * sa + v * ca)
+        for u, v in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh))
+    ]
+    if any(point_in_polygon(x, y, poly) for x, y in corners):
+        return 0.0
+    n = len(poly)
+    best = math.inf
+    for i in range(n):
+        px1, py1 = poly[i]
+        px2, py2 = poly[(i + 1) % n]
+        d = segment_rect_distance(px1, py1, px2, py2, cx, cy, width, height, angle_deg)
+        if d <= 1e-9:
+            return 0.0
+        if d < best:
+            best = d
+    return best
+
+
 def arc_points(
     x1: float,
     y1: float,

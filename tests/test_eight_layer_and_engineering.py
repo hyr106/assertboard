@@ -209,6 +209,12 @@ class TestPowerViaArray(unittest.TestCase):
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
         self.assertEqual(len(r_bad.violations), 2)  # count + current budget both violated
 
+    def test_power_via_array_rejects_duplicate_required_layer_ids(self):
+        params = {"net": "VCC", "required_layer_ids": [1, 1], "min_via_count": 2}
+        r = evaluate(_a("pcb_power_via_array", params), _ctx(_board_8l()))
+        self.assertEqual(r.verdict, Verdict.ERROR)
+        self.assertIn("不重复", r.note)
+
 
 class TestSilkscreenPin1Marker(unittest.TestCase):
     def test_visible_refdes_and_pin1_marker(self):

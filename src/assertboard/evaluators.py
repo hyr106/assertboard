@@ -36,7 +36,13 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.connectivity import point_to_segment, sample_arc_segments, segment_to_segment
-from .evidence.geometry import point_rect_distance, rect_rect_distance, segment_rect_distance
+from .evidence.geometry import (
+    point_rect_distance,
+    rect_polygon_distance,
+    rect_rect_distance,
+    segment_polygon_distance,
+    segment_rect_distance,
+)
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.reference_plane import merge_connected_gaps, reference_gaps
 from .evidence.track_rules import project_track_minima
@@ -4596,17 +4602,33 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         continue
                     if comp.layer_id not in z_layers:
                         continue
+                    actual = ""
+                    detail = ""
                     if _point_in_poly(comp.x_mil, comp.y_mil, poly):
-                        violations.append(
-                            Violation(
-                                designator=des,
-                                expected=f"禁布区 {label}（铜层 {sorted(z_layers)}）内禁止放置器件",
-                                actual=f"器件 {des} 中心落入禁布区",
-                                detail=f"器件位于铜层 {comp.layer_id}",
-                                pcb_x_mm=f"{comp.x_mm:.4f}",
-                                pcb_y_mm=f"{comp.y_mm:.4f}",
+                        actual = f"器件 {des} 中心落入禁布区"
+                        detail = f"器件位于铜层 {comp.layer_id}"
+                    else:
+                        for pad in board.pads_of(des):
+                            d_pad = rect_polygon_distance(
+                                pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                                float(getattr(pad, "angle_deg", 0.0) or 0.0), poly,
                             )
+                            if math.isfinite(d_pad) and d_pad <= 1e-6:
+                                actual = f"器件 {des} 焊盘 {pad.designator}.{pad.pin} 侵入禁布区"
+                                detail = f"器件位于铜层 {comp.layer_id}，旋转焊盘矩形与禁布区重叠"
+                                break
+                    if not actual:
+                        continue
+                    violations.append(
+                        Violation(
+                            designator=des,
+                            expected=f"禁布区 {label}（铜层 {sorted(z_layers)}）内禁止放置器件",
+                            actual=actual,
+                            detail=detail,
+                            pcb_x_mm=f"{comp.x_mm:.4f}",
+                            pcb_y_mm=f"{comp.y_mm:.4f}",
                         )
+                    )
             if "VIA" in z_prohibit:
                 for via in board.vias:
                     if via.net in exempt_nets:
@@ -4647,17 +4669,65 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         continue
                     if tr.layer_id not in z_layers:
                         continue
+                    half_w = max(0.0, tr.width_mil) / 2.0
                     if _segment_intersects_poly(tr.x1, tr.y1, tr.x2, tr.y2, poly):
-                        violations.append(
-                            Violation(
-                                net=tr.net,
-                                expected=f"禁布区 {label}（铜层 {sorted(z_layers)}）内禁止布线",
-                                actual=f"走线 {tr.record_id or '?'}（网络 {tr.net}，铜层 {tr.layer_id}）侵入禁布区",
-                                detail="直线走线穿过或落入禁布区",
-                                pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
-                                pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
-                            )
+                        hit_detail = "直线走线穿过或落入禁布区"
+                    else:
+                        d_mil = segment_polygon_distance(tr.x1, tr.y1, tr.x2, tr.y2, poly)
+                        if not (math.isfinite(d_mil) and d_mil < half_w - 1e-4):
+                            continue
+                        hit_detail = (
+                            f"走线宽 {mil_to_mm(tr.width_mil):.4f} mm，铜边侵入禁布区"
+                            f"（中心线距边界 {mil_to_mm(d_mil):.4f} mm）"
                         )
+                    violations.append(
+                        Violation(
+                            net=tr.net,
+                            expected=f"禁布区 {label}（铜层 {sorted(z_layers)}）内禁止布线",
+                            actual=f"走线 {tr.record_id or '?'}（网络 {tr.net}，铜层 {tr.layer_id}）侵入禁布区",
+                            detail=hit_detail,
+                            pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
+                            pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
+                        )
+                    )
+                for arc in board.arcs:
+                    if arc.net in exempt_nets:
+                        continue
+                    if not (arc.source_layer_known and arc.source_geometry_known):
+                        continue
+                    if arc.layer_id not in z_layers:
+                        continue
+                    segs = sample_arc_segments(arc)
+                    if not segs:
+                        continue
+                    half_w = max(0.0, arc.width_mil) / 2.0
+                    hit_pt: tuple[float, float] | None = None
+                    hit_detail = ""
+                    for sx1, sy1, sx2, sy2 in segs:
+                        if _segment_intersects_poly(sx1, sy1, sx2, sy2, poly):
+                            hit_pt = ((sx1 + sx2) / 2.0, (sy1 + sy2) / 2.0)
+                            hit_detail = "圆弧走线穿过或落入禁布区"
+                            break
+                        d_mil = segment_polygon_distance(sx1, sy1, sx2, sy2, poly)
+                        if math.isfinite(d_mil) and d_mil < half_w - 1e-4:
+                            hit_pt = ((sx1 + sx2) / 2.0, (sy1 + sy2) / 2.0)
+                            hit_detail = (
+                                f"圆弧走线宽 {mil_to_mm(arc.width_mil):.4f} mm，铜边侵入禁布区"
+                                f"（中心线距边界 {mil_to_mm(d_mil):.4f} mm）"
+                            )
+                            break
+                    if hit_pt is None:
+                        continue
+                    violations.append(
+                        Violation(
+                            net=arc.net,
+                            expected=f"禁布区 {label}（铜层 {sorted(z_layers)}）内禁止布线",
+                            actual=f"圆弧走线 {arc.record_id or '?'}（网络 {arc.net}，铜层 {arc.layer_id}）侵入禁布区",
+                            detail=hit_detail,
+                            pcb_x_mm=f"{mil_to_mm(hit_pt[0]):.4f}",
+                            pcb_y_mm=f"{mil_to_mm(hit_pt[1]):.4f}",
+                        )
+                    )
             if z_prohibit & {"COPPER", "FILL", "PLANE"}:
                 for pour in board.pours:
                     if pour.net in exempt_nets:
@@ -5649,14 +5719,30 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         for des, comp in board.components.items():
             if des in hole_des_set:
                 continue
-            d_mm = mil_to_mm(math.hypot(comp.x_mil - hx, comp.y_mil - hy))
+            d_mil = math.hypot(comp.x_mil - hx, comp.y_mil - hy)
+            nearest_pad = None
+            for pad in board.pads_of(des):
+                d_pad = point_rect_distance(
+                    hx, hy, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                    float(getattr(pad, "angle_deg", 0.0) or 0.0),
+                )
+                if math.isfinite(d_pad) and d_pad < d_mil:
+                    d_mil = d_pad
+                    nearest_pad = pad
+            d_mm = mil_to_mm(d_mil)
             if d_mm + 1e-6 < keepout_r_mm:
+                detail = "器件侵入螺帽/铜柱净空区"
+                if nearest_pad is not None:
+                    detail = (
+                        f"器件焊盘 {nearest_pad.designator}.{nearest_pad.pin} 铜边侵入螺帽/铜柱净空区"
+                        "（按旋转矩形精确距离）"
+                    )
                 violations.append(
                     Violation(
                         designator=des,
                         expected=f"安装孔 {hlabel} 半径 {keepout_r_mm:g} mm 内禁止放置其他器件",
                         actual=f"器件 {des} 距孔心仅 {d_mm:.4f} mm",
-                        detail="器件侵入螺帽/铜柱净空区",
+                        detail=detail,
                         pcb_x_mm=f"{comp.x_mm:.4f}",
                         pcb_y_mm=f"{comp.y_mm:.4f}",
                     )

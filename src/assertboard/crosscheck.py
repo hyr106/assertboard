@@ -1571,12 +1571,8 @@ def run_crosscheck(
             raise CrosscheckError("续跑文件的提示词指纹与本次不一致，拒绝复用")
         if blind and prior_study.get("digest_sha256") != digest_sha256:
             raise CrosscheckError("续跑文件的盲审摘要指纹与本次不一致，拒绝复用")
-        prior_calls_raw = prior_study.get("real_model_calls", 0) or 0
-        if (
-            not isinstance(prior_calls_raw, int)
-            or isinstance(prior_calls_raw, bool)
-            or prior_calls_raw < 0
-        ):
+        prior_calls_raw = prior_study.get("real_model_calls", 0)
+        if type(prior_calls_raw) is not int or prior_calls_raw < 0:
             raise CrosscheckError(
                 f"续跑文件 real_model_calls 必须是非负整数，实际 {prior_calls_raw!r}"
             )

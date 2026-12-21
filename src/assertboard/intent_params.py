@@ -294,7 +294,11 @@ def power_via_array_intent_error(params: dict) -> str:
     if not isinstance(net, str) or not net.strip():
         return "net 须为非空电源网络名"
     req_layers = params.get("required_layer_ids")
-    if not valid_layer_ids(req_layers) or len(req_layers) < 2:
+    if (
+        not valid_layer_ids(req_layers)
+        or len(req_layers) < 2
+        or len(set(req_layers)) != len(req_layers)
+    ):
         return "required_layer_ids 须包含至少两个不重复的正整数铜层 ID"
     mvc = params.get("min_via_count")
     if type(mvc) is not int or mvc < 1:

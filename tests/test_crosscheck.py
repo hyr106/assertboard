@@ -1421,6 +1421,10 @@ class TestResumeFromCheckpoint(unittest.TestCase):
 
             assert_rejected(lambda d: d.__setitem__("blind", 0), "blind 口径")
             assert_rejected(lambda d: d.__setitem__("real_model_calls", "bad"), "real_model_calls")
+            assert_rejected(lambda d: d.__setitem__("real_model_calls", False), "real_model_calls")
+            assert_rejected(lambda d: d.__setitem__("real_model_calls", None), "real_model_calls")
+            assert_rejected(lambda d: d.__setitem__("real_model_calls", ""), "real_model_calls")
+            assert_rejected(lambda d: d.__setitem__("real_model_calls", -1), "real_model_calls")
             assert_rejected(lambda d: d.__setitem__("items", {}), "items 必须是数组")
             assert_rejected(lambda d: d.__setitem__("items", ["bad-item"]), "items 存在非对象条目")
             assert_rejected(

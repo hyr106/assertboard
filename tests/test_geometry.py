@@ -16,11 +16,22 @@ from assertboard.evaluators import Context, evaluate  # noqa: E402
 from assertboard.evidence.geometry import (  # noqa: E402
     arc_points,
     arc_rect_distance,
+    point_in_polygon,
     point_rect_distance,
+    rect_polygon_distance,
+    segment_polygon_distance,
     segment_rect_distance,
 )
 from assertboard.evidence.netlist import Component, Netlist, Pin  # noqa: E402
-from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbTrack, PcbVia  # noqa: E402
+from assertboard.evidence.pcb import (  # noqa: E402
+    PcbArc,
+    PcbBoard,
+    PcbComponent,
+    PcbKeepout,
+    PcbPad,
+    PcbTrack,
+    PcbVia,
+)
 
 
 def _ctx(nl: Netlist | None = None, board: PcbBoard | None = None) -> Context:
@@ -38,7 +49,7 @@ def _a(kind: str, params: dict) -> Assertion:
     return Assertion(id="T-GEO", kind=kind, description=kind, params=params, source="test")
 
 
-def _board(*, pads=None, tracks=None, arcs=None) -> PcbBoard:
+def _board(*, pads=None, tracks=None, arcs=None, components=None, keepouts=None) -> PcbBoard:
     b = PcbBoard(path="mock.epcb2")
     b.copper_layer_ids = {1, 2}
     b.copper_layers = ["TOP", "BOTTOM"]
@@ -47,6 +58,8 @@ def _board(*, pads=None, tracks=None, arcs=None) -> PcbBoard:
     b.pads = list(pads or [])
     b.tracks = list(tracks or [])
     b.arcs = list(arcs or [])
+    b.components = dict(components or {})
+    b.keepouts = list(keepouts or [])
     return b
 
 
@@ -83,6 +96,19 @@ class GeometryPrimitivesTest(unittest.TestCase):
         self.assertEqual(segment_rect_distance(0, 3, 0, 10, 0, 0, 20, 4, 90), 0.0)
         # 穿过矩形的斜线距离为 0
         self.assertEqual(segment_rect_distance(-100, -100, 100, 100, 0, 0, 20, 4, 30), 0.0)
+
+    def test_polygon_distance_helpers_handle_rotated_rectangles(self):
+        poly = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+        self.assertTrue(point_in_polygon(5.0, 5.0, poly))
+        self.assertTrue(point_in_polygon(0.0, 5.0, poly))
+        self.assertFalse(point_in_polygon(15.0, 5.0, poly))
+        self.assertEqual(segment_polygon_distance(-5.0, 5.0, 5.0, 5.0, poly), 0.0)
+        self.assertAlmostEqual(segment_polygon_distance(-5.0, 5.0, -5.0, -5.0, poly), 5.0, places=6)
+        # 2×8 焊盘绕中心旋转 90° 后长边沿 x：中心 (12,5) 左边界到 x=8，与方形禁布区重叠
+        self.assertEqual(rect_polygon_distance(12.0, 5.0, 2.0, 8.0, 90.0, poly), 0.0)
+        # 不旋转时左边界在 x=11，距禁布区边界 1
+        self.assertAlmostEqual(rect_polygon_distance(12.0, 5.0, 2.0, 8.0, 0.0, poly), 1.0, places=6)
+        self.assertAlmostEqual(rect_polygon_distance(15.0, 5.0, 2.0, 2.0, 0.0, poly), 4.0, places=6)
 
     def test_arc_points_dot_quarter_circle(self):
         pts = arc_points(1, 0, 0, 1, 90, "DOT", steps=64)
@@ -155,6 +181,50 @@ class ExactClearanceEvaluatorTest(unittest.TestCase):
         r_far = evaluate(_a("pcb_track_pad_clearance", {"min_clearance_mm": 0.01}), _ctx(board=b_far))
         self.assertEqual(r_far.verdict, Verdict.PASS)
         self.assertIn("圆弧 1 段", r_far.evidence)
+
+    def test_keepout_zone_checks_pad_rectangle_track_width_and_arcs(self):
+        poly = [(1000.0, 1000.0), (1400.0, 1000.0), (1400.0, 1400.0), (1000.0, 1400.0)]
+        ko = PcbKeepout(
+            record_id="ko1", name="KO", layer_id=12,
+            prohibit_types=("COMPONENT", "TRACK"), polygons=[poly],
+        )
+        # 器件中心在禁布区外 (x=960)，但 100×20 旋转 0° 焊盘右边界到 x=1010，与禁布区重叠
+        comp = PcbComponent("C1", 960.0, 1200.0, 0.0, 1)
+        pad = PcbPad("C1", "1", "SIG", 960.0, 1200.0, 100.0, 20.0, 1, angle_deg=0.0)
+        b_comp = _board(pads=[pad], components={"C1": comp}, keepouts=[ko])
+        r_comp = evaluate(_a("pcb_keepout_zone_clear", {}), _ctx(board=b_comp))
+        self.assertEqual(r_comp.verdict, Verdict.FAIL, r_comp.evidence)
+        self.assertTrue(any("焊盘 C1.1 侵入禁布区" in v.actual for v in r_comp.violations))
+
+        # 走线中心线最右只到 x=990（禁布区外），但线宽 40 mil 使铜边到 x=1010，侵入 x>=1000
+        track = PcbTrack("SIG", 1, 40.0, 960.0, 1200.0, 990.0, 1200.0, record_id="t_edge")
+        b_tr = _board(tracks=[track], keepouts=[ko])
+        r_tr = evaluate(_a("pcb_keepout_zone_clear", {"prohibit_types": ["TRACK"]}), _ctx(board=b_tr))
+        self.assertEqual(r_tr.verdict, Verdict.FAIL, r_tr.evidence)
+        self.assertTrue(any("铜边侵入禁布区" in v.detail for v in r_tr.violations))
+
+        # 圆弧中心线最右约 998.87（禁布区外），线宽 10 mil 铜边越过 x=1000
+        arc = PcbArc("SIG", 1, 10.0, 998.0, 1100.0, 998.0, 1300.0, 2.0, "DOT", record_id="arc_edge")
+        b_arc = _board(arcs=[arc], keepouts=[ko])
+        r_arc = evaluate(_a("pcb_keepout_zone_clear", {"prohibit_types": ["TRACK"]}), _ctx(board=b_arc))
+        self.assertEqual(r_arc.verdict, Verdict.FAIL, r_arc.evidence)
+        self.assertTrue(any("圆弧走线 arc_edge" in v.actual for v in r_arc.violations))
+
+    def test_mounting_hole_clearance_uses_exact_pad_rectangle_edge(self):
+        mh = PcbPad("H1", "1", "GND", 300.0, 300.0, 160.0, 160.0, 12, hole_mil=126.0)
+        comp = PcbComponent("C1", 450.0, 300.0, 0.0, 1)
+        params = {"designators": ["H1"], "keepout_radius_mm": 3.2, "min_board_edge_mm": 3.0}
+        # 器件中心距孔心 150 mil=3.81 mm > 3.2 mm；但 100×40 焊盘左边界 x=400，距孔心仅 100 mil=2.54 mm
+        pad_flat = PcbPad("C1", "1", "SIG", 450.0, 300.0, 100.0, 40.0, 1, angle_deg=0.0)
+        b_flat = _board(pads=[mh, pad_flat], components={"C1": comp})
+        r_flat = evaluate(_a("pcb_mounting_hole_clearance", params), _ctx(board=b_flat))
+        self.assertEqual(r_flat.verdict, Verdict.FAIL, r_flat.evidence)
+        self.assertTrue(any("焊盘 C1.1 铜边侵入" in v.detail for v in r_flat.violations))
+        # 同一 100×40 焊盘旋转 90° 后长边沿 y、短边沿 x：左边界 x=430，距孔心 130 mil=3.302 mm，恢复 PASS
+        pad_rot = PcbPad("C1", "1", "SIG", 450.0, 300.0, 100.0, 40.0, 1, angle_deg=90.0)
+        b_rot = _board(pads=[mh, pad_rot], components={"C1": comp})
+        r_rot = evaluate(_a("pcb_mounting_hole_clearance", params), _ctx(board=b_rot))
+        self.assertEqual(r_rot.verdict, Verdict.PASS, r_rot.evidence)
 
     def test_via_to_rotated_pad_uses_exact_rectangle(self):
         # 旋转 90° 的 20×4 焊盘在 (10,0)：x 边界 8..12，局部 y 边界 -10..10
