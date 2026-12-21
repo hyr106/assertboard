@@ -144,6 +144,16 @@ class IntentCoverageTest(unittest.TestCase):
         self.assertIn("上拉\\|强", md)
         self.assertNotIn("| 1. A|B 标题 |", md)
 
+    def test_tilde_and_long_fences_hide_headings_until_matching_close(self):
+        intent = (
+            "## 1. 真实章节\n\n"
+            "~~~markdown\n## 不是章节\n~~~\n\n"
+            "````\n## 也不是章节\n```\n仍在围栏内\n````\n"
+            "## 2. 另一章节\n"
+        )
+        secs = parse_intent_sections(intent)
+        self.assertEqual([s["title"] for s in secs], ["1. 真实章节", "2. 另一章节"])
+
     def test_malformed_or_empty_assertion_sets_are_rejected(self):
         from assertboard.cli import main
         from assertboard.intent_coverage import load_assertions

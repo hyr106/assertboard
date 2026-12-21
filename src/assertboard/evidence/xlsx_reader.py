@@ -107,15 +107,19 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
         cells: list[tuple[int, str]] = []
         for c in row.findall(f"{_NS}c"):
             ref = c.get("r") or ""
-            m = _COL_RE.match(ref)
-            if not m:
-                continue
-            col_letters = m.group(1)
-            if len(col_letters) > 3:
-                raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref}")
-            col_idx = _col_to_index(col_letters)
-            if col_idx >= 16384:
-                raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref}")
+            if not ref:
+                # OOXML 允许省略单元格引用；按当前行已出现的列顺序顺延一列。
+                col_idx = cells[-1][0] + 1 if cells else 0
+            else:
+                m = _COL_RE.match(ref)
+                if not m:
+                    continue
+                col_letters = m.group(1)
+                if len(col_letters) > 3:
+                    raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref}")
+                col_idx = _col_to_index(col_letters)
+                if col_idx >= 16384:
+                    raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref}")
             ctype = c.get("t")
 
             if ctype == "s":

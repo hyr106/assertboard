@@ -1474,11 +1474,25 @@ def production_intent_error(kind: str, params: dict) -> str:
         parts = params.get("parts")
         if not isinstance(parts, list) or not parts:
             return "parts 须为非空关键器件数组"
+        allowed = {"designator", "mpn", "lcsc", "footprint", "value", "device"}
+        seen: set[str] = set()
         for i, item in enumerate(parts):
             if not isinstance(item, dict):
                 return f"parts[{i}] 须为对象"
             if not isinstance(item.get("designator"), str) or not item["designator"].strip():
                 return f"parts[{i}].designator 须为非空位号"
+            des = item["designator"].strip()
+            if des in seen:
+                return f"parts[{i}].designator 重复: {des}"
+            seen.add(des)
+            unknown = sorted(set(item) - allowed)
+            if unknown:
+                return f"parts[{i}] 含不支持的字段 {unknown}；仅支持 {sorted(allowed)}"
+            for key in ("mpn", "lcsc", "footprint", "value", "device"):
+                if key in item and (
+                    not isinstance(item[key], str) or not item[key].strip()
+                ):
+                    return f"parts[{i}].{key} 须为非空字符串"
     elif kind == "lcsc_coverage":
         if params.get("side", "schematic") not in ("schematic", "pcb"):
             return 'side 须为 "schematic" 或 "pcb"'

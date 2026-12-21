@@ -780,7 +780,7 @@ def eval_key_part_present(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     checked = 0
     for item in parts:
-        des = str(item.get("designator", ""))
+        des = str(item.get("designator", "")).strip()
         got = table.get(des)
         if got is None:
             violations.append(

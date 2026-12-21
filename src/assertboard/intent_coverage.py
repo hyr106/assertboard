@@ -58,14 +58,27 @@ def _table_item_label(line: str) -> str:
 def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
     sections: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
-    in_fence = False
+    fence_char = ""
+    fence_len = 0
     for lineno, line in enumerate(intent_text.splitlines(), 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
+        if fence_char:
+            if (
+                stripped
+                and stripped[0] == fence_char
+                and set(stripped) == {fence_char}
+                and len(stripped) >= fence_len
+            ):
+                fence_char = ""
+                fence_len = 0
             continue
-        if in_fence:
-            continue
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            marker = stripped[0]
+            run = len(stripped) - len(stripped.lstrip(marker))
+            if run >= 3:
+                fence_char = marker
+                fence_len = run
+                continue
         m = _SECTION_RE.match(line)
         if m:
             raw_title = m.group(1).strip()

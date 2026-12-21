@@ -704,6 +704,19 @@ class TestXlsxReaderMalformed(unittest.TestCase):
             rows = read_xlsx_rows(self._make(tmp, shared, sheet))
         self.assertEqual(rows, [["", "ok"]])
 
+    def test_cell_without_reference_follows_previous_column(self):
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        shared = f'<sst xmlns="{self.NS}"/>'
+        sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row><c><v>A</v></c><c r="C1"><v>C</v></c><c><v>D</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = read_xlsx_rows(self._make(tmp, shared, sheet))
+        self.assertEqual(rows, [["A", "", "C", "D"]])
+
     def test_absurd_column_reference_raises_value_error(self):
         from assertboard.evidence.xlsx_reader import read_xlsx_rows
 

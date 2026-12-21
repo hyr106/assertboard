@@ -575,6 +575,14 @@ class TestKeyPart(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertEqual(r.violations[0].designator, "U9")
 
+    def test_designator_is_trimmed_before_lookup(self):
+        table = {"U1": {"mpn": "CH32V203C8T6"}}
+        r = evaluate(
+            assertion("key_part_present", {"parts": [{"designator": " U1 ", "mpn": "CH32V203C8T6"}]}),
+            self._ctx(table),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+
     def test_empty_table_is_unverifiable(self):
         """器件表整个缺失时不得判「关键器件缺失」——那是证据缺失，不是板子缺陷。"""
         r = evaluate(assertion("key_part_present", {"parts": [{"designator": "U1"}]}), self._ctx({}))
@@ -886,6 +894,9 @@ class TestProductionParamValidation(unittest.TestCase):
             ("manufacture_files_nonempty", {"required": ["gerber"], "min_bytes": 0}),
             ("bom_quantity_matches_components", {"side": "top"}),
             ("key_part_present", {"parts": [{"designator": "  "}]}),
+            ("key_part_present", {"parts": [{"designator": "U1"}, {"designator": " U1 "}]}),
+            ("key_part_present", {"parts": [{"designator": "U1", "mpn": 123}]}),
+            ("key_part_present", {"parts": [{"designator": "U1", "lcsc_id": "C1"}]}),
             ("lcsc_coverage", {"side": "foo"}),
             ("lcsc_coverage", {"require_all": "false"}),
             ("nets_all_routed", {"max_unrouted": -1}),
