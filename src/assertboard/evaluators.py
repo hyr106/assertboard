@@ -3448,7 +3448,13 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
             continue
         z_idx = row.get("zIndex")
         th = row.get("thickness")
-        if type(z_idx) not in (int, float) or type(th) not in (int, float) or not math.isfinite(th) or th <= 0:
+        if (
+            type(z_idx) not in (int, float)
+            or type(th) not in (int, float)
+            or not math.isfinite(z_idx)
+            or not math.isfinite(th)
+            or th <= 0
+        ):
             return [], f"叠层项 {row.get('layerName') or row.get('layerId')} 缺少有效的 zIndex 或正数厚度"
         ordered.append({
             "kind": kind,
@@ -3700,6 +3706,7 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
     violations: list[Violation] = []
     missing: list[str] = []
     summaries: list[str] = []
+    uncertain_diel: list[str] = []
 
     for sig_lid in a.params["signal_layer_ids"]:
         c_idx = idx_by_id.get(sig_lid)
@@ -3710,6 +3717,7 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
         sig_p_idx = pos_in_profile[id(sig_row)]
 
         neighbor_infos: list[tuple[dict[str, Any], set[str], float]] = []
+        sig_uncertain = False
         for delta in (-1, 1):
             n_idx = c_idx + delta
             if not (0 <= n_idx < len(copper_rows)):
@@ -3722,6 +3730,12 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
                 for k in range(lo_p + 1, hi_p)
                 if profile[k]["kind"] == "dielectric"
             )
+            if not math.isfinite(diel_mm):
+                sig_uncertain = True
+                uncertain_diel.append(
+                    f"信号层 {sig_row['name']}(ID {sig_lid}) 与相邻铜层 {n_row['name']} 间介质厚度求和为非有限值"
+                )
+                continue
             nets = pours_by_layer.get(n_row["layer_id"], set())
             neighbor_infos.append((n_row, nets, diel_mm))
 
@@ -3735,6 +3749,8 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
             summaries.append(
                 f"{sig_row['name']}(ID {sig_lid}) 紧邻 {best[0]['name']}({','.join(best[1])}，介质 {best[2]:.4f} mm)"
             )
+        elif sig_uncertain:
+            missing.append(f"{sig_row['name']}(ID {sig_lid}) 邻接介质厚度待复核")
         else:
             adj_desc = "；".join(
                 f"{nr['name']}(ID {nr['layer_id']}, 覆铜={sorted(ns) or ['无']}, 介质={dm:.4f} mm)"
@@ -3754,6 +3770,8 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
     evidence = f"叠层参考平面邻接核对（CLI {ev.cli_version}）：" + "；".join(summaries + missing)
     if violations:
         return _fail(a, violations, evidence)
+    if uncertain_diel:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_diel[:6]))
     if missing:
         return _unverifiable(a, evidence)
     return _ok(a, evidence)
@@ -4472,6 +4490,7 @@ def eval_pcb_testpoint_coverage(a: Assertion, ctx: Context) -> Result:
         return layer_id in (2, 12)
 
     tp_by_net: dict[str, list[str]] = {n: [] for n in req_nets}
+    uncertain_geom: list[str] = []
     for pad in board.pads:
         if pad.net not in tp_by_net:
             continue
@@ -4479,11 +4498,16 @@ def eval_pcb_testpoint_coverage(a: Assertion, ctx: Context) -> Result:
             continue
         des_up = pad.designator.upper()
         is_tp_comp = any(des_up.startswith(pf) for pf in tp_prefixes)
-        is_probe_pad = (
-            allow_pad_dia is not None
-            and min(pad.width_mil, pad.height_mil) > 0
-            and mil_to_mm(min(pad.width_mil, pad.height_mil)) + 1e-6 >= allow_pad_dia
-        )
+        is_probe_pad = False
+        if allow_pad_dia is not None:
+            if not _finite_nums(pad.width_mil, pad.height_mil) or pad.width_mil < 0 or pad.height_mil < 0:
+                if not is_tp_comp:
+                    uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 尺寸非有限或为负，无法判定是否测试点")
+                continue
+            is_probe_pad = (
+                min(pad.width_mil, pad.height_mil) > 0
+                and mil_to_mm(min(pad.width_mil, pad.height_mil)) + 1e-6 >= allow_pad_dia
+            )
         if is_tp_comp or is_probe_pad:
             tp_by_net[pad.net].append(f"{pad.designator}.{pad.pin}")
 
@@ -4497,7 +4521,11 @@ def eval_pcb_testpoint_coverage(a: Assertion, ctx: Context) -> Result:
     )
     if missing:
         evidence += f"；未达标网络：{missing}"
+    if uncertain_geom:
+        evidence += "；待复核：" + "；".join(uncertain_geom[:6])
     if ratio + 1e-9 < min_ratio:
+        if uncertain_geom:
+            return _unverifiable(a, evidence + "；存在尺寸非有限的焊盘，测试点覆盖无法完整核定")
         violations = [
             Violation(
                 net=net,

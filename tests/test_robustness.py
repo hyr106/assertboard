@@ -2445,6 +2445,54 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(E.evaluate(self._a("pcb_fiducial_markers_present", params), self._ctx(b_outline)).verdict, Verdict.UNVERIFIABLE)
 
+    def test_signal_layer_reference_nan_zindex_or_inf_dielectric_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPour
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        nan = float("nan")
+        board = self._blank_board(pours=[PcbPour("GND", 2, name="P_GND")])
+        params = {"signal_layer_ids": [1], "reference_nets": ["GND"], "max_dielectric_mm": 1.0}
+
+        def _rt(layers):
+            return RuntimeEvidence(
+                available=True, source="fresh", cli_version="test",
+                pcb={"pcbs": [{"name": "PCB", "uuid": "pcb", "ready": True, "copperLayerCount": 2,
+                               "stackup": {"unit": "mm", "totalThickness": 0.47, "layers": layers}}]},
+                production={"board": {"pours": []}},
+            )
+
+        def _eval(rt):
+            ctx = self._ctx(board)
+            ctx._runtime = rt
+            ctx._runtime_loaded = True
+            return E.evaluate(self._a("pcb_signal_layer_reference_adjacent", params), ctx)
+
+        layers_ok = [
+            {"layerId": 1, "layerName": "Top", "layerType": "TOP", "kind": "copper", "zIndex": 1000, "thickness": 0.035},
+            {"layerId": 101, "layerName": "Core", "layerType": "DIELECTRIC", "kind": "dielectric", "zIndex": 1001, "thickness": 0.4},
+            {"layerId": 2, "layerName": "Bottom", "layerType": "BOTTOM", "kind": "copper", "zIndex": 9000, "thickness": 0.035},
+        ]
+        self.assertEqual(_eval(_rt(layers_ok)).verdict, Verdict.PASS)
+        layers_nan_z = [dict(row) for row in layers_ok]
+        layers_nan_z[0]["zIndex"] = nan
+        self.assertEqual(_eval(_rt(layers_nan_z)).verdict, Verdict.UNVERIFIABLE)
+        layers_huge = [
+            {"layerId": 1, "layerName": "Top", "layerType": "TOP", "kind": "copper", "zIndex": 1000, "thickness": 0.035},
+            {"layerId": 101, "layerName": "D1", "layerType": "DIELECTRIC", "kind": "dielectric", "zIndex": 1001, "thickness": 1e308},
+            {"layerId": 102, "layerName": "D2", "layerType": "DIELECTRIC", "kind": "dielectric", "zIndex": 1002, "thickness": 1e308},
+            {"layerId": 2, "layerName": "Bottom", "layerType": "BOTTOM", "kind": "copper", "zIndex": 9000, "thickness": 0.035},
+        ]
+        self.assertEqual(_eval(_rt(layers_huge)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_testpoint_coverage_nan_pad_dims_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        params = {"required_nets": ["VCC"], "allow_outer_pad_diameter_mm": 1.0}
+        b_ok = self._blank_board(pads=[PcbPad("C1", "1", "VCC", 100.0, 100.0, 100.0, 100.0, 1)])
+        self.assertEqual(E.evaluate(self._a("pcb_testpoint_coverage", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_nan = self._blank_board(pads=[PcbPad("C1", "1", "VCC", 100.0, 100.0, float("nan"), 100.0, 1)])
+        self.assertEqual(E.evaluate(self._a("pcb_testpoint_coverage", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.122] - 2026-12-21
+
+- 补齐剩余两处几何/叠层证据边界：
+  - `_extract_stackup_profile`：叠层 `zIndex` 必须为有限数（此前仅校验厚度），防止 NaN 排序键破坏铜层/介质层顺序；影响 `pcb_via_stub_max`、`pcb_signal_layer_reference_adjacent` 及相关叠层断言。
+  - `pcb_signal_layer_reference_adjacent`：相邻介质厚度求和为非有限值时记入待复核，不再因 `inf <= max_dielectric` 为 False 误报缺少参考平面。
+  - `pcb_testpoint_coverage`：启用 `allow_outer_pad_diameter_mm` 且焊盘尺寸非有限/为负时记入待复核；覆盖率不足时改判 UNVERIFIABLE 而不是误报覆盖 FAIL。
+  - 新增 2 项回归测试覆盖叠层 zIndex/厚度溢出与测试点焊盘尺寸边界，基线 1489→1491；18 个本地案例判定与基线保持一致。
+
 ## [0.9.121] - 2026-12-21
 
 - 继续补齐非 `evaluators.py` 模块与组合几何断言的 NaN/Infinity 边界：
