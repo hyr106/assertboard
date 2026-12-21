@@ -1045,6 +1045,7 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
     zones = a.params["zones"]
     heights = {k.strip(): float(v) for k, v in a.params["heights_mm"].items()}
     violations: list[Violation] = []
+    uncertain_geom: list[str] = []
     checked = 0
 
     for idx, z in enumerate(zones):
@@ -1056,9 +1057,12 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
         for des, comp in sorted(board.components.items()):
             if side_req and comp.side != side_req:
                 continue
-            if not (x0 <= comp.x_mm <= x1 and y0 <= comp.y_mm <= y1):
-                continue
             if des not in heights:
+                continue
+            if not all(math.isfinite(float(v)) for v in (comp.x_mil, comp.y_mil)):
+                uncertain_geom.append(f"器件 {des} 坐标非有限，无法核对限高区")
+                continue
+            if not (x0 <= comp.x_mm <= x1 and y0 <= comp.y_mm <= y1):
                 continue
             checked += 1
             h = heights[des]
@@ -1079,6 +1083,8 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
         return _fail(a, violations, ev)
     if checked == 0:
         return _unverifiable(a, ev + "；限高区/高度表中没有可核对的器件")
+    if uncertain_geom:
+        return _unverifiable(a, ev + "；存在坐标非有限的器件：" + "；".join(uncertain_geom[:6]))
     return _ok(a, ev)
 
 
@@ -1098,12 +1104,20 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
     exempt_nets = {n.strip() for n in a.params.get("exempt_nets", ["GND"])}
 
     violations: list[Violation] = []
+    uncertain_geom: list[str] = []
     guarded = 0
     unknown_track_geometry = False
     for des in targets:
         pads = board.pads_of(des)
         if not pads:
             violations.append(Violation(designator=des, expected="目标晶振/天线器件存在于 PCB", actual="未找到焊盘"))
+            continue
+        if any(
+            not all(math.isfinite(float(v)) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil))
+            or p.width_mil < 0 or p.height_mil < 0
+            for p in pads
+        ):
+            uncertain_geom.append(f"器件 {des} 焊盘几何非有限或为负，无法确定隔离区")
             continue
         guarded += 1
         own_nets = {p.net for p in pads if p.net} | exempt_nets
@@ -1132,6 +1146,9 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             if not (tr.source_layer_known and tr.source_geometry_known):
                 unknown_track_geometry = True
                 continue
+            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)):
+                unknown_track_geometry = True
+                continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
             if tr.net in own_nets:
@@ -1152,8 +1169,12 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
     ev = f"晶振/天线下方隔离区检查（{guarded} 颗器件）：发现 {len(violations)} 处无关走线穿越"
     if violations:
         return _fail(a, violations[:20], ev)
-    if unknown_track_geometry:
-        return _unverifiable(a, ev + "；存在层/几何信息未知的走线，未能全部核对")
+    if unknown_track_geometry or uncertain_geom:
+        details = []
+        if unknown_track_geometry:
+            details.append("存在层/几何信息未知或非有限的走线")
+        details.extend(uncertain_geom[:6])
+        return _unverifiable(a, ev + "；" + "；".join(details) + "，未能全部核对")
     return _ok(a, ev)
 
 
@@ -1173,20 +1194,54 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
     snap_mil = 2.0  # 端点归并容差（~0.05mm）
 
     violations: list[Violation] = []
+    uncertain_geom: list[str] = []
     worst_mm = 0.0
     evaluated_nets: list[str] = []
     nets_without_tracks: list[str] = []
     for net in nets:
-        trs = [
+        raw_trs = [
             tr for tr in board.tracks_of(net)
-            if tr.source_geometry_known and tr.source_layer_known and (not layer_filter or tr.layer_id in layer_filter)
+            if not layer_filter or tr.layer_id in layer_filter
         ]
+        net_unknown = False
+        trs = []
+        for tr in raw_trs:
+            if not (tr.source_geometry_known and tr.source_layer_known):
+                net_unknown = True
+                continue
+            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)) or tr.width_mil < 0:
+                net_unknown = True
+                continue
+            if not math.isfinite(tr.length_mil):
+                net_unknown = True
+                continue
+            trs.append(tr)
+        if net_unknown:
+            uncertain_geom.append(f"网络 {net} 含层/几何/长度未知或非有限的走线，无法判定残桩")
+            continue
         if not trs:
             nets_without_tracks.append(net)
             continue
-        evaluated_nets.append(net)
         pads = [p for p in board.pads if p.net == net]
+        if any(
+            not all(math.isfinite(float(v)) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil))
+            or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
+            for p in pads
+        ):
+            uncertain_geom.append(f"网络 {net} 存在几何非有限的焊盘，无法确认走线端接关系")
+            continue
         vias = board.vias_of(net)
+        if any(
+            v.source_position_known
+            and (
+                not all(math.isfinite(float(x)) for x in (v.x_mil, v.y_mil, v.diameter_mil))
+                or v.diameter_mil < 0
+            )
+            for v in vias
+        ):
+            uncertain_geom.append(f"网络 {net} 存在几何非有限的过孔，无法确认走线端接关系")
+            continue
+        evaluated_nets.append(net)
 
         def _is_terminated(
             x: float, y: float, lid: int, *, pads: list = pads, vias: list = vias
@@ -1213,6 +1268,9 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
                         break
                 if not connected_other:
                     stub_mm = mil_to_mm(tr.length_mil)
+                    if not math.isfinite(stub_mm):
+                        uncertain_geom.append(f"网络 {net} 走线 {tr.record_id or '?'} 残桩长度无法计算")
+                        continue
                     worst_mm = max(worst_mm, stub_mm)
                     if stub_mm > max_stub + 1e-6:
                         violations.append(
@@ -1230,7 +1288,11 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
     if violations:
         return _fail(a, violations[:20], ev)
     if not evaluated_nets:
+        if uncertain_geom:
+            return _unverifiable(a, ev + "；" + "；".join(uncertain_geom[:6]))
         return _unverifiable(a, ev + "；目标网络均无可用走线数据")
+    if uncertain_geom:
+        return _unverifiable(a, ev + "；" + "；".join(uncertain_geom[:6]))
     if nets_without_tracks:
         return _unverifiable(a, ev + f"；网络 {nets_without_tracks} 缺少走线数据，未能全部核对")
     return _ok(a, ev)
@@ -1314,11 +1376,15 @@ def eval_pcb_component_rotation_alignment(a: Assertion, ctx: Context) -> Result:
     prefixes = tuple(p.strip().upper() for p in a.params["prefixes"]) if "prefixes" in a.params else None
 
     violations: list[Violation] = []
+    uncertain_geom: list[str] = []
     checked = 0
     for des, comp in sorted(board.components.items()):
         if des_filter is not None and des not in des_filter:
             continue
         if prefixes is not None and not _matches_prefixes(des, prefixes):
+            continue
+        if not math.isfinite(float(comp.angle)):
+            uncertain_geom.append(f"器件 {des} 旋转角非有限")
             continue
         checked += 1
         ang = float(comp.angle) % 360.0
@@ -1335,9 +1401,15 @@ def eval_pcb_component_rotation_alignment(a: Assertion, ctx: Context) -> Result:
                 )
             )
     if checked == 0:
+        if uncertain_geom:
+            return _unverifiable(a, "；".join(uncertain_geom[:6]))
         return _unverifiable(a, "未找到符合筛选条件的 PCB 器件")
     ev = f"器件角度对齐检查：核对 {checked} 颗器件，允许角度 {allowed}，违反 {len(violations)} 颗"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations, ev)
+    if uncertain_geom:
+        return _unverifiable(a, ev + "；" + "；".join(uncertain_geom[:6]))
+    return _ok(a, ev)
 
 
 @evaluator("pcb_layer_copper_usage_balance")
@@ -1353,13 +1425,26 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
     max_ratio = float(a.params.get("max_length_ratio", 3.0))
     min_total = float(a.params.get("min_total_length_mm", 5.0))
 
+    tracked_layers = {int(x) for pair in a.params["layer_pairs"] for x in pair}
     len_by_layer: dict[int, float] = {}
+    uncertain_geom: list[str] = []
     for tr in board.tracks:
+        if tr.layer_id not in tracked_layers:
+            continue
         if tr.source_layer_known and tr.source_geometry_known:
+            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2)) or not math.isfinite(tr.length_mil):
+                uncertain_geom.append(f"走线 {tr.record_id or '?'} 几何非有限，无法统计铜层长度")
+                continue
             len_by_layer[tr.layer_id] = len_by_layer.get(tr.layer_id, 0.0) + mil_to_mm(tr.length_mil)
     for arc in board.arcs:
-        if arc.source_layer_known and arc.source_geometry_known and math.isfinite(arc.length_mil):
-            len_by_layer[arc.layer_id] = len_by_layer.get(arc.layer_id, 0.0) + mil_to_mm(arc.length_mil)
+        if arc.layer_id not in tracked_layers:
+            continue
+        if arc.source_layer_known and arc.source_geometry_known:
+            if not all(math.isfinite(float(v)) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
+                uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何非有限，无法统计铜层长度")
+                continue
+            if math.isfinite(arc.length_mil):
+                len_by_layer[arc.layer_id] = len_by_layer.get(arc.layer_id, 0.0) + mil_to_mm(arc.length_mil)
 
     violations: list[Violation] = []
     notes: list[str] = []
@@ -1386,6 +1471,8 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
     ev = f"对称铜层布线均衡检查：{'; '.join(notes)}"
     if violations:
         return _fail(a, violations, ev)
+    if uncertain_geom:
+        return _unverifiable(a, ev + "；" + "；".join(uncertain_geom[:6]))
     if evaluated_pairs == 0:
         return _unverifiable(a, ev + "；所有对称层对铜总长均不足阈值，无法比较")
     return _ok(a, ev)

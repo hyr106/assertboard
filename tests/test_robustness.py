@@ -2304,6 +2304,147 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_tombstone_pad_symmetry", {}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_height_zone_nan_component_coord_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbComponent
+
+        zones = [{"name": "LOW", "x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 50, "y_max_mm": 50, "max_height_mm": 2.0}]
+        params = {"zones": zones, "heights_mm": {"C1": 1.0}}
+        b_ok = self._blank_board(components={"C1": PcbComponent("C1", 100.0, 100.0, 0.0, 1)})
+        self.assertEqual(E.evaluate(self._a("pcb_component_height_zone", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_nan = self._blank_board(components={"C1": PcbComponent("C1", float("nan"), 100.0, 0.0, 1)})
+        self.assertEqual(E.evaluate(self._a("pcb_component_height_zone", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_antenna_guard_nan_pad_or_track_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        nan = float("nan")
+        pads = [
+            PcbPad("Y1", "1", "XTAL_I", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("Y1", "2", "XTAL_O", 200.0, 100.0, 20.0, 20.0, 1),
+        ]
+        params = {"designators": ["Y1"]}
+        b_ok = self._blank_board(
+            pads=pads,
+            tracks=[PcbTrack("SPI_CLK", 2, 6.0, 0.0, 300.0, 300.0, 300.0)],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_antenna_and_crystal_guard", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_pad = self._blank_board(
+            pads=[PcbPad("Y1", "1", "XTAL_I", 100.0, 100.0, nan, 20.0, 1), pads[1]],
+            tracks=[PcbTrack("SPI_CLK", 2, 6.0, 0.0, 300.0, 300.0, 300.0)],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_antenna_and_crystal_guard", params), self._ctx(b_pad)).verdict, Verdict.UNVERIFIABLE)
+        b_track = self._blank_board(
+            pads=pads,
+            tracks=[PcbTrack("SPI_CLK", 2, 6.0, nan, 300.0, 300.0, 300.0)],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_antenna_and_crystal_guard", params), self._ctx(b_track)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_stub_trace_max_length_nan_track_or_pad_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        nan = float("nan")
+        pads = [
+            PcbPad("U1", "1", "HS_P", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U2", "1", "HS_P", 300.0, 100.0, 20.0, 20.0, 1),
+        ]
+        main_tr = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 300.0, 100.0, record_id="main")
+        params = {"nets": ["HS_P"], "max_stub_mm": 0.5}
+        b_ok = self._blank_board(pads=pads, tracks=[main_tr])
+        self.assertEqual(E.evaluate(self._a("pcb_stub_trace_max_length", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        bad_tr = PcbTrack("HS_P", 1, 6.0, nan, 100.0, 200.0, 200.0, record_id="bad")
+        b_track = self._blank_board(pads=pads, tracks=[main_tr, bad_tr])
+        self.assertEqual(E.evaluate(self._a("pcb_stub_trace_max_length", params), self._ctx(b_track)).verdict, Verdict.UNVERIFIABLE)
+        b_pad = self._blank_board(pads=pads + [PcbPad("U3", "1", "HS_P", nan, 100.0, 20.0, 20.0, 1)], tracks=[main_tr])
+        self.assertEqual(E.evaluate(self._a("pcb_stub_trace_max_length", params), self._ctx(b_pad)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_component_rotation_alignment_nan_angle_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbComponent
+
+        b_ok = self._blank_board(components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)})
+        self.assertEqual(E.evaluate(self._a("pcb_component_rotation_alignment", {}), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_nan = self._blank_board(components={"U1": PcbComponent("U1", 100.0, 100.0, float("nan"), 1)})
+        self.assertEqual(E.evaluate(self._a("pcb_component_rotation_alignment", {}), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_layer_copper_balance_nan_track_coords_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        params = {"layer_pairs": [[1, 2]], "max_length_ratio": 3.0, "min_total_length_mm": 5.0}
+        b_ok = self._blank_board(tracks=[
+            PcbTrack("A", 1, 6.0, 0.0, 0.0, 1000.0, 0.0),
+            PcbTrack("B", 2, 6.0, 0.0, 0.0, 800.0, 0.0),
+        ])
+        self.assertEqual(E.evaluate(self._a("pcb_layer_copper_usage_balance", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_nan = self._blank_board(tracks=[
+            PcbTrack("A", 1, 6.0, 0.0, 0.0, 1000.0, 0.0),
+            PcbTrack("B", 2, 6.0, 0.0, 0.0, 800.0, 0.0),
+            PcbTrack("C", 1, 6.0, float("nan"), 0.0, 10.0, 0.0),
+        ])
+        self.assertEqual(E.evaluate(self._a("pcb_layer_copper_usage_balance", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_pad_distance_nan_coord_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        components = {"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1), "C1": PcbComponent("C1", 300.0, 100.0, 0.0, 1)}
+        params = {"from": {"designator": "C1"}, "to": {"designator": "U1", "pin": "1"}, "max_mm": 10.0}
+        b_ok = self._blank_board(
+            components=components,
+            pads=[PcbPad("U1", "1", "VCC", 100.0, 100.0, 20.0, 20.0, 1), PcbPad("C1", "1", "VCC", 300.0, 100.0, 20.0, 20.0, 1)],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_pad_distance", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_nan = self._blank_board(
+            components=components,
+            pads=[PcbPad("U1", "1", "VCC", float("nan"), 100.0, 20.0, 20.0, 1), PcbPad("C1", "1", "VCC", 300.0, 100.0, 20.0, 20.0, 1)],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_pad_distance", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_courtyard_clearance_nan_pad_geometry_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        components = {"R1": PcbComponent("R1", 200.0, 200.0, 0.0, 1), "R2": PcbComponent("R2", 350.0, 200.0, 0.0, 1)}
+        params = {"min_clearance_mm": 0.5}
+        b_ok = self._blank_board(
+            components=components,
+            pads=[
+                PcbPad("R1", "1", "A", 180.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R1", "2", "B", 220.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R2", "1", "B", 330.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R2", "2", "C", 370.0, 200.0, 30.0, 30.0, 1),
+            ],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_component_courtyard_clearance", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        b_nan = self._blank_board(
+            components=components,
+            pads=[
+                PcbPad("R1", "1", "A", 180.0, 200.0, float("nan"), 30.0, 1),
+                PcbPad("R1", "2", "B", 220.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R2", "1", "B", 330.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R2", "2", "C", 370.0, 200.0, 30.0, 30.0, 1),
+            ],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_component_courtyard_clearance", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_fiducial_markers_nan_coord_or_outline_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent
+
+        params = {"min_count": 3}
+        comps = {
+            "FID1": PcbComponent("FID1", 300.0, 300.0, 0.0, 1),
+            "FID2": PcbComponent("FID2", 3000.0, 300.0, 0.0, 1),
+            "FID3": PcbComponent("FID3", 300.0, 3000.0, 0.0, 1),
+        }
+        b_ok = self._blank_board(components=comps)
+        self.assertEqual(E.evaluate(self._a("pcb_fiducial_markers_present", params), self._ctx(b_ok)).verdict, Verdict.PASS)
+        bad_comps = dict(comps)
+        bad_comps["FID2"] = PcbComponent("FID2", float("nan"), 300.0, 0.0, 1)
+        b_nan = self._blank_board(components=bad_comps)
+        self.assertEqual(E.evaluate(self._a("pcb_fiducial_markers_present", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+        b_outline = PcbBoard(
+            "nan-fid.epcb2",
+            outline_points=[(0.0, 0.0), (float("nan"), 0.0), (4000.0, 4000.0), (0.0, 4000.0)],
+            components=comps,
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_fiducial_markers_present", params), self._ctx(b_outline)).verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

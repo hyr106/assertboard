@@ -2114,6 +2114,14 @@ def eval_pcb_pad_distance(a: Assertion, ctx: Context) -> Result:
     if err:
         return _unverifiable(a, err)
 
+    bad_pads = [
+        p for p in list(pa) + list(pb)
+        if not _finite_nums(p.x_mil, p.y_mil)
+    ]
+    if bad_pads:
+        names = ", ".join(f"{p.designator}.{p.pin}" for p in bad_pads[:6])
+        return _unverifiable(a, f"焊盘坐标非有限（{names}），无法计算最小中心距")
+
     best = None
     for x in pa:
         for y in pb:
@@ -2121,6 +2129,8 @@ def eval_pcb_pad_distance(a: Assertion, ctx: Context) -> Result:
             if best is None or d < best[0]:
                 best = (d, x, y)
     d, x, y = best
+    if not math.isfinite(d):
+        return _unverifiable(a, "焊盘中心距计算得到非有限值，无法判定")
 
     def _layer_name(pad) -> str:
         return board.layer_names.get(pad.layer_id, f"layerId={pad.layer_id}")
@@ -5745,6 +5755,7 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
 
     # 为每个器件按其焊盘外包络构造矩形 (x0, y0, x1, y1, side)
     boxes: list[tuple[str, str, float, float, float, float]] = []
+    uncertain_geom: list[str] = []
     for des, comp in sorted(board.components.items()):
         if des in exclude_des:
             continue
@@ -5754,10 +5765,19 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
         if not pads:
             continue
         xs0, xs1, ys0, ys1 = [], [], [], []
+        pad_bad = False
         for p in pads:
             # 焊盘可能旋转，外包络必须取旋转后的轴对齐包围盒（AABB），
             # 否则 45° 等角度下投影变大时包络被低估，可能漏报器件碰撞。
-            ang = math.radians(float(getattr(p, "angle_deg", 0.0) or 0.0))
+            p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
+            if (
+                not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang)
+                or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
+            ):
+                uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 几何非有限或为负，无法计算包围盒")
+                pad_bad = True
+                break
+            ang = math.radians(p_ang)
             ca, sa = abs(math.cos(ang)), abs(math.sin(ang))
             hx = max((p.width_mil * ca + p.height_mil * sa) / 2.0, p.hole_mil / 2.0)
             hy = max((p.width_mil * sa + p.height_mil * ca) / 2.0, p.hole_mil / 2.0)
@@ -5765,9 +5785,13 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
             xs1.append(p.x_mil + hx)
             ys0.append(p.y_mil - hy)
             ys1.append(p.y_mil + hy)
+        if pad_bad:
+            continue
         boxes.append((des, comp.side, min(xs0) - margin_mil, min(ys0) - margin_mil, max(xs1) + margin_mil, max(ys1) + margin_mil))
 
     if len(boxes) < 2:
+        if uncertain_geom:
+            return _unverifiable(a, "；".join(uncertain_geom[:6]))
         return _unverifiable(a, "PCB 上可比较包络间距的器件少于 2 个")
 
     violations: list[Violation] = []
@@ -5806,7 +5830,11 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
                 )
 
     evidence = f"PCB 器件外包络间距检查：核对 {checked} 对同面器件，要求 >= {min_clr_mm:g} mm，最紧实测 {tightest_mm:.4f} mm"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain_geom:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_geom[:6]))
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_via_in_pad_check")
@@ -8639,6 +8667,7 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
         if (des in des_filter if des_filter is not None else _matches_prefixes(des, prefixes))
     ]
     violations: list[Violation] = []
+    uncertain_geom: list[str] = []
     if len(fids) < min_count:
         violations.append(
             Violation(
@@ -8648,9 +8677,23 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
             )
         )
 
+    fids_valid = []
+    for c in fids:
+        if not _finite_nums(c.x_mil, c.y_mil):
+            uncertain_geom.append(f"Mark 点器件 {c.designator} 坐标非有限")
+            continue
+        fids_valid.append(c)
+
     outline = board.outline_points
-    if outline and len(outline) >= 3:
-        for c in fids:
+    outline_ok = bool(outline and len(outline) >= 3)
+    if outline_ok and not all(
+        isinstance(pt, (tuple, list)) and len(pt) == 2 and _finite_nums(pt[0], pt[1])
+        for pt in outline
+    ):
+        uncertain_geom.append("板框轮廓含非有限顶点，无法核对 Mark 点距板边")
+        outline_ok = False
+    if outline_ok:
+        for c in fids_valid:
             edge_mil = min(
                 point_to_segment(
                     c.x_mil,
@@ -8662,6 +8705,9 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
                 )
                 for i in range(len(outline))
             )
+            if not math.isfinite(edge_mil):
+                uncertain_geom.append(f"Mark 点 {c.designator} 距板边距离无法计算")
+                continue
             edge_mm = mil_to_mm(edge_mil)
             if edge_mm + 1e-6 < min_edge_mm:
                 violations.append(
@@ -8675,33 +8721,39 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
                     )
                 )
 
-    for i in range(len(fids)):
-        for j in range(i + 1, len(fids)):
-            d_mm = math.hypot(fids[i].x_mm - fids[j].x_mm, fids[i].y_mm - fids[j].y_mm)
+    for i in range(len(fids_valid)):
+        for j in range(i + 1, len(fids_valid)):
+            d_mm = math.hypot(fids_valid[i].x_mm - fids_valid[j].x_mm, fids_valid[i].y_mm - fids_valid[j].y_mm)
+            if not math.isfinite(d_mm):
+                uncertain_geom.append(f"Mark 点 {fids_valid[i].designator}/{fids_valid[j].designator} 间距无法计算")
+                continue
             if d_mm + 1e-6 < min_spacing_mm:
                 violations.append(
                     Violation(
-                        designator=f"{fids[i].designator}/{fids[j].designator}",
+                        designator=f"{fids_valid[i].designator}/{fids_valid[j].designator}",
                         expected=f"任意两 Mark 点间距 >= {min_spacing_mm:g} mm",
                         actual=f"{d_mm:.3f} mm",
-                        pcb_x_mm=f"{fids[i].x_mm:.4f}",
-                        pcb_y_mm=f"{fids[i].y_mm:.4f}",
+                        pcb_x_mm=f"{fids_valid[i].x_mm:.4f}",
+                        pcb_y_mm=f"{fids_valid[i].y_mm:.4f}",
                     )
                 )
 
     if req_non_collinear and len(fids) >= 3:
         # 检查所有三元组中是否存在显著三角形面积（>= 1.0 mm²），防止 Mark 点共线导致角度校准奇异
         max_area = 0.0
-        for i in range(len(fids)):
-            for j in range(i + 1, len(fids)):
-                for k in range(j + 1, len(fids)):
-                    a_, b_, c_ = fids[i], fids[j], fids[k]
+        for i in range(len(fids_valid)):
+            for j in range(i + 1, len(fids_valid)):
+                for k in range(j + 1, len(fids_valid)):
+                    a_, b_, c_ = fids_valid[i], fids_valid[j], fids_valid[k]
                     area = 0.5 * abs(
                         (b_.x_mm - a_.x_mm) * (c_.y_mm - a_.y_mm)
                         - (c_.x_mm - a_.x_mm) * (b_.y_mm - a_.y_mm)
                     )
+                    if not math.isfinite(area):
+                        uncertain_geom.append(f"Mark 点 {a_.designator}/{b_.designator}/{c_.designator} 共线面积无法计算")
+                        continue
                     max_area = max(max_area, area)
-        if max_area < 1.0:
+        if max_area < 1.0 and not uncertain_geom:
             violations.append(
                 Violation(
                     expected="至少 3 个 Mark 点非共线分布（三角形面积 >= 1.0 mm²）",
@@ -8711,7 +8763,11 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
             )
 
     evidence = f"SMT Mark 点检查：发现 {len(fids)} 个（{[c.designator for c in fids]}），要求 >= {min_count} 个"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain_geom:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_geom[:6]))
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_via_to_via_clearance")

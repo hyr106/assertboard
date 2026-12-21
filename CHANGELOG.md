@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.121] - 2026-12-21
+
+- 继续补齐非 `evaluators.py` 模块与组合几何断言的 NaN/Infinity 边界：
+  - `pcb_component_height_zone`：高度表内器件坐标非有限时累计待复核，避免 `x0 <= nan <= x1` 为 False 导致组件被静默跳过而 PASS。
+  - `pcb_antenna_and_crystal_guard`：目标器件焊盘几何非有限/为负时记入待复核；走线坐标/线宽非有限或层/几何未知时记入 unknown，不再静默放行。
+  - `pcb_stub_trace_max_length`：目标网络走线、焊盘、过孔的几何/线宽/长度非有限或未知时跳过该网络并记入待复核，不再把 NaN 残桩长度当成“无违规”。
+  - `pcb_component_rotation_alignment`：器件旋转角非有限时改判 UNVERIFIABLE，不再因 `nan % 360` 比较为 False 误报角度违规。
+  - `pcb_layer_copper_usage_balance`：对称层组内走线/圆弧坐标或角度非有限时记入待复核，不再把 NaN 长度累加后静默 PASS。
+  - `pcb_pad_distance`：任一所选焊盘坐标非有限或距离非有限时返回 UNVERIFIABLE，不再误报超距 FAIL。
+  - `pcb_component_courtyard_clearance`：器件焊盘坐标/尺寸/钻孔/角度非有限或为负时跳过该器件并记待复核，存在未知几何且无确定违规时不 PASS。
+  - `pcb_fiducial_markers_present`：Mark 点坐标或板框顶点非有限时记入待复核；共线性判定仅在几何齐全时给出违规，避免 NaN 面积被当成共线误报。
+  - 新增 8 项回归测试覆盖以上边界，基线 1481→1489；18 个本地案例判定与基线保持一致。
+
 ## [0.9.120] - 2026-12-21
 
 - 完成字段级 NaN/Infinity 边界加固（v0.9.119 同批审计确认的 7 个断言函数）：
