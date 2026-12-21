@@ -1383,7 +1383,12 @@ class TestPathologicalCliAndManifestJson(unittest.TestCase):
                     "--responses", str(fp),
                 ])
             self.assertEqual(code, 2)
-            self.assertIn("错误: 夹具文件", err.getvalue())
+            # 不同 Python 版本对 3000 层嵌套的处理不同：可能触发 RecursionError，
+            # 也可能解析成功后在顶层类型校验处拒绝。两者都必须给出可读错误且无 traceback。
+            self.assertTrue(
+                "错误: 夹具文件" in err.getvalue() or "错误: 夹具顶层" in err.getvalue(),
+                err.getvalue(),
+            )
             self.assertNotIn("Traceback", err.getvalue())
 
     def test_validate_manifest_pathological_json_marks_invalid(self):
