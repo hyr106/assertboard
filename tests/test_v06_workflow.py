@@ -676,6 +676,38 @@ class TestTemplatesAndSuggest(unittest.TestCase):
             ["USB_D_P", "USB_D_N", "D_POS", "D_NEG", "USB-D+", "USB-D-"],
         )
 
+    def test_i2c_net_matching_prefers_exact_and_ignores_sclk_prefix(self):
+        from types import SimpleNamespace
+
+        class _Netlist:
+            def __init__(self, nets):
+                self._nets = nets
+
+            components = {}
+
+            def all_pins(self):
+                return [(None, SimpleNamespace(net=n)) for n in self._nets]
+
+        ctx = SimpleNamespace(
+            netlist=_Netlist(["SDA_ADC", "I2C_SDA", "SCLK", "GND"]),
+            case_name="fake", case_dir="",
+        )
+        res = suggest_for_context(ctx, modules=["i2c"])
+        cand = res["candidates"][0]
+        # 精确的 I2C_SDA 必须优先于 SDA_ADC；SCLK 不能被当作 I2C 的 SCL。
+        self.assertEqual(cand["params"]["sda_net"], "I2C_SDA")
+        self.assertEqual(cand["params"]["scl_net"], "SCL")
+        self.assertFalse(cand["inferred"])
+
+        ctx2 = SimpleNamespace(
+            netlist=_Netlist(["SDA1", "SCL1", "3V3", "GND"]),
+            case_name="fake", case_dir="",
+        )
+        cand2 = suggest_for_context(ctx2, modules=["i2c"])["candidates"][0]
+        self.assertEqual(cand2["params"]["sda_net"], "SDA1")
+        self.assertEqual(cand2["params"]["scl_net"], "SCL1")
+        self.assertTrue(cand2["inferred"])
+
     def test_cli_suggest_rejects_blank_module_list(self):
         import contextlib
         import io

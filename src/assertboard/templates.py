@@ -41,16 +41,23 @@ def _all_nets(ctx: Any) -> list[str]:
 
 def _find_net(nets: list[str], candidates: tuple[str, ...], *, contains: bool = False) -> str:
     norm_map = {_norm_net(n): n for n in nets}
+    # 先做精确名/规范化名匹配，避免包含匹配抢在精确匹配前命中近似网络。
     for cand in candidates:
-        if not contains:
-            if cand in nets:
-                return cand
-            if _norm_net(cand) in norm_map:
-                return norm_map[_norm_net(cand)]
-        else:
-            for n in nets:
-                if _norm_net(cand) in _norm_net(n):
-                    return n
+        if cand in nets:
+            return cand
+        if _norm_net(cand) in norm_map:
+            return norm_map[_norm_net(cand)]
+    if not contains:
+        return ""
+    # 包含匹配按分隔 token 判断（允许 SDA1/SCL1 这类数字后缀），
+    # 避免 SCL 误命中 SPI 的 SCLK、SDA 误命中 SDAT 等前缀相同的网络。
+    for cand in candidates:
+        cnorm = _norm_net(cand)
+        pat = re.compile(rf"{re.escape(cnorm)}[0-9]*")
+        for n in nets:
+            tokens = [t for t in re.split(r"[^A-Z0-9]+", (n or "").upper()) if t]
+            if any(t == cnorm or pat.fullmatch(t) for t in tokens):
+                return n
     return ""
 
 

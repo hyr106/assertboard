@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.75] — 2026-12-21
+
+### Fixed
+
+- **I2C template false net matches**: `_find_net(..., contains=True)` previously matched substrings on normalized names, so `SCL` could match SPI `SCLK` and a loose `SDA_ADC` could beat an exact `I2C_SDA` depending on sort order. Now exact / normalized matches are checked across all candidates first, and contains-mode matches whole delimiter-separated tokens (with optional numeric suffix such as `SDA1`/`SCL1`). Added a regression test for both cases.
+
 ## [0.9.74] — 2026-12-21
 
 ### Fixed
