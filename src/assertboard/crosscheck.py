@@ -176,7 +176,7 @@ def _parse_reviewer_list(items: list[str] | None) -> list[Reviewer]:
         if "/" not in item:
             raise CrosscheckError(f"--reviewer 需形如 厂商/模型，收到 {item!r}")
         provider, model = item.split("/", 1)
-        provider, model = provider.strip(), model.strip()
+        provider, model = provider.strip().lower(), model.strip()
         if provider not in PROVIDERS:
             raise CrosscheckError(
                 f"未知厂商 {provider!r}；可选: {', '.join(sorted(PROVIDERS))}"
@@ -635,7 +635,14 @@ def parse_review(text: str) -> dict[str, str]:
     if verdict not in VALID_VERDICTS:
         raise ReviewParseError(f"verdict 取值非法: {data.get('verdict')!r}")
 
-    reason = str(data.get("reason", "")).strip()
+    raw_reason = data.get("reason")
+    if raw_reason is None:
+        raise ReviewParseError("缺少 reason（必须给出判定理由）")
+    if not isinstance(raw_reason, str):
+        raise ReviewParseError(
+            f"reason 必须是字符串，实际为 {type(raw_reason).__name__}"
+        )
+    reason = raw_reason.strip()
     if not reason:
         raise ReviewParseError("缺少 reason（必须给出判定理由）")
 

@@ -172,6 +172,20 @@ class TestParseReview(unittest.TestCase):
             parse_review(json.dumps({"verdict": "MAYBE", "reason": "x"}))
         self.assertIn("verdict", str(cm.exception))
 
+    def test_non_string_or_null_reason_rejected(self):
+        for bad in (None, 123, ["x"], {"text": "x"}):
+            payload = {"verdict": "PASS", "reason": bad}
+            with self.subTest(bad=bad):
+                with self.assertRaises(ReviewParseError) as cm:
+                    parse_review(json.dumps(payload))
+                self.assertIn("reason", str(cm.exception))
+
+    def test_provider_name_is_normalized_to_lowercase(self):
+        rs = parse_reviewers([" DeepSeek /deepseek-chat ", "zeoapi/gpt-6.2-astra"])
+        self.assertEqual(rs[0].provider, "deepseek")
+        self.assertEqual(rs[0].model, "deepseek-chat")
+        self.assertEqual(rs[0].name, "deepseek/deepseek-chat")
+
     def test_missing_reason_rejected(self):
         """没有理由的判定不可审计，必须判为不合法。"""
         with self.assertRaises(ReviewParseError) as cm:

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.86] - 2026-12-21
+
+### Fixed
+- `crosscheck.parse_review` 严格校验 `reason` 类型：`null`、数字、数组或对象不再被 `str()` 转成 `"None"` 等字符串而误通过，统一抛出 `ReviewParseError`。
+- `crosscheck._parse_reviewer_list` 将厂商名规范化为小写（与 `provider.resolve_config` 对齐），支持 `DeepSeek/deepseek-chat` 这类大小写混写输入。
+
+### Tests
+- 新增非字符串/null reason 拒绝与厂商名规范化回归测试（tests 1380→1382）。
+
 ## [0.9.85] - 2026-12-21
 
 ### Fixed
