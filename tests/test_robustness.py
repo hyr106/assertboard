@@ -1952,6 +1952,28 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_acid_trap_extreme_coordinates_are_unverifiable_not_false_pass(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        params = {"min_angle_deg": 85}
+        b_overflow = self._blank_board(
+            tracks=[PcbTrack("SIG", 1, 10.0, -1e308, 0.0, 1e308, 0.0, record_id="t1")]
+        )
+        self.assertEqual(
+            E.evaluate(self._a("pcb_acid_trap_acute_angle", params), self._ctx(b_overflow)).verdict,
+            Verdict.UNVERIFIABLE,
+        )
+        b_big = self._blank_board(
+            tracks=[
+                PcbTrack("SIG", 1, 10.0, -5e306, 0.0, 5e306, 0.0, record_id="t1"),
+                PcbTrack("SIG", 1, 10.0, 5e306, 0.0, 5e306, 5e306, record_id="t2"),
+            ]
+        )
+        self.assertEqual(
+            E.evaluate(self._a("pcb_acid_trap_acute_angle", params), self._ctx(b_big)).verdict,
+            Verdict.UNVERIFIABLE,
+        )
+
     def test_slot_clearance_nan_track_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack
 

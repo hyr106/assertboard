@@ -6168,6 +6168,8 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
             tr.source_layer_known
             and tr.source_geometry_known
             and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2))
+            and math.isfinite(float(tr.x2 - tr.x1))
+            and math.isfinite(float(tr.y2 - tr.y1))
             and tr.length_mil > 1e-4
         ):
             unknown_tracks += 1
@@ -6180,6 +6182,7 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     junctions_checked = 0
+    unknown_junctions = 0
     sharpest_deg = 180.0
     tol_mil = 0.1
 
@@ -6192,13 +6195,29 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
                 ends2 = [((t2.x1, t2.y1), (t2.x2 - t2.x1, t2.y2 - t2.y1)), ((t2.x2, t2.y2), (t2.x1 - t2.x2, t2.y1 - t2.y2))]
                 for (p1, v1) in ends1:
                     for (p2, v2) in ends2:
-                        if math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > tol_mil:
+                        dx, dy = p1[0] - p2[0], p1[1] - p2[1]
+                        if not (math.isfinite(dx) and math.isfinite(dy)):
+                            unknown_junctions += 1
+                            continue
+                        if math.hypot(dx, dy) > tol_mil:
                             continue
                         n1 = math.hypot(v1[0], v1[1])
                         n2 = math.hypot(v2[0], v2[1])
+                        if not (math.isfinite(n1) and math.isfinite(n2)):
+                            unknown_junctions += 1
+                            continue
                         if n1 <= 1e-6 or n2 <= 1e-6:
                             continue
-                        cos_v = max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)))
+                        denom = n1 * n2
+                        dot = v1[0] * v2[0] + v1[1] * v2[1]
+                        if not (math.isfinite(denom) and math.isfinite(dot)) or denom <= 0:
+                            unknown_junctions += 1
+                            continue
+                        cos_v = dot / denom
+                        if not math.isfinite(cos_v):
+                            unknown_junctions += 1
+                            continue
+                        cos_v = max(-1.0, min(1.0, cos_v))
                         ang_deg = math.degrees(math.acos(cos_v))
                         # 跳过几乎重叠的 0° 重复线段的误判？不，0° 折返发夹本身也是极锐角
                         junctions_checked += 1
@@ -6216,15 +6235,16 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
                                 )
                             )
 
+    uncertainty = unknown_tracks + unknown_junctions
     evidence = (
         f"PCB 锐角酸陷阱检查：核对 {junctions_checked} 处同网走线交汇点，"
         f"要求夹角 >= {min_ang:g}°"
         + (f"，最尖夹角 {sharpest_deg:.2f}°" if junctions_checked else "（无交汇点）")
-        + (f"；另有 {unknown_tracks} 段走线几何缺失未能核对" if unknown_tracks else "")
+        + (f"；另有 {uncertainty} 段走线/交汇点几何缺失或数值溢出未能核对" if uncertainty else "")
     )
     if violations:
         return _fail(a, violations, evidence)
-    if unknown_tracks:
+    if uncertainty:
         return _unverifiable(a, evidence)
     return _ok(a, evidence)
 
