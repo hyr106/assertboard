@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.129] - 2026-12-21
+
+- 三处电源/接口物理距离断言补齐几何证据保护：`decoupling_cap_present`、`esd_tvs_protection_present`、`ldo_buck_in_out_caps` 在焊盘坐标/距离非有限、焊盘或器件焊盘缺失时不再因 `best_mm=inf/nan` 误判 FAIL，而是返回 UNVERIFIABLE 并说明待复核原因；LDO/Buck 断言同时覆盖稳压芯片焊盘缺失与已满足距离要求时的确定 PASS。新增 3 项回归测试，基线 1498→1501；18 个本地案例判定与基线保持一致。
+
 ## [0.9.128] - 2026-12-21
 
 - `pcb_silkscreen_over_pad`：焊盘角度解析异常降级为待复核；退让后的扩展宽高、点到矩形距离、线段到矩形距离均做非有限/异常保护，此前极大 `margin_mm` 造成距离 NaN 时会被静默当作“未压覆”而误判 PASS，现在返回 UNVERIFIABLE。新增 1 项回归测试，基线 1497→1498；18 个本地案例判定与基线保持一致。

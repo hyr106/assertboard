@@ -5185,18 +5185,42 @@ def eval_decoupling_cap_present(a: Assertion, ctx: Context) -> Result:
         ic_pad = board.pad(des, pwr_pin)
         if ic_pad is None:
             return _unverifiable(a, f"PCB 中未找到 {des}.{pwr_pin} 焊盘，无法测量去耦距离")
+        if not _finite_nums(ic_pad.x_mil, ic_pad.y_mil):
+            return _unverifiable(a, f"PCB 中 {des}.{pwr_pin} 焊盘坐标非有限，无法测量去耦距离")
         near_caps = []
         best_mm = float("inf")
+        uncertain_geom = False
         for c in caps:
             c_pads = [p for p in board.pads_of(c.designator) if p.net == pwr_net] or board.pads_of(c.designator)
             if not c_pads:
+                uncertain_geom = True
                 continue
-            d_mm = min(mil_to_mm(math.hypot(p.x_mil - ic_pad.x_mil, p.y_mil - ic_pad.y_mil)) for p in c_pads)
+            cap_dists = []
+            for p in c_pads:
+                try:
+                    dx, dy = float(p.x_mil - ic_pad.x_mil), float(p.y_mil - ic_pad.y_mil)
+                    raw_d = math.hypot(dx, dy)
+                    d_cap = mil_to_mm(raw_d) if math.isfinite(raw_d) else math.nan
+                except (TypeError, ValueError, OverflowError):
+                    d_cap = math.nan
+                if not math.isfinite(d_cap):
+                    uncertain_geom = True
+                    continue
+                cap_dists.append(d_cap)
+            if not cap_dists:
+                continue
+            d_mm = min(cap_dists)
             if d_mm < best_mm:
                 best_mm = d_mm
             if d_mm <= max_dist_mm + 1e-6:
                 near_caps.append(f"{c.designator}({d_mm:.2f}mm)")
         if len(near_caps) < min_caps:
+            if uncertain_geom:
+                return _unverifiable(
+                    a,
+                    f"去耦电容距离检查（{des}.{pwr_pin}）：<= {max_dist_mm:g} mm 内已确认 {len(near_caps)} 颗，"
+                    "但存在焊盘几何未知或缺失的电容/焊盘，无法确认是否满足数量要求",
+                )
             return _fail(
                 a,
                 [
@@ -5242,6 +5266,7 @@ def eval_esd_tvs_protection_present(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     hits: list[str] = []
+    uncertain_notes: list[str] = []
     board = ctx.pcb() if conn_des else None
     if conn_des and board is None:
         return _unverifiable(a, f"需要核对 ESD 距连接器 {conn_des} 的距离，但缺少 PCB 文件")
@@ -5270,15 +5295,29 @@ def eval_esd_tvs_protection_present(a: Assertion, ctx: Context) -> Result:
                 return _unverifiable(a, f"PCB 中未找到连接器 {conn_des} 的焊盘")
             best_mm = float("inf")
             best_esd = ""
+            pair_ok = False
             for ed in protectors:
                 epads = [p for p in board.pads_of(ed) if p.net == sig] or board.pads_of(ed)
                 for cp in conn_pads:
                     for ep in epads:
-                        d_mm = mil_to_mm(math.hypot(cp.x_mil - ep.x_mil, cp.y_mil - ep.y_mil))
+                        try:
+                            dx, dy = float(cp.x_mil - ep.x_mil), float(cp.y_mil - ep.y_mil)
+                            raw_d = math.hypot(dx, dy)
+                            d_mm = mil_to_mm(raw_d) if math.isfinite(raw_d) else math.nan
+                        except (TypeError, ValueError, OverflowError):
+                            d_mm = math.nan
+                        if not math.isfinite(d_mm):
+                            uncertain_notes.append(
+                                f"{sig}：ESD/连接器焊盘坐标非有限或距离计算溢出，无法核对距离"
+                            )
+                            continue
+                        pair_ok = True
                         if d_mm < best_mm:
                             best_mm = d_mm
                             best_esd = ed
-            if best_mm > max_dist_mm + 1e-6:
+            if not pair_ok or not math.isfinite(best_mm):
+                uncertain_notes.append(f"{sig}：未找到可比较的连接器/ESD 焊盘对，无法核对距离")
+            elif best_mm > max_dist_mm + 1e-6:
                 violations.append(
                     Violation(
                         designator=best_esd or protectors[0],
@@ -5296,7 +5335,11 @@ def eval_esd_tvs_protection_present(a: Assertion, ctx: Context) -> Result:
             hits.append(f"{sig}:{','.join(protectors)}")
 
     evidence = f"ESD/TVS 保护检查（参考地 {gnd_net}）：{hits or '无命中'}"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain_notes:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_notes[:6]))
+    return _ok(a, evidence)
 
 
 @evaluator("voltage_divider_ratio")
@@ -8299,6 +8342,7 @@ def eval_ldo_buck_in_out_caps(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     notes: list[str] = []
+    uncertain_notes: list[str] = []
     reg_nets = {p.net.strip() for p in reg.pins.values() if p.net.strip()}
     for rail_label, rnet in (("输入电源", vin_net), ("输出电源", vout_net)):
         if rnet not in reg_nets:
@@ -8367,18 +8411,34 @@ def eval_ldo_buck_in_out_caps(a: Assertion, ctx: Context) -> Result:
                 )
                 continue
 
-        if max_dist_mm is not None and board is not None and reg_pads:
+        if max_dist_mm is not None and board is not None:
+            if not reg_pads:
+                uncertain_notes.append(f"{label}电容：PCB 中未找到 {reg_des} 焊盘，无法核对距离")
+                continue
             best_d = float("inf")
             best_des = ""
+            uncertain_dist = False
             for cap in valid_caps:
                 cpads = board.pads_of(cap.designator)
+                if not cpads:
+                    uncertain_dist = True
+                    continue
                 for rp in reg_pads:
                     for cp in cpads:
-                        d_mm = mil_to_mm(math.hypot(rp.x_mil - cp.x_mil, rp.y_mil - cp.y_mil))
+                        try:
+                            raw_d = math.hypot(rp.x_mil - cp.x_mil, rp.y_mil - cp.y_mil)
+                            d_mm = mil_to_mm(raw_d) if math.isfinite(raw_d) else math.nan
+                        except (TypeError, ValueError, OverflowError):
+                            d_mm = math.nan
+                        if not math.isfinite(d_mm):
+                            uncertain_dist = True
+                            continue
                         if d_mm < best_d:
                             best_d = d_mm
                             best_des = cap.designator
-            if best_d > max_dist_mm + 1e-6:
+            if uncertain_dist and not (math.isfinite(best_d) and best_d <= max_dist_mm + 1e-6):
+                uncertain_notes.append(f"{label}电容距 {reg_des} 距离无法完整核定（存在缺失/非有限焊盘几何）")
+            elif best_d > max_dist_mm + 1e-6:
                 violations.append(
                     Violation(
                         designator=best_des or valid_caps[0].designator,
@@ -8393,7 +8453,11 @@ def eval_ldo_buck_in_out_caps(a: Assertion, ctx: Context) -> Result:
             notes.append(f"{label}电容:{','.join(c.designator for c in valid_caps[:3])}")
 
     evidence = f"电源芯片输入/输出电容检查（{reg_des}: {vin_net}→{vout_net}）：{'; '.join(notes) or '无'}"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain_notes:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_notes))
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_creepage_hv_clearance")

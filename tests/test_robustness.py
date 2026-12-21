@@ -2000,6 +2000,116 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r3.verdict, Verdict.UNVERIFIABLE)
 
+    def test_decoupling_cap_distance_nan_pad_is_unverifiable_not_false_fail(self):
+        from assertboard.evidence.netlist import Component, Netlist, Pin
+        from assertboard.evidence.pcb import PcbPad
+
+        def _comp(uid, des, value, pin_map):
+            return Component(
+                unique_id=uid, designator=des, value=value, supplier_part="C1",
+                supplier_footprint="0603", footprint_name="0603", device_name=des,
+                manufacturer="", manufacturer_part="", part_class="",
+                pins={k: Pin(number=k, name=k, net=v) for k, v in pin_map.items()},
+            )
+
+        nl = Netlist(
+            version="5", project_id="p", raw={},
+            components={
+                "g1": _comp("g1", "U1", "MCU", {"8": "3V3", "4": "GND"}),
+                "g2": _comp("g2", "C1", "100nF", {"1": "3V3", "2": "GND"}),
+            },
+        )
+        b = self._blank_board(pads=[
+            PcbPad("U1", "8", "3V3", 500.0, 500.0, 20.0, 20.0, 1),
+            PcbPad("C1", "1", "3V3", float("nan"), 500.0, 20.0, 20.0, 1),
+        ])
+        ctx = self._ctx(b)
+        ctx.netlist = nl
+        ctx.netlist_error = ""
+        r = E.evaluate(
+            self._a("decoupling_cap_present", {
+                "designator": "U1", "power_pin": "8", "power_net": "3V3", "gnd_net": "GND",
+                "cap_range_f": [8e-8, 1.2e-7], "max_distance_mm": 3.0,
+            }),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_ldo_buck_in_out_caps_nan_pad_is_unverifiable_not_false_fail(self):
+        from assertboard.evidence.netlist import Component, Netlist, Pin
+        from assertboard.evidence.pcb import PcbPad
+
+        def _comp(uid, des, value, pin_map):
+            return Component(
+                unique_id=uid, designator=des, value=value, supplier_part="C1",
+                supplier_footprint="0603", footprint_name="0603", device_name=des,
+                manufacturer="", manufacturer_part="", part_class="",
+                pins={k: Pin(number=k, name=k, net=v) for k, v in pin_map.items()},
+            )
+
+        nl = Netlist(
+            version="5", project_id="p", raw={},
+            components={
+                "g1": _comp("g1", "U1", "LDO", {"1": "VIN", "2": "GND", "5": "VOUT"}),
+                "g2": _comp("g2", "C1", "10uF", {"1": "VIN", "2": "GND"}),
+                "g3": _comp("g3", "C2", "10uF", {"1": "VOUT", "2": "GND"}),
+            },
+        )
+        b = self._blank_board(pads=[
+            PcbPad("U1", "1", "VIN", 500.0, 500.0, 20.0, 20.0, 1),
+            PcbPad("C1", "1", "VIN", float("nan"), 500.0, 20.0, 20.0, 1),
+            PcbPad("U1", "5", "VOUT", 600.0, 500.0, 20.0, 20.0, 1),
+            PcbPad("C2", "1", "VOUT", 650.0, 500.0, 20.0, 20.0, 1),
+        ])
+        ctx = self._ctx(b)
+        ctx.netlist = nl
+        ctx.netlist_error = ""
+        r = E.evaluate(
+            self._a("ldo_buck_in_out_caps", {
+                "regulator": "U1", "vin_net": "VIN", "vout_net": "VOUT", "gnd_net": "GND",
+                "cap_range_f": [1e-6, 1e-4], "max_distance_mm": 3.0,
+            }),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_esd_tvs_distance_nan_pad_is_unverifiable_not_false_fail(self):
+        from assertboard.evidence.netlist import Component, Netlist, Pin
+        from assertboard.evidence.pcb import PcbPad
+
+        def _comp(uid, des, pin_map):
+            return Component(
+                unique_id=uid, designator=des, value=des, supplier_part="C1",
+                supplier_footprint="0603", footprint_name="0603", device_name=des,
+                manufacturer="", manufacturer_part="", part_class="",
+                pins={k: Pin(number=k, name=k, net=v) for k, v in pin_map.items()},
+            )
+
+        nl = Netlist(
+            version="5", project_id="p", raw={},
+            components={
+                "g1": _comp("g1", "J1", {"1": "USB_DP", "2": "GND"}),
+                "g2": _comp("g2", "D1", {"1": "USB_DP", "2": "GND"}),
+            },
+        )
+        b = self._blank_board(pads=[
+            PcbPad("J1", "1", "USB_DP", float("nan"), 200.0, 20.0, 20.0, 1),
+            PcbPad("J1", "2", "GND", 220.0, 200.0, 20.0, 20.0, 1),
+            PcbPad("D1", "1", "USB_DP", 300.0, 200.0, 20.0, 20.0, 1),
+            PcbPad("D1", "2", "GND", 320.0, 200.0, 20.0, 20.0, 1),
+        ])
+        ctx = self._ctx(b)
+        ctx.netlist = nl
+        ctx.netlist_error = ""
+        r = E.evaluate(
+            self._a("esd_tvs_protection_present", {
+                "nets": ["USB_DP"], "gnd_net": "GND",
+                "esd_designators": ["D1"], "connector_designator": "J1", "max_distance_mm": 5.0,
+            }),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
     def test_silkscreen_over_pad_overflow_margin_or_bad_angle_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbSilkMark
 
