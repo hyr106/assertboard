@@ -242,6 +242,18 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["assertion_kinds_count"], 140)
 
+    def test_doctor_cli_rejects_invalid_timeout(self):
+        import io
+        from contextlib import redirect_stderr
+
+        for value in ("nan", "0", "-1"):
+            with self.subTest(value=value):
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = cli_main(["doctor", "--no-eda", "--timeout", value])
+                self.assertEqual(rc, 2)
+                self.assertIn("--timeout", err.getvalue())
+
 
 class TestHandoffHtmlAndProposals(unittest.TestCase):
     def test_handoff_generates_html_and_repair_proposals_on_failure(self):

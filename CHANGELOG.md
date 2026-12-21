@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.56] — 2026-12-21
+
+### Fixed
+
+- **Runtime capture copy failure**: `runtime.collect()` now converts `shutil.copytree` failures (unreadable files, disk full, etc.) into an `available=False` result with a `copy` step and readable reason instead of leaking `OSError` / `shutil.Error`; temporary workspace cleanup still runs.
+- **Runtime CLI error paths**: `assertboard runtime` wraps unexpected collection exceptions and archive write failures with exit code 2 and a readable stderr message instead of a traceback.
+- **Doctor timeout validation**: `assertboard doctor --timeout` now rejects non-finite, non-positive or boolean values with exit code 2 before probing. Added tests.
+
 ## [0.9.55] — 2026-12-21
 
 ### Fixed

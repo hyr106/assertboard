@@ -66,6 +66,16 @@ class TestCollectionBarriers(unittest.TestCase):
         self.assertEqual([step.name for step in evidence.steps], ["doctor"])
         runner.assert_called_once_with([rt.cli_path(), "doctor"], timeout=45)
 
+    def test_copy_failure_returns_unavailable_and_cleans_temp(self):
+        with mock.patch.object(rt, "_run", return_value=(self.doctor, "")), mock.patch.object(
+            rt.shutil, "copytree", side_effect=OSError("disk full")
+        ):
+            evidence = rt.collect(str(self.project), with_production=False)
+        self.assertFalse(evidence.available)
+        self.assertIn("复制工程副本失败", evidence.reason)
+        self.assertIn("disk full", evidence.reason)
+        self.assertFalse(next(step for step in evidence.steps if step.name == "copy").ok)
+
     def test_persist_failure_blocks_capture_and_closes_session(self):
         self.env["persist"] = {"ok": False, "error": {"code": "PERSIST_TIMEOUT"}}
         commands = [(self.doctor, ""), (self.opened, ""), (self.closed, "")]

@@ -517,6 +517,13 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
     from .doctor import render_doctor_text, run_doctor
 
+    if args.timeout is not None and (
+        isinstance(args.timeout, bool)
+        or not math.isfinite(args.timeout)
+        or args.timeout <= 0
+    ):
+        print("错误: --timeout 必须是有限正数", file=sys.stderr)
+        return 2
     diag = run_doctor(
         check_eda=not args.no_eda,
         cases_root=args.cases_root,
@@ -1467,15 +1474,19 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         if p not in prefixes:
             prefixes.append(p)
 
-    ev = rt.collect(
-        project_dir,
-        # 没有网表（外部工程）时交给生产探针推导立创编号
-        lcsc_ids=ids or None,
-        external_project=external,
-        upstream=upstream,
-        detail_prefixes=prefixes,
-        audit_dir=audit_dir,
-    )
+    try:
+        ev = rt.collect(
+            project_dir,
+            # 没有网表（外部工程）时交给生产探针推导立创编号
+            lcsc_ids=ids or None,
+            external_project=external,
+            upstream=upstream,
+            detail_prefixes=prefixes,
+            audit_dir=audit_dir,
+        )
+    except Exception as exc:
+        print(f"错误: 运行时取证异常: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
     for s in ev.steps:
         suffix = f" -> {s.audit_file}" if s.audit_file else ""
         print(f"  [{'OK ' if s.ok else 'FAIL'}] {s.name}: {s.detail}{suffix}")
@@ -1484,7 +1495,11 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         print(f"运行时取证失败：{ev.reason}", file=sys.stderr)
         return 1
 
-    rt.save_archived(ev, out)
+    try:
+        rt.save_archived(ev, out)
+    except OSError as exc:
+        print(f"错误: 无法写入运行时证据: {exc}", file=sys.stderr)
+        return 2
     if audit_dir and os.path.isdir(audit_dir):
         print(f"已落盘每步 CLI 原始 JSON: {audit_dir}")
     devices = ev.library.get("devices") or {}

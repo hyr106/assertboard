@@ -426,6 +426,52 @@ class AtomicOutputTest(unittest.TestCase):
                     self.assertIn(needle, err.getvalue())
                     self.assertNotIn("Traceback", err.getvalue())
 
+    def test_runtime_collect_and_save_errors_return_two_without_traceback(self):
+        from types import SimpleNamespace
+
+        from assertboard import cli
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            case_dir = root / "case"
+            case_dir.mkdir()
+            out = root / "evidence.json"
+            ns = SimpleNamespace(
+                case=str(case_dir),
+                project=None,
+                netlist=None,
+                no_step_logs=True,
+                external_project=False,
+                upstream_repo=None,
+                upstream_commit=None,
+                upstream_path=None,
+                detail_prefix=None,
+                out=str(out),
+                audit_dir=None,
+            )
+            with mock.patch(
+                "assertboard.evidence.runtime.collect",
+                side_effect=OSError("copy failed"),
+            ):
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    code = cli._cmd_runtime(ns)
+            self.assertEqual(code, 2)
+            self.assertIn("运行时取证异常", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
+            ev = RuntimeEvidence(available=True, source="fresh", project_sha256="abc")
+            with mock.patch("assertboard.evidence.runtime.collect", return_value=ev), mock.patch(
+                "assertboard.evidence.runtime.save_archived", side_effect=OSError("disk full")
+            ):
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    code = cli._cmd_runtime(ns)
+            self.assertEqual(code, 2)
+            self.assertIn("无法写入运行时证据", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace
         import contextlib

@@ -1010,7 +1010,11 @@ def _collect_once(
     session_id = ""
     ev = None
     try:
-        shutil.copytree(project_dir, copy_dir)
+        try:
+            shutil.copytree(project_dir, copy_dir)
+        except (OSError, shutil.Error) as exc:
+            step("copy", False, f"复制工程副本失败: {type(exc).__name__}: {exc}")
+            return unavailable(f"复制工程副本失败：{type(exc).__name__}: {exc}", steps)
         if project_manifest_sha256(copy_dir) != manifest:
             step("copy", False, "复制后哈希与输入工程不一致")
             return unavailable("复制时工程发生变化，请在保存稳定后重新取证", steps)
