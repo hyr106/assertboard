@@ -1080,6 +1080,52 @@ class TestProviderCompatibility(unittest.TestCase):
             )
         self.assertIn("rate limit reached", str(cm.exception))
 
+    def test_nonstream_error_object_always_raises_with_json_details(self):
+        from assertboard.llm.provider import LLMError, _parse_chat_json
+
+        raw = json.dumps({
+            "error": {"type": "server_error", "code": 500},
+            "choices": [{"message": {"content": "should not be used"}, "finish_reason": "stop"}],
+        })
+        with self.assertRaises(LLMError) as cm:
+            _parse_chat_json(raw, "m")
+        self.assertIn("server_error", str(cm.exception))
+        self.assertIn("500", str(cm.exception))
+        self.assertNotIn("should not be used", str(cm.exception))
+
+        with self.assertRaises(LLMError) as cm2:
+            _parse_chat_json(json.dumps({"error": "gateway overloaded"}), "m")
+        self.assertIn("gateway overloaded", str(cm2.exception))
+
+    def test_truncated_with_non_dict_usage_still_raises_llm_error(self):
+        from assertboard.llm.provider import LLMError, chat
+
+        class _Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({
+                    "choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+                    "usage": ["not", "a", "dict"],
+                }).encode("utf-8")
+
+        with mock.patch("assertboard.llm.provider.urllib.request.urlopen", return_value=_Resp()):
+            with self.assertRaises(LLMError) as cm:
+                chat(
+                    [{"role": "user", "content": "hi"}],
+                    provider="deepseek",
+                    model="deepseek-chat",
+                    api_key="dummy",
+                    base_url="https://example.invalid/v1",
+                    transport_retries=0,
+                )
+        self.assertIn("截断", str(cm.exception))
+        self.assertIn("未知", str(cm.exception))
+
     def test_sse_error_after_partial_content_is_not_treated_as_success(self):
         from assertboard.llm.provider import LLMError, _parse_sse_stream
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.89] - 2026-12-21
+
+### Fixed
+- `llm.provider._parse_chat_json` 对齐流式解析的错误处理：非流式响应只要携带非空 `error` 字段就抛出 `LLMError`（即使同时夹带 `choices`），并且 `error` 缺少 `message` 时保留 `detail` 或完整 JSON 细节，不再诊断成 `"None"`。
+- `llm.provider.chat` 的截断错误构造在 `usage` 非字典时安全降级，显示“未知 tokens”而不是抛出 `AttributeError`。
+
+### Tests
+- 新增非流式 error 对象 JSON 细节与截断非字典 usage 回归测试（tests 1384→1386）。
+
 ## [0.9.88] - 2026-12-21
 
 ### Fixed

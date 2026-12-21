@@ -383,8 +383,17 @@ def _parse_chat_json(
         )
     choices = data.get("choices")
     err_obj = data.get("error")
-    if (not isinstance(choices, list) or not choices) and err_obj:
-        detail = err_obj.get("message") if isinstance(err_obj, dict) else err_obj
+    if err_obj:
+        # 与流式解析一致：只要响应带非空 error 就视为失败（即使同时夹带 choices），
+        # 且 error 缺少 message 时保留 detail 或完整 JSON 细节，不能诊断成 "None"。
+        if isinstance(err_obj, dict):
+            detail = (
+                err_obj.get("message")
+                or err_obj.get("detail")
+                or json.dumps(err_obj, ensure_ascii=False)
+            )
+        else:
+            detail = err_obj
         raise LLMError(f"模型网关返回错误：{str(detail)[:400]}")
     if not isinstance(choices, list) or not choices:
         raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
@@ -651,9 +660,10 @@ def chat(
     def _truncated() -> LLMError:
         details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
         reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
         return LLMError(
             f"模型输出被 max_tokens={max_tokens} 截断（finish_reason={finish_reason!r}）。"
-            f"已生成 {usage.get('completion_tokens')} tokens"
+            f"已生成 {tokens if tokens is not None else '未知'} tokens"
             + (f"，其中 reasoning_tokens={reasoning}" if reasoning else "")
             + "。\n推理模型的 reasoning_tokens 计入该预算，请调大 max_tokens 后重试。"
         )
