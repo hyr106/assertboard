@@ -29,6 +29,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 from typing import Any
 
 
@@ -227,6 +228,11 @@ def resolve_config(
     final_model = (
         explicit_model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
     )
+    parsed_base = urlparse(final_base)
+    if not final_base or parsed_base.scheme.lower() not in ("http", "https") or not parsed_base.netloc:
+        raise LLMError(
+            f"模型端点地址无效：{final_base!r}（需要以 http:// 或 https:// 开头并包含主机名）"
+        )
 
     return spec, final_base, final_model, key
 
@@ -271,6 +277,9 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     """
     chunks: list[str] = []
     reasoning_chunks: list[str] = []
+    non_sse_lines: list[str] = []
+    error_detail = ""
+    saw_sse = False
     model_seen = ""
     finish_reason = ""
     usage: dict[str, Any] = {}
@@ -279,8 +288,13 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             line = raw_line.decode("utf-8", errors="replace").strip()
         else:
             line = str(raw_line).strip()
-        if not line or not line.startswith("data:"):
+        if not line:
             continue
+        if not line.startswith("data:"):
+            if not saw_sse:
+                non_sse_lines.append(line)
+            continue
+        saw_sse = True
         payload_s = line[5:].strip()
         if payload_s == "[DONE]":
             break
@@ -289,6 +303,11 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
         except json.JSONDecodeError:
             continue
         if not isinstance(obj, dict):
+            continue
+        err_obj = obj.get("error")
+        if err_obj:
+            detail = err_obj.get("message") if isinstance(err_obj, dict) else err_obj
+            error_detail = str(detail)[:400]
             continue
         if isinstance(obj.get("model"), str) and obj["model"]:
             model_seen = obj["model"]
@@ -312,7 +331,12 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             reasoning_piece = _content_to_text(delta.get("reasoning_content"))
             if reasoning_piece:
                 reasoning_chunks.append(reasoning_piece)
+    if not saw_sse and non_sse_lines:
+        # 部分网关忽略 stream=true，直接返回普通 chat/completions JSON。
+        return _parse_chat_json("\n".join(non_sse_lines), model_seen or "")
     text = "".join(chunks) or "".join(reasoning_chunks)
+    if not text and error_detail:
+        raise LLMError(f"模型网关流式返回错误：{error_detail}")
     return text, model_seen, finish_reason, usage
 
 
@@ -558,6 +582,14 @@ def chat(
             ) from exc
         except TimeoutError as exc:
             raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
+        except (ValueError, http.client.InvalidURL, UnicodeError) as exc:
+            raise LLMError(
+                f"模型端点或请求无效（{spec.name} / {final_model}）：{type(exc).__name__}: {exc}"
+            ) from exc
+        except OSError as exc:
+            raise LLMError(
+                f"模型网络调用失败（{url}）：{type(exc).__name__}: {exc}"
+            ) from exc
 
     def _truncated() -> LLMError:
         details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None

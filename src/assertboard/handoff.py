@@ -101,7 +101,11 @@ def _snapshot_manifest(folder: Path) -> dict[str, str]:
     except OSError as exc:
         raise ValueError(f"无法遍历工程目录 {folder}: {exc}") from exc
     for path in paths:
-        if not path.resolve().is_relative_to(folder):
+        try:
+            resolved = path.resolve()
+        except (OSError, RuntimeError) as exc:
+            raise ValueError(f"无法解析工程路径 {path.relative_to(folder)}: {exc}") from exc
+        if not resolved.is_relative_to(folder):
             raise ValueError(f"工程内容指向目录之外：{path.relative_to(folder)}")
         if path.is_file():
             rel = path.relative_to(folder).as_posix()
@@ -345,9 +349,7 @@ def run_handoff(
         # 任何未预期异常也必须落 gate.json，否则作业目录残留半成品且 watcher 会永久跳过。
         gate["reason"] = str(exc)
 
-    temporary = output / "gate.json.tmp"
-    _write_json(temporary, gate)
-    temporary.replace(output / "gate.json")
+    _write_json(output / "gate.json", gate)
     return gate
 
 
@@ -376,8 +378,12 @@ def watch_handoffs(
         except OSError as exc:
             raise ValueError(f"交接收件目录不可读: {inbox}: {exc}") from exc
         for revision in revisions:
-            if (not revision.is_dir() or revision.resolve().parent != inbox
-                    or not (revision / ".ready").is_file()):
+            try:
+                if (not revision.is_dir() or revision.resolve().parent != inbox
+                        or not (revision / ".ready").is_file()):
+                    continue
+            except (OSError, RuntimeError):
+                # 损坏符号链接或瞬时不可读条目不应中断整个 watcher。
                 continue
             job = output / revision.name
             if job.exists():

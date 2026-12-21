@@ -918,6 +918,72 @@ class TestProviderCompatibility(unittest.TestCase):
         self.assertEqual(model, "deepseek-chat")
         self.assertEqual(key, "explicit-key")
 
+    def test_sse_falls_back_to_plain_json_and_surfaces_error_frames(self):
+        import io
+
+        from assertboard.llm.provider import LLMError, _parse_sse_stream
+
+        plain = json.dumps(
+            {
+                "model": "m-stream",
+                "choices": [
+                    {
+                        "message": {"content": [{"type": "text", "text": "OK"}]},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"total_tokens": 2},
+            }
+        ).encode("utf-8")
+        content, model, finish, usage = _parse_sse_stream(io.BytesIO(plain))
+        self.assertEqual(content, "OK")
+        self.assertEqual(model, "m-stream")
+        self.assertEqual(finish, "stop")
+        self.assertEqual(usage["total_tokens"], 2)
+
+        with self.assertRaises(LLMError) as cm:
+            _parse_sse_stream(
+                [b'data: {"error":{"message":"rate limit reached"}}\n', b"data: [DONE]\n"]
+            )
+        self.assertIn("rate limit reached", str(cm.exception))
+
+    def test_invalid_url_and_unexpected_transport_errors_become_llm_error(self):
+        from assertboard.llm.provider import LLMError, chat, resolve_config
+
+        with self.assertRaises(LLMError) as cm:
+            resolve_config(provider="deepseek", api_key="k", base_url="not-a-url")
+        self.assertIn("模型端点地址无效", str(cm.exception))
+
+        with mock.patch(
+            "assertboard.llm.provider.urllib.request.urlopen",
+            side_effect=ValueError("unknown url type"),
+        ):
+            with self.assertRaises(LLMError) as cm:
+                chat(
+                    [{"role": "user", "content": "hi"}],
+                    provider="deepseek",
+                    model="deepseek-chat",
+                    api_key="k",
+                    base_url="https://example.invalid/v1",
+                    transport_retries=0,
+                )
+        self.assertIn("请求无效", str(cm.exception))
+
+        with mock.patch(
+            "assertboard.llm.provider.urllib.request.urlopen",
+            side_effect=OSError("cert failed"),
+        ):
+            with self.assertRaises(LLMError) as cm:
+                chat(
+                    [{"role": "user", "content": "hi"}],
+                    provider="deepseek",
+                    model="deepseek-chat",
+                    api_key="k",
+                    base_url="https://example.invalid/v1",
+                    transport_retries=0,
+                )
+        self.assertIn("模型网络调用失败", str(cm.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.53] — 2026-12-21
+
+### Fixed
+
+- **Provider transport errors and SSE compatibility**: `provider.resolve_config()` rejects non-HTTP(S) or host-less base URLs up front; `chat()` wraps `ValueError` / `http.client.InvalidURL` / `UnicodeError` and other `OSError` transport failures (including raw SSL errors) in `LLMError`; `_parse_sse_stream()` surfaces SSE `error` payloads when no content arrives and falls back to plain `chat/completions` JSON when a gateway ignores `stream=true`. Added tests.
+- **Handoff manifest/watcher robustness**: final `gate.json` now uses the atomic writer directly; `_snapshot_manifest()` reports unresolvable paths (e.g. symlink loops) as a readable `ValueError`; `watch_handoffs()` skips entries whose `resolve()`/stat fails instead of aborting the whole watcher. Added tests.
+
 ## [0.9.52] — 2026-12-21
 
 ### Fixed

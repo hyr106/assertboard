@@ -64,6 +64,43 @@ class TestHandoff(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "无法读取工程文件 board.eprj3"):
                 _snapshot_manifest(folder)
 
+    def test_snapshot_manifest_unresolvable_path_has_readable_error(self):
+        from assertboard.handoff import _snapshot_manifest
+
+        folder = (self.root / "snap-loop").resolve()
+        folder.mkdir()
+        loop_file = folder / "loop-file"
+        loop_file.write_text("x", encoding="utf-8")
+        real_resolve = Path.resolve
+
+        def fake_resolve(path, *args, **kwargs):
+            if path == loop_file:
+                raise RuntimeError("symlink loop")
+            return real_resolve(path, *args, **kwargs)
+
+        with patch.object(Path, "resolve", fake_resolve):
+            with self.assertRaisesRegex(ValueError, "无法解析工程路径 loop-file"):
+                _snapshot_manifest(folder)
+
+    def test_watch_skips_unresolvable_revision_entry(self):
+        inbox = (self.root / "inbox-skip").resolve()
+        inbox.mkdir()
+        bad = inbox / "bad"
+        bad.mkdir()
+        (bad / ".ready").write_text("", encoding="utf-8")
+        self.assertions.write_text('{"assertions": []}', encoding="utf-8")
+        out = self.root / "watcher-skip-out"
+        real_resolve = Path.resolve
+
+        def fake_resolve(path, *args, **kwargs):
+            if path == bad:
+                raise RuntimeError("symlink loop")
+            return real_resolve(path, *args, **kwargs)
+
+        with patch.object(Path, "resolve", fake_resolve):
+            gates = list(watch_handoffs(inbox, self.assertions, out, idle_timeout=0))
+        self.assertEqual(gates, [])
+
     def test_watch_unreadable_inbox_has_readable_error(self):
         inbox = self.root / "inbox"
         inbox.mkdir()
