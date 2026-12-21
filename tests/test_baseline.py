@@ -30,6 +30,7 @@ from assertboard.baseline import (  # noqa: E402
     BaselineError,
     BaselineParseError,
     build_digest,
+    control_defect_id,
     load_signatures,
     match_signature,
     parse_findings,
@@ -39,6 +40,7 @@ from assertboard.baseline import (  # noqa: E402
     run_single_model_baseline,
     score_findings,
     score_manual_pack,
+    summarize,
 )
 from assertboard.engine import run_case  # noqa: E402
 from assertboard.assertion import Verdict  # noqa: E402
@@ -319,6 +321,72 @@ class ScoreTest(unittest.TestCase):
         self.assertIn("D03", score["matched_other_injected"])
         self.assertEqual(score["false_positives"], 1)
         self.assertEqual(len(score["unmatched"]), 1)
+
+    def test_configured_control_id_drives_summary_and_validation(self):
+        sig = {
+            "case": "case3",
+            "control": "E00",
+            "injected": {"E01": {"keywords_any": ["坏"]}},
+            "known_real": {},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "sig.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(sig, f)
+            loaded = load_signatures(p)
+            self.assertEqual(control_defect_id(loaded), "E00")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({**sig, "control": 123}, f)
+            with self.assertRaises(BaselineError):
+                load_signatures(p)
+        records = [
+            {
+                "defect_id": "E00",
+                "model_results": [
+                    {"reviewer": "m", "score": {"false_positives": 2, "known_real_recall": 0}}
+                ],
+            },
+            {
+                "defect_id": "E01",
+                "model_results": [{"reviewer": "m", "score": {"detected": True}}],
+            },
+        ]
+        summary = summarize(records, loaded)
+        slot = summary["per_model"]["m"]
+        self.assertEqual(summary["injected_total"], 1)
+        self.assertEqual(slot["control_false_positives"], 2)
+        self.assertEqual(slot["detected"], ["E01"])
+        self.assertEqual(slot["missed"], [])
+
+    def test_manual_pack_uses_configured_control_id(self):
+        sig = {
+            "case": "case3",
+            "control": "E00",
+            "injected": {"E01": {"keywords_any": ["坏"]}},
+            "known_real": {"K1": {"keywords_any": ["已知"]}},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            sig_path = os.path.join(td, "sig.json")
+            with open(sig_path, "w", encoding="utf-8") as f:
+                json.dump(sig, f)
+            pack = os.path.join(td, "pack")
+            vdir = os.path.join(pack, "V01")
+            os.makedirs(vdir)
+            with open(os.path.join(vdir, "findings.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {"findings": [{"designator": "R1", "issue": "已知问题", "evidence": ""}]},
+                    f,
+                    ensure_ascii=False,
+                )
+            key_path = os.path.join(td, "pack-key.json")
+            with open(key_path, "w", encoding="utf-8") as f:
+                json.dump({"V01": "E00"}, f)
+            res = score_manual_pack(pack, sig_path, key_path=key_path)
+        self.assertEqual(res["records"][0]["score"]["false_positives"], 0)
+        slot = res["summary"]["per_model"]["manual"]
+        self.assertEqual(slot["control_false_positives"], 0)
+        self.assertEqual(slot["control_known_real_recall"], 1)
+        self.assertEqual(slot["missed"], [])
 
     def test_vcc_supply_finding_is_known_real_not_false_positive(self):
         """K5 生效后，zeoapi 在对照组报的 VCC 供电路径问题应计为命中已知真实违反。"""

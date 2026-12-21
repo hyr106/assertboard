@@ -827,6 +827,10 @@ def load_signatures(path: str) -> dict[str, Any]:
             raise BaselineError(f"签名文件缺少字段 {key}: {path}")
     if not isinstance(data.get("case"), str) or not data["case"].strip():
         raise BaselineError(f"签名文件 case 必须是非空字符串: {path}")
+    if "control" in data and (
+        not isinstance(data["control"], str) or not data["control"].strip()
+    ):
+        raise BaselineError(f"签名文件 control 必须是非空字符串: {path}")
     for group in ("injected", "known_real"):
         entries = data.get(group)
         if not isinstance(entries, dict):
@@ -848,6 +852,12 @@ def load_signatures(path: str) -> dict[str, Any]:
             ):
                 raise BaselineError(f"签名 {group}.{sid} 的 designators 必须是非空字符串列表")
     return data
+
+
+def control_defect_id(signatures: dict[str, Any]) -> str:
+    """对照组的缺陷编号；签名文件未声明时沿用历史默认 D00。"""
+    raw = signatures.get("control")
+    return raw.strip() if isinstance(raw, str) and raw.strip() else "D00"
 
 
 def finding_text(finding: dict[str, str]) -> str:
@@ -1052,6 +1062,7 @@ def run_single_model_baseline(
     不做多模型汇总，也不参考引擎判定。
     """
     signatures = load_signatures(sig_path)
+    control_id = control_defect_id(signatures)
     intent = _read_intent_text(src_case, intent_file)
 
     variants = build_variant_digests(src_case, work_dir, keep=keep)
@@ -1114,7 +1125,7 @@ def run_single_model_baseline(
             entry["score"] = score_findings(
                 findings,
                 signatures,
-                control=(v.defect_id == "D00"),
+                control=(v.defect_id == control_id),
                 defect_id=v.defect_id,
             )
             model_results.append(entry)
@@ -1136,6 +1147,7 @@ def run_single_model_baseline(
         "prompt_version": PROMPT_VERSION,
         "prompt_fingerprint": prompt_fingerprint(),
         "case": os.path.basename(os.path.normpath(src_case)),
+        "control_defect_id": control_id,
         "signature_file": os.path.basename(sig_path),
         "models": [f"{p}/{m}" for p, m in models],
         "scoring_rules": [
@@ -1151,8 +1163,9 @@ def run_single_model_baseline(
 
 
 def summarize(records: list[dict[str, Any]], signatures: dict[str, Any]) -> dict[str, Any]:
+    control_id = control_defect_id(signatures)
     injected_ids = [
-        did for did in (signatures.get("injected") or {}) if did != "D00"
+        did for did in (signatures.get("injected") or {}) if did != control_id
     ]
     per_model: dict[str, dict[str, Any]] = {}
 
@@ -1174,7 +1187,7 @@ def summarize(records: list[dict[str, Any]], signatures: dict[str, Any]) -> dict
                 slot["errors"].append({"defect_id": rec["defect_id"], "error": mr["error"]})
                 continue
             score = mr.get("score") or {}
-            if rec["defect_id"] == "D00":
+            if rec["defect_id"] == control_id:
                 slot["control_false_positives"] = score.get("false_positives")
                 slot["control_known_real_recall"] = score.get("known_real_recall")
                 slot["control_findings"] = score.get("n_findings")
@@ -1245,9 +1258,11 @@ def rescore_study(study: dict[str, Any], signatures: dict[str, Any]) -> dict[str
                     f"基线结果 variants[{idx}].model_results[{j}].findings 必须是对象列表"
                 )
             mr["score"] = score_findings(
-                findings, signatures, control=(did == "D00"), defect_id=did
+                findings, signatures, control=(did == control_defect_id(signatures)),
+                defect_id=did,
             )
     study["summary"] = summarize(variants, signatures)
+    study["control_defect_id"] = control_defect_id(signatures)
     study["rescored"] = True
     return study
 
@@ -1274,6 +1289,7 @@ def render_report(study: dict[str, Any]) -> str:
     lines.append("")
     lines.append("| 缺陷 | 层 | " + " | ".join(study["models"]) + " |")
     lines.append("|---|---|" + "---|" * len(study["models"]))
+    control_id = study.get("control_defect_id") or "D00"
     for rec in study["variants"]:
         cells = []
         by_name = {mr.get("reviewer"): mr for mr in rec.get("model_results", [])}
@@ -1283,7 +1299,7 @@ def render_report(study: dict[str, Any]) -> str:
                 cells.append("—")
             elif mr.get("error"):
                 cells.append("调用/解析失败")
-            elif rec["defect_id"] == "D00":
+            elif rec["defect_id"] == control_id:
                 sc = mr.get("score") or {}
                 cells.append(
                     f"报 {sc.get('n_findings')} 条 / 误报 {sc.get('false_positives')}"
@@ -1314,7 +1330,11 @@ def render_report(study: dict[str, Any]) -> str:
             sc = mr.get("score") or {}
             for u in sc.get("unmatched") or []:
                 any_unmatched = True
-                tag = "对照组（计为误报）" if rec["defect_id"] == "D00" else "注入变体（额外报告）"
+                tag = (
+                    "对照组（计为误报）"
+                    if rec["defect_id"] == control_id
+                    else "注入变体（额外报告）"
+                )
                 lines.append(
                     f"- `{rec['defect_id']}` / {mr.get('reviewer')} / {tag}："
                     f"{u.get('designator') or '(无对象)'} —— {u.get('issue')}"
@@ -1505,6 +1525,7 @@ def score_manual_pack(
 ) -> dict[str, Any]:
     """给填好的盲评包打分（与模型基线同一套签名规则）。"""
     signatures = load_signatures(sig_path)
+    control_id = control_defect_id(signatures)
     final_key_path = key_path or default_key_path(pack_dir)
     try:
         with open(final_key_path, encoding="utf-8") as f:
@@ -1558,7 +1579,7 @@ def score_manual_pack(
         score = score_findings(
             findings,
             signatures,
-            control=(defect_id == "D00"),
+            control=(defect_id == control_id),
             defect_id=defect_id,
         )
         records.append(
