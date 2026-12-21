@@ -688,6 +688,36 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertFalse(cand["inferred"])
         self.assertTrue(any("cc2_pin" in x for x in cand["needs_input"]))
 
+    def test_power_template_placeholder_rails_are_not_marked_inferred(self):
+        from types import SimpleNamespace
+
+        class _Comp:
+            designator = "U1"
+            value = "AMS1117-3.3"
+            device_name = ""
+            supplier_part = ""
+            supplier_footprint = "SOT-223"
+            pins = {}
+
+        class _Netlist:
+            components = {"U1": _Comp()}
+
+            def all_pins(self):
+                return []
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        res = suggest_for_context(ctx, modules=["power"])
+        cand = res["candidates"][0]
+        # 网表没有任何 VIN/VOUT/GND 网络，不能因为识别到稳压器就当作已推断。
+        self.assertFalse(cand["inferred"])
+        joined = " ".join(cand["needs_input"])
+        for key in ("vin_net", "vout_net", "gnd_net"):
+            self.assertIn(key, joined)
+        # 真实案例 ldo-3v3-min 的 VIN/3V3/GND 都能命中，仍应判为已推断。
+        _, _, real_ctx = build_context(_case("ldo-3v3-min"))
+        real = suggest_for_context(real_ctx, modules=["power"])["candidates"][0]
+        self.assertTrue(real["inferred"])
+
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
         self.addCleanup(shutil.rmtree, tmp, True)

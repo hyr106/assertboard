@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.70] — 2026-12-21
+
+### Fixed
+
+- **Power template placeholder rails**: `ldo_buck_in_out_caps` previously set `inferred=true` whenever a regulator was recognized, even when `vin_net` / `vout_net` / `gnd_net` were not present in the netlist and remained placeholder guesses (for example `schematic-blocks-min` reported `vout_net=3V3` with no `3V3` net). `inferred` now requires all three nets to be found, and any missing net is listed in `needs_input`. Added a regression test covering both a placeholder-only fake netlist and the real `ldo-3v3-min` case.
+
 ## [0.9.69] — 2026-12-21
 
 ### Fixed

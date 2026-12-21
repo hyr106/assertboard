@@ -306,16 +306,28 @@ def _power_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[st
         if re.search(r"AMS1117|LM1117|ME6211|XC6206|LM317|TPS7|LDO|LM2596|MP1584|MP2307|TPS54|BUCK", _component_text(c)):
             reg = c
             break
-    gnd = _gnd_net(nets)
-    vin = _find_net(nets, ("VIN", "VBUS", "5V", "+5V", "VIN_5V")) or "VBUS"
-    vout = _find_net(nets, ("3V3", "+3V3", "VOUT", "1V8", "5V_OUT")) or "3V3"
+    gnd_found = _find_net(nets, ("GND", "AGND", "DGND", "VSS"))
+    gnd = gnd_found or "GND"
+    vin_found = _find_net(nets, ("VIN", "VBUS", "5V", "+5V", "VIN_5V"))
+    vout_found = _find_net(nets, ("3V3", "+3V3", "VOUT", "1V8", "5V_OUT"))
+    vin = vin_found or "VBUS"
+    vout = vout_found or "3V3"
     if reg is not None:
+        needs_input: list[str] = []
+        if not vin_found:
+            needs_input.append(f"vin_net（未在网表中找到，当前占位 {vin}）")
+        if not vout_found:
+            needs_input.append(f"vout_net（未在网表中找到，当前占位 {vout}）")
+        if not gnd_found:
+            needs_input.append(f"gnd_net（未在网表中找到，当前占位 {gnd}）")
+        inferred = not needs_input
+        needs_input.extend(["vin_cap_range_f / vout_cap_range_f", "en_pin", "max_distance_mm（可选）"])
         params = {"regulator": reg.designator, "vin_net": vin, "vout_net": vout, "gnd_net": gnd}
         return [_candidate(
             "power", 1, "ldo_buck_in_out_caps",
             f"{reg.designator} 的 {vin} 输入与 {vout} 输出均须配对地电容（容值/距离按规格核定）",
-            params, inferred=True,
-            needs_input=["vin_cap_range_f / vout_cap_range_f", "en_pin", "max_distance_mm（可选）"],
+            params, inferred=inferred,
+            needs_input=needs_input,
         )]
     if not explicit:
         return []
