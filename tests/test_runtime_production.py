@@ -412,6 +412,13 @@ class TestLedMatrix(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertTrue(any("引脚数" in v.detail for v in r.violations))
 
+    def test_huge_rows_cols_does_not_materialize_full_grid(self):
+        params = {**MINIMAL_PARAMS["led_matrix_connectivity"], "rows": 10**9, "cols": 10**9}
+        r = evaluate(assertion("led_matrix_connectivity", params), self._ctx(led_table(2, 2)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any(v.actual == f"缺 {10**18 - 4} 个" for v in r.violations), r.violations)
+        self.assertTrue(any("(行0,列2)" in v.detail for v in r.violations), r.violations)
+
 
 class TestPourNet(unittest.TestCase):
     def test_alias_resolves_via_stackup_not_palette(self):

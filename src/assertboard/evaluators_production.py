@@ -516,15 +516,33 @@ def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
             )
 
     if rows_n and cols_n:
-        expected = {(r, c) for r in range(rows_n) for c in range(cols_n)}
-        missing = sorted(expected - set(combos))
-        if missing:
-            shown = "、".join(f"(行{r},列{c})" for r, c in missing[:10])
+        # 不要按 rows×cols 物化全集：畸形断言的 rows/cols 可以大到 10**9，
+        # 集合推导会直接耗尽内存。这里只用实际出现的格点计数，并按行优先
+        # 最多扫描到前 10 个缺口；扫描步数被实际格点数 + 10 严格限制。
+        total_cells = rows_n * cols_n
+        present = {
+            (r_idx, c_idx)
+            for r_idx, c_idx in combos
+            if 0 <= r_idx < rows_n and 0 <= c_idx < cols_n
+        }
+        missing_count = total_cells - len(present)
+        if missing_count > 0:
+            shown_parts: list[str] = []
+            for r_idx in range(rows_n):
+                for c_idx in range(cols_n):
+                    if (r_idx, c_idx) in present:
+                        continue
+                    shown_parts.append(f"(行{r_idx},列{c_idx})")
+                    if len(shown_parts) >= 10:
+                        break
+                if len(shown_parts) >= 10:
+                    break
+            shown = "、".join(shown_parts)
             violations.append(
                 Violation(
-                    expected=f"{rows_n}×{cols_n} = {rows_n * cols_n} 个行列交点全都有灯",
-                    actual=f"缺 {len(missing)} 个",
-                    detail=f"缺失交点：{shown}" + (" …" if len(missing) > 10 else ""),
+                    expected=f"{rows_n}×{cols_n} = {total_cells} 个行列交点全都有灯",
+                    actual=f"缺 {missing_count} 个",
+                    detail=f"缺失交点：{shown}" + (" …" if missing_count > 10 else ""),
                 )
             )
 
