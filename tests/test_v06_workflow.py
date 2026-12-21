@@ -45,7 +45,7 @@ from assertboard.severity import (
     release_summary,
     resolve_severity,
 )
-from assertboard.templates import MODULE_ORDER, detect_modules, suggest_for_context
+from assertboard.templates import MODULE_ORDER, _usb_diff_nets, detect_modules, suggest_for_context
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -635,6 +635,24 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(len(p["candidates"]), 1)
         self.assertEqual(p["candidates"][0]["kind"], "ldo_buck_in_out_caps")
         self.assertTrue(p["candidates"][0]["inferred"])
+
+    def test_usb_diff_pair_detection_keeps_d_plus_minus_without_false_matches(self):
+        from types import SimpleNamespace
+
+        nets = ["D+", "D-", "GND", "VDD", "SDA", "USB_DP", "USB_DM", "CANH"]
+        self.assertEqual(_usb_diff_nets(nets), ["D+", "D-", "USB_DP", "USB_DM"])
+
+        class _Netlist:
+            components = {}
+
+            def all_pins(self):
+                return [(None, SimpleNamespace(net=n)) for n in ("D+", "D-", "GND", "VDD")]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        res = suggest_for_context(ctx, modules=["usb_c"])
+        esd = [c for c in res["candidates"] if c["kind"] == "esd_tvs_protection_present"][0]
+        self.assertEqual(esd["params"]["nets"], ["D+", "D-"])
+        self.assertTrue(esd["inferred"])
 
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")

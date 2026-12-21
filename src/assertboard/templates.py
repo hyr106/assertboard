@@ -227,6 +227,23 @@ def _i2c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str,
     return out
 
 
+def _usb_diff_nets(nets: list[str]) -> list[str]:
+    """识别 USB 差分网络名，避免把 D+ / D- 规范化成单个 D 后误匹配 GND/VDD。"""
+    out: list[str] = []
+    for n in nets:
+        raw = (n or "").strip().upper()
+        compact = _norm_net(n)
+        tokens = [t for t in re.split(r"[^A-Z0-9]+", raw) if t]
+        if (
+            raw in ("D+", "D-", "USB+", "USB-")
+            or raw.endswith(("_D+", "_D-", "_USB+", "_USB-"))
+            or compact.endswith(("USBDP", "USBDM"))
+            or any(t in ("DP", "DN", "DM", "DPOS", "DNEG") for t in tokens)
+        ):
+            out.append(n)
+    return out
+
+
 def _usb_c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str, Any]]:
     conn = None
     for c in _components(ctx):
@@ -254,7 +271,7 @@ def _usb_c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[st
             needs_input=[] if inferred else ["connector", "cc1_pin", "cc2_pin"],
         )
     ]
-    diff_nets = [n for n in nets if any(k in _norm_net(n) for k in ("USBDP", "USBDM", "DP", "DN", "D+", "D-"))]
+    diff_nets = _usb_diff_nets(nets)
     if diff_nets or explicit:
         out.append(_candidate(
             "usb_c", 2, "esd_tvs_protection_present",

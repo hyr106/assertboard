@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.67] — 2026-12-21
+
+### Fixed
+
+- **USB template D+/D- net detection**: the USB Type-C template previously compared `D+` / `D-` keywords against normalized net names that strip `+`/`-`, so boards using nets literally named `D+` / `D-` fell back to placeholder `USB_DP` / `USB_DM` with `inferred=false`. Added `_usb_diff_nets()` with token/raw-name matching (so `GND`/`VDD`/`SDA` are not falsely matched) and a regression test.
+
 ## [0.9.66] — 2026-12-21
 
 ### Fixed
