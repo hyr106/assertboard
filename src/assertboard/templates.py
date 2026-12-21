@@ -258,13 +258,24 @@ def _usb_c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[st
             conn = c
             break
     gnd = _gnd_net(nets)
-    cc1 = _find_net(nets, ("CC1", "USB_CC1")) or "CC1"
-    cc2 = _find_net(nets, ("CC2", "USB_CC2")) or "CC2"
+    cc1_found = _find_net(nets, ("CC1", "USB_CC1"))
+    cc2_found = _find_net(nets, ("CC2", "USB_CC2"))
+    cc1 = cc1_found or "CC1"
+    cc2 = cc2_found or "CC2"
     vbus = _find_net(nets, ("VBUS", "USB_VBUS", "5V")) or "VBUS"
     conn_des = conn.designator if conn is not None else "J1"
-    cc1_pin = next((p.number for p in (conn.pins.values() if conn else []) if p.net == cc1), "A5")
-    cc2_pin = next((p.number for p in (conn.pins.values() if conn else []) if p.net == cc2), "B5")
-    inferred = conn is not None and conn.designator == conn_des and any(p.net == cc1 for p in conn.pins.values())
+    cc1_pin = next((p.number for p in (conn.pins.values() if conn else []) if p.net == cc1), "")
+    cc2_pin = next((p.number for p in (conn.pins.values() if conn else []) if p.net == cc2), "")
+    needs_input: list[str] = []
+    if conn is None:
+        needs_input.append("connector（未识别到 Type-C 连接器位号）")
+    if not cc1_pin:
+        cc1_pin = "A5"
+        needs_input.append("cc1_pin（按连接器封装/数据手册核对）")
+    if not cc2_pin:
+        cc2_pin = "B5"
+        needs_input.append("cc2_pin（按连接器封装/数据手册核对）")
+    inferred = not needs_input
     out = [
         _candidate(
             "usb_c", 1, "usb_cc_and_vbus_protection",
@@ -274,7 +285,7 @@ def _usb_c_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[st
                 "gnd_net": gnd, "vbus_net": vbus, "require_vbus_cap": True,
             },
             inferred=inferred,
-            needs_input=[] if inferred else ["connector", "cc1_pin", "cc2_pin"],
+            needs_input=needs_input,
         )
     ]
     diff_nets = _usb_diff_nets(nets)

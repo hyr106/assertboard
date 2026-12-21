@@ -658,6 +658,36 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(esd["params"]["nets"], ["D+", "D-"])
         self.assertTrue(esd["inferred"])
 
+    def test_usb_c_partial_netlist_is_not_marked_inferred(self):
+        from types import SimpleNamespace
+
+        class _Pin:
+            def __init__(self, number, net):
+                self.number = number
+                self.net = net
+
+        class _Conn:
+            designator = "J1"
+            value = "TYPE-C-16P"
+            device_name = ""
+            supplier_part = ""
+            supplier_footprint = ""
+            pins = {"A5": _Pin("A5", "CC1"), "B5": _Pin("B5", "CC2_UNCONNECTED")}
+
+        class _Netlist:
+            components = {"J1": _Conn()}
+
+            def all_pins(self):
+                return [(self.components["J1"], p) for p in self.components["J1"].pins.values()]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        res = suggest_for_context(ctx, modules=["usb_c"])
+        cand = [c for c in res["candidates"] if c["kind"] == "usb_cc_and_vbus_protection"][0]
+        # CC1 可推断到 A5；B5 接的是非 CC2 网络，cc2_pin 不能算已推断，必须保留待人工确认。
+        self.assertEqual(cand["params"]["cc1_pin"], "A5")
+        self.assertFalse(cand["inferred"])
+        self.assertTrue(any("cc2_pin" in x for x in cand["needs_input"]))
+
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
         self.addCleanup(shutil.rmtree, tmp, True)

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.69] — 2026-12-21
+
+### Fixed
+
+- **USB Type-C template partial inference**: `usb_cc_and_vbus_protection` previously marked `inferred=true` whenever a connector and CC1 matched, even if CC2 was missing or its pin could not be resolved (placeholder `B5` with no `needs_input`). Now `inferred` is true only when the connector and both CC pin numbers are resolved from the netlist; otherwise each unresolved item is listed in `needs_input`. Added a partial-netlist regression test.
+
 ## [0.9.68] — 2026-12-21
 
 ### Fixed
