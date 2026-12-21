@@ -288,11 +288,24 @@ class TestPathologicalJsonInputs(unittest.TestCase):
     DEEP = "[" * 3000 + "]" * 3000
 
     def test_generate_extract_json_wraps_pathological_json(self):
+        from unittest import mock
+
         from assertboard.llm.generate import GenerationError, extract_json
 
-        for text in (self.HUGE_INT, self.DEEP, '{"a": ' + self.DEEP + "}"):
+        # 无对象的超长整数/嵌套输入在所有解释器上都必须失败
+        for text in (self.HUGE_INT, self.DEEP):
             with self.assertRaises(GenerationError):
                 extract_json(text)
+        # 是否由解释器抛 ValueError（整数位数上限）/ RecursionError（深层嵌套）
+        # 随版本而异；用 mock 稳定覆盖两条解析路径与错误包装分支。
+        for exc in (ValueError("too many digits"), RecursionError("deep")):
+            with mock.patch("json.loads", side_effect=exc):
+                with mock.patch.object(
+                    json.JSONDecoder, "raw_decode", side_effect=exc
+                ):
+                    for text in (self.DEEP, '{"a": ' + self.DEEP + "}"):
+                        with self.assertRaises(GenerationError):
+                            extract_json(text)
 
     def test_baseline_parse_findings_wraps_pathological_json(self):
         from assertboard.baseline import BaselineParseError, parse_findings
@@ -315,19 +328,39 @@ class TestPathologicalJsonInputs(unittest.TestCase):
         self.assertEqual(parse_review(fenced)["verdict"], "PASS")
 
     def test_provider_parsers_turn_pathological_json_into_llm_error(self):
+        from unittest import mock
+
         from assertboard.llm.provider import LLMError, _parse_chat_json, _parse_sse_stream
 
+        real_loads = json.loads
+
+        def fake_loads(payload, *args, **kwargs):
+            if "[[" in payload:
+                raise RecursionError("deep")
+            return real_loads(payload, *args, **kwargs)
+
         raw = '{"choices": [{"message": {"content": ' + self.DEEP + "}}]}"
-        with self.assertRaises(LLMError):
-            _parse_chat_json(raw, "m")
+        with mock.patch("assertboard.llm.provider.json.loads", side_effect=fake_loads):
+            with self.assertRaises(LLMError):
+                _parse_chat_json(raw, "m")
         with self.assertRaises(LLMError):
             _parse_chat_json(self.HUGE_INT, "m")
+        huge_response = (
+            '{"choices": [{"message": {"content": ' + self.HUGE_INT + "}}]}"
+        )
+        with mock.patch(
+            "assertboard.llm.provider.json.loads",
+            side_effect=ValueError("too many digits"),
+        ):
+            with self.assertRaises(LLMError):
+                _parse_chat_json(huge_response, "m")
 
         bad_frame = 'data: {"choices": [{"delta": {"content": ' + self.DEEP + "}}]}\n"
         good_frame = 'data: {"choices": [{"delta": {"content": "ok"}}]}\n'
-        content, _model, _finish, _usage = _parse_sse_stream(
-            iter([bad_frame, good_frame, "data: [DONE]\n"])
-        )
+        with mock.patch("assertboard.llm.provider.json.loads", side_effect=fake_loads):
+            content, _model, _finish, _usage = _parse_sse_stream(
+                iter([bad_frame, good_frame, "data: [DONE]\n"])
+            )
         self.assertEqual(content, "ok")
 
     def test_review_outcome_from_dict_rejects_non_finite_and_bad_types(self):
@@ -349,28 +382,52 @@ class TestPathologicalJsonInputs(unittest.TestCase):
         self.assertEqual(ok.previous_errors, ["x"])
 
     def test_pathological_json_files_degrade_to_clear_errors(self):
+        from unittest import mock
+
         from assertboard.diff import load_report
         from assertboard.engine import load_assertions
         from assertboard.evidence.netlist import load_netlist
 
-        deep_doc = '{"a": ' + self.DEEP + "}"
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "bad.json"
-            bad.write_text(deep_doc, encoding="utf-8")
-            with self.assertRaises(ValueError):
-                load_assertions(str(bad))
-            with self.assertRaises(ValueError):
-                load_netlist(str(bad))
-            with self.assertRaises(ValueError):
-                load_report(str(bad))
+            bad.write_text('{"a": 1}', encoding="utf-8")
+            with mock.patch("json.load", side_effect=RecursionError("deep")):
+                with self.assertRaises(ValueError):
+                    load_assertions(str(bad))
+                with self.assertRaises(ValueError):
+                    load_netlist(str(bad))
+                with self.assertRaises(ValueError):
+                    load_report(str(bad))
+
             from assertboard.evidence.runtime import _last_json
 
+            real_loads = json.loads
+
+            def fake_loads(payload, *args, **kwargs):
+                if "[[" in payload:
+                    raise RecursionError("deep")
+                if "111111" in payload:
+                    raise ValueError("too many digits")
+                return real_loads(payload, *args, **kwargs)
+
             bad_lines = '{"a": ' + self.DEEP + "}\n" + '{"a": ' + self.HUGE_INT + "}"
-            self.assertEqual(_last_json(bad_lines), None)
-            self.assertEqual(_last_json('{"ok": true}'), {"ok": True})
+            with mock.patch(
+                "assertboard.evidence.runtime.json.loads", side_effect=fake_loads
+            ):
+                self.assertEqual(_last_json(bad_lines), None)
+                self.assertEqual(_last_json('{"ok": true}'), {"ok": True})
 
     def test_handoff_baseline_lookup_skips_pathological_gate_json(self):
+        from unittest import mock
+
         from assertboard.handoff import _find_previous_report
+
+        real_loads = json.loads
+
+        def fake_loads(payload, *args, **kwargs):
+            if '"assertions_sha256"' in payload:
+                raise RecursionError("deep")
+            return real_loads(payload, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as tmp:
             jobs = Path(tmp)
@@ -379,13 +436,14 @@ class TestPathologicalJsonInputs(unittest.TestCase):
             sibling = jobs / "rev-1"
             sibling.mkdir()
             (sibling / "gate.json").write_text(
-                '{"assertions_sha256": "sha", "report_json": "report.json", "x": '
-                + self.DEEP
-                + "}",
+                '{"assertions_sha256": "sha", "report_json": "report.json"}',
                 encoding="utf-8",
             )
             (sibling / "report.json").write_text('{"results": []}', encoding="utf-8")
-            self.assertIsNone(_find_previous_report(out, "sha"))
+            with mock.patch(
+                "assertboard.handoff.json.loads", side_effect=fake_loads
+            ):
+                self.assertIsNone(_find_previous_report(out, "sha"))
 
     def test_check_param_types_rejects_non_finite_and_huge_numbers(self):
         from assertboard.llm.prompt import check_param_types
