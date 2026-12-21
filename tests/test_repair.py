@@ -367,6 +367,17 @@ class TestCompareSemantics(unittest.TestCase):
         self.assertTrue(reg["passed"])
         self.assertEqual(reg["verdict_changed"], [{"id": "A-1", "before": "PASS", "after": "UNVERIFIABLE"}])
 
+    def test_missing_after_result_blocks_regression(self):
+        """修复后某条断言结果消失，不能当作已修复或忽略，必须阻断。"""
+        b, a = self._reports(
+            [("A-1", Verdict.FAIL), ("A-2", Verdict.PASS)],
+            [("A-2", Verdict.PASS)],
+        )
+        reg = compare_reports(b, a)
+        self.assertFalse(reg["passed"])
+        self.assertEqual(reg["missing_after"], ["A-1"])
+        self.assertEqual(reg["fixed"], [])
+
     def test_fail_to_unverifiable_is_never_counted_as_fixed(self):
         """FAIL → UNVERIFIABLE 必须记为 unverified_after，且阻断回归通过。
 

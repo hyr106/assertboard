@@ -76,6 +76,26 @@ class IntentCoverageTest(unittest.TestCase):
             self.assertIn("未覆盖表格细项", md)
             self.assertIn("可参考 kind", md)
 
+    def test_duplicate_heading_subitems_do_not_leak_hits(self):
+        """重复章节标题下，仅命中其中一节的细项不得把另一节也标成已覆盖。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            case = os.path.join(tmp, "demo")
+            intent = (
+                "## 1. 电气意图\n\n| 项 | 要求 |\n|---|---|\n| 上拉 | 4.7k |\n\n"
+                "## 1. 电气意图\n\n| 项 | 要求 |\n|---|---|\n| 去耦 | 100n |\n"
+            )
+            assertions = [
+                {"id": "A1", "kind": "component_value", "description": "上拉", "source": "intent.md「上拉」"},
+            ]
+            self._write_case(case, intent, assertions)
+            rep = evaluate_intent_coverage(case)
+            self.assertEqual(rep["summary"]["intent_sections"], 2)
+            self.assertEqual(rep["summary"]["covered_sections"], 1)
+            self.assertEqual(rep["sections"][0]["assertion_ids"], ["A1"])
+            self.assertEqual(rep["sections"][1]["assertion_ids"], [])
+            self.assertEqual(rep["summary"]["table_subitems"], 2)
+            self.assertEqual(rep["summary"]["covered_subitems"], 1)
+
     def test_real_case_and_cli(self):
         from assertboard.cli import main
 

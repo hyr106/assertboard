@@ -154,9 +154,12 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
         recommend_kinds_for_intent = None  # type: ignore[assignment]
 
     known = set(available_kinds())
-    section_hits: dict[str, list[str]] = {s["normalized"]: [] for s in sections}
-    subitem_hits: dict[tuple[str, str], list[str]] = {
-        (s["normalized"], sub["normalized"]): [] for s in sections for sub in s["subitems"]
+    # 用位置下标而非标题文本作键：重复标题/重复细项名不能把命中互相串用。
+    section_hits: dict[int, list[str]] = {si: [] for si in range(len(sections))}
+    subitem_hits: dict[tuple[int, int], list[str]] = {
+        (si, sub_i): []
+        for si, s in enumerate(sections)
+        for sub_i, _sub in enumerate(s["subitems"])
     }
     traceable = 0
     unknown_kinds: dict[str, int] = {}
@@ -170,17 +173,17 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
         if kind not in known:
             unknown_kinds[kind] = unknown_kinds.get(kind, 0) + 1
         matched = False
-        for s in sections:
+        for si, s in enumerate(sections):
             title = s["normalized"]
             base = s["base"]
             if (title and title in source_norm) or (base and base in source_norm):
-                section_hits[title].append(aid)
+                section_hits[si].append(aid)
                 matched = True
-            for sub in s["subitems"]:
+            for sub_i, sub in enumerate(s["subitems"]):
                 label = sub["normalized"]
                 if label and label in source_norm:
-                    subitem_hits[(title, label)].append(aid)
-                    section_hits[title].append(aid)
+                    subitem_hits[(si, sub_i)].append(aid)
+                    section_hits[si].append(aid)
                     matched = True
         if source.strip() and (matched or "intent" in source.lower()):
             traceable += 1
@@ -190,15 +193,15 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
     sub_total = 0
     sub_covered = 0
     uncovered_subitems: list[dict[str, Any]] = []
-    for s in sections:
+    for si, s in enumerate(sections):
         title = s["normalized"]
-        hits = sorted(set(section_hits[title]))
+        hits = sorted(set(section_hits[si]))
         if hits:
             covered += 1
         sub_rows = []
         section_uncovered: list[str] = []
-        for sub in s["subitems"]:
-            sub_ids = sorted(set(subitem_hits[(title, sub["normalized"])]))
+        for sub_i, sub in enumerate(s["subitems"]):
+            sub_ids = sorted(set(subitem_hits[(si, sub_i)]))
             sub_total += 1
             if sub_ids:
                 sub_covered += 1

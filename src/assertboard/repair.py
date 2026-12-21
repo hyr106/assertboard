@@ -515,6 +515,7 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
                        （证据缺失 / 取证失败）——**绝不能算已修复**
     - new_violation    修复前非 FAIL，修复后 FAIL  ← 阻断项
     - new_error        修复前非 ERROR，修复后 ERROR ← 阻断项
+    - missing_after    修复前存在的断言在修复后报告里消失  ← 阻断项
     - verdict_changed  其它判定变化（需人工复核，不阻断）
 
     为什么必须把 `unverified_after` 单列
@@ -532,19 +533,19 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
     unverified_after: list[str] = []
     new_violation: list[str] = []
     new_error: list[str] = []
+    missing_after: list[str] = []
     changed: list[dict[str, str]] = []
 
     for aid in sorted(set(b) | set(a)):
         rb = b.get(aid)
         ra = a.get(aid)
-        if rb is None or ra is None:
-            changed.append(
-                {
-                    "id": aid,
-                    "before": rb.verdict.value if rb else "(缺失)",
-                    "after": ra.verdict.value if ra else "(缺失)",
-                }
-            )
+        if rb is None:
+            changed.append({"id": aid, "before": "(缺失)", "after": ra.verdict.value})
+            continue
+        if ra is None:
+            # 修复前有的断言在修复后消失，无法证明已修复，必须阻断而不是静默跳过。
+            missing_after.append(aid)
+            changed.append({"id": aid, "before": rb.verdict.value, "after": "(缺失)"})
             continue
 
         if rb.verdict == ra.verdict:
@@ -576,7 +577,12 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
 
         changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
 
-    passed = not new_violation and not new_error and not unverified_after
+    passed = (
+        not new_violation
+        and not new_error
+        and not unverified_after
+        and not missing_after
+    )
     return {
         "passed": passed,
         "fixed": fixed,
@@ -584,6 +590,7 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
         "unverified_after": unverified_after,
         "new_violation": new_violation,
         "new_error": new_error,
+        "missing_after": missing_after,
         "verdict_changed": changed,
         "before_summary": before.summary,
         "after_summary": after.summary,
@@ -801,6 +808,9 @@ def render_markdown(study: dict[str, Any]) -> str:
     )
     lines.append(f"| **新增违反** | {', '.join(reg['new_violation']) or '无'} |")
     lines.append(f"| 新增求值错误 | {', '.join(reg['new_error']) or '无'} |")
+    lines.append(
+        f"| **修复后断言结果缺失**（不得算已修复） | {', '.join(reg.get('missing_after') or []) or '无'} |"
+    )
     lines.append("")
     if reg["verdict_changed"]:
         lines.append("判定变化明细：")
@@ -817,7 +827,7 @@ def render_markdown(study: dict[str, Any]) -> str:
         lines.append("**回归通过**：无新增违反、无新增求值错误，且没有「修复后无法验证」的项。")
     else:
         lines.append(
-            "**回归未通过**：出现新增违反 / 新增求值错误 / 修复后无法验证的项，"
+            "**回归未通过**：出现新增违反 / 新增求值错误 / 修复后无法验证 / 修复后结果缺失的项，"
             "说明只应用属性级提案会引入新的不一致，**不得单独写回**。"
         )
         if reg["new_violation"]:
@@ -828,6 +838,11 @@ def render_markdown(study: dict[str, Any]) -> str:
             lines.append(
                 f"修复后无法验证（证据缺失或取证失败，**不算已修复**）："
                 f"{', '.join(reg['unverified_after'])}"
+            )
+        if reg.get("missing_after"):
+            lines.append("")
+            lines.append(
+                f"修复后断言结果缺失（**不得算已修复**）：{', '.join(reg['missing_after'])}"
             )
     lines.append("")
     return "\n".join(lines)
