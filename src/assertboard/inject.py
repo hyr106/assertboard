@@ -36,6 +36,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
+from xml.sax.saxutils import escape as _xml_escape
 
 from .assertion import Verdict
 from .cli import _write_text_atomic
@@ -267,8 +268,16 @@ def _xlsx_set_cell_text(path: str, row_predicate: Callable[[dict], bool], column
         sheet_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
         shared_xml = zf.read("xl/sharedStrings.xml").decode("utf-8")
 
-    new_index = len(re.findall(r"<si>", shared_xml))
-    shared_xml = shared_xml.replace("</sst>", f"<si><t>{new_text}</t></si></sst>")
+    # 统计所有 <si> 条目（含带属性的 <si ...> 与自闭合的 <si/>），
+    # 否则新增条目索引可能与已有空字符串/带属性条目重合，单元格指向错误文本。
+    new_index = len(re.findall(r"<si(?:\s[^>]*)?(?:/>|>)", shared_xml))
+    close_at = shared_xml.rfind("</sst>")
+    if close_at < 0:
+        return False
+    # 文本节点必须转义，且保留首尾空白；否则含 & < > 的值会写出损坏 XML。
+    escaped = _xml_escape(new_text)
+    new_si = f'<si><t xml:space="preserve">{escaped}</t></si>'
+    shared_xml = shared_xml[:close_at] + new_si + shared_xml[close_at:]
 
     pattern = rf'(<c r="{cell_ref}"[^>]*>\s*<v>)(\d+)(</v>)'
     new_sheet, n = re.subn(pattern, rf"\g<1>{new_index}\g<3>", sheet_xml, count=1)

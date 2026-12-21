@@ -1029,6 +1029,44 @@ class TestXlsxReaderMalformed(unittest.TestCase):
                 read_xlsx_rows(path)
 
 
+class TestInjectXlsxSetCell(unittest.TestCase):
+    """缺陷注入改写 BOM/坐标单元格时，共享字符串索引与 XML 转义必须正确。"""
+
+    NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+
+    def test_shared_string_index_counts_self_closing_and_text_is_escaped(self):
+        import zipfile
+
+        from assertboard.evidence.xlsx_reader import read_xlsx_dicts
+        from assertboard.inject import _xlsx_set_cell_text
+
+        shared = (
+            f'<sst xmlns="{self.NS}">'
+            "<si><t>Designator</t></si><si><t>Value</t></si>"
+            "<si><t>R1</t></si><si><t>10k</t></si><si/>"
+            "</sst>"
+        )
+        sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="A1" t="s"><v>0</v></c>'
+            '<c r="B1" t="s"><v>1</v></c></row>'
+            '<row r="2"><c r="A2" t="s"><v>2</v></c>'
+            '<c r="B2" t="s"><v>3</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "bom.xlsx")
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.writestr("xl/sharedStrings.xml", shared)
+                zf.writestr("xl/worksheets/sheet1.xml", sheet)
+            ok = _xlsx_set_cell_text(
+                path, lambda r: r.get("Designator") == "R1", "B", "4k7&<x>"
+            )
+            self.assertTrue(ok)
+            rows = read_xlsx_dicts(path)
+        self.assertEqual(rows, [{"Designator": "R1", "Value": "4k7&<x>"}])
+
+
 class TestNetlistStructureValidation(unittest.TestCase):
     """网表顶层/字段结构畸形时应给出明确 ValueError，而不是 AttributeError。"""
 
