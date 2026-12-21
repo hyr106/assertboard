@@ -431,7 +431,12 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
         data = _read_netlist_json(netlist)
         for p in applied:
             comp = _find_comp(data, p.designator)
-            props = comp.setdefault("props", {})
+            props = comp.get("props")
+            if props is None:
+                props = {}
+                comp["props"] = props
+            elif not isinstance(props, dict):
+                raise RepairError(f"网表器件 {p.designator} 的 props 必须是 JSON 对象")
             props[p.field_name] = p.to_value
         _write_text_atomic(netlist, json.dumps(data, ensure_ascii=False, indent=2))
 

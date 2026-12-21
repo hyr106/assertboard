@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.109] - 2026-12-21
+
+- 修复模型调用 504/524 流式兜底可能被前面的瞬时重试耗尽次数挤掉的问题：流式回退单独记账，即使 502/503 等重试已用完，也保证真正发出一次 SSE 请求后再判定失败。
+- 复核员 API 预检 `probe_reviewers` 遇到 `NaN`/`Infinity`/超大整数/负数的耗时字段时，回退为本地实测耗时，不再把已拿到有效回复的复核员误判为失败。
+- 交接自动基线查找 `_find_previous_report` 捕获畸形 `gate.json` 引起的 `RecursionError` 并跳过该候选作业，不再中断整个交接流程。
+- 修复回归应用时网表器件 `props` 缺失 `None` 的显式初始化，并对非对象 `props` 给出可读 `RepairError`。
+- 新增 3 项回归测试，基线 1432→1435。
+
 ## [0.9.108] - 2026-12-21
 
 - 统一防御病态 JSON 输入（超过 4300 位的大整数触发 `ValueError`、深层嵌套触发 `RecursionError`）：LLM 响应解析（`provider._parse_chat_json` / `_parse_sse_stream`）、断言生成 `extract_json`、交叉验证 `parse_review`、基线 `parse_findings` 均转为明确的失败/跳过，不再中断整批任务。

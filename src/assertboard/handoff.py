@@ -63,7 +63,7 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
             old = load_report(str(report_path))
             if case_name and str(old.get("case", "") or "") != case_name:
                 continue
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             continue
         candidates.append(job)
     if not candidates:

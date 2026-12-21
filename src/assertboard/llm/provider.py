@@ -583,17 +583,20 @@ def chat(
 
     url = f"{final_base}/chat/completions"
     use_stream = use_stream_init
+    stream_fallback_used = False
     attempt = 0
     while True:
         try:
             content, model_seen, finish_reason, usage, elapsed_ms = _do_request(use_stream)
             break
         except urllib.error.HTTPError as exc:
-            if not use_stream and exc.code in (504, 524):
+            if not use_stream and exc.code in (504, 524) and not stream_fallback_used:
+                # 504/524 的流式兜底单独记账：即使前面的 5xx/瞬断重试已经
+                # 用完次数，也保证至少真正发出一次 SSE 请求，而不是只把
+                # 标志改成 True 就放弃。
                 use_stream = True
-                if attempt < max(1, max_transport_retries):
-                    attempt += 1
-                    continue
+                stream_fallback_used = True
+                continue
             if exc.code in _TRANSIENT_HTTP_CODES and attempt < max_transport_retries:
                 attempt += 1
                 time.sleep(min(4.0, 1.5 * attempt))

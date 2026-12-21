@@ -104,12 +104,21 @@ def probe_reviewers(
                 finish = getattr(res, "raw_finish_reason", "")
                 item["finish_reason"] = finish if isinstance(finish, str) else ""
                 raw_elapsed = getattr(res, "elapsed_ms", 0)
-                if isinstance(raw_elapsed, bool) or not isinstance(
-                    raw_elapsed, (int, float)
+                measured_elapsed = int((time.monotonic() - started) * 1000)
+                elapsed_valid = False
+                if (
+                    isinstance(raw_elapsed, (int, float))
+                    and not isinstance(raw_elapsed, bool)
+                    and raw_elapsed >= 0
                 ):
-                    raw_elapsed = 0
-                item["elapsed_ms"] = int(raw_elapsed) or int(
-                    (time.monotonic() - started) * 1000
+                    try:
+                        elapsed_valid = math.isfinite(raw_elapsed)
+                    except OverflowError:
+                        elapsed_valid = False
+                # NaN/Infinity/超大整数/负数只是耗时字段异常，不应把已经
+                # 拿到有效回复的预检判成失败；回退到本地实测耗时即可。
+                item["elapsed_ms"] = (
+                    int(raw_elapsed) if elapsed_valid and raw_elapsed else measured_elapsed
                 )
                 raw_usage = getattr(res, "usage", None)
                 item["usage"] = dict(raw_usage) if isinstance(raw_usage, dict) else {}

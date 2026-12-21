@@ -212,6 +212,78 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
             self.assertIn("ollama", info["llm"]["configured_vendors"])
             self.assertNotIn(sentinel, json.dumps(info, ensure_ascii=False))
 
+    def test_stream_fallback_still_runs_after_transport_retries_exhausted(self) -> None:
+        env = {k: v for k, v in os.environ.items()
+               if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        env["DEEPSEEK_API_KEY"] = "dummy-token"
+        flags: list[bool] = []
+
+        class _SSE(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                self.close()
+                return False
+
+        sse = _SSE((
+            'data: {"choices": [{"delta": {"content": "stream-ok"}, "finish_reason": "stop"}]}\n'
+            'data: {"usage": {"total_tokens": 3}}\n'
+            "data: [DONE]\n"
+        ).encode("utf-8"))
+
+        def fake_urlopen(req, timeout=120.0):
+            flags.append(json.loads(req.data.decode("utf-8"))["stream"])
+            if len(flags) == 1:
+                raise urllib.error.HTTPError(req.full_url, 502, "err", {}, io.BytesIO(b""))
+            if len(flags) == 2:
+                raise urllib.error.HTTPError(req.full_url, 503, "err", {}, io.BytesIO(b""))
+            if len(flags) == 3:
+                raise urllib.error.HTTPError(req.full_url, 504, "timeout", {}, io.BytesIO(b""))
+            return sse
+
+        with mock.patch.dict(os.environ, env, clear=True):
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                with mock.patch("assertboard.llm.provider.time.sleep", return_value=None):
+                    res = chat(
+                        [{"role": "user", "content": "ping"}],
+                        provider="deepseek",
+                        transport_retries=2,
+                    )
+        self.assertEqual(res.content, "stream-ok")
+        # 前 2 次非流式瞬时失败 + 1 次非流式 504，之后必须真的发出一次 SSE 请求。
+        self.assertEqual(flags, [False, False, False, True])
+
+    def test_probe_reviewers_treats_bad_elapsed_as_fallback_not_failure(self) -> None:
+        from assertboard.crosscheck import Reviewer
+        from assertboard.llm.preflight import probe_reviewers
+        from assertboard.llm.provider import ChatResult
+
+        values = [float("inf"), 10**400, float("nan")]
+
+        def fake_call(*_args, **_kwargs):
+            elapsed = values.pop(0)
+            return ChatResult(
+                content="OK",
+                model="m",
+                provider="deepseek",
+                elapsed_ms=elapsed,
+                usage={"total_tokens": 1},
+                raw_finish_reason="stop",
+            )
+
+        reviewers = [
+            Reviewer("deepseek", "m1"),
+            Reviewer("deepseek", "m2"),
+            Reviewer("deepseek", "m3"),
+        ]
+        report = probe_reviewers(reviewers, call=fake_call)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["passed"], 3)
+        for item in report["results"]:
+            self.assertIsInstance(item["elapsed_ms"], int)
+            self.assertGreaterEqual(item["elapsed_ms"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

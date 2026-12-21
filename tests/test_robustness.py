@@ -369,6 +369,24 @@ class TestPathologicalJsonInputs(unittest.TestCase):
             self.assertEqual(_last_json(bad_lines), None)
             self.assertEqual(_last_json('{"ok": true}'), {"ok": True})
 
+    def test_handoff_baseline_lookup_skips_pathological_gate_json(self):
+        from assertboard.handoff import _find_previous_report
+
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = Path(tmp)
+            out = jobs / "rev-2"
+            out.mkdir()
+            sibling = jobs / "rev-1"
+            sibling.mkdir()
+            (sibling / "gate.json").write_text(
+                '{"assertions_sha256": "sha", "report_json": "report.json", "x": '
+                + self.DEEP
+                + "}",
+                encoding="utf-8",
+            )
+            (sibling / "report.json").write_text('{"results": []}', encoding="utf-8")
+            self.assertIsNone(_find_previous_report(out, "sha"))
+
     def test_check_param_types_rejects_non_finite_and_huge_numbers(self):
         from assertboard.llm.prompt import check_param_types
 
