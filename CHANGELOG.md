@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.68] — 2026-12-21
+
+### Fixed
+
+- **MCU template explicit fallback coverage**: `assertboard suggest --all` (and `--modules mcu_min`) on boards without a recognized MCU previously emitted only `debug_swd_jtag_header_present` and `reset_rc_and_boot_strap`, omitting the declared `decoupling_cap_present` candidate. Added the same KIND_SPECS-based fallback candidate so all packs always cover every kind declared in `TEMPLATE_KINDS`, plus a guard assertion in `test_all_candidates_params_valid`.
+
 ## [0.9.67] — 2026-12-21
 
 ### Fixed

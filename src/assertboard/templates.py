@@ -185,6 +185,12 @@ def _mcu_candidates(ctx: Any, nets: list[str], explicit: bool) -> list[dict[str,
             dict(spec["params"]), inferred=False,
             needs_input=["mcu", "reset_pin", "vcc_net", "gnd_net", "boot_pins"],
         ))
+        cap_spec = KIND_SPECS["decoupling_cap_present"]["example"]
+        out.append(_candidate(
+            "mcu_min", len(out) + 1, "decoupling_cap_present", cap_spec["description"],
+            dict(cap_spec["params"]), inferred=False,
+            needs_input=["designator", "power_pin", "power_net", "gnd_net", "cap_range_f / max_distance_mm"],
+        ))
     return out
 
 

@@ -597,11 +597,15 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertIn("charger", detect_modules(ctx3))
 
     def test_all_candidates_params_valid(self):
+        from assertboard.templates import TEMPLATE_KINDS
+        declared = {k for kinds in TEMPLATE_KINDS.values() for k in kinds}
         for name in self.CASES:
             _, _, ctx = build_context(_case(name))
             res = suggest_for_context(ctx, all_packs=True)
             self.assertEqual(res["selected_modules"], list(MODULE_ORDER))
             self.assertTrue(res["candidates"])
+            got = {c["kind"] for c in res["candidates"]}
+            self.assertEqual(declared - got, set(), f"{name} 全模板包缺少声明的 kind")
             for c in res["candidates"]:
                 self.assertFalse(check_param_types(c["kind"], c["params"]), f"{name} {c['id']} 参数不合法")
                 self.assertTrue(c["source"].startswith("<待补"))
