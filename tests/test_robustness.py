@@ -2000,6 +2000,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r3.verdict, Verdict.UNVERIFIABLE)
 
+    def test_silkscreen_over_pad_overflow_margin_or_bad_angle_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbSilkMark
+
+        mk = PcbSilkMark(3, "poly", 1000.0, 1000.0, points=((1000.0, 1000.0), (1010.0, 1000.0)))
+        pad = PcbPad("U1", "1", "VCC", 1000.0, 1000.0, 20.0, 20.0, 1)
+        b_margin = self._blank_board(pads=[pad], silk_marks=[mk])
+        self.assertEqual(
+            E.evaluate(self._a("pcb_silkscreen_over_pad", {"margin_mm": 1e308}), self._ctx(b_margin)).verdict,
+            Verdict.UNVERIFIABLE,
+        )
+        bad_pad = PcbPad("U1", "1", "VCC", 1000.0, 1000.0, 20.0, 20.0, 1, angle_deg="oops")
+        b_ang = self._blank_board(pads=[bad_pad], silk_marks=[mk])
+        self.assertEqual(
+            E.evaluate(self._a("pcb_silkscreen_over_pad", {"margin_mm": 0.1}), self._ctx(b_ang)).verdict,
+            Verdict.UNVERIFIABLE,
+        )
+
     def test_bga_escape_via_pitch_nan_hole_is_unverifiable_not_pass(self):
         from assertboard.evidence.pcb import PcbPad, PcbVia
 

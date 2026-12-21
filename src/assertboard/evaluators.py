@@ -8947,7 +8947,11 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     for p in board.pads:
         if p.designator in exempt:
             continue
-        p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
+        try:
+            p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            uncertain = True
+            continue
         if not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang, p.hole_mil) or p.width_mil <= 0 or p.height_mil <= 0:
             uncertain = True
             continue
@@ -8974,23 +8978,46 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         for pad, p_ang in pads_by_side[side]:
             w_exp = pad.width_mil + 2.0 * margin_mil
             h_exp = pad.height_mil + 2.0 * margin_mil
+            if not (_finite_nums(w_exp, h_exp) and w_exp > 0 and h_exp > 0):
+                uncertain = True
+                continue
             hit = False
+            pair_uncertain = False
             for px, py in sample_pts:
-                if point_rect_distance(
-                    px, py, pad.x_mil, pad.y_mil, w_exp, h_exp, p_ang,
-                ) <= 1e-6:
+                try:
+                    d_pt = point_rect_distance(
+                        px, py, pad.x_mil, pad.y_mil, w_exp, h_exp, p_ang,
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    d_pt = math.nan
+                if not math.isfinite(d_pt):
+                    uncertain = True
+                    pair_uncertain = True
+                    break
+                if d_pt <= 1e-6:
                     hit = True
                     break
+            if pair_uncertain:
+                continue
             if not hit and len(sample_pts) >= 2:
                 for i in range(len(sample_pts) - 1):
-                    d = segment_rect_distance(
-                        sample_pts[i][0], sample_pts[i][1],
-                        sample_pts[i + 1][0], sample_pts[i + 1][1],
-                        pad.x_mil, pad.y_mil, w_exp, h_exp, p_ang,
-                    )
+                    try:
+                        d = segment_rect_distance(
+                            sample_pts[i][0], sample_pts[i][1],
+                            sample_pts[i + 1][0], sample_pts[i + 1][1],
+                            pad.x_mil, pad.y_mil, w_exp, h_exp, p_ang,
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        d = math.nan
+                    if not math.isfinite(d):
+                        uncertain = True
+                        pair_uncertain = True
+                        break
                     if d <= 1e-6:
                         hit = True
                         break
+            if pair_uncertain:
+                continue
             if hit:
                 key = (pad.designator, pad.pin, mk.record_id or mk.text or mk.kind)
                 if key in seen:
