@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.71] — 2026-12-21
+
+### Fixed
+
+- **Template inference netlist grounding**: added a post-condition in `suggest_for_context()` so any candidate marked `inferred=true` whose `*_net` parameter is not actually present in the netlist is downgraded to `inferred=false` and the missing net is appended to `needs_input` (covers MCU reset/decoupling and any future template pack). Added a fake-MCU regression test plus a guard in `test_all_candidates_params_valid` over all real cases.
+
 ## [0.9.70] — 2026-12-21
 
 ### Fixed

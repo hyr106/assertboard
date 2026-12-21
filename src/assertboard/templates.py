@@ -437,6 +437,23 @@ def template_packs_for_kind(kind: str) -> list[dict[str, str]]:
     return out
 
 
+def _enforce_netlist_grounding(cand: dict[str, Any], nets: set[str]) -> dict[str, Any]:
+    """已推断候选中的所有 *_net 参数必须真实存在于网表，否则降级为待人工确认。"""
+    params = cand.get("params") or {}
+    missing = [
+        key for key, val in params.items()
+        if key.endswith("_net") and isinstance(val, str) and val and val not in nets
+    ]
+    if missing and cand.get("inferred"):
+        cand["inferred"] = False
+        needs = list(cand.get("needs_input") or [])
+        for key in missing:
+            if not any(str(item).startswith(key) for item in needs):
+                needs.append(f"{key}（未在网表中找到，当前占位 {params.get(key)}）")
+        cand["needs_input"] = needs
+    return cand
+
+
 def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs: bool = False) -> dict[str, Any]:
     """为已构建的 Context 生成候选断言列表（不写文件、不修改工程）。"""
     detected = detect_modules(ctx)
@@ -454,10 +471,12 @@ def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs
     else:
         selected = detected
     nets = _all_nets(ctx)
+    net_set = set(nets)
     candidates: list[dict[str, Any]] = []
     for mod in selected:
         explicit = all_packs or (modules is not None and mod in modules)
-        candidates.extend(_PACK_BUILDERS[mod](ctx, nets, explicit))
+        built = _PACK_BUILDERS[mod](ctx, nets, explicit)
+        candidates.extend(_enforce_netlist_grounding(c, net_set) for c in built)
     return {
         "schema": 1,
         "case": str(getattr(ctx, "case_name", "") or getattr(ctx, "case_dir", "")),

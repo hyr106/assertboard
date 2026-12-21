@@ -606,6 +606,14 @@ class TestTemplatesAndSuggest(unittest.TestCase):
             self.assertTrue(res["candidates"])
             got = {c["kind"] for c in res["candidates"]}
             self.assertEqual(declared - got, set(), f"{name} 全模板包缺少声明的 kind")
+            from assertboard.templates import _all_nets
+            net_set = set(_all_nets(ctx))
+            for c in res["candidates"]:
+                if not c["inferred"]:
+                    continue
+                for key, val in c["params"].items():
+                    if key.endswith("_net") and isinstance(val, str) and val:
+                        self.assertIn(val, net_set, f"{name} {c['id']} 已推断但 {key}={val} 不在网表")
             for c in res["candidates"]:
                 self.assertFalse(check_param_types(c["kind"], c["params"]), f"{name} {c['id']} 参数不合法")
                 self.assertTrue(c["source"].startswith("<待补"))
@@ -717,6 +725,41 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         _, _, real_ctx = build_context(_case("ldo-3v3-min"))
         real = suggest_for_context(real_ctx, modules=["power"])["candidates"][0]
         self.assertTrue(real["inferred"])
+
+    def test_inferred_candidate_with_missing_net_is_downgraded(self):
+        from types import SimpleNamespace
+
+        class _Pin:
+            def __init__(self, number, name, net):
+                self.number = number
+                self.name = name
+                self.net = net
+
+        class _Mcu:
+            designator = "U1"
+            value = "STM32F103C8T6"
+            device_name = ""
+            supplier_part = ""
+            supplier_footprint = "LQFP-48"
+            pins = {
+                "7": _Pin("7", "NRST", "RESET"),
+                "8": _Pin("8", "VDD", "MCU_VDD"),
+            }
+
+        class _Netlist:
+            components = {"U1": _Mcu()}
+
+            def all_pins(self):
+                return [(self.components["U1"], p) for p in self.components["U1"].pins.values()]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        res = suggest_for_context(ctx, modules=["mcu_min"])
+        reset = [c for c in res["candidates"] if c["kind"] == "reset_rc_and_boot_strap"][0]
+        # 复位脚已识别，但 VCC/GND 占位网络不在网表中，不能标为已推断。
+        self.assertFalse(reset["inferred"])
+        joined = " ".join(reset["needs_input"])
+        self.assertIn("vcc_net", joined)
+        self.assertIn("gnd_net", joined)
 
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
