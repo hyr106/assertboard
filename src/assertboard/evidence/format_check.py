@@ -231,17 +231,27 @@ def _validate_document(path: Path, folder: Path) -> dict:
     return {**entry, "status": "passed"}
 
 
+def _safe_resolve(path: Path, label: str) -> Path:
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise ValueError(f"无法解析工程路径 {label}: {exc}") from exc
+
+
 def validate_project(project: Path) -> dict:
     """校验工程清单和现有文档，保留逐文件诊断。"""
     requested = project.suffix.lower() == ".eprj3"
-    folder = (project.parent if requested else project).resolve()
+    folder = _safe_resolve(project.parent if requested else project, str(project))
     if not folder.is_dir():
         raise ValueError(f"工程目录不存在或不是目录: {folder}")
     try:
         manifests = sorted(path for path in folder.iterdir() if path.suffix.lower() == ".eprj3" and path.is_file())
     except OSError as exc:
         raise ValueError(f"工程目录不可读: {folder}: {exc}") from exc
-    if len(manifests) != 1 or (requested and project.resolve() != manifests[0].resolve()):
+    if len(manifests) != 1 or (
+        requested
+        and _safe_resolve(project, project.name) != _safe_resolve(manifests[0], manifests[0].name)
+    ):
         raise ValueError("工程目录须包含唯一一份 .eprj3 工程清单")
     manifest = manifests[0]
     try:
@@ -253,7 +263,8 @@ def validate_project(project: Path) -> dict:
     except OSError as exc:
         raise ValueError(f"工程目录遍历失败: {folder}: {exc}") from exc
     for path in [manifest, *documents]:
-        if not path.resolve().is_relative_to(folder):
+        rel = path.relative_to(folder).as_posix()
+        if not _safe_resolve(path, rel).is_relative_to(folder):
             raise ValueError(f"工程内容指向目录之外：{path.relative_to(folder)}")
     entries = [_validate_manifest(manifest)]
     entries.extend(_validate_document(path, folder) for path in documents)

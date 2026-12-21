@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any, Callable
 
@@ -34,6 +35,15 @@ def probe_reviewers(
     """逐个探测复核员连通性；每次只调用一次，不做重试，不抛单员异常。"""
     if not reviewers:
         raise ValueError("至少需要 1 个复核员进行 API 预检，空列表不能判定为 READY")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError(f"预检 timeout 必须是有限正数，实际 {timeout!r}")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
+        raise ValueError(f"预检 max_tokens 必须是正整数，实际 {max_tokens!r}")
     caller = call or chat
     results: list[dict[str, Any]] = []
     for rv in reviewers:

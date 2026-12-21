@@ -547,11 +547,15 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
             print(f"错误: {exc}", file=sys.stderr)
             return 2
 
-    report = probe_reviewers(
-        reviewers,
-        timeout=args.timeout,
-        max_tokens=args.max_tokens,
-    )
+    try:
+        report = probe_reviewers(
+            reviewers,
+            timeout=args.timeout,
+            max_tokens=args.max_tokens,
+        )
+    except ValueError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         try:
             _write_text_atomic(
@@ -1011,7 +1015,10 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             return 2
 
     ids = [s.strip() for s in (args.ids or "").split(",") if s.strip()]
-    workers = args.workers if args.workers and args.workers > 0 else min(len(reviewers), 5)
+    if args.workers < 0:
+        print("错误: --workers 必须是非负整数", file=sys.stderr)
+        return 2
+    workers = args.workers if args.workers > 0 else min(len(reviewers), 5)
 
     try:
         if args.json:
@@ -1036,10 +1043,10 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             fixture=fixture,
             blind=args.blind,
             workers=workers,
-            retries=max(0, args.retries or 0),
-            retry_delay=max(0.0, args.retry_delay),
+            retries=args.retries,
+            retry_delay=args.retry_delay,
             conflict_recheck=bool(getattr(args, "conflict_recheck", True)),
-            max_calls=max(0, int(getattr(args, "max_calls", 0) or 0)),
+            max_calls=getattr(args, "max_calls", 0),
             resume_from=getattr(args, "resume", None),
         )
     except CrosscheckError as exc:

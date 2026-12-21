@@ -97,6 +97,26 @@ class TestProbeReviewers(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "至少需要 1 个复核员"):
             probe_reviewers([])
 
+    def test_invalid_limits_rejected_before_any_call(self):
+        called = []
+
+        def fake(messages, **kw):
+            called.append(1)
+            return ChatResult(content="OK", model=kw["model"], provider=kw["provider"], elapsed_ms=1)
+
+        for kwargs, needle in [
+            ({"timeout": float("nan")}, "timeout"),
+            ({"timeout": float("inf")}, "timeout"),
+            ({"timeout": 0}, "timeout"),
+            ({"timeout": True}, "timeout"),
+            ({"max_tokens": 0}, "max_tokens"),
+            ({"max_tokens": True}, "max_tokens"),
+        ]:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, needle):
+                    probe_reviewers([R1], call=fake, **kwargs)
+        self.assertEqual(called, [])
+
     def test_empty_reply_is_treated_as_failure(self):
         def fake(messages, **kw):
             return ChatResult(
@@ -232,6 +252,25 @@ class TestProbeReviewers(unittest.TestCase):
         code = main(["probe-reviewers"])
         self.assertEqual(code, 2)
 
+
+    def test_cli_rejects_invalid_limits_before_any_call(self):
+        from assertboard.cli import main
+
+        def fake(messages, **kw):
+            raise AssertionError("model should not be called for invalid limits")
+
+        with patch("assertboard.llm.preflight.chat", fake):
+            for extra in (
+                ["--timeout", "nan"],
+                ["--timeout", "0"],
+                ["--max-tokens", "0"],
+                ["--max-tokens", "-5"],
+            ):
+                with self.subTest(extra=extra):
+                    code = main(
+                        ["probe-reviewers", "--reviewer", R1.name, "--quiet", *extra]
+                    )
+                    self.assertEqual(code, 2)
 
     def test_cli_probe_record_write_error_returns_two(self):
         from assertboard.cli import main

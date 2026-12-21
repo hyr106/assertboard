@@ -404,6 +404,28 @@ class TestRunCrosscheck(unittest.TestCase):
         with self.assertRaises(CrosscheckError):
             run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture={"B1-3": []})
 
+    def test_invalid_run_limits_rejected_before_work(self):
+        fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
+        cases = [
+            ({"timeout": float("nan")}, "timeout"),
+            ({"timeout": float("inf")}, "timeout"),
+            ({"timeout": 0}, "timeout"),
+            ({"timeout": True}, "timeout"),
+            ({"max_tokens": 0}, "max_tokens"),
+            ({"max_tokens": True}, "max_tokens"),
+            ({"workers": -1}, "workers"),
+            ({"retries": -1}, "retries"),
+            ({"retry_delay": float("nan")}, "retry_delay"),
+            ({"retry_delay": -1}, "retry_delay"),
+            ({"max_calls": -1}, "max_calls"),
+        ]
+        for kwargs, needle in cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(CrosscheckError, needle):
+                    run_crosscheck(
+                        CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture, **kwargs
+                    )
+
     def test_fixture_mode_marks_no_real_calls(self):
         fixture = {
             "B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")},
@@ -500,6 +522,29 @@ class TestCli(unittest.TestCase):
         from assertboard.cli import main
 
         return main(argv)
+
+    def test_invalid_limits_exit_2_before_any_model_call(self):
+        for extra in (
+            ["--timeout", "nan"],
+            ["--timeout", "0"],
+            ["--max-tokens", "0"],
+            ["--max-tokens", "-5"],
+            ["--workers", "-1"],
+            ["--retries", "-1"],
+            ["--retry-delay", "nan"],
+            ["--max-calls", "-1"],
+        ):
+            with self.subTest(extra=extra):
+                code = self._run(
+                    [
+                        "crosscheck", CASE,
+                        "--reviewer", "deepseek/deepseek-chat",
+                        "--reviewer", "zeoapi/gpt-6.2-astra",
+                        "--quiet",
+                        *extra,
+                    ]
+                )
+                self.assertEqual(code, 2)
 
     def test_single_reviewer_exits_2(self):
         code = self._run(

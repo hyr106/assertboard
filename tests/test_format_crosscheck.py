@@ -473,6 +473,23 @@ class TestProjectFormat(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "工程目录遍历失败"):
                     format_check.validate_project(root)
 
+    def test_unresolvable_project_path_has_readable_error(self):
+        with TemporaryDirectory() as folder:
+            root = (Path(folder) / "proj").resolve()
+            root.mkdir()
+            manifest = root / "board.eprj3"
+            manifest.write_text("{}", encoding="utf-8")
+            real_resolve = Path.resolve
+
+            def fake_resolve(path, *args, **kwargs):
+                if path == manifest:
+                    raise RuntimeError("symlink loop")
+                return real_resolve(path, *args, **kwargs)
+
+            with patch.object(Path, "resolve", fake_resolve):
+                with self.assertRaisesRegex(ValueError, "无法解析工程路径"):
+                    format_check.validate_project(root)
+
     def test_only_known_symbol_image_error_is_advisory(self):
         problem = {"severity": "error", "code": "REF_DANGLING", "docType": "SYMBOL",
                    "type": "OBJ", "field": "content", "value": "blob:abc", "fileLine": 19}

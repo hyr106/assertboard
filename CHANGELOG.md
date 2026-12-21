@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.54] — 2026-12-21
+
+### Fixed
+
+- **Fail-fast validation for crosscheck / probe-reviewer limits**: `run_crosscheck()` now rejects non-finite or non-positive `timeout`, invalid `max_tokens`, negative `workers` / `retries` / `retry_delay` / `max_calls` up front instead of silently clamping or sending invalid values to a live API; `probe_reviewers()` applies the same validation before any request. CLI `crosscheck` and `probe-reviewers` now exit with code 2 and a readable error for these invalid arguments (including `--workers -1`, `--max-calls -1`, `--timeout nan`). Added tests.
+- **Project format-check path errors**: `validate_project()` reports unresolvable project/manifest paths (e.g. symlink loops) as a readable `ValueError` instead of leaking `RuntimeError`. Added test.
+
 ## [0.9.53] — 2026-12-21
 
 ### Fixed

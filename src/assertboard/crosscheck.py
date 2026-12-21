@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import threading
@@ -1421,9 +1422,31 @@ def run_crosscheck(
     断言规格指纹（spec_sha256）一致的成功（ok=true）复核，仅补跑缺失、失败或
     规格已变的调用位；real_model_calls 只计本次新增。
     """
-    retries = max(0, int(retries or 0))
-    retry_delay = max(0.0, float(retry_delay or 0.0))
-    max_calls = max(0, int(max_calls or 0))
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise CrosscheckError(f"timeout 必须是有限正数，实际 {timeout!r}")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
+        raise CrosscheckError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 0:
+        raise CrosscheckError(f"workers 必须是非负整数，实际 {workers!r}")
+    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+        raise CrosscheckError(f"retries 必须是非负整数，实际 {retries!r}")
+    if (
+        isinstance(retry_delay, bool)
+        or not isinstance(retry_delay, (int, float))
+        or not math.isfinite(retry_delay)
+        or retry_delay < 0
+    ):
+        raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {retry_delay!r}")
+    if isinstance(max_calls, bool) or not isinstance(max_calls, int) or max_calls < 0:
+        raise CrosscheckError(f"max_calls 必须是非负整数，实际 {max_calls!r}")
+    retries = int(retries)
+    retry_delay = float(retry_delay)
+    max_calls = int(max_calls)
     if fixture is not None:
         if not isinstance(fixture, dict):
             raise CrosscheckError("夹具顶层必须是对象（断言ID → 复核员 → 响应）")
