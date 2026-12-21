@@ -213,6 +213,13 @@ def resolve_config(
                     spec = cand
                     break
         if spec is None:
+            explicit_key_hint = api_key is not None and bool(str(api_key).strip())
+            if generic or explicit_key_hint:
+                source = "已设置 ASSERTBOARD_LLM_API_KEY" if generic else "已提供 api_key"
+                raise LLMError(
+                    f"{source}，但未指定厂商；请设置 ASSERTBOARD_LLM_PROVIDER（或直接传 provider=...）。"
+                    f"可选厂商: {', '.join(sorted(PROVIDERS))}"
+                )
             raise LLMError(
                 "未找到模型 API key。请设置以下任一环境变量：\n"
                 "  ASSERTBOARD_LLM_API_KEY（通用）\n"

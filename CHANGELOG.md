@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.79] — 2026-12-21
+
+### Fixed
+
+- **Module detection false positives**: `detect_modules()` now detects charger and CAN / RS-485 packs by whole net-name tokens (`VBAT`/`BAT`/`BATTERY`, `CAN_H`/`CAN_L`/`CAN1_TX`, `RS485_A`/`RS485_B`) instead of raw substring matching, so signals like `SCAN_EN` or `COMBAT_STAT` no longer trigger unrelated packs. Common aliases (`CAN1_TX`, `RS485_A`, `BATTERY`) are still recognized.
+- **Provider selection diagnostics**: `resolve_config()` now gives a specific error when a generic `ASSERTBOARD_LLM_API_KEY` or explicit `api_key` is present but no provider was specified, telling the user to set `ASSERTBOARD_LLM_PROVIDER` / pass `provider=` instead of claiming no API key was found.
+- **Handoff watcher input errors**: `watch_handoffs()` now converts an unreadable assertion file into a clear `ValueError` (`交接断言集不可读`) consistent with its other input validation errors instead of leaking a raw `FileNotFoundError` / `OSError`.
+
 ## [0.9.78] — 2026-12-21
 
 ### Fixed

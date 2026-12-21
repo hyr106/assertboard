@@ -389,7 +389,10 @@ def watch_handoffs(
         raise ValueError("交接收件目录不存在")
     if output.is_relative_to(inbox):
         raise ValueError("作业输出根目录必须位于收件目录之外")
-    policy = assertions.read_bytes()
+    try:
+        policy = assertions.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"交接断言集不可读: {assertions}: {exc}") from exc
     output.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + idle_timeout if idle_timeout is not None else None
     while True:

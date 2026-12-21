@@ -83,6 +83,17 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
             with self.assertRaises(LLMError):
                 resolve_config()
 
+    def test_generic_or_explicit_key_without_provider_reports_missing_provider(self) -> None:
+        clean_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        env = dict(clean_env)
+        env["ASSERTBOARD_LLM_API_KEY"] = "dummy-generic-key"
+        with mock.patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(LLMError, "未指定厂商"):
+                resolve_config()
+        with mock.patch.dict(os.environ, clean_env, clear=True):
+            with self.assertRaisesRegex(LLMError, "未指定厂商"):
+                resolve_config(api_key="dummy-explicit-key")
+
     def test_chat_dispatches_uniformly_across_all_16_vendors(self) -> None:
         clean_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
         for name, spec in PROVIDERS.items():

@@ -423,6 +423,19 @@ class TestQualityMalformedSet(unittest.TestCase):
             self.assertIn(expected, err.getvalue())
 
 
+class TestWatchHandoffInputErrors(unittest.TestCase):
+    def test_unreadable_assertion_file_is_reported_as_value_error(self):
+        from assertboard.handoff import watch_handoffs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            inbox = Path(tmp) / "inbox"
+            inbox.mkdir()
+            out = Path(tmp) / "out"
+            missing = Path(tmp) / "missing-assertions.json"
+            with self.assertRaisesRegex(ValueError, "交接断言集不可读"):
+                next(watch_handoffs(inbox, missing, out, idle_timeout=0))
+
+
 class TestPreflightOutputFailure(unittest.TestCase):
     def test_skill_preflight_reports_output_write_failure_as_blocked_json(self):
         import importlib.util

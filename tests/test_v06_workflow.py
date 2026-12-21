@@ -727,6 +727,29 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertNotIn("i2c", detect_modules(ctx(["SCLK", "MOSI", "GND"])))
         self.assertIn("usb_c", detect_modules(ctx(["USB_CC1", "USB_CC2", "GND"])))
 
+    def test_detect_modules_uses_token_aware_can_and_charger_matching(self):
+        from types import SimpleNamespace
+
+        class _Netlist:
+            def __init__(self, nets):
+                self._nets = nets
+
+            components = {}
+
+            def all_pins(self):
+                return [(None, SimpleNamespace(net=n)) for n in self._nets]
+
+        def ctx(nets):
+            return SimpleNamespace(netlist=_Netlist(nets), case_name="fake", case_dir="")
+
+        self.assertNotIn("can_rs485", detect_modules(ctx(["SCAN_EN", "GND"])))
+        self.assertNotIn("charger", detect_modules(ctx(["COMBAT_STAT", "GND"])))
+        self.assertIn("can_rs485", detect_modules(ctx(["CAN_H", "CAN_L"])))
+        self.assertIn("can_rs485", detect_modules(ctx(["CAN1_TX", "CAN1_RX"])))
+        self.assertIn("can_rs485", detect_modules(ctx(["RS485_A", "RS485_B"])))
+        self.assertIn("charger", detect_modules(ctx(["VBAT", "GND"])))
+        self.assertIn("charger", detect_modules(ctx(["BATTERY", "GND"])))
+
     def test_cli_suggest_rejects_blank_module_list(self):
         import contextlib
         import io

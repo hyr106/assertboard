@@ -143,7 +143,6 @@ def detect_modules(ctx: Any) -> list[str]:
     nets = _all_nets(ctx)
     comps = _components(ctx)
     texts = [_component_text(c) for c in comps]
-    norm_nets = {_norm_net(n) for n in nets}
     found: list[str] = []
 
     if any(re.search(r"STM32|CH32|ESP32|ATmega|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8", t) for t in texts):
@@ -160,11 +159,21 @@ def detect_modules(ctx: Any) -> list[str]:
         found.append("usb_c")
     if any(re.search(r"AMS1117|LM1117|ME6211|XC6206|LM317|TPS7|LDO|LM2596|MP1584|MP2307|TPS54|BUCK", t) for t in texts):
         found.append("power")
+    net_tokens = [
+        tok
+        for n in nets
+        for tok in re.split(r"[^A-Z0-9]+", (n or "").upper())
+        if tok
+    ]
     if any(re.search(r"TP4056|TP5100|IP2312|CN3791|LP4068|BQ2\d+|4056", t) for t in texts) or any(
-        "VBAT" in n or "BAT" in n for n in norm_nets
+        re.fullmatch(r"V?BATT?(?:ERY)?[0-9]*", tok) for tok in net_tokens
     ):
         found.append("charger")
-    if any("CAN" in n or "RS485" in n for n in norm_nets):
+    # 按分隔 token 识别 CAN / RS-485 网络，避免 SCAN_EN 之类的普通信号被误判为 CAN 总线。
+    if any(
+        re.fullmatch(r"CAN[0-9]*[HL]?", tok) or re.fullmatch(r"RS485[0-9]*[AB]?", tok)
+        for tok in net_tokens
+    ):
         found.append("can_rs485")
     return found
 
