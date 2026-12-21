@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.91] - 2026-12-21
+
+### Fixed
+- `pcb_pad_to_pad_clearance` 与 `pcb_solder_mask_bridge_check` 共用的焊盘铜边净距计算改为可旋转矩形精确距离（含完全包含判定）。此前忽略 `angle_deg` 按未旋转宽高计算，45° 等旋转焊盘可能把真实净距 0.114 mm 算成 0.203 mm 而漏检为 PASS。
+
+### Tests
+- 新增旋转 45° 双焊盘净距回归测试（tests 1388→1389）。
+
 ## [0.9.90] - 2026-12-21
 
 ### Fixed

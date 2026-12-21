@@ -335,6 +335,20 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         r_bal = evaluate(_a("pcb_layer_copper_usage_balance", balance_params), _ctx([], b_bal_ok))
         self.assertEqual(r_bal.verdict, Verdict.PASS, r_bal.evidence)
 
+    def test_pad_to_pad_clearance_respects_pad_rotation(self):
+        # 两块 20×4 mil 焊盘均旋转 45°，中心相距 12 mil：
+        # 按旧的非旋转轴对齐公式 y 向净距为 12-2-2=8 mil=0.2032mm（会误判 PASS）；
+        # 实际同向旋转矩形沿局部 y 的净距为 12/√2-4≈4.485mil=0.1139mm < 0.2mm，应判 FAIL。
+        pads = [
+            PcbPad("U1", "1", "N1", 0.0, 0.0, 20.0, 4.0, 1, angle_deg=45.0),
+            PcbPad("U1", "2", "N2", 0.0, 12.0, 20.0, 4.0, 1, angle_deg=45.0),
+        ]
+        r = evaluate(
+            _a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.2}),
+            _ctx([], PcbBoard("rot.epcb2", pads=pads)),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+
     def test_net_single_pin_orphan_check_catches_label_typo(self):
         _meta, _as, ctx1 = build_context(CASE1)
         self.assertEqual(evaluate(_a("net_single_pin_orphan_check", {}), ctx1).verdict, Verdict.PASS)

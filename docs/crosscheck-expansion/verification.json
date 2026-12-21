@@ -419,7 +419,7 @@
           "id": "X-DFM-9",
           "kind": "pcb_pad_to_pad_clearance",
           "verdict": "PASS",
-          "evidence": "焊盘间最小净距检查（18 个焊盘）：实测最小净距 0.5000 mm，要求 >= 0.1 mm"
+          "evidence": "焊盘间最小净距检查（18 个焊盘）：实测最小净距 0.6000 mm，要求 >= 0.1 mm"
         },
         {
           "id": "X-DFM-10",
