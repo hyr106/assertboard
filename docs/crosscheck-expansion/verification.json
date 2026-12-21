@@ -156,16 +156,16 @@
       "merged_total": 66,
       "base_summary": {
         "total": 54,
-        "pass": 50,
+        "pass": 49,
         "fail": 0,
-        "unverifiable": 4,
+        "unverifiable": 5,
         "error": 0
       },
       "merged_summary": {
         "total": 66,
-        "pass": 62,
+        "pass": 61,
         "fail": 0,
-        "unverifiable": 4,
+        "unverifiable": 5,
         "error": 0
       },
       "existing_unchanged": true,

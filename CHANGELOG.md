@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.117] - 2026-12-21
+
+- 清理 8 类“空证据/空目标仍判 PASS”的剩余边界：`pcb_net_sync`（两侧均空或 nets 过滤后均无对象）、`pcb_net_routed`（0 个可核对网络）、`pcb_parse_integrity`（解析统计 0 行）、`pcb_component_inside_board`（0 个有效坐标焊盘）、`pcb_via_size`（0 个过孔）、`pcb_via_to_via_clearance`（不足 2 个过孔或过滤后 0 对）、`net_no_short_between_rails`（网表缺少声明电源网络）、`pcb_net_via_count_limit`（指定网络在 PCB 上完全不存在）全部降级为 UNVERIFIABLE，不再以“核对 0 个对象”真空通过。
+- 同时对 `pcb_via_size` / `pcb_component_inside_board` 的 NaN/Infinity 几何坐标补 UNVERIFIABLE 守卫；为 `pcb_via_to_via_clearance` 的 `diff_net_only/same_net_only` 过滤后 0 对过孔补守卫。
+- 修正真实案例 `ldo-3v3-min` 的 `D2-7 pcb_via_size`：该板无过孔，旧基线把“核对 0 个过孔”判 PASS，现为 UNVERIFIABLE；ldo 基线更新为 54 = 49 PASS / 0 FAIL / 5 UNVERIFIABLE，同步刷新 `docs/crosscheck-expansion/verification.json` 归档与文档数字。
+- 新增 3 项空白证据守卫测试（全 140 类示例逐类探测空板+空网表，仅剩板框与层数 2 条合法 PASS），基线 1455→1458。
+
 ## [0.9.116] - 2026-12-21
 
 - 在 `evaluate` 入口统一做参数健全性检查：迭代遍历整棵 params 树，拦截 `NaN`/`Infinity`/溢出整数（含嵌套列表与字典，兼容极深与循环引用参数不崩溃），并复用 `check_param_types` 拒绝字符串 `"nan"` 冒充数值、布尔冒充整数等类型错误，统一返回 ERROR。

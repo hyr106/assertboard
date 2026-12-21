@@ -165,7 +165,7 @@ class TestCase4Detection(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def test_baseline_has_no_fail(self):
-        """案例 4 基线 0 FAIL（54 = 50 PASS / 0 FAIL / 4 UNVERIFIABLE）。"""
+        """案例 4 基线 0 FAIL（54 = 49 PASS / 0 FAIL / 5 UNVERIFIABLE）。"""
         self.assertEqual(self.study["summary"]["baseline_fail_ids"], [])
 
     def test_control_has_no_false_alarm(self):

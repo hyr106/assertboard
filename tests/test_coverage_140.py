@@ -336,7 +336,13 @@ class TestPcbGeometryCoverage(unittest.TestCase):
         b = _board(vias=[_via("SIG", 0, 0, rid="v1"), _via("SIG", 10, 0, rid="v2"), _via("CLK", 20, 0, rid="v3")])
         self.assertEqual(evaluate(_a("pcb_net_via_count_limit", {"nets": ["SIG", "CLK"], "max_vias": 2}), _ctx(board=b)).verdict, Verdict.PASS)
         self.assertEqual(evaluate(_a("pcb_net_via_count_limit", {"nets": ["SIG"], "max_vias": 1}), _ctx(board=b)).verdict, Verdict.FAIL)
-        self.assertEqual(evaluate(_a("pcb_net_via_count_limit", {"nets": ["GND"], "max_vias": 0}), _ctx(board=b)).verdict, Verdict.PASS)
+        # 指定网络在 PCB 上完全不存在时，不能把「0 个过孔」当成 PASS 证据
+        self.assertEqual(evaluate(_a("pcb_net_via_count_limit", {"nets": ["GND"], "max_vias": 0}), _ctx(board=b)).verdict, Verdict.UNVERIFIABLE)
+        b_gnd = _board(
+            pads=[PcbPad("U1", "1", "GND", 0.0, 0.0, 20.0, 20.0, 1)],
+            vias=[_via("SIG", 0, 0, rid="v1"), _via("SIG", 10, 0, rid="v2")],
+        )
+        self.assertEqual(evaluate(_a("pcb_net_via_count_limit", {"nets": ["GND"], "max_vias": 0}), _ctx(board=b_gnd)).verdict, Verdict.PASS)
 
     def test_pcb_mounting_holes_present(self):
         pads = [

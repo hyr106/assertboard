@@ -135,10 +135,10 @@ class TestSeverity(unittest.TestCase):
         self.assertEqual(data["summary"]["total"], 54)
         self.assertEqual(data["release"]["decision"], "CONDITIONAL")
         self.assertEqual(data["release"]["blocking_ids"], [])
-        self.assertEqual(len(data["release"]["conditional_ids"]), 4)
+        self.assertEqual(len(data["release"]["conditional_ids"]), 5)
         self.assertNotIn("release", data["summary"])
         self.assertEqual(data["decidability"]["total"], 54)
-        self.assertEqual(data["decidability"]["unverifiable"], 4)
+        self.assertEqual(data["decidability"]["unverifiable"], 5)
         # 每条结果都带默认分级
         self.assertTrue(all(r.get("severity") in SEVERITIES for r in data["results"]))
         # 旧版报告（无 severity / reason_code）仍可计算结论
@@ -197,8 +197,11 @@ class TestReasons(unittest.TestCase):
     def test_real_case_decidability(self):
         report = run_case(_case("ldo-3v3-min"))
         s = report.decidability
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"]), (54, 50, 0, 4))
-        self.assertEqual(s["unverifiable_by_reason"], {"MANUAL_JUDGMENT": 3, "TOPOLOGY_UNDECIDABLE": 1})
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"]), (54, 49, 0, 5))
+        self.assertEqual(
+            s["unverifiable_by_reason"],
+            {"EVIDENCE_MISSING": 1, "MANUAL_JUDGMENT": 3, "TOPOLOGY_UNDECIDABLE": 1},
+        )
         unv = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
         self.assertTrue(all(r.reason_code for r in unv))
         self.assertTrue(all(r.remediation for r in unv))

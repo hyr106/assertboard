@@ -1661,5 +1661,134 @@ class TestParamSanityGuards(unittest.TestCase):
         self.assertEqual(r_cycle.verdict, Verdict.UNVERIFIABLE)
 
 
+class TestBlankEvidenceGuards(unittest.TestCase):
+    """空 PCB / 空网表 / 全过滤场景不得以“核对 0 个对象”真空 PASS。"""
+
+    @staticmethod
+    def _blank_board():
+        from assertboard.evidence.pcb import PcbBoard
+
+        return PcbBoard(
+            "blank.epcb2",
+            outline_points=[(0.0, 0.0), (4000.0, 0.0), (4000.0, 4000.0), (0.0, 4000.0)],
+            copper_layer_ids={1, 2},
+            copper_layers=["Top Layer", "Bottom Layer"],
+            layer_names={1: "Top Layer", 2: "Bottom Layer"},
+        )
+
+    def _ctx(self, board, netlist_json: dict | None = None):
+        from assertboard.evidence.netlist import parse_netlist
+
+        td = tempfile.mkdtemp(prefix="ab-blank-")
+        nl_path = os.path.join(td, "test.net")
+        with open(nl_path, "w", encoding="utf-8") as fh:
+            json.dump(netlist_json or {"version": "5", "components": {}}, fh)
+        ctx = E.Context(case_dir=td, netlist_path=nl_path, export_dir=td, pcb_path="synthetic.epcb2")
+        ctx.netlist = parse_netlist(netlist_json or {"version": "5", "components": {}})
+        ctx.netlist_error = ""
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        return ctx
+
+    def test_blank_board_and_empty_netlist_are_unverifiable(self):
+        from assertboard.llm.prompt import KIND_SPECS
+
+        kinds = [
+            "pcb_net_sync",
+            "pcb_net_routed",
+            "pcb_parse_integrity",
+            "pcb_component_inside_board",
+            "pcb_via_size",
+            "pcb_via_to_via_clearance",
+            "net_no_short_between_rails",
+            "pcb_net_via_count_limit",
+        ]
+        ctx = self._ctx(self._blank_board())
+        for kind in kinds:
+            with self.subTest(kind=kind):
+                params = KIND_SPECS[kind]["example"]["params"]
+                r = E.evaluate(Assertion(id="T-BLANK", kind=kind, description=kind, params=params, source="test"), ctx)
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, f"{kind}: note={r.note} ev={r.evidence}")
+
+    def test_via_clearance_zero_pairs_and_nan_geometry(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbVia
+
+        vias = [
+            PcbVia("N1", 100.0, 100.0, 12.0, 24.0, record_id="v1"),
+            PcbVia("N1", 200.0, 100.0, 12.0, 24.0, record_id="v2"),
+        ]
+        b_same = PcbBoard("same.epcb2", vias=vias)
+        r_same = E.evaluate(
+            Assertion(
+                id="T-V2V",
+                kind="pcb_via_to_via_clearance",
+                description="diff_net_only with all same-net vias",
+                params={"min_hole_wall_mm": 0.25, "diff_net_only": True},
+                source="test",
+            ),
+            self._ctx(b_same),
+        )
+        self.assertEqual(r_same.verdict, Verdict.UNVERIFIABLE)
+
+        b_nan_via = PcbBoard("nan-via.epcb2", vias=[PcbVia("N1", 0.0, 0.0, float("nan"), 20.0)])
+        r_nan_via = E.evaluate(
+            Assertion(
+                id="T-VSIZE",
+                kind="pcb_via_size",
+                description="NaN via hole",
+                params={"min_hole_mm": 0.2, "min_diameter_mm": 0.4},
+                source="test",
+            ),
+            self._ctx(b_nan_via),
+        )
+        self.assertEqual(r_nan_via.verdict, Verdict.UNVERIFIABLE)
+
+        b_nan_pad = self._blank_board()
+        b_nan_pad.pads.append(PcbPad("U1", "1", "VCC", float("nan"), 0.0, 20.0, 20.0, 1))
+        r_nan_pad = E.evaluate(
+            Assertion(
+                id="T-CIB",
+                kind="pcb_component_inside_board",
+                description="NaN pad coordinate",
+                params={},
+                source="test",
+            ),
+            self._ctx(b_nan_pad),
+        )
+        self.assertEqual(r_nan_pad.verdict, Verdict.UNVERIFIABLE)
+
+    def test_rails_partially_missing_is_unverifiable(self):
+        from assertboard.evidence.netlist import Component, Netlist, Pin
+
+        comp = Component(
+            unique_id="u1",
+            designator="U1",
+            value="",
+            supplier_part="",
+            supplier_footprint="",
+            footprint_name="",
+            device_name="U1",
+            manufacturer="",
+            manufacturer_part="",
+            part_class="",
+            pins={"1": Pin("1", "1", "3V3"), "2": Pin("2", "2", "GND")},
+        )
+        nl = {"version": "5", "components": {}}  # placeholder for _ctx; override below
+        ctx = self._ctx(self._blank_board(), nl)
+        ctx.netlist = Netlist(version="5", project_id="p", components={"u1": comp}, raw={})
+        r = E.evaluate(
+            Assertion(
+                id="T-RAIL",
+                kind="net_no_short_between_rails",
+                description="missing 1V8 rail",
+                params={"rails": ["3V3", "GND", "1V8"]},
+                source="test",
+            ),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("1V8", r.note)
+
+
 if __name__ == "__main__":
     unittest.main()

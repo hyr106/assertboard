@@ -2,7 +2,7 @@
   "schema": 1,
   "kinds": 140,
   "pcb_kinds": 69,
-  "tests": 1455,
+  "tests": 1458,
   "format_tests": 40,
   "location_tests": 26,
   "crosscheck_tests": 102,
@@ -85,9 +85,9 @@
     {
       "name": "ldo-3v3-min",
       "total": 54,
-      "pass": 50,
+      "pass": 49,
       "fail": 0,
-      "unverifiable": 4,
+      "unverifiable": 5,
       "error": 0,
       "exit_code": 0
     },

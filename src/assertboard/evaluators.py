@@ -1645,9 +1645,11 @@ def eval_pcb_net_sync(a: Assertion, ctx: Context) -> Result:
     netlist_keys = {
         (c.designator, p.number) for c in ctx.netlist.components.values() for p in c.pins.values()
     }
+    pcb_checked = 0
     for (des, pin), net in sorted(pcb_nets.items()):
         if only and net not in only:
             continue
+        pcb_checked += 1
         if (des, pin) not in netlist_keys:
             violations.append(
                 Violation(
@@ -1661,7 +1663,11 @@ def eval_pcb_net_sync(a: Assertion, ctx: Context) -> Result:
             )
 
     ev = f"PCB PAD_NET 记录 {len(pcb_nets)} 个焊盘 vs 网表 {checked} 个引脚"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations, ev)
+    if checked == 0 and pcb_checked == 0:
+        return _unverifiable(a, "PCB 焊盘网络与网表引脚均为空（或都被 nets 过滤掉了），无法判定同步性")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_net_routed")
@@ -1727,6 +1733,8 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
             + " | ".join(uncertain)
             + "。可在 EDA 中查看该网络飞线、过孔起止层和铺铜连接。",
         )
+    if not nets:
+        return _unverifiable(a, "PCB 上没有可核对的网络（无焊盘/走线/过孔网络数据），无法判定连通性")
     return _ok(a, ev)
 
 
@@ -1865,7 +1873,11 @@ def eval_pcb_parse_integrity(a: Assertion, ctx: Context) -> Result:
         f"空 body {stats.empty_total} 条"
         + (f"（{stats.empty_body}）" if stats.empty_body else "")
     )
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations, ev)
+    if stats.lines <= 0:
+        return _unverifiable(a, "PCB 解析统计为 0 行记录，未读取到任何 PCB 数据，无法判定解析完整性")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_format_crosscheck")
@@ -1981,8 +1993,12 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
     margin_mil = float(a.params.get("margin_mm", 0)) / 0.0254
     x0, y0, x1, y1 = bbox
     violations: list[Violation] = []
+    unknown_pads = 0
 
     for pad in board.pads:
+        if not (math.isfinite(pad.x_mil) and math.isfinite(pad.y_mil)):
+            unknown_pads += 1
+            continue
         if (
             pad.x_mil < x0 + margin_mil
             or pad.x_mil > x1 - margin_mil
@@ -1999,8 +2015,15 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
                 )
             )
 
-    ev = f"PCB 板框 {board.width_mm:.2f}×{board.height_mm:.2f}mm，核对 {len(board.pads)} 个焊盘中心"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    checked = len(board.pads) - unknown_pads
+    ev = f"PCB 板框 {board.width_mm:.2f}×{board.height_mm:.2f}mm，核对 {checked} 个焊盘中心"
+    if violations:
+        return _fail(a, violations, ev)
+    if checked == 0:
+        return _unverifiable(a, "PCB 上没有坐标有效的焊盘记录，无法核对器件是否在板框内")
+    if unknown_pads:
+        return _unverifiable(a, f"{unknown_pads} 个焊盘坐标缺失或非有限，无法核对是否在板框内")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_pad_distance")
@@ -2993,7 +3016,11 @@ def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
     min_dia = a.params.get("min_diameter_mm")
 
     violations: list[Violation] = []
+    unknown = 0
     for v in board.vias:
+        if not (math.isfinite(v.hole_mil) and math.isfinite(v.diameter_mil)):
+            unknown += 1
+            continue
         hole_mm = v.hole_mil * 0.0254
         dia_mm = v.diameter_mil * 0.0254
         if hole_mm < float(min_hole) - 1e-6:
@@ -3005,8 +3032,15 @@ def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
                 Violation(net=v.net, expected=f"外径 >= {min_dia}mm", actual=f"{dia_mm:.3f}mm")
             )
 
-    ev = f"PCB VIA 记录，核对 {len(board.vias)} 个过孔"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    checked = len(board.vias) - unknown
+    ev = f"PCB VIA 记录，核对 {checked} 个过孔"
+    if violations:
+        return _fail(a, violations, ev)
+    if checked == 0:
+        return _unverifiable(a, "PCB VIA 记录为空或缺少有效孔径/外径，无法核对过孔尺寸")
+    if unknown:
+        return _unverifiable(a, f"{unknown} 个过孔孔径或外径缺失/非有限，无法核对过孔尺寸")
+    return _ok(a, ev)
 
 
 @evaluator("pcb_via_annular_ring")
@@ -5509,7 +5543,21 @@ def eval_net_no_short_between_rails(a: Assertion, ctx: Context) -> Result:
         _ = conn
 
     evidence = f"多电源域防短路检查（{len(rails)} 个网络：{rails}，豁免桥接 {sorted(allow_bridges)}）"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    netlist_nets = {
+        pin.net.strip()
+        for comp in nl.components.values()
+        for pin in comp.pins.values()
+        if pin.net and pin.net.strip()
+    }
+    missing = [rail for rail in rails if rail not in netlist_nets]
+    if missing:
+        return _unverifiable(
+            a,
+            f"网表中找不到声明的电源网络 {missing}，无法完整判定电源域之间是否存在短接",
+        )
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_component_courtyard_clearance")
@@ -8354,7 +8402,10 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
         and (net_filter is None or v.net in net_filter)
     ]
     if len(vias) < 2:
-        return _ok(a, f"过孔孔壁间距检查：范围内过孔 {len(vias)} 个，无需两两比对")
+        return _unverifiable(
+            a,
+            f"过孔孔壁间距检查：范围内有效过孔仅 {len(vias)} 个，无法两两比对，不能判 PASS",
+        )
 
     violations: list[Violation] = []
     worst_mm = float("inf")
@@ -8388,7 +8439,11 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     evidence = (
         f"过孔孔壁间距检查：比对 {pairs_checked} 对过孔，实测最小孔壁净距 {worst_s}，要求 >= {min_wall_mm:g} mm"
     )
-    return _fail(a, violations[:20], evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations[:20], evidence)
+    if pairs_checked == 0:
+        return _unverifiable(a, "过孔孔壁间距检查：没有满足相同/不同网络过滤条件的过孔对，无法判定")
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_silkscreen_over_pad")

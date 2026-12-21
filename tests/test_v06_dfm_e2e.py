@@ -57,7 +57,7 @@ class TestDfmCase(unittest.TestCase):
     def test_ldo_baseline_now_54(self):
         report = run_case(LDO)
         s = report.summary
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (54, 50, 0, 4, 0))
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (54, 49, 0, 5, 0))
         by_id = {r.assertion_id: r for r in report.results}
         self.assertEqual(by_id["D1-11"].verdict.value, "PASS")
 

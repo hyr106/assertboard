@@ -1059,6 +1059,16 @@ def eval_pcb_net_via_count_limit(a: Assertion, ctx: Context) -> Result:
     evidence = f"核对 {len(nets)} 个网络的过孔数（{summary}），上限 {max_vias}"
     if violations:
         return _fail(a, violations[:20], evidence)
+    present_nets = {str(p.net).strip() for p in board.pads if str(p.net).strip()}
+    present_nets.update(str(v.net).strip() for v in board.vias if str(v.net).strip())
+    present_nets.update(str(t.net).strip() for t in board.tracks if str(t.net).strip())
+    present_nets.update(str(p.net).strip() for p in board.pours if str(p.net).strip())
+    missing = [net for net in nets if net not in present_nets]
+    if missing:
+        return _unverifiable(
+            a,
+            f"PCB 上找不到网络 {missing} 的焊盘/走线/过孔/铺铜记录，无法核对过孔数",
+        )
     return _ok(a, evidence)
 
 
