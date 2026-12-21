@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.59] — 2026-12-21
+
+### Fixed
+
+- **Reviewer probe library validation**: `probe_reviewers()` now validates its `reviewers` argument directly (list/tuple, at least one distinct valid `Reviewer` with non-empty provider/model) before any request, raising `ValueError` instead of crashing on malformed entries. Added test.
+- **Chat request/protocol errors**: `chat()` validates that `messages` is a non-empty array of objects, wraps non-serializable request payloads (`TypeError`) and `http.client.HTTPException` protocol failures as readable `LLMError`s instead of leaking raw exceptions. Added test.
+
 ## [0.9.58] — 2026-12-21
 
 ### Fixed

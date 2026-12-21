@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import io
 import json
 import os
@@ -158,6 +159,28 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
                 with self.assertRaisesRegex(LLMError, "模型调用超时"):
                     chat([{"role": "user", "content": "ping"}],
                          provider="deepseek", transport_retries=0, timeout=0.01)
+
+    def test_chat_validates_messages_and_wraps_protocol_errors(self) -> None:
+        env = {k: v for k, v in os.environ.items()
+               if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        env["DEEPSEEK_API_KEY"] = "dummy-token"
+        with mock.patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(LLMError, "messages 必须是非空数组"):
+                chat([], provider="deepseek")
+            with self.assertRaisesRegex(LLMError, r"messages\[0\] 必须是 JSON 对象"):
+                chat(["oops"], provider="deepseek")
+            with self.assertRaisesRegex(LLMError, "请求无效"):
+                chat([{"role": "user", "content": object()}], provider="deepseek")
+            with mock.patch(
+                "urllib.request.urlopen",
+                side_effect=http.client.BadStatusLine("not http"),
+            ):
+                with self.assertRaisesRegex(LLMError, "模型网关响应异常"):
+                    chat(
+                        [{"role": "user", "content": "ping"}],
+                        provider="deepseek",
+                        transport_retries=0,
+                    )
 
     def test_doctor_reports_16_vendors_and_never_leaks_keys(self) -> None:
         sentinel = "sk-SHOULD-NEVER-APPEAR-IN-DOCTOR-OUTPUT-1234567890"

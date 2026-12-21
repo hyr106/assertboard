@@ -470,6 +470,13 @@ def chat(
       对 401/402/余额不足等非瞬态错误绝不掩盖并给出明确提醒。
     """
     spec, final_base, final_model, key = resolve_config(provider, model, base_url, api_key)
+    if not isinstance(messages, list) or not messages:
+        raise LLMError("messages 必须是非空数组")
+    for idx, message in enumerate(messages):
+        if not isinstance(message, dict):
+            raise LLMError(
+                f"messages[{idx}] 必须是 JSON 对象，实际为 {type(message).__name__}"
+            )
     if (
         isinstance(temperature, bool)
         or not isinstance(temperature, (int, float))
@@ -599,13 +606,18 @@ def chat(
             ) from exc
         except TimeoutError as exc:
             raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
-        except (ValueError, http.client.InvalidURL, UnicodeError) as exc:
+        except (ValueError, http.client.InvalidURL, TypeError, UnicodeError) as exc:
             raise LLMError(
                 f"模型端点或请求无效（{spec.name} / {final_model}）：{type(exc).__name__}: {exc}"
             ) from exc
         except OSError as exc:
             raise LLMError(
                 f"模型网络调用失败（{url}）：{type(exc).__name__}: {exc}"
+            ) from exc
+        except http.client.HTTPException as exc:
+            raise LLMError(
+                f"模型网关响应异常（{spec.name} / {final_model}）："
+                f"{type(exc).__name__}: {exc}"
             ) from exc
 
     def _truncated() -> LLMError:

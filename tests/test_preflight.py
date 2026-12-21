@@ -97,6 +97,27 @@ class TestProbeReviewers(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "至少需要 1 个复核员"):
             probe_reviewers([])
 
+    def test_malformed_reviewer_list_rejected_before_any_call(self):
+        called = []
+
+        def fake(messages, **kw):
+            called.append(1)
+            return ChatResult(content="OK", model=kw["model"], provider=kw["provider"], elapsed_ms=1)
+
+        bad = [
+            ("not-a-list", "复核员列表"),
+            ([], "至少需要 1 个复核员"),
+            ([object()], "Reviewer 对象"),
+            ([Reviewer("", "m")], "不能为空"),
+            ([Reviewer("deepseek", "  ")], "不能为空"),
+            ([R1, R1], "复核员重复"),
+        ]
+        for reviewers, needle in bad:
+            with self.subTest(reviewers=reviewers):
+                with self.assertRaisesRegex(ValueError, needle):
+                    probe_reviewers(reviewers, call=fake)
+        self.assertEqual(called, [])
+
     def test_invalid_limits_rejected_before_any_call(self):
         called = []
 

@@ -33,8 +33,24 @@ def probe_reviewers(
     max_tokens: int = 256,
 ) -> dict[str, Any]:
     """逐个探测复核员连通性；每次只调用一次，不做重试，不抛单员异常。"""
+    if not isinstance(reviewers, (list, tuple)):
+        raise ValueError("reviewers 必须是复核员列表")
     if not reviewers:
         raise ValueError("至少需要 1 个复核员进行 API 预检，空列表不能判定为 READY")
+    seen: set[str] = set()
+    for rv in reviewers:
+        if not isinstance(rv, Reviewer):
+            raise ValueError(f"复核员必须是 Reviewer 对象，实际为 {type(rv).__name__}")
+        if (
+            not isinstance(rv.provider, str)
+            or not isinstance(rv.model, str)
+            or not rv.provider.strip()
+            or not rv.model.strip()
+        ):
+            raise ValueError(f"复核员厂商和模型名不能为空：{rv!r}")
+        if rv.name in seen:
+            raise ValueError(f"复核员重复: {rv.name}（预检无需重复探测同一模型）")
+        seen.add(rv.name)
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
