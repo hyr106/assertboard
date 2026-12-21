@@ -13,12 +13,17 @@ from __future__ import annotations
 
 import re
 import zipfile
+import zlib
 from xml.etree import ElementTree as ET
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 # 防 zip 炸弹：单个 XML 成员解压后的声明大小上限（正常 BOM/坐标文件远小于此值）
 _MAX_XML_BYTES = 64 * 1024 * 1024
+
+# 防稀疏表撑爆内存：每行都会按 max_width 补齐，若少数行把列号拉到 XFD，
+# 再配合大量行会让二次物化规模达到 行数×16384。正常 BOM/坐标文件远小于此值。
+_MAX_TOTAL_CELLS = 2_000_000
 
 # Excel 列字母 -> 0 基下标
 _COL_RE = re.compile(r"^([A-Z]+)(\d+)$")
@@ -88,6 +93,7 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
         ET.ParseError,
         RuntimeError,
         NotImplementedError,
+        zlib.error,
     ) as exc:
         raise ValueError(f"xlsx 文件不可读或结构不合法: {path}: {exc}") from exc
 
@@ -102,10 +108,16 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
     rows: list[list[str]] = []
     max_width = 0
     parsed: list[list[tuple[int, str]]] = []
+    total_cells = 0
 
     for row in sheet_data.findall(f"{_NS}row"):
         cells: list[tuple[int, str]] = []
         for c in row.findall(f"{_NS}c"):
+            total_cells += 1
+            if total_cells > _MAX_TOTAL_CELLS:
+                raise ValueError(
+                    f"xlsx 工作表单元格总数超过上限（>{_MAX_TOTAL_CELLS}）: {path}"
+                )
             ref = c.get("r") or ""
             if not ref:
                 # OOXML 允许省略单元格引用；按当前行已出现的列顺序顺延一列。
@@ -141,6 +153,12 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
             cells.append((col_idx, text))
             max_width = max(max_width, col_idx + 1)
         parsed.append(cells)
+
+    expanded_cells = len(parsed) * max_width
+    if expanded_cells > _MAX_TOTAL_CELLS:
+        raise ValueError(
+            f"xlsx 工作表补齐后单元格总数超过上限（{expanded_cells} > {_MAX_TOTAL_CELLS}）: {path}"
+        )
 
     for cells in parsed:
         line = [""] * max_width

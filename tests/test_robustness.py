@@ -965,6 +965,69 @@ class TestXlsxReaderMalformed(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "工作表不是合法 XML"):
                 read_xlsx_rows(bad_xml)
 
+    def test_sparse_wide_sheet_total_cells_capped(self):
+        """少量行把列号拉到 XFD 时，不能按 行数×16384 无上限物化补齐。"""
+        from unittest import mock
+
+        from assertboard.evidence import xlsx_reader
+
+        shared = f'<sst xmlns="{self.NS}"/>'
+        wide_sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="XFD1"><v>1</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+        three_cells = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>2</v></c>'
+            '<c r="C1"><v>3</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            wide = self._make(tmp, shared, wide_sheet)
+            with mock.patch.object(xlsx_reader, "_MAX_TOTAL_CELLS", 1000):
+                with self.assertRaisesRegex(ValueError, "补齐后单元格总数超过上限"):
+                    xlsx_reader.read_xlsx_rows(wide)
+            import zipfile
+
+            dense = os.path.join(tmp, "dense.xlsx")
+            with zipfile.ZipFile(dense, "w") as zf:
+                zf.writestr("xl/sharedStrings.xml", shared)
+                zf.writestr("xl/worksheets/sheet1.xml", three_cells)
+            with mock.patch.object(xlsx_reader, "_MAX_TOTAL_CELLS", 2):
+                with self.assertRaisesRegex(ValueError, "单元格总数超过上限"):
+                    xlsx_reader.read_xlsx_rows(dense)
+
+    def test_corrupt_deflate_member_becomes_value_error(self):
+        """zip 成员压缩流损坏时统一转成 ValueError，而不是泄漏 zlib.error。"""
+        import zipfile
+
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows
+
+        shared = f'<sst xmlns="{self.NS}"/>'
+        sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="A1"><v>1</v></c></row>'
+            '<row r="2"><c r="A2"><v>2</v></c></row>'
+            '<row r="3"><c r="A3"><v>3</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "corrupt.xlsx")
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("xl/sharedStrings.xml", shared)
+                zf.writestr("xl/worksheets/sheet1.xml", sheet)
+            with open(path, "rb") as f:
+                raw = bytearray(f.read())
+            name = b"xl/worksheets/sheet1.xml"
+            pos = raw.find(name) + len(name)
+            for i in range(pos, min(pos + 40, len(raw))):
+                raw[i] ^= 0x5A
+            with open(path, "wb") as f:
+                f.write(raw)
+            with self.assertRaisesRegex(ValueError, "xlsx 文件不可读或结构不合法"):
+                read_xlsx_rows(path)
+
 
 class TestNetlistStructureValidation(unittest.TestCase):
     """网表顶层/字段结构畸形时应给出明确 ValueError，而不是 AttributeError。"""
