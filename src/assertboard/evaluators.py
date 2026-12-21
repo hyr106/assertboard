@@ -6074,7 +6074,13 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         except (TypeError, ValueError, OverflowError):
             parsed_pts = []
         if parsed_pts:
-            edges = [(parsed_pts[i], parsed_pts[(i + 1) % len(parsed_pts)]) for i in range(len(parsed_pts))]
+            if not (
+                math.isfinite(board.width_mm) and math.isfinite(board.height_mm)
+                and board.width_mm > 0 and board.height_mm > 0
+            ):
+                uncertain.append("板框退化（宽度或高度为 0），无法核对安装孔到板边距离")
+            else:
+                edges = [(parsed_pts[i], parsed_pts[(i + 1) % len(parsed_pts)]) for i in range(len(parsed_pts))]
         else:
             uncertain.append("板框坐标无法解析或含非有限值，无法核对安装孔到板边距离")
 
