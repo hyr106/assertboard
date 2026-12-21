@@ -69,6 +69,52 @@ def segment_rect_distance(
     return min(segment_to_segment(lx1, ly1, lx2, ly2, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
 
 
+def rect_rect_distance(
+    cx1: float,
+    cy1: float,
+    width1: float,
+    height1: float,
+    angle1_deg: float,
+    cx2: float,
+    cy2: float,
+    width2: float,
+    height2: float,
+    angle2_deg: float,
+) -> float:
+    """Shortest copper-edge distance between two oriented rectangles (0 if overlapping)."""
+    if (
+        not _finite(cx1, cy1, width1, height1, angle1_deg)
+        or not _finite(cx2, cy2, width2, height2, angle2_deg)
+        or width1 < 0
+        or height1 < 0
+        or width2 < 0
+        or height2 < 0
+    ):
+        return math.nan
+    # One rectangle fully contains the other: boundaries do not intersect, check centres.
+    if (
+        point_rect_distance(cx2, cy2, cx1, cy1, width1, height1, angle1_deg) == 0.0
+        or point_rect_distance(cx1, cy1, cx2, cy2, width2, height2, angle2_deg) == 0.0
+    ):
+        return 0.0
+    a = math.radians(angle1_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    hw, hh = width1 / 2.0, height1 / 2.0
+    local = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+    corners = [
+        (cx1 + u * ca - v * sa, cy1 + u * sa + v * ca)
+        for u, v in local
+    ]
+    return min(
+        segment_rect_distance(
+            corners[i][0], corners[i][1],
+            corners[(i + 1) % 4][0], corners[(i + 1) % 4][1],
+            cx2, cy2, width2, height2, angle2_deg,
+        )
+        for i in range(4)
+    )
+
+
 def arc_points(
     x1: float,
     y1: float,

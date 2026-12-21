@@ -36,7 +36,7 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.connectivity import point_to_segment, sample_arc_segments, segment_to_segment
-from .evidence.geometry import point_rect_distance, segment_rect_distance
+from .evidence.geometry import point_rect_distance, rect_rect_distance, segment_rect_distance
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.reference_plane import merge_connected_gaps, reference_gaps
 from .evidence.track_rules import project_track_minima
@@ -7926,9 +7926,13 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             return False
         return True if lv_nets is None else (net in lv_nets)
 
-    # 收集铜图元: ("seg", net, layers, x1, y1, x2, y2, half_w_mil, label) 或 ("pt", net, layers, x, y, r_mil, label)
+    # 收集铜图元:
+    #   ("seg", net, layers, x1, y1, x2, y2, half_w_mil, label)
+    #   ("pt", net, layers, x, y, r_mil, label)
+    #   ("rect", net, layers, cx, cy, width, height, angle_deg, label)
     hv_prims: list[tuple] = []
     lv_prims: list[tuple] = []
+    uncertain_pad = False
 
     def _add(target: list, item: tuple) -> None:
         if layer_filter and not (item[2] & layer_filter):
@@ -7954,8 +7958,15 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
 
     for pad in board.pads:
         layers = all_layers if (pad.layer_id == 12 or pad.hole_mil > 0) else {pad.layer_id}
-        r_mil = max(pad.width_mil, pad.height_mil) / 2.0
-        item = ("pt", pad.net, layers, pad.x_mil, pad.y_mil, r_mil, f"焊盘 {pad.designator}.{pad.pin}")
+        if not all(math.isfinite(v) for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)):
+            if pad.net in hv_nets or _is_lv(pad.net):
+                uncertain_pad = True
+            continue
+        angle = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+        # 焊盘按可旋转矩形参与精确铜边净距计算，不能用 max(W,H)/2 圆形近似：
+        # 旋转方形的外角会伸出圆外（漏报），长条焊盘短边方向又会被圆放大（误报）。
+        item = ("rect", pad.net, layers, pad.x_mil, pad.y_mil,
+                pad.width_mil, pad.height_mil, angle, f"焊盘 {pad.designator}.{pad.pin}")
         if pad.net in hv_nets:
             _add(hv_prims, item)
         elif _is_lv(pad.net):
@@ -7979,7 +7990,34 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             f"高压安规净距无法核对：高压图元 {len(hv_prims)} 个，低压/异网图元 {len(lv_prims)} 个",
         )
 
+    def _rect_pt_gap(rect: tuple, pt: tuple) -> tuple[float, float, float]:
+        c = point_rect_distance(
+            pt[3], pt[4], rect[3], rect[4], rect[5], rect[6], rect[7],
+        )
+        return mil_to_mm(max(0.0, c - pt[5])), rect[3], rect[4]
+
+    def _rect_seg_gap(rect: tuple, seg: tuple) -> tuple[float, float, float]:
+        c = segment_rect_distance(
+            seg[3], seg[4], seg[5], seg[6],
+            rect[3], rect[4], rect[5], rect[6], rect[7],
+        )
+        return mil_to_mm(max(0.0, c - seg[7])), rect[3], rect[4]
+
     def _prim_gap_mm(p1: tuple, p2: tuple) -> tuple[float, float, float]:
+        if p1[0] == "rect" and p2[0] == "rect":
+            c = rect_rect_distance(
+                p1[3], p1[4], p1[5], p1[6], p1[7],
+                p2[3], p2[4], p2[5], p2[6], p2[7],
+            )
+            return mil_to_mm(max(0.0, c)), (p1[3] + p2[3]) / 2.0, (p1[4] + p2[4]) / 2.0
+        if p1[0] == "rect" and p2[0] == "pt":
+            return _rect_pt_gap(p1, p2)
+        if p1[0] == "pt" and p2[0] == "rect":
+            return _rect_pt_gap(p2, p1)
+        if p1[0] == "rect" and p2[0] == "seg":
+            return _rect_seg_gap(p1, p2)
+        if p1[0] == "seg" and p2[0] == "rect":
+            return _rect_seg_gap(p2, p1)
         if p1[0] == "pt" and p2[0] == "pt":
             c = math.hypot(p1[3] - p2[3], p1[4] - p2[4])
             return mil_to_mm(max(0.0, c - p1[5] - p2[5])), (p1[3] + p2[3]) / 2.0, (p1[4] + p2[4]) / 2.0
@@ -8026,7 +8064,11 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         f"高压安规净距检查（高压 {sorted(hv_nets)}，图元 {len(hv_prims)}×{len(lv_prims)}）："
         f"实测最小净距 {worst_s}，要求 >= {min_mm:g} mm"
     )
-    return _fail(a, violations[:20], evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations[:20], evidence)
+    if uncertain_pad:
+        return _unverifiable(a, evidence + "；存在几何数据不完整的焊盘，未能全部核对")
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_tombstone_pad_symmetry")

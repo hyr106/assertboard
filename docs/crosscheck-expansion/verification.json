@@ -900,7 +900,7 @@
           "id": "X-HV-1",
           "kind": "pcb_creepage_hv_clearance",
           "verdict": "PASS",
-          "evidence": "高压安规净距检查（高压 ['HV_DC']，图元 2×60）：实测最小净距 7.3118 mm，要求 >= 2 mm"
+          "evidence": "高压安规净距检查（高压 ['HV_DC']，图元 2×60）：实测最小净距 7.2045 mm，要求 >= 2 mm"
         }
       ]
     },

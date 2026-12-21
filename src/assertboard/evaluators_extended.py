@@ -25,7 +25,7 @@ from .evaluators import (
     evaluator,
 )
 from .evidence.connectivity import point_to_segment
-from .evidence.geometry import point_rect_distance, segment_rect_distance
+from .evidence.geometry import rect_rect_distance
 from .evidence.nominal import nominal_si
 from .evidence.pcb import MIL_TO_MM, mil_to_mm
 from .intent_params import (
@@ -741,32 +741,9 @@ def eval_i2c_pullup_bus_integrity(a: Assertion, ctx: Context) -> Result:
 
 def _pad_edge_gap_mm(p1, p2) -> float:
     """两焊盘（按可旋转矩形建模）铜边最小净距，单位 mm。"""
-    # 一方完全包含另一方时边界不相交，需要先用中心点判断包含/重叠。
-    if point_rect_distance(
-        p2.x_mil, p2.y_mil, p1.x_mil, p1.y_mil,
-        p1.width_mil, p1.height_mil, float(getattr(p1, "angle_deg", 0.0) or 0.0),
-    ) == 0.0 or point_rect_distance(
-        p1.x_mil, p1.y_mil, p2.x_mil, p2.y_mil,
-        p2.width_mil, p2.height_mil, float(getattr(p2, "angle_deg", 0.0) or 0.0),
-    ) == 0.0:
-        return 0.0
-    ang1 = float(getattr(p1, "angle_deg", 0.0) or 0.0)
-    rad = math.radians(ang1)
-    ca, sa = math.cos(rad), math.sin(rad)
-    hw, hh = p1.width_mil / 2.0, p1.height_mil / 2.0
-    local = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
-    corners = [
-        (p1.x_mil + u * ca - v * sa, p1.y_mil + u * sa + v * ca)
-        for u, v in local
-    ]
-    ang2 = float(getattr(p2, "angle_deg", 0.0) or 0.0)
-    dist = min(
-        segment_rect_distance(
-            corners[i][0], corners[i][1],
-            corners[(i + 1) % 4][0], corners[(i + 1) % 4][1],
-            p2.x_mil, p2.y_mil, p2.width_mil, p2.height_mil, ang2,
-        )
-        for i in range(4)
+    dist = rect_rect_distance(
+        p1.x_mil, p1.y_mil, p1.width_mil, p1.height_mil, float(getattr(p1, "angle_deg", 0.0) or 0.0),
+        p2.x_mil, p2.y_mil, p2.width_mil, p2.height_mil, float(getattr(p2, "angle_deg", 0.0) or 0.0),
     )
     if not math.isfinite(dist):
         return math.nan

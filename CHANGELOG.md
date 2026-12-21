@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.94] - 2026-12-21
+
+### Fixed
+- `pcb_creepage_hv_clearance` 的焊盘改用可旋转矩形精确铜边净距（焊盘-焊盘、焊盘-过孔、焊盘-走线/圆弧），不再用 `max(W,H)/2` 圆形近似：
+  修复 45° 旋转方形高压焊盘外角伸出圆外导致的漏报 PASS，同时消除长条焊盘短边方向被圆放大导致的误报 FAIL；焊盘几何不完整时降级 UNVERIFIABLE。
+- 抽取 `evidence.geometry.rect_rect_distance` 供 `pcb_pad_to_pad_clearance` / `pcb_solder_mask_bridge_check` / `pcb_creepage_hv_clearance` 共用，消除重复实现。
+
+### Tests
+- 新增高压净距旋转方形漏报与长条焊盘误报双向回归测试（tests 1392→1393）。
+
 ## [0.9.93] - 2026-12-21
 
 ### Fixed

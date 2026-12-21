@@ -234,6 +234,38 @@ class TestPcbDfmAndSafetyKinds(unittest.TestCase):
         )
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
 
+    def test_pcb_creepage_hv_clearance_uses_rotated_pad_rectangle(self):
+        # 10×10 高压焊盘旋转 45°，距竖直 GND 走线中心 10 mil（线宽 2 mil）：
+        # 圆近似半径 5 mil 时净距=10-5-1=4 mil=0.1016mm（会误判 PASS）；
+        # 旋转矩形真实外沿 7.071 mil，净距=10-7.071-1=1.929 mil=0.0490mm < 0.08mm，应判 FAIL。
+        b_rot = PcbBoard(
+            path="hv-rot.epcb2",
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+            pads=[PcbPad("U1", "1", "HV_BUS", 0.0, 0.0, 10.0, 10.0, 1, angle_deg=45.0)],
+            tracks=[PcbTrack("GND", 1, 2.0, 10.0, -50.0, 10.0, 50.0, record_id="t_lv")],
+        )
+        r_rot = evaluate(
+            _a("pcb_creepage_hv_clearance", {"hv_nets": ["HV_BUS"], "lv_nets": ["GND"], "min_clearance_mm": 0.08}),
+            _ctx_nl([], b_rot),
+        )
+        self.assertEqual(r_rot.verdict, Verdict.FAIL, r_rot.evidence)
+
+        # 20×4 长条高压焊盘距上方水平 GND 走线中心 6 mil（线宽 2 mil）：
+        # 圆近似半径 10 mil 会算成 0（误判 FAIL）；实际矩形上沿仅 2 mil，净距=6-2-1=3 mil=0.0762mm >= 0.05mm -> PASS。
+        b_long = PcbBoard(
+            path="hv-long.epcb2",
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+            pads=[PcbPad("U2", "1", "HV_BUS", 0.0, 0.0, 20.0, 4.0, 1)],
+            tracks=[PcbTrack("GND", 1, 2.0, -50.0, 6.0, 50.0, 6.0, record_id="t_lv2")],
+        )
+        r_long = evaluate(
+            _a("pcb_creepage_hv_clearance", {"hv_nets": ["HV_BUS"], "lv_nets": ["GND"], "min_clearance_mm": 0.05}),
+            _ctx_nl([], b_long),
+        )
+        self.assertEqual(r_long.verdict, Verdict.PASS, r_long.evidence)
+
     def test_pcb_tombstone_pad_symmetry_real_and_asymmetric_fail(self):
         _meta, _as, ctx1 = build_context(CASE1)
         r_real = evaluate(_a("pcb_tombstone_pad_symmetry", {"max_width_ratio": 2.5}), ctx1)
