@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.83] - 2026-12-21
+
+### Fixed
+- `doctor` 对通用 `ASSERTBOARD_LLM_API_KEY` 的就绪度判断与 `provider.resolve_config` 对齐：未设置有效 `ASSERTBOARD_LLM_PROVIDER` 时不再把全部厂商误报为“已配置/READY”，而是输出 `generic_key_unassigned`、`selected_provider` 字段并在文本中明确提示；同时把 `ASSERTBOARD_LLM_PROVIDER` 规范化后参与厂商配置判断。
+- 收敛 `baseline._strip_fence` 的尾行围栏判断，仅在行首/行尾确为围栏标记时剥离，避免误改包含反引号的 JSON 字符串。
+
+### Tests
+- 新增通用 Key 未指定厂商与指定 `ASSERTBOARD_LLM_PROVIDER` 两种 doctor 场景回归测试（tests 1376→1377）。
+
 ## [0.9.82] - 2026-12-21
 
 ### Fixed

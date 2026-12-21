@@ -764,7 +764,8 @@ def _strip_fence(text: str) -> str:
                 rest = rest.rstrip()[:-3]
             return rest.strip()
         lines = lines[1:]
-    if lines and ("```" in lines[-1]):
+    last = lines[-1].strip() if lines else ""
+    if last.startswith("```") or last.endswith("```"):
         prefix = lines[-1].split("```", 1)[0]
         if prefix.strip():
             lines[-1] = prefix

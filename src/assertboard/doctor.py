@@ -90,6 +90,7 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
 
 def _probe_llm_providers() -> list[dict[str, Any]]:
     generic_key = bool(os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip())
+    env_provider = os.environ.get("ASSERTBOARD_LLM_PROVIDER", "").strip().lower()
     generic_base = os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
     rows: list[dict[str, Any]] = []
     for name in sorted(PROVIDERS):
@@ -101,7 +102,9 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
         rows.append(
             {
                 "provider": name,
-                "configured": has_own or generic_key or (not spec.requires_api_key),
+                # 通用 Key 只有在显式指定了有效厂商时才算该厂商已配置；
+                # 否则 resolve_config 会报“未指定厂商”，doctor 不能误报 READY。
+                "configured": has_own or (generic_key and env_provider == name) or (not spec.requires_api_key),
                 "key_env": spec.key_env,
                 "requires_api_key": spec.requires_api_key,
                 "default_model": spec.default_model,
@@ -176,6 +179,9 @@ def run_doctor(
     eda = _probe_lceda_cli(check_eda=check_eda, timeout=timeout)
     providers = _probe_llm_providers()
     configured_vendors = [p["provider"] for p in providers if p["configured"]]
+    env_provider = os.environ.get("ASSERTBOARD_LLM_PROVIDER", "").strip().lower()
+    generic_key = bool(os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip())
+    generic_key_unassigned = generic_key and env_provider not in PROVIDERS
     invalid_base_urls = [
         p["provider"]
         for p in providers
@@ -196,7 +202,8 @@ def run_doctor(
     bad_cases = [c["case"] for c in cases if not c["valid_json"]]
 
     return {
-        "ok": py_ok and len(kinds) > 0 and not bad_cases and root_ok and not invalid_base_urls,
+        "ok": py_ok and len(kinds) > 0 and not bad_cases and root_ok and not invalid_base_urls
+        and not generic_key_unassigned,
         "assertboard_version": __version__,
         "python": {"version": py_ver, "ok": py_ok},
         "assertion_kinds_count": len(kinds),
@@ -204,6 +211,9 @@ def run_doctor(
         "llm": {
             "registered_count": len(providers),
             "configured_vendors": configured_vendors,
+            "selected_provider": env_provider if env_provider in PROVIDERS else "",
+            "generic_key_present": generic_key,
+            "generic_key_unassigned": generic_key_unassigned,
             "invalid_base_urls": invalid_base_urls,
             "stream_enabled": os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes"),
             "providers": providers,
@@ -248,6 +258,11 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
             "  模型端点配置    地址无效: "
             + ", ".join(llm["invalid_base_urls"])
             + "（需以 http:// 或 https:// 开头并包含主机名）"
+        )
+    if llm.get("generic_key_unassigned"):
+        lines.append(
+            "  模型厂商配置    已设置 ASSERTBOARD_LLM_API_KEY 但未设置有效的 ASSERTBOARD_LLM_PROVIDER，"
+            "调用模型前请指定厂商（如 deepseek），或改用各厂商专用 Key"
         )
 
     cinfo = diag["cases"]

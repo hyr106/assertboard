@@ -159,6 +159,26 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertNotIn(sentinel, text)
         self.assertNotIn(sentinel, raw_json)
 
+    def test_doctor_flags_unassigned_generic_key_and_honors_provider_env(self):
+        sentinel = "sk-TOPSECRET-GENERIC-KEY-1234567890"
+        with mock.patch.dict(os.environ, {"ASSERTBOARD_LLM_API_KEY": sentinel}, clear=True):
+            diag = run_doctor(check_eda=False)
+            text = render_doctor_text(diag)
+        self.assertFalse(diag["ok"])
+        self.assertTrue(diag["llm"]["generic_key_present"])
+        self.assertTrue(diag["llm"]["generic_key_unassigned"])
+        self.assertNotIn("deepseek", diag["llm"]["configured_vendors"])
+        self.assertIn("ASSERTBOARD_LLM_PROVIDER", text)
+        self.assertNotIn(sentinel, text + json.dumps(diag, ensure_ascii=False))
+
+        env = {"ASSERTBOARD_LLM_API_KEY": sentinel, "ASSERTBOARD_LLM_PROVIDER": "DeepSeek"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            diag2 = run_doctor(check_eda=False)
+        self.assertTrue(diag2["ok"])
+        self.assertFalse(diag2["llm"]["generic_key_unassigned"])
+        self.assertEqual(diag2["llm"]["selected_provider"], "deepseek")
+        self.assertIn("deepseek", diag2["llm"]["configured_vendors"])
+
     def test_doctor_flags_empty_duplicate_and_bad_shape_cases(self):
         from assertboard.doctor import _probe_cases
 
