@@ -2834,6 +2834,26 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_courtyard_clearance_pad_box_overflow_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        b = self._blank_board(
+            components={
+                "U1": PcbComponent("U1", 0.0, 0.0, 0.0, 1),
+                "U2": PcbComponent("U2", 0.0, 0.0, 0.0, 1),
+            },
+            pads=[
+                PcbPad("U1", "1", "", 0.0, 0.0, 1.7e308, 1.7e308, 1, angle_deg=45.0),
+                PcbPad("U2", "1", "", 0.0, 0.0, 20.0, 20.0, 1),
+            ],
+        )
+        r = E.evaluate(
+            self._a("pcb_component_courtyard_clearance", {"min_clearance_mm": 0.2}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("溢出", r.note)
+
     def test_net_length_window_sum_overflow_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbTrack
 

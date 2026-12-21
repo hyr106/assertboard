@@ -5936,13 +5936,26 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
             ca, sa = abs(math.cos(ang)), abs(math.sin(ang))
             hx = max((p.width_mil * ca + p.height_mil * sa) / 2.0, p.hole_mil / 2.0)
             hy = max((p.width_mil * sa + p.height_mil * ca) / 2.0, p.hole_mil / 2.0)
-            xs0.append(p.x_mil - hx)
-            xs1.append(p.x_mil + hx)
-            ys0.append(p.y_mil - hy)
-            ys1.append(p.y_mil + hy)
+            if not (math.isfinite(hx) and math.isfinite(hy)):
+                uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 旋转包围盒溢出，无法计算间距")
+                pad_bad = True
+                break
+            x0, x1, y0, y1 = p.x_mil - hx, p.x_mil + hx, p.y_mil - hy, p.y_mil + hy
+            if not all(math.isfinite(v) for v in (x0, x1, y0, y1)):
+                uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 包围盒坐标溢出，无法计算间距")
+                pad_bad = True
+                break
+            xs0.append(x0)
+            xs1.append(x1)
+            ys0.append(y0)
+            ys1.append(y1)
         if pad_bad:
             continue
-        boxes.append((des, comp.side, min(xs0) - margin_mil, min(ys0) - margin_mil, max(xs1) + margin_mil, max(ys1) + margin_mil))
+        box = (des, comp.side, min(xs0) - margin_mil, min(ys0) - margin_mil, max(xs1) + margin_mil, max(ys1) + margin_mil)
+        if not all(math.isfinite(v) for v in box[2:]):
+            uncertain_geom.append(f"器件 {des} 间距包络坐标溢出，无法计算间距")
+            continue
+        boxes.append(box)
 
     if len(boxes) < 2:
         if uncertain_geom:
@@ -5962,17 +5975,25 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
             checked += 1
             dx = max(0.0, bx0 - ax1, ax0 - bx1)
             dy = max(0.0, by0 - ay1, ay0 - by1)
+            if not (math.isfinite(dx) and math.isfinite(dy)):
+                checked -= 1
+                uncertain_geom.append(f"器件 {d1}/{d2} 包络间距溢出，无法计算净距")
+                continue
             if dx == 0.0 and dy == 0.0:
                 overlap_x = min(ax1, bx1) - max(ax0, bx0)
                 overlap_y = min(ay1, by1) - max(ay0, by0)
                 clr_mm = -mil_to_mm(min(overlap_x, overlap_y))
             else:
                 clr_mm = mil_to_mm(math.hypot(dx, dy))
+            if not math.isfinite(clr_mm):
+                checked -= 1
+                uncertain_geom.append(f"器件 {d1}/{d2} 包络净距非有限，无法判定")
+                continue
             if clr_mm < tightest_mm:
                 tightest_mm = clr_mm
             if clr_mm + 1e-6 < min_clr_mm:
-                mx = 0.25 * (ax0 + ax1 + bx0 + bx1)
-                my = 0.25 * (ay0 + ay1 + by0 + by1)
+                mx = ax0 / 4.0 + ax1 / 4.0 + bx0 / 4.0 + bx1 / 4.0
+                my = ay0 / 4.0 + ay1 / 4.0 + by0 / 4.0 + by1 / 4.0
                 violations.append(
                     Violation(
                         designator=f"{d1} / {d2}",
