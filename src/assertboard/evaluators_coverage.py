@@ -244,11 +244,23 @@ def eval_component_value_parseable(a: Assertion, ctx: Context) -> Result:
     exclude = {d.strip() for d in a.params.get("exclude", [])}
     nl = ctx.netlist
 
+    violations: list[Violation] = []
     if explicit:
         comps = []
         for des in [d.strip() for d in explicit]:
+            if des in exclude:
+                continue
             comp = nl.by_designator(des)
-            if comp is not None and des not in exclude:
+            if comp is None:
+                violations.append(
+                    Violation(
+                        designator=des,
+                        expected="器件存在于网表且 Value 可解析",
+                        actual="未找到器件",
+                        detail=f"显式指定的位号 {des} 不存在于网表",
+                    )
+                )
+            else:
                 comps.append(comp)
     else:
         comps = [
@@ -257,10 +269,8 @@ def eval_component_value_parseable(a: Assertion, ctx: Context) -> Result:
             and c.designator.strip() not in exclude
         ]
 
-    if not comps:
+    if not comps and not violations:
         return _unverifiable(a, f"网表中没有匹配前缀 {list(prefixes)} 的可解析器件")
-
-    violations: list[Violation] = []
     parsed = 0
     for comp in comps:
         des = comp.designator.strip()
@@ -534,9 +544,16 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if same_exempt and p.net.strip() and p.net.strip() == t.net.strip():
                 continue
-            # 包围盒下界预筛：仅对可能小于阈值的对做精确几何
-            dx = max(p.x_mil - p.width_mil / 2 - txmax, txmin - (p.x_mil + p.width_mil / 2), 0.0)
-            dy = max(p.y_mil - p.height_mil / 2 - tymax, tymin - (p.y_mil + p.height_mil / 2), 0.0)
+            # 包围盒下界预筛：仅对可能小于阈值的对做精确几何。
+            # 焊盘可能带旋转角度，必须用旋转后的轴对齐包围盒（AABB）做下界；
+            # 否则 45° 等角度下投影变大时会被按未旋转宽高算出的下界误筛掉。
+            angle = float(getattr(p, "angle_deg", 0.0) or 0.0)
+            rad = math.radians(angle)
+            cos_a, sin_a = abs(math.cos(rad)), abs(math.sin(rad))
+            pad_hx = (p.width_mil * cos_a + p.height_mil * sin_a) / 2.0
+            pad_hy = (p.width_mil * sin_a + p.height_mil * cos_a) / 2.0
+            dx = max(p.x_mil - pad_hx - txmax, txmin - (p.x_mil + pad_hx), 0.0)
+            dy = max(p.y_mil - pad_hy - tymax, tymin - (p.y_mil + pad_hy), 0.0)
             if math.hypot(dx, dy) - half_w >= min_mil - 1e-9:
                 continue
             dist = _segment_rect_distance(

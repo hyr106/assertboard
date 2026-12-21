@@ -129,6 +129,18 @@ class ExactClearanceEvaluatorTest(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertIn("焊盘按旋转后矩形", r.evidence)
 
+    def test_rotated_pad_prefilter_does_not_skip_real_clearance_violation(self):
+        # 20×4 焊盘绕中心旋转 45°：焊盘在 x=±1 区域上边缘到 y≈3.83，
+        # 水平走线 y=7（线宽 2 mil，x∈[-1,1]）边缘净距约 1.24 mil（0.032 mm），
+        # 小于 0.1 mm 阈值。旧的未旋转包围盒预筛会算出 4 mil 下界并误跳过该对。
+        nl = Netlist(version="5", project_id="p", components={"u_U1": _comp("U1", {"1": "GND"})}, raw={})
+        pad = PcbPad("U1", "1", "GND", 0.0, 0.0, 20.0, 4.0, 1, angle_deg=45.0)
+        track = PcbTrack("SIG", 1, 2.0, -1.0, 7.0, 1.0, 7.0, record_id="t1")
+        b = _board(pads=[pad], tracks=[track])
+        r = evaluate(_a("pcb_track_pad_clearance", {"min_clearance_mm": 0.1}), _ctx(nl=nl, board=b))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("近邻精确计算 1 对", r.evidence)
+
     def test_arc_track_to_pad_clearance_is_evaluated(self):
         # DOT 圆弧 (100,0)→(0,100)，圆心角 90°，圆心在原点，半径 100；焊盘正盖住 45° 弧点
         arc = PcbArc("SIG", 1, 2.0, 100.0, 0.0, 0.0, 100.0, 90.0, "DOT", record_id="a1")

@@ -161,6 +161,14 @@ class TestNetlistCoverage(unittest.TestCase):
 
         self.assertEqual(evaluate(_a("component_value_parseable", {}), _ctx(_nl(_comp("U1", value="")))).verdict, Verdict.UNVERIFIABLE)
 
+    def test_component_value_parseable_missing_explicit_designator_fails(self):
+        ctx = _ctx(_nl(_comp("R1", value="10kΩ")))
+        r = evaluate(_a("component_value_parseable", {"designators": ["R1", "R9"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual([v.designator for v in r.violations], ["R9"])
+        r2 = evaluate(_a("component_value_parseable", {"designators": ["R9"]}), ctx)
+        self.assertEqual(r2.verdict, Verdict.FAIL)
+
     def test_led_current_limit_resistor(self):
         ok = _ctx(_nl(
             _comp("LED1", {"1": "LED_A", "2": "GND"}, value="LED", device="LED"),
