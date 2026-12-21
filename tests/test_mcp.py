@@ -397,7 +397,7 @@ class TestRunAcceptanceBaseline(unittest.TestCase):
                 {"case_dir": CASE1, "since_report": good, "fail_on": "bogus"},
             )
             self.assertTrue(r_policy["isError"])
-            self.assertIn("未知门禁策略", tool_text(r_policy))
+            self.assertIn("参数 fail_on 必须是以下值之一", tool_text(r_policy))
 
             r_missing = call_tool(
                 "run_acceptance",
@@ -690,6 +690,44 @@ class TestNewReadOnlyTools(unittest.TestCase):
         self.assertIn("VCC", data["digest"])
         self.assertIn("R6", data["digest"])
         self.assertEqual(before, dir_digest(CASE1))
+
+
+class TestToolArgumentValidation(unittest.TestCase):
+    """tools/call 必须按声明的 inputSchema 校验，并且 falsy 非对象参数不能被当作空对象。"""
+
+    def test_falsy_non_object_arguments_are_rejected(self):
+        for bad in ([], 0, "", False):
+            with self.subTest(arguments=bad):
+                resp = mcp.handle_message(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "tools/call",
+                        "params": {"name": "run_acceptance", "arguments": bad},
+                    }
+                )
+                self.assertIn("error", resp)
+                self.assertEqual(resp["error"]["code"], -32602)
+
+    def test_schema_mismatch_returns_readable_tool_error(self):
+        cases = [
+            ("run_acceptance", {"bogus": 1}, "缺少必填参数 case_dir"),
+            ("run_acceptance", {"case_dir": CASE1, "bogus": 1}, "未声明参数"),
+            ("run_acceptance", {"case_dir": True}, "必须是 string"),
+            ("run_acceptance", {"case_dir": CASE1, "include_markdown": "yes"}, "必须是 boolean"),
+            ("run_acceptance", {"case_dir": CASE1, "fail_on": "bogus"}, "必须是以下值之一"),
+        ]
+        for name, args, needle in cases:
+            with self.subTest(needle=needle):
+                result = call_tool(name, args)
+                self.assertTrue(result["isError"])
+                text = tool_text(result)
+                self.assertIn("参数校验失败", text)
+                self.assertIn(needle, text)
+
+    def test_valid_arguments_still_execute(self):
+        result = call_tool("run_acceptance", {"case_dir": CASE1, "include_markdown": False})
+        self.assertFalse(result["isError"])
 
 
 if __name__ == "__main__":

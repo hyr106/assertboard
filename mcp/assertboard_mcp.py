@@ -594,6 +594,43 @@ def _error(msg_id: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
 
 
+_ARG_TYPE_CHECKS: dict[str, Callable[[Any], bool]] = {
+    "string": lambda v: isinstance(v, str),
+    "boolean": lambda v: isinstance(v, bool),
+    "object": lambda v: isinstance(v, dict),
+    "array": lambda v: isinstance(v, list),
+    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+}
+
+
+def _validate_tool_arguments(schema: dict[str, Any], arguments: dict[str, Any]) -> str:
+    """按 inputSchema 校验 arguments；通过返回空串，失败返回可读原因。"""
+    props = schema.get("properties") or {}
+    for key in schema.get("required") or []:
+        if key not in arguments:
+            return f"缺少必填参数 {key}"
+    if schema.get("additionalProperties") is False:
+        extra = sorted(set(arguments) - set(props))
+        if extra:
+            return f"包含未声明参数: {', '.join(extra)}"
+    for key, value in arguments.items():
+        spec = props.get(key)
+        if not isinstance(spec, dict):
+            continue
+        expected = spec.get("type")
+        if isinstance(expected, str) and expected in _ARG_TYPE_CHECKS:
+            if not _ARG_TYPE_CHECKS[expected](value):
+                return (
+                    f"参数 {key} 必须是 {expected} 类型，"
+                    f"实际为 {type(value).__name__}"
+                )
+        options = spec.get("enum")
+        if isinstance(options, list) and value not in options:
+            return f"参数 {key} 必须是以下值之一: {', '.join(str(x) for x in options)}"
+    return ""
+
+
 def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     """处理一条 JSON-RPC 消息。通知（无 id）返回 None。"""
     method = str(msg.get("method") or "")
@@ -636,9 +673,19 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         spec = TOOLS.get(name)
         if spec is None:
             return _error(msg_id, -32602, f"未知工具: {name}（可用: {sorted(TOOLS)}）")
-        arguments = params.get("arguments") or {}
+        raw_arguments = params.get("arguments")
+        arguments = {} if raw_arguments is None else raw_arguments
         if not isinstance(arguments, dict):
             return _error(msg_id, -32602, "arguments 必须是对象")
+        problem = _validate_tool_arguments(spec["inputSchema"], arguments)
+        if problem:
+            return _result(
+                msg_id,
+                {
+                    "content": [{"type": "text", "text": f"参数校验失败：{problem}"}],
+                    "isError": True,
+                },
+            )
         try:
             text, is_error = spec["handler"](arguments)
         except Exception as exc:
