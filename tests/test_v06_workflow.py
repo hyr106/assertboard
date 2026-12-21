@@ -146,6 +146,18 @@ class TestReasons(unittest.TestCase):
         self.assertEqual(classify_unverifiable("foo", "模型结论分歧"), "MODEL_DISAGREEMENT")
         self.assertEqual(classify_unverifiable("foo", "完全未知原因"), "OTHER")
 
+    def test_geometry_clues_take_precedence_over_generic_missing_wording(self):
+        self.assertEqual(
+            classify_unverifiable("pcb_edge_clearance", "铺铜几何数据缺失，间距无法判定"),
+            "GEOMETRY_INCOMPLETE",
+        )
+        self.assertEqual(
+            classify_unverifiable("pcb_net_routed", "缺少层信息未知的几何证据"),
+            "GEOMETRY_INCOMPLETE",
+        )
+        # 纯证据缺失（不含几何线索）仍归 EVIDENCE_MISSING。
+        self.assertEqual(classify_unverifiable("foo", "证据缺失，未归档"), "EVIDENCE_MISSING")
+
     def test_remediation_extract_and_default(self):
         code, rem = annotation_for("manual_confirm", "无客观判据；建议验证方法：实测电流并对照曲线")
         self.assertEqual(code, "MANUAL_JUDGMENT")

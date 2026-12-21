@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.88] - 2026-12-21
+
+### Fixed
+- `reasons.classify_unverifiable` 调整原因码判定优先级：几何线索（铺铜/铜皮/几何数据/层信息未知等）先于泛化的「缺失/不可用」判断，`铺铜几何数据缺失` 这类说明不再被误归为 `EVIDENCE_MISSING`，而是稳定的 `GEOMETRY_INCOMPLETE`。
+
+### Tests
+- 新增几何线索优先于通用缺失措辞的原因码回归测试（tests 1383→1384）。
+
 ## [0.9.87] - 2026-12-21
 
 ### Fixed
