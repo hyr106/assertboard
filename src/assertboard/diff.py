@@ -127,7 +127,12 @@ def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = 
         if ov in FAIL_VERDICTS and nv == "PASS":
             buckets["fixed"].append(rec)
         elif ov in FAIL_VERDICTS and nv in FAIL_VERDICTS:
-            buckets["persisting"].append(rec)
+            # 旧 FAIL 变为 ERROR 属于新出现的求值错误，必须归入阻断桶，
+            # 不能因为两侧都是失败判定就当作存量问题放行。
+            if ov != "ERROR" and nv == "ERROR":
+                buckets["new_fail"].append(rec)
+            else:
+                buckets["persisting"].append(rec)
         elif ov in FAIL_VERDICTS and nv == "UNVERIFIABLE":
             buckets["new_unverifiable"].append(rec)
         elif ov == "UNVERIFIABLE" and nv == "PASS":

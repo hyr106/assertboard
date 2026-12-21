@@ -735,6 +735,28 @@ class TestXlsxReaderMalformed(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "内部 XML 过大"):
                     xlsx_reader.read_xlsx_rows(path)
 
+    def test_forged_small_declared_size_cannot_bypass_actual_xml_cap(self):
+        """zip 头声明的 file_size 很小但实际解压更大时，流式读取仍必须拦截。"""
+        import contextlib
+        import io
+        from unittest import mock
+
+        from assertboard.evidence import xlsx_reader
+
+        class _Info:
+            file_size = 4
+
+        class _FakeZip:
+            def getinfo(self, name):
+                return _Info()
+
+            def open(self, info):
+                return contextlib.nullcontext(io.BytesIO(b"x" * 64))
+
+        with mock.patch.object(xlsx_reader, "_MAX_XML_BYTES", 8):
+            with self.assertRaisesRegex(ValueError, "实际解压超过上限"):
+                xlsx_reader._read_xml_member(_FakeZip(), "xl/worksheets/sheet1.xml")
+
     def test_encrypted_or_unsupported_zip_errors_become_value_error(self):
         from unittest import mock
 

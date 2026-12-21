@@ -37,7 +37,21 @@ def _read_xml_member(zf: zipfile.ZipFile, name: str) -> bytes:
         raise ValueError(
             f"xlsx 内部 XML 过大（{info.file_size} 字节，上限 {_MAX_XML_BYTES}）: {name}"
         )
-    return zf.read(info)
+    # 声明大小可能被伪造；流式读取并累计实际字节数，超限立即中止。
+    chunks: list[bytes] = []
+    total = 0
+    with zf.open(info) as stream:
+        while True:
+            chunk = stream.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _MAX_XML_BYTES:
+                raise ValueError(
+                    f"xlsx 内部 XML 实际解压超过上限（>{_MAX_XML_BYTES} 字节）: {name}"
+                )
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _read_shared_strings(zf: zipfile.ZipFile) -> list[str]:

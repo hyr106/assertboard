@@ -239,6 +239,20 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(s["release_old"], "NO_GO")
         self.assertEqual(s["release_new"], "NO_GO")
 
+    def test_fail_to_error_is_a_new_blocking_failure(self):
+        """旧 FAIL 变为 ERROR 是新出现的求值错误，必须归入 new_fail 并阻断。"""
+        old = {"case": "a", "results": [_report_result("A", "FAIL")]}
+        new = {"case": "a", "results": [_report_result("A", "ERROR")]}
+        diff = compare_reports(old, new, fail_on="new-fail")
+        self.assertEqual([x["id"] for x in diff["buckets"]["new_fail"]], ["A"])
+        self.assertEqual(diff["buckets"]["persisting"], [])
+        self.assertFalse(diff["gate"]["passed"])
+        # 旧 ERROR 仍为 ERROR 属于存量问题，不重复计为新引入。
+        old_err = {"case": "a", "results": [_report_result("A", "ERROR")]}
+        still_err = compare_reports(old_err, new, fail_on="new-fail")
+        self.assertEqual(still_err["buckets"]["new_fail"], [])
+        self.assertEqual([x["id"] for x in still_err["buckets"]["persisting"]], ["A"])
+
     def test_policies(self):
         old, new = self._reports()
         d_new = compare_reports(old, new, fail_on="new-fail")
