@@ -2769,6 +2769,55 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_copper_edge_clearance_huge_track_and_via_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbTrack, PcbVia
+
+        b = self._blank_board(
+            tracks=[PcbTrack("SIG", 1, 6.0, 1.5e308, 1.5e308, 1.5e308, 1.5e308, record_id="t1")],
+            vias=[PcbVia(net="SIG", x_mil=1.5e308, y_mil=1.5e308, hole_mil=10.0, diameter_mil=20.0, record_id="v1")],
+        )
+        r = E.evaluate(
+            self._a("pcb_copper_edge_clearance", {
+                "include": ["tracks", "vias"], "min_clearance_mm": 0.2,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("无法计算", r.note)
+
+    def test_copper_edge_clearance_zero_angle_arc_is_unverifiable_not_error(self):
+        from assertboard.evidence.pcb import PcbArc
+
+        b = self._blank_board(
+            arcs=[PcbArc("SIG", 1, 6.0, 100.0, 100.0, 200.0, 100.0, 0.0, record_id="a0")],
+        )
+        r = E.evaluate(
+            self._a("pcb_copper_edge_clearance", {
+                "include": ["tracks"], "min_clearance_mm": 0.2,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("圆心角退化", r.note)
+
+    def test_mounting_hole_distance_overflow_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack, PcbVia
+
+        b = self._blank_board(
+            pads=[PcbPad("H1", "1", "GND", 0.0, 0.0, 120.0, 120.0, 12, hole_mil=120.0)],
+            components={"U1": PcbComponent("U1", 1.5e308, 1.5e308, 0.0, 1)},
+            tracks=[PcbTrack("SIG", 1, 10.0, -1e308, 0.0, 1e308, 0.0, record_id="t1")],
+            vias=[PcbVia(net="SIG", x_mil=1.5e308, y_mil=1.5e308, hole_mil=10.0, diameter_mil=20.0, record_id="v1")],
+        )
+        r = E.evaluate(
+            self._a("pcb_mounting_hole_clearance", {
+                "designators": ["H1"], "keepout_radius_mm": 3.2,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("无法核对", r.note)
+
     def test_mounting_hole_degenerate_outline_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad
 

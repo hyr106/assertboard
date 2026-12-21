@@ -2951,8 +2951,14 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
                 continue
             edge_dist_mil = min(point_to_segment(via.x_mil, via.y_mil, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
+            if not math.isfinite(edge_dist_mil):
+                uncertain.append(f"过孔 {via.record_id or '?'} 到板框距离无法计算")
+                continue
             inside = _point_in_polygon(via.x_mil, via.y_mil, poly)
             clr_mil = (edge_dist_mil - via.diameter_mil / 2.0) if inside else (-edge_dist_mil - via.diameter_mil / 2.0)
+            if not math.isfinite(clr_mil):
+                uncertain.append(f"过孔 {via.record_id or '?'} 到板框净距无法计算")
+                continue
             _record_clearance(
                 mil_to_mm(clr_mil),
                 f"过孔 {via.record_id or '?'}",
@@ -2979,22 +2985,43 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and arc.source_layer_known and arc.layer_id not in layer_filter:
                 continue
-            if not (arc.source_layer_known and arc.source_geometry_known and math.isfinite(arc.width_mil)
-                    and arc.width_mil > 0 and math.isfinite(arc.angle_deg) and math.isfinite(arc.length_mil)):
+            if not (arc.source_layer_known and arc.source_geometry_known and all(
+                    math.isfinite(float(v))
+                    for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)
+                ) and arc.width_mil > 0):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效铜层或几何")
+                continue
+            theta = math.radians(abs(arc.angle_deg))
+            is_center = str(arc.arc_type).upper() == "CENT"
+            if not is_center and abs(math.sin(theta / 2.0)) <= 1e-12:
+                uncertain.append(f"弧线 {arc.record_id or '?'} 圆心角退化，无法核对板边铜距")
+                continue
+            if not math.isfinite(float(arc.length_mil)):
+                uncertain.append(f"弧线 {arc.record_id or '?'} 弧长非有限，无法核对板边铜距")
                 continue
             # Sample points along circular arc (chord endpoints + midpoint + sagitta bulge) conservatively
             chord = math.hypot(arc.x2 - arc.x1, arc.y2 - arc.y1)
-            theta = math.radians(abs(arc.angle_deg))
-            r_arc = (chord / (2.0 * math.sin(theta / 2.0))) if str(arc.arc_type).upper() != "CENT" else chord
-            bulge = r_arc * (1.0 - math.cos(theta / 2.0)) if str(arc.arc_type).upper() != "CENT" else 0.0
+            if not math.isfinite(chord):
+                uncertain.append(f"弧线 {arc.record_id or '?'} 弦长溢出，无法核对板边铜距")
+                continue
+            r_arc = (chord / (2.0 * math.sin(theta / 2.0))) if not is_center else chord
+            bulge = r_arc * (1.0 - math.cos(theta / 2.0)) if not is_center else 0.0
             mid_x, mid_y = arc.midpoint_mil
+            if not all(math.isfinite(float(v)) for v in (r_arc, bulge, mid_x, mid_y)):
+                uncertain.append(f"弧线 {arc.record_id or '?'} 弓高或中点无法计算")
+                continue
             edge_dist_mil = min(
                 segment_to_segment(arc.x1, arc.y1, arc.x2, arc.y2, e[0][0], e[0][1], e[1][0], e[1][1])
                 for e in edges
             ) - bulge
+            if not math.isfinite(edge_dist_mil):
+                uncertain.append(f"弧线 {arc.record_id or '?'} 到板框距离无法计算")
+                continue
             inside = _point_in_polygon(mid_x, mid_y, poly) and _point_in_polygon(arc.x1, arc.y1, poly) and _point_in_polygon(arc.x2, arc.y2, poly)
             clr_mil = (edge_dist_mil - arc.width_mil / 2.0) if inside else (-abs(edge_dist_mil) - arc.width_mil / 2.0)
+            if not math.isfinite(clr_mil):
+                uncertain.append(f"弧线 {arc.record_id or '?'} 到板框净距无法计算")
+                continue
             _record_clearance(
                 mil_to_mm(clr_mil),
                 f"弧线 {arc.record_id or '?'}",
@@ -3008,16 +3035,25 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and track.source_layer_known and track.layer_id not in layer_filter:
                 continue
-            if not (track.source_layer_known and track.source_geometry_known and track.width_mil > 0):
+            if not (track.source_layer_known and track.source_geometry_known and all(
+                    math.isfinite(float(v))
+                    for v in (track.x1, track.y1, track.x2, track.y2, track.width_mil)
+                ) and track.width_mil > 0):
                 uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层或几何")
                 continue
             edge_dist_mil = min(
                 segment_to_segment(track.x1, track.y1, track.x2, track.y2, e[0][0], e[0][1], e[1][0], e[1][1])
                 for e in edges
             )
-            mid_x, mid_y = (track.x1 + track.x2) / 2.0, (track.y1 + track.y2) / 2.0
+            if not math.isfinite(edge_dist_mil):
+                uncertain.append(f"走线 {track.record_id or '?'} 到板框距离无法计算")
+                continue
+            mid_x, mid_y = track.x1 / 2.0 + track.x2 / 2.0, track.y1 / 2.0 + track.y2 / 2.0
             inside = _point_in_polygon(mid_x, mid_y, poly) and _point_in_polygon(track.x1, track.y1, poly) and _point_in_polygon(track.x2, track.y2, poly)
             clr_mil = (edge_dist_mil - track.width_mil / 2.0) if inside else (-edge_dist_mil - track.width_mil / 2.0)
+            if not math.isfinite(clr_mil):
+                uncertain.append(f"走线 {track.record_id or '?'} 到板框净距无法计算")
+                continue
             _record_clearance(
                 mil_to_mm(clr_mil),
                 f"走线 {track.record_id or '?'}",
@@ -6117,6 +6153,9 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain.append(f"器件 {des} 坐标非有限，无法核对安装孔净空")
                 continue
             d_mil = math.hypot(comp.x_mil - hx, comp.y_mil - hy)
+            if not math.isfinite(d_mil):
+                uncertain.append(f"器件 {des} 到安装孔距离溢出，无法核对安装孔净空")
+                continue
             nearest_pad = None
             pad_unknown = False
             for pad in board.pads_of(des):
@@ -6170,6 +6209,9 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对安装孔净空")
                 continue
             d_mil = point_to_segment(hx, hy, tr.x1, tr.y1, tr.x2, tr.y2) - tr.width_mil / 2.0
+            if not math.isfinite(d_mil):
+                uncertain.append(f"走线 {tr.record_id or '?'} 到安装孔距离无法计算，无法核对安装孔净空")
+                continue
             if d_mil + 1e-6 < keepout_r_mil:
                 violations.append(
                     Violation(
@@ -6190,6 +6232,9 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径，无法核对安装孔净空")
                 continue
             d_mil = math.hypot(via.x_mil - hx, via.y_mil - hy) - via.diameter_mil / 2.0
+            if not math.isfinite(d_mil):
+                uncertain.append(f"过孔 {via.record_id or '?'} 到安装孔距离溢出，无法核对安装孔净空")
+                continue
             if d_mil + 1e-6 < keepout_r_mil:
                 violations.append(
                     Violation(
