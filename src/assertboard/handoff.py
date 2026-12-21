@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -17,6 +18,13 @@ from .evidence.format_check import validate_project
 from .evidence.runtime import collect, project_manifest_sha256, save_archived
 from .html_report import render_html
 from .repair import build_proposals
+
+
+def _resolve_path(path: Path, label: str) -> Path:
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise ValueError(f"无法解析{label}路径 {path}: {exc}") from exc
 
 
 def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: str = "") -> Path | None:
@@ -35,11 +43,14 @@ def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: st
         return None
     candidates: list[Path] = []
     for job in jobs:
-        if not job.is_dir() or job.resolve() == output.resolve():
-            continue
-        report_path = job / "report.json"
-        gate_path = job / "gate.json"
-        if not report_path.is_file() or not gate_path.is_file():
+        try:
+            if not job.is_dir() or job.resolve() == output.resolve():
+                continue
+            report_path = job / "report.json"
+            gate_path = job / "gate.json"
+            if not report_path.is_file() or not gate_path.is_file():
+                continue
+        except (OSError, RuntimeError):
             continue
         try:
             saved = json.loads(gate_path.read_text(encoding="utf-8"))
@@ -163,10 +174,11 @@ def run_handoff(
     寻找同一断言集的上一版报告。找到基线后在输出目录写入 ``diff.json`` /
     ``diff.md``，并在 ``gate.json`` 的 ``incremental`` 字段记录增量门禁结论。
     """
-    project, output = project.resolve(), output.resolve()
+    project = _resolve_path(project, "工程")
+    output = _resolve_path(output, "输出目录")
     if fail_on not in POLICIES:
         raise ValueError(f"未知门禁策略: {fail_on}")
-    explicit_baseline = Path(since).resolve() if since is not None else None
+    explicit_baseline = _resolve_path(Path(since), "基线报告") if since is not None else None
     folder = project.parent if project.suffix.lower() == ".eprj3" else project
     if output.is_relative_to(folder):
         raise ValueError("输出目录必须位于工程目录之外")
@@ -362,13 +374,21 @@ def watch_handoffs(
     fail_on: str = "new-fail",
 ) -> Iterator[dict]:
     """Audit each explicitly published directory once, using the same assertion bytes."""
-    inbox, output = inbox.resolve(), output.resolve()
+    if fail_on not in POLICIES:
+        raise ValueError(f"未知门禁策略: {fail_on}")
+    if idle_timeout is not None and (
+        isinstance(idle_timeout, bool)
+        or not isinstance(idle_timeout, (int, float))
+        or not math.isfinite(idle_timeout)
+        or idle_timeout < 0
+    ):
+        raise ValueError(f"idle_timeout 必须是非负有限秒数，实际 {idle_timeout!r}")
+    inbox = _resolve_path(inbox, "收件目录")
+    output = _resolve_path(output, "输出根目录")
     if not inbox.is_dir():
         raise ValueError("交接收件目录不存在")
     if output.is_relative_to(inbox):
         raise ValueError("作业输出根目录必须位于收件目录之外")
-    if fail_on not in POLICIES:
-        raise ValueError(f"未知门禁策略: {fail_on}")
     policy = assertions.read_bytes()
     output.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + idle_timeout if idle_timeout is not None else None

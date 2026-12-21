@@ -101,6 +101,43 @@ class TestHandoff(unittest.TestCase):
             gates = list(watch_handoffs(inbox, self.assertions, out, idle_timeout=0))
         self.assertEqual(gates, [])
 
+    def test_watch_rejects_invalid_idle_timeout_before_creating_output(self):
+        inbox = (self.root / "inbox-timeout").resolve()
+        inbox.mkdir()
+        out = self.root / "watcher-timeout-out"
+        for bad in (-1, float("nan"), float("inf"), True, "1"):
+            with self.subTest(idle_timeout=bad):
+                with self.assertRaisesRegex(ValueError, "idle_timeout"):
+                    list(watch_handoffs(inbox, self.assertions, out, idle_timeout=bad))
+        self.assertFalse(out.exists())
+
+    def test_handoff_resolve_errors_have_readable_path_context(self):
+        self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "GND"}}])
+        real_resolve = Path.resolve
+
+        def fake_project_resolve(path, *args, **kwargs):
+            if path == self.project:
+                raise RuntimeError("symlink loop")
+            return real_resolve(path, *args, **kwargs)
+
+        with patch.object(Path, "resolve", fake_project_resolve):
+            with self.assertRaisesRegex(ValueError, "无法解析工程路径"):
+                run_handoff(self.project, self.assertions, self.root / "job-resolve")
+
+        def fake_since_resolve(path, *args, **kwargs):
+            if path == self.assertions:
+                raise RuntimeError("symlink loop")
+            return real_resolve(path, *args, **kwargs)
+
+        with patch.object(Path, "resolve", fake_since_resolve):
+            with self.assertRaisesRegex(ValueError, "无法解析基线报告路径"):
+                run_handoff(
+                    self.project,
+                    self.assertions,
+                    self.root / "job-since-resolve",
+                    since=self.assertions,
+                )
+
     def test_watch_unreadable_inbox_has_readable_error(self):
         inbox = self.root / "inbox"
         inbox.mkdir()

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.60] — 2026-12-21
+
+### Fixed
+
+- **Watch/handoff library input validation**: `watch_handoffs()` now rejects negative, non-finite, boolean or non-numeric `idle_timeout` before creating any output directory (a NaN timeout previously kept the watcher alive forever). Path resolution failures for handoff project/output/baseline/since/inbox entries are wrapped as readable `ValueError`s, and `_find_previous_report()` skips sibling entries whose path cannot be resolved. Added tests.
+
 ## [0.9.59] — 2026-12-21
 
 ### Fixed
