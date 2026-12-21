@@ -109,6 +109,16 @@ class ParseTest(unittest.TestCase):
         out2 = parse_findings('```json\n{"findings": [{"issue": "y"}]}```')
         self.assertEqual(out2[0]["issue"], "y")
 
+    def test_parse_strips_tilde_and_prose_wrapped_fences(self):
+        cases = (
+            ('~~~json\n{"findings": [{"issue": "tilde"}]}\n~~~', "tilde"),
+            ('这里是结果：\n```json\n{"findings": [{"issue": "prose"}]}\n```\n以上。', "prose"),
+            ('~~~json {"findings": [{"issue": "inline"}]}~~~', "inline"),
+        )
+        for text, issue in cases:
+            with self.subTest(issue=issue):
+                self.assertEqual(parse_findings(text)[0]["issue"], issue)
+
     def test_parse_rejects_non_json(self):
         with self.assertRaises(BaselineParseError):
             parse_findings("我认为这块板有问题")

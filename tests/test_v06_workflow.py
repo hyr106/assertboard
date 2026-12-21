@@ -109,6 +109,16 @@ class TestSeverity(unittest.TestCase):
         self.assertEqual(any_unv["conditional_ids"], ["U"])
         self.assertEqual(any_unv["severity_counts"]["major"]["UNVERIFIABLE"], 1)
 
+        info_only = release_summary([
+            Result(assertion_id="I", kind="component_value", description="", verdict=Verdict.FAIL, severity="info"),
+            Result(assertion_id="J", kind="component_value", description="", verdict=Verdict.UNVERIFIABLE, severity="info"),
+        ])
+        self.assertEqual(info_only["decision"], "PASS")
+        self.assertEqual(info_only["blocking_ids"], [])
+        self.assertEqual(info_only["conditional_ids"], [])
+        self.assertEqual(info_only["severity_counts"]["info"]["FAIL"], 1)
+        self.assertEqual(info_only["severity_counts"]["info"]["UNVERIFIABLE"], 1)
+
     def test_release_summary_accepts_dict_and_reads_id_or_assertion_id(self):
         items = [
             {"id": "X", "kind": "net_connectivity", "verdict": "FAIL"},

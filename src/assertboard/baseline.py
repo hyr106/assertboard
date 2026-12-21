@@ -749,29 +749,52 @@ def prompt_fingerprint() -> str:
 
 
 def _strip_fence(text: str) -> str:
+    """剥离 Markdown 代码围栏，兼容反引号/波浪线、说明文字与单行围栏。"""
     t = text.strip()
-    if not t.startswith("```"):
+    if not t:
         return t
     lines = t.splitlines()
-    if lines and lines[0].startswith("```"):
-        first = lines[0][3:].strip()
-        if len(lines) == 1:
-            # 单行围栏：```json {...}```，开闭围栏在同一行。
-            rest = first
-            tag = re.match(r"[A-Za-z0-9_+-]*\s*", rest)
-            rest = rest[tag.end():] if tag else rest
-            if rest.rstrip().endswith("```"):
-                rest = rest.rstrip()[:-3]
-            return rest.strip()
-        lines = lines[1:]
-    last = lines[-1].strip() if lines else ""
-    if last.startswith("```") or last.endswith("```"):
-        prefix = lines[-1].split("```", 1)[0]
-        if prefix.strip():
-            lines[-1] = prefix
-        else:
-            lines = lines[:-1]
-    return "\n".join(lines).strip()
+    start_idx = None
+    marker_char = ""
+    marker_len = 0
+    open_rest = ""
+    for idx, line in enumerate(lines):
+        s = line.strip()
+        for ch in ("`", "~"):
+            if s.startswith(ch * 3):
+                j = 3
+                while j < len(s) and s[j] == ch:
+                    j += 1
+                start_idx = idx
+                marker_char = ch
+                marker_len = j
+                open_rest = s[j:].strip()
+                break
+        if start_idx is not None:
+            break
+    if start_idx is None:
+        return t
+
+    if open_rest and not re.fullmatch(r"[A-Za-z0-9_+-]+", open_rest):
+        # 单行围栏或开栏同行内容：```json {...}``` / ~~~json {...}~~~。
+        payload = re.sub(r"^[A-Za-z0-9_+-]+\s+", "", open_rest)
+        payload = re.sub(
+            re.escape(marker_char) + r"{" + str(marker_len) + r",}\s*$", "", payload
+        ).strip()
+        return payload
+
+    body: list[str] = []
+    closing = re.compile(re.escape(marker_char) + r"{" + str(marker_len) + r",}[ \t]*$")
+    for line in lines[start_idx + 1 :]:
+        stripped = line.rstrip()
+        m = closing.search(stripped)
+        if m:
+            prefix = stripped[: m.start()]
+            if prefix.strip():
+                body.append(prefix.rstrip())
+            break
+        body.append(line)
+    return "\n".join(body).strip()
 
 
 def parse_findings(text: str) -> list[dict[str, str]]:

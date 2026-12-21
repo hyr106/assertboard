@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.105] - 2026-12-21
+
+- 修复变体断言集路径改写只匹配首个锚点目录的问题：`inject.rewrite_variant_assertions` 与 `quality._rewrite_project` 现在选取最内层 `export`/`pcb`/`sch` 锚点，父目录同名时不再截断成错误路径；路径恰好止于锚点目录时返回锚点本身而非 `sch/sch`。
+- `rewrite_variant_assertions` 不再为缺少 `netlist` 的断言集凭空写入 `export/` 目录占位，保留缺省状态交给后续校验。
+- 基线盲评输出解析支持 `~~~` 波浪线围栏、更长围栏及代码块前后夹带说明文字，单行围栏同样兼容。
+- 修复 `info` 严重度断言仍会把投板结论降级为 `CONDITIONAL` 的问题：`info` 结果计入统计但不再参与阻断或人工确认判断，与「仅记录，不参与放行判断」口径一致。
+- LLM JSON 提取支持 `~~~` 围栏与大小写不敏感的 `JSON` 语言标识；新增 3 项回归测试，基线 1414→1417。
+
 ## [0.9.104] - 2026-12-21
 
 - 统一数值参数有限性校验：`positive_mm`、`_optional_positive_mm`、`_non_negative_mm`、`numeric_window` 现在拒绝超大整数（如 `10**400`）与 NaN/Inf，直接返回可读参数错误，不再在 `math.isfinite` 处抛 `OverflowError`；覆盖环形焊盘、网络组等距等可选参数路径。

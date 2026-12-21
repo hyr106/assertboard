@@ -141,6 +141,9 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
             invalid.append(rid)
             continue
         counts[severity][verdict] += 1
+        if severity == "info":
+            # info 仅记录，不影响放行结论；即使 FAIL/ERROR/UNVERIFIABLE 也不得阻断或降级。
+            continue
         if verdict in ("FAIL", "ERROR"):
             if severity in ("blocker", "major"):
                 blocking.append(rid)

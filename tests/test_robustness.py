@@ -983,6 +983,31 @@ class TestVariantErrorWrapping(unittest.TestCase):
         self.assertEqual(rewritten["project"]["pcb"], out["project"]["pcb"])
         self.assertEqual(rewritten["project"]["sch_dir"], out["project"]["sch_dir"])
 
+    def test_variant_assertion_rewrite_uses_innermost_anchor_and_keeps_absent_netlist(self):
+        from assertboard.inject import rewrite_variant_assertions
+        from assertboard.quality import _rewrite_project
+
+        project = {
+            "netlist": "D:/export/cases/c/export/sub/a.net",
+            "pcb": "/tmp/pcb/project/pcb/b.epcb2",
+            "sch_dir": "cases/c/sch",
+        }
+        out = rewrite_variant_assertions({"case": "c", "project": dict(project)}, "D01")
+        self.assertEqual(out["project"]["netlist"], os.path.join("export", "sub", "a.net"))
+        self.assertEqual(out["project"]["pcb"], os.path.join("pcb", "b.epcb2"))
+        self.assertEqual(out["project"]["sch_dir"], "sch")
+
+        rewritten = _rewrite_project({"case": "c", "project": dict(project)}, "variant")
+        self.assertEqual(rewritten["project"]["netlist"], out["project"]["netlist"])
+        self.assertEqual(rewritten["project"]["pcb"], out["project"]["pcb"])
+        self.assertEqual(rewritten["project"]["sch_dir"], out["project"]["sch_dir"])
+
+        missing = rewrite_variant_assertions(
+            {"case": "c", "project": {"export_dir": "cases/c/export"}}, "D01"
+        )
+        self.assertNotIn("netlist", missing["project"])
+        self.assertEqual(missing["project"]["export_dir"], "export")
+
 
 if __name__ == "__main__":
     unittest.main()

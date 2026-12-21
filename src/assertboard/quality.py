@@ -55,11 +55,14 @@ def _rewrite_project(data: dict, variant_dir: str) -> dict:
     proj = dict(data.get("project") or {})
 
     def _rel_under(raw: str, anchor: str) -> str:
-        parts = str(raw).replace("\\", "/").split("/")
-        if anchor in parts:
-            tail = [x for x in parts[parts.index(anchor) + 1 :] if x]
+        parts = [p for p in str(raw).replace("\\", "/").split("/") if p]
+        indices = [i for i, part in enumerate(parts) if part == anchor]
+        if indices:
+            # 使用最内层（最后一个）锚点，避免父目录同名时截断到错误层级。
+            tail = parts[indices[-1] + 1 :]
             if tail:
                 return os.path.join(anchor, *tail)
+            return anchor
         return os.path.join(anchor, os.path.basename(str(raw).replace("\\", "/")))
 
     if proj.get("netlist"):

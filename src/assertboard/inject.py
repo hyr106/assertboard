@@ -2017,15 +2017,21 @@ def rewrite_variant_assertions(data: dict, defect_id: str) -> dict:
         raise InjectionError("断言集 project 必须是 JSON 对象")
 
     def _rel_under(raw: str, anchor: str) -> str:
-        parts = str(raw).replace("\\", "/").split("/")
-        if anchor in parts:
-            tail = [x for x in parts[parts.index(anchor) + 1 :] if x]
+        parts = [p for p in str(raw).replace("\\", "/").split("/") if p]
+        indices = [i for i, part in enumerate(parts) if part == anchor]
+        if indices:
+            # 使用最内层（最后一个）锚点：父目录名恰好也叫 export/pcb/sch 时不能误截断。
+            tail = parts[indices[-1] + 1 :]
             if tail:
                 return os.path.join(anchor, *tail)
+            return anchor
         return os.path.join(anchor, os.path.basename(str(raw).replace("\\", "/")))
 
     proj = dict(proj_raw) if isinstance(proj_raw, dict) else {}
-    proj["netlist"] = _rel_under(proj.get("netlist", ""), "export")
+    if proj.get("netlist"):
+        proj["netlist"] = _rel_under(proj["netlist"], "export")
+    else:
+        proj.pop("netlist", None)
     proj["export_dir"] = "export"
     if proj.get("pcb"):
         proj["pcb"] = _rel_under(proj["pcb"], "pcb")

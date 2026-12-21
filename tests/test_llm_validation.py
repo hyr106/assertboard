@@ -103,6 +103,9 @@ class ExtractJsonTest(unittest.TestCase):
     def test_fence_without_language(self):
         self.assertEqual(extract_json('```\n{"a": 1}\n```'), {"a": 1})
 
+    def test_tilde_and_uppercase_fences(self):
+        self.assertEqual(extract_json('说明\n~~~JSON\n{"a": 2}\n~~~\n结束'), {"a": 2})
+
     def test_surrounding_prose(self):
         self.assertEqual(extract_json('分析。{"a": 1} 以上。'), {"a": 1})
 

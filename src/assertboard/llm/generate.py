@@ -99,7 +99,10 @@ class GenerationResult:
 # JSON 提取
 # --------------------------------------------------------------------------
 
-_FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
+_FENCE = re.compile(
+    r"(?:`{3,}|~{3,})[ \t]*(?:json)?[ \t]*\r?\n?(.*?)(?:`{3,}|~{3,})",
+    re.S | re.I,
+)
 
 
 def extract_json(text: str) -> dict[str, Any]:
