@@ -285,6 +285,8 @@ class TestPcbGeometryCoverage(unittest.TestCase):
             ("pcb_pad_annular_ring", {}),
             ("pcb_net_group_length_match", {"nets": ["DQ0", "DQ1"]}),
             ("pcb_net_group_length_match", {"nets": ["DQ0", "DQ1"], "max_skew_mm": -1}),
+            ("pcb_net_group_length_match", {"nets": ["DQ0", "DQ1"], "max_skew_mm": 10**400}),
+            ("pcb_pad_annular_ring", {"min_ring_mm": 10**400}),
         ):
             r = evaluate(_a(kind, params), _ctx(board=b))
             self.assertEqual(r.verdict, Verdict.ERROR, (kind, params, r.note))

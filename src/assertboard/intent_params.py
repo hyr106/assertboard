@@ -6,13 +6,22 @@ import math
 import re
 
 
+def _finite_number(value: object) -> bool:
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def numeric_window(value: object) -> tuple[float, float] | None:
     if not isinstance(value, list) or len(value) != 2:
         return None
-    if any(type(v) not in (int, float) for v in value):
+    if any(not _finite_number(v) for v in value):
         return None
     low, high = value
-    if any(type(v) is float and not math.isfinite(v) for v in value) or low > high:
+    if low > high:
         return None
     return low, high
 
@@ -52,10 +61,7 @@ def via_span_intent_error(params: dict) -> str:
 
 
 def positive_mm(value: object) -> bool:
-    try:
-        return type(value) in (int, float) and value > 0 and math.isfinite(value / 0.0254)
-    except OverflowError:
-        return False
+    return _finite_number(value) and value > 0
 
 
 def pad_pair(value: object) -> tuple[str, str] | None:
@@ -1211,9 +1217,7 @@ def _optional_positive_mm(params: dict, key: str, *, allow_zero: bool = False) -
     if key not in params:
         return ""
     value = params[key]
-    ok = type(value) in (int, float) and math.isfinite(value) and (
-        value >= 0 if allow_zero else value > 0
-    )
+    ok = _finite_number(value) and (value >= 0 if allow_zero else value > 0)
     return "" if ok else f"{key} 须为{'非负' if allow_zero else '有限正'}数"
 
 
@@ -1387,10 +1391,7 @@ def _non_negative_int(value: object) -> bool:
 
 
 def _non_negative_mm(value: object) -> bool:
-    try:
-        return type(value) in (int, float) and value >= 0 and math.isfinite(value / 0.0254)
-    except OverflowError:
-        return False
+    return _finite_number(value) and value >= 0
 
 
 def production_intent_error(kind: str, params: dict) -> str:

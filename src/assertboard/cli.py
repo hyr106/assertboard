@@ -1333,6 +1333,9 @@ def _cmd_repair(args: argparse.Namespace) -> int:
             reg = res.get("regression")
             if reg is not None:
                 print(f"已修复: {', '.join(reg['fixed']) or '无'}")
+                print(f"仍违反: {', '.join(reg['still_violated']) or '无'}")
+                print(f"修复后无法验证: {', '.join(reg.get('unverified_after') or []) or '无'}")
+                print(f"修复后结果缺失: {', '.join(reg.get('missing_after') or []) or '无'}")
                 print(f"新增违反: {', '.join(reg['new_violation']) or '无'}")
                 print(f"新增求值错误: {', '.join(reg['new_error']) or '无'}")
         return int(res["exit_code"])
@@ -1398,6 +1401,8 @@ def _cmd_repair(args: argparse.Namespace) -> int:
             print(f"已应用提案      {', '.join(study['applied']) or '无'}")
             print(f"已修复          {', '.join(reg['fixed']) or '无'}")
             print(f"仍违反          {', '.join(reg['still_violated']) or '无'}")
+            print(f"修复后无法验证  {', '.join(reg.get('unverified_after') or []) or '无'}")
+            print(f"修复后结果缺失  {', '.join(reg.get('missing_after') or []) or '无'}")
             print(f"新增违反        {', '.join(reg['new_violation']) or '无'}")
             print(f"新增求值错误    {', '.join(reg['new_error']) or '无'}")
             print(f"回归结论        {'通过' if reg['passed'] else '未通过（不得单独写回）'}")

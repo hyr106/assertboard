@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.104] - 2026-12-21
+
+- 统一数值参数有限性校验：`positive_mm`、`_optional_positive_mm`、`_non_negative_mm`、`numeric_window` 现在拒绝超大整数（如 `10**400`）与 NaN/Inf，直接返回可读参数错误，不再在 `math.isfinite` 处抛 `OverflowError`；覆盖环形焊盘、网络组等距等可选参数路径。
+- CLI 修复回归输出补齐阻断桶：`repair --apply-confirmed` 与 `repair --regress` 现在同时打印 `修复后无法验证`、`修复后结果缺失` 和 `仍违反`，与 JSON/Markdown 报告及退出码口径一致，不再出现退出码 3 但屏幕看不出原因的情况。
+- 扩充 `test_required_geometry_limits_missing_return_error` 覆盖超大整数参数，测试总数保持 1414。
+
 ## [0.9.103] - 2026-12-21
 
 - 修复 5 类 PCB 几何/DFM 断言的参数校验与求值器不一致：`pcb_track_pad_clearance`、`pcb_via_pad_clearance`、`pcb_hole_to_hole_clearance` 的 `min_clearance_mm`、`pcb_pad_annular_ring` 的 `min_ring_mm`、`pcb_net_group_length_match` 的 `max_skew_mm` 此前缺失时绕过校验并在求值阶段抛 `KeyError`，现统一在参数校验阶段返回可读 `ERROR`。
