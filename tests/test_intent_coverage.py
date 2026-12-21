@@ -93,6 +93,37 @@ class IntentCoverageTest(unittest.TestCase):
             self.assertIn("DFM 与生产交付意图", " ".join(r["title"] for r in saved["sections"]))
             self.assertTrue(os.path.exists(out_md))
 
+    def test_source_matching_ignores_all_whitespace_variants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = os.path.join(tmp, "demo")
+            intent = "## 1. I2C 上拉与去耦\n\n正文\n"
+            assertions = [
+                {
+                    "id": "A1",
+                    "kind": "i2c_pullup_bus_integrity",
+                    "description": "上拉",
+                    "source": "intent.md「I2C\t上拉 与\n去耦」",
+                },
+            ]
+            self._write_case(case, intent, assertions)
+            rep = evaluate_intent_coverage(case)
+            self.assertEqual(rep["summary"]["covered_sections"], 1)
+            self.assertEqual(rep["summary"]["traceable_assertions"], 1)
+
+    def test_escaped_pipe_in_table_label_and_markdown_cells(self):
+        intent = "## 1. A|B 标题\n\n| 项 | 要求 |\n|---|---|\n| **上拉\\|强** | 4.7k |\n"
+        secs = parse_intent_sections(intent)
+        self.assertEqual([sub["label"] for sub in secs[0]["subitems"]], ["上拉|强"])
+        with tempfile.TemporaryDirectory() as tmp:
+            case = os.path.join(tmp, "demo")
+            self._write_case(case, intent, [
+                {"id": "A1", "kind": "component_value", "description": "x", "source": "intent.md 其他"},
+            ])
+            md = render_intent_coverage_markdown(evaluate_intent_coverage(case))
+        self.assertIn("A\\|B 标题", md)
+        self.assertIn("上拉\\|强", md)
+        self.assertNotIn("| 1. A|B 标题 |", md)
+
     def test_malformed_or_empty_assertion_sets_are_rejected(self):
         from assertboard.cli import main
         from assertboard.intent_coverage import load_assertions

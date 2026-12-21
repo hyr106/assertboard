@@ -130,14 +130,32 @@ def run_preflight(
             "error": f"验收执行失败: {type(exc).__name__}: {exc}",
         }
 
-    if md_out is not None:
-        _write_text_atomic(str(md_out), render_markdown(report))
-
-    if html_out is not None:
-        _write_text_atomic(
-            str(html_out),
-            render_html(report, case_dir=str(case_dir), assertion_file=str(assertions_path)),
-        )
+    outputs = {"md": None, "html": None}
+    try:
+        if md_out is not None:
+            _write_text_atomic(str(md_out), render_markdown(report))
+            outputs["md"] = str(md_out)
+        if html_out is not None:
+            _write_text_atomic(
+                str(html_out),
+                render_html(report, case_dir=str(case_dir), assertion_file=str(assertions_path)),
+            )
+            outputs["html"] = str(html_out)
+    except Exception as exc:
+        return {
+            "case": str(case_dir),
+            "gate": "blocked",
+            "exit_code": 2,
+            "doctor_ok": bool(doctor_report.get("ok")),
+            "assertion_kinds_count": doctor_report.get("assertion_kinds_count"),
+            "assertion_audit": audit_info,
+            "summary": {},
+            "failed_ids": [],
+            "error_ids": [],
+            "unverifiable_ids": [],
+            "outputs": outputs,
+            "error": f"报告写出失败: {type(exc).__name__}: {exc}",
+        }
 
     summary = report.summary
     fail_count = int(summary.get("fail", 0))
@@ -168,10 +186,7 @@ def run_preflight(
         "failed_ids": [r.assertion_id for r in report.results if r.verdict == Verdict.FAIL],
         "error_ids": [r.assertion_id for r in report.results if r.verdict == Verdict.ERROR],
         "unverifiable_ids": [r.assertion_id for r in report.results if r.verdict == Verdict.UNVERIFIABLE],
-        "outputs": {
-            "md": str(md_out) if md_out else None,
-            "html": str(html_out) if html_out else None,
-        },
+        "outputs": outputs,
     }
 
 

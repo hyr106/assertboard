@@ -2,6 +2,14 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.78] — 2026-12-21
+
+### Fixed
+
+- **Intent coverage whitespace matching**: `evaluate_intent_coverage()` only stripped ASCII spaces from assertion `source` text before matching headings, so tabs/newlines/full-width whitespace inside a source citation could miss a heading that `normalize_heading()` had normalized. Source matching now removes all whitespace consistently.
+- **Intent coverage Markdown table integrity**: escaped pipes (`\|`) in intent table labels are now decoded as one cell instead of being split into two columns; coverage report headings, assertion IDs, section names and uncovered table items are escaped/single-lined before rendering Markdown tables.
+- **Skill preflight report write failures**: `skill/assertboard/scripts/preflight.py` now catches Markdown/HTML export errors and returns a structured `blocked` payload with exit code 2 instead of raising an uncaught traceback; already-written outputs are recorded in `outputs`.
+
 ## [0.9.77] — 2026-12-21
 
 ### Fixed

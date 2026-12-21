@@ -44,7 +44,9 @@ def _table_item_label(line: str) -> str:
     stripped = line.strip()
     if not stripped.startswith("|"):
         return ""
-    cells = [c.strip() for c in stripped.strip("|").split("|")]
+    # 保护 Markdown 表格里转义的 \\|，避免把同一单元格拆成两列。
+    body = stripped.strip("|").replace("\\|", "\x00")
+    cells = [c.strip().replace("\x00", "|") for c in body.split("|")]
     if not cells:
         return ""
     label = cells[0].replace("**", "").replace("`", "").strip()
@@ -163,7 +165,7 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
         aid = str(a.get("id", ""))
         kind = str(a.get("kind", ""))
         source = str(a.get("source", "") or "")
-        source_norm = source.replace(" ", "")
+        source_norm = re.sub(r"\s+", "", source)
         kind_counts[kind] = kind_counts.get(kind, 0) + 1
         if kind not in known:
             unknown_kinds[kind] = unknown_kinds.get(kind, 0) + 1
@@ -252,10 +254,14 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
     }
 
 
+def _md_cell(value: Any) -> str:
+    return str(value).replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+
+
 def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
     s = report["summary"]
     lines = [
-        f"# 意图→断言覆盖率评测：{report['case']}",
+        f"# 意图→断言覆盖率评测：{_md_cell(report['case'])}",
         "",
         f"- 断言集：`{report['assertions_file']}`",
         f"- 意图文件：`{report['intent_file']}`",
@@ -274,8 +280,8 @@ def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
     ]
     for sec in report["sections"]:
         lines.append(
-            f"| {sec['title']} | {'是' if sec['covered'] else '**否**'} | "
-            f"{', '.join(sec['assertion_ids']) or '—'} |"
+            f"| {_md_cell(sec['title'])} | {'是' if sec['covered'] else '**否**'} | "
+            f"{_md_cell(', '.join(sec['assertion_ids'])) or '—'} |"
         )
     if s["uncovered_sections"]:
         lines += ["", "## 未覆盖章节（生成器/作者需补断言或说明为何不适用）", ""]
@@ -284,7 +290,7 @@ def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
                 continue
             suggested = sec.get("suggested_kinds") or []
             hint = f" — 可参考 kind：{', '.join('`' + k + '`' for k in suggested)}" if suggested else ""
-            lines.append(f"- {sec['title']}{hint}")
+            lines.append(f"- {_md_cell(sec['title'])}{hint}")
     unc_sub = s.get("uncovered_subitems") or []
     if unc_sub:
         lines += [
@@ -295,6 +301,6 @@ def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
             "|---|---|---:|",
         ]
         for item in unc_sub:
-            lines.append(f"| {item['section']} | {item['label']} | {item['line']} |")
+            lines.append(f"| {_md_cell(item['section'])} | {_md_cell(item['label'])} | {item['line']} |")
     lines.append("")
     return "\n".join(lines)

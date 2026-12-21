@@ -423,6 +423,28 @@ class TestQualityMalformedSet(unittest.TestCase):
             self.assertIn(expected, err.getvalue())
 
 
+class TestPreflightOutputFailure(unittest.TestCase):
+    def test_skill_preflight_reports_output_write_failure_as_blocked_json(self):
+        import importlib.util
+
+        repo = Path(__file__).resolve().parents[1]
+        script = repo / "skill" / "assertboard" / "scripts" / "preflight.py"
+        spec = importlib.util.spec_from_file_location("ab_skill_preflight", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "not_a_dir"
+            blocker.write_text("x", encoding="utf-8")
+            payload = mod.run_preflight(
+                repo / "cases" / "breath-led",
+                html_out=blocker / "report.html",
+            )
+        self.assertEqual(payload["gate"], "blocked")
+        self.assertEqual(payload["exit_code"], 2)
+        self.assertIn("报告写出失败", payload["error"])
+        self.assertEqual(payload["summary"], {})
+
+
 class TestRewritePcbMalformedJson(unittest.TestCase):
     """边界：PCB 行是合法 JSON 但不是对象时，注入改写不得崩溃，原行原样保留。"""
 
