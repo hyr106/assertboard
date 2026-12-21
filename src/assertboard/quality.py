@@ -54,23 +54,24 @@ def _rewrite_project(data: dict, variant_dir: str) -> dict:
     """
     proj = dict(data.get("project") or {})
 
-    def _base(p: str) -> str:
-        return os.path.basename(str(p).replace("\\", "/"))
+    def _rel_under(raw: str, anchor: str) -> str:
+        parts = str(raw).replace("\\", "/").split("/")
+        if anchor in parts:
+            tail = [x for x in parts[parts.index(anchor) + 1 :] if x]
+            if tail:
+                return os.path.join(anchor, *tail)
+        return os.path.join(anchor, os.path.basename(str(raw).replace("\\", "/")))
 
     if proj.get("netlist"):
-        proj["netlist"] = os.path.join("export", _base(proj["netlist"]))
+        proj["netlist"] = _rel_under(proj["netlist"], "export")
     proj["export_dir"] = "export"
     if proj.get("pcb"):
-        proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
+        proj["pcb"] = _rel_under(proj["pcb"], "pcb")
     else:
         proj.pop("pcb", None)
 
     if proj.get("sch_dir"):
-        tail = str(proj["sch_dir"]).replace("\\", "/").split("/")
-        if "sch" in tail:
-            proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
-        else:
-            proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
+        proj["sch_dir"] = _rel_under(proj["sch_dir"], "sch")
     else:
         proj.pop("sch_dir", None)
 

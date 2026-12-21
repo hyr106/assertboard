@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.87] - 2026-12-21
+
+### Fixed
+- `quality._rewrite_project` 与 `inject.rewrite_variant_assertions` 在把断言集工程路径改写到变体目录时保留 `export/`、`pcb/`、`sch/` 之后的相对子目录层级，不再用 basename 压平嵌套路径导致变体里找不到嵌套网表/PCB/原理图目录。
+
+### Tests
+- 新增嵌套 export/pcb/sch 路径改写回归测试（tests 1382→1383）。
+
 ## [0.9.86] - 2026-12-21
 
 ### Fixed

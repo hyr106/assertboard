@@ -2016,21 +2016,22 @@ def rewrite_variant_assertions(data: dict, defect_id: str) -> dict:
     if proj_raw is not None and not isinstance(proj_raw, dict):
         raise InjectionError("断言集 project 必须是 JSON 对象")
 
-    def _base(p: str) -> str:
-        return os.path.basename(str(p).replace("\\", "/"))
+    def _rel_under(raw: str, anchor: str) -> str:
+        parts = str(raw).replace("\\", "/").split("/")
+        if anchor in parts:
+            tail = [x for x in parts[parts.index(anchor) + 1 :] if x]
+            if tail:
+                return os.path.join(anchor, *tail)
+        return os.path.join(anchor, os.path.basename(str(raw).replace("\\", "/")))
 
     proj = dict(proj_raw) if isinstance(proj_raw, dict) else {}
-    proj["netlist"] = os.path.join("export", _base(proj.get("netlist", "")))
+    proj["netlist"] = _rel_under(proj.get("netlist", ""), "export")
     proj["export_dir"] = "export"
     if proj.get("pcb"):
-        proj["pcb"] = os.path.join("pcb", _base(proj["pcb"]))
+        proj["pcb"] = _rel_under(proj["pcb"], "pcb")
     if proj.get("sch_dir"):
-        # sch_dir 指向 sch/<SheetName>，变体里保持同样的相对结构
-        tail = str(proj["sch_dir"]).replace("\\", "/").split("/")
-        if "sch" in tail:
-            proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
-        else:
-            proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
+        # sch_dir 指向 sch/<SheetName>，变体里保持同样的相对层级
+        proj["sch_dir"] = _rel_under(proj["sch_dir"], "sch")
     raw_case = data.get("case")
     case_name = str(raw_case).strip() if raw_case not in (None, "") else "case"
     out = dict(data)

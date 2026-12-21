@@ -929,6 +929,25 @@ class TestVariantErrorWrapping(unittest.TestCase):
         self.assertEqual(out["case"], "case+D01")
         self.assertEqual(out["project"]["netlist"], os.path.join("export", "a.net"))
 
+    def test_variant_assertion_rewrite_preserves_nested_export_paths(self):
+        from assertboard.inject import rewrite_variant_assertions
+        from assertboard.quality import _rewrite_project
+
+        project = {
+            "netlist": "cases/c/export/sub/a.net",
+            "pcb": "D:/work/cases/c/pcb/gerber/b.epcb2",
+            "sch_dir": "cases/c/sch/Main/Sub",
+        }
+        out = rewrite_variant_assertions({"case": "c", "project": dict(project)}, "D01")
+        self.assertEqual(out["project"]["netlist"], os.path.join("export", "sub", "a.net"))
+        self.assertEqual(out["project"]["pcb"], os.path.join("pcb", "gerber", "b.epcb2"))
+        self.assertEqual(out["project"]["sch_dir"], os.path.join("sch", "Main", "Sub"))
+
+        rewritten = _rewrite_project({"case": "c", "project": dict(project)}, "variant")
+        self.assertEqual(rewritten["project"]["netlist"], out["project"]["netlist"])
+        self.assertEqual(rewritten["project"]["pcb"], out["project"]["pcb"])
+        self.assertEqual(rewritten["project"]["sch_dir"], out["project"]["sch_dir"])
+
 
 if __name__ == "__main__":
     unittest.main()
