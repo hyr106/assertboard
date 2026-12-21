@@ -2000,6 +2000,8 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
         math.isfinite(board.width_mm) and math.isfinite(board.height_mm)
     ):
         return _unverifiable(a, "PCB 板框坐标非有限，无法判定器件是否越界")
+    if not (board.width_mm > 0 and board.height_mm > 0):
+        return _unverifiable(a, "PCB 板框退化（宽度或高度为 0），无法判定器件是否越界")
     violations: list[Violation] = []
     unknown_pads = 0
 

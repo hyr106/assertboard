@@ -1831,6 +1831,17 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_component_inside_board_degenerate_outline_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(
+            pads=[PcbPad("U1", "1", "", 500.0, 500.0, 20.0, 20.0, 1)],
+        )
+        b.outline_points = [(500.0, 500.0), (500.0, 500.0), (500.0, 500.0)]
+        r = E.evaluate(self._a("pcb_component_inside_board", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("退化", r.note)
+
     def test_cpl_match_nan_pcb_or_cpl_values_never_pass(self):
         from assertboard.evidence.pcb import PcbComponent
         from assertboard.evidence.production import CplRow
