@@ -2507,6 +2507,14 @@ class TestNanGeometryGuards(unittest.TestCase):
         b_nan = self._blank_board(pads=[PcbPad("C1", "1", "VCC", 100.0, 100.0, float("nan"), 100.0, 1)])
         self.assertEqual(E.evaluate(self._a("pcb_testpoint_coverage", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
 
+    def test_copper_edge_clearance_malformed_outline_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(pads=[PcbPad("U1", "1", "VCC", 1000.0, 1000.0, 20.0, 20.0, 1)])
+        b.outline_points = [(0.0, 0.0), ("oops", 0.0), (4000.0, 4000.0), (0.0, 4000.0)]
+        r = E.evaluate(self._a("pcb_copper_edge_clearance", {"min_clearance_mm": 0.3}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
     def test_board_outline_malformed_or_overflow_coords_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbBoard
 

@@ -2847,7 +2847,14 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
     if board.outline_has_arc:
         return _unverifiable(a, "板框含圆弧段，直线多边形板边铜距求值器暂不近似，需人工复核")
 
-    edges = _outline_edges(board.outline_points)
+    try:
+        outline_points = [(float(p[0]), float(p[1])) for p in board.outline_points]
+    except (TypeError, ValueError, OverflowError, IndexError):
+        return _unverifiable(a, "PCB 板框顶点坐标无法解析，无法核对板边铜距")
+    if not all(math.isfinite(x) and math.isfinite(y) for x, y in outline_points):
+        return _unverifiable(a, "PCB 板框顶点坐标非有限，无法核对板边铜距")
+
+    edges = _outline_edges(outline_points)
     if len(edges) < 3:
         return _unverifiable(a, "板框多边形退化，缺少有效边")
     poly = [e[0] for e in edges]
