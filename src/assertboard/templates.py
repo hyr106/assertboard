@@ -263,6 +263,8 @@ def _usb_diff_nets(nets: list[str]) -> list[str]:
         if (
             raw in ("D+", "D-", "USB+", "USB-")
             or raw.endswith(("_D+", "_D-", "_USB+", "_USB-"))
+            or re.search(r"(?:^|[^A-Z0-9])D[+-](?:$|[^A-Z0-9])", raw)
+            or re.search(r"(?:^|[^A-Z0-9])D[_-](?:P|N|POS|NEG)(?:$|[^A-Z0-9])", raw)
             or compact.endswith(("USBDP", "USBDM"))
             or any(t in ("DP", "DN", "DM", "DPOS", "DNEG") for t in tokens)
         ):

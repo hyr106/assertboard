@@ -666,6 +666,27 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(esd["params"]["nets"], ["D+", "D-"])
         self.assertTrue(esd["inferred"])
 
+    def test_usb_diff_pair_detection_supports_d_p_d_n_and_hyphen_aliases(self):
+        nets = [
+            "USB_D_P", "USB_D_N", "D_POS", "D_NEG", "USB-D+", "USB-D-",
+            "GND", "VDD", "SDA", "SCL", "USB_D_PORT", "D_PWR", "DP83848_INT",
+        ]
+        self.assertEqual(
+            _usb_diff_nets(nets),
+            ["USB_D_P", "USB_D_N", "D_POS", "D_NEG", "USB-D+", "USB-D-"],
+        )
+
+    def test_cli_suggest_rejects_blank_module_list(self):
+        import contextlib
+        import io
+        from assertboard import cli
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = cli.main(["suggest", str(_case("breath-led")), "--modules", ",", "--quiet"])
+        self.assertEqual(rc, 2)
+        self.assertIn("--modules 不能为空", err.getvalue())
+
     def test_usb_c_partial_netlist_is_not_marked_inferred(self):
         from types import SimpleNamespace
 

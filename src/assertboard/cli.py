@@ -472,15 +472,21 @@ def _cmd_suggest(args: argparse.Namespace) -> int:
             except OSError as exc:
                 print(f"错误: {exc}", file=sys.stderr)
                 return 2
+    modules = None
+    if args.modules is not None:
+        modules = [m.strip() for m in args.modules.split(",") if m.strip()]
+        if not modules:
+            print(
+                f"错误: --modules 不能为空，需形如 --modules i2c,usb_c，收到 {args.modules!r}",
+                file=sys.stderr,
+            )
+            return 2
     try:
         _, _, ctx = build_context(case_dir)
     except Exception as exc:
         print(f"错误: 读取案例失败: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
-    modules = None
-    if args.modules:
-        modules = [m.strip() for m in args.modules.split(",") if m.strip()]
     try:
         result = suggest_for_context(ctx, modules=modules, all_packs=args.all)
     except ValueError as exc:

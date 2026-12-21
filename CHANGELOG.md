@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.74] — 2026-12-21
+
+### Fixed
+
+- **USB diff pair alias detection**: `_usb_diff_nets()` now also recognizes `D_P`/`D_N`/`D_POS`/`D_NEG` style names (including `USB_D_P`, `USB_D_N`) and hyphenated `USB-D+`/`USB-D-`, while avoiding false matches like `USB_D_PORT`, `D_PWR`, `DP83848_INT`.
+- **Suggest CLI blank `--modules`**: `assertboard suggest --modules ","` (or `--modules ""`) previously produced an empty successful result; now it fails fast with exit code 2 before loading the case.
+
 ## [0.9.73] — 2026-12-21
 
 ### Fixed
