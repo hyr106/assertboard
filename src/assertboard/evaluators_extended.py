@@ -741,10 +741,23 @@ def eval_i2c_pullup_bus_integrity(a: Assertion, ctx: Context) -> Result:
 
 def _pad_edge_gap_mm(p1, p2) -> float:
     """两焊盘（按可旋转矩形建模）铜边最小净距，单位 mm。"""
-    dist = rect_rect_distance(
-        p1.x_mil, p1.y_mil, p1.width_mil, p1.height_mil, float(getattr(p1, "angle_deg", 0.0) or 0.0),
-        p2.x_mil, p2.y_mil, p2.width_mil, p2.height_mil, float(getattr(p2, "angle_deg", 0.0) or 0.0),
-    )
+    try:
+        a1 = float(getattr(p1, "angle_deg", 0.0) or 0.0)
+        a2 = float(getattr(p2, "angle_deg", 0.0) or 0.0)
+        vals = (
+            p1.x_mil, p1.y_mil, p1.width_mil, p1.height_mil, a1,
+            p2.x_mil, p2.y_mil, p2.width_mil, p2.height_mil, a2,
+        )
+        if not all(math.isfinite(float(v)) for v in vals):
+            return math.nan
+        if p1.width_mil <= 0 or p1.height_mil <= 0 or p2.width_mil <= 0 or p2.height_mil <= 0:
+            return math.nan
+        dist = rect_rect_distance(
+            p1.x_mil, p1.y_mil, p1.width_mil, p1.height_mil, a1,
+            p2.x_mil, p2.y_mil, p2.width_mil, p2.height_mil, a2,
+        )
+    except (TypeError, ValueError, OverflowError):
+        return math.nan
     if not math.isfinite(dist):
         return math.nan
     return mil_to_mm(dist)
@@ -771,7 +784,20 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
     for des in sorted(board.components):
         if des_filter is not None and des not in des_filter:
             continue
-        smd_pads = [p for p in board.pads_of(des) if p.layer_id in (1, 2) and p.hole_mil <= 0]
+        smd_pads = []
+        for p in board.pads_of(des):
+            if p.layer_id not in (1, 2):
+                continue
+            try:
+                hole = float(p.hole_mil)
+            except (TypeError, ValueError, OverflowError):
+                unknown = True
+                continue
+            if not math.isfinite(hole):
+                unknown = True
+                continue
+            if hole <= 0:
+                smd_pads.append(p)
         if len(smd_pads) < min_pins:
             continue
         checked_ics += 1

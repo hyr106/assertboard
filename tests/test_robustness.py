@@ -1974,6 +1974,32 @@ class TestNanGeometryGuards(unittest.TestCase):
             Verdict.UNVERIFIABLE,
         )
 
+    def test_pad_to_pad_and_solder_mask_nan_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        pads = [
+            PcbPad("U1", str(k), "VCC" if k % 2 else "GND", 1000.0 + 100.0 * k, 1000.0,
+                   20.0, 20.0, 1, angle_deg=float("nan") if k == 3 else 0.0)
+            for k in range(1, 7)
+        ]
+        b = self._blank_board(pads=pads)
+        r1 = E.evaluate(self._a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.15}), self._ctx(b))
+        self.assertEqual(r1.verdict, Verdict.UNVERIFIABLE)
+        r2 = E.evaluate(self._a("pcb_solder_mask_bridge_check", {"min_pad_gap_mm": 0.15}), self._ctx(b))
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+
+        pads_hole = [
+            PcbPad("U1", str(k), "VCC" if k % 2 else "GND", 1000.0 + 100.0 * k, 1000.0,
+                   20.0, 20.0, 1, hole_mil=float("nan") if k == 6 else 0.0)
+            for k in range(1, 7)
+        ]
+        b_hole = self._blank_board(pads=pads_hole)
+        r3 = E.evaluate(
+            self._a("pcb_solder_mask_bridge_check", {"min_pad_gap_mm": 0.15, "min_pin_count": 5}),
+            self._ctx(b_hole),
+        )
+        self.assertEqual(r3.verdict, Verdict.UNVERIFIABLE)
+
     def test_slot_clearance_nan_track_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack
 
