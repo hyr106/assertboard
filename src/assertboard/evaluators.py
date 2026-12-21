@@ -2834,17 +2834,25 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             if not all(math.isfinite(v) for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)):
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 缺少有效几何")
                 continue
-            edge_dist_mil = min(point_to_segment(pad.x_mil, pad.y_mil, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
-            half_extent = max(pad.width_mil, pad.height_mil) / 2.0
+            p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+            edge_dist_mil = min(
+                segment_rect_distance(
+                    e[0][0], e[0][1], e[1][0], e[1][1],
+                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang,
+                )
+                for e in edges
+            )
             inside = _point_in_polygon(pad.x_mil, pad.y_mil, poly)
-            clr_mil = (edge_dist_mil - half_extent) if inside else (-edge_dist_mil - half_extent)
+            # 旋转矩形到板框边界的精确距离；中心在板内为正净距，中心在板外记为负值。
+            # 若焊盘与板框相交，距离为 0，在 min_clearance_mm > 0 时同样判违规。
+            clr_mil = edge_dist_mil if inside else -edge_dist_mil
             _record_clearance(
                 mil_to_mm(clr_mil),
                 f"焊盘 {pad.designator}.{pad.pin}",
                 pad.net,
                 pad.x_mil,
                 pad.y_mil,
-                f"焊盘 {pad.designator}.{pad.pin}（铜层 {pad.layer_id}，按 max(W,H)/2 扣除半尺寸"
+                f"焊盘 {pad.designator}.{pad.pin}（铜层 {pad.layer_id}，按旋转后矩形精确计算铜边到板框净距"
                 + ("，中心已越出板框" if not inside else "")
                 + "）",
                 designator=pad.designator,

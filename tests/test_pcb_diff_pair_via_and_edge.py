@@ -214,6 +214,20 @@ class TestCopperEdgeClearance(unittest.TestCase):
         self.assertEqual(r_v.verdict, Verdict.FAIL)
         self.assertIn("0.127 mm", r_v.violations[0].actual)
 
+    def test_rotated_pad_edge_clearance_exact_rectangle(self):
+        # 10×10 焊盘中心 (10,400)，距板框左边 10 mil；旋转 45° 后外沿伸出 7.071 mil，
+        # 实际铜边净距 2.929 mil=0.0744 mm < 0.1 mm，应判 FAIL（旧的 max(W,H)/2 会算成 5 mil=0.127 mm 误判 PASS）。
+        pad_rot = PcbPad("R1", "1", "SIG", 10, 400, 10, 10, 1, angle_deg=45.0)
+        r = _eval_board(self._board(pads=[pad_rot]), "pcb_copper_edge_clearance", {"min_clearance_mm": 0.1})
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertIn("0.0743949 mm", r.violations[0].actual)
+
+        # 20×4 长条焊盘中心距底边 10 mil，实际净距 8 mil=0.2032 mm；
+        # 旧的 max(W,H)/2=10 mil 会把净距算成 0 而误报 FAIL。
+        pad_long = PcbPad("R2", "1", "SIG", 100, 10, 20, 4, 1, angle_deg=0.0)
+        r2 = _eval_board(self._board(pads=[pad_long]), "pcb_copper_edge_clearance", {"min_clearance_mm": 0.1})
+        self.assertEqual(r2.verdict, Verdict.PASS, r2.evidence)
+
     def test_arc_outline_and_arc_tracks_degrade_to_unverifiable(self):
         b_arc = self._board(
             pads=[PcbPad("R1", "1", "SIG", 100, 100, 20, 20, 1)],
