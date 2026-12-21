@@ -1591,5 +1591,75 @@ class TestVacuousPassGuards(unittest.TestCase):
         self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
 
 
+class TestParamSanityGuards(unittest.TestCase):
+    """非有限/溢出/错误类型参数不得让比较式静默通过；深层与循环参数不得崩溃。"""
+
+    @staticmethod
+    def _a(kind: str, params: dict) -> Assertion:
+        return Assertion(id="T-PARAM", kind=kind, description=kind, params=params, source="test")
+
+    @staticmethod
+    def _ctx_board(board):
+        ctx = E.Context(
+            case_dir=".",
+            netlist_path=os.path.join(HERE, "no-such-netlist.net"),
+            export_dir=".",
+            pcb_path="synthetic.epcb2",
+        )
+        ctx._pcb = board
+        ctx._pcb_loaded = True
+        return ctx
+
+    def test_nan_tolerance_and_thresholds_are_error_not_pass(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbVia
+
+        via = PcbVia(net="VCC", x_mil=0.0, y_mil=0.0, hole_mil=10.0, diameter_mil=20.0)
+        ctx = self._ctx_board(PcbBoard("x.epcb2", vias=[via]))
+        base = {"min_hole_mm": 0.2, "min_diameter_mm": 0.4}
+        self.assertEqual(
+            E.evaluate(self._a("pcb_via_size", base), ctx).verdict,
+            Verdict.PASS,
+        )
+        for field in ("min_hole_mm", "min_diameter_mm"):
+            with self.subTest(field=field):
+                params = {**base, field: float("nan")}
+                result = E.evaluate(self._a("pcb_via_size", params), ctx)
+                self.assertEqual(result.verdict, Verdict.ERROR)
+                self.assertIn("非有限", result.note)
+        for field in ("min_hole_mm", "min_diameter_mm"):
+            with self.subTest(field=field, value="string-nan"):
+                params = {**base, field: "nan"}
+                result = E.evaluate(self._a("pcb_via_size", params), ctx)
+                self.assertEqual(result.verdict, Verdict.ERROR)
+                self.assertIn("参数校验失败", result.note)
+
+    def test_nested_non_finite_and_huge_int_params_are_error(self):
+        ctx = self._ctx_board(None)
+        for bad in (float("nan"), float("inf"), float("-inf"), 10**400):
+            with self.subTest(bad=repr(bad)):
+                result = E.evaluate(
+                    self._a("pcb_stackup_thickness", {"range_mm": [1.0, bad]}),
+                    ctx,
+                )
+                self.assertEqual(result.verdict, Verdict.ERROR)
+                self.assertIn("range_mm", result.note)
+
+    def test_deep_and_cyclic_params_do_not_crash_or_pass(self):
+        ctx = self._ctx_board(None)
+        deep: object = 1.0
+        for _ in range(3000):
+            deep = [deep]
+        r_deep = E.evaluate(
+            self._a("pcb_stackup_thickness", {"range_mm": [1, 2], "extra": deep}),
+            ctx,
+        )
+        self.assertEqual(r_deep.verdict, Verdict.UNVERIFIABLE)
+
+        cyclic: dict = {"range_mm": [1, 2]}
+        cyclic["self"] = cyclic
+        r_cycle = E.evaluate(self._a("pcb_stackup_thickness", cyclic), ctx)
+        self.assertEqual(r_cycle.verdict, Verdict.UNVERIFIABLE)
+
+
 if __name__ == "__main__":
     unittest.main()

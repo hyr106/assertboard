@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.116] - 2026-12-21
+
+- 在 `evaluate` 入口统一做参数健全性检查：迭代遍历整棵 params 树，拦截 `NaN`/`Infinity`/溢出整数（含嵌套列表与字典，兼容极深与循环引用参数不崩溃），并复用 `check_param_types` 拒绝字符串 `"nan"` 冒充数值、布尔冒充整数等类型错误，统一返回 ERROR。
+- 修复非法数值参数导致的静默真空 PASS：现有案例中 `pcb_board_size`（width/height/tolerance）、`pcb_cpl_match`（tolerance）、`pcb_via_size`（min_hole/min_diameter）、`pcb_component_inside_board`（margin）在 `NaN` 或 `"nan"` 参数下原本会因比较式为 False 而判 PASS；现在全部拒绝为 ERROR。
+- 新增 3 项回归测试（含嵌套非有限值、`10**400`、`"nan"`、3000 层深嵌套与循环引用参数），基线 1452→1455。
+
 ## [0.9.115] - 2026-12-21
 
 - 修复 v0.9.114 在 GitHub Actions Python 3.12.16 上的 1 项测试失败：3000 层嵌套 JSON 在该版本可被解析为 list，随后被顶层类型校验拒绝（错误文案为“夹具顶层必须是对象”），而本地 3.13 触发 `RecursionError`（“夹具文件不是合法 JSON”）。测试改为断言退出码 2、无 traceback 且命中任意一种可读夹具错误，不再依赖解释器递归阈值。

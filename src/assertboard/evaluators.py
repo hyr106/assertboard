@@ -8472,6 +8472,46 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     return _fail(a, violations[:20], evidence) if violations else _ok(a, evidence)
 
 
+def _non_finite_param_error(params: dict[str, Any]) -> str | None:
+    """在参数树中查找非有限数值（NaN/Infinity）与溢出整数。
+
+    JSON 解析器默认接受 NaN/Infinity，而断言参数一旦混入非有限数值，
+    很多比较式（如 ``abs(actual - nan) > tol``）会静默为 False，
+    把「参数坏了」伪装成 PASS。这里统一在求值前拦截。
+    """
+    stack: list[tuple[object, str, int]] = [(params, "params", 0)]
+    seen: set[int] = set()
+    while stack:
+        value, path, depth = stack.pop()
+        if isinstance(value, bool) or value is None or isinstance(value, str):
+            continue
+        if isinstance(value, (int, float)):
+            try:
+                finite = math.isfinite(value)
+            except OverflowError:
+                finite = False
+            if not finite:
+                return f"断言参数含非有限或溢出的数值（{path} = {value!r}），无法求值"
+            continue
+        if isinstance(value, dict):
+            oid = id(value)
+            if oid in seen:
+                continue
+            seen.add(oid)
+            for key, child in value.items():
+                child_path = f"{path}.{key}" if depth < 8 else f"{path}.*"
+                stack.append((child, child_path, depth + 1))
+        elif isinstance(value, (list, tuple)):
+            oid = id(value)
+            if oid in seen:
+                continue
+            seen.add(oid)
+            for idx, child in enumerate(value):
+                child_path = f"{path}[{idx}]" if depth < 8 else f"{path}[*]"
+                stack.append((child, child_path, depth + 1))
+    return None
+
+
 def evaluate(assertion: Assertion, ctx: Context) -> Result:
     """对单条断言求值。"""
     fn = _EVALUATORS.get(assertion.kind)
@@ -8482,6 +8522,25 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             assertion.description,
             Verdict.ERROR,
             note=f"未知的断言类型 {assertion.kind!r}，可用类型: {', '.join(available_kinds())}",
+        )
+    bad_param = _non_finite_param_error(assertion.params)
+    if bad_param:
+        return Result(assertion.id, assertion.kind, assertion.description, Verdict.ERROR, note=bad_param)
+    try:
+        # 与断言生成阶段共用同一份参数类型约束：字符串 "nan"/"inf" 冒充数值、
+        # 布尔值冒充整数等都要在进入求值器前拒绝，避免不同求值器各自漏检。
+        from .llm.prompt import check_param_types
+
+        param_errors = check_param_types(assertion.kind, assertion.params)
+    except Exception:
+        param_errors = []
+    if param_errors:
+        return Result(
+            assertion.id,
+            assertion.kind,
+            assertion.description,
+            Verdict.ERROR,
+            note="断言参数校验失败：" + "；".join(str(e) for e in param_errors[:4]),
         )
     if ctx.netlist_error and assertion.kind in NETLIST_DEPENDENT_KINDS:
         # 网表不可用时不得用空网表求值：否则「证据缺失」会被误报成板子缺陷。
