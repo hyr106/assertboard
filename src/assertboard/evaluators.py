@@ -5989,32 +5989,48 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
     edges = []
     if min_edge_mm is not None and len(board.outline_points) >= 3:
         pts = board.outline_points
-        if all(
-            isinstance(p, (tuple, list)) and len(p) >= 2
-            and math.isfinite(float(p[0])) and math.isfinite(float(p[1]))
-            for p in pts
-        ):
-            edges = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
+        parsed_pts = []
+        try:
+            for p in pts:
+                if not (isinstance(p, (tuple, list)) and len(p) >= 2):
+                    raise ValueError("bad point")
+                x, y = float(p[0]), float(p[1])
+                if not (math.isfinite(x) and math.isfinite(y)):
+                    raise ValueError("non-finite point")
+                parsed_pts.append((x, y))
+        except (TypeError, ValueError, OverflowError):
+            parsed_pts = []
+        if parsed_pts:
+            edges = [(parsed_pts[i], parsed_pts[(i + 1) % len(parsed_pts)]) for i in range(len(parsed_pts))]
         else:
-            uncertain.append("板框坐标含非有限值，无法核对安装孔到板边距离")
+            uncertain.append("板框坐标无法解析或含非有限值，无法核对安装孔到板边距离")
 
     for hlabel, hx, hy, _hdia in holes:
         if not (math.isfinite(hx) and math.isfinite(hy)):
             uncertain.append(f"安装孔 {hlabel} 坐标非有限，无法核对净空")
             continue
         if min_edge_mm is not None and edges:
-            ed_mm = mil_to_mm(min(point_to_segment(hx, hy, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges))
-            if ed_mm + 1e-6 < min_edge_mm:
-                violations.append(
-                    Violation(
-                        designator=hlabel.split(".")[0],
-                        expected=f"安装孔 {hlabel} 中心距板边 >= {min_edge_mm:g} mm",
-                        actual=f"{ed_mm:.4f} mm",
-                        detail="安装孔距板边过近，锁紧螺丝易崩边",
-                        pcb_x_mm=f"{mil_to_mm(hx):.4f}",
-                        pcb_y_mm=f"{mil_to_mm(hy):.4f}",
-                    )
+            try:
+                edge_dist = min(
+                    point_to_segment(hx, hy, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges
                 )
+            except (TypeError, ValueError, OverflowError):
+                edge_dist = math.nan
+            if not math.isfinite(edge_dist):
+                uncertain.append(f"安装孔 {hlabel} 到板边距离非有限，无法核对板边净空")
+            else:
+                ed_mm = mil_to_mm(edge_dist)
+                if ed_mm + 1e-6 < min_edge_mm:
+                    violations.append(
+                        Violation(
+                            designator=hlabel.split(".")[0],
+                            expected=f"安装孔 {hlabel} 中心距板边 >= {min_edge_mm:g} mm",
+                            actual=f"{ed_mm:.4f} mm",
+                            detail="安装孔距板边过近，锁紧螺丝易崩边",
+                            pcb_x_mm=f"{mil_to_mm(hx):.4f}",
+                            pcb_y_mm=f"{mil_to_mm(hy):.4f}",
+                        )
+                    )
         for des, comp in board.components.items():
             if des in hole_des_set:
                 continue

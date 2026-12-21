@@ -1179,7 +1179,10 @@ def eval_pcb_board_outline_valid(a: Assertion, ctx: Context) -> Result:
     if board is None:
         return res
 
-    raw = [(float(x), float(y)) for x, y in board.outline_points]
+    try:
+        raw = [(float(x), float(y)) for x, y in board.outline_points]
+    except (TypeError, ValueError, OverflowError):
+        return _unverifiable(a, "板框顶点坐标无法解析为数值，无法判定")
     if not raw:
         return _unverifiable(a, "PCB 中未找到板框（OUTLINE 层无图元）")
     if board.outline_has_arc:
@@ -1190,6 +1193,19 @@ def eval_pcb_board_outline_valid(a: Assertion, ctx: Context) -> Result:
         pts.pop()
     if not all(_finite(x, y) for x, y in pts):
         return _unverifiable(a, "板框顶点包含非有限坐标，无法判定")
+
+    # 面积（鞋带公式）。极端大坐标会让乘积/求和溢出为非有限值，
+    # 若继续参与 min/max_area 比较会误判面积违规或让后续 round() 崩溃。
+    try:
+        area2 = math.fsum(
+            pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+            for i in range(len(pts))
+        )
+    except (OverflowError, ValueError):
+        return _unverifiable(a, "板框顶点坐标量级过大，面积计算溢出，无法判定")
+    area_mm2 = abs(area2) / 2.0 * MIL_TO_MM * MIL_TO_MM
+    if not math.isfinite(area_mm2):
+        return _unverifiable(a, "板框顶点坐标量级过大，面积计算溢出，无法判定")
 
     min_vertices = int(a.params.get("min_vertices", 3))
     violations: list[Violation] = []
@@ -1217,13 +1233,6 @@ def eval_pcb_board_outline_valid(a: Assertion, ctx: Context) -> Result:
             else:
                 seen_pts[key] = i
 
-    # 面积（鞋带公式）
-    area2 = 0.0
-    for i in range(n):
-        x1, y1 = pts[i]
-        x2, y2 = pts[(i + 1) % n]
-        area2 += x1 * y2 - x2 * y1
-    area_mm2 = abs(area2) / 2.0 * MIL_TO_MM * MIL_TO_MM
     min_area = a.params.get("min_area_mm2")
     max_area = a.params.get("max_area_mm2")
     if area_mm2 <= 1e-6:

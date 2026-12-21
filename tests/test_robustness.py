@@ -1938,6 +1938,20 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_mounting_hole_clearance_malformed_outline_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad
+
+        b = PcbBoard(
+            "bad-hole.epcb2",
+            outline_points=[(0.0, 0.0), ("oops", 0.0), (4000.0, 4000.0), (0.0, 4000.0)],
+            pads=[PcbPad("H1", "1", "GND", 2000.0, 2000.0, 120.0, 120.0, 12, hole_mil=120.0)],
+        )
+        r = E.evaluate(
+            self._a("pcb_mounting_hole_clearance", {"designators": ["H1"], "keepout_radius_mm": 3.2, "min_board_edge_mm": 3.0}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
     def test_slot_clearance_nan_track_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack
 
@@ -2492,6 +2506,19 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(E.evaluate(self._a("pcb_testpoint_coverage", params), self._ctx(b_ok)).verdict, Verdict.PASS)
         b_nan = self._blank_board(pads=[PcbPad("C1", "1", "VCC", 100.0, 100.0, float("nan"), 100.0, 1)])
         self.assertEqual(E.evaluate(self._a("pcb_testpoint_coverage", params), self._ctx(b_nan)).verdict, Verdict.UNVERIFIABLE)
+
+    def test_board_outline_malformed_or_overflow_coords_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbBoard
+
+        params = {}
+        b_bad = PcbBoard("bad.epcb2", outline_points=[(0.0, 0.0), ("oops", 0.0), (100.0, 100.0)])
+        self.assertEqual(E.evaluate(self._a("pcb_board_outline_valid", params), self._ctx(b_bad)).verdict, Verdict.UNVERIFIABLE)
+        huge = 1e308
+        b_huge = PcbBoard(
+            "huge.epcb2",
+            outline_points=[(0.0, 0.0), (huge, 0.0), (huge, huge), (0.0, huge)],
+        )
+        self.assertEqual(E.evaluate(self._a("pcb_board_outline_valid", params), self._ctx(b_huge)).verdict, Verdict.UNVERIFIABLE)
 
 
 if __name__ == "__main__":
