@@ -992,7 +992,10 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             if not tr.source_geometry_known:
                 unknown = True
                 continue
-            if not tr.width_mil > 0:
+            if not (
+                tr.width_mil > 0
+                and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil))
+            ):
                 unknown = True
                 continue
             checked_entities += 1

@@ -1558,8 +1558,12 @@ def eval_pcb_board_size(a: Assertion, ctx: Context) -> Result:
     bbox = board.bbox_mil
     if bbox is None:
         return _unverifiable(a, "PCB 中未找到板框（OUTLINE 层无图元）")
+    if not all(math.isfinite(float(v)) for v in bbox):
+        return _unverifiable(a, "PCB 板框坐标包含非有限值（NaN/Infinity），无法核对板框尺寸")
 
     act_w, act_h = board.width_mm, board.height_mm
+    if not (math.isfinite(act_w) and math.isfinite(act_h)):
+        return _unverifiable(a, "PCB 板框尺寸计算结果非有限，无法核对板框尺寸")
     violations: list[Violation] = []
     if abs(act_w - float(want_w)) > tol:
         violations.append(Violation(expected=f"宽 {want_w}mm ±{tol}", actual=f"{act_w:.3f}mm"))
@@ -2168,22 +2172,29 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
     cpl = ctx.cpl()
     if not cpl:
         return _unverifiable(a, "未找到贴片坐标文件（*-cpl.xlsx），无法交叉验证")
+    if not board.components:
+        return _unverifiable(a, "PCB 中没有器件记录，无法与坐标文件比对")
 
     tol = float(a.params.get("tolerance_mm", 0.05))
     by_des = {str(r.designator).strip(): r for r in cpl}
 
     def _num(s: str) -> float | None:
         try:
-            return float(str(s).replace("mm", "").replace("mil", "").strip())
+            v = float(str(s).replace("mm", "").replace("mil", "").strip())
         except (TypeError, ValueError):
             return None
+        return v if math.isfinite(v) else None
 
     violations: list[Violation] = []
+    uncertain: list[str] = []
     checked = 0
     for des, comp in sorted(board.components.items()):
         row = by_des.get(des)
         if row is None:
             violations.append(Violation(designator=des, expected="在坐标文件中", actual="缺失"))
+            continue
+        if not (math.isfinite(comp.x_mm) and math.isfinite(comp.y_mm) and math.isfinite(comp.angle)):
+            uncertain.append(f"器件 {des} 坐标或角度非有限")
             continue
         checked += 1
 
@@ -2214,7 +2225,13 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
             )
 
     ev = f"PCB COMPONENT 记录 vs 坐标文件，核对 {checked} 个器件（容差 {tol}mm）"
-    return _fail(a, violations, ev) if violations else _ok(a, ev)
+    if uncertain:
+        ev += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, ev)
+    if uncertain:
+        return _unverifiable(a, ev)
+    return _ok(a, ev)
 
 
 @evaluator("pcb_track_width")
@@ -3865,7 +3882,9 @@ def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
-            if not tr.source_geometry_known or tr.width_mil <= 0:
+            if not tr.source_geometry_known or not all(
+                math.isfinite(v) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            ) or tr.width_mil <= 0:
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效几何或线宽")
                 continue
             by_l.setdefault(tr.layer_id, []).append(tr)
@@ -3968,7 +3987,9 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
-            if not tr.source_geometry_known or tr.width_mil <= 0:
+            if not tr.source_geometry_known or not all(
+                math.isfinite(v) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            ) or tr.width_mil <= 0:
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效几何或线宽")
                 continue
             by_l.setdefault(tr.layer_id, []).append(tr)
@@ -4217,6 +4238,7 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
     pin1_override = a.params.get("pin1_name")
 
     violations: list[Violation] = []
+    uncertain: list[str] = []
     checked = 0
     details: list[str] = []
 
@@ -4233,6 +4255,8 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
             )
             continue
         checked += 1
+        if not (math.isfinite(comp.x_mil) and math.isfinite(comp.y_mil)):
+            uncertain.append(f"器件 {des} 坐标非有限，无法核对丝印标记位置")
         expected_silk = 4 if comp.layer_id == 2 else 3
         side_label = "底层丝印(4)" if expected_silk == 4 else "顶层丝印(3)"
 
@@ -4284,9 +4308,15 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
                     )
                 )
                 continue
+            if not (
+                math.isfinite(target_pad.x_mil) and math.isfinite(target_pad.y_mil)
+            ):
+                uncertain.append(f"器件 {des}.{target_pad.pin} 焊盘坐标非有限，无法核对丝印标记距离")
+                continue
 
             best_dist_mm = float("inf")
             best_mark = None
+            had_unknown_mark = False
             for mark in board.silk_marks:
                 if mark.layer_id != expected_silk:
                     continue
@@ -4294,6 +4324,14 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
                     continue
                 # 排除大型器件外形框：仅采信丝印文字、圆弧、或跨度 <= max_span_mm 的点/短线/多边形标记
                 pts = mark.points or ((mark.x_mil, mark.y_mil),)
+                if not all(
+                    isinstance(pt, (tuple, list)) and len(pt) >= 2
+                    and math.isfinite(float(pt[0])) and math.isfinite(float(pt[1]))
+                    for pt in pts
+                ):
+                    had_unknown_mark = True
+                    uncertain.append(f"丝印标记 {mark.record_id or '?'} 坐标非有限，无法核对")
+                    continue
                 if mark.kind not in ("string", "arc") and len(pts) >= 2:
                     xs = [p[0] for p in pts]
                     ys = [p[1] for p in pts]
@@ -4309,6 +4347,8 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
                     best_mark = mark
 
             if best_mark is None or best_dist_mm > max_dist_mm + 1e-6:
+                if had_unknown_mark:
+                    continue
                 violations.append(
                     Violation(
                         designator=des,
@@ -4331,8 +4371,12 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
         f"PCB 丝印位号与 1 脚/极性标记检查：核对 {checked}/{len(designators)} 个器件"
         + (f"，命中标记：{', '.join(details[:8])}" if details else "")
     )
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
     if violations:
         return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
     return _ok(a, evidence)
 
 
@@ -4439,6 +4483,12 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
             return _unverifiable(a, f"器件 {des} 上未找到连接 {thermal_net} 的焊盘")
         tpad = max(net_pads, key=lambda p: p.width_mil * p.height_mil)
 
+    if not all(
+        math.isfinite(float(v))
+        for v in (tpad.x_mil, tpad.y_mil, tpad.width_mil, tpad.height_mil)
+    ):
+        return _unverifiable(a, f"热焊盘 {des}.{tpad.pin} 几何坐标/尺寸非有限，无法核对散热过孔")
+
     violations: list[Violation] = []
     if tpad.net != thermal_net:
         violations.append(
@@ -4464,6 +4514,9 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
     for via in board.vias_of(thermal_net):
         if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)):
             uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标")
+            continue
+        if not all(math.isfinite(float(v)) for v in (via.hole_mil, via.diameter_mil)):
+            uncertain.append(f"过孔 {via.record_id or '?'} 孔径/外径非有限，无法核对散热过孔")
             continue
         if abs(via.x_mil - tpad.x_mil) > half_w + 1e-6 or abs(via.y_mil - tpad.y_mil) > half_h + 1e-6:
             continue
@@ -4520,18 +4573,24 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
             qualifying.append(via)
 
     if len(qualifying) < min_vias:
-        violations.append(
-            Violation(
-                designator=des,
-                pin=tpad.pin,
-                net=thermal_net,
-                expected=f"热焊盘 {des}.{tpad.pin} 下合格散热过孔 >= {min_vias} 个",
-                actual=f"仅 {len(qualifying)} 个（热焊盘区域内共 {len(inside_vias)} 个 {thermal_net} 过孔）",
-                detail=f"散热过孔阵列不足（要求跨层 {sorted(req_layers)}）",
-                pcb_x_mm=f"{mil_to_mm(tpad.x_mil):.4f}",
-                pcb_y_mm=f"{mil_to_mm(tpad.y_mil):.4f}",
+        if uncertain:
+            uncertain.append(
+                f"合格散热过孔仅 {len(qualifying)} 个（要求 >= {min_vias} 个），"
+                "但存在无法核对的过孔几何，不能判定为不足"
             )
-        )
+        else:
+            violations.append(
+                Violation(
+                    designator=des,
+                    pin=tpad.pin,
+                    net=thermal_net,
+                    expected=f"热焊盘 {des}.{tpad.pin} 下合格散热过孔 >= {min_vias} 个",
+                    actual=f"仅 {len(qualifying)} 个（热焊盘区域内共 {len(inside_vias)} 个 {thermal_net} 过孔）",
+                    detail=f"散热过孔阵列不足（要求跨层 {sorted(req_layers)}）",
+                    pcb_x_mm=f"{mil_to_mm(tpad.x_mil):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(tpad.y_mil):.4f}",
+                )
+            )
 
     evidence = (
         f"PCB 热焊盘散热过孔检查（{des}.{tpad.pin}，网络 {thermal_net}，跨层 {sorted(req_layers)}）："
@@ -4641,13 +4700,23 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         continue
                     if comp.layer_id not in z_layers:
                         continue
+                    if not (math.isfinite(comp.x_mil) and math.isfinite(comp.y_mil)):
+                        uncertain.append(f"器件 {des} 坐标非有限，无法核对禁布区")
+                        continue
                     actual = ""
                     detail = ""
+                    pad_unknown = False
                     if _point_in_poly(comp.x_mil, comp.y_mil, poly):
                         actual = f"器件 {des} 中心落入禁布区"
                         detail = f"器件位于铜层 {comp.layer_id}"
                     else:
                         for pad in board.pads_of(des):
+                            if not all(
+                                math.isfinite(float(v))
+                                for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)
+                            ):
+                                pad_unknown = True
+                                continue
                             d_pad = rect_polygon_distance(
                                 pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
                                 float(getattr(pad, "angle_deg", 0.0) or 0.0), poly,
@@ -4657,6 +4726,8 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                                 detail = f"器件位于铜层 {comp.layer_id}，旋转焊盘矩形与禁布区重叠"
                                 break
                     if not actual:
+                        if pad_unknown:
+                            uncertain.append(f"器件 {des} 含非有限焊盘几何，无法完整核对禁布区")
                         continue
                     violations.append(
                         Violation(
@@ -4673,6 +4744,10 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     if via.net in exempt_nets:
                         continue
                     if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)):
+                        uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标，无法核对禁布区")
+                        continue
+                    if not (math.isfinite(via.diameter_mil) and via.diameter_mil >= 0):
+                        uncertain.append(f"过孔 {via.record_id or '?'} 外径非有限，无法核对禁布区边界")
                         continue
                     contacts = via_layers.contact_layers(via)
                     if contacts is None:
@@ -4704,9 +4779,15 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for tr in board.tracks:
                     if tr.net in exempt_nets:
                         continue
-                    if not (tr.source_layer_known and tr.source_geometry_known):
+                    if not (tr.source_layer_known and tr.source_geometry_known) or not all(
+                        math.isfinite(v) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+                    ):
+                        uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对禁布区")
                         continue
                     if tr.layer_id not in z_layers:
+                        continue
+                    if tr.width_mil < 0:
+                        uncertain.append(f"走线 {tr.record_id or '?'} 线宽为负，无法核对禁布区")
                         continue
                     half_w = max(0.0, tr.width_mil) / 2.0
                     if _segment_intersects_poly(tr.x1, tr.y1, tr.x2, tr.y2, poly):
@@ -4732,12 +4813,19 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for arc in board.arcs:
                     if arc.net in exempt_nets:
                         continue
-                    if not (arc.source_layer_known and arc.source_geometry_known):
+                    if not (arc.source_layer_known and arc.source_geometry_known) or not all(
+                        math.isfinite(float(v))
+                        for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil)
+                    ) or arc.width_mil < 0:
+                        uncertain.append(f"圆弧走线 {arc.record_id or '?'} 缺少有效几何，无法核对禁布区")
                         continue
                     if arc.layer_id not in z_layers:
                         continue
                     segs = sample_arc_segments(arc)
-                    if not segs:
+                    if not segs or not all(
+                        math.isfinite(float(v)) for seg in segs for v in seg
+                    ):
+                        uncertain.append(f"圆弧走线 {arc.record_id or '?'} 无法采样出有效线段，无法核对禁布区")
                         continue
                     half_w = max(0.0, arc.width_mil) / 2.0
                     hit_pt: tuple[float, float] | None = None
@@ -4772,6 +4860,19 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     if pour.net in exempt_nets:
                         continue
                     if pour.layer_id not in z_layers:
+                        continue
+                    bad_poly = False
+                    for pp in pour.polygons:
+                        for pt in pp:
+                            if not (isinstance(pt, (tuple, list)) and len(pt) >= 2 and all(
+                                math.isfinite(float(v)) for v in pt[:2]
+                            )):
+                                bad_poly = True
+                                break
+                        if bad_poly:
+                            break
+                    if bad_poly:
+                        uncertain.append(f"覆铜 {pour.name or pour.record_id or '?'} 多边形含非有限坐标，无法核对禁布区")
                         continue
                     hit_pt: tuple[float, float] | None = None
                     for pp in pour.polygons:
@@ -5750,12 +5851,23 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "PCB 中未找到匹配的安装孔焊盘或器件")
 
     violations: list[Violation] = []
+    uncertain: list[str] = []
     edges = []
     if min_edge_mm is not None and len(board.outline_points) >= 3:
         pts = board.outline_points
-        edges = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
+        if all(
+            isinstance(p, (tuple, list)) and len(p) >= 2
+            and math.isfinite(float(p[0])) and math.isfinite(float(p[1]))
+            for p in pts
+        ):
+            edges = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]
+        else:
+            uncertain.append("板框坐标含非有限值，无法核对安装孔到板边距离")
 
     for hlabel, hx, hy, _hdia in holes:
+        if not (math.isfinite(hx) and math.isfinite(hy)):
+            uncertain.append(f"安装孔 {hlabel} 坐标非有限，无法核对净空")
+            continue
         if min_edge_mm is not None and edges:
             ed_mm = mil_to_mm(min(point_to_segment(hx, hy, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges))
             if ed_mm + 1e-6 < min_edge_mm:
@@ -5772,9 +5884,19 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         for des, comp in board.components.items():
             if des in hole_des_set:
                 continue
+            if not (math.isfinite(comp.x_mil) and math.isfinite(comp.y_mil)):
+                uncertain.append(f"器件 {des} 坐标非有限，无法核对安装孔净空")
+                continue
             d_mil = math.hypot(comp.x_mil - hx, comp.y_mil - hy)
             nearest_pad = None
+            pad_unknown = False
             for pad in board.pads_of(des):
+                if not all(
+                    math.isfinite(float(v))
+                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)
+                ):
+                    pad_unknown = True
+                    continue
                 d_pad = point_rect_distance(
                     hx, hy, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
                     float(getattr(pad, "angle_deg", 0.0) or 0.0),
@@ -5800,8 +5922,15 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                         pcb_y_mm=f"{comp.y_mm:.4f}",
                     )
                 )
+            elif pad_unknown:
+                uncertain.append(f"器件 {des} 含非有限焊盘几何，无法完整核对安装孔净空")
         for tr in board.tracks:
-            if tr.net in exempt_nets or not tr.source_geometry_known:
+            if tr.net in exempt_nets:
+                continue
+            if not tr.source_geometry_known or not all(
+                math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            ):
+                uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对安装孔净空")
                 continue
             d_mil = point_to_segment(hx, hy, tr.x1, tr.y1, tr.x2, tr.y2) - tr.width_mil / 2.0
             if d_mil + 1e-6 < keepout_r_mil:
@@ -5816,7 +5945,12 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                     )
                 )
         for via in board.vias:
-            if via.net in exempt_nets or not via.source_position_known:
+            if via.net in exempt_nets:
+                continue
+            if not (via.source_position_known and all(
+                math.isfinite(float(v)) for v in (via.x_mil, via.y_mil, via.diameter_mil)
+            )):
+                uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径，无法核对安装孔净空")
                 continue
             d_mil = math.hypot(via.x_mil - hx, via.y_mil - hy) - via.diameter_mil / 2.0
             if d_mil + 1e-6 < keepout_r_mil:
@@ -5832,7 +5966,13 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 )
 
     evidence = f"PCB 安装孔净空检查：核对 {len(holes)} 个安装孔（净空半径 {keepout_r_mm:g} mm），发现 {len(violations)} 处侵入"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_acid_trap_acute_angle")
@@ -5853,17 +5993,25 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
 
     # 按 (net, layer_id) 分组
     groups: dict[tuple[str, int], list[PcbTrack]] = {}
+    unknown_tracks = 0
     for tr in board.tracks:
-        if not (tr.source_layer_known and tr.source_geometry_known and tr.length_mil > 1e-4):
-            continue
         if nets_filter is not None and tr.net not in nets_filter:
             continue
         if layer_filter is not None and tr.layer_id not in layer_filter:
             continue
+        if not (
+            tr.source_layer_known
+            and tr.source_geometry_known
+            and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2))
+            and tr.length_mil > 1e-4
+        ):
+            unknown_tracks += 1
+            continue
         groups.setdefault((tr.net, tr.layer_id), []).append(tr)
 
     if not groups:
-        return _unverifiable(a, "指定范围内未找到可检查走线夹角的直线段")
+        suffix = f"；另有 {unknown_tracks} 段走线几何缺失" if unknown_tracks else ""
+        return _unverifiable(a, "指定范围内未找到可检查走线夹角的直线段" + suffix)
 
     violations: list[Violation] = []
     junctions_checked = 0
@@ -5907,8 +6055,13 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
         f"PCB 锐角酸陷阱检查：核对 {junctions_checked} 处同网走线交汇点，"
         f"要求夹角 >= {min_ang:g}°"
         + (f"，最尖夹角 {sharpest_deg:.2f}°" if junctions_checked else "（无交汇点）")
+        + (f"；另有 {unknown_tracks} 段走线几何缺失未能核对" if unknown_tracks else "")
     )
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if unknown_tracks:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("pcb_trace_current_capacity")
@@ -5938,13 +6091,23 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
         area_mil2 = (current_a / (k * (temp_rise ** 0.44))) ** (1.0 / 0.725)
         return area_mil2 / thick_mil
 
-    tracks = [
-        t for t in board.tracks_of(net)
-        if t.source_layer_known and t.source_geometry_known and t.width_mil > 0
-        and (layer_filter is None or t.layer_id in layer_filter)
-    ]
+    tracks: list[PcbTrack] = []
+    unknown_tracks = 0
+    for t in board.tracks_of(net):
+        if layer_filter is not None and t.layer_id not in layer_filter:
+            continue
+        if not (
+            t.source_layer_known
+            and t.source_geometry_known
+            and math.isfinite(float(t.width_mil))
+            and t.width_mil > 0
+        ):
+            unknown_tracks += 1
+            continue
+        tracks.append(t)
     if not tracks:
-        return _unverifiable(a, f"指定范围内未找到网络 {net} 的有效直线走线")
+        suffix = f"；另有 {unknown_tracks} 段走线线宽/几何缺失" if unknown_tracks else ""
+        return _unverifiable(a, f"指定范围内未找到网络 {net} 的有效直线走线" + suffix)
 
     violations: list[Violation] = []
     worst_margin_mm = float("inf")
@@ -5973,8 +6136,13 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
     evidence = (
         f"PCB 走线 IPC-2221 载流检查（网络 {net}，{current_a:g}A / {copper_oz:g}oz / ΔT={temp_rise:g}℃）："
         f"核对 {len(tracks)} 段，外层需 >= {req_outer_mm:.4f} mm / 内层需 >= {req_inner_mm:.4f} mm，最小余量 {worst_margin_mm:+.4f} mm"
+        + (f"；另有 {unknown_tracks} 段走线线宽/几何缺失未能核对" if unknown_tracks else "")
     )
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if unknown_tracks:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("bom_dnp_and_value_sanity")

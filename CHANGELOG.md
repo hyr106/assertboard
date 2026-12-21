@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.118] - 2026-12-21
+
+- 将 PCB 几何字段为 `NaN`/`Infinity` 的场景从“静默 PASS / 误报 FAIL”统一收口为 UNVERIFIABLE 或已声明的不确定项：
+  - `pcb_board_size`：板框 bbox / 宽高非有限时返回 UNVERIFIABLE，不再因 `abs(nan - want) > tol` 为 False 而真空 PASS。
+  - `pcb_cpl_match`：CPL 数值解析拒绝非有限值；PCB 器件坐标/角度非有限改为待复核；同时补齐“PCB 无器件记录”空目标守卫。
+  - `pcb_parallel_crosstalk_3w`、`pcb_diff_pair_coupling_and_split`：收集走线时校验坐标与线宽均为有限值，避免 NaN 走线被跳过导致真空 PASS。
+  - `pcb_keepout_zone_clear`：器件坐标/焊盘几何、过孔坐标/外径、走线/圆弧坐标与线宽、覆铜多边形顶点非有限时累计 uncertain，不再静默跳过。
+  - `pcb_mounting_hole_clearance`：安装孔/器件/焊盘/走线/过孔/板框非有限几何均转 uncertain；存在具体侵入违规仍 FAIL。
+  - `pcb_mounting_holes_present`：指定或前缀匹配的安装孔钻孔孔径非有限时不再误报“未找到钻孔焊盘/安装孔不足”，改为 UNVERIFIABLE。
+  - `pcb_slot_and_board_cutout_clearance`：走线坐标/线宽非有限归入 unknown，避免 `max(0.0, nan)` 把未知间距误报成 0 mm 违规。
+  - `pcb_acid_trap_acute_angle`、`pcb_trace_current_capacity`：过滤掉的几何/线宽缺失走线不再静默消失，无违规时降级 UNVERIFIABLE。
+  - `pcb_thermal_via_array`：热焊盘坐标/尺寸或过孔孔径非有限时返回 UNVERIFIABLE；存在无法核对过孔时不再把数量不足直接判 FAIL。
+  - `pcb_silkscreen_pin1_marker`：器件/焊盘/丝印标记坐标非有限时累计 uncertain，不把坐标未知误报为“无合格丝印标记”。
+- 新增 11 项 NaN 几何回归测试（`tests/test_robustness.py::TestNanGeometryGuards`），并用“全部 PCB 几何置 NaN”探针复查 18 个本地案例：原 PASS 断言中不再出现几何误判 PASS 或误报 FAIL；基线 1458→1469。
+
 ## [0.9.117] - 2026-12-21
 
 - 清理 8 类“空证据/空目标仍判 PASS”的剩余边界：`pcb_net_sync`（两侧均空或 nets 过滤后均无对象）、`pcb_net_routed`（0 个可核对网络）、`pcb_parse_integrity`（解析统计 0 行）、`pcb_component_inside_board`（0 个有效坐标焊盘）、`pcb_via_size`（0 个过孔）、`pcb_via_to_via_clearance`（不足 2 个过孔或过滤后 0 对）、`net_no_short_between_rails`（网表缺少声明电源网络）、`pcb_net_via_count_limit`（指定网络在 PCB 上完全不存在）全部降级为 UNVERIFIABLE，不再以“核对 0 个对象”真空通过。

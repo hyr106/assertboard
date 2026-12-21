@@ -1094,11 +1094,16 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
 
     holes: list[tuple[str, str, float]] = []
     violations: list[Violation] = []
+    uncertain: list[str] = []
     if explicit:
         for des in [d.strip() for d in explicit]:
             if des in excl:
                 continue
-            pads = [p for p in board.pads if p.designator.strip() == des and p.hole_mil > 0]
+            matching = [p for p in board.pads if p.designator.strip() == des]
+            if any(not math.isfinite(float(p.hole_mil)) for p in matching):
+                uncertain.append(f"安装孔 {des} 存在非有限钻孔孔径，无法判定")
+                continue
+            pads = [p for p in matching if p.hole_mil > 0]
             if not pads:
                 violations.append(
                     Violation(designator=des, expected="存在带钻孔的安装孔焊盘", actual="未找到钻孔焊盘")
@@ -1119,10 +1124,12 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
                 continue
             p = qualified[0]
             holes.append((des, p.pin, p.hole_mil))
-        if not holes and not violations:
-            return _unverifiable(a, "指定安装孔位号均被排除，无法核对")
         if violations:
             return _fail(a, violations[:20], "指定安装孔位号核对失败")
+        if uncertain:
+            return _unverifiable(a, "；".join(uncertain[:6]))
+        if not holes:
+            return _unverifiable(a, "指定安装孔位号均被排除，无法核对")
         if len(holes) < min_count:
             return _fail(
                 a,
@@ -1134,9 +1141,14 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
 
     for p in board.pads:
         des = p.designator.strip()
-        if des in excl or p.hole_mil <= 0:
+        if des in excl:
             continue
         if not _matches_prefixes(des, prefixes):
+            continue
+        if not math.isfinite(float(p.hole_mil)):
+            uncertain.append(f"安装孔候选 {des}.{p.pin} 钻孔孔径非有限，无法判定")
+            continue
+        if p.hole_mil <= 0:
             continue
         if not (min_hole_mil - 1e-6 <= p.hole_mil <= max_hole_mil + 1e-6):
             continue
@@ -1144,12 +1156,16 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
 
     detail = "，".join(f"{d}.{pin}({mil_to_mm(h):.2f}mm)" for d, pin, h in holes) or "(无)"
     evidence = f"按位号前缀 {list(prefixes)} 与孔径 [{mil_to_mm(min_hole_mil):g}, {max_hole_txt}] mm 识别到 {len(holes)} 个安装孔：{detail}"
-    if len(holes) < min_count:
+    if uncertain:
+        evidence += "；待复核：" + "；".join(uncertain[:6])
+    if len(holes) < min_count and not uncertain:
         return _fail(
             a,
             [Violation(expected=f"安装孔 >= {min_count} 个", actual=f"{len(holes)} 个", detail=evidence)],
             evidence,
         )
+    if uncertain:
+        return _unverifiable(a, evidence)
     return _ok(a, evidence)
 
 
