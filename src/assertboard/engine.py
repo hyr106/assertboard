@@ -203,11 +203,26 @@ def run_case(
     return report
 
 
+def _md_text(value: object) -> str:
+    """单行化 Markdown 行内文本，避免模型/证据中的换行破坏标题与列表结构。"""
+    return (
+        str(value if value is not None else "")
+        .replace("\r\n", " ")
+        .replace("\r", " ")
+        .replace("\n", " ")
+    )
+
+
+def _md_cell(value: object) -> str:
+    """转义 Markdown 表格单元格中的竖线与换行。"""
+    return _md_text(value).replace("|", "\\|")
+
+
 def render_markdown(report: Report) -> str:
     """渲染人可读的 Markdown 报告。"""
     s = report.summary
     lines: list[str] = []
-    lines.append(f"# 验收报告：{report.case}")
+    lines.append(f"# 验收报告：{_md_text(report.case)}")
     lines.append("")
     lines.append(f"生成时间：{report.generated_at}")
     lines.append("")
@@ -262,12 +277,12 @@ def render_markdown(report: Report) -> str:
         lines.append("## 违反项（需修复）")
         lines.append("")
         for r in fails:
-            lines.append(f"### {r.assertion_id} — {r.description}")
+            lines.append(f"### {r.assertion_id} — {_md_text(r.description)}")
             lines.append("")
             lines.append(f"- 断言类型：`{r.kind}`")
-            lines.append(f"- 取证来源：{r.evidence}")
+            lines.append(f"- 取证来源：{_md_text(r.evidence)}")
             for v in r.violations:
-                lines.append(f"- **违反**：{v.describe()}")
+                lines.append(f"- **违反**：{_md_text(v.describe())}")
             lines.append("")
 
     unver = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
@@ -278,11 +293,11 @@ def render_markdown(report: Report) -> str:
             label = f"{r.assertion_id} [{r.severity}]"
             if r.reason_code:
                 label += f" [{r.reason_code}]"
-            lines.append(f"- **{label}** {r.description}")
+            lines.append(f"- **{label}** {_md_text(r.description)}")
             if r.note:
-                lines.append(f"  - {r.note}")
+                lines.append(f"  - {_md_text(r.note)}")
             if r.remediation:
-                lines.append(f"  - 补齐建议：{r.remediation}")
+                lines.append(f"  - 补齐建议：{_md_text(r.remediation)}")
         lines.append("")
 
     errors = [r for r in report.results if r.verdict == Verdict.ERROR]
@@ -290,7 +305,7 @@ def render_markdown(report: Report) -> str:
         lines.append("## 求值错误")
         lines.append("")
         for r in errors:
-            lines.append(f"- **{r.assertion_id}** {r.description} — {r.note}")
+            lines.append(f"- **{r.assertion_id}** {_md_text(r.description)} — {_md_text(r.note)}")
         lines.append("")
 
     passes = [r for r in report.results if r.verdict == Verdict.PASS]
@@ -300,7 +315,9 @@ def render_markdown(report: Report) -> str:
         lines.append("| ID | 断言 | 取证 |")
         lines.append("|---|---|---|")
         for r in passes:
-            lines.append(f"| {r.assertion_id} | {r.description} | {r.evidence} |")
+            lines.append(
+                f"| {_md_cell(r.assertion_id)} | {_md_cell(r.description)} | {_md_cell(r.evidence)} |"
+            )
         lines.append("")
 
     return "\n".join(lines)

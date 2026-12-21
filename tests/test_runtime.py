@@ -1324,6 +1324,31 @@ class TestRuntimeProvenance(unittest.TestCase):
         self.assertIn("fresh", md)
         self.assertIn("f" * 64, md)
 
+    def test_render_markdown_escapes_pipes_and_newlines(self):
+        from assertboard.assertion import Report, Result
+        from assertboard.engine import render_markdown
+
+        r = Report(
+            case="case|demo",
+            results=[
+                Result(
+                    "A-1",
+                    "k",
+                    "PASS 描述含 | 与\n换行",
+                    Verdict.PASS,
+                    evidence="证据 | 值\n第二行",
+                ),
+                Result("B-2", "k", "FAIL 描述", Verdict.FAIL, evidence="e", note="", violations=[]),
+            ],
+        )
+        md = render_markdown(r)
+        self.assertIn("# 验收报告：case|demo", md)
+        row = next(line for line in md.splitlines() if line.startswith("| A-1 |"))
+        self.assertIn("PASS 描述含 \\| 与 换行", row)
+        self.assertIn("证据 \\| 值 第二行", row)
+        self.assertNotIn("PASS 描述含 |", row)
+        self.assertEqual(len(row.splitlines()), 1)
+
 
 class TestRuntimeCliParsingRobustness(unittest.TestCase):
     def test_run_wraps_unicode_decode_error(self):
