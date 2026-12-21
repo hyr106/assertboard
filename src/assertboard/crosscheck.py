@@ -570,14 +570,20 @@ def build_messages(result: Result, assertion: Assertion | None) -> list[dict[str
 
 
 def _strip_fence(text: str) -> str:
-    """去掉模型习惯性带上的 ```json 围栏。"""
+    """去掉模型习惯性带上的 ```json 围栏（含单行围栏）。"""
     t = text.strip()
     if not t.startswith("```"):
         return t
     nl = t.find("\n")
-    t = t[nl + 1 :] if nl != -1 else ""
-    if t.rstrip().endswith("```"):
-        t = t.rstrip()[:-3]
+    if nl != -1:
+        t = t[nl + 1 :]
+    else:
+        rest = t[3:]
+        tag = re.match(r"[A-Za-z0-9_+-]*\s*", rest)
+        t = rest[tag.end():] if tag else rest
+    t = t.rstrip()
+    if t.endswith("```"):
+        t = t[:-3]
     return t.strip()
 
 

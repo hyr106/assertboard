@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.82] - 2026-12-21
+
+### Fixed
+- `crosscheck._strip_fence` 与 `baseline._strip_fence` 支持单行围栏（如 ```` ```json {...} ``` ````）以及收尾围栏与 JSON 同行的响应，不再把合法的模型 JSON 输出误判为空/非 JSON；`baseline` 同时处理末尾行仅含同行关闭围栏的情况。
+
+### Tests
+- 新增交叉验证与基线解析的单行/同行关闭围栏回归测试（tests 1374→1376）。
+
 ## [0.9.81] - 2026-12-21
 
 ### Fixed

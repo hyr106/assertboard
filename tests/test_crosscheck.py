@@ -144,6 +144,12 @@ class TestParseReview(unittest.TestCase):
         text = "```json\n" + resp("PASS") + "\n```"
         self.assertEqual(parse_review(text)["verdict"], "PASS")
 
+    def test_single_line_code_fence_stripped(self):
+        text = "```json " + resp("PASS") + "```"
+        self.assertEqual(parse_review(text)["verdict"], "PASS")
+        bare = "```" + resp("FAIL") + "```"
+        self.assertEqual(parse_review(bare)["verdict"], "FAIL")
+
     def test_surrounding_prose_tolerated(self):
         text = "我的判断如下：\n" + resp("UNVERIFIABLE") + "\n以上。"
         self.assertEqual(parse_review(text)["verdict"], "UNVERIFIABLE")

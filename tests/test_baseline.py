@@ -101,6 +101,12 @@ class ParseTest(unittest.TestCase):
         out = parse_findings('```json\n{"findings": [{"issue": "x"}]}\n```')
         self.assertEqual(len(out), 1)
 
+    def test_parse_strips_single_line_and_inline_closing_fence(self):
+        out = parse_findings('```json {"findings": [{"issue": "x"}]}```')
+        self.assertEqual(len(out), 1)
+        out2 = parse_findings('```json\n{"findings": [{"issue": "y"}]}```')
+        self.assertEqual(out2[0]["issue"], "y")
+
     def test_parse_rejects_non_json(self):
         with self.assertRaises(BaselineParseError):
             parse_findings("我认为这块板有问题")

@@ -28,10 +28,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import math
 import os
 import random
-import re
 import shutil
 from pathlib import Path
 from dataclasses import dataclass
@@ -750,14 +750,27 @@ def prompt_fingerprint() -> str:
 
 def _strip_fence(text: str) -> str:
     t = text.strip()
-    if t.startswith("```"):
-        lines = t.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip().startswith("```"):
+    if not t.startswith("```"):
+        return t
+    lines = t.splitlines()
+    if lines and lines[0].startswith("```"):
+        first = lines[0][3:].strip()
+        if len(lines) == 1:
+            # 单行围栏：```json {...}```，开闭围栏在同一行。
+            rest = first
+            tag = re.match(r"[A-Za-z0-9_+-]*\s*", rest)
+            rest = rest[tag.end():] if tag else rest
+            if rest.rstrip().endswith("```"):
+                rest = rest.rstrip()[:-3]
+            return rest.strip()
+        lines = lines[1:]
+    if lines and ("```" in lines[-1]):
+        prefix = lines[-1].split("```", 1)[0]
+        if prefix.strip():
+            lines[-1] = prefix
+        else:
             lines = lines[:-1]
-        t = "\n".join(lines).strip()
-    return t
+    return "\n".join(lines).strip()
 
 
 def parse_findings(text: str) -> list[dict[str, str]]:
