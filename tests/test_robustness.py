@@ -380,6 +380,23 @@ class TestQualityMalformedSet(unittest.TestCase):
             self.assertEqual(list(work.iterdir()), [])
 
 
+    def test_quality_cli_rejects_blank_set_name_before_running(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        from assertboard import cli
+
+        case = Path(__file__).resolve().parents[1] / "cases" / "breath-led"
+        assertion = case / "assertions.json"
+        err = io.StringIO()
+        with mock.patch("assertboard.quality.run_quality", side_effect=AssertionError("must not run")):
+            with contextlib.redirect_stderr(err):
+                rc = cli.main(["quality", str(case), "--no-default", "--set", f"={assertion}"])
+        self.assertEqual(rc, 2)
+        self.assertIn("名称不能为空", err.getvalue())
+
+
 class TestRewritePcbMalformedJson(unittest.TestCase):
     """边界：PCB 行是合法 JSON 但不是对象时，注入改写不得崩溃，原行原样保留。"""
 

@@ -929,10 +929,14 @@ def _cmd_quality(args: argparse.Namespace) -> int:
             print(f"错误: --set 需形如 名称=路径，收到 {item!r}", file=sys.stderr)
             return 2
         name, path = item.split("=", 1)
+        name = name.strip()
+        if not name:
+            print(f"错误: --set 的名称不能为空，需形如 名称=路径，收到 {item!r}", file=sys.stderr)
+            return 2
         if not os.path.exists(path):
             print(f"错误: 断言集文件不存在: {path}", file=sys.stderr)
             return 2
-        sets[name.strip()] = path
+        sets[name] = path
 
     if not sets:
         print("错误: 没有可比较的断言集", file=sys.stderr)

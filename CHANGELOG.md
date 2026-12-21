@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.73] — 2026-12-21
+
+### Fixed
+
+- **Template netlist grounding for list params**: `_enforce_netlist_grounding()` now also checks `nets` and `required_nets` list parameters (not just `*_net` scalars), downgrading inferred candidates and recording placeholder values in `needs_input`.
+- **Quality CLI blank `--set` name**: `assertboard quality --set "=path"` previously accepted an empty comparison-set name; now it fails fast with exit code 2 before building any variants.
+
 ## [0.9.72] — 2026-12-21
 
 ### Fixed

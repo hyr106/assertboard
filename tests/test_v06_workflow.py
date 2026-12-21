@@ -797,6 +797,24 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertTrue(dbg2["inferred"])
         self.assertEqual(dbg2["needs_input"], [])
 
+    def test_netlist_grounding_checks_list_params_too(self):
+        from assertboard.templates import _enforce_netlist_grounding
+
+        cand = {
+            "inferred": True,
+            "params": {"nets": ["SWDIO", "SWCLK"], "required_nets": ["TCK", "TMS"], "vcc_net": "3V3"},
+            "needs_input": [],
+        }
+        out = _enforce_netlist_grounding(cand, {"SWDIO", "3V3"})
+        self.assertFalse(out["inferred"])
+        joined = " ".join(out["needs_input"])
+        self.assertIn("nets", joined)
+        self.assertIn("required_nets", joined)
+        self.assertNotIn("vcc_net", joined)
+
+        ok = {"inferred": True, "params": {"nets": ["SWDIO"], "required_nets": ["SWDIO"]}, "needs_input": []}
+        self.assertTrue(_enforce_netlist_grounding(ok, {"SWDIO"})["inferred"])
+
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
         self.addCleanup(shutil.rmtree, tmp, True)

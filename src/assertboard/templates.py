@@ -458,18 +458,24 @@ def template_packs_for_kind(kind: str) -> list[dict[str, str]]:
 
 
 def _enforce_netlist_grounding(cand: dict[str, Any], nets: set[str]) -> dict[str, Any]:
-    """已推断候选中的所有 *_net 参数必须真实存在于网表，否则降级为待人工确认。"""
+    """已推断候选中的所有网络参数必须真实存在于网表，否则降级为待人工确认。"""
     params = cand.get("params") or {}
-    missing = [
-        key for key, val in params.items()
-        if key.endswith("_net") and isinstance(val, str) and val and val not in nets
-    ]
+    missing: dict[str, str] = {}
+    for key, val in params.items():
+        if key.endswith("_net") and isinstance(val, str) and val and val not in nets:
+            missing.setdefault(key, val)
+    for key in ("nets", "required_nets"):
+        vals = params.get(key)
+        if isinstance(vals, list):
+            for val in vals:
+                if isinstance(val, str) and val and val not in nets:
+                    missing.setdefault(key, val)
     if missing and cand.get("inferred"):
         cand["inferred"] = False
         needs = list(cand.get("needs_input") or [])
-        for key in missing:
+        for key, val in missing.items():
             if not any(str(item).startswith(key) for item in needs):
-                needs.append(f"{key}（未在网表中找到，当前占位 {params.get(key)}）")
+                needs.append(f"{key}（未在网表中找到，当前占位 {val}）")
         cand["needs_input"] = needs
     return cand
 
