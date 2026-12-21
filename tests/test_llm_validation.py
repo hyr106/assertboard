@@ -738,6 +738,94 @@ class TestValidateAssertionsNullFields(unittest.TestCase):
         self.assertTrue(any("缺少必填参数 'connections'" in e for e in errs))
 
 
+class TestValidateAssertionsFieldTypes(unittest.TestCase):
+    """模型输出字段必须是声明类型，不能经 str()/宽容加载被伪装成合法值。"""
+
+    def test_non_string_id_and_description_rejected(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import validate_assertions
+
+        nl = parse_netlist({})
+        errs = validate_assertions(
+            {"assertions": [{
+                "id": ["A"],
+                "kind": "component_count",
+                "description": {"text": "x"},
+                "params": {"count": 0},
+            }]},
+            nl,
+        )
+        joined = "\n".join(errs)
+        self.assertIn("id 必须是字符串", joined)
+        self.assertIn("description 必须是字符串", joined)
+        self.assertNotIn("缺少 id", joined)
+        self.assertNotIn("缺少 description", joined)
+
+    def test_non_string_kind_rejected_without_crash(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import validate_assertions
+
+        nl = parse_netlist({})
+        errs = validate_assertions(
+            {"assertions": [{
+                "id": "A",
+                "kind": ["component_count"],
+                "description": "d",
+                "params": {"count": 0},
+            }]},
+            nl,
+        )
+        joined = "\n".join(errs)
+        self.assertIn("kind 必须是字符串", joined)
+        self.assertNotIn("未注册", joined)
+
+    def test_source_and_severity_type_and_value_validation(self):
+        from assertboard.evidence import parse_netlist
+        from assertboard.llm.generate import validate_assertions
+
+        nl = parse_netlist({})
+        base = {
+            "id": "A",
+            "kind": "component_count",
+            "description": "d",
+            "params": {"count": 0},
+        }
+        errs = validate_assertions(
+            {"assertions": [{
+                **base,
+                "source": {"doc": "x"},
+                "severity": ["major"],
+            }]},
+            nl,
+        )
+        joined = "\n".join(errs)
+        self.assertIn("source 必须是字符串", joined)
+        self.assertIn("severity 必须是字符串", joined)
+
+        for bad in ("P0", "high", "  "):
+            with self.subTest(severity=bad):
+                errs = validate_assertions(
+                    {"assertions": [{**base, "severity": bad}]}, nl
+                )
+                self.assertTrue(any("severity 非法" in e for e in errs))
+
+        for good in ("blocker", "Major", "minor", "info"):
+            with self.subTest(severity=good):
+                self.assertEqual(
+                    validate_assertions(
+                        {"assertions": [{**base, "severity": good}]}, nl
+                    ),
+                    [],
+                )
+        self.assertEqual(
+            validate_assertions(
+                {"assertions": [{**base, "source": "intent.md", "severity": None}]},
+                nl,
+            ),
+            [],
+        )
+
+
 class TestValidateAssertionsShape(unittest.TestCase):
     def test_non_object_top_level_returns_error_not_crash(self):
         from assertboard.evidence import parse_netlist

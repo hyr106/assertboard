@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.57] — 2026-12-21
+
+### Fixed
+
+- **Generated assertion field types**: `validate_assertions()` now rejects non-string `id` / `kind` / `description` / `source` fields and non-string or unknown `severity` values instead of silently coercing them through `str()` / permissive loading, so malformed model output can no longer be accepted and written into generated assertion files. Added tests.
+
 ## [0.9.56] — 2026-12-21
 
 ### Fixed

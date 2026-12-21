@@ -27,6 +27,7 @@ from typing import Any
 
 from ..evaluators import available_kinds
 from ..evidence import Netlist
+from ..severity import SEVERITIES, normalize_severity
 from .prompt import (
     build_system_prompt,
     check_param_types,
@@ -192,6 +193,19 @@ def _check_required_params(kind: str, params: dict[str, Any], where: str) -> lis
     return errs
 
 
+def _strip_text_field(
+    item: dict[str, Any], key: str, where: str, errs: list[str]
+) -> str:
+    """读取必须为字符串的字段；类型错误直接记入 errs，不做 str() 宽容转换。"""
+    value = item.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        errs.append(f"{where}: {key} 必须是字符串，实际为 {type(value).__name__}")
+        return ""
+    return value.strip()
+
+
 def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
     """四层校验中的前三层。返回错误列表，空列表表示通过。"""
     errs: list[str] = []
@@ -216,24 +230,27 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
             errs.append(f"{where}: 不是对象")
             continue
 
-        def _text(value: Any) -> str:
-            return "" if value is None else str(value)
-
-        aid = _text(item.get("id")).strip()
-        kind = _text(item.get("kind")).strip()
-        desc = _text(item.get("description")).strip()
+        aid = _strip_text_field(item, "id", where, errs)
+        kind = _strip_text_field(item, "kind", where, errs)
+        desc = _strip_text_field(item, "description", where, errs)
         params = item.get("params")
 
         # ---- 2. 字段 ----
+        raw_id = item.get("id")
         if not aid:
-            errs.append(f"{where}: 缺少 id")
+            if raw_id is None or (isinstance(raw_id, str) and not raw_id.strip()):
+                errs.append(f"{where}: 缺少 id")
         elif aid in seen_ids:
             errs.append(f"{where}: id {aid!r} 重复")
         else:
             seen_ids.add(aid)
 
+        raw_kind = item.get("kind")
         if not kind:
-            errs.append(f"{where} (id={aid or '?'}): 缺少 kind")
+            if raw_kind is None or (
+                isinstance(raw_kind, str) and not raw_kind.strip()
+            ):
+                errs.append(f"{where} (id={aid or '?'}): 缺少 kind")
             continue
         if kind not in kinds:
             errs.append(
@@ -241,8 +258,31 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                 f"只能用: {', '.join(sorted(kinds))}"
             )
             continue
+        raw_desc = item.get("description")
         if not desc:
-            errs.append(f"{where} (id={aid}): 缺少 description")
+            if raw_desc is None or (
+                isinstance(raw_desc, str) and not raw_desc.strip()
+            ):
+                errs.append(f"{where} (id={aid}): 缺少 description")
+
+        source_raw = item.get("source")
+        if source_raw is not None and not isinstance(source_raw, str):
+            errs.append(
+                f"{where} (id={aid}): source 必须是字符串，"
+                f"实际为 {type(source_raw).__name__}"
+            )
+        severity_raw = item.get("severity")
+        if severity_raw is not None:
+            if not isinstance(severity_raw, str):
+                errs.append(
+                    f"{where} (id={aid}): severity 必须是字符串，"
+                    f"实际为 {type(severity_raw).__name__}"
+                )
+            elif not normalize_severity(severity_raw):
+                errs.append(
+                    f"{where} (id={aid}): severity 非法 {severity_raw!r}"
+                    f"（可选: {', '.join(SEVERITIES)}）"
+                )
 
         if params is None:
             params = {}
