@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.76] — 2026-12-21
+
+### Fixed
+
+- **Module auto-detection consistency**: `detect_modules()` now uses the same token-aware net matching as the I2C/USB-C template packs. It detects I2C boards using `SDA1`/`SCL1` tokens, ignores SPI `SCLK`, and detects USB-C from a `USB_CC1`/`USB_CC2` pair (and `USB-C` component text) instead of only exact `CC1`/`CC2` names. Added a regression test.
+
 ## [0.9.75] — 2026-12-21
 
 ### Fixed

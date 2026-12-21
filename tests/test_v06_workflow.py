@@ -708,6 +708,25 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertEqual(cand2["params"]["scl_net"], "SCL1")
         self.assertTrue(cand2["inferred"])
 
+    def test_detect_modules_uses_token_aware_i2c_and_cc_pair_matching(self):
+        from types import SimpleNamespace
+
+        class _Netlist:
+            def __init__(self, nets):
+                self._nets = nets
+
+            components = {}
+
+            def all_pins(self):
+                return [(None, SimpleNamespace(net=n)) for n in self._nets]
+
+        def ctx(nets):
+            return SimpleNamespace(netlist=_Netlist(nets), case_name="fake", case_dir="")
+
+        self.assertIn("i2c", detect_modules(ctx(["SDA1", "SCL1", "GND"])))
+        self.assertNotIn("i2c", detect_modules(ctx(["SCLK", "MOSI", "GND"])))
+        self.assertIn("usb_c", detect_modules(ctx(["USB_CC1", "USB_CC2", "GND"])))
+
     def test_cli_suggest_rejects_blank_module_list(self):
         import contextlib
         import io

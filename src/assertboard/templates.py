@@ -122,9 +122,15 @@ def detect_modules(ctx: Any) -> list[str]:
 
     if any(re.search(r"STM32|CH32|ESP32|ATmega|MSP430|GD32|RP2040|NRF5|PIC1|LPC1|SAMD|STM8", t) for t in texts):
         found.append("mcu_min")
-    if any(k in norm_nets for k in ("SDA", "SCL")) or any(n.endswith("SDA") or n.endswith("SCL") for n in norm_nets):
+    if (
+        _find_net(nets, ("SDA", "I2C_SDA", "I2C1_SDA"), contains=True)
+        or _find_net(nets, ("SCL", "I2C_SCL", "I2C1_SCL"), contains=True)
+    ):
         found.append("i2c")
-    if ("CC1" in norm_nets and "CC2" in norm_nets) or any("TYPE-C" in t or "TYPEC" in t for t in texts):
+    if (
+        (_find_net(nets, ("CC1", "USB_CC1")) and _find_net(nets, ("CC2", "USB_CC2")))
+        or any("TYPE-C" in t or "TYPEC" in t or "USB-C" in t for t in texts)
+    ):
         found.append("usb_c")
     if any(re.search(r"AMS1117|LM1117|ME6211|XC6206|LM317|TPS7|LDO|LM2596|MP1584|MP2307|TPS54|BUCK", t) for t in texts):
         found.append("power")
