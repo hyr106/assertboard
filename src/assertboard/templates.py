@@ -62,11 +62,37 @@ def _find_net(nets: list[str], candidates: tuple[str, ...], *, contains: bool = 
 
 
 def _gnd_net(nets: list[str]) -> str:
-    return _find_net(nets, ("GND", "AGND", "DGND", "VSS")) or "GND"
+    exact = _find_net(nets, ("GND", "AGND", "DGND", "PGND", "GNDA", "GNDD", "VSS", "VSSA", "VSSD"))
+    if exact:
+        return exact
+    # 兼容 GND1 / GNDA2 这类带数字后缀的地网络名，仍只接受纯地家族写法，避免误选 GND_SENSE 等信号。
+    for n in nets:
+        if re.fullmatch(r"(?:[ADP]?GND|VSS[AD]?)[0-9]*", _norm_net(n)):
+            return n
+    return "GND"
 
 
-def _rail_net(nets: list[str], prefer: tuple[str, ...] = ("3V3", "+3V3", "VCC", "VDD", "5V", "+5V")) -> str:
-    return _find_net(nets, prefer) or (prefer[0] if prefer else "VCC")
+_DEFAULT_RAIL_PREFER = ("3V3", "+3V3", "VCC", "VDD", "5V", "+5V")
+_RAIL_FAMILY_ALIASES = (
+    "3V3A", "3V3D", "VCCA", "VDDA", "VCC3V3", "VDD3V3", "VCC33", "VDD33", "5VA", "5VD", "VCC5V", "VDD5V",
+)
+
+
+def _rail_net(nets: list[str], prefer: tuple[str, ...] = _DEFAULT_RAIL_PREFER) -> str:
+    found = _find_net(nets, prefer)
+    if found:
+        return found
+    if tuple(prefer) == _DEFAULT_RAIL_PREFER:
+        found = _find_net(nets, _RAIL_FAMILY_ALIASES)
+        if found:
+            return found
+        for n in nets:
+            if re.fullmatch(
+                r"(?:\+?(?:3V3|5V)[AD]?|V(?:CC|DD)[AD]?(?:33|3V3))[0-9]*",
+                _norm_net(n),
+            ):
+                return n
+    return prefer[0] if prefer else "VCC"
 
 
 def _components(ctx: Any) -> list[Any]:
@@ -472,19 +498,43 @@ def template_packs_for_kind(kind: str) -> list[dict[str, str]]:
     return out
 
 
+def _net_refs_in(value: Any, path: str = "") -> list[tuple[str, str]]:
+    """递归收集参数中的网络引用路径与取值，覆盖标量 *_net、网络列表与 net_pairs。"""
+    refs: list[tuple[str, str]] = []
+    if isinstance(value, dict):
+        for key, val in value.items():
+            sub = f"{path}.{key}" if path else str(key)
+            if isinstance(val, str):
+                if val and key.endswith("_net"):
+                    refs.append((sub, val))
+            elif key == "net_pairs" and isinstance(val, list):
+                for i, pair in enumerate(val):
+                    if not isinstance(pair, list):
+                        continue
+                    for j, item in enumerate(pair):
+                        if isinstance(item, str) and item:
+                            refs.append((f"{sub}[{i}][{j}]", item))
+            elif key.endswith("_nets") or key in ("nets", "required_nets"):
+                if isinstance(val, list):
+                    for i, item in enumerate(val):
+                        if isinstance(item, str) and item:
+                            refs.append((f"{sub}[{i}]", item))
+            elif isinstance(val, (dict, list)):
+                refs.extend(_net_refs_in(val, sub))
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            if isinstance(item, (dict, list)):
+                refs.extend(_net_refs_in(item, f"{path}[{i}]"))
+    return refs
+
+
 def _enforce_netlist_grounding(cand: dict[str, Any], nets: set[str]) -> dict[str, Any]:
     """已推断候选中的所有网络参数必须真实存在于网表，否则降级为待人工确认。"""
     params = cand.get("params") or {}
     missing: dict[str, str] = {}
-    for key, val in params.items():
-        if key.endswith("_net") and isinstance(val, str) and val and val not in nets:
-            missing.setdefault(key, val)
-    for key in ("nets", "required_nets"):
-        vals = params.get(key)
-        if isinstance(vals, list):
-            for val in vals:
-                if isinstance(val, str) and val and val not in nets:
-                    missing.setdefault(key, val)
+    for path, val in _net_refs_in(params):
+        if val not in nets:
+            missing.setdefault(path, val)
     if missing and cand.get("inferred"):
         cand["inferred"] = False
         needs = list(cand.get("needs_input") or [])
@@ -529,9 +579,13 @@ def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs
     }
 
 
+def _md_cell(value: Any) -> str:
+    return str(value).replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+
+
 def render_suggest_markdown(result: dict[str, Any]) -> str:
     lines = [
-        f"# 领域断言候选建议：{result.get('case', '')}",
+        f"# 领域断言候选建议：{_md_cell(result.get('case', ''))}",
         "",
         f"- 自动检测到的模块：{', '.join(result.get('detected_modules') or []) or '（无）'}",
         f"- 本次展示模块：{', '.join(result.get('selected_modules') or []) or '（无）'}",
@@ -554,12 +608,12 @@ def render_suggest_markdown(result: dict[str, Any]) -> str:
             params_short = ", ".join(f"{k}={v}" for k, v in c["params"].items())
             if len(params_short) > 100:
                 params_short = params_short[:97] + "…"
-            params_short = params_short.replace("|", "\\|")
+            params_short = _md_cell(params_short)
             state = "已从网表推断" if c["inferred"] else "需人工填写"
-            needs = "；".join(c.get("needs_input") or []) or "—"
+            needs = _md_cell("；".join(c.get("needs_input") or []) or "—")
             lines.append(f"| {c['id']} | `{c['kind']}` | {params_short} | {state} | {needs} |")
         lines.append("")
         for c in mod_items:
-            lines.append(f"- **{c['id']}** {c['description']}（来源：`{c['source']}`）")
+            lines.append(f"- **{c['id']}** {_md_cell(c['description'])}（来源：`{c['source']}`）")
         lines.append("")
     return "\n".join(lines)

@@ -396,6 +396,32 @@ class TestQualityMalformedSet(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("名称不能为空", err.getvalue())
 
+    def test_quality_cli_rejects_duplicate_and_blank_set_paths_before_running(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        from assertboard import cli
+
+        case = Path(__file__).resolve().parents[1] / "cases" / "breath-led"
+        assertion = case / "assertions.json"
+        for argv, expected in (
+            (
+                ["quality", str(case), "--no-default", "--set", f"A={assertion}", "--set", f"A={assertion}"],
+                "名称重复",
+            ),
+            (
+                ["quality", str(case), "--no-default", "--set", "A=   "],
+                "路径不能为空",
+            ),
+        ):
+            err = io.StringIO()
+            with mock.patch("assertboard.quality.run_quality", side_effect=AssertionError("must not run")):
+                with contextlib.redirect_stderr(err):
+                    rc = cli.main(argv)
+            self.assertEqual(rc, 2)
+            self.assertIn(expected, err.getvalue())
+
 
 class TestRewritePcbMalformedJson(unittest.TestCase):
     """边界：PCB 行是合法 JSON 但不是对象时，注入改写不得崩溃，原行原样保留。"""

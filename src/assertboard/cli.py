@@ -930,15 +930,24 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     sets: dict[str, str] = {}
     if not args.no_default:
         sets.update(default_sets(case_dir, repo_root))
+    seen_custom_sets: set[str] = set()
     for item in args.set or []:
         if "=" not in item:
             print(f"错误: --set 需形如 名称=路径，收到 {item!r}", file=sys.stderr)
             return 2
         name, path = item.split("=", 1)
         name = name.strip()
+        path = path.strip()
         if not name:
             print(f"错误: --set 的名称不能为空，需形如 名称=路径，收到 {item!r}", file=sys.stderr)
             return 2
+        if not path:
+            print(f"错误: --set 的路径不能为空，需形如 名称=路径，收到 {item!r}", file=sys.stderr)
+            return 2
+        if name in seen_custom_sets:
+            print(f"错误: --set 名称重复: {name!r}（后一次会静默覆盖前一次）", file=sys.stderr)
+            return 2
+        seen_custom_sets.add(name)
         if not os.path.exists(path):
             print(f"错误: 断言集文件不存在: {path}", file=sys.stderr)
             return 2

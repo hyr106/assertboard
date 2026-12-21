@@ -887,6 +887,102 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         ok = {"inferred": True, "params": {"nets": ["SWDIO"], "required_nets": ["SWDIO"]}, "needs_input": []}
         self.assertTrue(_enforce_netlist_grounding(ok, {"SWDIO"})["inferred"])
 
+    def test_netlist_grounding_checks_nested_net_params(self):
+        from assertboard.templates import _enforce_netlist_grounding
+
+        cand = {
+            "inferred": True,
+            "params": {
+                "boot_pins": [{"pin": "1", "target_net": "GND"}],
+                "net_pairs": [["A", "B"]],
+                "data_nets": ["D0"],
+            },
+            "needs_input": [],
+        }
+        out = _enforce_netlist_grounding(cand, {"GND", "A", "D0"})
+        self.assertFalse(out["inferred"])
+        joined = " ".join(out["needs_input"])
+        self.assertIn("net_pairs[0][1]", joined)
+        self.assertIn("当前占位 B", joined)
+        self.assertNotIn("boot_pins", joined)
+        self.assertNotIn("data_nets", joined)
+
+    def test_gnd_and_rail_family_nets_are_recognized(self):
+        from types import SimpleNamespace
+
+        class _Pin:
+            def __init__(self, number, name, net):
+                self.number = number
+                self.name = name
+                self.net = net
+
+        class _Mcu:
+            designator = "U1"
+            value = "STM32F103C8T6"
+            device_name = ""
+            supplier_part = ""
+            supplier_footprint = "LQFP-48"
+            pins = {
+                "7": _Pin("7", "NRST", "RESET"),
+                "8": _Pin("8", "VDD", "VCC_3V3"),
+                "9": _Pin("9", "VSS", "GND1"),
+            }
+
+        class _Netlist:
+            components = {"U1": _Mcu()}
+
+            def all_pins(self):
+                return [(self.components["U1"], p) for p in self.components["U1"].pins.values()]
+
+        ctx = SimpleNamespace(netlist=_Netlist(), case_name="fake", case_dir="")
+        res = suggest_for_context(ctx, modules=["mcu_min"])
+        reset = [c for c in res["candidates"] if c["kind"] == "reset_rc_and_boot_strap"][0]
+        self.assertTrue(reset["inferred"])
+        self.assertEqual(reset["params"]["vcc_net"], "VCC_3V3")
+        self.assertEqual(reset["params"]["gnd_net"], "GND1")
+        self.assertEqual(reset["needs_input"], [])
+
+        class _NetlistSignalOnly(_Netlist):
+            def all_pins(self):
+                return [
+                    (None, SimpleNamespace(net="GND_SENSE")),
+                    (None, SimpleNamespace(net="VDD_EN")),
+                    (None, SimpleNamespace(net="NRST")),
+                ]
+
+        ctx2 = SimpleNamespace(netlist=_NetlistSignalOnly(), case_name="fake", case_dir="")
+        reset2 = [
+            c for c in suggest_for_context(ctx2, modules=["mcu_min"])["candidates"]
+            if c["kind"] == "reset_rc_and_boot_strap"
+        ][0]
+        # GND_SENSE / VDD_EN 属于信号网络，不能被当成电源地或供电轨。
+        self.assertFalse(reset2["inferred"])
+        self.assertEqual(reset2["params"]["gnd_net"], "GND")
+        self.assertEqual(reset2["params"]["vcc_net"], "3V3")
+
+    def test_render_suggest_markdown_escapes_table_cells(self):
+        from assertboard.templates import render_suggest_markdown
+
+        md = render_suggest_markdown({
+            "case": "case|demo",
+            "detected_modules": ["i2c"],
+            "selected_modules": ["i2c"],
+            "candidates": [{
+                "id": "SUG-I2C-01",
+                "module": "i2c",
+                "kind": "i2c_pullup_bus_integrity",
+                "params": {"sda_net": "A|B"},
+                "source": "<待补>",
+                "description": "第一行\n第二行",
+                "inferred": False,
+                "needs_input": ["sda_net|scl_net\n需确认"],
+            }],
+        })
+        self.assertIn("case\\|demo", md)
+        self.assertIn("A\\|B", md)
+        self.assertIn("sda_net\\|scl_net 需确认", md)
+        self.assertIn("第一行 第二行", md)
+
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")
         self.addCleanup(shutil.rmtree, tmp, True)

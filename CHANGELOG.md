@@ -2,6 +2,15 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.77] — 2026-12-21
+
+### Fixed
+
+- **Ground / supply rail family recognition in template packs**: `_gnd_net()` now recognizes common ground-family names such as `GNDA`, `GNDD`, `PGND`, `VSSA`, `VSSD`, `GND1`; `_rail_net()` now recognizes compact supply names such as `VCC_3V3`, `VCC3V3`, `VDD33`, `3V3A`, `VCCA`, `VDDA` and `5VD`. Signal-style names such as `GND_SENSE` / `VDD_EN` are deliberately not treated as ground or supply rails, so candidate inference stays honest.
+- **Deep netlist grounding for nested template params**: `_enforce_netlist_grounding()` now recursively checks nested `*_net` fields (e.g. `boot_pins[].target_net`), `*_nets` lists and `net_pairs`, downgrading inferred candidates and recording the exact parameter path when a placeholder network is not in the netlist.
+- **Suggest Markdown table escaping**: candidate case names, parameter summaries, `needs_input` text and descriptions are now escaped/single-lined before being written into Markdown tables, so `|` or newlines in net names no longer break table rendering.
+- **Quality CLI `--set` validation**: duplicate `--set` names now fail fast instead of silently overwriting the earlier set, blank paths are rejected explicitly, and surrounding whitespace in `名称=路径` is trimmed before checking file existence.
+
 ## [0.9.76] — 2026-12-21
 
 ### Fixed
