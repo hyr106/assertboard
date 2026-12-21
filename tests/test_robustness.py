@@ -644,6 +644,19 @@ class TestXlsxReaderMalformed(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "列号超出 Excel 上限"):
                 read_xlsx_rows(path)
 
+    def test_oversized_xml_member_rejected_before_reading(self):
+        from unittest import mock
+
+        from assertboard.evidence import xlsx_reader
+
+        shared = f'<sst xmlns="{self.NS}"><si><t>Designator</t></si></sst>'
+        sheet = f'<worksheet xmlns="{self.NS}"><sheetData/></worksheet>'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._make(tmp, shared, sheet)
+            with mock.patch.object(xlsx_reader, "_MAX_XML_BYTES", 8):
+                with self.assertRaisesRegex(ValueError, "内部 XML 过大"):
+                    xlsx_reader.read_xlsx_rows(path)
+
     def test_non_zip_missing_sheet_and_bad_xml_raise_value_error(self):
         from assertboard.evidence.xlsx_reader import read_xlsx_rows
 

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.51] — 2026-12-21
+
+### Fixed
+
+- **Guard against oversized XML members in BOM/CPL workbooks**: `xlsx_reader` now checks the declared uncompressed size of `sharedStrings.xml` and `sheet1.xml` (64 MiB cap) before reading, rejecting decompression-bomb style workbooks with a readable `ValueError`. Added regression test.
+
 ## [0.9.50] — 2026-12-21
 
 ### Improved

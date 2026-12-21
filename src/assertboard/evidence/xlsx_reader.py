@@ -17,6 +17,9 @@ from xml.etree import ElementTree as ET
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
+# 防 zip 炸弹：单个 XML 成员解压后的声明大小上限（正常 BOM/坐标文件远小于此值）
+_MAX_XML_BYTES = 64 * 1024 * 1024
+
 # Excel 列字母 -> 0 基下标
 _COL_RE = re.compile(r"^([A-Z]+)(\d+)$")
 
@@ -28,10 +31,19 @@ def _col_to_index(col: str) -> int:
     return idx - 1
 
 
+def _read_xml_member(zf: zipfile.ZipFile, name: str) -> bytes:
+    info = zf.getinfo(name)
+    if info.file_size > _MAX_XML_BYTES:
+        raise ValueError(
+            f"xlsx 内部 XML 过大（{info.file_size} 字节，上限 {_MAX_XML_BYTES}）: {name}"
+        )
+    return zf.read(info)
+
+
 def _read_shared_strings(zf: zipfile.ZipFile) -> list[str]:
     """读取 xl/sharedStrings.xml，返回按索引排列的字符串列表。"""
     try:
-        raw = zf.read("xl/sharedStrings.xml")
+        raw = _read_xml_member(zf, "xl/sharedStrings.xml")
     except KeyError:
         return []
     root = ET.fromstring(raw)
@@ -51,7 +63,7 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
     try:
         with zipfile.ZipFile(path) as zf:
             shared = _read_shared_strings(zf)
-            sheet_xml = zf.read("xl/worksheets/sheet1.xml")
+            sheet_xml = _read_xml_member(zf, "xl/worksheets/sheet1.xml")
     except FileNotFoundError:
         raise
     except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
