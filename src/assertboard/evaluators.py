@@ -3269,12 +3269,17 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
         if not math.isfinite(seg_mil):
             uncertain.append(f"走线 {track.record_id or '?'} 长度非有限数")
             continue
-        total_mil += seg_mil
+        new_total = total_mil + seg_mil
+        if not math.isfinite(new_total):
+            uncertain.append(f"网络 {net} 走线总长累加溢出，无法核对长度区间")
+            total_mil = math.inf
+            break
+        total_mil = new_total
         checked += 1
         if track.source_layer_known:
             layers_seen.add(track.layer_id)
         if anchor_pt is None:
-            anchor_pt = ((track.x1 + track.x2) / 2.0, (track.y1 + track.y2) / 2.0)
+            anchor_pt = (track.x1 / 2.0 + track.x2 / 2.0, track.y1 / 2.0 + track.y2 / 2.0)
 
     for arc in board.arcs_of(net):
         if layer_filter:
@@ -3284,17 +3289,30 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             if arc.layer_id not in layer_filter:
                 continue
         seg_mil = arc.length_mil
-        if not arc.source_geometry_known or not math.isfinite(seg_mil):
+        if not arc.source_geometry_known or not math.isfinite(seg_mil) or not all(
+            math.isfinite(float(v)) for v in (arc.x1, arc.y1, arc.x2, arc.y2)
+        ):
             uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效圆弧几何")
             continue
-        total_mil += seg_mil
+        new_total = total_mil + seg_mil
+        if not math.isfinite(new_total):
+            uncertain.append(f"网络 {net} 走线总长累加溢出，无法核对长度区间")
+            total_mil = math.inf
+            break
+        total_mil = new_total
         checked += 1
         arc_checked += 1
         if arc.source_layer_known:
             layers_seen.add(arc.layer_id)
         if anchor_pt is None:
-            anchor_pt = arc.midpoint_mil
+            amid = arc.midpoint_mil
+            if all(math.isfinite(float(v)) for v in amid):
+                anchor_pt = amid
+            else:
+                anchor_pt = (arc.x1 / 2.0 + arc.x2 / 2.0, arc.y1 / 2.0 + arc.y2 / 2.0)
 
+    if not math.isfinite(total_mil):
+        return _unverifiable(a, f"指定网络 {net} 的走线总长累加溢出，无法核对长度区间")
     total_mm = mil_to_mm(total_mil)
     seg_desc = f"{checked} 段（含 {arc_checked} 段圆弧）" if arc_checked else f"{checked} 段"
     evidence = (

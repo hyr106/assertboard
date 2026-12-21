@@ -2834,6 +2834,20 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_net_length_window_sum_overflow_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        b = self._blank_board(tracks=[
+            PcbTrack("SIG", 1, 6.0, 0.0, 0.0, 1e308, 0.0, record_id="t1"),
+            PcbTrack("SIG", 1, 6.0, 0.0, 100.0, 1e308, 100.0, record_id="t2"),
+        ])
+        r = E.evaluate(
+            self._a("pcb_net_length_window", {"net": "SIG", "range_mm": [0.0, 10.0]}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("累加溢出", r.note)
+
     def test_net_group_length_sum_overflow_is_unverifiable_not_pass(self):
         from assertboard.evidence.pcb import PcbTrack
 
