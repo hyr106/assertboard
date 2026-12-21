@@ -308,6 +308,26 @@ class GenerateRetryTest(unittest.TestCase):
         with self.assertRaises(GenerationError):
             self._run(["无法完成。"] * 3)
 
+    def test_rejects_invalid_limits_before_model_call(self):
+        cases = [
+            ({"max_retries": 0}, "max_retries"),
+            ({"max_retries": True}, "max_retries"),
+            ({"max_tokens": 0}, "max_tokens"),
+            ({"max_tokens": True}, "max_tokens"),
+            ({"timeout": float("nan")}, "timeout"),
+            ({"timeout": 0}, "timeout"),
+            ({"timeout": True}, "timeout"),
+            ({"temperature": float("inf")}, "temperature"),
+            ({"temperature": -0.1}, "temperature"),
+            ({"temperature": True}, "temperature"),
+        ]
+        for kwargs, needle in cases:
+            with self.subTest(kwargs=kwargs):
+                with mock.patch("assertboard.llm.generate.chat") as chat:
+                    with self.assertRaisesRegex(GenerationError, needle):
+                        generate_assertions("测试意图", self.nl, **kwargs)
+                    chat.assert_not_called()
+
     def test_run_record_contains_model_info(self):
         r = self._run([GOOD])
         rec = r.to_record()
@@ -983,6 +1003,34 @@ class TestProviderCompatibility(unittest.TestCase):
                     transport_retries=0,
                 )
         self.assertIn("模型网络调用失败", str(cm.exception))
+
+    def test_chat_rejects_invalid_sampling_and_timeout_limits_before_network(self):
+        from assertboard.llm.provider import LLMError, chat
+
+        cases = [
+            ({"temperature": float("nan")}, "temperature"),
+            ({"temperature": float("inf")}, "temperature"),
+            ({"temperature": -0.1}, "temperature"),
+            ({"temperature": True}, "temperature"),
+            ({"max_tokens": 0}, "max_tokens"),
+            ({"max_tokens": True}, "max_tokens"),
+            ({"timeout": float("nan")}, "timeout"),
+            ({"timeout": 0}, "timeout"),
+            ({"timeout": True}, "timeout"),
+        ]
+        for kwargs, needle in cases:
+            with self.subTest(kwargs=kwargs):
+                with mock.patch("assertboard.llm.provider.urllib.request.urlopen") as urlopen:
+                    with self.assertRaisesRegex(LLMError, needle):
+                        chat(
+                            [{"role": "user", "content": "hi"}],
+                            provider="deepseek",
+                            model="deepseek-chat",
+                            api_key="k",
+                            base_url="https://example.invalid/v1",
+                            **kwargs,
+                        )
+                    urlopen.assert_not_called()
 
 
 if __name__ == "__main__":

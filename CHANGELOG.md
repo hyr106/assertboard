@@ -2,6 +2,13 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.55] — 2026-12-21
+
+### Fixed
+
+- **Generation and chat sampling limits**: `generate_assertions()` and `chat()` now reject invalid `temperature` (non-finite, negative or bool), non-positive / non-integer `max_tokens`, non-finite or non-positive `timeout`, and (for generation) non-positive `max_retries` before constructing prompts or issuing network requests. Added tests.
+- **Injection path resolution**: `make_variant()` wraps symlink-loop / unreadable path resolution failures for source or destination paths as a readable `InjectionError`. Added test.
+
 ## [0.9.54] — 2026-12-21
 
 ### Fixed

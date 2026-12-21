@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import math
 import os
 import time
 import urllib.error
@@ -469,6 +470,22 @@ def chat(
       对 401/402/余额不足等非瞬态错误绝不掩盖并给出明确提醒。
     """
     spec, final_base, final_model, key = resolve_config(provider, model, base_url, api_key)
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or not math.isfinite(temperature)
+        or temperature < 0
+    ):
+        raise LLMError(f"temperature 必须是有限非负数，实际 {temperature!r}")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+        raise LLMError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise LLMError(f"timeout 必须是有限正数，实际 {timeout!r}")
     use_stream_init = stream or os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes")
     if transport_retries is None:
         raw_ret = os.environ.get("ASSERTBOARD_LLM_RETRIES", "").strip()

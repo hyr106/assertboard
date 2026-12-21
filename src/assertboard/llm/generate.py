@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -699,6 +700,24 @@ def generate_assertions(
     """
     if not isinstance(intent, str) or not intent.strip():
         raise GenerationError("设计意图为空")
+    if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 1:
+        raise GenerationError(f"max_retries 必须是正整数，实际 {max_retries!r}")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+        raise GenerationError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise GenerationError(f"timeout 必须是有限正数，实际 {timeout!r}")
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or not math.isfinite(temperature)
+        or temperature < 0
+    ):
+        raise GenerationError(f"temperature 必须是有限非负数，实际 {temperature!r}")
 
     system = build_system_prompt()
     summary = engineering_evidence or netlist_summary(nl)

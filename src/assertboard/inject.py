@@ -2077,8 +2077,11 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     sch 必须一并复制：缺了它，变体里的违反项会丢失图页定位，
     让注入实验的定位能力看起来比真实引擎弱。
     """
-    src_abs = Path(src_case).resolve()
-    dst_abs = Path(dst_case).resolve()
+    try:
+        src_abs = Path(src_case).resolve()
+        dst_abs = Path(dst_case).resolve()
+    except (OSError, RuntimeError) as exc:
+        raise InjectionError(f"无法解析案例路径: {exc}") from exc
     if (
         dst_abs == src_abs
         or dst_abs.is_relative_to(src_abs)

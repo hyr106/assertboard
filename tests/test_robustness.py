@@ -815,6 +815,33 @@ class TestVariantErrorWrapping(unittest.TestCase):
             self.assertIn("disk full", str(cm.exception))
             self.assertFalse(os.path.exists(dst))
 
+    def test_make_variant_wraps_resolve_runtime_error(self):
+        from unittest import mock
+
+        from assertboard.inject import Defect, InjectionError, make_variant
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(HERE).parent / "cases" / "breath-led"
+            dst = os.path.join(tmp, "variant")
+            defect = Defect(
+                id="T",
+                name="resolve failure",
+                layer="netlist",
+                description="d",
+                apply=lambda case: None,
+            )
+            real_resolve = Path.resolve
+
+            def fake_resolve(path, *args, **kwargs):
+                if path == src:
+                    raise RuntimeError("symlink loop")
+                return real_resolve(path, *args, **kwargs)
+
+            with mock.patch.object(Path, "resolve", fake_resolve):
+                with self.assertRaisesRegex(InjectionError, "无法解析案例路径"):
+                    make_variant(str(src), dst, defect)
+            self.assertFalse(os.path.exists(dst))
+
     def test_rewrite_variant_assertions_normalizes_missing_case(self):
         from assertboard.inject import rewrite_variant_assertions
 
