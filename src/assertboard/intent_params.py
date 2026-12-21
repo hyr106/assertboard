@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 
 def numeric_window(value: object) -> tuple[float, float] | None:
@@ -1379,4 +1380,125 @@ def coverage_intent_error(kind: str, params: dict) -> str:
         return _optional_str_list(params, "exclude")
     if kind == "pcb_silkscreen_over_via":
         return _optional_positive_mm(params, "margin_mm", allow_zero=True)
+    return ""
+
+
+def _non_negative_int(value: object) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _non_negative_mm(value: object) -> bool:
+    try:
+        return type(value) in (int, float) and value >= 0 and math.isfinite(value / 0.0254)
+    except OverflowError:
+        return False
+
+
+def production_intent_error(kind: str, params: dict) -> str:
+    """Validate runtime production / netlist assertion parameters before probing evidence."""
+    if kind == "runtime_board_size":
+        if not positive_mm(params.get("width_mm")) or not positive_mm(params.get("height_mm")):
+            return "width_mm 与 height_mm 须为有限正数"
+        if "tolerance_mm" in params and not _non_negative_mm(params["tolerance_mm"]):
+            return "tolerance_mm 须为有限非负数"
+    elif kind == "runtime_component_count":
+        if params.get("side", "schematic") not in ("schematic", "pcb"):
+            return 'side 须为 "schematic" 或 "pcb"'
+        if not _non_negative_int(params.get("count")):
+            return "count 须为非负整数"
+        if "tolerance" in params and not _non_negative_int(params["tolerance"]):
+            return "tolerance 须为非负整数"
+    elif kind == "netlist_source_consistency":
+        for key in ("allow_pcb_only", "allow_schematic_only"):
+            if key in params:
+                if not _str_list_ok(params[key], allow_empty=True):
+                    return f"{key} 须为字符串数组"
+                if len(set(params[key])) != len(params[key]):
+                    return f"{key} 不能包含重复位号"
+        if "max_pin_diffs" in params and not _non_negative_int(params["max_pin_diffs"]):
+            return "max_pin_diffs 须为非负整数"
+    elif kind == "led_matrix_connectivity":
+        prefix = params.get("prefix")
+        if not isinstance(prefix, str) or not prefix.strip():
+            return "prefix 须为非空位号前缀"
+        for key in ("count", "rows", "cols"):
+            if type(params.get(key)) is not int or params[key] < 1:
+                return f"{key} 须为正整数"
+        if "pins_per_led" in params and (
+            type(params["pins_per_led"]) is not int or params["pins_per_led"] < 1
+        ):
+            return "pins_per_led 须为正整数"
+        for key in ("row_net_regex", "col_net_regex"):
+            pattern = params.get(key)
+            if not isinstance(pattern, str) or not pattern.strip():
+                return f"{key} 须为非空正则字符串"
+            try:
+                compiled = re.compile(pattern)
+            except re.error as exc:
+                return f"{key} 正则不合法: {exc}"
+            if compiled.groups < 1:
+                return f"{key} 须包含至少一个捕获组"
+    elif kind == "pcb_pour_net":
+        expect = params.get("expect")
+        if not isinstance(expect, list) or not expect:
+            return "expect 须为非空数组，每项包含 layer 与 net"
+        for i, item in enumerate(expect):
+            if not isinstance(item, dict):
+                return f"expect[{i}] 须为对象"
+            layer = item.get("layer")
+            net = item.get("net")
+            if not ((isinstance(layer, str) and layer.strip()) or (type(layer) is int and layer > 0)):
+                return f"expect[{i}].layer 须为非空图层名或正整数图层 ID"
+            if not isinstance(net, str) or not net.strip():
+                return f"expect[{i}].net 须为非空网络名"
+    elif kind == "manufacture_files_nonempty":
+        required = params.get("required")
+        allowed = {"gerber", "pnp", "pcbBom", "schBom", "schNetlist", "pcbNetlist", "pcbInfo"}
+        if not _str_list_ok(required):
+            return "required 须为非空文件键数组"
+        unknown = sorted(set(required) - allowed)
+        if unknown:
+            return f"required 含不支持的导出文件键 {unknown}；仅支持 {sorted(allowed)}"
+        if "min_bytes" in params and (
+            type(params["min_bytes"]) is not int or params["min_bytes"] < 1
+        ):
+            return "min_bytes 须为正整数"
+    elif kind == "bom_quantity_matches_components":
+        if params.get("bom", "pcbBom") not in ("pcbBom", "schBom"):
+            return 'bom 须为 "pcbBom" 或 "schBom"'
+        if params.get("side", "pcb") not in ("pcb", "schematic"):
+            return 'side 须为 "pcb" 或 "schematic"'
+        if "tolerance" in params and not _non_negative_int(params["tolerance"]):
+            return "tolerance 须为非负整数"
+    elif kind == "key_part_present":
+        parts = params.get("parts")
+        if not isinstance(parts, list) or not parts:
+            return "parts 须为非空关键器件数组"
+        for i, item in enumerate(parts):
+            if not isinstance(item, dict):
+                return f"parts[{i}] 须为对象"
+            if not isinstance(item.get("designator"), str) or not item["designator"].strip():
+                return f"parts[{i}].designator 须为非空位号"
+    elif kind == "lcsc_coverage":
+        if params.get("side", "schematic") not in ("schematic", "pcb"):
+            return 'side 须为 "schematic" 或 "pcb"'
+        for key in ("require_all", "require_in_library"):
+            if key in params and type(params[key]) is not bool:
+                return f"{key} 须为布尔值"
+        if "ignore_designators" in params and not _str_list_ok(
+            params["ignore_designators"], allow_empty=True
+        ):
+            return "ignore_designators 须为字符串数组"
+    elif kind == "nets_all_routed":
+        if "max_unrouted" in params and not _non_negative_int(params["max_unrouted"]):
+            return "max_unrouted 须为非负整数"
+        if "expected_nets" in params and (
+            type(params["expected_nets"]) is not int or params["expected_nets"] < 1
+        ):
+            return "expected_nets 须为正整数"
+    elif kind == "pcb_drc_groups":
+        if "ignore_groups" in params and not _str_list_ok(params["ignore_groups"], allow_empty=True):
+            return "ignore_groups 须为字符串数组"
+        if "max_count" in params and not _non_negative_int(params["max_count"]):
+            return "max_count 须为非负整数"
     return ""

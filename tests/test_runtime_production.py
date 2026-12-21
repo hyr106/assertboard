@@ -863,5 +863,52 @@ class TestExternalProject(unittest.TestCase):
             build_context(tmp)
 
 
+class TestProductionParamValidation(unittest.TestCase):
+    def test_missing_and_malformed_params_return_error(self):
+        ctx = make_ctx()
+        cases = [
+            ("runtime_board_size", {}),
+            ("runtime_board_size", {"width_mm": 96.5, "height_mm": 49.5, "tolerance_mm": -0.1}),
+            ("runtime_component_count", {"side": "pcb"}),
+            ("runtime_component_count", {"side": "bogus", "count": 294}),
+            ("runtime_component_count", {"count": True}),
+            ("netlist_source_consistency", {"max_pin_diffs": -1}),
+            ("netlist_source_consistency", {"allow_pcb_only": ["U6", "U6"]}),
+            ("led_matrix_connectivity", {
+                "prefix": "LED", "count": 4, "row_net_regex": "ROW", "col_net_regex": "^COL(\\d+)$",
+                "rows": 2, "cols": 2,
+            }),
+            ("led_matrix_connectivity", {**MINIMAL_PARAMS["led_matrix_connectivity"], "row_net_regex": "("}),
+            ("led_matrix_connectivity", {k: v for k, v in MINIMAL_PARAMS["led_matrix_connectivity"].items() if k != "rows"}),
+            ("pcb_pour_net", {"expect": [{"layer": "In1"}]}),
+            ("pcb_pour_net", {"expect": ["not-an-object"]}),
+            ("manufacture_files_nonempty", {"required": ["gerber", "unknown"]}),
+            ("manufacture_files_nonempty", {"required": ["gerber"], "min_bytes": 0}),
+            ("bom_quantity_matches_components", {"side": "top"}),
+            ("key_part_present", {"parts": [{"designator": "  "}]}),
+            ("lcsc_coverage", {"side": "foo"}),
+            ("lcsc_coverage", {"require_all": "false"}),
+            ("nets_all_routed", {"max_unrouted": -1}),
+            ("nets_all_routed", {"expected_nets": 0}),
+            ("pcb_drc_groups", {"max_count": -1}),
+            ("pcb_drc_groups", {"ignore_groups": [""]}),
+        ]
+        for kind, params in cases:
+            r = evaluate(assertion(kind, params), ctx)
+            self.assertEqual(r.verdict, Verdict.ERROR, (kind, params, r.note))
+
+    def test_zero_tolerance_is_honored_and_exact(self):
+        r_ok = evaluate(
+            assertion("runtime_board_size", {"width_mm": 96.52, "height_mm": 49.53, "tolerance_mm": 0}),
+            make_ctx(),
+        )
+        self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.evidence)
+        r_bad = evaluate(
+            assertion("runtime_board_size", {"width_mm": 96.5, "height_mm": 49.5, "tolerance_mm": 0}),
+            make_ctx(),
+        )
+        self.assertEqual(r_bad.verdict, Verdict.FAIL, r_bad.evidence)
+
+
 if __name__ == "__main__":
     unittest.main()

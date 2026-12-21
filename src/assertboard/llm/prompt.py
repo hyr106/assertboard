@@ -50,7 +50,7 @@ from ..intent_params import (
     via_annular_ring_intent_error, via_in_pad_check_intent_error, via_span_intent_error,
     via_stub_max_intent_error, via_to_via_clearance_intent_error,
     via_track_clearance_intent_error, voltage_divider_ratio_intent_error,
-    coverage_intent_error,
+    coverage_intent_error, production_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -587,6 +587,9 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         error = _intent_checks[kind](params)
         if error:
             errors.append(error)
+    error = production_intent_error(kind, params)
+    if error:
+        errors.append(error)
 
     if kind in ("topology_path", "topology_isolated"):
         if "via" in params:

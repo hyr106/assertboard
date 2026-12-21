@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.97] - 2026-12-21
+
+### Fixed
+- 新增 `production_intent_error` 统一校验运行时生产/网表类断言参数：`runtime_board_size` 必填宽高、`runtime_component_count` 合法 side/count、`netlist_source_consistency` 豁免列表与差异上限、`led_matrix_connectivity` 必填计数/行列/带捕获组正则、`pcb_pour_net` 条目、`manufacture_files_nonempty` 文件键与最小字节数、`bom_quantity_matches_components` 侧别、`key_part_present` 位号、`lcsc_coverage` 布尔/side、`nets_all_routed` 上限/网络数、`pcb_drc_groups` 豁免列表/上限；缺参或畸形参数返回 ERROR，不再真空 PASS、误走默认值或抛异常。
+- `runtime_board_size` 修复 `tolerance_mm=0` 被真值回退为默认 0.05 的缺陷，零容差现在严格按精确尺寸比较。
+- 运行时参数校验同时接入 `evaluators_production._production` 与 `llm.prompt` 生成校验，并移除非空校验后的 `or` 默认值回退。
+
+### Tests
+- 新增运行时生产类断言 22 组缺参/畸形参数 ERROR 回归及零容差精确比较回归（tests 1399→1401）。
+
 ## [0.9.96] - 2026-12-21
 
 ### Fixed

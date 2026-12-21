@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 
 from .assertion import Assertion, Result, Verdict, Violation
+from .intent_params import production_intent_error
 from .evaluators import (
     Context,
     _error,
@@ -45,6 +46,9 @@ _COPPER_LAYER_RE = re.compile(r"层[:：]\s*总计\s*(\d+)\s*[,，]\s*铜箔层\
 
 def _production(a: Assertion, ctx: Context):
     """取生产数据证据。返回 (运行时证据, 生产数据, 需直接返回的结果)。"""
+    error = production_intent_error(a.kind, a.params)
+    if error:
+        return None, None, _error(a, error)
     ev, res = _runtime_or_unverifiable(a, ctx)
     if ev is None:
         return None, None, res
@@ -221,9 +225,9 @@ def eval_runtime_board_size(a: Assertion, ctx: Context) -> Result:
     w_mil, h_mil = float(m.group(1)), float(m.group(2))
     w_mm, h_mm = round(w_mil * MIL_TO_MM, 3), round(h_mil * MIL_TO_MM, 3)
 
-    want_w = float(a.params.get("width_mm", 0) or 0)
-    want_h = float(a.params.get("height_mm", 0) or 0)
-    tol = float(a.params.get("tolerance_mm", 0.05) or 0.05)
+    want_w = float(a.params["width_mm"])
+    want_h = float(a.params["height_mm"])
+    tol = float(a.params.get("tolerance_mm", 0.05))
 
     ev_text = (
         f"板信息文件：{w_mil:g}mil x {h_mil:g}mil = {w_mm}mm x {h_mm}mm；"
@@ -267,14 +271,14 @@ def eval_runtime_component_count(a: Assertion, ctx: Context) -> Result:
     if prod is None:
         return res
 
-    side = str(a.params.get("side", "schematic") or "schematic")
+    side = str(a.params.get("side", "schematic"))
     summary = _summary(prod, side)
     if not summary:
         return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
 
     actual = summary.get("components")
-    want = int(a.params.get("count", 0) or 0)
-    tol = int(a.params.get("tolerance", 0) or 0)
+    want = int(a.params["count"])
+    tol = int(a.params.get("tolerance", 0))
 
     where = "原理图网表" if side == "schematic" else "PCB 网表"
     ev_text = (
@@ -326,7 +330,7 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
 
     allow_pcb = {str(x) for x in (a.params.get("allow_pcb_only") or [])}
     allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
-    max_pin = int(a.params.get("max_pin_diffs", 0) or 0)
+    max_pin = int(a.params.get("max_pin_diffs", 0))
 
     only_sch = [str(x) for x in (diff.get("onlyInSchematic") or [])]
     only_pcb = [str(x) for x in (diff.get("onlyInPcb") or [])]
@@ -423,15 +427,15 @@ def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
         return res
 
     table = ((prod.get("sch") or {}).get("table")) or {}
-    prefix = str(a.params.get("prefix", "LED") or "LED")
-    want_count = int(a.params.get("count", 0) or 0)
-    pins_per = int(a.params.get("pins_per_led", 2) or 2)
-    rows_n = int(a.params.get("rows", 0) or 0)
-    cols_n = int(a.params.get("cols", 0) or 0)
+    prefix = str(a.params["prefix"])
+    want_count = int(a.params["count"])
+    pins_per = int(a.params.get("pins_per_led", 2))
+    rows_n = int(a.params["rows"])
+    cols_n = int(a.params["cols"])
 
     try:
-        row_re = re.compile(str(a.params.get("row_net_regex", r"^(?:L|R)?ROW(\d+)$")))
-        col_re = re.compile(str(a.params.get("col_net_regex", r"^COL(\d+)$")))
+        row_re = re.compile(str(a.params["row_net_regex"]))
+        col_re = re.compile(str(a.params["col_net_regex"]))
     except re.error as exc:
         return _error(a, f"行/列网络正则不合法：{exc}")
 
@@ -647,7 +651,7 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
     required = [str(x) for x in (a.params.get("required") or [])]
     if not required:
         return _error(a, "params.required 为空")
-    min_bytes = int(a.params.get("min_bytes", 1) or 1)
+    min_bytes = int(a.params.get("min_bytes", 1))
 
     files = _files(prod)
     errs = prod.get("errors") or {}
@@ -706,9 +710,9 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
     if prod is None:
         return res
 
-    bom_key = str(a.params.get("bom", "pcbBom") or "pcbBom")
-    side = str(a.params.get("side", "pcb") or "pcb")
-    tol = int(a.params.get("tolerance", 0) or 0)
+    bom_key = str(a.params.get("bom", "pcbBom"))
+    side = str(a.params.get("side", "pcb"))
+    tol = int(a.params.get("tolerance", 0))
 
     info = _files(prod).get(bom_key)
     if not isinstance(info, dict):
@@ -836,7 +840,7 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
     if prod is None:
         return res
 
-    side = str(a.params.get("side", "schematic") or "schematic")
+    side = str(a.params.get("side", "schematic"))
     summary = _summary(prod, side)
     if not summary:
         return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
@@ -920,7 +924,7 @@ def eval_nets_all_routed(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "板信息文件里没有「网络 / 未布线」行，无法判定")
 
     total, unrouted = int(m.group(1)), int(m.group(2))
-    max_unrouted = int(a.params.get("max_unrouted", 0) or 0)
+    max_unrouted = int(a.params.get("max_unrouted", 0))
     want_nets = a.params.get("expected_nets")
 
     ev_text = (
@@ -966,6 +970,9 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
       ignore_groups  豁免的 DRC 分组名（如 ["Netlist Error"]）
       max_count      每个非豁免分组允许的违规数，默认 0
     """
+    error = production_intent_error("pcb_drc_groups", a.params)
+    if error:
+        return _error(a, error)
     ev, res = _runtime_or_unverifiable(a, ctx)
     if ev is None:
         return res
@@ -974,7 +981,7 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
         return res
 
     ignore = {str(x) for x in (a.params.get("ignore_groups") or [])}
-    max_count = int(a.params.get("max_count", 0) or 0)
+    max_count = int(a.params.get("max_count", 0))
 
     violations: list[Violation] = []
     parts: list[str] = []
