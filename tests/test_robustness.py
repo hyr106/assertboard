@@ -2051,6 +2051,127 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_component_inside_board_nan_outline_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        nan = float("nan")
+        b = self._blank_board(pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)])
+        b.outline_points = [(nan, 0.0), (4000.0, 0.0), (4000.0, 4000.0), (0.0, 4000.0)]
+        r = E.evaluate(self._a("pcb_component_inside_board", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_power_via_array_nan_reference_or_hole_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbVia
+
+        nan = float("nan")
+        b_ref = self._blank_board(
+            components={"U1": PcbComponent("U1", nan, nan, 0.0, 1)},
+            vias=[PcbVia("VCC", 100.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        r_ref = E.evaluate(
+            self._a(
+                "pcb_power_via_array",
+                {
+                    "net": "VCC", "required_layer_ids": [1, 2], "min_via_count": 1,
+                    "around_designator": "U1", "radius_mm": 5.0,
+                },
+            ),
+            self._ctx(b_ref),
+        )
+        self.assertEqual(r_ref.verdict, Verdict.UNVERIFIABLE)
+
+        b_hole = self._blank_board(
+            vias=[PcbVia("VCC", 100.0, 100.0, nan, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        r_hole = E.evaluate(
+            self._a(
+                "pcb_power_via_array",
+                {"net": "VCC", "required_layer_ids": [1, 2], "min_via_count": 1, "min_hole_mm": 0.2},
+            ),
+            self._ctx(b_hole),
+        )
+        self.assertEqual(r_hole.verdict, Verdict.UNVERIFIABLE)
+
+    def test_silkscreen_over_via_nan_mark_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbSilkMark, PcbVia
+
+        nan = float("nan")
+        b = self._blank_board(
+            vias=[PcbVia("GND", 100.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            silk_marks=[PcbSilkMark(
+                3, "poly", nan, nan, record_id="m1",
+                points=((nan, nan), (150.0, 150.0)),
+            )],
+        )
+        r = E.evaluate(self._a("pcb_silkscreen_over_via", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+        b_ok = self._blank_board(
+            vias=[PcbVia("GND", 100.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            silk_marks=[PcbSilkMark(3, "line", 10.0, 10.0, record_id="m1", points=((10.0, 10.0), (20.0, 10.0)))],
+        )
+        r_ok = E.evaluate(self._a("pcb_silkscreen_over_via", {}), self._ctx(b_ok))
+        self.assertEqual(r_ok.verdict, Verdict.PASS)
+
+    def test_silkscreen_over_pad_nan_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbSilkMark
+
+        nan = float("nan")
+        b_mark = self._blank_board(
+            pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)],
+            silk_marks=[PcbSilkMark(
+                3, "poly", nan, nan, record_id="m1",
+                points=((nan, 100.0), (110.0, 100.0)),
+            )],
+        )
+        r_mark = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b_mark))
+        self.assertEqual(r_mark.verdict, Verdict.UNVERIFIABLE)
+
+        b_pad = self._blank_board(
+            pads=[PcbPad("U1", "1", "", nan, 100.0, 20.0, 20.0, 1)],
+            silk_marks=[PcbSilkMark(
+                3, "line", 10.0, 10.0, record_id="m1",
+                points=((10.0, 10.0), (20.0, 10.0)),
+            )],
+        )
+        r_pad = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b_pad))
+        self.assertEqual(r_pad.verdict, Verdict.UNVERIFIABLE)
+
+        b_ok = self._blank_board(
+            pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)],
+            silk_marks=[PcbSilkMark(3, "line", 10.0, 10.0, record_id="m1", points=((10.0, 10.0), (20.0, 10.0)))],
+        )
+        r_ok = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b_ok))
+        self.assertEqual(r_ok.verdict, Verdict.PASS)
+
+    def test_reference_plane_gap_nan_filled_pour_path_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPour, PcbTrack
+
+        nan = float("nan")
+        b = self._blank_board(
+            pours=[PcbPour("GND", 1, record_id="pour1", has_fill_record=True)],
+            filled_pours={
+                "pour1": [{
+                    "fill": True,
+                    "path": [[0.0, 0.0, "L", nan, 0.0, 100.0, 100.0, 0.0, 100.0, 0.0, 0.0]],
+                }]
+            },
+            tracks=[PcbTrack("SIG", 16, 8.0, 0.0, 0.0, 100.0, 0.0, record_id="t1")],
+        )
+        b.copper_layer_ids = {1, 16}
+        b.layer_names = {1: "Top Layer", 16: "Signal Layer"}
+        r = E.evaluate(
+            self._a(
+                "pcb_reference_plane_gap",
+                {
+                    "signal_net": "SIG", "reference_net": "GND",
+                    "signal_layer_id": 16, "reference_layer_id": 1, "max_gap_mm": 0.5,
+                },
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
 
 if __name__ == "__main__":
     unittest.main()

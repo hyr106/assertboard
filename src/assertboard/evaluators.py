@@ -1996,6 +1996,10 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
 
     margin_mil = float(a.params.get("margin_mm", 0)) / 0.0254
     x0, y0, x1, y1 = bbox
+    if not all(math.isfinite(v) for v in (x0, y0, x1, y1)) or not (
+        math.isfinite(board.width_mm) and math.isfinite(board.height_mm)
+    ):
+        return _unverifiable(a, "PCB 板框坐标非有限，无法判定器件是否越界")
     violations: list[Violation] = []
     unknown_pads = 0
 
@@ -4139,6 +4143,8 @@ def eval_pcb_power_via_array(a: Assertion, ctx: Context) -> Result:
         comp = board.components.get(around_des.strip())
         if comp is None:
             return _unverifiable(a, f"PCB 中未找到参考器件 {around_des}")
+        if not (math.isfinite(comp.x_mil) and math.isfinite(comp.y_mil)):
+            return _unverifiable(a, f"参考器件 {around_des} 坐标非有限，无法按半径筛选过孔")
         center_mil = (comp.x_mil, comp.y_mil)
 
     via_layers = load_via_layers(board)
@@ -4164,6 +4170,9 @@ def eval_pcb_power_via_array(a: Assertion, ctx: Context) -> Result:
             rejected_span += 1
             continue
         if min_hole_mm is not None:
+            if not math.isfinite(via.hole_mil):
+                uncertain.append(f"过孔 {via.record_id or '?'} 孔径非有限")
+                continue
             if via.hole_mil <= 0 or mil_to_mm(via.hole_mil) + 1e-6 < min_hole_mm:
                 rejected_hole += 1
                 continue
@@ -8614,6 +8623,18 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     return _ok(a, evidence)
 
 
+def _finite_nums(*values: object) -> bool:
+    for v in values:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        try:
+            if not math.isfinite(v):
+                return False
+        except OverflowError:
+            return False
+    return True
+
+
 @evaluator("pcb_silkscreen_over_pad")
 def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     """检查同面丝印图元（顶层丝印 3 / 底层丝印 4）是否压覆贴片焊盘裸铜区（防 SMT 虚焊）。"""
@@ -8635,15 +8656,20 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     # 丝印层 3 对应顶层焊盘 1；丝印层 4 对应底层焊盘 2
     silk_to_copper = {3: 1, 4: 2}
     pads_by_side: dict[int, list] = {1: [], 2: []}
+    uncertain = False
     for p in board.pads:
         if p.designator in exempt:
             continue
+        p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
+        if not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang, p.hole_mil) or p.width_mil <= 0 or p.height_mil <= 0:
+            uncertain = True
+            continue
         if p.layer_id == 12 or p.hole_mil > 0:
             if inc_th:
-                pads_by_side[1].append(p)
-                pads_by_side[2].append(p)
+                pads_by_side[1].append((p, p_ang))
+                pads_by_side[2].append((p, p_ang))
         elif p.layer_id in (1, 2):
-            pads_by_side[p.layer_id].append(p)
+            pads_by_side[p.layer_id].append((p, p_ang))
 
     violations: list[Violation] = []
     seen: set[tuple[str, str, str]] = set()
@@ -8652,8 +8678,13 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         if side is None:
             continue
         sample_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
-        for pad in pads_by_side[side]:
-            p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+        if not all(
+            isinstance(pt, (tuple, list)) and len(pt) == 2 and _finite_nums(pt[0], pt[1])
+            for pt in sample_pts
+        ):
+            uncertain = True
+            continue
+        for pad, p_ang in pads_by_side[side]:
             w_exp = pad.width_mil + 2.0 * margin_mil
             h_exp = pad.height_mil + 2.0 * margin_mil
             hit = False
@@ -8692,7 +8723,11 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
                 )
 
     evidence = f"丝印压焊盘检查：核对 {len(marks)} 条丝印图元与 {len(pads_by_side[1]) + len(pads_by_side[2])} 个面焊盘，发现 {len(violations)} 处压覆"
-    return _fail(a, violations[:20], evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations[:20], evidence)
+    if uncertain:
+        return _unverifiable(a, evidence + "；存在几何信息不完整的焊盘或丝印图元，未能全部核对")
+    return _ok(a, evidence)
 
 
 def _non_finite_param_error(params: dict[str, Any]) -> str | None:

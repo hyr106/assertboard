@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.119] - 2026-12-21
+
+- 继续收口分几何类别 NaN/Infinity 场景下的剩余静默 PASS 与漏检，并补齐丝印图元/实际覆铜填充探针：
+  - `pcb_component_inside_board`：板框 bbox 或板宽/板高非有限时返回 UNVERIFIABLE，避免 NaN 板框比较全为 False 导致真空 PASS。
+  - `pcb_power_via_array`：`around_designator` 参考器件坐标非有限时返回 UNVERIFIABLE；启用 `min_hole_mm` 时过孔孔径非有限记入待复核并跳过，不再当成合格过孔计入数量/载流。
+  - `pcb_silkscreen_over_via`：丝印图元采样点坐标非有限时累计 uncertain 并跳过，避免 NaN 距离比较静默漏检压孔；无违规但存在未知几何时返回 UNVERIFIABLE。
+  - `pcb_silkscreen_over_pad`：焊盘坐标/尺寸/角度/钻孔或丝印图元点坐标非有限时累计 uncertain；焊盘尺寸非正也不参与命中判定，存在未知几何时不再真空 PASS。
+  - 新增 5 项回归测试（含 `pcb_reference_plane_gap` 覆铜填充路径含 NaN 的 UNVERIFIABLE 验证与正常几何 PASS 对照），基线 1469→1474；用分几何类别探针复查 18 个案例的 `silk_marks` / `filled_pours` / `keepouts` 置 NaN 场景，原 PASS 断言中已无相关误判 PASS 或误报 FAIL。
+
 ## [0.9.118] - 2026-12-21
 
 - 将 PCB 几何字段为 `NaN`/`Infinity` 的场景从“静默 PASS / 误报 FAIL”统一收口为 UNVERIFIABLE 或已声明的不确定项：

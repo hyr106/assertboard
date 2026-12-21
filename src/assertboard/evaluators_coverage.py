@@ -1614,6 +1614,12 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
         if side is None:
             continue
         sample_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
+        if not all(
+            isinstance(pt, (tuple, list)) and len(pt) == 2 and _finite(pt[0], pt[1])
+            for pt in sample_pts
+        ):
+            uncertain = True
+            continue
         for v in vias_by_side[side]:
             r = v.diameter_mil / 2.0 + margin_mil
             hit = any(math.hypot(px - v.x_mil, py - v.y_mil) <= r for px, py in sample_pts)
@@ -1650,5 +1656,5 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
     if violations:
         return _fail(a, violations[:20], evidence)
     if uncertain:
-        return _unverifiable(a, evidence + "；存在层/几何信息不完整的过孔，未能全部核对")
+        return _unverifiable(a, evidence + "；存在层/几何信息不完整的过孔或丝印图元，未能全部核对")
     return _ok(a, evidence)
