@@ -113,6 +113,17 @@ class ParseTest(unittest.TestCase):
         with self.assertRaises(BaselineParseError):
             parse_findings("   ")
 
+    def test_parse_rejects_non_string_fields(self):
+        payloads = [
+            '{"findings": [{"issue": ["x"]}]}',
+            '{"findings": [{"designator": 8, "issue": "x"}]}',
+            '{"findings": [{"issue": "x", "evidence": {"a": 1}}]}',
+        ]
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(BaselineParseError):
+                    parse_findings(payload)
+
 
 class SignatureTest(unittest.TestCase):
     def test_match_requires_designator_and_keyword(self):
@@ -453,6 +464,20 @@ class RescoreStudyMalformedTest(unittest.TestCase):
                 sig,
             )
         self.assertEqual(rescore_study({"variants": []}, sig)["rescored"], True)
+        with self.assertRaisesRegex(BaselineError, "defect_id"):
+            rescore_study({"variants": [{"model_results": []}]}, sig)
+        with self.assertRaisesRegex(BaselineError, "defect_id"):
+            rescore_study({"variants": [{"defect_id": "  ", "model_results": []}]}, sig)
+        with self.assertRaisesRegex(BaselineError, "reviewer"):
+            rescore_study(
+                {"variants": [{"defect_id": "D00", "model_results": [{"reviewer": {"name": "x"}}]}]},
+                sig,
+            )
+        with self.assertRaisesRegex(BaselineError, "score"):
+            rescore_study(
+                {"variants": [{"defect_id": "D00", "model_results": [{"score": "oops"}]}]},
+                sig,
+            )
 
 
 class ManualPackTest(unittest.TestCase):

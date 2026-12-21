@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.66] — 2026-12-21
+
+### Fixed
+
+- **Baseline parsing and rescoring validation**: `parse_findings()` now rejects non-string `designator` / `issue` / `evidence` values instead of stringifying lists/objects; `rescore_study()` validates each variant's `defect_id` (non-empty string, normalized), `reviewer` (non-empty string if present), and `score` (object or null) before scoring/summarizing, preventing `KeyError`/`AttributeError` on malformed archived studies. Added regression tests.
+
 ## [0.9.65] — 2026-12-21
 
 ### Fixed

@@ -782,9 +782,13 @@ def parse_findings(text: str) -> list[dict[str, str]]:
     for i, item in enumerate(items):
         if not isinstance(item, dict):
             raise BaselineParseError(f"findings[{i}] 不是对象")
-        designator = str(item.get("designator", "") or "").strip()
-        issue = str(item.get("issue", "") or "").strip()
-        evidence = str(item.get("evidence", "") or "").strip()
+        for field_name in ("designator", "issue", "evidence"):
+            value = item.get(field_name)
+            if value is not None and not isinstance(value, str):
+                raise BaselineParseError(f"findings[{i}].{field_name} 必须是字符串")
+        designator = (item.get("designator") or "").strip()
+        issue = (item.get("issue") or "").strip()
+        evidence = (item.get("evidence") or "").strip()
         if not issue:
             raise BaselineParseError(f"findings[{i}] 缺少 issue")
         out.append({"designator": designator, "issue": issue, "evidence": evidence})
@@ -1200,9 +1204,25 @@ def rescore_study(study: dict[str, Any], signatures: dict[str, Any]) -> dict[str
         if not isinstance(model_results, list):
             raise BaselineError(f"基线结果 variants[{idx}].model_results 必须是列表")
         did = rec.get("defect_id")
+        if not isinstance(did, str) or not did.strip():
+            raise BaselineError(f"基线结果 variants[{idx}].defect_id 必须是非空字符串")
+        did = did.strip()
+        rec["defect_id"] = did
         for j, mr in enumerate(model_results):
             if not isinstance(mr, dict):
                 raise BaselineError(f"基线结果 variants[{idx}].model_results[{j}] 必须是对象")
+            reviewer = mr.get("reviewer")
+            if reviewer is not None and (
+                not isinstance(reviewer, str) or not reviewer.strip()
+            ):
+                raise BaselineError(
+                    f"基线结果 variants[{idx}].model_results[{j}].reviewer 必须是非空字符串"
+                )
+            score = mr.get("score")
+            if score is not None and not isinstance(score, dict):
+                raise BaselineError(
+                    f"基线结果 variants[{idx}].model_results[{j}].score 必须是对象或 null"
+                )
             findings = mr.get("findings")
             if findings is None:
                 continue
