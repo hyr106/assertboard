@@ -266,6 +266,15 @@ class TestPcbDfmAndSafetyKinds(unittest.TestCase):
         )
         self.assertEqual(r_long.verdict, Verdict.PASS, r_long.evidence)
 
+    def test_pcb_creepage_hv_clearance_rejects_overlapping_net_lists(self):
+        r = evaluate(
+            _a("pcb_creepage_hv_clearance", {"hv_nets": ["HV_BUS"], "lv_nets": ["HV_BUS", "GND"], "min_clearance_mm": 2.5}),
+            _ctx_nl([], PcbBoard(path="p.epcb2")),
+        )
+        self.assertEqual(r.verdict, Verdict.ERROR)
+        self.assertIn("不能包含同名网络", r.note)
+        self.assertIn("HV_BUS", r.note)
+
     def test_pcb_tombstone_pad_symmetry_real_and_asymmetric_fail(self):
         _meta, _as, ctx1 = build_context(CASE1)
         r_real = evaluate(_a("pcb_tombstone_pad_symmetry", {"max_width_ratio": 2.5}), ctx1)
@@ -288,6 +297,26 @@ class TestPcbDfmAndSafetyKinds(unittest.TestCase):
         )
         r_bad = evaluate(_a("pcb_tombstone_pad_symmetry", {"max_width_ratio": 2.5}), _ctx_nl([], b_bad))
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
+
+        # 两焊盘真实相连走线均为 6 mil；SIG 焊盘上方 y=126 有一条 40 mil 粗线，其铜边距焊盘仍有 4 mil 间隙。
+        # 旧外接圆半径 10.198 mil 会把这条不相连粗线误算为热连接（6.67x FAIL），精确矩形距离应判定不连接并 PASS。
+        b_exact = PcbBoard(
+            path="tomb_exact.epcb2",
+            copper_layers=["TOP", "BOTTOM"],
+            copper_layer_ids={1, 2},
+            components={"R1": PcbComponent("R1", 100.0, 100.0, 0.0, 1)},
+            pads=[
+                PcbPad("R1", "1", "SIG", 80.0, 100.0, 20.0, 4.0, 1, angle_deg=0.0),
+                PcbPad("R1", "2", "VCC", 120.0, 100.0, 20.0, 4.0, 1, angle_deg=0.0),
+            ],
+            tracks=[
+                PcbTrack("SIG", 1, 6.0, 80.0, 100.0, 0.0, 100.0, record_id="sig_real"),
+                PcbTrack("VCC", 1, 6.0, 120.0, 100.0, 200.0, 100.0, record_id="vcc_real"),
+                PcbTrack("SIG", 1, 40.0, 0.0, 126.0, 60.0, 126.0, record_id="sig_ghost"),
+            ],
+        )
+        r_exact = evaluate(_a("pcb_tombstone_pad_symmetry", {"max_width_ratio": 2.5}), _ctx_nl([], b_exact))
+        self.assertEqual(r_exact.verdict, Verdict.PASS, r_exact.evidence)
 
     def test_pcb_fiducial_markers_present_ok_and_collinear_fail(self):
         outline = [(0.0, 0.0), (2000.0, 0.0), (2000.0, 1500.0), (0.0, 1500.0)]

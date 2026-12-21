@@ -3477,11 +3477,11 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
         for ar in net_arcs:
             if ar.layer_id not in contacts:
                 continue
-            if (
-                math.hypot(via.x_mil - ar.x1, via.y_mil - ar.y1) <= via_r + ar.width_mil / 2.0 + 1e-2
-                or math.hypot(via.x_mil - ar.x2, via.y_mil - ar.y2) <= via_r + ar.width_mil / 2.0 + 1e-2
-            ):
-                used_layers.add(ar.layer_id)
+            # 圆弧可能在中段经过过孔，仅比较两个端点会漏判连接层，进而错估残桩。
+            for sx1, sy1, sx2, sy2 in sample_arc_segments(ar):
+                if point_to_segment(via.x_mil, via.y_mil, sx1, sy1, sx2, sy2) <= via_r + ar.width_mil / 2.0 + 1e-2:
+                    used_layers.add(ar.layer_id)
+                    break
         for pad in net_pads:
             if pad.layer_id == 12:
                 pad_layers = contacts
@@ -3489,7 +3489,12 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                 pad_layers = {pad.layer_id}
             else:
                 continue
-            if math.hypot(via.x_mil - pad.x_mil, via.y_mil - pad.y_mil) <= via_r + pad.radius_mil + 1e-2:
+            # 焊盘按旋转矩形到孔心最近距离判定；外接圆会把长条焊盘附近本不相连的过孔误算为连接层。
+            d_pad = point_rect_distance(
+                via.x_mil, via.y_mil, pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                float(getattr(pad, "angle_deg", 0.0) or 0.0),
+            )
+            if math.isfinite(d_pad) and d_pad <= via_r + 1e-2:
                 used_layers.update(pad_layers)
 
         if len(used_layers) < 2:
@@ -8189,11 +8194,16 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
         pad_widths: list[float] = []
         for p in pads:
             max_w = 0.0
+            pad_angle = float(getattr(p, "angle_deg", 0.0) or 0.0)
             for tr in board.tracks_of(p.net):
                 if tr.layer_id != p.layer_id or tr.width_mil <= 0:
                     continue
-                d = point_to_segment(p.x_mil, p.y_mil, tr.x1, tr.y1, tr.x2, tr.y2)
-                if d <= p.radius_mil + tr.width_mil / 2.0 + 1.0:
+                # 用走线中心线到旋转焊盘矩形的精确距离判断相连，避免外接圆把附近宽线误算成热连接。
+                d = segment_rect_distance(
+                    tr.x1, tr.y1, tr.x2, tr.y2,
+                    p.x_mil, p.y_mil, p.width_mil, p.height_mil, pad_angle,
+                )
+                if math.isfinite(d) and d <= tr.width_mil / 2.0 + 1.0:
                     max_w = max(max_w, mil_to_mm(tr.width_mil))
             pad_widths.append(max_w)
 

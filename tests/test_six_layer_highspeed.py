@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from assertboard.assertion import Assertion, Verdict  # noqa: E402
 from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
-from assertboard.evidence.pcb import PcbBoard, PcbPour, PcbTrack, PcbVia  # noqa: E402
+from assertboard.evidence.pcb import PcbArc, PcbBoard, PcbPad, PcbPour, PcbTrack, PcbVia  # noqa: E402
 from assertboard.evidence.runtime import RuntimeEvidence  # noqa: E402
 from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
 
@@ -150,6 +150,28 @@ class TestPcbViaStubMax(unittest.TestCase):
         v_tp = PcbVia(net="HS_P", x_mil=300, y_mil=300, hole_mil=10, diameter_mil=20, record_id="v_tp", via_type="NORMAL", rule_name="")
         r = evaluate(_a("pcb_via_stub_max", {"net": "HS_P", "max_stub_mm": 0.3}), _ctx(_board_6l(tracks=[t_top], vias=[v_tp]), _six_layer_stackup_runtime()))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
+    def test_pad_rectangle_and_arc_midpoint_connectivity_are_exact(self):
+        t_top = PcbTrack(net="HS_P", layer_id=1, width_mil=6, x1=100, y1=300, x2=300, y2=300, record_id="t1")
+        v_thru = PcbVia(net="HS_P", x_mil=300, y_mil=300, hole_mil=10, diameter_mil=20, record_id="v_thru", via_type="NORMAL", rule_name="")
+        rt = _six_layer_stackup_runtime()
+
+        # 内层 15 的 20×4 焊盘旋转 90°（竖放）中心在 x=315：到过孔中心矩形距离 13 mil > 过孔半径 10 mil，
+        # 实际不相连；旧外接圆半径 10.198 mil 会把中心距 15 mil 误判为连接，从而把无证据误报成残桩 FAIL。
+        pad = PcbPad("U1", "1", "HS_P", 315.0, 300.0, 20.0, 4.0, 15, angle_deg=90.0)
+        b_pad = _board_6l(tracks=[t_top], vias=[v_thru])
+        b_pad.pads = [pad]
+        r_pad = evaluate(_a("pcb_via_stub_max", {"net": "HS_P", "max_stub_mm": 0.3}), _ctx(b_pad, rt))
+        self.assertEqual(r_pad.verdict, Verdict.UNVERIFIABLE, r_pad.evidence)
+
+        # 内层 15 的圆弧以 (300,200) 为圆心、半径 100 mil 扫 180°，中段恰好经过过孔 (300,300)，
+        # 两个端点距过孔均为 141 mil。旧代码只看端点会漏判连接层（UNVERIFIABLE），现应识别并给出残桩 FAIL。
+        arc = PcbArc("HS_P", 15, 6.0, 300.0, 200.0, 400.0, 200.0, 180.0, "CENT", record_id="arc_mid")
+        b_arc = _board_6l(tracks=[t_top], vias=[v_thru])
+        b_arc.arcs = [arc]
+        r_arc = evaluate(_a("pcb_via_stub_max", {"net": "HS_P", "max_stub_mm": 0.3}), _ctx(b_arc, rt))
+        self.assertEqual(r_arc.verdict, Verdict.FAIL, r_arc.evidence)
+        self.assertIn("1.2375 mm", r_arc.violations[0].actual)
 
 
 class TestPcbSignalLayerReferenceAdjacent(unittest.TestCase):

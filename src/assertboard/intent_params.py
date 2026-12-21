@@ -781,6 +781,10 @@ def creepage_hv_clearance_intent_error(params: dict) -> str:
         return "hv_nets 须为非空高压网络名列表"
     if "lv_nets" in params and not _str_list_ok(params["lv_nets"]):
         return "lv_nets 须为非空低压/安全网络名列表"
+    if "lv_nets" in params:
+        overlap = {n.strip() for n in params["hv_nets"]} & {n.strip() for n in params["lv_nets"]}
+        if overlap:
+            return f"hv_nets 与 lv_nets 不能包含同名网络: {', '.join(sorted(overlap))}"
     if not positive_mm(params.get("min_clearance_mm")):
         return "min_clearance_mm 须为有限正数"
     if "layer_ids" in params and not valid_layer_ids(params["layer_ids"]):
