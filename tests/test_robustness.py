@@ -2000,6 +2000,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r3.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bga_escape_via_pitch_nan_hole_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        b = self._blank_board(
+            pads=[
+                PcbPad("Q1", "A1", "VCC", 1000.0, 1000.0, 20.0, 20.0, 1),
+                PcbPad("Q1", "A2", "GND", 1100.0, 1000.0, 20.0, 20.0, 1),
+            ],
+            vias=[PcbVia("VCC", 1050.0, 1000.0, float("nan"), 20.0, record_id="v1")],
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_bga_escape_via_pitch",
+                {"designator": "Q1", "min_via_pitch_mm": 0.3, "max_hole_mm": 0.3},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
     def test_slot_clearance_nan_track_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack
 

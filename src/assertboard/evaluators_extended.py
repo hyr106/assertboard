@@ -861,49 +861,95 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
     pads = board.pads_of(des)
     if not pads:
         return _fail(a, [Violation(designator=des, expected="目标 BGA/QFN 器件存在于 PCB", actual="未找到焊盘")], f"PCB 未找到 {des}")
+    try:
+        pad_geom_ok = all(
+            all(math.isfinite(float(v)) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil))
+            and p.width_mil > 0 and p.height_mil > 0
+            for p in pads
+        )
+    except (TypeError, ValueError, OverflowError):
+        pad_geom_ok = False
+    if not pad_geom_ok:
+        return _unverifiable(a, f"{des} 焊盘几何数据不完整或无效，无法确定扇出区域")
 
     x0 = min(p.x_mil - p.width_mil / 2.0 for p in pads) - margin_mil
     x1 = max(p.x_mil + p.width_mil / 2.0 for p in pads) + margin_mil
     y0 = min(p.y_mil - p.height_mil / 2.0 for p in pads) - margin_mil
     y1 = max(p.y_mil + p.height_mil / 2.0 for p in pads) + margin_mil
+    if not all(math.isfinite(float(v)) for v in (x0, x1, y0, y1)):
+        return _unverifiable(a, f"{des} 扇出区域边界计算溢出，无法核对过孔")
 
-    area_vias = [
-        v for v in board.vias
-        if v.source_position_known and x0 <= v.x_mil <= x1 and y0 <= v.y_mil <= y1
-    ]
+    area_vias = []
+    uncertain = False
+    for v in board.vias:
+        if not v.source_position_known:
+            continue
+        try:
+            vx, vy = float(v.x_mil), float(v.y_mil)
+        except (TypeError, ValueError, OverflowError):
+            uncertain = True
+            continue
+        if not (math.isfinite(vx) and math.isfinite(vy)):
+            uncertain = True
+            continue
+        if x0 <= vx <= x1 and y0 <= vy <= y1:
+            area_vias.append(v)
     if not area_vias:
-        return _unverifiable(a, f"{des} 扇出区域内未发现任何过孔")
+        suffix = "；存在坐标非有限的过孔，区域归属未知" if uncertain else ""
+        return _unverifiable(a, f"{des} 扇出区域内未发现任何过孔" + suffix)
 
     violations: list[Violation] = []
     for v in area_vias:
-        if max_hole is not None and mil_to_mm(v.hole_mil) > max_hole + 1e-6:
-            violations.append(
-                Violation(
-                    designator=des,
-                    net=v.net,
-                    expected=f"扇出过孔钻孔 <= {max_hole:g} mm",
-                    actual=f"{mil_to_mm(v.hole_mil):.4f} mm ({v.record_id or '?'})",
-                    pcb_x_mm=f"{mil_to_mm(v.x_mil):.4f}",
-                    pcb_y_mm=f"{mil_to_mm(v.y_mil):.4f}",
+        if max_hole is not None:
+            try:
+                hole_mm = mil_to_mm(float(v.hole_mil))
+            except (TypeError, ValueError, OverflowError):
+                hole_mm = math.nan
+            if not math.isfinite(hole_mm):
+                uncertain = True
+            elif hole_mm > max_hole + 1e-6:
+                violations.append(
+                    Violation(
+                        designator=des,
+                        net=v.net,
+                        expected=f"扇出过孔钻孔 <= {max_hole:g} mm",
+                        actual=f"{hole_mm:.4f} mm ({v.record_id or '?'})",
+                        pcb_x_mm=f"{mil_to_mm(v.x_mil):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(v.y_mil):.4f}",
+                    )
                 )
-            )
-        if max_dia is not None and mil_to_mm(v.diameter_mil) > max_dia + 1e-6:
-            violations.append(
-                Violation(
-                    designator=des,
-                    net=v.net,
-                    expected=f"扇出过孔外径 <= {max_dia:g} mm",
-                    actual=f"{mil_to_mm(v.diameter_mil):.4f} mm ({v.record_id or '?'})",
-                    pcb_x_mm=f"{mil_to_mm(v.x_mil):.4f}",
-                    pcb_y_mm=f"{mil_to_mm(v.y_mil):.4f}",
+        if max_dia is not None:
+            try:
+                dia_mm = mil_to_mm(float(v.diameter_mil))
+            except (TypeError, ValueError, OverflowError):
+                dia_mm = math.nan
+            if not math.isfinite(dia_mm):
+                uncertain = True
+            elif dia_mm > max_dia + 1e-6:
+                violations.append(
+                    Violation(
+                        designator=des,
+                        net=v.net,
+                        expected=f"扇出过孔外径 <= {max_dia:g} mm",
+                        actual=f"{dia_mm:.4f} mm ({v.record_id or '?'})",
+                        pcb_x_mm=f"{mil_to_mm(v.x_mil):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(v.y_mil):.4f}",
+                    )
                 )
-            )
 
     min_seen = float("inf")
     for i in range(len(area_vias)):
         for j in range(i + 1, len(area_vias)):
             v1, v2 = area_vias[i], area_vias[j]
-            d_mm = mil_to_mm(math.hypot(v1.x_mil - v2.x_mil, v1.y_mil - v2.y_mil))
+            try:
+                dx, dy = float(v1.x_mil - v2.x_mil), float(v1.y_mil - v2.y_mil)
+                raw_d = math.hypot(dx, dy)
+                d_mm = mil_to_mm(raw_d) if math.isfinite(raw_d) else math.nan
+            except (TypeError, ValueError, OverflowError):
+                d_mm = math.nan
+            if not math.isfinite(d_mm):
+                uncertain = True
+                continue
             min_seen = min(min_seen, d_mm)
             if d_mm + 1e-6 < min_pitch:
                 violations.append(
@@ -920,7 +966,11 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
 
     seen_s = f"{min_seen:.4f} mm" if math.isfinite(min_seen) else "单过孔"
     ev = f"BGA/QFN 扇出过孔检查（{des}，区域内 {len(area_vias)} 个过孔）：最小中心距 {seen_s}，要求 >= {min_pitch:g} mm"
-    return _fail(a, violations[:20], ev) if violations else _ok(a, ev)
+    if violations:
+        return _fail(a, violations[:20], ev)
+    if uncertain:
+        return _unverifiable(a, ev + "；存在几何数据不完整或数值溢出的焊盘/过孔，未能全部核对")
+    return _ok(a, ev)
 
 
 def _point_to_rect_mm(x_mm: float, y_mm: float, x0: float, y0: float, x1: float, y1: float) -> float:
