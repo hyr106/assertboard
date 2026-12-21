@@ -201,6 +201,23 @@ class TestModularSkillPackage(unittest.TestCase):
         self.assertIn("copy_regression", mcp_out)
         self.assertFalse(mcp_out["copy_regression"]["passed"])
 
+    def test_repair_preview_missing_assertions_reports_structured_error(self) -> None:
+        script = str(REPO_ROOT / "skill" / "assertboard" / "scripts" / "repair_preview.py")
+        with tempfile.TemporaryDirectory() as td:
+            res = subprocess.run(
+                [sys.executable, script, td],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(res.returncode, 2, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertTrue(payload["read_only"])
+            self.assertFalse(payload["regression_ok"])
+            self.assertIn("error", payload)
+            self.assertIn("修复提案预览失败", payload["error"])
+
     def test_upgraded_html_report_layers_net_highlight_and_print_css(self) -> None:
         from assertboard.engine import run_case  # noqa: E402
         from assertboard.html_report import render_html  # noqa: E402

@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.65] — 2026-12-21
+
+### Fixed
+
+- **Skill repair preview error handling**: `skill/assertboard/scripts/repair_preview.py` now returns structured JSON with `error`, `read_only=true`, `regression_ok=false` and exit code 2 when `run_repair_study` fails (e.g. missing/invalid assertions), instead of emitting a traceback. Added subprocess test.
+
 ## [0.9.64] — 2026-12-21
 
 ### Fixed

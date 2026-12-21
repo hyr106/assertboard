@@ -34,13 +34,38 @@ def preview_repairs(
     *,
     md_out: Path | None = None,
 ) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="assertboard-repair-preview-") as tmpdir:
-        study = run_repair_study(
-            str(case_dir),
-            tmpdir,
-            assertion_file=str(assertions_file) if assertions_file else None,
-            refresh_runtime=False,
-        )
+    try:
+        with tempfile.TemporaryDirectory(prefix="assertboard-repair-preview-") as tmpdir:
+            study = run_repair_study(
+                str(case_dir),
+                tmpdir,
+                assertion_file=str(assertions_file) if assertions_file else None,
+                refresh_runtime=False,
+            )
+    except Exception as exc:
+        return {
+            "case": str(case_dir),
+            "read_only": True,
+            "proposal_count": 0,
+            "by_level": {},
+            "applied_in_copy": [],
+            "regression_ok": False,
+            "before_summary": {},
+            "after_summary": {},
+            "regression": {
+                "passed": False,
+                "fixed": [],
+                "still_violated": [],
+                "new_violation": [],
+                "new_error": [],
+                "verdict_changed": [],
+            },
+            "human_confirmation_templates": [],
+            "proposals": [],
+            "outputs": {"md": None},
+            "note": "修复提案预览未完成；源工程未被修改。",
+            "error": f"修复提案预览失败: {type(exc).__name__}: {exc}",
+        }
 
     if md_out is not None:
         _write_text_atomic(str(md_out), render_markdown(study))
@@ -118,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         out_path = Path(args.json_out)
         _write_text_atomic(str(out_path), text + "\n")
     print(text)
+    if payload.get("error"):
+        return 2
     return 0 if payload["regression_ok"] else 3
 
 
