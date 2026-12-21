@@ -1080,6 +1080,52 @@ class TestProviderCompatibility(unittest.TestCase):
             )
         self.assertIn("rate limit reached", str(cm.exception))
 
+    def test_sse_error_after_partial_content_is_not_treated_as_success(self):
+        from assertboard.llm.provider import LLMError, _parse_sse_stream
+
+        lines = [
+            b'data: {"choices":[{"delta":{"content":"{\"partial\": "}}]}\n',
+            b'data: {"error":{"message":"upstream stream aborted"}}\n',
+            b"data: [DONE]\n",
+        ]
+        with self.assertRaises(LLMError) as cm:
+            _parse_sse_stream(lines)
+        self.assertIn("upstream stream aborted", str(cm.exception))
+
+        # 错误帧只有 type/code 没有 message 时，也要保留可诊断的 JSON 细节。
+        with self.assertRaises(LLMError) as cm2:
+            _parse_sse_stream([b'data: {"error":{"type":"server_error","code":500}}\n'])
+        self.assertIn("server_error", str(cm2.exception))
+
+    def test_chat_detects_variant_truncation_finish_reasons(self):
+        from assertboard.llm.provider import LLMError, chat
+
+        class _Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({
+                    "choices": [{"message": {"content": "{\"a\": "}, "finish_reason": "MAX_TOKENS"}],
+                    "usage": {"completion_tokens": 16},
+                }).encode("utf-8")
+
+        with mock.patch("assertboard.llm.provider.urllib.request.urlopen", return_value=_Resp()):
+            with self.assertRaises(LLMError) as cm:
+                chat(
+                    [{"role": "user", "content": "hi"}],
+                    provider="deepseek",
+                    model="deepseek-chat",
+                    api_key="dummy",
+                    base_url="https://example.invalid/v1",
+                    transport_retries=0,
+                )
+        self.assertIn("截断", str(cm.exception))
+        self.assertIn("MAX_TOKENS", str(cm.exception))
+
     def test_invalid_url_and_unexpected_transport_errors_become_llm_error(self):
         from assertboard.llm.provider import LLMError, chat, resolve_config
 

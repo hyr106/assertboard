@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.81] - 2026-12-21
+
+### Fixed
+- `llm.provider._parse_sse_stream`：流中一旦出现非空 `error` 帧，即使此前已收到部分内容也立即抛出 `LLMError`，避免把截断的半截输出当作成功结果；错误对象缺少 `message` 时回退保留 `detail` 或完整 JSON 细节。
+- `llm.provider.chat`：截断检测对 `finish_reason` 做大小写与别名兼容（`length` / `max_tokens` / `max_output_tokens`），并在错误信息中附带实际 finish_reason。
+
+### Tests
+- 新增流式半截后错误帧、无 message 错误帧与变体截断 finish_reason 回归测试（tests 1372→1374）。
+
 ## [0.9.80] - 2026-12-21
 
 ### Fixed

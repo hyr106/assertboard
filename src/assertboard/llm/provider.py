@@ -326,7 +326,14 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             continue
         err_obj = obj.get("error")
         if err_obj:
-            detail = err_obj.get("message") if isinstance(err_obj, dict) else err_obj
+            if isinstance(err_obj, dict):
+                detail = (
+                    err_obj.get("message")
+                    or err_obj.get("detail")
+                    or json.dumps(err_obj, ensure_ascii=False)
+                )
+            else:
+                detail = err_obj
             error_detail = str(detail)[:400]
             continue
         if isinstance(obj.get("model"), str) and obj["model"]:
@@ -355,7 +362,9 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
         # 部分网关忽略 stream=true，直接返回普通 chat/completions JSON。
         return _parse_chat_json("\n".join(non_sse_lines), model_seen or "")
     text = "".join(chunks) or "".join(reasoning_chunks)
-    if not text and error_detail:
+    # 即使已经收到部分内容，只要流中出现 error 帧就说明本次生成未正常完成，
+    # 不能把半截输出当作成功结果交给复核/生成逻辑。
+    if error_detail:
         raise LLMError(f"模型网关流式返回错误：{error_detail}")
     return text, model_seen, finish_reason, usage
 
@@ -643,13 +652,13 @@ def chat(
         details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
         reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
         return LLMError(
-            f"模型输出被 max_tokens={max_tokens} 截断（finish_reason='length'）。"
+            f"模型输出被 max_tokens={max_tokens} 截断（finish_reason={finish_reason!r}）。"
             f"已生成 {usage.get('completion_tokens')} tokens"
             + (f"，其中 reasoning_tokens={reasoning}" if reasoning else "")
             + "。\n推理模型的 reasoning_tokens 计入该预算，请调大 max_tokens 后重试。"
         )
 
-    if finish_reason == "length":
+    if str(finish_reason or "").strip().lower() in ("length", "max_tokens", "max_output_tokens"):
         raise _truncated()
 
     if not isinstance(content, str) or not content.strip():
