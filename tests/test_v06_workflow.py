@@ -284,6 +284,26 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(suite.get("skipped"), "2")  # C 存量 FAIL + D 新 UNV
         self.assertEqual(len(suite.findall("testcase")), 7)
 
+    def test_sarif_uri_is_percent_encoded_and_empty_kind_falls_back(self):
+        report = {"case": "板子 1/2", "results": [
+            {"id": "A", "kind": "", "verdict": "FAIL", "description": "描述"},
+        ]}
+        sarif = report_to_sarif(report)
+        item = sarif["runs"][0]["results"][0]
+        self.assertEqual(
+            item["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+            "assertboard://%E6%9D%BF%E5%AD%90%201%2F2",
+        )
+        self.assertEqual(item["ruleId"], "unknown")
+
+        old = {"case": "旧板", "results": [{"id": "A", "kind": "", "verdict": "PASS"}]}
+        new = {"case": "板子 1/2", "results": [{"id": "A", "kind": "", "verdict": "FAIL"}]}
+        ds = diff_to_sarif(compare_reports(old, new))
+        self.assertEqual(
+            ds["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+            "assertboard://%E6%9D%BF%E5%AD%90%201%2F2",
+        )
+
     def test_junit_full_report(self):
         new = {"case": "x", "results": [
             _report_result("A", "PASS"), _report_result("B", "FAIL"),

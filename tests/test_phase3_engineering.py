@@ -179,6 +179,22 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertEqual(diag2["llm"]["selected_provider"], "deepseek")
         self.assertIn("deepseek", diag2["llm"]["configured_vendors"])
 
+    def test_doctor_text_marks_invalid_case_json(self):
+        payload = {"case": "ok", "project": {}, "assertions": [
+            {"id": "A", "kind": "net_connectivity", "description": "d", "params": {}}
+        ]}
+        with tempfile.TemporaryDirectory() as td:
+            good = Path(td) / "good"
+            bad = Path(td) / "bad"
+            good.mkdir()
+            bad.mkdir()
+            (good / "assertions.json").write_text(json.dumps(payload), encoding="utf-8")
+            (bad / "assertions.json").write_text("{broken", encoding="utf-8")
+            diag = run_doctor(check_eda=False, cases_root=td)
+            text = render_doctor_text(diag)
+        self.assertFalse(diag["ok"])
+        self.assertIn("JSON无效", text)
+
     def test_doctor_flags_empty_duplicate_and_bad_shape_cases(self):
         from assertboard.doctor import _probe_cases
 

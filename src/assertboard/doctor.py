@@ -279,6 +279,8 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
             tags.append(".eprj3")
         if item["has_archived_runtime"]:
             tags.append("runtime归档")
+        if not item["valid_json"]:
+            tags.append("JSON无效")
         tag_s = f" [{', '.join(tags)}]" if tags else ""
         lines.append(f"    - {item['case']:22} {item['assertions']:3} 条断言{tag_s}")
 

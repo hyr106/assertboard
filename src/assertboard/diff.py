@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import urllib.parse
 import xml.sax.saxutils as saxutils
 from typing import Any
 
@@ -266,6 +267,7 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
     """把单份报告转成 SARIF 2.1.0。"""
     validate_report(report, source="报告")
     case = str(report.get("case", "") or "report")
+    case_uri = f"assertboard://{urllib.parse.quote(case, safe='')}"
     chosen: list[dict[str, Any]] = []
     for r in report.get("results") or []:
         v = str(r.get("verdict", "")).upper()
@@ -276,7 +278,7 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
     for r in chosen:
         v = str(r.get("verdict", "")).upper()
         rid = str(r.get("id", ""))
-        kind = str(r.get("kind", "unknown"))
+        kind = str(r.get("kind") or "unknown")
         sev = resolve_severity(kind, r.get("severity", ""))
         msg = f"[{rid}] {r.get('description', '')} — {r.get('evidence', '') or r.get('note', '')}".strip()
         results.append({
@@ -285,7 +287,7 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
             "message": {"text": msg},
             "locations": [{
                 "physicalLocation": {
-                    "artifactLocation": {"uri": f"assertboard://{case}"},
+                    "artifactLocation": {"uri": case_uri},
                     "region": {"startLine": 1},
                 }
             }],
@@ -309,6 +311,7 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
 def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
     """增量报告转 SARIF：只报告新引入问题（new_fail + new_unverifiable）。"""
     case = str(diff.get("new", {}).get("case", "") or "diff")
+    case_uri = f"assertboard://{urllib.parse.quote(case, safe='')}"
     chosen = list(diff["buckets"].get("new_fail") or []) + list(diff["buckets"].get("new_unverifiable") or [])
     rules = _rules_for(chosen)
     results: list[dict[str, Any]] = []
@@ -323,7 +326,7 @@ def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
             "message": {"text": msg},
             "locations": [{
                 "physicalLocation": {
-                    "artifactLocation": {"uri": f"assertboard://{case}"},
+                    "artifactLocation": {"uri": case_uri},
                     "region": {"startLine": 1},
                 }
             }],

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.85] - 2026-12-21
+
+### Fixed
+- `diff.report_to_sarif` / `diff.diff_to_sarif` 对 `artifactLocation.uri` 中的案例名做 RFC 3986 百分号编码，避免空格、中文或斜杠导致 SARIF 2.1.0 消费端拒绝；空 `kind` 统一回退为 `unknown` ruleId。
+- `doctor.render_doctor_text` 对非法 JSON 案例标注 `JSON无效`，不再只显示 0 条断言而缺少原因提示。
+
+### Tests
+- 新增 SARIF URI 编码/空 kind 回退与 doctor 非法案例标记回归测试（tests 1378→1380）。
+
 ## [0.9.84] - 2026-12-21
 
 ### Fixed
