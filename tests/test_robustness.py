@@ -1798,7 +1798,7 @@ class TestNanGeometryGuards(unittest.TestCase):
         return Assertion(id="T-NAN", kind=kind, description=kind, params=params, source="test")
 
     @staticmethod
-    def _ctx(board):
+    def _ctx(board, netlist_json=None):
         ctx = E.Context(
             case_dir=".",
             netlist_path=os.path.join(HERE, "no-such-netlist.net"),
@@ -1807,6 +1807,16 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         ctx._pcb = board
         ctx._pcb_loaded = True
+        if netlist_json is not None:
+            from assertboard.evidence.netlist import parse_netlist
+
+            td = tempfile.mkdtemp(prefix="ab-nan-nl-")
+            nl_path = os.path.join(td, "test.net")
+            with open(nl_path, "w", encoding="utf-8") as fh:
+                json.dump(netlist_json, fh)
+            ctx.netlist_path = nl_path
+            ctx.netlist = parse_netlist(netlist_json)
+            ctx.netlist_error = ""
         return ctx
 
     @staticmethod
@@ -2833,6 +2843,40 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
+
+    def test_voltage_divider_huge_resistance_is_unverifiable_not_error(self):
+        huge = "9" * 400 + "R"
+        nl = {"version": "5", "components": {
+            "r1": {"props": {"Designator": "R1", "Value": huge},
+                   "pinInfoMap": {"1": {"net": "VIN"}, "2": {"net": "FB"}}},
+            "r2": {"props": {"Designator": "R2", "Value": "10k"},
+                   "pinInfoMap": {"1": {"net": "FB"}, "2": {"net": "GND"}}},
+        }}
+        r = E.evaluate(
+            self._a("voltage_divider_ratio", {
+                "input_net": "VIN", "mid_net": "FB", "gnd_net": "GND", "ratio_range": [0.4, 0.6],
+            }),
+            self._ctx(self._blank_board(), netlist_json=nl),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("无法计算", r.note)
+
+    def test_voltage_divider_denominator_overflow_is_unverifiable_not_fail(self):
+        huge = "9" * 308 + "R"
+        nl = {"version": "5", "components": {
+            "r1": {"props": {"Designator": "R1", "Value": huge},
+                   "pinInfoMap": {"1": {"net": "VIN"}, "2": {"net": "FB"}}},
+            "r2": {"props": {"Designator": "R2", "Value": huge},
+                   "pinInfoMap": {"1": {"net": "FB"}, "2": {"net": "GND"}}},
+        }}
+        r = E.evaluate(
+            self._a("voltage_divider_ratio", {
+                "input_net": "VIN", "mid_net": "FB", "gnd_net": "GND", "ratio_range": [0.4, 0.6],
+            }),
+            self._ctx(self._blank_board(), netlist_json=nl),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("总阻值溢出", r.note)
 
     def test_courtyard_clearance_pad_box_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad

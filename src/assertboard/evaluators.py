@@ -5465,20 +5465,49 @@ def eval_voltage_divider_ratio(a: Assertion, ctx: Context) -> Result:
             si = nominal_si(c.value, "ohm")
             if si is None or si <= 0:
                 return None, f"{c.designator} 阻值 {c.value!r} 无法解析为正欧姆数"
-            inv_sum += 1.0 / float(si)
+            try:
+                fsi = float(si)
+            except (OverflowError, ValueError):
+                return None, f"{c.designator} 阻值 {c.value!r} 超出可计算范围"
+            if not math.isfinite(fsi) or fsi <= 0:
+                return None, f"{c.designator} 阻值 {c.value!r} 超出可计算范围"
+            try:
+                term = 1.0 / fsi
+            except ZeroDivisionError:
+                return None, f"{c.designator} 阻值 {c.value!r} 过小无法计算"
+            if not math.isfinite(term):
+                return None, f"{c.designator} 阻值 {c.value!r} 过小，并联电导溢出"
+            new_sum = inv_sum + term
+            if not math.isfinite(new_sum):
+                return None, f"{c.designator} 所在并联组电导累加溢出，无法计算等效阻值"
+            inv_sum = new_sum
             parts.append(f"{c.designator}={c.value}")
-        return (1.0 / inv_sum), "+".join(parts)
+        if not math.isfinite(inv_sum) or inv_sum <= 0:
+            return None, "并联等效电导非有限或为零，无法计算等效阻值"
+        equiv = 1.0 / inv_sum
+        if not math.isfinite(equiv) or equiv <= 0:
+            return None, "并联等效阻值非有限或为零，无法计算等效阻值"
+        return equiv, "+".join(parts)
 
     r_top, top_desc = _equiv_ohm(top_res)
     if r_top is None:
-        return _unverifiable(a, f"分压上臂阻值无法解析：{top_desc}")
+        return _unverifiable(a, f"分压上臂阻值无法解析或无法计算：{top_desc}")
     r_bot, bot_desc = _equiv_ohm(bot_res)
     if r_bot is None:
-        return _unverifiable(a, f"分压下臂阻值无法解析：{bot_desc}")
+        return _unverifiable(a, f"分压下臂阻值无法解析或无法计算：{bot_desc}")
 
-    ratio = r_bot / (r_top + r_bot)
+    denom = r_top + r_bot
+    if not math.isfinite(denom) or denom <= 0:
+        return _unverifiable(
+            a,
+            f"分压上下臂总阻值溢出或非正（R_top={r_top:g}Ω, R_bot={r_bot:g}Ω），无法计算分压比",
+        )
+    ratio = r_bot / denom
+    if not math.isfinite(ratio):
+        return _unverifiable(a, f"分压比计算非有限（R_top={r_top:g}Ω, R_bot={r_bot:g}Ω），无法判定")
     violations: list[Violation] = []
     notes = [f"上臂 {top_desc}（{r_top:g}Ω），下臂 {bot_desc}（{r_bot:g}Ω），分压比 k={ratio:.6f}"]
+    vout_uncertain = False
 
     if "ratio_range" in a.params:
         lo, hi = float(a.params["ratio_range"][0]), float(a.params["ratio_range"][1])
@@ -5494,22 +5523,31 @@ def eval_voltage_divider_ratio(a: Assertion, ctx: Context) -> Result:
             )
     if "vref_v" in a.params and "expected_vout_range_v" in a.params:
         vref = float(a.params["vref_v"])
-        vout = vref * (1.0 + r_top / r_bot)
         vlo, vhi = float(a.params["expected_vout_range_v"][0]), float(a.params["expected_vout_range_v"][1])
-        notes.append(f"推算 Vout={vout:.4f} V（Vref={vref:g} V，目标 [{vlo:g}, {vhi:g}] V）")
-        if not (vlo - 1e-6 <= vout <= vhi + 1e-6):
-            violations.append(
-                Violation(
-                    designator=top_res[0].designator,
-                    net=in_net,
-                    expected=f"反推输出电压在 [{vlo:g}, {vhi:g}] V 内",
-                    actual=f"{vout:.4f} V（Vref={vref:g} V，R_top={r_top:g}Ω，R_bot={r_bot:g}Ω）",
-                    detail="反馈分压比将导致稳压输出偏离目标电压",
+        quotient = r_top / r_bot
+        vout = vref * (1.0 + quotient) if math.isfinite(quotient) else math.nan
+        if not math.isfinite(vout):
+            vout_uncertain = True
+            notes.append(f"反推 Vout 计算溢出（Vref={vref:g} V，R_top={r_top:g}Ω，R_bot={r_bot:g}Ω），无法核对")
+        else:
+            notes.append(f"推算 Vout={vout:.4f} V（Vref={vref:g} V，目标 [{vlo:g}, {vhi:g}] V）")
+            if not (vlo - 1e-6 <= vout <= vhi + 1e-6):
+                violations.append(
+                    Violation(
+                        designator=top_res[0].designator,
+                        net=in_net,
+                        expected=f"反推输出电压在 [{vlo:g}, {vhi:g}] V 内",
+                        actual=f"{vout:.4f} V（Vref={vref:g} V，R_top={r_top:g}Ω，R_bot={r_bot:g}Ω）",
+                        detail="反馈分压比将导致稳压输出偏离目标电压",
+                    )
                 )
-            )
 
     evidence = "分压比检查：" + "；".join(notes)
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if vout_uncertain:
+        return _unverifiable(a, evidence)
+    return _ok(a, evidence)
 
 
 @evaluator("crystal_load_network")
