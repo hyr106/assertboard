@@ -4788,7 +4788,20 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
     for label, z_layers, z_prohibit, polys, has_arc in zones_to_check:
         if has_arc:
             uncertain.append(f"禁布区 {label} 边界含圆弧，直线多边形近似可能遗漏边界侵入")
-        valid_polys = [p for p in polys if len(p) >= 3]
+        valid_polys: list[list[tuple[float, float]]] = []
+        bad_poly = False
+        for p in polys:
+            if len(p) < 3:
+                continue
+            if any(
+                not isinstance(pt, (tuple, list)) or len(pt) < 2 or not _finite_nums(pt[0], pt[1])
+                for pt in p
+            ):
+                bad_poly = True
+                continue
+            valid_polys.append([(float(pt[0]), float(pt[1])) for pt in p])
+        if bad_poly:
+            uncertain.append(f"禁布区 {label} 多边形含无效或非有限坐标，无法完整核对禁布区")
         if not valid_polys:
             uncertain.append(f"禁布区 {label} 缺少有效闭合多边形轮廓")
             continue

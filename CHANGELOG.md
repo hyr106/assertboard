@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.130] - 2026-12-21
+
+- `pcb_keepout_zone_clear`：禁布区多边形坐标改为逐点校验有限数值；此前多边形含 NaN/None/非数值坐标时会抛 TypeError 使求值器返回 ERROR（证据损坏被当成内部异常），现在跳过无效多边形并返回 UNVERIFIABLE 说明待复核；多块多边形中有效部分仍可检出确定违规。新增 1 项回归测试，基线 1501→1502；18 个本地案例判定与基线保持一致。
+
 ## [0.9.129] - 2026-12-21
 
 - 三处电源/接口物理距离断言补齐几何证据保护：`decoupling_cap_present`、`esd_tvs_protection_present`、`ldo_buck_in_out_caps` 在焊盘坐标/距离非有限、焊盘或器件焊盘缺失时不再因 `best_mm=inf/nan` 误判 FAIL，而是返回 UNVERIFIABLE 并说明待复核原因；LDO/Buck 断言同时覆盖稳压芯片焊盘缺失与已满足距离要求时的确定 PASS。新增 3 项回归测试，基线 1498→1501；18 个本地案例判定与基线保持一致。

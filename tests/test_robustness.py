@@ -1919,6 +1919,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("待复核", r.note)
 
+    def test_keepout_invalid_polygon_coordinates_is_unverifiable_not_error(self):
+        from assertboard.evidence.pcb import PcbKeepout
+
+        nan = float("nan")
+        b = self._blank_board(
+            keepouts=[
+                PcbKeepout(
+                    record_id="k1", name="KO1", layer_id=1,
+                    prohibit_types=("COMPONENT", "VIA", "TRACK", "COPPER"),
+                    polygons=[[(nan, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)]],
+                )
+            ]
+        )
+        r = E.evaluate(self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("非有限坐标", r.note)
+
     def test_mounting_hole_clearance_nan_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack, PcbVia
 
