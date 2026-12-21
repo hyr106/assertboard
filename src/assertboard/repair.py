@@ -479,7 +479,7 @@ def _read_netlist_json(path: str) -> dict:
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise RepairError(f"网表不可读: {path}: {exc}") from exc
 
 
@@ -646,7 +646,7 @@ def _install_study_assertions(src_case: str, dst_case: str, assertion_file: str 
     try:
         with open(assertion_file, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise RepairError(f"断言集不可读: {assertion_file}: {exc}") from exc
     from .inject import rewrite_variant_assertions
 

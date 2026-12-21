@@ -129,7 +129,7 @@ def extract_json(text: str) -> dict[str, Any]:
         if end > start:
             try:
                 data = json.loads(cand[start : end + 1])
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):
                 data = None
             if isinstance(data, dict):
                 return data
@@ -139,7 +139,7 @@ def extract_json(text: str) -> dict[str, Any]:
         while pos != -1:
             try:
                 data, _ = decoder.raw_decode(cand, pos)
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):
                 pos = cand.find("{", pos + 1)
                 continue
             if isinstance(data, dict):

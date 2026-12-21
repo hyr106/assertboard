@@ -748,7 +748,7 @@ def _last_json(stdout: str) -> dict | None:
             continue
         try:
             payload = json.loads(line)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(payload, dict):
             return payload
@@ -1246,14 +1246,14 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
 
     if not isinstance(data, dict):
         return unavailable("归档证据不可读：顶层必须是 JSON 对象")
     try:
         ev = RuntimeEvidence.from_dict(data)
-    except (AttributeError, TypeError, ValueError) as exc:
+    except (AttributeError, TypeError, ValueError, RecursionError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
     if not ev.available:
         return unavailable(f"归档证据本身标记为不可用：{ev.reason}")

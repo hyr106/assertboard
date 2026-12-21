@@ -132,7 +132,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
         head_raw, _, rest = line.partition("||")
         try:
             head = json.loads(head_raw)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             stats["bad_head"] += 1
             continue
         if not isinstance(head, dict):
@@ -145,7 +145,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
         else:
             try:
                 body = json.loads(body_raw)
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):
                 stats["bad_body"] += 1
                 continue
             if not isinstance(body, dict):

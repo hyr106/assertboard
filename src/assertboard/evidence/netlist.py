@@ -148,7 +148,7 @@ def load_netlist(path: str) -> Netlist:
             data = json.load(f)
     except FileNotFoundError:
         raise
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"网表不可读或不是合法 JSON: {path}: {exc}") from exc
     return parse_netlist(data)
 

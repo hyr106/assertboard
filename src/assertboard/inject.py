@@ -79,7 +79,7 @@ def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
         try:
             head = json.loads(head_raw)
             body = json.loads(rest.rstrip("|")) if rest.strip() else {}
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             continue
         if not isinstance(head, dict) or not isinstance(body, dict):
             continue
@@ -94,13 +94,13 @@ def _rewrite_pcb(path: str, fn: Callable[[dict, dict], object]) -> None:
         head_raw, _, rest = line.partition("||")
         try:
             head = json.loads(head_raw)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             out.append(line)
             continue
         body_raw = rest.rstrip("|")
         try:
             body = json.loads(body_raw) if body_raw.strip() else {}
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             out.append(line)
             continue
         if not isinstance(head, dict) or not isinstance(body, dict):
@@ -142,7 +142,7 @@ def _parse_id(raw) -> list[str]:
             v = json.loads(raw)
             if isinstance(v, list):
                 return [str(x) for x in v]
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             pass
     return []
 
@@ -2053,7 +2053,7 @@ def _is_generated_variant_dir(path: str, defect_id: str) -> bool:
         try:
             with open(marker, encoding="utf-8") as f:
                 meta = json.load(f)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError):
             return False
         return isinstance(meta, dict) and meta.get("defect_id") == defect_id
     # 兼容旧版本生成的变体：没有 marker，但 assertions.json 的 case 以 +缺陷号 结尾且有 export/。
@@ -2063,7 +2063,7 @@ def _is_generated_variant_dir(path: str, defect_id: str) -> bool:
     try:
         with open(apath, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return False
     return isinstance(data, dict) and str(data.get("case", "")).endswith(f"+{defect_id}")
 
@@ -2168,9 +2168,9 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         load_assertions(apath)
         with open(apath, encoding="utf-8") as f:
             data = json.load(f)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:
         raise InjectionError(f"案例断言集不是合法 JSON: {apath}: {exc}") from exc
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
         raise InjectionError(f"案例断言集无效: {exc}") from exc
     try:
         rewritten = rewrite_variant_assertions(data, defect.id)

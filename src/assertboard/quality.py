@@ -131,7 +131,7 @@ def _load_assertion_set(src_path: str) -> dict:
             data = json.load(f)
     except FileNotFoundError:
         raise
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"断言集不可读或不是合法 JSON: {src_path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"断言集顶层必须是 JSON 对象: {src_path}")

@@ -320,7 +320,8 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             break
         try:
             obj = json.loads(payload_s)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
+            # 非法 JSON、超长整数或病态深层嵌套都视为坏帧跳过。
             continue
         if not isinstance(obj, dict):
             continue
@@ -375,7 +376,7 @@ def _parse_chat_json(
     """解析非流式 chat/completions 响应，所有结构异常统一转成 LLMError。"""
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:
         raise LLMError(f"模型响应不是合法 JSON（前 300 字符）：{raw[:300]}") from exc
     if not isinstance(data, dict):
         raise LLMError(

@@ -157,7 +157,7 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
     try:
         with open(archive_path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or data.get("schema") != 1:
         return None

@@ -570,21 +570,52 @@ def build_messages(result: Result, assertion: Assertion | None) -> list[dict[str
 
 
 def _strip_fence(text: str) -> str:
-    """去掉模型习惯性带上的 ```json 围栏（含单行围栏）。"""
+    """剥离 Markdown 代码围栏，兼容反引号/波浪线、说明文字与单行围栏。"""
     t = text.strip()
-    if not t.startswith("```"):
+    if not t:
         return t
-    nl = t.find("\n")
-    if nl != -1:
-        t = t[nl + 1 :]
-    else:
-        rest = t[3:]
-        tag = re.match(r"[A-Za-z0-9_+-]*\s*", rest)
-        t = rest[tag.end():] if tag else rest
-    t = t.rstrip()
-    if t.endswith("```"):
-        t = t[:-3]
-    return t.strip()
+    lines = t.splitlines()
+    start_idx: int | None = None
+    marker_char = ""
+    marker_len = 0
+    open_rest = ""
+    for idx, line in enumerate(lines):
+        s = line.strip()
+        for ch in ("`", "~"):
+            if s.startswith(ch * 3):
+                j = 3
+                while j < len(s) and s[j] == ch:
+                    j += 1
+                start_idx = idx
+                marker_char = ch
+                marker_len = j
+                open_rest = s[j:].strip()
+                break
+        if start_idx is not None:
+            break
+    if start_idx is None:
+        return t
+
+    if open_rest and not re.fullmatch(r"[A-Za-z0-9_+-]+", open_rest):
+        # 单行围栏或开栏同行内容：```json {...}``` / ~~~json {...}~~~。
+        payload = re.sub(r"^[A-Za-z0-9_+-]+\s+", "", open_rest)
+        payload = re.sub(
+            re.escape(marker_char) + r"{" + str(marker_len) + r",}\s*$", "", payload
+        ).strip()
+        return payload
+
+    body: list[str] = []
+    closing = re.compile(re.escape(marker_char) + r"{" + str(marker_len) + r",}[ \t]*$")
+    for line in lines[start_idx + 1 :]:
+        stripped = line.rstrip()
+        m = closing.search(stripped)
+        if m:
+            prefix = stripped[: m.start()]
+            if prefix.strip():
+                body.append(prefix.rstrip())
+            break
+        body.append(line)
+    return "\n".join(body).strip()
 
 
 def parse_review(text: str) -> dict[str, str]:
@@ -602,22 +633,23 @@ def parse_review(text: str) -> dict[str, str]:
     data: Any
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         # 少数模型会在 JSON 前后带一句话。取最外层大括号再试一次，
-        # 仍失败才算不合法。
+        # 仍失败才算不合法。ValueError 覆盖整数位数上限，RecursionError
+        # 覆盖病态深层嵌套——它们都只是模型响应不合法，不能让整批复核崩掉。
         start, end = raw.find("{"), raw.rfind("}")
         if start == -1 or end <= start:
             raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
         data = None
         try:
             data = json.loads(raw[start : end + 1])
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             decoder = json.JSONDecoder()
             pos = start
             while pos != -1:
                 try:
                     candidate, _ = decoder.raw_decode(raw, pos)
-                except json.JSONDecodeError:
+                except (ValueError, RecursionError):
                     candidate = None
                 if isinstance(candidate, dict):
                     data = candidate
@@ -994,8 +1026,51 @@ class ReviewOutcome:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], *, reused: bool = False) -> "ReviewOutcome":
-        """从 study JSON 的 review 对象恢复 ReviewOutcome（用于断点续跑）。"""
-        attempts = data.get("attempts", 1)
+        """从 study JSON 的 review 对象恢复 ReviewOutcome（用于断点续跑）。
+
+        所有字段都做显式类型校验并转换为清晰的 ValueError，避免畸形归档
+        （非对象 usage、字符串 previous_errors、Infinity 等）触发意外的
+        AttributeError/OverflowError 或静默产生错误数据。
+        """
+        if not isinstance(data, dict):
+            raise ValueError("review 条目必须是对象")
+        attempts_raw = data.get("attempts", 1)
+        if attempts_raw is None:
+            attempts = 1
+        elif type(attempts_raw) is int and attempts_raw >= 1:
+            attempts = attempts_raw
+        else:
+            raise ValueError(f"attempts 必须是正整数，实际 {attempts_raw!r}")
+        elapsed_raw = data.get("elapsed_ms", 0)
+        if elapsed_raw is None:
+            elapsed_ms = 0
+        elif type(elapsed_raw) is int and elapsed_raw >= 0:
+            elapsed_ms = elapsed_raw
+        else:
+            raise ValueError(f"elapsed_ms 必须是非负整数，实际 {elapsed_raw!r}")
+        usage_raw = data.get("usage")
+        if usage_raw is None:
+            usage: dict[str, Any] = {}
+        elif isinstance(usage_raw, dict):
+            usage = dict(usage_raw)
+        else:
+            raise ValueError(f"usage 必须是对象，实际 {type(usage_raw).__name__}")
+        prev_raw = data.get("previous_errors")
+        if prev_raw is None:
+            previous_errors: list[str] = []
+        elif isinstance(prev_raw, list):
+            previous_errors = [str(item) for item in prev_raw]
+        else:
+            raise ValueError("previous_errors 必须是数组")
+        conflict_initial_raw = data.get("conflict_initial")
+        if conflict_initial_raw is None:
+            conflict_initial: dict[str, str] | None = None
+        elif isinstance(conflict_initial_raw, dict):
+            conflict_initial = {
+                str(k): str(v) for k, v in conflict_initial_raw.items()
+            }
+        else:
+            raise ValueError("conflict_initial 必须是对象")
         return cls(
             reviewer=str(data.get("reviewer", "")),
             ok=bool(data.get("ok")),
@@ -1003,17 +1078,13 @@ class ReviewOutcome:
             reason=str(data.get("reason", "")),
             confidence=str(data.get("confidence", "")),
             error=str(data.get("error", "")),
-            elapsed_ms=int(data.get("elapsed_ms", 0) or 0),
-            usage=dict(data.get("usage") or {}),
+            elapsed_ms=elapsed_ms,
+            usage=usage,
             reason_conflict=bool(data.get("reason_conflict", False)),
             conflict_hint=str(data.get("conflict_hint", "")),
-            attempts=int(attempts if isinstance(attempts, int) else 1),
-            previous_errors=list(data.get("previous_errors") or []),
-            conflict_initial=(
-                dict(data["conflict_initial"])
-                if isinstance(data.get("conflict_initial"), dict)
-                else None
-            ),
+            attempts=attempts,
+            previous_errors=previous_errors,
+            conflict_initial=conflict_initial,
             conflict_recheck_error=str(data.get("conflict_recheck_error", "")),
             quota_exhausted=bool(data.get("quota_exhausted", False)),
             skipped_reason=str(data.get("skipped_reason", "")),
@@ -1552,7 +1623,7 @@ def run_crosscheck(
                 prior_study = json.load(f)
         except FileNotFoundError as exc:
             raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
             raise CrosscheckError(f"续跑文件不可读或不是合法 JSON: {exc}") from exc
         if not isinstance(prior_study, dict):
             raise CrosscheckError("续跑文件顶层必须是 study JSON 对象（crosscheck --json 的输出）")

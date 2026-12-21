@@ -113,7 +113,7 @@ def load_assertions(path: str) -> list[dict[str, Any]]:
             data = json.load(f)
     except FileNotFoundError:
         raise
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"断言集不可读或不是合法 JSON: {path}: {exc}") from exc
     if isinstance(data, list):
         items = data

@@ -805,7 +805,9 @@ def parse_findings(text: str) -> list[dict[str, str]]:
     raw = _strip_fence(text)
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:
+        # ValueError 同时覆盖 JSONDecodeError 与 Python 的整数位数上限；
+        # RecursionError 覆盖病态深层嵌套，二者都必须转成可重试的解析失败。
         raise BaselineParseError(f"评审员输出不是合法 JSON：{exc}") from exc
 
     if isinstance(data, dict):
@@ -841,7 +843,7 @@ def load_signatures(path: str) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise BaselineError(f"签名文件不可读: {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise BaselineError(f"签名文件顶层必须是 JSON 对象: {path}")
@@ -1422,8 +1424,8 @@ REVIEWER_GUIDE = """# 人工核对盲评包 · 评审须知
 ```
 
 - `issue` 必填，用一句话说清问题；`designator` 填相关位号（没有就留空）；`evidence` 填你依据摘要的哪一条。
-- 确实没发现问题，就保留 `{"findings": []}`——它表示「这份我看过了，没问题」。
-- 表单可以额外写 `reviewer`、`minutes`（你花了多少分钟），打分时会忽略这两个字段，但会留在记录里。
+- 确实没发现问题，请写 `{"findings": [], "reviewed": true}`（并可附 `reviewer`）——空白模板同样是 `{"findings": []}`，必须用 `"reviewed": true` 或非空 `reviewer` 明确声明「这份我看过了，没问题」；否则打分时会按未填写处理，不会误算成 0 分结果。
+- 表单可以额外写 `reviewer`、`minutes`（你花了多少分钟）；这些字段不参与打分，但会原样保留在记录里。
 
 ## 几条纪律
 
@@ -1564,7 +1566,7 @@ def score_manual_pack(
     try:
         with open(final_key_path, encoding="utf-8") as f:
             key = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise BaselineError(f"盲评 key 不可读: {final_key_path}: {exc}") from exc
     if not isinstance(key, dict) or not key:
         raise BaselineError(f"盲评 key 必须是非空 JSON 对象: {final_key_path}")
@@ -1600,7 +1602,7 @@ def score_manual_pack(
             with open(fpath, encoding="utf-8") as f:
                 data = json.load(f)
             findings = parse_findings(json.dumps(data, ensure_ascii=False))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, BaselineParseError) as exc:
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError, BaselineParseError) as exc:
             records.append(
                 {
                     "defect_id": defect_id,
@@ -1610,23 +1612,43 @@ def score_manual_pack(
                 }
             )
             continue
+        # 空白模板与「确实没发现问题」都是 findings=[]：只有显式声明
+        # reviewed=true 或填写非空 reviewer 才算已审阅，避免提前打分得到假 0 分。
+        form = data if isinstance(data, dict) else {}
+        reviewer_raw = form.get("reviewer")
+        reviewer = reviewer_raw.strip() if isinstance(reviewer_raw, str) else ""
+        reviewed_clean = (
+            form.get("reviewed") is True or bool(reviewer)
+        )
+        minutes_raw = form.get("minutes")
+        minutes = None
+        if (
+            isinstance(minutes_raw, (int, float))
+            and not isinstance(minutes_raw, bool)
+            and (isinstance(minutes_raw, int) or math.isfinite(minutes_raw))
+            and minutes_raw >= 0
+        ):
+            minutes = minutes_raw
         score = score_findings(
             findings,
             signatures,
             control=(defect_id == control_id),
             defect_id=defect_id,
         )
-        records.append(
-            {
-                "defect_id": defect_id,
-                "label": label,
-                "error": "",
-                "filled": bool(findings),
-                "score": score,
-            }
-        )
+        record: dict[str, Any] = {
+            "defect_id": defect_id,
+            "label": label,
+            "error": "",
+            "filled": bool(findings) or reviewed_clean,
+            "score": score,
+        }
+        if reviewer:
+            record["reviewer"] = reviewer
+        if minutes is not None:
+            record["minutes"] = minutes
+        records.append(record)
 
-    # 空白表单与「确实没发现问题」在文件里长得一样，必须分开：
+    # 空白表单与「确实没发现问题」必须分开：
     # 否则有人提前跑一次 score，就会得到一份「0/13」的假结果。
     unfilled = [r["label"] for r in records if not r.get("filled")]
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.108] - 2026-12-21
+
+- 统一防御病态 JSON 输入（超过 4300 位的大整数触发 `ValueError`、深层嵌套触发 `RecursionError`）：LLM 响应解析（`provider._parse_chat_json` / `_parse_sse_stream`）、断言生成 `extract_json`、交叉验证 `parse_review`、基线 `parse_findings` 均转为明确的失败/跳过，不再中断整批任务。
+- 交叉验证 `ReviewOutcome.from_dict` 严格校验断点续跑字段：拒绝 `Infinity` 耗时、负值、非对象 `usage`、非数组 `previous_errors`、布尔型 `attempts` 等畸形记录并给出可读 `CrosscheckError`；`parse_review` 同步支持波浪线围栏与夹带说明文字。
+- 解决盲评空 findings 口径矛盾：`findings: []` 必须同时声明 `"reviewed": true` 或填写非空 `reviewer` 才视为已审阅，空白模板不会误算成「看过且无问题」；`reviewer`/`minutes` 原样保留在打分记录中，并同步更新盲评指南。
+- 项目文件与归档 JSON 读取统一降级：断言集、网表、PCB、原理图、注入器、格式检查、质量量化、意图覆盖、修复、报告对比、运行时归档以及 CLI 输出解析在遇到超长整数/深层嵌套时给出可读错误或跳过坏记录，不再泄漏 `ValueError`/`RecursionError`。
+- 断言生成的数值参数校验 `check_param_types` 拒绝 `NaN`/`Infinity` 与溢出整数，避免畸形数值写入断言集后在求值层溢出。
+- 新增 10 项回归测试，基线 1422→1432。
+
 ## [0.9.107] - 2026-12-21
 
 - 统一加固超大整数（如 `10**400`）的有限数判定：PCB 解析器 `_finite_number`、`_safe_float`、`_safe_int`，以及丝印图元、圆弧字段不再抛 `OverflowError`，而是降级/跳过。

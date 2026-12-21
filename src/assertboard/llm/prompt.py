@@ -447,6 +447,13 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             ok = isinstance(val, dict)
         elif expect == "number":
             ok = isinstance(val, (int, float)) and not isinstance(val, bool)
+            if ok:
+                # 模型输出可能带 NaN/Infinity 或 10**400 这类超大整数；
+                # 先在这里拒绝，避免写进断言集后在求值层溢出。
+                try:
+                    ok = math.isfinite(val)
+                except OverflowError:
+                    ok = False
         else:
             ok = True
 

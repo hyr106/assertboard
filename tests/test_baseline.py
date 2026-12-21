@@ -708,6 +708,46 @@ class ManualPackTest(unittest.TestCase):
         self.assertEqual(result["forms_filled"], result["forms_total"])
         self.assertEqual(result["unfilled_labels"], [])
 
+    def test_empty_findings_requires_explicit_review_attestation(self):
+        """确实没发现问题时须显式 reviewed=true 或填写 reviewer，空白模板不能算已填。"""
+        out = os.path.join(self.tmp, "pack-clean")
+        info = prepare_manual_pack(
+            CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work-clean")
+        )
+        labels = info["labels"]
+        self.assertGreater(len(labels), 1)
+        with open(os.path.join(out, labels[0], "findings.json"), "w", encoding="utf-8") as f:
+            json.dump({"findings": [], "reviewed": True}, f, ensure_ascii=False)
+        with open(os.path.join(out, labels[1], "findings.json"), "w", encoding="utf-8") as f:
+            json.dump(
+                {"findings": [], "reviewer": "张三", "minutes": 12.5}, f, ensure_ascii=False
+            )
+        result = score_manual_pack(out, SIG)
+        recs = {r["label"]: r for r in result["records"]}
+        self.assertTrue(recs[labels[0]]["filled"])
+        self.assertEqual(recs[labels[0]]["score"]["n_findings"], 0)
+        self.assertTrue(recs[labels[1]]["filled"])
+        self.assertEqual(recs[labels[1]]["reviewer"], "张三")
+        self.assertEqual(recs[labels[1]]["minutes"], 12.5)
+        self.assertEqual(result["forms_filled"], 2)
+        # 其余仍是空白模板，整体仍判未完成。
+        self.assertTrue(result["incomplete"])
+
+    def test_non_boolean_reviewed_or_blank_reviewer_does_not_count_as_filled(self):
+        out = os.path.join(self.tmp, "pack-attest")
+        info = prepare_manual_pack(
+            CASE1, SIG, out, work_dir=os.path.join(self.tmp, "work-attest")
+        )
+        label = info["labels"][0]
+        with open(os.path.join(out, label, "findings.json"), "w", encoding="utf-8") as f:
+            json.dump(
+                {"findings": [], "reviewed": "yes", "reviewer": "   "}, f, ensure_ascii=False
+            )
+        result = score_manual_pack(out, SIG)
+        record = next(r for r in result["records"] if r["label"] == label)
+        self.assertFalse(record["filled"])
+        self.assertIn(label, result["unfilled_labels"])
+
 
 class VariantDirSafetyTest(unittest.TestCase):
     def test_build_variant_digests_keeps_preexisting_external_dir_on_error(self):

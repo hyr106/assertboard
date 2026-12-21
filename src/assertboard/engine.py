@@ -27,7 +27,7 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
             data = json.load(f)
     except FileNotFoundError:
         raise
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(f"断言集不可读或不是合法 JSON: {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"断言集顶层必须是 JSON 对象: {path}")

@@ -281,6 +281,127 @@ class TestPcbNumericRobustness(unittest.TestCase):
             _number(huge)
 
 
+class TestPathologicalJsonInputs(unittest.TestCase):
+    """边界：超长整数与病态深层嵌套 JSON 不得让解析器抛出未预期异常。"""
+
+    HUGE_INT = "1" * 5000
+    DEEP = "[" * 3000 + "]" * 3000
+
+    def test_generate_extract_json_wraps_pathological_json(self):
+        from assertboard.llm.generate import GenerationError, extract_json
+
+        for text in (self.HUGE_INT, self.DEEP, '{"a": ' + self.DEEP + "}"):
+            with self.assertRaises(GenerationError):
+                extract_json(text)
+
+    def test_baseline_parse_findings_wraps_pathological_json(self):
+        from assertboard.baseline import BaselineParseError, parse_findings
+
+        for text in ('{"findings": ' + self.DEEP + "}", self.HUGE_INT):
+            with self.assertRaises(BaselineParseError):
+                parse_findings(text)
+
+    def test_review_parser_wraps_pathological_json_and_accepts_tilde_fence(self):
+        from assertboard.crosscheck import ReviewParseError, parse_review
+
+        for text in (self.HUGE_INT, self.DEEP, '{"verdict": "PASS", "reason": ' + self.DEEP + "}"):
+            with self.assertRaises(ReviewParseError):
+                parse_review(text)
+        fenced = (
+            "复核如下：\n~~~json\n"
+            '{"verdict": "PASS", "reason": "证据支持通过", "confidence": "high"}\n'
+            "~~~\n以上。"
+        )
+        self.assertEqual(parse_review(fenced)["verdict"], "PASS")
+
+    def test_provider_parsers_turn_pathological_json_into_llm_error(self):
+        from assertboard.llm.provider import LLMError, _parse_chat_json, _parse_sse_stream
+
+        raw = '{"choices": [{"message": {"content": ' + self.DEEP + "}}]}"
+        with self.assertRaises(LLMError):
+            _parse_chat_json(raw, "m")
+        with self.assertRaises(LLMError):
+            _parse_chat_json(self.HUGE_INT, "m")
+
+        bad_frame = 'data: {"choices": [{"delta": {"content": ' + self.DEEP + "}}]}\n"
+        good_frame = 'data: {"choices": [{"delta": {"content": "ok"}}]}\n'
+        content, _model, _finish, _usage = _parse_sse_stream(
+            iter([bad_frame, good_frame, "data: [DONE]\n"])
+        )
+        self.assertEqual(content, "ok")
+
+    def test_review_outcome_from_dict_rejects_non_finite_and_bad_types(self):
+        from assertboard.crosscheck import ReviewOutcome
+
+        base = {"reviewer": "r", "ok": True, "verdict": "PASS", "reason": "ok"}
+        with self.assertRaises(ValueError):
+            ReviewOutcome.from_dict({**base, "elapsed_ms": float("inf")})
+        with self.assertRaises(ValueError):
+            ReviewOutcome.from_dict({**base, "elapsed_ms": -1})
+        with self.assertRaises(ValueError):
+            ReviewOutcome.from_dict({**base, "usage": "oops"})
+        with self.assertRaises(ValueError):
+            ReviewOutcome.from_dict({**base, "previous_errors": "oops"})
+        with self.assertRaises(ValueError):
+            ReviewOutcome.from_dict({**base, "attempts": True})
+        ok = ReviewOutcome.from_dict({**base, "attempts": 2, "previous_errors": ["x"]})
+        self.assertEqual(ok.attempts, 2)
+        self.assertEqual(ok.previous_errors, ["x"])
+
+    def test_pathological_json_files_degrade_to_clear_errors(self):
+        from assertboard.diff import load_report
+        from assertboard.engine import load_assertions
+        from assertboard.evidence.netlist import load_netlist
+
+        deep_doc = '{"a": ' + self.DEEP + "}"
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.json"
+            bad.write_text(deep_doc, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_assertions(str(bad))
+            with self.assertRaises(ValueError):
+                load_netlist(str(bad))
+            with self.assertRaises(ValueError):
+                load_report(str(bad))
+            from assertboard.evidence.runtime import _last_json
+
+            bad_lines = '{"a": ' + self.DEEP + "}\n" + '{"a": ' + self.HUGE_INT + "}"
+            self.assertEqual(_last_json(bad_lines), None)
+            self.assertEqual(_last_json('{"ok": true}'), {"ok": True})
+
+    def test_check_param_types_rejects_non_finite_and_huge_numbers(self):
+        from assertboard.llm.prompt import check_param_types
+
+        base = {
+            "designator": "R1",
+            "width_mm": 10.0,
+            "height_mm": 20.0,
+            "tolerance_mm": 0.1,
+        }
+        self.assertEqual(check_param_types("pcb_board_size", base), [])
+        for bad in (float("nan"), float("inf"), float("-inf"), 10**400):
+            params = dict(base, width_mm=bad)
+            errs = check_param_types("pcb_board_size", params)
+            self.assertTrue(errs, f"应拒绝非有限数值 {bad!r}")
+
+    def test_pcb_and_schematic_skip_pathological_record_lines(self):
+        from assertboard.evidence import pcb as pcb_mod
+        from assertboard.evidence import schematic as sch_mod
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pcb = Path(tmp) / "bad.epcb2"
+            pcb.write_text(self.HUGE_INT + "\n" + '{"type":"META"}||{' + self.DEEP + "}|\n", encoding="utf-8")
+            recs, stats = pcb_mod._read_records(str(pcb))
+            self.assertEqual([dict(r[0]) for r in recs], [{"type": "META"}])
+            self.assertEqual((stats.bad_head, stats.bad_body), (1, 1))
+
+            sch = Path(tmp) / "bad.esch2"
+            sch.write_text(self.HUGE_INT + "\n", encoding="utf-8")
+            recs2, stats2 = sch_mod._read_records(str(sch))
+            self.assertEqual(recs2, [])
+            self.assertEqual(stats2["bad_head"], 1)
+
+
 class TestQualityMalformedSet(unittest.TestCase):
     """边界：质量量化收到畸形断言集时应给出明确错误，而不是模糊属性异常。"""
 
