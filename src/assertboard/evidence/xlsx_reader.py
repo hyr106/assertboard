@@ -66,7 +66,15 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
             sheet_xml = _read_xml_member(zf, "xl/worksheets/sheet1.xml")
     except FileNotFoundError:
         raise
-    except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+    except (
+        OSError,
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        KeyError,
+        ET.ParseError,
+        RuntimeError,
+        NotImplementedError,
+    ) as exc:
         raise ValueError(f"xlsx 文件不可读或结构不合法: {path}: {exc}") from exc
 
     try:

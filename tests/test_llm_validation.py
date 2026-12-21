@@ -850,5 +850,74 @@ class TestSseMalformedFrames(unittest.TestCase):
         self.assertEqual(usage["total_tokens"], 3)
 
 
+class TestProviderCompatibility(unittest.TestCase):
+    """OpenAI 兼容网关的常见响应变体与配置归一化。"""
+
+    def test_content_block_arrays_are_normalized_in_json_and_sse(self):
+        from assertboard.llm.provider import _parse_chat_json, _parse_sse_stream
+
+        raw = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": [
+                                {"type": "text", "text": '{"assertions":'},
+                                {"type": "image_url", "image_url": {"url": "data:,"}},
+                                {"text": "[]}"},
+                            ]
+                        },
+                        "finish_reason": "stop",
+                    }
+                ]
+            }
+        )
+        content, model, finish, usage = _parse_chat_json(raw, "m")
+        self.assertEqual(content, '{"assertions":[]}')
+        self.assertEqual(model, "m")
+        self.assertEqual(finish, "stop")
+        self.assertEqual(usage, {})
+
+        lines = [
+            b'data: {"choices":[{"delta":{"content":[{"type":"text","text":"A"},{"type":"image_url","image_url":{}},{"text":"B"}]}}]}\n',
+            b'data: {"choices":[{"delta":{"reasoning_content":[{"text":"R"}]},"finish_reason":"stop"}],"usage":{"total_tokens":5}}\n',
+            b"data: [DONE]\n",
+        ]
+        content, _model, finish, usage = _parse_sse_stream(lines)
+        self.assertEqual(content, "AB")
+        self.assertEqual(finish, "stop")
+        self.assertEqual(usage["total_tokens"], 5)
+
+        only_reasoning = [
+            b'data: {"choices":[{"delta":{"content":null,"reasoning_content":[{"text":"THINK"}]}}]}\n',
+            b"data: [DONE]\n",
+        ]
+        self.assertEqual(_parse_sse_stream(only_reasoning)[0], "THINK")
+
+    def test_gateway_error_payload_is_reported(self):
+        from assertboard.llm.provider import LLMError, _parse_chat_json
+
+        raw = json.dumps({"error": {"message": "quota exhausted", "code": "insufficient_quota"}})
+        with self.assertRaises(LLMError) as cm:
+            _parse_chat_json(raw, "m")
+        self.assertIn("quota exhausted", str(cm.exception))
+
+    def test_resolve_config_normalizes_provider_and_fields(self):
+        import os
+        from assertboard.llm.provider import resolve_config
+
+        with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": "env-key"}, clear=False):
+            spec, base, model, key = resolve_config(
+                provider="  DeepSeek ",
+                model="  deepseek-chat ",
+                base_url="  https://relay.example/v1/chat/completions/  ",
+                api_key="  explicit-key  ",
+            )
+        self.assertEqual(spec.name, "deepseek")
+        self.assertEqual(base, "https://relay.example/v1")
+        self.assertEqual(model, "deepseek-chat")
+        self.assertEqual(key, "explicit-key")
+
+
 if __name__ == "__main__":
     unittest.main()

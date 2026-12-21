@@ -2,6 +2,17 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.52] — 2026-12-21
+
+### Fixed
+
+- **OpenAI-compatible response compatibility**: `provider` now normalizes provider names and explicit `model` / `base_url` / `api_key` whitespace, surfaces gateway `error.message` payloads instead of a generic missing-`choices` error, and extracts text from content-block arrays in both non-streaming and SSE responses (including reasoning-only fallbacks). Added tests.
+- **Fail-fast output preflight for remaining local commands**: `format-check`, `intent-coverage`, and `runtime` now validate `--json` / `--md` / `--out` targets (and runtime `--audit-dir` directory type) before doing work or launching `lceda-pro`. Added CLI tests.
+- **Variant generation wraps filesystem failures**: `inject.make_variant()` now converts copy/write `OSError` and `shutil.Error` into `InjectionError` with the target path while still removing partial output; `rewrite_variant_assertions()` handles a missing/null case name. Added tests.
+- **Runtime refresh no-throw hardening**: `repair._refresh_runtime_evidence()` now catches non-`OSError` archive serialization/write failures too and reports `refreshed: false` with the exception type. Added test.
+- **Encrypted/unsupported ZIP members degrade cleanly**: `xlsx_reader` converts encrypted or unsupported-compression `RuntimeError` / `NotImplementedError` into readable `ValueError`; `inspect_gerber()` treats them like corrupt archives (`magic_ok=false`). Added tests.
+- **Doctor tolerates unreadable case entries**: `_probe_cases()` skips a case whose directory/file checks raise `OSError` instead of aborting the whole health scan.
+
 ## [0.9.51] — 2026-12-21
 
 ### Fixed

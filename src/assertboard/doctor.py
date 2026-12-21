@@ -120,10 +120,13 @@ def _probe_cases(cases_root: str | None) -> list[dict[str, Any]]:
     except OSError:
         return []
     for child in children:
-        if not child.is_dir():
-            continue
-        apath = child / "assertions.json"
-        if not apath.is_file():
+        try:
+            if not child.is_dir():
+                continue
+            apath = child / "assertions.json"
+            if not apath.is_file():
+                continue
+        except OSError:
             continue
         count = 0
         valid_json = True

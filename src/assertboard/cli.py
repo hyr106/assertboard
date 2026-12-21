@@ -27,6 +27,20 @@ from .engine import render_markdown, run_case
 from .evaluators import available_kinds
 
 
+def _preflight_directory_target(path: str, label: str) -> None:
+    """检查目录型输出目标；路径已存在但不是目录时尽早失败。"""
+    if not path:
+        return
+    target = os.path.abspath(path)
+    if os.path.exists(target) and not os.path.isdir(target):
+        raise OSError(f"{label}路径已存在但不是目录: {path}")
+    if os.path.isdir(target):
+        try:
+            os.listdir(target)
+        except OSError as exc:
+            raise OSError(f"{label}目录不可读: {path}: {exc}") from exc
+
+
 def _preflight_output_target(path: str, label: str) -> None:
     """在发起付费模型调用前检查输出路径；不可写时尽早失败。"""
     if not path:
@@ -315,6 +329,12 @@ def _cmd_format_check(args: argparse.Namespace) -> int:
 
     from .evidence.format_check import validate_project
 
+    if args.json:
+        try:
+            _preflight_output_target(str(args.json), "格式校验报告")
+        except OSError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
     try:
         report = validate_project(args.project)
     except (OSError, ValueError, RuntimeError) as exc:
@@ -567,6 +587,16 @@ def _find_netlist(case_dir: str) -> str:
 def _cmd_intent_coverage(args: argparse.Namespace) -> int:
     from .intent_coverage import evaluate_intent_coverage, render_intent_coverage_markdown
 
+    for target, label in (
+        (getattr(args, "json", None), "覆盖 JSON"),
+        (getattr(args, "md", None), "覆盖 Markdown"),
+    ):
+        if target:
+            try:
+                _preflight_output_target(target, label)
+            except OSError as exc:
+                print(f"错误: {exc}", file=sys.stderr)
+                return 2
     try:
         report = evaluate_intent_coverage(args.case, args.assertions)
     except (OSError, ValueError) as exc:
@@ -1382,6 +1412,20 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    out = args.out or os.path.join(case_dir, "runtime", "evidence.json")
+    audit_dir = (
+        None
+        if args.no_step_logs
+        else (args.audit_dir or os.path.join(os.path.dirname(os.path.abspath(out)), "steps"))
+    )
+    try:
+        _preflight_output_target(out, "运行时证据")
+        if audit_dir:
+            _preflight_directory_target(audit_dir, "审计步骤目录")
+    except OSError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
     # 断言集里的工程元信息是 provenance 的第一来源（外部工程 / 上游 commit / 明细前缀），
     # 命令行参数只做覆盖，避免「证据里写的来源」与「案例声明的来源」两处漂移。
     meta_project = _runtime_project_meta(case_dir)
@@ -1415,13 +1459,6 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
     for p in args.detail_prefix or []:
         if p not in prefixes:
             prefixes.append(p)
-
-    out = args.out or os.path.join(case_dir, "runtime", "evidence.json")
-    audit_dir = (
-        None
-        if args.no_step_logs
-        else (args.audit_dir or os.path.join(os.path.dirname(os.path.abspath(out)), "steps"))
-    )
 
     ev = rt.collect(
         project_dir,

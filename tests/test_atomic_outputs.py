@@ -356,6 +356,76 @@ class AtomicOutputTest(unittest.TestCase):
                     self.assertIn("路径是目录", err.getvalue())
                     self.assertNotIn("Traceback", err.getvalue())
 
+    def test_format_check_and_intent_coverage_preflight_outputs_before_work(self):
+        from assertboard import cli
+
+        case_dir = ROOT / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "outdir"
+            out_dir.mkdir()
+            with (
+                mock.patch(
+                    "assertboard.evidence.format_check.validate_project",
+                    side_effect=AssertionError("validate_project ran"),
+                ),
+                mock.patch(
+                    "assertboard.intent_coverage.evaluate_intent_coverage",
+                    side_effect=AssertionError("evaluate_intent_coverage ran"),
+                ),
+            ):
+                for argv in (
+                    ["format-check", str(case_dir / "demo.eprj3"), "--json", str(out_dir)],
+                    ["intent-coverage", str(case_dir), "--json", str(out_dir)],
+                    ["intent-coverage", str(case_dir), "--md", str(out_dir)],
+                ):
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                        code = cli.main(argv)
+                    self.assertEqual(code, 2, argv)
+                    self.assertIn("路径是目录", err.getvalue())
+                    self.assertNotIn("Traceback", err.getvalue())
+
+    def test_runtime_preflights_out_and_audit_dir_before_collect(self):
+        from types import SimpleNamespace
+
+        from assertboard import cli
+
+        case_dir = ROOT / "cases" / "breath-led"
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "outdir"
+            out_dir.mkdir()
+            audit_file = Path(td) / "audit-file"
+            audit_file.write_text("x", encoding="utf-8")
+            base = {
+                "case": str(case_dir),
+                "project": None,
+                "netlist": None,
+                "no_step_logs": False,
+                "external_project": False,
+                "upstream_repo": None,
+                "upstream_commit": None,
+                "upstream_path": None,
+                "detail_prefix": None,
+            }
+            with mock.patch(
+                "assertboard.evidence.runtime.collect",
+                side_effect=AssertionError("collect ran"),
+            ):
+                for extra, needle in (
+                    ({"out": str(out_dir), "audit_dir": None}, "路径是目录"),
+                    (
+                        {"out": str(Path(td) / "ev.json"), "audit_dir": str(audit_file)},
+                        "不是目录",
+                    ),
+                ):
+                    ns = SimpleNamespace(**base, **extra)
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                        code = cli._cmd_runtime(ns)
+                    self.assertEqual(code, 2)
+                    self.assertIn(needle, err.getvalue())
+                    self.assertNotIn("Traceback", err.getvalue())
+
     def test_format_check_json_is_atomic_and_can_overwrite_existing_report(self):
         from argparse import Namespace
         import contextlib

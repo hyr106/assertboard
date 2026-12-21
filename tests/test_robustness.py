@@ -657,6 +657,21 @@ class TestXlsxReaderMalformed(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "内部 XML 过大"):
                     xlsx_reader.read_xlsx_rows(path)
 
+    def test_encrypted_or_unsupported_zip_errors_become_value_error(self):
+        from unittest import mock
+
+        from assertboard.evidence import xlsx_reader
+
+        shared = f'<sst xmlns="{self.NS}"/>'
+        sheet = f'<worksheet xmlns="{self.NS}"><sheetData/></worksheet>'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._make(tmp, shared, sheet)
+            for exc in (RuntimeError("File is encrypted"), NotImplementedError("compression method")):
+                with self.subTest(exc=type(exc).__name__):
+                    with mock.patch.object(xlsx_reader.zipfile, "ZipFile", side_effect=exc):
+                        with self.assertRaisesRegex(ValueError, "xlsx 文件不可读或结构不合法"):
+                            xlsx_reader.read_xlsx_rows(path)
+
     def test_non_zip_missing_sheet_and_bad_xml_raise_value_error(self):
         from assertboard.evidence.xlsx_reader import read_xlsx_rows
 
@@ -760,13 +775,54 @@ class TestGerberInspectRobustness(unittest.TestCase):
 
             with open(fake, "wb") as f:
                 f.write(b"PK\x03\x04" + b"\x00" * 16)
-            with mock.patch(
-                "assertboard.evidence.production.zipfile.ZipFile",
-                side_effect=OSError("disk read error"),
+            for exc in (
+                OSError("disk read error"),
+                RuntimeError("File is encrypted"),
+                NotImplementedError("compression method"),
             ):
-                info = inspect_gerber(fake)
-            self.assertFalse(info.magic_ok)
-            self.assertEqual(info.entries, [])
+                with self.subTest(exc=type(exc).__name__):
+                    with mock.patch(
+                        "assertboard.evidence.production.zipfile.ZipFile",
+                        side_effect=exc,
+                    ):
+                        info = inspect_gerber(fake)
+                    self.assertFalse(info.magic_ok)
+                    self.assertEqual(info.entries, [])
+
+
+class TestVariantErrorWrapping(unittest.TestCase):
+    """变体生成的文件系统异常应包装为 InjectionError 并清理半成品目录。"""
+
+    def test_make_variant_wraps_copy_oserror_and_cleans_target(self):
+        from unittest import mock
+
+        from assertboard.inject import Defect, InjectionError, make_variant
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = os.path.join(tmp, "variant")
+            defect = Defect(
+                id="T",
+                name="copy failure",
+                layer="netlist",
+                description="d",
+                apply=lambda case: None,
+            )
+            with mock.patch(
+                "assertboard.inject.shutil.copytree", side_effect=OSError("disk full")
+            ):
+                with self.assertRaises(InjectionError) as cm:
+                    make_variant(str(Path(HERE).parent / "cases" / "breath-led"), dst, defect)
+            self.assertIn("disk full", str(cm.exception))
+            self.assertFalse(os.path.exists(dst))
+
+    def test_rewrite_variant_assertions_normalizes_missing_case(self):
+        from assertboard.inject import rewrite_variant_assertions
+
+        out = rewrite_variant_assertions(
+            {"case": None, "project": {"netlist": "export/a.net"}}, "D01"
+        )
+        self.assertEqual(out["case"], "case+D01")
+        self.assertEqual(out["project"]["netlist"], os.path.join("export", "a.net"))
 
 
 if __name__ == "__main__":

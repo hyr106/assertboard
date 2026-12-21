@@ -697,10 +697,10 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
         return {"refreshed": False, "reason": ev.reason}
     try:
         rt.save_archived(ev, archive)
-    except OSError as exc:
+    except Exception as exc:
         return {
             "refreshed": False,
-            "reason": f"运行时证据归档写入失败: {archive}: {exc}",
+            "reason": f"运行时证据归档写入失败: {archive}: {type(exc).__name__}: {exc}",
         }
     return {
         "refreshed": True,

@@ -2031,9 +2031,11 @@ def rewrite_variant_assertions(data: dict, defect_id: str) -> dict:
             proj["sch_dir"] = os.path.join("sch", *tail[tail.index("sch") + 1 :])
         else:
             proj["sch_dir"] = os.path.join("sch", _base(proj["sch_dir"]))
+    raw_case = data.get("case")
+    case_name = str(raw_case).strip() if raw_case not in (None, "") else "case"
     out = dict(data)
     out["project"] = proj
-    out["case"] = f"{data.get('case', 'case')}+{defect_id}"
+    out["case"] = f"{case_name}+{defect_id}"
     return out
 
 
@@ -2108,8 +2110,16 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         raise InjectionError(f"无法创建变体目录 {dst_case}: {exc}") from exc
     try:
         return _populate_variant(src_case, dst_case, defect)
-    except BaseException:
+    except InjectionError:
         # 任何一步失败都不能留下带 marker 的半成品变体目录，避免后续统计/重跑误认。
+        shutil.rmtree(dst_case, ignore_errors=True)
+        raise
+    except (OSError, shutil.Error) as exc:
+        shutil.rmtree(dst_case, ignore_errors=True)
+        raise InjectionError(
+            f"生成变体时文件复制/写入失败: {dst_case}: {type(exc).__name__}: {exc}"
+        ) from exc
+    except BaseException:
         shutil.rmtree(dst_case, ignore_errors=True)
         raise
 

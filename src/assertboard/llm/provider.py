@@ -178,7 +178,8 @@ def resolve_config(
 
     优先级：显式参数 > 环境变量 > 预置规格。
     """
-    provider = provider or os.environ.get("ASSERTBOARD_LLM_PROVIDER", "").strip()
+    raw_provider = provider if provider is not None else os.environ.get("ASSERTBOARD_LLM_PROVIDER", "")
+    provider = str(raw_provider).strip().lower() if raw_provider else ""
 
     spec: ProviderSpec | None = None
     if provider:
@@ -202,8 +203,9 @@ def resolve_config(
                 + "\n".join(f"  {p.key_env}（{p.name}）" for p in PROVIDERS.values())
             )
 
+    explicit_key = str(api_key).strip() if api_key is not None else ""
     key = (
-        api_key
+        explicit_key
         or os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip()
         or os.environ.get(spec.key_env, "").strip()
     )
@@ -214,15 +216,51 @@ def resolve_config(
             raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
 
     prov_base_env = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", "").strip()
+    explicit_base = str(base_url).strip() if base_url else ""
     final_base = normalize_base_url(
-        base_url
+        explicit_base
         or prov_base_env
         or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
         or spec.base_url
     )
-    final_model = model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
+    explicit_model = str(model).strip() if model else ""
+    final_model = (
+        explicit_model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
+    )
 
     return spec, final_base, final_model, key
+
+
+def _content_to_text(value: Any) -> str:
+    """把 OpenAI 兼容接口的 content 归一化为纯文本。
+
+    部分网关把 content 拆成内容块数组（如 ``[{"type": "text", "text": "..."}]``），
+    或返回单个 ``{"text": "..."}`` 对象；此前只接受 str 会把整段回答误判为空内容。
+    非文本块（图片、工具调用）被忽略，字符串块与 text 字段按顺序拼接。
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        text = value.get("text")
+        if isinstance(text, str):
+            return text
+        nested = value.get("content")
+        return nested if isinstance(nested, str) else ""
+    if isinstance(value, list):
+        parts: list[str] = []
+        for item in value:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                text = item.get("text")
+                if isinstance(text, str):
+                    parts.append(text)
+                else:
+                    nested = item.get("content")
+                    if isinstance(nested, str):
+                        parts.append(nested)
+        return "".join(parts)
+    return ""
 
 
 def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
@@ -237,7 +275,10 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     finish_reason = ""
     usage: dict[str, Any] = {}
     for raw_line in resp:
-        line = raw_line.decode("utf-8", errors="replace").strip()
+        if isinstance(raw_line, (bytes, bytearray)):
+            line = raw_line.decode("utf-8", errors="replace").strip()
+        else:
+            line = str(raw_line).strip()
         if not line or not line.startswith("data:"):
             continue
         payload_s = line[5:].strip()
@@ -264,10 +305,13 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
         delta = c0.get("delta")
         if not isinstance(delta, dict):
             continue
-        if isinstance(delta.get("content"), str) and delta["content"]:
-            chunks.append(delta["content"])
-        elif isinstance(delta.get("reasoning_content"), str) and delta["reasoning_content"]:
-            reasoning_chunks.append(delta["reasoning_content"])
+        content_piece = _content_to_text(delta.get("content"))
+        if content_piece:
+            chunks.append(content_piece)
+        else:
+            reasoning_piece = _content_to_text(delta.get("reasoning_content"))
+            if reasoning_piece:
+                reasoning_chunks.append(reasoning_piece)
     text = "".join(chunks) or "".join(reasoning_chunks)
     return text, model_seen, finish_reason, usage
 
@@ -285,6 +329,10 @@ def _parse_chat_json(
             f"模型响应顶层不是 JSON 对象（{type(data).__name__}，前 400 字符）：{raw[:400]}"
         )
     choices = data.get("choices")
+    err_obj = data.get("error")
+    if (not isinstance(choices, list) or not choices) and err_obj:
+        detail = err_obj.get("message") if isinstance(err_obj, dict) else err_obj
+        raise LLMError(f"模型网关返回错误：{str(detail)[:400]}")
     if not isinstance(choices, list) or not choices:
         raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
     c0 = choices[0]
@@ -303,13 +351,13 @@ def _parse_chat_json(
         )
     raw_usage = data.get("usage")
     usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
-    content = msg.get("content")
-    if content is None:
-        content = msg.get("reasoning_content")
+    content = _content_to_text(msg.get("content"))
+    if not content:
+        content = _content_to_text(msg.get("reasoning_content"))
     raw_model = data.get("model")
     model_seen = raw_model if isinstance(raw_model, str) and raw_model else final_model
     finish_reason = str(c0.get("finish_reason") or "")
-    return (content if isinstance(content, str) else ""), model_seen, finish_reason, usage
+    return content, model_seen, finish_reason, usage
 
 
 _TRANSIENT_HTTP_CODES = (502, 503, 504, 520, 522, 524)
