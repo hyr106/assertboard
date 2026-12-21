@@ -53,10 +53,12 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
     返回 None 表示**未能执行**（CLI 不存在、超时、输出不可解析）。
     调用方必须把 None 当作「未做交叉验证」，不得当作「校验通过」。
     """
+    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+        return None
     if not cli_available():
         return None
 
-    cmd = [cli_path(), "format", "validate", "--file", path]
+    cmd = [cli_path(), "format", "validate", "--file", str(path)]
     if lenient:
         cmd += ["--lenient", "true"]
 
@@ -129,12 +131,16 @@ def save_validation_archive(pcb_path: str, archive_path: str) -> dict | None:
     fv = validate_file(pcb_path, lenient=True)
     if fv is None:
         return None
+    try:
+        pcb_sha256 = _sha256_file(pcb_path)
+    except OSError:
+        return None
     payload = {
         "schema": 1,
         "tool": "lceda-pro format validate",
         "collected_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "pcb_file": os.path.basename(pcb_path),
-        "pcb_sha256": _sha256_file(pcb_path),
+        "pcb_sha256": pcb_sha256,
         "lenient": True,
         "result": fv.to_dict(),
     }
@@ -173,7 +179,7 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
         and type(res.get("error_count", 0)) is int and res.get("error_count", 0) >= 0
         and type(res.get("warning_count", 0)) is int and res.get("warning_count", 0) >= 0
         and isinstance(res.get("doc_types", []), list)
-        and bool(data.get("lenient", True))
+        and isinstance(data.get("lenient", True), bool)
     ):
         return None
     return FormatValidation(

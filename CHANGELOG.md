@@ -2,6 +2,12 @@
 
 All notable changes to AssertBoard are recorded here. This project is under active development during the 嘉立创 EDA AI Hardware Development Tool Ecosystem Warm-up Contest (2026-12-03 – 2027-02-12).
 
+## [0.9.62] — 2026-12-21
+
+### Fixed
+
+- **Format validation evidence boundary**: `validate_file()` rejects empty or non-path inputs before invoking the CLI, `save_validation_archive()` returns `None` when hashing the PCB fails instead of leaking `OSError`, and `load_validation_archive()` requires the archived `lenient` field to be a real boolean (a string like `"false"` previously passed via truthiness). Added tests.
+
 ## [0.9.61] — 2026-12-21
 
 ### Fixed

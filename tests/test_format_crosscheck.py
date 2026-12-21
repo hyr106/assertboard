@@ -438,6 +438,55 @@ class TestValidateFileParsing(unittest.TestCase):
         format_check.subprocess.run = boom
         self.assertIsNone(format_check.validate_file("x.epcb2"))
 
+    def test_invalid_path_rejected_before_subprocess(self):
+        called = []
+        format_check.subprocess.run = lambda *a, **k: called.append(1)
+        for bad in ("", "   ", None, 123):
+            with self.subTest(path=bad):
+                self.assertIsNone(format_check.validate_file(bad))
+        self.assertEqual(called, [])
+
+    def test_archive_rejects_non_boolean_lenient_flag(self):
+        import hashlib
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = root / "PCB1.epcb2"
+            pcb.write_bytes(b"pcb-content")
+            archive = root / "archive.json"
+            for bad in ("false", 1, None):
+                with self.subTest(lenient=bad):
+                    archive.write_text(
+                        json.dumps(
+                            {
+                                "schema": 1,
+                                "pcb_sha256": hashlib.sha256(b"pcb-content").hexdigest(),
+                                "lenient": bad,
+                                "result": {"ok": True, "records": 1, "docs": 1},
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    self.assertIsNone(
+                        format_check.load_validation_archive(str(archive), str(pcb))
+                    )
+
+    def test_save_archive_hash_failure_returns_none_without_writing(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pcb = root / "PCB1.epcb2"
+            pcb.write_bytes(b"pcb-content")
+            archive = root / "archive.json"
+            fv = FormatValidation(ok=True, records=1, docs=1, doc_types=["PCB"])
+            with (
+                patch.object(format_check, "validate_file", return_value=fv),
+                patch.object(format_check, "_sha256_file", side_effect=OSError("gone")),
+            ):
+                self.assertIsNone(
+                    format_check.save_validation_archive(str(pcb), str(archive))
+                )
+            self.assertFalse(archive.exists())
+
     def test_to_dict_exposes_pcb_records(self):
         fv = FormatValidation(ok=True, records=1, docs=1, pcb_records=7)
         self.assertEqual(fv.to_dict()["pcb_records"], 7)

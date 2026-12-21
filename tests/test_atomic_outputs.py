@@ -147,11 +147,13 @@ class AtomicOutputTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             archive = Path(td) / "format-validation.json"
             archive.write_text("old-validation\n", encoding="utf-8")
+            pcb = Path(td) / "board.epcb2"
+            pcb.write_bytes(b"pcb-content")
             fake = fc.FormatValidation(ok=True, records=1, docs=1, doc_types=["PCB"])
             with mock.patch.object(fc, "validate_file", return_value=fake):
                 with mock.patch("assertboard.evidence.runtime.os.replace", side_effect=OSError("disk full")):
                     with self.assertRaises(OSError):
-                        fc.save_validation_archive("board.epcb2", str(archive))
+                        fc.save_validation_archive(str(pcb), str(archive))
             self.assertEqual(archive.read_text(encoding="utf-8"), "old-validation\n")
             leftovers = [p.name for p in Path(td).iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
