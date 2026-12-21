@@ -3364,10 +3364,14 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效端点几何")
                 continue
             seg = tr.length_mil
-            if not math.isfinite(seg):
+            if not math.isfinite(seg) or seg < 0:
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 长度无效")
                 continue
-            total_mil += seg
+            new_total = total_mil + seg
+            if not math.isfinite(new_total):
+                uncertain.append(f"{net_name} 走线累计长度溢出（{tr.record_id or '?'}）")
+                continue
+            total_mil = new_total
             count += 1
             if first_pt is None:
                 first_pt = ((tr.x1 + tr.x2) / 2.0, (tr.y1 + tr.y2) / 2.0)
@@ -3379,10 +3383,14 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
                 if arc.layer_id not in layer_filter:
                     continue
             seg = arc.length_mil
-            if not arc.source_geometry_known or not math.isfinite(seg):
+            if not arc.source_geometry_known or not math.isfinite(seg) or seg < 0:
                 uncertain.append(f"{net_name} 弧线 {arc.record_id or '?'} 缺少有效圆弧几何")
                 continue
-            total_mil += seg
+            new_total = total_mil + seg
+            if not math.isfinite(new_total):
+                uncertain.append(f"{net_name} 圆弧累计长度溢出（{arc.record_id or '?'}）")
+                continue
+            total_mil = new_total
             count += 1
             arc_count += 1
             if first_pt is None:

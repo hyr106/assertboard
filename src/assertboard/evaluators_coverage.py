@@ -968,6 +968,7 @@ def eval_pcb_net_group_length_match(a: Assertion, ctx: Context) -> Result:
 
     lengths: dict[str, float] = {}
     unknown: list[str] = []
+    overflow_notes: list[str] = []
     violations: list[Violation] = []
     for net in nets:
         tracks = [t for t in board.tracks if t.net.strip() == net]
@@ -983,16 +984,30 @@ def eval_pcb_net_group_length_match(a: Assertion, ctx: Context) -> Result:
             if not t.source_geometry_known or not _finite(t.x1, t.y1, t.x2, t.y2):
                 bad = True
                 break
-            total_mil += t.length_mil
+            seg_len = t.length_mil
+            if not math.isfinite(seg_len) or seg_len < 0:
+                bad = True
+                break
+            new_total = total_mil + seg_len
+            if not math.isfinite(new_total):
+                overflow_notes.append(f"网络 {net} 走线累计长度溢出")
+                bad = True
+                break
+            total_mil = new_total
         if bad:
             unknown.append(net)
             continue
         for r in arcs:
             length = r.length_mil
-            if not math.isfinite(length):
+            if not math.isfinite(length) or length < 0:
                 bad = True
                 break
-            total_mil += length
+            new_total = total_mil + length
+            if not math.isfinite(new_total):
+                overflow_notes.append(f"网络 {net} 圆弧累计长度溢出")
+                bad = True
+                break
+            total_mil = new_total
         if bad:
             unknown.append(net)
             continue
@@ -1014,14 +1029,16 @@ def eval_pcb_net_group_length_match(a: Assertion, ctx: Context) -> Result:
             )
         evidence = f"核对 {len(lengths)} 个网络总长（{detail}），最大偏差 {span:.3f} mm，限值 {max_skew_mm:g} mm"
     else:
-        evidence = f"仅取得 {len(lengths)} 个网络的有效长度（{detail or '无'}），无法比较"
+        suffix = ("；" + "；".join(overflow_notes[:4])) if overflow_notes else ""
+        evidence = f"仅取得 {len(lengths)} 个网络的有效长度（{detail or '无'}），无法比较" + suffix
         if not violations:
-            return _unverifiable(a, evidence + "；部分网络含未知几何圆弧" if unknown else evidence)
+            return _unverifiable(a, evidence + ("；部分网络含未知几何圆弧" if unknown and not overflow_notes else ""))
 
     if violations:
         return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 项异常")
     if unknown:
-        return _unverifiable(a, evidence + f"；网络 {unknown} 含几何未知图元，未能完成比较")
+        suffix = ("；" + "；".join(overflow_notes[:4])) if overflow_notes else ""
+        return _unverifiable(a, evidence + f"；网络 {unknown} 含几何未知图元，未能完成比较" + suffix)
     return _ok(a, evidence)
 
 

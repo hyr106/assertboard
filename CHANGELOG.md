@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.132] - 2026-12-21
+
+- 三处长度累加断言补齐溢出保护：`pcb_net_group_length_match`、`pcb_diff_pair_length_match`、`pcb_layer_copper_usage_balance` 在单段长度有限但累计求和溢出为 `inf` 时，原先会因 `inf-inf=nan` 导致偏差/比值比较静默通过，现在改记为不确定证据并返回 UNVERIFIABLE；负长度或非有限段也纳入保护。新增 3 项回归测试，基线 1503→1506；18 个本地案例判定与基线保持一致。
+
 ## [0.9.131] - 2026-12-21
 
 - `pcb_component_inside_board`：补充退化板框保护；当板框所有顶点重合导致包围盒宽/高为 0 时，原先会把焊盘中心落在单点边界内而误判 PASS，现在返回 UNVERIFIABLE 并说明板框退化。新增 1 项回归测试，基线 1502→1503；18 个本地案例判定与基线保持一致。

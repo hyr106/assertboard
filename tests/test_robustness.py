@@ -2751,5 +2751,67 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(E.evaluate(self._a("pcb_board_outline_valid", params), self._ctx(b_huge)).verdict, Verdict.UNVERIFIABLE)
 
 
+    def test_net_group_length_sum_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        huge = 1e308
+        tracks = [
+            PcbTrack("A", 1, 10.0, 0.0, 0.0, huge, 0.0),
+            PcbTrack("A", 1, 10.0, 0.0, 10.0, huge, 10.0),
+            PcbTrack("B", 1, 10.0, 0.0, 20.0, huge, 20.0),
+            PcbTrack("B", 1, 10.0, 0.0, 30.0, huge, 30.0),
+        ]
+        b = self._blank_board(tracks=tracks)
+        r = E.evaluate(
+            self._a("pcb_net_group_length_match", {"nets": ["A", "B"], "max_skew_mm": 5.0}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("累计长度溢出", r.note)
+
+    def test_diff_pair_length_sum_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        huge = 1e308
+        tracks = [
+            PcbTrack("A", 1, 10.0, 0.0, 0.0, huge, 0.0),
+            PcbTrack("A", 1, 10.0, 0.0, 10.0, huge, 10.0),
+            PcbTrack("B", 1, 10.0, 0.0, 20.0, huge, 20.0),
+            PcbTrack("B", 1, 10.0, 0.0, 30.0, huge, 30.0),
+        ]
+        b = self._blank_board(tracks=tracks)
+        r = E.evaluate(
+            self._a(
+                "pcb_diff_pair_length_match",
+                {"positive_net": "A", "negative_net": "B", "max_skew_mm": 0.5},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("累计长度溢出", r.note)
+
+    def test_layer_copper_balance_sum_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        huge = 1e308
+        tracks = [
+            PcbTrack(f"A{i}", 1, 10.0, 0.0, float(i), huge, float(i))
+            for i in range(80)
+        ] + [
+            PcbTrack(f"B{i}", 2, 10.0, 0.0, float(i + 100), huge, float(i + 100))
+            for i in range(80)
+        ]
+        b = self._blank_board(tracks=tracks)
+        r = E.evaluate(
+            self._a(
+                "pcb_layer_copper_usage_balance",
+                {"layer_pairs": [[1, 2]], "max_length_ratio": 3.0, "min_total_length_mm": 5.0},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("累计长度非有限", r.note)
+
+
 if __name__ == "__main__":
     unittest.main()
