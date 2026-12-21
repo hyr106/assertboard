@@ -1268,9 +1268,8 @@ def coverage_intent_error(kind: str, params: dict) -> str:
             return "require_annotated 须为布尔值"
         return _optional_str_list(params, "exempt_designators")
     if kind in ("pcb_track_pad_clearance", "pcb_via_pad_clearance"):
-        err = _optional_positive_mm(params, "min_clearance_mm")
-        if err:
-            return err
+        if not positive_mm(params.get("min_clearance_mm")):
+            return "min_clearance_mm 须为有限正数"
         for key in ("nets", "designators", "exclude_designators"):
             err = _optional_str_list(params, key)
             if err:
@@ -1281,9 +1280,8 @@ def coverage_intent_error(kind: str, params: dict) -> str:
             return "same_net_exempt 须为布尔值"
         return ""
     if kind == "pcb_hole_to_hole_clearance":
-        err = _optional_positive_mm(params, "min_clearance_mm")
-        if err:
-            return err
+        if not positive_mm(params.get("min_clearance_mm")):
+            return "min_clearance_mm 须为有限正数"
         for key in ("designators", "exclude_designators"):
             err = _optional_str_list(params, key)
             if err:
@@ -1293,9 +1291,8 @@ def coverage_intent_error(kind: str, params: dict) -> str:
                 return f"{key} 须为布尔值"
         return ""
     if kind == "pcb_pad_annular_ring":
-        err = _optional_positive_mm(params, "min_ring_mm")
-        if err:
-            return err
+        if not positive_mm(params.get("min_ring_mm")):
+            return "min_ring_mm 须为有限正数"
         for key in ("designators", "exclude_designators"):
             err = _optional_str_list(params, key)
             if err:
@@ -1321,7 +1318,9 @@ def coverage_intent_error(kind: str, params: dict) -> str:
         nets = params.get("nets")
         if not _str_list_ok(nets) or len(nets) < 2 or len(set(nets)) != len(nets):
             return "nets 须为至少两个互不重复的字符串组成的数组"
-        return _optional_positive_mm(params, "max_skew_mm")
+        if "max_skew_mm" not in params:
+            return "max_skew_mm 须为有限非负数"
+        return _optional_positive_mm(params, "max_skew_mm", allow_zero=True)
     if kind == "pcb_net_via_count_limit":
         nets = params.get("nets")
         if not _str_list_ok(nets) or len(set(nets)) != len(nets):

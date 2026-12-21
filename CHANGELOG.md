@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.103] - 2026-12-21
+
+- 修复 5 类 PCB 几何/DFM 断言的参数校验与求值器不一致：`pcb_track_pad_clearance`、`pcb_via_pad_clearance`、`pcb_hole_to_hole_clearance` 的 `min_clearance_mm`、`pcb_pad_annular_ring` 的 `min_ring_mm`、`pcb_net_group_length_match` 的 `max_skew_mm` 此前缺失时绕过校验并在求值阶段抛 `KeyError`，现统一在参数校验阶段返回可读 `ERROR`。
+- `pcb_net_group_length_match` 的 `max_skew_mm` 允许为 0（精确等长），负数/非有限数仍判参数错误。
+- 新增 1 项回归测试覆盖 6 组缺失或非法参数，基线 1413→1414。
+
 ## [0.9.102] - 2026-12-21
 
 - 加固 `key_part_present` 参数校验：拒绝重复位号、未知字段及非字符串/空白的型号/编号/封装/值/器件名字段，避免拼写错误被静默忽略；匹配前对位号做首尾去空白。

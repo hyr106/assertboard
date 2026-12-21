@@ -276,6 +276,23 @@ class TestPcbGeometryCoverage(unittest.TestCase):
         arc = PcbArc("SIG", 1, 40.0, 0.0, 0.0, 100.0, 0.0, 90.0, record_id="a1")  # 1.016 mm
         self.assertEqual(evaluate(_a("pcb_track_width_window", {"max_width_mm": 0.5}), _ctx(board=_board(arcs=[arc]))).verdict, Verdict.FAIL)
 
+    def test_required_geometry_limits_missing_return_error(self):
+        b = _board()
+        for kind, params in (
+            ("pcb_track_pad_clearance", {}),
+            ("pcb_via_pad_clearance", {}),
+            ("pcb_hole_to_hole_clearance", {}),
+            ("pcb_pad_annular_ring", {}),
+            ("pcb_net_group_length_match", {"nets": ["DQ0", "DQ1"]}),
+            ("pcb_net_group_length_match", {"nets": ["DQ0", "DQ1"], "max_skew_mm": -1}),
+        ):
+            r = evaluate(_a(kind, params), _ctx(board=b))
+            self.assertEqual(r.verdict, Verdict.ERROR, (kind, params, r.note))
+        self.assertEqual(
+            evaluate(_a("pcb_net_group_length_match", {"nets": ["DQ0", "DQ1"], "max_skew_mm": 0}), _ctx(board=b)).verdict,
+            Verdict.FAIL,
+        )
+
     def test_pcb_net_group_length_match(self):
         t_a = PcbTrack("DQ0", 1, 6.0, 0.0, 0.0, 100.0, 0.0)
         t_b = PcbTrack("DQ1", 1, 6.0, 0.0, 0.0, 180.0, 0.0)  # 80 mil = 2.032 mm 差
