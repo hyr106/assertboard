@@ -2751,6 +2751,24 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(E.evaluate(self._a("pcb_board_outline_valid", params), self._ctx(b_huge)).verdict, Verdict.UNVERIFIABLE)
 
 
+    def test_fiducial_degenerate_outline_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent
+
+        b = self._blank_board(components={
+            "FID1": PcbComponent("FID1", 500.0, 500.0, 0.0, 1),
+            "FID2": PcbComponent("FID2", 3000.0, 500.0, 0.0, 1),
+            "FID3": PcbComponent("FID3", 2000.0, 3000.0, 0.0, 1),
+        })
+        b.outline_points = [(500.0, 500.0), (500.0, 500.0), (500.0, 500.0)]
+        r = E.evaluate(
+            self._a("pcb_fiducial_markers_present", {
+                "min_count": 3, "min_edge_mm": 3.0, "min_spacing_mm": 10.0,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("板框退化", r.note)
+
     def test_mounting_hole_degenerate_outline_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad
 

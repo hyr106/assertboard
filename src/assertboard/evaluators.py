@@ -8856,6 +8856,12 @@ def eval_pcb_fiducial_markers_present(a: Assertion, ctx: Context) -> Result:
     ):
         uncertain_geom.append("板框轮廓含非有限顶点，无法核对 Mark 点距板边")
         outline_ok = False
+    if outline_ok and not (
+        math.isfinite(board.width_mm) and math.isfinite(board.height_mm)
+        and board.width_mm > 0 and board.height_mm > 0
+    ):
+        uncertain_geom.append("板框退化（宽度或高度为 0），无法核对 Mark 点距板边")
+        outline_ok = False
     if outline_ok:
         for c in fids_valid:
             edge_mil = min(
