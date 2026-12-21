@@ -36,6 +36,7 @@ from .evidence.topology import (
     via_blocked_by_multinet,
 )
 from .evidence.connectivity import point_to_segment, sample_arc_segments, segment_to_segment
+from .evidence.geometry import point_rect_distance, segment_rect_distance
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
 from .evidence.reference_plane import merge_connected_gaps, reference_gaps
 from .evidence.track_rules import project_track_minima
@@ -5455,10 +5456,18 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
         pads = board.pads_of(des)
         if not pads:
             continue
-        xs0 = [p.x_mil - max(p.width_mil, p.hole_mil) / 2.0 for p in pads]
-        xs1 = [p.x_mil + max(p.width_mil, p.hole_mil) / 2.0 for p in pads]
-        ys0 = [p.y_mil - max(p.height_mil, p.hole_mil) / 2.0 for p in pads]
-        ys1 = [p.y_mil + max(p.height_mil, p.hole_mil) / 2.0 for p in pads]
+        xs0, xs1, ys0, ys1 = [], [], [], []
+        for p in pads:
+            # 焊盘可能旋转，外包络必须取旋转后的轴对齐包围盒（AABB），
+            # 否则 45° 等角度下投影变大时包络被低估，可能漏报器件碰撞。
+            ang = math.radians(float(getattr(p, "angle_deg", 0.0) or 0.0))
+            ca, sa = abs(math.cos(ang)), abs(math.sin(ang))
+            hx = max((p.width_mil * ca + p.height_mil * sa) / 2.0, p.hole_mil / 2.0)
+            hy = max((p.width_mil * sa + p.height_mil * ca) / 2.0, p.hole_mil / 2.0)
+            xs0.append(p.x_mil - hx)
+            xs1.append(p.x_mil + hx)
+            ys0.append(p.y_mil - hy)
+            ys1.append(p.y_mil + hy)
         boxes.append((des, comp.side, min(xs0) - margin_mil, min(ys0) - margin_mil, max(xs1) + margin_mil, max(ys1) + margin_mil))
 
     if len(boxes) < 2:
@@ -5544,9 +5553,11 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         for pad in smd_pads:
             if pad.layer_id not in contacts:
                 continue
-            hw = pad.width_mil / 2.0 + min_edge_mil
-            hh = pad.height_mil / 2.0 + min_edge_mil
-            if abs(via.x_mil - pad.x_mil) <= hw + 1e-6 and abs(via.y_mil - pad.y_mil) <= hh + 1e-6:
+            dist = point_rect_distance(
+                via.x_mil, via.y_mil, pad.x_mil, pad.y_mil,
+                pad.width_mil, pad.height_mil, float(getattr(pad, "angle_deg", 0.0) or 0.0),
+            )
+            if dist <= min_edge_mil + 1e-6:
                 violations.append(
                     Violation(
                         designator=pad.designator,
@@ -8273,22 +8284,24 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
             continue
         sample_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
         for pad in pads_by_side[side]:
-            hw = pad.width_mil / 2.0 + margin_mil
-            hh = pad.height_mil / 2.0 + margin_mil
+            p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+            w_exp = pad.width_mil + 2.0 * margin_mil
+            h_exp = pad.height_mil + 2.0 * margin_mil
             hit = False
             for px, py in sample_pts:
-                if abs(px - pad.x_mil) <= hw and abs(py - pad.y_mil) <= hh:
+                if point_rect_distance(
+                    px, py, pad.x_mil, pad.y_mil, w_exp, h_exp, p_ang,
+                ) <= 1e-6:
                     hit = True
                     break
             if not hit and len(sample_pts) >= 2:
-                pad_r = min(hw, hh)
                 for i in range(len(sample_pts) - 1):
-                    d = point_to_segment(
-                        pad.x_mil, pad.y_mil,
+                    d = segment_rect_distance(
                         sample_pts[i][0], sample_pts[i][1],
                         sample_pts[i + 1][0], sample_pts[i + 1][1],
+                        pad.x_mil, pad.y_mil, w_exp, h_exp, p_ang,
                     )
-                    if d <= pad_r:
+                    if d <= 1e-6:
                         hit = True
                         break
             if hit:

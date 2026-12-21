@@ -306,6 +306,30 @@ class TestDfmSiAndBomKinds(unittest.TestCase):
         self.assertEqual(evaluate(_a("pcb_via_in_pad_check", {}), _ctx(board=_board(pads=[pad], vias=[v_in]))).verdict, Verdict.FAIL)
         self.assertEqual(evaluate(_a("pcb_via_in_pad_check", {"allow_designators": ["U1"]}), _ctx(board=_board(pads=[pad], vias=[v_in]))).verdict, Verdict.UNVERIFIABLE)
 
+    def test_rotated_pad_courtyard_and_via_in_pad(self):
+        # 两块 20×4 mil 焊盘均旋转 45°：旧包络按未旋转高度 ±2 计算，间距 8 mil=0.203mm
+        # 会误判 PASS；旋转后外包络已重叠，应判 FAIL。
+        pads = [
+            PcbPad("R1", "1", "N1", 0.0, 0.0, 20.0, 4.0, 1, angle_deg=45.0),
+            PcbPad("R2", "1", "N2", 0.0, 12.0, 20.0, 4.0, 1, angle_deg=45.0),
+        ]
+        board = _board(
+            components={
+                "R1": PcbComponent("R1", 0, 0, 45.0, 1),
+                "R2": PcbComponent("R2", 0, 12, 45.0, 1),
+            },
+            pads=pads,
+        )
+        r = evaluate(_a("pcb_component_courtyard_clearance", {"min_clearance_mm": 0.2}), _ctx(board=board))
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+
+        # 过孔 (6,6) 位于 45° 旋转焊盘内部（局部坐标 (8.485, 0)），
+        # 旧轴对齐判定会因 |y|=6 超出未旋转半高 2 而漏报为 PASS。
+        pad45 = PcbPad("U1", "1", "SIG", 0.0, 0.0, 20.0, 4.0, 1, angle_deg=45.0)
+        via = PcbVia("SIG", 6.0, 6.0, 10.0, 20.0, "v1", "NORMAL", "")
+        r2 = evaluate(_a("pcb_via_in_pad_check", {}), _ctx(board=_board(pads=[pad45], vias=[via])))
+        self.assertEqual(r2.verdict, Verdict.FAIL, r2.evidence)
+
     def test_pcb_mounting_hole_clearance(self):
         mh = PcbPad("H1", "1", "GND", 300.0, 300.0, 160.0, 160.0, 12, hole_mil=126.0)  # 3.2 mm M3 hole
         tr_ok = PcbTrack("SIG", 1, 10.0, 500.0, 300.0, 700.0, 300.0, record_id="t1")  # 200 mil = 5.08 mm away

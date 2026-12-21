@@ -307,6 +307,28 @@ class TestPcbDfmAndSafetyKinds(unittest.TestCase):
         )
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
 
+    def test_silkscreen_over_rotated_and_elongated_pad(self):
+        # 旋转 45° 焊盘：点 (6,6) 位于旋转焊盘内部，旧轴对齐判定会漏报 PASS。
+        pad45 = PcbPad("R1", "1", "SIG", 0.0, 0.0, 20.0, 4.0, 1, angle_deg=45.0)
+        b_rot = PcbBoard(
+            path="silk-rot.epcb2",
+            pads=[pad45],
+            silk_marks=[PcbSilkMark(layer_id=3, kind="string", x_mil=6.0, y_mil=6.0, text="R1", record_id="s1")],
+        )
+        self.assertEqual(evaluate(_a("pcb_silkscreen_over_pad", {}), _ctx_nl([], b_rot)).verdict, Verdict.FAIL)
+
+        # 长条焊盘 40×10，竖直丝印线段 x=15 贯穿焊盘，旧“内切圆半径 min(hw,hh)=5”会漏报。
+        pad = PcbPad("R2", "1", "SIG", 0.0, 0.0, 40.0, 10.0, 1)
+        b_line = PcbBoard(
+            path="silk-line.epcb2",
+            pads=[pad],
+            silk_marks=[PcbSilkMark(
+                layer_id=3, kind="line", x_mil=15.0, y_mil=-20.0, record_id="s2",
+                points=((15.0, -20.0), (15.0, 20.0)),
+            )],
+        )
+        self.assertEqual(evaluate(_a("pcb_silkscreen_over_pad", {}), _ctx_nl([], b_line)).verdict, Verdict.FAIL)
+
     def test_pcb_silkscreen_over_pad_pass_and_overlap_fail(self):
         pad = PcbPad("R1", "1", "SIG", 100.0, 100.0, 30.0, 30.0, 1)
         b_ok = PcbBoard(
