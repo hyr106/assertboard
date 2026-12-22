@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.178] - 2026-12-22
+
+- 电源过孔阵列检查拒绝负孔径过孔：`pcb_power_via_array` 原先把 `hole_mil <= 0` 统一计入 `rejected_hole`（孔径不足），负孔径非法数据会被当作普通不合格过孔；当其它过孔数量已满足要求时会返回 PASS。现在 `hole_mil < 0` 记入 `uncertain` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（4 个合格过孔 + 1 个负孔径过孔不得 PASS），基线 1563→1564；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.177] - 2026-12-22
 
 - 安装孔存在性检查拒绝负钻孔：`pcb_mounting_holes_present` 在前缀识别路径原先把 `hole_mil <= 0` 一并 `continue`，负钻孔候选被静默忽略；在显式位号路径负钻孔也被 `hole_mil > 0` 过滤成“未找到钻孔焊盘”而误 FAIL。现在两条路径都把 `hole_mil < 0` 记入 `uncertain` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（合法安装孔 + 负钻孔 H3，在前缀与显式位号两种参数下均不得 PASS/FAIL），基线 1562→1563；18 个本地案例判定与 baseline 一致。

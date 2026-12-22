@@ -4428,7 +4428,10 @@ def eval_pcb_power_via_array(a: Assertion, ctx: Context) -> Result:
             if not math.isfinite(via.hole_mil):
                 uncertain.append(f"过孔 {via.record_id or '?'} 孔径非有限")
                 continue
-            if via.hole_mil <= 0 or mil_to_mm(via.hole_mil) + 1e-6 < min_hole_mm:
+            if via.hole_mil < 0:
+                uncertain.append(f"过孔 {via.record_id or '?'} 孔径为负，无法判定是否合格")
+                continue
+            if via.hole_mil == 0 or mil_to_mm(via.hole_mil) + 1e-6 < min_hole_mm:
                 rejected_hole += 1
                 continue
         qualifying.append(via)

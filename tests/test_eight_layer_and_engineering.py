@@ -209,6 +209,14 @@ class TestPowerViaArray(unittest.TestCase):
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
         self.assertEqual(len(r_bad.violations), 2)  # count + current budget both violated
 
+    def test_power_via_array_negative_drill_via_is_unverifiable(self):
+        u1 = PcbComponent("U1", 500.0, 500.0, 0.0, 1)
+        vias = [PcbVia("VCC", 480.0 + i * 10, 500.0, 12.0, 24.0, f"vp{i}", "BLIND", "L1-L4") for i in range(4)]
+        vias.append(PcbVia("VCC", 530.0, 500.0, -12.0, 24.0, "vp_bad", "BLIND", "L1-L4"))
+        params = {"net": "VCC", "required_layer_ids": [1, 17], "min_via_count": 4, "min_hole_mm": 0.2}
+        r = evaluate(_a("pcb_power_via_array", params), _ctx(_board_8l(components={"U1": u1}, vias=vias)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_power_via_array_rejects_duplicate_required_layer_ids(self):
         params = {"net": "VCC", "required_layer_ids": [1, 1], "min_via_count": 2}
         r = evaluate(_a("pcb_power_via_array", params), _ctx(_board_8l()))
