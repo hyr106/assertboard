@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.176] - 2026-12-22
+
+- 孔环宽度检查不再静默过滤负钻孔焊盘：`pcb_pad_annular_ring` 的焊盘过滤条件 `hole_mil >= max(min_hole_mm, 1e-9)` 会把 `hole_mil < 0` 的非法焊盘直接排除，若其它通孔焊盘孔环合格会返回 PASS。现在负钻孔焊盘保留进入检查并记 `uncertain=True`，按 UNVERIFIABLE 处理。新增 1 项回归测试（合法通孔焊盘 + 负钻孔焊盘不得 PASS），基线 1561→1562；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.175] - 2026-12-22
 
 - 盘中孔检查拒绝负钻孔焊盘冒充贴片焊盘：`pcb_via_in_pad_check` 原先仅跳过 `hole_mil > 1e-6` 的通孔焊盘，`hole_mil < 0` 会落入 SMD 分支正常检查，钻孔数据非法时仍可能返回 PASS。现在负钻孔记入待复核并按 UNVERIFIABLE 处理。新增 1 项回归测试（负钻孔焊盘远离过孔时不得 PASS），基线 1560→1561；18 个本地案例判定与 baseline 一致。

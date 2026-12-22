@@ -265,6 +265,12 @@ class TestPcbGeometryCoverage(unittest.TestCase):
         self.assertEqual(r_mix.verdict, Verdict.UNVERIFIABLE)
         self.assertEqual(r_mix.violations, [])
 
+    def test_pcb_pad_annular_ring_negative_drill_is_unverifiable(self):
+        p_ok = PcbPad("U1", "1", "GND", 0.0, 0.0, 60.0, 60.0, 12, hole_mil=40.0)
+        p_bad = PcbPad("U2", "1", "GND", 100.0, 0.0, 60.0, 60.0, 12, hole_mil=-10.0)
+        r = evaluate(_a("pcb_pad_annular_ring", {"min_ring_mm": 0.1}), _ctx(board=_board(pads=[p_ok, p_bad])))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_pcb_track_width_window(self):
         t = PcbTrack("SIG", 1, 10.0, 0.0, 0.0, 100.0, 0.0)  # 0.254 mm
         b = _board(tracks=[t])

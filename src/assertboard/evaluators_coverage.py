@@ -854,7 +854,11 @@ def eval_pcb_pad_annular_ring(a: Assertion, ctx: Context) -> Result:
         p for p in board.pads
         if (designs is None or p.designator.strip() in designs)
         and p.designator.strip() not in excl
-        and (not _finite(p.hole_mil) or p.hole_mil >= max(min_hole_mil, 1e-9))
+        and (
+            not _finite(p.hole_mil)
+            or p.hole_mil < 0
+            or p.hole_mil >= max(min_hole_mil, 1e-9)
+        )
     ]
     if not pads:
         return _unverifiable(a, "PCB 中没有匹配条件的带钻孔焊盘")
@@ -867,7 +871,7 @@ def eval_pcb_pad_annular_ring(a: Assertion, ctx: Context) -> Result:
         if p.hole_type.upper() == "SLOT":
             slots += 1
             continue
-        if not _finite(p.width_mil, p.height_mil, p.hole_mil) or p.width_mil <= 0 or p.height_mil <= 0:
+        if not _finite(p.width_mil, p.height_mil, p.hole_mil) or p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0:
             uncertain = True
             continue
         ring = (min(p.width_mil, p.height_mil) - p.hole_mil) / 2.0
