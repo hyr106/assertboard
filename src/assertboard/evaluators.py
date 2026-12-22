@@ -6562,11 +6562,13 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
     for tr in board.tracks:
         if nets_filter is not None and tr.net not in nets_filter:
             continue
+        if not tr.source_layer_known:
+            unknown_tracks += 1
+            continue
         if layer_filter is not None and tr.layer_id not in layer_filter:
             continue
         if not (
-            tr.source_layer_known
-            and tr.source_geometry_known
+            tr.source_geometry_known
             and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2))
             and math.isfinite(float(tr.x2 - tr.x1))
             and math.isfinite(float(tr.y2 - tr.y1))
@@ -6706,11 +6708,13 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
     tracks: list[PcbTrack] = []
     unknown_tracks = 0
     for t in board.tracks_of(net):
+        if not t.source_layer_known:
+            unknown_tracks += 1
+            continue
         if layer_filter is not None and t.layer_id not in layer_filter:
             continue
         if not (
-            t.source_layer_known
-            and t.source_geometry_known
+            t.source_geometry_known
             and math.isfinite(float(t.width_mil))
             and t.width_mil > 0
         ):

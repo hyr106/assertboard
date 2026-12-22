@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.161] - 2026-12-22
+
+- 修复按 `layer_ids` 过滤时未知铜层走线被静默跳过导致的假通过：`pcb_acid_trap_acute_angle` 与 `pcb_trace_current_capacity` 原先先判断 `layer_id not in layer_filter` 再检查 `source_layer_known`，铜层未知的走线（默认层号不在筛选列表）会在几何/线宽核对前被丢弃且不记待复核；若筛选层内另有合格走线，断言会返回 PASS。现在先处理 `source_layer_known=False` 走线并计入未知/待复核，再执行层过滤，无确定违规时返回 UNVERIFIABLE。新增 1 项回归测试（同时覆盖锐角酸陷阱与 IPC-2221 载流检查），基线 1546→1547；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.160] - 2026-12-22
 
 - 对称铜层布线均衡检查修复未知/非有限铜长被静默跳过导致的假通过：`pcb_layer_copper_usage_balance` 原先只统计 `source_layer_known` 与 `source_geometry_known` 均为真的走线/圆弧，且圆弧 `length_mil` 非有限时直接不累加也不记待复核；未知层属、未知几何或角度异常导致弧长非有限的铜线会被漏算，同层仍有其他走线时断言可能返回 PASS。现在对已跟踪铜层的走线/圆弧逐项检查：铜层未知、几何未知、几何字段非有限、圆弧长度非有限均记入待复核，无确定违规时返回 UNVERIFIABLE；18 个本地案例判定与基线保持一致。新增 1 项回归测试（覆盖零角度弧、未知几何弧、未知几何走线、未知层走线四种情况），基线 1545→1546。

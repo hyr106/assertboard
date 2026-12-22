@@ -3596,6 +3596,31 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
             self.assertIn("无法统计铜层长度", r.note)
 
+    def test_layer_filtered_checks_do_not_skip_unknown_layer_tracks(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        board = self._blank_board(tracks=[
+            PcbTrack("A", 1, 10.0, 0.0, 0.0, 1000.0, 0.0),
+            PcbTrack("A", 2, 10.0, 0.0, 0.0, 500.0, 1.0, source_layer_known=False),
+        ])
+        r = E.evaluate(
+            self._a("pcb_acid_trap_acute_angle", {"layer_ids": [1], "min_angle_deg": 85.0}),
+            self._ctx(board),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("几何缺失", r.note)
+
+        board2 = self._blank_board(tracks=[
+            PcbTrack("VCC", 1, 100.0, 0.0, 0.0, 1000.0, 0.0),
+            PcbTrack("VCC", 2, 1.0, 0.0, 5.0, 1000.0, 5.0, source_layer_known=False),
+        ])
+        r2 = E.evaluate(
+            self._a("pcb_trace_current_capacity", {"net": "VCC", "current_a": 1.0, "layer_ids": [1]}),
+            self._ctx(board2),
+        )
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE, r2.note)
+        self.assertIn("未能核对", r2.note)
+
 
 if __name__ == "__main__":
     unittest.main()
