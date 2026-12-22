@@ -552,15 +552,16 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         tymin, tymax = min(t.y1, t.y2), max(t.y1, t.y2)
         for p in pads:
             angle_raw = getattr(p, "angle_deg", 0.0)
-            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw):
+            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw, p.hole_mil):
                 uncertain = True
                 continue
-            if p.width_mil <= 0 or p.height_mil <= 0:
+            if p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0:
                 uncertain = True
                 continue
-            if p.layer_id != 12 and p.layer_id != t.layer_id:
+            pad_is_multi = p.layer_id == 12 or p.hole_mil > 0
+            if not pad_is_multi and p.layer_id != t.layer_id:
                 continue
-            if layer_filter and p.layer_id != 12 and p.layer_id not in layer_filter:
+            if layer_filter and not pad_is_multi and p.layer_id not in layer_filter:
                 continue
             if same_exempt and p.net.strip() and p.net.strip() == t.net.strip():
                 continue
@@ -599,15 +600,16 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         half_w = max(arc.width_mil, 0.0) / 2.0
         for p in pads:
             angle_raw = getattr(p, "angle_deg", 0.0)
-            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw):
+            if not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw, p.hole_mil):
                 uncertain = True
                 continue
-            if p.width_mil <= 0 or p.height_mil <= 0:
+            if p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0:
                 uncertain = True
                 continue
-            if p.layer_id != 12 and p.layer_id != arc.layer_id:
+            pad_is_multi = p.layer_id == 12 or p.hole_mil > 0
+            if not pad_is_multi and p.layer_id != arc.layer_id:
                 continue
-            if layer_filter and p.layer_id != 12 and p.layer_id not in layer_filter:
+            if layer_filter and not pad_is_multi and p.layer_id not in layer_filter:
                 continue
             if same_exempt and p.net.strip() and p.net.strip() == arc.net.strip():
                 continue
@@ -679,13 +681,14 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
         for p in pads:
             angle_raw = getattr(p, "angle_deg", 0.0)
             if (
-                not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw)
+                not _finite(p.x_mil, p.y_mil, p.width_mil, p.height_mil, angle_raw, p.hole_mil)
                 or p.width_mil <= 0
                 or p.height_mil <= 0
+                or p.hole_mil < 0
             ):
                 uncertain = True
                 continue
-            if p.layer_id == 12:
+            if p.layer_id == 12 or p.hole_mil > 0:
                 pad_layers = contacts
             elif p.layer_id in contacts:
                 pad_layers = {p.layer_id}

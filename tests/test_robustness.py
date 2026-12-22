@@ -3494,6 +3494,45 @@ class TestNanGeometryGuards(unittest.TestCase):
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
                 self.assertIn("几何/钻孔/层信息无效", r.note)
 
+    def test_track_and_via_pad_clearance_through_hole_pad_spans_layers(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad, PcbTrack, PcbVia
+
+        b_track = self._blank_board(
+            pads=[PcbPad("U1", "1", "GND", 50.0, 0.0, 40.0, 40.0, 1, hole_mil=20.0)],
+            tracks=[PcbTrack("SIG", 2, 10.0, 0.0, 0.0, 100.0, 0.0, record_id="t1")],
+        )
+        r_track = E.evaluate(
+            self._a("pcb_track_pad_clearance", {"min_clearance_mm": 0.2}), self._ctx(b_track)
+        )
+        self.assertEqual(r_track.verdict, Verdict.FAIL, r_track.note)
+
+        # 4 层板上的 L2-L3 盲孔不包含第 1 层；带钻孔的焊盘即使 layer_id=1 也跨所有层，必须参与间距核对。
+        b_via = PcbBoard(
+            "nan-geom.epcb2",
+            outline_points=[(0.0, 0.0), (4000.0, 0.0), (4000.0, 4000.0), (0.0, 4000.0)],
+            copper_layer_ids={1, 2, 15, 16},
+            copper_layers=["Top Layer", "Inner1", "Inner2", "Bottom Layer"],
+            layer_names={1: "Top Layer", 15: "Inner1", 16: "Inner2", 2: "Bottom Layer"},
+            pads=[PcbPad("U1", "1", "GND", 50.0, 0.0, 40.0, 40.0, 1, hole_mil=20.0)],
+            vias=[PcbVia(
+                net="SIG", x_mil=50.0, y_mil=0.0, hole_mil=10.0, diameter_mil=20.0,
+                record_id="v1", via_type="BLIND", rule_name="L2-L3",
+            )],
+        )
+        b_via.inner_copper_order = [15, 16]
+        b_via.rules = {
+            "BLIND:DEFAULT": {
+                "ruleState": "DEFAULT",
+                "ruleContext": {"blinds": {"content": [
+                    {"name": "L2-L3", "staLayerId": 2, "endLayerId": 15},
+                ]}},
+            }
+        }
+        r_via = E.evaluate(
+            self._a("pcb_via_pad_clearance", {"min_clearance_mm": 0.2}), self._ctx(b_via)
+        )
+        self.assertEqual(r_via.verdict, Verdict.FAIL, r_via.note)
+
     def test_diff_pair_edge_gap_huge_width_sum_overflow_keeps_real_gap(self):
         from assertboard.evidence.pcb import PcbTrack
 
