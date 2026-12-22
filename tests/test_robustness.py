@@ -3116,6 +3116,16 @@ class TestNanGeometryGuards(unittest.TestCase):
         net = analyze_net(b, "SIG")
         self.assertEqual(len(net.groups), 1, net.uncertain)
 
+    def test_via_in_pad_negative_drill_pad_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        b = self._blank_board(
+            pads=[PcbPad("U1", "1", "GND", 100.0, 100.0, 20.0, 20.0, 1, hole_mil=-10.0)],
+            vias=[PcbVia("GND", 500.0, 500.0, 8.0, 16.0, record_id="v1")],
+        )
+        r = E.evaluate(self._a("pcb_via_in_pad_check", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

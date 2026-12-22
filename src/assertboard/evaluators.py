@@ -6287,6 +6287,9 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         ):
             uncertain.append(f"焊盘 {p.designator}.{p.pin} 几何/钻孔非有限，无法判定是否 SMD 盘中孔")
             continue
+        if p.hole_mil < 0:
+            uncertain.append(f"焊盘 {p.designator}.{p.pin} 钻孔为负，无法判定是否 SMD 盘中孔")
+            continue
         if p.hole_mil > 1e-6:
             continue
         smd_pads.append((p, p_ang))
