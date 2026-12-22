@@ -6345,10 +6345,24 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
 
     holes: list[tuple[str, float, float, float]] = []
     hole_des_set: set[str] = set()
+    uncertain: list[str] = []
     for pad in board.pads:
         hit_des = des_filter is not None and pad.designator in des_filter
-        hit_size = min_hole_mm is not None and mil_to_mm(pad.hole_mil) + 1e-6 >= min_hole_mm
-        if hit_des or (des_filter is None and hit_size):
+        if des_filter is not None:
+            if hit_des:
+                holes.append((f"{pad.designator}.{pad.pin}", pad.x_mil, pad.y_mil, pad.hole_mil))
+                hole_des_set.add(pad.designator)
+            continue
+        if not _finite_nums(pad.hole_mil):
+            uncertain.append(
+                f"焊盘 {pad.designator}.{pad.pin} 钻孔数据非有限，无法判定是否为安装孔"
+            )
+            continue
+        hit_size = (
+            min_hole_mm is not None
+            and mil_to_mm(pad.hole_mil) + 1e-6 >= min_hole_mm
+        )
+        if hit_size:
             holes.append((f"{pad.designator}.{pad.pin}", pad.x_mil, pad.y_mil, pad.hole_mil))
             hole_des_set.add(pad.designator)
     if des_filter is not None:
@@ -6359,10 +6373,11 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 hole_des_set.add(d)
 
     if not holes:
+        if uncertain:
+            return _unverifiable(a, "；".join(uncertain[:6]))
         return _unverifiable(a, "PCB 中未找到匹配的安装孔焊盘或器件")
 
     violations: list[Violation] = []
-    uncertain: list[str] = []
     edges = []
     if min_edge_mm is not None and len(board.outline_points) >= 3:
         pts = board.outline_points
