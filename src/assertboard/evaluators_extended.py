@@ -883,6 +883,7 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
     uncertain = False
     for v in board.vias:
         if not v.source_position_known:
+            uncertain = True
             continue
         try:
             vx, vy = float(v.x_mil), float(v.y_mil)
@@ -895,7 +896,7 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
         if x0 <= vx <= x1 and y0 <= vy <= y1:
             area_vias.append(v)
     if not area_vias:
-        suffix = "；存在坐标非有限的过孔，区域归属未知" if uncertain else ""
+        suffix = "；存在坐标未知或非有限的过孔，区域归属未知" if uncertain else ""
         return _unverifiable(a, f"{des} 扇出区域内未发现任何过孔" + suffix)
 
     violations: list[Violation] = []

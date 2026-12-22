@@ -3533,6 +3533,34 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("无法判定是否为安装孔", r.note)
 
+    def test_bga_escape_via_pitch_unknown_position_via_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        b = self._blank_board(
+            pads=[
+                PcbPad("U1", "1", "", 1000.0, 1000.0, 20.0, 20.0, 1),
+                PcbPad("U1", "2", "", 1300.0, 1000.0, 20.0, 20.0, 1),
+            ],
+            vias=[
+                PcbVia("N1", 1000.0, 1000.0, 8.0, 16.0, record_id="v1"),
+                PcbVia(
+                    "N2", 1000.0, 1000.0, 8.0, 16.0, record_id="v2",
+                    source_position_known=False,
+                ),
+            ],
+        )
+        r = E.evaluate(
+            self._a("pcb_bga_escape_via_pitch", {
+                "designator": "U1",
+                "min_via_pitch_mm": 0.5,
+                "max_hole_mm": 0.3,
+                "max_diameter_mm": 0.6,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("几何数据不完整", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
