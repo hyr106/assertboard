@@ -3290,6 +3290,16 @@ class TestNanGeometryGuards(unittest.TestCase):
                 r = E.evaluate(self._a("pcb_thermal_via_array", params), self._ctx(b))
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
+    def test_via_size_negative_diameter_without_min_diameter_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbVia
+
+        b = self._blank_board(vias=[PcbVia("N1", 100.0, 100.0, 12.0, -24.0, record_id="v1")])
+        r = E.evaluate(
+            self._a("pcb_via_size", {"min_hole_mm": 0.2}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

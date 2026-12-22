@@ -3160,7 +3160,7 @@ def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     unknown = 0
     for v in board.vias:
-        if not (math.isfinite(v.hole_mil) and math.isfinite(v.diameter_mil)):
+        if not (math.isfinite(v.hole_mil) and math.isfinite(v.diameter_mil)) or v.diameter_mil <= 0:
             unknown += 1
             continue
         hole_mm = v.hole_mil * 0.0254
@@ -3181,7 +3181,7 @@ def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
     if checked == 0:
         return _unverifiable(a, "PCB VIA 记录为空或缺少有效孔径/外径，无法核对过孔尺寸")
     if unknown:
-        return _unverifiable(a, f"{unknown} 个过孔孔径或外径缺失/非有限，无法核对过孔尺寸")
+        return _unverifiable(a, f"{unknown} 个过孔孔径或外径缺失/非有限/非正，无法核对过孔尺寸")
     return _ok(a, ev)
 
 
