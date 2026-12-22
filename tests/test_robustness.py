@@ -3300,6 +3300,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_antenna_guard_detects_arc_trace_crossing_guard_region(self):
+        from assertboard.evidence.pcb import PcbArc, PcbPad
+
+        b = self._blank_board(
+            pads=[PcbPad("Y1", "1", "XTAL_I", 1000.0, 1000.0, 40.0, 40.0, 1)],
+            arcs=[PcbArc(
+                net="SPI_CLK", layer_id=1, width_mil=10.0,
+                x1=980.0, y1=1000.0, x2=1020.0, y2=1000.0, angle_deg=90.0,
+                record_id="arc1",
+            )],
+        )
+        r = E.evaluate(
+            self._a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"]}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

@@ -24,7 +24,7 @@ from .evaluators import (
     _unverifiable,
     evaluator,
 )
-from .evidence.connectivity import point_to_segment
+from .evidence.connectivity import point_to_segment, sample_arc_segments
 from .evidence.geometry import rect_rect_distance
 from .evidence.nominal import nominal_si
 from .evidence.pcb import MIL_TO_MM, mil_to_mm
@@ -1265,7 +1265,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             if not (tr.source_layer_known and tr.source_geometry_known):
                 unknown_track_geometry = True
                 continue
-            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)):
+            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)) or tr.width_mil < 0:
                 unknown_track_geometry = True
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
@@ -1288,6 +1288,65 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
                         pcb_y_mm=f"{mil_to_mm(tr.y1 / 2.0 + tr.y2 / 2.0):.4f}",
                     )
                 )
+
+        for arc in getattr(board, "arcs", []):
+            if not (
+                getattr(arc, "source_layer_known", True)
+                and getattr(arc, "source_geometry_known", True)
+            ):
+                unknown_track_geometry = True
+                continue
+            if not all(
+                math.isfinite(float(v))
+                for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)
+            ) or arc.width_mil < 0:
+                unknown_track_geometry = True
+                continue
+            if layer_filter and arc.layer_id not in layer_filter:
+                continue
+            if arc.net in own_nets:
+                continue
+            segs = list(sample_arc_segments(arc))
+            if not segs or not all(
+                math.isfinite(float(v)) for seg in segs for v in seg
+            ):
+                unknown_track_geometry = True
+                continue
+            arc_hit = False
+            arc_unknown = False
+            for sx1, sy1, sx2, sy2 in segs:
+                hit = _seg_hits_box(sx1, sy1, sx2, sy2)
+                if hit is None:
+                    arc_unknown = True
+                    break
+                if hit:
+                    arc_hit = True
+                    break
+            if arc_unknown:
+                unknown_track_geometry = True
+                continue
+            if arc_hit:
+                violations.append(
+                    Violation(
+                        designator=des,
+                        net=arc.net,
+                        expected=f"{des} 下方隔离区禁止非豁免网络走线穿越",
+                        actual=f"铜层 {arc.layer_id} 圆弧走线 {arc.record_id or '?'}（网络 {arc.net}）穿越隔离区",
+                        detail="数字/干扰信号弧线穿越晶振或天线下方易引发停振或 EMI 超标",
+                        pcb_x_mm=f"{mil_to_mm(arc.x1 / 2.0 + arc.x2 / 2.0):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(arc.y1 / 2.0 + arc.y2 / 2.0):.4f}",
+                    )
+                )
+
+        for rec in getattr(board, "unmodeled_copper", []) or []:
+            if rec.get("type") != "ARC" or rec.get("modeled_arc"):
+                continue
+            if rec.get("net") in own_nets:
+                continue
+            lid = rec.get("layer_id")
+            if layer_filter and isinstance(lid, int) and lid not in layer_filter:
+                continue
+            unknown_track_geometry = True
 
     ev = f"晶振/天线下方隔离区检查（{guarded} 颗器件）：发现 {len(violations)} 处无关走线穿越"
     if violations:
