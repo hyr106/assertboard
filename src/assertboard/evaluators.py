@@ -2587,6 +2587,15 @@ def eval_pcb_return_via_proximity(a: Assertion, ctx: Context) -> Result:
     uncertain = []
     checked_ok = 0
     worst_ok = 0.0
+
+    def _via_dist_mm(a_via, b_via) -> float:
+        dx = a_via.x_mil - b_via.x_mil
+        dy = a_via.y_mil - b_via.y_mil
+        if not (math.isfinite(dx) and math.isfinite(dy)):
+            return math.nan
+        raw = math.hypot(dx, dy)
+        return mil_to_mm(raw) if math.isfinite(raw) else math.nan
+
     for sv in signal_vias:
         if not (sv.source_position_known and math.isfinite(sv.x_mil) and math.isfinite(sv.y_mil)):
             uncertain.append(f"信号过孔 {sv.record_id or '?'} 缺少有效坐标")
@@ -2596,34 +2605,45 @@ def eval_pcb_return_via_proximity(a: Assertion, ctx: Context) -> Result:
             uncertain.append(f"信号过孔 {sv.record_id or '?'} 无法解析可接触铜层（规则 {sv.rule_name or '无'}）")
             continue
 
-        best_valid = min(
-            ((mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)), rv) for rv, _ in valid_refs),
-            key=lambda item: item[0],
-            default=None,
-        )
+        valid_dists = []
+        overflow_refs = []
+        for rv, _ in valid_refs:
+            d = _via_dist_mm(sv, rv)
+            if math.isfinite(d):
+                valid_dists.append((d, rv))
+            else:
+                overflow_refs.append(rv)
+        best_valid = min(valid_dists, key=lambda item: item[0], default=None)
         if best_valid is not None and best_valid[0] <= limit_mm + 1e-9:
             checked_ok += 1
             worst_ok = max(worst_ok, best_valid[0])
             continue
 
-        near_unresolved = [
-            rv for rv in unresolved_refs
-            if mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)) <= limit_mm + 1e-9
-        ]
-        if near_unresolved or unknown_pos_refs:
-            ids_text = "、".join((rv.record_id or "?") for rv in (near_unresolved or unknown_pos_refs)[:4])
-            uncertain.append(f"信号过孔 {sv.record_id or '?'} 附近存在跨层或坐标未解析的 {reference} 过孔（{ids_text}）")
+        dist_overflow = bool(overflow_refs)
+        near_unresolved = []
+        for rv in unresolved_refs:
+            d = _via_dist_mm(sv, rv)
+            if not math.isfinite(d):
+                dist_overflow = True
+            elif d <= limit_mm + 1e-9:
+                near_unresolved.append(rv)
+        if dist_overflow or near_unresolved or unknown_pos_refs:
+            ids = [rv.record_id or "?" for rv in (near_unresolved or overflow_refs or unknown_pos_refs)[:4]]
+            ids_text = "、".join(ids)
+            uncertain.append(f"信号过孔 {sv.record_id or '?'} 附近存在跨层、坐标未解析或距离溢出的 {reference} 过孔（{ids_text}）")
             continue
 
-        near_wrong = min(
-            (
-                (mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)), rv, contacts)
-                for rv, contacts in wrong_span_refs
-                if mil_to_mm(math.hypot(sv.x_mil - rv.x_mil, sv.y_mil - rv.y_mil)) <= limit_mm + 1e-9
-            ),
-            key=lambda item: item[0],
-            default=None,
-        )
+        wrong_candidates = []
+        for rv, contacts in wrong_span_refs:
+            d = _via_dist_mm(sv, rv)
+            if not math.isfinite(d):
+                dist_overflow = True
+            elif d <= limit_mm + 1e-9:
+                wrong_candidates.append((d, rv, contacts))
+        if dist_overflow:
+            uncertain.append(f"信号过孔 {sv.record_id or '?'} 与 {reference} 过孔距离计算溢出，无法核对回流过孔")
+            continue
+        near_wrong = min(wrong_candidates, key=lambda item: item[0], default=None)
         actual = (
             f"最近有效 {reference} 回流过孔距 {best_valid[0]:.6g} mm（{best_valid[1].record_id or '?'}）"
             if best_valid is not None
@@ -2757,29 +2777,45 @@ def eval_pcb_diff_pair_via_symmetry(a: Assertion, ctx: Context) -> Result:
     # Build bipartite graph of valid symmetric pairs (within max_dist_mm and matching span/contacts)
     adj: list[list[int]] = [[] for _ in range(len(p_info))]
     dist_matrix: list[list[float]] = []
+    nonfinite_distance = False
     for i, (pv, p_span, p_contacts) in enumerate(p_info):
         row = []
         for j, (nv, n_span, n_contacts) in enumerate(n_info):
-            d_mm = mil_to_mm(math.hypot(pv.x_mil - nv.x_mil, pv.y_mil - nv.y_mil))
+            dx = pv.x_mil - nv.x_mil
+            dy = pv.y_mil - nv.y_mil
+            d_mm = (
+                mil_to_mm(math.hypot(dx, dy))
+                if math.isfinite(dx) and math.isfinite(dy)
+                else math.nan
+            )
+            if not math.isfinite(d_mm):
+                d_mm = math.nan
+                nonfinite_distance = True
             row.append(d_mm)
             span_ok = (not require_span) or (p_span == n_span and p_contacts == n_contacts)
-            if d_mm <= max_dist_mm + 1e-9 and span_ok:
+            if math.isfinite(d_mm) and d_mm <= max_dist_mm + 1e-9 and span_ok:
                 adj[i].append(j)
         # Prefer closer matches first
-        adj[i].sort(key=lambda j: row[j])
+        adj[i].sort(key=lambda j: row[j] if math.isfinite(row[j]) else math.inf)
         dist_matrix.append(row)
 
     l2r, r2l = _max_bipartite_match(len(p_info), adj)
     matched_count = len(l2r)
-    worst_pair_mm = max((dist_matrix[i][j] for i, j in l2r.items()), default=0.0)
+    worst_pair_mm = max((dist_matrix[i][j] for i, j in l2r.items() if math.isfinite(dist_matrix[i][j])), default=0.0)
+    uncertain_notes: list[str] = []
 
     if len(p_info) == len(n_info) and matched_count < len(p_info):
         for i, (pv, p_span, p_contacts) in enumerate(p_info):
             if i in l2r:
                 continue
-            nearest_j = min(range(len(n_info)), key=lambda j: dist_matrix[i][j])
+            row = dist_matrix[i]
+            if any(not math.isfinite(d) for d in row):
+                nonfinite_distance = True
+                uncertain_notes.append(f"正线过孔 {pv.record_id or '?'} 与负线过孔的距离计算溢出，无法判定是否满足配对距离")
+                continue
+            nearest_j = min(range(len(n_info)), key=lambda j: row[j])
             nv, n_span, n_contacts = n_info[nearest_j]
-            nearest_d = dist_matrix[i][nearest_j]
+            nearest_d = row[nearest_j]
             span_note = ""
             if require_span and (p_span != n_span or p_contacts != n_contacts):
                 span_note = (
@@ -2802,20 +2838,35 @@ def eval_pcb_diff_pair_via_symmetry(a: Assertion, ctx: Context) -> Result:
         + f"；有效配对 {matched_count} 对"
         + (f"，最大配对距 {worst_pair_mm:.6g} mm" if matched_count else "")
     )
+    if nonfinite_distance:
+        evidence += "；存在距离计算溢出的过孔对，无法完整核对配对关系"
+    if uncertain_notes:
+        evidence += "；待复核：" + "；".join(uncertain_notes[:4])
     if violations:
         return _fail(a, violations, evidence)
+    if nonfinite_distance or uncertain_notes:
+        return _unverifiable(a, evidence)
     return _ok(a, evidence)
 
 
 def _point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
+    if not poly or not math.isfinite(px) or not math.isfinite(py):
+        return False
+    # 与 evidence.geometry.point_in_polygon 相同：大坐标下 (py-y1)*(x2-x1)
+    # 会溢出成 inf/NaN 令 x_int 失真，先把点和多边形按最大坐标归一化。
+    scale = max([abs(px), abs(py)] + [abs(v) for p in poly for v in (p[0], p[1])])
+    if not math.isfinite(scale) or scale == 0.0:
+        return False
+    npx, npy = px / scale, py / scale
+    npoly = [(p[0] / scale, p[1] / scale) for p in poly]
     inside = False
-    n = len(poly)
+    n = len(npoly)
     for i in range(n):
-        x1, y1 = poly[i]
-        x2, y2 = poly[(i + 1) % n]
-        if (y1 > py) != (y2 > py):
-            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
-            if px < x_int:
+        x1, y1 = npoly[i]
+        x2, y2 = npoly[(i + 1) % n]
+        if (y1 > npy) != (y2 > npy):
+            x_int = x1 + (npy - y1) * (x2 - x1) / (y2 - y1)
+            if npx < x_int:
                 inside = not inside
     return inside
 

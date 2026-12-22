@@ -132,16 +132,30 @@ def point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> b
         or any(not _finite(p[0], p[1]) for p in poly)
     ):
         return False
-    inside = False
     n = len(poly)
     for i in range(n):
         x1, y1 = poly[i]
         x2, y2 = poly[(i + 1) % n]
         if segment_to_segment(px, py, px, py, x1, y1, x2, y2) <= 1e-6:
             return True
-        if (y1 > py) != (y2 > py):
-            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
-            if px <= x_int:
+    # 大坐标（如 1e200）下 (py-y1)*(x2-x1) 会溢出为 inf/NaN，使射线交点
+    # x_int 变成 ±inf 或 NaN 而把板内点误判为板外；按所有坐标的最大绝对值
+    # 归一化后再做射线法，比例不变且各乘法有界。
+    scale = max(
+        [abs(px), abs(py)]
+        + [abs(v) for p in poly for v in (p[0], p[1])]
+    )
+    if not math.isfinite(scale) or scale == 0.0:
+        return False
+    npx, npy = px / scale, py / scale
+    npoly = [(p[0] / scale, p[1] / scale) for p in poly]
+    inside = False
+    for i in range(n):
+        x1, y1 = npoly[i]
+        x2, y2 = npoly[(i + 1) % n]
+        if (y1 > npy) != (y2 > npy):
+            x_int = x1 + (npy - y1) * (x2 - x1) / (y2 - y1)
+            if npx <= x_int:
                 inside = not inside
     return inside
 

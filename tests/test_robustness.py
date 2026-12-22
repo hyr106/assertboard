@@ -3266,6 +3266,73 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r_span.violations, [])
         self.assertIn("溢出", r_span.note)
 
+    def test_copper_edge_clearance_huge_polygon_point_in_polygon_overflow(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbPad
+
+        big = 1e200
+        outline = [(big, 0.0), (0.0, big), (-big, 0.0), (0.0, -big)]
+        pad = PcbPad("U1", "1", "VCC", 0.0, 1e190, 20.0, 20.0, 1)
+        board = PcbBoard(
+            "huge-diamond.epcb2",
+            outline_points=outline,
+            copper_layer_ids={1, 2},
+            copper_layers=["Top Layer", "Bottom Layer"],
+            layer_names={1: "Top Layer", 2: "Bottom Layer"},
+            pads=[pad],
+        )
+        params = {"min_clearance_mm": 0.2, "include": ["pads"]}
+        r = E.evaluate(self._a("pcb_copper_edge_clearance", params), self._ctx(board))
+        # 焊盘在超大菱形板框内部且铜边距极大，曾被 _point_in_polygon 溢出误判为板外 FAIL。
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+
+    def test_geometry_point_in_polygon_huge_diamond_no_overflow(self):
+        from assertboard.evidence.geometry import point_in_polygon
+
+        big = 1e200
+        diamond = [(big, 0.0), (0.0, big), (-big, 0.0), (0.0, -big)]
+        self.assertTrue(point_in_polygon(0.0, 1e190, diamond))
+        self.assertTrue(point_in_polygon(0.0, 3e190, diamond))
+        self.assertFalse(point_in_polygon(0.0, 3e200, diamond))
+
+    def _via_overflow_board(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbVia
+
+        def _via(net, x, rid):
+            return PcbVia(net, x, 0.0, 12.0, 20.0, record_id=rid, via_type="NORMAL", rule_name="")
+
+        return PcbBoard(
+            "via-overflow.epcb2",
+            outline_points=[(0.0, 0.0), (1000.0, 0.0), (1000.0, 800.0), (0.0, 800.0)],
+            copper_layer_ids={1, 2},
+            copper_layers=["Top Layer", "Bottom Layer"],
+            layer_names={1: "Top Layer", 2: "Bottom Layer"},
+            vias=[_via("NET_A", 1e308, "V1"), _via("NET_B", -1e308, "V2")],
+        )
+
+    def test_diff_pair_via_symmetry_distance_overflow_is_unverifiable(self):
+        params = {
+            "positive_net": "NET_A",
+            "negative_net": "NET_B",
+            "max_pair_distance_mm": 1.0,
+            "require_same_span": True,
+        }
+        r = E.evaluate(self._a("pcb_diff_pair_via_symmetry", params), self._ctx(self._via_overflow_board()))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(r.violations, [])
+        self.assertIn("距离计算溢出", r.note)
+
+    def test_return_via_proximity_distance_overflow_is_unverifiable(self):
+        params = {
+            "signal_net": "NET_A",
+            "reference_net": "NET_B",
+            "reference_layer_ids": [1, 2],
+            "max_distance_mm": 1.5,
+        }
+        r = E.evaluate(self._a("pcb_return_via_proximity", params), self._ctx(self._via_overflow_board()))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(r.violations, [])
+        self.assertIn("距离溢出", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
