@@ -3453,6 +3453,31 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL, r.note)
         self.assertTrue(any("孤立分组" in v.actual for v in r.violations))
 
+    def test_net_routed_track_with_unknown_or_invalid_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        pads = [
+            PcbPad("P1", "1", "N", 0.0, 0.0, 20.0, 20.0, 1),
+            PcbPad("P2", "1", "N", 100.0, 0.0, 20.0, 20.0, 1),
+        ]
+        a = self._a("pcb_net_routed", {"nets": ["N"]})
+        good = PcbTrack("N", 1, 10.0, 0.0, 0.0, 100.0, 0.0, record_id="good")
+        self.assertEqual(
+            E.evaluate(a, self._ctx(self._blank_board(pads=pads, tracks=[good]))).verdict,
+            Verdict.PASS,
+        )
+        bad_tracks = [
+            PcbTrack("N", 1, 10.0, 0.0, 0.0, 100.0, 0.0, source_layer_known=False, record_id="unknown-layer"),
+            PcbTrack("N", 1, 10.0, 0.0, 0.0, 100.0, 0.0, source_geometry_known=False, record_id="unknown-geom"),
+            PcbTrack("N", 1, 10.0, float("nan"), 0.0, 100.0, 0.0, record_id="nan-coord"),
+            PcbTrack("N", 1, -10.0, 0.0, 0.0, 100.0, 0.0, record_id="negative-width"),
+        ]
+        for tr in bad_tracks:
+            with self.subTest(record_id=tr.record_id):
+                r = E.evaluate(a, self._ctx(self._blank_board(pads=pads, tracks=[tr])))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+                self.assertTrue(any("未纳入连通性判定" in v.actual for v in r.violations) or "未纳入连通性判定" in r.note)
+
     def test_diff_pair_edge_gap_huge_width_sum_overflow_keeps_real_gap(self):
         from assertboard.evidence.pcb import PcbTrack
 

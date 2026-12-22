@@ -249,7 +249,24 @@ def analyze_net(
 ) -> NetConnectivity:
     """分析单个网络的铜连通性（含直走线、合法 TPcbArc 圆弧走线、过孔及可选 POURED 铜皮孤岛）。"""
     pads = [p for p in board.pads if p.net == net]
-    tracks = list(board.tracks_of(net))
+    raw_tracks = list(board.tracks_of(net))
+    tracks: list[PcbTrack] = []
+    unverified: list[str] = []
+    for track in raw_tracks:
+        if not (track.source_geometry_known and track.source_layer_known):
+            unverified.append(f"走线 {track.record_id or '?'} 的层/几何未知，未纳入连通性判定")
+            continue
+        try:
+            geom_ok = all(
+                math.isfinite(float(v))
+                for v in (track.x1, track.y1, track.x2, track.y2, track.width_mil)
+            )
+        except (TypeError, ValueError, OverflowError):
+            geom_ok = False
+        if not geom_ok or track.width_mil < 0:
+            unverified.append(f"走线 {track.record_id or '?'} 的几何/线宽无效，未纳入连通性判定")
+            continue
+        tracks.append(track)
     arcs = list(board.arcs_of(net)) if hasattr(board, "arcs_of") else []
     vias = board.vias_of(net)
 
@@ -295,7 +312,7 @@ def analyze_net(
     result = NetConnectivity(
         net=net,
         pads=[(p.designator, p.pin) for p in pads],
-        track_count=len(tracks),
+        track_count=len(raw_tracks),
         arc_count=modeled_arcs,
         via_count=len(vias),
         pour_island_count=len(pour_islands),
@@ -304,7 +321,6 @@ def analyze_net(
     if not pads:
         return result
     contacts: list[set[int]] = []
-    unverified = []
     if vias:
         layout = layer_layout if layer_layout is not None else load_via_layers(board)
         for via in vias:
