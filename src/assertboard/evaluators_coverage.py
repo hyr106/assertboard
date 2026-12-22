@@ -1622,6 +1622,8 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
         return res
 
     margin_mil = float(a.params.get("margin_mm", 0.0)) / MIL_TO_MM
+    if not math.isfinite(margin_mil) or margin_mil < 0:
+        return _error(a, "margin_mm 换算为 mil 后超出可计算范围")
     marks = list(getattr(board, "silk_marks", []) or [])
     if not marks:
         return _unverifiable(a, "PCB 文件中未解析到丝印图元（TOP/BOTTOM SILK），无法判定丝印压过孔")
@@ -1665,7 +1667,24 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
             continue
         for v in vias_by_side[side]:
             r = v.diameter_mil / 2.0 + margin_mil
-            hit = any(math.hypot(px - v.x_mil, py - v.y_mil) <= r for px, py in sample_pts)
+            if not math.isfinite(r):
+                uncertain = True
+                continue
+            hit = False
+            distance_overflow = False
+            for px, py in sample_pts:
+                dx = px - v.x_mil
+                dy = py - v.y_mil
+                if not (math.isfinite(dx) and math.isfinite(dy)):
+                    distance_overflow = True
+                    continue
+                d = math.hypot(dx, dy)
+                if not math.isfinite(d):
+                    distance_overflow = True
+                    continue
+                if d <= r:
+                    hit = True
+                    break
             if not hit and len(sample_pts) >= 2:
                 for i in range(len(sample_pts) - 1):
                     d = point_to_segment(
@@ -1673,9 +1692,15 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
                         sample_pts[i][0], sample_pts[i][1],
                         sample_pts[i + 1][0], sample_pts[i + 1][1],
                     )
+                    if not math.isfinite(d):
+                        distance_overflow = True
+                        continue
                     if d <= r:
                         hit = True
                         break
+            if not hit and distance_overflow:
+                uncertain = True
+                continue
             if hit:
                 key = (v.record_id or f"{v.x_mil:.1f},{v.y_mil:.1f}", mk.record_id or mk.text or mk.kind)
                 if key in seen:

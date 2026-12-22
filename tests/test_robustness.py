@@ -2359,6 +2359,19 @@ class TestNanGeometryGuards(unittest.TestCase):
         r_ok = E.evaluate(self._a("pcb_silkscreen_over_via", {}), self._ctx(b_ok))
         self.assertEqual(r_ok.verdict, Verdict.PASS)
 
+    def test_silkscreen_over_via_distance_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbSilkMark, PcbVia
+
+        b = self._blank_board(
+            vias=[PcbVia("GND", -1.5e308, 0.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            silk_marks=[PcbSilkMark(
+                3, "line", 1.5e308, 0.0, record_id="m1",
+                points=((1.5e308, 0.0), (1.5e308, 100.0)),
+            )],
+        )
+        r = E.evaluate(self._a("pcb_silkscreen_over_via", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
     def test_silkscreen_over_pad_nan_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbSilkMark
 
