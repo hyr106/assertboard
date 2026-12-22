@@ -1012,6 +1012,8 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                 and math.isfinite(pad.y_mil)
                 and math.isfinite(pad.width_mil)
                 and math.isfinite(pad.height_mil)
+                and pad.width_mil >= 0
+                and pad.height_mil >= 0
             ):
                 unknown = True
                 continue
@@ -1043,7 +1045,7 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             if not all(
                 isinstance(v, (int, float)) and math.isfinite(v)
                 for v in (via.x_mil, via.y_mil, via.diameter_mil)
-            ):
+            ) or via.diameter_mil < 0:
                 unknown = True
                 continue
             vx, vy = mil_to_mm(via.x_mil), mil_to_mm(via.y_mil)
@@ -1122,7 +1124,10 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
     if violations:
         return _fail(a, violations[:20], ev)
     if checked_entities == 0:
-        return _unverifiable(a, ev + "；PCB 中没有可用于核对铜距的焊盘/过孔/走线")
+        note = ev + "；PCB 中没有可用于核对铜距的焊盘/过孔/走线"
+        if unknown:
+            note += "；存在几何数据不完整或非法的铜图元，未能核对"
+        return _unverifiable(a, note)
     if unknown:
         return _unverifiable(a, ev + "；存在几何数据不完整的铜图元，未能全部核对")
     return _ok(a, ev)

@@ -3636,6 +3636,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("点数不足 3", r.note)
 
+    def test_cutout_clearance_negative_pad_or_via_size_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        cut = [{"name": "SLOT1", "x_min_mm": 10.0, "y_min_mm": 10.0, "x_max_mm": 20.0, "y_max_mm": 12.0}]
+        params = {"cutouts": cut, "min_clearance_mm": 0.5}
+        b_pad = self._blank_board(pads=[
+            PcbPad("R1", "1", "N1", 15.0 / 0.0254, 12.2 / 0.0254, -100.0, -100.0, 1),
+        ])
+        r_pad = E.evaluate(self._a("pcb_slot_and_board_cutout_clearance", params), self._ctx(b_pad))
+        self.assertEqual(r_pad.verdict, Verdict.UNVERIFIABLE, r_pad.note)
+        self.assertIn("几何数据不完整", r_pad.note)
+
+        b_via = self._blank_board(vias=[
+            PcbVia("N1", 15.0 / 0.0254, 12.2 / 0.0254, 10.0, -100.0, record_id="v1"),
+        ])
+        r_via = E.evaluate(self._a("pcb_slot_and_board_cutout_clearance", params), self._ctx(b_via))
+        self.assertEqual(r_via.verdict, Verdict.UNVERIFIABLE, r_via.note)
+        self.assertIn("几何数据不完整", r_via.note)
+
 
 if __name__ == "__main__":
     unittest.main()
