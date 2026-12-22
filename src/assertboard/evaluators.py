@@ -9304,19 +9304,26 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     diff_only = bool(a.params.get("diff_net_only", False))
     net_filter = {n.strip() for n in a.params["nets"]} if "nets" in a.params else None
 
-    vias = [
-        v
-        for v in board.vias
-        if v.source_position_known
-        and math.isfinite(v.x_mil)
-        and math.isfinite(v.y_mil)
-        and v.hole_mil > 0
-        and (net_filter is None or v.net in net_filter)
+    candidate_vias = [
+        v for v in board.vias
+        if net_filter is None or v.net in net_filter
     ]
+    vias = []
+    uncertain_vias = 0
+    for v in candidate_vias:
+        if not (
+            v.source_position_known
+            and _finite_nums(v.x_mil, v.y_mil, v.hole_mil)
+            and v.hole_mil > 0
+        ):
+            uncertain_vias += 1
+            continue
+        vias.append(v)
     if len(vias) < 2:
         return _unverifiable(
             a,
-            f"过孔孔壁间距检查：范围内有效过孔仅 {len(vias)} 个，无法两两比对，不能判 PASS",
+            f"过孔孔壁间距检查：范围内有效过孔仅 {len(vias)} 个，无法两两比对，不能判 PASS"
+            + (f"；另有 {uncertain_vias} 个过孔位置/孔径数据不完整" if uncertain_vias else ""),
         )
 
     violations: list[Violation] = []
@@ -9367,11 +9374,13 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     )
     if overflow_pairs:
         evidence += f"；另有 {overflow_pairs} 对过孔因中心距/孔径算术溢出未能核对"
+    if uncertain_vias:
+        evidence += f"；另有 {uncertain_vias} 个过孔位置/孔径数据不完整，未能参与核对"
     if violations:
         return _fail(a, violations[:20], evidence)
     if pairs_checked == 0:
         return _unverifiable(a, "过孔孔壁间距检查：没有满足相同/不同网络过滤条件的过孔对，无法判定")
-    if overflow_pairs:
+    if overflow_pairs or uncertain_vias:
         return _unverifiable(a, evidence)
     return _ok(a, evidence)
 

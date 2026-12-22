@@ -3496,6 +3496,29 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("几何数据不完整", r.note)
 
+    def test_via_to_via_clearance_invalid_via_not_silently_skipped(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbVia
+
+        good = [
+            PcbVia("A", 100.0, 100.0, 12.0, 24.0, record_id="v1"),
+            PcbVia("B", 200.0, 100.0, 12.0, 24.0, record_id="v2"),
+        ]
+        bad_vias = [
+            PcbVia("C", 300.0, 100.0, float("nan"), 24.0, record_id="v3"),
+            PcbVia("C", float("nan"), 100.0, 12.0, 24.0, record_id="v3"),
+            PcbVia(
+                "C", 300.0, 100.0, 12.0, 24.0, record_id="v3", source_position_known=False
+            ),
+        ]
+        for bad in bad_vias:
+            b = PcbBoard("bad-via.epcb2", vias=good + [bad])
+            r = E.evaluate(
+                self._a("pcb_via_to_via_clearance", {"min_hole_wall_mm": 0.2}),
+                self._ctx(b),
+            )
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+            self.assertIn("数据不完整", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
