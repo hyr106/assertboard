@@ -252,12 +252,15 @@ def arc_points(
     if str(arc_type).upper() == "CENT":
         cx, cy = x1, y1
         radius = math.hypot(x2 - cx, y2 - cy)
-        if radius <= 1e-12:
+        if radius <= 1e-12 or not _finite(radius):
             return []
         a0 = math.atan2(y2 - cy, x2 - cx)
         for i in range(n + 1):
             ang = a0 + phi * i / n
-            points.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+            px, py = cx + radius * math.cos(ang), cy + radius * math.sin(ang)
+            if not _finite(px, py):
+                return []
+            points.append((px, py))
         return points
 
     # DOT: two chord endpoints + signed central angle
@@ -265,7 +268,8 @@ def arc_points(
     chord = math.hypot(dx, dy)
     if chord <= 1e-12:
         return []
-    mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+    # 用 x1 + (x2-x1)/2 避免 x1+x2 在超大坐标下溢出为 inf/NaN。
+    mx, my = x1 + dx / 2.0, y1 + dy / 2.0
     half = phi / 2.0
     tan_half = math.tan(half)
     if abs(tan_half) <= 1e-12:
@@ -275,10 +279,15 @@ def arc_points(
     offset = (chord / 2.0) / tan_half
     cx, cy = mx + nx * offset, my + ny * offset
     radius = math.hypot(x1 - cx, y1 - cy)
+    if not _finite(cx, cy, radius):
+        return []
     a0 = math.atan2(y1 - cy, x1 - cx)
     for i in range(n + 1):
         ang = a0 + phi * i / n
-        points.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+        px, py = cx + radius * math.cos(ang), cy + radius * math.sin(ang)
+        if not _finite(px, py):
+            return []
+        points.append((px, py))
     return points
 
 

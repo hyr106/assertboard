@@ -3091,6 +3091,31 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_arc_sampling_large_coordinates_finite_and_connects(self):
+        from assertboard.evidence.connectivity import analyze_net, sample_arc_segments
+        from assertboard.evidence.geometry import arc_points
+        from assertboard.evidence.pcb import PcbArc, PcbPad
+
+        x1 = 1e308
+        x2 = x1 - 2e292
+        arc = PcbArc("SIG", 1, 10.0, x1, 0.0, x2, 0.0, 30.0, "DOT", record_id="a1")
+        segs = sample_arc_segments(arc)
+        self.assertTrue(segs)
+        for sx1, sy1, sx2, sy2 in segs:
+            self.assertTrue(all(math.isfinite(v) for v in (sx1, sy1, sx2, sy2)))
+        pts = arc_points(x1, 0.0, x2, 0.0, 30.0)
+        self.assertTrue(pts)
+        self.assertTrue(all(math.isfinite(px) and math.isfinite(py) for px, py in pts))
+        b = self._blank_board(
+            pads=[
+                PcbPad("J1", "1", "SIG", x1, 0.0, 100.0, 100.0, 1),
+                PcbPad("J1", "2", "SIG", x2, 0.0, 100.0, 100.0, 1),
+            ],
+            arcs=[arc],
+        )
+        net = analyze_net(b, "SIG")
+        self.assertEqual(len(net.groups), 1, net.uncertain)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

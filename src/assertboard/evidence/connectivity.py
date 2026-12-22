@@ -118,6 +118,8 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
     """
     if not (arc.source_geometry_known and arc.source_layer_known):
         return []
+    if not all(math.isfinite(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
+        return []
     if not (math.isfinite(arc.width_mil) and arc.width_mil > 0):
         return []
     if not math.isfinite(arc.length_mil) or arc.length_mil <= 0:
@@ -144,7 +146,8 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
         half_tan = math.tan(theta / 2.0)
         if abs(half_tan) <= 1e-12:
             return [(arc.x1, arc.y1, arc.x2, arc.y2)]
-        mx, my = (arc.x1 + arc.x2) / 2.0, (arc.y1 + arc.y2) / 2.0
+        # 用 x1 + (x2-x1)/2 避免 x1+x2 在超大坐标下溢出为 inf/NaN。
+        mx, my = arc.x1 + dx / 2.0, arc.y1 + dy / 2.0
         # 单位左法向量 (-dy/chord, dx/chord)：theta > 0 时圆心在左侧，theta < 0 时在右侧
         h = (chord / 2.0) / half_tan
         cx = mx + (-dy / chord) * h
@@ -159,6 +162,8 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
             else:
                 ang = a0 + theta * (i / steps)
                 pts.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang)))
+    if any(not (math.isfinite(px) and math.isfinite(py)) for px, py in pts):
+        return []
     return [
         (pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
         for i in range(len(pts) - 1)
@@ -303,7 +308,10 @@ def analyze_net(
                         record_id=arc.record_id,
                     )
                 )
-
+        else:
+            unverified.append(
+                f"圆弧走线 {arc.record_id or '?'} 的几何无法离散为有限弦段，未纳入连通性判定"
+            )
     pour_islands: list[tuple[int, list]] = []
     modeled_pour_ids: set[str] = set()
     if include_filled_pours:
