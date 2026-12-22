@@ -2729,6 +2729,40 @@ class TestNanGeometryGuards(unittest.TestCase):
         b_pad = self._blank_board(pads=pads + [PcbPad("U3", "1", "HS_P", nan, 100.0, 20.0, 20.0, 1)], tracks=[main_tr])
         self.assertEqual(E.evaluate(self._a("pcb_stub_trace_max_length", params), self._ctx(b_pad)).verdict, Verdict.UNVERIFIABLE)
 
+    def test_stub_trace_max_length_unknown_layer_or_via_position_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
+
+        pads = [
+            PcbPad("U1", "1", "HS_P", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U2", "1", "HS_P", 300.0, 100.0, 20.0, 20.0, 1),
+        ]
+        main_tr = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 300.0, 100.0, record_id="main")
+        stub_bad_layer = PcbTrack(
+            "HS_P", 0, 6.0, 150.0, 100.0, 150.0, 900.0,
+            source_layer_known=False, record_id="badlayer",
+        )
+        params = {"nets": ["HS_P"], "max_stub_mm": 0.5, "layer_ids": [1]}
+        b_layer = self._blank_board(pads=pads, tracks=[main_tr, stub_bad_layer])
+        r_layer = E.evaluate(self._a("pcb_stub_trace_max_length", params), self._ctx(b_layer))
+        self.assertEqual(r_layer.verdict, Verdict.UNVERIFIABLE, r_layer.note)
+        self.assertIn("层/几何/长度未知", r_layer.note)
+
+        long_tr = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 500.0, 100.0, record_id="tr1")
+        via_known = PcbVia("HS_P", 500.0, 100.0, 10.0, 20.0, record_id="v1")
+        via_unknown = PcbVia(
+            "HS_P", 500.0, 100.0, 10.0, 20.0, source_position_known=False, record_id="v2",
+        )
+        params_no_filter = {"nets": ["HS_P"], "max_stub_mm": 0.5}
+        b_known = self._blank_board(pads=pads[:1], tracks=[long_tr], vias=[via_known])
+        self.assertEqual(
+            E.evaluate(self._a("pcb_stub_trace_max_length", params_no_filter), self._ctx(b_known)).verdict,
+            Verdict.PASS,
+        )
+        b_unknown = self._blank_board(pads=pads[:1], tracks=[long_tr], vias=[via_unknown])
+        r_unknown = E.evaluate(self._a("pcb_stub_trace_max_length", params_no_filter), self._ctx(b_unknown))
+        self.assertEqual(r_unknown.verdict, Verdict.UNVERIFIABLE, r_unknown.note)
+        self.assertIn("位置未知的过孔", r_unknown.note)
+
     def test_component_rotation_alignment_nan_angle_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbComponent
 

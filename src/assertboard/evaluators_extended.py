@@ -1313,15 +1313,14 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
     evaluated_nets: list[str] = []
     nets_without_tracks: list[str] = []
     for net in nets:
-        raw_trs = [
-            tr for tr in board.tracks_of(net)
-            if not layer_filter or tr.layer_id in layer_filter
-        ]
+        raw_trs = board.tracks_of(net)
         net_unknown = False
         trs = []
         for tr in raw_trs:
             if not (tr.source_geometry_known and tr.source_layer_known):
                 net_unknown = True
+                continue
+            if layer_filter and tr.layer_id not in layer_filter:
                 continue
             if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)) or tr.width_mil < 0:
                 net_unknown = True
@@ -1345,12 +1344,12 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             uncertain_geom.append(f"网络 {net} 存在几何非有限的焊盘，无法确认走线端接关系")
             continue
         vias = board.vias_of(net)
+        if any(not v.source_position_known for v in vias):
+            uncertain_geom.append(f"网络 {net} 存在位置未知的过孔，无法确认走线端接关系")
+            continue
         if any(
-            v.source_position_known
-            and (
-                not all(math.isfinite(float(x)) for x in (v.x_mil, v.y_mil, v.diameter_mil))
-                or v.diameter_mil < 0
-            )
+            not all(math.isfinite(float(x)) for x in (v.x_mil, v.y_mil, v.diameter_mil))
+            or v.diameter_mil < 0
             for v in vias
         ):
             uncertain_geom.append(f"网络 {net} 存在几何非有限的过孔，无法确认走线端接关系")
