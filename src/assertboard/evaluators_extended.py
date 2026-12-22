@@ -1443,7 +1443,17 @@ def eval_pcb_pad_to_pad_clearance(a: Assertion, ctx: Context) -> Result:
     for i in range(len(pads)):
         for j in range(i + 1, len(pads)):
             p1, p2 = pads[i], pads[j]
-            if p1.layer_id != 12 and p2.layer_id != 12 and p1.layer_id != p2.layer_id:
+            try:
+                h1, h2 = float(p1.hole_mil), float(p2.hole_mil)
+            except (TypeError, ValueError, OverflowError):
+                unknown = True
+                continue
+            if not (math.isfinite(h1) and math.isfinite(h2)) or h1 < 0 or h2 < 0:
+                unknown = True
+                continue
+            span1 = p1.layer_id == 12 or h1 > 0
+            span2 = p2.layer_id == 12 or h2 > 0
+            if not span1 and not span2 and p1.layer_id != p2.layer_id:
                 continue
             if same_exempt and p1.net and p1.net == p2.net:
                 continue

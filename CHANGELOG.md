@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.182] - 2026-12-22
+
+- 焊盘间净距检查补齐通孔焊盘跨层语义：`pcb_pad_to_pad_clearance` 原先只在 `layer_id == 12` 时把焊盘当作跨层，`layer_id=1, hole_mil>0` 的 THT 焊盘与另一面（层 2）焊盘会被当作不同层跳过；同层另有一对远离焊盘时整体可能返回 PASS，漏报跨面重叠违规。现按 `layer_id == 12 or hole_mil > 0` 判定跨层，并把 `hole_mil` 纳入有限/非负校验（非法记待复核）。新增 1 项回归测试（THT 焊盘与底层焊盘重叠须 FAIL），基线 1567→1568；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.181] - 2026-12-22
 
 - 丝印压焊盘检查拒绝负钻孔焊盘：`pcb_silkscreen_over_pad` 原先只校验几何数值有限，`hole_mil < 0` 会落入 `hole_mil > 0` 为假的普通贴片分支参与检查，钻孔数据非法时仍可能返回 PASS。现在负钻孔记入 `uncertain` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（负钻孔焊盘远离丝印时不得 PASS），基线 1566→1567；18 个本地案例判定与 baseline 一致。
