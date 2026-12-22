@@ -5610,6 +5610,7 @@ def eval_crystal_load_network(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     caps_vals: list[float] = []
     cap_names: list[str] = []
+    uncertain_caps: list[str] = []
 
     for pin_label, net_name in ((pin_a, pa.net), (pin_b, pb.net)):
         if mcu_des:
@@ -5656,21 +5657,34 @@ def eval_crystal_load_network(a: Assertion, ctx: Context) -> Result:
                         detail=f"晶振负载电容 {c0.designator} 容值超窗",
                     )
                 )
-        if si is not None and si > 0:
-            caps_vals.append(float(si))
+        if max_mismatch is not None and si is not None and si > 0:
+            try:
+                fsi = float(si)
+            except (OverflowError, ValueError):
+                fsi = math.inf
+            if not math.isfinite(fsi) or fsi <= 0:
+                uncertain_caps.append(f"{c0.designator} 容值 {c0.value!r} 超出可计算范围")
+            else:
+                caps_vals.append(fsi)
 
     if max_mismatch is not None and len(caps_vals) == 2:
-        avg = 0.5 * (caps_vals[0] + caps_vals[1])
-        pct = abs(caps_vals[0] - caps_vals[1]) / avg * 100.0 if avg > 0 else 0.0
-        if pct > max_mismatch + 1e-6:
-            violations.append(
-                Violation(
-                    designator=xtal_des,
-                    expected=f"晶振双侧负载电容差异 <= {max_mismatch:g}%",
-                    actual=f"实测偏差 {pct:.2f}%（{cap_names}）",
-                    detail="晶振两侧负载电容不对称",
+        avg = caps_vals[0] / 2.0 + caps_vals[1] / 2.0
+        diff = abs(caps_vals[0] - caps_vals[1])
+        if not (math.isfinite(avg) and math.isfinite(diff)) or avg <= 0:
+            uncertain_caps.append(f"负载电容 {cap_names} 容值差/均值溢出，无法核对失配比例")
+        else:
+            pct = diff / avg * 100.0
+            if not math.isfinite(pct):
+                uncertain_caps.append(f"负载电容 {cap_names} 容值失配比例计算溢出，无法核对")
+            elif pct > max_mismatch + 1e-6:
+                violations.append(
+                    Violation(
+                        designator=xtal_des,
+                        expected=f"晶振双侧负载电容差异 <= {max_mismatch:g}%",
+                        actual=f"实测偏差 {pct:.2f}%（{cap_names}）",
+                        detail="晶振两侧负载电容不对称",
+                    )
                 )
-            )
 
     if max_dist_mm is not None and mcu_des:
         board = ctx.pcb()
@@ -5680,7 +5694,14 @@ def eval_crystal_load_network(a: Assertion, ctx: Context) -> Result:
         mc = board.components.get(mcu_des.strip())
         if xc is None or mc is None:
             return _unverifiable(a, f"PCB 中缺少 {xtal_des} 或 {mcu_des}，无法测距")
-        d_mm = mil_to_mm(math.hypot(xc.x_mil - mc.x_mil, xc.y_mil - mc.y_mil))
+        if not all(math.isfinite(v) for v in (xc.x_mil, xc.y_mil, mc.x_mil, mc.y_mil)):
+            return _unverifiable(a, f"晶振 {xtal_des} 或 {mcu_des} 的 PCB 坐标非有限，无法测距")
+        dx = xc.x_mil - mc.x_mil
+        dy = xc.y_mil - mc.y_mil
+        dist_mil = math.hypot(dx, dy) if math.isfinite(dx) and math.isfinite(dy) else math.inf
+        d_mm = mil_to_mm(dist_mil)
+        if not math.isfinite(d_mm):
+            return _unverifiable(a, f"晶振 {xtal_des} 距 {mcu_des} 的距离计算溢出，无法判定")
         if d_mm > max_dist_mm + 1e-6:
             violations.append(
                 Violation(
@@ -5694,7 +5715,11 @@ def eval_crystal_load_network(a: Assertion, ctx: Context) -> Result:
             )
 
     evidence = f"晶振起振网络检查（{xtal_des}，网络 {pa.net}/{pb.net}，负载电容 {cap_names or '无'}）"
-    return _fail(a, violations, evidence) if violations else _ok(a, evidence)
+    if violations:
+        return _fail(a, violations, evidence)
+    if uncertain_caps:
+        return _unverifiable(a, evidence + "；" + "；".join(uncertain_caps))
+    return _ok(a, evidence)
 
 
 @evaluator("uart_tx_rx_crossover")

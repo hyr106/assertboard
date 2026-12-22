@@ -2844,6 +2844,34 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_crystal_load_mismatch_overflow_is_not_silent_pass(self):
+        def _nl(c1v, c2v):
+            return {"version": "5", "components": {
+                "y1": {"props": {"Designator": "Y1", "Value": "8MHz"},
+                       "pinInfoMap": {"1": {"net": "XI"}, "2": {"net": "XO"}}},
+                "c1": {"props": {"Designator": "C1", "Value": c1v},
+                       "pinInfoMap": {"1": {"net": "XI"}, "2": {"net": "GND"}}},
+                "c2": {"props": {"Designator": "C2", "Value": c2v},
+                       "pinInfoMap": {"1": {"net": "XO"}, "2": {"net": "GND"}}},
+            }}
+
+        params = {
+            "crystal_designator": "Y1", "pin_a": "1", "pin_b": "2",
+            "gnd_net": "GND", "max_cap_mismatch_pct": 5.0,
+        }
+        big1 = "16" + "0" * 307 + "F"
+        big2 = "15" + "0" * 307 + "F"
+        r = E.evaluate(self._a("crystal_load_network", params), self._ctx(self._blank_board(), netlist_json=_nl(big1, big2)))
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("偏差", r.violations[0].actual)
+
+        r2 = E.evaluate(
+            self._a("crystal_load_network", params),
+            self._ctx(self._blank_board(), netlist_json=_nl("9" * 400 + "F", "10p")),
+        )
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("超出可计算范围", r2.note)
+
     def test_via_to_via_clearance_overflow_is_unverifiable_not_pass(self):
         from assertboard.evidence.pcb import PcbVia
 
