@@ -2279,6 +2279,26 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertFalse(r.violations)
         self.assertIn("几何数据不完整", r.note)
 
+    def test_stub_trace_huge_diagonal_segment_connection_not_false_stub(self):
+        from assertboard.evidence.pcb import PcbTrack, PcbVia
+
+        b = self._blank_board(
+            tracks=[
+                PcbTrack("HS", 1, 8.0, 0.0, 0.0, 50.0, 50.0, record_id="stub"),
+                PcbTrack("HS", 1, 8.0, -5e307, -5e307, 5e307, 5e307, record_id="long"),
+            ],
+            vias=[
+                PcbVia("HS", -5e307, -5e307, 10.0, 20.0, record_id="v1"),
+                PcbVia("HS", 5e307, 5e307, 10.0, 20.0, record_id="v2"),
+            ],
+        )
+        r = E.evaluate(
+            self._a("pcb_stub_trace_max_length", {"nets": ["HS"], "max_stub_mm": 0.1}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS)
+        self.assertFalse(r.violations)
+
     def test_acid_trap_nan_track_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

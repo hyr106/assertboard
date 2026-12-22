@@ -39,14 +39,25 @@ MULTI_LAYER_ID = 12
 
 
 def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
-    """点到线段的距离。"""
+    """点到线段的距离（大坐标下按比例归一化，避免平方溢出导致投影钳位错误）。"""
     dx, dy = x2 - x1, y2 - y1
-    l2 = dx * dx + dy * dy
-    if l2 == 0:
+    if not (math.isfinite(dx) and math.isfinite(dy)):
+        return math.inf
+    if dx == 0 and dy == 0:
         return math.hypot(px - x1, py - y1)
-    t = ((px - x1) * dx + (py - y1) * dy) / l2
-    t = max(0.0, min(1.0, t))
-    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+    wx, wy = px - x1, py - y1
+    if not (math.isfinite(wx) and math.isfinite(wy)):
+        return math.inf
+    scale = max(abs(dx), abs(dy))
+    ux, uy = dx / scale, dy / scale
+    u2 = ux * ux + uy * uy
+    dot = wx * ux + wy * uy
+    if not math.isfinite(dot):
+        t = 1.0 if dot > 0 else 0.0
+    else:
+        t = dot / scale / u2
+        t = max(0.0, min(1.0, t))
+    return math.hypot(wx - t * dx, wy - t * dy)
 
 
 def _segments_intersect(
