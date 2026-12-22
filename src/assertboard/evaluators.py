@@ -6166,6 +6166,7 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
             continue
         pads = board.pads_of(des)
         if not pads:
+            uncertain_geom.append(f"器件 {des} 无焊盘数据，无法计算占位包围盒")
             continue
         xs0, xs1, ys0, ys1 = [], [], [], []
         pad_bad = False

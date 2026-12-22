@@ -3181,6 +3181,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.1}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
 
+    def test_courtyard_clearance_component_without_pads_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        b = self._blank_board(
+            components={
+                "U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1),
+                "U2": PcbComponent("U2", 500.0, 500.0, 0.0, 1),
+                "U3": PcbComponent("U3", 1000.0, 1000.0, 0.0, 1),
+            },
+            pads=[
+                PcbPad("U1", "1", "N1", 100.0, 100.0, 40.0, 40.0, 1),
+                PcbPad("U3", "1", "N3", 1000.0, 1000.0, 40.0, 40.0, 1),
+            ],
+        )
+        r = E.evaluate(self._a("pcb_component_courtyard_clearance", {"min_clearance_mm": 0.2}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
