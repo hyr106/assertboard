@@ -849,9 +849,9 @@ def eval_pcb_pad_annular_ring(a: Assertion, ctx: Context) -> Result:
 
     pads = [
         p for p in board.pads
-        if p.hole_mil >= max(min_hole_mil, 1e-9)
-        and (designs is None or p.designator.strip() in designs)
+        if (designs is None or p.designator.strip() in designs)
         and p.designator.strip() not in excl
+        and (not _finite(p.hole_mil) or p.hole_mil >= max(min_hole_mil, 1e-9))
     ]
     if not pads:
         return _unverifiable(a, "PCB 中没有匹配条件的带钻孔焊盘")

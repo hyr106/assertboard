@@ -3483,6 +3483,19 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r.violations, [])
             self.assertIn("缺少有效多边形轮廓", r.note)
 
+    def test_pad_annular_ring_nan_hole_not_silently_skipped(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        good = PcbPad("J1", "1", "", 100.0, 100.0, 60.0, 40.0, 12, hole_mil=20.0)
+        bad = PcbPad("J2", "1", "", 300.0, 100.0, 60.0, 40.0, 12, hole_mil=float("nan"))
+        b = self._blank_board(pads=[good, bad])
+        r = E.evaluate(
+            self._a("pcb_pad_annular_ring", {"min_ring_mm": 0.2}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("几何数据不完整", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
