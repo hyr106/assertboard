@@ -2432,8 +2432,9 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "源工程未提供启用的铜层清单")
 
     lines = board.tracks_of(net)
+    modeled_arcs = board.arcs_of(net)
     arcs = [record for record in board.unmodeled_copper if record["type"] == "ARC" and record["net"] == net]
-    if not lines and not arcs:
+    if not lines and not modeled_arcs and not arcs:
         return _unverifiable(a, f"源工程未读到网络 {net} 的 LINE 或 ARC 走线")
 
     allowed = set(layer_ids)
@@ -2450,6 +2451,16 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
                 pcb_x_mm=f"{(track.x1 + track.x2) * 0.0127:.4f}",
                 pcb_y_mm=f"{(track.y1 + track.y2) * 0.0127:.4f}",
             ))
+    for arc in modeled_arcs:
+        if not getattr(arc, "source_layer_known", True) or arc.layer_id not in board.copper_layer_ids:
+            unknown += 1
+        elif arc.layer_id not in allowed:
+            violations.append(Violation(
+                net=net, expected=expectation, actual=f"铜层 ID {arc.layer_id}",
+                detail=f"圆弧走线 {arc.record_id or '?'}，{board.layer_names.get(arc.layer_id, '')}",
+                pcb_x_mm=f"{mil_to_mm(arc.x1 / 2.0 + arc.x2 / 2.0):.4f}",
+                pcb_y_mm=f"{mil_to_mm(arc.y1 / 2.0 + arc.y2 / 2.0):.4f}",
+            ))
     for arc in arcs:
         layer_id = arc.get("layer_id")
         if type(layer_id) is not int or layer_id not in board.copper_layer_ids:
@@ -2459,7 +2470,10 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
                 net=net, expected=expectation, actual=f"铜层 ID {layer_id}",
                 detail=f"弧线走线 {arc['id']}，{board.layer_names.get(layer_id, '')}",
             ))
-    evidence = f"PCB 源码网络 {net}，直线 {len(lines)} 段，弧线 {len(arcs)} 段"
+    evidence = (
+        f"PCB 源码网络 {net}，直线 {len(lines)} 段，"
+        f"建模弧线 {len(modeled_arcs)} 段，源码弧线 {len(arcs)} 段"
+    )
     if unknown or board.parse_stats.bad_records:
         evidence += f"，{unknown} 段走线缺少有效铜层，{board.parse_stats.bad_records} 条源码记录解析失败"
     if violations:
