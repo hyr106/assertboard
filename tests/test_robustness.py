@@ -1940,6 +1940,26 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("待复核", r.note)
 
+    def test_keepout_zone_via_boundary_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbKeepout, PcbVia
+
+        b = self._blank_board(
+            vias=[PcbVia("GND", -1.5e308, 0.5, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            keepouts=[
+                PcbKeepout(
+                    record_id="k1", name="KO1", layer_id=1,
+                    prohibit_types=("VIA",),
+                    polygons=[[
+                        (1.5e308, 0.0), (1.7e308, 0.0),
+                        (1.7e308, 1.0), (1.5e308, 1.0),
+                    ]],
+                )
+            ],
+        )
+        r = E.evaluate(self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("非有限", r.note)
+
     def test_keepout_invalid_polygon_coordinates_is_unverifiable_not_error(self):
         from assertboard.evidence.pcb import PcbKeepout
 

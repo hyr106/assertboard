@@ -4973,12 +4973,24 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     # 过孔中心在禁布区内或外径侵入禁布区边
                     r_mil = via.diameter_mil / 2.0
                     in_ko = _point_in_poly(via.x_mil, via.y_mil, poly)
+                    boundary_overflow = False
                     if not in_ko and r_mil > 0:
                         for i in range(len(poly)):
                             p1, p2 = poly[i], poly[(i + 1) % len(poly)]
-                            if point_to_segment(via.x_mil, via.y_mil, p1[0], p1[1], p2[0], p2[1]) < r_mil - 1e-4:
+                            d_edge = point_to_segment(
+                                via.x_mil, via.y_mil, p1[0], p1[1], p2[0], p2[1]
+                            )
+                            if not math.isfinite(d_edge):
+                                boundary_overflow = True
+                                continue
+                            if d_edge < r_mil - 1e-4:
                                 in_ko = True
                                 break
+                    if not in_ko and boundary_overflow:
+                        uncertain.append(
+                            f"过孔 {via.record_id or '?'} 到禁布区边界距离计算非有限，无法判定铜环侵入"
+                        )
+                        continue
                     if in_ko:
                         violations.append(
                             Violation(
@@ -5009,7 +5021,12 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         hit_detail = "直线走线穿过或落入禁布区"
                     else:
                         d_mil = segment_polygon_distance(tr.x1, tr.y1, tr.x2, tr.y2, poly)
-                        if not (math.isfinite(d_mil) and d_mil < half_w - 1e-4):
+                        if not math.isfinite(d_mil):
+                            uncertain.append(
+                                f"走线 {tr.record_id or '?'} 到禁布区边界距离计算非有限，无法判定铜边侵入"
+                            )
+                            continue
+                        if not (d_mil < half_w - 1e-4):
                             continue
                         hit_detail = (
                             f"走线宽 {mil_to_mm(tr.width_mil):.4f} mm，铜边侵入禁布区"
@@ -5021,8 +5038,8 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                             expected=f"禁布区 {label}（铜层 {sorted(z_layers)}）内禁止布线",
                             actual=f"走线 {tr.record_id or '?'}（网络 {tr.net}，铜层 {tr.layer_id}）侵入禁布区",
                             detail=hit_detail,
-                            pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
-                            pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
+                            pcb_x_mm=f"{mil_to_mm(tr.x1 / 2.0 + tr.x2 / 2.0):.4f}",
+                            pcb_y_mm=f"{mil_to_mm(tr.y1 / 2.0 + tr.y2 / 2.0):.4f}",
                         )
                     )
                 for arc in board.arcs:
@@ -5045,20 +5062,28 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     half_w = max(0.0, arc.width_mil) / 2.0
                     hit_pt: tuple[float, float] | None = None
                     hit_detail = ""
+                    boundary_overflow = False
                     for sx1, sy1, sx2, sy2 in segs:
                         if _segment_intersects_poly(sx1, sy1, sx2, sy2, poly):
-                            hit_pt = ((sx1 + sx2) / 2.0, (sy1 + sy2) / 2.0)
+                            hit_pt = (sx1 / 2.0 + sx2 / 2.0, sy1 / 2.0 + sy2 / 2.0)
                             hit_detail = "圆弧走线穿过或落入禁布区"
                             break
                         d_mil = segment_polygon_distance(sx1, sy1, sx2, sy2, poly)
-                        if math.isfinite(d_mil) and d_mil < half_w - 1e-4:
-                            hit_pt = ((sx1 + sx2) / 2.0, (sy1 + sy2) / 2.0)
+                        if not math.isfinite(d_mil):
+                            boundary_overflow = True
+                            continue
+                        if d_mil < half_w - 1e-4:
+                            hit_pt = (sx1 / 2.0 + sx2 / 2.0, sy1 / 2.0 + sy2 / 2.0)
                             hit_detail = (
                                 f"圆弧走线宽 {mil_to_mm(arc.width_mil):.4f} mm，铜边侵入禁布区"
                                 f"（中心线距边界 {mil_to_mm(d_mil):.4f} mm）"
                             )
                             break
                     if hit_pt is None:
+                        if boundary_overflow:
+                            uncertain.append(
+                                f"圆弧走线 {arc.record_id or '?'} 到禁布区边界距离计算非有限，无法判定铜边侵入"
+                            )
                         continue
                     violations.append(
                         Violation(
