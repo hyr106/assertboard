@@ -363,6 +363,21 @@ class TestPcbGeometryCoverage(unittest.TestCase):
         self.assertEqual(evaluate(_a("pcb_mounting_holes_present", {"min_count": 2, "designators": ["H1", "H9"]}), _ctx(board=b)).verdict, Verdict.FAIL)
         self.assertEqual(evaluate(_a("pcb_mounting_holes_present", {"min_count": 2, "max_hole_mm": 2.5}), _ctx(board=b)).verdict, Verdict.FAIL)
 
+    def test_pcb_mounting_holes_present_negative_drill_is_unverifiable(self):
+        pads = [
+            PcbPad("H1", "1", "", 0.0, 0.0, 250.0, 250.0, 12, hole_mil=120.0),
+            PcbPad("H2", "1", "", 500.0, 0.0, 250.0, 250.0, 12, hole_mil=120.0),
+            PcbPad("H3", "1", "", 1000.0, 0.0, 250.0, 250.0, 12, hole_mil=-120.0),
+        ]
+        b = _board(pads=pads)
+        r_prefix = evaluate(_a("pcb_mounting_holes_present", {"min_count": 2, "min_hole_mm": 2.0}), _ctx(board=b))
+        self.assertEqual(r_prefix.verdict, Verdict.UNVERIFIABLE, r_prefix.evidence)
+        r_explicit = evaluate(
+            _a("pcb_mounting_holes_present", {"min_count": 2, "designators": ["H1", "H2", "H3"]}),
+            _ctx(board=b),
+        )
+        self.assertEqual(r_explicit.verdict, Verdict.UNVERIFIABLE, r_explicit.evidence)
+
     def test_pcb_board_outline_valid(self):
         ok = _board()
         self.assertEqual(evaluate(_a("pcb_board_outline_valid", {"min_area_mm2": 100}), _ctx(board=ok)).verdict, Verdict.PASS)
