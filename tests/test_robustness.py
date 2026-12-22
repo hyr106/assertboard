@@ -3141,6 +3141,19 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_mounting_hole_clearance_designator_negative_drill_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        b = self._blank_board(
+            components={"H1": PcbComponent("H1", 1000.0, 1000.0, 0.0, 1)},
+            pads=[PcbPad("H1", "1", "GND", 1000.0, 1000.0, 160.0, 160.0, 12, hole_mil=-126.0)],
+        )
+        r = E.evaluate(
+            self._a("pcb_mounting_hole_clearance", {"designators": ["H1"], "keepout_radius_mm": 3.2}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_bga_escape_negative_via_drill_or_diameter_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbVia
 

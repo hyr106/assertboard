@@ -6377,8 +6377,17 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         hit_des = des_filter is not None and pad.designator in des_filter
         if des_filter is not None:
             if hit_des:
-                holes.append((f"{pad.designator}.{pad.pin}", pad.x_mil, pad.y_mil, pad.hole_mil))
                 hole_des_set.add(pad.designator)
+                if not _finite_nums(pad.hole_mil):
+                    uncertain.append(
+                        f"焊盘 {pad.designator}.{pad.pin} 钻孔数据非有限，无法判定安装孔净空"
+                    )
+                elif pad.hole_mil < 0:
+                    uncertain.append(
+                        f"焊盘 {pad.designator}.{pad.pin} 钻孔为负，无法判定安装孔净空"
+                    )
+                else:
+                    holes.append((f"{pad.designator}.{pad.pin}", pad.x_mil, pad.y_mil, pad.hole_mil))
             continue
         if not _finite_nums(pad.hole_mil):
             uncertain.append(
