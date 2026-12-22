@@ -252,6 +252,20 @@ def analyze_net(
     raw_tracks = list(board.tracks_of(net))
     tracks: list[PcbTrack] = []
     unverified: list[str] = []
+    invalid_pads: set[int] = set()
+    for pi, pad in enumerate(pads):
+        fields_ok = all(
+            isinstance(v, (int, float)) and math.isfinite(float(v))
+            for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil)
+        )
+        layer_ok = (
+            isinstance(pad.layer_id, int)
+            and not isinstance(pad.layer_id, bool)
+            and pad.layer_id > 0
+        )
+        if not fields_ok or not layer_ok or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
+            invalid_pads.add(pi)
+            unverified.append(f"焊盘 {pad.designator}.{pad.pin} 的几何/钻孔/层信息无效，未纳入连通性判定")
     for track in raw_tracks:
         if not (track.source_geometry_known and track.source_layer_known):
             unverified.append(f"走线 {track.record_id or '?'} 的层/几何未知，未纳入连通性判定")
@@ -361,6 +375,8 @@ def analyze_net(
     # 走线 - 焊盘
     for ti, t in enumerate(all_tracks):
         for pi, p in enumerate(pads):
+            if pi in invalid_pads:
+                continue
             if not _layer_ok(t.layer_id, p):
                 continue
             d = point_to_segment(p.x_mil, p.y_mil, t.x1, t.y1, t.x2, t.y2)
@@ -389,6 +405,8 @@ def analyze_net(
     # 过孔 - 焊盘
     for vi, v in enumerate(vias):
         for pi, p in enumerate(pads):
+            if pi in invalid_pads:
+                continue
             layers = _pad_layers(p)
             if not contacts[vi] or (layers is not None and contacts[vi].isdisjoint(layers)):
                 continue
@@ -411,6 +429,8 @@ def analyze_net(
     for ii, (p_lid, p_path) in enumerate(pour_islands):
         try:
             for pi, p in enumerate(pads):
+                if pi in invalid_pads:
+                    continue
                 if not _layer_ok(p_lid, p):
                     continue
                 if point_in_pour_island(p.x_mil, p.y_mil, p_path):

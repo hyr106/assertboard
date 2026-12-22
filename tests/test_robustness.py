@@ -3478,6 +3478,22 @@ class TestNanGeometryGuards(unittest.TestCase):
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
                 self.assertTrue(any("未纳入连通性判定" in v.actual for v in r.violations) or "未纳入连通性判定" in r.note)
 
+    def test_net_routed_invalid_pad_geometry_is_unverifiable_not_false_connected(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        a = self._a("pcb_net_routed", {"nets": ["N"]})
+        cases = [
+            ("inf-width", PcbPad("P1", "1", "N", 0.0, 0.0, float("inf"), float("inf"), 1), (100.0, 0.0, 200.0, 0.0)),
+            ("negative-size", PcbPad("P1", "1", "N", 0.0, 0.0, -1000.0, -1000.0, 1), (500.0, 0.0, 600.0, 0.0)),
+        ]
+        for label, bad_pad, track_coords in cases:
+            with self.subTest(label=label):
+                p2 = PcbPad("P2", "1", "N", track_coords[0], 0.0, 20.0, 20.0, 1)
+                tr = PcbTrack("N", 1, 10.0, *track_coords, record_id="t1")
+                r = E.evaluate(a, self._ctx(self._blank_board(pads=[bad_pad, p2], tracks=[tr])))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+                self.assertIn("几何/钻孔/层信息无效", r.note)
+
     def test_diff_pair_edge_gap_huge_width_sum_overflow_keeps_real_gap(self):
         from assertboard.evidence.pcb import PcbTrack
 
