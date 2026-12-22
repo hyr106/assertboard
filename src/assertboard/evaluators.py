@@ -4892,17 +4892,27 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
 def _point_in_poly(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
     """射线法判定点是否在闭合多边形内部或边上。"""
     n = len(poly)
-    if n < 3:
+    if n < 3 or not (math.isfinite(px) and math.isfinite(py)):
         return False
-    inside = False
     for i in range(n):
         x1, y1 = poly[i]
         x2, y2 = poly[(i + 1) % n]
         if point_to_segment(px, py, x1, y1, x2, y2) <= 1e-6:
             return True
-        if (y1 > py) != (y2 > py):
-            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
-            if px <= x_int:
+    # 大坐标下 (py-y1)*(x2-x1) 会溢出成 inf/NaN 令 x_int 失真，把禁布区内
+    # 的过孔/器件中心误判到区外；先按最大坐标归一化再做射线法。
+    scale = max([abs(px), abs(py)] + [abs(v) for p in poly for v in (p[0], p[1])])
+    if not math.isfinite(scale) or scale == 0.0:
+        return False
+    npx, npy = px / scale, py / scale
+    npoly = [(p[0] / scale, p[1] / scale) for p in poly]
+    inside = False
+    for i in range(n):
+        x1, y1 = npoly[i]
+        x2, y2 = npoly[(i + 1) % n]
+        if (y1 > npy) != (y2 > npy):
+            x_int = x1 + (npy - y1) * (x2 - x1) / (y2 - y1)
+            if npx <= x_int:
                 inside = not inside
     return inside
 
@@ -4910,7 +4920,8 @@ def _point_in_poly(px: float, py: float, poly: list[tuple[float, float]]) -> boo
 def _segment_intersects_poly(
     x1: float, y1: float, x2: float, y2: float, poly: list[tuple[float, float]]
 ) -> bool:
-    if _point_in_poly(x1, y1, poly) or _point_in_poly(x2, y2, poly) or _point_in_poly((x1 + x2) / 2.0, (y1 + y2) / 2.0, poly):
+    mid_x, mid_y = x1 / 2.0 + x2 / 2.0, y1 / 2.0 + y2 / 2.0
+    if _point_in_poly(x1, y1, poly) or _point_in_poly(x2, y2, poly) or _point_in_poly(mid_x, mid_y, poly):
         return True
     n = len(poly)
     for i in range(n):

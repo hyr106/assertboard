@@ -3333,6 +3333,35 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.violations, [])
         self.assertIn("距离溢出", r.note)
 
+    def test_keepout_huge_polygon_via_and_component_inside_is_detected(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbKeepout, PcbVia
+
+        big = 1e200
+        diamond = [(big, 0.0), (0.0, big), (-big, 0.0), (0.0, -big)]
+        ko = PcbKeepout(
+            record_id="ko1", name="KO", layer_id=12,
+            prohibit_types=("VIA", "COMPONENT"), polygons=[diamond],
+        )
+        via = PcbVia("GND", 0.0, 1e190, 12.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")
+        comp = PcbComponent("C1", 0.0, 1e190, 0.0, 1)
+        b = PcbBoard(
+            "huge-keepout.epcb2",
+            outline_points=[(-big, -big), (big, -big), (big, big), (-big, big)],
+            copper_layer_ids={1, 2},
+            copper_layers=["Top Layer", "Bottom Layer"],
+            layer_names={1: "Top Layer", 2: "Bottom Layer"},
+            keepouts=[ko],
+            vias=[via],
+            components={"C1": comp},
+        )
+        r = E.evaluate(
+            self._a("pcb_keepout_zone_clear", {"prohibit_types": ["VIA", "COMPONENT"]}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+        self.assertTrue(any("过孔 v1" in v.actual and "侵入禁布区" in v.actual for v in r.violations))
+        self.assertTrue(any("器件 C1" in v.actual and "中心落入禁布区" in v.actual for v in r.violations))
+
 
 if __name__ == "__main__":
     unittest.main()

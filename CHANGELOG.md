@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.152] - 2026-12-22
+
+- 禁布区侵入判定修复大坐标射线法溢出导致的静默漏检：`evaluators._point_in_poly` 仍是旧的未归一化射线法，超大禁布多边形（如 `±1e200 mil` 菱形）下 `(py-y1)*(x2-x1)` 溢出使 `x_int` 失真，位于禁布区内的过孔中心与无焊盘器件中心被误判为区外；`pcb_keepout_zone_clear` 因此对禁布区内过孔/器件静默返回 PASS。现在射线法前按点与多边形最大坐标归一化，`_segment_intersects_poly` 中点改为各自除以 2 再相加避免求和溢出。新增 1 项回归测试，基线 1533→1534；18 个本地案例判定与基线保持一致。
+
 ## [0.9.151] - 2026-12-22
 
 - 铜距/板框包含判定修复大坐标浮点溢出：`evaluators._point_in_polygon` 与 `evidence.geometry.point_in_polygon` 原先直接计算 `x1 + (py-y1)*(x2-x1)/(y2-y1)`，在超大板框（如 `±1e200 mil` 菱形）下中间乘积溢出为 `±inf/NaN`，把板内焊盘误判为板外，`pcb_copper_edge_clearance` 因此给出巨大负净距并错误 FAIL；现在射线法前先按点与多边形坐标最大绝对值归一化，边界判定仍使用原始坐标的 `segment_to_segment` 检查。新增 2 项回归测试（单测几何函数与铜边净距求值器）。
