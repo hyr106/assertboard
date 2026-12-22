@@ -4747,7 +4747,7 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
     min_vias = int(a.params["min_via_count"])
     pad_pin = a.params.get("thermal_pad_pin")
     req_layers = set(a.params.get("required_layer_ids") or [1, 2])
-    margin_mil = float(a.params.get("pad_margin_mm", 0.15)) / MIL_TO_MM
+    pad_margin_mm = float(a.params.get("pad_margin_mm", 0.15))
     min_hole_mm = float(a.params["min_hole_mm"]) if "min_hole_mm" in a.params else None
     max_hole_mm = float(a.params["max_hole_mm"]) if "max_hole_mm" in a.params else None
 
@@ -4788,8 +4788,12 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
             )
         )
 
-    half_w = max(tpad.width_mil / 2.0, 10.0) + margin_mil
-    half_h = max(tpad.height_mil / 2.0, 10.0) + margin_mil
+    # 焊盘外扩判定统一换算到 mm 再比较：pad_margin_mm 接近浮点上界时先除
+    # MIL_TO_MM 会溢出成 inf，使任意远处过孔都被当成位于热焊盘内而假通过。
+    pad_x_mm = mil_to_mm(tpad.x_mil)
+    pad_y_mm = mil_to_mm(tpad.y_mil)
+    half_w_mm = max(mil_to_mm(tpad.width_mil) / 2.0, mil_to_mm(10.0)) + pad_margin_mm
+    half_h_mm = max(mil_to_mm(tpad.height_mil) / 2.0, mil_to_mm(10.0)) + pad_margin_mm
     via_layers = load_via_layers(board)
     inside_vias = []
     qualifying = []
@@ -4802,7 +4806,8 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
         if not all(math.isfinite(float(v)) for v in (via.hole_mil, via.diameter_mil)):
             uncertain.append(f"过孔 {via.record_id or '?'} 孔径/外径非有限，无法核对散热过孔")
             continue
-        if abs(via.x_mil - tpad.x_mil) > half_w + 1e-6 or abs(via.y_mil - tpad.y_mil) > half_h + 1e-6:
+        if (abs(mil_to_mm(via.x_mil) - pad_x_mm) > half_w_mm + 1e-6 * MIL_TO_MM
+                or abs(mil_to_mm(via.y_mil) - pad_y_mm) > half_h_mm + 1e-6 * MIL_TO_MM):
             continue
         inside_vias.append(via)
         contacts = via_layers.contact_layers(via)
@@ -5203,6 +5208,11 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     if pour.net in exempt_nets:
                         continue
                     if pour.layer_id not in z_layers:
+                        continue
+                    if not pour.polygons or any(len(pp) < 3 for pp in pour.polygons):
+                        uncertain.append(
+                            f"覆铜 {pour.name or pour.record_id or '?'} 缺少有效多边形轮廓（为空或不足 3 点），无法核对禁布区"
+                        )
                         continue
                     bad_poly = False
                     for pp in pour.polygons:

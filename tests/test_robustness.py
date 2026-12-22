@@ -3439,6 +3439,50 @@ class TestNanGeometryGuards(unittest.TestCase):
         # 旧代码先做 (w1+w2) 溢出为 inf 再把净距吞成 0 mm 误报 FAIL。
         self.assertEqual(r.verdict, Verdict.PASS, r.note)
 
+    def test_thermal_via_array_margin_overflow_does_not_include_far_via(self):
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent, PcbPad, PcbVia
+
+        big = 1.7e308
+        pad = PcbPad("U1", "1", "GND", big, 0.0, 10.0, 10.0, 1)
+        via = PcbVia("GND", -big, 0.0, 12.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")
+        b = PcbBoard(
+            "thermal-overflow.epcb2",
+            outline_points=[(-big, -big), (big, -big), (big, big), (-big, big)],
+            copper_layer_ids={1, 2},
+            copper_layers=["Top Layer", "Bottom Layer"],
+            layer_names={1: "Top Layer", 2: "Bottom Layer"},
+            components={"U1": PcbComponent("U1", big, 0.0, 0.0, 1)},
+            pads=[pad],
+            vias=[via],
+        )
+        params = {
+            "designator": "U1",
+            "thermal_net": "GND",
+            "min_via_count": 1,
+            "pad_margin_mm": 5e306,
+        }
+        r = E.evaluate(self._a("pcb_thermal_via_array", params), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+        self.assertTrue(any("仅 0 个" in v.actual for v in r.violations))
+
+    def test_keepout_empty_pour_polygon_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbKeepout, PcbPour
+
+        ko = PcbKeepout(
+            record_id="k1", name="KO1", layer_id=1, prohibit_types=("COPPER",),
+            polygons=[[(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)]],
+        )
+        for polygons in ([], [[(0.0, 0.0), (10.0, 0.0)]]):
+            pour = PcbPour("GND", 1, polygons=polygons, name="P1", record_id="p1", has_fill_record=True)
+            b = self._huge_square_board(keepouts=[ko], pours=[pour])
+            r = E.evaluate(
+                self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}),
+                self._ctx(b),
+            )
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+            self.assertEqual(r.violations, [])
+            self.assertIn("缺少有效多边形轮廓", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
