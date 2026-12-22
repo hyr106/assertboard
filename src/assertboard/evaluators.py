@@ -2949,7 +2949,15 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if nets_filter and pad.net not in nets_filter:
                 continue
-            if layer_filter and pad.layer_id != 12 and pad.layer_id not in layer_filter:
+            try:
+                hole_ok = math.isfinite(pad.hole_mil) and pad.hole_mil >= 0
+            except (TypeError, ValueError):
+                hole_ok = False
+            if not hole_ok:
+                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 钻孔尺寸无效，无法确定所在铜层")
+                continue
+            pad_is_multi = pad.layer_id == 12 or pad.hole_mil > 0
+            if layer_filter and not pad_is_multi and pad.layer_id not in layer_filter:
                 continue
             if not all(math.isfinite(v) for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)):
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 缺少有效几何")

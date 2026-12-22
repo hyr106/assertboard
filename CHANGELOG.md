@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.170] - 2026-12-22
+
+- 板边铜距检查修复通孔焊盘被 `layer_ids` 错误过滤：`pcb_copper_edge_clearance` 原先只按 `layer_id == 12` 判断焊盘跨所有层，`layer_id=1` 但 `hole_mil > 0` 的通孔焊盘会在 `layer_ids=[2]` 等过滤下被静默跳过；若同层另有合格走线，可能整体返回 PASS 而漏报近板边焊盘违规。现在按 `layer_id == 12 or hole_mil > 0` 识别跨层焊盘，并在层过滤前先校验 `hole_mil` 有限且非负（无法确定所在层时记待复核）。新增 1 项回归测试（跨层焊盘违规 FAIL + NaN 钻孔 UNVERIFIABLE），基线 1555→1556；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.169] - 2026-12-22
 
 - 走线/过孔-焊盘间距检查修复通孔焊盘跨层遗漏：`pcb_track_pad_clearance` 与 `pcb_via_pad_clearance` 原先只用 `layer_id == 12` 判断焊盘跨所有层，未把 `hole_mil > 0` 的通孔焊盘视为跨层（与解析器及其它求值器的判定不一致）。当通孔焊盘 `layer_id=1` 而走线/盲孔在底层或内层时，检查会直接跳过该焊盘，可能漏报真实间距违规甚至返回 PASS。现在两处均按 `layer_id == 12 or hole_mil > 0` 处理跨层，并把 `hole_mil` 纳入有限性/非负校验。新增 1 项回归测试（跨层走线-焊盘、L2-L3 盲孔-通孔焊盘两种场景），基线 1554→1555；18 个本地案例判定与 baseline 一致。

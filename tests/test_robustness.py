@@ -3533,6 +3533,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r_via.verdict, Verdict.FAIL, r_via.note)
 
+    def test_copper_edge_clearance_through_hole_pad_respects_layer_filter(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        params = {"min_clearance_mm": 0.5, "layer_ids": [2]}
+        far_track = PcbTrack("SIG", 2, 10.0, 2000.0, 2000.0, 2100.0, 2000.0, record_id="t1")
+        tht_pad = PcbPad("J1", "1", "GND", 20.0, 2000.0, 20.0, 20.0, 1, hole_mil=20.0)
+        b = self._blank_board(pads=[tht_pad], tracks=[far_track])
+        r = E.evaluate(self._a("pcb_copper_edge_clearance", params), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+        self.assertTrue(any("J1" in (v.designator or "") for v in r.violations))
+
+        nan_hole_pad = PcbPad("J2", "1", "GND", 2000.0, 2000.0, 20.0, 20.0, 1, hole_mil=float("nan"))
+        b_nan = self._blank_board(pads=[nan_hole_pad], tracks=[far_track])
+        r_nan = E.evaluate(self._a("pcb_copper_edge_clearance", params), self._ctx(b_nan))
+        self.assertEqual(r_nan.verdict, Verdict.UNVERIFIABLE, r_nan.note)
+        self.assertIn("钻孔尺寸无效", r_nan.note)
+
     def test_diff_pair_edge_gap_huge_width_sum_overflow_keeps_real_gap(self):
         from assertboard.evidence.pcb import PcbTrack
 
