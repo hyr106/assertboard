@@ -3126,6 +3126,21 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_via_in_pad_check", {}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_mounting_hole_clearance_negative_drill_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(
+            pads=[
+                PcbPad("H1", "1", "", 0.0, 0.0, 200.0, 200.0, 12, hole_mil=120.0),
+                PcbPad("U1", "1", "GND", 1000.0, 1000.0, 20.0, 20.0, 1, hole_mil=-10.0),
+            ]
+        )
+        r = E.evaluate(
+            self._a("pcb_mounting_hole_clearance", {"min_hole_mm": 2.0, "keepout_radius_mm": 3.0}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

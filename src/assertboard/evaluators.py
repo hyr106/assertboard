@@ -6380,6 +6380,11 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 f"焊盘 {pad.designator}.{pad.pin} 钻孔数据非有限，无法判定是否为安装孔"
             )
             continue
+        if pad.hole_mil < 0:
+            uncertain.append(
+                f"焊盘 {pad.designator}.{pad.pin} 钻孔为负，无法判定是否为安装孔"
+            )
+            continue
         hit_size = (
             min_hole_mm is not None
             and mil_to_mm(pad.hole_mil) + 1e-6 >= min_hole_mm
