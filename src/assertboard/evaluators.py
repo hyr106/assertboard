@@ -3906,7 +3906,13 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
     for via in board.vias:
         if via.net != via_net:
             continue
-        if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil) and via.diameter_mil > 0):
+        if not (
+            via.source_position_known
+            and math.isfinite(via.x_mil)
+            and math.isfinite(via.y_mil)
+            and math.isfinite(via.diameter_mil)
+            and via.diameter_mil > 0
+        ):
             uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径")
             continue
         contacts = via_layers.contact_layers(via)
@@ -3921,7 +3927,17 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
             layers_checked.add(lid)
             for tr in trs:
                 dist_mil = point_to_segment(via.x_mil, via.y_mil, tr.x1, tr.y1, tr.x2, tr.y2)
+                if not math.isfinite(dist_mil):
+                    uncertain.append(
+                        f"过孔 {via.record_id or '?'} 与走线 {tr.record_id or '?'} 距离计算非有限，无法判定净距"
+                    )
+                    continue
                 gap_mil = max(0.0, dist_mil - via.diameter_mil / 2.0 - tr.width_mil / 2.0)
+                if not math.isfinite(gap_mil):
+                    uncertain.append(
+                        f"过孔 {via.record_id or '?'} 与走线 {tr.record_id or '?'} 铜边净距溢出，无法判定"
+                    )
+                    continue
                 gap_mm = mil_to_mm(gap_mil)
                 pairs_checked += 1
                 if gap_mm < tightest_mm:
@@ -8844,18 +8860,27 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             f"高压安规净距无法核对：高压图元 {len(hv_prims)} 个，低压/异网图元 {len(lv_prims)} 个{extra}",
         )
 
+    def _gap_mm(c: float, deduct: float) -> float:
+        if not math.isfinite(c):
+            # 距离计算溢出为 NaN 时 max(0.0, nan) 会静默得到 0.0，误报成 0 mm 违规。
+            return math.nan
+        return mil_to_mm(max(0.0, c - deduct))
+
+    def _safe_mid(a: float, b: float) -> float:
+        return a / 2.0 + b / 2.0
+
     def _rect_pt_gap(rect: tuple, pt: tuple) -> tuple[float, float, float]:
         c = point_rect_distance(
             pt[3], pt[4], rect[3], rect[4], rect[5], rect[6], rect[7],
         )
-        return mil_to_mm(max(0.0, c - pt[5])), rect[3], rect[4]
+        return _gap_mm(c, pt[5]), rect[3], rect[4]
 
     def _rect_seg_gap(rect: tuple, seg: tuple) -> tuple[float, float, float]:
         c = segment_rect_distance(
             seg[3], seg[4], seg[5], seg[6],
             rect[3], rect[4], rect[5], rect[6], rect[7],
         )
-        return mil_to_mm(max(0.0, c - seg[7])), rect[3], rect[4]
+        return _gap_mm(c, seg[7]), rect[3], rect[4]
 
     def _prim_gap_mm(p1: tuple, p2: tuple) -> tuple[float, float, float]:
         if p1[0] == "rect" and p2[0] == "rect":
@@ -8863,7 +8888,7 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
                 p1[3], p1[4], p1[5], p1[6], p1[7],
                 p2[3], p2[4], p2[5], p2[6], p2[7],
             )
-            return mil_to_mm(max(0.0, c)), (p1[3] + p2[3]) / 2.0, (p1[4] + p2[4]) / 2.0
+            return _gap_mm(c, 0.0), _safe_mid(p1[3], p2[3]), _safe_mid(p1[4], p2[4])
         if p1[0] == "rect" and p2[0] == "pt":
             return _rect_pt_gap(p1, p2)
         if p1[0] == "pt" and p2[0] == "rect":
@@ -8874,15 +8899,15 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
             return _rect_seg_gap(p2, p1)
         if p1[0] == "pt" and p2[0] == "pt":
             c = math.hypot(p1[3] - p2[3], p1[4] - p2[4])
-            return mil_to_mm(max(0.0, c - p1[5] - p2[5])), (p1[3] + p2[3]) / 2.0, (p1[4] + p2[4]) / 2.0
+            return _gap_mm(c, p1[5] + p2[5]), _safe_mid(p1[3], p2[3]), _safe_mid(p1[4], p2[4])
         if p1[0] == "pt" and p2[0] == "seg":
             c = point_to_segment(p1[3], p1[4], p2[3], p2[4], p2[5], p2[6])
-            return mil_to_mm(max(0.0, c - p1[5] - p2[7])), p1[3], p1[4]
+            return _gap_mm(c, p1[5] + p2[7]), p1[3], p1[4]
         if p1[0] == "seg" and p2[0] == "pt":
             c = point_to_segment(p2[3], p2[4], p1[3], p1[4], p1[5], p1[6])
-            return mil_to_mm(max(0.0, c - p1[7] - p2[5])), p2[3], p2[4]
+            return _gap_mm(c, p1[7] + p2[5]), p2[3], p2[4]
         c = segment_to_segment(p1[3], p1[4], p1[5], p1[6], p2[3], p2[4], p2[5], p2[6])
-        return mil_to_mm(max(0.0, c - p1[7] - p2[7])), (p1[3] + p1[5]) / 2.0, (p1[4] + p1[6]) / 2.0
+        return _gap_mm(c, p1[7] + p2[7]), _safe_mid(p1[3], p1[5]), _safe_mid(p1[4], p1[6])
 
     violations: list[Violation] = []
     worst_mm = float("inf")

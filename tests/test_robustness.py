@@ -1940,6 +1940,37 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("待复核", r.note)
 
+    def test_via_track_clearance_distance_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbTrack, PcbVia
+
+        b = self._blank_board(
+            tracks=[PcbTrack("HV", 1, 10.0, -1.5e308, 0.0, 1.5e308, 0.0, record_id="t1")],
+            vias=[PcbVia("LV", 0.0, 0.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        r = E.evaluate(
+            self._a("pcb_via_track_clearance", {"via_net": "LV", "track_net": "HV", "min_clearance_mm": 0.2}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("距离计算非有限", r.note)
+
+    def test_creepage_hv_clearance_nan_distance_is_unverifiable_not_zero_violation(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        b = self._blank_board(
+            pads=[PcbPad("U1", "1", "HV", 1e307, 1.7e308, 1.5e308, 1.7e308, 1)],
+            vias=[PcbVia("LV", -1.7e308, -1e308, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_creepage_hv_clearance",
+                {"hv_nets": ["HV"], "lv_nets": ["LV"], "min_clearance_mm": 0.5},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("无法计算", r.note)
+
     def test_keepout_zone_via_boundary_overflow_is_unverifiable_not_pass(self):
         from assertboard.evidence.pcb import PcbKeepout, PcbVia
 
