@@ -3261,6 +3261,22 @@ class TestNanGeometryGuards(unittest.TestCase):
         r_arc = E.evaluate(a, self._ctx(b_arc))
         self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.note)
 
+    def test_thermal_via_array_rejects_negative_drill_or_diameter_as_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbVia
+
+        comp = PcbComponent("U1", 1000.0, 1000.0, 0.0, 1)
+        ep = PcbPad("U1", "EP", "GND", 1000.0, 1000.0, 120.0, 120.0, 1)
+        params = {"designator": "U1", "thermal_net": "GND", "min_via_count": 1}
+        cases = [
+            ("negative-hole", PcbVia("GND", 1000.0, 1000.0, -11.8, 22.0, "v1", "NORMAL", "")),
+            ("negative-diameter", PcbVia("GND", 1000.0, 1000.0, 11.8, -22.0, "v2", "NORMAL", "")),
+        ]
+        for label, via in cases:
+            with self.subTest(label=label):
+                b = self._blank_board(components={"U1": comp}, pads=[ep], vias=[via])
+                r = E.evaluate(self._a("pcb_thermal_via_array", params), self._ctx(b))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

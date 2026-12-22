@@ -4821,8 +4821,12 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
         if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)):
             uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标")
             continue
-        if not all(math.isfinite(float(v)) for v in (via.hole_mil, via.diameter_mil)):
-            uncertain.append(f"过孔 {via.record_id or '?'} 孔径/外径非有限，无法核对散热过孔")
+        if (
+            not all(math.isfinite(float(v)) for v in (via.hole_mil, via.diameter_mil))
+            or via.hole_mil <= 0
+            or via.diameter_mil <= 0
+        ):
+            uncertain.append(f"过孔 {via.record_id or '?'} 孔径/外径非有限或非正，无法核对散热过孔")
             continue
         if (abs(mil_to_mm(via.x_mil) - pad_x_mm) > half_w_mm + 1e-6 * MIL_TO_MM
                 or abs(mil_to_mm(via.y_mil) - pad_y_mm) > half_h_mm + 1e-6 * MIL_TO_MM):
