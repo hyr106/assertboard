@@ -2299,6 +2299,24 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.PASS)
         self.assertFalse(r.violations)
 
+    def test_antenna_guard_huge_track_crossing_is_detected(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        b = self._blank_board(
+            pads=[PcbPad("Y1", "1", "XTAL", 0.0, 0.0, 20.0, 20.0, 1)],
+            tracks=[PcbTrack("SIG", 1, 8.0, -1e308, 0.0, 1.7e308, 0.0, record_id="t1")],
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_antenna_and_crystal_guard",
+                {"designators": ["Y1"], "margin_mm": 0.5, "layer_ids": [1]},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(r.violations)
+        self.assertIn("t1", r.violations[0].actual)
+
     def test_acid_trap_nan_track_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

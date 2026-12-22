@@ -63,6 +63,14 @@ def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: 
 def _segments_intersect(
     ax1: float, ay1: float, ax2: float, ay2: float, bx1: float, by1: float, bx2: float, by2: float
 ) -> bool:
+    coords = (ax1, ay1, ax2, ay2, bx1, by1, bx2, by2)
+    if not all(math.isfinite(c) for c in coords):
+        return False
+    scale = max(abs(c) for c in coords)
+    if scale == 0:
+        return False
+    ax1, ay1, ax2, ay2, bx1, by1, bx2, by2 = (c / scale for c in coords)
+
     def orient(px, py, qx, qy, rx, ry):
         return (qx - px) * (ry - py) - (qy - py) * (rx - px)
 
@@ -70,7 +78,7 @@ def _segments_intersect(
     d2 = orient(bx1, by1, bx2, by2, ax2, ay2)
     d3 = orient(ax1, ay1, ax2, ay2, bx1, by1)
     d4 = orient(ax1, ay1, ax2, ay2, bx2, by2)
-    return (d1 * d2 < 0) and (d3 * d4 < 0)
+    return (d1 < 0 < d2 or d2 < 0 < d1) and (d3 < 0 < d4 or d4 < 0 < d3)
 
 
 def segment_to_segment(

@@ -1224,18 +1224,23 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
         def _seg_hits_box(
             sx1: float, sy1: float, sx2: float, sy2: float,
             x0: float = x0, x1: float = x1, y0: float = y0, y1: float = y1,
-        ) -> bool:
+        ) -> bool | None:
             if (x0 <= sx1 <= x1 and y0 <= sy1 <= y1) or (x0 <= sx2 <= x1 and y0 <= sy2 <= y1):
                 return True
-            mx, my = (sx1 + sx2) / 2.0, (sy1 + sy2) / 2.0
+            mx, my = sx1 / 2.0 + sx2 / 2.0, sy1 / 2.0 + sy2 / 2.0
             if x0 <= mx <= x1 and y0 <= my <= y1:
                 return True
             from .evidence.connectivity import segment_to_segment
 
+            unknown = False
             for e in ((x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)):
-                if segment_to_segment(sx1, sy1, sx2, sy2, *e) <= 1e-6:
+                d = segment_to_segment(sx1, sy1, sx2, sy2, *e)
+                if not math.isfinite(d):
+                    unknown = True
+                    continue
+                if d <= 1e-6:
                     return True
-            return False
+            return None if unknown else False
 
         for tr in board.tracks:
             if not (tr.source_layer_known and tr.source_geometry_known):
@@ -1248,7 +1253,11 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
                 continue
             if tr.net in own_nets:
                 continue
-            if _seg_hits_box(tr.x1, tr.y1, tr.x2, tr.y2):
+            hit = _seg_hits_box(tr.x1, tr.y1, tr.x2, tr.y2)
+            if hit is None:
+                unknown_track_geometry = True
+                continue
+            if hit:
                 violations.append(
                     Violation(
                         designator=des,
@@ -1256,8 +1265,8 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
                         expected=f"{des} 下方隔离区禁止非豁免网络走线穿越",
                         actual=f"铜层 {tr.layer_id} 走线 {tr.record_id or '?'}（网络 {tr.net}）穿越隔离区",
                         detail="数字/干扰信号线穿越晶振或天线下方易引发停振或 EMI 超标",
-                        pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
-                        pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
+                        pcb_x_mm=f"{mil_to_mm(tr.x1 / 2.0 + tr.x2 / 2.0):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(tr.y1 / 2.0 + tr.y2 / 2.0):.4f}",
                     )
                 )
 
