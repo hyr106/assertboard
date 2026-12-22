@@ -3212,6 +3212,60 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("累计长度非有限", r.note)
 
+    def test_board_outline_large_coords_do_not_error_and_crossing_is_detected(self):
+        from assertboard.evidence.pcb import PcbBoard
+
+        params = {}
+        # 1e307 mil 下面积仍有限，但 x*1000 溢出后 round(inf) 曾抛 OverflowError -> ERROR。
+        b_huge = PcbBoard(
+            "huge-round.epcb2",
+            outline_points=[(1e307, 0.0), (0.0, 0.0), (1e307, 1.0), (0.0, 1.0)],
+        )
+        r_huge = E.evaluate(self._a("pcb_board_outline_valid", params), self._ctx(b_huge))
+        self.assertEqual(r_huge.verdict, Verdict.FAIL)
+        self.assertNotIn("求值异常", r_huge.note)
+
+        # 非相邻边在顶点 P1 接触（P1 落在边 P2-P3 上）。大坐标叉积曾溢出为 inf/NaN
+        # 导致自交漏检而误判 PASS；归一化后必须报出相交。
+        S = 10.0 ** 153.8
+        b_touch = PcbBoard(
+            "huge-touch.epcb2",
+            outline_points=[(0.0, 0.0), (S, 0.0), (-S, 2.0 * S), (2.0 * S, -S)],
+        )
+        r_touch = E.evaluate(self._a("pcb_board_outline_valid", params), self._ctx(b_touch))
+        self.assertEqual(r_touch.verdict, Verdict.FAIL)
+        self.assertTrue(any("相交" in v.actual for v in r_touch.violations), r_touch.violations)
+
+    def test_silkscreen_pin1_marker_distance_or_span_overflow_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbSilkMark
+
+        params = {"designators": ["U1"], "marker_max_distance_mm": 2.5}
+        b_dist = self._blank_board(
+            components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)},
+            pads=[PcbPad("U1", "1", "", 1e308, 0.0, 20.0, 20.0, 1)],
+            silk_marks=[PcbSilkMark(
+                3, "line", -1e308, 0.0, record_id="m1",
+                points=((-1e308, 0.0), (-1e308, 10.0)),
+            )],
+        )
+        r_dist = E.evaluate(self._a("pcb_silkscreen_pin1_marker", params), self._ctx(b_dist))
+        self.assertEqual(r_dist.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(r_dist.violations, [])
+        self.assertIn("溢出", r_dist.note)
+
+        b_span = self._blank_board(
+            components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)},
+            pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)],
+            silk_marks=[PcbSilkMark(
+                3, "line", -1e308, 0.0, record_id="m2",
+                points=((-1e308, 0.0), (1e308, 0.0)),
+            )],
+        )
+        r_span = E.evaluate(self._a("pcb_silkscreen_pin1_marker", params), self._ctx(b_span))
+        self.assertEqual(r_span.verdict, Verdict.UNVERIFIABLE)
+        self.assertEqual(r_span.violations, [])
+        self.assertIn("溢出", r_span.note)
+
 
 if __name__ == "__main__":
     unittest.main()

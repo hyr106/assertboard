@@ -4533,13 +4533,38 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
                 if mark.kind not in ("string", "arc") and len(pts) >= 2:
                     xs = [p[0] for p in pts]
                     ys = [p[1] for p in pts]
-                    span_mm = mil_to_mm(math.hypot(max(xs) - min(xs), max(ys) - min(ys)))
+                    span_dx = max(xs) - min(xs)
+                    span_dy = max(ys) - min(ys)
+                    span_mm = (
+                        mil_to_mm(math.hypot(span_dx, span_dy))
+                        if math.isfinite(span_dx) and math.isfinite(span_dy)
+                        else math.inf
+                    )
+                    if not math.isfinite(span_mm):
+                        had_unknown_mark = True
+                        uncertain.append(f"丝印标记 {mark.record_id or '?'} 跨度计算溢出，无法核对")
+                        continue
                     if span_mm > max_span_mm + 1e-6:
                         continue
-                d_mm = min(
-                    mil_to_mm(math.hypot(px - target_pad.x_mil, py - target_pad.y_mil))
-                    for px, py in pts
-                )
+                d_mm = math.inf
+                mark_overflow = False
+                for px, py in pts:
+                    ddx = px - target_pad.x_mil
+                    ddy = py - target_pad.y_mil
+                    if not (math.isfinite(ddx) and math.isfinite(ddy)):
+                        mark_overflow = True
+                        break
+                    raw_d = math.hypot(ddx, ddy)
+                    if not math.isfinite(raw_d):
+                        mark_overflow = True
+                        break
+                    d_cand = mil_to_mm(raw_d)
+                    if d_cand < d_mm:
+                        d_mm = d_cand
+                if mark_overflow or not math.isfinite(d_mm):
+                    had_unknown_mark = True
+                    uncertain.append(f"丝印标记 {mark.record_id or '?'} 距焊盘距离计算溢出，无法核对")
+                    continue
                 if d_mm < best_dist_mm:
                     best_dist_mm = d_mm
                     best_mark = mark

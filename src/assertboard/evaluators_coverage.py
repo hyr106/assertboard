@@ -1251,15 +1251,23 @@ def eval_pcb_board_outline_valid(a: Assertion, ctx: Context) -> Result:
     # 非相邻重合顶点 / 零长度边
     for i in range(len(pts)):
         p, q = pts[i], pts[(i + 1) % len(pts)]
-        if math.hypot(p[0] - q[0], p[1] - q[1]) <= 1e-6:
+        dx = p[0] - q[0]
+        dy = p[1] - q[1]
+        if math.isfinite(dx) and math.isfinite(dy) and math.hypot(dx, dy) <= 1e-6:
             violations.append(
                 Violation(expected="板框无零长度边", actual=f"边 {i} 两顶点重合", detail=f"顶点 ({mil_to_mm(p[0]):.3f}, {mil_to_mm(p[1]):.3f}) mm")
             )
     n = len(pts)
     if n >= 4:
-        seen_pts: dict[tuple[int, int], int] = {}
+        seen_pts: dict[tuple[int | float, int | float], int] = {}
         for i, (x, y) in enumerate(pts):
-            key = (round(x * 1000), round(y * 1000))
+            # 大坐标（如 1e307 mil）下 x*1000 会溢出为 inf，round(inf) 直接抛 OverflowError；
+            # 缩放后可表示时按 0.001 mil 量化，超出可表示范围时退回精确浮点值比较。
+            sx, sy = x * 1000.0, y * 1000.0
+            key = (
+                round(sx) if math.isfinite(sx) else x,
+                round(sy) if math.isfinite(sy) else y,
+            )
             if key in seen_pts and not (i == n - 1 and seen_pts[key] == 0):
                 violations.append(
                     Violation(expected="板框无重复顶点", actual=f"顶点 {seen_pts[key]} 与 {i} 重合", detail=f"({mil_to_mm(x):.3f}, {mil_to_mm(y):.3f}) mm")
@@ -1276,41 +1284,42 @@ def eval_pcb_board_outline_valid(a: Assertion, ctx: Context) -> Result:
     if max_area is not None and area_mm2 - 1e-6 > float(max_area):
         violations.append(Violation(expected=f"板框面积 <= {max_area:g} mm²", actual=f"{area_mm2:.3f} mm²"))
 
-    # 非相邻边相交（自交）
+    # 非相邻边相交（自交）。大坐标直接做叉积会溢出为 inf/NaN，令相交判定
+    # 静默为 False（自交板框被误判 PASS）或误报相交；先把四点按最大坐标
+    # 归一化到 [-1, 1] 再做方向值比较，接触/共线判定使用相对容差。
     if n >= 4:
-        def orient(ax, ay, bx, by, cx, cy):
-            return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-
-        def on_seg(ax, ay, bx, by, px, py):
-            return (
-                min(ax, bx) - 1e-9 <= px <= max(ax, bx) + 1e-9
-                and min(ay, by) - 1e-9 <= py <= max(ay, by) + 1e-9
-                and abs(orient(ax, ay, bx, by, px, py)) <= 1e-6
-            )
-
         def seg_hit(p1, p2, p3, p4):
-            ax, ay = p1
-            bx, by = p2
-            cx, cy = p3
-            dx, dy = p4
+            coords = (p1[0], p1[1], p2[0], p2[1], p3[0], p3[1], p4[0], p4[1])
+            scale = max(abs(v) for v in coords)
+            if scale == 0:
+                return True
+            ax, ay, bx, by, cx, cy, dx, dy = (v / scale for v in coords)
+            eps = 1e-12
+
+            def orient(px, py, qx, qy, rx, ry):
+                return (qx - px) * (ry - py) - (qy - py) * (rx - px)
+
+            def on_seg(px, py, qx, qy, rx, ry):
+                return (
+                    min(px, qx) - eps <= rx <= max(px, qx) + eps
+                    and min(py, qy) - eps <= ry <= max(py, qy) + eps
+                    and abs(orient(px, py, qx, qy, rx, ry)) <= eps
+                )
+
             o1 = orient(ax, ay, bx, by, cx, cy)
             o2 = orient(ax, ay, bx, by, dx, dy)
             o3 = orient(cx, cy, dx, dy, ax, ay)
             o4 = orient(cx, cy, dx, dy, bx, by)
-            eps = 1e-6
             if ((o1 > eps and o2 < -eps) or (o1 < -eps and o2 > eps)) and (
                 (o3 > eps and o4 < -eps) or (o3 < -eps and o4 > eps)
             ):
                 return True
-            if abs(o1) <= eps and on_seg(ax, ay, bx, by, cx, cy):
-                return True
-            if abs(o2) <= eps and on_seg(ax, ay, bx, by, dx, dy):
-                return True
-            if abs(o3) <= eps and on_seg(cx, cy, dx, dy, ax, ay):
-                return True
-            if abs(o4) <= eps and on_seg(cx, cy, dx, dy, bx, by):
-                return True
-            return False
+            return (
+                on_seg(ax, ay, bx, by, cx, cy)
+                or on_seg(ax, ay, bx, by, dx, dy)
+                or on_seg(cx, cy, dx, dy, ax, ay)
+                or on_seg(cx, cy, dx, dy, bx, by)
+            )
 
         crossings: list[tuple[int, int]] = []
         for i in range(n):
