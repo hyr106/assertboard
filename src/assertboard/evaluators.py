@@ -9150,6 +9150,7 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     worst_mm = float("inf")
     pairs_checked = 0
+    overflow_pairs = 0
     for i in range(len(vias)):
         for j in range(i + 1, len(vias)):
             v1, v2 = vias[i], vias[j]
@@ -9159,8 +9160,21 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
             if diff_only and same_net:
                 continue
             pairs_checked += 1
-            center_mm = mil_to_mm(math.hypot(v1.x_mil - v2.x_mil, v1.y_mil - v2.y_mil))
-            wall_mm = center_mm - 0.5 * (mil_to_mm(v1.hole_mil) + mil_to_mm(v2.hole_mil))
+            dx = v1.x_mil - v2.x_mil
+            dy = v1.y_mil - v2.y_mil
+            if not (math.isfinite(dx) and math.isfinite(dy)):
+                overflow_pairs += 1
+                continue
+            center_mil = math.hypot(dx, dy)
+            if not math.isfinite(center_mil):
+                overflow_pairs += 1
+                continue
+            center_mm = mil_to_mm(center_mil)
+            radius_mm = mil_to_mm(v1.hole_mil) / 2.0 + mil_to_mm(v2.hole_mil) / 2.0
+            wall_mm = center_mm - radius_mm
+            if not all(math.isfinite(value) for value in (center_mm, radius_mm, wall_mm)):
+                overflow_pairs += 1
+                continue
             if wall_mm < worst_mm:
                 worst_mm = wall_mm
             if wall_mm + 1e-6 < min_wall_mm:
@@ -9170,8 +9184,8 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
                         expected=f"过孔孔壁到孔壁净距 >= {min_wall_mm:g} mm",
                         actual=f"{wall_mm:.4f} mm（中心距 {center_mm:.4f} mm）",
                         detail=f"过孔 {v1.record_id or '?'} 与 {v2.record_id or '?'} 钻孔间距过近存在破壁风险",
-                        pcb_x_mm=f"{mil_to_mm((v1.x_mil + v2.x_mil) / 2.0):.4f}",
-                        pcb_y_mm=f"{mil_to_mm((v1.y_mil + v2.y_mil) / 2.0):.4f}",
+                        pcb_x_mm=f"{mil_to_mm(v1.x_mil / 2.0 + v2.x_mil / 2.0):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(v1.y_mil / 2.0 + v2.y_mil / 2.0):.4f}",
                     )
                 )
 
@@ -9179,10 +9193,14 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     evidence = (
         f"过孔孔壁间距检查：比对 {pairs_checked} 对过孔，实测最小孔壁净距 {worst_s}，要求 >= {min_wall_mm:g} mm"
     )
+    if overflow_pairs:
+        evidence += f"；另有 {overflow_pairs} 对过孔因中心距/孔径算术溢出未能核对"
     if violations:
         return _fail(a, violations[:20], evidence)
     if pairs_checked == 0:
         return _unverifiable(a, "过孔孔壁间距检查：没有满足相同/不同网络过滤条件的过孔对，无法判定")
+    if overflow_pairs:
+        return _unverifiable(a, evidence)
     return _ok(a, evidence)
 
 

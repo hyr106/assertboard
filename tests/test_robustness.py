@@ -2844,6 +2844,22 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_via_to_via_clearance_overflow_is_unverifiable_not_pass(self):
+        from assertboard.evidence.pcb import PcbVia
+
+        b = self._blank_board(
+            vias=[
+                PcbVia("A", -1e308, 0.0, 10.0, 20.0, record_id="v1"),
+                PcbVia("B", 1e308, 0.0, 10.0, 20.0, record_id="v2"),
+            ]
+        )
+        r = E.evaluate(
+            self._a("pcb_via_to_via_clearance", {"min_hole_wall_mm": 0.2}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("溢出", r.note)
+
     def test_hole_to_hole_overflow_is_unverifiable_not_pass_or_fail(self):
         from assertboard.evidence.pcb import PcbVia
 
