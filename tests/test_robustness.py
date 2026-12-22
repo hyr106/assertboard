@@ -3198,6 +3198,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_component_courtyard_clearance", {"min_clearance_mm": 0.2}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
+
+        b = self._blank_board(
+            components={"R1": PcbComponent("R1", 100.0, 100.0, 0.0, 1)},
+            pads=[
+                PcbPad("R1", "1", "N1", 80.0, 100.0, 30.0, 30.0, 1, hole_mil=-10.0),
+                PcbPad("R1", "2", "N2", 120.0, 100.0, 30.0, 30.0, 1, hole_mil=-10.0),
+            ],
+            tracks=[
+                PcbTrack("N1", 1, 6.0, 50.0, 100.0, 80.0, 100.0, record_id="t1"),
+                PcbTrack("N2", 1, 6.0, 120.0, 100.0, 150.0, 100.0, record_id="t2"),
+            ],
+        )
+        r = E.evaluate(self._a("pcb_tombstone_pad_symmetry", {"max_width_ratio": 2.5}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

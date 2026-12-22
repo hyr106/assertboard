@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.185] - 2026-12-22
+
+- 立碑热对称检查拒绝负钻孔焊盘：`pcb_tombstone_pad_symmetry` 原只校验 `hole_mil` 有限，`hole_mil < 0` 时 `hole_mil > 0` 为假，会落入贴片器件分支参与对称性检查，钻孔数据非法时仍可能返回 PASS。现在负钻孔记入 `uncertain_geom` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（两焊盘负钻孔的对称走线不得 PASS），基线 1570→1571；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.184] - 2026-12-22
 
 - 器件占位间距检查不再静默跳过无焊盘器件：`pcb_component_courtyard_clearance` 原先把 `pads_of(des)` 为空的器件直接 `continue`，若其余有焊盘器件两两远离会返回 PASS，但该器件实际未参与占位检查。现在无焊盘器件记入 `uncertain_geom`，按 UNVERIFIABLE 处理。新增 1 项回归测试（含无焊盘器件时不得 PASS），基线 1569→1570；18 个本地案例判定与 baseline 一致。

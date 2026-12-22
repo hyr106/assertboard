@@ -9124,8 +9124,8 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
         pads = board.pads_of(des)
         if len(pads) != 2:
             continue
-        if any(not _finite_nums(p.hole_mil) for p in pads):
-            uncertain_geom.append(f"器件 {des} 焊盘钻孔信息非有限，无法判定贴片类型")
+        if any(not _finite_nums(p.hole_mil) or p.hole_mil < 0 for p in pads):
+            uncertain_geom.append(f"器件 {des} 焊盘钻孔信息非有限或为负，无法判定贴片类型")
             continue
         if any(p.layer_id == 12 or p.hole_mil > 0 for p in pads):
             continue
