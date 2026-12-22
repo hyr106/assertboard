@@ -173,6 +173,46 @@ class TestPcbViaStubMax(unittest.TestCase):
         self.assertEqual(r_arc.verdict, Verdict.FAIL, r_arc.evidence)
         self.assertIn("1.2375 mm", r_arc.violations[0].actual)
 
+    def test_unknown_layer_or_geometry_copper_marks_via_stub_unverifiable(self):
+        t_top = PcbTrack(net="HS_P", layer_id=1, width_mil=6, x1=100, y1=300, x2=300, y2=300, record_id="t1")
+        t_in1 = PcbTrack(net="HS_P", layer_id=15, width_mil=6, x1=300, y1=300, x2=500, y2=300, record_id="t2")
+        v_blind = PcbVia(net="HS_P", x_mil=300, y_mil=300, hole_mil=8, diameter_mil=16, record_id="v_blind", via_type="BLIND", rule_name="L1-L2")
+        rt = _six_layer_stackup_runtime()
+        params = {"net": "HS_P", "max_stub_mm": 0.3}
+
+        b_base = _board_6l(tracks=[t_top, t_in1], vias=[v_blind])
+        r_base = evaluate(_a("pcb_via_stub_max", params), _ctx(b_base, rt))
+        self.assertEqual(r_base.verdict, Verdict.PASS, r_base.evidence)
+
+        # 对已知 1/15 两层连接的盲孔而言残桩为 0；但同网存在层或几何未知的走线/圆弧时，
+        # 它可能实际落在其它连接层上，不能静默忽略后继续判 PASS，应降级为 UNVERIFIABLE。
+        bad_tracks = [
+            PcbTrack(
+                net="HS_P", layer_id=2, width_mil=6, x1=300, y1=300, x2=500, y2=300,
+                record_id="t_geom", source_geometry_known=False,
+            ),
+            PcbTrack(
+                net="HS_P", layer_id=2, width_mil=6, x1=300, y1=300, x2=500, y2=300,
+                record_id="t_layer", source_layer_known=False,
+            ),
+        ]
+        for bad in bad_tracks:
+            with self.subTest(record_id=bad.record_id):
+                b = _board_6l(tracks=[t_top, t_in1, bad], vias=[v_blind])
+                r = evaluate(_a("pcb_via_stub_max", params), _ctx(b, rt))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+                self.assertIn("铜层/几何未知", r.note)
+
+        bad_arc = PcbArc(
+            net="HS_P", layer_id=2, width_mil=6, x1=300, y1=300, x2=500, y2=300,
+            angle_deg=30.0, arc_type="DOT", record_id="a_layer", source_layer_known=False,
+        )
+        b_arc = _board_6l(tracks=[t_top, t_in1], vias=[v_blind])
+        b_arc.arcs = [bad_arc]
+        r_arc = evaluate(_a("pcb_via_stub_max", params), _ctx(b_arc, rt))
+        self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.evidence)
+        self.assertIn("铜层/几何未知", r_arc.note)
+
 
 class TestPcbSignalLayerReferenceAdjacent(unittest.TestCase):
     def test_pass_with_gnd_planes_and_fail_when_missing_or_dielectric_too_thick(self):

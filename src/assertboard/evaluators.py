@@ -3641,8 +3641,13 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"PCB 中未找到网络 {net} 的过孔")
 
     via_layers = load_via_layers(board)
-    net_tracks = [t for t in board.tracks_of(net) if t.source_layer_known and t.source_geometry_known]
-    net_arcs = [ar for ar in board.arcs_of(net) if ar.source_layer_known and ar.source_geometry_known]
+    all_net_tracks = list(board.tracks_of(net))
+    all_net_arcs = list(board.arcs_of(net))
+    net_tracks = [t for t in all_net_tracks if t.source_layer_known and t.source_geometry_known]
+    net_arcs = [ar for ar in all_net_arcs if ar.source_layer_known and ar.source_geometry_known]
+    unknown_net_copper = (
+        len(net_tracks) < len(all_net_tracks) or len(net_arcs) < len(all_net_arcs)
+    )
     net_pads = [p for p in board.pads if p.net == net]
     has_arc = any(rec.get("type") == "ARC" and rec.get("net") == net and not rec.get("modeled_arc") for rec in board.unmodeled_copper)
 
@@ -3650,6 +3655,8 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
     uncertain: list[str] = []
     if has_arc:
         uncertain.append(f"网络 {net} 含未建模弧线走线，可能低估实际连接层")
+    if unknown_net_copper:
+        uncertain.append(f"网络 {net} 含铜层/几何未知的走线或圆弧，可能低估实际连接层")
     checked = 0
     worst_stub_mm = 0.0
 
