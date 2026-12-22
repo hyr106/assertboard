@@ -243,6 +243,18 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
         b_bad = PcbBoard(path="s.epcb2", components={"U1": PcbComponent("U1", 50, 0, 0, 1)}, pads=pads_bad)
         self.assertEqual(evaluate(_a("pcb_solder_mask_bridge_check", {"min_pad_gap_mm": 0.18}), _ctx([], b_bad)).verdict, Verdict.FAIL)
 
+    def test_pcb_solder_mask_bridge_rejects_negative_hole_as_smd(self):
+        # 钻孔为负数的焊盘属于无效数据，不应被当成贴片焊盘当作 PASS
+        pads_bad_hole = [
+            PcbPad("U1", str(i + 1), f"N{i}", i * 50.0, 0.0, 20.0, 40.0, 1, hole_mil=-10.0)
+            for i in range(6)
+        ]
+        b_bad_hole = PcbBoard(path="s.epcb2", components={"U1": PcbComponent("U1", 100, 0, 0, 1)}, pads=pads_bad_hole)
+        self.assertEqual(
+            evaluate(_a("pcb_solder_mask_bridge_check", {"min_pad_gap_mm": 0.18}), _ctx([], b_bad_hole)).verdict,
+            Verdict.UNVERIFIABLE,
+        )
+
     def test_pcb_bga_escape_via_pitch(self):
         pads = [PcbPad("U1", "1", "A", 100.0, 100.0, 16.0, 16.0, 1)]
         b_ok = PcbBoard(path="b.epcb2", pads=pads, vias=[PcbVia("A", 100, 100, 8, 16, "v1"), PcbVia("B", 130, 100, 8, 16, "v2")])

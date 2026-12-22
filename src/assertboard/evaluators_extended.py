@@ -796,6 +796,9 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
             if not math.isfinite(hole):
                 unknown = True
                 continue
+            if hole < 0:
+                unknown = True
+                continue
             if hole <= 0:
                 smd_pads.append(p)
         if len(smd_pads) < min_pins:

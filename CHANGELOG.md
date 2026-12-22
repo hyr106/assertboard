@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.172] - 2026-12-22
+
+- 阻焊桥检查拒绝负钻孔焊盘冒充贴片焊盘：`pcb_solder_mask_bridge_check` 原先把 `hole_mil < 0` 落入 `hole <= 0` 分支当作 SMD 焊盘正常参与间距计算，可能在钻孔数据非法时仍给出 PASS/FAIL。现在 `hole_mil < 0` 记入 `unknown` 并按 UNVERIFIABLE 处理，与其它检查的负钻孔语义一致。新增 1 项回归测试（6 个负钻孔焊盘应判 UNVERIFIABLE），基线 1557→1558；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.171] - 2026-12-22
 
 - 过孔残桩检查补齐通孔焊盘跨层语义：`pcb_via_stub_max` 原先只把 `layer_id == 12` 的焊盘当作接触全部铜层，`hole_mil > 0` 但 `layer_id=1` 的通孔焊盘只按第 1 层处理，会把实际通过通孔焊盘连接到的层漏算，可能把无残桩的盲孔误判为连接层不足（UNVERIFIABLE）。现在按 `layer_id == 12 or hole_mil > 0` 使用过孔全部接触层，并把 `hole_mil` 纳入有限性与非负校验。新增 1 项回归测试（通孔焊盘连接 L1-L2 盲孔两端应判 PASS），基线 1556→1557；18 个本地案例判定与 baseline 一致。
