@@ -909,7 +909,7 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
                 hole_mm = mil_to_mm(float(v.hole_mil))
             except (TypeError, ValueError, OverflowError):
                 hole_mm = math.nan
-            if not math.isfinite(hole_mm):
+            if not math.isfinite(hole_mm) or hole_mm < 0:
                 uncertain = True
             elif hole_mm > max_hole + 1e-6:
                 violations.append(
@@ -927,7 +927,7 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
                 dia_mm = mil_to_mm(float(v.diameter_mil))
             except (TypeError, ValueError, OverflowError):
                 dia_mm = math.nan
-            if not math.isfinite(dia_mm):
+            if not math.isfinite(dia_mm) or dia_mm < 0:
                 uncertain = True
             elif dia_mm > max_dia + 1e-6:
                 violations.append(

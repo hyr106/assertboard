@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.180] - 2026-12-22
+
+- BGA/QFN 扇出检查拒绝负孔径/负外径过孔：`pcb_bga_escape_via_pitch` 原先只在 `hole_mm > max_hole` 或 `dia_mm > max_dia` 时记违规，负孔径/负外径是有限数且不超上限，会被当作合格过孔并返回 PASS。现在 `hole_mm < 0` 或 `dia_mm < 0` 记入 `uncertain`，按 UNVERIFIABLE 处理。新增 1 项回归测试（扇出区域仅含负孔径或负外径过孔时不得 PASS），基线 1565→1566；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.179] - 2026-12-22
 
 - 安装孔净空检查拒绝负钻孔候选：`pcb_mounting_hole_clearance` 在按孔径筛选安装孔时原先把 `hole_mil < 0` 的焊盘静默跳过（不满足 `hole_mil >= min_hole_mm`），若板上另有合法安装孔会返回 PASS。现在负钻孔焊盘记入待复核并按 UNVERIFIABLE 处理。新增 1 项回归测试（合法安装孔 + 负钻孔焊盘不得 PASS），基线 1564→1565；18 个本地案例判定与 baseline 一致。

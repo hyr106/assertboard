@@ -3141,6 +3141,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_bga_escape_negative_via_drill_or_diameter_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        for hole, dia in ((-8.0, 16.0), (8.0, -16.0)):
+            b = self._blank_board(
+                pads=[PcbPad("U1", "1", "N", 500.0, 500.0, 40.0, 40.0, 1)],
+                vias=[PcbVia("N", 500.0, 500.0, hole, dia, record_id="v1")],
+            )
+            r = E.evaluate(
+                self._a(
+                    "pcb_bga_escape_via_pitch",
+                    {"designator": "U1", "min_via_pitch_mm": 0.1, "max_hole_mm": 0.25, "max_diameter_mm": 0.5},
+                ),
+                self._ctx(b),
+            )
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, f"hole={hole} dia={dia}: {r.evidence}")
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
