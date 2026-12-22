@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.173] - 2026-12-22
+
+- 孔到孔间距检查不再静默跳过负钻孔焊盘：`pcb_hole_to_hole_clearance` 原先在有限性校验前就执行 `p.hole_mil <= 0: continue`，`hole_mil < 0` 的非法焊盘会被当作无钻孔跳过，若其它有效孔间距全部合格会返回 PASS。现在先做有限性/负值校验，非有限或负钻孔记 `uncertain=True` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（含负钻孔焊盘时不得 PASS），基线 1558→1559；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.172] - 2026-12-22
 
 - 阻焊桥检查拒绝负钻孔焊盘冒充贴片焊盘：`pcb_solder_mask_bridge_check` 原先把 `hole_mil < 0` 落入 `hole <= 0` 分支当作 SMD 焊盘正常参与间距计算，可能在钻孔数据非法时仍给出 PASS/FAIL。现在 `hole_mil < 0` 记入 `unknown` 并按 UNVERIFIABLE 处理，与其它检查的负钻孔语义一致。新增 1 项回归测试（6 个负钻孔焊盘应判 UNVERIFIABLE），基线 1557→1558；18 个本地案例判定与 baseline 一致。

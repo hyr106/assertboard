@@ -774,10 +774,10 @@ def eval_pcb_hole_to_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if designs is not None and p.designator.strip() not in designs:
                 continue
-            if p.hole_mil <= 0:
-                continue
-            if not _finite(p.x_mil, p.y_mil, p.hole_mil):
+            if not _finite(p.x_mil, p.y_mil, p.hole_mil) or p.hole_mil < 0:
                 uncertain = True
+                continue
+            if p.hole_mil == 0:
                 continue
             holes.append({
                 "kind": "pad", "x": p.x_mil, "y": p.y_mil, "d": p.hole_mil,
