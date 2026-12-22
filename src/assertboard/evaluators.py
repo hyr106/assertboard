@@ -4066,7 +4066,7 @@ def _parallel_overlap_and_center_dist_mil(
         return None
     # 在重叠区间中点处计算两段中心线的垂直距离
     nx, ny = -uy1, ux1
-    s_mid = 0.5 * (lo + hi)
+    s_mid = lo / 2.0 + hi / 2.0
     # t1 上的重叠中点
     frac1 = (s_mid - s1_a) / (s1_b - s1_a) if abs(s1_b - s1_a) > 1e-9 else 0.5
     p1x = t1.x1 + frac1 * dx1
@@ -4264,7 +4264,7 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                     continue
                 if mil_to_mm(run_mil) + 1e-6 < min_run_mm:
                     continue
-                edge_mm = mil_to_mm(max(0.0, cdist_mil - 0.5 * (tp.width_mil + tn.width_mil)))
+                edge_mm = mil_to_mm(max(0.0, cdist_mil - (tp.width_mil / 2.0 + tn.width_mil / 2.0)))
                 candidates.append((edge_mm, mil_to_mm(run_mil), tn, mid_mil))
             if not candidates:
                 continue

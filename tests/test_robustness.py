@@ -3362,6 +3362,83 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertTrue(any("过孔 v1" in v.actual and "侵入禁布区" in v.actual for v in r.violations))
         self.assertTrue(any("器件 C1" in v.actual and "中心落入禁布区" in v.actual for v in r.violations))
 
+    @staticmethod
+    def _huge_square_board(**kwargs):
+        from assertboard.evidence.pcb import PcbBoard
+
+        big = 1.7e308
+        return PcbBoard(
+            "huge-connectivity.epcb2",
+            outline_points=[(-big, -big), (big, -big), (big, big), (-big, big)],
+            copper_layer_ids={1, 2},
+            copper_layers=["Top Layer", "Bottom Layer"],
+            layer_names={1: "Top Layer", 2: "Bottom Layer"},
+            **kwargs,
+        )
+
+    def test_net_routed_huge_track_width_sum_does_not_false_connect(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        w = 1e308
+        pad1 = PcbPad("P1", "1", "N", 0.0, 0.0, 20.0, 20.0, 1)
+        pad2 = PcbPad("P2", "1", "N", 1.4e308, 0.0, 20.0, 20.0, 1)
+        t1 = PcbTrack("N", 1, w, 0.0, 0.0, 0.0, 0.0, record_id="t1")
+        t2 = PcbTrack("N", 1, w, 1.5e308, 0.0, 1.5e308, 0.0, record_id="t2")
+        r = E.evaluate(
+            self._a("pcb_net_routed", {"nets": ["N"]}),
+            self._ctx(self._huge_square_board(pads=[pad1, pad2], tracks=[t1, t2])),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+        self.assertTrue(any("P2.1" in v.actual for v in r.violations))
+
+    def test_net_routed_huge_via_diameter_sum_does_not_false_connect(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        w = 1e308
+        pad1 = PcbPad("P1", "1", "N", 0.0, 0.0, 20.0, 20.0, 1)
+        pad2 = PcbPad("P2", "1", "N", 1.4e308, 0.0, 20.0, 20.0, 1)
+        v1 = PcbVia("N", 0.0, 0.0, 12.0, w, record_id="v1", via_type="NORMAL", rule_name="")
+        v2 = PcbVia("N", 1.5e308, 0.0, 12.0, w, record_id="v2", via_type="NORMAL", rule_name="")
+        r = E.evaluate(
+            self._a("pcb_net_routed", {"nets": ["N"]}),
+            self._ctx(self._huge_square_board(pads=[pad1, pad2], vias=[v1, v2])),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+        self.assertTrue(any("P2.1" in v.actual for v in r.violations))
+
+    def test_net_routed_huge_pad_radius_does_not_false_connect(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        big_pad = PcbPad("P1", "1", "N", 0.0, 0.0, 1.7e308, 1.7e308, 1)
+        pad2 = PcbPad("P2", "1", "N", 1.5e308, 0.0, 20.0, 20.0, 1)
+        tr = PcbTrack("N", 1, 10.0, 1.5e308, 0.0, 1.5e308, 0.0, record_id="far")
+        r = E.evaluate(
+            self._a("pcb_net_routed", {"nets": ["N"]}),
+            self._ctx(self._huge_square_board(pads=[big_pad, pad2], tracks=[tr])),
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+        self.assertTrue(any("孤立分组" in v.actual for v in r.violations))
+
+    def test_diff_pair_edge_gap_huge_width_sum_overflow_keeps_real_gap(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        w = 1e308
+        tp = PcbTrack("POS", 1, w, -1e300, 0.0, 1e300, 0.0, record_id="tp")
+        tn = PcbTrack("NEG", 1, w, -1e300, 1.0001e308, 1e300, 1.0001e308, record_id="tn")
+        params = {
+            "positive_net": "POS",
+            "negative_net": "NEG",
+            "gap_range_mm": [1e300, 1e303],
+            "min_parallel_run_mm": 1.0,
+        }
+        r = E.evaluate(
+            self._a("pcb_diff_pair_coupling_and_split", params),
+            self._ctx(self._huge_square_board(tracks=[tp, tn])),
+        )
+        # 线宽各 1e308 mil，中心距 1.0001e308 mil，真实铜边间距 1e304 mil ≈ 2.54e302 mm；
+        # 旧代码先做 (w1+w2) 溢出为 inf 再把净距吞成 0 mm 误报 FAIL。
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+
 
 if __name__ == "__main__":
     unittest.main()

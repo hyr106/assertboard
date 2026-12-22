@@ -388,7 +388,7 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
             if a.layer_id != b.layer_id or not a.net or not b.net or a.net.strip() == b.net.strip():
                 continue
             d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
-            gap = max(0.0, d - (a.width_mil + b.width_mil) / 2.0)
+            gap = max(0.0, d - (a.width_mil / 2.0 + b.width_mil / 2.0))
             label = (
                 f"{a.net}({a.record_id or '-'}) ↔ {b.net}({b.record_id or '-'}) L{a.layer_id}"
             )

@@ -358,7 +358,7 @@ def analyze_net(
             if a.layer_id != b.layer_id:
                 continue
             d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
-            if d <= (a.width_mil + b.width_mil) / 2:
+            if d <= (a.width_mil / 2.0 + b.width_mil / 2.0):
                 uf.union(track_i(i), track_i(j))
 
     # 走线 - 过孔
@@ -387,7 +387,7 @@ def analyze_net(
                 continue
             a, b = vias[i], vias[j]
             d = math.hypot(a.x_mil - b.x_mil, a.y_mil - b.y_mil)
-            if d <= (a.diameter_mil + b.diameter_mil) / 2:
+            if d <= (a.diameter_mil / 2.0 + b.diameter_mil / 2.0):
                 uf.union(via_i(i), via_i(j))
 
     # POURED 铜皮孤岛 - 焊盘 / 过孔 / 走线端点（显式开启 include_filled_pours 时生效）

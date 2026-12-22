@@ -106,7 +106,7 @@ class PcbPad:
     @property
     def radius_mil(self) -> float:
         """外接圆半径，用于"点是否落在焊盘上"的宽松判定。"""
-        return 0.5 * math.hypot(self.width_mil, self.height_mil)
+        return math.hypot(self.width_mil / 2.0, self.height_mil / 2.0)
 
 
 @dataclass
