@@ -3237,6 +3237,30 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r_bga.verdict, Verdict.FAIL, r_bga.note)
         self.assertNotIn("inf", r_bga.violations[0].pcb_x_mm.lower())
 
+    def test_track_pad_clearance_negative_track_or_arc_width_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbArc, PcbPad, PcbTrack
+
+        pad = PcbPad("U1", "1", "GND", 5000.0, 0.0, 20.0, 20.0, 1)
+        a = self._a("pcb_track_pad_clearance", {"min_clearance_mm": 0.2})
+
+        b_track = self._blank_board(
+            pads=[pad],
+            tracks=[PcbTrack("SIG", 1, -10.0, 0.0, 0.0, 100.0, 0.0, record_id="neg-w")],
+        )
+        r_track = E.evaluate(a, self._ctx(b_track))
+        self.assertEqual(r_track.verdict, Verdict.UNVERIFIABLE, r_track.note)
+
+        b_arc = self._blank_board(
+            pads=[pad],
+            arcs=[PcbArc(
+                net="SIG", layer_id=1, width_mil=-10.0,
+                x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0,
+                record_id="neg-arc",
+            )],
+        )
+        r_arc = E.evaluate(a, self._ctx(b_arc))
+        self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.note)
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

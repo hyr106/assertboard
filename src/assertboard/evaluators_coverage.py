@@ -539,7 +539,11 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             )
 
     for t in tracks:
-        if not t.source_geometry_known or not _finite(t.x1, t.y1, t.x2, t.y2, t.width_mil):
+        if (
+            not t.source_geometry_known
+            or not _finite(t.x1, t.y1, t.x2, t.y2, t.width_mil)
+            or t.width_mil < 0
+        ):
             uncertain = True
             continue
         if layer_filter and t.source_layer_known and t.layer_id not in layer_filter:
@@ -587,8 +591,10 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
             _check_pair(t, "走线", dist, half_w, p, t.layer_id)
 
     for arc in arcs:
-        if not getattr(arc, "source_geometry_known", True) or not _finite(
-            arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg
+        if (
+            not getattr(arc, "source_geometry_known", True)
+            or not _finite(arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)
+            or arc.width_mil < 0
         ):
             uncertain = True
             continue
