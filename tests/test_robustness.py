@@ -3158,6 +3158,16 @@ class TestNanGeometryGuards(unittest.TestCase):
             )
             self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, f"hole={hole} dia={dia}: {r.evidence}")
 
+    def test_silkscreen_over_pad_negative_drill_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbSilkMark
+
+        b = self._blank_board(
+            pads=[PcbPad("R1", "1", "SIG", 100.0, 100.0, 30.0, 30.0, 1, hole_mil=-10.0)],
+            silk_marks=[PcbSilkMark(layer_id=3, kind="string", x_mil=200.0, y_mil=200.0, text="R1", record_id="s1")],
+        )
+        r = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

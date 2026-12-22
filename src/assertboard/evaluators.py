@@ -9473,7 +9473,10 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         except (TypeError, ValueError, OverflowError):
             uncertain = True
             continue
-        if not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang, p.hole_mil) or p.width_mil <= 0 or p.height_mil <= 0:
+        if (
+            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang, p.hole_mil)
+            or p.width_mil <= 0 or p.height_mil <= 0 or p.hole_mil < 0
+        ):
             uncertain = True
             continue
         if p.layer_id == 12 or p.hole_mil > 0:

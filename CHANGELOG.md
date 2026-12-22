@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.181] - 2026-12-22
+
+- 丝印压焊盘检查拒绝负钻孔焊盘：`pcb_silkscreen_over_pad` 原先只校验几何数值有限，`hole_mil < 0` 会落入 `hole_mil > 0` 为假的普通贴片分支参与检查，钻孔数据非法时仍可能返回 PASS。现在负钻孔记入 `uncertain` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（负钻孔焊盘远离丝印时不得 PASS），基线 1566→1567；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.180] - 2026-12-22
 
 - BGA/QFN 扇出检查拒绝负孔径/负外径过孔：`pcb_bga_escape_via_pitch` 原先只在 `hole_mm > max_hole` 或 `dia_mm > max_dia` 时记违规，负孔径/负外径是有限数且不超上限，会被当作合格过孔并返回 PASS。现在 `hole_mm < 0` 或 `dia_mm < 0` 记入 `uncertain`，按 UNVERIFIABLE 处理。新增 1 项回归测试（扇出区域仅含负孔径或负外径过孔时不得 PASS），基线 1565→1566；18 个本地案例判定与 baseline 一致。
