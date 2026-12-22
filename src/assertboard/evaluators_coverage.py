@@ -792,7 +792,23 @@ def eval_pcb_hole_to_hole_clearance(a: Assertion, ctx: Context) -> Result:
             h2 = holes[j]
             if same_des_exempt and h1["kind"] == "pad" and h2["kind"] == "pad" and h1["designator"] == h2["designator"]:
                 continue
-            gap = math.hypot(h1["x"] - h2["x"], h1["y"] - h2["y"]) - (h1["d"] + h2["d"]) / 2.0
+            dx = h1["x"] - h2["x"]
+            dy = h1["y"] - h2["y"]
+            if not _finite(dx, dy):
+                uncertain = True
+                continue
+            center_mil = math.hypot(dx, dy)
+            if not _finite(center_mil):
+                uncertain = True
+                continue
+            radius_sum = h1["d"] / 2.0 + h2["d"] / 2.0
+            if not _finite(radius_sum):
+                uncertain = True
+                continue
+            gap = center_mil - radius_sum
+            if not _finite(gap):
+                uncertain = True
+                continue
             min_gap = min(min_gap, gap)
             if gap + 1e-6 < min_mil:
                 violations.append(
@@ -807,7 +823,8 @@ def eval_pcb_hole_to_hole_clearance(a: Assertion, ctx: Context) -> Result:
                     )
                 )
 
-    evidence = f"孔到孔间距检查：共 {len(holes)} 个钻孔，最小孔壁间距 {mil_to_mm(min_gap):.4f} mm"
+    min_gap_text = f"{mil_to_mm(min_gap):.4f} mm" if _finite(min_gap) else "无法计算（数值溢出）"
+    evidence = f"孔到孔间距检查：共 {len(holes)} 个钻孔，最小孔壁间距 {min_gap_text}"
     if violations:
         return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 处不足")
     if uncertain:

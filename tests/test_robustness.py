@@ -2844,6 +2844,33 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_hole_to_hole_overflow_is_unverifiable_not_pass_or_fail(self):
+        from assertboard.evidence.pcb import PcbVia
+
+        b_far = self._blank_board(
+            vias=[
+                PcbVia("A", -1e308, 0.0, 10.0, 20.0, record_id="v1"),
+                PcbVia("B", 1e308, 0.0, 10.0, 20.0, record_id="v2"),
+            ]
+        )
+        r_far = E.evaluate(
+            self._a("pcb_hole_to_hole_clearance", {"min_clearance_mm": 0.2}),
+            self._ctx(b_far),
+        )
+        self.assertEqual(r_far.verdict, Verdict.UNVERIFIABLE)
+        b_big = self._blank_board(
+            vias=[
+                PcbVia("A", 0.0, 0.0, 1.6e308, 1.7e308, record_id="v1"),
+                PcbVia("B", 100.0, 0.0, 1.6e308, 1.7e308, record_id="v2"),
+            ]
+        )
+        r_big = E.evaluate(
+            self._a("pcb_hole_to_hole_clearance", {"min_clearance_mm": 0.2}),
+            self._ctx(b_big),
+        )
+        self.assertEqual(r_big.verdict, Verdict.FAIL)
+        self.assertNotIn("inf", r_big.violations[0].actual)
+
     def test_trace_current_capacity_overflow_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
