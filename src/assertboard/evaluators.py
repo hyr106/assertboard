@@ -6492,11 +6492,38 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
     # IPC-2221: I = k * (dT^0.44) * (A_mil2^0.725), k_outer = 0.048, k_inner = 0.024
     # 铜厚：1 oz = 1.378 mil
     thick_mil = 1.378 * copper_oz
+    if not math.isfinite(thick_mil) or thick_mil <= 0:
+        return _unverifiable(
+            a,
+            f"IPC-2221 铜厚换算溢出或非正（copper_oz={copper_oz:g}），无法计算所需线宽",
+        )
 
-    def _req_width_mil(layer_id: int) -> float:
+    def _req_width_mil(layer_id: int) -> float | None:
         k = 0.048 if layer_id in (1, 2) else 0.024
-        area_mil2 = (current_a / (k * (temp_rise ** 0.44))) ** (1.0 / 0.725)
-        return area_mil2 / thick_mil
+        demand = k * (temp_rise ** 0.44)
+        if not math.isfinite(demand) or demand <= 0:
+            return None
+        try:
+            current_density = current_a / demand
+            if not math.isfinite(current_density) or current_density <= 0:
+                return None
+            area_mil2 = current_density ** (1.0 / 0.725)
+        except (OverflowError, ZeroDivisionError):
+            return None
+        if not math.isfinite(area_mil2) or area_mil2 <= 0:
+            return None
+        width_mil = area_mil2 / thick_mil
+        if not math.isfinite(width_mil) or width_mil <= 0:
+            return None
+        return width_mil
+
+    req_outer_mil = _req_width_mil(1)
+    req_inner_mil = _req_width_mil(15)
+    if req_outer_mil is None or req_inner_mil is None:
+        return _unverifiable(
+            a,
+            f"IPC-2221 所需线宽计算溢出或非有限（{current_a:g}A / {copper_oz:g}oz / ΔT={temp_rise:g}℃），无法核对",
+        )
 
     tracks: list[PcbTrack] = []
     unknown_tracks = 0
@@ -6519,7 +6546,7 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     worst_margin_mm = float("inf")
     for tr in tracks:
-        req_mil = _req_width_mil(tr.layer_id)
+        req_mil = req_outer_mil if tr.layer_id in (1, 2) else req_inner_mil
         req_mm = mil_to_mm(req_mil)
         act_mm = mil_to_mm(tr.width_mil)
         margin_mm = act_mm - req_mm
@@ -6533,13 +6560,13 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
                     expected=f"IPC-2221（{current_a:g}A / {copper_oz:g}oz / ΔT={temp_rise:g}℃ / {layer_kind}）线宽 >= {req_mm:.4f} mm（{req_mil:.1f} mil）",
                     actual=f"{act_mm:.4f} mm（{tr.width_mil:.1f} mil）",
                     detail=f"铜层 {tr.layer_id}，走线 {tr.record_id or '?'} 载流余量不足",
-                    pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
-                    pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
+                    pcb_x_mm=f"{mil_to_mm(tr.x1 / 2.0 + tr.x2 / 2.0):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(tr.y1 / 2.0 + tr.y2 / 2.0):.4f}",
                 )
             )
 
-    req_outer_mm = mil_to_mm(_req_width_mil(1))
-    req_inner_mm = mil_to_mm(_req_width_mil(15))
+    req_outer_mm = mil_to_mm(req_outer_mil)
+    req_inner_mm = mil_to_mm(req_inner_mil)
     evidence = (
         f"PCB 走线 IPC-2221 载流检查（网络 {net}，{current_a:g}A / {copper_oz:g}oz / ΔT={temp_rise:g}℃）："
         f"核对 {len(tracks)} 段，外层需 >= {req_outer_mm:.4f} mm / 内层需 >= {req_inner_mm:.4f} mm，最小余量 {worst_margin_mm:+.4f} mm"

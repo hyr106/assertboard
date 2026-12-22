@@ -2844,6 +2844,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("板框退化", r.note)
 
+    def test_trace_current_capacity_overflow_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        b = self._blank_board(
+            tracks=[PcbTrack("VIN", 1, 10.0, 0.0, 0.0, 1000.0, 0.0, record_id="t1")]
+        )
+        r_cu = E.evaluate(
+            self._a("pcb_trace_current_capacity", {"net": "VIN", "current_a": 1.0, "copper_oz": 1.7e308}),
+            self._ctx(b),
+        )
+        self.assertEqual(r_cu.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("铜厚换算溢出", r_cu.note)
+        r_cur = E.evaluate(
+            self._a("pcb_trace_current_capacity", {"net": "VIN", "current_a": 1e308}),
+            self._ctx(b),
+        )
+        self.assertEqual(r_cur.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("所需线宽计算溢出", r_cur.note)
+
     def test_parallel_overlap_overflow_is_unverifiable_not_pass(self):
         from assertboard.evidence.pcb import PcbTrack
 
