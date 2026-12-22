@@ -28,6 +28,7 @@ from .evidence.connectivity import point_to_segment
 from .evidence.geometry import rect_rect_distance
 from .evidence.nominal import nominal_si
 from .evidence.pcb import MIL_TO_MM, mil_to_mm
+from .evidence.via_layers import load_via_layers
 from .intent_params import (
     antenna_and_crystal_guard_intent_error,
     audio_rf_ac_coupling_cap_intent_error,
@@ -1344,7 +1345,7 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
             for p in pads
         ):
-            uncertain_geom.append(f"网络 {net} 存在几何非有限的焊盘，无法确认走线端接关系")
+            uncertain_geom.append(f"网络 {net} 存在几何非有限或外接圆溢出的焊盘，无法确认走线端接关系")
             continue
         vias = board.vias_of(net)
         if any(not v.source_position_known for v in vias):
@@ -1357,16 +1358,28 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
         ):
             uncertain_geom.append(f"网络 {net} 存在几何非有限的过孔，无法确认走线端接关系")
             continue
+        via_layers = load_via_layers(board)
+        via_contacts = []
+        contact_unknown = False
+        for v in vias:
+            contacts = via_layers.contact_layers(v)
+            if contacts is None:
+                contact_unknown = True
+                break
+            via_contacts.append((v, contacts))
+        if contact_unknown:
+            uncertain_geom.append(f"网络 {net} 存在无法解析可接触铜层的过孔，无法确认走线端接关系")
+            continue
         evaluated_nets.append(net)
 
         def _is_terminated(
-            x: float, y: float, lid: int, *, pads: list = pads, vias: list = vias
+            x: float, y: float, lid: int, *, pads: list = pads, via_contacts: list = via_contacts
         ) -> bool:
             for p in pads:
                 if (p.layer_id == 12 or p.hole_mil > 0 or p.layer_id == lid) and math.hypot(p.x_mil - x, p.y_mil - y) <= p.radius_mil + snap_mil:
                     return True
-            for v in vias:
-                if v.source_position_known and math.hypot(v.x_mil - x, v.y_mil - y) <= v.diameter_mil / 2.0 + snap_mil:
+            for v, contacts in via_contacts:
+                if lid in contacts and math.hypot(v.x_mil - x, v.y_mil - y) <= v.diameter_mil / 2.0 + snap_mil:
                     return True
             return False
 

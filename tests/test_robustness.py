@@ -2288,8 +2288,8 @@ class TestNanGeometryGuards(unittest.TestCase):
                 PcbTrack("HS", 1, 8.0, -5e307, -5e307, 5e307, 5e307, record_id="long"),
             ],
             vias=[
-                PcbVia("HS", -5e307, -5e307, 10.0, 20.0, record_id="v1"),
-                PcbVia("HS", 5e307, 5e307, 10.0, 20.0, record_id="v2"),
+                PcbVia("HS", -5e307, -5e307, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name=""),
+                PcbVia("HS", 5e307, 5e307, 10.0, 20.0, record_id="v2", via_type="NORMAL", rule_name=""),
             ],
         )
         r = E.evaluate(
@@ -2748,7 +2748,7 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("层/几何/长度未知", r_layer.note)
 
         long_tr = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 500.0, 100.0, record_id="tr1")
-        via_known = PcbVia("HS_P", 500.0, 100.0, 10.0, 20.0, record_id="v1")
+        via_known = PcbVia("HS_P", 500.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")
         via_unknown = PcbVia(
             "HS_P", 500.0, 100.0, 10.0, 20.0, source_position_known=False, record_id="v2",
         )
