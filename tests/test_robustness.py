@@ -3592,6 +3592,22 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("无法判定是否为安装孔", r.note)
 
+    def test_mounting_hole_clearance_negative_track_width_or_via_diameter_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
+
+        hole = PcbPad("H1", "1", "", 500.0, 500.0, 500.0, 500.0, 12, hole_mil=126.0)
+        params = {"min_hole_mm": 2.0, "keepout_radius_mm": 3.0}
+        a = self._a("pcb_mounting_hole_clearance", params)
+        bad_track = PcbTrack("SIG", 1, -1000.0, 500.0, 500.0, 600.0, 500.0, record_id="t1")
+        r_track = E.evaluate(a, self._ctx(self._blank_board(pads=[hole], tracks=[bad_track])))
+        self.assertEqual(r_track.verdict, Verdict.UNVERIFIABLE, r_track.note)
+        self.assertIn("缺少有效几何", r_track.note)
+
+        bad_via = PcbVia("SIG", 500.0, 500.0, 12.0, -1000.0, record_id="v1")
+        r_via = E.evaluate(a, self._ctx(self._blank_board(pads=[hole], vias=[bad_via])))
+        self.assertEqual(r_via.verdict, Verdict.UNVERIFIABLE, r_via.note)
+        self.assertIn("缺少有效坐标或外径", r_via.note)
+
     def test_bga_escape_via_pitch_unknown_position_via_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbVia
 

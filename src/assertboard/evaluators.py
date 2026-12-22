@@ -6489,7 +6489,7 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if not tr.source_geometry_known or not all(
                 math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
-            ):
+            ) or tr.width_mil < 0:
                 uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对安装孔净空")
                 continue
             d_mil = point_to_segment(hx, hy, tr.x1, tr.y1, tr.x2, tr.y2) - tr.width_mil / 2.0
@@ -6512,7 +6512,7 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if not (via.source_position_known and all(
                 math.isfinite(float(v)) for v in (via.x_mil, via.y_mil, via.diameter_mil)
-            )):
+            )) or via.diameter_mil < 0:
                 uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径，无法核对安装孔净空")
                 continue
             d_mil = math.hypot(via.x_mil - hx, via.y_mil - hy) - via.diameter_mil / 2.0
