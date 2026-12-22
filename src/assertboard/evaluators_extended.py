@@ -1153,12 +1153,13 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
         for des, comp in sorted(board.components.items()):
             if side_req and comp.side != side_req:
                 continue
-            if des not in heights:
-                continue
             if not all(math.isfinite(float(v)) for v in (comp.x_mil, comp.y_mil)):
                 uncertain_geom.append(f"器件 {des} 坐标非有限，无法核对限高区")
                 continue
             if not (x0 <= comp.x_mm <= x1 and y0 <= comp.y_mm <= y1):
+                continue
+            if des not in heights:
+                uncertain_geom.append(f"器件 {des} 位于限高区 {zname} 但缺少高度数据")
                 continue
             checked += 1
             h = heights[des]
@@ -1178,9 +1179,12 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
     if violations:
         return _fail(a, violations, ev)
     if checked == 0:
-        return _unverifiable(a, ev + "；限高区/高度表中没有可核对的器件")
+        note = ev + "；限高区/高度表中没有可核对的器件"
+        if uncertain_geom:
+            note += "；待复核：" + "；".join(uncertain_geom[:6])
+        return _unverifiable(a, note)
     if uncertain_geom:
-        return _unverifiable(a, ev + "；存在坐标非有限的器件：" + "；".join(uncertain_geom[:6]))
+        return _unverifiable(a, ev + "；待复核：" + "；".join(uncertain_geom[:6]))
     return _ok(a, ev)
 
 

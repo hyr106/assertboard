@@ -3561,6 +3561,21 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("几何数据不完整", r.note)
 
+    def test_height_zone_unmapped_component_inside_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent
+
+        zones = [{"name": "LOW", "x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 50, "y_max_mm": 50, "max_height_mm": 2.0}]
+        b = self._blank_board(components={
+            "C1": PcbComponent("C1", 100.0, 100.0, 0.0, 1),
+            "C2": PcbComponent("C2", 200.0, 200.0, 0.0, 1),
+        })
+        r = E.evaluate(
+            self._a("pcb_component_height_zone", {"zones": zones, "heights_mm": {"C1": 1.0}}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("缺少高度数据", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
