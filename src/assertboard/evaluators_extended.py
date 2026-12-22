@@ -1538,32 +1538,44 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
     len_by_layer: dict[int, float] = {}
     uncertain_geom: list[str] = []
     for tr in board.tracks:
+        if not tr.source_layer_known:
+            uncertain_geom.append(f"走线 {tr.record_id or '?'} 铜层未知，无法统计铜层长度")
+            continue
         if tr.layer_id not in tracked_layers:
             continue
-        if tr.source_layer_known and tr.source_geometry_known:
-            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2)) or not math.isfinite(tr.length_mil):
-                uncertain_geom.append(f"走线 {tr.record_id or '?'} 几何非有限，无法统计铜层长度")
-                continue
-            seg_mm = mil_to_mm(tr.length_mil)
-            new_len = len_by_layer.get(tr.layer_id, 0.0) + seg_mm
-            if not math.isfinite(seg_mm) or seg_mm < 0 or not math.isfinite(new_len):
-                uncertain_geom.append(f"铜层 {tr.layer_id} 走线 {tr.record_id or '?'} 累计长度非有限，无法统计铜层长度")
-                continue
-            len_by_layer[tr.layer_id] = new_len
+        if not tr.source_geometry_known:
+            uncertain_geom.append(f"走线 {tr.record_id or '?'} 几何未知，无法统计铜层长度")
+            continue
+        if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2)) or not math.isfinite(tr.length_mil):
+            uncertain_geom.append(f"走线 {tr.record_id or '?'} 几何非有限，无法统计铜层长度")
+            continue
+        seg_mm = mil_to_mm(tr.length_mil)
+        new_len = len_by_layer.get(tr.layer_id, 0.0) + seg_mm
+        if not math.isfinite(seg_mm) or seg_mm < 0 or not math.isfinite(new_len):
+            uncertain_geom.append(f"铜层 {tr.layer_id} 走线 {tr.record_id or '?'} 累计长度非有限，无法统计铜层长度")
+            continue
+        len_by_layer[tr.layer_id] = new_len
     for arc in board.arcs:
+        if not arc.source_layer_known:
+            uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 铜层未知，无法统计铜层长度")
+            continue
         if arc.layer_id not in tracked_layers:
             continue
-        if arc.source_layer_known and arc.source_geometry_known:
-            if not all(math.isfinite(float(v)) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
-                uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何非有限，无法统计铜层长度")
-                continue
-            if math.isfinite(arc.length_mil):
-                seg_mm = mil_to_mm(arc.length_mil)
-                new_len = len_by_layer.get(arc.layer_id, 0.0) + seg_mm
-                if not math.isfinite(seg_mm) or seg_mm < 0 or not math.isfinite(new_len):
-                    uncertain_geom.append(f"铜层 {arc.layer_id} 圆弧 {arc.record_id or '?'} 累计长度非有限，无法统计铜层长度")
-                    continue
-                len_by_layer[arc.layer_id] = new_len
+        if not arc.source_geometry_known:
+            uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何未知，无法统计铜层长度")
+            continue
+        if not all(math.isfinite(float(v)) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
+            uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何非有限，无法统计铜层长度")
+            continue
+        if not math.isfinite(arc.length_mil):
+            uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 长度非有限，无法统计铜层长度")
+            continue
+        seg_mm = mil_to_mm(arc.length_mil)
+        new_len = len_by_layer.get(arc.layer_id, 0.0) + seg_mm
+        if not math.isfinite(seg_mm) or seg_mm < 0 or not math.isfinite(new_len):
+            uncertain_geom.append(f"铜层 {arc.layer_id} 圆弧 {arc.record_id or '?'} 累计长度非有限，无法统计铜层长度")
+            continue
+        len_by_layer[arc.layer_id] = new_len
 
     violations: list[Violation] = []
     notes: list[str] = []

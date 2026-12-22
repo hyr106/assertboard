@@ -3576,6 +3576,26 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("缺少高度数据", r.note)
 
+    def test_layer_copper_balance_unknown_arc_or_track_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbArc, PcbTrack
+
+        params = {"layer_pairs": [[1, 2]], "max_length_ratio": 3.0, "min_total_length_mm": 5.0}
+        base = [
+            PcbTrack("A", 1, 6.0, 0.0, 0.0, 1000.0, 0.0),
+            PcbTrack("B", 2, 6.0, 0.0, 0.0, 800.0, 0.0),
+        ]
+        variants = [
+            ([], [PcbArc("C", 1, 6.0, 0.0, 0.0, 100.0, 0.0, 0.0)]),
+            ([], [PcbArc("C", 1, 6.0, 0.0, 0.0, 100.0, 0.0, 90.0, source_geometry_known=False)]),
+            ([PcbTrack("C", 1, 6.0, 0.0, 0.0, 100.0, 0.0, source_geometry_known=False)], []),
+            ([PcbTrack("C", 1, 6.0, 0.0, 0.0, 100.0, 0.0, source_layer_known=False)], []),
+        ]
+        for extra_tracks, arcs in variants:
+            b = self._blank_board(tracks=base + extra_tracks, arcs=arcs)
+            r = E.evaluate(self._a("pcb_layer_copper_usage_balance", params), self._ctx(b))
+            self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+            self.assertIn("无法统计铜层长度", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
