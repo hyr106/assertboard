@@ -213,6 +213,18 @@ class TestPcbViaStubMax(unittest.TestCase):
         self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.evidence)
         self.assertIn("铜层/几何未知", r_arc.note)
 
+    def test_through_hole_pad_span_counts_all_via_contacts(self):
+        t_top = PcbTrack(net="HS_P", layer_id=1, width_mil=6, x1=100, y1=300, x2=300, y2=300, record_id="t1")
+        v_blind = PcbVia(net="HS_P", x_mil=300, y_mil=300, hole_mil=8, diameter_mil=16, record_id="v_blind", via_type="BLIND", rule_name="L1-L2")
+        board = _board_6l(tracks=[t_top], vias=[v_blind])
+        board.pads = [PcbPad("J1", "1", "HS_P", 300.0, 300.0, 60.0, 60.0, 1, hole_mil=40.0)]
+        r = evaluate(
+            _a("pcb_via_stub_max", {"net": "HS_P", "max_stub_mm": 0.3}),
+            _ctx(board, _six_layer_stackup_runtime()),
+        )
+        self.assertEqual(r.verdict, Verdict.PASS, r.evidence)
+        self.assertIn("0.0000 mm", r.evidence)
+
 
 class TestPcbSignalLayerReferenceAdjacent(unittest.TestCase):
     def test_pass_with_gnd_planes_and_fail_when_missing_or_dielectric_too_thick(self):

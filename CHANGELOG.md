@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.171] - 2026-12-22
+
+- 过孔残桩检查补齐通孔焊盘跨层语义：`pcb_via_stub_max` 原先只把 `layer_id == 12` 的焊盘当作接触全部铜层，`hole_mil > 0` 但 `layer_id=1` 的通孔焊盘只按第 1 层处理，会把实际通过通孔焊盘连接到的层漏算，可能把无残桩的盲孔误判为连接层不足（UNVERIFIABLE）。现在按 `layer_id == 12 or hole_mil > 0` 使用过孔全部接触层，并把 `hole_mil` 纳入有限性与非负校验。新增 1 项回归测试（通孔焊盘连接 L1-L2 盲孔两端应判 PASS），基线 1556→1557；18 个本地案例判定与 baseline 一致。
+
 ## [0.9.170] - 2026-12-22
 
 - 板边铜距检查修复通孔焊盘被 `layer_ids` 错误过滤：`pcb_copper_edge_clearance` 原先只按 `layer_id == 12` 判断焊盘跨所有层，`layer_id=1` 但 `hole_mil > 0` 的通孔焊盘会在 `layer_ids=[2]` 等过滤下被静默跳过；若同层另有合格走线，可能整体返回 PASS 而漏报近板边焊盘违规。现在按 `layer_id == 12 or hole_mil > 0` 识别跨层焊盘，并在层过滤前先校验 `hole_mil` 有限且非负（无法确定所在层时记待复核）。新增 1 项回归测试（跨层焊盘违规 FAIL + NaN 钻孔 UNVERIFIABLE），基线 1555→1556；18 个本地案例判定与 baseline 一致。

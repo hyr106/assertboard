@@ -3723,7 +3723,7 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                         break
         if not geometry_unknown:
             for pad in net_pads:
-                if pad.layer_id == 12:
+                if pad.layer_id == 12 or pad.hole_mil > 0:
                     pad_layers = contacts
                 elif pad.layer_id in contacts:
                     pad_layers = {pad.layer_id}
@@ -3732,8 +3732,8 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                 p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
                 if not all(
                     math.isfinite(float(v))
-                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang)
-                ) or pad.width_mil < 0 or pad.height_mil < 0:
+                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang)
+                ) or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
                     geometry_unknown = True
                     break
                 # 焊盘按旋转矩形到孔心最近距离判定；外接圆会把长条焊盘附近本不相连的过孔误算为连接层。
