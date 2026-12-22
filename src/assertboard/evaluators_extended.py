@@ -740,6 +740,11 @@ def eval_i2c_pullup_bus_integrity(a: Assertion, ctx: Context) -> Result:
 # --------------------------------------------------------------------------
 
 
+def _midpoint_mil(c1: float, c2: float) -> float:
+    """两点坐标的中点；先折半再相加，避免同号大坐标相加溢出为 inf。"""
+    return c1 / 2.0 + c2 / 2.0
+
+
 def _pad_edge_gap_mm(p1, p2) -> float:
     """两焊盘（按可旋转矩形建模）铜边最小净距，单位 mm。"""
     try:
@@ -827,8 +832,8 @@ def eval_pcb_solder_mask_bridge_check(a: Assertion, ctx: Context) -> Result:
                             expected=f"相邻异网焊盘铜边净距 >= {min_gap:g} mm（确保阻焊桥成型）",
                             actual=f"{gap:.4f} mm",
                             detail="焊盘间隙低于阻焊桥工艺下限，回流焊易连锡桥接",
-                            pcb_x_mm=f"{mil_to_mm((p1.x_mil + p2.x_mil) / 2.0):.4f}",
-                            pcb_y_mm=f"{mil_to_mm((p1.y_mil + p2.y_mil) / 2.0):.4f}",
+                            pcb_x_mm=f"{mil_to_mm(_midpoint_mil(p1.x_mil, p2.x_mil)):.4f}",
+                            pcb_y_mm=f"{mil_to_mm(_midpoint_mil(p1.y_mil, p2.y_mil)):.4f}",
                         )
                     )
     if checked_ics == 0:
@@ -964,8 +969,8 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
                         expected=f"扇出过孔中心距 >= {min_pitch:g} mm",
                         actual=f"{d_mm:.4f} mm",
                         detail=f"过孔 {v1.record_id or '?'} 与 {v2.record_id or '?'} 间距过密",
-                        pcb_x_mm=f"{mil_to_mm((v1.x_mil + v2.x_mil) / 2.0):.4f}",
-                        pcb_y_mm=f"{mil_to_mm((v1.y_mil + v2.y_mil) / 2.0):.4f}",
+                        pcb_x_mm=f"{mil_to_mm(_midpoint_mil(v1.x_mil, v2.x_mil)):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(_midpoint_mil(v1.y_mil, v2.y_mil)):.4f}",
                     )
                 )
 
@@ -1483,8 +1488,8 @@ def eval_pcb_pad_to_pad_clearance(a: Assertion, ctx: Context) -> Result:
                         net=f"{p1.net or '?'}/{p2.net or '?'}",
                         expected=f"焊盘铜边最小净距 >= {min_clr:g} mm",
                         actual=f"{gap:.4f} mm",
-                        pcb_x_mm=f"{mil_to_mm((p1.x_mil + p2.x_mil) / 2.0):.4f}",
-                        pcb_y_mm=f"{mil_to_mm((p1.y_mil + p2.y_mil) / 2.0):.4f}",
+                        pcb_x_mm=f"{mil_to_mm(_midpoint_mil(p1.x_mil, p2.x_mil)):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(_midpoint_mil(p1.y_mil, p2.y_mil)):.4f}",
                     )
                 )
 

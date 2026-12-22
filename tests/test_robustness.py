@@ -3198,6 +3198,45 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_component_courtyard_clearance", {"min_clearance_mm": 0.2}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
 
+    def test_violation_coordinate_midpoint_avoids_overflow(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbVia
+
+        big = 1e308
+        comp = PcbComponent("U1", big, big, 0.0, 1)
+
+        pads2 = [
+            PcbPad("U1", "1", "N1", big, big, 20.0, 20.0, 1),
+            PcbPad("U1", "2", "N2", big, big, 20.0, 20.0, 1),
+        ]
+        r_pad = E.evaluate(
+            self._a("pcb_pad_to_pad_clearance", {"min_clearance_mm": 0.5}),
+            self._ctx(self._blank_board(pads=pads2)),
+        )
+        self.assertEqual(r_pad.verdict, Verdict.FAIL, r_pad.note)
+        self.assertNotIn("inf", r_pad.violations[0].pcb_x_mm.lower())
+
+        pads6 = [
+            PcbPad("U1", str(i), "N1" if i % 2 == 0 else "N2", big, big, 20.0, 20.0, 1)
+            for i in range(6)
+        ]
+        r_silk = E.evaluate(
+            self._a("pcb_solder_mask_bridge_check", {"min_pad_gap_mm": 0.2}),
+            self._ctx(self._blank_board(components={"U1": comp}, pads=pads6)),
+        )
+        self.assertEqual(r_silk.verdict, Verdict.FAIL, r_silk.note)
+        self.assertNotIn("inf", r_silk.violations[0].pcb_x_mm.lower())
+
+        vias = [
+            PcbVia("N1", big, big, 10.0, 20.0, record_id="v1"),
+            PcbVia("N2", big, big, 10.0, 20.0, record_id="v2"),
+        ]
+        r_bga = E.evaluate(
+            self._a("pcb_bga_escape_via_pitch", {"designator": "U1", "min_via_pitch_mm": 0.5}),
+            self._ctx(self._blank_board(components={"U1": comp}, pads=pads2, vias=vias)),
+        )
+        self.assertEqual(r_bga.verdict, Verdict.FAIL, r_bga.note)
+        self.assertNotIn("inf", r_bga.violations[0].pcb_x_mm.lower())
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

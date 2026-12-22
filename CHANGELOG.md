@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.186] - 2026-12-22
+
+- 修复违规坐标中点的大数溢出：`pcb_solder_mask_bridge_check`、`pcb_bga_escape_via_pitch`、`pcb_pad_to_pad_clearance` 原先用 `(x1 + x2) / 2.0` 计算违规位置，两个约 `1e308` 的同号坐标相加会溢出成 `inf`，导致 FAIL 记录的 `pcb_x_mm/pcb_y_mm` 变成 `inf`。现统一改为先折半再相加（`_midpoint_mil`），并在新增回归测试中同时验证三类断言在超大坐标违规时坐标仍为有限值。基线 1571→1572；判定逻辑与 18 个本地案例不变。
+
 ## [0.9.185] - 2026-12-22
 
 - 立碑热对称检查拒绝负钻孔焊盘：`pcb_tombstone_pad_symmetry` 原只校验 `hole_mil` 有限，`hole_mil < 0` 时 `hole_mil > 0` 为假，会落入贴片器件分支参与对称性检查，钻孔数据非法时仍可能返回 PASS。现在负钻孔记入 `uncertain_geom` 并按 UNVERIFIABLE 处理。新增 1 项回归测试（两焊盘负钻孔的对称走线不得 PASS），基线 1570→1571；18 个本地案例判定与 baseline 一致。
