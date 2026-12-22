@@ -3621,6 +3621,21 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE, r2.note)
         self.assertIn("未能核对", r2.note)
 
+    def test_keepout_short_polygon_contour_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbKeepout
+
+        ko = PcbKeepout("k1", "KO1", 12, ["COMPONENT", "VIA", "TRACK", "COPPER"], [
+            [(0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0), (0.0, 1000.0)],
+            [(500.0, 500.0), (600.0, 600.0)],
+        ], has_arc=False)
+        b = self._blank_board(keepouts=[ko])
+        r = E.evaluate(
+            self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("点数不足 3", r.note)
+
 
 if __name__ == "__main__":
     unittest.main()

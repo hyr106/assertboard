@@ -4992,6 +4992,7 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
         bad_poly = False
         for p in polys:
             if len(p) < 3:
+                uncertain.append(f"禁布区 {label} 存在点数不足 3 的多边形轮廓，无法完整核对")
                 continue
             if any(
                 not isinstance(pt, (tuple, list)) or len(pt) < 2 or not _finite_nums(pt[0], pt[1])
