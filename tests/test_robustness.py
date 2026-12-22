@@ -2255,6 +2255,30 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_slot_clearance_cutout_coordinate_overflow_is_unverifiable_not_fail(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack
+
+        b = self._blank_board(
+            pads=[PcbPad("U1", "1", "", 2000.0, 2000.0, 20.0, 20.0, 1)],
+            tracks=[PcbTrack("VCC", 1, 10.0, 0.0, 0.0, 100.0, 0.0, record_id="t1")],
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_slot_and_board_cutout_clearance",
+                {
+                    "cutouts": [{
+                        "name": "FAR_CUT", "x_min_mm": 1e308, "y_min_mm": 0.0,
+                        "x_max_mm": 1.7e308, "y_max_mm": 1.0,
+                    }],
+                    "min_clearance_mm": 0.5,
+                },
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertFalse(r.violations)
+        self.assertIn("几何数据不完整", r.note)
+
     def test_acid_trap_nan_track_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

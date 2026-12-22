@@ -1014,10 +1014,14 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             ):
                 unknown = True
                 continue
-            checked_entities += 1
             px, py = mil_to_mm(pad.x_mil), mil_to_mm(pad.y_mil)
             r_mm = mil_to_mm(max(pad.width_mil, pad.height_mil) / 2.0)
-            gap = max(0.0, _point_to_rect_mm(px, py, x0, y0, x1, y1) - r_mm)
+            raw_gap = _point_to_rect_mm(px, py, x0, y0, x1, y1) - r_mm
+            if not (math.isfinite(raw_gap) and math.isfinite(r_mm)):
+                unknown = True
+                continue
+            checked_entities += 1
+            gap = max(0.0, raw_gap)
             worst_mm = min(worst_mm, gap)
             if gap + 1e-6 < min_clr:
                 violations.append(
@@ -1041,10 +1045,14 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             ):
                 unknown = True
                 continue
-            checked_entities += 1
             vx, vy = mil_to_mm(via.x_mil), mil_to_mm(via.y_mil)
             r_mm = mil_to_mm(via.diameter_mil / 2.0)
-            gap = max(0.0, _point_to_rect_mm(vx, vy, x0, y0, x1, y1) - r_mm)
+            raw_gap = _point_to_rect_mm(vx, vy, x0, y0, x1, y1) - r_mm
+            if not (math.isfinite(raw_gap) and math.isfinite(r_mm)):
+                unknown = True
+                continue
+            checked_entities += 1
+            gap = max(0.0, raw_gap)
             worst_mm = min(worst_mm, gap)
             if gap + 1e-6 < min_clr:
                 violations.append(
@@ -1064,6 +1072,10 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
         ]
         from .evidence.connectivity import segment_to_segment
 
+        rect_edges_ok = all(math.isfinite(v) for e in rect_edges for v in e)
+        if not rect_edges_ok:
+            unknown = True
+
         for tr in board.tracks:
             if not tr.source_geometry_known:
                 unknown = True
@@ -1074,7 +1086,6 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             ):
                 unknown = True
                 continue
-            checked_entities += 1
             inside = (
                 x0 <= mil_to_mm(tr.x1) <= x1 and y0 <= mil_to_mm(tr.y1) <= y1
             ) or (
@@ -1082,9 +1093,17 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             )
             if inside:
                 gap = 0.0
+            elif not rect_edges_ok:
+                unknown = True
+                continue
             else:
                 d_mil = min(segment_to_segment(tr.x1, tr.y1, tr.x2, tr.y2, *e) for e in rect_edges)
-                gap = max(0.0, mil_to_mm(d_mil - tr.width_mil / 2.0))
+                raw_gap = mil_to_mm(d_mil - tr.width_mil / 2.0) if math.isfinite(d_mil) else math.nan
+                if not math.isfinite(raw_gap):
+                    unknown = True
+                    continue
+                gap = max(0.0, raw_gap)
+            checked_entities += 1
             worst_mm = min(worst_mm, gap)
             if gap + 1e-6 < min_clr:
                 violations.append(
@@ -1092,8 +1111,8 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                         net=tr.net,
                         expected=f"走线距开槽 {cname} >= {min_clr:g} mm",
                         actual=f"{gap:.4f} mm ({tr.record_id or '?'})",
-                        pcb_x_mm=f"{mil_to_mm((tr.x1 + tr.x2) / 2.0):.4f}",
-                        pcb_y_mm=f"{mil_to_mm((tr.y1 + tr.y2) / 2.0):.4f}",
+                        pcb_x_mm=f"{mil_to_mm(tr.x1 / 2.0 + tr.x2 / 2.0):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(tr.y1 / 2.0 + tr.y2 / 2.0):.4f}",
                     )
                 )
 
