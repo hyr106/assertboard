@@ -2594,6 +2594,87 @@ class TestNanGeometryGuards(unittest.TestCase):
                 r = E.evaluate(self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}), self._ctx(b))
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
+    def test_non_numeric_pad_angle_is_unverifiable_across_pcb_evaluators(self):
+        from assertboard.evidence.pcb import (
+            PcbComponent, PcbPad, PcbSilkMark, PcbTrack, PcbVia,
+        )
+
+        cases = []
+        cases.append((
+            "pcb_copper_edge_clearance", {"min_clearance_mm": 0.2},
+            self._blank_board(pads=[
+                PcbPad("U1", "1", "SIG", 100.0, 100.0, 20.0, 20.0, 1, angle_deg="oops"),
+            ]),
+        ))
+        cases.append((
+            "pcb_via_in_pad_check", {},
+            self._blank_board(
+                pads=[
+                    PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1, angle_deg="oops"),
+                    PcbPad("U2", "1", "", 1000.0, 1000.0, 20.0, 20.0, 1),
+                ],
+                vias=[PcbVia("GND", 100.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            ),
+        ))
+        cases.append((
+            "pcb_mounting_hole_clearance",
+            {"designators": ["H1"], "keepout_radius_mm": 3.2, "min_board_edge_mm": 3.0},
+            self._blank_board(
+                pads=[
+                    PcbPad("H1", "1", "GND", 2000.0, 2000.0, 120.0, 120.0, 12, hole_mil=120.0),
+                    PcbPad("U1", "1", "", 1000.0, 1000.0, 20.0, 20.0, 1, angle_deg="oops"),
+                ],
+                components={"U1": PcbComponent("U1", 1000.0, 1000.0, 0.0, 1)},
+            ),
+        ))
+        cases.append((
+            "pcb_creepage_hv_clearance", {"hv_nets": ["HV"], "lv_nets": ["LV"], "min_clearance_mm": 1.0},
+            self._blank_board(pads=[
+                PcbPad("H1", "1", "HV", 100.0, 100.0, 20.0, 20.0, 1, angle_deg="oops"),
+                PcbPad("L1", "1", "LV", 100.0, 1000.0, 20.0, 20.0, 1),
+            ]),
+        ))
+        cases.append((
+            "pcb_tombstone_pad_symmetry", {},
+            self._blank_board(
+                components={"R1": PcbComponent("R1", 110.0, 100.0, 0.0, 1)},
+                pads=[
+                    PcbPad("R1", "1", "A", 100.0, 100.0, 10.0, 10.0, 1, angle_deg="oops"),
+                    PcbPad("R1", "2", "B", 120.0, 100.0, 10.0, 10.0, 1),
+                ],
+                tracks=[
+                    PcbTrack("A", 1, 10.0, 100.0, 100.0, 80.0, 100.0, record_id="ta"),
+                    PcbTrack("B", 1, 15.0, 120.0, 100.0, 160.0, 100.0, record_id="tb"),
+                ],
+            ),
+        ))
+        cases.append((
+            "pcb_component_courtyard_clearance", {"min_clearance_mm": 0.5},
+            self._blank_board(
+                components={
+                    "R1": PcbComponent("R1", 200.0, 200.0, 0.0, 1),
+                    "R2": PcbComponent("R2", 350.0, 200.0, 0.0, 1),
+                },
+                pads=[
+                    PcbPad("R1", "1", "A", 180.0, 200.0, 30.0, 30.0, 1, angle_deg="oops"),
+                    PcbPad("R1", "2", "B", 220.0, 200.0, 30.0, 30.0, 1),
+                    PcbPad("R2", "1", "B", 330.0, 200.0, 30.0, 30.0, 1),
+                    PcbPad("R2", "2", "C", 370.0, 200.0, 30.0, 30.0, 1),
+                ],
+            ),
+        ))
+        cases.append((
+            "pcb_silkscreen_over_pad", {},
+            self._blank_board(
+                pads=[PcbPad("U1", "1", "VCC", 1000.0, 1000.0, 20.0, 20.0, 1, angle_deg="oops")],
+                silk_marks=[PcbSilkMark(3, "poly", 1000.0, 1000.0, points=((1000.0, 1000.0), (1010.0, 1000.0)))],
+            ),
+        ))
+        for kind, params, board in cases:
+            with self.subTest(kind=kind):
+                r = E.evaluate(self._a(kind, params), self._ctx(board))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence

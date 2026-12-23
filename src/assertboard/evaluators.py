@@ -2986,9 +2986,9 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             if not all(math.isfinite(v) for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)):
                 uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 缺少有效几何")
                 continue
-            p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
-            if not math.isfinite(p_ang):
-                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 旋转角非有限，无法计算铜边到板框净距")
+            p_ang = _pad_angle_deg(pad)
+            if p_ang is None:
+                uncertain.append(f"焊盘 {pad.designator}.{pad.pin} 旋转角非有限或不可解析，无法计算铜边到板框净距")
                 continue
             edge_dist_mil = min(
                 segment_rect_distance(
@@ -3753,8 +3753,8 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                     pad_layers = {pad.layer_id}
                 else:
                     continue
-                p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
-                if not all(
+                p_ang = _pad_angle_deg(pad)
+                if p_ang is None or not all(
                     math.isfinite(float(v))
                     for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang)
                 ) or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
@@ -5105,15 +5105,12 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         detail = f"器件位于铜层 {comp.layer_id}"
                     else:
                         for pad in board.pads_of(des):
-                            try:
-                                p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
-                            except (TypeError, ValueError, OverflowError):
-                                pad_unknown = True
-                                continue
+                            p_ang = _pad_angle_deg(pad)
                             if (
-                                not _finite_nums(
+                                p_ang is None
+                                or not _finite_nums(
                                     pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
-                                    p_ang, pad.hole_mil,
+                                    pad.hole_mil,
                                 )
                                 or pad.width_mil <= 0
                                 or pad.height_mil <= 0
@@ -6242,9 +6239,10 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
         for p in pads:
             # 焊盘可能旋转，外包络必须取旋转后的轴对齐包围盒（AABB），
             # 否则 45° 等角度下投影变大时包络被低估，可能漏报器件碰撞。
-            p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
+            p_ang = _pad_angle_deg(p)
             if (
-                not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang)
+                p_ang is None
+                or not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang)
                 or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
             ):
                 uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 几何非有限或为负，无法计算包围盒")
@@ -6353,8 +6351,8 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
     for p in board.pads:
         if p.layer_id not in (1, 2) or p.designator in allow_des or p.net in allow_nets:
             continue
-        p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
-        if not all(
+        p_ang = _pad_angle_deg(p)
+        if p_ang is None or not all(
             math.isfinite(float(v))
             for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang)
         ):
@@ -6548,8 +6546,8 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
             nearest_pad = None
             pad_unknown = False
             for pad in board.pads_of(des):
-                p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
-                if not all(
+                p_ang = _pad_angle_deg(pad)
+                if p_ang is None or not all(
                     math.isfinite(float(v))
                     for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang)
                 ):
@@ -9034,8 +9032,8 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         relevant = pad.net in hv_nets or _is_lv(pad.net)
         if not relevant:
             continue
-        p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
-        if not all(
+        p_ang = _pad_angle_deg(pad)
+        if p_ang is None or not all(
             math.isfinite(float(v))
             for v in (
                 pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang,
@@ -9221,9 +9219,9 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
         pad_geom_ok = True
         for p in pads:
             max_w = 0.0
-            pad_angle = float(getattr(p, "angle_deg", 0.0) or 0.0)
-            if not _finite_nums(pad_angle):
-                uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 旋转角非有限")
+            pad_angle = _pad_angle_deg(p)
+            if pad_angle is None:
+                uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 旋转角非有限或不可解析")
                 pad_geom_ok = False
                 break
             for tr in board.tracks_of(p.net):
@@ -9515,6 +9513,15 @@ def _midpoint_mil(c1: float, c2: float) -> float:
     return c1 / 2.0 + c2 / 2.0
 
 
+def _pad_angle_deg(pad: Any) -> float | None:
+    """读取焊盘旋转角；不可转换或非有限时返回 None，避免求值异常。"""
+    try:
+        angle = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return angle if math.isfinite(angle) else None
+
+
 def _finite_nums(*values: object) -> bool:
     for v in values:
         if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -9552,9 +9559,8 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     for p in board.pads:
         if p.designator in exempt:
             continue
-        try:
-            p_ang = float(getattr(p, "angle_deg", 0.0) or 0.0)
-        except (TypeError, ValueError, OverflowError):
+        p_ang = _pad_angle_deg(p)
+        if p_ang is None:
             uncertain = True
             continue
         if (

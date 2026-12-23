@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.198] - 2026-12-23
+
+- 焊盘旋转角读取统一加固：多个 PCB 断言原先直接 `float(getattr(pad, "angle_deg", ...))`，遇到不可转换的角度值会抛出 `ValueError`/`TypeError` 变成求值 ERROR。新增 `_pad_angle_deg` 统一读取并做有限性校验，替换 `pcb_copper_edge_clearance`、`pcb_via_stub_max`、`pcb_keepout_zone_clear`、`pcb_component_courtyard_clearance`、`pcb_via_in_pad_check`、`pcb_mounting_hole_clearance`、`pcb_creepage_hv_clearance`、`pcb_tombstone_pad_symmetry`、`pcb_silkscreen_over_pad` 共 9 处的角度读取，异常角度统一走 UNVERIFIABLE。新增 1 项回归测试（覆盖 7 类断言），基线 1583→1584；18 个本地案例判定不变。
+
 ## [0.9.197] - 2026-12-23
 
 - 禁布区器件焊盘校验补齐异常几何处理：`pcb_keepout_zone_clear` 在核对器件焊盘侵入禁布区时，焊盘角度为不可转换字符串会抛出 `ValueError` 导致求值 ERROR，宽度为 0 或孔径为负的退化焊盘会被当作有效几何并可能返回 PASS。现在角度转换受控，且宽度/高度非正或孔径为负的焊盘记为几何不完整并返回 UNVERIFIABLE。新增 1 项回归测试（三个子用例），基线 1582→1583；18 个本地案例判定不变。
