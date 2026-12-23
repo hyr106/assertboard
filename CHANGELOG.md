@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.202] - 2026-12-23
+
+- 孔到孔间距检查消除豁免后真空 PASS 与换算溢出：`pcb_hole_to_hole_clearance` 在 `same_designator_exempt=true` 且所有孔对均被豁免时，原先会输出「最小孔壁间距 无法计算（数值溢出）」并返回 PASS；现在无可比较孔对时返回 UNVERIFIABLE。同时 `min_clearance_mm` 换算为 mil 后溢出为 `inf` 时原先会把全部孔对判为违规 FAIL，现在返回换算超限 ERROR。新增 1 项回归测试（两个子场景），基线 1587→1588；18 个本地案例判定不变。
+
 ## [0.9.201] - 2026-12-23
 
 - 盘中孔检查补齐真空 PASS 与单位换算溢出：`pcb_via_in_pad_check` 在 PCB 未解析到任何过孔时原先返回 PASS（核对 0 个过孔），现在返回 UNVERIFIABLE；`min_edge_clearance_mm` 除以 `MIL_TO_MM` 后若溢出为 `inf`，原先会把所有同层过孔误判为违规 FAIL，现在返回参数换算超限 ERROR。新增 1 项回归测试（两个子场景），基线 1586→1587；18 个本地案例判定不变。

@@ -2723,6 +2723,33 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r_overflow.verdict, Verdict.ERROR, r_overflow.note)
 
+    def test_hole_to_hole_exempt_all_pairs_is_unverifiable_and_overflow_is_error(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b_same = self._blank_board(pads=[
+            PcbPad("J1", "1", "A", 100.0, 100.0, 40.0, 40.0, 12, hole_mil=30.0),
+            PcbPad("J1", "2", "B", 300.0, 100.0, 40.0, 40.0, 12, hole_mil=30.0),
+        ])
+        r_same = E.evaluate(
+            self._a("pcb_hole_to_hole_clearance", {
+                "min_clearance_mm": 0.5, "include_vias": False, "same_designator_exempt": True,
+            }),
+            self._ctx(b_same),
+        )
+        self.assertEqual(r_same.verdict, Verdict.UNVERIFIABLE, r_same.note)
+
+        b_two = self._blank_board(pads=[
+            PcbPad("J1", "1", "A", 100.0, 100.0, 40.0, 40.0, 12, hole_mil=30.0),
+            PcbPad("J2", "1", "B", 300.0, 100.0, 40.0, 40.0, 12, hole_mil=30.0),
+        ])
+        r_over = E.evaluate(
+            self._a("pcb_hole_to_hole_clearance", {
+                "min_clearance_mm": 1e308, "include_vias": False,
+            }),
+            self._ctx(b_two),
+        )
+        self.assertEqual(r_over.verdict, Verdict.ERROR, r_over.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence

@@ -753,6 +753,8 @@ def eval_pcb_hole_to_hole_clearance(a: Assertion, ctx: Context) -> Result:
         return res
 
     min_mil = float(a.params["min_clearance_mm"]) / MIL_TO_MM
+    if not math.isfinite(min_mil) or min_mil < 0:
+        return _error(a, "min_clearance_mm 换算为 mil 后超出可计算范围")
     include_vias = bool(a.params.get("include_vias", True))
     include_pads = bool(a.params.get("include_pads", True))
     same_des_exempt = bool(a.params.get("same_designator_exempt", False))
@@ -795,12 +797,14 @@ def eval_pcb_hole_to_hole_clearance(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     min_gap = math.inf
+    checked = 0
     for i in range(len(holes)):
         h1 = holes[i]
         for j in range(i + 1, len(holes)):
             h2 = holes[j]
             if same_des_exempt and h1["kind"] == "pad" and h2["kind"] == "pad" and h1["designator"] == h2["designator"]:
                 continue
+            checked += 1
             dx = h1["x"] - h2["x"]
             dy = h1["y"] - h2["y"]
             if not _finite(dx, dy):
@@ -834,6 +838,8 @@ def eval_pcb_hole_to_hole_clearance(a: Assertion, ctx: Context) -> Result:
 
     min_gap_text = f"{mil_to_mm(min_gap):.4f} mm" if _finite(min_gap) else "无法计算（数值溢出）"
     evidence = f"孔到孔间距检查：共 {len(holes)} 个钻孔，最小孔壁间距 {min_gap_text}"
+    if checked == 0:
+        return _unverifiable(a, evidence + "；没有可比较的孔对（同器件孔已豁免等），无法核对孔间距")
     if violations:
         return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 处不足")
     if uncertain:
