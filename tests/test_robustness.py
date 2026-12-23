@@ -4756,6 +4756,26 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r_via.verdict, Verdict.UNVERIFIABLE, r_via.note)
         self.assertIn("几何数据不完整", r_via.note)
 
+    def test_antenna_and_crystal_guard_handles_bad_geometry_types(self):
+        from assertboard.evidence.pcb import PcbArc, PcbPad, PcbTrack
+
+        pad = PcbPad("Y1", "1", "XI", 1000.0, 1000.0, 20.0, 20.0, 1)
+        bad_pad = PcbPad("Y2", "1", "XI", 2000.0, 1000.0, "bad", 20.0, 1)
+        params = {"designators": ["Y1", "Y2"]}
+        b_track = self._blank_board(
+            pads=[pad, bad_pad],
+            tracks=[PcbTrack("SIG", 1, "bad", 1000.0, 1000.0, 1000.0, 1000.0, record_id="t1")],
+        )
+        r_track = E.evaluate(self._a("pcb_antenna_and_crystal_guard", params), self._ctx(b_track))
+        self.assertEqual(r_track.verdict, Verdict.UNVERIFIABLE, r_track.note)
+
+        b_arc = self._blank_board(
+            pads=[pad],
+            arcs=[PcbArc("SIG", 1, "bad", 1000.0, 1000.0, 1100.0, 1000.0, 90.0, record_id="a1")],
+        )
+        r_arc = E.evaluate(self._a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"]}), self._ctx(b_arc))
+        self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.note)
+
 
 if __name__ == "__main__":
     unittest.main()

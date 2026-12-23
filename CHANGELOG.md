@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.223] - 2026-12-23
+
+- 加固 `pcb_antenna_and_crystal_guard`：焊盘与走线/圆弧几何校验统一改用 `_finite_nums`，坏字符串或超大数值不再抛异常，改为标记为几何未知并返回 UNVERIFIABLE；新增 1 项回归测试（坏焊盘宽度、坏走线宽度、坏圆弧宽度），基线 1608→1609。
+
 ## [0.9.222] - 2026-12-23
 
 - `pcb_component_inside_board`：先校验 `margin_mm` 参数再检查板框是否存在。此前缺板框且 `margin_mm` 非法时会提前返回 UNVERIFIABLE，掩盖断言定义错误；现在参数错误统一返回 ERROR，缺板框仍返回 UNVERIFIABLE。新增 1 项回归测试，基线 1607→1608。

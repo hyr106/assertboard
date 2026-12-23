@@ -1225,7 +1225,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             violations.append(Violation(designator=des, expected="目标晶振/天线器件存在于 PCB", actual="未找到焊盘"))
             continue
         if any(
-            not all(math.isfinite(float(v)) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil))
+            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil)
             or p.width_mil < 0 or p.height_mil < 0
             for p in pads
         ):
@@ -1263,7 +1263,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             if not (tr.source_layer_known and tr.source_geometry_known):
                 unknown_track_geometry = True
                 continue
-            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)) or tr.width_mil < 0:
+            if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
                 unknown_track_geometry = True
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
@@ -1294,9 +1294,8 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             ):
                 unknown_track_geometry = True
                 continue
-            if not all(
-                math.isfinite(float(v))
-                for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)
+            if not _finite_nums(
+                arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg
             ) or arc.width_mil < 0:
                 unknown_track_geometry = True
                 continue
@@ -1305,9 +1304,7 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
             if arc.net in own_nets:
                 continue
             segs = list(sample_arc_segments(arc))
-            if not segs or not all(
-                math.isfinite(float(v)) for seg in segs for v in seg
-            ):
+            if not segs or not _finite_nums(*(v for seg in segs for v in seg)):
                 unknown_track_geometry = True
                 continue
             arc_hit = False
