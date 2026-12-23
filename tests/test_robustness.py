@@ -2482,6 +2482,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_numeric_param_validation_in_board_size_cpl_and_pad_distance(self):
+        b = self._blank_board()
+        bad_cases = (
+            ("pcb_board_size", {"width_mm": "40", "height_mm": 30}),
+            ("pcb_board_size", {"width_mm": 10**400, "height_mm": 30}),
+            ("pcb_board_size", {"width_mm": float("nan"), "height_mm": 30}),
+            ("pcb_board_size", {"width_mm": 40, "height_mm": 30, "tolerance_mm": -0.1}),
+            ("pcb_cpl_match", {"tolerance_mm": float("inf")}),
+            ("pcb_cpl_match", {"tolerance_mm": 10**400}),
+            ("pcb_cpl_match", {"tolerance_mm": -0.1}),
+            ("pcb_pad_distance", {"from": {"designator": "U1"}, "to": {"designator": "C1"}, "max_mm": 10**400}),
+            ("pcb_pad_distance", {"from": {"designator": "U1"}, "to": {"designator": "C1"}, "max_mm": float("nan")}),
+            ("pcb_pad_distance", {"from": {"designator": "U1"}, "to": {"designator": "C1"}, "max_mm": True}),
+        )
+        for kind, params in bad_cases:
+            with self.subTest(kind=kind, params=params):
+                r = E.evaluate(self._a(kind, params), self._ctx(b))
+                self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+
     def test_component_inside_board_invalid_or_overflowing_margin_is_error(self):
         from assertboard.evidence.pcb import PcbPad
 

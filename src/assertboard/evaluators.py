@@ -1553,8 +1553,17 @@ def eval_pcb_board_size(a: Assertion, ctx: Context) -> Result:
     want_h = a.params.get("height_mm")
     if want_w is None or want_h is None:
         return _error(a, "params.width_mm / height_mm 缺失")
-
-    tol = float(a.params.get("tolerance_mm", 0.1))
+    if not _finite_nums(want_w, want_h):
+        return _error(a, "params.width_mm / height_mm 须为有限数值")
+    want_w, want_h = float(want_w), float(want_h)
+    if want_w <= 0 or want_h <= 0:
+        return _error(a, "params.width_mm / height_mm 须为正数")
+    raw_tol = a.params.get("tolerance_mm", 0.1)
+    if not _finite_nums(raw_tol):
+        return _error(a, "params.tolerance_mm 须为有限数值")
+    tol = float(raw_tol)
+    if tol < 0:
+        return _error(a, "params.tolerance_mm 须为非负数")
     bbox = board.bbox_mil
     if bbox is None:
         return _unverifiable(a, "PCB 中未找到板框（OUTLINE 层无图元）")
@@ -1565,9 +1574,9 @@ def eval_pcb_board_size(a: Assertion, ctx: Context) -> Result:
     if not (math.isfinite(act_w) and math.isfinite(act_h)):
         return _unverifiable(a, "PCB 板框尺寸计算结果非有限，无法核对板框尺寸")
     violations: list[Violation] = []
-    if abs(act_w - float(want_w)) > tol:
+    if abs(act_w - want_w) > tol:
         violations.append(Violation(expected=f"宽 {want_w}mm ±{tol}", actual=f"{act_w:.3f}mm"))
-    if abs(act_h - float(want_h)) > tol:
+    if abs(act_h - want_h) > tol:
         violations.append(Violation(expected=f"高 {want_h}mm ±{tol}", actual=f"{act_h:.3f}mm"))
 
     arc = "（板框含弧线，按外接矩形计）" if board.outline_has_arc else ""
@@ -2096,8 +2105,8 @@ def eval_pcb_pad_distance(a: Assertion, ctx: Context) -> Result:
         return _error(a, err)
 
     raw_max = a.params.get("max_mm")
-    if raw_max is None or isinstance(raw_max, bool) or not isinstance(raw_max, (int, float)):
-        return _error(a, "params.max_mm 缺失或不是数值")
+    if raw_max is None or not _finite_nums(raw_max):
+        return _error(a, "params.max_mm 缺失或不是有限数值")
     max_mm = float(raw_max)
     if max_mm <= 0:
         return _error(a, f"params.max_mm 必须为正数（实际 {max_mm}）")
@@ -2196,13 +2205,16 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
     if board is None:
         return res
 
+    raw_tol = a.params.get("tolerance_mm", 0.05)
+    if not _finite_nums(raw_tol) or float(raw_tol) < 0:
+        return _error(a, "params.tolerance_mm 须为非负有限数值")
+    tol = float(raw_tol)
     cpl = ctx.cpl()
     if not cpl:
         return _unverifiable(a, "未找到贴片坐标文件（*-cpl.xlsx），无法交叉验证")
     if not board.components:
         return _unverifiable(a, "PCB 中没有器件记录，无法与坐标文件比对")
 
-    tol = float(a.params.get("tolerance_mm", 0.05))
     by_des = {str(r.designator).strip(): r for r in cpl}
 
     def _num(s: str) -> float | None:
