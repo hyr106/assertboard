@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.222] - 2026-12-23
+
+- `pcb_component_inside_board`：先校验 `margin_mm` 参数再检查板框是否存在。此前缺板框且 `margin_mm` 非法时会提前返回 UNVERIFIABLE，掩盖断言定义错误；现在参数错误统一返回 ERROR，缺板框仍返回 UNVERIFIABLE。新增 1 项回归测试，基线 1607→1608。
+
 ## [0.9.221] - 2026-12-23
 
 - 加固连通性核心 `evidence/connectivity.py`：新增模块内 `_finite_nums` 校验，替换焊盘/走线/过孔/圆弧采样中的直接 `math.isfinite`/`float()`；遇到字符串或超大整数字段不再抛 `TypeError/ValueError/OverflowError`，对应图元记为未验证并保守处理。新增 1 项回归测试（坏字段板与超大整数焊盘），基线 1606→1607；18 个本地案例判定不变。

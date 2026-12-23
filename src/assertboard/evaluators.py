@@ -1999,10 +1999,6 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
     if board is None:
         return res
 
-    bbox = board.bbox_mil
-    if bbox is None:
-        return _unverifiable(a, "PCB 中未找到板框，无法判定器件是否越界")
-
     raw_margin = a.params.get("margin_mm", 0)
     if isinstance(raw_margin, bool):
         return _error(a, "margin_mm 须为有限数值")
@@ -2015,6 +2011,10 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
     margin_mil = margin_mm / 0.0254
     if not math.isfinite(margin_mil):
         return _error(a, "margin_mm 换算为 mil 后超出可计算范围")
+
+    bbox = board.bbox_mil
+    if bbox is None:
+        return _unverifiable(a, "PCB 中未找到板框，无法判定器件是否越界")
     x0, y0, x1, y1 = bbox
     if not all(math.isfinite(v) for v in (x0, y0, x1, y1)) or not (
         math.isfinite(board.width_mm) and math.isfinite(board.height_mm)

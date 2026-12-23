@@ -2687,6 +2687,21 @@ class TestNanGeometryGuards(unittest.TestCase):
                 )
                 self.assertEqual(r.verdict, Verdict.ERROR, r.note)
 
+    def test_component_inside_board_missing_outline_invalid_margin_still_error(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)])
+        b.outline_points = []
+        for margin in ("bad", 1e308):
+            with self.subTest(margin=margin):
+                r = E.evaluate(
+                    self._a("pcb_component_inside_board", {"margin_mm": margin}),
+                    self._ctx(b),
+                )
+                self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+        ok = E.evaluate(self._a("pcb_component_inside_board", {}), self._ctx(b))
+        self.assertEqual(ok.verdict, Verdict.UNVERIFIABLE, ok.note)
+
     def test_component_inside_board_nan_outline_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad
 
