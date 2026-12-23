@@ -418,6 +418,8 @@ def eval_net_connectivity(a: Assertion, ctx: Context) -> Result:
       connections: [{"designator": "U1", "pin": "4", "net": "VCC"}, ...]
     """
     conns = a.params.get("connections") or []
+    if not isinstance(conns, list) or any(not isinstance(c, dict) for c in conns):
+        return _error(a, "params.connections 须为对象数组")
     if not conns:
         return _error(a, "params.connections 为空")
 
@@ -481,7 +483,10 @@ def eval_pin_floating(a: Assertion, ctx: Context) -> Result:
       expected: [{"designator": "J1", "pin": "A6"}, ...]
       allow_extra: false  是否允许未列出的悬空引脚
     """
-    expected = {(str(e.get("designator", "")), str(e.get("pin", ""))) for e in (a.params.get("expected") or [])}
+    raw_expected = a.params.get("expected") or []
+    if not isinstance(raw_expected, list) or any(not isinstance(e, dict) for e in raw_expected):
+        return _error(a, "params.expected 须为对象数组")
+    expected = {(str(e.get("designator", "")), str(e.get("pin", ""))) for e in raw_expected}
     allow_extra = bool(a.params.get("allow_extra", False))
 
     actual = {(d, p) for d, p, _ in ctx.netlist.floating_pins()}

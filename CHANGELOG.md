@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.245] - 2026-12-23
+
+- 修复 `net_connectivity` 与 `pin_floating` 在断言参数数组元素不是对象时抛 `AttributeError` 的问题：对 `connections`/`expected` 做对象数组校验并返回参数错误。新增 1 项回归测试，测试基线 1628→1629。
+
 ## [0.9.244] - 2026-12-23
 
 - 继续加固运行时证据嵌套字段的畸形类型：`pcb_drc_gate` 在 PCB 未就绪或 `checkDetailed` 非对象时避免访问 `.get`；`pcb_drc_detailed_clean` 对 `position` 非对象安全降级；`pcb_pour_net` 对非列表或含非对象的覆铜记录返回 UNVERIFIABLE。新增 1 项回归测试，测试基线 1627→1628。

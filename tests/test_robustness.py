@@ -2873,6 +2873,26 @@ class TestNanGeometryGuards(unittest.TestCase):
             Verdict.UNVERIFIABLE,
         )
 
+    def test_malformed_nested_connection_params_are_param_errors(self):
+        from assertboard.evidence.netlist import Netlist
+
+        ctx = self._ctx(self._blank_board())
+        ctx.netlist = Netlist(version="5", project_id="p", components={}, raw={})
+        ctx.netlist_error = ""
+        cases = [
+            ("net_connectivity", {"connections": [None]}, "对象数组"),
+            ("pin_floating", {"expected": [123]}, "对象数组"),
+            ("net_connectivity", {"connections": "bad"}, ""),
+            ("pin_floating", {"expected": "bad"}, ""),
+        ]
+        for kind, params, mention in cases:
+            with self.subTest(kind=kind, params=params):
+                r = E.evaluate(self._a(kind, params), ctx)
+                self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+                self.assertNotIn("求值异常", r.note or "")
+                if mention:
+                    self.assertIn(mention, r.note or "")
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
