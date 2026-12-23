@@ -641,6 +641,8 @@ def eval_pcb_pour_net(a: Assertion, ctx: Context) -> Result:
     pours = board.get("pours")
     if pours is None:
         return _unverifiable(a, "生产数据里没有覆铜记录（pcb_PrimitivePour.getAll 未成功），无法判定")
+    if not isinstance(pours, list) or any(not isinstance(p, dict) for p in pours):
+        return _unverifiable(a, "生产数据里的覆铜记录格式异常，无法判定")
 
     expect = a.params.get("expect") or []
     if not expect:

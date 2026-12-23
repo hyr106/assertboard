@@ -2809,6 +2809,70 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         run("pcb_drc_groups", bad_groups)
 
+    def test_malformed_runtime_nested_containers_do_not_raise_eval_error(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+        from assertboard.llm.prompt import KIND_SPECS
+
+        def run(kind, rt, expected):
+            b = self._blank_board()
+            ctx = self._ctx(b)
+            ctx._runtime = rt
+            ctx._runtime_loaded = True
+            params = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+            with self.subTest(kind=kind):
+                r = E.evaluate(self._a(kind, params), ctx)
+                self.assertEqual(r.verdict, expected, r.note)
+                self.assertNotIn("求值异常", r.note or "")
+
+        run(
+            "pcb_drc_gate",
+            RuntimeEvidence(
+                available=True,
+                pcb={
+                    "pcbs": [
+                        {
+                            "name": "PCB",
+                            "uuid": "pcb",
+                            "ready": True,
+                            "drcGate": False,
+                            "checkDetailed": "bad",
+                        }
+                    ]
+                },
+            ),
+            Verdict.FAIL,
+        )
+        run(
+            "pcb_drc_detailed_clean",
+            RuntimeEvidence(
+                available=True,
+                pcb={
+                    "pcbs": [
+                        {
+                            "name": "PCB",
+                            "uuid": "pcb",
+                            "ready": True,
+                            "checkDetailed": {
+                                "state": "failed",
+                                "totalCount": 1,
+                                "failedItems": 0,
+                                "violations": [{"ruleName": "R", "position": "bad"}],
+                            },
+                        }
+                    ]
+                },
+            ),
+            Verdict.FAIL,
+        )
+        run(
+            "pcb_pour_net",
+            RuntimeEvidence(
+                available=True,
+                production={"board": {"pours": "bad"}},
+            ),
+            Verdict.UNVERIFIABLE,
+        )
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

@@ -7732,13 +7732,11 @@ def eval_pcb_drc_gate(a: Assertion, ctx: Context) -> Result:
         parts.append(f"PCB {name} 门禁={gate}{cd_text}")
 
         if gate is False:
-            total_value = _to_int(cd.get("totalCount") or 0)
-            failed_value = _to_int(cd.get("failedItems") or 0)
             if (
                 cd_ok
                 and str(cd.get("state")) == "passed"
-                and total_value == 0
-                and failed_value == 0
+                and _to_int(cd.get("totalCount") or 0) == 0
+                and _to_int(cd.get("failedItems") or 0) == 0
             ):
                 return _unverifiable(
                     a,
@@ -7832,7 +7830,9 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
             )
 
         for v in detail_list:
-            pos = v.get("position") or {}
+            pos = v.get("position")
+            if not isinstance(pos, dict):
+                pos = {}
             violations.append(
                 Violation(
                     expected="PCB DRC 各类别违规数之和为 0",

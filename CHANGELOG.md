@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.244] - 2026-12-23
+
+- 继续加固运行时证据嵌套字段的畸形类型：`pcb_drc_gate` 在 PCB 未就绪或 `checkDetailed` 非对象时避免访问 `.get`；`pcb_drc_detailed_clean` 对 `position` 非对象安全降级；`pcb_pour_net` 对非列表或含非对象的覆铜记录返回 UNVERIFIABLE。新增 1 项回归测试，测试基线 1627→1628。
+
 ## [0.9.243] - 2026-12-23
 
 - 加固运行时证据数值计数字段的求值路径：新增 `_to_int` 安全整数转换，`manufacture_files_nonempty` 的文件大小、`bom_quantity_matches_components` 的 BOM 数量/器件数、`pcb_drc_gate`/`pcb_drc_groups`/`pcb_drc_detailed_clean` 的 `failedItems`/`totalCount`/分组计数及分组/违规明细列表类型畸形时降级为 UNVERIFIABLE 或安全判定，不再抛 `ValueError`/`TypeError`。新增 1 项回归测试，测试基线 1626→1627。
