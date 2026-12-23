@@ -9551,6 +9551,8 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     marks = list(getattr(board, "silk_marks", []) or [])
     if not marks:
         return _unverifiable(a, "PCB 文件中未解析到丝印图元（TOP/BOTTOM SILK），无法判定丝印压焊盘")
+    if not board.pads:
+        return _unverifiable(a, "PCB 文件中未解析到焊盘，无法判定丝印压焊盘")
 
     # 丝印层 3 对应顶层焊盘 1；丝印层 4 对应底层焊盘 2
     silk_to_copper = {3: 1, 4: 2}

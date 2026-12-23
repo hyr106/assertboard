@@ -2675,6 +2675,15 @@ class TestNanGeometryGuards(unittest.TestCase):
                 r = E.evaluate(self._a(kind, params), self._ctx(board))
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
+    def test_silkscreen_over_pad_without_parsed_pads_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbSilkMark
+
+        b = self._blank_board(silk_marks=[
+            PcbSilkMark(3, "line", 10.0, 10.0, record_id="m1", points=((10.0, 10.0), (20.0, 10.0))),
+        ])
+        r = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence

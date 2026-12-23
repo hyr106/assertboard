@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.199] - 2026-12-23
+
+- 丝印压焊盘检查消除无焊盘时的真空 PASS：`pcb_silkscreen_over_pad` 在仅有丝印图元、未解析到任何焊盘时原先直接返回 PASS（核对 0 个焊盘）。现在与 `pcb_silkscreen_over_via` 对齐，缺少焊盘证据时返回 UNVERIFIABLE。新增 1 项回归测试，基线 1584→1585；18 个本地案例判定不变。
+
 ## [0.9.198] - 2026-12-23
 
 - 焊盘旋转角读取统一加固：多个 PCB 断言原先直接 `float(getattr(pad, "angle_deg", ...))`，遇到不可转换的角度值会抛出 `ValueError`/`TypeError` 变成求值 ERROR。新增 `_pad_angle_deg` 统一读取并做有限性校验，替换 `pcb_copper_edge_clearance`、`pcb_via_stub_max`、`pcb_keepout_zone_clear`、`pcb_component_courtyard_clearance`、`pcb_via_in_pad_check`、`pcb_mounting_hole_clearance`、`pcb_creepage_hv_clearance`、`pcb_tombstone_pad_symmetry`、`pcb_silkscreen_over_pad` 共 9 处的角度读取，异常角度统一走 UNVERIFIABLE。新增 1 项回归测试（覆盖 7 类断言），基线 1583→1584；18 个本地案例判定不变。
