@@ -5082,6 +5082,30 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("内电层", result.uncertain)
         self.assertEqual(list(analyze_board(conn_board)), ["N"])
 
+    def test_blind_digest_fallback_survives_malformed_pcb_fields(self):
+        from unittest import mock
+
+        from assertboard.crosscheck import build_blind_digest
+        from assertboard.evidence.pcb import PcbBoard, PcbComponent
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pcb_path = os.path.join(tmp, "bad.epcb2")
+            with open(pcb_path, "w", encoding="utf-8") as fh:
+                fh.write("x")
+            board = PcbBoard(path=pcb_path)
+            board.copper_layers = ["Top Layer", None, 3]
+            board.rules = {"TRACK:X": "bad-rule", 123: {"x": object()}}
+            board.components = {
+                "U1": PcbComponent("U1", "bad", "bad", "bad", 1),
+                "U2": PcbComponent("U2", 100.0, 100.0, 0.0, 1, footprint_uuid=["bad"]),
+            }
+            with mock.patch("assertboard.evidence.pcb.load_pcb", return_value=board):
+                digest = build_blind_digest(tmp, {"pcb": pcb_path})
+        self.assertIn("## 2. PCB（bad.epcb2）", digest)
+        self.assertIn("TRACK 规则需人工确认", digest)
+        self.assertIn("- U1: (nan, nan) mm", digest)
+        self.assertIn("封装=(未取到)", digest)
+
 
 if __name__ == "__main__":
     unittest.main()

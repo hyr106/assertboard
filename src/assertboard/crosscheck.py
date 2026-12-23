@@ -378,22 +378,26 @@ def build_blind_digest(
             f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
             f"（含弧段: {'是' if board.outline_has_arc else '否'}）"
         )
-        out.append(f"- 铜层: {', '.join(board.copper_layers) or '(未取到)'}")
+        out.append(f"- 铜层: {', '.join(str(x) for x in (board.copper_layers or [])) or '(未取到)'}")
         out.append(
             f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
             f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个"
         )
-        if board.rules:
+        rules_map = board.rules if isinstance(board.rules, dict) else {}
+        if rules_map:
             out.append("- 设计规则:")
-            for key in sorted(board.rules):
-                out.append(f"  - {key}: {json.dumps(board.rules[key], ensure_ascii=False)}")
+            for key in sorted(rules_map, key=str):
+                out.append(f"  - {key}: {json.dumps(rules_map[key], ensure_ascii=False, default=str)}")
         out.append(track_rule_summary(board))
         out.append("")
         out.append("### 板上器件")
         out.append("")
-        for d in sorted(board.components):
+        for d in sorted(board.components, key=str):
             comp = board.components[d]
-            fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
+            try:
+                fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
+            except TypeError:
+                fp = "(未取到)"
             out.append(f"- {d}: ({comp.x_mm:.3f}, {comp.y_mm:.3f}) mm, 面={comp.side}, 封装={fp}")
     else:
         missing.append("PCB 文件（.epcb2）")
