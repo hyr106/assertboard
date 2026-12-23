@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.243] - 2026-12-23
+
+- 加固运行时证据数值计数字段的求值路径：新增 `_to_int` 安全整数转换，`manufacture_files_nonempty` 的文件大小、`bom_quantity_matches_components` 的 BOM 数量/器件数、`pcb_drc_gate`/`pcb_drc_groups`/`pcb_drc_detailed_clean` 的 `failedItems`/`totalCount`/分组计数及分组/违规明细列表类型畸形时降级为 UNVERIFIABLE 或安全判定，不再抛 `ValueError`/`TypeError`。新增 1 项回归测试，测试基线 1626→1627。
+
 ## [0.9.242] - 2026-12-23
 
 - 修复 `pcb_stackup_thickness` 读取叠层总厚/单层厚度时对超大整数 `math.isfinite` 的 `OverflowError`：改用 `_finite_nums` 安全校验，畸形厚度降级为 UNVERIFIABLE。新增 1 项回归测试，测试基线 1625→1626。

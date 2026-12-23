@@ -7732,11 +7732,13 @@ def eval_pcb_drc_gate(a: Assertion, ctx: Context) -> Result:
         parts.append(f"PCB {name} 门禁={gate}{cd_text}")
 
         if gate is False:
+            total_value = _to_int(cd.get("totalCount") or 0)
+            failed_value = _to_int(cd.get("failedItems") or 0)
             if (
                 cd_ok
                 and str(cd.get("state")) == "passed"
-                and int(cd.get("totalCount") or 0) == 0
-                and int(cd.get("failedItems") or 0) == 0
+                and total_value == 0
+                and failed_value == 0
             ):
                 return _unverifiable(
                     a,
@@ -7788,12 +7790,26 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
         if not isinstance(cd, dict):
             return _unverifiable(a, f"PCB {name} 的 checkDetailed 结果不是对象，不得判定")
 
-        failed_items = int(cd.get("failedItems") or 0)
+        raw_groups = cd.get("groups")
+        if raw_groups is not None and (
+            not isinstance(raw_groups, list)
+            or any(not isinstance(g, dict) for g in raw_groups)
+        ):
+            return _unverifiable(a, f"PCB {name} 的 DRC 分组字段格式异常，无法判定")
+        raw_detail = cd.get("violations")
+        if raw_detail is not None and (
+            not isinstance(raw_detail, list)
+            or any(not isinstance(v, dict) for v in raw_detail)
+        ):
+            return _unverifiable(a, f"PCB {name} 的 DRC 违规明细格式异常，无法判定")
+        failed_items = _to_int(cd.get("failedItems") or 0)
+        total = _to_int(cd.get("totalCount") or 0)
+        if failed_items is None or total is None:
+            return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常，无法判定")
         state = str(cd.get("state") or "")
-        total = int(cd.get("totalCount") or 0)
-        groups = cd.get("groups") or []
+        groups = raw_groups or []
         gtext = "、".join(
-            f"{g.get('name')}={g.get('count')}" for g in groups if isinstance(g, dict)
+            f"{g.get('name')}={g.get('count')}" for g in groups
         )
         parts.append(
             f"PCB {name} state={state} totalCount={total} failedItems={failed_items}"
@@ -7807,7 +7823,7 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
                 "结果不完整，不得判定为通过",
             )
 
-        detail_list = [v for v in (cd.get("violations") or []) if isinstance(v, dict)]
+        detail_list = [v for v in (raw_detail or []) if isinstance(v, dict)]
         if state != "passed" and not detail_list and total <= 0:
             # 既不是 passed 又没有任何违规信息 → 无从判定
             return _unverifiable(
@@ -9609,6 +9625,27 @@ def _finite_nums(*values: object) -> bool:
         except OverflowError:
             return False
     return True
+
+
+def _to_int(value: object):
+    """安全转换整数计数；非法值、NaN/Inf、非整数浮点返回 None。"""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            return None
+        return int(value)
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            return int(text)
+        except ValueError:
+            return None
+    return None
 
 
 @evaluator("pcb_silkscreen_over_pad")

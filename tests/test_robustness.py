@@ -2727,6 +2727,88 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertNotIn("求值异常", r.note or "")
 
+    def test_malformed_runtime_numeric_counters_are_unverifiable(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+        from assertboard.llm.prompt import KIND_SPECS
+
+        def run(kind, rt):
+            b = self._blank_board()
+            ctx = self._ctx(b)
+            ctx._runtime = rt
+            ctx._runtime_loaded = True
+            params = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+            with self.subTest(kind=kind):
+                r = E.evaluate(self._a(kind, params), ctx)
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+                self.assertNotIn("求值异常", r.note or "")
+
+        run(
+            "manufacture_files_nonempty",
+            RuntimeEvidence(
+                available=True,
+                production={"files": {"gerber": {"name": "g", "size": "bad"}}},
+            ),
+        )
+        run(
+            "bom_quantity_matches_components",
+            RuntimeEvidence(
+                available=True,
+                production={
+                    "files": {"pcbBom": {"quantitySum": "bad", "dataRows": 1}},
+                    "pcb": {"summary": {"components": 1}},
+                },
+            ),
+        )
+        run(
+            "bom_quantity_matches_components",
+            RuntimeEvidence(
+                available=True,
+                production={
+                    "files": {"pcbBom": {"quantitySum": 1, "dataRows": 1}},
+                    "pcb": {"summary": {"components": "bad"}},
+                },
+            ),
+        )
+        bad_drc = RuntimeEvidence(
+            available=True,
+            pcb={
+                "pcbs": [
+                    {
+                        "name": "PCB",
+                        "uuid": "pcb",
+                        "checkDetailed": {
+                            "state": "passed",
+                            "totalCount": "bad",
+                            "failedItems": 0,
+                            "groups": [],
+                            "violations": [],
+                        },
+                    }
+                ]
+            },
+        )
+        run("pcb_drc_detailed_clean", bad_drc)
+        run("pcb_drc_groups", bad_drc)
+        bad_groups = RuntimeEvidence(
+            available=True,
+            pcb={
+                "pcbs": [
+                    {
+                        "name": "PCB",
+                        "uuid": "pcb",
+                        "checkDetailed": {
+                            "state": "passed",
+                            "totalCount": 0,
+                            "failedItems": 0,
+                            "groups": [{"name": "G", "count": "bad"}],
+                            "violations": [],
+                        },
+                    }
+                ]
+            },
+        )
+        run("pcb_drc_groups", bad_groups)
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

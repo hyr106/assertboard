@@ -32,6 +32,7 @@ from .evaluators import (
     _pcb_records,
     _reselection_evidence_text,
     _runtime_or_unverifiable,
+    _to_int,
     _uncompared_field_message,
     _unverifiable,
     evaluator,
@@ -737,7 +738,13 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
             )
             parts.append(f"{key}:缺失")
             continue
-        size = int(info.get("size") or 0)
+        raw_size = info.get("size")
+        if raw_size in (None, ""):
+            size = 0
+        else:
+            size = _to_int(raw_size)
+            if size is None:
+                return _unverifiable(a, f"{key} 的文件大小字段格式异常（{raw_size!r}），无法判定")
         parts.append(f"{key}:{info.get('name')}({size}B)")
         if size < min_bytes:
             violations.append(
@@ -792,11 +799,15 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
     if comps is None:
         return _unverifiable(a, f"生产数据里没有 {side} 侧器件数量，无法判定")
 
+    qty_value = _to_int(qty)
+    comps_value = _to_int(comps)
+    if qty_value is None or comps_value is None:
+        return _unverifiable(a, f"{bom_key} 或 {side} 侧器件数量不是有效整数，无法判定")
     ev_text = (
         f"{bom_key}：{info.get('dataRows')} 行（分组）、数量合计 {qty}；"
         f"{side} 侧网表器件 {comps} 个；来源 {ev.source}（CLI {ev.cli_version}）"
     )
-    if abs(int(qty) - int(comps)) <= tol:
+    if abs(qty_value - comps_value) <= tol:
         return _ok(a, ev_text)
     return _fail(
         a,
@@ -1067,15 +1078,23 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
         if not isinstance(cd, dict):
             return _unverifiable(a, f"PCB {name} 的 checkDetailed 结果不是对象，不得判定")
 
-        failed_items = int(cd.get("failedItems") or 0)
+        raw_groups = cd.get("groups")
+        if raw_groups is not None and (
+            not isinstance(raw_groups, list)
+            or any(not isinstance(g, dict) for g in raw_groups)
+        ):
+            return _unverifiable(a, f"PCB {name} 的 DRC 分组字段格式异常，无法判定")
+        groups = [g for g in (raw_groups or []) if isinstance(g, dict)]
+        failed_items = _to_int(cd.get("failedItems") or 0)
+        total = _to_int(cd.get("totalCount") or 0)
+        if failed_items is None or total is None:
+            return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常，无法判定")
         if failed_items > 0:
             return _unverifiable(
                 a,
                 f"PCB {name} 有 {failed_items} 条规则检查失败（failedItems>0），结果不完整，不得判定",
             )
 
-        groups = [g for g in (cd.get("groups") or []) if isinstance(g, dict)]
-        total = int(cd.get("totalCount") or 0)
         if not groups and total > 0:
             return _unverifiable(
                 a,
@@ -1085,7 +1104,9 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
         gtext = []
         for g in groups:
             gname = str(g.get("name") or "")
-            cnt = int(g.get("count") or 0)
+            cnt = _to_int(g.get("count") or 0)
+            if cnt is None:
+                return _unverifiable(a, f"PCB {name} 分组 {gname} 的违规计数格式异常，无法判定")
             gtext.append(f"{gname}={cnt}")
             if gname in ignore:
                 if cnt:
