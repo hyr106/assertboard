@@ -2773,6 +2773,30 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r_overflow.verdict, Verdict.ERROR, r_overflow.note)
 
+    def test_via_pad_clearance_no_comparable_pairs_is_unverifiable_and_overflow_is_error(self):
+        from assertboard.evidence.pcb import PcbPad, PcbVia
+
+        via = PcbVia("SIG", 100.0, 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")
+        b_other_layer = self._blank_board(
+            vias=[via],
+            pads=[PcbPad("U1", "1", "GND", 300.0, 300.0, 20.0, 20.0, 3)],
+        )
+        r_other = E.evaluate(
+            self._a("pcb_via_pad_clearance", {"min_clearance_mm": 0.2}),
+            self._ctx(b_other_layer),
+        )
+        self.assertEqual(r_other.verdict, Verdict.UNVERIFIABLE, r_other.note)
+
+        b_same = self._blank_board(
+            vias=[via],
+            pads=[PcbPad("U1", "1", "GND", 300.0, 300.0, 20.0, 20.0, 1)],
+        )
+        r_overflow = E.evaluate(
+            self._a("pcb_via_pad_clearance", {"min_clearance_mm": 1e308}),
+            self._ctx(b_same),
+        )
+        self.assertEqual(r_overflow.verdict, Verdict.ERROR, r_overflow.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence

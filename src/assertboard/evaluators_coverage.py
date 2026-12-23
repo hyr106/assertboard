@@ -660,6 +660,8 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
         return res
 
     min_mil = float(a.params["min_clearance_mm"]) / MIL_TO_MM
+    if not math.isfinite(min_mil) or min_mil < 0:
+        return _error(a, "min_clearance_mm 换算为 mil 后超出可计算范围")
     nets = {n.strip() for n in a.params.get("nets", [])} or None
     designs = {d.strip() for d in a.params.get("designators", [])} or None
     excl = {d.strip() for d in a.params.get("exclude_designators", [])}
@@ -681,6 +683,7 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
     uncertain = False
     violations: list[Violation] = []
     near_pairs = 0
+    comparable_pairs = 0
     min_gap = math.inf
     for v in vias:
         if not _finite(v.x_mil, v.y_mil, v.diameter_mil, v.diameter_mil) or v.diameter_mil <= 0:
@@ -709,6 +712,7 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and not (pad_layers & layer_filter):
                 continue
+            comparable_pairs += 1
             if same_exempt and p.net.strip() and p.net.strip() == v.net.strip():
                 continue
             dist = _point_rect_distance(
@@ -744,6 +748,8 @@ def eval_pcb_via_pad_clearance(a: Assertion, ctx: Context) -> Result:
         return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 处不足")
     if uncertain:
         return _unverifiable(a, evidence + "；存在几何/层信息未知的过孔或焊盘，未能全部核对")
+    if comparable_pairs == 0:
+        return _unverifiable(a, evidence + "；没有可比较的同层过孔-焊盘对，无法核对间距")
     if layer_filter and near_pairs == 0:
         return _unverifiable(a, evidence + f"；层过滤 {sorted(layer_filter)} 后没有可核对的过孔-焊盘对")
     return _ok(a, evidence)
