@@ -4130,6 +4130,30 @@ def _parallel_overlap_and_center_dist_mil(
     return overlap, center_dist, (mid_x, mid_y)
 
 
+def _append_unmeasured_arc_notes(
+    board, nets: tuple[str, ...], layer_filter: set[int], uncertain: list[str]
+) -> None:
+    """把未纳入直线平行检查的弧线走线记为待复核，避免静默 PASS。"""
+    for net_name in nets:
+        for rec in board.unmodeled_copper:
+            if rec.get("type") != "ARC" or rec.get("net") != net_name:
+                continue
+            lid = rec.get("layer_id")
+            if layer_filter and type(lid) is int and lid in board.copper_layer_ids and lid not in layer_filter:
+                continue
+            uncertain.append(f"{net_name} 含未建模弧线走线（{rec.get('id') or '?'}），未纳入平行走线检查")
+            break
+        for arc in board.arcs_of(net_name):
+            if layer_filter and getattr(arc, "source_layer_known", True) \
+                    and arc.layer_id in board.copper_layer_ids \
+                    and arc.layer_id not in layer_filter:
+                continue
+            uncertain.append(
+                f"{net_name} 含建模圆弧走线（{arc.record_id or '?'}），未纳入平行走线检查"
+            )
+            break
+
+
 @evaluator("pcb_parallel_crosstalk_3w")
 def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
     """检查两网络同层平行走线的 3W（或指定倍数）串扰间距规则。"""
@@ -4174,6 +4198,7 @@ def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
 
     tracks_a = _collect_by_layer(net_a)
     tracks_b = _collect_by_layer(net_b)
+    _append_unmeasured_arc_notes(board, (net_a, net_b), layer_filter, uncertain)
     shared_layers = sorted(set(tracks_a) & set(tracks_b))
     if not shared_layers:
         return _unverifiable(

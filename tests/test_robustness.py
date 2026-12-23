@@ -3379,6 +3379,27 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("建模圆弧", r.note)
 
+    def test_crosstalk_flags_modeled_arcs_as_unmeasured(self):
+        from assertboard.evidence.pcb import PcbArc, PcbTrack
+
+        arc_a = PcbArc(
+            net="A", layer_id=1, width_mil=10.0,
+            x1=0.0, y1=10.0, x2=100.0, y2=10.0, angle_deg=90.0, record_id="arcA",
+        )
+        b_xt = self._blank_board(
+            tracks=[
+                PcbTrack("A", 1, 10.0, 0.0, 0.0, 100.0, 0.0, record_id="ta"),
+                PcbTrack("B", 1, 10.0, 0.0, 500.0, 100.0, 500.0, record_id="tb"),
+            ],
+            arcs=[arc_a],
+        )
+        r_xt = E.evaluate(
+            self._a("pcb_parallel_crosstalk_3w", {"nets": ["A", "B"], "min_parallel_run_mm": 1.0}),
+            self._ctx(b_xt),
+        )
+        self.assertEqual(r_xt.verdict, Verdict.UNVERIFIABLE, r_xt.note)
+        self.assertIn("建模圆弧", r_xt.note)
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 
