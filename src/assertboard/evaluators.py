@@ -6321,6 +6321,11 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
                     )
                 )
 
+    if checked == 0:
+        if uncertain_geom:
+            return _unverifiable(a, "；".join(uncertain_geom[:6]))
+        return _unverifiable(a, "PCB 上未找到同面可比较的器件对，无法判定器件外包络间距")
+
     evidence = f"PCB 器件外包络间距检查：核对 {checked} 对同面器件，要求 >= {min_clr_mm:g} mm，最紧实测 {tightest_mm:.4f} mm"
     if violations:
         return _fail(a, violations, evidence)

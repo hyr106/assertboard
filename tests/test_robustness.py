@@ -2684,6 +2684,27 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
+    def test_courtyard_clearance_with_no_same_side_pair_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        b = self._blank_board(
+            components={
+                "R1": PcbComponent("R1", 200.0, 200.0, 0.0, 1),
+                "R2": PcbComponent("R2", 350.0, 200.0, 0.0, 2),
+            },
+            pads=[
+                PcbPad("R1", "1", "A", 180.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R1", "2", "B", 220.0, 200.0, 30.0, 30.0, 1),
+                PcbPad("R2", "1", "B", 330.0, 200.0, 30.0, 30.0, 2),
+                PcbPad("R2", "2", "C", 370.0, 200.0, 30.0, 30.0, 2),
+            ],
+        )
+        r = E.evaluate(
+            self._a("pcb_component_courtyard_clearance", {"min_clearance_mm": 0.5}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence
