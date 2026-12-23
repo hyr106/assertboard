@@ -2199,7 +2199,38 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
-    def test_silkscreen_over_pad_overflow_margin_or_bad_angle_is_unverifiable(self):
+    def test_overflowing_mm_to_mil_params_in_layout_checks_are_errors(self):
+        from assertboard.evidence.pcb import PcbTrack, PcbVia
+
+        b = self._blank_board(
+            tracks=[
+                PcbTrack("A", 1, 10.0, 0.0, 0.0, 100.0, 0.0, record_id="ta"),
+                PcbTrack("B", 1, 10.0, 0.0, 500.0, 100.0, 500.0, record_id="tb"),
+            ],
+            vias=[PcbVia("A", 500.0, 500.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        cases = (
+            ("pcb_track_width", {"min_width_mm": 1e308}, b),
+            ("pcb_track_pair_clearance", {"nets": ["A", "B"], "min_clearance_mm": 1e308}, b),
+            ("pcb_via_track_clearance", {"via_net": "A", "track_net": "B", "min_clearance_mm": 1e308}, b),
+            (
+                "pcb_keepout_zone_clear",
+                {"zones": [{"x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 1e308, "y_max_mm": 10}]},
+                b,
+            ),
+            (
+                "pcb_component_courtyard_clearance",
+                {"min_clearance_mm": 0.2, "courtyard_margin_mm": 1e308},
+                b,
+            ),
+            ("pcb_mounting_hole_clearance", {"designators": ["H1"], "keepout_radius_mm": 1e308}, b),
+        )
+        for kind, params, board in cases:
+            with self.subTest(kind=kind):
+                r = E.evaluate(self._a(kind, params), self._ctx(board))
+                self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+
+    def test_silkscreen_over_pad_overflow_margin_is_error_and_bad_angle_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbSilkMark
 
         mk = PcbSilkMark(3, "poly", 1000.0, 1000.0, points=((1000.0, 1000.0), (1010.0, 1000.0)))
@@ -2207,7 +2238,7 @@ class TestNanGeometryGuards(unittest.TestCase):
         b_margin = self._blank_board(pads=[pad], silk_marks=[mk])
         self.assertEqual(
             E.evaluate(self._a("pcb_silkscreen_over_pad", {"margin_mm": 1e308}), self._ctx(b_margin)).verdict,
-            Verdict.UNVERIFIABLE,
+            Verdict.ERROR,
         )
         bad_pad = PcbPad("U1", "1", "VCC", 1000.0, 1000.0, 20.0, 20.0, 1, angle_deg="oops")
         b_ang = self._blank_board(pads=[bad_pad], silk_marks=[mk])

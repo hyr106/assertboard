@@ -2269,7 +2269,10 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
         if not board.copper_layer_ids:
             return _unverifiable(a, "未取得启用的铜层清单")
         limit_mm = a.params["min_width_mm"]
-        minima = dict.fromkeys(board.copper_layer_ids, limit_mm / MIL_TO_MM)
+        limit_mil = limit_mm / MIL_TO_MM
+        if not math.isfinite(limit_mil) or limit_mil <= 0:
+            return _error(a, "min_width_mm 换算为 mil 后超出可计算范围")
+        minima = dict.fromkeys(board.copper_layer_ids, limit_mil)
         basis = f"设计线宽下限 {limit_mm} mm"
 
     nets = set(a.params.get("nets") or [])
@@ -2341,6 +2344,8 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
     selected = set(a.params.get("layer_ids") or [])
     minimum_mm = a.params["min_clearance_mm"]
     minimum_mil = minimum_mm / MIL_TO_MM
+    if not math.isfinite(minimum_mil) or minimum_mil < 0:
+        return _error(a, "min_clearance_mm 换算为 mil 后超出可计算范围")
     tracks: dict[int, dict[str, list[PcbTrack]]] = {}
     unknown = 0
     for track in board.tracks:
@@ -3954,6 +3959,8 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
     track_net = a.params["track_net"].strip()
     min_clr_mm = float(a.params["min_clearance_mm"])
     min_clr_mil = min_clr_mm / MIL_TO_MM
+    if not math.isfinite(min_clr_mil) or min_clr_mil < 0:
+        return _error(a, "min_clearance_mm 换算为 mil 后超出可计算范围")
     layer_filter = set(a.params.get("layer_ids") or [])
 
     uncertain: list[str] = []
@@ -5043,6 +5050,8 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
             zname = str(z.get("name") or f"zone_{idx}")
             x0, y0 = float(z["x_min_mm"]) / MIL_TO_MM, float(z["y_min_mm"]) / MIL_TO_MM
             x1, y1 = float(z["x_max_mm"]) / MIL_TO_MM, float(z["y_max_mm"]) / MIL_TO_MM
+            if not all(math.isfinite(v) for v in (x0, y0, x1, y1)):
+                return _error(a, f"禁布区 {zname} 坐标换算为 mil 后超出可计算范围")
             rect = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
             z_layers = set(z["layer_ids"]) if "layer_ids" in z else set(active_layers)
             z_prohibit = set(s.upper() for s in z.get("prohibit") or ["COMPONENT", "VIA", "TRACK", "COPPER"])
@@ -6219,6 +6228,8 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
 
     min_clr_mm = float(a.params["min_clearance_mm"])
     margin_mil = float(a.params.get("courtyard_margin_mm", 0.0)) / MIL_TO_MM
+    if not math.isfinite(margin_mil) or margin_mil < 0:
+        return _error(a, "courtyard_margin_mm 换算为 mil 后超出可计算范围")
     exclude_des = set(d.strip() for d in a.params.get("exclude_designators") or [])
     only_des = set(d.strip() for d in a.params["designators"]) if "designators" in a.params else None
 
@@ -6440,6 +6451,8 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
     min_hole_mm = float(a.params["min_hole_mm"]) if "min_hole_mm" in a.params else None
     keepout_r_mm = float(a.params["keepout_radius_mm"])
     keepout_r_mil = keepout_r_mm / MIL_TO_MM
+    if not math.isfinite(keepout_r_mil) or keepout_r_mil < 0:
+        return _error(a, "keepout_radius_mm 换算为 mil 后超出可计算范围")
     min_edge_mm = float(a.params["min_board_edge_mm"]) if "min_board_edge_mm" in a.params else None
     exempt_nets = set(n.strip() for n in a.params.get("exempt_nets") or [])
 
@@ -9555,6 +9568,8 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         return res
 
     margin_mil = float(a.params.get("margin_mm", 0.0)) / MIL_TO_MM
+    if not math.isfinite(margin_mil) or margin_mil < 0:
+        return _error(a, "margin_mm 换算为 mil 后超出可计算范围")
     exempt = {d.strip() for d in a.params.get("exempt_designators", [])}
     inc_th = bool(a.params.get("include_through_hole", False))
 

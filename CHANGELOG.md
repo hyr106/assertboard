@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.208] - 2026-12-23
+
+- 布局类断言的 mm→mil 参数换算补齐溢出守卫：`pcb_track_width`、`pcb_track_pair_clearance`、`pcb_via_track_clearance`、`pcb_keepout_zone_clear`（显式 zones 坐标）、`pcb_component_courtyard_clearance`、`pcb_mounting_hole_clearance`、`pcb_silkscreen_over_pad` 在换算结果非有限或为负时统一返回 ERROR，避免有限但极大的 mm 参数溢出成 `inf` 后产生全量误判或误报 UNVERIFIABLE。新增 1 项多断言回归测试（6 类布局检查），并更新丝印压焊盘溢出用例期望为 ERROR，基线 1593→1594；18 个本地案例判定不变。
+
 ## [0.9.207] - 2026-12-23
 
 - 边界框外扩量补齐单位换算溢出守卫：`pcb_bga_escape_via_pitch` 与 `pcb_antenna_and_crystal_guard` 的 `margin_mm` 换算为 mil 后若溢出为 `inf`，原先分别会产出非有限扇出区域并误报 UNVERIFIABLE、或构造无穷大隔离框导致任意走线都命中。现在换算非有限或为负时统一返回 ERROR。新增 1 项回归测试，基线 1592→1593；18 个本地案例判定不变。
