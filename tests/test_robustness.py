@@ -2199,6 +2199,27 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_connectivity_analysis_handles_bad_geometry_types(self):
+        from assertboard.evidence.connectivity import analyze_net
+        from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
+
+        b = self._blank_board(
+            pads=[
+                PcbPad("U1", "1", "A", "bad", 0.0, 10.0, 10.0, 1),
+                PcbPad("U2", "1", "A", 500.0, 500.0, 10.0, 10.0, 1),
+            ],
+            tracks=[PcbTrack("A", 1, 10.0, "bad", 0.0, 100.0, 0.0, record_id="t1")],
+            vias=[PcbVia("A", "bad", 0.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        net = analyze_net(b, "A")
+        self.assertEqual(net.pads, [("U1", "1"), ("U2", "1")])
+        self.assertTrue(net.uncertain)
+        b2 = self._blank_board(
+            pads=[PcbPad("U1", "1", "A", 10**400, 0.0, 10.0, 10.0, 1)],
+        )
+        net2 = analyze_net(b2, "A")
+        self.assertEqual(net2.pads, [("U1", "1")])
+
     def test_bad_type_geometry_properties_return_nan_or_none(self):
         import math as _math
 

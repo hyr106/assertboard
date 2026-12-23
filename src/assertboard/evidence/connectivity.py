@@ -38,6 +38,18 @@ from .via_layers import OUTER_LAYERS, ViaLayers, load_via_layers
 MULTI_LAYER_ID = 12
 
 
+def _finite_nums(*vals) -> bool:
+    for v in vals:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        try:
+            if not math.isfinite(v):
+                return False
+        except OverflowError:
+            return False
+    return True
+
+
 def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
     """点到线段的距离（大坐标下按比例归一化，避免平方溢出导致投影钳位错误）。"""
     dx, dy = x2 - x1, y2 - y1
@@ -118,15 +130,15 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
     """
     if not (arc.source_geometry_known and arc.source_layer_known):
         return []
+    if not _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg, arc.width_mil):
+        return []
+    if arc.width_mil <= 0:
+        return []
     try:
-        if not all(math.isfinite(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
-            return []
-        if not (math.isfinite(arc.width_mil) and arc.width_mil > 0):
-            return []
         length = arc.length_mil
     except (TypeError, ValueError, OverflowError):
         return []
-    if not math.isfinite(length) or length <= 0:
+    if not _finite_nums(length) or length <= 0:
         return []
     theta = math.radians(arc.angle_deg)
     steps = max(4, int(math.ceil(abs(arc.angle_deg) / max(1.0, max_step_deg))))
@@ -263,9 +275,8 @@ def analyze_net(
     unverified: list[str] = []
     invalid_pads: set[int] = set()
     for pi, pad in enumerate(pads):
-        fields_ok = all(
-            isinstance(v, (int, float)) and math.isfinite(float(v))
-            for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil)
+        fields_ok = _finite_nums(
+            pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil
         )
         layer_ok = (
             isinstance(pad.layer_id, int)
@@ -279,13 +290,9 @@ def analyze_net(
         if not (track.source_geometry_known and track.source_layer_known):
             unverified.append(f"走线 {track.record_id or '?'} 的层/几何未知，未纳入连通性判定")
             continue
-        try:
-            geom_ok = all(
-                math.isfinite(float(v))
-                for v in (track.x1, track.y1, track.x2, track.y2, track.width_mil)
-            )
-        except (TypeError, ValueError, OverflowError):
-            geom_ok = False
+        geom_ok = _finite_nums(
+            track.x1, track.y1, track.x2, track.y2, track.width_mil
+        )
         if not geom_ok or track.width_mil < 0:
             unverified.append(f"走线 {track.record_id or '?'} 的几何/线宽无效，未纳入连通性判定")
             continue
@@ -353,7 +360,7 @@ def analyze_net(
             identity = via.record_id or "无图元 ID"
             layers = layout.contact_layers(via)
             if (layers is None or not via.source_position_known
-                    or not all(math.isfinite(x) for x in (via.x_mil, via.y_mil, via.diameter_mil))
+                    or not _finite_nums(via.x_mil, via.y_mil, via.diameter_mil)
                     or via.diameter_mil <= 0):
                 contacts.append(set())
                 unverified.append(f"过孔 {identity} 的接触层或几何证据不足")

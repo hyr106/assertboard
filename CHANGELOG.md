@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.221] - 2026-12-23
+
+- 加固连通性核心 `evidence/connectivity.py`：新增模块内 `_finite_nums` 校验，替换焊盘/走线/过孔/圆弧采样中的直接 `math.isfinite`/`float()`；遇到字符串或超大整数字段不再抛 `TypeError/ValueError/OverflowError`，对应图元记为未验证并保守处理。新增 1 项回归测试（坏字段板与超大整数焊盘），基线 1606→1607；18 个本地案例判定不变。
+
 ## [0.9.220] - 2026-12-23
 
 - 加固 PCB 证据对象属性：`PcbComponent.x_mm/y_mm`、`PcbPad.radius_mil` 遇到非数值字段返回 `nan`；`PcbBoard.bbox_mil` 遇到坏轮廓坐标返回 `None`，`width_mm/height_mm` 计算异常返回 `nan`，避免坏数据通过属性访问中断求值。新增 1 项回归测试，基线 1605→1606；18 个本地案例判定不变。
