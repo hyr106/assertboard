@@ -2026,7 +2026,7 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
     unknown_pads = 0
 
     for pad in board.pads:
-        if not (math.isfinite(pad.x_mil) and math.isfinite(pad.y_mil)):
+        if not _finite_nums(pad.x_mil, pad.y_mil):
             unknown_pads += 1
             continue
         if (
@@ -2232,8 +2232,8 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
         if row is None:
             violations.append(Violation(designator=des, expected="在坐标文件中", actual="缺失"))
             continue
-        if not (math.isfinite(comp.x_mm) and math.isfinite(comp.y_mm) and math.isfinite(comp.angle)):
-            uncertain.append(f"器件 {des} 坐标或角度非有限")
+        if not _finite_nums(comp.x_mil, comp.y_mil, comp.angle):
+            uncertain.append(f"器件 {des} 坐标或角度非有限或不是数值")
             continue
         checked += 1
 
@@ -4610,8 +4610,8 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
             )
             continue
         checked += 1
-        if not (math.isfinite(comp.x_mil) and math.isfinite(comp.y_mil)):
-            uncertain.append(f"器件 {des} 坐标非有限，无法核对丝印标记位置")
+        if not _finite_nums(comp.x_mil, comp.y_mil):
+            uncertain.append(f"器件 {des} 坐标非有限或不是数值，无法核对丝印标记位置")
         expected_silk = 4 if comp.layer_id == 2 else 3
         side_label = "底层丝印(4)" if expected_silk == 4 else "顶层丝印(3)"
 

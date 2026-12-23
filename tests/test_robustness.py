@@ -2199,6 +2199,41 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bad_string_geometry_in_inside_board_cpl_match_and_pin1_marker_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+        from assertboard.evidence.production import CplRow
+
+        pad_bad = PcbPad("U1", "1", "", "bad", 100.0, 20.0, 20.0, 1)
+        b_ib = self._blank_board(pads=[pad_bad])
+        r_ib = E.evaluate(self._a("pcb_component_inside_board", {}), self._ctx(b_ib))
+        self.assertEqual(r_ib.verdict, Verdict.UNVERIFIABLE, r_ib.note)
+
+        row = CplRow(
+            designator="U1", footprint="", mid_x="1.0", mid_y="1.0",
+            pad_x="", pad_y="", layer="Top", rotation="0",
+        )
+        b_cpl = self._blank_board(components={"U1": PcbComponent("U1", "bad", 100.0, 0.0, 1)})
+        ctx = self._ctx(b_cpl)
+        ctx._cpl = [row]
+        r_cpl = E.evaluate(self._a("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx)
+        self.assertEqual(r_cpl.verdict, Verdict.UNVERIFIABLE, r_cpl.note)
+
+        b_pin = self._blank_board(
+            components={"U1": PcbComponent("U1", "bad", 100.0, 0.0, 1)},
+            pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)],
+        )
+        r_pin = E.evaluate(
+            self._a(
+                "pcb_silkscreen_pin1_marker",
+                {
+                    "designators": ["U1"], "require_refdes_visible": False,
+                    "require_pin1_marker": False,
+                },
+            ),
+            self._ctx(b_pin),
+        )
+        self.assertEqual(r_pin.verdict, Verdict.UNVERIFIABLE, r_pin.note)
+
     def test_keepout_zone_clear_bad_geometry_values_are_unverifiable(self):
         from assertboard.evidence.pcb import PcbArc, PcbComponent, PcbPour, PcbTrack, PcbVia
 

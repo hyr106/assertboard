@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.215] - 2026-12-23
+
+- 继续加固器件/焊盘几何字段的异常类型处理：`pcb_component_inside_board` 焊盘坐标、`pcb_cpl_match` 器件坐标与角度、`pcb_silkscreen_pin1_marker` 器件坐标改用 `_finite_nums` 校验；遇到字符串等非数值字段不再触发 `TypeError/ValueError` 求值异常，统一记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试，基线 1600→1601；18 个本地案例判定不变。
+
 ## [0.9.214] - 2026-12-23
 
 - 禁布区检查加固：`pcb_keepout_zone_clear` 对器件、过孔、走线、圆弧、覆铜多边形统一改用 `_finite_nums` 校验几何数值；遇到字符串或超大整数等非数值字段不再在 `math.isfinite` / `float` 处抛异常，而是记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试（同时覆盖器件/过孔/走线/圆弧/覆铜坏字段），基线 1599→1600；18 个本地案例判定不变。
