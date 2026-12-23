@@ -307,8 +307,10 @@ def eval_runtime_component_count(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
 
     actual = summary.get("components")
-    want = int(a.params["count"])
-    tol = int(a.params.get("tolerance", 0))
+    want = _to_int(a.params.get("count"))
+    tol = _to_int(a.params.get("tolerance", 0))
+    if want is None or tol is None:
+        return _error(a, "params.count / tolerance 必须为整数")
 
     where = "原理图网表" if side == "schematic" else "PCB 网表"
     ev_text = (
@@ -317,7 +319,10 @@ def eval_runtime_component_count(a: Assertion, ctx: Context) -> Result:
     )
     if actual is None:
         return _unverifiable(a, f"{where}摘要里没有器件数量，无法判定")
-    if abs(int(actual) - want) <= tol:
+    actual_value = _to_int(actual)
+    if actual_value is None:
+        return _unverifiable(a, f"{where}摘要里的器件数量格式异常（{actual!r}），无法判定")
+    if abs(actual_value - want) <= tol:
         return _ok(a, ev_text)
     return _fail(
         a,
@@ -545,7 +550,12 @@ def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
                 )
             )
             continue
-        r_idx, c_idx = int(rows[0][1]), int(cols[0][1])
+        r_idx, c_idx = _to_int(rows[0][1]), _to_int(cols[0][1])
+        if r_idx is None or c_idx is None:
+            return _unverifiable(
+                a,
+                f"LED {des} 的行/列网络编号无法解析为整数（{rows[0][0]} / {cols[0][0]}），无法判定",
+            )
         rows_seen.add(r_idx)
         cols_seen.add(c_idx)
         combos.setdefault((r_idx, c_idx), []).append(des)

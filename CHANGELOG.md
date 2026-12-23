@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.246] - 2026-12-23
+
+- 加固运行时/生产数据解析：`runtime_component_count` 的器件数量改用 `_to_int` 校验并安全转换（畸形值返回 UNVERIFIABLE），`led_matrix_connectivity` 对行/列网络捕获组非整数时返回 UNVERIFIABLE，不再抛 `ValueError`。新增 1 项回归测试，测试基线 1629→1630。
+
 ## [0.9.245] - 2026-12-23
 
 - 修复 `net_connectivity` 与 `pin_floating` 在断言参数数组元素不是对象时抛 `AttributeError` 的问题：对 `connections`/`expected` 做对象数组校验并返回参数错误。新增 1 项回归测试，测试基线 1628→1629。

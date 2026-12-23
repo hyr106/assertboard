@@ -2893,6 +2893,56 @@ class TestNanGeometryGuards(unittest.TestCase):
                 if mention:
                     self.assertIn(mention, r.note or "")
 
+    def test_runtime_component_count_and_led_matrix_reject_malformed_indexes(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        b = self._blank_board()
+        ctx = self._ctx(b)
+        ctx._runtime = RuntimeEvidence(
+            available=True,
+            production={"pcb": {"summary": {"components": "bad", "pins": 1, "nets": 1}}},
+        )
+        ctx._runtime_loaded = True
+        r = E.evaluate(
+            self._a(
+                "runtime_component_count",
+                {"side": "pcb", "count": 1, "tolerance": 0},
+            ),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertNotIn("求值异常", r.note or "")
+
+        ctx2 = self._ctx(self._blank_board())
+        ctx2._runtime = RuntimeEvidence(
+            available=True,
+            production={
+                "sch": {
+                    "table": {
+                        "LED1": {"pins": {"1": "ROW_A", "2": "COL_1"}},
+                    }
+                }
+            },
+        )
+        ctx2._runtime_loaded = True
+        r2 = E.evaluate(
+            self._a(
+                "led_matrix_connectivity",
+                {
+                    "prefix": "LED",
+                    "count": 1,
+                    "pins_per_led": 2,
+                    "rows": 1,
+                    "cols": 1,
+                    "row_net_regex": r"ROW_(\w+)",
+                    "col_net_regex": r"COL_(\d+)",
+                },
+            ),
+            ctx2,
+        )
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE, r2.note)
+        self.assertNotIn("求值异常", r2.note or "")
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
