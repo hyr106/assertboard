@@ -52,8 +52,14 @@ def _production(a: Assertion, ctx: Context):
     ev, res = _runtime_or_unverifiable(a, ctx)
     if ev is None:
         return None, None, res
-    prod = ev.production or {}
-    errs = prod.get("errors") or {}
+    if not isinstance(ev.production, dict):
+        return (
+            ev,
+            None,
+            _unverifiable(a, "运行时证据里的生产数据格式异常（不是对象），无法判定"),
+        )
+    prod = ev.production
+    errs = prod.get("errors") if isinstance(prod.get("errors"), dict) else {}
     if not prod or "__probe__" in errs:
         why = errs.get("__probe__") or "探针未执行"
         return (
@@ -70,15 +76,32 @@ def _production(a: Assertion, ctx: Context):
 
 def _summary(prod: dict, side: str):
     node = prod.get("sch") if side == "schematic" else prod.get("pcb")
-    return (node or {}).get("summary") or {}
+    if not isinstance(node, dict):
+        return {}
+    summary = node.get("summary")
+    return summary if isinstance(summary, dict) else {}
 
 
 def _files(prod: dict) -> dict:
-    return prod.get("files") or {}
+    value = prod.get("files")
+    return value if isinstance(value, dict) else {}
 
 
 def _board(prod: dict) -> dict:
-    return prod.get("board") or {}
+    value = prod.get("board")
+    return value if isinstance(value, dict) else {}
+
+
+def _sch_table(prod: dict) -> dict:
+    node = prod.get("sch")
+    if not isinstance(node, dict):
+        return {}
+    table = node.get("table")
+    return table if isinstance(table, dict) else {}
+
+
+def _library(ev) -> dict:
+    return ev.library if isinstance(ev.library, dict) else {}
 
 
 def _norm_layer_name(s: str) -> str:
@@ -96,10 +119,15 @@ def _layer_index(ev, board: dict) -> dict:
     正是这一点把 In2 错解析成了底层铜层。
     """
     stackup_layers: list[dict] = []
-    for b in (ev.pcb or {}).get("pcbs") or []:
+    pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
+    pcbs = pcb_ev.get("pcbs")
+    for b in pcbs if isinstance(pcbs, list) else []:
+        if not isinstance(b, dict):
+            continue
         st = b.get("stackup")
         if isinstance(st, dict):
-            for layer in st.get("layers") or []:
+            layers = st.get("layers")
+            for layer in layers if isinstance(layers, list) else []:
                 if isinstance(layer, dict):
                     stackup_layers.append(layer)
 
@@ -122,7 +150,8 @@ def _layer_index(ev, board: dict) -> dict:
 
     palette_by_name: dict[str, object] = {}
     palette_by_id: set[str] = set()
-    for layer in board.get("layers") or []:
+    board_layers = board.get("layers")
+    for layer in board_layers if isinstance(board_layers, list) else []:
         if not isinstance(layer, dict):
             continue
         lid = layer.get("id", layer.get("layerId"))
@@ -325,16 +354,29 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
         return res
 
     diff = prod.get("diff")
-    if not diff:
+    if not isinstance(diff, dict) or not diff:
         return _unverifiable(a, "生产数据里没有原理图↔PCB 网表差异（两侧网表至少一侧未取到），无法判定")
+    raw_only_sch = diff.get("onlyInSchematic")
+    raw_only_pcb = diff.get("onlyInPcb")
+    raw_pin_diffs = diff.get("pinDiffs") or []
+    if (
+        (raw_only_sch is not None and not isinstance(raw_only_sch, list))
+        or (raw_only_pcb is not None and not isinstance(raw_only_pcb, list))
+        or not isinstance(raw_pin_diffs, list)
+        or any(not isinstance(item, dict) for item in raw_pin_diffs)
+    ):
+        return _unverifiable(a, "生产数据里的网表差异字段格式异常，无法判定")
 
     allow_pcb = {str(x) for x in (a.params.get("allow_pcb_only") or [])}
     allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
-    max_pin = int(a.params.get("max_pin_diffs", 0))
+    try:
+        max_pin = int(a.params.get("max_pin_diffs", 0))
+        pin_diff_count = int(diff.get("pinDiffCount") or 0)
+    except (TypeError, ValueError, OverflowError):
+        return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
 
-    only_sch = [str(x) for x in (diff.get("onlyInSchematic") or [])]
-    only_pcb = [str(x) for x in (diff.get("onlyInPcb") or [])]
-    pin_diff_count = int(diff.get("pinDiffCount") or 0)
+    only_sch = [str(x) for x in (raw_only_sch or [])]
+    only_pcb = [str(x) for x in (raw_only_pcb or [])]
 
     violations: list[Violation] = []
     for d in only_sch:
@@ -360,7 +402,7 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
             )
         )
     if pin_diff_count > max_pin:
-        for item in (diff.get("pinDiffs") or [])[:20]:
+        for item in raw_pin_diffs[:20]:
             kind = item.get("kind")
             if kind == "pin_set":
                 violations.append(
@@ -426,7 +468,7 @@ def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
     if prod is None:
         return res
 
-    table = ((prod.get("sch") or {}).get("table")) or {}
+    table = _sch_table(prod)
     prefix = str(a.params["prefix"])
     want_count = int(a.params["count"])
     pins_per = int(a.params.get("pins_per_led", 2))
@@ -447,7 +489,10 @@ def eval_led_matrix_connectivity(a: Assertion, ctx: Context) -> Result:
             "（若网表摘要里有而表里没有，说明引脚明细未保留："
             "需在断言集 project.production_detail_prefixes 里声明该前缀）",
         )
-    missing_detail = [d for d, t in leds.items() if not isinstance(t.get("pins"), dict)]
+    missing_detail = [
+        d for d, t in leds.items()
+        if not isinstance(t, dict) or not isinstance(t.get("pins"), dict)
+    ]
     if missing_detail:
         return _unverifiable(
             a,
@@ -671,8 +716,11 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
         return _error(a, "params.required 为空")
     min_bytes = int(a.params.get("min_bytes", 1))
 
+    raw_files = prod.get("files")
+    if raw_files is not None and not isinstance(raw_files, dict):
+        return _unverifiable(a, "生产数据里的导出文件清单格式异常，无法判定")
     files = _files(prod)
-    errs = prod.get("errors") or {}
+    errs = prod.get("errors") if isinstance(prod.get("errors"), dict) else {}
     violations: list[Violation] = []
     parts: list[str] = []
 
@@ -784,7 +832,7 @@ def eval_key_part_present(a: Assertion, ctx: Context) -> Result:
     if not parts:
         return _error(a, "params.parts 为空")
 
-    table = ((prod.get("sch") or {}).get("table")) or {}
+    table = _sch_table(prod)
     if not table:
         return _unverifiable(a, "生产数据里没有原理图器件表，无法判定")
 
@@ -810,6 +858,8 @@ def eval_key_part_present(a: Assertion, ctx: Context) -> Result:
                 )
             )
             continue
+        if not isinstance(got, dict):
+            return _unverifiable(a, f"生产数据里 {des} 的器件表条目格式异常，无法判定")
         checked += 1
         for key, col in field_map.items():
             want = item.get(key)
@@ -882,9 +932,9 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
 
     lib_note = ""
     if require_lib:
-        lib = ev.library or {}
-        devices = lib.get("devices") or {}
-        lib_errs = lib.get("errors") or {}
+        lib = _library(ev)
+        devices = lib.get("devices") if isinstance(lib.get("devices"), dict) else {}
+        lib_errs = lib.get("errors") if isinstance(lib.get("errors"), dict) else {}
         ids = [str(x) for x in (summary.get("uniqueLcsc") or [])]
         if not ids:
             return _unverifiable(a, "网表摘要里没有立创编号，无法核对系统库")
@@ -1097,7 +1147,7 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     if not isinstance(fields, list) or not fields or not all(isinstance(f, str) for f in fields):
         return _error(a, "params.fields 必须为非空字符串数组")
 
-    table = ((prod.get("sch") or {}).get("table")) or {}
+    table = _sch_table(prod)
     if not table:
         return _unverifiable(a, "生产数据里没有原理图器件表，无法判定")
 
@@ -1124,8 +1174,9 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     if not names:
         return _error(a, "没有可核对的器件（断言范围为空）")
 
-    devs = (ev.library or {}).get("devices") or {}
-    lib_errors = (ev.library or {}).get("errors") or {}
+    lib = _library(ev)
+    devs = lib.get("devices") if isinstance(lib.get("devices"), dict) else {}
+    lib_errors = lib.get("errors") if isinstance(lib.get("errors"), dict) else {}
 
     violations: list[Violation] = []
     notes: list[str] = []
@@ -1142,12 +1193,12 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
             notes.append(f"{des}：工程内无立创编号，无法核对")
             continue
         dev = devs.get(lcsc)
-        if not dev:
+        if not isinstance(dev, dict):
             err = lib_errors.get(lcsc, "")
             notes.append(f"{des}（{lcsc}）：系统库未查到该编号" + (f"，{err}" if err else ""))
             continue
 
-        lib_props = dev.get("otherProperty") or {}
+        lib_props = dev.get("otherProperty") if isinstance(dev.get("otherProperty"), dict) else {}
         diffs: list[tuple[str, str, str]] = []
         compared = 0
         missing: list[tuple[str, str]] = []

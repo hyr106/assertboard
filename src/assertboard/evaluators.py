@@ -3640,8 +3640,9 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
 
 def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]], str]:
     """从运行时叠层提取按物理 zIndex 排序的铜层/介质层列表（厚度统一换算为 mm）。"""
-    pcbs = (ev.pcb or {}).get("pcbs") or []
-    if len(pcbs) != 1 or not isinstance(pcbs[0], dict):
+    pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
+    pcbs = pcb_ev.get("pcbs")
+    if not isinstance(pcbs, list) or len(pcbs) != 1 or not isinstance(pcbs[0], dict):
         return [], "需要唯一一块已就绪的 PCB 叠层数据"
     board_rt = pcbs[0]
     if not board_rt.get("ready"):
@@ -3910,7 +3911,9 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
         for p in board.pours:
             if p.net:
                 pours_by_layer.setdefault(p.layer_id, set()).add(p.net)
-    rt_pours = ((ev.production or {}).get("board") or {}).get("pours") or []
+    rt_prod = ev.production if isinstance(ev.production, dict) else {}
+    rt_board = rt_prod.get("board") if isinstance(rt_prod.get("board"), dict) else {}
+    rt_pours = rt_board.get("pours") if isinstance(rt_board.get("pours"), list) else []
     for p in rt_pours:
         if isinstance(p, dict) and type(p.get("layer")) is int and p.get("net"):
             pours_by_layer.setdefault(p["layer"], set()).add(str(p["net"]))
@@ -7432,9 +7435,12 @@ def _sch_pages(a: Assertion, ev):
     params.sch_name（可选）：一个工程里可能有多张原理图（多板工程），此时图页级断言
     必须能指明判定哪一张原理图。按图页记录的 `schematic` 字段精确匹配；缺省时全部图页参与判定。
     """
-    pages = (ev.sch or {}).get("pages") or []
-    if not pages:
+    sch = ev.sch if isinstance(ev.sch, dict) else {}
+    pages = sch.get("pages")
+    if not isinstance(pages, list) or not pages:
         return None, _unverifiable(a, "运行时证据里没有原理图图页记录，无法判定")
+    if any(not isinstance(p, dict) for p in pages):
+        return None, _unverifiable(a, "运行时证据里的原理图图页记录格式异常，无法判定")
 
     want_sch = (a.params or {}).get("sch_name")
     if want_sch is not None:
@@ -7477,9 +7483,12 @@ def _pcb_records(a: Assertion, ev):
     params.pcb_name（可选）：一个工程里可能有多块板（例如同一工程同时放了 2 层转接板与
     6 层主控板），此时板级断言必须能指明判定哪一块。缺省保持原行为：全部板都参与判定。
     """
-    pcbs = (ev.pcb or {}).get("pcbs") or []
-    if not pcbs:
+    pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
+    pcbs = pcb_ev.get("pcbs")
+    if not isinstance(pcbs, list) or not pcbs:
         return None, _unverifiable(a, "运行时证据里没有 PCB 记录，无法判定")
+    if any(not isinstance(b, dict) for b in pcbs):
+        return None, _unverifiable(a, "运行时证据里的 PCB 记录格式异常，无法判定")
 
     want_name = (a.params or {}).get("pcb_name")
     if want_name is not None:
@@ -8238,8 +8247,9 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     if ev is None:
         return res
 
-    devs = (ev.library or {}).get("devices") or {}
-    lib_errors = (ev.library or {}).get("errors") or {}
+    lib = ev.library if isinstance(ev.library, dict) else {}
+    devs = lib.get("devices") if isinstance(lib.get("devices"), dict) else {}
+    lib_errors = lib.get("errors") if isinstance(lib.get("errors"), dict) else {}
 
     comps = [c for c in ctx.netlist.components.values() if c.designator]
     if only:
@@ -8265,7 +8275,7 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
             unverifiable_notes.append(f"{c.designator}：工程内无立创编号，无法核对")
             continue
         dev = devs.get(c.supplier_part)
-        if not dev:
+        if not isinstance(dev, dict):
             err = lib_errors.get(c.supplier_part, "")
             unverifiable_notes.append(
                 f"{c.designator}（{c.supplier_part}）：系统库未查到该编号"
@@ -8273,7 +8283,7 @@ def eval_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
             )
             continue
 
-        lib_props = dev.get("otherProperty") or {}
+        lib_props = dev.get("otherProperty") if isinstance(dev.get("otherProperty"), dict) else {}
         diffs: list[tuple[str, str, str]] = []
         compared_fields = 0
         missing: list[tuple[str, str]] = []

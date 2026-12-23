@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.240] - 2026-12-23
+
+- 加固运行时证据（`RuntimeEvidence`）畸形字段的求值路径：原理图图页/PCB 记录非对象或列表元素非对象、生产数据及其 `sch/pcb/board/files/diff/errors` 嵌套字段类型错误、系统库 `devices/errors/otherProperty` 畸形时，相关断言降级为 UNVERIFIABLE 而非抛异常或误导性 FAIL。新增 1 项综合回归测试，测试基线 1624→1625。
+
 ## [0.9.239] - 2026-12-23
 
 - 修复 `pcb_slot_and_board_cutout_clearance` 对超大整数过孔尺寸的校验：改用 `_finite_nums` 安全处理溢出，避免 `math.isfinite(10**400)` 抛出 `OverflowError`，超大尺寸过孔降级为未知几何并输出 UNVERIFIABLE。新增 1 项回归测试，测试基线 1623→1624。

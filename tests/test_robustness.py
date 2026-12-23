@@ -2598,6 +2598,111 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertNotEqual(r.verdict, Verdict.ERROR)
 
+    def test_malformed_runtime_evidence_sections_are_unverifiable_without_eval_error(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+        from assertboard.llm.prompt import KIND_SPECS
+
+        def run_kinds(rt, kinds):
+            b = self._blank_board()
+            ctx = self._ctx(b)
+            ctx._runtime = rt
+            ctx._runtime_loaded = True
+            for kind in kinds:
+                params = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+                with self.subTest(kind=kind):
+                    r = E.evaluate(self._a(kind, params), ctx)
+                    self.assertNotEqual(r.verdict, Verdict.ERROR, r.note)
+                    self.assertNotIn("求值异常", r.note or "")
+                    self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
+        prod_kinds = [
+            "bom_quantity_matches_components",
+            "key_part_present",
+            "lcsc_coverage",
+            "led_matrix_connectivity",
+            "manufacture_files_nonempty",
+            "netlist_source_consistency",
+            "nets_all_routed",
+            "pcb_drc_gate",
+            "pcb_drc_groups",
+            "pcb_drc_detailed_clean",
+            "pcb_pour_net",
+            "pcb_stackup",
+            "pcb_stackup_thickness",
+            "runtime_board_size",
+            "runtime_component_count",
+            "runtime_lcsc_reselection",
+            "sch_component_no_overlap",
+            "sch_erc_clean",
+        ]
+        run_kinds(
+            RuntimeEvidence(
+                available=True,
+                production={
+                    "sch": "junk",
+                    "pcb": ["junk"],
+                    "board": "junk",
+                    "files": "junk",
+                    "diff": "junk",
+                    "errors": "junk",
+                },
+                library={"devices": ["junk"], "errors": "junk"},
+            ),
+            prod_kinds,
+        )
+
+        runtime_kinds = [
+            "sch_erc_clean",
+            "sch_component_no_overlap",
+            "pcb_stackup",
+            "pcb_stackup_thickness",
+            "pcb_drc_gate",
+            "pcb_drc_groups",
+            "pcb_drc_detailed_clean",
+            "pcb_diff_pair_skew",
+        ]
+        run_kinds(
+            RuntimeEvidence(
+                available=True,
+                production={"board": {"pours": "junk"}, "sch": {"table": "junk"}},
+                sch={"pages": ["junk"]},
+                pcb="junk",
+                library={"devices": "junk", "errors": "junk"},
+            ),
+            runtime_kinds + ["pcb_via_stub_max", "pcb_signal_layer_reference_adjacent"],
+        )
+        run_kinds(
+            RuntimeEvidence(available=True, production="junk"),
+            prod_kinds,
+        )
+
+        from assertboard.evidence.netlist import Component, Netlist
+
+        comp = Component(
+            unique_id="c1",
+            designator="R1",
+            value="10k",
+            supplier_part="C1",
+            supplier_footprint="0603",
+            footprint_name="R0603",
+            device_name="",
+            manufacturer="",
+            manufacturer_part="10k",
+            part_class="",
+        )
+        ctx = self._ctx(self._blank_board())
+        ctx.netlist = Netlist(version="5", project_id="p", components={"c1": comp}, raw={})
+        ctx.netlist_error = ""
+        rt = RuntimeEvidence(
+            available=True,
+            library={"devices": {"C1": "junk"}, "errors": "junk"},
+        )
+        ctx._runtime = rt
+        ctx._runtime_loaded = True
+        r = E.evaluate(self._a("lcsc_reselection", {"fields": ["Value"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertNotIn("求值异常", r.note or "")
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
