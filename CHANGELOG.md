@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.218] - 2026-12-23
+
+- 全面清理求值器中直接对原始几何字段调用 `math.isfinite` / `float` 的隐患：在 `pcb_via_span`、`pcb_diff_pair_via_symmetry`、`pcb_copper_edge_clearance`、`pcb_return_via_proximity`、`pcb_via_pad_clearance`、`pcb_via_in_pad_check`、`pcb_creepage_hv_clearance`、`pcb_pad_to_copper_distance` 等评估路径改用 `_finite_nums`，遇到字符串等非数值字段不再触发 `TypeError/ValueError` 求值异常，统一记为不确定并返回 UNVERIFIABLE，或在不涉及坐标输出时正常给出判定。新增 1 项回归测试，基线 1603→1604；18 个本地案例判定不变。
+
 ## [0.9.217] - 2026-12-23
 
 - 高速残桩与铜层长度均衡检查加固：`pcb_stub_trace_max_length` 的走线/焊盘几何与 `pcb_layer_copper_usage_balance` 的走线/圆弧坐标改为 `_finite_nums` 校验，遇到字符串等非数值字段不再在 `float()` / `math.isfinite` 处抛异常，统一记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试（2 类断言），基线 1602→1603；18 个本地案例判定不变。

@@ -2199,6 +2199,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bad_string_via_coordinates_report_unverifiable_or_no_crash(self):
+        from assertboard.evidence.pcb import PcbVia
+
+        bad_via = PcbVia("NET_A", "bad", 0.0, 12.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")
+        b = self._blank_board(vias=[bad_via])
+        b.copper_layer_ids = {1, 2, 3}
+        params = {
+            "positive_net": "NET_A", "negative_net": "NET_B",
+            "max_pair_distance_mm": 1.0, "require_same_span": True,
+        }
+        r = E.evaluate(self._a("pcb_diff_pair_via_symmetry", params), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        r_span = E.evaluate(
+            self._a("pcb_via_span", {"nets": ["NET_A"], "allowed_spans": [[2, 3]]}),
+            self._ctx(b),
+        )
+        self.assertEqual(r_span.verdict, Verdict.FAIL, r_span.note)
+        self.assertTrue(all(not v.pcb_x_mm for v in r_span.violations))
+
     def test_bad_string_track_geometry_in_stub_and_layer_balance_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
