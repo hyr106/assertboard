@@ -4874,5 +4874,59 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
 
 
+    def test_all_pcb_evaluators_survive_malformed_geometry_board(self):
+        from assertboard.evidence.netlist import Netlist
+        from assertboard.evidence.pcb import (
+            PcbArc,
+            PcbComponent,
+            PcbKeepout,
+            PcbPad,
+            PcbPour,
+            PcbSilkMark,
+            PcbTrack,
+            PcbVia,
+        )
+        from assertboard.llm.prompt import KIND_SPECS
+
+        board = self._blank_board(
+            components={
+                "U1": PcbComponent("U1", "bad", "bad", "bad", 1),
+                "Y1": PcbComponent("Y1", 1000.0, 1000.0, "bad", 1),
+            },
+            pads=[
+                PcbPad("H1", "1", "GND", "bad", "bad", "bad", "bad", 12, hole_mil="bad"),
+                PcbPad("U1", "1", "SIG", 500.0, 500.0, 20.0, 20.0, 1),
+                PcbPad("Y1", "1", "XI", 1000.0, 1000.0, 20.0, 20.0, 1),
+            ],
+            tracks=[PcbTrack("SIG", 1, "bad", "bad", "bad", "bad", "bad", record_id="tbad")],
+            arcs=[PcbArc("SIG", 1, "bad", "bad", "bad", "bad", "bad", "bad", record_id="abad")],
+            vias=[PcbVia("SIG", "bad", "bad", 10.0, "bad", record_id="vbad")],
+            pours=[PcbPour(
+                "SIG", 1, [[("bad", "bad"), ("bad", "bad"), ("bad", "bad")]],
+                has_fill_record=True, record_id="pbad", name="P1",
+            )],
+            filled_pours={"pbad": [{"fill": True, "path": [[("bad", "bad"), ("bad", "bad"), ("bad", "bad")]]}]},
+            unmodeled_copper=[{"type": "ARC", "net": "SIG"}],
+            keepouts=[PcbKeepout(
+                "k1", "KO1", 12, ["COMPONENT"],
+                [[("bad", "bad"), ("bad", "bad"), ("bad", "bad")]],
+            )],
+            silk_marks=[PcbSilkMark(
+                3, "poly", "bad", "bad", record_id="sbad",
+                points=(("bad", "bad"), ("bad", "bad")),
+            )],
+        )
+        ctx = self._ctx(board)
+        ctx.netlist = Netlist(version="5", project_id="p", components={}, raw={})
+        ctx.netlist_error = ""
+        pcb_kinds = sorted(kind for kind in KIND_SPECS if kind.startswith("pcb_"))
+        self.assertGreaterEqual(len(pcb_kinds), 60)
+        for kind in pcb_kinds:
+            params = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+            with self.subTest(kind=kind):
+                result = E.evaluate(self._a(kind, params), ctx)
+                self.assertIsNotNone(result.verdict)
+
+
 if __name__ == "__main__":
     unittest.main()
