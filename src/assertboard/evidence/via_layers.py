@@ -19,7 +19,7 @@ class ViaLayers:
     def drill_span(self, via: PcbVia) -> tuple[int, int] | None:
         if via.via_type == "NORMAL" and via.rule_name == "" and set(OUTER_LAYERS).issubset(self.active):
             return OUTER_LAYERS
-        if via.via_type == "BLIND" and via.rule_name:
+        if via.via_type == "BLIND" and isinstance(via.rule_name, str) and via.rule_name:
             return self.blind_rules.get(via.rule_name)
         return None
 
@@ -27,27 +27,51 @@ class ViaLayers:
         span = self.drill_span(via)
         if span is None or via.unused_inner_layers is None:
             return None
+        try:
+            unused = set(via.unused_inner_layers)
+        except TypeError:
+            return None
         if span == OUTER_LAYERS:
-            return self.active.difference(via.unused_inner_layers)
+            return self.active.difference(unused)
         if not self.ordered:
             return None
-        first, last = sorted(self.ordered.index(endpoint) for endpoint in span)
-        return set(self.ordered[first:last + 1]).difference(via.unused_inner_layers)
+        try:
+            first, last = sorted(self.ordered.index(endpoint) for endpoint in span)
+        except (TypeError, ValueError):
+            return None
+        return set(self.ordered[first:last + 1]).difference(unused)
 
 
 def load_via_layers(board: PcbBoard) -> ViaLayers:
-    active = board.copper_layer_ids
+    raw_active = getattr(board, "copper_layer_ids", None)
+    try:
+        active = set(raw_active) if raw_active is not None else set()
+    except TypeError:
+        active = set()
     inner = active - set(OUTER_LAYERS)
     ordered = ()
+    raw_order = getattr(board, "inner_copper_order", None) or ()
+    try:
+        raw_order_tuple = tuple(raw_order)
+    except TypeError:
+        raw_order_tuple = ()
     # The format stores the physical order in the sequence of enabled inner LAYER records.
-    if (set(OUTER_LAYERS).issubset(active) and len(board.inner_copper_order) == len(inner)
-            and set(board.inner_copper_order) == inner):
-        ordered = (TOP_LAYER_ID, *board.inner_copper_order, BOTTOM_LAYER_ID)
+    if (set(OUTER_LAYERS).issubset(active) and len(raw_order_tuple) == len(inner)
+            and set(raw_order_tuple) == inner):
+        ordered = (TOP_LAYER_ID, *raw_order_tuple, BOTTOM_LAYER_ID)
 
     entries: dict[str, list[tuple[int, int] | None]] = {}
-    incomplete = bool(board.parse_stats.bad_records)
-    for key, rule in board.rules.items():
-        if not key.startswith("BLIND:"):
+    parse_stats = getattr(board, "parse_stats", None)
+    incomplete = bool(getattr(parse_stats, "bad_records", 0))
+    rules_raw = getattr(board, "rules", None)
+    if not isinstance(rules_raw, dict):
+        incomplete = True
+        rules_raw = {}
+    for key, rule in rules_raw.items():
+        if not isinstance(key, str) or not key.startswith("BLIND:"):
+            continue
+        if not isinstance(rule, dict):
+            incomplete = True
             continue
         context = rule.get("ruleContext")
         blinds = context.get("blinds") if isinstance(context, dict) else None

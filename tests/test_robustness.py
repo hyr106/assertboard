@@ -5018,6 +5018,32 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("过孔几何摘要", digest)
         self.assertIn("TRACK 规则需人工确认", digest)
 
+    def test_via_layer_resolution_survives_malformed_rules_and_unused_layers(self):
+        from assertboard.evidence.pcb import PcbVia
+        from assertboard.evidence.via_layers import load_via_layers
+        from assertboard.llm.prompt import KIND_SPECS
+
+        bad_via = PcbVia(
+            "SIG", 100.0, 100.0, 12.0, 24.0, record_id="v1",
+            via_type="BLIND", rule_name="BLIND_X",
+        )
+        bad_unused = PcbVia(
+            "SIG", 100.0, 100.0, 12.0, 24.0, record_id="v2",
+            via_type="NORMAL", rule_name="", unused_inner_layers=(['bad'],),
+        )
+        board = self._blank_board(vias=[bad_via, bad_unused])
+        board.rules = {
+            "BLIND:X": "bad-rule",
+            "BLIND:Y": {"ruleContext": {"blinds": {"content": [None, {"name": "ONLY_NAME"}]}}},
+        }
+        layout = load_via_layers(board)
+        self.assertEqual(layout.blind_rules, {})
+        self.assertIsNone(layout.drill_span(bad_via))
+        self.assertIsNone(layout.contact_layers(bad_unused))
+        params = (KIND_SPECS["pcb_via_span"].get("example") or {}).get("params") or {}
+        r = E.evaluate(self._a("pcb_via_span", params), self._ctx(board))
+        self.assertNotEqual(r.verdict, Verdict.ERROR, r.note)
+
 
 if __name__ == "__main__":
     unittest.main()
