@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.220] - 2026-12-23
+
+- 加固 PCB 证据对象属性：`PcbComponent.x_mm/y_mm`、`PcbPad.radius_mil` 遇到非数值字段返回 `nan`；`PcbBoard.bbox_mil` 遇到坏轮廓坐标返回 `None`，`width_mm/height_mm` 计算异常返回 `nan`，避免坏数据通过属性访问中断求值。新增 1 项回归测试，基线 1605→1606；18 个本地案例判定不变。
+
 ## [0.9.219] - 2026-12-23
 
 - 加固底层几何属性：`PcbTrack.length_mil`、`PcbArc.length_mil`、`PcbArc.midpoint_mil` 遇到非数值或超大整数字段时返回 `nan` 而非抛异常；`sample_arc_segments` 增加类型/溢出保护，坏圆弧返回空列表。同步把 `pcb_slot_and_board_cutout_clearance` 的焊盘预检改为 `_finite_nums`，并修正残桩/铜层均衡中长度属性调用。新增 1 项回归测试，基线 1604→1605；18 个本地案例判定不变。

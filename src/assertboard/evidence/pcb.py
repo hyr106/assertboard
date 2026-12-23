@@ -75,11 +75,17 @@ class PcbComponent:
 
     @property
     def x_mm(self) -> float:
-        return mil_to_mm(self.x_mil)
+        try:
+            return mil_to_mm(self.x_mil)
+        except (TypeError, ValueError, OverflowError):
+            return math.nan
 
     @property
     def y_mm(self) -> float:
-        return mil_to_mm(self.y_mil)
+        try:
+            return mil_to_mm(self.y_mil)
+        except (TypeError, ValueError, OverflowError):
+            return math.nan
 
     @property
     def side(self) -> str:
@@ -106,7 +112,10 @@ class PcbPad:
     @property
     def radius_mil(self) -> float:
         """外接圆半径，用于"点是否落在焊盘上"的宽松判定。"""
-        return math.hypot(self.width_mil / 2.0, self.height_mil / 2.0)
+        try:
+            return math.hypot(self.width_mil / 2.0, self.height_mil / 2.0)
+        except (TypeError, ValueError, OverflowError):
+            return math.nan
 
 
 @dataclass
@@ -318,19 +327,32 @@ class PcbBoard:
     def bbox_mil(self) -> tuple[float, float, float, float] | None:
         if not self.outline_points:
             return None
-        xs = [p[0] for p in self.outline_points]
-        ys = [p[1] for p in self.outline_points]
-        return (min(xs), min(ys), max(xs), max(ys))
+        try:
+            xs = [float(p[0]) for p in self.outline_points]
+            ys = [float(p[1]) for p in self.outline_points]
+            return (min(xs), min(ys), max(xs), max(ys))
+        except (TypeError, ValueError, OverflowError, IndexError):
+            return None
 
     @property
     def width_mm(self) -> float:
         b = self.bbox_mil
-        return mil_to_mm(b[2] - b[0]) if b else 0.0
+        if not b:
+            return 0.0
+        try:
+            return mil_to_mm(b[2] - b[0])
+        except (TypeError, ValueError, OverflowError):
+            return math.nan
 
     @property
     def height_mm(self) -> float:
         b = self.bbox_mil
-        return mil_to_mm(b[3] - b[1]) if b else 0.0
+        if not b:
+            return 0.0
+        try:
+            return mil_to_mm(b[3] - b[1])
+        except (TypeError, ValueError, OverflowError):
+            return math.nan
 
     # ---------- 查询 ----------
 

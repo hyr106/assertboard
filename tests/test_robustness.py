@@ -2199,6 +2199,22 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bad_type_geometry_properties_return_nan_or_none(self):
+        import math as _math
+
+        from assertboard.evidence.pcb import PcbComponent, PcbPad
+
+        pad = PcbPad("U1", "1", "", 0.0, 0.0, "bad", 20.0, 1)
+        self.assertTrue(_math.isnan(pad.radius_mil))
+        comp = PcbComponent("U1", "bad", "bad", 0.0, 1)
+        self.assertTrue(_math.isnan(comp.x_mm))
+        self.assertTrue(_math.isnan(comp.y_mm))
+        b = self._blank_board()
+        b.outline_points = [("bad", 0.0), (100.0, 100.0)]
+        self.assertIsNone(b.bbox_mil)
+        self.assertEqual(b.width_mm, 0.0)
+        self.assertEqual(b.height_mm, 0.0)
+
     def test_bad_geometry_track_and_arc_lengths_return_nan_and_empty_segments(self):
         import math as _math
 
