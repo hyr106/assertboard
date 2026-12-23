@@ -584,7 +584,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
         f"（含弧段: {'是' if board.outline_has_arc else '否'}）"
     )
-    out.append(f"- 铜层: {', '.join(board.copper_layers) or '(未取到)'}")
+    out.append(f"- 铜层: {', '.join(str(x) for x in (board.copper_layers or [])) or '(未取到)'}")
     out.append(f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
                f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个")
     _ps = getattr(board, "parse_stats", None)
@@ -599,10 +599,11 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             f"- PCB 文档数: {getattr(board, 'doc_count', 0)}，"
             f"板框文档记录: {getattr(board, 'board_doc_records', 0)}"
         )
-    if board.rules:
+    rules_map = board.rules if isinstance(board.rules, dict) else {}
+    if rules_map:
         out.append("- 设计规则（节选自 PCB 文件）:")
-        for key in sorted(board.rules):
-            out.append(f"  - {key}: {json.dumps(board.rules[key], ensure_ascii=False)}")
+        for key in sorted(rules_map, key=str):
+            out.append(f"  - {key}: {json.dumps(rules_map[key], ensure_ascii=False, default=str)}")
     if include_track_rule_scope:
         out.append(track_rule_summary(board))
         if board.copper_layer_ids:
@@ -623,7 +624,10 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                     f"- 过孔几何摘要: 最小孔径 {min(holes) * 0.0254:.3f} mm，"
                     f"最小焊环 {min(rings) * 0.0254:.3f} mm（共 {len(board.vias)} 个过孔）"
                 )
-        blind_rules = {k: v for k, v in (board.rules or {}).items() if k.startswith("BLIND:")}
+        blind_rules = {
+            k: v for k, v in rules_map.items()
+            if isinstance(k, str) and k.startswith("BLIND:")
+        }
         if blind_rules:
             out.append(f"- 盲埋孔规则（BLIND）: {', '.join(sorted(blind_rules))}")
         arc_nets = sorted({

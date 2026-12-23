@@ -4996,7 +4996,8 @@ class TestNanGeometryGuards(unittest.TestCase):
                 PcbVia("SIG", 100.0, 100.0, 12.0, 24.0, record_id="vok"),
             ],
         )
-        board.rules = {"TRACK:Default": "bad-rule-non-dict"}
+        board.rules = {"TRACK:Default": "bad-rule-non-dict", 123: {"x": object()}}
+        board.copper_layers = ["Top Layer", None, 3]
         netlist = Netlist(version="5", project_id="p", components={}, raw={})
         with tempfile.TemporaryDirectory() as tmp:
             fake_net = os.path.join(tmp, "fake.net")
