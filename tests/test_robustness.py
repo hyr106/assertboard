@@ -3400,6 +3400,52 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r_xt.verdict, Verdict.UNVERIFIABLE, r_xt.note)
         self.assertIn("建模圆弧", r_xt.note)
 
+    def test_violation_anchor_midpoint_avoids_overflow_in_track_checks(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        big = 1e308
+        tr_big = PcbTrack("SIG", 1, 1.0, big, big, big, big, record_id="w1")
+        r_width = E.evaluate(
+            self._a("pcb_track_width", {"min_width_mm": 10.0}),
+            self._ctx(self._blank_board(tracks=[tr_big])),
+        )
+        self.assertEqual(r_width.verdict, Verdict.FAIL, r_width.note)
+        self.assertNotIn("inf", r_width.violations[0].pcb_x_mm.lower())
+
+        b_pair = self._blank_board(tracks=[
+            PcbTrack("A", 1, big, big, big, 9e307, 9e307, record_id="ta"),
+            PcbTrack("B", 1, big, big, big, 9e307, 9e307, record_id="tb"),
+        ])
+        r_pair = E.evaluate(
+            self._a("pcb_track_pair_clearance", {
+                "nets": ["A", "B"], "layer_ids": [1], "min_clearance_mm": 0.5,
+            }),
+            self._ctx(b_pair),
+        )
+        self.assertEqual(r_pair.verdict, Verdict.FAIL, r_pair.note)
+        self.assertNotIn("inf", r_pair.violations[0].pcb_x_mm.lower())
+
+        tr_l2 = PcbTrack("SIG", 2, 10.0, big, big, big, big, record_id="l2")
+        r_layers = E.evaluate(
+            self._a("pcb_net_track_layers", {"net": "SIG", "allowed_layer_ids": [1]}),
+            self._ctx(self._blank_board(tracks=[tr_l2])),
+        )
+        self.assertEqual(r_layers.verdict, Verdict.FAIL, r_layers.note)
+        self.assertNotIn("inf", r_layers.violations[0].pcb_x_mm.lower())
+
+        b_len = self._blank_board(tracks=[
+            PcbTrack("P", 1, 10.0, big, big, big, big, record_id="tp"),
+            PcbTrack("N", 1, 10.0, 0.0, 0.0, 1000.0, 0.0, record_id="tn"),
+        ])
+        r_len = E.evaluate(
+            self._a("pcb_diff_pair_length_match", {
+                "positive_net": "P", "negative_net": "N", "max_skew_mm": 0.5,
+            }),
+            self._ctx(b_len),
+        )
+        self.assertEqual(r_len.verdict, Verdict.FAIL, r_len.note)
+        self.assertNotIn("inf", r_len.violations[0].pcb_x_mm.lower())
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

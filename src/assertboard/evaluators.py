@@ -2302,8 +2302,8 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
                 expected=f">= {minimum:g} mil ({mil_to_mm(minimum):.6g} mm)",
                 actual=f"{track.width_mil:g} mil ({mil_to_mm(track.width_mil):.6g} mm)",
                 detail=location,
-                pcb_x_mm=f"{mil_to_mm((track.x1 + track.x2) / 2):.4f}",
-                pcb_y_mm=f"{mil_to_mm((track.y1 + track.y2) / 2):.4f}",
+                pcb_x_mm=f"{mil_to_mm(_midpoint_mil(track.x1, track.x2)):.4f}",
+                pcb_y_mm=f"{mil_to_mm(_midpoint_mil(track.y1, track.y2)):.4f}",
             ))
     evidence = f"PCB LINE 与{basis}，已核对 {checked}/{len(tracks)} 段直线走线"
     if seen_layers:
@@ -2388,8 +2388,8 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
                 expected=f">= {minimum_mm:g} mm",
                 actual=f"{mil_to_mm(nearest):.6g} mm（{nearest:.6g} mil）",
                 detail=f"铜层 {layer}，图元 {first.record_id or '?'} / {second.record_id or '?'}，坐标为前一线段中点",
-                pcb_x_mm=f"{mil_to_mm((first.x1 + first.x2) / 2):.4f}",
-                pcb_y_mm=f"{mil_to_mm((first.y1 + first.y2) / 2):.4f}",
+                pcb_x_mm=f"{mil_to_mm(_midpoint_mil(first.x1, first.x2)):.4f}",
+                pcb_y_mm=f"{mil_to_mm(_midpoint_mil(first.y1, first.y2)):.4f}",
             ))
 
     evidence = f"{left} / {right} 同层 PCB 直线边缘间距"
@@ -2458,8 +2458,8 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
             violations.append(Violation(
                 net=net, expected=expectation, actual=f"铜层 ID {track.layer_id}",
                 detail=f"直线走线，{board.layer_names.get(track.layer_id, '')}",
-                pcb_x_mm=f"{(track.x1 + track.x2) * 0.0127:.4f}",
-                pcb_y_mm=f"{(track.y1 + track.y2) * 0.0127:.4f}",
+                pcb_x_mm=f"{mil_to_mm(_midpoint_mil(track.x1, track.x2)):.4f}",
+                pcb_y_mm=f"{mil_to_mm(_midpoint_mil(track.y1, track.y2)):.4f}",
             ))
     for arc in modeled_arcs:
         if not getattr(arc, "source_layer_known", True) or arc.layer_id not in board.copper_layer_ids:
@@ -3511,7 +3511,7 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
             total_mil = new_total
             count += 1
             if first_pt is None:
-                first_pt = ((tr.x1 + tr.x2) / 2.0, (tr.y1 + tr.y2) / 2.0)
+                first_pt = (_midpoint_mil(tr.x1, tr.x2), _midpoint_mil(tr.y1, tr.y2))
         for arc in board.arcs_of(net_name):
             if layer_filter:
                 if not arc.source_layer_known:
@@ -9501,6 +9501,11 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
     if overflow_pairs or uncertain_vias:
         return _unverifiable(a, evidence)
     return _ok(a, evidence)
+
+
+def _midpoint_mil(c1: float, c2: float) -> float:
+    """先折半再相加，避免同号大坐标相加溢出为 inf。"""
+    return c1 / 2.0 + c2 / 2.0
 
 
 def _finite_nums(*values: object) -> bool:
