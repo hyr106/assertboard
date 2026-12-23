@@ -3667,13 +3667,7 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
             continue
         z_idx = row.get("zIndex")
         th = row.get("thickness")
-        if (
-            type(z_idx) not in (int, float)
-            or type(th) not in (int, float)
-            or not math.isfinite(z_idx)
-            or not math.isfinite(th)
-            or th <= 0
-        ):
+        if not _finite_nums(z_idx, th) or th <= 0:
             return [], f"叠层项 {row.get('layerName') or row.get('layerId')} 缺少有效的 zIndex 或正数厚度"
         ordered.append({
             "kind": kind,

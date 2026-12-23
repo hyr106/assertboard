@@ -3324,6 +3324,20 @@ class TestNanGeometryGuards(unittest.TestCase):
         r_pad = E.evaluate(self._a("pcb_via_stub_max", params), ctx_pad)
         self.assertEqual(r_pad.verdict, Verdict.UNVERIFIABLE)
 
+        bad_layers = [dict(row) for row in stackup["layers"]]
+        bad_layers[1]["thickness"] = 10**400
+        bad_rt = RuntimeEvidence(
+            available=True, source="fresh", cli_version="test",
+            pcb={"pcbs": [{"name": "PCB", "uuid": "pcb", "ready": True, "copperLayerCount": 2, "stackup": {**stackup, "layers": bad_layers}}]},
+            production={"board": {"pours": []}},
+        )
+        ctx_bad_stackup = self._ctx(self._blank_board(tracks=[t_top, t_bot], vias=[via]))
+        ctx_bad_stackup._runtime = bad_rt
+        ctx_bad_stackup._runtime_loaded = True
+        r_stack = E.evaluate(self._a("pcb_via_stub_max", params), ctx_bad_stackup)
+        self.assertEqual(r_stack.verdict, Verdict.UNVERIFIABLE, r_stack.note)
+        self.assertNotIn("求值异常", r_stack.note or "")
+
     def test_via_in_pad_nan_pad_angle_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbVia
 

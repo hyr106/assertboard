@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.241] - 2026-12-23
+
+- 修复 `pcb_via_stub_max` 读取运行时叠层时对超大整数 `zIndex` / `thickness` 的 `math.isfinite` 溢出问题：改用 `_finite_nums` 安全校验，畸形叠层降级为 UNVERIFIABLE。强化既有回归测试覆盖超大整数介质厚度，测试基线保持 1625。
+
 ## [0.9.240] - 2026-12-23
 
 - 加固运行时证据（`RuntimeEvidence`）畸形字段的求值路径：原理图图页/PCB 记录非对象或列表元素非对象、生产数据及其 `sch/pcb/board/files/diff/errors` 嵌套字段类型错误、系统库 `devices/errors/otherProperty` 畸形时，相关断言降级为 UNVERIFIABLE 而非抛异常或误导性 FAIL。新增 1 项综合回归测试，测试基线 1624→1625。
