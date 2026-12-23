@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.214] - 2026-12-23
+
+- 禁布区检查加固：`pcb_keepout_zone_clear` 对器件、过孔、走线、圆弧、覆铜多边形统一改用 `_finite_nums` 校验几何数值；遇到字符串或超大整数等非数值字段不再在 `math.isfinite` / `float` 处抛异常，而是记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试（同时覆盖器件/过孔/走线/圆弧/覆铜坏字段），基线 1599→1600；18 个本地案例判定不变。
+
 ## [0.9.213] - 2026-12-23
 
 - 器件结构与摆放检查加固：`pcb_component_height_zone` 与 `pcb_component_rotation_alignment` 改用 `_finite_nums` 校验器件坐标/旋转角；遇到非数值坐标或角度（如 "bad"）不再抛出 `ValueError/TypeError`，统一记为几何不确定并返回 UNVERIFIABLE。新增 1 项回归测试（限高区坏坐标、旋转角坏角度、旋转角检查坏坐标），基线 1598→1599；18 个本地案例判定不变。

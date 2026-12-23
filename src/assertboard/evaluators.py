@@ -5126,8 +5126,8 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         continue
                     if comp.layer_id not in z_layers:
                         continue
-                    if not (math.isfinite(comp.x_mil) and math.isfinite(comp.y_mil)):
-                        uncertain.append(f"器件 {des} 坐标非有限，无法核对禁布区")
+                    if not _finite_nums(comp.x_mil, comp.y_mil):
+                        uncertain.append(f"器件 {des} 坐标非有限或不是数值，无法核对禁布区")
                         continue
                     actual = ""
                     detail = ""
@@ -5183,10 +5183,10 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for via in board.vias:
                     if via.net in exempt_nets:
                         continue
-                    if not (via.source_position_known and math.isfinite(via.x_mil) and math.isfinite(via.y_mil)):
+                    if not (via.source_position_known and _finite_nums(via.x_mil, via.y_mil)):
                         uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标，无法核对禁布区")
                         continue
-                    if not (math.isfinite(via.diameter_mil) and via.diameter_mil >= 0):
+                    if not (_finite_nums(via.diameter_mil) and via.diameter_mil >= 0):
                         uncertain.append(f"过孔 {via.record_id or '?'} 外径非有限，无法核对禁布区边界")
                         continue
                     contacts = via_layers.contact_layers(via)
@@ -5231,8 +5231,8 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for tr in board.tracks:
                     if tr.net in exempt_nets:
                         continue
-                    if not (tr.source_layer_known and tr.source_geometry_known) or not all(
-                        math.isfinite(v) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+                    if not (tr.source_layer_known and tr.source_geometry_known) or not _finite_nums(
+                        tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil
                     ):
                         uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对禁布区")
                         continue
@@ -5270,9 +5270,8 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                 for arc in board.arcs:
                     if arc.net in exempt_nets:
                         continue
-                    if not (arc.source_layer_known and arc.source_geometry_known) or not all(
-                        math.isfinite(float(v))
-                        for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil)
+                    if not (arc.source_layer_known and arc.source_geometry_known) or not _finite_nums(
+                        arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil
                     ) or arc.width_mil < 0:
                         uncertain.append(f"圆弧走线 {arc.record_id or '?'} 缺少有效几何，无法核对禁布区")
                         continue
@@ -5280,7 +5279,7 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         continue
                     segs = sample_arc_segments(arc)
                     if not segs or not all(
-                        math.isfinite(float(v)) for seg in segs for v in seg
+                        _finite_nums(*seg) for seg in segs
                     ):
                         uncertain.append(f"圆弧走线 {arc.record_id or '?'} 无法采样出有效线段，无法核对禁布区")
                         continue
@@ -5334,9 +5333,7 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                     bad_poly = False
                     for pp in pour.polygons:
                         for pt in pp:
-                            if not (isinstance(pt, (tuple, list)) and len(pt) >= 2 and all(
-                                math.isfinite(float(v)) for v in pt[:2]
-                            )):
+                            if not (isinstance(pt, (tuple, list)) and len(pt) >= 2 and _finite_nums(pt[0], pt[1])):
                                 bad_poly = True
                                 break
                         if bad_poly:

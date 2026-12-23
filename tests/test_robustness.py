@@ -2199,6 +2199,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_keepout_zone_clear_bad_geometry_values_are_unverifiable(self):
+        from assertboard.evidence.pcb import PcbArc, PcbComponent, PcbPour, PcbTrack, PcbVia
+
+        b = self._blank_board(
+            components={"C1": PcbComponent("C1", "bad", 100.0, 0.0, 1)},
+            vias=[PcbVia("A", "bad", 100.0, 10.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            tracks=[PcbTrack("A", 1, 10.0, "bad", 100.0, 100.0, 100.0, record_id="t1")],
+            arcs=[PcbArc("A", 1, 10.0, "bad", 100.0, 100.0, 100.0, 90.0, record_id="a1")],
+            pours=[PcbPour("A", 1, polygons=[[("bad", 0.0), (100.0, 0.0), (100.0, 100.0)]], record_id="p1")],
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_keepout_zone_clear",
+                {"zones": [{"x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 20, "y_max_mm": 20}]},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_component_height_zone_and_rotation_bad_component_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent
 
