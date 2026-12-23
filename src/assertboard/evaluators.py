@@ -2314,7 +2314,7 @@ def eval_pcb_track_width(a: Assertion, ctx: Context) -> Result:
     checked = 0
     for track in tracks:
         minimum = minima.get(track.layer_id) if track.source_layer_known else None
-        if minimum is None or not math.isfinite(track.width_mil) or track.width_mil <= 0:
+        if minimum is None or not _finite_nums(track.width_mil) or track.width_mil <= 0:
             continue
         checked += 1
         seen_nets.add(track.net)
@@ -3212,7 +3212,7 @@ def eval_pcb_via_size(a: Assertion, ctx: Context) -> Result:
     violations: list[Violation] = []
     unknown = 0
     for v in board.vias:
-        if not (math.isfinite(v.hole_mil) and math.isfinite(v.diameter_mil)) or v.diameter_mil <= 0:
+        if not _finite_nums(v.hole_mil, v.diameter_mil) or v.diameter_mil <= 0:
             unknown += 1
             continue
         hole_mm = v.hole_mil * 0.0254
@@ -3283,7 +3283,7 @@ def eval_pcb_via_annular_ring(a: Assertion, ctx: Context) -> Result:
 
         if (
             not via.source_position_known
-            or not (math.isfinite(via.diameter_mil) and math.isfinite(via.hole_mil))
+            or not _finite_nums(via.diameter_mil, via.hole_mil)
             or via.diameter_mil <= 0
             or via.hole_mil <= 0
         ):

@@ -2199,6 +2199,20 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bad_string_width_and_via_dimensions_are_unverifiable(self):
+        from assertboard.evidence.pcb import PcbTrack, PcbVia
+
+        b = self._blank_board(
+            tracks=[PcbTrack("A", 1, "bad", 0.0, 0.0, 100.0, 0.0, record_id="t1")],
+            vias=[PcbVia("A", 100.0, 100.0, 10.0, "bad", record_id="v1", via_type="NORMAL", rule_name="")],
+        )
+        r_w = E.evaluate(self._a("pcb_track_width", {"min_width_mm": 0.1}), self._ctx(b))
+        self.assertEqual(r_w.verdict, Verdict.UNVERIFIABLE, r_w.note)
+        r_size = E.evaluate(self._a("pcb_via_size", {"min_hole_mm": 0.2}), self._ctx(b))
+        self.assertEqual(r_size.verdict, Verdict.UNVERIFIABLE, r_size.note)
+        r_ring = E.evaluate(self._a("pcb_via_annular_ring", {"min_ring_mm": 0.1}), self._ctx(b))
+        self.assertEqual(r_ring.verdict, Verdict.UNVERIFIABLE, r_ring.note)
+
     def test_bad_string_geometry_in_inside_board_cpl_match_and_pin1_marker_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad
         from assertboard.evidence.production import CplRow
