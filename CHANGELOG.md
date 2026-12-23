@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.217] - 2026-12-23
+
+- 高速残桩与铜层长度均衡检查加固：`pcb_stub_trace_max_length` 的走线/焊盘几何与 `pcb_layer_copper_usage_balance` 的走线/圆弧坐标改为 `_finite_nums` 校验，遇到字符串等非数值字段不再在 `float()` / `math.isfinite` 处抛异常，统一记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试（2 类断言），基线 1602→1603；18 个本地案例判定不变。
+
 ## [0.9.216] - 2026-12-23
 
 - 线宽与过孔尺寸检查加固：`pcb_track_width` 的 `width_mil`、`pcb_via_size` 的 `hole_mil/diameter_mil`、`pcb_via_annular_ring` 的 `diameter_mil/hole_mil` 改用 `_finite_nums` 校验，遇到字符串等非数值字段不再触发 `TypeError/ValueError` 求值异常，统一记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试（3 类断言），基线 1601→1602；18 个本地案例判定不变。

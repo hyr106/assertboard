@@ -2199,6 +2199,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bad_string_track_geometry_in_stub_and_layer_balance_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        b = self._blank_board(
+            tracks=[PcbTrack("HS", 1, 10.0, "bad", 0.0, 100.0, 0.0, record_id="t1")]
+        )
+        r_stub = E.evaluate(
+            self._a("pcb_stub_trace_max_length", {"nets": ["HS"], "max_stub_mm": 2.0}),
+            self._ctx(b),
+        )
+        self.assertEqual(r_stub.verdict, Verdict.UNVERIFIABLE, r_stub.note)
+        r_bal = E.evaluate(
+            self._a("pcb_layer_copper_usage_balance", {"layer_pairs": [[1, 2]]}),
+            self._ctx(b),
+        )
+        self.assertEqual(r_bal.verdict, Verdict.UNVERIFIABLE, r_bal.note)
+
     def test_bad_string_width_and_via_dimensions_are_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack, PcbVia
 

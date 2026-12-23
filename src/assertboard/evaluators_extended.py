@@ -1395,7 +1395,7 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
-            if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)) or tr.width_mil < 0:
+            if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
                 net_unknown = True
                 continue
             if not math.isfinite(tr.length_mil):
@@ -1410,7 +1410,7 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             continue
         pads = [p for p in board.pads if p.net == net]
         if any(
-            not all(math.isfinite(float(v)) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil))
+            not _finite_nums(p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil)
             or p.width_mil < 0 or p.height_mil < 0 or p.hole_mil < 0
             for p in pads
         ):
@@ -1648,7 +1648,7 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
         if not tr.source_geometry_known:
             uncertain_geom.append(f"走线 {tr.record_id or '?'} 几何未知，无法统计铜层长度")
             continue
-        if not all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2)) or not math.isfinite(tr.length_mil):
+        if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2) or not _finite_nums(tr.length_mil):
             uncertain_geom.append(f"走线 {tr.record_id or '?'} 几何非有限，无法统计铜层长度")
             continue
         seg_mm = mil_to_mm(tr.length_mil)
@@ -1666,7 +1666,7 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
         if not arc.source_geometry_known:
             uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何未知，无法统计铜层长度")
             continue
-        if not all(math.isfinite(float(v)) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
+        if not _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg):
             uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何非有限，无法统计铜层长度")
             continue
         if not math.isfinite(arc.length_mil):
