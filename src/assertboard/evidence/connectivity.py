@@ -227,7 +227,7 @@ def unmodeled_copper_reason(
     hits: list[str] = []
     modeled_ids = modeled_pour_ids or set()
     if board.plane_layer_ids:
-        hits.append(f"内电层 {sorted(board.plane_layer_ids)} 的负片铜皮未重建")
+        hits.append(f"内电层 {sorted(board.plane_layer_ids, key=str)} 的负片铜皮未重建")
     for p in getattr(board, "pours", []) or []:
         label = p.name or p.pour_type or "?"
         if p.net == net:
@@ -481,7 +481,8 @@ def analyze_net(
 
     result.groups = sorted((sorted(g) for g in groups.values()), key=lambda g: (-len(g), g))
     if len(result.groups) > 1:
-        if board.parse_stats.bad_records:
+        parse_stats = getattr(board, "parse_stats", None)
+        if getattr(parse_stats, "bad_records", 0):
             unverified.append("PCB 存在无法解析的源码记录")
         copper = unmodeled_copper_reason(
             board,
@@ -504,7 +505,7 @@ def analyze_board(
 ) -> dict[str, NetConnectivity]:
     """分析多个网络（默认全部有焊盘的网络）。"""
     if nets is None:
-        nets = sorted({p.net for p in board.pads if p.net})
+        nets = sorted({p.net for p in board.pads if isinstance(p.net, str) and p.net})
     layout = load_via_layers(board)
     return {
         n: analyze_net(

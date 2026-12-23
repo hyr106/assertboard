@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.235] - 2026-12-23
+
+- 加固参考平面缺口计算与连通性分析的坏几何处理：`reference_gaps` 对非数值/非有限走线坐标统一抛出可捕获的 `ValueError`，`merge_connected_gaps` 跳过非有限长度；`connectivity.analyze_net`/`analyze_board`/`unmodeled_copper_reason` 对缺失 `parse_stats`、非字符串网络与混合内电层 ID 安全降级。新增 1 项回归测试，测试基线 1618→1619。
+
 ## [0.9.234] - 2026-12-23
 
 - 进一步加固 `build_digest` 的规则/铜层展示：非字符串规则键、非 JSON 可序列化规则值、非字符串铜层项均降级显示不再崩溃；BLIND 规则筛除改用安全规则表与字符串键过滤。强化既有回归测试，测试基线保持 1618。

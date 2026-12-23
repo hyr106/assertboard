@@ -5045,6 +5045,43 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_via_span", params), self._ctx(board))
         self.assertNotEqual(r.verdict, Verdict.ERROR, r.note)
 
+    def test_reference_plane_and_connectivity_survive_malformed_geometry(self):
+        from assertboard.evidence.connectivity import analyze_board, analyze_net
+        from assertboard.evidence.pcb import PcbPad, PcbPour, PcbTrack
+
+        board = self._blank_board(
+            tracks=[PcbTrack("SIG", 1, 8.0, "bad", "bad", "bad", "bad", record_id="tbad")],
+            pours=[PcbPour(
+                "GND", 15, [[(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]],
+                has_fill_record=True, record_id="p1",
+            )],
+            filled_pours={"p1": [
+                {"fill": True, "path": [[0, 0, "L", 100, 0, "L", 100, 100, "L", 0, 100]]},
+            ]},
+        )
+        board.copper_layer_ids = {1, 2, 15}
+        r = E.evaluate(
+            self._a("pcb_reference_plane_gap", {
+                "signal_net": "SIG", "signal_layer_id": 1,
+                "reference_net": "GND", "reference_layer_id": 15, "max_gap_mm": 0.3,
+            }),
+            self._ctx(board),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("无法计算覆盖范围", r.note)
+
+        conn_board = self._blank_board(pads=[
+            PcbPad("P1", "1", "N", 0.0, 0.0, 20.0, 20.0, 1),
+            PcbPad("P2", "1", "N", 100.0, 0.0, 20.0, 20.0, 1),
+            PcbPad("P3", "1", 3, 200.0, 0.0, 20.0, 20.0, 1),
+        ])
+        conn_board.parse_stats = None
+        conn_board.plane_layer_ids = {1, "bad-layer"}
+        result = analyze_net(conn_board, "N")
+        self.assertEqual(len(result.groups), 2)
+        self.assertIn("内电层", result.uncertain)
+        self.assertEqual(list(analyze_board(conn_board)), ["N"])
+
 
 if __name__ == "__main__":
     unittest.main()

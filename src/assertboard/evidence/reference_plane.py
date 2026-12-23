@@ -163,7 +163,14 @@ def _uncovered(intervals: list[Interval], low: float, high: float) -> list[Inter
 
 def reference_gaps(track: PcbTrack, filled_paths: list[list]) -> list[Interval]:
     """Return uncovered distances along the trace centerline, in mil."""
-    dx, dy = track.x2 - track.x1, track.y2 - track.y1
+    try:
+        tx1, ty1 = _number(track.x1), _number(track.y1)
+        tx2, ty2 = _number(track.x2), _number(track.y2)
+    except ValueError as exc:
+        raise ValueError("走线中心线坐标无效") from exc
+    dx, dy = tx2 - tx1, ty2 - ty1
+    if not (math.isfinite(dx) and math.isfinite(dy)):
+        raise ValueError("走线中心线坐标超出可计算范围")
     length = math.hypot(dx, dy)
     if not math.isfinite(length) or length <= EPS:
         raise ValueError("走线中心线无有效长度")
@@ -171,8 +178,8 @@ def reference_gaps(track: PcbTrack, filled_paths: list[list]) -> list[Interval]:
 
     def project(x, y):
         # This POURED representation stores positions in tens of mil, unlike PCB LINE.
-        x = _number(x) * POURED_TO_MIL - track.x1
-        y = _number(y) * POURED_TO_MIL - track.y1
+        x = _number(x) * POURED_TO_MIL - tx1
+        y = _number(y) * POURED_TO_MIL - ty1
         if not math.isfinite(x) or not math.isfinite(y):
             raise ValueError("覆铜轮廓坐标超出可计算范围")
         return x * ux + y * uy, y * ux - x * uy
@@ -248,7 +255,7 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
     pieces: list[GapSegment] = []
     for track, intervals in track_gaps:
         length = track.length_mil
-        if length <= EPS:
+        if not math.isfinite(length) or length <= EPS:
             continue
         for start, end in intervals:
             pieces.append(GapSegment(
