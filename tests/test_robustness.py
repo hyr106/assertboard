@@ -5106,6 +5106,57 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("- U1: (nan, nan) mm", digest)
         self.assertIn("封装=(未取到)", digest)
 
+    def test_all_pcb_evaluators_survive_fully_malformed_records(self):
+        from assertboard.evidence.netlist import Netlist
+        from assertboard.evidence.pcb import (
+            PcbArc, PcbComponent, PcbPad, PcbSilkMark, PcbTrack, PcbVia,
+        )
+        from assertboard.llm.prompt import KIND_SPECS
+
+        nets = ("SIG", "GND", "USB_DP", "CLK", "DATA", "HS_P", "HS_N")
+        pads = [
+            PcbPad("U1", "1", net, "bad", "bad", "bad", "bad", 1, hole_mil="bad")
+            for net in nets
+        ]
+        tracks = [
+            PcbTrack(net, layer, "bad", "bad", "bad", "bad", "bad", record_id=f"t-{net}-{layer}")
+            for net in nets
+            for layer in (1, 16)
+        ]
+        vias = [
+            PcbVia(net, "bad", "bad", "bad", "bad", record_id=f"v-{net}")
+            for net in nets
+        ]
+        board = self._blank_board(
+            components={"U1": PcbComponent("U1", "bad", "bad", "bad", 1)},
+            pads=pads,
+            tracks=tracks,
+            arcs=[PcbArc("SIG", 1, "bad", "bad", "bad", "bad", "bad", "bad", record_id="abad")],
+            vias=vias,
+            silk_marks=[PcbSilkMark(
+                3, "poly", "bad", "bad", record_id="sbad",
+                points=(("bad", "bad"), ("bad", "bad")),
+            )],
+        )
+        board.copper_layer_ids = {1, 2, 15, 16}
+        ctx = self._ctx(board)
+        ctx.netlist = Netlist(version="5", project_id="p", components={}, raw={})
+        ctx.netlist_error = ""
+        for kind in sorted(k for k in KIND_SPECS if k.startswith("pcb_")):
+            params = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+            with self.subTest(kind=kind):
+                result = E.evaluate(self._a(kind, params), ctx)
+                self.assertNotEqual(result.verdict, Verdict.ERROR, result.note)
+        for kind in (
+            "pcb_silkscreen_pin1_marker", "pcb_return_via_proximity",
+            "pcb_parallel_crosstalk_3w", "pcb_diff_pair_coupling_and_split",
+        ):
+            params = dict((KIND_SPECS[kind].get("example") or {}).get("params") or {})
+            if kind == "pcb_silkscreen_pin1_marker":
+                params["designators"] = ["U1"]
+            result = E.evaluate(self._a(kind, params), ctx)
+            self.assertEqual(result.verdict, Verdict.UNVERIFIABLE, result.note)
+
 
 if __name__ == "__main__":
     unittest.main()

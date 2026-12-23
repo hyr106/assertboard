@@ -2501,25 +2501,35 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
     expectation = f"仅走在铜层 ID {sorted(allowed)}"
     violations = []
     unknown = 1 if malformed_unmodeled else 0
+    def _mid_xy(x1, y1, x2, y2) -> tuple[str, str]:
+        if not _finite_nums(x1, y1, x2, y2):
+            return "", ""
+        return (
+            f"{mil_to_mm(_midpoint_mil(x1, x2)):.4f}",
+            f"{mil_to_mm(_midpoint_mil(y1, y2)):.4f}",
+        )
+
     for track in lines:
         if not track.source_layer_known or track.layer_id not in board.copper_layer_ids:
             unknown += 1
         elif track.layer_id not in allowed:
+            tx, ty = _mid_xy(track.x1, track.y1, track.x2, track.y2)
             violations.append(Violation(
                 net=net, expected=expectation, actual=f"铜层 ID {track.layer_id}",
                 detail=f"直线走线，{board.layer_names.get(track.layer_id, '')}",
-                pcb_x_mm=f"{mil_to_mm(_midpoint_mil(track.x1, track.x2)):.4f}",
-                pcb_y_mm=f"{mil_to_mm(_midpoint_mil(track.y1, track.y2)):.4f}",
+                pcb_x_mm=tx,
+                pcb_y_mm=ty,
             ))
     for arc in modeled_arcs:
         if not getattr(arc, "source_layer_known", True) or arc.layer_id not in board.copper_layer_ids:
             unknown += 1
         elif arc.layer_id not in allowed:
+            ax, ay = _mid_xy(arc.x1, arc.y1, arc.x2, arc.y2)
             violations.append(Violation(
                 net=net, expected=expectation, actual=f"铜层 ID {arc.layer_id}",
                 detail=f"圆弧走线 {arc.record_id or '?'}，{board.layer_names.get(arc.layer_id, '')}",
-                pcb_x_mm=f"{mil_to_mm(arc.x1 / 2.0 + arc.x2 / 2.0):.4f}",
-                pcb_y_mm=f"{mil_to_mm(arc.y1 / 2.0 + arc.y2 / 2.0):.4f}",
+                pcb_x_mm=ax,
+                pcb_y_mm=ay,
             ))
     for arc in arcs:
         layer_id = arc.get("layer_id")
@@ -2646,7 +2656,7 @@ def eval_pcb_return_via_proximity(a: Assertion, ctx: Context) -> Result:
     for rv in board.vias:
         if rv.net != reference:
             continue
-        if not (rv.source_position_known and math.isfinite(rv.x_mil) and math.isfinite(rv.y_mil)):
+        if not (rv.source_position_known and _finite_nums(rv.x_mil, rv.y_mil)):
             unknown_pos_refs.append(rv)
             continue
         contacts = via_layers.contact_layers(rv)
@@ -2671,7 +2681,7 @@ def eval_pcb_return_via_proximity(a: Assertion, ctx: Context) -> Result:
         return mil_to_mm(raw) if math.isfinite(raw) else math.nan
 
     for sv in signal_vias:
-        if not (sv.source_position_known and math.isfinite(sv.x_mil) and math.isfinite(sv.y_mil)):
+        if not (sv.source_position_known and _finite_nums(sv.x_mil, sv.y_mil)):
             uncertain.append(f"信号过孔 {sv.record_id or '?'} 缺少有效坐标")
             continue
         sv_contacts = via_layers.contact_layers(sv)
@@ -4246,8 +4256,8 @@ def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
-            if not tr.source_geometry_known or not all(
-                math.isfinite(v) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            if not tr.source_geometry_known or not _finite_nums(
+                tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil
             ) or tr.width_mil <= 0:
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效几何或线宽")
                 continue
@@ -4357,8 +4367,8 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and tr.layer_id not in layer_filter:
                 continue
-            if not tr.source_geometry_known or not all(
-                math.isfinite(v) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            if not tr.source_geometry_known or not _finite_nums(
+                tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil
             ) or tr.width_mil <= 0:
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效几何或线宽")
                 continue
@@ -4691,9 +4701,7 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
                     )
                 )
                 continue
-            if not (
-                math.isfinite(target_pad.x_mil) and math.isfinite(target_pad.y_mil)
-            ):
+            if not _finite_nums(target_pad.x_mil, target_pad.y_mil):
                 uncertain.append(f"器件 {des}.{target_pad.pin} 焊盘坐标非有限，无法核对丝印标记距离")
                 continue
 
@@ -4899,7 +4907,13 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
         net_pads = [p for p in comp_pads if p.net == thermal_net]
         if not net_pads:
             return _unverifiable(a, f"器件 {des} 上未找到连接 {thermal_net} 的焊盘")
-        tpad = max(net_pads, key=lambda p: p.width_mil * p.height_mil)
+        valid_area_pads = [
+            p for p in net_pads if _finite_nums(p.width_mil, p.height_mil)
+        ]
+        if valid_area_pads:
+            tpad = max(valid_area_pads, key=lambda p: p.width_mil * p.height_mil)
+        else:
+            tpad = net_pads[0]
 
     if not _finite_nums(tpad.x_mil, tpad.y_mil, tpad.width_mil, tpad.height_mil):
         return _unverifiable(a, f"热焊盘 {des}.{tpad.pin} 几何坐标/尺寸非有限，无法核对散热过孔")
