@@ -2567,6 +2567,33 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_keepout_zone_clear_malformed_or_degenerate_pad_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbKeepout, PcbPad
+
+        cases = [
+            ("non_numeric_angle", {"angle_deg": "bad"}),
+            ("zero_width", {"width_mil": 0.0}),
+            ("negative_hole", {"hole_mil": -1.0}),
+        ]
+        for label, overrides in cases:
+            with self.subTest(label=label):
+                kw = {"width_mil": 20.0, "height_mil": 20.0, "angle_deg": 0.0, "hole_mil": 0.0}
+                kw.update(overrides)
+                pad = PcbPad(
+                    "U1", "1", "", 100.0, 100.0, kw["width_mil"], kw["height_mil"], 1,
+                    angle_deg=kw["angle_deg"], hole_mil=kw["hole_mil"],
+                )
+                b = self._blank_board(
+                    components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)},
+                    pads=[pad],
+                    keepouts=[PcbKeepout(
+                        record_id="k1", name="KO1", layer_id=1, prohibit_types=("COMPONENT",),
+                        polygons=[[(1000.0, 1000.0), (2000.0, 1000.0), (2000.0, 2000.0), (1000.0, 2000.0)]],
+                    )],
+                )
+                r = E.evaluate(self._a("pcb_keepout_zone_clear", {"zone_names": ["KO1"]}), self._ctx(b))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence

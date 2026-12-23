@@ -5105,12 +5105,19 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
                         detail = f"器件位于铜层 {comp.layer_id}"
                     else:
                         for pad in board.pads_of(des):
-                            p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
-                            if not all(
-                                math.isfinite(float(v))
-                                for v in (
-                                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang,
+                            try:
+                                p_ang = float(getattr(pad, "angle_deg", 0.0) or 0.0)
+                            except (TypeError, ValueError, OverflowError):
+                                pad_unknown = True
+                                continue
+                            if (
+                                not _finite_nums(
+                                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil,
+                                    p_ang, pad.hole_mil,
                                 )
+                                or pad.width_mil <= 0
+                                or pad.height_mil <= 0
+                                or pad.hole_mil < 0
                             ):
                                 pad_unknown = True
                                 continue
