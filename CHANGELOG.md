@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.219] - 2026-12-23
+
+- 加固底层几何属性：`PcbTrack.length_mil`、`PcbArc.length_mil`、`PcbArc.midpoint_mil` 遇到非数值或超大整数字段时返回 `nan` 而非抛异常；`sample_arc_segments` 增加类型/溢出保护，坏圆弧返回空列表。同步把 `pcb_slot_and_board_cutout_clearance` 的焊盘预检改为 `_finite_nums`，并修正残桩/铜层均衡中长度属性调用。新增 1 项回归测试，基线 1604→1605；18 个本地案例判定不变。
+
 ## [0.9.218] - 2026-12-23
 
 - 全面清理求值器中直接对原始几何字段调用 `math.isfinite` / `float` 的隐患：在 `pcb_via_span`、`pcb_diff_pair_via_symmetry`、`pcb_copper_edge_clearance`、`pcb_return_via_proximity`、`pcb_via_pad_clearance`、`pcb_via_in_pad_check`、`pcb_creepage_hv_clearance`、`pcb_pad_to_copper_distance` 等评估路径改用 `_finite_nums`，遇到字符串等非数值字段不再触发 `TypeError/ValueError` 求值异常，统一记为不确定并返回 UNVERIFIABLE，或在不涉及坐标输出时正常给出判定。新增 1 项回归测试，基线 1603→1604；18 个本地案例判定不变。

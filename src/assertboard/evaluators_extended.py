@@ -1016,14 +1016,7 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
 
         for pad in board.pads:
             if not (
-                isinstance(pad.x_mil, (int, float))
-                and isinstance(pad.y_mil, (int, float))
-                and isinstance(pad.width_mil, (int, float))
-                and isinstance(pad.height_mil, (int, float))
-                and math.isfinite(pad.x_mil)
-                and math.isfinite(pad.y_mil)
-                and math.isfinite(pad.width_mil)
-                and math.isfinite(pad.height_mil)
+                _finite_nums(pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)
                 and pad.width_mil >= 0
                 and pad.height_mil >= 0
             ):
@@ -1398,7 +1391,7 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             if not _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil) or tr.width_mil < 0:
                 net_unknown = True
                 continue
-            if not math.isfinite(tr.length_mil):
+            if not _finite_nums(tr.length_mil):
                 net_unknown = True
                 continue
             trs.append(tr)
@@ -1669,7 +1662,7 @@ def eval_pcb_layer_copper_usage_balance(a: Assertion, ctx: Context) -> Result:
         if not _finite_nums(arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg):
             uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 几何非有限，无法统计铜层长度")
             continue
-        if not math.isfinite(arc.length_mil):
+        if not _finite_nums(arc.length_mil):
             uncertain_geom.append(f"圆弧 {arc.record_id or '?'} 长度非有限，无法统计铜层长度")
             continue
         seg_mm = mil_to_mm(arc.length_mil)

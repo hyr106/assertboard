@@ -2199,6 +2199,22 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bad_geometry_track_and_arc_lengths_return_nan_and_empty_segments(self):
+        import math as _math
+
+        from assertboard.evidence.connectivity import sample_arc_segments
+        from assertboard.evidence.pcb import PcbArc, PcbTrack
+
+        bad_track = PcbTrack("A", 1, "bad", "bad", 0.0, 100.0, 0.0)
+        self.assertTrue(_math.isnan(bad_track.length_mil))
+        bad_arc = PcbArc("A", 1, 10.0, "bad", 0.0, 100.0, 0.0, 90.0)
+        self.assertTrue(_math.isnan(bad_arc.length_mil))
+        self.assertEqual(sample_arc_segments(bad_arc), [])
+        bad_arc_len = PcbArc("A", 1, 10.0, 0.0, 0.0, 100.0, 0.0, 10**400)
+        self.assertTrue(_math.isnan(bad_arc_len.length_mil))
+        self.assertEqual(sample_arc_segments(bad_arc_len), [])
+        self.assertTrue(all(_math.isnan(v) for v in bad_arc.midpoint_mil))
+
     def test_bad_string_via_coordinates_report_unverifiable_or_no_crash(self):
         from assertboard.evidence.pcb import PcbVia
 

@@ -118,11 +118,15 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
     """
     if not (arc.source_geometry_known and arc.source_layer_known):
         return []
-    if not all(math.isfinite(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
+    try:
+        if not all(math.isfinite(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg)):
+            return []
+        if not (math.isfinite(arc.width_mil) and arc.width_mil > 0):
+            return []
+        length = arc.length_mil
+    except (TypeError, ValueError, OverflowError):
         return []
-    if not (math.isfinite(arc.width_mil) and arc.width_mil > 0):
-        return []
-    if not math.isfinite(arc.length_mil) or arc.length_mil <= 0:
+    if not math.isfinite(length) or length <= 0:
         return []
     theta = math.radians(arc.angle_deg)
     steps = max(4, int(math.ceil(abs(arc.angle_deg) / max(1.0, max_step_deg))))

@@ -126,7 +126,10 @@ class PcbTrack:
 
     @property
     def length_mil(self) -> float:
-        return math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+        try:
+            return math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+        except (TypeError, ValueError, OverflowError):
+            return math.nan
 
 
 @dataclass
@@ -149,27 +152,33 @@ class PcbArc:
     @property
     def length_mil(self) -> float:
         vals = (self.x1, self.y1, self.x2, self.y2, self.angle_deg)
-        if not self.source_geometry_known or not all(math.isfinite(v) for v in vals):
+        try:
+            if not self.source_geometry_known or not all(math.isfinite(v) for v in vals):
+                return math.nan
+            ang = abs(self.angle_deg)
+            if ang <= 1e-9 or ang >= 360.0 - 1e-9:
+                return math.nan
+            theta = math.radians(ang)
+            chord = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
+            if chord <= 1e-9:
+                return math.nan
+            if str(self.arc_type).upper() == "CENT":
+                # CENT: (x1, y1) 为圆心，(x2, y2) 为弧上起点，半径 = chord
+                return chord * theta
+            # DOT（默认）: 两点 + 圆心角，半径 R = chord / (2 * sin(theta / 2))
+            half_sin = math.sin(theta / 2.0)
+            if half_sin <= 1e-12:
+                return math.nan
+            return (chord / (2.0 * half_sin)) * theta
+        except (TypeError, ValueError, OverflowError):
             return math.nan
-        ang = abs(self.angle_deg)
-        if ang <= 1e-9 or ang >= 360.0 - 1e-9:
-            return math.nan
-        theta = math.radians(ang)
-        chord = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
-        if chord <= 1e-9:
-            return math.nan
-        if str(self.arc_type).upper() == "CENT":
-            # CENT: (x1, y1) 为圆心，(x2, y2) 为弧上起点，半径 = chord
-            return chord * theta
-        # DOT（默认）: 两点 + 圆心角，半径 R = chord / (2 * sin(theta / 2))
-        half_sin = math.sin(theta / 2.0)
-        if half_sin <= 1e-12:
-            return math.nan
-        return (chord / (2.0 * half_sin)) * theta
 
     @property
     def midpoint_mil(self) -> tuple[float, float]:
-        return ((self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0)
+        try:
+            return ((self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0)
+        except (TypeError, ValueError, OverflowError):
+            return (math.nan, math.nan)
 
 
 @dataclass
