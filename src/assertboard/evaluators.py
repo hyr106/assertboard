@@ -1787,10 +1787,13 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"铜层 {signal_layer} 的 {signal} 直线走线未找到、缺失或图元 ID 重复")
     uncertain = []
     if not selected and any(
-        record["type"] == "ARC" and record["net"] == signal and record["layer_id"] in (signal_layer, None)
+        not isinstance(record, dict) or (
+            record.get("type") == "ARC" and record.get("net") == signal
+            and record.get("layer_id") in (signal_layer, None)
+        )
         for record in board.unmodeled_copper
     ):
-        uncertain.append("网络含弧线走线")
+        uncertain.append("网络含弧线走线或格式异常的未建模铜记录")
     violations = []
     longest = 0.0
     measured: list[tuple[PcbTrack, list[tuple[float, float]]]] = []
@@ -2435,12 +2438,14 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
     if board.parse_stats.bad_records:
         gaps.append(f"{board.parse_stats.bad_records} 条源码记录解析失败")
     if any(
-        item.get("type") == "ARC" and item.get("net") in (left, right)
-        and (not selected or type(item.get("layer_id")) is not int
-             or item["layer_id"] not in board.copper_layer_ids or item["layer_id"] in selected)
+        not isinstance(item, dict) or (
+            item.get("type") == "ARC" and item.get("net") in (left, right)
+            and (not selected or type(item.get("layer_id")) is not int
+                 or item["layer_id"] not in board.copper_layer_ids or item["layer_id"] in selected)
+        )
         for item in board.unmodeled_copper
     ):
-        gaps.append("范围内含待复核的弧线走线")
+        gaps.append("范围内含待复核的弧线走线或格式异常记录")
     modeled_arcs = []
     for arc in board.arcs_of(left) + board.arcs_of(right):
         if selected and getattr(arc, "source_layer_known", True) \
@@ -2473,14 +2478,18 @@ def eval_pcb_net_track_layers(a: Assertion, ctx: Context) -> Result:
 
     lines = board.tracks_of(net)
     modeled_arcs = board.arcs_of(net)
-    arcs = [record for record in board.unmodeled_copper if record["type"] == "ARC" and record["net"] == net]
+    malformed_unmodeled = any(not isinstance(record, dict) for record in board.unmodeled_copper)
+    arcs = [
+        record for record in board.unmodeled_copper
+        if isinstance(record, dict) and record.get("type") == "ARC" and record.get("net") == net
+    ]
     if not lines and not modeled_arcs and not arcs:
-        return _unverifiable(a, f"源工程未读到网络 {net} 的 LINE 或 ARC 走线")
+        return _unverifiable(a, f"源工程未读到网络 {net} 的 LINE 或 ARC 走线" + ("（另有格式异常的未建模记录）" if malformed_unmodeled else ""))
 
     allowed = set(layer_ids)
     expectation = f"仅走在铜层 ID {sorted(allowed)}"
     violations = []
-    unknown = 0
+    unknown = 1 if malformed_unmodeled else 0
     for track in lines:
         if not track.source_layer_known or track.layer_id not in board.copper_layer_ids:
             unknown += 1
@@ -3082,6 +3091,9 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
 
     if "tracks" in include:
         for rec in board.unmodeled_copper:
+            if not isinstance(rec, dict):
+                uncertain.append("范围内存在格式异常的未建模铜记录（无法确认是否为弧线走线）")
+                break
             if rec.get("type") != "ARC" or rec.get("modeled_arc"):
                 continue
             if nets_filter and rec.get("net") and rec.get("net") not in nets_filter:
@@ -3348,6 +3360,9 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             uncertain.append(f"指定铜层 {inactive} 未在当前板启用")
 
     for rec in board.unmodeled_copper:
+        if not isinstance(rec, dict):
+            uncertain.append(f"网络 {net} 存在格式异常的未建模铜记录，总长无法完整核对")
+            break
         if rec.get("type") != "ARC" or rec.get("net") != net or rec.get("modeled_arc"):
             continue
         lid = rec.get("layer_id")
@@ -3501,6 +3516,9 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
             uncertain.append(f"指定铜层 {inactive} 未在当前板启用")
 
     for rec in board.unmodeled_copper:
+        if not isinstance(rec, dict):
+            uncertain.append(f"网络 {pos_net}/{neg_net} 含格式异常的未建模铜记录，等长差无法完整核对")
+            break
         if rec.get("type") != "ARC" or rec.get("net") not in (pos_net, neg_net) or rec.get("modeled_arc"):
             continue
         lid = rec.get("layer_id")
@@ -3706,12 +3724,17 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
         len(net_tracks) < len(all_net_tracks) or len(net_arcs) < len(all_net_arcs)
     )
     net_pads = [p for p in board.pads if p.net == net]
-    has_arc = any(rec.get("type") == "ARC" and rec.get("net") == net and not rec.get("modeled_arc") for rec in board.unmodeled_copper)
+    has_arc = any(
+        not isinstance(rec, dict) or (
+            rec.get("type") == "ARC" and rec.get("net") == net and not rec.get("modeled_arc")
+        )
+        for rec in board.unmodeled_copper
+    )
 
     violations: list[Violation] = []
     uncertain: list[str] = []
     if has_arc:
-        uncertain.append(f"网络 {net} 含未建模弧线走线，可能低估实际连接层")
+        uncertain.append(f"网络 {net} 含未建模弧线走线或格式异常的未建模铜记录，可能低估实际连接层")
     if unknown_net_copper:
         uncertain.append(f"网络 {net} 含铜层/几何未知的走线或圆弧，可能低估实际连接层")
     checked = 0
@@ -4002,6 +4025,9 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
         tracks_by_layer.setdefault(tr.layer_id, []).append(tr)
 
     for rec in board.unmodeled_copper:
+        if not isinstance(rec, dict):
+            uncertain.append(f"网络 {track_net} 存在格式异常的未建模铜记录，无法排除弧线走线")
+            break
         if rec.get("type") == "ARC" and rec.get("net") == track_net:
             lid = rec.get("layer_id")
             if not layer_filter or type(lid) is not int or lid not in board.copper_layer_ids or lid in layer_filter:
@@ -4154,6 +4180,9 @@ def _append_unmeasured_arc_notes(
     """把未纳入直线平行检查的弧线走线记为待复核，避免静默 PASS。"""
     for net_name in nets:
         for rec in board.unmodeled_copper:
+            if not isinstance(rec, dict):
+                uncertain.append(f"{net_name} 存在格式异常的未建模铜记录，未纳入平行走线检查")
+                break
             if rec.get("type") != "ARC" or rec.get("net") != net_name:
                 continue
             lid = rec.get("layer_id")

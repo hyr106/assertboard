@@ -40,7 +40,7 @@ def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
         return "MODEL_DISAGREEMENT"
     # 几何线索要先于泛化的「缺失/不可用」判断：例如「铺铜几何数据缺失」
     # 的根因是几何证据不完整，而不是普通导出文件缺失。
-    if any(w in text for w in ("铺铜", "铜皮", "几何未知", "几何数据", "零尺寸", "孔径/坐标未知", "层信息未知")):
+    if any(w in text for w in ("铺铜", "铜皮", "几何", "零尺寸", "孔径/坐标未知", "层信息未知")):
         return "GEOMETRY_INCOMPLETE"
     if (
         "两侧均无" in text

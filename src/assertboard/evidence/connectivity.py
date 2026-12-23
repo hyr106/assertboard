@@ -237,6 +237,9 @@ def unmodeled_copper_reason(
         elif not p.net:
             hits.append(f"未标注网络的铜层覆铜（layer {p.layer_id}）")
     for u in getattr(board, "unmodeled_copper", []) or []:
+        if not isinstance(u, dict):
+            hits.append("未建模铜几何记录（格式异常）")
+            continue
         if u.get("type") == "ARC" and u.get("modeled_arc") is True:
             continue
         if u.get("net") == net or not u.get("net"):

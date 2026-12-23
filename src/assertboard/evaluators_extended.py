@@ -1334,6 +1334,9 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
                 )
 
         for rec in getattr(board, "unmodeled_copper", []) or []:
+            if not isinstance(rec, dict):
+                unknown_track_geometry = True
+                continue
             if rec.get("type") != "ARC" or rec.get("modeled_arc"):
                 continue
             if rec.get("net") in own_nets:

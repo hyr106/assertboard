@@ -4906,7 +4906,7 @@ class TestNanGeometryGuards(unittest.TestCase):
                 has_fill_record=True, record_id="pbad", name="P1",
             )],
             filled_pours={"pbad": [{"fill": True, "path": [[("bad", "bad"), ("bad", "bad"), ("bad", "bad")]]}]},
-            unmodeled_copper=[{"type": "ARC", "net": "SIG"}],
+            unmodeled_copper=[{"type": "ARC", "net": "SIG"}, "junk"],
             keepouts=[PcbKeepout(
                 "k1", "KO1", 12, ["COMPONENT"],
                 [[("bad", "bad"), ("bad", "bad"), ("bad", "bad")]],
@@ -4926,6 +4926,20 @@ class TestNanGeometryGuards(unittest.TestCase):
             with self.subTest(kind=kind):
                 result = E.evaluate(self._a(kind, params), ctx)
                 self.assertIsNotNone(result.verdict)
+                self.assertNotEqual(result.verdict, Verdict.ERROR, result.note)
+
+    def test_net_routed_split_with_malformed_unmodeled_record_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        pads = [
+            PcbPad("P1", "1", "N", 0.0, 0.0, 20.0, 20.0, 1),
+            PcbPad("P2", "1", "N", 100.0, 0.0, 20.0, 20.0, 1),
+        ]
+        board = self._blank_board(pads=pads, unmodeled_copper=["junk"])
+        r = E.evaluate(self._a("pcb_net_routed", {"nets": ["N"]}), self._ctx(board))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("格式异常", r.note)
+        self.assertIn("几何", r.note)
 
 
 if __name__ == "__main__":

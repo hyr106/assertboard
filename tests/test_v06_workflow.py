@@ -165,6 +165,13 @@ class TestReasons(unittest.TestCase):
             classify_unverifiable("pcb_net_routed", "缺少层信息未知的几何证据"),
             "GEOMETRY_INCOMPLETE",
         )
+        self.assertEqual(
+            classify_unverifiable(
+                "pcb_net_routed",
+                "走线 t1 的几何/线宽无效，未纳入连通性判定；焊盘 U1.1 的几何/钻孔/层信息无效，未纳入连通性判定",
+            ),
+            "GEOMETRY_INCOMPLETE",
+        )
         # 纯证据缺失（不含几何线索）仍归 EVIDENCE_MISSING。
         self.assertEqual(classify_unverifiable("foo", "证据缺失，未归档"), "EVIDENCE_MISSING")
 
