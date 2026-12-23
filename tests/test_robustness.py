@@ -2778,6 +2778,22 @@ class TestNanGeometryGuards(unittest.TestCase):
                 r = E.evaluate(self._a(kind, params), self._ctx(board))
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
+    def test_silkscreen_over_pad_without_in_scope_pads_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbPad, PcbSilkMark
+
+        mk = PcbSilkMark(3, "line", 100.0, 100.0, points=((100.0, 100.0), (120.0, 100.0)))
+        tht = PcbPad("H1", "1", "", 100.0, 100.0, 50.0, 50.0, 12, hole_mil=40.0)
+        b_tht = self._blank_board(pads=[tht], silk_marks=[mk])
+        r_tht = E.evaluate(self._a("pcb_silkscreen_over_pad", {}), self._ctx(b_tht))
+        self.assertEqual(r_tht.verdict, Verdict.UNVERIFIABLE, r_tht.evidence)
+        smd = PcbPad("U1", "1", "VCC", 100.0, 100.0, 20.0, 20.0, 1)
+        b_ex = self._blank_board(pads=[smd], silk_marks=[mk])
+        r_ex = E.evaluate(
+            self._a("pcb_silkscreen_over_pad", {"exempt_designators": ["U1"]}),
+            self._ctx(b_ex),
+        )
+        self.assertEqual(r_ex.verdict, Verdict.UNVERIFIABLE, r_ex.evidence)
+
     def test_silkscreen_over_pad_without_parsed_pads_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbSilkMark
 

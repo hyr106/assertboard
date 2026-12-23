@@ -9626,6 +9626,14 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         elif p.layer_id in (1, 2):
             pads_by_side[p.layer_id].append((p, p_ang))
 
+    if not pads_by_side[1] and not pads_by_side[2]:
+        if uncertain:
+            return _unverifiable(a, "PCB 焊盘几何信息不完整，无法判定丝印压焊盘")
+        return _unverifiable(
+            a,
+            "没有可核对的同面焊盘（焊盘可能全部被豁免、为通孔焊盘或不在外层），无法判定丝印压焊盘",
+        )
+
     violations: list[Violation] = []
     seen: set[tuple[str, str, str]] = set()
     for mk in marks:
