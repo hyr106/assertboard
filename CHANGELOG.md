@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.209] - 2026-12-23
+
+- 丝印 1 脚/极性标记检查加固：`pcb_silkscreen_pin1_marker` 在遍历丝印点坐标时改用 `_finite_nums` 校验，避免非数值坐标在 `float(pt[0])` 处抛出 `ValueError/TypeError` 导致整个验收流程中断；遇到坏点现在记为不确定并返回 UNVERIFIABLE。新增 1 项回归测试，基线 1594→1595；18 个本地案例判定不变。
+
 ## [0.9.208] - 2026-12-23
 
 - 布局类断言的 mm→mil 参数换算补齐溢出守卫：`pcb_track_width`、`pcb_track_pair_clearance`、`pcb_via_track_clearance`、`pcb_keepout_zone_clear`（显式 zones 坐标）、`pcb_component_courtyard_clearance`、`pcb_mounting_hole_clearance`、`pcb_silkscreen_over_pad` 在换算结果非有限或为负时统一返回 ERROR，避免有限但极大的 mm 参数溢出成 `inf` 后产生全量误判或误报 UNVERIFIABLE。新增 1 项多断言回归测试（6 类布局检查），并更新丝印压焊盘溢出用例期望为 ERROR，基线 1593→1594；18 个本地案例判定不变。

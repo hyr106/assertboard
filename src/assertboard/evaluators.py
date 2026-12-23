@@ -4658,7 +4658,7 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
                 pts = mark.points or ((mark.x_mil, mark.y_mil),)
                 if not all(
                     isinstance(pt, (tuple, list)) and len(pt) >= 2
-                    and math.isfinite(float(pt[0])) and math.isfinite(float(pt[1]))
+                    and _finite_nums(pt[0], pt[1])
                     for pt in pts
                 ):
                     had_unknown_mark = True

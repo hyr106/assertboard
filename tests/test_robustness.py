@@ -2440,6 +2440,28 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_silkscreen_pin1_marker_non_numeric_mark_point_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbSilkMark
+
+        b = self._blank_board(
+            components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)},
+            pads=[PcbPad("U1", "1", "", 100.0, 100.0, 20.0, 20.0, 1)],
+            silk_marks=[
+                PcbSilkMark(3, "poly", 100.0, 100.0, points=(("bad", 100.0),)),
+            ],
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_silkscreen_pin1_marker",
+                {
+                    "designators": ["U1"], "require_refdes_visible": False,
+                    "require_pin1_marker": True, "marker_max_distance_mm": 2.0,
+                },
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+
     def test_silkscreen_pin1_marker_nan_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad
 
