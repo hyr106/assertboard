@@ -6347,6 +6347,8 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"PCB 存在 {board.parse_stats.bad_records} 条无法解析的源码记录")
 
     min_edge_mil = float(a.params.get("min_edge_clearance_mm", 0.0)) / MIL_TO_MM
+    if not math.isfinite(min_edge_mil) or min_edge_mil < 0:
+        return _error(a, "min_edge_clearance_mm 换算为 mil 后超出可计算范围")
     allow_des = set(d.strip() for d in a.params.get("allow_designators") or [])
     allow_nets = set(n.strip() for n in a.params.get("allow_nets") or [])
     via_layers = load_via_layers(board)
@@ -6373,6 +6375,9 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         if uncertain:
             return _unverifiable(a, "；".join(uncertain[:6]))
         return _unverifiable(a, "PCB 中未找到可检查的贴片 SMD 焊盘")
+    if not board.vias:
+        suffix = "；" + "；".join(uncertain[:4]) if uncertain else ""
+        return _unverifiable(a, f"PCB 文件中未解析到过孔，无法判定盘中孔{suffix}")
 
     violations: list[Violation] = []
     for via in board.vias:

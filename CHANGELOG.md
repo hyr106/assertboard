@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.201] - 2026-12-23
+
+- 盘中孔检查补齐真空 PASS 与单位换算溢出：`pcb_via_in_pad_check` 在 PCB 未解析到任何过孔时原先返回 PASS（核对 0 个过孔），现在返回 UNVERIFIABLE；`min_edge_clearance_mm` 除以 `MIL_TO_MM` 后若溢出为 `inf`，原先会把所有同层过孔误判为违规 FAIL，现在返回参数换算超限 ERROR。新增 1 项回归测试（两个子场景），基线 1586→1587；18 个本地案例判定不变。
+
 ## [0.9.200] - 2026-12-23
 
 - 器件外包络间距检查消除无同面器件对时的真空 PASS：`pcb_component_courtyard_clearance` 在器件分处顶层/底层、同面配对数为 0 时，原先会输出「核对 0 对同面器件」并返回 PASS（最紧实测为 inf）。现在核对对数 0 时返回 UNVERIFIABLE。新增 1 项回归测试，基线 1585→1586；18 个本地案例判定不变。
