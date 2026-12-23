@@ -1708,7 +1708,8 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     nets = [str(n) for n in (a.params.get("nets") or [])] or sorted(conn.keys())
 
     violations: list[Violation] = []
-    uncertain: list[str] = []
+    uncertain_single: list[str] = []
+    uncertain_split: list[str] = []
     for net in nets:
         c = conn.get(net)
         if c is None:
@@ -1716,13 +1717,13 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
             continue
         if len(c.groups) <= 1:
             if getattr(c, "uncertain", ""):
-                uncertain.append(f"{net}（单组但含未验证图元）{c.uncertain}")
+                uncertain_single.append(f"{net}（单组但含未验证图元）{c.uncertain}")
             continue
         if getattr(c, "uncertain", ""):
             members = "; ".join(
                 ", ".join(f"{d}.{p}" for d, p in g) for g in c.groups[1:]
             )
-            uncertain.append(f"{net}（孤立分组: {members}）{c.uncertain}")
+            uncertain_split.append(f"{net}（孤立分组: {members}）{c.uncertain}")
             continue
         detail = f"共 {len(c.groups)} 个连通分组，{c.track_count} 段走线 / {c.via_count} 个过孔"
         if c.restricted_vias:
@@ -1741,11 +1742,21 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
     ev = f"几何连通性重建：核对 {len(nets)} 个网络（走线 {len(board.tracks)} 段、过孔 {len(board.vias)} 个）"
     if violations:
         return _fail(a, violations, ev)
-    if uncertain:
+    if uncertain_single or uncertain_split:
+        parts: list[str] = []
+        if uncertain_single:
+            parts.append(
+                "以下网络含未验证图元，连通性证据不足，需人工确认："
+                + " | ".join(uncertain_single)
+            )
+        if uncertain_split:
+            parts.append(
+                "以下网络的已知铜几何出现分组，剩余连通性需人工确认："
+                + " | ".join(uncertain_split)
+            )
         return _unverifiable(
             a,
-            "以下网络的已知铜几何出现分组，剩余连通性需人工确认："
-            + " | ".join(uncertain)
+            "；".join(parts)
             + "。可在 EDA 中查看该网络飞线、过孔起止层和铺铜连接。",
         )
     if not nets:

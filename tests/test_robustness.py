@@ -4867,6 +4867,8 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("几何", net.uncertain)
         r = E.evaluate(self._a("pcb_net_routed", {"nets": ["N"]}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("连通性证据不足", r.note)
+        self.assertNotIn("出现分组", r.note)
 
         good = PcbPad("P2", "1", "M", 100.0, 100.0, 20.0, 20.0, 1)
         b2 = self._blank_board(pads=[good])

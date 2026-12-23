@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.230] - 2026-12-23
+
+- 优化 `pcb_net_routed` 的 UNVERIFIABLE 说明：单组但含未验证图元与真正出现分组两类场景分别输出提示，不再把单组网络误述为“已知铜几何出现分组”；同步补充回归断言，测试基线保持 1615。
+
 ## [0.9.229] - 2026-12-23
 
 - 加固 `unmodeled_copper` 异常记录处理：`connectivity.unmodeled_copper_reason` 与 `pcb_antenna_and_crystal_guard`、参考平面间距、网络等长、铜皮边距、网络层、过孔残桩、过孔-走线间距、平行串扰等评测器不再对非 dict 记录调用 `.get`/下标而报 `ERROR`，改为保守标记为未验证并返回 UNVERIFIABLE。
