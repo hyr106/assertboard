@@ -4776,6 +4776,32 @@ class TestNanGeometryGuards(unittest.TestCase):
         r_arc = E.evaluate(self._a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"]}), self._ctx(b_arc))
         self.assertEqual(r_arc.verdict, Verdict.UNVERIFIABLE, r_arc.note)
 
+    def test_cutout_clearance_and_stub_length_handle_bad_string_geometry(self):
+        from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
+
+        cut = [{"name": "SLOT1", "x_min_mm": 10.0, "y_min_mm": 10.0, "x_max_mm": 20.0, "y_max_mm": 12.0}]
+        b_slot = self._blank_board(
+            tracks=[PcbTrack("N1", 1, "bad", 15.0 / 0.0254, 12.2 / 0.0254, 16.0 / 0.0254, 12.2 / 0.0254, record_id="t1")],
+        )
+        r_slot = E.evaluate(
+            self._a("pcb_slot_and_board_cutout_clearance", {"cutouts": cut, "min_clearance_mm": 0.5}),
+            self._ctx(b_slot),
+        )
+        self.assertEqual(r_slot.verdict, Verdict.UNVERIFIABLE, r_slot.note)
+
+        pads = [
+            PcbPad("U1", "1", "HS_P", 100.0, 100.0, 20.0, 20.0, 1),
+            PcbPad("U2", "1", "HS_P", 300.0, 100.0, 20.0, 20.0, 1),
+        ]
+        main_tr = PcbTrack("HS_P", 1, 6.0, 100.0, 100.0, 300.0, 100.0, record_id="main")
+        bad_via = PcbVia("HS_P", 300.0, 100.0, 10.0, "bad", record_id="v1", via_type="NORMAL", rule_name="")
+        b_stub = self._blank_board(pads=pads, tracks=[main_tr], vias=[bad_via])
+        r_stub = E.evaluate(
+            self._a("pcb_stub_trace_max_length", {"nets": ["HS_P"], "max_stub_mm": 0.5}),
+            self._ctx(b_stub),
+        )
+        self.assertEqual(r_stub.verdict, Verdict.UNVERIFIABLE, r_stub.note)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1089,8 +1089,8 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                 unknown = True
                 continue
             if not (
-                tr.width_mil > 0
-                and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil))
+                _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+                and tr.width_mil > 0
             ):
                 unknown = True
                 continue
@@ -1411,7 +1411,7 @@ def eval_pcb_stub_trace_max_length(a: Assertion, ctx: Context) -> Result:
             uncertain_geom.append(f"网络 {net} 存在位置未知的过孔，无法确认走线端接关系")
             continue
         if any(
-            not all(math.isfinite(float(x)) for x in (v.x_mil, v.y_mil, v.diameter_mil))
+            not _finite_nums(v.x_mil, v.y_mil, v.diameter_mil)
             or v.diameter_mil < 0
             for v in vias
         ):
