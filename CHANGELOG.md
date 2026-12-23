@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.238] - 2026-12-23
+
+- 通过真实案例单字段变异探测继续加固 PCB 求值入口：`pcb_acid_trap_acute_angle` 跳过非整数 `layer_id` 的走线（避免混合类型分组排序抛 `TypeError`）；`pcb_layer_count` 的证据文本对非字符串铜层名安全转字符串。新增 2 项回归测试，测试基线 1621→1623。
+
 ## [0.9.237] - 2026-12-23
 
 - 修复全记录畸形场景下 3 类 PCB 断言的求值异常：`pcb_silkscreen_pin1_marker` 焊盘坐标校验、`pcb_net_track_layers` 违规坐标中点计算、`pcb_thermal_via_array` 热焊盘面积排序均改用安全有限值判断；`pcb_return_via_proximity`、`pcb_parallel_crosstalk_3w`、`pcb_diff_pair_coupling_and_split` 的坏走线/过孔坐标校验也统一改为 `_finite_nums`。新增全 69 类 PCB 断言全畸形记录回归守卫，测试基线 1620→1621。

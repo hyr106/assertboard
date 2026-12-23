@@ -1600,7 +1600,7 @@ def eval_pcb_layer_count(a: Assertion, ctx: Context) -> Result:
         return _error(a, "params.count 缺失")
 
     actual = len(board.copper_layers)
-    ev = f"PCB LAYER 记录中 use=true 的铜层: {', '.join(board.copper_layers) or '(无)'}"
+    ev = f"PCB LAYER 记录中 use=true 的铜层: {', '.join(str(x) for x in board.copper_layers) or '(无)'}"
     if actual != int(want):
         return _fail(a, [Violation(expected=f"{want} 层", actual=f"{actual} 层", detail=ev)], ev)
     return _ok(a, ev)
@@ -6746,7 +6746,7 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
     for tr in board.tracks:
         if nets_filter is not None and tr.net not in nets_filter:
             continue
-        if not tr.source_layer_known:
+        if not tr.source_layer_known or type(tr.layer_id) is not int:
             unknown_tracks += 1
             continue
         if layer_filter is not None and tr.layer_id not in layer_filter:

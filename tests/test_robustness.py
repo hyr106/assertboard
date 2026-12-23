@@ -2554,6 +2554,29 @@ class TestNanGeometryGuards(unittest.TestCase):
         r = E.evaluate(self._a("pcb_acid_trap_acute_angle", {"min_angle_deg": 85.0}), self._ctx(b))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_acid_trap_non_int_track_layer_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbTrack
+        from assertboard.assertion import Verdict as V
+
+        b = self._blank_board(
+            tracks=[
+                PcbTrack("N1", 1, 8.0, 0.0, 0.0, 100.0, 0.0, record_id="ok"),
+                PcbTrack("N1", "bad", 8.0, 0.0, 0.0, 100.0, 0.0, record_id="bad", source_layer_known=True),
+            ]
+        )
+        r = E.evaluate(self._a("pcb_acid_trap_acute_angle", {"min_angle_deg": 85.0}), self._ctx(b))
+        self.assertEqual(r.verdict, V.UNVERIFIABLE)
+        self.assertNotEqual(r.verdict, V.ERROR)
+
+    def test_layer_count_survives_non_str_copper_layer_name(self):
+        from assertboard.assertion import Verdict as V
+
+        b = self._blank_board()
+        b.copper_layers = ["Top", 123, None]
+        r = E.evaluate(self._a("pcb_layer_count", {"count": 3}), self._ctx(b))
+        self.assertEqual(r.verdict, V.PASS)
+        self.assertIn("123", r.evidence)
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
