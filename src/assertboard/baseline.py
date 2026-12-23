@@ -606,15 +606,18 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     if include_track_rule_scope:
         out.append(track_rule_summary(board))
         if board.copper_layer_ids:
-            layer_ids_txt = ", ".join(str(lid) for lid in sorted(board.copper_layer_ids))
+            layer_ids_txt = ", ".join(str(lid) for lid in sorted(board.copper_layer_ids, key=str))
             out.append(f"- 启用铜层 ID（layer_ids）: [{layer_ids_txt}]")
         if board.vias:
-            holes = [v.hole_mil for v in board.vias if v.hole_mil > 0]
-            rings = [
-                (v.diameter_mil - v.hole_mil) / 2.0
-                for v in board.vias
-                if v.hole_mil > 0 and v.diameter_mil > 0
-            ]
+            holes: list[float] = []
+            rings: list[float] = []
+            for v in board.vias:
+                h = _finite_num(getattr(v, "hole_mil", None))
+                d = _finite_num(getattr(v, "diameter_mil", None))
+                if h is not None and h > 0:
+                    holes.append(h)
+                    if d is not None and d > 0:
+                        rings.append((d - h) / 2.0)
             if holes and rings:
                 out.append(
                     f"- 过孔几何摘要: 最小孔径 {min(holes) * 0.0254:.3f} mm，"
@@ -631,13 +634,13 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         if arc_nets:
             out.append(f"- 含未建模弧形走线的网络: {', '.join(arc_nets)}")
         if getattr(board, "arcs", None):
-            modeled_arc_nets = sorted({a.net for a in board.arcs if a.net})
+            modeled_arc_nets = sorted({str(a.net) for a in board.arcs if a.net}, key=str)
             out.append(
                 f"- 精确圆弧走线（TPcbArc）: {len(board.arcs)} 段"
                 + (f"，涉及网络 {', '.join(modeled_arc_nets)}" if modeled_arc_nets else "")
             )
         if getattr(board, "plane_layer_ids", None):
-            pids = ", ".join(str(lid) for lid in sorted(board.plane_layer_ids))
+            pids = ", ".join(str(lid) for lid in sorted(board.plane_layer_ids, key=str))
             out.append(f"- 内电层 ID（PLANE）: [{pids}]")
         if getattr(board, "keepouts", None):
             ko_names = [ko.name or ko.record_id or "PROHIBIT" for ko in board.keepouts]
@@ -649,12 +652,14 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("")
     out.append("| 位号 | X | Y | 面 | 旋转(°) | 板上封装 |")
     out.append("|---|---|---|---|---|---|")
-    for d in sorted(board.components):
+    for d in sorted(board.components, key=str):
         comp = board.components[d]
         fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
+        ang = _finite_num(getattr(comp, "angle", 0.0))
+        ang_txt = f"{ang:g}" if ang is not None else "未知"
         out.append(
             f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} "
-            f"| {float(getattr(comp, 'angle', 0.0)):g} | {fp} |"
+            f"| {ang_txt} | {fp} |"
         )
     out.append("")
     out.append("### 4.2 板上焊盘网络（位号.引脚号=网络）")

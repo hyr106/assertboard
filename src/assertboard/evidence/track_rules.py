@@ -9,18 +9,28 @@ from .pcb import PcbBoard, mil_to_mm
 
 def project_track_minima(board: PcbBoard) -> tuple[str, dict[int, float], str]:
     """Return the rule name, active copper layer minima in mil, and any evidence gap."""
-    if board.parse_stats.bad_records:
+    parse_stats = getattr(board, "parse_stats", None)
+    if getattr(parse_stats, "bad_records", 0):
         return "", {}, "PCB 存在无法解析的记录，无法确认完整规则"
-    for selector in board.rule_selectors:
+    selectors = getattr(board, "rule_selectors", None) or []
+    for selector in selectors:
+        if not isinstance(selector, dict):
+            return "", {}, "规则选择器格式异常，需人工确认实际生效规则"
         bindings = selector.get("ruleKeyValue")
         if not isinstance(bindings, dict) or any(key.upper() == "TRACK" for key in bindings):
             return "", {}, "存在 TRACK 规则选择器，需确认实际生效规则"
 
-    defaults = [
-        (key.removeprefix("TRACK:"), rule)
-        for key, rule in board.rules.items()
-        if key.startswith("TRACK:") and rule.get("ruleState") == "DEFAULT"
-    ]
+    rules = getattr(board, "rules", None)
+    if not isinstance(rules, dict):
+        return "", {}, "PCB 设计规则格式异常，无法确认默认 TRACK 规则"
+    defaults = []
+    for key, rule in rules.items():
+        if not isinstance(key, str) or not key.startswith("TRACK:"):
+            continue
+        if not isinstance(rule, dict):
+            return "", {}, "存在格式异常的 TRACK 规则，无法确认实际生效线宽下限"
+        if rule.get("ruleState") == "DEFAULT":
+            defaults.append((key.removeprefix("TRACK:"), rule))
     if len(defaults) != 1:
         return "", {}, "无法确定唯一默认 TRACK 规则"
     name, rule = defaults[0]
@@ -54,7 +64,7 @@ def track_rule_summary(board: PcbBoard) -> str:
         return f"- TRACK 规则需人工确认：{reason or 'PCB 未提取到直线走线'}"
     limits = "、".join(
         f"铜层 {layer_id} {minimum:g} mil（{mil_to_mm(minimum):.6g} mm）"
-        for layer_id, minimum in sorted(minima.items())
+        for layer_id, minimum in sorted(minima.items(), key=lambda item: str(item[0]))
     )
     return (f"- pcb_track_width 可用 use_project_rules=true 核对直线走线。"
             f"项目默认 TRACK 规则 {name} 的下限为 {limits}。TRACK 源数值单位为 mil，unit 仅控制显示。")

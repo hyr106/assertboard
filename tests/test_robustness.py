@@ -4982,6 +4982,42 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("走线几何", text)
         self.assertIn("tok", text)
 
+    def test_build_digest_survives_malformed_component_and_via_geometry(self):
+        from unittest import mock
+
+        from assertboard import baseline as bl
+        from assertboard.evidence.netlist import Netlist
+        from assertboard.evidence.pcb import PcbComponent, PcbVia
+
+        board = self._blank_board(
+            components={"U1": PcbComponent("U1", "bad", "bad", "bad", 1)},
+            vias=[
+                PcbVia("SIG", "bad", "bad", "bad", "bad", record_id="vbad"),
+                PcbVia("SIG", 100.0, 100.0, 12.0, 24.0, record_id="vok"),
+            ],
+        )
+        board.rules = {"TRACK:Default": "bad-rule-non-dict"}
+        netlist = Netlist(version="5", project_id="p", components={}, raw={})
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_net = os.path.join(tmp, "fake.net")
+            with open(fake_net, "w", encoding="utf-8") as fh:
+                fh.write("{}")
+            with (
+                mock.patch.object(bl, "_netlist_path", return_value=fake_net),
+                mock.patch.object(bl, "load_netlist", return_value=netlist),
+                mock.patch.object(bl, "_bom_path", side_effect=bl.BaselineError("no bom")),
+                mock.patch.object(bl, "_cpl_path", side_effect=bl.BaselineError("no cpl")),
+                mock.patch.object(bl, "_pcb_path", return_value="fake.epcb2"),
+                mock.patch.object(bl, "load_pcb", return_value=board),
+                mock.patch.object(bl, "_gerber_path", side_effect=bl.BaselineError("no gerber")),
+            ):
+                digest = bl.build_digest("fake-case", include_track_rule_scope=True)
+        self.assertIn("### 4.1 板上器件", digest)
+        self.assertIn("| U1 | nan | nan |", digest)
+        self.assertIn("| 未知 |", digest)
+        self.assertIn("过孔几何摘要", digest)
+        self.assertIn("TRACK 规则需人工确认", digest)
+
 
 if __name__ == "__main__":
     unittest.main()
