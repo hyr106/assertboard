@@ -1152,9 +1152,14 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
 
     min_count = int(a.params["min_count"])
     min_hole_mil = float(a.params.get("min_hole_mm", 2.0)) / MIL_TO_MM
-    max_hole_mil = (
-        float(a.params["max_hole_mm"]) / MIL_TO_MM if "max_hole_mm" in a.params else math.inf
-    )
+    if not math.isfinite(min_hole_mil) or min_hole_mil < 0:
+        return _error(a, "min_hole_mm 换算为 mil 后超出可计算范围")
+    if "max_hole_mm" in a.params:
+        max_hole_mil = float(a.params["max_hole_mm"]) / MIL_TO_MM
+        if not math.isfinite(max_hole_mil) or max_hole_mil < 0:
+            return _error(a, "max_hole_mm 换算为 mil 后超出可计算范围")
+    else:
+        max_hole_mil = math.inf
     max_hole_txt = f"{mil_to_mm(max_hole_mil):g}" if math.isfinite(max_hole_mil) else "∞"
     explicit = a.params.get("designators")
     prefixes = tuple(p.strip().upper() for p in a.params.get("prefixes", ["H", "MH", "MOUNT"]))

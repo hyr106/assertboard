@@ -2811,6 +2811,20 @@ class TestNanGeometryGuards(unittest.TestCase):
                 r = E.evaluate(self._a("pcb_pad_annular_ring", params), self._ctx(b))
                 self.assertEqual(r.verdict, Verdict.ERROR, r.note)
 
+    def test_mounting_holes_present_overflowing_mm_params_are_errors(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(pads=[
+            PcbPad("H1", "1", "GND", 100.0, 100.0, 80.0, 80.0, 12, hole_mil=40.0),
+        ])
+        for params in (
+            {"min_count": 1, "designators": ["H1"], "min_hole_mm": 1e308},
+            {"min_count": 1, "designators": ["H1"], "min_hole_mm": 0.1, "max_hole_mm": 1e308},
+        ):
+            with self.subTest(params=list(params)):
+                r = E.evaluate(self._a("pcb_mounting_holes_present", params), self._ctx(b))
+                self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+
     def test_via_stub_max_nan_track_or_pad_geometry_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack, PcbVia
         from assertboard.evidence.runtime import RuntimeEvidence
