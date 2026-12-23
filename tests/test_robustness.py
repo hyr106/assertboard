@@ -3358,6 +3358,27 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("建模圆弧", r.note)
 
+    def test_via_track_clearance_marks_modeled_arcs_as_unmeasured(self):
+        from assertboard.evidence.pcb import PcbArc, PcbTrack, PcbVia
+
+        b = self._blank_board(
+            tracks=[PcbTrack("SIG", 1, 10.0, 0.0, 500.0, 100.0, 500.0, record_id="ts")],
+            vias=[PcbVia("V1", 0.0, 0.0, 12.0, 20.0, record_id="v1", via_type="NORMAL", rule_name="")],
+            arcs=[PcbArc(
+                net="SIG", layer_id=1, width_mil=10.0,
+                x1=0.0, y1=0.0, x2=100.0, y2=0.0, angle_deg=90.0,
+                record_id="arc1",
+            )],
+        )
+        r = E.evaluate(
+            self._a("pcb_via_track_clearance", {
+                "via_net": "V1", "track_net": "SIG", "min_clearance_mm": 0.2,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("建模圆弧", r.note)
+
     def test_tombstone_symmetry_negative_drill_pad_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbComponent, PcbPad, PcbTrack
 

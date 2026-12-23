@@ -3987,6 +3987,15 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
             if not layer_filter or type(lid) is not int or lid not in board.copper_layer_ids or lid in layer_filter:
                 uncertain.append(f"网络 {track_net} 在范围内含未建模弧线走线（{rec.get('id') or '?'}）")
                 break
+    for arc in board.arcs_of(track_net):
+        if layer_filter and getattr(arc, "source_layer_known", True) \
+                and arc.layer_id in board.copper_layer_ids \
+                and arc.layer_id not in layer_filter:
+            continue
+        uncertain.append(
+            f"网络 {track_net} 在范围内含建模圆弧走线（{arc.record_id or '?'}），未纳入过孔净距测量"
+        )
+        break
 
     violations: list[Violation] = []
     pairs_checked = 0
