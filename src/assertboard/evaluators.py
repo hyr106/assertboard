@@ -1567,7 +1567,7 @@ def eval_pcb_board_size(a: Assertion, ctx: Context) -> Result:
     bbox = board.bbox_mil
     if bbox is None:
         return _unverifiable(a, "PCB 中未找到板框（OUTLINE 层无图元）")
-    if not all(math.isfinite(float(v)) for v in bbox):
+    if not _finite_nums(*bbox):
         return _unverifiable(a, "PCB 板框坐标包含非有限值（NaN/Infinity），无法核对板框尺寸")
 
     act_w, act_h = board.width_mm, board.height_mm
@@ -2016,7 +2016,7 @@ def eval_pcb_component_inside_board(a: Assertion, ctx: Context) -> Result:
     if bbox is None:
         return _unverifiable(a, "PCB 中未找到板框，无法判定器件是否越界")
     x0, y0, x1, y1 = bbox
-    if not all(math.isfinite(v) for v in (x0, y0, x1, y1)) or not (
+    if not _finite_nums(x0, y0, x1, y1) or not (
         math.isfinite(board.width_mm) and math.isfinite(board.height_mm)
     ):
         return _unverifiable(a, "PCB 板框坐标非有限，无法判定器件是否越界")
@@ -2378,7 +2378,7 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
             continue
         values = (track.x1, track.y1, track.x2, track.y2, track.width_mil)
         if (not track.source_layer_known or track.layer_id not in board.copper_layer_ids
-                or not track.source_geometry_known or not all(math.isfinite(v) for v in values)
+                or not track.source_geometry_known or not _finite_nums(*values)
                 or track.width_mil <= 0 or (track.x1, track.y1) == (track.x2, track.y2)):
             unknown += 1
             continue
@@ -2956,7 +2956,7 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
         outline_points = [(float(p[0]), float(p[1])) for p in board.outline_points]
     except (TypeError, ValueError, OverflowError, IndexError):
         return _unverifiable(a, "PCB 板框顶点坐标无法解析，无法核对板边铜距")
-    if not all(math.isfinite(x) and math.isfinite(y) for x, y in outline_points):
+    if not all(_finite_nums(x, y) for x, y in outline_points):
         return _unverifiable(a, "PCB 板框顶点坐标非有限，无法核对板边铜距")
 
     edges = _outline_edges(outline_points)
@@ -3093,9 +3093,8 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and arc.source_layer_known and arc.layer_id not in layer_filter:
                 continue
-            if not (arc.source_layer_known and arc.source_geometry_known and all(
-                    math.isfinite(float(v))
-                    for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)
+            if not (arc.source_layer_known and arc.source_geometry_known and _finite_nums(
+                    arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg
                 ) and arc.width_mil > 0):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效铜层或几何")
                 continue
@@ -3104,7 +3103,7 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             if not is_center and abs(math.sin(theta / 2.0)) <= 1e-12:
                 uncertain.append(f"弧线 {arc.record_id or '?'} 圆心角退化，无法核对板边铜距")
                 continue
-            if not math.isfinite(float(arc.length_mil)):
+            if not _finite_nums(arc.length_mil):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 弧长非有限，无法核对板边铜距")
                 continue
             # Sample points along circular arc (chord endpoints + midpoint + sagitta bulge) conservatively
@@ -3115,7 +3114,7 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
             r_arc = (chord / (2.0 * math.sin(theta / 2.0))) if not is_center else chord
             bulge = r_arc * (1.0 - math.cos(theta / 2.0)) if not is_center else 0.0
             mid_x, mid_y = arc.midpoint_mil
-            if not all(math.isfinite(float(v)) for v in (r_arc, bulge, mid_x, mid_y)):
+            if not _finite_nums(r_arc, bulge, mid_x, mid_y):
                 uncertain.append(f"弧线 {arc.record_id or '?'} 弓高或中点无法计算")
                 continue
             edge_dist_mil = min(
@@ -3143,9 +3142,8 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and track.source_layer_known and track.layer_id not in layer_filter:
                 continue
-            if not (track.source_layer_known and track.source_geometry_known and all(
-                    math.isfinite(float(v))
-                    for v in (track.x1, track.y1, track.x2, track.y2, track.width_mil)
+            if not (track.source_layer_known and track.source_geometry_known and _finite_nums(
+                    track.x1, track.y1, track.x2, track.y2, track.width_mil
                 ) and track.width_mil > 0):
                 uncertain.append(f"走线 {track.record_id or '?'} 缺少有效铜层或几何")
                 continue
@@ -3370,7 +3368,7 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             if track.layer_id not in layer_filter:
                 continue
         values = (track.x1, track.y1, track.x2, track.y2)
-        if not track.source_geometry_known or not all(math.isfinite(v) for v in values):
+        if not track.source_geometry_known or not _finite_nums(*values):
             uncertain.append(f"走线 {track.record_id or '?'} 缺少有效端点几何")
             continue
         seg_mil = track.length_mil
@@ -3397,8 +3395,8 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             if arc.layer_id not in layer_filter:
                 continue
         seg_mil = arc.length_mil
-        if not arc.source_geometry_known or not math.isfinite(seg_mil) or not all(
-            math.isfinite(float(v)) for v in (arc.x1, arc.y1, arc.x2, arc.y2)
+        if not arc.source_geometry_known or not _finite_nums(
+            seg_mil, arc.x1, arc.y1, arc.x2, arc.y2
         ):
             uncertain.append(f"弧线 {arc.record_id or '?'} 缺少有效圆弧几何")
             continue
@@ -3414,7 +3412,7 @@ def eval_pcb_net_length_window(a: Assertion, ctx: Context) -> Result:
             layers_seen.add(arc.layer_id)
         if anchor_pt is None:
             amid = arc.midpoint_mil
-            if all(math.isfinite(float(v)) for v in amid):
+            if _finite_nums(*amid):
                 anchor_pt = amid
             else:
                 anchor_pt = (arc.x1 / 2.0 + arc.x2 / 2.0, arc.y1 / 2.0 + arc.y2 / 2.0)
@@ -3522,7 +3520,7 @@ def eval_pcb_diff_pair_length_match(a: Assertion, ctx: Context) -> Result:
                 if tr.layer_id not in layer_filter:
                     continue
             vals = (tr.x1, tr.y1, tr.x2, tr.y2)
-            if not tr.source_geometry_known or not all(math.isfinite(v) for v in vals):
+            if not tr.source_geometry_known or not _finite_nums(*vals):
                 uncertain.append(f"{net_name} 走线 {tr.record_id or '?'} 缺少有效端点几何")
                 continue
             seg = tr.length_mil
@@ -3750,16 +3748,13 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
             for ar in net_arcs:
                 if ar.layer_id not in contacts:
                     continue
-                if not all(
-                    math.isfinite(float(v))
-                    for v in (ar.x1, ar.y1, ar.x2, ar.y2, ar.width_mil, ar.angle_deg)
+                if not _finite_nums(
+                    ar.x1, ar.y1, ar.x2, ar.y2, ar.width_mil, ar.angle_deg
                 ) or ar.width_mil < 0:
                     geometry_unknown = True
                     break
                 segs = list(sample_arc_segments(ar))
-                if not segs or not all(
-                    math.isfinite(float(v)) for seg in segs for v in seg
-                ):
+                if not segs or not _finite_nums(*(v for seg in segs for v in seg)):
                     geometry_unknown = True
                     break
                 # 圆弧可能在中段经过过孔，仅比较两个端点会漏判连接层，进而错估残桩。
@@ -3776,9 +3771,8 @@ def eval_pcb_via_stub_max(a: Assertion, ctx: Context) -> Result:
                 else:
                     continue
                 p_ang = _pad_angle_deg(pad)
-                if p_ang is None or not all(
-                    math.isfinite(float(v))
-                    for v in (pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang)
+                if p_ang is None or not _finite_nums(
+                    pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang
                 ) or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
                     geometry_unknown = True
                     break
@@ -3998,7 +3992,7 @@ def eval_pcb_via_track_clearance(a: Assertion, ctx: Context) -> Result:
             not tr.source_layer_known
             or tr.layer_id not in board.copper_layer_ids
             or not tr.source_geometry_known
-            or not all(math.isfinite(v) for v in vals)
+            or not _finite_nums(*vals)
             or tr.width_mil <= 0
         ):
             uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效铜层或几何")
@@ -4107,13 +4101,13 @@ def _parallel_overlap_and_center_dist_mil(
     dx2, dy2 = t2.x2 - t2.x1, t2.y2 - t2.y1
     l1 = math.hypot(dx1, dy1)
     l2 = math.hypot(dx2, dy2)
-    if not all(math.isfinite(v) for v in (dx1, dy1, dx2, dy2, l1, l2)):
+    if not _finite_nums(dx1, dy1, dx2, dy2, l1, l2):
         return nan_ov
     if l1 <= 1e-6 or l2 <= 1e-6:
         return None
     ux1, uy1 = dx1 / l1, dy1 / l1
     ux2, uy2 = dx2 / l2, dy2 / l2
-    if not all(math.isfinite(v) for v in (ux1, uy1, ux2, uy2)):
+    if not _finite_nums(ux1, uy1, ux2, uy2):
         return nan_ov
     cos_ang = abs(ux1 * ux2 + uy1 * uy2)
     if not math.isfinite(cos_ang):
@@ -4125,7 +4119,7 @@ def _parallel_overlap_and_center_dist_mil(
     s1_b = t1.x2 * ux1 + t1.y2 * uy1
     s2_a = t2.x1 * ux1 + t2.y1 * uy1
     s2_b = t2.x2 * ux1 + t2.y2 * uy1
-    if not all(math.isfinite(v) for v in (s1_a, s1_b, s2_a, s2_b)):
+    if not _finite_nums(s1_a, s1_b, s2_a, s2_b):
         return nan_ov
     lo = max(min(s1_a, s1_b), min(s2_a, s2_b))
     hi = min(max(s1_a, s1_b), max(s2_a, s2_b))
@@ -4147,7 +4141,7 @@ def _parallel_overlap_and_center_dist_mil(
     center_dist = abs((p2x - p1x) * nx + (p2y - p1y) * ny)
     mid_x = p1x / 2.0 + p2x / 2.0
     mid_y = p1y / 2.0 + p2y / 2.0
-    if not all(math.isfinite(v) for v in (frac1, frac2, p1x, p1y, p2x, p2y, center_dist, mid_x, mid_y)):
+    if not _finite_nums(frac1, frac2, p1x, p1y, p2x, p2y, center_dist, mid_x, mid_y):
         return nan_ov
     return overlap, center_dist, (mid_x, mid_y)
 
@@ -4241,7 +4235,7 @@ def eval_pcb_parallel_crosstalk_3w(a: Assertion, ctx: Context) -> Result:
                 if ov is None:
                     continue
                 run_mil, cdist_mil, mid_mil = ov
-                if not all(math.isfinite(float(v)) for v in (run_mil, cdist_mil, mid_mil[0], mid_mil[1])):
+                if not _finite_nums(run_mil, cdist_mil, mid_mil[0], mid_mil[1]):
                     uncertain.append(
                         f"走线 {t1.record_id or '?'} 与 {t2.record_id or '?'} 的平行重叠/中心距数值溢出，未能核对"
                     )
@@ -4352,7 +4346,7 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                 if ov is None:
                     continue
                 run_mil, cdist_mil, mid_mil = ov
-                if not all(math.isfinite(float(v)) for v in (run_mil, cdist_mil, mid_mil[0], mid_mil[1])):
+                if not _finite_nums(run_mil, cdist_mil, mid_mil[0], mid_mil[1]):
                     uncertain.append(
                         f"差分对走线 {tp.record_id or '?'} 与 {tn.record_id or '?'} 的平行重叠/中心距数值溢出，未能核对"
                     )
@@ -4865,10 +4859,7 @@ def eval_pcb_thermal_via_array(a: Assertion, ctx: Context) -> Result:
             return _unverifiable(a, f"器件 {des} 上未找到连接 {thermal_net} 的焊盘")
         tpad = max(net_pads, key=lambda p: p.width_mil * p.height_mil)
 
-    if not all(
-        math.isfinite(float(v))
-        for v in (tpad.x_mil, tpad.y_mil, tpad.width_mil, tpad.height_mil)
-    ):
+    if not _finite_nums(tpad.x_mil, tpad.y_mil, tpad.width_mil, tpad.height_mil):
         return _unverifiable(a, f"热焊盘 {des}.{tpad.pin} 几何坐标/尺寸非有限，无法核对散热过孔")
 
     violations: list[Violation] = []
@@ -5065,7 +5056,7 @@ def eval_pcb_keepout_zone_clear(a: Assertion, ctx: Context) -> Result:
             zname = str(z.get("name") or f"zone_{idx}")
             x0, y0 = float(z["x_min_mm"]) / MIL_TO_MM, float(z["y_min_mm"]) / MIL_TO_MM
             x1, y1 = float(z["x_max_mm"]) / MIL_TO_MM, float(z["y_max_mm"]) / MIL_TO_MM
-            if not all(math.isfinite(v) for v in (x0, y0, x1, y1)):
+            if not _finite_nums(x0, y0, x1, y1):
                 return _error(a, f"禁布区 {zname} 坐标换算为 mil 后超出可计算范围")
             rect = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
             z_layers = set(z["layer_ids"]) if "layer_ids" in z else set(active_layers)
@@ -5938,7 +5929,7 @@ def eval_crystal_load_network(a: Assertion, ctx: Context) -> Result:
         mc = board.components.get(mcu_des.strip())
         if xc is None or mc is None:
             return _unverifiable(a, f"PCB 中缺少 {xtal_des} 或 {mcu_des}，无法测距")
-        if not all(math.isfinite(v) for v in (xc.x_mil, xc.y_mil, mc.x_mil, mc.y_mil)):
+        if not _finite_nums(xc.x_mil, xc.y_mil, mc.x_mil, mc.y_mil):
             return _unverifiable(a, f"晶振 {xtal_des} 或 {mcu_des} 的 PCB 坐标非有限，无法测距")
         dx = xc.x_mil - mc.x_mil
         dy = xc.y_mil - mc.y_mil
@@ -6280,7 +6271,7 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
                 pad_bad = True
                 break
             x0, x1, y0, y1 = p.x_mil - hx, p.x_mil + hx, p.y_mil - hy, p.y_mil + hy
-            if not all(math.isfinite(v) for v in (x0, x1, y0, y1)):
+            if not _finite_nums(x0, x1, y0, y1):
                 uncertain_geom.append(f"器件 {des} 焊盘 {p.pin} 包围盒坐标溢出，无法计算间距")
                 pad_bad = True
                 break
@@ -6291,7 +6282,7 @@ def eval_pcb_component_courtyard_clearance(a: Assertion, ctx: Context) -> Result
         if pad_bad:
             continue
         box = (des, comp.side, min(xs0) - margin_mil, min(ys0) - margin_mil, max(xs1) + margin_mil, max(ys1) + margin_mil)
-        if not all(math.isfinite(v) for v in box[2:]):
+        if not _finite_nums(*box[2:]):
             uncertain_geom.append(f"器件 {des} 间距包络坐标溢出，无法计算间距")
             continue
         boxes.append(box)
@@ -6382,9 +6373,8 @@ def eval_pcb_via_in_pad_check(a: Assertion, ctx: Context) -> Result:
         if p.layer_id not in (1, 2) or p.designator in allow_des or p.net in allow_nets:
             continue
         p_ang = _pad_angle_deg(p)
-        if p_ang is None or not all(
-            math.isfinite(float(v))
-            for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang)
+        if p_ang is None or not _finite_nums(
+            p.x_mil, p.y_mil, p.width_mil, p.height_mil, p.hole_mil, p_ang
         ):
             uncertain.append(f"焊盘 {p.designator}.{p.pin} 几何/钻孔非有限，无法判定是否 SMD 盘中孔")
             continue
@@ -6624,8 +6614,8 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         for tr in board.tracks:
             if tr.net in exempt_nets:
                 continue
-            if not tr.source_geometry_known or not all(
-                math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil)
+            if not tr.source_geometry_known or not _finite_nums(
+                tr.x1, tr.y1, tr.x2, tr.y2, tr.width_mil
             ) or tr.width_mil < 0:
                 uncertain.append(f"走线 {tr.record_id or '?'} 缺少有效几何，无法核对安装孔净空")
                 continue
@@ -6647,8 +6637,8 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
         for via in board.vias:
             if via.net in exempt_nets:
                 continue
-            if not (via.source_position_known and all(
-                math.isfinite(float(v)) for v in (via.x_mil, via.y_mil, via.diameter_mil)
+            if not (via.source_position_known and _finite_nums(
+                via.x_mil, via.y_mil, via.diameter_mil
             )) or via.diameter_mil < 0:
                 uncertain.append(f"过孔 {via.record_id or '?'} 缺少有效坐标或外径，无法核对安装孔净空")
                 continue
@@ -6707,9 +6697,8 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
             continue
         if not (
             tr.source_geometry_known
-            and all(math.isfinite(float(v)) for v in (tr.x1, tr.y1, tr.x2, tr.y2))
-            and math.isfinite(float(tr.x2 - tr.x1))
-            and math.isfinite(float(tr.y2 - tr.y1))
+            and _finite_nums(tr.x1, tr.y1, tr.x2, tr.y2)
+            and _finite_nums(tr.x2 - tr.x1, tr.y2 - tr.y1)
             and tr.length_mil > 1e-4
         ):
             unknown_tracks += 1
@@ -6853,7 +6842,7 @@ def eval_pcb_trace_current_capacity(a: Assertion, ctx: Context) -> Result:
             continue
         if not (
             t.source_geometry_known
-            and math.isfinite(float(t.width_mil))
+            and _finite_nums(t.width_mil)
             and t.width_mil > 0
         ):
             unknown_tracks += 1
@@ -9064,11 +9053,8 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         if not relevant:
             continue
         p_ang = _pad_angle_deg(pad)
-        if p_ang is None or not all(
-            math.isfinite(float(v))
-            for v in (
-                pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang,
-            )
+        if p_ang is None or not _finite_nums(
+            pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, pad.hole_mil, p_ang,
         ):
             uncertain_geom.append(f"焊盘 {pad.designator}.{pad.pin} 几何/钻孔非有限")
             continue
@@ -9505,7 +9491,7 @@ def eval_pcb_via_to_via_clearance(a: Assertion, ctx: Context) -> Result:
             center_mm = mil_to_mm(center_mil)
             radius_mm = mil_to_mm(v1.hole_mil) / 2.0 + mil_to_mm(v2.hole_mil) / 2.0
             wall_mm = center_mm - radius_mm
-            if not all(math.isfinite(value) for value in (center_mm, radius_mm, wall_mm)):
+            if not _finite_nums(center_mm, radius_mm, wall_mm):
                 overflow_pairs += 1
                 continue
             if wall_mm < worst_mm:

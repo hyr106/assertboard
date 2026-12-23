@@ -4822,6 +4822,39 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r_prefix.verdict, Verdict.UNVERIFIABLE, r_prefix.note)
 
+    def test_length_pair_and_clearance_evaluators_handle_bad_string_geometry(self):
+        from assertboard.evidence.pcb import PcbTrack
+
+        bad_width = PcbTrack("A", 1, "bad", 0.0, 0.0, 100.0, 0.0, record_id="t1")
+        bad_x = PcbTrack("A", 1, 10.0, "bad", 0.0, 100.0, 0.0, record_id="tx")
+        good_b = PcbTrack("B", 1, 10.0, 0.0, 500.0, 100.0, 500.0, record_id="t2")
+        cases = [
+            (
+                "pcb_copper_edge_clearance",
+                {"include": ["tracks"], "min_clearance_mm": 0.2},
+                self._blank_board(tracks=[bad_width]),
+            ),
+            (
+                "pcb_track_pair_clearance",
+                {"nets": ["A", "B"], "layer_ids": [1], "min_clearance_mm": 0.2},
+                self._blank_board(tracks=[bad_width, good_b]),
+            ),
+            (
+                "pcb_net_length_window",
+                {"net": "A", "range_mm": [0.0, 10.0]},
+                self._blank_board(tracks=[bad_x]),
+            ),
+            (
+                "pcb_diff_pair_length_match",
+                {"positive_net": "A", "negative_net": "B", "max_skew_mm": 0.5},
+                self._blank_board(tracks=[bad_x, good_b]),
+            ),
+        ]
+        for kind, params, board in cases:
+            with self.subTest(kind=kind):
+                r = E.evaluate(self._a(kind, params), self._ctx(board))
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
 
 if __name__ == "__main__":
     unittest.main()

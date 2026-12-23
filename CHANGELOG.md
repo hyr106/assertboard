@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.226] - 2026-12-23
+
+- 全面清理 `evaluators.py` 中剩余的原始 `math.isfinite`/`float()` 几何校验：`pcb_copper_edge_clearance`、`pcb_track_pair_clearance`、`pcb_net_length_window`、`pcb_diff_pair_length_match`、`pcb_via_track_clearance`、`pcb_parallel_crosstalk_3w`、`pcb_thermal_via_array`、`crystal_load_network` 等路径统一改用 `_finite_nums`，坏字符串/超大整数字段不再崩溃，按未知几何返回 UNVERIFIABLE。新增 1 项回归测试，基线 1611→1612。
+
 ## [0.9.225] - 2026-12-23
 
 - 加固 `pcb_mounting_holes_present`：显式位号与位号前缀两条路径的 `hole_mil` 校验改用 `_finite`，并调整比较顺序，坏字符串/超大整数孔径不再抛异常，改为记录待复核并返回 UNVERIFIABLE。新增 1 项回归测试，基线 1610→1611。
