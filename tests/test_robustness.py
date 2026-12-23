@@ -4943,6 +4943,45 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("格式异常", r.note)
         self.assertIn("几何", r.note)
 
+    def test_pcb_digest_geometry_sections_survive_malformed_fields(self):
+        from assertboard.baseline import _append_pcb_geometry_sections
+        from assertboard.evidence.pcb import (
+            PcbArc,
+            PcbPad,
+            PcbSilkMark,
+            PcbTrack,
+            PcbVia,
+        )
+
+        board = self._blank_board(
+            pads=[
+                PcbPad("H1", "1", "GND", "bad", "bad", "bad", "bad", 12, hole_mil="bad"),
+                PcbPad("H1", "2", "GND", 500.0, 500.0, 20.0, 20.0, 1, angle_deg="bad"),
+            ],
+            tracks=[
+                PcbTrack("SIG", 1, "bad", "bad", "bad", "bad", "bad", record_id="tbad"),
+                PcbTrack("SIG", 1, 8.0, 0.0, 0.0, 100.0, 0.0, record_id="tok"),
+            ],
+            arcs=[PcbArc("SIG", 1, "bad", "bad", "bad", "bad", "bad", "bad", record_id="abad")],
+            vias=[PcbVia("SIG", "bad", "bad", 10.0, "bad", record_id="vbad")],
+            silk_marks=[
+                PcbSilkMark(
+                    3, "poly", "bad", "bad", record_id="sbad",
+                    points=(("bad", "bad"), ("bad",)),
+                )
+            ],
+        )
+        board.outline_points = [
+            ("bad", "bad"), (0.0, 0.0), (4000.0, 0.0), (4000.0, 4000.0), (0.0, 4000.0),
+        ]
+        out: list[str] = []
+        _append_pcb_geometry_sections(out, board)
+        text = "\n".join(out)
+        self.assertIn("无效坐标顶点", text)
+        self.assertIn("未知", text)
+        self.assertIn("走线几何", text)
+        self.assertIn("tok", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -117,20 +117,49 @@ def _gerber_path(case_dir: str) -> str:
     return _find_one(case_dir, "export", "-gerber.zip")
 
 
+def _finite_num(value: Any) -> float | None:
+    """把有限数值安全转为 float；坏类型、NaN、Infinity、bool 返回 None。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        f = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _sort_num(value: Any) -> tuple[int, float]:
+    f = _finite_num(value)
+    return (0, f) if f is not None else (1, 0.0)
+
+
 def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     """向摘要追加盲审/评审需要的 PCB 原始几何事实（只列数据，不做判定）。
 
     覆盖 166–185 类新增断言所需事实：板框原始顶点、器件旋转角、焊盘尺寸/孔径、
     走线端点/线宽/长度、圆弧、过孔位置/接触层、丝印图元采样点与铜图元网络清单。
     单节超限时截断并显式标注「展示 N/共 M」，绝不把未展示的事实写成不存在。
+    异常几何记录以“未知”展示，不能让摘要生成崩溃。
     """
     from .evidence.via_layers import load_via_layers
 
     def mm(value: float) -> str:
-        return f"{mil_to_mm(value):.3f}"
+        f = _finite_num(value)
+        return f"{mil_to_mm(f):.3f}" if f is not None else "未知"
 
     # 4.6 板框原始顶点与范围
-    raw_outline = [(float(x), float(y)) for x, y in (board.outline_points or [])]
+    raw_outline: list[tuple[float, float]] = []
+    outline_bad = False
+    for pt in (board.outline_points or []):
+        try:
+            x, y = float(pt[0]), float(pt[1])
+        except (TypeError, ValueError, OverflowError, IndexError):
+            outline_bad = True
+            continue
+        if math.isfinite(x) and math.isfinite(y):
+            raw_outline.append((x, y))
+        else:
+            outline_bad = True
     out.append("")
     out.append("### 4.6 板框原始顶点与范围（坐标 mm；按文件顺序，首尾闭合点可能重复）")
     out.append("")
@@ -138,18 +167,24 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
         pts_mm = [(mil_to_mm(x), mil_to_mm(y)) for x, y in raw_outline]
         xs = [p[0] for p in pts_mm]
         ys = [p[1] for p in pts_mm]
+        bad_note = "；另有无效坐标顶点，已跳过" if outline_bad else ""
         out.append(
             f"- 顶点数 {len(pts_mm)}，含圆弧 {'是' if board.outline_has_arc else '否'}，"
-            f"X 范围 {min(xs):.3f}..{max(xs):.3f} mm，Y 范围 {min(ys):.3f}..{max(ys):.3f} mm"
+            f"X 范围 {min(xs):.3f}..{max(xs):.3f} mm，Y 范围 {min(ys):.3f}..{max(ys):.3f} mm{bad_note}"
         )
         out.append("- 顶点: " + "; ".join(f"{i}:({x:.3f},{y:.3f})" for i, (x, y) in enumerate(pts_mm)))
+    elif outline_bad:
+        out.append("- 板框顶点含无效坐标或无法解析")
     else:
         out.append("- 未解析到板框顶点")
 
     # 4.7 焊盘几何（含尺寸、孔径、所在铜层）
     pads = sorted(
         board.pads,
-        key=lambda p: (p.designator, str(p.pin), p.layer_id, p.x_mil, p.y_mil),
+        key=lambda p: (
+            str(p.designator or ""), str(p.pin or ""), _sort_num(p.layer_id),
+            _sort_num(p.x_mil), _sort_num(p.y_mil),
+        ),
     )
     pad_limit = 120
     shown_pads = pads[:pad_limit]
@@ -180,7 +215,10 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     # 4.8 走线/圆弧几何
     tracks = sorted(
         board.tracks,
-        key=lambda t: (t.net or "", t.layer_id, t.record_id or "", t.x1, t.y1),
+        key=lambda t: (
+            str(t.net or ""), _sort_num(t.layer_id), str(t.record_id or ""),
+            _sort_num(t.x1), _sort_num(t.y1),
+        ),
     )
     track_limit = 120
     shown_tracks = tracks[:track_limit]
@@ -194,11 +232,11 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     if shown_tracks:
         for t in shown_tracks:
             net = t.net or "(空)"
-            geom_ok = getattr(t, "source_geometry_known", True) and all(
-                math.isfinite(float(v)) for v in (t.x1, t.y1, t.x2, t.y2)
-            )
+            geom_vals = [_finite_num(v) for v in (t.x1, t.y1, t.x2, t.y2)]
+            geom_ok = getattr(t, "source_geometry_known", True) and all(v is not None for v in geom_vals)
             if geom_ok:
-                length = math.hypot(t.x2 - t.x1, t.y2 - t.y1) * 0.0254
+                gx1, gy1, gx2, gy2 = geom_vals
+                length = math.hypot(gx2 - gx1, gy2 - gy1) * 0.0254
                 out.append(
                     f"- net={net} layer={t.layer_id} width={mm(t.width_mil)}mm: "
                     f"({mm(t.x1)},{mm(t.y1)})→({mm(t.x2)},{mm(t.y2)}) length={length:.3f}mm"
@@ -215,16 +253,24 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
         out.append("")
         out.append(f"- 圆弧走线（TPcbArc）共 {len(board.arcs)} 段:")
         for arc in board.arcs:
-            arc_len = getattr(arc, "length_mil", float("nan"))
-            len_txt = f"{mil_to_mm(arc_len):.3f}mm" if math.isfinite(arc_len) else "未知"
+            arc_len = _finite_num(getattr(arc, "length_mil", None))
+            len_txt = f"{mil_to_mm(arc_len):.3f}mm" if arc_len is not None else "未知"
+            ang = _finite_num(getattr(arc, "angle_deg", None))
+            ang_txt = f"{ang:g}°" if ang is not None else "未知"
             out.append(
                 f"  - net={arc.net or '(空)'} layer={arc.layer_id} width={mm(arc.width_mil)}mm "
                 f"({mm(arc.x1)},{mm(arc.y1)})→({mm(arc.x2)},{mm(arc.y2)}) "
-                f"角度={arc.angle_deg:g}° 类型={arc.arc_type} length={len_txt}"
+                f"角度={ang_txt} 类型={arc.arc_type} length={len_txt}"
             )
 
     # 4.9 过孔位置、几何与接触面
-    vias = sorted(board.vias, key=lambda v: (v.net or "", v.record_id or "", v.x_mil, v.y_mil))
+    vias = sorted(
+        board.vias,
+        key=lambda v: (
+            str(v.net or ""), str(v.record_id or ""),
+            _sort_num(v.x_mil), _sort_num(v.y_mil),
+        ),
+    )
     via_limit = 80
     shown_vias = vias[:via_limit]
     out.append("")
@@ -261,7 +307,10 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     # 4.10 丝印图元几何
     marks = sorted(
         list(getattr(board, "silk_marks", []) or []),
-        key=lambda m: (m.layer_id, m.owner_designator or "", m.record_id or "", m.x_mil, m.y_mil),
+        key=lambda m: (
+            _sort_num(m.layer_id), str(m.owner_designator or ""),
+            str(m.record_id or ""), _sort_num(m.x_mil), _sort_num(m.y_mil),
+        ),
     )
     silk_limit = 80
     shown_marks = marks[:silk_limit]
@@ -279,7 +328,13 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     if shown_marks:
         for mk in shown_marks:
             raw_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
-            pts_txt = "→".join(f"({mm(x)},{mm(y)})" for x, y in raw_pts[:8])
+            pt_txt = []
+            for pt in raw_pts[:8]:
+                if isinstance(pt, (tuple, list)) and len(pt) == 2:
+                    pt_txt.append(f"({mm(pt[0])},{mm(pt[1])})")
+                else:
+                    pt_txt.append("(无效点)")
+            pts_txt = "→".join(pt_txt)
             if len(raw_pts) > 8:
                 pts_txt += f"…（另 {len(raw_pts) - 8} 点）"
             out.append(
@@ -310,25 +365,29 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
 
     pad_items = [
         p for p in board.pads
-        if math.isfinite(p.x_mil) and math.isfinite(p.y_mil)
-        and p.width_mil > 0 and p.height_mil > 0
+        if _finite_num(p.x_mil) is not None and _finite_num(p.y_mil) is not None
+        and (_finite_num(p.width_mil) or 0.0) > 0 and (_finite_num(p.height_mil) or 0.0) > 0
     ]
     copper_pairs: list[tuple[float, str]] = []
     for t in board.tracks:
-        if not t.source_geometry_known or not all(
-            math.isfinite(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)
-        ):
+        t_vals = [_finite_num(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)]
+        if not getattr(t, "source_geometry_known", True) or any(v is None for v in t_vals):
             continue
-        half_w = max(t.width_mil, 0.0) / 2.0
+        tx1, ty1, tx2, ty2, twidth = t_vals
+        half_w = max(twidth, 0.0) / 2.0
         for p in pad_items:
             if p.layer_id != 12 and p.layer_id != t.layer_id:
                 continue
-            if p.net.strip() and t.net.strip() and p.net.strip() == t.net.strip():
+            p_net, t_net = (p.net or "").strip(), (t.net or "").strip()
+            if p_net and t_net and p_net == t_net:
                 continue
-            dist = segment_rect_distance(
-                t.x1, t.y1, t.x2, t.y2, p.x_mil, p.y_mil,
-                p.width_mil, p.height_mil, float(getattr(p, "angle_deg", 0.0) or 0.0),
-            )
+            try:
+                dist = segment_rect_distance(
+                    tx1, ty1, tx2, ty2, p.x_mil, p.y_mil,
+                    p.width_mil, p.height_mil, _finite_num(getattr(p, "angle_deg", 0.0)) or 0.0,
+                )
+            except (TypeError, ValueError, OverflowError):
+                continue
             if math.isfinite(dist):
                 gap = max(0.0, dist - half_w)
                 copper_pairs.append((
@@ -337,21 +396,25 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
                     f"焊盘 {p.designator}.{p.pin}({p.net or '空'})",
                 ))
     for arc in getattr(board, "arcs", []) or []:
-        if not getattr(arc, "source_geometry_known", True):
+        a_vals = [_finite_num(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)]
+        if not getattr(arc, "source_geometry_known", True) or any(v is None for v in a_vals):
             continue
-        if not all(math.isfinite(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)):
-            continue
-        half_w = max(arc.width_mil, 0.0) / 2.0
+        ax1, ay1, ax2, ay2, awidth, aangle = a_vals
+        half_w = max(awidth, 0.0) / 2.0
         for p in pad_items:
             if p.layer_id != 12 and p.layer_id != arc.layer_id:
                 continue
-            if p.net.strip() and arc.net.strip() and p.net.strip() == arc.net.strip():
+            p_net, a_net = (p.net or "").strip(), (arc.net or "").strip()
+            if p_net and a_net and p_net == a_net:
                 continue
-            dist = arc_rect_distance(
-                arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg,
-                getattr(arc, "arc_type", "DOT"), p.x_mil, p.y_mil,
-                p.width_mil, p.height_mil, float(getattr(p, "angle_deg", 0.0) or 0.0),
-            )
+            try:
+                dist = arc_rect_distance(
+                    ax1, ay1, ax2, ay2, aangle,
+                    getattr(arc, "arc_type", "DOT"), p.x_mil, p.y_mil,
+                    p.width_mil, p.height_mil, _finite_num(getattr(p, "angle_deg", 0.0)) or 0.0,
+                )
+            except (TypeError, ValueError, OverflowError):
+                continue
             if math.isfinite(dist):
                 gap = max(0.0, dist - half_w)
                 copper_pairs.append((
@@ -379,16 +442,18 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     crossing: list[str] = []
     tracks_geom = [
         t for t in board.tracks
-        if t.source_geometry_known and all(
-            math.isfinite(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)
-        )
+        if getattr(t, "source_geometry_known", True)
+        and all(_finite_num(v) is not None for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil))
     ]
     for i, a in enumerate(tracks_geom):
         for b in tracks_geom[i + 1 :]:
             if a.layer_id != b.layer_id or not a.net or not b.net or a.net.strip() == b.net.strip():
                 continue
-            d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
-            gap = max(0.0, d - (a.width_mil / 2.0 + b.width_mil / 2.0))
+            try:
+                d = segment_to_segment(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
+                gap = max(0.0, d - (a.width_mil / 2.0 + b.width_mil / 2.0))
+            except (TypeError, ValueError, OverflowError):
+                continue
             label = (
                 f"{a.net}({a.record_id or '-'}) ↔ {b.net}({b.record_id or '-'}) L{a.layer_id}"
             )
@@ -596,7 +661,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("")
     pad_by_des: dict[str, list[str]] = {}
     for p in board.pads:
-        pad_by_des.setdefault(p.designator, []).append(f"{p.pin}={p.net or '(空)'}")
+        pad_by_des.setdefault(str(p.designator or ""), []).append(f"{p.pin}={p.net or '(空)'}")
     for d in sorted(pad_by_des):
         out.append(f"- {d}: " + ", ".join(sorted(pad_by_des[d])))
 
@@ -604,10 +669,12 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("### 4.3 各网络铜（走线段数 / 线宽 mil / 过孔数）")
     out.append("")
     widths = board.track_widths()
-    nets = sorted(set(widths) | {v.net for v in board.vias if v.net})
+    nets = sorted(set(widths) | {v.net for v in board.vias if v.net}, key=str)
     if nets:
         for net in nets:
-            ws = sorted(set(widths.get(net, [])))
+            ws = sorted({
+                f for f in (_finite_num(w) for w in widths.get(net, [])) if f is not None
+            })
             wtxt = ", ".join(f"{w:g}" for w in ws) if ws else "(无走线)"
             out.append(f"- {net}: 走线 {len(board.tracks_of(net))} 段，线宽 {wtxt}，"
                        f"过孔 {len(board.vias_of(net))} 个")
@@ -628,15 +695,18 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         from .evidence.pcb import mil_to_mm
         from .evidence.via_layers import load_via_layers
 
-        layout = load_via_layers(board)
+        try:
+            layout = load_via_layers(board)
+        except Exception:
+            layout = None
         # 优先列出盲埋孔与信号过孔，最多展示 60 个，避免超大板摘要膨胀
         vias_sorted = sorted(
             board.vias,
             key=lambda v: (
                 0 if (v.rule_name or "").strip() else 1,
                 0 if (v.net or "").upper() not in ("GND", "VCC", "3V3", "5V", "VDD", "VSS") else 1,
-                v.net or "",
-                v.record_id or "",
+                str(v.net or ""),
+                str(v.record_id or ""),
             ),
         )
         shown = vias_sorted[:60]
@@ -648,12 +718,22 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         out.append("")
         out.append("| via_id | 网络 | X(mm) | Y(mm) | 孔/外径(mm) | 规则 | 钻孔跨层 |")
         out.append("|---|---|---|---|---|---|---|")
+
+        def _via_mm(value: Any) -> str:
+            f = _finite_num(value)
+            return f"{mil_to_mm(f):.3f}" if f is not None else "未知"
+
         for v in shown:
-            span = layout.drill_span(v)
+            span: tuple[int, int] | None = None
+            if layout is not None:
+                try:
+                    span = layout.drill_span(v)
+                except Exception:
+                    span = None
             span_txt = f"{span[0]}..{span[1]}" if span else "未知"
             out.append(
-                f"| {v.record_id or '(无ID)'} | {v.net or '(空)'} | {mil_to_mm(v.x_mil):.3f} "
-                f"| {mil_to_mm(v.y_mil):.3f} | {mil_to_mm(v.hole_mil):.3f}/{mil_to_mm(v.diameter_mil):.3f} "
+                f"| {v.record_id or '(无ID)'} | {v.net or '(空)'} | {_via_mm(v.x_mil)} "
+                f"| {_via_mm(v.y_mil)} | {_via_mm(v.hole_mil)}/{_via_mm(v.diameter_mil)} "
                 f"| {v.rule_name or 'THROUGH'} | {span_txt} |"
             )
 
