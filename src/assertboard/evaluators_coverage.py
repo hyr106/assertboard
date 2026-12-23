@@ -483,6 +483,8 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
         return res
 
     min_mil = float(a.params["min_clearance_mm"]) / MIL_TO_MM
+    if not math.isfinite(min_mil) or min_mil < 0:
+        return _error(a, "min_clearance_mm 换算为 mil 后超出可计算范围")
     nets = {n.strip() for n in a.params.get("nets", [])} or None
     designs = {d.strip() for d in a.params.get("designators", [])} or None
     excl = {d.strip() for d in a.params.get("exclude_designators", [])}
@@ -515,6 +517,7 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
     uncertain = False
     violations: list[Violation] = []
     near_pairs = 0
+    comparable_pairs = 0
     min_gap = math.inf
 
     def _check_pair(
@@ -567,6 +570,7 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and not pad_is_multi and p.layer_id not in layer_filter:
                 continue
+            comparable_pairs += 1
             if same_exempt and p.net.strip() and p.net.strip() == t.net.strip():
                 continue
             # 包围盒下界预筛：仅对可能小于阈值的对做精确几何。
@@ -617,6 +621,7 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
                 continue
             if layer_filter and not pad_is_multi and p.layer_id not in layer_filter:
                 continue
+            comparable_pairs += 1
             if same_exempt and p.net.strip() and p.net.strip() == arc.net.strip():
                 continue
             dist = arc_rect_distance(
@@ -635,6 +640,8 @@ def eval_pcb_track_pad_clearance(a: Assertion, ctx: Context) -> Result:
     )
     if near_pairs:
         evidence += f"，最小间距 {mil_to_mm(min_gap):.4f} mm"
+    if comparable_pairs == 0:
+        return _unverifiable(a, evidence + "；没有可比较的同层异网走线/焊盘对，无法核对间距")
     if violations:
         return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 处不足")
     if uncertain:

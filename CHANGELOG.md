@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.203] - 2026-12-23
+
+- 走线-焊盘间距检查消除无同层对时真空 PASS 与换算溢出：`pcb_track_pad_clearance` 在走线与焊盘分处不同层导致没有可比较的同层对时，原先以「近邻精确计算 0 对」返回 PASS；现在返回 UNVERIFIABLE（全部同网豁免的原有 PASS 语义保持不变）。同时 `min_clearance_mm` 换算为 mil 后溢出为 `inf` 时原先会把所有对判为违规 FAIL，现在返回换算超限 ERROR。新增 1 项回归测试（两个子场景），基线 1588→1589；18 个本地案例判定不变。
+
 ## [0.9.202] - 2026-12-23
 
 - 孔到孔间距检查消除豁免后真空 PASS 与换算溢出：`pcb_hole_to_hole_clearance` 在 `same_designator_exempt=true` 且所有孔对均被豁免时，原先会输出「最小孔壁间距 无法计算（数值溢出）」并返回 PASS；现在无可比较孔对时返回 UNVERIFIABLE。同时 `min_clearance_mm` 换算为 mil 后溢出为 `inf` 时原先会把全部孔对判为违规 FAIL，现在返回换算超限 ERROR。新增 1 项回归测试（两个子场景），基线 1587→1588；18 个本地案例判定不变。
