@@ -21,7 +21,8 @@ DRC 报告可能来自缓存，也可能只统计飞线数量。
   未必等于实际形状，用它证明导通会掩盖真实缺陷。
   处理方式：若某网络被判为分裂、而板上存在可能与它导通的未建模铜几何，
   `NetConnectivity.uncertain` 会被置位，求值器返回 **UNVERIFIABLE 而非 FAIL**，
-  把结论交回人工，而不是给出一个可能错误的 FAIL。
+  把结论交回人工，而不是给出一个可能错误的 FAIL。焊盘/走线/过孔/圆弧几何无效或缺失时，
+  `uncertain` 也会记录原因（即使当前只有一个分组），避免单焊盘网络静默 PASS。
 - 焊盘用外接圆近似，旋转矩形焊盘会被略微放宽。
 - 有效 `TPcbArc` 圆弧走线（DOT / CENT）已按圆弧离散弦段纳入铜连通性图；缺少有效几何的裸 `ARC` 记录仍保守走 uncertain 降级。
 """
@@ -486,7 +487,9 @@ def analyze_net(
         )
         if copper:
             unverified.append(copper)
-        result.uncertain = "；".join(unverified)
+    # 即使最终只有一个分组，也要保留未验证图元记录：单焊盘网络若焊盘几何无效，
+    # 求值器不能因“单组天然连通”而静默 PASS。
+    result.uncertain = "；".join(unverified)
     return result
 
 

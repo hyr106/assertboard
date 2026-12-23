@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.227] - 2026-12-23
+
+- 修复 `pcb_net_routed` 单组网络在焊盘/走线/过孔/圆弧几何无效时仍可能静默 PASS 的问题：`analyze_net` 现在始终保留 `uncertain` 原因，`pcb_net_routed` 对单组但含未验证图元的网络返回 UNVERIFIABLE；正常单焊盘网络仍为 PASS。新增 1 项回归测试，基线 1612→1613。
+
 ## [0.9.226] - 2026-12-23
 
 - 全面清理 `evaluators.py` 中剩余的原始 `math.isfinite`/`float()` 几何校验：`pcb_copper_edge_clearance`、`pcb_track_pair_clearance`、`pcb_net_length_window`、`pcb_diff_pair_length_match`、`pcb_via_track_clearance`、`pcb_parallel_crosstalk_3w`、`pcb_thermal_via_array`、`crystal_load_network` 等路径统一改用 `_finite_nums`，坏字符串/超大整数字段不再崩溃，按未知几何返回 UNVERIFIABLE。新增 1 项回归测试，基线 1611→1612。

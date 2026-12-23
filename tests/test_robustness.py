@@ -4856,5 +4856,23 @@ class TestNanGeometryGuards(unittest.TestCase):
                 self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
 
+    def test_net_routed_single_malformed_pad_net_is_unverifiable(self):
+        from assertboard.evidence.connectivity import analyze_net
+        from assertboard.evidence.pcb import PcbPad
+
+        bad = PcbPad("P1", "1", "N", "bad", 0.0, 20.0, 20.0, 1)
+        b = self._blank_board(pads=[bad])
+        net = analyze_net(b, "N")
+        self.assertEqual(len(net.groups), 1)
+        self.assertIn("几何", net.uncertain)
+        r = E.evaluate(self._a("pcb_net_routed", {"nets": ["N"]}), self._ctx(b))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+
+        good = PcbPad("P2", "1", "M", 100.0, 100.0, 20.0, 20.0, 1)
+        b2 = self._blank_board(pads=[good])
+        r2 = E.evaluate(self._a("pcb_net_routed", {"nets": ["M"]}), self._ctx(b2))
+        self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
+
+
 if __name__ == "__main__":
     unittest.main()

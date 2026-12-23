@@ -1715,6 +1715,8 @@ def eval_pcb_net_routed(a: Assertion, ctx: Context) -> Result:
             violations.append(Violation(net=net, expected="PCB 中存在该网络", actual="无焊盘"))
             continue
         if len(c.groups) <= 1:
+            if getattr(c, "uncertain", ""):
+                uncertain.append(f"{net}（单组但含未验证图元）{c.uncertain}")
             continue
         if getattr(c, "uncertain", ""):
             members = "; ".join(
