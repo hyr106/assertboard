@@ -8046,10 +8046,10 @@ def eval_pcb_stackup_thickness(a: Assertion, ctx: Context) -> Result:
             subject += f" {layer.get('layerName', '')}"
             thickness = layer.get("thickness")
         unit = stackup.get("unit")
-        if unit not in ("mil", "mm") or type(thickness) not in (int, float):
+        if unit not in ("mil", "mm") or not _finite_nums(thickness):
             missing.append(f"PCB {name} 的 {subject} 缺少厚度或单位")
             continue
-        if not math.isfinite(thickness) or thickness <= 0:
+        if thickness <= 0:
             missing.append(f"PCB {name} 的 {subject} 厚度无效")
             continue
         thickness_mm = thickness * 0.0254 if unit == "mil" else thickness

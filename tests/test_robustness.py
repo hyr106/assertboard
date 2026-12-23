@@ -2703,6 +2703,30 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertNotIn("求值异常", r.note or "")
 
+    def test_stackup_thickness_huge_int_is_unverifiable(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        rt = RuntimeEvidence(
+            available=True,
+            pcb={
+                "pcbs": [
+                    {
+                        "name": "PCB",
+                        "uuid": "pcb",
+                        "ready": True,
+                        "copperLayerCount": 2,
+                        "stackup": {"unit": "mm", "totalThickness": 10**400, "layers": []},
+                    }
+                ]
+            },
+        )
+        ctx = self._ctx(self._blank_board())
+        ctx._runtime = rt
+        ctx._runtime_loaded = True
+        r = E.evaluate(self._a("pcb_stackup_thickness", {"range_mm": [0.1, 10.0]}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertNotIn("求值异常", r.note or "")
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.242] - 2026-12-23
+
+- 修复 `pcb_stackup_thickness` 读取叠层总厚/单层厚度时对超大整数 `math.isfinite` 的 `OverflowError`：改用 `_finite_nums` 安全校验，畸形厚度降级为 UNVERIFIABLE。新增 1 项回归测试，测试基线 1625→1626。
+
 ## [0.9.241] - 2026-12-23
 
 - 修复 `pcb_via_stub_max` 读取运行时叠层时对超大整数 `zIndex` / `thickness` 的 `math.isfinite` 溢出问题：改用 `_finite_nums` 安全校验，畸形叠层降级为 UNVERIFIABLE。强化既有回归测试覆盖超大整数介质厚度，测试基线保持 1625。
