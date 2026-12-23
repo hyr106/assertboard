@@ -872,6 +872,8 @@ def eval_pcb_pad_annular_ring(a: Assertion, ctx: Context) -> Result:
 
     min_ring_mil = float(a.params["min_ring_mm"]) / MIL_TO_MM
     min_hole_mil = float(a.params.get("min_hole_mm", 0.0)) / MIL_TO_MM
+    if not math.isfinite(min_ring_mil) or not math.isfinite(min_hole_mil):
+        return _error(a, "min_ring_mm 或 min_hole_mm 换算为 mil 后超出可计算范围")
     designs = {d.strip() for d in a.params.get("designators", [])} or None
     excl = {d.strip() for d in a.params.get("exclude_designators", [])}
 
