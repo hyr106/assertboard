@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.239] - 2026-12-23
+
+- 修复 `pcb_slot_and_board_cutout_clearance` 对超大整数过孔尺寸的校验：改用 `_finite_nums` 安全处理溢出，避免 `math.isfinite(10**400)` 抛出 `OverflowError`，超大尺寸过孔降级为未知几何并输出 UNVERIFIABLE。新增 1 项回归测试，测试基线 1623→1624。
+
 ## [0.9.238] - 2026-12-23
 
 - 通过真实案例单字段变异探测继续加固 PCB 求值入口：`pcb_acid_trap_acute_angle` 跳过非整数 `layer_id` 的走线（避免混合类型分组排序抛 `TypeError`）；`pcb_layer_count` 的证据文本对非字符串铜层名安全转字符串。新增 2 项回归测试，测试基线 1621→1623。

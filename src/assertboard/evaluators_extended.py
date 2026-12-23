@@ -1047,9 +1047,8 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
             if not via.source_position_known:
                 unknown = True
                 continue
-            if not all(
-                isinstance(v, (int, float)) and math.isfinite(v)
-                for v in (via.x_mil, via.y_mil, via.diameter_mil)
+            if not _finite_nums(
+                via.x_mil, via.y_mil, via.diameter_mil
             ) or via.diameter_mil < 0:
                 unknown = True
                 continue

@@ -2577,6 +2577,27 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, V.PASS)
         self.assertIn("123", r.evidence)
 
+    def test_slot_cutout_clearance_huge_int_via_diameter_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbVia
+
+        b = self._blank_board(
+            vias=[PcbVia("N1", 100.0, 100.0, 10.0, 10**400, record_id="bad-via")]
+        )
+        r = E.evaluate(
+            self._a(
+                "pcb_slot_and_board_cutout_clearance",
+                {
+                    "cutouts": [
+                        {"name": "slot1", "x_min_mm": 0.0, "y_min_mm": 0.0, "x_max_mm": 5.0, "y_max_mm": 1.0}
+                    ],
+                    "min_clearance_mm": 0.5,
+                },
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertNotEqual(r.verdict, Verdict.ERROR)
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
