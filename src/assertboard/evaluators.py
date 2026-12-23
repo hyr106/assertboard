@@ -2411,6 +2411,16 @@ def eval_pcb_track_pair_clearance(a: Assertion, ctx: Context) -> Result:
         for item in board.unmodeled_copper
     ):
         gaps.append("范围内含待复核的弧线走线")
+    modeled_arcs = []
+    for arc in board.arcs_of(left) + board.arcs_of(right):
+        if selected and getattr(arc, "source_layer_known", True) \
+                and arc.layer_id in board.copper_layer_ids \
+                and arc.layer_id not in selected:
+            continue
+        modeled_arcs.append(arc)
+    if modeled_arcs:
+        sample = modeled_arcs[0].record_id or "?"
+        gaps.append(f"范围内含 {len(modeled_arcs)} 段建模圆弧走线（如 {sample}），未纳入直线间距测量")
     if gaps:
         evidence += "，" + "，".join(gaps)
     if findings:
