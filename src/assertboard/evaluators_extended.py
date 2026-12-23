@@ -866,6 +866,8 @@ def eval_pcb_bga_escape_via_pitch(a: Assertion, ctx: Context) -> Result:
     max_hole = float(a.params["max_hole_mm"]) if "max_hole_mm" in a.params else None
     max_dia = float(a.params["max_diameter_mm"]) if "max_diameter_mm" in a.params else None
     margin_mil = float(a.params.get("margin_mm", 2.0)) / MIL_TO_MM
+    if not math.isfinite(margin_mil) or margin_mil < 0:
+        return _error(a, "margin_mm 换算为 mil 后超出可计算范围")
 
     pads = board.pads_of(des)
     if not pads:
@@ -1214,6 +1216,8 @@ def eval_pcb_antenna_and_crystal_guard(a: Assertion, ctx: Context) -> Result:
 
     targets = [d.strip() for d in a.params["designators"]]
     margin_mil = float(a.params.get("margin_mm", 0.5)) / MIL_TO_MM
+    if not math.isfinite(margin_mil) or margin_mil < 0:
+        return _error(a, "margin_mm 换算为 mil 后超出可计算范围")
     layer_filter = set(a.params.get("layer_ids") or [])
     exempt_nets = {n.strip() for n in a.params.get("exempt_nets", ["GND"])}
 

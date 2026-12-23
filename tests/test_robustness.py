@@ -2235,6 +2235,25 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_bga_and_antenna_guard_overflowing_margin_mm_are_errors(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        pads = [PcbPad("Y1", "1", "XTAL_I", 100.0, 100.0, 20.0, 20.0, 1)]
+        b = self._blank_board(pads=pads)
+        r = E.evaluate(
+            self._a(
+                "pcb_bga_escape_via_pitch",
+                {"designator": "Y1", "min_via_pitch_mm": 0.5, "margin_mm": 1e308},
+            ),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.ERROR)
+        r = E.evaluate(
+            self._a("pcb_antenna_and_crystal_guard", {"designators": ["Y1"], "margin_mm": 1e308}),
+            self._ctx(b),
+        )
+        self.assertEqual(r.verdict, Verdict.ERROR)
+
     def test_slot_clearance_nan_track_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad, PcbTrack
 

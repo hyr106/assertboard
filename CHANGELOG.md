@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.207] - 2026-12-23
+
+- 边界框外扩量补齐单位换算溢出守卫：`pcb_bga_escape_via_pitch` 与 `pcb_antenna_and_crystal_guard` 的 `margin_mm` 换算为 mil 后若溢出为 `inf`，原先分别会产出非有限扇出区域并误报 UNVERIFIABLE、或构造无穷大隔离框导致任意走线都命中。现在换算非有限或为负时统一返回 ERROR。新增 1 项回归测试，基线 1592→1593；18 个本地案例判定不变。
+
 ## [0.9.206] - 2026-12-23
 
 - 安装孔存在性检查补齐单位换算溢出：`pcb_mounting_holes_present` 中 `min_hole_mm` 换算为 mil 后若溢出为 `inf`，原先会误判为孔径不足 FAIL；`max_hole_mm` 换算后若溢出为 `inf`，原先会把上限当作无穷大并可能 PASS。现在任一换算非有限或为负时统一返回 ERROR。新增 1 项回归测试（两个子场景），基线 1591→1592；18 个本地案例判定不变。
