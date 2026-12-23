@@ -17,6 +17,7 @@ from .evaluators import (
     Context,
     _error,
     _fail,
+    _finite_nums,
     _matches_prefixes,
     _need_pcb,
     _ok,
@@ -1169,8 +1170,8 @@ def eval_pcb_component_height_zone(a: Assertion, ctx: Context) -> Result:
         for des, comp in sorted(board.components.items()):
             if side_req and comp.side != side_req:
                 continue
-            if not all(math.isfinite(float(v)) for v in (comp.x_mil, comp.y_mil)):
-                uncertain_geom.append(f"器件 {des} 坐标非有限，无法核对限高区")
+            if not _finite_nums(comp.x_mil, comp.y_mil):
+                uncertain_geom.append(f"器件 {des} 坐标非有限或不是数值，无法核对限高区")
                 continue
             if not (x0 <= comp.x_mm <= x1 and y0 <= comp.y_mm <= y1):
                 continue
@@ -1590,8 +1591,11 @@ def eval_pcb_component_rotation_alignment(a: Assertion, ctx: Context) -> Result:
             continue
         if prefixes is not None and not _matches_prefixes(des, prefixes):
             continue
-        if not math.isfinite(float(comp.angle)):
-            uncertain_geom.append(f"器件 {des} 旋转角非有限")
+        if not _finite_nums(comp.x_mil, comp.y_mil):
+            uncertain_geom.append(f"器件 {des} 坐标非有限或不是数值，无法核对旋转角")
+            continue
+        if not _finite_nums(comp.angle):
+            uncertain_geom.append(f"器件 {des} 旋转角非有限或不是数值")
             continue
         checked += 1
         ang = float(comp.angle) % 360.0

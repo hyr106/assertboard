@@ -2199,6 +2199,23 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
 
+    def test_component_height_zone_and_rotation_bad_component_geometry_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent
+
+        zones = [{"name": "LOW", "x_min_mm": 0, "y_min_mm": 0, "x_max_mm": 200, "y_max_mm": 200, "max_height_mm": 2.0}]
+        b_bad = self._blank_board(components={"C1": PcbComponent("C1", "bad", 100.0, 0.0, 1)})
+        r_h = E.evaluate(
+            self._a("pcb_component_height_zone", {"zones": zones, "heights_mm": {"C1": 1.0}}),
+            self._ctx(b_bad),
+        )
+        self.assertEqual(r_h.verdict, Verdict.UNVERIFIABLE, r_h.note)
+        b_ang = self._blank_board(components={"R1": PcbComponent("R1", 100.0, 100.0, "bad", 1)})
+        r_r = E.evaluate(self._a("pcb_component_rotation_alignment", {}), self._ctx(b_ang))
+        self.assertEqual(r_r.verdict, Verdict.UNVERIFIABLE, r_r.note)
+        b_xy = self._blank_board(components={"R1": PcbComponent("R1", "bad", 100.0, 0.0, 1)})
+        r_xy = E.evaluate(self._a("pcb_component_rotation_alignment", {}), self._ctx(b_xy))
+        self.assertEqual(r_xy.verdict, Verdict.UNVERIFIABLE, r_xy.note)
+
     def test_overflowing_mm_to_mil_params_in_layout_checks_are_errors(self):
         from assertboard.evidence.pcb import PcbTrack, PcbVia
 

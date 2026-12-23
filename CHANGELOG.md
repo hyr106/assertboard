@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.213] - 2026-12-23
+
+- 器件结构与摆放检查加固：`pcb_component_height_zone` 与 `pcb_component_rotation_alignment` 改用 `_finite_nums` 校验器件坐标/旋转角；遇到非数值坐标或角度（如 "bad"）不再抛出 `ValueError/TypeError`，统一记为几何不确定并返回 UNVERIFIABLE。新增 1 项回归测试（限高区坏坐标、旋转角坏角度、旋转角检查坏坐标），基线 1598→1599；18 个本地案例判定不变。
+
 ## [0.9.212] - 2026-12-23
 
 - 消除丝印压焊盘检查的真空 PASS：`pcb_silkscreen_over_pad` 在筛选并豁免后若没有任何可核对的同面焊盘（例如板上只有通孔焊盘且未开启 include_through_hole，或焊盘全部被 `exempt_designators` 排除），原先会输出“核对 0 个面焊盘”并 PASS；现在返回 UNVERIFIABLE。新增 1 项回归测试（通孔 / 全豁免两个子场景），基线 1597→1598；18 个本地案例判定不变。
