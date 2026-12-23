@@ -1173,7 +1173,7 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
             if des in excl:
                 continue
             matching = [p for p in board.pads if p.designator.strip() == des]
-            if any(not math.isfinite(float(p.hole_mil)) for p in matching) or any(p.hole_mil < 0 for p in matching):
+            if any(not _finite(p.hole_mil) or p.hole_mil < 0 for p in matching):
                 uncertain.append(f"安装孔 {des} 存在非有限或为负的钻孔孔径，无法判定")
                 continue
             pads = [p for p in matching if p.hole_mil > 0]
@@ -1218,8 +1218,8 @@ def eval_pcb_mounting_holes_present(a: Assertion, ctx: Context) -> Result:
             continue
         if not _matches_prefixes(des, prefixes):
             continue
-        if not math.isfinite(float(p.hole_mil)):
-            uncertain.append(f"安装孔候选 {des}.{p.pin} 钻孔孔径非有限，无法判定")
+        if not _finite(p.hole_mil):
+            uncertain.append(f"安装孔候选 {des}.{p.pin} 钻孔孔径非数值或非有限，无法判定")
             continue
         if p.hole_mil < 0:
             uncertain.append(f"安装孔候选 {des}.{p.pin} 钻孔孔径为负，无法判定")

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.225] - 2026-12-23
+
+- 加固 `pcb_mounting_holes_present`：显式位号与位号前缀两条路径的 `hole_mil` 校验改用 `_finite`，并调整比较顺序，坏字符串/超大整数孔径不再抛异常，改为记录待复核并返回 UNVERIFIABLE。新增 1 项回归测试，基线 1610→1611。
+
 ## [0.9.224] - 2026-12-23
 
 - 加固 `pcb_slot_and_board_cutout_clearance` 走线几何校验与 `pcb_stub_trace_max_length` 过孔几何校验：统一改用 `_finite_nums`，并修正先比较宽度/外径再判数值导致的字符串类型崩溃；异常几何现标记为未知并返回 UNVERIFIABLE。新增 1 项回归测试，基线 1609→1610。

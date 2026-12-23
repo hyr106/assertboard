@@ -4802,6 +4802,26 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         self.assertEqual(r_stub.verdict, Verdict.UNVERIFIABLE, r_stub.note)
 
+    def test_mounting_holes_present_handles_bad_hole_mil_types(self):
+        from assertboard.evidence.pcb import PcbPad
+
+        b = self._blank_board(
+            pads=[PcbPad("H1", "1", "", 500.0, 500.0, 120.0, 120.0, 12, hole_mil="bad")],
+        )
+        r_explicit = E.evaluate(
+            self._a("pcb_mounting_holes_present", {
+                "designators": ["H1"], "min_count": 1,
+                "min_hole_mm": 2.0, "max_hole_mm": 4.0,
+            }),
+            self._ctx(b),
+        )
+        self.assertEqual(r_explicit.verdict, Verdict.UNVERIFIABLE, r_explicit.note)
+        r_prefix = E.evaluate(
+            self._a("pcb_mounting_holes_present", {"min_count": 1}),
+            self._ctx(b),
+        )
+        self.assertEqual(r_prefix.verdict, Verdict.UNVERIFIABLE, r_prefix.note)
+
 
 if __name__ == "__main__":
     unittest.main()
