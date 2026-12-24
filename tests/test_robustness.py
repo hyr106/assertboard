@@ -5757,6 +5757,27 @@ class TestNanGeometryGuards(unittest.TestCase):
                     self.assertNotIn("求值异常", r.note or "")
                     self.assertIn("解析失败", r.note or "")
 
+    def test_production_file_rejects_malformed_param_types(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            ctx = E.Context(td, net, export)
+            cases = [
+                ({"file": "x-gerber.zip", "min_size": "bad"}, "min_size"),
+                ({"file": "x-gerber.zip", "min_size": -1}, "min_size"),
+                ({"file": "x-gerber.zip", "magic": "zip", "min_entries": 1.5}, "min_entries"),
+                ({"file": "x-gerber.zip", "magic": "zip", "require_layers": "gtl"}, "require_layers"),
+                ({"file": "x-gerber.zip", "magic": 123}, "magic"),
+            ]
+            for params, token in cases:
+                with self.subTest(params=params):
+                    r = E.evaluate(self._a("production_file", params), ctx)
+                    self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+                    self.assertIn(token, r.note or "")
+                    self.assertNotIn("求值异常", r.note or "")
+
     def test_production_file_directory_is_not_treated_as_valid_file(self):
         with tempfile.TemporaryDirectory() as td:
             net = os.path.join(td, "case.net")

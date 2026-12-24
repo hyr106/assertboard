@@ -878,6 +878,28 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
     损坏的 Gerber 也能 PASS。现已兼容十六进制写法，
     并对无法识别的取值返回 ERROR，不再静默降级。
     """
+    min_size = a.params.get("min_size")
+    if min_size is not None:
+        parsed_min_size = _to_int(min_size)
+        if parsed_min_size is None or parsed_min_size < 0:
+            return _error(a, f"params.min_size 须为非负整数，实际为 {min_size!r}")
+        min_size = parsed_min_size
+    min_entries = a.params.get("min_entries")
+    if min_entries is not None:
+        parsed_min_entries = _to_int(min_entries)
+        if parsed_min_entries is None or parsed_min_entries < 0:
+            return _error(a, f"params.min_entries 须为非负整数，实际为 {min_entries!r}")
+        min_entries = parsed_min_entries
+    require_layers = a.params.get("require_layers")
+    if require_layers is not None and (
+        not isinstance(require_layers, list)
+        or any(not isinstance(layer, str) or not layer.strip() for layer in require_layers)
+    ):
+        return _error(a, "params.require_layers 须为字符串数组")
+    raw_magic = a.params.get("magic", "")
+    if raw_magic is not None and not isinstance(raw_magic, str):
+        return _error(a, f"params.magic 须为字符串，实际为 {raw_magic!r}")
+
     name = str(a.params.get("file", ""))
     path = _resolve_export_path(ctx, name)
     if path is None:
@@ -896,11 +918,10 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
         size = os.path.getsize(path)
     except OSError as exc:
         return _error(a, f"无法读取生产文件 {name}: {type(exc).__name__}: {exc}")
-    want_magic = str(a.params.get("magic", "")).lower()
+    want_magic = (raw_magic or "").lower()
     violations: list[Violation] = []
 
-    min_size = a.params.get("min_size")
-    if min_size is not None and size < int(min_size):
+    if min_size is not None and size < min_size:
         violations.append(Violation(expected=f">={min_size} 字节", actual=f"{size} 字节", detail=name))
 
     try:
@@ -922,10 +943,9 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
                             )
                         )
                     else:
-                        min_entries = a.params.get("min_entries")
-                        if min_entries is not None and info.entry_count < int(min_entries):
+                        if min_entries is not None and info.entry_count < min_entries:
                             violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
-                        for layer in a.params.get("require_layers") or []:
+                        for layer in require_layers or []:
                             if not info.has_layer(str(layer)):
                                 violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
             else:
