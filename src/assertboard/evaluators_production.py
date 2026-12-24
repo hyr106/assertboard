@@ -31,6 +31,7 @@ from .evaluators import (
     _ok,
     _pcb_records,
     _reselection_evidence_text,
+    _int_field,
     _runtime_or_unverifiable,
     _to_int,
     _uncompared_field_message,
@@ -1097,8 +1098,8 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
         ):
             return _unverifiable(a, f"PCB {name} 的 DRC 分组字段格式异常，无法判定")
         groups = [g for g in (raw_groups or []) if isinstance(g, dict)]
-        failed_items = _to_int(cd.get("failedItems") or 0)
-        total = _to_int(cd.get("totalCount") or 0)
+        failed_items = _int_field(cd, "failedItems")
+        total = _int_field(cd, "totalCount")
         if failed_items is None or total is None:
             return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常，无法判定")
         if failed_items > 0:
@@ -1116,7 +1117,7 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
         gtext = []
         for g in groups:
             gname = str(g.get("name") or "")
-            cnt = _to_int(g.get("count") or 0)
+            cnt = _int_field(g, "count")
             if cnt is None:
                 return _unverifiable(a, f"PCB {name} 分组 {gname} 的违规计数格式异常，无法判定")
             gtext.append(f"{gname}={cnt}")

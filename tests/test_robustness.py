@@ -2808,6 +2808,26 @@ class TestNanGeometryGuards(unittest.TestCase):
             },
         )
         run("pcb_drc_groups", bad_groups)
+        bad_empty = RuntimeEvidence(
+            available=True,
+            pcb={
+                "pcbs": [
+                    {
+                        "name": "PCB",
+                        "uuid": "pcb",
+                        "checkDetailed": {
+                            "state": "passed",
+                            "totalCount": {},
+                            "failedItems": [],
+                            "groups": [],
+                            "violations": [],
+                        },
+                    }
+                ]
+            },
+        )
+        run("pcb_drc_detailed_clean", bad_empty)
+        run("pcb_drc_groups", bad_empty)
 
     def test_malformed_runtime_nested_containers_do_not_raise_eval_error(self):
         from assertboard.evidence.runtime import RuntimeEvidence
@@ -3027,6 +3047,28 @@ class TestNanGeometryGuards(unittest.TestCase):
         r4 = E.evaluate(self._a("sch_component_no_overlap", {}), ctx4)
         self.assertEqual(r4.verdict, Verdict.UNVERIFIABLE, r4.note)
         self.assertNotIn("求值异常", r4.note or "")
+
+        ctx5 = self._ctx(self._blank_board())
+        ctx5._runtime = RuntimeEvidence(
+            available=True,
+            sch={
+                "pages": [
+                    {
+                        "name": "P1",
+                        "ready": True,
+                        "overlaps": {
+                            "checkedCount": 1,
+                            "uncheckedComponents": {},
+                            "overlaps": [],
+                        },
+                    }
+                ]
+            },
+        )
+        ctx5._runtime_loaded = True
+        r5 = E.evaluate(self._a("sch_component_no_overlap", {}), ctx5)
+        self.assertEqual(r5.verdict, Verdict.UNVERIFIABLE, r5.note)
+        self.assertNotIn("求值异常", r5.note or "")
 
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack

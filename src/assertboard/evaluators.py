@@ -7639,12 +7639,15 @@ def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
         if not isinstance(r, dict):
             return _unverifiable(a, f"图页 {name} 的器件重叠结果不是对象，不得判定")
 
-        raw_unchecked = r.get("uncheckedComponents") or []
-        if not isinstance(raw_unchecked, list) or any(
+        raw_unchecked = r.get("uncheckedComponents")
+        if raw_unchecked is None:
+            unchecked = []
+        elif not isinstance(raw_unchecked, list) or any(
             not isinstance(u, dict) for u in raw_unchecked
         ):
             return _unverifiable(a, f"图页 {name} 的 uncheckedComponents 字段格式异常，无法判定")
-        unchecked = raw_unchecked
+        else:
+            unchecked = raw_unchecked
         if unchecked:
             names = [
                 str(u.get("designator") or u.get("primitiveId") or u)
@@ -7752,8 +7755,8 @@ def eval_pcb_drc_gate(a: Assertion, ctx: Context) -> Result:
             if (
                 cd_ok
                 and str(cd.get("state")) == "passed"
-                and _to_int(cd.get("totalCount") or 0) == 0
-                and _to_int(cd.get("failedItems") or 0) == 0
+                and _int_field(cd, "totalCount") == 0
+                and _int_field(cd, "failedItems") == 0
             ):
                 return _unverifiable(
                     a,
@@ -7817,8 +7820,8 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
             or any(not isinstance(v, dict) for v in raw_detail)
         ):
             return _unverifiable(a, f"PCB {name} 的 DRC 违规明细格式异常，无法判定")
-        failed_items = _to_int(cd.get("failedItems") or 0)
-        total = _to_int(cd.get("totalCount") or 0)
+        failed_items = _int_field(cd, "failedItems")
+        total = _int_field(cd, "totalCount")
         if failed_items is None or total is None:
             return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常，无法判定")
         state = str(cd.get("state") or "")
@@ -9663,6 +9666,13 @@ def _to_int(value: object):
         except ValueError:
             return None
     return None
+
+
+def _int_field(mapping: dict, key: str, default: int = 0):
+    """读取可选整数计数字段：缺省或 null 用默认值，显式畸形值返回 None。"""
+    if key not in mapping or mapping.get(key) is None:
+        return default
+    return _to_int(mapping.get(key))
 
 
 @evaluator("pcb_silkscreen_over_pad")

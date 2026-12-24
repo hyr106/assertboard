@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.249] - 2026-12-24
+
+- 细化运行时计数字段校验：新增 `_int_field`，只把缺省/`null` 视为默认 0，显式空容器等畸形值不再被 `or 0` 吞掉（DRC 分组/详细/门禁计数）；`sch_component_no_overlap.uncheckedComponents={}` 不再被当作空列表放行。补充对应断言，测试基线保持 1631。
+
 ## [0.9.248] - 2026-12-24
 
 - 收紧 `sch_component_no_overlap` 的 `checkedCount` 类型判定，拒绝布尔值 `true` 冒充整数检查数量（避免 `isinstance(True, int)` 误判）；补充对应断言。测试基线保持 1631。
