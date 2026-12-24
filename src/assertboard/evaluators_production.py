@@ -820,6 +820,11 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
     comps_value = _to_int(comps)
     if qty_value is None or comps_value is None:
         return _unverifiable(a, f"{bom_key} 或 {side} 侧器件数量不是有效整数，无法判定")
+    if qty_value == 0 and comps_value == 0:
+        return _unverifiable(
+            a,
+            f"{bom_key} 数量合计与 {side} 侧器件数量均为 0，没有可核对的器件，不判为通过",
+        )
     ev_text = (
         f"{bom_key}：{info.get('dataRows')} 行（分组）、数量合计 {qty}；"
         f"{side} 侧网表器件 {comps} 个；来源 {ev.source}（CLI {ev.cli_version}）"

@@ -546,6 +546,17 @@ class TestBomQuantity(unittest.TestCase):
         r = evaluate(assertion("bom_quantity_matches_components", {"bom": "pcbBom", "side": "pcb"}), make_ctx(evidence(prod)))
         self.assertEqual(r.verdict, Verdict.FAIL)
 
+    def test_zero_quantity_and_zero_components_is_unverifiable(self):
+        prod = production()
+        prod["files"]["pcbBom"]["quantitySum"] = 0
+        prod["pcb"]["summary"]["components"] = 0
+        r = evaluate(
+            assertion("bom_quantity_matches_components", {"bom": "pcbBom", "side": "pcb"}),
+            make_ctx(evidence(prod)),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("均为 0", r.note)
+
     def test_no_quantity_column_is_unverifiable(self):
         prod = production()
         prod["files"]["pcbBom"].pop("quantitySum")
