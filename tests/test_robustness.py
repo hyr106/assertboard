@@ -1877,6 +1877,24 @@ class TestNanGeometryGuards(unittest.TestCase):
         r_cpl = E.evaluate(self._a("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx2)
         self.assertEqual(r_cpl.verdict, Verdict.FAIL)
 
+    def test_cpl_match_unparseable_layer_or_rotation_is_unverifiable(self):
+        from assertboard.evidence.pcb import PcbComponent
+        from assertboard.evidence.production import CplRow
+
+        b = self._blank_board(components={"U1": PcbComponent("U1", 100.0, 100.0, 0.0, 1)})
+        for layer, rotation in (("T", "abc"), ("L1", "0"), ("", "0")):
+            with self.subTest(layer=layer, rotation=rotation):
+                ctx = self._ctx(b)
+                ctx._cpl = [
+                    CplRow(
+                        designator="U1", footprint="", mid_x="2.54", mid_y="2.54",
+                        pad_x="", pad_y="", layer=layer, rotation=rotation,
+                    )
+                ]
+                r = E.evaluate(self._a("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx)
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+                self.assertNotIn("求值异常", r.note or "")
+
     def test_crosstalk_and_diff_pair_nan_tracks_are_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

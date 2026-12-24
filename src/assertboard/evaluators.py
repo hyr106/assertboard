@@ -2350,13 +2350,21 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
             )
 
         layer = str(row.layer).strip().upper()
-        if layer and layer.startswith("B") and comp.side != "BOTTOM":
-            violations.append(Violation(designator=des, expected="底层", actual="顶层", detail="所在层不一致"))
-        elif layer and layer.startswith("T") and comp.side != "TOP":
-            violations.append(Violation(designator=des, expected="顶层", actual="底层", detail="所在层不一致"))
+        if not layer:
+            uncertain.append(f"器件 {des} 坐标文件缺少层字段，无法核对顶/底层")
+        elif layer.startswith("B"):
+            if comp.side != "BOTTOM":
+                violations.append(Violation(designator=des, expected="底层", actual="顶层", detail="所在层不一致"))
+        elif layer.startswith("T"):
+            if comp.side != "TOP":
+                violations.append(Violation(designator=des, expected="顶层", actual="底层", detail="所在层不一致"))
+        else:
+            uncertain.append(f"器件 {des} 坐标文件层字段 {row.layer!r} 无法识别，无法核对顶/底层")
 
         rot = _num(row.rotation)
-        if rot is not None and abs((rot - comp.angle) % 360) > 0.5:
+        if rot is None:
+            uncertain.append(f"器件 {des} 坐标文件旋转角 {row.rotation!r} 无法解析为有限数值，无法核对角度")
+        elif abs((rot - comp.angle) % 360) > 0.5:
             violations.append(
                 Violation(designator=des, expected=f"{rot}°", actual=f"{comp.angle}°", detail="旋转角度不一致")
             )
