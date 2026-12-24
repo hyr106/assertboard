@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.254] - 2026-12-24
+
+- 加固生产文件路径边界：`production_file` 与 `gerber_members_nonempty` 的 `file` 参数经 `_resolve_export_path` 限制在导出目录内，拒绝 `../`、绝对路径及指向目录外的软链接；`production_file` 还捕获 `getsize` 的 `OSError`。补充路径穿越回归测试。测试基线 1634→1635。
+
 ## [0.9.253] - 2026-12-24
 
 - 修复 `production_file` 将目录误判为合格生产文件的问题：路径存在但不是普通文件时直接判 FAIL，不再可能借目录元数据大小或跳过魔数分支真空通过；补充目录回归测试。测试基线 1633→1634。

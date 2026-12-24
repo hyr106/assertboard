@@ -848,6 +848,18 @@ def eval_component_count(a: Assertion, ctx: Context) -> Result:
 # --------------------------------------------------------------------------
 
 
+def _resolve_export_path(ctx: Context, name: str) -> str | None:
+    """把断言里的文件名限制在导出目录内，拒绝绝对路径、.. 与指向目录外的软链接。"""
+    root = os.path.realpath(ctx.export_dir)
+    candidate = os.path.realpath(os.path.join(ctx.export_dir, name))
+    try:
+        if os.path.commonpath([root, candidate]) != root:
+            return None
+    except ValueError:
+        return None
+    return candidate
+
+
 @evaluator("production_file")
 def eval_production_file(a: Assertion, ctx: Context) -> Result:
     """生产文件必须存在、非空、魔数正确。
@@ -867,7 +879,9 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
     并对无法识别的取值返回 ERROR，不再静默降级。
     """
     name = str(a.params.get("file", ""))
-    path = ctx.export_path(name)
+    path = _resolve_export_path(ctx, name)
+    if path is None:
+        return _error(a, f"params.file 必须位于导出目录内：{name}")
 
     if not os.path.exists(path):
         return _fail(a, [Violation(expected=f"{name} 存在", actual="文件不存在")], f"检查 {path}")
@@ -878,7 +892,10 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
             f"检查 {path}",
         )
 
-    size = os.path.getsize(path)
+    try:
+        size = os.path.getsize(path)
+    except OSError as exc:
+        return _error(a, f"无法读取生产文件 {name}: {type(exc).__name__}: {exc}")
     want_magic = str(a.params.get("magic", "")).lower()
     violations: list[Violation] = []
 

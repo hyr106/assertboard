@@ -22,6 +22,7 @@ from .evaluators import (
     _matches_prefixes,
     _need_pcb,
     _ok,
+    _resolve_export_path,
     _two_pin_nets,
     _unverifiable,
     evaluator,
@@ -1554,7 +1555,9 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
 
     file = a.params.get("file")
     if file:
-        path = ctx.export_path(file.strip())
+        path = _resolve_export_path(ctx, file.strip())
+        if path is None:
+            return _error(a, f"params.file 必须位于导出目录内：{file}")
         if not os.path.exists(path):
             return _unverifiable(a, f"导出文件不存在：{file}")
     else:

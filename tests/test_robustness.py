@@ -5768,6 +5768,20 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.FAIL, r.note)
             self.assertIn("不是普通文件", (r.violations[0].actual if r.violations else "") + (r.note or ""))
 
+    def test_export_file_params_reject_path_traversal(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            Path(td, "secret.net").write_text("{}", encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            ctx = E.Context(td, net, export)
+            for kind in ("production_file", "gerber_members_nonempty"):
+                with self.subTest(kind=kind):
+                    r = E.evaluate(self._a(kind, {"file": "../secret.net"}), ctx)
+                    self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+                    self.assertIn("导出目录内", r.note or "")
+
 
 if __name__ == "__main__":
     unittest.main()
