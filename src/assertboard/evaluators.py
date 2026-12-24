@@ -1157,10 +1157,15 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
             continue
         scope_count += 1
         net_fp = str(comp.supplier_footprint or "").strip()
-        bom_side = bom_fp.get(d, "")
-        if not bom_side:
+        if d not in bom_fp:
             # BOM 缺该位号属于 bom_netlist_match 的职责，此处不重复判定
             bom_missing.append(d)
+            continue
+        bom_side = bom_fp[d]
+        if not bom_side:
+            # 位号在 BOM 中但封装字段为空：属于「无法比较」的证据缺失，不得静默跳过
+            uncomparable.append(f"{d}（网表 {net_fp!r} / BOM 封装字段为空）")
+            detail_lines.append(f"{d} 网表{net_fp!r}/BOM封装为空→无法比较")
             continue
 
         n_sizes, n_ics = _footprint_tokens(net_fp)

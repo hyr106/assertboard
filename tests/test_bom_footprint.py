@@ -157,6 +157,24 @@ class TestBomFootprintMatch(unittest.TestCase):
         self.assertIn("比对 1 个器件封装一致", r.note)
         self.assertIn("R99", r.note)
 
+    def test_blank_bom_footprint_is_uncomparable_not_silently_skipped(self):
+        """BOM 位号存在但封装字段为空时，不得当作「缺位号」静默跳过而误判 PASS。"""
+        from assertboard.evidence.production import BomRow
+
+        ctx = make_ctx()
+        ctx._bom = [
+            BomRow(
+                designator="R1", value="", footprint="", supplier_part="",
+                manufacturer_part="", quantity="1",
+            )
+        ]
+        r = evaluate(assertion({"designators": ["R1"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("R1", r.note)
+        self.assertIn("BOM 封装字段为空", r.note)
+        r_allow = evaluate(assertion({"designators": ["R1"], "allow_uncomparable": True}), ctx)
+        self.assertEqual(r_allow.verdict, Verdict.UNVERIFIABLE, r_allow.evidence)
+
     def test_allow_uncomparable_requires_some_comparison(self):
         r = evaluate(assertion({"designators": ["J1"], "allow_uncomparable": True}), make_ctx())
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
