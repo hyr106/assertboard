@@ -69,6 +69,14 @@ class DigestTest(unittest.TestCase):
         self.assertIn("无法读取", text)
         self.assertIn("PermissionError", text)
 
+    def test_digest_survives_corrupt_pcb(self):
+        with patch("assertboard.baseline.load_pcb", side_effect=ValueError("bad epcb2")):
+            text = build_digest(CASE1)
+        self.assertIn("PCB 文件无法解析", text)
+        self.assertIn("ValueError", text)
+        self.assertIn("## 5. 生产文件", text)
+        self.assertIn("未提供的数据", text)
+
     def test_digest_has_engineering_facts(self):
         d = build_digest(CASE1)
         for token in ("网表", "BOM", "贴片坐标", "PCB", "生产文件", "未提供的数据"):
@@ -799,3 +807,4 @@ class FindOneReadErrorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

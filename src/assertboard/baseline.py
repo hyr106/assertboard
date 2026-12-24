@@ -595,178 +595,192 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
 
     # ---------------- PCB ----------------
     pcb_path = _pcb_path(case_dir)
-    board = load_pcb(pcb_path)
+    try:
+        board = load_pcb(pcb_path)
+    except Exception as exc:
+        board = None
+        pcb_error = f"PCB 文件无法解析：{type(exc).__name__}: {exc}"
+    else:
+        pcb_error = ""
     out.append("")
     out.append(f"## 4. PCB（{os.path.basename(pcb_path)}）")
     out.append("")
-    out.append(
-        f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
-        f"（含弧段: {'是' if board.outline_has_arc else '否'}）"
-    )
-    out.append(f"- 铜层: {', '.join(str(x) for x in (board.copper_layers or [])) or '(未取到)'}")
-    out.append(f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
-               f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个")
-    _ps = getattr(board, "parse_stats", None)
-    if _ps is not None:
-        out.append(
-            f"- PCB 解析统计: 总行 {_ps.lines}，坏头 {_ps.bad_head}，坏体 {_ps.bad_body}，"
-            f"空体 {json.dumps(_ps.empty_body, ensure_ascii=False, sort_keys=True)}"
-            "（坏头/坏体才是解析失败记录；空体为空体墓碑记录，不计入解析失败）"
-        )
-    if include_track_rule_scope:
-        out.append(
-            f"- PCB 文档数: {getattr(board, 'doc_count', 0)}，"
-            f"板框文档记录: {getattr(board, 'board_doc_records', 0)}"
-        )
-    rules_map = board.rules if isinstance(board.rules, dict) else {}
-    if rules_map:
-        out.append("- 设计规则（节选自 PCB 文件）:")
-        for key in sorted(rules_map, key=str):
-            out.append(f"  - {key}: {json.dumps(rules_map[key], ensure_ascii=False, default=str)}")
-    if include_track_rule_scope:
-        out.append(track_rule_summary(board))
-        if board.copper_layer_ids:
-            layer_ids_txt = ", ".join(str(lid) for lid in sorted(board.copper_layer_ids, key=str))
-            out.append(f"- 启用铜层 ID（layer_ids）: [{layer_ids_txt}]")
-        if board.vias:
-            holes: list[float] = []
-            rings: list[float] = []
-            for v in board.vias:
-                h = _finite_num(getattr(v, "hole_mil", None))
-                d = _finite_num(getattr(v, "diameter_mil", None))
-                if h is not None and h > 0:
-                    holes.append(h)
-                    if d is not None and d > 0:
-                        rings.append((d - h) / 2.0)
-            if holes and rings:
-                out.append(
-                    f"- 过孔几何摘要: 最小孔径 {min(holes) * 0.0254:.3f} mm，"
-                    f"最小焊环 {min(rings) * 0.0254:.3f} mm（共 {len(board.vias)} 个过孔）"
-                )
-        blind_rules = {
-            k: v for k, v in rules_map.items()
-            if isinstance(k, str) and k.startswith("BLIND:")
-        }
-        if blind_rules:
-            out.append(f"- 盲埋孔规则（BLIND）: {', '.join(sorted(blind_rules))}")
-        arc_nets = sorted({
-            str(item.get("net") or "")
-            for item in getattr(board, "unmodeled_copper", [])
-            if isinstance(item, dict) and item.get("type") == "ARC" and item.get("net")
-        })
-        if arc_nets:
-            out.append(f"- 含未建模弧形走线的网络: {', '.join(arc_nets)}")
-        if getattr(board, "arcs", None):
-            modeled_arc_nets = sorted({str(a.net) for a in board.arcs if a.net}, key=str)
-            out.append(
-                f"- 精确圆弧走线（TPcbArc）: {len(board.arcs)} 段"
-                + (f"，涉及网络 {', '.join(modeled_arc_nets)}" if modeled_arc_nets else "")
-            )
-        if getattr(board, "plane_layer_ids", None):
-            pids = ", ".join(str(lid) for lid in sorted(board.plane_layer_ids, key=str))
-            out.append(f"- 内电层 ID（PLANE）: [{pids}]")
-        if getattr(board, "keepouts", None):
-            ko_names = [ko.name or ko.record_id or "PROHIBIT" for ko in board.keepouts]
-            out.append(f"- 禁布区（PROHIBIT REGION）: {len(board.keepouts)} 个（{', '.join(ko_names[:8])}）")
-        if getattr(board, "silk_marks", None):
-            out.append(f"- 丝印标记图元: {len(board.silk_marks)} 条")
-    out.append("")
-    out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
-    out.append("")
-    out.append("| 位号 | X | Y | 面 | 旋转(°) | 板上封装 |")
-    out.append("|---|---|---|---|---|---|")
-    for d in sorted(board.components, key=str):
-        comp = board.components[d]
-        fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
-        ang = _finite_num(getattr(comp, "angle", 0.0))
-        ang_txt = f"{ang:g}" if ang is not None else "未知"
-        out.append(
-            f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} "
-            f"| {ang_txt} | {fp} |"
-        )
-    out.append("")
-    out.append("### 4.2 板上焊盘网络（位号.引脚号=网络）")
-    out.append("")
-    pad_by_des: dict[str, list[str]] = {}
-    for p in board.pads:
-        pad_by_des.setdefault(str(p.designator or ""), []).append(f"{p.pin}={p.net or '(空)'}")
-    for d in sorted(pad_by_des):
-        out.append(f"- {d}: " + ", ".join(sorted(pad_by_des[d])))
-
-    out.append("")
-    out.append("### 4.3 各网络铜（走线段数 / 线宽 mil / 过孔数）")
-    out.append("")
-    widths = board.track_widths()
-    nets = sorted(set(widths) | {v.net for v in board.vias if v.net}, key=str)
-    if nets:
-        for net in nets:
-            ws = sorted({
-                f for f in (_finite_num(w) for w in widths.get(net, [])) if f is not None
-            })
-            wtxt = ", ".join(f"{w:g}" for w in ws) if ws else "(无走线)"
-            out.append(f"- {net}: 走线 {len(board.tracks_of(net))} 段，线宽 {wtxt}，"
-                       f"过孔 {len(board.vias_of(net))} 个")
+    if board is None:
+        out.append(f"- {pcb_error}")
+        out.append("")
+        out.append("- PCB 文件无法解析，板上器件、焊盘、铜层与几何事实未提供")
     else:
-        out.append("- 未取到任何走线或过孔记录")
-
-    if board.pours:
         out.append("")
-        out.append("### 4.4 覆铜边框（仅边框，未含裁剪后的实际铜皮）")
-        out.append("")
-        for p in board.pours:
-            out.append(f"- 网络 {p.net or '(空)'}，层 {p.layer_id}，名称 {p.name or '(无)'}")
-
-    if include_track_rule_scope and board.vias and (
-        len(board.copper_layers) > 2
-        or any((v.rule_name or "").strip() for v in board.vias)
-    ):
-        from .evidence.pcb import mil_to_mm
-        from .evidence.via_layers import load_via_layers
-
-        try:
-            layout = load_via_layers(board)
-        except Exception:
-            layout = None
-        # 优先列出盲埋孔与信号过孔，最多展示 60 个，避免超大板摘要膨胀
-        vias_sorted = sorted(
-            board.vias,
-            key=lambda v: (
-                0 if (v.rule_name or "").strip() else 1,
-                0 if (v.net or "").upper() not in ("GND", "VCC", "3V3", "5V", "VDD", "VSS") else 1,
-                str(v.net or ""),
-                str(v.record_id or ""),
-            ),
-        )
-        shown = vias_sorted[:60]
+        out.append(f"## 4. PCB（{os.path.basename(pcb_path)}）")
         out.append("")
         out.append(
-            f"### 4.5 过孔明细（共 {len(board.vias)} 个，展示 {len(shown)} 个；"
-            "可供 pcb_via_stub_max / pcb_return_via_proximity 引用 via_ids）"
+            f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
+            f"（含弧段: {'是' if board.outline_has_arc else '否'}）"
         )
-        out.append("")
-        out.append("| via_id | 网络 | X(mm) | Y(mm) | 孔/外径(mm) | 规则 | 钻孔跨层 |")
-        out.append("|---|---|---|---|---|---|---|")
-
-        def _via_mm(value: Any) -> str:
-            f = _finite_num(value)
-            return f"{mil_to_mm(f):.3f}" if f is not None else "未知"
-
-        for v in shown:
-            span: tuple[int, int] | None = None
-            if layout is not None:
-                try:
-                    span = layout.drill_span(v)
-                except Exception:
-                    span = None
-            span_txt = f"{span[0]}..{span[1]}" if span else "未知"
+        out.append(f"- 铜层: {', '.join(str(x) for x in (board.copper_layers or [])) or '(未取到)'}")
+        out.append(f"- 器件 {len(board.components)} 个，焊盘 {len(board.pads)} 个，"
+                   f"走线 {len(board.tracks)} 段，过孔 {len(board.vias)} 个")
+        _ps = getattr(board, "parse_stats", None)
+        if _ps is not None:
             out.append(
-                f"| {v.record_id or '(无ID)'} | {v.net or '(空)'} | {_via_mm(v.x_mil)} "
-                f"| {_via_mm(v.y_mil)} | {_via_mm(v.hole_mil)}/{_via_mm(v.diameter_mil)} "
-                f"| {v.rule_name or 'THROUGH'} | {span_txt} |"
+                f"- PCB 解析统计: 总行 {_ps.lines}，坏头 {_ps.bad_head}，坏体 {_ps.bad_body}，"
+                f"空体 {json.dumps(_ps.empty_body, ensure_ascii=False, sort_keys=True)}"
+                "（坏头/坏体才是解析失败记录；空体为空体墓碑记录，不计入解析失败）"
             )
+        if include_track_rule_scope:
+            out.append(
+                f"- PCB 文档数: {getattr(board, 'doc_count', 0)}，"
+                f"板框文档记录: {getattr(board, 'board_doc_records', 0)}"
+            )
+        rules_map = board.rules if isinstance(board.rules, dict) else {}
+        if rules_map:
+            out.append("- 设计规则（节选自 PCB 文件）:")
+            for key in sorted(rules_map, key=str):
+                out.append(f"  - {key}: {json.dumps(rules_map[key], ensure_ascii=False, default=str)}")
+        if include_track_rule_scope:
+            out.append(track_rule_summary(board))
+            if board.copper_layer_ids:
+                layer_ids_txt = ", ".join(str(lid) for lid in sorted(board.copper_layer_ids, key=str))
+                out.append(f"- 启用铜层 ID（layer_ids）: [{layer_ids_txt}]")
+            if board.vias:
+                holes: list[float] = []
+                rings: list[float] = []
+                for v in board.vias:
+                    h = _finite_num(getattr(v, "hole_mil", None))
+                    d = _finite_num(getattr(v, "diameter_mil", None))
+                    if h is not None and h > 0:
+                        holes.append(h)
+                        if d is not None and d > 0:
+                            rings.append((d - h) / 2.0)
+                if holes and rings:
+                    out.append(
+                        f"- 过孔几何摘要: 最小孔径 {min(holes) * 0.0254:.3f} mm，"
+                        f"最小焊环 {min(rings) * 0.0254:.3f} mm（共 {len(board.vias)} 个过孔）"
+                    )
+            blind_rules = {
+                k: v for k, v in rules_map.items()
+                if isinstance(k, str) and k.startswith("BLIND:")
+            }
+            if blind_rules:
+                out.append(f"- 盲埋孔规则（BLIND）: {', '.join(sorted(blind_rules))}")
+            arc_nets = sorted({
+                str(item.get("net") or "")
+                for item in getattr(board, "unmodeled_copper", [])
+                if isinstance(item, dict) and item.get("type") == "ARC" and item.get("net")
+            })
+            if arc_nets:
+                out.append(f"- 含未建模弧形走线的网络: {', '.join(arc_nets)}")
+            if getattr(board, "arcs", None):
+                modeled_arc_nets = sorted({str(a.net) for a in board.arcs if a.net}, key=str)
+                out.append(
+                    f"- 精确圆弧走线（TPcbArc）: {len(board.arcs)} 段"
+                    + (f"，涉及网络 {', '.join(modeled_arc_nets)}" if modeled_arc_nets else "")
+                )
+            if getattr(board, "plane_layer_ids", None):
+                pids = ", ".join(str(lid) for lid in sorted(board.plane_layer_ids, key=str))
+                out.append(f"- 内电层 ID（PLANE）: [{pids}]")
+            if getattr(board, "keepouts", None):
+                ko_names = [ko.name or ko.record_id or "PROHIBIT" for ko in board.keepouts]
+                out.append(f"- 禁布区（PROHIBIT REGION）: {len(board.keepouts)} 个（{', '.join(ko_names[:8])}）")
+            if getattr(board, "silk_marks", None):
+                out.append(f"- 丝印标记图元: {len(board.silk_marks)} 条")
+        out.append("")
+        out.append("### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）")
+        out.append("")
+        out.append("| 位号 | X | Y | 面 | 旋转(°) | 板上封装 |")
+        out.append("|---|---|---|---|---|---|")
+        for d in sorted(board.components, key=str):
+            comp = board.components[d]
+            fp = board.footprint_names.get(comp.footprint_uuid, "(未取到)")
+            ang = _finite_num(getattr(comp, "angle", 0.0))
+            ang_txt = f"{ang:g}" if ang is not None else "未知"
+            out.append(
+                f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} "
+                f"| {ang_txt} | {fp} |"
+            )
+        out.append("")
+        out.append("### 4.2 板上焊盘网络（位号.引脚号=网络）")
+        out.append("")
+        pad_by_des: dict[str, list[str]] = {}
+        for p in board.pads:
+            pad_by_des.setdefault(str(p.designator or ""), []).append(f"{p.pin}={p.net or '(空)'}")
+        for d in sorted(pad_by_des):
+            out.append(f"- {d}: " + ", ".join(sorted(pad_by_des[d])))
 
-    if include_track_rule_scope:
-        _append_pcb_geometry_sections(out, board)
+        out.append("")
+        out.append("### 4.3 各网络铜（走线段数 / 线宽 mil / 过孔数）")
+        out.append("")
+        widths = board.track_widths()
+        nets = sorted(set(widths) | {v.net for v in board.vias if v.net}, key=str)
+        if nets:
+            for net in nets:
+                ws = sorted({
+                    f for f in (_finite_num(w) for w in widths.get(net, [])) if f is not None
+                })
+                wtxt = ", ".join(f"{w:g}" for w in ws) if ws else "(无走线)"
+                out.append(f"- {net}: 走线 {len(board.tracks_of(net))} 段，线宽 {wtxt}，"
+                           f"过孔 {len(board.vias_of(net))} 个")
+        else:
+            out.append("- 未取到任何走线或过孔记录")
+
+        if board.pours:
+            out.append("")
+            out.append("### 4.4 覆铜边框（仅边框，未含裁剪后的实际铜皮）")
+            out.append("")
+            for p in board.pours:
+                out.append(f"- 网络 {p.net or '(空)'}，层 {p.layer_id}，名称 {p.name or '(无)'}")
+
+        if include_track_rule_scope and board.vias and (
+            len(board.copper_layers) > 2
+            or any((v.rule_name or "").strip() for v in board.vias)
+        ):
+            from .evidence.pcb import mil_to_mm
+            from .evidence.via_layers import load_via_layers
+
+            try:
+                layout = load_via_layers(board)
+            except Exception:
+                layout = None
+            # 优先列出盲埋孔与信号过孔，最多展示 60 个，避免超大板摘要膨胀
+            vias_sorted = sorted(
+                board.vias,
+                key=lambda v: (
+                    0 if (v.rule_name or "").strip() else 1,
+                    0 if (v.net or "").upper() not in ("GND", "VCC", "3V3", "5V", "VDD", "VSS") else 1,
+                    str(v.net or ""),
+                    str(v.record_id or ""),
+                ),
+            )
+            shown = vias_sorted[:60]
+            out.append("")
+            out.append(
+                f"### 4.5 过孔明细（共 {len(board.vias)} 个，展示 {len(shown)} 个；"
+                "可供 pcb_via_stub_max / pcb_return_via_proximity 引用 via_ids）"
+            )
+            out.append("")
+            out.append("| via_id | 网络 | X(mm) | Y(mm) | 孔/外径(mm) | 规则 | 钻孔跨层 |")
+            out.append("|---|---|---|---|---|---|---|")
+
+            def _via_mm(value: Any) -> str:
+                f = _finite_num(value)
+                return f"{mil_to_mm(f):.3f}" if f is not None else "未知"
+
+            for v in shown:
+                span: tuple[int, int] | None = None
+                if layout is not None:
+                    try:
+                        span = layout.drill_span(v)
+                    except Exception:
+                        span = None
+                span_txt = f"{span[0]}..{span[1]}" if span else "未知"
+                out.append(
+                    f"| {v.record_id or '(无ID)'} | {v.net or '(空)'} | {_via_mm(v.x_mil)} "
+                    f"| {_via_mm(v.y_mil)} | {_via_mm(v.hole_mil)}/{_via_mm(v.diameter_mil)} "
+                    f"| {v.rule_name or 'THROUGH'} | {span_txt} |"
+                )
+
+        if include_track_rule_scope:
+            _append_pcb_geometry_sections(out, board)
 
     # ---------------- 生产文件 ----------------
     out.append("")
