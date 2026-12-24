@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.248] - 2026-12-24
+
+- 收紧 `sch_component_no_overlap` 的 `checkedCount` 类型判定，拒绝布尔值 `true` 冒充整数检查数量（避免 `isinstance(True, int)` 误判）；补充对应断言。测试基线保持 1631。
+
 ## [0.9.247] - 2026-12-24
 
 - 加固运行时原理图容器：`runtime_lcsc_reselection` 对 `production.sch.table` 条目非对象返回 UNVERIFIABLE；`sch_component_no_overlap` 对 `uncheckedComponents`/`overlaps` 非列表或含非对象条目返回 UNVERIFIABLE，并对 `componentA`/`componentB`/`intersection` 畸形类型安全降级。新增 1 项回归测试，测试基线 1630→1631。

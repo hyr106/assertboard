@@ -7659,7 +7659,7 @@ def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
             )
 
         checked = r.get("checkedCount")
-        if not isinstance(checked, int) or checked <= 0:
+        if isinstance(checked, bool) or not isinstance(checked, int) or checked <= 0:
             return _unverifiable(
                 a, f"图页 {name} 的 checkedCount={checked!r}，没有可检查的器件，不得判「无重叠」"
             )

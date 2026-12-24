@@ -3006,6 +3006,28 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r3.verdict, Verdict.FAIL, r3.note)
         self.assertNotIn("求值异常", r3.note or "")
 
+        ctx4 = self._ctx(self._blank_board())
+        ctx4._runtime = RuntimeEvidence(
+            available=True,
+            sch={
+                "pages": [
+                    {
+                        "name": "P1",
+                        "ready": True,
+                        "overlaps": {
+                            "checkedCount": True,
+                            "uncheckedComponents": [],
+                            "overlaps": [],
+                        },
+                    }
+                ]
+            },
+        )
+        ctx4._runtime_loaded = True
+        r4 = E.evaluate(self._a("sch_component_no_overlap", {}), ctx4)
+        self.assertEqual(r4.verdict, Verdict.UNVERIFIABLE, r4.note)
+        self.assertNotIn("求值异常", r4.note or "")
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 
