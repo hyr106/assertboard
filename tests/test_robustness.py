@@ -5778,6 +5778,24 @@ class TestNanGeometryGuards(unittest.TestCase):
                     self.assertIn(token, r.note or "")
                     self.assertNotIn("求值异常", r.note or "")
 
+    def test_gerber_members_nonempty_zip_runtime_error_is_controlled(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            Path(export, "x-gerber.zip").write_bytes(b"PK\x03\x04xxxx")
+            ctx = E.Context(td, net, export)
+            with patch(
+                "assertboard.evaluators_coverage.zipfile.ZipFile",
+                side_effect=RuntimeError("encrypted zip not supported"),
+            ):
+                r = E.evaluate(self._a("gerber_members_nonempty", {"file": "x-gerber.zip"}), ctx)
+            self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+            self.assertNotIn("求值异常", r.note or "")
+
     def test_production_file_directory_is_not_treated_as_valid_file(self):
         with tempfile.TemporaryDirectory() as td:
             net = os.path.join(td, "case.net")

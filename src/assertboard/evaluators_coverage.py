@@ -1572,11 +1572,20 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
         ".gko", ".gml", ".gm1", ".drl", ".xln",
     ])]
     required = [e.strip().lower() for e in a.params.get("required_extensions", [])]
+    match_exts = exts + [e for e in required if e not in exts]
 
     try:
         with zipfile.ZipFile(path) as zf:
             infos = [i for i in zf.infolist() if not i.is_dir()]
-    except (zipfile.BadZipFile, OSError) as exc:
+    except (
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        OSError,
+        EOFError,
+        RuntimeError,
+        NotImplementedError,
+        ValueError,
+    ) as exc:
         return _fail(
             a,
             [Violation(
@@ -1589,7 +1598,7 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
 
     checked = [
         i for i in infos
-        if any(i.filename.lower().endswith(ext) for ext in exts)
+        if any(i.filename.lower().endswith(ext) for ext in match_exts)
     ]
     if not checked:
         return _unverifiable(
@@ -1608,7 +1617,7 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
                 )
             )
     for ext in required:
-        if not any(i.filename.lower().endswith(ext) for i in checked):
+        if not any(i.filename.lower().endswith(ext) for i in infos):
             violations.append(
                 Violation(expected=f"ZIP 包含 {ext} 图层", actual="缺失该扩展名条目")
             )

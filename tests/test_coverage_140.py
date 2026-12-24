@@ -448,9 +448,13 @@ class TestProductionAndSilkCoverage(unittest.TestCase):
                 zf.writestr("proj-F.Cu.gtl", "X" * 100)
                 zf.writestr("proj-B.Cu.gbl", "X" * 100)
                 zf.writestr("proj.drl", "X" * 100)
+                zf.writestr("proj.gbrjob", "X" * 100)
             ctx = _ctx(export_dir=tmp)
             params = {"min_bytes": 32, "required_extensions": [".gtl", ".gbl", ".drl"]}
             self.assertEqual(evaluate(_a("gerber_members_nonempty", params), ctx).verdict, Verdict.PASS)
+            # 自定义 extensions 收窄时，required_extensions 仍必须被纳入非空检查
+            narrowed = {"min_bytes": 32, "extensions": [".gtl"], "required_extensions": [".gbrjob"]}
+            self.assertEqual(evaluate(_a("gerber_members_nonempty", narrowed), ctx).verdict, Verdict.PASS)
             self.assertEqual(evaluate(_a("gerber_members_nonempty", {**params, "required_extensions": [".gtl", ".gko"]}), ctx).verdict, Verdict.FAIL)
 
             with zipfile.ZipFile(path, "w") as zf:

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.262] - 2026-12-24
+
+- 修复 gerber_members_nonempty 的 equired_extensions 盲区：当自定义 xtensions 收窄时，必需扩展名仍纳入条目匹配与非空检查，不再出现「文件实际存在且非空却判缺失」；同时补充 ZIP 打开阶段的 RuntimeError / NotImplementedError / LargeZipFile / EOFError / ValueError 兜底。补充回归测试。测试基线 1641→1642。
+
 ## [0.9.261] - 2026-12-24
 
 - production_file 增加参数类型校验：min_size / min_entries 须为非负整数、equire_layers 须为字符串数组、magic 须为字符串，畸形取值返回可控 ERROR 而不是求值异常或被 int() 静默转换；补充回归测试。测试基线 1640→1641。
