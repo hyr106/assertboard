@@ -1562,9 +1562,17 @@ def eval_gerber_members_nonempty(a: Assertion, ctx: Context) -> Result:
             return _unverifiable(a, f"导出文件不存在：{file}")
     else:
         hits = sorted(glob.glob(os.path.join(ctx.export_dir, "*-gerber.zip")))
-        if not hits:
-            return _unverifiable(a, "导出目录未找到 *-gerber.zip，无法检查 Gerber 条目")
-        path = hits[0]
+        safe_hits: list[str] = []
+        for hit in hits:
+            resolved = _resolve_export_path(ctx, os.path.basename(hit))
+            if resolved is not None and os.path.isfile(resolved):
+                safe_hits.append(resolved)
+        if not safe_hits:
+            return _unverifiable(
+                a,
+                "导出目录未找到可读取的 *-gerber.zip 普通文件（同名目录或指向目录外的链接已跳过）",
+            )
+        path = safe_hits[0]
 
     min_bytes = int(a.params.get("min_bytes", 32))
     exts = [e.strip().lower() for e in a.params.get("extensions", [

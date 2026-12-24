@@ -5848,6 +5848,20 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r_bad.verdict, Verdict.FAIL, r_bad.note)
             self.assertTrue(r_bad.violations)
 
+    def test_gerber_members_auto_discovery_skips_directories(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(os.path.join(export, "a-gerber.zip"))
+            with zipfile.ZipFile(os.path.join(export, "b-gerber.zip"), "w") as zf:
+                zf.writestr("x.gtl", "X" * 100)
+            ctx = E.Context(td, net, export)
+            r = E.evaluate(self._a("gerber_members_nonempty", {}), ctx)
+            self.assertEqual(r.verdict, Verdict.PASS, r.note)
+
     def test_production_file_directory_is_not_treated_as_valid_file(self):
         with tempfile.TemporaryDirectory() as td:
             net = os.path.join(td, "case.net")
