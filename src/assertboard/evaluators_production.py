@@ -1183,6 +1183,8 @@ def eval_runtime_lcsc_reselection(a: Assertion, ctx: Context) -> Result:
     table = _sch_table(prod)
     if not table:
         return _unverifiable(a, "生产数据里没有原理图器件表，无法判定")
+    if any(not isinstance(v, dict) for v in table.values()):
+        return _unverifiable(a, "生产数据里的原理图器件表条目格式异常，无法判定")
 
     col_of = {
         "Value": "value",

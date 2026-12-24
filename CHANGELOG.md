@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.247] - 2026-12-24
+
+- 加固运行时原理图容器：`runtime_lcsc_reselection` 对 `production.sch.table` 条目非对象返回 UNVERIFIABLE；`sch_component_no_overlap` 对 `uncheckedComponents`/`overlaps` 非列表或含非对象条目返回 UNVERIFIABLE，并对 `componentA`/`componentB`/`intersection` 畸形类型安全降级。新增 1 项回归测试，测试基线 1630→1631。
+
 ## [0.9.246] - 2026-12-23
 
 - 加固运行时/生产数据解析：`runtime_component_count` 的器件数量改用 `_to_int` 校验并安全转换（畸形值返回 UNVERIFIABLE），`led_matrix_connectivity` 对行/列网络捕获组非整数时返回 UNVERIFIABLE，不再抛 `ValueError`。新增 1 项回归测试，测试基线 1629→1630。

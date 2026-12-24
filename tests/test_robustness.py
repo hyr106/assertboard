@@ -2943,6 +2943,69 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE, r2.note)
         self.assertNotIn("求值异常", r2.note or "")
 
+    def test_malformed_sch_table_and_overlap_containers_are_safe(self):
+        from assertboard.evidence.runtime import RuntimeEvidence
+
+        ctx = self._ctx(self._blank_board())
+        ctx._runtime = RuntimeEvidence(
+            available=True,
+            production={"sch": {"table": {"U1": "bad"}}},
+        )
+        ctx._runtime_loaded = True
+        r = E.evaluate(self._a("runtime_lcsc_reselection", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertNotIn("求值异常", r.note or "")
+
+        ctx2 = self._ctx(self._blank_board())
+        ctx2._runtime = RuntimeEvidence(
+            available=True,
+            sch={
+                "pages": [
+                    {
+                        "name": "P1",
+                        "ready": True,
+                        "overlaps": {
+                            "checkedCount": 1,
+                            "uncheckedComponents": "bad",
+                            "overlaps": [],
+                        },
+                    }
+                ]
+            },
+        )
+        ctx2._runtime_loaded = True
+        r2 = E.evaluate(self._a("sch_component_no_overlap", {}), ctx2)
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE, r2.note)
+        self.assertNotIn("求值异常", r2.note or "")
+
+        ctx3 = self._ctx(self._blank_board())
+        ctx3._runtime = RuntimeEvidence(
+            available=True,
+            sch={
+                "pages": [
+                    {
+                        "name": "P1",
+                        "ready": True,
+                        "overlaps": {
+                            "checkedCount": 2,
+                            "uncheckedComponents": [],
+                            "overlaps": [
+                                {
+                                    "componentA": "bad",
+                                    "componentB": {},
+                                    "intersection": "bad",
+                                }
+                            ],
+                        },
+                    }
+                ]
+            },
+        )
+        ctx3._runtime_loaded = True
+        r3 = E.evaluate(self._a("sch_component_no_overlap", {}), ctx3)
+        self.assertEqual(r3.verdict, Verdict.FAIL, r3.note)
+        self.assertNotIn("求值异常", r3.note or "")
+
     def test_trace_current_capacity_nan_width_is_unverifiable(self):
         from assertboard.evidence.pcb import PcbTrack
 

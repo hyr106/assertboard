@@ -7639,7 +7639,12 @@ def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
         if not isinstance(r, dict):
             return _unverifiable(a, f"图页 {name} 的器件重叠结果不是对象，不得判定")
 
-        unchecked = r.get("uncheckedComponents") or []
+        raw_unchecked = r.get("uncheckedComponents") or []
+        if not isinstance(raw_unchecked, list) or any(
+            not isinstance(u, dict) for u in raw_unchecked
+        ):
+            return _unverifiable(a, f"图页 {name} 的 uncheckedComponents 字段格式异常，无法判定")
+        unchecked = raw_unchecked
         if unchecked:
             names = [
                 str(u.get("designator") or u.get("primitiveId") or u)
@@ -7660,14 +7665,21 @@ def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
             )
         checked_total += checked
 
-        for o in r.get("overlaps") or []:
-            if not isinstance(o, dict):
-                continue
-            ca = o.get("componentA") or {}
-            cb = o.get("componentB") or {}
+        raw_overlaps = r.get("overlaps")
+        if raw_overlaps is not None and (
+            not isinstance(raw_overlaps, list)
+            or any(not isinstance(o, dict) for o in raw_overlaps)
+        ):
+            return _unverifiable(a, f"图页 {name} 的 overlaps 字段格式异常，无法判定")
+        for o in raw_overlaps or []:
+            ca = o.get("componentA")
+            ca = ca if isinstance(ca, dict) else {}
+            cb = o.get("componentB")
+            cb = cb if isinstance(cb, dict) else {}
             da = str(ca.get("designator") or ca.get("primitiveId") or "")
             db = str(cb.get("designator") or cb.get("primitiveId") or "")
-            inter = o.get("intersection") or {}
+            inter = o.get("intersection")
+            inter = inter if isinstance(inter, dict) else {}
             violations.append(
                 Violation(
                     designator=da,
