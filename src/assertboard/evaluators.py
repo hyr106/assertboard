@@ -950,9 +950,11 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
                                 violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
             else:
                 with open(path, "rb") as f:
-                    head = f.read(1)
-                if head != b"{":
-                    violations.append(Violation(expected="JSON 格式", actual=head.hex(), detail=name))
+                    head = f.read(64)
+                if head.lstrip(b" \t\r\n")[:1] != b"{":
+                    violations.append(
+                        Violation(expected="JSON 格式", actual=head[:4].hex(), detail=name)
+                    )
         elif len(want_magic) == 8 and all(c in "0123456789abcdef" for c in want_magic):
             with open(path, "rb") as f:
                 head = f.read(4)

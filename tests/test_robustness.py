@@ -5833,6 +5833,21 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.FAIL, r.note)
             self.assertTrue(any("1 个" in v.actual for v in r.violations), r.violations)
 
+    def test_production_file_json_allows_leading_whitespace(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            Path(export, "good.json").write_bytes(b' \n\t{"a": 1}')
+            Path(export, "bad.json").write_bytes(b"   nope")
+            ctx = E.Context(td, net, export)
+            r_ok = E.evaluate(self._a("production_file", {"file": "good.json", "magic": "json"}), ctx)
+            self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.note)
+            r_bad = E.evaluate(self._a("production_file", {"file": "bad.json", "magic": "json"}), ctx)
+            self.assertEqual(r_bad.verdict, Verdict.FAIL, r_bad.note)
+            self.assertTrue(r_bad.violations)
+
     def test_production_file_directory_is_not_treated_as_valid_file(self):
         with tempfile.TemporaryDirectory() as td:
             net = os.path.join(td, "case.net")
