@@ -1030,6 +1030,10 @@ def eval_nets_all_routed(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "板信息文件里没有「网络 / 未布线」行，无法判定")
 
     total, unrouted = int(m.group(1)), int(m.group(2))
+    if total <= 0:
+        return _unverifiable(
+            a, f"板信息文件网络总数为 {total}，没有可核对的网络，不判为通过"
+        )
     max_unrouted = int(a.params.get("max_unrouted", 0))
     want_nets = a.params.get("expected_nets")
 

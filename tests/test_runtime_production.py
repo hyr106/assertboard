@@ -669,6 +669,16 @@ class TestNetsRouted(unittest.TestCase):
         r = evaluate(assertion("nets_all_routed", {"max_unrouted": 0, "expected_nets": 74}), make_ctx())
         self.assertEqual(r.verdict, Verdict.PASS)
 
+    def test_zero_net_total_is_unverifiable_not_pass(self):
+        prod = production()
+        prod["board"]["pcbInfoText"] = BOARD_INFO.replace("总计 74", "总计 0")
+        r = evaluate(
+            assertion("nets_all_routed", {"max_unrouted": 0}),
+            make_ctx(evidence(prod)),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("没有可核对", r.note)
+
     def test_unrouted_fails(self):
         prod = production()
         prod["board"]["pcbInfoText"] = BOARD_INFO.replace("未布线 0", "未布线 3")
