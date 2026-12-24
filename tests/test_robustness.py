@@ -5757,6 +5757,17 @@ class TestNanGeometryGuards(unittest.TestCase):
                     self.assertNotIn("求值异常", r.note or "")
                     self.assertIn("解析失败", r.note or "")
 
+    def test_production_file_directory_is_not_treated_as_valid_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(os.path.join(export, "fake-gerber.zip"))
+            ctx = E.Context(td, net, export)
+            r = E.evaluate(self._a("production_file", {"file": "fake-gerber.zip"}), ctx)
+            self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+            self.assertIn("不是普通文件", (r.violations[0].actual if r.violations else "") + (r.note or ""))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -871,6 +871,12 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
 
     if not os.path.exists(path):
         return _fail(a, [Violation(expected=f"{name} 存在", actual="文件不存在")], f"检查 {path}")
+    if not os.path.isfile(path):
+        return _fail(
+            a,
+            [Violation(expected=f"{name} 是普通文件", actual="路径不是普通文件", detail="目录等非普通文件不能作为生产文件")],
+            f"检查 {path}",
+        )
 
     size = os.path.getsize(path)
     want_magic = str(a.params.get("magic", "")).lower()
