@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.263] - 2026-12-24
+
+- 修复 inspect_gerber 把 ZIP 目录条目计入条目清单与条目数的问题：min_entries / ntry_count / 图层匹配不再被空目录条目虚假满足；目录项与普通文件统一只统计普通文件条目。补充目录条目回归测试。测试基线 1642→1643。
+
 ## [0.9.262] - 2026-12-24
 
 - 修复 gerber_members_nonempty 的 equired_extensions 盲区：当自定义 xtensions 收窄时，必需扩展名仍纳入条目匹配与非空检查，不再出现「文件实际存在且非空却判缺失」；同时补充 ZIP 打开阶段的 RuntimeError / NotImplementedError / LargeZipFile / EOFError / ValueError 兜底。补充回归测试。测试基线 1641→1642。

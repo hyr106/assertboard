@@ -127,9 +127,12 @@ def inspect_gerber(path: str) -> GerberInfo:
     if magic_ok:
         try:
             with zipfile.ZipFile(path) as zf:
-                infos = sorted(zf.infolist(), key=lambda i: i.filename)
+                infos = sorted(
+                    (i for i in zf.infolist() if not i.is_dir()),
+                    key=lambda i: i.filename,
+                )
                 entries = [i.filename for i in infos]
-                entry_sizes = {i.filename: int(i.file_size) for i in infos if not i.is_dir()}
+                entry_sizes = {i.filename: int(i.file_size) for i in infos}
         except (
             zipfile.BadZipFile,
             zipfile.LargeZipFile,

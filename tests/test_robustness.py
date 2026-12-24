@@ -5796,6 +5796,25 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertEqual(r.verdict, Verdict.FAIL, r.note)
             self.assertNotIn("求值异常", r.note or "")
 
+    def test_production_file_min_entries_ignores_zip_directories(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            with zipfile.ZipFile(os.path.join(export, "x-gerber.zip"), "w") as zf:
+                zf.writestr("empty/", "")
+                zf.writestr("x.gtl", "X" * 100)
+            ctx = E.Context(td, net, export)
+            r = E.evaluate(
+                self._a("production_file", {"file": "x-gerber.zip", "magic": "zip", "min_entries": 2}),
+                ctx,
+            )
+            self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+            self.assertTrue(any("1 个" in v.actual for v in r.violations), r.violations)
+
     def test_production_file_directory_is_not_treated_as_valid_file(self):
         with tempfile.TemporaryDirectory() as td:
             net = os.path.join(td, "case.net")
