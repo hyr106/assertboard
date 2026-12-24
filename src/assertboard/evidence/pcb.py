@@ -467,6 +467,11 @@ def _parse_id(raw) -> list[str]:
     return []
 
 
+def _on_plane_layer(layer_id, plane_layer_ids: set[int]) -> bool:
+    """安全判断图层是否属于内电层，拒绝 dict/list 等不可哈希畸形值。"""
+    return type(layer_id) is int and layer_id in plane_layer_ids
+
+
 def _finite_number(value) -> bool:
     if type(value) not in (int, float):
         return False
@@ -774,7 +779,7 @@ def load_pcb(path: str) -> PcbBoard:
                 )
             )
             continue  # A keepout constrains copper; it cannot connect two pads.
-        elif t == "ARC" and (on_copper or net) and b.get("layerId") not in board.plane_layer_ids:
+        elif t == "ARC" and (on_copper or net) and not _on_plane_layer(b.get("layerId"), board.plane_layer_ids):
             req_nums = ("startX", "startY", "endX", "endY", "angle", "width")
             geom_ok = all(_finite_number(b.get(k)) for k in req_nums)
             angle_val = float(b.get("angle", 0) or 0) if geom_ok else 0.0
@@ -955,7 +960,7 @@ def load_pcb(path: str) -> PcbBoard:
         t = h.get("type")
         if not b:
             continue  # 墓碑记录：空 body 的 VIA 会变成 (0,0)、孔径 0 的幽灵过孔
-        if t == "LINE" and b.get("netName") and b.get("layerId") not in board.plane_layer_ids:
+        if t == "LINE" and b.get("netName") and not _on_plane_layer(b.get("layerId"), board.plane_layer_ids):
             board.tracks.append(
                 PcbTrack(
                     net=str(b.get("netName")),

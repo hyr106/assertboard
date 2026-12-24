@@ -5701,6 +5701,31 @@ class TestNanGeometryGuards(unittest.TestCase):
             result = E.evaluate(self._a(kind, params), ctx)
             self.assertEqual(result.verdict, Verdict.UNVERIFIABLE, result.note)
 
+    def test_raw_epcb_unhashable_layer_id_does_not_crash_parser(self):
+        from assertboard.evidence.pcb import load_pcb
+
+        lines = [
+            '{"type":"DOCHEAD","id":"d1"}||{"docType":"PCB"}|',
+            '{"type":"LINE","id":"l1"}||{"layerId":{},"netName":"N1",'
+            '"width":1,"startX":0,"startY":0,"endX":10,"endY":0}|',
+            '{"type":"ARC","id":"a1"}||{"layerId":[],"netName":"N1",'
+            '"width":1,"startX":0,"startY":0,"endX":10,"endY":0,"angle":90}|',
+        ]
+        fd, path = tempfile.mkstemp(suffix=".epcb2")
+        os.close(fd)
+        try:
+            Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            board = load_pcb(path)
+            self.assertEqual(len(board.tracks), 1)
+            self.assertEqual(len(board.arcs), 1)
+            self.assertFalse(board.tracks[0].source_layer_known)
+            self.assertFalse(board.arcs[0].source_layer_known)
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.251] - 2026-12-24
+
+- 修复原始 `.epcb2` 解析在 `LINE`/`ARC` 记录 `layerId` 为对象/数组时触发 `TypeError: unhashable type` 崩溃：新增 `_on_plane_layer` 安全判断，并补充畸形图层解析回归测试；全案例原始标量变异探测 0 异常。测试基线 1631→1632。
+
 ## [0.9.250] - 2026-12-24
 
 - `netlist_source_consistency` 加固：`pinDiffs={}` 等显式空容器不再被当作空列表放行，`pinDiffCount` 改走 `_int_field`（`{}`/`False` 等畸形值判 UNVERIFIABLE）。补充对应断言，测试基线保持 1631。
