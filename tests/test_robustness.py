@@ -2828,6 +2828,20 @@ class TestNanGeometryGuards(unittest.TestCase):
         )
         run("pcb_drc_detailed_clean", bad_empty)
         run("pcb_drc_groups", bad_empty)
+        for diff in (
+            {"pinDiffCount": {}, "pinDiffs": []},
+            {"pinDiffCount": False, "pinDiffs": []},
+            {"pinDiffCount": 0, "pinDiffs": {}},
+        ):
+            with self.subTest(diff=diff):
+                ctx = self._ctx(self._blank_board())
+                ctx._runtime = RuntimeEvidence(
+                    available=True, production={"diff": diff}
+                )
+                ctx._runtime_loaded = True
+                r = E.evaluate(self._a("netlist_source_consistency", {}), ctx)
+                self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+                self.assertNotIn("求值异常", r.note or "")
 
     def test_malformed_runtime_nested_containers_do_not_raise_eval_error(self):
         from assertboard.evidence.runtime import RuntimeEvidence

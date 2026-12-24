@@ -365,7 +365,9 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "生产数据里没有原理图↔PCB 网表差异（两侧网表至少一侧未取到），无法判定")
     raw_only_sch = diff.get("onlyInSchematic")
     raw_only_pcb = diff.get("onlyInPcb")
-    raw_pin_diffs = diff.get("pinDiffs") or []
+    raw_pin_diffs = diff.get("pinDiffs")
+    if raw_pin_diffs is None:
+        raw_pin_diffs = []
     if (
         (raw_only_sch is not None and not isinstance(raw_only_sch, list))
         or (raw_only_pcb is not None and not isinstance(raw_only_pcb, list))
@@ -378,8 +380,10 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
     allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
     try:
         max_pin = int(a.params.get("max_pin_diffs", 0))
-        pin_diff_count = int(diff.get("pinDiffCount") or 0)
     except (TypeError, ValueError, OverflowError):
+        return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
+    pin_diff_count = _int_field(diff, "pinDiffCount")
+    if pin_diff_count is None:
         return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
 
     only_sch = [str(x) for x in (raw_only_sch or [])]
