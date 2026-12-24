@@ -5726,6 +5726,37 @@ class TestNanGeometryGuards(unittest.TestCase):
             except OSError:
                 pass
 
+    def test_corrupt_bom_and_cpl_xlsx_degrade_without_eval_error(self):
+        from assertboard.llm.prompt import KIND_SPECS
+
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            for name in ("x-bom.xlsx", "x-cpl.xlsx"):
+                Path(export, name).write_bytes(b"PK\x03\x04not-a-real-xlsx")
+            ctx = E.Context(td, net, export)
+            ctx.bom()
+            ctx.cpl()
+            self.assertIn("BOM 解析失败", ctx.bom_error)
+            self.assertIn("贴片坐标解析失败", ctx.cpl_error)
+            kinds = (
+                "bom_netlist_match",
+                "cpl_netlist_match",
+                "bom_footprint_match",
+                "bom_dnp_and_value_sanity",
+                "bom_supplier_part_present",
+                "cpl_excludes_dnp",
+                "cpl_designator_unique",
+            )
+            for kind in kinds:
+                params = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+                with self.subTest(kind=kind):
+                    r = E.evaluate(self._a(kind, dict(params)), ctx)
+                    self.assertNotIn("求值异常", r.note or "")
+                    self.assertIn("解析失败", r.note or "")
+
 
 if __name__ == "__main__":
     unittest.main()

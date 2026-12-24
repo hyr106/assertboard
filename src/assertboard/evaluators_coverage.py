@@ -1460,7 +1460,7 @@ def eval_cpl_excludes_dnp(a: Assertion, ctx: Context) -> Result:
 
     cpl = ctx.cpl()
     if not cpl:
-        return _unverifiable(a, "导出目录缺少贴片坐标（CPL）文件或 CPL 为空")
+        return _unverifiable(a, ctx.cpl_error or "导出目录缺少贴片坐标（CPL）文件或 CPL 为空")
 
     explicit = a.params.get("dnp_designators")
     if explicit is not None:
@@ -1469,7 +1469,7 @@ def eval_cpl_excludes_dnp(a: Assertion, ctx: Context) -> Result:
     else:
         rows = ctx.bom()
         if not rows:
-            return _unverifiable(a, "未指定 dnp_designators 且导出目录缺少 BOM，无法识别 DNP 位号")
+            return _unverifiable(a, ctx.bom_error or "未指定 dnp_designators 且导出目录缺少 BOM，无法识别 DNP 位号")
         dnp_set = set()
         for row in rows:
             if _is_dnp_row(row):
@@ -1509,7 +1509,7 @@ def eval_cpl_designator_unique(a: Assertion, ctx: Context) -> Result:
         return _error(a, err)
     cpl = ctx.cpl()
     if not cpl:
-        return _unverifiable(a, "导出目录缺少贴片坐标（CPL）文件或 CPL 为空")
+        return _unverifiable(a, ctx.cpl_error or "导出目录缺少贴片坐标（CPL）文件或 CPL 为空")
 
     counts: dict[str, int] = {}
     rows_with_parts = 0
@@ -1628,7 +1628,7 @@ def eval_bom_supplier_part_present(a: Assertion, ctx: Context) -> Result:
         return _error(a, err)
     rows = ctx.bom()
     if not rows:
-        return _unverifiable(a, "导出目录缺少 BOM 文件或 BOM 为空")
+        return _unverifiable(a, ctx.bom_error or "导出目录缺少 BOM 文件或 BOM 为空")
 
     exclude = {d.strip() for d in a.params.get("exclude", [])}
     checked = 0

@@ -205,6 +205,8 @@ class Context:
         self.sch_dir = sch_dir
         self._bom: list | None = None
         self._cpl: list | None = None
+        self.bom_error = ""
+        self.cpl_error = ""
         self._pcb = None
         self._pcb_loaded = False
         # PCB 解析失败的原始原因：断言只能给出 UNVERIFIABLE，但必须让人看到为什么
@@ -230,13 +232,33 @@ class Context:
     def bom(self):
         if self._bom is None:
             path = self._find_export("*-bom.xlsx")
-            self._bom = load_bom(path) if path else []
+            if path:
+                try:
+                    self._bom = load_bom(path)
+                except Exception as exc:
+                    self._bom = []
+                    self.bom_error = (
+                        f"BOM 解析失败（{os.path.basename(path)}）: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+            else:
+                self._bom = []
         return self._bom
 
     def cpl(self):
         if self._cpl is None:
             path = self._find_export("*-cpl.xlsx")
-            self._cpl = load_cpl(path) if path else []
+            if path:
+                try:
+                    self._cpl = load_cpl(path)
+                except Exception as exc:
+                    self._cpl = []
+                    self.cpl_error = (
+                        f"贴片坐标解析失败（{os.path.basename(path)}）: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+            else:
+                self._cpl = []
         return self._cpl
 
     def export_path(self, name: str) -> str:
@@ -906,7 +928,7 @@ def eval_bom_netlist_match(a: Assertion, ctx: Context) -> Result:
     """
     bom = ctx.bom()
     if not bom:
-        return _error(a, "BOM 文件不存在或解析为空")
+        return _error(a, ctx.bom_error or "BOM 文件不存在或解析为空")
 
     # BOM 的 Designator 可能是 "C1,C2" 这类合并写法
     bom_des: set[str] = set()
@@ -933,7 +955,7 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
     """贴片坐标文件与网表的器件集合必须一致。"""
     cpl = ctx.cpl()
     if not cpl:
-        return _error(a, "坐标文件不存在或解析为空")
+        return _error(a, ctx.cpl_error or "坐标文件不存在或解析为空")
 
     cpl_des = {str(r.designator).strip() for r in cpl if str(r.designator).strip()}
     net_des = set(ctx.netlist.designators())
@@ -1047,7 +1069,7 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     """
     bom = ctx.bom()
     if not bom:
-        return _error(a, "BOM 文件不存在或解析为空")
+        return _error(a, ctx.bom_error or "BOM 文件不存在或解析为空")
 
     only = a.params.get("designators")
     if only is not None and (not isinstance(only, list) or any(not isinstance(d, str) for d in only)):
@@ -2232,7 +2254,7 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
     tol = float(raw_tol)
     cpl = ctx.cpl()
     if not cpl:
-        return _unverifiable(a, "未找到贴片坐标文件（*-cpl.xlsx），无法交叉验证")
+        return _unverifiable(a, ctx.cpl_error or "未找到贴片坐标文件（*-cpl.xlsx），无法交叉验证")
     if not board.components:
         return _unverifiable(a, "PCB 中没有器件记录，无法与坐标文件比对")
 
@@ -6955,7 +6977,7 @@ def eval_bom_dnp_and_value_sanity(a: Assertion, ctx: Context) -> Result:
 
     rows = ctx.bom()
     if not rows:
-        return _unverifiable(a, "导出目录缺少 BOM 文件或 BOM 为空")
+        return _unverifiable(a, ctx.bom_error or "导出目录缺少 BOM 文件或 BOM 为空")
 
     forbid_dnp = a.params.get("forbid_dnp", False)
     expected_dnp = set(d.strip() for d in a.params["expected_dnp"]) if "expected_dnp" in a.params else None
