@@ -955,7 +955,13 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
     ignore = {str(x) for x in (a.params.get("ignore_designators") or [])}
     require_lib = bool(a.params.get("require_in_library", False))
 
-    missing = [str(d) for d in (summary.get("missingLcsc") or []) if str(d) not in ignore]
+    raw_missing = summary.get("missingLcsc")
+    if not isinstance(raw_missing, list) or any(not isinstance(d, str) for d in raw_missing):
+        return _unverifiable(
+            a,
+            f"{side} 侧网表摘要缺少有效的缺编号清单（missingLcsc），无法判定",
+        )
+    missing = [d for d in raw_missing if d not in ignore]
     violations: list[Violation] = []
     if require_all:
         for d in missing:
@@ -973,7 +979,10 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
         lib = _library(ev)
         devices = lib.get("devices") if isinstance(lib.get("devices"), dict) else {}
         lib_errs = lib.get("errors") if isinstance(lib.get("errors"), dict) else {}
-        ids = [str(x) for x in (summary.get("uniqueLcsc") or [])]
+        raw_ids = summary.get("uniqueLcsc")
+        if not isinstance(raw_ids, list) or any(not isinstance(x, str) for x in raw_ids):
+            return _unverifiable(a, "网表摘要里的立创编号清单（uniqueLcsc）格式异常，无法判定")
+        ids = list(raw_ids)
         if not ids:
             return _unverifiable(a, "网表摘要里没有立创编号，无法核对系统库")
         if not devices:

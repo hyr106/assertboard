@@ -656,6 +656,27 @@ class TestLcscCoverage(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
         self.assertIn("数量为 0", r.note)
 
+    def test_missing_lcsc_list_is_unverifiable_not_pass(self):
+        prod = production()
+        prod["sch"]["summary"].pop("missingLcsc", None)
+        r = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_all": True}),
+            make_ctx(evidence(prod)),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("缺编号清单", r.note)
+
+    def test_unique_lcsc_non_list_is_unverifiable(self):
+        prod = production()
+        prod["sch"]["summary"]["uniqueLcsc"] = "C14663"
+        lib = {"systemLib": "0819f05c", "devices": {"C14663": {"otherProperty": {}}}, "errors": {}}
+        r = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_in_library": True}),
+            make_ctx(evidence(prod, library=lib)),
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("uniqueLcsc", r.note)
+
     def test_library_absent_is_unverifiable(self):
         r = evaluate(
             assertion("lcsc_coverage", {"side": "schematic", "require_in_library": True}),
