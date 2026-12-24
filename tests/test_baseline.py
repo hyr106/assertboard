@@ -52,6 +52,15 @@ SIG = os.path.join(ROOT, "docs", "baselines", "signatures-breath-led.json")
 
 
 class DigestTest(unittest.TestCase):
+    def test_digest_survives_corrupt_bom_and_cpl(self):
+        with (
+            patch("assertboard.baseline.load_bom", side_effect=ValueError("bad zip")),
+            patch("assertboard.baseline.load_cpl", side_effect=ValueError("bad zip")),
+        ):
+            text = build_digest(CASE1)
+        self.assertIn("BOM 文件无法解析", text)
+        self.assertIn("贴片坐标文件无法解析", text)
+
     def test_digest_has_engineering_facts(self):
         d = build_digest(CASE1)
         for token in ("网表", "BOM", "贴片坐标", "PCB", "生产文件", "未提供的数据"):

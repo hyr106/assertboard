@@ -526,27 +526,32 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         bom_path = None
     out.append("")
     if bom_path:
-        bom = load_bom(bom_path)
         out.append(f"## 2. BOM（{os.path.basename(bom_path)}）")
         out.append("")
-        if include_track_rule_scope:
-            from .evaluators_coverage import _is_dnp_row
+        try:
+            bom = load_bom(bom_path)
+        except Exception as exc:
+            bom = None
+            out.append(f"- BOM 文件无法解析：{type(exc).__name__}: {exc}")
+        if bom is not None:
+            if include_track_rule_scope:
+                from .evaluators_coverage import _is_dnp_row
 
-            out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 | DNP 标记 |")
-            out.append("|---|---|---|---|---|---|---|")
-            for r in bom:
-                out.append(
-                    f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
-                    f" | {r.manufacturer_part} | {r.quantity} | {'是' if _is_dnp_row(r) else '否'} |"
-                )
-        else:
-            out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
-            out.append("|---|---|---|---|---|---|")
-            for r in bom:
-                out.append(
-                    f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
-                    f" | {r.manufacturer_part} | {r.quantity} |"
-                )
+                out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 | DNP 标记 |")
+                out.append("|---|---|---|---|---|---|---|")
+                for r in bom:
+                    out.append(
+                        f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
+                        f" | {r.manufacturer_part} | {r.quantity} | {'是' if _is_dnp_row(r) else '否'} |"
+                    )
+            else:
+                out.append("| 位号 | 值 | 封装 | 立创编号 | 型号 | 数量 |")
+                out.append("|---|---|---|---|---|---|")
+                for r in bom:
+                    out.append(
+                        f"| {r.designator} | {r.value} | {r.footprint} | {r.supplier_part}"
+                        f" | {r.manufacturer_part} | {r.quantity} |"
+                    )
     else:
         out.append("## 2. BOM")
         out.append("")
@@ -560,15 +565,20 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         cpl_path = None
     out.append("")
     if cpl_path:
-        cpl = load_cpl(cpl_path)
         out.append(f"## 3. 贴片坐标文件（{os.path.basename(cpl_path)}）")
         out.append("")
-        out.append("| 位号 | 封装 | Mid X | Mid Y | 层 | 旋转 |")
-        out.append("|---|---|---|---|---|---|")
-        for r in cpl:
-            out.append(
-                f"| {r.designator} | {r.footprint} | {r.mid_x} | {r.mid_y} | {r.layer} | {r.rotation} |"
-            )
+        try:
+            cpl = load_cpl(cpl_path)
+        except Exception as exc:
+            cpl = None
+            out.append(f"- 贴片坐标文件无法解析：{type(exc).__name__}: {exc}")
+        if cpl is not None:
+            out.append("| 位号 | 封装 | Mid X | Mid Y | 层 | 旋转 |")
+            out.append("|---|---|---|---|---|---|")
+            for r in cpl:
+                out.append(
+                    f"| {r.designator} | {r.footprint} | {r.mid_x} | {r.mid_y} | {r.layer} | {r.rotation} |"
+                )
     else:
         out.append("## 3. 贴片坐标文件")
         out.append("")

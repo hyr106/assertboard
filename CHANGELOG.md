@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.255] - 2026-12-24
+
+- 基线工程摘要 `baseline.build_digest` 加固：损坏的 BOM/CPL xlsx 不再让摘要生成崩溃，改为在对应小节写明解析失败原因并继续生成其余工程事实；补充对应测试。测试基线 1635→1636。
+
 ## [0.9.254] - 2026-12-24
 
 - 加固生产文件路径边界：`production_file` 与 `gerber_members_nonempty` 的 `file` 参数经 `_resolve_export_path` 限制在导出目录内，拒绝 `../`、绝对路径及指向目录外的软链接；`production_file` 还捕获 `getsize` 的 `OSError`。补充路径穿越回归测试。测试基线 1634→1635。
