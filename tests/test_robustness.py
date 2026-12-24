@@ -5782,6 +5782,28 @@ class TestNanGeometryGuards(unittest.TestCase):
                     self.assertEqual(r.verdict, Verdict.ERROR, r.note)
                     self.assertIn("导出目录内", r.note or "")
 
+    def test_production_file_magic_read_oserror_is_controlled(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            Path(export, "x-gerber.zip").write_bytes(b"PK\x03\x04xxxx")
+            ctx = E.Context(td, net, export)
+            with patch(
+                "assertboard.evaluators.check_file_magic",
+                side_effect=PermissionError("denied"),
+            ):
+                r = E.evaluate(
+                    self._a("production_file", {"file": "x-gerber.zip", "magic": "zip"}),
+                    ctx,
+                )
+            self.assertEqual(r.verdict, Verdict.ERROR, r.note)
+            self.assertIn("无法读取生产文件", r.note or "")
+            self.assertNotIn("求值异常", r.note or "")
+
 
 if __name__ == "__main__":
     unittest.main()

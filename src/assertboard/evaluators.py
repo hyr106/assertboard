@@ -903,38 +903,41 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
     if min_size is not None and size < int(min_size):
         violations.append(Violation(expected=f">={min_size} 字节", actual=f"{size} 字节", detail=name))
 
-    if not want_magic:
-        pass  # 未要求魔数校验
-    elif want_magic in ("zip", "json"):
-        if want_magic == "zip":
-            ok, magic_hex = check_file_magic(path)
-            if not ok:
-                violations.append(Violation(expected="504b0304 (ZIP)", actual=magic_hex, detail=name))
+    try:
+        if not want_magic:
+            pass  # 未要求魔数校验
+        elif want_magic in ("zip", "json"):
+            if want_magic == "zip":
+                ok, magic_hex = check_file_magic(path)
+                if not ok:
+                    violations.append(Violation(expected="504b0304 (ZIP)", actual=magic_hex, detail=name))
+                else:
+                    info = inspect_gerber(path)
+                    min_entries = a.params.get("min_entries")
+                    if min_entries is not None and info.entry_count < int(min_entries):
+                        violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
+                    for layer in a.params.get("require_layers") or []:
+                        if not info.has_layer(str(layer)):
+                            violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
             else:
-                info = inspect_gerber(path)
-                min_entries = a.params.get("min_entries")
-                if min_entries is not None and info.entry_count < int(min_entries):
-                    violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
-                for layer in a.params.get("require_layers") or []:
-                    if not info.has_layer(str(layer)):
-                        violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
-        else:
+                with open(path, "rb") as f:
+                    head = f.read(1)
+                if head != b"{":
+                    violations.append(Violation(expected="JSON 格式", actual=head.hex(), detail=name))
+        elif len(want_magic) == 8 and all(c in "0123456789abcdef" for c in want_magic):
             with open(path, "rb") as f:
-                head = f.read(1)
-            if head != b"{":
-                violations.append(Violation(expected="JSON 格式", actual=head.hex(), detail=name))
-    elif len(want_magic) == 8 and all(c in "0123456789abcdef" for c in want_magic):
-        with open(path, "rb") as f:
-            head = f.read(4)
-        if head.hex() != want_magic:
-            violations.append(Violation(expected=want_magic, actual=head.hex(), detail=name))
-    else:
-        return _error(
-            a,
-            f"params.magic 取值无法识别: {want_magic!r}。"
-            "可用 'zip' / 'json'，或 4 字节十六进制魔数串（如 '504b0304'）。"
-            "拒绝静默跳过魔数校验。",
-        )
+                head = f.read(4)
+            if head.hex() != want_magic:
+                violations.append(Violation(expected=want_magic, actual=head.hex(), detail=name))
+        else:
+            return _error(
+                a,
+                f"params.magic 取值无法识别: {want_magic!r}。"
+                "可用 'zip' / 'json'，或 4 字节十六进制魔数串（如 '504b0304'）。"
+                "拒绝静默跳过魔数校验。",
+            )
+    except OSError as exc:
+        return _error(a, f"无法读取生产文件 {name}: {type(exc).__name__}: {exc}")
 
     ev = f"{name} 大小 {size} 字节"
     return _fail(a, violations, ev) if violations else _ok(a, ev)
