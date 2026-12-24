@@ -996,6 +996,10 @@ def eval_bom_netlist_match(a: Assertion, ctx: Context) -> Result:
                 bom_des.add(part)
 
     net_des = set(ctx.netlist.designators())
+    if not bom_des and not net_des:
+        return _unverifiable(
+            a, "BOM 与网表的位号集合均为空，没有可核对的器件，不判为通过"
+        )
 
     violations: list[Violation] = []
     for d in sorted(net_des - bom_des):
@@ -1016,6 +1020,10 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
 
     cpl_des = {str(r.designator).strip() for r in cpl if str(r.designator).strip()}
     net_des = set(ctx.netlist.designators())
+    if not cpl_des and not net_des:
+        return _unverifiable(
+            a, "坐标文件与网表的位号集合均为空，没有可核对的器件，不判为通过"
+        )
 
     violations: list[Violation] = []
     for d in sorted(net_des - cpl_des):

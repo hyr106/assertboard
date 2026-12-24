@@ -24,7 +24,7 @@ from assertboard.assertion import Assertion, Verdict  # noqa: E402
 from assertboard.cli import main  # noqa: E402
 from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
 from assertboard.evidence.netlist import Component, Netlist, Pin  # noqa: E402
-from assertboard.evidence.production import CplRow  # noqa: E402
+from assertboard.evidence.production import BomRow, CplRow  # noqa: E402
 from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, build_system_prompt, describe_kind  # noqa: E402
 
 
@@ -203,6 +203,19 @@ class TestCplNetlistMatchUnit(unittest.TestCase):
             cpl=[self._row("R1"), self._row("R2")],
         )
         self.assertEqual(evaluate(_a("cpl_netlist_match", {}), ctx).verdict, Verdict.PASS)
+
+    def test_both_empty_is_unverifiable_not_pass(self):
+        ctx = _ctx([], cpl=[self._row("")])
+        r = evaluate(_a("cpl_netlist_match", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("不判为通过", r.note)
+
+    def test_bom_and_netlist_both_empty_is_unverifiable_not_pass(self):
+        ctx = _ctx([])
+        ctx._bom = [BomRow("", "", "", "", "", 1)]
+        r = evaluate(_a("bom_netlist_match", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("不判为通过", r.note)
 
 
 class TestI2cAddressUniqueUnit(unittest.TestCase):
