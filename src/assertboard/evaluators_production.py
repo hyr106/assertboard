@@ -945,6 +945,11 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
     summary = _summary(prod, side)
     if not summary:
         return _unverifiable(a, f"生产数据里没有 {side} 侧网表摘要，无法判定")
+    comp_count = _to_int(summary.get("components"))
+    if comp_count is None:
+        return _unverifiable(a, f"{side} 侧网表摘要缺少有效器件数量，无法判定")
+    if comp_count == 0:
+        return _unverifiable(a, f"{side} 侧网表器件数量为 0，没有可核对的器件，不判为通过")
 
     require_all = bool(a.params.get("require_all", True))
     ignore = {str(x) for x in (a.params.get("ignore_designators") or [])}
@@ -991,7 +996,7 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
         )
 
     ev_text = (
-        f"{side} 侧：器件 {summary.get('components')} 个、唯一立创编号 "
+        f"{side} 侧：器件 {comp_count} 个、唯一立创编号 "
         f"{len(summary.get('uniqueLcsc') or [])} 个、缺编号 {len(missing)} 个"
         + (f"（已豁免 {sorted(ignore)}）" if ignore else "")
         + lib_note
