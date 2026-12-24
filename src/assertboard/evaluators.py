@@ -913,12 +913,21 @@ def eval_production_file(a: Assertion, ctx: Context) -> Result:
                     violations.append(Violation(expected="504b0304 (ZIP)", actual=magic_hex, detail=name))
                 else:
                     info = inspect_gerber(path)
-                    min_entries = a.params.get("min_entries")
-                    if min_entries is not None and info.entry_count < int(min_entries):
-                        violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
-                    for layer in a.params.get("require_layers") or []:
-                        if not info.has_layer(str(layer)):
-                            violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
+                    if not info.magic_ok:
+                        violations.append(
+                            Violation(
+                                expected="可读取的 ZIP 压缩包",
+                                actual="文件头匹配但 ZIP 损坏或无法打开",
+                                detail=name,
+                            )
+                        )
+                    else:
+                        min_entries = a.params.get("min_entries")
+                        if min_entries is not None and info.entry_count < int(min_entries):
+                            violations.append(Violation(expected=f">={min_entries} 个条目", actual=f"{info.entry_count} 个", detail=name))
+                        for layer in a.params.get("require_layers") or []:
+                            if not info.has_layer(str(layer)):
+                                violations.append(Violation(expected=f"含 {layer} 层", actual="缺失", detail=name))
             else:
                 with open(path, "rb") as f:
                     head = f.read(1)

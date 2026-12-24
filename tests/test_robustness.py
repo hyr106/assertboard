@@ -5804,6 +5804,21 @@ class TestNanGeometryGuards(unittest.TestCase):
             self.assertIn("无法读取生产文件", r.note or "")
             self.assertNotIn("求值异常", r.note or "")
 
+    def test_production_file_corrupt_zip_with_valid_magic_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            net = os.path.join(td, "case.net")
+            Path(net).write_text('{"version":"5","components":{}}', encoding="utf-8")
+            export = os.path.join(td, "export")
+            os.makedirs(export)
+            Path(export, "x-gerber.zip").write_bytes(b"PK\x03\x04garbage")
+            ctx = E.Context(td, net, export)
+            r = E.evaluate(
+                self._a("production_file", {"file": "x-gerber.zip", "magic": "zip"}),
+                ctx,
+            )
+            self.assertEqual(r.verdict, Verdict.FAIL, r.note)
+            self.assertTrue(any("ZIP 损坏" in v.actual for v in r.violations), r.violations)
+
 
 if __name__ == "__main__":
     unittest.main()
