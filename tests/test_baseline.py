@@ -63,6 +63,12 @@ class DigestTest(unittest.TestCase):
         self.assertIn("BOM 文件无法解析", text)
         self.assertIn("贴片坐标文件无法解析", text)
 
+    def test_digest_survives_unreadable_gerber(self):
+        with patch("assertboard.baseline.inspect_gerber", side_effect=PermissionError("denied")):
+            text = build_digest(CASE1)
+        self.assertIn("无法读取", text)
+        self.assertIn("PermissionError", text)
+
     def test_digest_has_engineering_facts(self):
         d = build_digest(CASE1)
         for token in ("网表", "BOM", "贴片坐标", "PCB", "生产文件", "未提供的数据"):

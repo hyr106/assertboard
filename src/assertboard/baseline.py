@@ -800,16 +800,24 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     except BaselineError:
         gerber_path = None
     if gerber_path:
-        g = inspect_gerber(gerber_path)
-        out.append(f"| {os.path.basename(gerber_path)} | {g.size_bytes} | "
-                   f"ZIP 魔数{'正常' if g.magic_ok else '异常'} |")
-        out.append("")
-        out.append(f"Gerber 压缩包条目（{g.entry_count} 个）: {', '.join(g.entries) if g.entries else '(无法读取)'}")
-        if g.entry_sizes:
+        try:
+            g = inspect_gerber(gerber_path)
+        except OSError as exc:
             out.append("")
-            out.append("Gerber 各条目字节数:")
-            for name in sorted(g.entry_sizes):
-                out.append(f"- {name}: {g.entry_sizes[name]} 字节")
+            out.append(
+                f"| {os.path.basename(gerber_path)} | - | "
+                f"无法读取（{type(exc).__name__}: {exc}） |"
+            )
+        else:
+            out.append(f"| {os.path.basename(gerber_path)} | {g.size_bytes} | "
+                       f"ZIP 魔数{'正常' if g.magic_ok else '异常'} |")
+            out.append("")
+            out.append(f"Gerber 压缩包条目（{g.entry_count} 个）: {', '.join(g.entries) if g.entries else '(无法读取)'}")
+            if g.entry_sizes:
+                out.append("")
+                out.append("Gerber 各条目字节数:")
+                for name in sorted(g.entry_sizes):
+                    out.append(f"- {name}: {g.entry_sizes[name]} 字节")
     else:
         out.append("")
         out.append("Gerber 压缩包: 本工程未导出")
