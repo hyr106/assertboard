@@ -487,36 +487,45 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
 
     # ---------------- 网表 ----------------
     nl_path = _netlist_path(case_dir)
-    nl = load_netlist(nl_path)
+    try:
+        nl = load_netlist(nl_path)
+    except Exception as exc:
+        nl = None
+        nl_error = f"网表文件无法解析：{type(exc).__name__}: {exc}"
+    else:
+        nl_error = ""
     out.append("")
     out.append(f"## 1. 网表（{os.path.basename(nl_path)}）")
     out.append("")
-    out.append(f"器件 {len(nl.components)} 个，网络 {len(nl.net_names())} 个。")
-    out.append("")
-    out.append("### 1.1 器件属性（来自器件库属性）")
-    out.append("")
-    for c in sorted(nl.components.values(), key=lambda x: x.designator):
-        out.append(
-            f"- {c.designator}: Value={c.value or '(空)'}"
-            f" | 库封装={c.supplier_footprint or '(空)'}"
-            f" | 立创编号={c.supplier_part or '(空)'}"
-            f" | 型号={c.device_name or '(空)'}"
-        )
-    out.append("")
-    out.append("### 1.2 网络成员（位号.引脚号）")
-    out.append("")
-    for net, members in sorted(nl.net_members().items()):
-        joined = ", ".join(f"{d}.{p}" for d, p in members)
-        out.append(f"- {net}（{len(members)} 个成员）: {joined}")
-    out.append("")
-    out.append("### 1.3 悬空引脚（net 为空）")
-    out.append("")
-    floating = nl.floating_pins()
-    if floating:
-        for d, p, name in floating:
-            out.append(f"- {d}.{p}（引脚名 {name or '无'}）")
+    if nl is None:
+        out.append(f"- {nl_error}")
     else:
-        out.append("- 无")
+        out.append(f"器件 {len(nl.components)} 个，网络 {len(nl.net_names())} 个。")
+        out.append("")
+        out.append("### 1.1 器件属性（来自器件库属性）")
+        out.append("")
+        for c in sorted(nl.components.values(), key=lambda x: x.designator):
+            out.append(
+                f"- {c.designator}: Value={c.value or '(空)'}"
+                f" | 库封装={c.supplier_footprint or '(空)'}"
+                f" | 立创编号={c.supplier_part or '(空)'}"
+                f" | 型号={c.device_name or '(空)'}"
+            )
+        out.append("")
+        out.append("### 1.2 网络成员（位号.引脚号）")
+        out.append("")
+        for net, members in sorted(nl.net_members().items()):
+            joined = ", ".join(f"{d}.{p}" for d, p in members)
+            out.append(f"- {net}（{len(members)} 个成员）: {joined}")
+        out.append("")
+        out.append("### 1.3 悬空引脚（net 为空）")
+        out.append("")
+        floating = nl.floating_pins()
+        if floating:
+            for d, p, name in floating:
+                out.append(f"- {d}.{p}（引脚名 {name or '无'}）")
+        else:
+            out.append("- 无")
 
     # ---------------- BOM ----------------
     bom_path: str | None = None
@@ -771,15 +780,20 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     if cpl_path:
         prod_items.append((cpl_path, "zip"))
     for path, kind in prod_items:
-        with open(path, "rb") as f:
-            head = f.read(4)
-        if kind == "json":
-            ok = head.lstrip()[:1] == b"{"
-            label = "JSON 起始" + ("正常" if ok else "异常（" + head.hex() + "）")
-        else:
-            ok, magic = check_file_magic(path)
-            label = "ZIP 魔数" + ("正常" if ok else "异常（" + magic + "）")
-        out.append(f"| {os.path.basename(path)} | {os.path.getsize(path)} | {label} |")
+        try:
+            with open(path, "rb") as f:
+                head = f.read(4)
+            if kind == "json":
+                ok = head.lstrip()[:1] == b"{"
+                label = "JSON 起始" + ("正常" if ok else "异常（" + head.hex() + "）")
+            else:
+                ok, magic = check_file_magic(path)
+                label = "ZIP 魔数" + ("正常" if ok else "异常（" + magic + "）")
+            out.append(f"| {os.path.basename(path)} | {os.path.getsize(path)} | {label} |")
+        except OSError as exc:
+            out.append(
+                f"| {os.path.basename(path)} | - | 无法读取（{type(exc).__name__}: {exc}） |"
+            )
     gerber_path: str | None = None
     try:
         gerber_path = _gerber_path(case_dir)
