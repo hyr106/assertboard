@@ -106,6 +106,25 @@ class DigestTest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_digest_json_header_allows_leading_whitespace(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            dst = os.path.join(tmp, "case")
+            os.makedirs(dst)
+            for sub in ("export", "pcb"):
+                shutil.copytree(os.path.join(CASE1, sub), os.path.join(dst, sub))
+            from assertboard.baseline import _netlist_path
+
+            nl = _netlist_path(dst)
+            with open(nl, "rb") as f:
+                data = f.read()
+            with open(nl, "wb") as f:
+                f.write(b"    \n" + data)
+            d = build_digest(dst)
+            self.assertIn("JSON 起始正常", d)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_digest_supports_project_subdir_layout(self):
         """工程放在 <case>/project/{pcb,sch} 下的案例（如 upstream-rc-filter）也能生成摘要。"""
         d = build_digest(os.path.join(os.path.dirname(CASE1), "upstream-rc-filter"))

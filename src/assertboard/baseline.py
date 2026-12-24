@@ -796,10 +796,10 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     for path, kind in prod_items:
         try:
             with open(path, "rb") as f:
-                head = f.read(4)
+                head = f.read(64)
             if kind == "json":
-                ok = head.lstrip()[:1] == b"{"
-                label = "JSON 起始" + ("正常" if ok else "异常（" + head.hex() + "）")
+                ok = head.lstrip(b" \t\r\n")[:1] == b"{"
+                label = "JSON 起始" + ("正常" if ok else "异常（" + head[:4].hex() + "）")
             else:
                 ok, magic = check_file_magic(path)
                 label = "ZIP 魔数" + ("正常" if ok else "异常（" + magic + "）")
