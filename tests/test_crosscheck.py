@@ -1232,6 +1232,118 @@ class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
         self.assertEqual(study["summary"]["consensus"], 1)
         self.assertIn("矛盾复核策略", render_report(study))
 
+        import tempfile
+
+        # 场景 1：初始成功、矛盾复核请求 500 失败（含旧版无 conflict_recheck_pending 字段兼容），
+        # 下一轮 --resume 只补做 1 次 recheck，不重发初始提示词；全部澄清后再续跑则 0 新调用。
+        for w in (1, 3):
+            with self.subTest(workers=w), tempfile.TemporaryDirectory() as td:
+                def call_a(messages, **kw):
+                    if kw["model"] == R1.model:
+                        if "请重新逐句核对理由与判定口径" in messages[-1]["content"]:
+                            raise LLMError("HTTP 500 recheck backend error")
+                        return ChatResult(resp("PASS", "违反要求，不满足"), kw["model"], kw["provider"], 5, {})
+                    return ChatResult(resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {})
+
+                pA = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_a,
+                    conflict_recheck=True, workers=w,
+                )
+                self.assertEqual(pA["real_model_calls"], 3)
+                rva = next(r for r in pA["items"][0]["reviews"] if r["reviewer"] == R1.name)
+                self.assertTrue(rva["ok"])
+                self.assertTrue(rva.get("reason_conflict"))
+                self.assertTrue(rva.get("conflict_recheck_pending"))
+
+                legacy = json.loads(json.dumps(pA))
+                legacy["items"][0]["reviews"][0].pop("conflict_recheck_pending", None)
+                legacy_path = os.path.join(td, "legacy.json")
+                with open(legacy_path, "w", encoding="utf-8") as f:
+                    json.dump(legacy, f, ensure_ascii=False)
+
+                calls_b: list[tuple[str, str]] = []
+
+                def call_b(messages, _sink=calls_b, **kw):
+                    _sink.append((kw["model"], messages[-1]["content"]))
+                    return ChatResult(resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {})
+
+                pB = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_b,
+                    conflict_recheck=True, resume_from=legacy_path, workers=w,
+                )
+                self.assertEqual(len(calls_b), 1)
+                self.assertEqual(calls_b[0][0], R1.model)
+                self.assertIn("请重新逐句核对理由与判定口径", calls_b[0][1])
+                self.assertEqual(pB["real_model_calls"], 1)
+                self.assertEqual(pB["resume"]["recheck_only"], 1)
+                self.assertEqual(pB["resume"]["reused"], 1)
+                rvb1 = next(r for r in pB["items"][0]["reviews"] if r["reviewer"] == R1.name)
+                self.assertFalse(rvb1.get("reason_conflict", False))
+                self.assertFalse(rvb1.get("conflict_recheck_pending", False))
+                self.assertFalse(rvb1.get("reused", False))
+                self.assertEqual(rvb1.get("attempts", 1), 1)
+                self.assertEqual(rvb1["conflict_initial"]["reason"], "违反要求，不满足")
+
+                passB_path = os.path.join(td, "passB.json")
+                with open(passB_path, "w", encoding="utf-8") as f:
+                    json.dump(pB, f, ensure_ascii=False)
+                calls_c: list[str] = []
+
+                def call_c(messages, _sink=calls_c, **kw):
+                    _sink.append(kw["model"])
+                    return ChatResult(resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {})
+
+                pC = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_c,
+                    conflict_recheck=True, resume_from=passB_path, workers=w,
+                )
+                self.assertEqual(calls_c, [])
+                self.assertEqual(pC["real_model_calls"], 0)
+                self.assertEqual(pC["resume"]["reused"], 2)
+                self.assertEqual(pC["resume"]["recheck_only"], 0)
+
+        # 场景 2：--max-calls=1 只够初始调用时，预算截断的矛盾复核标记 pending，
+        # 下一轮 --resume 对欠账员只补 recheck、对被预算跳过的复核员补初始调用，预算与 real_model_calls 闭合。
+        with tempfile.TemporaryDirectory() as td:
+            def call_d(messages, **kw):
+                if kw["model"] == R1.model:
+                    return ChatResult(resp("PASS", "违反要求，不满足"), kw["model"], kw["provider"], 5, {})
+                return ChatResult(resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {})
+
+            pass1 = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_d,
+                conflict_recheck=True, max_calls=1, workers=1,
+            )
+            self.assertEqual(pass1["real_model_calls"], 1)
+            rv_d1 = next(r for r in pass1["items"][0]["reviews"] if r["reviewer"] == R1.name)
+            self.assertTrue(rv_d1.get("conflict_recheck_pending"))
+            self.assertIn("未发起矛盾复核", rv_d1.get("conflict_recheck_error", ""))
+
+            p1_path = os.path.join(td, "p1.json")
+            with open(p1_path, "w", encoding="utf-8") as f:
+                json.dump(pass1, f, ensure_ascii=False)
+
+            calls_e: list[tuple[str, str]] = []
+
+            def call_e(messages, _sink=calls_e, **kw):
+                _sink.append((kw["model"], messages[-1]["content"]))
+                return ChatResult(resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {})
+
+            pass2 = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_e,
+                conflict_recheck=True, resume_from=p1_path, max_calls=5, workers=1,
+            )
+            self.assertEqual(pass2["real_model_calls"], 2)
+            self.assertEqual(pass2["call_budget"]["used"], 2)
+            self.assertEqual(pass2["resume"]["recheck_only"], 1)
+            by_model = {}
+            for m, txt in calls_e:
+                by_model.setdefault(m, []).append(txt)
+            self.assertEqual(len(by_model.get(R1.model, [])), 1)
+            self.assertIn("请重新逐句核对理由与判定口径", by_model[R1.model][0])
+            self.assertEqual(len(by_model.get(R2.model, [])), 1)
+            self.assertNotIn("请重新逐句核对理由与判定口径", by_model[R2.model][0])
+
 
 class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
     def test_quota_error_not_retried_and_breaks_circuit(self):

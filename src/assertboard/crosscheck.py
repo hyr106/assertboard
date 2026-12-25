@@ -996,6 +996,8 @@ class ReviewOutcome:
     skipped_reason: str = ""
     #: 断点续跑复用的既有成功结果（本次未重新调用模型）
     reused: bool = False
+    #: 初始回答已成功但澄清复核尚未得到有效回答（预算用尽或复核请求失败），续跑只需补做复核
+    conflict_recheck_pending: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
@@ -1022,6 +1024,8 @@ class ReviewOutcome:
             out["skipped_reason"] = self.skipped_reason
         if self.reused:
             out["reused"] = True
+        if self.conflict_recheck_pending:
+            out["conflict_recheck_pending"] = True
         if self.elapsed_ms:
             out["elapsed_ms"] = self.elapsed_ms
         if self.usage:
@@ -1093,6 +1097,7 @@ class ReviewOutcome:
             quota_exhausted=bool(data.get("quota_exhausted", False)),
             skipped_reason=str(data.get("skipped_reason", "")),
             reused=bool(reused or data.get("reused", False)),
+            conflict_recheck_pending=bool(data.get("conflict_recheck_pending", False)),
         )
 
 
@@ -1292,6 +1297,7 @@ def _call_single_reviewer(
             if budget is not None and not budget.reserve():
                 outcome.conflict_initial = initial
                 outcome.conflict_recheck_error = "已达到模型调用上限（--max-calls），未发起矛盾复核调用"
+                outcome.conflict_recheck_pending = True
                 outcome.attempts = calls_made
                 outcome.previous_errors = previous_errors
                 outcome.elapsed_ms = total_elapsed_ms
@@ -1313,6 +1319,7 @@ def _call_single_reviewer(
             else:
                 outcome.conflict_initial = initial
                 outcome.conflict_recheck_error = second.error or "复核调用失败"
+                outcome.conflict_recheck_pending = True
                 if is_quota_error_text(outcome.conflict_recheck_error):
                     outcome.quota_exhausted = True
 
@@ -1371,6 +1378,78 @@ def _call_with_guards(
             outcome.error or outcome.conflict_recheck_error or "quota_exhausted",
         )
     return outcome
+
+
+def _call_pending_conflict_recheck(
+    prior: ReviewOutcome,
+    rv: Reviewer,
+    messages: list[dict[str, str]],
+    *,
+    call: Callable[..., Any],
+    timeout: float,
+    max_tokens: int,
+    health: ReviewerHealth | None,
+    budget: CallBudget | None,
+) -> ReviewOutcome:
+    """续跑时只补做此前欠账的矛盾复核，不重复调用初始提示词。
+
+    返回结果的 ``attempts`` 只计本轮真实发出的复核 HTTP/模型调用次数（0 或 1），
+    ``reused=False``，保证 ``sum(attempts of non-reused) == real_model_calls`` 严格闭合。
+    """
+    initial = prior.conflict_initial or {
+        "verdict": prior.verdict,
+        "reason": prior.reason,
+        "conflict_hint": prior.conflict_hint,
+    }
+
+    def deferred(error: str, *, quota: bool = False) -> ReviewOutcome:
+        return ReviewOutcome(
+            rv.name,
+            True,
+            verdict=prior.verdict,
+            reason=prior.reason,
+            confidence=prior.confidence,
+            reason_conflict=True,
+            conflict_hint=prior.conflict_hint,
+            attempts=0,
+            conflict_initial=dict(initial),
+            conflict_recheck_error=error,
+            conflict_recheck_pending=True,
+            quota_exhausted=quota,
+            previous_errors=list(prior.previous_errors),
+        )
+
+    if health is not None:
+        first_error = health.quota_error(rv.name)
+        if first_error:
+            return deferred(
+                f"已跳过：同一复核员此前余额/配额不足（{_short(first_error, 100)}），未补做矛盾复核",
+                quota=True,
+            )
+    if budget is not None and not budget.reserve():
+        return deferred("已达到模型调用上限（--max-calls），未发起矛盾复核调用")
+
+    second = _call_single_reviewer_once(
+        rv,
+        _conflict_recheck_messages(messages, prior),
+        call=call,
+        timeout=timeout,
+        max_tokens=max_tokens,
+    )
+    if second.ok:
+        second.conflict_initial = dict(initial)
+        second.attempts = 1
+        second.previous_errors = list(prior.previous_errors)
+        return second
+
+    quota = second.quota_exhausted or is_quota_error_text(second.error)
+    if quota and health is not None:
+        health.mark_quota(rv.name, second.error or "quota_exhausted")
+    out = deferred(second.error or "复核调用失败", quota=quota)
+    out.attempts = 1  # 本次复核请求确实已发出（即使失败）
+    out.elapsed_ms = second.elapsed_ms
+    out.usage = second.usage
+    return out
 
 
 def review_one(
@@ -1671,6 +1750,7 @@ def run_crosscheck(
             canonical.encode("utf-8")
         ).hexdigest()
     reused: dict[tuple[str, str], ReviewOutcome] = {}
+    pending_rechecks: dict[tuple[str, str], ReviewOutcome] = {}
     prior_study: dict[str, Any] | None = None
     prior_real_calls = 0
     stale_spec_skipped = 0
@@ -1760,11 +1840,22 @@ def run_crosscheck(
                         f"{rv_obj.verdict!r}"
                     )
                 key = (aid, rv_obj.reviewer)
-                if key in reused:
+                if key in reused or key in pending_rechecks:
                     raise CrosscheckError(
                         f"续跑文件存在重复复核记录：{aid} × {rv_obj.reviewer}，拒绝复用"
                     )
-                reused[key] = rv_obj
+                if (
+                    conflict_recheck
+                    and rv_obj.reason_conflict
+                    and (
+                        rv_data.get("conflict_recheck_pending") is True
+                        or bool(rv_obj.conflict_recheck_error)
+                    )
+                ):
+                    # 初始回答已成功但欠一次有效矛盾复核：只补做 recheck，不重发初始提示词
+                    pending_rechecks[key] = rv_obj
+                else:
+                    reused[key] = rv_obj
     items: list[dict[str, Any]] = []
     real_calls = 0
     eff_workers = 1 if fixture is not None else max(1, int(workers or 1))
@@ -1793,11 +1884,23 @@ def run_crosscheck(
 
         if live_jobs:
             with ThreadPoolExecutor(max_workers=min(eff_workers, len(live_jobs))) as pool:
-                fut_map = [
-                    (
-                        idx,
-                        rv_idx,
-                        pool.submit(
+                fut_map = []
+                for idx, rv_idx, job_r, rv, msgs in live_jobs:
+                    prior_initial = pending_rechecks.get((job_r.assertion_id, rv.name))
+                    if prior_initial is not None:
+                        fut = pool.submit(
+                            _call_pending_conflict_recheck,
+                            prior_initial,
+                            rv,
+                            msgs,
+                            call=call,
+                            timeout=timeout,
+                            max_tokens=max_tokens,
+                            health=health,
+                            budget=budget,
+                        )
+                    else:
+                        fut = pool.submit(
                             _call_with_guards,
                             rv,
                             msgs,
@@ -1809,10 +1912,8 @@ def run_crosscheck(
                             conflict_recheck=conflict_recheck,
                             health=health,
                             budget=budget,
-                        ),
-                    )
-                    for idx, rv_idx, _r, rv, msgs in live_jobs
-                ]
+                        )
+                    fut_map.append((idx, rv_idx, fut))
                 for idx, rv_idx, fut in fut_map:
                     outcomes_by_idx[idx][rv_idx] = fut.result()
 
@@ -1852,7 +1953,10 @@ def run_crosscheck(
                     reused.get((r.assertion_id, rv.name)) for rv in reviewers
                 ]
                 missing = [
-                    rv for rv, slot in zip(reviewers, slot_outcomes) if slot is None
+                    rv
+                    for rv, slot in zip(reviewers, slot_outcomes)
+                    if slot is None
+                    and (r.assertion_id, rv.name) not in pending_rechecks
                 ]
                 if missing:
                     fresh_outcomes = review_one(
@@ -1873,9 +1977,32 @@ def run_crosscheck(
                     )
                     fresh_map = {o.reviewer: o for o in fresh_outcomes}
                     for i, rv in enumerate(reviewers):
-                        if slot_outcomes[i] is None:
+                        if slot_outcomes[i] is None and (r.assertion_id, rv.name) not in pending_rechecks:
                             slot_outcomes[i] = fresh_map[rv.name]
                     real_calls += sum(o.attempts for o in fresh_outcomes if not o.reused)
+                for i, rv in enumerate(reviewers):
+                    prior_initial = pending_rechecks.get((r.assertion_id, rv.name))
+                    if prior_initial is not None and slot_outcomes[i] is None:
+                        a = amap.get(r.assertion_id)
+                        msgs = (
+                            build_blind_messages(
+                                r, a, engineering_digest, intent_map.get(r.assertion_id, "")
+                            )
+                            if blind
+                            else build_messages(r, a)
+                        )
+                        recheck_out = _call_pending_conflict_recheck(
+                            prior_initial,
+                            rv,
+                            msgs,
+                            call=call,
+                            timeout=timeout,
+                            max_tokens=max_tokens,
+                            health=health,
+                            budget=budget,
+                        )
+                        slot_outcomes[i] = recheck_out
+                        real_calls += recheck_out.attempts
                 outcomes = [o for o in slot_outcomes if o is not None]
 
             item = summarize_item(r, outcomes)
@@ -1947,6 +2074,7 @@ def run_crosscheck(
             "source": os.path.basename(resume_from or ""),
             "prior_generated_at": prior_study.get("generated_at", ""),
             "reused": reused_count,
+            "recheck_only": len(pending_rechecks),
             "new_model_calls": real_calls,
             "prior_real_model_calls": prior_real_calls,
             "stale_spec_skipped": stale_spec_skipped,

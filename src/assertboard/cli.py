@@ -1149,6 +1149,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "elapsed_ms": rv.get("elapsed_ms", 0),
                     "usage": rv.get("usage", {}),
                     "quota_exhausted": rv.get("quota_exhausted", False),
+                    "conflict_recheck_pending": rv.get("conflict_recheck_pending", False),
                     "skipped_reason": rv.get("skipped_reason", ""),
                     "error": rv.get("error", ""),
                 }
