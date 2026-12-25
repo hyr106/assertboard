@@ -744,6 +744,19 @@ class TestDrcGroups(unittest.TestCase):
         base.update(cd)
         return [{"uuid": "b", "name": "PCB1", "ready": True, "stackup": {"layers": stackup_layers()}, "copperLayerCount": 4, "checkDetailed": base}]
 
+    def test_empty_groups_is_unverifiable_not_pass(self):
+        ev = evidence(pcbs=self._pcb(totalCount=0, failedItems=0, groups=[], violations=[]))
+        r = evaluate(assertion("pcb_drc_groups", {}), make_ctx(ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("没有任何分组明细", r.note)
+
+    def test_missing_groups_field_is_unverifiable(self):
+        pcb = self._pcb()
+        pcb[0]["checkDetailed"].pop("groups")
+        r = evaluate(assertion("pcb_drc_groups", {}), make_ctx(evidence(pcbs=pcb)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("缺失或格式异常", r.note)
+
     def test_exempt_group_passes_with_note(self):
         ev = evidence(pcbs=self._pcb())
         r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": ["Netlist Error"]}), make_ctx(ev))

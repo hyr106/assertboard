@@ -1119,12 +1119,16 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
             return _unverifiable(a, f"PCB {name} 的 checkDetailed 结果不是对象，不得判定")
 
         raw_groups = cd.get("groups")
-        if raw_groups is not None and (
-            not isinstance(raw_groups, list)
-            or any(not isinstance(g, dict) for g in raw_groups)
+        if not isinstance(raw_groups, list) or any(
+            not isinstance(g, dict) for g in raw_groups
         ):
-            return _unverifiable(a, f"PCB {name} 的 DRC 分组字段格式异常，无法判定")
-        groups = [g for g in (raw_groups or []) if isinstance(g, dict)]
+            return _unverifiable(a, f"PCB {name} 的 DRC 分组字段缺失或格式异常，无法判定")
+        groups = list(raw_groups)
+        if not groups:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC 结果没有任何分组明细，无法确认规则检查是否完整",
+            )
         failed_items = _int_field(cd, "failedItems")
         total = _int_field(cd, "totalCount")
         if failed_items is None or total is None:
@@ -1135,11 +1139,6 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
                 f"PCB {name} 有 {failed_items} 条规则检查失败（failedItems>0），结果不完整，不得判定",
             )
 
-        if not groups and total > 0:
-            return _unverifiable(
-                a,
-                f"PCB {name} 的 DRC totalCount={total} 但没有分组明细，无法判断违规属于哪一组",
-            )
 
         gtext = []
         for g in groups:
