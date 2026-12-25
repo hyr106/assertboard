@@ -268,6 +268,59 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertNotIn("max_tokens", render_probe_text({"results": []}))
         json.dumps(rep_v, allow_nan=False)
 
+        # 批次 AL：超大 int timeout/max_tokens 抛预期 ValueError 而非 OverflowError，错误回显不再崩溃
+        _al_called_before = len(called)
+        for bad_kw, msg_kw in [
+            ({"timeout": 10**5000}, "预检 timeout 必须是有限正数"),
+            ({"max_tokens": 10**5000}, "预检 max_tokens 必须是正整数"),
+        ]:
+            with self.assertRaises(ValueError) as ctx_lim:
+                probe_reviewers([R1], call=fake, **bad_kw)
+            self.assertIn(msg_kw, str(ctx_lim.exception))
+        self.assertEqual(len(called), _al_called_before)  # 未发起任何新调用
+
+        # 模拟服务端元数据/错误信息携带孤立代理字符（正文严格为 OK 满足探针词匹配）
+        def surrogate_reply(messages, **kw):
+            return ChatResult(
+                content="OK", model="model\ud800", provider=kw["provider"],
+                elapsed_ms=1, raw_finish_reason="stop\ud800", usage={"\ud800tok": 5},
+            )
+
+        rep_sur = probe_reviewers([R1], call=surrogate_reply, timeout=5)
+        self.assertTrue(rep_sur["results"][0]["ok"])
+        _ = json.dumps(rep_sur, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        self.assertNotIn("\ud800", json.dumps(rep_sur, ensure_ascii=False))
+
+        from assertboard.llm.provider import LLMError as _LLME_al
+
+        def surrogate_err_call(messages, **kw):
+            raise _LLME_al("401 无效\ud800密钥 sk-test-secret-1234567890")
+
+        rep_serr = probe_reviewers([R1], call=surrogate_err_call, timeout=5)
+        self.assertFalse(rep_serr["results"][0]["ok"])
+        self.assertNotIn("sk-test-secret", json.dumps(rep_serr, ensure_ascii=False))
+        _ = json.dumps(rep_serr, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+        class _BrokenStrErr(Exception):
+            def __str__(self) -> str:
+                raise RuntimeError("__str__ broken")
+
+        def broken_call(messages, **kw):
+            raise _BrokenStrErr("x")
+
+        rep_br = probe_reviewers([R1], call=broken_call, timeout=5)
+        self.assertFalse(rep_br["results"][0]["ok"])
+        self.assertTrue(rep_br["results"][0]["error"])
+        _ = json.dumps(rep_br, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+        # check_reviewer_configs 对损坏 __str__ 异常也不外抛
+        from unittest import mock as _mock_cfg_al
+        from assertboard.llm.preflight import check_reviewer_configs
+        with _mock_cfg_al.patch("assertboard.llm.preflight.resolve_config", side_effect=_BrokenStrErr()):
+            cfg_br = check_reviewer_configs([R1])
+        self.assertFalse(cfg_br["results"][0]["config_ok"])
+        _ = json.dumps(cfg_br, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
     def test_empty_reply_is_treated_as_failure(self):
         def fake(messages, **kw):
             return ChatResult(
@@ -819,6 +872,18 @@ class TestRenderProbeTextMalformed(unittest.TestCase):
     def test_non_dict_report_renders_not_ready(self):
         text = render_probe_text(None)  # type: ignore[arg-type]
         self.assertIn("NOT_READY", text)
+        # 批次 AL：render_probe_text 对超大 int reply/error/quota 与孤立代理字符串均可安全渲染
+        text_huge = render_probe_text({
+            "ok": False,
+            "ready": False,
+            "quota_exhausted": [10**5000, "b/b"],
+            "results": [
+                {"reviewer": "a/a\ud800", "ok": True, "reply": 10**5000, "elapsed_ms": 12},
+                {"reviewer": "b/b", "ok": False, "error": 10**5000, "skipped_reason": "quota\ud800"},
+            ],
+        })
+        self.assertIsInstance(text_huge, str)
+        _ = text_huge.encode("utf-8")
 
 
 if __name__ == "__main__":

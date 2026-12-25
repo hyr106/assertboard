@@ -72,12 +72,48 @@ class CrosscheckError(RuntimeError):
     """交叉验证无法执行（配置错误、断言 ID 不存在等）。"""
 
 
+def _no_surrogates(s: str) -> str:
+    """清除字符串中的孤立代理字符（普通字符串零开销原样返回）。"""
+    try:
+        s.encode("utf-8")
+        return s
+    except UnicodeEncodeError:
+        return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
 def _safe_str(value: Any) -> str:
     """安全调用 str()：自定义对象 __str__ 抛错或超大整数转字符串超限时回退占位文本。"""
     try:
-        return str(value)
+        s = value if isinstance(value, str) else str(value)
     except Exception:  # noqa: BLE001 - 异常隔离边界内绝不因异常对象自身 __str__ 损坏而外抛
         return "<unprintable>"
+    return _no_surrogates(s)
+
+
+def _safe_repr(value: Any) -> str:
+    """安全 repr()：超大 int repr 溢出时回退到已清洗字符串的 repr。"""
+    try:
+        return repr(value)
+    except Exception:  # noqa: BLE001
+        return repr(_safe_str(value))
+
+
+def _clean_json_strings(value: Any, _depth: int = 0) -> Any:
+    """递归清洗 JSON 负载中的孤立代理（无代理字符串/键完全不变，哈希兼容）。"""
+    if _depth > 32:
+        return value
+    if isinstance(value, str):
+        return _no_surrogates(value)
+    if isinstance(value, dict):
+        return {
+            (_no_surrogates(k) if isinstance(k, str) else k): _clean_json_strings(v, _depth + 1)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_clean_json_strings(x, _depth + 1) for x in value]
+    if isinstance(value, tuple):
+        return tuple(_clean_json_strings(x, _depth + 1) for x in value)
+    return value
 
 
 def assertion_spec_sha256(a: Assertion | None) -> str:
@@ -97,7 +133,7 @@ def assertion_spec_sha256(a: Assertion | None) -> str:
         "source": a.source,
         "severity": a.severity,
     }
-    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    raw = json.dumps(_clean_json_strings(payload), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
@@ -1103,6 +1139,19 @@ class ReviewOutcome:
     #: 初始回答已成功但澄清复核尚未得到有效回答（预算用尽或复核请求失败），续跑只需补做复核
     conflict_recheck_pending: bool = False
 
+    def __post_init__(self) -> None:
+        for fname in (
+            "reviewer", "verdict", "reason", "confidence", "error",
+            "conflict_hint", "conflict_recheck_error", "skipped_reason",
+        ):
+            val = getattr(self, fname, "")
+            if isinstance(val, str):
+                setattr(self, fname, _no_surrogates(val))
+        if isinstance(self.previous_errors, list):
+            self.previous_errors = [
+                _no_surrogates(x) if isinstance(x, str) else x for x in self.previous_errors
+            ]
+
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"reviewer": self.reviewer, "ok": self.ok}
         if self.ok:
@@ -1149,78 +1198,106 @@ class ReviewOutcome:
         attempts_raw = data.get("attempts", 1)
         if attempts_raw is None:
             attempts = 1
-        elif type(attempts_raw) is int and attempts_raw >= 0:
+        elif type(attempts_raw) is int and 0 <= attempts_raw and attempts_raw.bit_length() <= 63:
             attempts = attempts_raw
         else:
-            raise ValueError(f"attempts 必须是非负整数，实际 {attempts_raw!r}")
+            raise ValueError(f"attempts 必须是非负整数，实际 {_safe_repr(attempts_raw)}")
         elapsed_raw = data.get("elapsed_ms", 0)
         if elapsed_raw is None:
             elapsed_ms = 0
-        elif type(elapsed_raw) is int and elapsed_raw >= 0:
+        elif type(elapsed_raw) is int and 0 <= elapsed_raw and elapsed_raw.bit_length() <= 63:
             elapsed_ms = elapsed_raw
         else:
-            raise ValueError(f"elapsed_ms 必须是非负整数，实际 {elapsed_raw!r}")
+            raise ValueError(f"elapsed_ms 必须是非负整数，实际 {_safe_repr(elapsed_raw)}")
+
         def _bool_field(key: str, default: bool = False) -> bool:
             raw = data.get(key, default)
             if raw is None:
                 return default
             if type(raw) is not bool:
-                raise ValueError(f"{key} 必须是布尔值，实际 {raw!r}")
+                raise ValueError(f"{key} 必须是布尔值，实际 {_safe_repr(raw)}")
             return raw
 
+        def _str_field(key: str, default: str = "") -> str:
+            raw = data.get(key, default)
+            if raw is None:
+                return ""
+            if not isinstance(raw, str):
+                raise ValueError(f"{key} 必须是字符串，实际类型 {type(raw).__name__}")
+            return _no_surrogates(raw)
+
         ok_val = _bool_field("ok", False)
-        if "error" in data and data.get("error") is not None and not isinstance(data.get("error"), str):
-            raise ValueError("error 必须是字符串")
-        if ok_val and str(data.get("error") or "").strip():
+        error_val = _str_field("error")
+        if ok_val and error_val.strip():
             raise ValueError("ok=true 的复核条目不应携带非空 error")
         usage_raw = data.get("usage")
         if usage_raw is None:
             usage: dict[str, Any] = {}
         elif isinstance(usage_raw, dict):
-            if any(not isinstance(k, str) for k in usage_raw):
-                raise ValueError("usage 的键必须是字符串")
-            if _contains_nonfinite(usage_raw):
-                raise ValueError("usage 含非有限数值（NaN/Infinity）")
-            usage = dict(usage_raw)
+            def _clean_usage(v: Any, depth: int = 0) -> Any:
+                if depth > 8:
+                    raise ValueError("usage 嵌套层级过深")
+                if isinstance(v, dict):
+                    out: dict[str, Any] = {}
+                    for k, sub in v.items():
+                        if not isinstance(k, str):
+                            raise ValueError("usage 的键必须是字符串")
+                        ck = _no_surrogates(k)
+                        if not ck or len(ck) > 128:
+                            continue
+                        out[ck] = _clean_usage(sub, depth + 1)
+                    return out
+                if type(v) is int:
+                    if v.bit_length() > 4096:
+                        raise ValueError("usage 含超限大整数")
+                    return v
+                if isinstance(v, float) and math.isfinite(v):
+                    return v
+                raise ValueError("usage 值必须是有限数值或嵌套对象（且不含 NaN/Infinity）")
+
+            usage = _clean_usage(usage_raw)
         else:
             raise ValueError(f"usage 必须是对象，实际 {type(usage_raw).__name__}")
         prev_raw = data.get("previous_errors")
         if prev_raw is None:
             previous_errors: list[str] = []
         elif isinstance(prev_raw, list):
-            previous_errors = [str(item) for item in prev_raw]
+            if not all(isinstance(x, str) for x in prev_raw):
+                raise ValueError("previous_errors 元素必须是字符串")
+            previous_errors = [_no_surrogates(x) for x in prev_raw]
         else:
-            raise ValueError("previous_errors 必须是数组")
-        conflict_initial_raw = data.get("conflict_initial")
-        if conflict_initial_raw is None:
-            conflict_initial: dict[str, str] | None = None
-        elif isinstance(conflict_initial_raw, dict):
-            conflict_initial = {
-                str(k): str(v) for k, v in conflict_initial_raw.items()
-            }
+            raise ValueError("previous_errors 必须是字符串列表")
+        ci_raw = data.get("conflict_initial")
+        if ci_raw is None:
+            conflict_initial: dict[str, str] = {}
+        elif isinstance(ci_raw, dict):
+            conflict_initial = {}
+            for k, v in ci_raw.items():
+                if not isinstance(k, str) or (v is not None and not isinstance(v, str)):
+                    raise ValueError("conflict_initial 的键和值必须是字符串")
+                conflict_initial[_no_surrogates(k)] = _no_surrogates(v) if isinstance(v, str) else ""
         else:
             raise ValueError("conflict_initial 必须是对象")
         return cls(
-            reviewer=str(data.get("reviewer", "")),
+            reviewer=_str_field("reviewer"),
             ok=ok_val,
-            verdict=str(data.get("verdict", "")),
-            reason=str(data.get("reason", "")),
-            confidence=str(data.get("confidence", "")),
-            error=str(data.get("error", "")),
+            verdict=_str_field("verdict"),
+            reason=_str_field("reason"),
+            confidence=_str_field("confidence"),
+            error=error_val,
             elapsed_ms=elapsed_ms,
             usage=usage,
             reason_conflict=_bool_field("reason_conflict", False),
-            conflict_hint=str(data.get("conflict_hint") or ""),
+            conflict_hint=_str_field("conflict_hint"),
             attempts=attempts,
             previous_errors=previous_errors,
             conflict_initial=conflict_initial,
-            conflict_recheck_error=str(data.get("conflict_recheck_error") or ""),
+            conflict_recheck_error=_str_field("conflict_recheck_error"),
             quota_exhausted=_bool_field("quota_exhausted", False),
-            skipped_reason=str(data.get("skipped_reason", "")),
+            skipped_reason=_str_field("skipped_reason"),
             reused=bool(reused or _bool_field("reused", False)),
             conflict_recheck_pending=_bool_field("conflict_recheck_pending", False),
         )
-
 
 def _contains_nonfinite(value: Any, depth: int = 0) -> bool:
     if isinstance(value, float):
@@ -1778,7 +1855,8 @@ def summarize_item(result: Result, outcomes: list[ReviewOutcome]) -> dict[str, A
     outcome 判定顺序：ERROR 跳过 → 有分歧 disputed → 有人失败 incomplete
     → 全部失败 failed → 有复核员理由与结论疑似矛盾 suspect → 全部一致 consensus。
     """
-    engine = result.verdict.value
+    raw_v = getattr(result.verdict, "value", result.verdict)
+    engine = _no_surrogates(_safe_str(raw_v))
     valid = [o for o in outcomes if o.ok]
     disagree = [o for o in valid if o.verdict != engine]
     failed = [o for o in outcomes if not o.ok]
@@ -1798,15 +1876,15 @@ def summarize_item(result: Result, outcomes: list[ReviewOutcome]) -> dict[str, A
         outcome = OUTCOME_CONSENSUS
 
     return {
-        "id": result.assertion_id,
-        "kind": result.kind,
-        "description": result.description,
+        "id": _no_surrogates(_safe_str(result.assertion_id)),
+        "kind": _no_surrogates(_safe_str(result.kind)),
+        "description": _no_surrogates(_safe_str(result.description)),
         "engine_verdict": engine,
         "outcome": outcome,
         "escalated": outcome in ESCALATED_OUTCOMES,
-        "disagreeing": [o.reviewer for o in disagree],
-        "suspect_reviewers": [o.reviewer for o in suspect],
-        "failed_reviewers": [o.reviewer for o in failed],
+        "disagreeing": [_safe_str(o.reviewer) for o in disagree],
+        "suspect_reviewers": [_safe_str(o.reviewer) for o in suspect],
+        "failed_reviewers": [_safe_str(o.reviewer) for o in failed],
         "reviews": [o.to_dict() for o in outcomes],
     }
 
@@ -1862,12 +1940,12 @@ def _read_validated_prior_study(
     供批量执行器在扫描磁盘历史轮次文件时预筛可用候选（避免坏文件直接中断案例）。
     """
     if not isinstance(resume_from, (str, os.PathLike)) or not str(resume_from).strip():
-        raise CrosscheckError(f"续跑文件路径必须是非空字符串或路径对象，实际 {resume_from!r}")
+        raise CrosscheckError(f"续跑文件路径必须是非空字符串或路径对象，实际 {_safe_repr(resume_from)}")
     try:
         with open(resume_from, encoding="utf-8-sig") as f:
             prior_study = json.load(f)
     except FileNotFoundError as exc:
-        raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
+        raise CrosscheckError(f"续跑文件不存在: {_safe_str(resume_from)}") from exc
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise CrosscheckError(f"续跑文件不可读或不是合法 JSON: {exc}") from exc
     if not isinstance(prior_study, dict):
@@ -1876,7 +1954,7 @@ def _read_validated_prior_study(
         raise CrosscheckError("续跑文件不是真实模型运行结果（mode=live），不能复用")
     if prior_study.get("case") != case_name:
         raise CrosscheckError(
-            f"续跑文件案例不一致：{prior_study.get('case')!r} != {case_name!r}"
+            f"续跑文件案例不一致：{_safe_repr(prior_study.get('case'))} != {_safe_repr(case_name)}"
         )
     prior_blind = prior_study.get("blind")
     if not isinstance(prior_blind, bool) or prior_blind != bool(blind):
@@ -1890,7 +1968,7 @@ def _read_validated_prior_study(
     prior_calls_raw = prior_study.get("real_model_calls", 0)
     if type(prior_calls_raw) is not int or prior_calls_raw < 0:
         raise CrosscheckError(
-            f"续跑文件 real_model_calls 必须是非负整数，实际 {prior_calls_raw!r}"
+            f"续跑文件 real_model_calls 必须是非负整数，实际 {_safe_repr(prior_calls_raw)}"
         )
     prior_items = prior_study.get("items", [])
     if prior_items is None:
@@ -1900,7 +1978,7 @@ def _read_validated_prior_study(
     for it in prior_items:
         if not isinstance(it, dict):
             raise CrosscheckError("续跑文件 items 存在非对象条目")
-        aid = str(it.get("id", ""))
+        aid = _safe_str(it.get("id") or "")
         prior_reviews = it.get("reviews", [])
         if prior_reviews is None:
             prior_reviews = []
@@ -1967,9 +2045,9 @@ def evaluate_resume_candidate(
     recheck_only = 0
     prior_items = prior_study.get("items")
     for it in prior_items if isinstance(prior_items, list) else []:
-        aid = str(it.get("id", ""))
+        aid = _safe_str(it.get("id") or "")
         current_spec = spec_hashes.get(aid, "")
-        prior_spec = str(it.get("spec_sha256", "") or "")
+        prior_spec = _safe_str(it.get("spec_sha256") or "")
         if not (bool(current_spec) and prior_spec == current_spec):
             continue
         for rv_data in it.get("reviews") or []:
@@ -2071,39 +2149,51 @@ def run_crosscheck(
             )
         seen_reviewers.add(rv.name)
     if not isinstance(blind, bool):
-        raise CrosscheckError(f"blind 必须是布尔值，实际 {blind!r}")
+        raise CrosscheckError(f"blind 必须是布尔值，实际 {_safe_repr(blind)}")
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
+        or (isinstance(timeout, int) and timeout.bit_length() > 1024)
         or not math.isfinite(timeout)
         or timeout <= 0
     ):
-        raise CrosscheckError(f"timeout 必须是有限正数，实际 {timeout!r}")
-    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
-        raise CrosscheckError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+        raise CrosscheckError(f"timeout 必须是有限正数，实际 {_safe_repr(timeout)}")
+    if (
+        isinstance(max_tokens, bool)
+        or not isinstance(max_tokens, int)
+        or max_tokens <= 0
+        or max_tokens.bit_length() > 31
+    ):
+        raise CrosscheckError(f"max_tokens 必须是正整数，实际 {_safe_repr(max_tokens)}")
     if isinstance(workers, bool) or not isinstance(workers, int) or workers < 0:
-        raise CrosscheckError(f"workers 必须是非负整数，实际 {workers!r}")
+        raise CrosscheckError(f"workers 必须是非负整数，实际 {_safe_repr(workers)}")
     if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
-        raise CrosscheckError(f"retries 必须是非负整数，实际 {retries!r}")
+        raise CrosscheckError(f"retries 必须是非负整数，实际 {_safe_repr(retries)}")
     if (
         isinstance(retry_delay, bool)
         or not isinstance(retry_delay, (int, float))
+        or (isinstance(retry_delay, int) and retry_delay.bit_length() > 1024)
         or not math.isfinite(retry_delay)
         or retry_delay < 0
     ):
-        raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {retry_delay!r}")
-    if isinstance(max_calls, bool) or not isinstance(max_calls, int) or max_calls < 0:
-        raise CrosscheckError(f"max_calls 必须是非负整数，实际 {max_calls!r}")
+        raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {_safe_repr(retry_delay)}")
+    if (
+        isinstance(max_calls, bool)
+        or not isinstance(max_calls, int)
+        or max_calls < 0
+        or max_calls.bit_length() > 63
+    ):
+        raise CrosscheckError(f"max_calls 必须是非负整数，实际 {_safe_repr(max_calls)}")
     if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
-        raise CrosscheckError(f"case_dir 必须是非空字符串或路径对象，实际 {case_dir!r}")
+        raise CrosscheckError(f"case_dir 必须是非空字符串或路径对象，实际 {_safe_repr(case_dir)}")
     if assertion_file is not None and (
         not isinstance(assertion_file, (str, os.PathLike)) or not str(assertion_file).strip()
     ):
-        raise CrosscheckError(f"assertion_file 必须是非空字符串或路径对象，实际 {assertion_file!r}")
+        raise CrosscheckError(f"assertion_file 必须是非空字符串或路径对象，实际 {_safe_repr(assertion_file)}")
     if resume_from is not None and (
         not isinstance(resume_from, (str, os.PathLike)) or not str(resume_from).strip()
     ):
-        raise CrosscheckError(f"resume_from 必须是非空字符串或路径对象，实际 {resume_from!r}")
+        raise CrosscheckError(f"resume_from 必须是非空字符串或路径对象，实际 {_safe_repr(resume_from)}")
     retries = int(retries)
     retry_delay = float(retry_delay)
     max_calls = int(max_calls)
@@ -2113,7 +2203,7 @@ def run_crosscheck(
         for aid, entry in fixture.items():
             if not isinstance(entry, dict):
                 raise CrosscheckError(
-                    f"夹具中断言 {aid!r} 的响应必须是对象（复核员 → 响应），实际为 {type(entry).__name__}"
+                    f"夹具中断言 {_safe_repr(aid)} 的响应必须是对象（复核员 → 响应），实际为 {type(entry).__name__}"
                 )
     if assertion_file is None:
         assertion_file = os.path.join(case_dir, "assertions.json")
@@ -2155,7 +2245,7 @@ def run_crosscheck(
             if blind
             else build_messages(r, a)
         )
-        canonical = json.dumps(msgs, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        canonical = json.dumps(_clean_json_strings(msgs), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         messages_sha_by_id[r.assertion_id] = hashlib.sha256(
             canonical.encode("utf-8")
         ).hexdigest()
@@ -2182,12 +2272,12 @@ def run_crosscheck(
         if not isinstance(prior_items, list):
             prior_items = []
         for it in prior_items:
-            aid = str(it.get("id", ""))
+            aid = _safe_str(it.get("id") or "")
             current_spec = spec_hashes.get(aid, "")
-            prior_spec = str(it.get("spec_sha256", "") or "")
+            prior_spec = _safe_str(it.get("spec_sha256") or "")
             spec_matches = bool(current_spec) and prior_spec == current_spec
             current_msg_sha = messages_sha_by_id.get(aid, "")
-            prior_msg_sha = str(it.get("messages_sha256", "") or "")
+            prior_msg_sha = _safe_str(it.get("messages_sha256") or "")
             context_matches = bool(current_msg_sha) and prior_msg_sha == current_msg_sha
             for rv_data in (it.get("reviews") or []):
                 if rv_data.get("ok") is not True:
@@ -2469,8 +2559,8 @@ def run_crosscheck(
     return study
 
 
-def _short(text: str, limit: int = 160) -> str:
-    t = " ".join(text.split())
+def _short(text: Any, limit: int = 160) -> str:
+    t = " ".join(_safe_str(text).split())
     return t if len(t) <= limit else t[: limit - 1] + "…"
 
 

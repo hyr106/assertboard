@@ -2567,6 +2567,64 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                         call=lambda messages, **kw: self._ok(kw),
                     )
 
+            # 批次 AL：超大 int 参数抛 CrosscheckError 而非 OverflowError/裸 ValueError，且不触发 run_case
+            from unittest import mock as _mock_al
+            from types import SimpleNamespace as _SN_al
+            with _mock_al.patch("assertboard.crosscheck.run_case", side_effect=AssertionError("run_case must not be called")):
+                for _al_kw in [
+                    {"timeout": 10**5000}, {"retry_delay": 10**5000},
+                    {"max_tokens": 10**5000}, {"max_calls": 10**5000},
+                    {"blind": 10**5000}, {"resume_from": 10**5000},
+                    {"assertion_file": 10**5000},
+                ]:
+                    with self.assertRaises(CrosscheckError):
+                        run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], **_al_kw)
+                with self.assertRaises(CrosscheckError):
+                    run_crosscheck(10**5000, reviewers=[R1, R2], ids=["B1-3"])
+
+            # 批次 AL：断点续跑兼容 "error": null 与孤立代理 reason，序列化安全；非 str reason 拒用并报 CrosscheckError
+            _al_prior = json.loads(json.dumps(study, ensure_ascii=True))
+            _al_items = _al_prior["items"]
+            for _rv in _al_items[0]["reviews"]:
+                _rv["error"] = None
+            _al_items[0]["reviews"][0]["reason"] = "合理\ud800复核意见"
+            _al_prior_path = os.path.join(tmp, "prior_al_null_sur.json")
+            with open(_al_prior_path, "w", encoding="utf-8") as _f_al:
+                _f_al.write(json.dumps(_al_prior, ensure_ascii=True))
+            with _mock_al.patch("assertboard.crosscheck._call_with_guards", side_effect=AssertionError("不应产生新模型复核调用")):
+                _al_resumed = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-3"],
+                    call=lambda messages, **kw: self._ok(kw),
+                    resume_from=_al_prior_path,
+                )
+            _al_first_rv = _al_resumed["items"][0]["reviews"][0]
+            self.assertEqual(_al_first_rv.get("error", ""), "")
+            self.assertIn("合理", _al_first_rv["reason"])
+            self.assertNotIn("\ud800", json.dumps(_al_resumed, ensure_ascii=False))
+            _ = json.dumps(_al_resumed, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+            _al_bad_reason = json.loads(json.dumps(_al_prior, ensure_ascii=True))
+            _al_bad_reason["items"][0]["reviews"][0]["reason"] = 123
+            _al_bad_path = os.path.join(tmp, "prior_al_bad_reason.json")
+            with open(_al_bad_path, "w", encoding="utf-8") as _f_al2:
+                _f_al2.write(json.dumps(_al_bad_reason, ensure_ascii=True))
+            with self.assertRaises(CrosscheckError) as _ctx_bad_r:
+                run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-3"],
+                    call=lambda messages, **kw: self._ok(kw),
+                    resume_from=_al_bad_path,
+                )
+            self.assertIn("续跑文件条目无法解析", str(_ctx_bad_r.exception))
+
+            # 批次 AL：summarize_item 兼容字符串 verdict（如 "PASS"）与 _short 清洗
+            _al_sum = summarize_item(
+                _SN_al(verdict="PASS", assertion_id="X1", kind="k_test", description="desc\ud800"),
+                [ReviewOutcome("r1", True, verdict="PASS", reason="ok")],
+            )
+            self.assertEqual(_al_sum["engine_verdict"], "PASS")
+            self.assertEqual(_al_sum["outcome"], OUTCOME_CONSENSUS)
+            _ = json.dumps(_al_sum, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
     def test_resume_rejects_incompatible_study(self):
         import tempfile
 

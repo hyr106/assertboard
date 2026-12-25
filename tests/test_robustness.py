@@ -389,6 +389,53 @@ class TestPathologicalJsonInputs(unittest.TestCase):
         self.assertEqual(null_fields.conflict_hint, "")
         self.assertEqual(null_fields.conflict_recheck_error, "")
 
+        # 批次 AL：JSON null 不再变成字符串 "None"；字符串字段拒绝非 str 强转并清洗孤立代理
+        _al_null = ReviewOutcome.from_dict({**base, "error": None, "skipped_reason": None})
+        self.assertEqual(_al_null.error, "")
+        self.assertEqual(_al_null.skipped_reason, "")
+        for _al_patch in [
+            {"reviewer": 123},
+            {"verdict": 99},
+            {"reason": 123},
+            {"confidence": 123},
+            {"skipped_reason": 0},
+            {"conflict_hint": 123},
+            {"conflict_recheck_error": {"x": 1}},
+            {"previous_errors": [123]},
+            {"conflict_initial": {"verdict": "PASS", "reason": 99}},
+            {"usage": {"total_tokens": 10**5000}},
+            {"usage": {"total_tokens": "12"}},
+            {"usage": {"total_tokens": True}},
+            {"attempts": 10**5000},
+            {"elapsed_ms": 10**5000},
+        ]:
+            _al_d = dict(base)
+            _al_d.update(_al_patch)
+            with self.assertRaises(ValueError):
+                ReviewOutcome.from_dict(_al_d)
+        with self.assertRaises(ValueError) as _al_ctx_att:
+            ReviewOutcome.from_dict({**base, "attempts": 10**5000})
+        self.assertIn("attempts", str(_al_ctx_att.exception))
+        _al_sur_out = ReviewOutcome.from_dict({
+            **base, "reason": "ok\ud800原因", "previous_errors": ["e\ud800"],
+            "usage": {"\ud800key": 3},
+        })
+        _al_sur_dict = _al_sur_out.to_dict()
+        self.assertIn("?", _al_sur_dict["reason"])
+        _ = json.dumps(_al_sur_dict, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+        # 批次 AL：redact_secrets / redact_outbound_text / sanitize_usage 对孤立代理、超大 int 与 extra_keys 容错
+        from assertboard.llm.provider import redact_secrets, redact_outbound_text, sanitize_usage
+        self.assertIsInstance(redact_secrets(10**5000), str)
+        _al_rs = redact_secrets("bad \ud800 Authorization: Bearer abcdef1234567890 sk-test-secret-1234567890")
+        _ = _al_rs.encode("utf-8")
+        self.assertIn("REDACTED", _al_rs)
+        self.assertNotIn("sk-test-secret", _al_rs)
+        self.assertEqual(redact_secrets("正常提示词内容"), "正常提示词内容")
+        self.assertIsInstance(redact_outbound_text("hello", extra_keys=[10**5000, None, "extrakey12345678"]), str)
+        _al_su = sanitize_usage({"\ud800tokens": 7, "ok_tokens": 8})
+        _ = json.dumps(_al_su, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
         # 批次 O：布尔字段拒绝字符串/整数强转、ok=true 拒绝残留 error、usage 拒绝非有限数
         for bad_patch in (
             {"ok": "false"},

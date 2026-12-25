@@ -174,6 +174,23 @@ def _configured_env_secret_values() -> list[str]:
     return sorted(found, key=lambda s: (-len(s), s))
 
 
+def _to_str_safe(value: Any) -> str:
+    """安全 str()：防超大 int 位数超限 ValueError 与自定义对象 __str__ 异常。"""
+    try:
+        return value if isinstance(value, str) else str(value)
+    except Exception:  # noqa: BLE001
+        return "<unprintable>"
+
+
+def _clean_utf8(s: str) -> str:
+    """清除孤立 UTF-16 代理字符，保证字符串可 UTF-8 编码（普通字符串原样不变）。"""
+    try:
+        s.encode("utf-8")
+        return s
+    except UnicodeEncodeError:
+        return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
 def redact_outbound_text(text: Any, *, extra_keys: Iterable[str] = ()) -> str:
     """对即将发往外部模型或写入归档文本做密钥脱敏（幂等）。
 
@@ -182,8 +199,12 @@ def redact_outbound_text(text: Any, *, extra_keys: Iterable[str] = ()) -> str:
     不含密钥的文本逐字节保持不变；重复调用结果不变，保证提示词哈希与实际发送内容一致。
     """
     s = redact_secrets(text)
+    try:
+        raw_extra = list(extra_keys)
+    except TypeError:
+        raw_extra = []
     keys = _configured_env_secret_values() + [
-        str(k).strip() for k in extra_keys if str(k or "").strip()
+        s for s in (_clean_utf8(_to_str_safe(k)).strip() for k in raw_extra) if s
     ]
     for k in sorted(set(keys), key=lambda x: (-len(x), x)):
         if len(k) >= 8 and k != "local-no-key" and k not in "***REDACTED***" and k in s:
@@ -210,8 +231,12 @@ def redact_secrets(text: Any, api_key: str | None = None) -> str:
     网关 401 详情、代理错误页或畸形 URL 回显中若夹带密钥必须在此处清除。
     除显式传入的 ``api_key`` 外，也识别裸 ``sk-...``、Gemini ``AIza...``、JSON 字段与键值头。
     """
-    s = str(text or "")
-    k = str(api_key).strip() if api_key is not None else ""
+    try:
+        raw_text = text or ""
+    except Exception:  # noqa: BLE001 - 自定义 __bool__ 异常时仍尝试安全 str()
+        raw_text = text
+    s = _clean_utf8(_to_str_safe(raw_text))
+    k = _clean_utf8(_to_str_safe(api_key).strip()) if api_key is not None else ""
     if k and k != "local-no-key" and len(k) >= 8:
         s = s.replace(k, "***REDACTED***")
     s = _BEARER_RE.sub(r"\1***REDACTED***", s)
@@ -221,7 +246,7 @@ def redact_secrets(text: Any, api_key: str | None = None) -> str:
     s = _SK_KEY_RE.sub("sk-***REDACTED***", s)
     s = _GEMINI_KEY_RE.sub("AIza***REDACTED***", s)
     s = _HEADER_KEY_RE.sub(r"\1***REDACTED***", s)
-    return s
+    return _clean_utf8(s)
 
 
 _USAGE_DROP = object()
@@ -240,11 +265,14 @@ def _clean_usage_value(value: Any, depth: int = 0) -> Any:
     if isinstance(value, dict) and depth < 4:
         out: dict[str, Any] = {}
         for k, v in value.items():
-            if not isinstance(k, str) or not k or len(k) > 64:
+            if not isinstance(k, str) or not k:
+                continue
+            ck = _clean_utf8(k)
+            if not ck or len(ck) > 64:
                 continue
             cleaned = _clean_usage_value(v, depth + 1)
             if cleaned is not _USAGE_DROP:
-                out[k] = cleaned
+                out[ck] = cleaned
         return out
     return _USAGE_DROP
 
@@ -260,11 +288,14 @@ def sanitize_usage(raw_usage: Any) -> dict[str, Any]:
         return {}
     out: dict[str, Any] = {}
     for k, v in raw_usage.items():
-        if not isinstance(k, str) or not k or len(k) > 64:
+        if not isinstance(k, str) or not k:
+            continue
+        ck = _clean_utf8(k)
+        if not ck or len(ck) > 64:
             continue
         cleaned = _clean_usage_value(v)
         if cleaned is not _USAGE_DROP:
-            out[k] = cleaned
+            out[ck] = cleaned
     return out
 
 

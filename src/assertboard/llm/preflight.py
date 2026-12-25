@@ -41,6 +41,21 @@ PROBE_MESSAGES: list[dict[str, str]] = [
 ]
 
 
+def _pf_str(value: Any) -> str:
+    try:
+        s = value if isinstance(value, str) else str(value)
+    except Exception:  # noqa: BLE001
+        return "<unprintable>"
+    return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _pf_repr(value: Any) -> str:
+    try:
+        return repr(value)
+    except Exception:  # noqa: BLE001
+        return repr(_pf_str(value))
+
+
 def _validate_reviewers(reviewers: list[Reviewer]) -> None:
     """校验待探测复核员列表（类型、非空、字段完整、不重复）。"""
     if not isinstance(reviewers, (list, tuple)):
@@ -68,7 +83,7 @@ def _resolve_endpoint_for_provider(provider: str) -> tuple[str, str, str]:
 
     返回 ``(sanitize_base_url 后的 base_url, 主机名, 来源标识)``；未知厂商返回空串。
     """
-    spec = PROVIDERS.get(str(provider or "").strip().lower())
+    spec = PROVIDERS.get(_pf_str(provider or "").strip().lower())
     if spec is None:
         return "", "", ""
     from .provider import _clean_copied_text
@@ -119,9 +134,9 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
         else:
             key_env_used = ""
         item: dict[str, Any] = {
-            "reviewer": rv.name,
-            "provider": rv.provider,
-            "model": rv.model,
+            "reviewer": _pf_str(rv.name),
+            "provider": _pf_str(rv.provider),
+            "model": _pf_str(rv.model),
             "config_ok": False,
             "error": "",
             "key_env": key_env_name,
@@ -148,9 +163,9 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
                 item["base_url_host"] = str(host)
                 item["config_ok"] = True
         except LLMError as exc:
-            item["error"] = redact_secrets(str(exc))
+            item["error"] = _pf_str(redact_secrets(_pf_str(exc)))
         except Exception as exc:  # 防御非预期配置异常不中断整批检查
-            item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
+            item["error"] = _pf_str(redact_secrets(f"{type(exc).__name__}: {_pf_str(exc)}"))
         results.append(item)
 
     warnings: list[str] = []
@@ -238,7 +253,7 @@ def _detect_non_model_reply(reply: str) -> str:
             try:
                 detail = json.dumps(obj["error"], ensure_ascii=False)
             except (TypeError, ValueError, RecursionError):
-                detail = str(obj["error"])
+                detail = _pf_str(obj["error"])
             return (
                 "网关以 HTTP 200 返回了 error 对象（疑似中转网关未透传错误状态码）: "
                 + redact_secrets(detail)[:200]
@@ -258,12 +273,18 @@ def probe_reviewers(
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
+        or (isinstance(timeout, int) and timeout.bit_length() > 1024)
         or not math.isfinite(timeout)
         or timeout <= 0
     ):
-        raise ValueError(f"预检 timeout 必须是有限正数，实际 {timeout!r}")
-    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
-        raise ValueError(f"预检 max_tokens 必须是正整数，实际 {max_tokens!r}")
+        raise ValueError(f"预检 timeout 必须是有限正数，实际 {_pf_repr(timeout)}")
+    if (
+        isinstance(max_tokens, bool)
+        or not isinstance(max_tokens, int)
+        or max_tokens <= 0
+        or max_tokens.bit_length() > 31
+    ):
+        raise ValueError(f"预检 max_tokens 必须是正整数，实际 {_pf_repr(max_tokens)}")
     if call is not None and not callable(call):
         raise ValueError(f"预检 call 必须可调用（或 None），实际 {type(call).__name__}")
     if call is None:
@@ -281,10 +302,10 @@ def probe_reviewers(
         started = time.monotonic()
         base_url_safe, base_url_host, _base_source = _resolve_endpoint_for_provider(rv.provider)
         item: dict[str, Any] = {
-            "reviewer": rv.name,
-            "provider": rv.provider,
-            "model": rv.model,
-            "base_url": base_url_safe,
+            "reviewer": _pf_str(rv.name),
+            "provider": _pf_str(rv.provider),
+            "model": _pf_str(rv.model),
+            "base_url": _pf_str(base_url_safe),
             "base_url_host": base_url_host,
             "ok": False,
             "error": "",
@@ -309,7 +330,7 @@ def probe_reviewers(
                 timeout=timeout,
             )
         except LLMError as exc:
-            err = str(exc)
+            err = _pf_str(exc)
             item["error"] = redact_secrets(err)
             item["quota_exhausted"] = is_quota_error_text(err)
             item["rate_limited"] = is_rate_limit_error_text(err) and not item["quota_exhausted"]
@@ -320,7 +341,7 @@ def probe_reviewers(
             )
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         except Exception as exc:  # 单员失败不影响其他复核员预检
-            item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
+            item["error"] = redact_secrets(f"{type(exc).__name__}: {_pf_str(exc)}")
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         else:
             try:
@@ -328,9 +349,9 @@ def probe_reviewers(
                 reply = content.strip() if isinstance(content, str) else ""
                 item["reply"] = redact_secrets(reply)[:120]
                 model_seen = getattr(res, "model", "")
-                item["model_seen"] = model_seen if isinstance(model_seen, str) else ""
+                item["model_seen"] = _pf_str(model_seen) if isinstance(model_seen, str) else ""
                 finish = getattr(res, "raw_finish_reason", "")
-                item["finish_reason"] = finish if isinstance(finish, str) else ""
+                item["finish_reason"] = _pf_str(finish) if isinstance(finish, str) else ""
                 raw_elapsed = getattr(res, "elapsed_ms", 0)
                 measured_elapsed = int((time.monotonic() - started) * 1000)
                 elapsed_valid = False
@@ -392,7 +413,7 @@ def probe_reviewers(
             except Exception as exc:
                 # 单员返回畸形对象不能中断整批预检，更不能被当成可用。
                 item["ok"] = False
-                item["error"] = redact_secrets(f"预检响应结构异常: {type(exc).__name__}: {exc}")
+                item["error"] = redact_secrets(f"预检响应结构异常: {type(exc).__name__}: {_pf_str(exc)}")
                 item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         results.append(item)
 
@@ -427,9 +448,9 @@ def render_probe_text(report: dict[str, Any]) -> str:
     if not isinstance(report, dict):
         report = {}
     quota = report.get("quota_exhausted")
-    quota_text = ", ".join(str(x) for x in quota) if isinstance(quota, list) else ""
+    quota_text = ", ".join(_pf_str(x) for x in quota) if isinstance(quota, list) else ""
     lines = [
-        f"复核员 API 预检 · {report.get('probe_version', '')}",
+        f"复核员 API 预检 · {_pf_str(report.get('probe_version', ''))}",
         (
             f"探测 {report.get('probed', 0)} 家：通过 {report.get('passed', 0)}，"
             f"失败 {report.get('failed', 0)}"
@@ -469,17 +490,19 @@ def render_probe_text(report: dict[str, Any]) -> str:
     for item in results:
         if not isinstance(item, dict):
             continue
+        elapsed_disp = _pf_str(item.get("elapsed_ms", 0))
         if item.get("ok"):
-            detail = f"OK（{item.get('elapsed_ms', 0)} ms"
+            detail = f"OK（{elapsed_disp} ms"
             reply = item.get("reply")
             if reply:
-                detail += f"，回复 {redact_secrets(str(reply))[:30]!r}"
+                detail += f"，回复 {redact_secrets(_pf_str(reply))[:30]!r}"
             detail += "）"
         else:
             error = item.get("error")
-            detail = f"失败（{item.get('elapsed_ms', 0)} ms）：{redact_secrets(str(error or ''))[:160]}"
+            err_disp = _pf_str(error or "") if error else ""
+            detail = f"失败（{elapsed_disp} ms）：{redact_secrets(err_disp)[:160]}"
             if item.get("skipped_reason"):
-                detail += f" [{item.get('skipped_reason')}]"
+                detail += f" [{_pf_str(item.get('skipped_reason'))}]"
             if item.get("quota_exhausted"):
                 detail += " [余额/配额不足]"
             elif item.get("rate_limited"):
@@ -488,7 +511,7 @@ def render_probe_text(report: dict[str, Any]) -> str:
                 detail += " [不可重试请求错误：检查密钥/模型名/上下文]"
             if item.get("suspect_non_model_reply"):
                 detail += " [疑似网关错误页/非模型回复]"
-        lines.append(f"  - {item.get('reviewer')}: {detail}")
+        lines.append(f"  - {_pf_str(item.get('reviewer'))}: {detail}")
     lines.append("")
     lines.append(f"总体状态: {'READY' if report.get('ok') else 'NOT_READY'}")
-    return "\n".join(lines)
+    return _pf_str("\n".join(lines))
