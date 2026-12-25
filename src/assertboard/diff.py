@@ -60,24 +60,27 @@ def _bucket_items(buckets: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
     """校验报告 JSON 的基础结构，避免畸形 results 条目在门禁/增量路径中崩溃。"""
+    source_s = _safe_str(source)
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-        raise ValueError(f"{source}缺少 results 列表")
+        raise ValueError(f"{source_s}缺少 results 列表")
     seen: set[str] = set()
     for idx, item in enumerate(data["results"]):
         if not isinstance(item, dict):
             raise ValueError(
-                f"{source} results[{idx}] 必须是对象，实际为 {type(item).__name__}"
+                f"{source_s} results[{idx}] 必须是对象，实际为 {type(item).__name__}"
             )
         for field in ("id", "verdict"):
             value = item.get(field)
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{source} results[{idx}].{field} 必须是非空字符串")
+                raise ValueError(f"{source_s} results[{idx}].{field} 必须是非空字符串")
+            if _clean_utf8(value) != value:
+                raise ValueError(f"{source_s} results[{idx}].{field} 含孤立代理字符")
         if item["verdict"] not in VALID_REPORT_VERDICTS:
             raise ValueError(
-                f"{source} results[{idx}].verdict 必须是 {'/'.join(VALID_REPORT_VERDICTS)} 之一，实际为 {item['verdict']!r}"
+                f"{source_s} results[{idx}].verdict 必须是 {'/'.join(VALID_REPORT_VERDICTS)} 之一，实际为 {_safe_str(item['verdict'])!r}"
             )
         if item["id"] in seen:
-            raise ValueError(f"{source} results 存在重复断言 ID: {item['id']}")
+            raise ValueError(f"{source_s} results 存在重复断言 ID: {_safe_str(item['id'])}")
         seen.add(item["id"])
     return data
 

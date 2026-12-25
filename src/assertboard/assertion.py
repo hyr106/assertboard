@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -52,6 +53,50 @@ def _safe_repr(value: Any) -> str:
 def _result_verdict_value(v: Any) -> str:
     raw = getattr(v, "value", v)
     return _safe_text(raw)
+
+
+def _json_safe(value: Any, _depth: int = 0, _active: set[int] | None = None) -> Any:
+    """递归归一为可严格 JSON 序列化且无孤立代理的结构（仅清洗，不改变常规值类型）。
+
+    循环引用按活动路径检测并替换为 ``"<circular>"``，非有限浮点转为字符串，超大整数
+    经 ``_safe_text`` 退化为占位文本，其余未知对象安全转字符串。
+    """
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return _safe_text(value)
+    if isinstance(value, int):
+        try:
+            str(value)
+        except Exception:
+            return _safe_text(value)
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else _safe_text(value)
+    if _depth > 20:
+        return _safe_text(value)
+    if isinstance(value, (dict, list, tuple)):
+        if _active is None:
+            _active = set()
+        oid = id(value)
+        if oid in _active:
+            return "<circular>"
+        _active.add(oid)
+        try:
+            if isinstance(value, dict):
+                return {_safe_text(k): _json_safe(v, _depth + 1, _active) for k, v in value.items()}
+            return [_json_safe(v, _depth + 1, _active) for v in value]
+        finally:
+            _active.discard(oid)
+    return _safe_text(value)
+
+
+def _violation_items(raw: Any) -> list[Any]:
+    if isinstance(raw, (list, tuple)):
+        return list(raw)
+    if isinstance(raw, (Violation, dict)):
+        return [raw]
+    return []
 
 
 def _violation_dict(v: Any) -> dict[str, str]:
@@ -171,7 +216,7 @@ class Result:
             "description": _safe_text(self.description),
             "verdict": _result_verdict_value(self.verdict),
             "severity": _safe_text(self.severity),
-            "violations": [_violation_dict(v) for v in (self.violations or [])],
+            "violations": [_violation_dict(v) for v in _violation_items(self.violations)],
             "evidence": _safe_text(self.evidence),
             "note": _safe_text(self.note),
         }
@@ -247,6 +292,9 @@ class Report:
     #: 运行时取证来源摘要（只有实际使用运行时证据时才写入）
     runtime_provenance: dict[str, Any] | None = None
 
+    def _rows(self) -> list[Any]:
+        return list(self.results) if isinstance(self.results, (list, tuple)) else []
+
     def add(self, r: Result) -> None:
         if not isinstance(self.results, list):
             self.results = []
@@ -255,7 +303,7 @@ class Report:
     def count(self, v: Verdict) -> int:
         target = v.value if isinstance(v, Verdict) else _safe_text(v)
         n = 0
-        for r in self.results or []:
+        for r in self._rows():
             raw = r.get("verdict") if isinstance(r, dict) else getattr(r, "verdict", None)
             if _result_verdict_value(raw) == target:
                 n += 1
@@ -264,7 +312,7 @@ class Report:
     @property
     def summary(self) -> dict[str, int]:
         return {
-            "total": len(self.results),
+            "total": len(self._rows()),
             "pass": self.count(Verdict.PASS),
             "fail": self.count(Verdict.FAIL),
             "unverifiable": self.count(Verdict.UNVERIFIABLE),
@@ -273,19 +321,19 @@ class Report:
 
     @property
     def release(self) -> dict[str, Any]:
-        return release_summary(self.results or [])
+        return release_summary(self._rows())
 
     @property
     def decidability(self) -> dict[str, Any]:
-        return decidability_summary(self.results or [])
+        return decidability_summary(self._rows())
 
     def to_dict(self) -> dict[str, Any]:
         results_out: list[Any] = []
-        for r in self.results or []:
+        for r in self._rows():
             if isinstance(r, Result):
                 results_out.append(r.to_dict())
             elif isinstance(r, dict):
-                results_out.append(dict(r))
+                results_out.append(_json_safe(r))
         out = {
             "case": _safe_text(self.case),
             "generated_at": _safe_text(self.generated_at),
@@ -295,11 +343,11 @@ class Report:
             "results": results_out,
         }
         if self.runtime_provenance is not None:
-            out["runtime_provenance"] = self.runtime_provenance
+            out["runtime_provenance"] = _json_safe(self.runtime_provenance)
         return out
 
     def to_json(self, indent: int = 2) -> str:
         try:
-            return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
+            return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent, allow_nan=False)
         except (TypeError, ValueError, RecursionError) as exc:
             raise ValueError(f"报告 JSON 序列化失败: {_safe_text(exc)}") from exc

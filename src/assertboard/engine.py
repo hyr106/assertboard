@@ -7,7 +7,7 @@ import json
 import os
 from typing import TYPE_CHECKING
 
-from .assertion import Assertion, Report, Result, Verdict
+from .assertion import Assertion, Report, Result, Verdict, Violation
 from .evaluators import Context, evaluate
 from .reasons import annotation_for, decidability_summary
 from .severity import release_summary, resolve_severity
@@ -255,6 +255,19 @@ def run_case(
             result = evaluate(a, ctx)
             if not isinstance(result, Result):
                 raise TypeError(f"求值器返回值类型非法: {type(result).__name__}")
+            raw_verdict = result.verdict
+            if isinstance(raw_verdict, Verdict):
+                result.verdict = raw_verdict
+            elif isinstance(raw_verdict, str) and raw_verdict in ("PASS", "FAIL", "UNVERIFIABLE", "ERROR"):
+                result.verdict = Verdict(raw_verdict)
+            else:
+                _bad_v = getattr(raw_verdict, "value", raw_verdict)
+                result.verdict = Verdict.ERROR
+                _prev_note = result.note if isinstance(result.note, str) and result.note else ""
+                _extra_note = f"求值器返回非法判定值，已按 ERROR 处理: {_safe_repr(_bad_v)}"
+                result.note = f"{_prev_note}；{_extra_note}" if _prev_note else _extra_note
+            if not isinstance(result.assertion_id, str) or not result.assertion_id.strip():
+                result.assertion_id = _safe_str(a.id)
         except Exception as exc:
             result = Result(
                 a.id,
@@ -318,21 +331,24 @@ def render_markdown(report: Report) -> str:
         lines.append(f"| 求值错误 ERROR | {s['error']} |")
     lines.append("")
 
-    rel = release_summary(report.results)
-    dec = decidability_summary(report.results)
+    raw_rows = getattr(report, "results", None)
+    rows = list(raw_rows) if isinstance(raw_rows, (list, tuple)) else []
+    rrows = [r for r in rows if isinstance(r, Result)]
+    rel = release_summary(rows)
+    dec = decidability_summary(rows)
     lines.append("## 投板结论")
     lines.append("")
     lines.append(f"**{rel['label']}（{rel['decision']}）** — {rel['reason']}")
     lines.append("")
     if rel["blocking_ids"]:
-        lines.append(f"- 阻断项：{', '.join(rel['blocking_ids'])}")
+        lines.append(f"- 阻断项：{', '.join(_md_text(x) for x in rel['blocking_ids'])}")
     if rel["conditional_ids"]:
-        lines.append(f"- 待确认/改进项：{', '.join(rel['conditional_ids'])}")
+        lines.append(f"- 待确认/改进项：{', '.join(_md_text(x) for x in rel['conditional_ids'])}")
     lines.append(
         f"- 可判定率：{dec['decidable']}/{dec['total']}（{dec['decidable_rate'] * 100:.1f}%）"
     )
     if dec["unverifiable_by_reason"]:
-        detail = "、".join(f"{k}×{v}" for k, v in dec["unverifiable_by_reason"].items())
+        detail = "、".join(f"{_md_text(k)}×{v}" for k, v in dec["unverifiable_by_reason"].items())
         lines.append(f"- UNVERIFIABLE 原因分布：{detail}")
     lines.append("")
 
@@ -356,7 +372,7 @@ def render_markdown(report: Report) -> str:
             lines.append(f"- 降级原因：{_md_text(prov['reason'])}")
         lines.append("")
 
-    fails = [r for r in report.results if r.verdict == Verdict.FAIL]
+    fails = [r for r in rrows if r.verdict == Verdict.FAIL]
     if fails:
         lines.append("## 违反项（需修复）")
         lines.append("")
@@ -365,18 +381,31 @@ def render_markdown(report: Report) -> str:
             lines.append("")
             lines.append(f"- 断言类型：`{_md_text(r.kind)}`")
             lines.append(f"- 取证来源：{_md_text(r.evidence)}")
-            for v in r.violations:
-                lines.append(f"- **违反**：{_md_text(v.describe())}")
+            _raw_v = r.violations
+            if isinstance(_raw_v, (list, tuple)):
+                _v_items = list(_raw_v)
+            elif isinstance(_raw_v, (Violation, dict)):
+                _v_items = [_raw_v]
+            else:
+                _v_items = []
+            for v in _v_items:
+                if isinstance(v, Violation):
+                    _vdesc = v.describe()
+                elif isinstance(v, dict):
+                    _vdesc = " | ".join(f"{_md_text(k)}={_md_text(val)}" for k, val in v.items()) or "(无定位信息)"
+                else:
+                    _vdesc = _safe_str(v)
+                lines.append(f"- **违反**：{_md_text(_vdesc)}")
             lines.append("")
 
-    unver = [r for r in report.results if r.verdict == Verdict.UNVERIFIABLE]
+    unver = [r for r in rrows if r.verdict == Verdict.UNVERIFIABLE]
     if unver:
         lines.append("## 需人工确认（无法机械判定）")
         lines.append("")
         for r in unver:
             label = f"{_md_text(r.assertion_id)} [{_md_text(r.severity)}]"
             if r.reason_code:
-                label += f" [{r.reason_code}]"
+                label += f" [{_md_text(r.reason_code)}]"
             lines.append(f"- **{label}** {_md_text(r.description)}")
             if r.note:
                 lines.append(f"  - {_md_text(r.note)}")
@@ -384,7 +413,7 @@ def render_markdown(report: Report) -> str:
                 lines.append(f"  - 补齐建议：{_md_text(r.remediation)}")
         lines.append("")
 
-    errors = [r for r in report.results if r.verdict == Verdict.ERROR]
+    errors = [r for r in rrows if r.verdict == Verdict.ERROR]
     if errors:
         lines.append("## 求值错误")
         lines.append("")
@@ -392,7 +421,7 @@ def render_markdown(report: Report) -> str:
             lines.append(f"- **{_md_text(r.assertion_id)}** {_md_text(r.description)} — {_md_text(r.note)}")
         lines.append("")
 
-    passes = [r for r in report.results if r.verdict == Verdict.PASS]
+    passes = [r for r in rrows if r.verdict == Verdict.PASS]
     if passes:
         lines.append("## 通过项")
         lines.append("")

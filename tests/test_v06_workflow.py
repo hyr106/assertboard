@@ -434,6 +434,22 @@ class TestDiffAndGate(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_reports(old_s, new_s, fail_on=10**5000)
 
+        # 批次 AQ：validate_report 拒绝 id/verdict 孤立代理（防 _index 清洗后碰撞）且 source 代理不污染异常编码
+        with self.assertRaises(ValueError):
+            validate_report({"results": [{"id": "A" + chr(0xD800), "verdict": "PASS"}]})
+        with self.assertRaises(ValueError):
+            validate_report({"results": [{"id": "A", "verdict": "PASS" + chr(0xD800)}]})
+        try:
+            validate_report({"results": "bad"}, source="源" + chr(0xD800))
+        except ValueError as _ve_aq:
+            _ve_aq.args[0].encode("utf-8")
+        else:
+            self.fail("expected ValueError")
+
+        from assertboard.severity import release_summary as _rs_aq
+        self.assertEqual(_rs_aq(None)["decision"], "NO_GO")
+        self.assertEqual(_rs_aq(5)["decision"], "NO_GO")
+
     def test_sarif_uri_is_percent_encoded_and_empty_kind_falls_back(self):
         report = {"case": "板子 1/2", "results": [
             {"id": "A", "kind": "", "verdict": "FAIL", "description": "描述"},

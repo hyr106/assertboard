@@ -147,8 +147,8 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
                 if len(col_letters) > 3:
                     raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref}")
                 col_idx = _col_to_index(col_letters)
-                if col_idx >= 16384:
-                    raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref}")
+            if col_idx >= 16384:
+                raise ValueError(f"xlsx 单元格列号超出 Excel 上限: {ref or '顺延列'}")
             ctype = c.get("t")
 
             if ctype == "s":

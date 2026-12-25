@@ -137,7 +137,13 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
     每个条目使用 ``severity`` 字段；缺省时按 kind 回退默认分级，因此可以
     直接读取旧版报告 JSON。
     """
-    items = list(results)
+    if results is None:
+        items: list[Any] = []
+    else:
+        try:
+            items = list(results)
+        except TypeError:
+            items = [results]
     counts: dict[str, dict[str, int]] = {
         sev: {"PASS": 0, "FAIL": 0, "UNVERIFIABLE": 0, "ERROR": 0} for sev in SEVERITIES
     }

@@ -961,6 +961,48 @@ class TestAssertionFromDict(unittest.TestCase):
         self.assertEqual(a.params, {})
         self.assertEqual(a.severity, "")
 
+        # 批次 AQ：Report/Result 在畸形字段、results=None、非列表 violations、循环引用与非有限浮点下安全归一
+        from assertboard.assertion import Report as _Rep_aq, Result as _Res_aq, Verdict as _V_aq
+        from assertboard.engine import render_markdown as _rmd_aq
+
+        _r_none_aq = _Rep_aq("x", results=None)
+        self.assertEqual(_r_none_aq.summary["total"], 0)
+        self.assertEqual(_r_none_aq.release["decision"], "NO_GO")
+        self.assertIn("断言集为空", _r_none_aq.release["reason"])
+        self.assertIsInstance(_rmd_aq(_r_none_aq), str)
+
+        _cyc_aq = {}
+        _cyc_aq["self"] = _cyc_aq
+        _r_mix_aq = _Rep_aq(
+            "c" + chr(0xD800),
+            results=[
+                {"id": "D1", "kind": "k", "verdict": "PASS", "evidence": "E" + chr(0xD800), "extra": [_cyc_aq, float("nan"), object()]},
+                "not-a-result-dict",
+            ],
+            generated_at="now",
+        )
+        _r_mix_aq.runtime_provenance = {"p": "dir" + chr(0xD800), "f": float("inf")}
+        _dict_aq = _r_mix_aq.to_dict()
+        self.assertEqual(_dict_aq["results"][0]["evidence"], "E?")
+        _js_aq = json.dumps(_dict_aq, ensure_ascii=False, allow_nan=False)
+        _js_aq.encode("utf-8")
+        self.assertIn("<circular>", _js_aq)
+        self.assertIsInstance(_r_mix_aq.to_json(), str)
+
+        _r_v_aq = _Res_aq("V1", "k", "d", _V_aq.FAIL, violations=123, reason_code="RC\nX" + chr(0xD800))  # type: ignore[arg-type]
+        self.assertEqual(_r_v_aq.to_dict()["violations"], [])
+        _r_v_aq.violations = {"designator": "R1", "detail": "短" + chr(0xD800)}  # type: ignore[assignment]
+        self.assertEqual(len(_r_v_aq.to_dict()["violations"]), 1)
+        _r_v2_aq = _Res_aq("V2", "k", "d", _V_aq.FAIL, violations=[{"designator": "C1"}, None, 7])
+        _r_v2_aq.reason_code = "RC\nX" + chr(0xD800)
+        _r_md_src = _Rep_aq("m", results=[_r_v2_aq, _r_v_aq, {"id": "raw", "verdict": "FAIL"}])
+        _md_out_aq = _rmd_aq(_r_md_src)
+        _md_out_aq.encode("utf-8")
+        self.assertNotIn(chr(0xD800), _md_out_aq)
+        for _ln_aq in _md_out_aq.splitlines():
+            if "C1" in _ln_aq and "违反" in _ln_aq:
+                self.assertIn("designator=C1", _ln_aq)
+
     def test_non_mapping_or_non_object_params_rejected(self):
         from assertboard.assertion import Assertion
 
@@ -1105,6 +1147,47 @@ class TestBuildContextMalformedRuntimeMeta(unittest.TestCase):
         self.assertEqual(ctx.runtime_upstream, {})
         self.assertEqual(ctx.runtime_detail_prefixes, [])
 
+        # 批次 AQ：run_case 对求值器返回的非法/裸字符串 verdict 与空 ID 做契约归一，报告始终通过 validate_report
+        from unittest import mock as _mock_aq
+        from assertboard.assertion import Result as _Res_aq2, Verdict as _V_aq2
+        from assertboard.diff import report_to_junit as _rj_aq, validate_report as _val_aq
+        from assertboard.engine import run_case as _rc_aq
+
+        with tempfile.TemporaryDirectory() as _tmp_aq:
+            _root_aq = Path(_tmp_aq)
+            (_root_aq / "export").mkdir()
+            (_root_aq / "n.net").write_text("(export)", encoding="utf-8")
+            (_root_aq / "assertions.json").write_text(
+                json.dumps({
+                    "project": {"netlist": "n.net", "export_dir": "export"},
+                    "assertions": [
+                        {"id": "T1", "kind": "k1", "description": "d1", "params": {}},
+                        {"id": "T2", "kind": "k2", "description": "d2", "params": {}},
+                        {"id": "T3", "kind": "k3", "description": "d3", "params": {}},
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            _r_bad_v = _Res_aq2("T1", "k1", "d1", _V_aq2.PASS)
+            _r_bad_v.verdict = "BOGUS"  # type: ignore[assignment]
+            _r_str_pass = _Res_aq2("T2", "k2", "d2", _V_aq2.PASS)
+            _r_str_pass.verdict = "PASS"  # type: ignore[assignment]
+            _r_empty_id = _Res_aq2("", "k3", "d3", _V_aq2.PASS, violations=99)  # type: ignore[arg-type]
+            with _mock_aq.patch("assertboard.engine.evaluate", side_effect=[_r_bad_v, _r_str_pass, _r_empty_id]):
+                _rep_aq = _rc_aq(str(_root_aq))
+            _rep_d = _val_aq(_rep_aq.to_dict())
+            self.assertEqual(_rep_d["summary"]["total"], 3)
+            self.assertEqual(_rep_d["summary"]["pass"], 2)
+            self.assertEqual(_rep_d["summary"]["error"], 1)
+            self.assertEqual(_rep_aq.results[0].verdict, _V_aq2.ERROR)
+            self.assertIn("非法判定值", _rep_aq.results[0].note)
+            self.assertIs(_rep_aq.results[1].verdict, _V_aq2.PASS)
+            self.assertEqual(_rep_aq.results[2].assertion_id, "T3")
+            self.assertEqual(_rep_aq.results[2].violations, 99)
+            _val_aq(json.loads(_rep_aq.to_json()))
+            from xml.etree import ElementTree as _ET_aq
+            _ET_aq.fromstring(_rj_aq(_rep_aq.to_dict()))
+
 
 class TestXlsxReaderMalformed(unittest.TestCase):
     """BOM/坐标 xlsx 结构损坏时给出明确 ValueError，坏索引不崩溃。"""
@@ -1146,6 +1229,17 @@ class TestXlsxReaderMalformed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rows = read_xlsx_rows(self._make(tmp, shared, sheet))
         self.assertEqual(rows, [["A", "", "C", "D"]])
+
+        # 批次 AQ：无 r 引用单元格顺移到 XFD 之后（第 16385 列）同样拒绝
+        over_sheet = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="XFD1"><v>last</v></c><c><v>overflow</v></c></row>'
+            '</sheetData></worksheet>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            over_path = self._make(tmp, shared, over_sheet)
+            with self.assertRaisesRegex(ValueError, "列号超出 Excel 上限"):
+                read_xlsx_rows(over_path)
 
     def test_absurd_column_reference_raises_value_error(self):
         from assertboard.evidence.xlsx_reader import read_xlsx_rows
