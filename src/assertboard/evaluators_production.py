@@ -1036,6 +1036,8 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, f"{side} 侧网表摘要缺少有效器件数量，无法判定")
     if comp_count == 0:
         return _unverifiable(a, f"{side} 侧网表器件数量为 0，没有可核对的器件，不判为通过")
+    if comp_count < 0:
+        return _unverifiable(a, f"{side} 侧网表器件数量为负数（{summary.get('components')!r}），证据无效，无法判定")
 
     require_all = bool(a.params.get("require_all", True))
     ignore = {str(x) for x in (a.params.get("ignore_designators") or [])}

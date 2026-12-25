@@ -770,6 +770,16 @@ class TestLcscCoverage(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
         self.assertIn("数量为 0", r.note)
+        # 负数器件数同样是无效证据，不能因缺编号清单为空而放行
+        prod_neg = production()
+        prod_neg["sch"]["summary"]["components"] = -1
+        prod_neg["sch"]["summary"]["missingLcsc"] = []
+        r_neg = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_all": True}),
+            make_ctx(evidence(prod_neg)),
+        )
+        self.assertEqual(r_neg.verdict, Verdict.UNVERIFIABLE, r_neg.note)
+        self.assertIn("负数", r_neg.note)
 
     def test_missing_lcsc_list_is_unverifiable_not_pass(self):
         prod = production()
