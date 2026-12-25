@@ -3858,7 +3858,7 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
     if not isinstance(pcbs, list) or len(pcbs) != 1 or not isinstance(pcbs[0], dict):
         return [], "需要唯一一块已就绪的 PCB 叠层数据"
     board_rt = pcbs[0]
-    if not board_rt.get("ready"):
+    if board_rt.get("ready") is not True:
         return [], f"PCB {board_rt.get('name') or '?'} 运行时未就绪"
     stackup = board_rt.get("stackup")
     if not isinstance(stackup, dict):
@@ -3874,9 +3874,11 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
     ordered: list[dict[str, Any]] = []
     for row in rows:
         if not isinstance(row, dict):
-            continue
+            return [], "叠层分层列表包含非对象条目，无法确认是否含铜层"
         kind = row.get("kind")
-        if kind not in ("copper", "dielectric"):
+        if kind not in ("copper", "dielectric", "other"):
+            return [], f"叠层项类别未知（{kind!r}），无法确认是否含铜层"
+        if kind == "other":
             continue
         z_idx = row.get("zIndex")
         th = row.get("thickness")
@@ -7672,7 +7674,7 @@ def _sch_pages(a: Assertion, ev):
 
     for p in pages:
         name = p.get("name") or p.get("uuid")
-        if not p.get("ready"):
+        if p.get("ready") is not True:
             return None, _unverifiable(
                 a, f"图页 {name} 未就绪（openDocument / waitForDocumentReady 未通过），不得判定"
             )
@@ -7719,7 +7721,7 @@ def _pcb_records(a: Assertion, ev):
             )
         pcbs = selected
     for b in pcbs:
-        if not b.get("ready"):
+        if b.get("ready") is not True:
             return None, _unverifiable(
                 a,
                 f"PCB {b.get('name') or b.get('uuid')} 未就绪"

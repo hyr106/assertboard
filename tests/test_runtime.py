@@ -496,6 +496,11 @@ class TestSchErcClean(unittest.TestCase):
         r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("未就绪", reason_of(r))
+        # ready 必须是布尔 true；字符串等真值不能冒充就绪
+        ev_truthy = evidence(sch_pages=[page(ready="yes")])
+        r_truthy = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev_truthy))
+        self.assertEqual(r_truthy.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("未就绪", reason_of(r_truthy))
 
     def test_unverifiable_when_no_pages(self):
         r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=evidence(sch_pages=[])))

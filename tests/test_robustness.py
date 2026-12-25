@@ -4021,6 +4021,12 @@ class TestNanGeometryGuards(unittest.TestCase):
             {"layerId": 2, "layerName": "Bottom", "layerType": "BOTTOM", "kind": "copper", "zIndex": 9000, "thickness": 0.035},
         ]
         self.assertEqual(_eval(_rt(layers_huge)).verdict, Verdict.UNVERIFIABLE)
+        # 叠层条目不是对象或类别未知时，不能静默跳过（可能藏着未计入的铜层）
+        self.assertEqual(_eval(_rt([*layers_ok, "bad"])).verdict, Verdict.UNVERIFIABLE)
+        layers_unknown_kind = [
+            {"layerId": 1, "layerName": "Top", "layerType": "TOP", "kind": "mystery", "zIndex": 1000, "thickness": 0.035},
+        ]
+        self.assertEqual(_eval(_rt(layers_unknown_kind)).verdict, Verdict.UNVERIFIABLE)
 
     def test_testpoint_coverage_nan_pad_dims_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad
