@@ -1553,11 +1553,40 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
             ("Error code: 429 - 请求过于频繁/限流，请稍后重试", False, True),
             ("quota exceeded", True, False),
         ]
+        from assertboard.llm.provider import is_non_retryable_request_error
+
         for text_q, exp_q, exp_rl in cases_q:
             with self.subTest(err=text_q[:40]):
                 self.assertEqual(is_quota_error_text(text_q), exp_q)
                 if exp_rl:
                     self.assertTrue(is_rate_limit_error_text(text_q))
+
+        # 永久性请求错误（上下文超限 / 401 密钥无效 / 模型不存在）与瞬态、欠费、限流严格区分
+        nr_true = [
+            "模型调用失败 HTTP 400：This model's maximum context length is 32768 tokens. context_length_exceeded",
+            'HTTP 400 response: {"error":{"message":"Please reduce the length of the messages","type":"context_length_exceeded"}}',
+            "HTTP 400: max_tokens exceeds the remaining context budget for this model",
+            "HTTP 400 输入过长，超出上下文长度上限",
+            "模型调用失败 HTTP 401：Incorrect API key provided",
+            "HTTP 401 unauthorized: invalid_api_key",
+            'HTTP 400: {"error":{"code":"model_not_found","message":"The model `foo-bar` does not exist"}}',
+        ]
+        nr_false = [
+            "HTTP 402 insufficient_quota 余额不足",
+            "HTTP 429 Quota exceeded for generate_content_requests_per_minute",
+            "HTTP 429 rate limit, please retry in 10s",
+            "HTTP 500 internal server error",
+            "HTTP 503 Service Unavailable",
+            "网络超时 TimeoutError: timed out",
+            "HTTP 400 invalid temperature value",
+            "模型回复为空（finish_reason=length，max_tokens 截断）",
+        ]
+        for t_ok in nr_true:
+            with self.subTest(nr_ok=t_ok[:40]):
+                self.assertTrue(is_non_retryable_request_error(t_ok))
+        for t_no in nr_false:
+            with self.subTest(nr_no=t_no[:40]):
+                self.assertFalse(is_non_retryable_request_error(t_no))
 
         # 集成：Gemini 429 quota exceeded 只让该槽位失败，不触发整批 quota_circuit_breaker，resume 可补齐
         q_state = {"429_left": 2}

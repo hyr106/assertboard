@@ -585,6 +585,92 @@ def is_rate_limit_error_text(text: str) -> bool:
     )
 
 
+_NON_RETRYABLE_CONTEXT_PHRASES = (
+    "context_length_exceeded",
+    "context length exceeded",
+    "context_length exceeded",
+    "maximum context length",
+    "exceeds the maximum context",
+    "exceeds context length",
+    "exceed the context length",
+    "context window exceeded",
+    "context window limit",
+    "exceeds context window",
+    "exceed context window",
+    "prompt is too long",
+    "input is too long",
+    "prompt too long",
+    "input too long",
+    "too many tokens in request",
+    "too many input tokens",
+    "超出上下文",
+    "输入过长",
+    "输入文本过长",
+    "提示词过长",
+)
+
+
+def is_non_retryable_request_error(text: str) -> bool:
+    """识别「原样重发同一请求也不会成功」的永久性请求错误（用于防轮询空耗预算）。
+
+    典型场景：上下文长度/max_tokens 超出模型窗口（``context_length_exceeded`` 等）、
+    HTTP 401 / ``invalid_api_key`` 密钥无效、模型名不存在（``model_not_found``）。
+    明确排除欠费（由配额熔断处理）与 HTTP 429 / 速率限流（必须允许稍后恢复重试），
+    也不把 5xx/超时/连接重置等瞬态错误误判为永久错误。
+    """
+    if not isinstance(text, str) or not text.strip():
+        return False
+    low = text.lower()
+    if (
+        is_quota_error_text(text)
+        or is_rate_limit_error_text(text)
+        or _has_status_marker(low, 402)
+        or _has_status_marker(low, 429)
+    ):
+        return False
+
+    # 1) 上下文窗口 / max_tokens 超限（HTTP 400/422，或网关未带状态码时的明确措辞）
+    if any(p in low for p in _NON_RETRYABLE_CONTEXT_PHRASES):
+        return True
+    if "上下文长度" in low and ("超" in low or "上限" in low):
+        return True
+    if "requested tokens" in low and "exceed" in low:
+        return True
+    if ("max_tokens" in low or "max_completion_tokens" in low) and any(
+        w in low for w in ("exceed", "too large", "too big", "greater than", "超出", "超过")
+    ):
+        return True
+
+    # 2) 身份认证 / API Key 无效（401 或明确密钥无效文案）
+    if _has_status_marker(low, 401) or any(
+        p in low
+        for p in (
+            "invalid_api_key",
+            "invalid api key",
+            "incorrect api key",
+            "incorrect_api_key",
+            "invalid authentication",
+            "authentication failed",
+            "api key 无效",
+            "api key无效",
+            "密钥无效",
+            "无效的密钥",
+        )
+    ):
+        return True
+
+    # 3) 模型名不存在（404 或明确 model not found 文案）
+    if (
+        "model not found" in low
+        or "model_not_found" in low
+        or "模型不存在" in low
+        or "未找到模型" in low
+        or ("does not exist" in low and ("model" in low or "模型" in low))
+    ):
+        return True
+    return False
+
+
 def _is_transient_transport_error(exc: BaseException) -> bool:
     """判断是否为远端瞬断/连接重置等可安全重试的传输层异常。"""
     if isinstance(

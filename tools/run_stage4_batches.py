@@ -49,11 +49,15 @@ from assertboard.crosscheck import (  # noqa: E402
     VALID_VERDICTS,
     CrosscheckError,
     Reviewer,
+    build_blind_digest,
     run_crosscheck,
 )
 
 
-from assertboard.llm.provider import is_rate_limit_error_text  # noqa: E402
+from assertboard.llm.provider import (  # noqa: E402
+    is_non_retryable_request_error,
+    is_rate_limit_error_text,
+)
 
 
 def _slot_counts(
@@ -77,6 +81,7 @@ def _slot_counts(
                     by_slot[(str(aid), rv["reviewer"])] = rv
 
     missing = failed = skipped = quota = pending_recheck = rate_limited = 0
+    non_retryable = 0
     for cid in candidate_ids:
         for rname in reviewer_names:
             c = by_slot.get((cid, rname))
@@ -88,8 +93,11 @@ def _slot_counts(
                 quota += 1
             elif c.get("ok") is not True or c.get("verdict") not in VALID_VERDICTS:
                 failed += 1
-                if is_rate_limit_error_text(str(c.get("error") or "")):
+                err = str(c.get("error") or "")
+                if is_rate_limit_error_text(err):
                     rate_limited += 1
+                elif is_non_retryable_request_error(err):
+                    non_retryable += 1
             elif (
                 type(c.get("conflict_recheck_pending", False)) is not bool
                 or ("reason_conflict" in c and type(c.get("reason_conflict")) is not bool)
@@ -118,7 +126,53 @@ def _slot_counts(
         "quota_exhausted": quota,
         "pending_recheck": pending_recheck,
         "rate_limited": rate_limited,
+        "non_retryable": non_retryable,
     }
+
+
+def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
+    """统计本轮新发起（非复用）的真实模型调用中，命中永久性请求错误的次数。
+
+    与 ``ReviewOutcome.to_dict()`` / ``from_dict()`` 对齐：``attempts == 1`` 时落盘省略
+    ``attempts`` 字段，默认值为 1；``skipped_reason`` 非空的槽位未发起真实请求。
+    """
+    called = non_retryable = 0
+    items = study.get("items")
+    if not isinstance(items, list):
+        return {"called": called, "non_retryable": non_retryable}
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        reviews = it.get("reviews")
+        if not isinstance(reviews, list):
+            continue
+        for rv in reviews:
+            if not isinstance(rv, dict) or rv.get("reused") or rv.get("skipped_reason"):
+                continue
+            att = rv.get("attempts", 1)
+            if type(att) is not int or att <= 0:
+                continue
+            called += att
+            errs: list[str] = []
+            if str(rv.get("error") or "").strip():
+                errs.append(str(rv["error"]))
+            prev = rv.get("previous_errors")
+            if isinstance(prev, list):
+                errs.extend(str(e) for e in prev if str(e).strip())
+            if not rv.get("ok") and errs and all(is_non_retryable_request_error(e) for e in errs):
+                non_retryable += att
+    return {"called": called, "non_retryable": non_retryable}
+
+
+def _case_digest_chars(case_dir: Path, afile: Path) -> int:
+    """纯本地估算盲审摘要字符数（不调用模型，不影响归档指纹）。"""
+    try:
+        doc = json.loads(afile.read_text(encoding="utf-8"))
+        meta = doc.get("project") if isinstance(doc, dict) else None
+        text = build_blind_digest(str(case_dir), meta if isinstance(meta, dict) else None)
+        return len(text)
+    except (CrosscheckError, OSError, ValueError, RecursionError):
+        return 0
 
 
 def _load_state(path: Path) -> dict[str, Any]:
@@ -250,6 +304,7 @@ def run_batches(
                 "status": "already_complete",
                 "rounds_this_run": 0,
                 "new_model_calls": 0,
+                "digest_chars": _case_digest_chars(case_dir, afile),
                 "slots": {
                     "expected": len(candidate_ids) * len(reviewer_names),
                     "ok": len(candidate_ids) * len(reviewer_names),
@@ -386,6 +441,22 @@ def run_batches(
                 rate_limit_stalls = 0
                 if slots["ok"] > best_slots_ok:
                     best_slots_ok = slots["ok"]
+
+            att_info = _round_attempt_breakdown(study)
+            if (
+                n_new > 0
+                and att_info["non_retryable"] >= n_new
+                and slots["ok"] < slots["expected"]
+            ):
+                status = "request_error_paused"
+                global_paused_reason = (
+                    f"{case}: 本轮 {att_info['non_retryable']} 次调用全部返回永久性请求错误"
+                    "（上下文长度/max_tokens 超限、API Key 无效 401、模型名不存在等，非限流非欠费），"
+                    "重发相同请求不会成功，已停止轮询以免空耗 --max-calls 预算；"
+                    "请检查盲审摘要体积（digest_chars）、--max-tokens、模型名与密钥配置后重跑"
+                )
+                break
+
             if n_new == 0:
                 status = "stalled"
                 break
@@ -400,8 +471,15 @@ def run_batches(
             "rounds_this_run": rounds_this_run,
             "rounds_total": rounds_done_total,
             "new_model_calls": case_new_calls,
+            "digest_chars": _case_digest_chars(case_dir, afile),
             "slots": slots,
         }
+        if entry["digest_chars"] > 80000:
+            entry["context_hint"] = (
+                f"盲审摘要约 {entry['digest_chars']} 字符（粗估输入 "
+                f"{int(entry['digest_chars'] / 1.6)} token 量级，未计模板与 max_tokens），"
+                "若所选模型上下文窗口较小（如 32K）建议先换长上下文模型或确认模型上下文上限"
+            )
         if err_msg:
             entry["error"] = err_msg
         case_summaries.append(entry)
@@ -534,6 +612,8 @@ def main(argv: list[str] | None = None) -> int:
             f"[{c['status']}] {c['case']}: 本轮新增 {c.get('new_model_calls', 0)} 次，"
             f"槽位 {slots.get('ok', 0)}/{slots.get('expected', 0)}"
         )
+        if c.get("context_hint"):
+            print(f"  [上下文提示] {c['context_hint']}")
     print(
         f"BATCH_STAGE4: ok={summary['ok']} 本次新增调用={summary['session_new_model_calls']} "
         f"案例状态={len(summary['cases'])} 全局暂停原因={summary['global_paused_reason'] or '无'}"

@@ -448,6 +448,56 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 self.assertEqual((arch_work / name).read_bytes(), raw_bytes)
             self.assertTrue((arch_work / "i2c-pullup-min.round-0002.json").is_file())
 
+            # 8) 永久性请求错误（上下文超长/模型名不存在）防空耗：首轮全部命中即安全暂停，
+            #    不跑满 max_rounds；混有瞬态 500 时不误触发立即暂停
+            perm_counter = {"n": 0}
+
+            def perm_error_call(messages, **kw):
+                perm_counter["n"] += 1
+                raise LLMError(
+                    "模型调用失败 HTTP 400：This model's maximum context length is 32768 tokens (context_length_exceeded)"
+                )
+
+            bn1 = batch_runner.run_batches(
+                mpath, t / "rec-nr1", t / "work-nr1", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=40, max_rounds=20,
+                cases=["i2c-pullup-min"], workers=2, verify_digest=True,
+                call=perm_error_call, rate_limit_sleep_s=0,
+            )
+            self.assertFalse(bn1["ok"])
+            self.assertIn("永久性请求错误", bn1["global_paused_reason"])
+            self.assertEqual(len(bn1["cases"]), 1)
+            nc = bn1["cases"][0]
+            self.assertEqual(nc["status"], "request_error_paused")
+            self.assertEqual(nc["rounds_this_run"], 1)
+            self.assertGreater(nc["slots"]["non_retryable"], 0)
+            self.assertEqual(nc["slots"]["quota_exhausted"], 0)
+            self.assertEqual(nc["slots"]["rate_limited"], 0)
+            self.assertEqual(bn1["session_new_model_calls"], nc["new_model_calls"])
+            self.assertEqual(perm_counter["n"], nc["new_model_calls"])
+            # 首轮 workers=2 并发可能部分超预算未发出，但发出的调用数远小于 20 轮预算
+            self.assertLessEqual(nc["new_model_calls"], 40)
+            self.assertGreater(nc["digest_chars"], 500)
+
+            mix_counter = {"n": 0}
+
+            def mixed_call(messages, **kw):
+                mix_counter["n"] += 1
+                if kw.get("provider") == "deepseek":
+                    raise LLMError("HTTP 400 context_length_exceeded maximum context length")
+                raise LLMError("HTTP 500 transient upstream error")
+
+            bn2 = batch_runner.run_batches(
+                mpath, t / "rec-nr2", t / "work-nr2", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=30, max_rounds=3,
+                cases=["i2c-pullup-min"], workers=1, verify_digest=True,
+                call=mixed_call, rate_limit_sleep_s=0,
+            )
+            self.assertFalse(bn2["ok"])
+            # 首轮既有永久 400 又有瞬态 500，不能当作纯永久性错误在首轮立即全局暂停
+            self.assertNotEqual(bn2["cases"][0]["status"], "request_error_paused")
+            self.assertEqual(bn2["cases"][0]["rounds_this_run"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()
