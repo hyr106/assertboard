@@ -87,11 +87,31 @@ class BaselineParseError(BaselineError):
 
 
 def _safe_str(value: Any) -> str:
-    """安全调用 str()：自定义对象 __str__ 抛错或超大整数转字符串超限时回退占位文本。"""
+    """安全转字符串并剔除孤立 UTF-16 代理字符；超大整数或 __str__ 抛错时回退占位文本。"""
+    if isinstance(value, str):
+        text = value
+    else:
+        try:
+            text = str(value)
+        except Exception:  # noqa: BLE001 - 异常隔离边界内绝不因异常对象自身 __str__ 损坏而外抛
+            return "<unprintable>"
     try:
-        return str(value)
-    except Exception:  # noqa: BLE001 - 异常隔离边界内绝不因异常对象自身 __str__ 损坏而外抛
-        return "<unprintable>"
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_json(value: Any, *, sort_keys: bool = False) -> str:
+    """安全序列化为无孤立代理的 JSON 文本（混合键/超深嵌套/超大整数不抛穿）。"""
+    try:
+        text = json.dumps(value, ensure_ascii=False, sort_keys=sort_keys, default=str)
+    except (TypeError, ValueError, RecursionError):
+        try:
+            text = json.dumps(value, ensure_ascii=False, sort_keys=False, default=str)
+        except (TypeError, ValueError, RecursionError):
+            return "<unserializable>"
+    return _safe_str(text)
 
 
 def _safe_nonneg_int(value: Any) -> int | None:
@@ -522,7 +542,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         nl = load_netlist(nl_path)
     except Exception as exc:
         nl = None
-        nl_error = f"网表文件无法解析：{type(exc).__name__}: {exc}"
+        nl_error = f"网表文件无法解析：{type(exc).__name__}: {_safe_str(exc)}"
     else:
         nl_error = ""
     out.append("")
@@ -572,7 +592,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             bom = load_bom(bom_path)
         except Exception as exc:
             bom = None
-            out.append(f"- BOM 文件无法解析：{type(exc).__name__}: {exc}")
+            out.append(f"- BOM 文件无法解析：{type(exc).__name__}: {_safe_str(exc)}")
         if bom is not None:
             if include_track_rule_scope:
                 from .evaluators_coverage import _is_dnp_row
@@ -611,7 +631,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             cpl = load_cpl(cpl_path)
         except Exception as exc:
             cpl = None
-            out.append(f"- 贴片坐标文件无法解析：{type(exc).__name__}: {exc}")
+            out.append(f"- 贴片坐标文件无法解析：{type(exc).__name__}: {_safe_str(exc)}")
         if cpl is not None:
             out.append("| 位号 | 封装 | Mid X | Mid Y | 层 | 旋转 |")
             out.append("|---|---|---|---|---|---|")
@@ -630,7 +650,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         board = load_pcb(pcb_path)
     except Exception as exc:
         board = None
-        pcb_error = f"PCB 文件无法解析：{type(exc).__name__}: {exc}"
+        pcb_error = f"PCB 文件无法解析：{type(exc).__name__}: {_safe_str(exc)}"
     else:
         pcb_error = ""
     out.append("")
@@ -655,7 +675,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         if _ps is not None:
             out.append(
                 f"- PCB 解析统计: 总行 {_ps.lines}，坏头 {_ps.bad_head}，坏体 {_ps.bad_body}，"
-                f"空体 {json.dumps(_ps.empty_body, ensure_ascii=False, sort_keys=True)}"
+                f"空体 {_safe_json(_ps.empty_body, sort_keys=True)}"
                 "（坏头/坏体才是解析失败记录；空体为空体墓碑记录，不计入解析失败）"
             )
         if include_track_rule_scope:
@@ -667,7 +687,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         if rules_map:
             out.append("- 设计规则（节选自 PCB 文件）:")
             for key in sorted(rules_map, key=str):
-                out.append(f"  - {key}: {json.dumps(rules_map[key], ensure_ascii=False, default=str)}")
+                out.append(f"  - {_safe_str(key)}: {_safe_json(rules_map[key])}")
         if include_track_rule_scope:
             out.append(track_rule_summary(board))
             if board.copper_layer_ids:
@@ -837,7 +857,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             out.append(f"| {os.path.basename(path)} | {os.path.getsize(path)} | {label} |")
         except OSError as exc:
             out.append(
-                f"| {os.path.basename(path)} | - | 无法读取（{type(exc).__name__}: {exc}） |"
+                f"| {os.path.basename(path)} | - | 无法读取（{type(exc).__name__}: {_safe_str(exc)}） |"
             )
     gerber_path: str | None = None
     try:
@@ -851,7 +871,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
             out.append("")
             out.append(
                 f"| {os.path.basename(gerber_path)} | - | "
-                f"无法读取（{type(exc).__name__}: {exc}） |"
+                f"无法读取（{type(exc).__name__}: {_safe_str(exc)}） |"
             )
         else:
             out.append(f"| {os.path.basename(gerber_path)} | {g.size_bytes} | "
@@ -876,11 +896,11 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框）")
     out.append("- 器件数据手册内容")
 
-    return "\n".join(out) + "\n"
+    return _safe_str("\n".join(out) + "\n")
 
 
 def digest_fingerprint(digest: str) -> str:
-    return hashlib.sha256(digest.encode("utf-8")).hexdigest()
+    return hashlib.sha256(_safe_str(digest).encode("utf-8")).hexdigest()
 
 
 # --------------------------------------------------------------------------
@@ -891,9 +911,9 @@ def digest_fingerprint(digest: str) -> str:
 def build_messages(intent: str, digest: str) -> list[dict[str, str]]:
     user = (
         "## 设计意图\n\n"
-        + redact_outbound_text(intent.strip())
+        + redact_outbound_text(_safe_str(intent).strip())
         + "\n\n## 工程数据摘要\n\n"
-        + redact_outbound_text(digest.strip())
+        + redact_outbound_text(_safe_str(digest).strip())
         + "\n\n请按系统提示的 JSON 格式输出你发现的问题列表。"
     )
     return [
@@ -988,7 +1008,7 @@ def parse_findings(text: str) -> list[dict[str, str]]:
     except (ValueError, RecursionError) as exc:
         # ValueError 同时覆盖 JSONDecodeError 与 Python 的整数位数上限；
         # RecursionError 覆盖病态深层嵌套，二者都必须转成可重试的解析失败。
-        raise BaselineParseError(f"评审员输出不是合法 JSON：{exc}") from exc
+        raise BaselineParseError(f"评审员输出不是合法 JSON：{_safe_str(exc)}") from exc
 
     if isinstance(data, dict):
         items = data.get("findings")
@@ -1010,7 +1030,13 @@ def parse_findings(text: str) -> list[dict[str, str]]:
         evidence = (item.get("evidence") or "").strip()
         if not issue:
             raise BaselineParseError(f"findings[{i}] 缺少 issue")
-        out.append({"designator": designator, "issue": issue, "evidence": evidence})
+        out.append(
+            {
+                "designator": _safe_str(designator),
+                "issue": _safe_str(issue),
+                "evidence": _safe_str(evidence),
+            }
+        )
     return out
 
 

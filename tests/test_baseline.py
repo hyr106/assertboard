@@ -82,6 +82,29 @@ class DigestTest(unittest.TestCase):
         for token in ("网表", "BOM", "贴片坐标", "PCB", "生产文件", "未提供的数据"):
             self.assertIn(token, d)
 
+        # 批次 AO：正常 digest 字节长度保持台账一致、_safe_json 混合键/超大整数不抛穿、digest UTF-8 可编码
+        import hashlib as _hash_ao
+        from assertboard import baseline as _bl_ao
+        from assertboard.evidence.pcb import load_pcb as _real_lp_ao
+        self.assertIn("\n## 4. PCB（", d)
+        _sj_ao = _bl_ao._safe_json({1: "a", "b": {chr(0xD800), 2}, "big": 10**5000})
+        self.assertTrue(_sj_ao)
+        _ = _sj_ao.encode("utf-8")
+        _bad_ps_ao = type(
+            "PS", (), {"lines": 1, "bad_head": 0, "bad_body": 0, "empty_body": {1: "a", "x": 10**5000}}
+        )()
+        _board_ao = _real_lp_ao(_bl_ao._pcb_path(CASE1))
+        _board_ao.parse_stats = _bad_ps_ao
+        _board_ao.rules = {"R": {"v": "x" + chr(0xD800)}, "M": 10**5000}
+        with patch("assertboard.baseline.load_pcb", return_value=_board_ao):
+            _d_ao = build_digest(CASE1)
+        _ = _d_ao.encode("utf-8")
+        self.assertIn("<unserializable>", _d_ao)
+        self.assertEqual(_bl_ao.digest_fingerprint("abc"), _hash_ao.sha256(b"abc").hexdigest())
+        self.assertEqual(len(_bl_ao.digest_fingerprint(None)), 64)
+        _bmsg_ao = _bl_ao.build_messages(123, None)
+        self.assertEqual(len(_bmsg_ao), 2)
+
     def test_digest_contains_net_members_and_bom(self):
         d = build_digest(CASE1)
         self.assertIn("N2_LED", d)
@@ -207,6 +230,11 @@ class ParseTest(unittest.TestCase):
             with self.subTest(bad_think_bl=bad_think_bl):
                 with self.assertRaises(BaselineParseError):
                     parse_findings(bad_think_bl)
+
+        # 批次 AO：parse_findings 返回字段清除孤立代理且可 UTF-8 编码
+        _pf_ao = parse_findings(r'[{"designator":"R1\ud800","issue":"短路\ud800","evidence":"1V"}]')
+        for _v_ao in _pf_ao[0].values():
+            _ = _v_ao.encode("utf-8")
 
 
 class SignatureTest(unittest.TestCase):

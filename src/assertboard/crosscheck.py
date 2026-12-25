@@ -439,7 +439,7 @@ def build_blind_digest(
     from .evidence.pcb import load_pcb
     from .evidence.track_rules import track_rule_summary
 
-    meta = project_meta or {}
+    meta = project_meta if isinstance(project_meta, dict) else {}
     out: list[str] = [
         "# 工程数据摘要（盲审）",
         "",
@@ -448,11 +448,14 @@ def build_blind_digest(
     missing: list[str] = []
     has_any_fact = False
 
-    nl_path = _resolve_case_path(case_dir, str(meta.get("netlist") or ""))
+    nl_path = _resolve_case_path(case_dir, _safe_str(meta.get("netlist") or ""))
     if not nl_path or not os.path.isfile(nl_path):
         export_dir = os.path.join(case_dir, "export")
         if os.path.isdir(export_dir):
-            nets = sorted(f for f in os.listdir(export_dir) if f.endswith(".net"))
+            try:
+                nets = sorted(f for f in os.listdir(export_dir) if f.endswith(".net"))
+            except OSError:
+                nets = []
             if nets:
                 nl_path = os.path.join(export_dir, nets[0])
 
@@ -489,7 +492,7 @@ def build_blind_digest(
     else:
         missing.append("网表文件（.net）")
 
-    pcb_path = _resolve_case_path(case_dir, str(meta.get("pcb") or ""))
+    pcb_path = _resolve_case_path(case_dir, _safe_str(meta.get("pcb") or ""))
     if pcb_path and os.path.isfile(pcb_path):
         board = load_pcb(pcb_path)
         has_any_fact = True
@@ -541,7 +544,7 @@ def build_blind_digest(
     out.append("")
     for item in missing:
         out.append(f"- {item}")
-    return "\n".join(out) + "\n"
+    return _safe_str("\n".join(out) + "\n")
 
 
 _INTENT_QUOTE_RE = re.compile(r"「([^」]+)」")
@@ -581,8 +584,16 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
     （PASS/FAIL/UNVERIFIABLE/ERROR）的行，避免把历史判定结论带进盲审。
     找不到匹配或没有 intent.md 时返回空串。
     """
+    if (
+        not isinstance(case_dir, (str, os.PathLike))
+        or not isinstance(source, str)
+        or not source.strip()
+    ):
+        return ""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit.bit_length() > 63:
+        limit = 1400
     path = os.path.join(case_dir, "intent.md")
-    if not source or not os.path.isfile(path):
+    if not os.path.isfile(path):
         return ""
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -631,7 +642,7 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
     excerpt = "\n".join(collected)
     if len(excerpt) > limit:
         excerpt = excerpt[:limit].rstrip() + "\n…（意图摘录已截断）"
-    return excerpt
+    return _safe_str(excerpt)
 
 
 def build_blind_messages(
@@ -646,18 +657,18 @@ def build_blind_messages(
             "id": result.assertion_id,
             "kind": result.kind,
             "description": result.description,
-            "intent_source": assertion.source if assertion else "",
+            "intent_source": _safe_str(assertion.source) if assertion else "",
             "params": assertion.params if assertion else {},
         }
     }
     payload = redact_outbound_value(payload)
-    if intent_excerpt:
-        payload["intent_excerpt"] = redact_outbound_text(intent_excerpt)
+    if intent_excerpt is not None and _safe_str(intent_excerpt):
+        payload["intent_excerpt"] = redact_outbound_text(_safe_str(intent_excerpt))
     user = (
         "## 待独立判定的断言\n\n"
         + json.dumps(payload, ensure_ascii=False, indent=2)
         + "\n\n## 原始工程数据摘要\n\n"
-        + redact_outbound_text(engineering_digest.strip())
+        + redact_outbound_text(_safe_str(engineering_digest).strip())
         + "\n\n请仅依据上述原始工程数据摘要独立判断该断言是否成立，只输出一个 JSON 对象。"
     )
     return [
@@ -677,10 +688,10 @@ def build_messages(result: Result, assertion: Assertion | None) -> list[dict[str
             "id": result.assertion_id,
             "kind": result.kind,
             "description": result.description,
-            "intent_source": assertion.source if assertion else "",
+            "intent_source": _safe_str(assertion.source) if assertion else "",
             "params": assertion.params if assertion else {},
         },
-        "engine_verdict": result.verdict.value,
+        "engine_verdict": _safe_str(getattr(result.verdict, "value", result.verdict)),
         "evidence": result.evidence,
         "violations": [v.to_dict() for v in result.violations],
         "engine_note": result.note,

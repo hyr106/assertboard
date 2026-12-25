@@ -1592,6 +1592,56 @@ class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
         self.assertNotIn("engine_verdict", payload)
         self.assertNotIn("violations", payload)
 
+        # 批次 AO：非 str 摘要/意图输入清洗不抛 AttributeError，无判定泄漏
+        _m_ao = build_blind_messages(r, None, engineering_digest=123, intent_excerpt=["意图行"])
+        self.assertEqual(len(_m_ao), 2)
+        self.assertIn("123", _m_ao[1]["content"])
+        self.assertNotIn("engine_verdict", _m_ao[1]["content"])
+
+        # 批次 AO：build_messages 兼容字符串型 verdict（无 .value 属性）与 Verdict 枚举一致
+        import copy as _copy_ao
+        from assertboard.crosscheck import build_messages as _bm_ao
+        _r_str_ao = _copy_ao.copy(r)
+        _r_str_ao.verdict = "PASS"
+        _msg_str_ao = _bm_ao(_r_str_ao, a)
+        self.assertIn('"engine_verdict": "PASS"', _msg_str_ao[1]["content"])
+        self.assertEqual(_bm_ao(r, a), _bm_ao(r, a))
+
+        # 批次 AO：盲审摘要回退路径在非 dict meta、超大整数路径参数与孤立代理下稳定可编码
+        import os as _os_ao
+        import shutil as _sh_ao
+        import tempfile as _tf_ao
+        from unittest import mock as _mock_ao
+        from assertboard.baseline import BaselineError as _BE_ao
+        from assertboard.crosscheck import build_blind_digest as _bbd_ao, extract_intent_excerpt as _eie_ao
+        with _tf_ao.TemporaryDirectory() as _tmp_ao:
+            _exp_ao = _os_ao.path.join(_tmp_ao, "export")
+            _os_ao.makedirs(_exp_ao)
+            _src_nl_ao = _os_ao.path.join(CASE, "export", "i2c-pullup-min-netlist.net")
+            if not _os_ao.path.isfile(_src_nl_ao):
+                _nl_dir_ao = _os_ao.path.join(CASE, "export")
+                _src_nl_ao = _os_ao.path.join(
+                    _nl_dir_ao, sorted(f for f in _os_ao.listdir(_nl_dir_ao) if f.endswith(".net"))[0]
+                )
+            _sh_ao.copy(_src_nl_ao, _os_ao.path.join(_exp_ao, "demo-netlist.net"))
+            with _mock_ao.patch("assertboard.baseline.build_digest", side_effect=_BE_ao("no full")):
+                _d1_ao = _bbd_ao(_tmp_ao, project_meta=["not", "dict"])
+                _d2_ao = _bbd_ao(_tmp_ao, project_meta={"netlist": 10**5000, "pcb": 10**5000})
+            self.assertIn("网表", _d1_ao)
+            self.assertIn("未提供的数据", _d1_ao)
+            self.assertEqual(_d1_ao, _d2_ao)
+            _ = _d1_ao.encode("utf-8")
+
+            # intent.md 只抽取「」章节且剔除 PASS/FAIL 判定词行；畸形参数干净返回
+            with open(_os_ao.path.join(_tmp_ao, "intent.md"), "w", encoding="utf-8") as _f_ao:
+                _f_ao.write("# 电气意图\n- U1 供电 3.3V\n- 结论 PASS 不进入盲审\n## 其他\n- 无关\n")
+            _ex_ao = _eie_ao(_tmp_ao, "intent.md「电气意图」")
+            self.assertIn("U1 供电 3.3V", _ex_ao)
+            self.assertNotIn("不进入盲审", _ex_ao)
+            self.assertEqual(_eie_ao(_tmp_ao, 123), "")
+            self.assertEqual(_eie_ao(123, "「电气意图」"), "")
+            self.assertIn("U1 供电 3.3V", _eie_ao(_tmp_ao, "「电气意图」", limit="bad"))
+
     def test_conflict_recheck_corrects_self_contradictory_review(self):
         n = {"calls": 0}
 
