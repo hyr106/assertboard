@@ -1288,6 +1288,54 @@ class TestInjectXlsxSetCell(unittest.TestCase):
             rows = read_xlsx_dicts(path)
         self.assertEqual(rows, [{"Designator": "R1", "Value": "4k7&<x>"}])
 
+        # 含空白行/数值型单元格时：按行 XML 区间对齐，删 R2 不误删 R1、改 R2 不误改 R1，数值格也正确转 t="s"。
+        shared2 = (
+            f'<sst xmlns="{self.NS}">'
+            "<si><t>Designator</t></si><si><t>Value</t></si>"
+            "<si><t>R1</t></si><si><t>1k</t></si><si><t>R2</t></si><si><t>2k</t></si>"
+            "</sst>"
+        )
+        sheet2 = (
+            f'<worksheet xmlns="{self.NS}"><sheetData>'
+            '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+            '<row r="2"><c r="A2"/></row>'
+            '<row r="3"><c r="A3" t="s"><v>2</v></c><c r="B3"><v>123</v></c></row>'
+            '<row r="4"><c r="A4" t="s"><v>4</v></c><c r="B4" t="s"><v>5</v></c></row>'
+            "</sheetData></worksheet>"
+        )
+
+        def _write_gap(path_):
+            with zipfile.ZipFile(path_, "w") as zf:
+                zf.writestr("xl/sharedStrings.xml", shared2)
+                zf.writestr("xl/worksheets/sheet1.xml", sheet2)
+            return path_
+
+        from assertboard.inject import _xlsx_delete_row
+
+        with tempfile.TemporaryDirectory() as tmp2:
+            p_del = _write_gap(os.path.join(tmp2, "del.xlsx"))
+            rn = _xlsx_delete_row(p_del, lambda r: r.get("Designator") == "R2")
+            self.assertTrue(rn)
+            self.assertEqual([r["Designator"] for r in read_xlsx_dicts(p_del)], ["R1"])
+
+            p_set = _write_gap(os.path.join(tmp2, "set.xlsx"))
+            self.assertTrue(_xlsx_set_cell_text(p_set, lambda r: r.get("Designator") == "R2", "B", "9k9"))
+            self.assertEqual(
+                [(r["Designator"], r["Value"]) for r in read_xlsx_dicts(p_set)],
+                [("R1", "123"), ("R2", "9k9")],
+            )
+            self.assertTrue(_xlsx_set_cell_text(p_set, lambda r: r.get("Designator") == "R1", "B", "5k1"))
+            self.assertEqual(
+                [(r["Designator"], r["Value"]) for r in read_xlsx_dicts(p_set)],
+                [("R1", "5k1"), ("R2", "9k9")],
+            )
+
+        # 非路径参数统一抛 ValueError 而不是 AttributeError/TypeError。
+        from assertboard.evidence.xlsx_reader import read_xlsx_rows as _read_xlsx_rows_ah
+
+        with self.assertRaisesRegex(ValueError, "xlsx 路径"):
+            _read_xlsx_rows_ah(10**5000)
+
 
 class TestNetlistStructureValidation(unittest.TestCase):
     """网表顶层/字段结构畸形时应给出明确 ValueError，而不是 AttributeError。"""
@@ -1336,6 +1384,24 @@ class TestNetlistStructureValidation(unittest.TestCase):
         self.assertEqual(nl.components["u1"].pins["2"].name, "5")
         self.assertEqual(nl.components["u1"].pins["2"].net, "3")
         self.assertNotIn("None", nl.components["u1"].raw_props.values())
+
+        # 非路径参数与 BOM 网表：路径类型报 ValueError，BOM 兼容 utf-8-sig；超大整数属性值不抛裸 ValueError。
+        from assertboard.evidence import load_netlist as _load_nl_ah
+
+        with self.assertRaisesRegex(ValueError, "路径"):
+            _load_nl_ah([])
+        with tempfile.TemporaryDirectory() as tmp:
+            bp = os.path.join(tmp, "bom-netlist.net")
+            with open(bp, "w", encoding="utf-8-sig") as f:
+                json.dump(
+                    {"components": {"u1": {"props": {"Designator": "R1"}, "pinInfoMap": {}}}},
+                    f,
+                )
+            self.assertEqual(_load_nl_ah(bp).designators(), ["R1"])
+        big_nl = parse_netlist({"components": {"u1": {"props": {"Value": 10**5000}}}})
+        self.assertIsInstance(big_nl.components["u1"].value, str)
+        big_nl2 = parse_netlist({"components": {"u1": {"props": {"Value": "a\ud800b"}}}})
+        big_nl2.components["u1"].value.encode("utf-8")
 
     def test_load_netlist_non_utf8_and_bad_json_raise_value_error(self):
         from assertboard.evidence import load_netlist

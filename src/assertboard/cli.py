@@ -1114,6 +1114,12 @@ def _cmd_inject(args: argparse.Namespace) -> int:
                 return 2
 
     ids = [s.strip() for s in (args.defects or "").split(",") if s.strip()]
+    if args.defects is not None and not ids:
+        print(
+            "错误: --defects 未指定任何有效缺陷编号，不会静默放大为全部缺陷；如需全部缺陷请省略 --defects",
+            file=sys.stderr,
+        )
+        return 2
     pool = defects_for(case_dir)
     known = {d.id for d in pool}
     unknown = [i for i in ids if i not in known]
@@ -1132,7 +1138,7 @@ def _cmd_inject(args: argparse.Namespace) -> int:
         os.makedirs(work, exist_ok=True)
         study = run_study(case_dir, work, ids or None)
     except Exception as exc:
-        print(f"错误: 注入实验失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 注入实验失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     finally:
         if not args.keep and not args.work:
@@ -1142,12 +1148,12 @@ def _cmd_inject(args: argparse.Namespace) -> int:
     try:
         if args.json:
             _write_text_atomic(
-                args.json, json.dumps(study, ensure_ascii=False, indent=2)
+                args.json, _clean_output_text(json.dumps(study, ensure_ascii=False, indent=2))
             )
         if args.md:
-            _write_text_atomic(args.md, render_report(study))
-    except OSError as exc:
-        print(f"错误: 实验结果写入失败: {exc}", file=sys.stderr)
+            _write_text_atomic(args.md, _clean_output_text(render_report(study)))
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 实验结果写入失败: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     if args.json:
         print(f"实验结果已写入: {args.json}")

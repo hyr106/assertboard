@@ -41,7 +41,33 @@ from xml.sax.saxutils import escape as _xml_escape
 from .assertion import Verdict
 from .cli import _write_text_atomic
 from .engine import load_assertions, run_case
-from .evidence.xlsx_reader import read_xlsx_dicts
+from .evidence.xlsx_reader import read_xlsx_dicts, read_xlsx_rows
+
+
+def _safe_text(value: object) -> str:
+    """安全转字符串（容忍异常 __str__ 与超大整数）并剔除孤立代理字符。"""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _md_cell(value: object) -> str:
+    return _safe_text(value).replace("\n", " ").replace("|", "\\|")
+
+
+def _col_letters_to_index(col: str) -> int | None:
+    if not isinstance(col, str) or not re.fullmatch(r"[A-Za-z]+", col) or len(col) > 3:
+        return None
+    idx = 0
+    for ch in col.upper():
+        idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return idx - 1
 
 # --------------------------------------------------------------------------
 # 文件改写工具
@@ -49,7 +75,7 @@ from .evidence.xlsx_reader import read_xlsx_dicts
 
 
 def _edit_netlist(path: str, fn: Callable[[dict], None]) -> None:
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         data = json.load(f)
     fn(data)
     _write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2))
@@ -221,27 +247,72 @@ def _xlsx_row_numbers(path: str) -> list[int]:
     return [int(m) for m in re.findall(r'<row r="(\d+)"', xml)]
 
 
+_ROW_SPAN_RE = re.compile(r"<row\b[^>]*?(?:/>|>.*?</row>)", re.DOTALL)
+_CELL_SPAN_RE = re.compile(r"<c\b[^>]*?(?:/>|>.*?</c>)", re.DOTALL)
+
+
+def _xlsx_sheet_region(xml: str) -> tuple[int, int] | None:
+    m = re.search(r"<sheetData\b[^>]*>(.*)</sheetData>", xml, flags=re.DOTALL)
+    if m is None:
+        return None
+    return m.start(1), m.end(1)
+
+
+def _xlsx_row_dict(path: str, line: list[str], header: list[str]) -> dict[str, str]:
+    """与 read_xlsx_dicts 完全一致的表头映射规则。"""
+    rec: dict[str, str] = {}
+    for i, name in enumerate(header):
+        if not name or name in rec:
+            continue
+        rec[name] = line[i] if i < len(line) else ""
+    return rec
+
+
+def _xlsx_target_row_span(
+    path: str,
+    xml: str,
+    predicate: Callable[[dict], bool],
+) -> tuple[int, int, int] | None:
+    """定位满足 predicate 的首个非空数据行的 (start, end, row_no)。
+
+    与 read_xlsx_rows 行序一一对应后再筛空行，避免空行/无 r 行导致 row_numbers 与 dicts 错位误删/误改。
+    """
+    rows = read_xlsx_rows(path)
+    if not rows:
+        return None
+    region = _xlsx_sheet_region(xml)
+    if region is None:
+        return None
+    s, e = region
+    spans = list(_ROW_SPAN_RE.finditer(xml[s:e]))
+    if len(spans) != len(rows):
+        return None
+    header = rows[0]
+    for row_idx in range(1, len(rows)):
+        rec = _xlsx_row_dict(path, rows[row_idx], header)
+        if not any(v.strip() for v in rec.values()):
+            continue
+        if predicate(rec):
+            m = spans[row_idx]
+            row_block = xml[s + m.start() : s + m.end()]
+            head_open = row_block[: row_block.index(">") + 1] if ">" in row_block else row_block
+            rm = re.search(r'\br="(\d+)"', head_open)
+            row_no = int(rm.group(1)) if rm else (row_idx + 1)
+            if row_no <= 0:
+                row_no = row_idx + 1
+            return s + m.start(), s + m.end(), row_no
+    return None
+
+
 def _xlsx_delete_row(path: str, predicate: Callable[[dict], bool]) -> int:
     """删除第一个满足 predicate 的数据行。返回被删行号（0 表示未删除）。"""
-    dicts = read_xlsx_dicts(path)
-    row_numbers = _xlsx_row_numbers(path)
-    target_index = -1
-    for i, rec in enumerate(dicts):
-        if predicate(rec):
-            target_index = i
-            break
-    if target_index < 0:
-        return 0
-    # dicts[0] 对应 row_numbers[1]（首行是表头）
-    row_no = row_numbers[target_index + 1]
-
     with zipfile.ZipFile(path) as zf:
         xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
-    new_xml, n = re.subn(
-        rf'<row r="{row_no}"[^>]*>.*?</row>', "", xml, count=1, flags=re.DOTALL
-    )
-    if n != 1:
+    found = _xlsx_target_row_span(path, xml, predicate)
+    if found is None:
         return 0
+    start, end, row_no = found
+    new_xml = xml[:start] + xml[end:]
     _xlsx_rewrite(path, new_xml)
     return row_no
 
@@ -249,43 +320,95 @@ def _xlsx_delete_row(path: str, predicate: Callable[[dict], bool]) -> int:
 def _xlsx_set_cell_text(path: str, row_predicate: Callable[[dict], bool], column: str, new_text: str) -> bool:
     """把指定行的某列单元格文本改为 new_text。
 
-    不直接改 sharedStrings 既有条目（可能被其它单元格共享），
-    而是追加一个新条目并只改目标单元格的索引。
+    不直接改 sharedStrings 既有条目（可能被其它单元格共享），而是追加一个新条目、
+    把目标单元格重写为 t="s" 并指向新索引（兼容原数值/inlineStr/自闭合单元格），
+    行列定位均按 XML 区间与 read_xlsx_rows 同源映射，空行不再引起错位。
     """
+    if not isinstance(new_text, str) or "\x00" in new_text:
+        raise ValueError("new_text 必须是不含 NUL 的字符串")
+    try:
+        new_text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("new_text 不能包含孤立代理字符（非法 XML 字符）") from exc
+    target_col = _col_letters_to_index(column)
+    if target_col is None:
+        return False
+
     dicts = read_xlsx_dicts(path)
-    row_numbers = _xlsx_row_numbers(path)
-    target_index = -1
+    if not dicts:
+        return False
+    # 先确认存在匹配行（保持 predicate 按 read_xlsx_dicts 顺序短路求值的语义）
+    match_idx = None
     for i, rec in enumerate(dicts):
         if row_predicate(rec):
-            target_index = i
+            match_idx = i
             break
-    if target_index < 0:
+    if match_idx is None:
         return False
-    row_no = row_numbers[target_index + 1]
-    cell_ref = f"{column}{row_no}"
+
+    # 用与 _xlsx_target_row_span 相同的非空行序列定位第 match_idx 个匹配行
+    rows = read_xlsx_rows(path)
+    header = rows[0] if rows else []
+    nonempty_row_positions = [
+        row_idx
+        for row_idx in range(1, len(rows))
+        if any(v.strip() for v in _xlsx_row_dict(path, rows[row_idx], header).values())
+    ]
+    if len(nonempty_row_positions) != len(dicts) or match_idx >= len(nonempty_row_positions):
+        return False
+    target_row_idx = nonempty_row_positions[match_idx]
 
     with zipfile.ZipFile(path) as zf:
         sheet_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
         shared_xml = zf.read("xl/sharedStrings.xml").decode("utf-8")
 
-    # 统计所有 <si> 条目（含带属性的 <si ...> 与自闭合的 <si/>），
-    # 否则新增条目索引可能与已有空字符串/带属性条目重合，单元格指向错误文本。
+    region = _xlsx_sheet_region(sheet_xml)
+    if region is None:
+        return False
+    s, e = region
+    spans = list(_ROW_SPAN_RE.finditer(sheet_xml[s:e]))
+    if len(spans) != len(rows) or target_row_idx >= len(spans):
+        return False
+    m = spans[target_row_idx]
+    row_start, row_end = s + m.start(), s + m.end()
+    row_block = sheet_xml[row_start:row_end]
+
+    # 与 xlsx_reader 相同的列下标规则：有 r 用 r 字母，无 r 顺延前一列（首格为 0）
+    cell_spans = list(_CELL_SPAN_RE.finditer(row_block))
+    target_cell = None
+    prev_col = -1
+    for cm in cell_spans:
+        cell_block = cm.group(0)
+        open_end = cell_block.index(">") + 1
+        open_tag = cell_block[:open_end]
+        cref_m = re.search(r'\br="([A-Za-z]+)\d+"', open_tag)
+        col_idx = (_col_letters_to_index(cref_m.group(1)) if cref_m else None)
+        if col_idx is None:
+            col_idx = prev_col + 1
+        prev_col = col_idx
+        if col_idx == target_col:
+            target_cell = (cm.start(), cm.end(), open_tag)
+            break
+    if target_cell is None:
+        return False
+
     new_index = len(re.findall(r"<si(?:\s[^>]*)?(?:/>|>)", shared_xml))
     close_at = shared_xml.rfind("</sst>")
     if close_at < 0:
         return False
-    # 文本节点必须转义，且保留首尾空白；否则含 & < > 的值会写出损坏 XML。
     escaped = _xml_escape(new_text)
     new_si = f'<si><t xml:space="preserve">{escaped}</t></si>'
-    shared_xml = shared_xml[:close_at] + new_si + shared_xml[close_at:]
+    new_shared_xml = shared_xml[:close_at] + new_si + shared_xml[close_at:]
 
-    pattern = rf'(<c r="{cell_ref}"[^>]*>\s*<v>)(\d+)(</v>)'
-    new_sheet, n = re.subn(pattern, rf"\g<1>{new_index}\g<3>", sheet_xml, count=1)
-    if n != 1:
-        return False
-    _xlsx_rewrite(path, new_sheet, shared_xml)
+    _, _, open_tag = target_cell
+    attrs = re.sub(r'\s+t="[^"]*"', "", open_tag[2:-1])
+    attrs = re.sub(r"\s+t='[^']*'", "", attrs)
+    new_cell_xml = f'<c{attrs} t="s"><v>{new_index}</v></c>'
+    c0, c1, _ = target_cell
+    new_row_block = row_block[:c0] + new_cell_xml + row_block[c1:]
+    new_sheet_xml = sheet_xml[:row_start] + new_row_block + sheet_xml[row_end:]
+    _xlsx_rewrite(path, new_sheet_xml, new_shared_xml)
     return True
-
 
 # --------------------------------------------------------------------------
 # 缺陷定义
@@ -1245,7 +1368,7 @@ def defect_by_id(did: str, case: str | None = None) -> Defect:
     for d in defects_for(case):
         if d.id == did:
             return d
-    raise KeyError(f"未知的缺陷编号: {did}")
+    raise KeyError(f"未知的缺陷编号: {_safe_text(did)}")
 
 
 def _i01(case: str) -> None:
@@ -2026,7 +2149,7 @@ def rewrite_variant_assertions(data: dict, defect_id: str) -> dict:
         raise InjectionError("断言集 project 必须是 JSON 对象")
 
     def _rel_under(raw: str, anchor: str) -> str:
-        parts = [p for p in str(raw).replace("\\", "/").split("/") if p]
+        parts = [p for p in raw.replace("\\", "/").split("/") if p]
         indices = [i for i, part in enumerate(parts) if part == anchor]
         if indices:
             # 使用最内层（最后一个）锚点：父目录名恰好也叫 export/pcb/sch 时不能误截断。
@@ -2034,24 +2157,29 @@ def rewrite_variant_assertions(data: dict, defect_id: str) -> dict:
             if tail:
                 return os.path.join(anchor, *tail)
             return anchor
-        return os.path.join(anchor, os.path.basename(str(raw).replace("\\", "/")))
+        return os.path.join(anchor, os.path.basename(raw.replace("\\", "/")))
 
     proj = dict(proj_raw) if isinstance(proj_raw, dict) else {}
-    if proj.get("netlist"):
+    # 非字符串或空白路径值不做 str() 强转（防 123/超大整数变成畸形路径），统一按缺失处理。
+    if isinstance(proj.get("netlist"), str) and proj["netlist"].strip():
         proj["netlist"] = _rel_under(proj["netlist"], "export")
     else:
         proj.pop("netlist", None)
     proj["export_dir"] = "export"
-    if proj.get("pcb"):
+    if isinstance(proj.get("pcb"), str) and proj["pcb"].strip():
         proj["pcb"] = _rel_under(proj["pcb"], "pcb")
-    if proj.get("sch_dir"):
+    else:
+        proj.pop("pcb", None)
+    if isinstance(proj.get("sch_dir"), str) and proj["sch_dir"].strip():
         # sch_dir 指向 sch/<SheetName>，变体里保持同样的相对层级
         proj["sch_dir"] = _rel_under(proj["sch_dir"], "sch")
+    else:
+        proj.pop("sch_dir", None)
     raw_case = data.get("case")
-    case_name = str(raw_case).strip() if raw_case not in (None, "") else "case"
+    case_name = _safe_text(raw_case).strip() if isinstance(raw_case, str) and raw_case.strip() else "case"
     out = dict(data)
     out["project"] = proj
-    out["case"] = f"{case_name}+{defect_id}"
+    out["case"] = f"{case_name}+{_safe_text(defect_id)}"
     return out
 
 
@@ -2074,7 +2202,7 @@ def _is_generated_variant_dir(path: str, defect_id: str) -> bool:
             data = json.load(f)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return False
-    return isinstance(data, dict) and str(data.get("case", "")).endswith(f"+{defect_id}")
+    return isinstance(data, dict) and _safe_text(data.get("case", "")).endswith(f"+{defect_id}")
 
 
 def is_generated_variant_dir(path: str, defect_id: str) -> bool:
@@ -2093,11 +2221,18 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     sch 必须一并复制：缺了它，变体里的违反项会丢失图页定位，
     让注入实验的定位能力看起来比真实引擎弱。
     """
+    if (
+        not isinstance(src_case, (str, os.PathLike))
+        or not str(src_case).strip()
+        or not isinstance(dst_case, (str, os.PathLike))
+        or not str(dst_case).strip()
+    ):
+        raise InjectionError("源案例目录与变体输出目录必须是非空字符串或路径对象")
     try:
         src_abs = Path(src_case).resolve()
         dst_abs = Path(dst_case).resolve()
-    except (OSError, RuntimeError) as exc:
-        raise InjectionError(f"无法解析案例路径: {exc}") from exc
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        raise InjectionError(f"无法解析案例路径: {type(exc).__name__}: {_safe_text(exc)}") from exc
     if (
         dst_abs == src_abs
         or dst_abs.is_relative_to(src_abs)
@@ -2113,7 +2248,7 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         try:
             existing_entries = os.listdir(dst_case)
         except OSError as exc:
-            raise InjectionError(f"变体输出目录不可读: {dst_case}: {exc}") from exc
+            raise InjectionError(f"变体输出目录不可读: {dst_case}: {_safe_text(exc)}") from exc
         if existing_entries and not _is_generated_variant_dir(dst_case, defect.id):
             raise InjectionError(
                 "变体输出目录已存在且非空，拒绝覆盖非本工具生成的目录: "
@@ -2122,11 +2257,11 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         try:
             shutil.rmtree(dst_case)
         except OSError as exc:
-            raise InjectionError(f"无法清理旧变体目录 {dst_case}: {exc}") from exc
+            raise InjectionError(f"无法清理旧变体目录 {dst_case}: {_safe_text(exc)}") from exc
     try:
         os.makedirs(dst_case)
     except OSError as exc:
-        raise InjectionError(f"无法创建变体目录 {dst_case}: {exc}") from exc
+        raise InjectionError(f"无法创建变体目录 {dst_case}: {_safe_text(exc)}") from exc
     try:
         return _populate_variant(src_case, dst_case, defect)
     except InjectionError:
@@ -2136,7 +2271,12 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     except (OSError, shutil.Error) as exc:
         shutil.rmtree(dst_case, ignore_errors=True)
         raise InjectionError(
-            f"生成变体时文件复制/写入失败: {dst_case}: {type(exc).__name__}: {exc}"
+            f"生成变体时文件复制/写入失败: {dst_case}: {type(exc).__name__}: {_safe_text(exc)}"
+        ) from exc
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        shutil.rmtree(dst_case, ignore_errors=True)
+        raise InjectionError(
+            f"生成变体时数据参数或结构错误: {dst_case}: {type(exc).__name__}: {_safe_text(exc)}"
         ) from exc
     except BaseException:
         shutil.rmtree(dst_case, ignore_errors=True)
@@ -2146,7 +2286,7 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
 def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     _write_text_atomic(
         os.path.join(dst_case, _VARIANT_MARKER),
-        json.dumps({"defect_id": defect.id, "name": defect.name}, ensure_ascii=False),
+        json.dumps({"defect_id": defect.id, "name": defect.name}, ensure_ascii=True),
     )
 
     for sub in ("export", "pcb", "sch"):
@@ -2163,7 +2303,7 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     try:
         src_entries = sorted(os.listdir(src_case))
     except OSError as exc:
-        raise InjectionError(f"源案例目录不可读: {src_case}: {exc}") from exc
+        raise InjectionError(f"源案例目录不可读: {src_case}: {_safe_text(exc)}") from exc
     for fn in src_entries:
         if fn.lower().endswith((".eprj3", ".ecfg")):
             shutil.copy2(os.path.join(src_case, fn), os.path.join(dst_case, fn))
@@ -2175,19 +2315,19 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     apath = os.path.join(src_case, "assertions.json")
     try:
         load_assertions(apath)
-        with open(apath, encoding="utf-8") as f:
+        with open(apath, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (ValueError, RecursionError) as exc:
-        raise InjectionError(f"案例断言集不是合法 JSON: {apath}: {exc}") from exc
+        raise InjectionError(f"案例断言集不是合法 JSON: {apath}: {_safe_text(exc)}") from exc
     except OSError as exc:
-        raise InjectionError(f"案例断言集无效: {exc}") from exc
+        raise InjectionError(f"案例断言集无效: {_safe_text(exc)}") from exc
     try:
         rewritten = rewrite_variant_assertions(data, defect.id)
     except InjectionError as exc:
-        raise InjectionError(f"案例断言集 {exc}: {apath}") from exc
+        raise InjectionError(f"案例断言集 {_safe_text(exc)}: {apath}") from exc
     _write_text_atomic(
         os.path.join(dst_case, "assertions.json"),
-        json.dumps(rewritten, ensure_ascii=False, indent=2),
+        json.dumps(rewritten, ensure_ascii=True, indent=2),
     )
 
     try:
@@ -2196,7 +2336,7 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         raise
     except Exception as exc:
         raise InjectionError(
-            f"{defect.id} 注入执行失败：{type(exc).__name__}: {exc}（{defect.name}）"
+            f"{defect.id} 注入执行失败：{type(exc).__name__}: {_safe_text(exc)}（{_safe_text(defect.name)}）"
         ) from exc
 
     # 注入后必须回读校验：脚本跑完不等于注入生效。
@@ -2206,7 +2346,7 @@ def _populate_variant(src_case: str, dst_case: str, defect: Defect) -> str:
             verified = defect.verify(dst_case)
         except Exception as exc:
             raise InjectionError(
-                f"{defect.id} 注入后回读校验失败：{type(exc).__name__}: {exc}（{defect.name}）"
+                f"{defect.id} 注入后回读校验失败：{type(exc).__name__}: {_safe_text(exc)}（{_safe_text(defect.name)}）"
             ) from exc
         if not verified:
             raise InjectionError(
@@ -2268,7 +2408,7 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
             description=defect.description, expected=list(defect.expected),
             fail_ids=[], new_fail_ids=[], hit=[], missed=list(defect.expected),
             collateral=[], detected=False, note=defect.note,
-            error=f"{type(exc).__name__}: {exc}",
+            error=f"{type(exc).__name__}: {_safe_text(exc)}",
         )
 
     fails = sorted(r.assertion_id for r in report.results if r.verdict == Verdict.FAIL)
@@ -2302,6 +2442,15 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
 
 def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None) -> dict:
     """执行完整注入实验，返回结果字典。"""
+    if (
+        not isinstance(src_case, (str, os.PathLike))
+        or not str(src_case).strip()
+        or not isinstance(work_dir, (str, os.PathLike))
+        or not str(work_dir).strip()
+    ):
+        raise InjectionError("源案例目录与工作目录必须是非空字符串或路径对象")
+    src_case = os.fspath(src_case)
+    work_dir = os.fspath(work_dir)
     src_abs = os.path.normcase(os.path.abspath(src_case))
     work_abs = os.path.normcase(os.path.abspath(work_dir))
     try:
@@ -2344,7 +2493,7 @@ def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None)
                     defect_id=d.id, name=d.name, layer=d.layer, description=d.description,
                     expected=list(d.expected), fail_ids=[], new_fail_ids=[], hit=[],
                     missed=list(d.expected), collateral=[], detected=False, note=d.note,
-                    error=f"注入失败: {type(exc).__name__}: {exc}",
+                    error=f"注入失败: {type(exc).__name__}: {_safe_text(exc)}",
                 )
             )
             continue
@@ -2373,9 +2522,10 @@ def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None)
 
 def render_report(study: dict) -> str:
     s = study["summary"]
-    case = study.get("case") or "未知案例"
-    control = next((r for r in study["results"] if r["layer"] == "control"), None)
-    control_id = control["defect_id"] if control else "对照组"
+    case = _safe_text(study.get("case") or "未知案例")
+    results = [r for r in (study.get("results") or []) if isinstance(r, dict)]
+    control = next((r for r in results if r.get("layer") == "control"), None)
+    control_id = _safe_text(control.get("defect_id")) if control else "对照组"
     lines: list[str] = []
     lines.append(f"# 缺陷注入对照实验报告（{case}）")
     lines.append("")
@@ -2386,28 +2536,28 @@ def render_report(study: dict) -> str:
     lines.append("")
     lines.append("| 项 | 值 |")
     lines.append("|---|---|")
-    lines.append(f"| 基线 FAIL（案例自带的真实缺陷） | {', '.join(s['baseline_fail_ids']) or '无'} |")
+    lines.append(f"| 基线 FAIL（案例自带的真实缺陷） | {_md_cell(', '.join(s.get('baseline_fail_ids') or []) or '无')} |")
     lines.append(f"| 注入缺陷数 | {s['injected']} |")
     lines.append(f"| 检出数 | {s['detected']} |")
     lines.append(f"| 检出率 | {s['detection_rate'] * 100:.1f}% |")
     lines.append(f"| 预期断言命中 | {s['expected_hit']} |")
-    lines.append(f"| 有预期断言但未命中 | {', '.join(s['missed']) or '无'} |")
-    lines.append(f"| **完全未检出的缺陷** | {', '.join(s['undetected']) or '无'} |")
+    lines.append(f"| 有预期断言但未命中 | {_md_cell(', '.join(s.get('missed') or []) or '无')} |")
+    lines.append(f"| **完全未检出的缺陷** | {_md_cell(', '.join(s.get('undetected') or []) or '无')} |")
     fa = s.get("false_alarm_in_control")
     if fa is None:
         lines.append("| 对照组误报 | 未运行对照组 |")
     else:
-        lines.append(f"| 对照组（{control_id}，不注入）新 FAIL | {', '.join(fa) or '无（零误报）'} |")
+        lines.append(f"| 对照组（{_md_cell(control_id)}，不注入）新 FAIL | {_md_cell(', '.join(fa) or '无（零误报）')} |")
     lines.append("")
 
     # 未检出的缺陷逐条说明原因，不笼统归为「引擎漏检」
-    undetected = [r for r in study["results"] if r["layer"] != "control" and not r["detected"]]
+    undetected = [r for r in results if r.get("layer") != "control" and not r.get("detected")]
     if undetected:
         lines.append("> **「未检出」不等于「引擎漏检」**，需逐条区分原因：")
         lines.append(">")
         for r in undetected:
-            why = r["note"] or "原因未记录——需人工判定，不得默认归为断言集盲区"
-            lines.append(f"> - **{r['defect_id']}**（{r['name']}）：{why}")
+            why = r.get("note") or "原因未记录——需人工判定，不得默认归为断言集盲区"
+            lines.append(f"> - **{_safe_text(r.get('defect_id'))}**（{_safe_text(r.get('name'))}）：{_safe_text(why)}")
         lines.append(">")
         lines.append("> 如实保留盲区，不补没有意图依据的断言来抬高检出率。")
         lines.append("")
@@ -2416,33 +2566,39 @@ def render_report(study: dict) -> str:
     lines.append("")
     lines.append("| 编号 | 缺陷 | 层 | 预期断言 | 命中 | 漏检 | 附带检出 | 判定 |")
     lines.append("|---|---|---|---|---|---|---|---|")
-    for r in study["results"]:
+    for r in results:
         verdict = "—"
-        if r["layer"] == "control":
-            verdict = "对照组" + ("零误报" if not r["new_fail_ids"] else "**有误报**")
-        elif r["error"]:
-            verdict = f"**执行失败**: {r['error']}"
-        elif not r["expected"]:
-            verdict = "检出（无预期断言）" if r["detected"] else "**盲区：未检出**"
-        elif r["hit"]:
+        if r.get("layer") == "control":
+            verdict = "对照组" + ("零误报" if not r.get("new_fail_ids") else "**有误报**")
+        elif r.get("error"):
+            verdict = f"**执行失败**: {_safe_text(r.get('error'))}"
+        elif not r.get("expected"):
+            verdict = "检出（无预期断言）" if r.get("detected") else "**盲区：未检出**"
+        elif r.get("hit"):
             verdict = "命中"
         else:
             verdict = "**漏检**"
         lines.append(
-            f"| {r['defect_id']} | {r['name']} | {r['layer']} | "
-            f"{', '.join(r['expected']) or '—'} | {', '.join(r['hit']) or '—'} | "
-            f"{', '.join(r['missed']) or '—'} | {', '.join(r['collateral']) or '—'} | {verdict} |"
+            f"| {_md_cell(r.get('defect_id'))} | {_md_cell(r.get('name'))} | {_md_cell(r.get('layer'))} | "
+            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('expected') or []))) or '—'} | "
+            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('hit') or []))) or '—'} | "
+            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('missed') or []))) or '—'} | "
+            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('collateral') or []))) or '—'} | "
+            f"{_md_cell(verdict)} |"
         )
     lines.append("")
     lines.append("## 缺陷说明")
     lines.append("")
-    for r in study["results"]:
-        lines.append(f"- **{r['defect_id']}** {r['name']}（{r['layer']}）：{r['description']}")
-        if r["note"]:
-            lines.append(f"  - 备注：{r['note']}")
-        if r["collateral"]:
+    for r in results:
+        lines.append(
+            f"- **{_safe_text(r.get('defect_id'))}** {_safe_text(r.get('name'))}（{_safe_text(r.get('layer'))}）："
+            f"{_safe_text(r.get('description'))}"
+        )
+        if r.get("note"):
+            lines.append(f"  - 备注：{_safe_text(r['note'])}")
+        if r.get("collateral"):
             lines.append(
-                f"  - 附带检出 {', '.join(r['collateral'])}：不在预期内，"
+                f"  - 附带检出 {', '.join(_safe_text(x) for x in r['collateral'])}：不在预期内，"
                 "可能是该缺陷的真实连带影响，也可能是误报，需人工判定"
             )
     lines.append("")

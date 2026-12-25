@@ -269,6 +269,44 @@ class TestDetection(unittest.TestCase):
         for did, r in self.by_id.items():
             self.assertEqual(r["error"], "", f"{did} 执行出错: {r['error']}")
 
+        # render_report 对含 | 与换行的异常说明/名称做表格转义，代理字符不残留 UTF-8 编码错误。
+        from assertboard.inject import render_report as _inject_render_ah
+
+        md = _inject_render_ah(
+            {
+                "case": "c",
+                "summary": {
+                    "baseline_fail_ids": [],
+                    "injected": 1,
+                    "detected": 0,
+                    "detection_rate": 0.0,
+                    "expected_hit": 0,
+                    "missed": ["X1"],
+                    "undetected": ["X1"],
+                    "false_alarm_in_control": [],
+                },
+                "results": [
+                    {
+                        "defect_id": "X1",
+                        "name": "n|m",
+                        "layer": "netlist",
+                        "description": "d",
+                        "expected": ["A"],
+                        "hit": [],
+                        "missed": ["A"],
+                        "collateral": [],
+                        "detected": False,
+                        "note": "",
+                        "error": "bad | shape\nnext",
+                        "unverifiable_expected": {},
+                    }
+                ],
+            }
+        )
+        md.encode("utf-8")
+        self.assertIn(r"bad \| shape next", md)
+        self.assertIn(r"n\|m", md)
+
     def test_pcb_only_defects_are_caught(self):
         """网表层查不出的三类 PCB 缺陷必须被 PCB 层断言检出。"""
         self.assertIn("B3-2", self.by_id["D07"]["hit"])  # PCB 未同步
@@ -300,6 +338,63 @@ class TestRunStudyValidation(unittest.TestCase):
                 run_study(CASE, overlap_work, None)
             self.assertFalse(os.path.exists(overlap_work))
             self.assertEqual(os.listdir(tmp), [])
+
+        # BOM 断言集派生、坏 __str__ 异常包装/记录、非字符串路径元信息与 CLI --defects 空输入防静默放大。
+        import contextlib as _contextlib_ah
+        import io as _io_ah
+        import json as _json_ah
+        from unittest import mock as _mock_ah
+
+        from assertboard import cli as _cli_ah, inject as _inject_ah
+
+        class _BadStrError(RuntimeError):
+            def __str__(self):
+                raise RuntimeError("broken __str__")
+
+        with tempfile.TemporaryDirectory() as tmp2:
+            src_bom = os.path.join(tmp2, "src_bom")
+            os.makedirs(src_bom)
+            with open(os.path.join(src_bom, "assertions.json"), "w", encoding="utf-8-sig") as f:
+                _json_ah.dump({"assertions": [{"id": "A", "kind": "component_count", "params": {}}]}, f)
+            noop = _inject_ah.Defect("X", "noop", "netlist", "", lambda c: None, [])
+            bom_dst = os.path.join(tmp2, "dst_bom")
+            _inject_ah.make_variant(src_bom, bom_dst, noop)
+            self.assertTrue(os.path.isfile(os.path.join(bom_dst, "assertions.json")))
+
+            def _raise_bad_str(case_dir):
+                raise _BadStrError()
+
+            bad_apply = _inject_ah.Defect("Y", "bad", "netlist", "", _raise_bad_str, [])
+            fail_dst = os.path.join(tmp2, "dst_fail")
+            with self.assertRaisesRegex(InjectionError, "注入执行失败"):
+                _inject_ah.make_variant(src_bom, fail_dst, bad_apply)
+            self.assertFalse(os.path.exists(fail_dst))
+
+            with self.assertRaises(InjectionError):
+                _inject_ah.make_variant(src_bom, src_bom, noop)
+            with self.assertRaises(InjectionError):
+                _inject_ah.make_variant([], os.path.join(tmp2, "dst_z"), noop)
+
+        with _mock_ah.patch("assertboard.inject.run_case", side_effect=_BadStrError()):
+            vr = _inject_ah.evaluate_variant("x", noop, set())
+        self.assertFalse(vr.detected)
+        self.assertIn("_BadStrError", vr.error)
+
+        rw = _inject_ah.rewrite_variant_assertions(
+            {"case": 10**5000, "project": {"netlist": 10**5000, "pcb": 123}},
+            "D01",
+        )
+        self.assertEqual(rw["case"], "case+D01")
+        self.assertNotIn("netlist", rw["project"])
+        self.assertNotIn("pcb", rw["project"])
+
+        with _mock_ah.patch("assertboard.inject.run_study") as m_study:
+            err_cli = _io_ah.StringIO()
+            with _contextlib_ah.redirect_stderr(err_cli):
+                rc_cli = _cli_ah.main(["inject", CASE, "--defects", " , ", "--quiet"])
+            self.assertEqual(rc_cli, 2)
+            self.assertFalse(m_study.called)
+            self.assertIn("不会静默放大", err_cli.getvalue())
 
 
 if __name__ == "__main__":

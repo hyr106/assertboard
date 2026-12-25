@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import zipfile
 import zlib
@@ -27,6 +28,18 @@ _MAX_TOTAL_CELLS = 2_000_000
 
 # Excel 列字母 -> 0 基下标
 _COL_RE = re.compile(r"^([A-Z]+)(\d+)$")
+
+
+def _safe_label(value: object) -> str:
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
 
 
 def _col_to_index(col: str) -> int:
@@ -79,14 +92,18 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
 
     缺失单元格以空字符串填充，保证每行列数一致，便于按表头取列。
     """
+    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path).strip():
+        raise ValueError(f"xlsx 路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path_s = os.fspath(path)
     try:
-        with zipfile.ZipFile(path) as zf:
+        with zipfile.ZipFile(path_s) as zf:
             shared = _read_shared_strings(zf)
             sheet_xml = _read_xml_member(zf, "xl/worksheets/sheet1.xml")
     except FileNotFoundError:
         raise
     except (
         OSError,
+        TypeError,
         zipfile.BadZipFile,
         zipfile.LargeZipFile,
         KeyError,
@@ -95,12 +112,12 @@ def read_xlsx_rows(path: str) -> list[list[str]]:
         NotImplementedError,
         zlib.error,
     ) as exc:
-        raise ValueError(f"xlsx 文件不可读或结构不合法: {path}: {exc}") from exc
+        raise ValueError(f"xlsx 文件不可读或结构不合法: {path_s}: {_safe_label(exc)}") from exc
 
     try:
         root = ET.fromstring(sheet_xml)
     except ET.ParseError as exc:
-        raise ValueError(f"xlsx 工作表不是合法 XML: {path}: {exc}") from exc
+        raise ValueError(f"xlsx 工作表不是合法 XML: {path_s}: {_safe_label(exc)}") from exc
     sheet_data = root.find(f"{_NS}sheetData")
     if sheet_data is None:
         return []

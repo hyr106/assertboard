@@ -36,6 +36,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 
 
@@ -133,8 +134,18 @@ class Netlist:
 
 
 def _text(value: object) -> str:
-    """JSON null 归一化为空串，避免 str(None) 变成字面量 "None" 污染取证。"""
-    return "" if value is None else str(value)
+    """JSON null 归一化为空串；超大整数/异常 __str__ 与孤立代理字符安全降级，不抛裸错。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
 
 
 def _prop(props: dict, key: str) -> str:
@@ -142,14 +153,17 @@ def _prop(props: dict, key: str) -> str:
 
 
 def load_netlist(path: str) -> Netlist:
-    """从文件加载 JLCEDA 网表；读取/解码/JSON 错误统一抛 ValueError 说明路径。"""
+    """从文件加载 JLCEDA 网表；路径非法抛 ValueError，读取/解码/JSON 错误统一抛 ValueError 说明路径。"""
+    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path).strip():
+        raise ValueError(f"网表路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path_s = os.fspath(path)
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path_s, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise ValueError(f"网表不可读或不是合法 JSON: {path}: {exc}") from exc
+        raise ValueError(f"网表不可读或不是合法 JSON: {path_s}: {_text(exc)}") from exc
     return parse_netlist(data)
 
 
@@ -169,28 +183,28 @@ def parse_netlist(data: dict) -> Netlist:
     for uid, cdata in raw_components.items():
         if not isinstance(cdata, dict):
             raise ValueError(
-                f"网表器件 {uid!r} 必须是 JSON 对象，实际为 {type(cdata).__name__}"
+                f"网表器件 {_text(uid)!r} 必须是 JSON 对象，实际为 {type(cdata).__name__}"
             )
         props = cdata.get("props")
         if props is None:
             props = {}
         if not isinstance(props, dict):
             raise ValueError(
-                f"网表器件 {uid!r}.props 必须是 JSON 对象，实际为 {type(props).__name__}"
+                f"网表器件 {_text(uid)!r}.props 必须是 JSON 对象，实际为 {type(props).__name__}"
             )
         raw_pins = cdata.get("pinInfoMap")
         if raw_pins is None:
             raw_pins = {}
         if not isinstance(raw_pins, dict):
             raise ValueError(
-                f"网表器件 {uid!r}.pinInfoMap 必须是 JSON 对象，实际为 {type(raw_pins).__name__}"
+                f"网表器件 {_text(uid)!r}.pinInfoMap 必须是 JSON 对象，实际为 {type(raw_pins).__name__}"
             )
         pins: dict[str, Pin] = {}
 
         for pnum, pinfo in raw_pins.items():
             if not isinstance(pinfo, dict):
                 raise ValueError(
-                    f"网表器件 {uid!r} 引脚 {pnum!r} 必须是 JSON 对象，实际为 {type(pinfo).__name__}"
+                    f"网表器件 {_text(uid)!r} 引脚 {_text(pnum)!r} 必须是 JSON 对象，实际为 {type(pinfo).__name__}"
                 )
             raw_number = pinfo.get("number")
             pins[str(pnum)] = Pin(
