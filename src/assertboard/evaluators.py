@@ -989,6 +989,7 @@ def eval_bom_netlist_match(a: Assertion, ctx: Context) -> Result:
 
     # BOM 的 Designator 可能是 "C1,C2" 这类合并写法
     bom_des: set[str] = set()
+    seen_bom: dict[str, int] = {}
     violations: list[Violation] = []
     for idx, row in enumerate(bom, 1):
         parts = [part.strip() for part in str(row.designator).replace(";", ",").split(",") if part.strip()]
@@ -1001,6 +1002,17 @@ def eval_bom_netlist_match(a: Assertion, ctx: Context) -> Result:
                 )
             )
             continue
+        for part in parts:
+            seen_bom[part] = seen_bom.get(part, 0) + 1
+            if seen_bom[part] == 2:
+                violations.append(
+                    Violation(
+                        designator=part,
+                        expected="BOM 中每个位号仅出现一次",
+                        actual="重复位号",
+                        detail=f"BOM 第 {idx} 行再次出现位号 {part}",
+                    )
+                )
         bom_des.update(parts)
 
     net_des = set(ctx.netlist.designators())
@@ -1026,6 +1038,7 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
         return _error(a, ctx.cpl_error or "坐标文件不存在或解析为空")
 
     cpl_des: set[str] = set()
+    seen_cpl: dict[str, int] = {}
     violations: list[Violation] = []
     for idx, r in enumerate(cpl, 1):
         des = str(r.designator).strip()
@@ -1038,6 +1051,16 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
                 )
             )
             continue
+        seen_cpl[des] = seen_cpl.get(des, 0) + 1
+        if seen_cpl[des] == 2:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected="坐标文件中每个位号仅出现一次",
+                    actual="重复位号",
+                    detail=f"坐标文件第 {idx} 行再次出现位号 {des}",
+                )
+            )
         cpl_des.add(des)
     net_des = set(ctx.netlist.designators())
     if not cpl_des and not net_des and not violations:
@@ -2348,6 +2371,38 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "PCB 中没有器件记录，无法与坐标文件比对")
 
     by_des = {str(r.designator).strip(): r for r in cpl}
+    violations: list[Violation] = []
+    seen_cpl: dict[str, int] = {}
+    for idx, row in enumerate(cpl, 1):
+        des = str(row.designator).strip()
+        if not des:
+            violations.append(
+                Violation(
+                    expected="坐标文件每行含有效位号",
+                    actual="位号为空",
+                    detail=f"坐标文件第 {idx} 行",
+                )
+            )
+            continue
+        if des not in board.components:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected="在 PCB 器件记录中",
+                    actual="多出的坐标文件行",
+                    detail=f"坐标文件第 {idx} 行位号 {des} 在 PCB 中不存在",
+                )
+            )
+        seen_cpl[des] = seen_cpl.get(des, 0) + 1
+        if seen_cpl[des] == 2:
+            violations.append(
+                Violation(
+                    designator=des,
+                    expected="坐标文件中每个位号仅出现一次",
+                    actual="重复位号",
+                    detail=f"坐标文件第 {idx} 行再次出现位号 {des}",
+                )
+            )
 
     def _num(s: str) -> float | None:
         try:
@@ -2356,7 +2411,6 @@ def eval_pcb_cpl_match(a: Assertion, ctx: Context) -> Result:
             return None
         return v if math.isfinite(v) else None
 
-    violations: list[Violation] = []
     uncertain: list[str] = []
     checked = 0
     for des, comp in sorted(board.components.items()):

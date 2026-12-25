@@ -434,6 +434,20 @@ class TestPcbEvaluators(unittest.TestCase):
         r = evaluate(assertion("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx)
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertEqual(r.violations[0].designator, "C1")
+        # 坐标文件多出 PCB 不存在的位号或重复行，交叉验证必须报错
+        ctx = make_ctx()
+        extra = copy.copy(ctx.cpl()[0])
+        extra.designator = "X99"
+        ctx._cpl = [*ctx.cpl(), extra]
+        r = evaluate(assertion("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any(v.designator == "X99" and "PCB 中不存在" in v.detail for v in r.violations))
+        ctx = make_ctx()
+        dup = copy.copy(ctx.cpl()[0])
+        ctx._cpl = [*ctx.cpl(), dup]
+        r = evaluate(assertion("pcb_cpl_match", {"tolerance_mm": 0.05}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertTrue(any(v.designator == dup.designator and v.actual == "重复位号" for v in r.violations))
 
     # ---- pcb_track_width ----
     def test_track_width_pass_and_fail(self):

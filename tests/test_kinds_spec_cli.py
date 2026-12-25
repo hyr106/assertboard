@@ -209,6 +209,11 @@ class TestCplNetlistMatchUnit(unittest.TestCase):
         r = evaluate(_a("cpl_netlist_match", {}), ctx)
         self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
         self.assertIn("位号为空", r.violations[0].actual)
+        # 重复位号在集合比对中会被吞掉，交叉验证本身也必须报错
+        ctx = _ctx([_comp("R1", {"1": ("1", "A")})], cpl=[self._row("R1"), self._row("R1")])
+        r = evaluate(_a("cpl_netlist_match", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertTrue(any(v.designator == "R1" and v.actual == "重复位号" for v in r.violations))
 
     def test_blank_bom_designator_is_fail_not_pass(self):
         ctx = _ctx([])
@@ -216,6 +221,15 @@ class TestCplNetlistMatchUnit(unittest.TestCase):
         r = evaluate(_a("bom_netlist_match", {}), ctx)
         self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
         self.assertIn("位号为空", r.violations[0].actual)
+        # 重复位号不能被 set 比对掩盖
+        ctx = _ctx([_comp("R1", {"1": ("1", "A")})])
+        ctx._bom = [
+            BomRow("R1", "10k", "0603", "C25804", "", 1),
+            BomRow("R1", "10k", "0603", "C25804", "", 1),
+        ]
+        r = evaluate(_a("bom_netlist_match", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertTrue(any(v.designator == "R1" and v.actual == "重复位号" for v in r.violations))
 
 
 class TestI2cAddressUniqueUnit(unittest.TestCase):
