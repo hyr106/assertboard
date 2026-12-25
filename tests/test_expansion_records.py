@@ -623,7 +623,8 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             def _counts_for(rec):
                 by_slot = {}
                 for c in rec["calls"]:
-                    by_slot.setdefault(c["assertion_id"], []).append(c)
+                    if isinstance(c.get("assertion_id"), str):
+                        by_slot.setdefault(c["assertion_id"], []).append(c)
                 study_like = {
                     "items": [
                         {"id": cid, "reviews": by_slot.get(cid, [])} for cid in cand_ids
@@ -675,6 +676,27 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 lambda rec: rec.update({"quota_circuit_breaker": "not-a-dict"}),
                 lambda rec: rec.update({"call_budget": "not-a-dict"}),
                 lambda rec: rec.update({"request_circuit_breaker": {"triggered": "yes"}}),
+                lambda rec: rec["calls"][0].update({"attempts": 0}),
+                lambda rec: rec["calls"][0].update({"attempts": True}),
+                lambda rec: rec["calls"][0].update({"attempts": -1}),
+                lambda rec: rec["calls"][0].update({"attempts": "1"}),
+                lambda rec: rec["calls"][0].update({"reused": "yes"}),
+                lambda rec: rec["calls"][0].update({"skipped_reason": 0}),
+                lambda rec: rec["calls"][0].update({"reason": ""}),
+                lambda rec: rec["calls"][0].update({"reason": "   "}),
+                lambda rec: rec["calls"][0].update({"reason": 123}),
+                lambda rec: rec["calls"][0].update({"confidence": "super-high"}),
+                lambda rec: rec["calls"][0].update({"confidence": 123}),
+                lambda rec: rec["calls"][0].update({"conflict_hint": 123}),
+                lambda rec: rec["calls"][0].update({
+                    "conflict_initial": {"verdict": "MAYBE", "reason": "x"},
+                }),
+                lambda rec: rec["calls"][0].update({
+                    "conflict_initial": {"verdict": "PASS", "reason": 99},
+                }),
+                lambda rec: rec["calls"][0].update({
+                    "conflict_initial": {"verdict": "PASS", "confidence": "bogus"},
+                }),
             ):
                 rep_x, _errs_x = _check(mut)
                 self.assertFalse(rep_x["summary"]["all_complete"])
@@ -692,12 +714,41 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 "elapsed_ms": 123,
                 "quota_exhausted": False,
                 "conflict_recheck_error": "",
+                "reused": False,
+                "attempts": 1,
+                "reason": "模型给出的非空判定理由",
+                "confidence": "unknown",
+                "conflict_hint": "",
             })
             rpath.write_text(json.dumps(rec_good_meta, ensure_ascii=False), encoding="utf-8")
             rep_gm, errs_gm = guard.verify_records(mpath, records)
             self.assertEqual(errs_gm, [])
             self.assertTrue(rep_gm["summary"]["all_complete"])
             self.assertEqual(_counts_for(rec_good_meta)["ok"], rep_gm["summary"]["ok_calls"])
+
+            # 非字符串 assertion_id / reviewer 不得被 str() 强转混同到合法槽位
+            for bad_field in ("assertion_id", "reviewer"):
+                for bad_val in (123, None, True, ["x"]):
+                    rec_typed = json.loads(json.dumps(record))
+                    orig_val = rec_typed["calls"][0][bad_field]
+                    rec_typed["calls"][0][bad_field] = bad_val
+                    rpath.write_text(
+                        json.dumps(rec_typed, ensure_ascii=False), encoding="utf-8"
+                    )
+                    rep_typed, errs_typed = guard.verify_records(mpath, records)
+                    self.assertFalse(
+                        rep_typed["summary"]["all_complete"],
+                        msg=f"{bad_field}={bad_val!r} 不应通过（原值 {orig_val}）",
+                    )
+                    self.assertTrue(
+                        any("必须是字符串" in e for e in errs_typed),
+                        msg=f"{bad_field}={bad_val!r} 报错未指明字符串约束: {errs_typed}",
+                    )
+                    self.assertEqual(
+                        _counts_for(rec_typed)["ok"],
+                        rep_typed["summary"]["ok_calls"],
+                    )
+            rpath.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
 
             # 严格 JSON 原子写入：拒绝 NaN/Inf 且不破坏已有文件
             strict_p = tmp / "strict.json"

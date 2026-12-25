@@ -346,6 +346,38 @@ def review_call_defect_reason(c: dict[str, Any]) -> str | None:
         type(c.get("elapsed_ms")) is not int or c.get("elapsed_ms") < 0
     ):
         return "elapsed_ms 必须是非负整数"
+    if "attempts" in c and (type(c.get("attempts")) is not int or c.get("attempts") < 1):
+        return "attempts 在 ok=true 调用中必须是 >=1 的整数（零尝试说明未发起模型请求）"
+    if "reused" in c and type(c.get("reused")) is not bool:
+        return "reused 必须是布尔值"
+    if "skipped_reason" in c and not isinstance(c.get("skipped_reason"), str):
+        return "skipped_reason 必须是字符串"
+    if "reason" in c:
+        reason_val = c.get("reason")
+        if not isinstance(reason_val, str) or not reason_val.strip():
+            return "reason 必须是非空白字符串"
+    if "confidence" in c and (
+        not isinstance(c.get("confidence"), str)
+        or c.get("confidence") not in ("high", "medium", "low", "unknown")
+    ):
+        return "confidence 必须是 high/medium/low/unknown 之一"
+    if "conflict_hint" in c and not isinstance(c.get("conflict_hint"), str):
+        return "conflict_hint 必须是字符串"
+    ci_val = c.get("conflict_initial")
+    if isinstance(ci_val, dict):
+        ci_verdict = ci_val.get("verdict")
+        if ci_verdict is not None and ci_verdict not in VALID_VERDICTS:
+            return "conflict_initial.verdict 取值非法"
+        ci_reason = ci_val.get("reason")
+        if "reason" in ci_val and not isinstance(ci_reason, str):
+            return "conflict_initial.reason 必须是字符串"
+        if "confidence" in ci_val and (
+            not isinstance(ci_val.get("confidence"), str)
+            or ci_val.get("confidence") not in ("high", "medium", "low", "unknown")
+        ):
+            return "conflict_initial.confidence 取值非法"
+        if "conflict_hint" in ci_val and not isinstance(ci_val.get("conflict_hint"), str):
+            return "conflict_initial.conflict_hint 必须是字符串"
     return None
 
 
@@ -711,7 +743,15 @@ def verify_records(
                         if not isinstance(c, dict):
                             case_errors.append("calls 存在非对象条目")
                             continue
-                        key = (str(c.get("assertion_id", "")), str(c.get("reviewer", "")))
+                        if not isinstance(c.get("assertion_id"), str) or not isinstance(
+                            c.get("reviewer"), str
+                        ):
+                            case_errors.append(
+                                f"calls[{idx}] assertion_id 与 reviewer 必须是字符串"
+                            )
+                            attempts_complete = False
+                            continue
+                        key = (c["assertion_id"], c["reviewer"])
                         attempts = c.get("attempts")
                         if (
                             not isinstance(attempts, int)
