@@ -255,6 +255,10 @@ def _safe_resolve(path: Path, label: str) -> Path:
 
 def validate_project(project: Path) -> dict:
     """校验工程清单和现有文档，保留逐文件诊断。"""
+    if isinstance(project, (str, os.PathLike)):
+        project = Path(project)
+    else:
+        raise ValueError(f"project 必须是路径字符串或 Path 对象，实际为 {type(project).__name__}")
     requested = project.suffix.lower() == ".eprj3"
     folder = _safe_resolve(project.parent if requested else project, str(project))
     if not folder.is_dir():

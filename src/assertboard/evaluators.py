@@ -10231,6 +10231,94 @@ def _non_finite_param_error(params: dict[str, Any]) -> str | None:
     return None
 
 
+_PCB_MODEL_KINDS = frozenset(
+    ('component_mpn_pcb_footprint_pair', 'crystal_load_network', 'decoupling_cap_present', 'esd_tvs_protection_present', 'ldo_buck_in_out_caps', 'net_no_short_between_rails', 'pcb_acid_trap_acute_angle', 'pcb_antenna_and_crystal_guard', 'pcb_bga_escape_via_pitch', 'pcb_board_outline_valid', 'pcb_board_size', 'pcb_component_courtyard_clearance', 'pcb_component_footprint', 'pcb_component_height_zone', 'pcb_component_inside_board', 'pcb_component_rotation_alignment', 'pcb_copper_edge_clearance', 'pcb_copper_net_sync', 'pcb_cpl_match', 'pcb_creepage_hv_clearance', 'pcb_diff_pair_coupling_and_split', 'pcb_diff_pair_length_match', 'pcb_diff_pair_via_symmetry', 'pcb_fiducial_markers_present', 'pcb_hole_to_hole_clearance', 'pcb_keepout_zone_clear', 'pcb_layer_copper_usage_balance', 'pcb_layer_count', 'pcb_mounting_hole_clearance', 'pcb_mounting_holes_present', 'pcb_net_group_length_match', 'pcb_net_length_window', 'pcb_net_routed', 'pcb_net_sync', 'pcb_net_track_layers', 'pcb_net_via_count_limit', 'pcb_pad_annular_ring', 'pcb_pad_distance', 'pcb_pad_to_pad_clearance', 'pcb_parallel_crosstalk_3w', 'pcb_power_via_array', 'pcb_reference_plane_gap', 'pcb_return_via_proximity', 'pcb_signal_layer_reference_adjacent', 'pcb_silkscreen_over_pad', 'pcb_silkscreen_over_via', 'pcb_silkscreen_pin1_marker', 'pcb_slot_and_board_cutout_clearance', 'pcb_solder_mask_bridge_check', 'pcb_stub_trace_max_length', 'pcb_testpoint_coverage', 'pcb_thermal_via_array', 'pcb_tombstone_pad_symmetry', 'pcb_trace_current_capacity', 'pcb_track_pad_clearance', 'pcb_track_pair_clearance', 'pcb_track_width', 'pcb_track_width_window', 'pcb_via_annular_ring', 'pcb_via_in_pad_check', 'pcb_via_pad_clearance', 'pcb_via_size', 'pcb_via_span', 'pcb_via_stub_max', 'pcb_via_to_via_clearance', 'pcb_via_track_clearance')
+)
+_BOM_MODEL_KINDS = frozenset({
+    "bom_dnp_and_value_sanity", "bom_footprint_match", "bom_netlist_match",
+    "bom_supplier_part_present", "cpl_excludes_dnp",
+})
+_CPL_MODEL_KINDS = frozenset({
+    "cpl_designator_unique", "cpl_excludes_dnp", "cpl_netlist_match", "pcb_cpl_match",
+})
+
+
+def _is_model_object(value: object) -> bool:
+    """是否为带属性的模型对象（兼容 PcbPad/Component/BomRow 及测试 SimpleNamespace mock）。"""
+    return value is not None and not isinstance(
+        value, (str, bytes, bytearray, int, float, bool, complex, list, tuple, dict, set, frozenset)
+    )
+
+
+def _model_structure_issue(kind: str, ctx: Context) -> str:
+    """在进入求值器前检查模型容器与条目是否为可求值的对象结构。
+
+    只拦截原本会触发 `AttributeError`/`TypeError` 而求值异常（ERROR）的确定畸形：
+    非字典容器、非列表序列、序列中的 None/标量/字典伪对象、非字符串 pin.net。
+    不触碰各求值器已有的领域化数值/NaN 判定分支，保证正常证据输出逐字不变。
+    """
+    if kind in NETLIST_DEPENDENT_KINDS:
+        nl = getattr(ctx, "netlist", None)
+        comps = getattr(nl, "components", None)
+        if not isinstance(comps, dict):
+            return "网表 components 容器不是字典"
+        for comp in comps.values():
+            if not _is_model_object(comp):
+                return "网表含无效器件条目（非器件对象）"
+            pins = getattr(comp, "pins", None)
+            if pins is None:
+                continue
+            if not isinstance(pins, dict):
+                return "网表器件引脚表（pins）不是字典"
+            for pin in pins.values():
+                if not _is_model_object(pin):
+                    return "网表含无效引脚条目（非引脚对象）"
+                pnet = getattr(pin, "net", None)
+                if pnet is not None and not isinstance(pnet, str):
+                    return "网表引脚网络名（pin.net）不是字符串"
+
+    if kind in _PCB_MODEL_KINDS:
+        board = ctx.pcb()
+        if board is not None:
+            comps_b = getattr(board, "components", None)
+            if comps_b is not None:
+                if not isinstance(comps_b, dict):
+                    return "PCB components 容器不是字典"
+                if any(not _is_model_object(v) for v in comps_b.values()):
+                    return "PCB components 含无效器件对象"
+            for attr in ("pads", "tracks", "vias"):
+                seq = getattr(board, attr, None)
+                if seq is None:
+                    continue
+                if not isinstance(seq, (list, tuple)):
+                    return f"PCB {attr} 容器不是列表"
+                if any(not _is_model_object(x) for x in seq):
+                    return f"PCB {attr} 含无效条目（None 或非对象值）"
+            for attr in ("pours", "poured", "arcs", "keepouts", "silk_marks"):
+                seq = getattr(board, attr, None)
+                if seq is not None and not isinstance(seq, (list, tuple)):
+                    return f"PCB {attr} 容器不是列表"
+            for attr in ("footprint_names", "layer_names"):
+                mp = getattr(board, attr, None)
+                if mp is not None and not isinstance(mp, dict):
+                    return f"PCB {attr} 容器不是字典"
+
+    if kind in _BOM_MODEL_KINDS:
+        rows = ctx.bom()
+        if rows is not None and (
+            not isinstance(rows, (list, tuple)) or any(not _is_model_object(r) for r in rows)
+        ):
+            return "BOM 行容器或条目结构异常（应为对象列表）"
+
+    if kind in _CPL_MODEL_KINDS:
+        rows = ctx.cpl()
+        if rows is not None and (
+            not isinstance(rows, (list, tuple)) or any(not _is_model_object(r) for r in rows)
+        ):
+            return "CPL 行容器或条目结构异常（应为对象列表）"
+    return ""
+
+
 def evaluate(assertion: Assertion, ctx: Context) -> Result:
     """对单条断言求值。"""
     fn = _EVALUATORS.get(assertion.kind) if isinstance(assertion.kind, str) else None
@@ -10272,6 +10360,19 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             assertion.description,
             Verdict.ERROR,
             note=f"{ctx.netlist_error}；该断言依赖网表证据，无法求值",
+        )
+    try:
+        structure_issue = _model_structure_issue(assertion.kind, ctx)
+    except Exception:
+        structure_issue = ""
+    if structure_issue:
+        # 模型数据本身不完整/畸形：属于证据无法支持判定（UNVERIFIABLE），不是板子违规，也不应崩成求值异常。
+        return Result(
+            assertion.id,
+            assertion.kind,
+            assertion.description,
+            Verdict.UNVERIFIABLE,
+            note=f"模型证据结构异常（{structure_issue}），无法可靠判定，不视为通过",
         )
     try:
         result = fn(assertion, ctx)

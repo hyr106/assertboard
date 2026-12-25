@@ -6118,6 +6118,99 @@ class TestNanGeometryGuards(unittest.TestCase):
         params = (KIND_SPECS["pcb_via_span"].get("example") or {}).get("params") or {}
         r = E.evaluate(self._a("pcb_via_span", params), self._ctx(board))
         self.assertNotEqual(r.verdict, Verdict.ERROR, r.note)
+        # 非 via 对象安全返回 None，不抛 AttributeError
+        for bad_v in (None, "bad", 123, {}):
+            self.assertIsNone(layout.drill_span(bad_v))
+            self.assertIsNone(layout.contact_layers(bad_v))
+        # parse_stats 支持 dict 形态的 bad_records 计数（>=1 时盲埋孔规则视为不完整）
+        board_parse = self._blank_board()
+        orig_ps = board_parse.parse_stats
+        board_parse.rules = {
+            "BLIND:BR": {"ruleContext": {"blinds": {"content": [{"name": "BR", "staLayerId": 1, "endLayerId": 2}]}}},
+        }
+        board_parse.parse_stats = {"bad_records": 0}
+        rules_zero = load_via_layers(board_parse).blind_rules
+        board_parse.parse_stats = orig_ps
+        rules_obj = load_via_layers(board_parse).blind_rules
+        self.assertEqual(rules_zero, rules_obj)
+        board_parse.parse_stats = {"bad_records": 2}
+        self.assertEqual(load_via_layers(board_parse).blind_rules, {})
+
+        # 模型容器/条目畸形统一判 UNVERIFIABLE，绝不出现「求值异常」或 PASS
+        b_clean = self._blank_board()
+        for attr, bad_val, kind in (
+            ("tracks", "not-a-list", "pcb_track_width"),
+            ("tracks", [None, "bad", 123], "pcb_track_width"),
+            ("pads", "not-a-list", "pcb_pad_to_pad_clearance"),
+            ("pads", [None, {}], "pcb_pad_to_pad_clearance"),
+            ("vias", {"a": 1}, "pcb_via_size"),
+            ("vias", [None], "pcb_via_size"),
+            ("components", "not-a-dict", "pcb_component_height_zone"),
+            ("components", {"U1": None}, "pcb_component_rotation_alignment"),
+            ("pours", "not-a-list", "pcb_reference_plane_gap"),
+            ("pads", "not-a-list", "net_no_short_between_rails"),
+        ):
+            orig = getattr(b_clean, attr)
+            setattr(b_clean, attr, bad_val)
+            try:
+                ctx_b = self._ctx(b_clean)
+                ctx_b.netlist_error = ""
+                p_k = (KIND_SPECS[kind].get("example") or {}).get("params") or {}
+                r_b = E.evaluate(self._a(kind, p_k), ctx_b)
+            finally:
+                setattr(b_clean, attr, orig)
+            self.assertEqual(r_b.verdict, Verdict.UNVERIFIABLE, (attr, kind, r_b.verdict, r_b.note))
+            self.assertIn("模型证据结构异常", r_b.note)
+            self.assertNotIn("求值异常", r_b.note or "")
+
+        # 元检查 pcb_parse_integrity / pcb_format_crosscheck 不受预检拦截，仍走自身解析统计逻辑
+        b_meta = self._blank_board()
+        b_meta.pads = "not-a-list"
+        for meta_kind in ("pcb_parse_integrity", "pcb_format_crosscheck"):
+            mp = (KIND_SPECS[meta_kind].get("example") or {}).get("params") or {}
+            r_meta = E.evaluate(self._a(meta_kind, mp), self._ctx(b_meta))
+            self.assertNotIn("模型证据结构异常", r_meta.note or "")
+            self.assertNotIn("求值异常", r_meta.note or "")
+
+        # 网表容器/引脚畸形对网表依赖断言判 UNVERIFIABLE
+        ctx_nl = self._ctx(self._blank_board())
+        ctx_nl.netlist_error = ""
+        orig_ncomp = ctx_nl.netlist.components
+        try:
+            for bad_comp in ("not-a-dict", {"R1": None}):
+                ctx_nl.netlist.components = bad_comp
+                r_nl = E.evaluate(
+                    self._a("all_components_lcsc", (KIND_SPECS["all_components_lcsc"].get("example") or {}).get("params") or {}),
+                    ctx_nl,
+                )
+                self.assertEqual(r_nl.verdict, Verdict.UNVERIFIABLE, r_nl.note)
+                self.assertIn("模型证据结构异常", r_nl.note)
+        finally:
+            ctx_nl.netlist.components = orig_ncomp
+
+        # BOM / CPL 行容器或行对象畸形判 UNVERIFIABLE
+        ctx_bc = self._ctx(self._blank_board())
+        ctx_bc.netlist_error = ""
+        ctx_bc._bom = [None, "bad-row"]
+        r_bom = E.evaluate(
+            self._a("bom_dnp_and_value_sanity", (KIND_SPECS["bom_dnp_and_value_sanity"].get("example") or {}).get("params") or {}),
+            ctx_bc,
+        )
+        self.assertEqual(r_bom.verdict, Verdict.UNVERIFIABLE, r_bom.note)
+        self.assertIn("模型证据结构异常", r_bom.note)
+        ctx_bc._bom = "not-a-list"
+        r_bf = E.evaluate(
+            self._a("bom_footprint_match", (KIND_SPECS["bom_footprint_match"].get("example") or {}).get("params") or {}),
+            ctx_bc,
+        )
+        self.assertEqual(r_bf.verdict, Verdict.UNVERIFIABLE, r_bf.note)
+        ctx_bc._cpl = [None]
+        r_cpl = E.evaluate(
+            self._a("cpl_designator_unique", (KIND_SPECS["cpl_designator_unique"].get("example") or {}).get("params") or {}),
+            ctx_bc,
+        )
+        self.assertEqual(r_cpl.verdict, Verdict.UNVERIFIABLE, r_cpl.note)
+        self.assertIn("模型证据结构异常", r_cpl.note)
 
     def test_reference_plane_and_connectivity_survive_malformed_geometry(self):
         from assertboard.evidence.connectivity import analyze_board, analyze_net

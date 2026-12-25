@@ -536,6 +536,19 @@ return out;
 # --------------------------------------------------------------------------
 
 
+def _clean_str(value: object) -> str:
+    """安全转字符串并剔除孤立代理字符，保证归档 JSON 可 UTF-8 编码。"""
+    try:
+        text = value if isinstance(value, str) else str(value if value is not None else "")
+    except Exception:
+        text = ""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 @dataclass
 class RuntimeStep:
     """一次 CLI 调用的留证记录。"""
@@ -546,9 +559,9 @@ class RuntimeStep:
     audit_file: str = ""
 
     def to_dict(self) -> dict:
-        data = {"name": self.name, "ok": self.ok, "detail": self.detail}
+        data = {"name": _clean_str(self.name), "ok": self.ok, "detail": _clean_str(self.detail)}
         if self.audit_file:
-            data["audit_file"] = self.audit_file
+            data["audit_file"] = _clean_str(self.audit_file)
         return data
 
 
@@ -604,7 +617,11 @@ class RuntimeEvidence:
             "pcb": self.pcb,
             "library": self.library,
             "production": self.production,
-            "steps": [s.to_dict() for s in self.steps],
+            "steps": (
+                [s.to_dict() for s in self.steps if isinstance(s, RuntimeStep)]
+                if isinstance(self.steps, list)
+                else []
+            ),
         }
 
     def provenance(self) -> dict:
@@ -694,7 +711,8 @@ class RuntimeEvidence:
 
 
 def unavailable(reason: str, steps: list[RuntimeStep] | None = None) -> RuntimeEvidence:
-    return RuntimeEvidence(available=False, reason=reason, source="none", steps=steps or [])
+    clean_steps = [s for s in steps if isinstance(s, RuntimeStep)] if isinstance(steps, list) else []
+    return RuntimeEvidence(available=False, reason=_clean_str(reason), source="none", steps=clean_steps)
 
 
 # --------------------------------------------------------------------------

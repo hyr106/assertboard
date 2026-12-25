@@ -179,6 +179,30 @@ class TestCollectionBarriers(unittest.TestCase):
         self.assertEqual(capture.call_count, 2)
         self.assertTrue(evidence.available)
         self.assertEqual([step.name for step in evidence.steps], ["probe_pcb", "retry_runtime", "session_close"])
+        # to_dict / unavailable 对非 list steps 与混入的非 RuntimeStep 项稳健容错
+        ev_mix = rt.RuntimeEvidence(
+            available=True,
+            steps=[rt.RuntimeStep("s1", True, "ok"), "bad", None, {"name": "dict"}],  # type: ignore[list-item]
+        )
+        d_mix = ev_mix.to_dict()
+        self.assertEqual(len(d_mix["steps"]), 1)
+        self.assertEqual(d_mix["steps"][0]["name"], "s1")
+        json.dumps(d_mix, ensure_ascii=False).encode("utf-8")
+        ev_mix.steps = "not-a-list"  # type: ignore[assignment]
+        self.assertEqual(ev_mix.to_dict()["steps"], [])
+        self.assertEqual(ev_mix.provenance()["steps_total"], 0)
+        ev_u = rt.unavailable("不可用原因", steps="bad-steps")  # type: ignore[arg-type]
+        self.assertFalse(ev_u.available)
+        self.assertEqual(ev_u.steps, [])
+        ev_u2 = rt.unavailable("不可用", steps=[rt.RuntimeStep("a", False), None])  # type: ignore[list-item]
+        self.assertEqual(len(ev_u2.steps), 1)
+        # RuntimeStep 代理字符清洗（正常 str 不变）
+        step_s = rt.RuntimeStep("s" + chr(0xD800), True, "d" + chr(0xD800), audit_file="a" + chr(0xD800))
+        d_s = step_s.to_dict()
+        json.dumps(d_s, ensure_ascii=False).encode("utf-8")
+        self.assertNotIn(chr(0xD800), d_s["name"])
+        self.assertNotIn(chr(0xD800), d_s["detail"])
+        self.assertEqual(d_s["audit_file"], "a?")
 
     def test_audit_dir_persists_per_step_raw_json_and_round_trips(self):
         audit_dir = self.project.parent / "step-logs"

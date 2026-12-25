@@ -17,18 +17,21 @@ class ViaLayers:
     blind_rules: dict[str, tuple[int, int]]
 
     def drill_span(self, via: PcbVia) -> tuple[int, int] | None:
-        if via.via_type == "NORMAL" and via.rule_name == "" and set(OUTER_LAYERS).issubset(self.active):
+        via_type = getattr(via, "via_type", None)
+        rule_name = getattr(via, "rule_name", None)
+        if via_type == "NORMAL" and rule_name == "" and set(OUTER_LAYERS).issubset(self.active):
             return OUTER_LAYERS
-        if via.via_type == "BLIND" and isinstance(via.rule_name, str) and via.rule_name:
-            return self.blind_rules.get(via.rule_name)
+        if via_type == "BLIND" and isinstance(rule_name, str) and rule_name:
+            return self.blind_rules.get(rule_name)
         return None
 
     def contact_layers(self, via: PcbVia) -> set[int] | None:
         span = self.drill_span(via)
-        if span is None or via.unused_inner_layers is None:
+        unused_raw = getattr(via, "unused_inner_layers", None)
+        if span is None or unused_raw is None:
             return None
         try:
-            unused = set(via.unused_inner_layers)
+            unused = set(unused_raw)
         except TypeError:
             return None
         if span == OUTER_LAYERS:
@@ -62,7 +65,12 @@ def load_via_layers(board: PcbBoard) -> ViaLayers:
 
     entries: dict[str, list[tuple[int, int] | None]] = {}
     parse_stats = getattr(board, "parse_stats", None)
-    incomplete = bool(getattr(parse_stats, "bad_records", 0))
+    bad_records = (
+        parse_stats.get("bad_records", 0)
+        if isinstance(parse_stats, dict)
+        else getattr(parse_stats, "bad_records", 0)
+    )
+    incomplete = bool(bad_records)
     rules_raw = getattr(board, "rules", None)
     if not isinstance(rules_raw, dict):
         incomplete = True

@@ -546,6 +546,18 @@ class TestProjectFormat(unittest.TestCase):
             with patch.object(Path, "rglob", side_effect=PermissionError("denied")):
                 with self.assertRaisesRegex(ValueError, "工程目录遍历失败"):
                     format_check.validate_project(root)
+        # validate_project 兼容 str 路径输入，结果与 Path 输入一致；非法类型抛 ValueError 而非 AttributeError
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "board.eprj3").write_text("{}", encoding="utf-8")
+            (root / "p.epcb2").write_text("[]\n", encoding="utf-8")
+            with patch.object(format_check, "validate_file", return_value=None):
+                rep_path = format_check.validate_project(root)
+                rep_str = format_check.validate_project(str(root))
+            self.assertEqual(rep_path, rep_str)
+        for bad_project in (None, 123, ["board.eprj3"]):
+            with self.assertRaises(ValueError):
+                format_check.validate_project(bad_project)
 
     def test_unresolvable_project_path_has_readable_error(self):
         with TemporaryDirectory() as folder:
