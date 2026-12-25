@@ -4045,6 +4045,10 @@ class TestNanGeometryGuards(unittest.TestCase):
         layers_dup_z = [dict(row) for row in layers_ok]
         layers_dup_z[2]["zIndex"] = layers_dup_z[0]["zIndex"]
         self.assertEqual(_eval(_rt(layers_dup_z)).verdict, Verdict.UNVERIFIABLE)
+        # 叠层铜层数与 copperLayerCount 不一致时不能继续按其中一方判定
+        rt_count_bad = _rt(layers_ok)
+        rt_count_bad.pcb["pcbs"][0]["copperLayerCount"] = 4
+        self.assertEqual(_eval(rt_count_bad).verdict, Verdict.UNVERIFIABLE)
 
     def test_testpoint_coverage_nan_pad_dims_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad

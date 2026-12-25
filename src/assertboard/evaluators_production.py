@@ -145,6 +145,16 @@ def _layer_index(ev, board: dict) -> dict:
         if not isinstance(layers, list) or any(not isinstance(layer, dict) for layer in layers):
             stackup_error = "叠层明细格式异常，无法判定图层"
             continue
+        declared = b.get("copperLayerCount")
+        if declared is not None:
+            declared_i = _to_int(declared)
+            if declared_i is None or declared_i <= 0:
+                stackup_error = f"copperLayerCount 格式异常（{declared!r}），无法确认铜层数"
+                continue
+            board_copper = sum(1 for layer in layers if layer.get("kind") == "copper")
+            if board_copper != declared_i:
+                stackup_error = f"叠层铜层数 {board_copper} 与 copperLayerCount={declared_i} 不一致"
+                continue
         stackup_layers.extend(layers)
 
     by_id: dict[str, dict] = {}

@@ -522,6 +522,14 @@ class TestPourNet(unittest.TestCase):
         r_dup = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L1", "net": "GND"}]}), make_ctx(bad_layers))
         self.assertEqual(r_dup.verdict, Verdict.UNVERIFIABLE, r_dup.note)
         self.assertIn("layerId", r_dup.note)
+        bad_count = evidence(pcbs=[{"uuid": "b", "name": "PCB1", "ready": True, "copperLayerCount": 4,
+                                    "stackup": {"layers": [
+                                        {"layerId": 1, "kind": "copper", "zIndex": 1000},
+                                        {"layerId": 2, "kind": "copper", "zIndex": 9000},
+                                    ]}}])
+        r_count = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L1", "net": "GND"}]}), make_ctx(bad_count))
+        self.assertEqual(r_count.verdict, Verdict.UNVERIFIABLE, r_count.note)
+        self.assertIn("copperLayerCount", r_count.note)
 
     def test_six_layer_aliases_map_by_physical_z_index(self):
         """六层板上 L4 必须映射到第 4 层铜 Inner3（id=17），绝不能误映射到底层（id=2）；L6 映射到 Bottom。"""

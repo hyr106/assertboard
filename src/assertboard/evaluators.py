@@ -3901,6 +3901,13 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
         return [], "叠层中铜层缺少整数 layerId，无法唯一确定铜层"
     if len(set(copper_ids)) != len(copper_ids):
         return [], "叠层中铜层 layerId 重复，无法唯一确定铜层"
+    declared_copper = board_rt.get("copperLayerCount")
+    if declared_copper is not None:
+        declared_i = _to_int(declared_copper)
+        if declared_i is None or declared_i <= 0:
+            return [], f"copperLayerCount 格式异常（{declared_copper!r}），无法确认铜层数"
+        if len(copper_ids) != declared_i:
+            return [], f"叠层铜层数 {len(copper_ids)} 与 copperLayerCount={declared_i} 不一致"
     z_values = [row["z_index"] for row in ordered]
     if len(set(z_values)) != len(z_values):
         return [], "叠层中铜层/介质层 zIndex 重复，无法唯一确定物理顺序"
