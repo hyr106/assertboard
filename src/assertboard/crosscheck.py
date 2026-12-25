@@ -675,15 +675,28 @@ def parse_review(text: str) -> dict[str, str]:
         except (ValueError, RecursionError):
             decoder = json.JSONDecoder()
             pos = start
+            first_dict: dict[str, Any] | None = None
             while pos != -1:
                 try:
                     candidate, _ = decoder.raw_decode(raw, pos)
                 except (ValueError, RecursionError):
                     candidate = None
                 if isinstance(candidate, dict):
-                    data = candidate
-                    break
+                    if first_dict is None:
+                        first_dict = candidate
+                    cand_verdict = str(candidate.get("verdict", "")).strip().upper()
+                    cand_reason = candidate.get("reason")
+                    if (
+                        cand_verdict in VALID_VERDICTS
+                        and isinstance(cand_reason, str)
+                        and cand_reason.strip()
+                    ):
+                        data = candidate
+                        break
                 pos = raw.find("{", pos + 1)
+            if data is None:
+                # 没扫到合格复核对象时退回第一个 dict，保留 verdict/reason 具体报错口径
+                data = first_dict
             if data is None:
                 data = _recover_review_json_with_unescaped_quotes(raw[start : end + 1])
             if data is None:

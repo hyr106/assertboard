@@ -158,6 +158,27 @@ class TestParseReview(unittest.TestCase):
         text = "格式示例 {verdict} 忽略；实际结论：\n" + resp("PASS") + "\n以上。"
         self.assertEqual(parse_review(text)["verdict"], "PASS")
 
+        # 散文里先出现一个可解析但非复核结构的 dict（如 {"example": 1}），不得抢占后面的真实结论
+        mixed = (
+            '示意片段 {"example": 1} 只是格式例子；\n'
+            "最终结论如下：\n" + resp("FAIL") + "\n完毕。"
+        )
+        parsed = parse_review(mixed)
+        self.assertEqual(parsed["verdict"], "FAIL")
+        self.assertTrue(parsed["reason"])
+
+        # 前面是非法 verdict 的小对象，后面是合法复核对象 → 选合法复核对象
+        mixed2 = (
+            '{"verdict": "MAYBE", "reason": "草稿"} 后来重新考虑：'
+            + json.dumps({"verdict": "UNVERIFIABLE", "reason": "证据不足以确认"}, ensure_ascii=False)
+        )
+        self.assertEqual(parse_review(mixed2)["verdict"], "UNVERIFIABLE")
+
+        # 只有非法 verdict 对象时仍抛 ReviewParseError 且保留 verdict 提示（口径不变）
+        with self.assertRaises(ReviewParseError) as cm:
+            parse_review('结论：{"verdict": "MAYBE", "reason": "x"}')
+        self.assertIn("verdict", str(cm.exception))
+
     def test_non_string_response_rejected(self):
         for bad in (None, 123, ["x"]):
             with self.subTest(bad=bad):

@@ -317,8 +317,9 @@ def _content_to_text(value: Any) -> str:
 def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     """零依赖解析 OpenAI 兼容 SSE 流，返回 (content, model, finish_reason, usage)。
 
-    网关/代理可能插入非对象 JSON、非数组 choices 或非对象 delta；这类帧
-    一律跳过，不能因为一个坏帧让整次复核抛 AttributeError/TypeError。
+    兼容标准多行 ``data:`` 事件（按空行结束拼接）与每行一条独立 JSON 的简化网关流。
+    网关/代理可能插入非对象 JSON、非数组 choices 或非对象 delta；这类帧一律跳过，
+    且事件拼接解析失败时回退逐行解析，保证前面的坏帧不会吞掉后续好帧。
     """
     chunks: list[str] = []
     reasoning_chunks: list[str] = []
@@ -328,28 +329,11 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     model_seen = ""
     finish_reason = ""
     usage: dict[str, Any] = {}
-    for raw_line in resp:
-        if isinstance(raw_line, (bytes, bytearray)):
-            line = raw_line.decode("utf-8", errors="replace").strip()
-        else:
-            line = str(raw_line).strip()
-        if not line:
-            continue
-        if not line.startswith("data:"):
-            if not saw_sse:
-                non_sse_lines.append(line)
-            continue
-        saw_sse = True
-        payload_s = line[5:].strip()
-        if payload_s == "[DONE]":
-            break
-        try:
-            obj = json.loads(payload_s)
-        except (ValueError, RecursionError):
-            # 非法 JSON、超长整数或病态深层嵌套都视为坏帧跳过。
-            continue
+
+    def _handle_obj(obj: Any) -> None:
+        nonlocal error_detail, model_seen, finish_reason, usage
         if not isinstance(obj, dict):
-            continue
+            return
         err_obj = obj.get("error")
         if err_obj:
             if isinstance(err_obj, dict):
@@ -361,22 +345,22 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             else:
                 detail = err_obj
             error_detail = str(detail)[:400]
-            continue
+            return
         if isinstance(obj.get("model"), str) and obj["model"]:
             model_seen = obj["model"]
         if isinstance(obj.get("usage"), dict) and obj["usage"]:
             usage = obj["usage"]
         choices = obj.get("choices")
         if not isinstance(choices, list) or not choices:
-            continue
+            return
         c0 = choices[0]
         if not isinstance(c0, dict):
-            continue
+            return
         if c0.get("finish_reason"):
             finish_reason = str(c0["finish_reason"])
         delta = c0.get("delta")
         if not isinstance(delta, dict):
-            continue
+            return
         content_piece = _content_to_text(delta.get("content"))
         if content_piece:
             chunks.append(content_piece)
@@ -384,6 +368,59 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             reasoning_piece = _content_to_text(delta.get("reasoning_content"))
             if reasoning_piece:
                 reasoning_chunks.append(reasoning_piece)
+
+    event_lines: list[str] = []
+    event_chars = 0
+
+    def _flush_event() -> None:
+        nonlocal event_lines, event_chars
+        if not event_lines:
+            return
+        lines = event_lines
+        event_lines = []
+        event_chars = 0
+        if len(lines) > 1:
+            try:
+                combined = json.loads("\n".join(lines))
+                if isinstance(combined, dict):
+                    _handle_obj(combined)
+                    return
+            except (ValueError, RecursionError):
+                pass
+        for part in lines:
+            try:
+                obj = json.loads(part)
+            except (ValueError, RecursionError):
+                # 非法 JSON、超长整数或病态深层嵌套都视为坏帧跳过。
+                continue
+            _handle_obj(obj)
+
+    for raw_line in resp:
+        if isinstance(raw_line, (bytes, bytearray)):
+            line = raw_line.decode("utf-8", errors="replace").strip()
+        else:
+            line = str(raw_line).strip()
+        if not line:
+            _flush_event()
+            continue
+        if line.startswith(":"):
+            # SSE 注释/心跳行（如 ": ping"），忽略且不误当作非 SSE 响应体
+            continue
+        if not line.startswith("data:"):
+            if not saw_sse:
+                non_sse_lines.append(line)
+            continue
+        saw_sse = True
+        payload_s = line[5:].strip()
+        if payload_s == "[DONE]":
+            _flush_event()
+            break
+        event_lines.append(payload_s)
+        event_chars += len(payload_s)
+        if len(event_lines) >= 128 or event_chars >= 2_000_000:
+            _flush_event()
+    _flush_event()
+
     if not saw_sse and non_sse_lines:
         # 部分网关忽略 stream=true，直接返回普通 chat/completions JSON。
         return _parse_chat_json("\n".join(non_sse_lines), model_seen or "")

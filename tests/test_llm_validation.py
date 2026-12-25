@@ -1002,6 +1002,35 @@ class TestSseMalformedFrames(unittest.TestCase):
         self.assertEqual(reason, "stop")
         self.assertEqual(usage["total_tokens"], 3)
 
+        # 标准多行 data: 事件（空行分隔）+ SSE 心跳注释行 + 坏半截事件不影响后续事件
+        ev1 = json.dumps({"model": "m-1", "choices": [{"delta": {"content": "A"}}]})
+        ev2 = json.dumps({
+            "choices": [{"delta": {"content": "B"}, "finish_reason": "stop"}],
+            "usage": {"total_tokens": 9},
+        }, indent=2)  # 美化 JSON，拆成多行 data: 发送
+        multi_lines = [
+            b": ping keep-alive\n",
+            f"data: {ev1}\n\n".encode("utf-8"),
+            b"data: {\"broken\": \n",
+            b"\n",
+            *[f"data: {ln}\n".encode("utf-8") for ln in ev2.splitlines()],
+            b"\n",
+            b"data: [DONE]\n",
+        ]
+        content_m, model_m, reason_m, usage_m = _parse_sse_stream(multi_lines)
+        self.assertEqual(content_m, "AB")
+        self.assertEqual(model_m, "m-1")
+        self.assertEqual(reason_m, "stop")
+        self.assertEqual(usage_m["total_tokens"], 9)
+
+        # 超过 128 行上限的无空行 data: 碎片自动分批 flush，不撑爆缓冲且后续帧正常解析
+        flood = [f"data: junk_{i}\n" for i in range(200)]
+        flood.append('data: {"choices":[{"delta":{"content":"AFTER"},"finish_reason":"stop"}]}\n')
+        flood.append("data: [DONE]\n")
+        content_f, _m_f, reason_f, _u_f = _parse_sse_stream(flood)
+        self.assertEqual(content_f, "AFTER")
+        self.assertEqual(reason_f, "stop")
+
 
 class TestProviderCompatibility(unittest.TestCase):
     """OpenAI 兼容网关的常见响应变体与配置归一化。"""
