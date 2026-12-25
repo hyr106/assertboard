@@ -34,6 +34,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -106,6 +107,7 @@ def _slot_counts(
                     c.get("conflict_initial") is not None
                     and not isinstance(c.get("conflict_initial"), dict)
                 )
+                or records_guard.review_call_defect_reason(c) is not None
             ):
                 failed += 1
             elif c.get("conflict_recheck_pending") is True or (
@@ -129,6 +131,44 @@ def _slot_counts(
         "rate_limited": rate_limited,
         "non_retryable": non_retryable,
     }
+
+
+_RETRY_AFTER_RE = re.compile(r"Retry-After:\s*([0-9]{1,6}(?:\.[0-9]+)?)", re.IGNORECASE)
+
+
+def _rate_limit_sleep_seconds(
+    study: dict[str, Any], default_sleep_s: float, max_sleep_s: float = 300.0
+) -> float:
+    """结合 provider 写入错误文本的 ``Retry-After: N`` 提示计算本轮限流冷却秒数。
+
+    规则：取全部限流错误里的最大 ``Retry-After`` 秒数，只延长不缩短 ``default_sleep_s``；
+    并封顶在 ``max(max_sleep_s, default_sleep_s)``，避免异常上游返回天文数字导致批次长时间挂起。
+    """
+    base = max(0.0, float(default_sleep_s))
+    cap_base = max_sleep_s if isinstance(max_sleep_s, (int, float)) and not isinstance(max_sleep_s, bool) else 0.0
+    cap = max(base, float(cap_base))
+    ra_max = 0.0
+    items = study.get("items")
+    if not isinstance(items, list):
+        return base
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        reviews = it.get("reviews")
+        if not isinstance(reviews, list):
+            continue
+        for rv in reviews:
+            if not isinstance(rv, dict):
+                continue
+            for field in ("error", "conflict_recheck_error"):
+                text = rv.get(field)
+                if not isinstance(text, str) or "retry-after" not in text.lower():
+                    continue
+                for m in _RETRY_AFTER_RE.finditer(text):
+                    val = float(m.group(1))
+                    if math.isfinite(val) and val > ra_max:
+                        ra_max = val
+    return min(max(base, ra_max), cap)
 
 
 def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
@@ -201,6 +241,7 @@ def run_batches(
     verify_digest: bool = True,
     call: Callable[..., Any] | None = None,
     rate_limit_sleep_s: float = 20.0,
+    max_rate_limit_sleep_s: float = 300.0,
     max_rate_limit_stalls: int = 3,
     allow_endpoint_drift: bool = False,
 ) -> dict[str, Any]:
@@ -229,6 +270,15 @@ def run_batches(
         or rate_limit_sleep_s < 0
     ):
         raise ValueError(f"rate_limit_sleep_s 必须是非负有限数，实际 {rate_limit_sleep_s!r}")
+    if (
+        isinstance(max_rate_limit_sleep_s, bool)
+        or not isinstance(max_rate_limit_sleep_s, (int, float))
+        or not math.isfinite(max_rate_limit_sleep_s)
+        or max_rate_limit_sleep_s < 0
+    ):
+        raise ValueError(
+            f"max_rate_limit_sleep_s 必须是非负有限数，实际 {max_rate_limit_sleep_s!r}"
+        )
     if type(max_rate_limit_stalls) is not int or max_rate_limit_stalls < 1:
         raise ValueError(f"max_rate_limit_stalls 必须是 >= 1 的整数，实际 {max_rate_limit_stalls!r}")
     if not isinstance(allow_endpoint_drift, bool):
@@ -454,12 +504,15 @@ def run_batches(
                         f"{case}: 连续多轮仍触发速率限流（HTTP 429），已安全暂停以便稍后重跑恢复"
                     )
                     break
+                sleep_s = _rate_limit_sleep_seconds(
+                    study, rate_limit_sleep_s, max_rate_limit_sleep_s
+                )
                 if (
-                    rate_limit_sleep_s > 0
+                    sleep_s > 0
                     and rounds_this_run < max_rounds
                     and (global_cap == 0 or session_new_calls < global_cap)
                 ):
-                    time.sleep(rate_limit_sleep_s)
+                    time.sleep(sleep_s)
             else:
                 rate_limit_stalls = 0
                 if slots["ok"] > best_slots_ok:
@@ -630,6 +683,12 @@ def main(argv: list[str] | None = None) -> int:
         help="单轮仍有速率限流（429）槽位未完成时，进入下一轮 --resume 前的冷却秒数（默认 20，0=不等待）",
     )
     parser.add_argument(
+        "--max-rate-limit-sleep",
+        type=float,
+        default=300.0,
+        help="采纳上游 Retry-After 冷却提示时的最长等待秒数上限（默认 300，不低于 --rate-limit-sleep）",
+    )
+    parser.add_argument(
         "--max-rate-limit-stalls",
         type=int,
         default=3,
@@ -678,6 +737,7 @@ def main(argv: list[str] | None = None) -> int:
             cases=args.case,
             verify_digest=not args.no_verify_digest,
             rate_limit_sleep_s=args.rate_limit_sleep,
+            max_rate_limit_sleep_s=args.max_rate_limit_sleep,
             max_rate_limit_stalls=args.max_rate_limit_stalls,
             allow_endpoint_drift=bool(args.allow_endpoint_drift),
         )

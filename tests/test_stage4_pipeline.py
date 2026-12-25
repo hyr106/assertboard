@@ -357,6 +357,110 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertTrue(br2["ok"], json.dumps(br2, ensure_ascii=False)[:1200])
             self.assertTrue(all(c["status"] in ("complete", "already_complete") for c in br2["cases"]))
 
+            # 5b) Retry-After 轮间动态冷却：采纳上游秒数、封顶 max_rate_limit_sleep_s、NaN usage 不入归档
+            from unittest import mock as _mock
+
+            m_doc_cap = json.loads(mpath.read_text(encoding="utf-8"))
+            n_cand_cap = len(next(
+                t for t in m_doc_cap["targets"] if t["case"] == "i2c-pullup-min"
+            )["candidate_ids"])
+            ra_state = {"moonshot_calls": 0}
+
+            def ra_call_45(messages, **kw):
+                if kw.get("provider") == "moonshot" and ra_state["moonshot_calls"] < n_cand_cap:
+                    ra_state["moonshot_calls"] += 1
+                    raise LLMError(
+                        "模型调用失败 HTTP 429\n【速率限流提示】请稍后重跑（Retry-After: 45）"
+                    )
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足 8 项要求"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                    usage={
+                        "total_tokens": 10,
+                        "bad": float("nan"),
+                        "completion_tokens_details": {"reasoning_tokens": 3, "bad2": float("inf")},
+                    },
+                )
+
+            with _mock.patch.object(batch_runner.time, "sleep") as m_sleep_45:
+                br_ra45 = batch_runner.run_batches(
+                    mpath, t / "rec-ra45", t / "work-ra45", preflight_path=pf_path,
+                    repo_root=ROOT, batch_max_calls=100, max_rounds=10,
+                    cases=["i2c-pullup-min"], workers=1, verify_digest=True, call=ra_call_45,
+                    rate_limit_sleep_s=5, max_rate_limit_sleep_s=120, max_rate_limit_stalls=5,
+                )
+            self.assertTrue(br_ra45["ok"], json.dumps(br_ra45, ensure_ascii=False)[:1000])
+            sleeps_45 = [c.args[0] for c in m_sleep_45.call_args_list]
+            self.assertEqual(sleeps_45, [45.0])
+            r45_text = (t / "work-ra45" / "i2c-pullup-min.round-0001.json").read_text(encoding="utf-8")
+            self.assertNotIn("NaN", r45_text)
+            self.assertNotIn("Infinity", r45_text)
+            r45_doc = json.loads(
+                r45_text,
+                parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f"非法 JSON 常量: {c}")),
+            )
+            ok_rvs = [
+                rv for it in r45_doc["items"] for rv in it["reviews"] if rv.get("ok") is True
+            ]
+            self.assertTrue(ok_rvs)
+            self.assertTrue(
+                all("bad" not in rv.get("usage", {}) for rv in ok_rvs)
+            )
+            self.assertTrue(
+                all(
+                    rv.get("usage", {}).get("completion_tokens_details") == {"reasoning_tokens": 3}
+                    for rv in ok_rvs
+                )
+            )
+
+            # 首轮所有 moonshot 槽位（恰好 n_cand 个）429 带超大 Retry-After，第二轮全部成功
+            ra_big_state = {"moonshot_calls": 0}
+
+            def ra_capped_rounds(messages, **kw):
+                if kw.get("provider") == "moonshot" and ra_big_state["moonshot_calls"] < n_cand_cap:
+                    ra_big_state["moonshot_calls"] += 1
+                    raise LLMError("HTTP 429（Retry-After: 999999）")
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足 8 项要求"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            with _mock.patch.object(batch_runner.time, "sleep") as m_sleep_cap:
+                br_cap = batch_runner.run_batches(
+                    mpath, t / "rec-racap", t / "work-racap", preflight_path=pf_path,
+                    repo_root=ROOT, batch_max_calls=100, max_rounds=10,
+                    cases=["i2c-pullup-min"], workers=1, verify_digest=True, call=ra_capped_rounds,
+                    rate_limit_sleep_s=10, max_rate_limit_sleep_s=30, max_rate_limit_stalls=5,
+                )
+            self.assertTrue(br_cap["ok"], json.dumps(br_cap, ensure_ascii=False)[:1000])
+            cap_sleeps = [c.args[0] for c in m_sleep_cap.call_args_list]
+            self.assertEqual(cap_sleeps, [30.0])
+
+            # HTTP-date 形式的 Retry-After 不解析为数字秒数，回退默认冷却；纯辅助函数直接校验
+            study_hdr_date = {
+                "items": [{"id": "X", "reviews": [
+                    {"ok": False, "error": "HTTP 429（Retry-After: Wed, 25 Dec 2026 10:00:00 GMT）"}
+                ]}]
+            }
+            self.assertEqual(batch_runner._rate_limit_sleep_seconds(study_hdr_date, 12.0, 60.0), 12.0)
+
+            for bad_cap in (-1, True, float("nan"), float("inf")):
+                with self.assertRaises(ValueError):
+                    batch_runner.run_batches(
+                        mpath, t / "r-badcap", t / "w-badcap", preflight_path=pf_path,
+                        repo_root=ROOT, max_rate_limit_sleep_s=bad_cap,
+                    )
+
+            import io as _io
+            import contextlib as _ctx
+            with _ctx.redirect_stderr(_io.StringIO()):
+                rc_cli = batch_runner.main([
+                    "--manifest", str(mpath), "--preflight", str(pf_path),
+                    "--records-dir", str(t / "r-cli-cap"), "--work-dir", str(t / "w-cli-cap"),
+                    "--max-rate-limit-sleep", "-3",
+                ])
+            self.assertEqual(rc_cli, 2)
+
             # 6) 欠账矛盾复核（ok=True 但 recheck 500 未成功）不得被 verify_records 判 complete，
             #    也不得在下一轮批量执行器启动时被当作 already_complete 跳过
             pend_state = {"recheck_ok": False, "initial_calls": 0, "recheck_calls": 0}

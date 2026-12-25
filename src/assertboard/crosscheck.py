@@ -41,6 +41,7 @@ from .llm.provider import (
     is_quota_error_text,
     is_reviewer_fatal_request_error,
     redact_secrets,
+    sanitize_usage,
 )
 
 VALID_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
@@ -1124,10 +1125,27 @@ class ReviewOutcome:
             elapsed_ms = elapsed_raw
         else:
             raise ValueError(f"elapsed_ms 必须是非负整数，实际 {elapsed_raw!r}")
+        def _bool_field(key: str, default: bool = False) -> bool:
+            raw = data.get(key, default)
+            if raw is None:
+                return default
+            if type(raw) is not bool:
+                raise ValueError(f"{key} 必须是布尔值，实际 {raw!r}")
+            return raw
+
+        ok_val = _bool_field("ok", False)
+        if "error" in data and data.get("error") is not None and not isinstance(data.get("error"), str):
+            raise ValueError("error 必须是字符串")
+        if ok_val and str(data.get("error") or "").strip():
+            raise ValueError("ok=true 的复核条目不应携带非空 error")
         usage_raw = data.get("usage")
         if usage_raw is None:
             usage: dict[str, Any] = {}
         elif isinstance(usage_raw, dict):
+            if any(not isinstance(k, str) for k in usage_raw):
+                raise ValueError("usage 的键必须是字符串")
+            if _contains_nonfinite(usage_raw):
+                raise ValueError("usage 含非有限数值（NaN/Infinity）")
             usage = dict(usage_raw)
         else:
             raise ValueError(f"usage 必须是对象，实际 {type(usage_raw).__name__}")
@@ -1149,24 +1167,36 @@ class ReviewOutcome:
             raise ValueError("conflict_initial 必须是对象")
         return cls(
             reviewer=str(data.get("reviewer", "")),
-            ok=bool(data.get("ok")),
+            ok=ok_val,
             verdict=str(data.get("verdict", "")),
             reason=str(data.get("reason", "")),
             confidence=str(data.get("confidence", "")),
             error=str(data.get("error", "")),
             elapsed_ms=elapsed_ms,
             usage=usage,
-            reason_conflict=bool(data.get("reason_conflict", False)),
+            reason_conflict=_bool_field("reason_conflict", False),
             conflict_hint=str(data.get("conflict_hint") or ""),
             attempts=attempts,
             previous_errors=previous_errors,
             conflict_initial=conflict_initial,
             conflict_recheck_error=str(data.get("conflict_recheck_error") or ""),
-            quota_exhausted=bool(data.get("quota_exhausted", False)),
+            quota_exhausted=_bool_field("quota_exhausted", False),
             skipped_reason=str(data.get("skipped_reason", "")),
-            reused=bool(reused or data.get("reused", False)),
-            conflict_recheck_pending=bool(data.get("conflict_recheck_pending", False)),
+            reused=bool(reused or _bool_field("reused", False)),
+            conflict_recheck_pending=_bool_field("conflict_recheck_pending", False),
         )
+
+
+def _contains_nonfinite(value: Any, depth: int = 0) -> bool:
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    if depth >= 8:
+        return isinstance(value, (dict, list, tuple))
+    if isinstance(value, dict):
+        return any(_contains_nonfinite(v, depth + 1) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_contains_nonfinite(v, depth + 1) for v in value)
+    return False
 
 
 def _safe_response_meta(res: Any) -> tuple[int, dict[str, Any]]:
@@ -1192,7 +1222,7 @@ def _safe_response_meta(res: Any) -> tuple[int, dict[str, Any]]:
         raw_usage = getattr(res, "usage", None)
     except Exception:  # noqa: BLE001 - 属性 getter 异常按缺失处理
         raw_usage = None
-    usage = dict(raw_usage) if isinstance(raw_usage, dict) else {}
+    usage = sanitize_usage(raw_usage)
     return elapsed_ms, usage
 
 
@@ -1249,7 +1279,7 @@ def _call_single_reviewer_once(
         return ReviewOutcome(
             rv.name,
             False,
-            error=str(exc),
+            error=redact_secrets(str(exc))[:300],
             elapsed_ms=elapsed_ms,
             usage=usage,
         )
@@ -1259,15 +1289,22 @@ def _call_single_reviewer_once(
 
 def _merge_usage(acc: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
     """把多次尝试的 token 用量按数值字段累加，便于审计真实开销。"""
+    clean_acc = sanitize_usage(acc) if isinstance(acc, dict) else {}
     if not isinstance(usage, dict) or not usage:
-        return dict(acc) if isinstance(acc, dict) else {}
-    merged = dict(acc) if isinstance(acc, dict) else {}
-    for key, value in usage.items():
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return clean_acc
+    merged = clean_acc
+    clean_usage = sanitize_usage(usage)
+    for key, value in clean_usage.items():
+        if type(value) is int or (isinstance(value, float) and math.isfinite(value)):
             prev = merged.get(key, 0)
-            merged[key] = (prev if isinstance(prev, (int, float)) else 0) + value
-        elif key not in merged:
-            merged[key] = value
+            prev_ok = (
+                prev
+                if (type(prev) is int or (isinstance(prev, float) and math.isfinite(prev)))
+                else 0
+            )
+            merged[key] = prev_ok + value
+        elif key not in merged and isinstance(value, dict):
+            merged[key] = dict(value)
     return merged
 
 
@@ -1602,7 +1639,7 @@ def review_one(
             try:
                 parsed = parse_review(text)
             except ReviewParseError as exc:
-                outcomes.append(ReviewOutcome(rv.name, False, error=str(exc)))
+                outcomes.append(ReviewOutcome(rv.name, False, error=redact_secrets(str(exc))[:300]))
                 continue
             outcomes.append(_make_outcome(rv.name, parsed))
         return outcomes
@@ -1943,13 +1980,14 @@ def run_crosscheck(
                     raise CrosscheckError(
                         f"续跑文件存在重复复核记录：{aid} × {rv_obj.reviewer}，拒绝复用"
                     )
-                if (
-                    conflict_recheck
-                    and rv_obj.reason_conflict
-                    and (
-                        rv_data.get("conflict_recheck_pending") is True
-                        or bool(rv_obj.conflict_recheck_error)
-                        or not rv_obj.conflict_initial
+                if conflict_recheck and (
+                    rv_data.get("conflict_recheck_pending") is True
+                    or (
+                        rv_obj.reason_conflict
+                        and (
+                            bool(str(rv_obj.conflict_recheck_error).strip())
+                            or not rv_obj.conflict_initial
+                        )
                     )
                 ):
                     # 初始回答已成功但欠一次有效矛盾复核（含此前未开 --conflict-recheck

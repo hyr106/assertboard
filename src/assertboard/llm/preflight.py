@@ -27,6 +27,7 @@ from .provider import (
     redact_secrets,
     resolve_config,
     sanitize_base_url,
+    sanitize_usage,
 )
 
 PROBE_PROMPT_VERSION = "reviewer-probe/1"
@@ -325,7 +326,7 @@ def probe_reviewers(
                     int(raw_elapsed) if elapsed_valid and raw_elapsed else measured_elapsed
                 )
                 raw_usage = getattr(res, "usage", None)
-                item["usage"] = dict(raw_usage) if isinstance(raw_usage, dict) else {}
+                item["usage"] = sanitize_usage(raw_usage)
                 item["reply_matches_probe"] = "ok" in reply.lower() if reply else False
                 gw_err = _detect_non_model_reply(reply) if reply else ""
                 if gw_err:

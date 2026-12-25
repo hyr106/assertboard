@@ -392,6 +392,17 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             pf.write_text(json.dumps(cand_bh, ensure_ascii=False), encoding="utf-8")
             self.assertTrue(guard.verify_preflight(pf, REVIEWERS))
 
+            # 批次 O：ok=true 预检条目 usage 非对象或含 NaN/Inf 必须拒绝；正常数值 usage 允许
+            for bad_u in ("bad-usage", {"total_tokens": float("nan")}, {"x": {"y": float("inf")}}):
+                cand_u = _cp.deepcopy(good_pf)
+                cand_u["results"][0]["usage"] = bad_u
+                pf.write_text(json.dumps(cand_u, ensure_ascii=False), encoding="utf-8")
+                self.assertTrue(guard.verify_preflight(pf, REVIEWERS), f"应拒绝 usage={bad_u!r}")
+            cand_u_ok = _cp.deepcopy(good_pf)
+            cand_u_ok["results"][0]["usage"] = {"total_tokens": 5}
+            pf.write_text(json.dumps(cand_u_ok, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
+
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
@@ -649,6 +660,21 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 lambda rec: rec["calls"][0].update({
                     "conflict_recheck_pending": "no",
                 }),
+                lambda rec: rec["calls"][0].update({"error": "leftover HTTP 500"}),
+                lambda rec: rec["calls"][0].update({"error": 500}),
+                lambda rec: rec["calls"][0].update({
+                    "conflict_recheck_error": "timeout",
+                    "conflict_recheck_pending": False,
+                    "reason_conflict": False,
+                }),
+                lambda rec: rec["calls"][0].update({"previous_errors": "not-a-list"}),
+                lambda rec: rec["calls"][0].update({"usage": "not-a-dict"}),
+                lambda rec: rec["calls"][0].update({"usage": {"total_tokens": float("nan")}}),
+                lambda rec: rec["calls"][0].update({"elapsed_ms": -5}),
+                lambda rec: rec["calls"][0].update({"quota_exhausted": 0}),
+                lambda rec: rec.update({"quota_circuit_breaker": "not-a-dict"}),
+                lambda rec: rec.update({"call_budget": "not-a-dict"}),
+                lambda rec: rec.update({"request_circuit_breaker": {"triggered": "yes"}}),
             ):
                 rep_x, _errs_x = _check(mut)
                 self.assertFalse(rep_x["summary"]["all_complete"])
@@ -657,6 +683,30 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                     _counts_for(rec_x)["ok"],
                     rep_x["summary"]["ok_calls"],
                 )
+
+            # 合法元数据字段组合仍判通过，且 _slot_counts 与 verify_records 一致
+            rec_good_meta = json.loads(json.dumps(record))
+            rec_good_meta["calls"][0].update({
+                "usage": {"total_tokens": 10, "completion_tokens_details": {"reasoning_tokens": 2}},
+                "previous_errors": ["prev timeout"],
+                "elapsed_ms": 123,
+                "quota_exhausted": False,
+                "conflict_recheck_error": "",
+            })
+            rpath.write_text(json.dumps(rec_good_meta, ensure_ascii=False), encoding="utf-8")
+            rep_gm, errs_gm = guard.verify_records(mpath, records)
+            self.assertEqual(errs_gm, [])
+            self.assertTrue(rep_gm["summary"]["all_complete"])
+            self.assertEqual(_counts_for(rec_good_meta)["ok"], rep_gm["summary"]["ok_calls"])
+
+            # 严格 JSON 原子写入：拒绝 NaN/Inf 且不破坏已有文件
+            strict_p = tmp / "strict.json"
+            guard._write_json_atomic(strict_p, {"v": 1})
+            for bad_v in (float("nan"), float("inf"), float("-inf")):
+                with self.assertRaises(ValueError):
+                    guard._write_json_atomic(strict_p, {"v": bad_v})
+            self.assertEqual(json.loads(strict_p.read_text(encoding="utf-8")), {"v": 1})
+            self.assertFalse(list(tmp.glob(".strict.json.*.tmp")))
 
             rep_uncl, errs_uncl = _check(
                 lambda rec: rec["calls"][0].update({

@@ -389,6 +389,69 @@ class TestPathologicalJsonInputs(unittest.TestCase):
         self.assertEqual(null_fields.conflict_hint, "")
         self.assertEqual(null_fields.conflict_recheck_error, "")
 
+        # 批次 O：布尔字段拒绝字符串/整数强转、ok=true 拒绝残留 error、usage 拒绝非有限数
+        for bad_patch in (
+            {"ok": "false"},
+            {"reason_conflict": "false"},
+            {"quota_exhausted": "yes"},
+            {"conflict_recheck_pending": 1},
+            {"ok": True, "error": "leftover HTTP 500"},
+            {"usage": {"total_tokens": float("nan")}},
+            {"usage": {1: 5}},
+        ):
+            with self.assertRaises(ValueError, msg=repr(bad_patch)):
+                ReviewOutcome.from_dict({**base, **bad_patch})
+
+        from assertboard.llm.provider import (
+            LLMError,
+            _parse_chat_json,
+            chat,
+            sanitize_usage,
+        )
+
+        cleaned_u = sanitize_usage({
+            "total_tokens": 12,
+            "bad_nan": float("nan"),
+            "bad_inf": float("inf"),
+            "flag": True,
+            "text": "x",
+            "list": [1],
+            "completion_tokens_details": {"reasoning_tokens": 5, "bad": float("-inf")},
+        })
+        self.assertEqual(
+            cleaned_u,
+            {"total_tokens": 12, "completion_tokens_details": {"reasoning_tokens": 5}},
+        )
+        from assertboard.crosscheck import _merge_usage
+        self.assertEqual(
+            _merge_usage({"total_tokens": float("nan")}, {"total_tokens": 7, "x": float("inf")}),
+            {"total_tokens": 7},
+        )
+        _c, _m, _f, u_json = _parse_chat_json(
+            '{"model":"m","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],'
+            '"usage":{"total_tokens":5,"bad":NaN}}',
+            "m",
+        )
+        self.assertEqual(u_json, {"total_tokens": 5})
+
+        # 超时错误 URL 中的 userinfo 密码也必须脱敏
+        from unittest import mock
+        with mock.patch(
+            "urllib.request.urlopen", side_effect=TimeoutError("timed out")
+        ):
+            with self.assertRaises(LLMError) as ctx_to:
+                chat(
+                    [{"role": "user", "content": "hi"}],
+                    provider="deepseek",
+                    model="deepseek-chat",
+                    api_key="sk-timeout-test-key-12345678",
+                    base_url="https://alice:supersecretpw@example.com/v1",
+                    timeout=2,
+                    transport_retries=0,
+                )
+        self.assertNotIn("supersecretpw", str(ctx_to.exception))
+        self.assertIn("***REDACTED***", str(ctx_to.exception))
+
     def test_pathological_json_files_degrade_to_clear_errors(self):
         from unittest import mock
 

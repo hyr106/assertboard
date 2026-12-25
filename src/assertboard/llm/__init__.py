@@ -29,6 +29,7 @@ from .provider import (
     redact_secrets,
     resolve_config,
     sanitize_base_url,
+    sanitize_usage,
 )
 
 __all__ = [
@@ -52,5 +53,6 @@ __all__ = [
     "redact_secrets",
     "resolve_config",
     "sanitize_base_url",
+    "sanitize_usage",
     "validate_assertions",
 ]

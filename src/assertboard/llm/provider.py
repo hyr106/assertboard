@@ -173,6 +173,45 @@ def redact_secrets(text: Any, api_key: str | None = None) -> str:
     return s
 
 
+_USAGE_DROP = object()
+
+
+def _clean_usage_value(value: Any, depth: int = 0) -> Any:
+    if type(value) is int:
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else _USAGE_DROP
+    if isinstance(value, dict) and depth < 4:
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            if not isinstance(k, str) or not k or len(k) > 64:
+                continue
+            cleaned = _clean_usage_value(v, depth + 1)
+            if cleaned is not _USAGE_DROP:
+                out[k] = cleaned
+        return out
+    return _USAGE_DROP
+
+
+def sanitize_usage(raw_usage: Any) -> dict[str, Any]:
+    """把网关/回调返回的 ``usage`` 清洗为纯数值（及一层数值详情）字典。
+
+    非标准网关可能在 JSON 里返回 ``NaN``/``Infinity``（Python ``json.loads`` 默认接受），
+    或在 ``usage`` 里混入布尔、字符串、列表等异常结构；若原样落盘会产生非法 JSON 或
+    在多次尝试累加 token 时把 ``NaN`` 扩散到总计。此处仅保留有限 int/float 与数值子对象。
+    """
+    if not isinstance(raw_usage, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in raw_usage.items():
+        if not isinstance(k, str) or not k or len(k) > 64:
+            continue
+        cleaned = _clean_usage_value(v)
+        if cleaned is not _USAGE_DROP:
+            out[k] = cleaned
+    return out
+
+
 @dataclass
 class ChatResult:
     """一次模型调用的结果与计量。"""
@@ -401,7 +440,7 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
         if isinstance(obj.get("model"), str) and obj["model"]:
             model_seen = obj["model"]
         if isinstance(obj.get("usage"), dict) and obj["usage"]:
-            usage = obj["usage"]
+            usage = sanitize_usage(obj["usage"])
         choices = obj.get("choices")
         if not isinstance(choices, list) or not choices:
             return
@@ -527,7 +566,7 @@ def _parse_chat_json(
             f"{json.dumps(data, ensure_ascii=False)[:400]}"
         )
     raw_usage = data.get("usage")
-    usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
+    usage: dict[str, Any] = sanitize_usage(raw_usage)
     content = _content_to_text(msg.get("content"))
     if not content:
         content = _content_to_text(msg.get("reasoning_content"))
@@ -958,7 +997,7 @@ def chat(
             http.client.IncompleteRead,
         ) as exc:
             if isinstance(exc, urllib.error.URLError) and isinstance(exc.reason, TimeoutError):
-                raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
+                raise LLMError(f"模型调用超时（{timeout}s）：{redact_secrets(url, key)}") from exc
             if _is_transient_transport_error(exc) and attempt < max_transport_retries:
                 attempt += 1
                 time.sleep(min(4.0, 1.5 * attempt))
@@ -971,7 +1010,7 @@ def chat(
                 "若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
             ) from exc
         except TimeoutError as exc:
-            raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
+            raise LLMError(f"模型调用超时（{timeout}s）：{redact_secrets(url, key)}") from exc
         except (ValueError, http.client.InvalidURL, TypeError, UnicodeError) as exc:
             raise LLMError(
                 f"模型端点或请求无效（{spec.name} / {final_model}）："

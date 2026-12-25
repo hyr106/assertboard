@@ -1286,14 +1286,15 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
     try:
         if args.json:
             _write_text_atomic(
-                args.json, _json.dumps(study, ensure_ascii=False, indent=2) + "\n"
+                args.json,
+                _json.dumps(study, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
             )
             print(f"交叉验证结果已写入: {args.json}")
 
         if args.md:
             _write_text_atomic(args.md, render_report(study))
             print(f"交叉验证报告已写入: {args.md}")
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"错误: 无法写入交叉验证输出文件: {exc}", file=sys.stderr)
         return 2
 
@@ -1306,9 +1307,10 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         record = study_to_record(study)
         try:
             _write_text_atomic(
-                args.record, _json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+                args.record,
+                _json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
             )
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             print(f"错误: 无法写入运行记录: {exc}", file=sys.stderr)
             return 2
         print(f"运行记录已写入: {args.record}")

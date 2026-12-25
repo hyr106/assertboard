@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -56,7 +57,7 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+            json.dump(payload, f, ensure_ascii=False, indent=2, allow_nan=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
@@ -268,6 +269,53 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
     return manifest, errors
 
 
+def _has_nonfinite_float(value: Any, depth: int = 0) -> bool:
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    if depth >= 8:
+        return isinstance(value, (dict, list, tuple))
+    if isinstance(value, dict):
+        return any(_has_nonfinite_float(v, depth + 1) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_nonfinite_float(v, depth + 1) for v in value)
+    return False
+
+
+def review_call_defect_reason(c: dict[str, Any]) -> str | None:
+    """``ok=True`` 且未落入 skipped/quota 桶的槽位字段级硬缺陷检查（与 ``_slot_counts`` 共享）。
+
+    可选字段仅在存在时校验类型，兼容精简合成夹具与 ``ReviewOutcome.to_dict`` 落盘形态。
+    """
+    if "error" in c and not isinstance(c.get("error"), str):
+        return "error 必须是字符串"
+    if str(c.get("error") or "").strip():
+        return "ok=true 的调用不应带有非空 error"
+    if "quota_exhausted" in c and type(c.get("quota_exhausted")) is not bool:
+        return "quota_exhausted 必须是布尔值"
+    if "conflict_recheck_error" in c and not isinstance(c.get("conflict_recheck_error"), str):
+        return "conflict_recheck_error 必须是字符串"
+    if (
+        str(c.get("conflict_recheck_error") or "").strip()
+        and c.get("conflict_recheck_pending") is not True
+        and c.get("reason_conflict") is not True
+    ):
+        return "conflict_recheck_error 非空但矛盾复核状态不一致"
+    if "previous_errors" in c and (
+        not isinstance(c.get("previous_errors"), list)
+        or not all(isinstance(x, str) for x in c.get("previous_errors"))
+    ):
+        return "previous_errors 必须是字符串数组"
+    if "usage" in c and not isinstance(c.get("usage"), dict):
+        return "usage 必须是对象"
+    if isinstance(c.get("usage"), dict) and _has_nonfinite_float(c.get("usage")):
+        return "usage 含非有限数值（NaN/Infinity）"
+    if "elapsed_ms" in c and (
+        type(c.get("elapsed_ms")) is not int or c.get("elapsed_ms") < 0
+    ):
+        return "elapsed_ms 必须是非负整数"
+    return None
+
+
 def verify_preflight(
     preflight_path: Path,
     expected_reviewers: list[str],
@@ -347,6 +395,10 @@ def verify_preflight(
             errors.append(
                 f"预检复核员 {reviewer} 标记 ok 但同时携带异常标记（欠费/限流/不可重试/非模型回复）"
             )
+        if item.get("ok") is True and "usage" in item:
+            u_val = item.get("usage")
+            if not isinstance(u_val, dict) or _has_nonfinite_float(u_val):
+                errors.append(f"预检复核员 {reviewer} 的 usage 必须是对象且不含非有限数值")
         if "base_url" in item:
             b_val = item.get("base_url")
             if not isinstance(b_val, str) or not b_val.strip():
@@ -503,6 +555,15 @@ def verify_records(
                     case_errors.append(
                         f"conflict_recheck 策略字段非法或未处于 live 模式: {cr_policy!r}"
                     )
+                if "call_budget" in record and not isinstance(record.get("call_budget"), dict):
+                    case_errors.append("call_budget 若存在必须是对象")
+                for cb_key in ("quota_circuit_breaker", "request_circuit_breaker"):
+                    cb_val = record.get(cb_key)
+                    if cb_key in record and (
+                        not isinstance(cb_val, dict)
+                        or ("triggered" in cb_val and type(cb_val.get("triggered")) is not bool)
+                    ):
+                        case_errors.append(f"{cb_key} 必须是含布尔 triggered 的对象")
                 if record.get("case") != case:
                     case_errors.append(f"case 不一致: {record.get('case')!r} != {case!r}")
                 if record.get("prompt_version") != BLIND_PROMPT_VERSION:
@@ -705,6 +766,11 @@ def verify_records(
                             case_errors.append(
                                 f"{cid} × {rv}: conflict_initial 必须是对象或 null"
                             )
+                            continue
+                        defect = review_call_defect_reason(c)
+                        if defect is not None:
+                            failed_calls += 1
+                            case_errors.append(f"{cid} × {rv}: {defect}")
                             continue
                         if c.get("conflict_recheck_pending") is True or (
                             c.get("reason_conflict") is True

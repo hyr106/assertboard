@@ -436,6 +436,88 @@ class TestReviewOneLive(unittest.TestCase):
         self.assertNotIn("tok-secret-123456789", outs_leak[0].error)
         self.assertIn("***REDACTED***", outs_leak[0].error)
 
+        # 批次 O：回调 usage 中 NaN/Inf/布尔被清洗，不污染归档
+        dirty_usage_call = lambda messages, **kw: type(
+            "DirtyUsageRes", (),
+            {
+                "content": resp("PASS"),
+                "usage": {"total_tokens": 9, "nan": float("nan"), "ok": True, "d": {"r": 2, "inf": float("inf")}},
+                "elapsed_ms": 4,
+            },
+        )()
+        out_du = review_one(make_result(), None, [R1], call=dirty_usage_call)[0]
+        self.assertTrue(out_du.ok)
+        self.assertEqual(
+            out_du.usage,
+            {"total_tokens": 9, "d": {"r": 2}},
+        )
+
+        # ReviewParseError 落盘 error 脱敏且截断到 <=300 字符
+        leaky_parse = lambda messages, **kw: json.dumps(
+            {"verdict": "BAD-sk-1234567890abcdefghijkl" + "x" * 500, "reason": "r"},
+            ensure_ascii=False,
+        )
+        out_vp = review_one(make_result(), None, [R1], call=leaky_parse)[0]
+        self.assertFalse(out_vp.ok)
+        self.assertLessEqual(len(out_vp.error), 300)
+        self.assertNotIn("sk-1234567890abcdefghijkl", out_vp.error)
+        leaky_raw = lambda messages, **kw: "not json sk-abcdef1234567890ghijkl" + "z" * 400
+        out_raw = review_one(make_result(), None, [R1], call=leaky_raw)[0]
+        self.assertFalse(out_raw.ok)
+        self.assertLessEqual(len(out_raw.error), 300)
+        self.assertNotIn("sk-abcdef1234567890ghijkl", out_raw.error)
+
+        # 断点续跑：pending=True 即使 reason_conflict 被篡改也不再盲目复用；非布尔 reason_conflict 拒绝解析
+        import tempfile
+        from assertboard.crosscheck import CrosscheckError
+        with tempfile.TemporaryDirectory() as tdr:
+            base_study = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-3"], retries=0, conflict_recheck=True,
+                call=lambda messages, **kw: type("R", (), {"content": resp("PASS"), "usage": {}, "elapsed_ms": 1})(),
+            )
+            from pathlib import Path as _P
+            clean_f = _P(tdr) / "clean.json"
+            clean_f.write_text(json.dumps(base_study, ensure_ascii=False), encoding="utf-8")
+            calls_clean = {"n": 0}
+
+            def counting_ok(messages, **kw):
+                calls_clean["n"] += 1
+                return type("R", (), {"content": resp("PASS"), "usage": {}, "elapsed_ms": 1})()
+
+            s_clean = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-3"], retries=0, conflict_recheck=True,
+                resume_from=str(clean_f), call=counting_ok,
+            )
+            self.assertEqual(calls_clean["n"], 0)
+            self.assertEqual(s_clean["resume"]["reused"], 2)
+
+            tampered = json.loads(json.dumps(base_study))
+            tampered["items"][0]["reviews"][0]["conflict_recheck_pending"] = True
+            tam_f = _P(tdr) / "tampered.json"
+            tam_f.write_text(json.dumps(tampered, ensure_ascii=False), encoding="utf-8")
+            calls_t = {"n": 0}
+
+            def counting_t(messages, **kw):
+                calls_t["n"] += 1
+                return type("R", (), {"content": resp("PASS"), "usage": {}, "elapsed_ms": 1})()
+
+            s_t = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-3"], retries=0, conflict_recheck=True,
+                resume_from=str(tam_f), call=counting_t,
+            )
+            self.assertGreaterEqual(calls_t["n"], 1)
+            self.assertTrue(all(rv["ok"] is True for rv in s_t["items"][0]["reviews"]))
+
+            bad_bool = json.loads(json.dumps(base_study))
+            bad_bool["items"][0]["reviews"][0]["reason_conflict"] = "false"
+            bb_f = _P(tdr) / "badbool.json"
+            bb_f.write_text(json.dumps(bad_bool, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaises(CrosscheckError):
+                run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-3"], retries=0, conflict_recheck=True,
+                    resume_from=str(bb_f), call=counting_ok,
+                )
+
         # 内置 chat 通路关闭隐式传输重试：即使 ASSERTBOARD_LLM_RETRIES=5，503 也只发 1 次 HTTP POST
         import io
         import urllib.error
