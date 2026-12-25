@@ -663,6 +663,24 @@ class TestPcbDrc(unittest.TestCase):
         self.assertIn("INCOMPLETE_RESULT", reason_of(r))
         self.assertIn("不得视为检查通过", reason_of(r))
 
+    def test_detailed_passed_without_any_groups_is_unverifiable(self):
+        ev = evidence(
+            pcbs=[
+                pcb(
+                    detailed={
+                        "state": "passed",
+                        "totalCount": 0,
+                        "failedItems": 0,
+                        "violations": [],
+                        "groups": [],
+                    }
+                )
+            ]
+        )
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("不判为通过", reason_of(r))
+
     def test_detailed_failed_items_is_unverifiable(self):
         ev = evidence(
             pcbs=[

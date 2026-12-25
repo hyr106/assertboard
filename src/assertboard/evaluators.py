@@ -7956,6 +7956,12 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
                 a,
                 f"PCB {name} 的 DRC 状态为 {state!r}（不是 passed）且无违规明细，无法判定",
             )
+        if state == "passed" and not groups and not detail_list and total <= 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC 状态为 passed、totalCount=0，"
+                "但没有任何分组明细或违规明细，无法确认规则检查实际执行，不判为通过",
+            )
 
         for v in detail_list:
             pos = v.get("position")
