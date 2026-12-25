@@ -772,6 +772,12 @@ class TestNetsRouted(unittest.TestCase):
         prod["board"]["pcbInfoText"] = BOARD_INFO.replace("未布线 0", "未布线 3")
         r = evaluate(assertion("nets_all_routed", {"max_unrouted": 0}), make_ctx(evidence(prod)))
         self.assertEqual(r.verdict, Verdict.FAIL)
+        # 未布线数大于网络总数属于自相矛盾的证据，不能因容差放宽而放行
+        prod = production()
+        prod["board"]["pcbInfoText"] = BOARD_INFO.replace("未布线 0", "未布线 99")
+        r_bad = evaluate(assertion("nets_all_routed", {"max_unrouted": 100}), make_ctx(evidence(prod)))
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
+        self.assertIn("自相矛盾", r_bad.note)
 
     def test_net_count_mismatch_fails(self):
         r = evaluate(assertion("nets_all_routed", {"expected_nets": 80}), make_ctx())
