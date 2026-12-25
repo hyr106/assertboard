@@ -54,6 +54,7 @@ from assertboard.crosscheck import (  # noqa: E402
 )
 
 
+from assertboard.llm.preflight import current_base_urls_by_reviewer  # noqa: E402
 from assertboard.llm.provider import (  # noqa: E402
     is_non_retryable_request_error,
     is_rate_limit_error_text,
@@ -201,6 +202,7 @@ def run_batches(
     call: Callable[..., Any] | None = None,
     rate_limit_sleep_s: float = 20.0,
     max_rate_limit_stalls: int = 3,
+    allow_endpoint_drift: bool = False,
 ) -> dict[str, Any]:
     """执行分批盲审，返回批次汇总字典（不抛非配置类异常，配置错误抛 ValueError）。"""
     manifest_path = Path(manifest_path).resolve()
@@ -229,6 +231,8 @@ def run_batches(
         raise ValueError(f"rate_limit_sleep_s 必须是非负有限数，实际 {rate_limit_sleep_s!r}")
     if type(max_rate_limit_stalls) is not int or max_rate_limit_stalls < 1:
         raise ValueError(f"max_rate_limit_stalls 必须是 >= 1 的整数，实际 {max_rate_limit_stalls!r}")
+    if not isinstance(allow_endpoint_drift, bool):
+        raise ValueError(f"allow_endpoint_drift 必须是布尔值，实际 {allow_endpoint_drift!r}")
 
     cases_root = (root_dir / "cases").resolve()
     for label, d in (("records_dir", records_dir), ("work_dir", work_dir)):
@@ -242,12 +246,31 @@ def run_batches(
     if preflight_path is None:
         raise ValueError("必须先提供 --preflight 预检归档（预检未通过不得开始候选复核）")
     pf_path = Path(preflight_path).resolve()
-    pf_errors = records_guard.verify_preflight(pf_path, list(manifest["reviewers"]))
-    if pf_errors:
-        raise ValueError("预检未通过，拒绝开始候选复核: " + "; ".join(pf_errors[:8]))
-
     reviewer_names = [str(r) for r in manifest["reviewers"]]
     reviewers = [Reviewer(*name.split("/", 1)) for name in reviewer_names]
+
+    protected_archive_paths = {
+        (records_dir / f"{str(t.get('case', ''))}.record.json").resolve()
+        for t in manifest.get("targets", [])
+        if isinstance(t, dict) and t.get("case")
+    }
+    protected_archive_paths.add((work_dir / "batch-summary.json").resolve())
+    for t in manifest.get("targets", []):
+        if isinstance(t, dict) and t.get("case"):
+            protected_archive_paths.add(
+                (work_dir / f"{t['case']}.state.json").resolve()
+            )
+    if pf_path in protected_archive_paths:
+        raise ValueError(f"--preflight 不得指向批次执行器会覆写的归档文件: {pf_path}")
+
+    expected_urls = (
+        None if allow_endpoint_drift else current_base_urls_by_reviewer(reviewers)
+    )
+    pf_errors = records_guard.verify_preflight(
+        pf_path, list(manifest["reviewers"]), expected_base_urls=expected_urls
+    )
+    if pf_errors:
+        raise ValueError("预检未通过，拒绝开始候选复核: " + "; ".join(pf_errors[:8]))
     all_targets = [t for t in manifest["targets"] if isinstance(t, dict)]
     known_cases = {str(t.get("case", "")) for t in all_targets}
 
@@ -457,6 +480,22 @@ def run_batches(
                 )
                 break
 
+            rcb = study.get("request_circuit_breaker")
+            if (
+                isinstance(rcb, dict)
+                and rcb.get("triggered")
+                and slots["ok"] < slots["expected"]
+            ):
+                status = "request_error_paused"
+                fatal_names = sorted(str(k) for k in (rcb.get("reviewers") or {}).keys())
+                global_paused_reason = (
+                    f"{case}: 复核员 {', '.join(fatal_names)} 触发永久性请求错误熔断"
+                    "（密钥无效 401/认证失败/模型不存在；同复核员后续未发槽位已按 attempts=0 跳过），"
+                    "已安全暂停全批避免空耗；请修正对应 API Key/模型名并重新预检后重跑"
+                    "（其他复核员已完成结论会通过 --resume 幂等复用）"
+                )
+                break
+
             if n_new == 0:
                 status = "stalled"
                 break
@@ -517,6 +556,34 @@ def run_batches(
     }
     records_guard._write_json_atomic(work_dir / "batch-summary.json", summary)
     return summary
+
+
+def _guard_batch_summary_output(
+    json_path: Path | str | None,
+    *,
+    manifest_path: Path,
+    preflight_path: Path,
+    records_dir: Path,
+    work_dir: Path,
+    root_dir: Path,
+) -> None:
+    """在启动批次前拒绝 ``--json`` 汇总写到目录、输入文件或归档目录内部（纯路径检查）。"""
+    if json_path is None:
+        return
+    jp = Path(json_path).resolve()
+    if jp.is_dir():
+        raise ValueError(f"--json 汇总路径不得为已存在目录: {jp}")
+    if jp in {manifest_path, preflight_path, (work_dir / "batch-summary.json").resolve()}:
+        raise ValueError(f"--json 不得覆盖 manifest、预检或批次汇总原文件: {jp}")
+    cases_root = (root_dir / "cases").resolve()
+    if jp == cases_root or cases_root in jp.parents:
+        raise ValueError(f"--json 不得写入 cases/ 目录内: {jp}")
+    if jp.parent == records_dir:
+        raise ValueError(f"--json 不得直接写入 records_dir 记录归档目录内: {jp}")
+    if jp.parent == work_dir and (
+        jp.name.endswith(".state.json") or ".round-" in jp.name
+    ):
+        raise ValueError(f"--json 不得与轮次/状态归档文件同名或混淆: {jp}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -580,9 +647,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-verify-digest", action="store_true", help="跳过盲审摘要指纹重算校验")
     parser.add_argument("--root", default=str(ROOT), help="仓库根目录（用于定位 cases/<case>）")
     parser.add_argument("--json", help="把批次汇总额外写入该 JSON 文件")
+    parser.add_argument(
+        "--allow-endpoint-drift",
+        action="store_true",
+        help="允许预检 base_url 与当前环境不一致（默认严格拒绝，需重跑 probe-reviewers）",
+    )
     args = parser.parse_args(argv)
 
     try:
+        _guard_batch_summary_output(
+            args.json,
+            manifest_path=Path(args.manifest).resolve(),
+            preflight_path=Path(args.preflight).resolve(),
+            records_dir=Path(args.records_dir).resolve(),
+            work_dir=Path(args.work_dir).resolve(),
+            root_dir=Path(args.root).resolve(),
+        )
         summary = run_batches(
             args.manifest,
             args.records_dir,
@@ -599,6 +679,7 @@ def main(argv: list[str] | None = None) -> int:
             verify_digest=not args.no_verify_digest,
             rate_limit_sleep_s=args.rate_limit_sleep,
             max_rate_limit_stalls=args.max_rate_limit_stalls,
+            allow_endpoint_drift=bool(args.allow_endpoint_drift),
         )
         if args.json:
             records_guard._write_json_atomic(Path(args.json).resolve(), summary)

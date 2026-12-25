@@ -34,7 +34,14 @@ from typing import Any, Callable
 
 from .assertion import Assertion, Report, Result, Verdict
 from .engine import load_assertions, run_case
-from .llm.provider import LLMError, chat, is_quota_error_text, redact_secrets
+from .llm.provider import (
+    LLMError,
+    chat,
+    is_non_retryable_request_error,
+    is_quota_error_text,
+    is_reviewer_fatal_request_error,
+    redact_secrets,
+)
 
 VALID_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
 CONFIDENCES = ("high", "medium", "low")
@@ -93,7 +100,9 @@ class ReviewerHealth:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._quota_exhausted: dict[str, str] = {}
+        self._fatal_requests: dict[str, str] = {}
         self.skipped_calls = 0
+        self.fatal_skipped_calls = 0
 
     def quota_error(self, reviewer: str) -> str:
         with self._lock:
@@ -107,6 +116,27 @@ class ReviewerHealth:
     def count_skip(self) -> None:
         with self._lock:
             self.skipped_calls += 1
+
+    def fatal_error(self, reviewer: str) -> str:
+        with self._lock:
+            return self._fatal_requests.get(reviewer, "")
+
+    def mark_fatal(self, reviewer: str, error: str) -> None:
+        with self._lock:
+            if reviewer not in self._fatal_requests:
+                self._fatal_requests[reviewer] = error
+
+    def count_fatal_skip(self) -> None:
+        with self._lock:
+            self.fatal_skipped_calls += 1
+
+    def fatal_summary(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "triggered": bool(self._fatal_requests),
+                "reviewers": dict(self._fatal_requests),
+                "skipped_calls": self.fatal_skipped_calls,
+            }
 
     def summary(self) -> dict[str, Any]:
         with self._lock:
@@ -1315,7 +1345,8 @@ def _call_single_reviewer(
             quota = is_quota_error_text(outcome.error)
             if quota:
                 outcome.quota_exhausted = True
-            if not quota and failed_attempts <= max_attempts - 1:
+            non_retryable = is_non_retryable_request_error(outcome.error)
+            if not quota and not non_retryable and failed_attempts <= max_attempts - 1:
                 previous_errors.append(outcome.error or "未知失败")
                 if delay > 0:
                     time.sleep(delay)
@@ -1397,6 +1428,19 @@ def _call_with_guards(
                 quota_exhausted=True,
                 skipped_reason="quota_exhausted",
             )
+        fatal_first = health.fatal_error(rv.name)
+        if fatal_first:
+            health.count_fatal_skip()
+            return ReviewOutcome(
+                rv.name,
+                False,
+                error=(
+                    "已跳过：同一复核员此前返回密钥无效/模型不存在等致命请求错误"
+                    f"（{_short(fatal_first, 100)}）；本批复核不再重复调用"
+                ),
+                attempts=0,
+                skipped_reason="request_fatal",
+            )
     outcome = _call_single_reviewer(
         rv,
         messages,
@@ -1415,6 +1459,14 @@ def _call_with_guards(
             rv.name,
             outcome.error or outcome.conflict_recheck_error or "quota_exhausted",
         )
+    if health is not None:
+        for cand_err in (
+            outcome.error if not outcome.ok else "",
+            outcome.conflict_recheck_error,
+        ):
+            if cand_err and is_reviewer_fatal_request_error(cand_err):
+                health.mark_fatal(rv.name, cand_err)
+                break
     return outcome
 
 
@@ -1464,6 +1516,13 @@ def _call_pending_conflict_recheck(
                 f"已跳过：同一复核员此前余额/配额不足（{_short(first_error, 100)}），未补做矛盾复核",
                 quota=True,
             )
+        fatal_first = health.fatal_error(rv.name)
+        if fatal_first:
+            health.count_fatal_skip()
+            return deferred(
+                f"已跳过：同一复核员此前密钥无效/模型不存在等致命错误"
+                f"（{_short(fatal_first, 100)}），未补做矛盾复核"
+            )
     if budget is not None and not budget.reserve():
         return deferred("已达到模型调用上限（--max-calls），未发起矛盾复核调用")
 
@@ -1483,6 +1542,8 @@ def _call_pending_conflict_recheck(
     quota = second.quota_exhausted or is_quota_error_text(second.error)
     if quota and health is not None:
         health.mark_quota(rv.name, second.error or "quota_exhausted")
+    if health is not None and second.error and is_reviewer_fatal_request_error(second.error):
+        health.mark_fatal(rv.name, second.error)
     out = deferred(second.error or "复核调用失败", quota=quota)
     out.attempts = 1  # 本次复核请求确实已发出（即使失败）
     out.elapsed_ms = second.elapsed_ms
@@ -2103,6 +2164,9 @@ def run_crosscheck(
     quota_summary = health.summary()
     if quota_summary["triggered"]:
         study["quota_circuit_breaker"] = quota_summary
+    fatal_summary = health.fatal_summary()
+    if fatal_summary["triggered"]:
+        study["request_circuit_breaker"] = fatal_summary
     if max_calls > 0:
         budget_summary = budget.summary()
         budget_summary["mode"] = "fixture_ignored" if fixture is not None else "live"
@@ -2173,6 +2237,15 @@ def render_report(study: dict[str, Any]) -> str:
         lines.append(
             f"配额熔断：以下复核员返回余额/配额不足后不再重试，并跳过后续调用位 "
             f"{quota.get('skipped_calls', 0)} 次 — {reviewers_txt}"
+        )
+    req_cb = study.get("request_circuit_breaker")
+    if req_cb and req_cb.get("triggered"):
+        reviewers_txt = "；".join(
+            f"{name}: {_short(err, 100)}" for name, err in (req_cb.get("reviewers") or {}).items()
+        )
+        lines.append(
+            f"致命请求错误熔断：以下复核员返回密钥无效/模型不存在等永久性错误后不再重试，"
+            f"并跳过后续调用位 {req_cb.get('skipped_calls', 0)} 次 — {reviewers_txt}"
         )
     budget_policy = study.get("call_budget")
     if budget_policy:

@@ -25,8 +25,10 @@ from .provider import (
     is_non_retryable_request_error,
     is_quota_error_text,
     is_rate_limit_error_text,
+    is_reviewer_fatal_request_error,
     redact_secrets,
     resolve_config,
+    sanitize_base_url,
 )
 
 __all__ = [
@@ -45,8 +47,10 @@ __all__ = [
     "is_non_retryable_request_error",
     "is_quota_error_text",
     "is_rate_limit_error_text",
+    "is_reviewer_fatal_request_error",
     "netlist_summary",
     "redact_secrets",
     "resolve_config",
+    "sanitize_base_url",
     "validate_assertions",
 ]

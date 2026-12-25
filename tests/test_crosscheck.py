@@ -1688,6 +1688,156 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
             self.assertEqual(len(skipped), 1)
             self.assertIn("配额熔断", render_report(study))
 
+        # ── 批次 N：不可重试错误分层（复核员级致命熔断 vs 提示词级超限不重试不熔断）──
+        from assertboard.llm.provider import (
+            is_non_retryable_request_error,
+            is_reviewer_fatal_request_error,
+            sanitize_base_url,
+        )
+
+        for txt_f in (
+            "HTTP 401: invalid_api_key",
+            "模型调用失败 HTTP 401：Incorrect API key provided",
+            'HTTP 404: {"error":{"code":"model_not_found","message":"model foo-bar does not exist"}}',
+            "HTTP 403 permission_error: do not have access to model gpt-xyz",
+        ):
+            self.assertTrue(is_reviewer_fatal_request_error(txt_f), txt_f)
+            self.assertTrue(is_non_retryable_request_error(txt_f), txt_f)
+        for txt_ctx in (
+            "HTTP 400 context_length_exceeded: maximum context length is 32768",
+            "HTTP 400: max_tokens exceeds model limit",
+            "HTTP 400 提示词过长，超出上下文",
+        ):
+            self.assertFalse(is_reviewer_fatal_request_error(txt_ctx), txt_ctx)
+            self.assertTrue(is_non_retryable_request_error(txt_ctx), txt_ctx)
+        for txt_ok in (
+            "HTTP 402 余额不足",
+            "HTTP 429 rate limit",
+            "HTTP 401 invalid_api_key note: 429 rate limit also present",
+            "HTTP 500 internal error",
+            "网络超时 TimeoutError: timed out",
+            "HTTP 400 invalid temperature",
+        ):
+            self.assertFalse(is_reviewer_fatal_request_error(txt_ok), txt_ok)
+            self.assertFalse(is_non_retryable_request_error(txt_ok), txt_ok)
+
+        self.assertEqual(
+            sanitize_base_url("https://user:pass@Relay.Example.com/v1/chat/completions?api_key=sk-secret#frag"),
+            "https://relay.example.com/v1",
+        )
+        self.assertEqual(
+            sanitize_base_url("http://[::1]:8080/v1/chat/completions"),
+            "http://[::1]:8080/v1",
+        )
+        self.assertEqual(sanitize_base_url(""), "")
+
+        import tempfile as _tf
+        from assertboard.cli import study_to_record
+
+        # A) 401 密钥无效：retries=2 也不重试（attempts=1），熔断后续同复核员槽位（attempts=0、skipped_reason=request_fatal）
+        st_a = {"r1": 0, "r2": 0}
+
+        def call_a(messages, **kw):
+            if kw["provider"] == R1.provider:
+                st_a["r1"] += 1
+                raise LLMError("HTTP 401 invalid_api_key: Incorrect API key provided")
+            st_a["r2"] += 1
+            return ChatResult(resp("PASS", "证据满足要求，数值正常"), kw["model"], kw["provider"], 5, {})
+
+        study_a = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3", "B1-21"], call=call_a,
+            workers=1, retries=2, retry_delay=0.0, conflict_recheck=True,
+        )
+        self.assertEqual(st_a["r1"], 1)
+        self.assertEqual(st_a["r2"], 2)
+        self.assertEqual(study_a["real_model_calls"], 3)
+        self.assertNotIn("quota_circuit_breaker", study_a)
+        rcb_a = study_a["request_circuit_breaker"]
+        self.assertTrue(rcb_a["triggered"])
+        self.assertIn(R1.name, rcb_a["reviewers"])
+        self.assertEqual(rcb_a["skipped_calls"], 1)
+        r1_rvs_a = [it["reviews"][0] for it in study_a["items"]]
+        self.assertFalse(r1_rvs_a[0]["ok"])
+        self.assertEqual(r1_rvs_a[0].get("attempts", 1), 1)
+        self.assertEqual(r1_rvs_a[1].get("skipped_reason"), "request_fatal")
+        self.assertEqual(r1_rvs_a[1].get("attempts"), 0)
+        self.assertTrue(all(it["reviews"][1]["ok"] for it in study_a["items"]))
+        self.assertIn("致命请求错误熔断", render_report(study_a))
+        self.assertTrue(study_to_record(study_a)["request_circuit_breaker"]["triggered"])
+
+        # 修好消息钥后续跑：健康复核员 R2 全复用零调用，R1 的失败+熔断槽位全部重跑且熔断解除
+        with _tf.TemporaryDirectory() as td_f:
+            fpath = os.path.join(td_f, "prior.json")
+            with open(fpath, "w", encoding="utf-8") as fh:
+                json.dump(study_a, fh, ensure_ascii=False)
+            fixed_calls = {"r1": 0, "r2": 0}
+
+            def call_fixed(messages, **kw):
+                if kw["provider"] == R1.provider:
+                    fixed_calls["r1"] += 1
+                    return ChatResult(resp("PASS", "证据满足要求"), kw["model"], kw["provider"], 5, {})
+                fixed_calls["r2"] += 1
+                raise AssertionError("健康复核员 R2 的既有成功结论应被 resume 复用，不应重发")
+
+            study_a2 = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-3", "B1-21"], call=call_fixed,
+                workers=1, retries=0, resume_from=fpath,
+            )
+            self.assertEqual(fixed_calls, {"r1": 2, "r2": 0})
+            self.assertNotIn("request_circuit_breaker", study_a2)
+            self.assertTrue(all(rv.get("reused") for it in study_a2["items"] for rv in it["reviews"][1:]))
+
+        # B) 上下文超长是提示词级错误：retries=2 不重试第一条，但不熔断该复核员后续较短断言
+        ctx_calls = {"n": 0}
+
+        def call_ctx_once(messages, **kw):
+            if kw["provider"] == R1.provider:
+                ctx_calls["n"] += 1
+                if ctx_calls["n"] == 1:
+                    raise LLMError("HTTP 400 context_length_exceeded: maximum context length")
+            return ChatResult(resp("PASS", "证据满足要求"), kw["model"], kw["provider"], 5, {})
+
+        study_b = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3", "B1-21"], call=call_ctx_once,
+            workers=1, retries=2, retry_delay=0.0,
+        )
+        self.assertEqual(ctx_calls["n"], 2)
+        self.assertNotIn("request_circuit_breaker", study_b)
+        r1_rvs_b = [it["reviews"][0] for it in study_b["items"]]
+        self.assertFalse(r1_rvs_b[0]["ok"])
+        self.assertEqual(r1_rvs_b[0].get("attempts", 1), 1)
+        self.assertTrue(r1_rvs_b[1]["ok"])
+
+        # C) 并发 workers=4 下模型不存在：熔断同样生效，R1 真实发出次数被限制在极小并发窗口内
+        lock_c = threading.Lock()
+        cnt_c = {"r1": 0, "r2": 0}
+
+        def call_c(messages, **kw):
+            with lock_c:
+                if kw["provider"] == R1.provider:
+                    cnt_c["r1"] += 1
+                    is_r1 = True
+                else:
+                    cnt_c["r2"] += 1
+                    is_r1 = False
+            if is_r1:
+                raise LLMError('HTTP 404: {"error":{"code":"model_not_found","message":"model not found"}}')
+            return ChatResult(resp("PASS", "证据满足要求"), kw["model"], kw["provider"], 5, {})
+
+        study_c = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3", "B1-21"], call=call_c,
+            workers=4, retries=1,
+        )
+        self.assertLessEqual(cnt_c["r1"], 4)
+        self.assertEqual(cnt_c["r2"], 2)
+        self.assertEqual(study_c["real_model_calls"], cnt_c["r1"] + cnt_c["r2"])
+        self.assertTrue(study_c["request_circuit_breaker"]["triggered"])
+        for it in study_c["items"]:
+            rv0 = it["reviews"][0]
+            if rv0.get("skipped_reason"):
+                self.assertEqual(rv0["skipped_reason"], "request_fatal")
+                self.assertEqual(rv0["attempts"], 0)
+
     def test_call_budget_is_hard_limit_across_parallel_slots(self):
         calls = {"n": 0}
 

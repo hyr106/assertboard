@@ -458,6 +458,39 @@ class TestProbeReviewers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_reviewer_configs(["not-a-reviewer"])
 
+            # 批次 N：probe_reviewers 记录去敏 base_url 并与 current_base_urls_by_reviewer 对齐，绝不泄露 URL 内嵌密码/query token
+            from assertboard.llm.preflight import current_base_urls_by_reviewer, probe_reviewers
+            from assertboard.llm.provider import ChatResult as _CR
+
+            env_ep = {
+                "ASSERTBOARD_LLM_BASE_URL_MINIMAX": "https://user:pw-secret@relay-gw.example.com/v1/chat/completions?token=qwerty",
+                "ASSERTBOARD_LLM_BASE_URL": "https://global-gw.example.com/v1",
+            }
+            with patch.dict(os.environ, env_ep, clear=True), patch(
+                "urllib.request.urlopen", side_effect=forbidden_net
+            ):
+                cur_urls = current_base_urls_by_reviewer([R1, R2, Reviewer("minimax", "MiniMax-M2")])
+                self.assertEqual(cur_urls[R1.name], "https://global-gw.example.com/v1")
+                mm_key = "minimax/MiniMax-M2"
+                self.assertEqual(cur_urls[mm_key], "https://relay-gw.example.com/v1")
+                pr_ep = probe_reviewers(
+                    [Reviewer("minimax", "MiniMax-M2"), R1],
+                    call=lambda m, **kw: _CR(
+                        content="OK", model=kw["model"], provider=kw["provider"], elapsed_ms=1
+                    ),
+                )
+            self.assertTrue(pr_ep["ok"])
+            self.assertEqual(pr_ep["results"][0]["base_url"], "https://relay-gw.example.com/v1")
+            self.assertEqual(pr_ep["results"][0]["base_url_host"], "relay-gw.example.com")
+            self.assertEqual(pr_ep["results"][1]["base_url"], "https://global-gw.example.com/v1")
+            pr_dump = json.dumps(pr_ep, ensure_ascii=False)
+            self.assertNotIn("pw-secret", pr_dump)
+            self.assertNotIn("token=qwerty", pr_dump)
+            with self.assertRaises(ValueError):
+                current_base_urls_by_reviewer([])
+            with self.assertRaises(ValueError):
+                current_base_urls_by_reviewer([R1, R1])
+
             # 缺任一厂商 API Key 环境变量时退出码 1 且不发送任何请求
             env_missing = dict(os.environ)
             for k in (key1, key2, "ASSERTBOARD_LLM_API_KEY", "ASSERTBOARD_LLM_BASE_URL"):

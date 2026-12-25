@@ -656,6 +656,137 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(rc_ok_j, 0)
             self.assertEqual(json.loads(ok_j.read_text(encoding="utf-8"))["summary"]["added"], 2)
 
+            # 10) 批次 N 跨模块集成：预检端点绑定防漂移（--allow-endpoint-drift 显式放行）、
+            #     单复核员 401 致命熔断首轮即停且坏 Key 只发 1 次请求、main --json 路径防覆盖
+            minimax_rv = next(rv for rv in reviewers if rv.startswith("minimax/"))
+            with mock.patch.dict(
+                os.environ,
+                {"ASSERTBOARD_LLM_BASE_URL_MINIMAX": "https://another-gateway.example.com/v1"},
+                clear=False,
+            ):
+                # 默认严格绑定：在案例选择/模型调用之前即因端点漂移拒绝（用不存在案例名区分先后）
+                with self.assertRaisesRegex(ValueError, "端点与当前环境不一致"):
+                    batch_runner.run_batches(
+                        mpath, t / "r-drift", t / "w-drift", preflight_path=pf_path,
+                        repo_root=ROOT, cases=["no-such-case-xyz"], call=forbidden_call,
+                    )
+                # 显式 allow_endpoint_drift=True：越过预检门禁，走到后面的未知案例名检查
+                with self.assertRaisesRegex(ValueError, "不在 manifest"):
+                    batch_runner.run_batches(
+                        mpath, t / "r-drift2", t / "w-drift2", preflight_path=pf_path,
+                        repo_root=ROOT, cases=["no-such-case-xyz"], call=forbidden_call,
+                        allow_endpoint_drift=True,
+                    )
+                # CLI 层 --allow-endpoint-drift 透传验证（返回 2 但 stderr 为未知案例而非端点漂移）
+                import contextlib
+                import io
+                err_buf = io.StringIO()
+                with contextlib.redirect_stderr(err_buf):
+                    rc_cli = batch_runner.main([
+                        "--manifest", str(mpath), "--preflight", str(pf_path),
+                        "--records-dir", str(t / "r-dcli"), "--work-dir", str(t / "w-dcli"),
+                        "--root", str(ROOT), "--case", "no-such-case-xyz",
+                        "--allow-endpoint-drift",
+                    ])
+                self.assertEqual(rc_cli, 2)
+                self.assertIn("不在 manifest", err_buf.getvalue())
+            with self.assertRaisesRegex(ValueError, "allow_endpoint_drift"):
+                batch_runner.run_batches(
+                    mpath, t / "r-nb", t / "w-nb", preflight_path=pf_path,
+                    repo_root=ROOT, cases=subset, call=forbidden_call, allow_endpoint_drift="yes",
+                )
+            # 旧版无 base_url 字段的预检归档默认拒绝在批次执行器中使用
+            pf_legacy = t / "pf-legacy.json"
+            pf_leg_data = json.loads(json.dumps(pf_real))
+            for it_l in pf_leg_data["results"]:
+                it_l.pop("base_url", None)
+            pf_legacy.write_text(json.dumps(pf_leg_data, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "缺少 base_url"):
+                batch_runner.run_batches(
+                    mpath, t / "r-leg", t / "w-leg", preflight_path=pf_legacy,
+                    repo_root=ROOT, cases=subset, call=forbidden_call,
+                )
+            # --preflight 指向执行器将覆写的案例记录路径：启动前拒绝
+            with self.assertRaisesRegex(ValueError, "覆写"):
+                batch_runner.run_batches(
+                    mpath, t / "r-self", t / "w-self",
+                    preflight_path=(t / "r-self" / "i2c-pullup-min.record.json"),
+                    repo_root=ROOT, cases=subset, call=forbidden_call,
+                )
+
+            # 单复核员 401 致命熔断：其余 4 家正常 PASS，坏 Key 只发 1 次真实请求即首轮暂停
+            bad_rv_name = minimax_rv
+            bad_prov, bad_mod = bad_rv_name.split("/", 1)
+            fatal_calls = {"bad": 0, "good": 0}
+
+            def one_bad_key_call(messages, **kw):
+                if kw.get("provider") == bad_prov and kw.get("model") == bad_mod:
+                    fatal_calls["bad"] += 1
+                    raise LLMError("HTTP 401 unauthorized: invalid_api_key")
+                fatal_calls["good"] += 1
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "PASS", "reason": "证据充分数值正常", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw.get("model", "m"), provider=kw.get("provider", "p"), elapsed_ms=1,
+                )
+
+            bf = batch_runner.run_batches(
+                mpath, t / "rec-fatal", t / "work-fatal", preflight_path=pf_path,
+                repo_root=ROOT, max_rounds=20, workers=1, verify_digest=True,
+                cases=["i2c-pullup-min"], call=one_bad_key_call, rate_limit_sleep_s=0,
+            )
+            self.assertFalse(bf["ok"])
+            bf_case = bf["cases"][0]
+            self.assertEqual(bf_case["status"], "request_error_paused")
+            self.assertEqual(bf_case["rounds_this_run"], 1)
+            self.assertEqual(fatal_calls["bad"], 1)
+            self.assertIn("永久性请求错误熔断", bf["global_paused_reason"])
+            self.assertIn(bad_rv_name, bf["global_paused_reason"])
+            self.assertGreater(fatal_calls["good"], 0)
+            rec_f = json.loads(
+                (t / "rec-fatal" / "i2c-pullup-min.record.json").read_text(encoding="utf-8")
+            )
+            self.assertTrue(rec_f["request_circuit_breaker"]["triggered"])
+
+            # main --json 防覆盖：指向 manifest / preflight / records_dir / cases/ / 目录均返回 2 且不改原文件
+            m_b_raw = mpath.read_bytes()
+            pf_b_raw = pf_path.read_bytes()
+            rec_b_raw = (t / "rec-fatal" / "i2c-pullup-min.record.json").read_bytes()
+            bad_batch_jsons = [
+                str(mpath),
+                str(pf_path),
+                str(t / "work-x" / "batch-summary.json"),
+                str(t / "rec-fatal" / "batch-summary-extra.json"),
+                str(ROOT / "cases" / "batch-report.json"),
+                str(t),  # 目录
+                str(t / "work-x" / "i2c-pullup-min.state.json"),
+            ]
+            for bjp in bad_batch_jsons:
+                with self.subTest(batch_json_guard=bjp):
+                    rc_bj = batch_runner.main([
+                        "--manifest", str(mpath), "--preflight", str(pf_path),
+                        "--records-dir", str(t / "rec-fatal"),
+                        "--work-dir", str(t / "work-x"),
+                        "--root", str(ROOT), "--json", bjp,
+                    ])
+                    self.assertEqual(rc_bj, 2)
+            self.assertEqual(mpath.read_bytes(), m_b_raw)
+            self.assertEqual(pf_path.read_bytes(), pf_b_raw)
+            self.assertEqual(
+                (t / "rec-fatal" / "i2c-pullup-min.record.json").read_bytes(), rec_b_raw
+            )
+            # 合法 --json 路径可穿过预检路径守卫进入 run_batches（此处因 records_dir 已有失败记录而跑完或暂停，均生成 JSON 汇总）
+            ok_batch_json = t / "batch-out-ok.json"
+            rc_ok_bj = batch_runner.main([
+                "--manifest", str(mpath), "--preflight", str(pf_path),
+                "--records-dir", str(t / "rec-bj-empty"), "--work-dir", str(t / "work-bj-ok"),
+                "--root", str(ROOT), "--case", "no-such-case-xyz", "--json", str(ok_batch_json),
+            ])
+            self.assertEqual(rc_ok_bj, 2)
+            self.assertFalse(ok_batch_json.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,7 +31,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 from typing import Any
 
 
@@ -206,6 +206,44 @@ def normalize_base_url(url: str) -> str:
     if base.lower().endswith(suffix):
         base = base[: -len(suffix)].rstrip("/")
     return base
+
+
+def sanitize_base_url(url: str) -> str:
+    """返回去敏后的规范化 ``base_url``，用于报告留档与端点一致性核验。
+
+    与 ``normalize_base_url`` 同样去除尾部 ``/chat/completions`` 与多余斜杠，
+    并额外剥离可能内嵌在 URL 里的 ``user:pass@`` 凭据、query 与 fragment，
+    保证写入预检 JSON 的端点字段绝不携带密码或 token 参数。
+    """
+    if not isinstance(url, str):
+        return ""
+    raw = url.strip()
+    if not raw:
+        return ""
+    try:
+        p0 = urlparse(raw)
+        without_q = (
+            urlunparse((p0.scheme, p0.netloc, p0.path, "", "", ""))
+            if p0.scheme and p0.netloc
+            else raw
+        )
+    except ValueError:
+        return ""
+    base = normalize_base_url(without_q)
+    if not base:
+        return ""
+    try:
+        parsed = urlparse(base)
+        port = parsed.port
+    except ValueError:
+        return ""
+    if not parsed.scheme or not parsed.netloc:
+        return base
+    host = parsed.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    netloc = f"{host}:{port}" if port is not None else host
+    return urlunparse((parsed.scheme.lower(), netloc, parsed.path, "", "", ""))
 
 
 def base_url_problem(base_url: str) -> str | None:
@@ -655,7 +693,23 @@ def is_non_retryable_request_error(text: str) -> bool:
     ):
         return True
 
-    # 2) 身份认证 / API Key 无效（401 或明确密钥无效文案）
+    return _is_auth_or_model_fatal(text)
+
+
+def _is_auth_or_model_fatal(text: str) -> bool:
+    """认证/密钥无效、模型不存在或无权限访问模型（与提示词长度无关的复核员级致命错误）。"""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    low = text.lower()
+    if (
+        is_quota_error_text(text)
+        or is_rate_limit_error_text(text)
+        or _has_status_marker(low, 402)
+        or _has_status_marker(low, 429)
+    ):
+        return False
+
+    # 1) 身份认证 / API Key 无效（401 或明确密钥无效文案）
     if _has_status_marker(low, 401) or any(
         p in low
         for p in (
@@ -673,16 +727,32 @@ def is_non_retryable_request_error(text: str) -> bool:
     ):
         return True
 
-    # 3) 模型名不存在（404 或明确 model not found 文案）
+    # 2) 模型名不存在或无权限访问该模型（区别于上下文长度超限）
     if (
         "model not found" in low
         or "model_not_found" in low
         or "模型不存在" in low
         or "未找到模型" in low
         or ("does not exist" in low and ("model" in low or "模型" in low))
+        or "does not have access to model" in low
+        or "do not have access to model" in low
+        or "无权访问模型" in low
+        or "没有权限访问模型" in low
     ):
         return True
     return False
+
+
+def is_reviewer_fatal_request_error(text: str) -> bool:
+    """识别「复核员级致命请求错误」（401 密钥无效、认证失败、模型不存在/无权限）。
+
+    与 ``context_length_exceeded`` 等**提示词级**不可重试错误的区别：
+    后者只说明当前这条提示词太长，同一复核员换一条更短的断言仍可能成功；
+    而密钥无效/模型名写错与该复核员的所有提示词无关，继续对后续断言发起请求
+    只会 100% 重复失败。因此本函数结果可用于在 ``ReviewerHealth`` 中熔断该
+    复核员本批剩余调用位（同时严格排除欠费 402 与限流 429，绝不与配额熔断混淆）。
+    """
+    return _is_auth_or_model_fatal(text)
 
 
 def _is_transient_transport_error(exc: BaseException) -> bool:

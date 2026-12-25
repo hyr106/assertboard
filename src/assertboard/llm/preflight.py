@@ -26,6 +26,7 @@ from .provider import (
     is_rate_limit_error_text,
     redact_secrets,
     resolve_config,
+    sanitize_base_url,
 )
 
 PROBE_PROMPT_VERSION = "reviewer-probe/1"
@@ -60,6 +61,37 @@ def _validate_reviewers(reviewers: list[Reviewer]) -> None:
         seen.add(rv.name)
 
 
+def _resolve_endpoint_for_provider(provider: str) -> tuple[str, str, str]:
+    """纯本地解析当前环境生效的 ``base_url``（与 ``resolve_config`` 优先级一致，不读 Key、不发请求）。
+
+    返回 ``(sanitize_base_url 后的 base_url, 主机名, 来源标识)``；未知厂商返回空串。
+    """
+    spec = PROVIDERS.get(str(provider or "").strip().lower())
+    if spec is None:
+        return "", "", ""
+    prov_env = f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}"
+    prov_val = os.environ.get(prov_env, "").strip()
+    glob_val = os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
+    if prov_val:
+        raw, source = prov_val, prov_env
+    elif glob_val:
+        raw, source = glob_val, "ASSERTBOARD_LLM_BASE_URL"
+    else:
+        raw, source = spec.base_url, "preset"
+    safe = sanitize_base_url(raw)
+    try:
+        host = (urlsplit(safe).hostname or "") if safe else ""
+    except ValueError:
+        host = ""
+    return safe, str(host), source
+
+
+def current_base_urls_by_reviewer(reviewers: list[Reviewer]) -> dict[str, str]:
+    """按当前环境变量为每位复核员解析实际会调用的 ``base_url``（纯离线，不调用模型）。"""
+    _validate_reviewers(reviewers)
+    return {rv.name: _resolve_endpoint_for_provider(rv.provider)[0] for rv in reviewers}
+
+
 def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     """纯离线配置预检：校验每家复核员的 API Key、base_url、模型名能否本地解析。
 
@@ -73,13 +105,7 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     for rv in reviewers:
         spec_known = PROVIDERS.get(rv.provider)
         key_env_name = str(getattr(spec_known, "key_env", "") or "")
-        prov_base_env = f"ASSERTBOARD_LLM_BASE_URL_{rv.provider.upper()}"
-        if os.environ.get(prov_base_env, "").strip():
-            base_url_source = prov_base_env
-        elif generic_base_set:
-            base_url_source = "ASSERTBOARD_LLM_BASE_URL"
-        else:
-            base_url_source = "preset"
+        _, _, base_url_source = _resolve_endpoint_for_provider(rv.provider)
         if generic_key_set:
             key_env_used = "ASSERTBOARD_LLM_API_KEY"
         elif key_env_name and os.environ.get(key_env_name, "").strip():
@@ -229,10 +255,13 @@ def probe_reviewers(
     results: list[dict[str, Any]] = []
     for rv in reviewers:
         started = time.monotonic()
+        base_url_safe, base_url_host, _base_source = _resolve_endpoint_for_provider(rv.provider)
         item: dict[str, Any] = {
             "reviewer": rv.name,
             "provider": rv.provider,
             "model": rv.model,
+            "base_url": base_url_safe,
+            "base_url_host": base_url_host,
             "ok": False,
             "error": "",
             "quota_exhausted": False,

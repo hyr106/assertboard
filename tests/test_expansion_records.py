@@ -359,6 +359,39 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             pf.write_text(json.dumps(good_pf, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
 
+            # 批次 N：预检 base_url 绑定校验（可选参数：归档审计默认不绑当前环境，批次执行器传 expected_base_urls 强绑）
+            import copy as _cp
+
+            bound_urls = {rv: f"https://gw{i}.example.com/v1" for i, rv in enumerate(REVIEWERS)}
+            bound_pf = _cp.deepcopy(good_pf)
+            for i, it in enumerate(bound_pf["results"]):
+                it["base_url"] = bound_urls[REVIEWERS[i]]
+                it["base_url_host"] = f"gw{i}.example.com"
+            pf.write_text(json.dumps(bound_pf, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
+            self.assertEqual(
+                guard.verify_preflight(pf, REVIEWERS, expected_base_urls=bound_urls), []
+            )
+            drift_urls = dict(bound_urls)
+            drift_urls[REVIEWERS[1]] = "https://drifted-gw.example.com/v1"
+            drift_errs = guard.verify_preflight(pf, REVIEWERS, expected_base_urls=drift_urls)
+            self.assertTrue(any("端点与当前环境不一致" in e for e in drift_errs), drift_errs)
+            # 同一文件做历史归档审计（不传 expected_base_urls）不受当前环境漂移影响
+            self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
+            # 旧版无 base_url 条目在强绑模式下被拒绝
+            pf.write_text(json.dumps(good_pf, ensure_ascii=False), encoding="utf-8")
+            legacy_errs = guard.verify_preflight(pf, REVIEWERS, expected_base_urls=bound_urls)
+            self.assertTrue(any("缺少 base_url 端点绑定" in e for e in legacy_errs), legacy_errs)
+            for bad_b in ("", 123, "https://user:pw@gw0.example.com/v1", "https://gw0.example.com/v1/?q=1"):
+                cand_b = _cp.deepcopy(bound_pf)
+                cand_b["results"][0]["base_url"] = bad_b
+                pf.write_text(json.dumps(cand_b, ensure_ascii=False), encoding="utf-8")
+                self.assertTrue(guard.verify_preflight(pf, REVIEWERS), f"应拒绝 base_url={bad_b!r}")
+            cand_bh = _cp.deepcopy(bound_pf)
+            cand_bh["results"][0]["base_url_host"] = 123
+            pf.write_text(json.dumps(cand_bh, ensure_ascii=False), encoding="utf-8")
+            self.assertTrue(guard.verify_preflight(pf, REVIEWERS))
+
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

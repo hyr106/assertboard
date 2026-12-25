@@ -84,6 +84,7 @@ python -m assertboard probe-reviewers \
 - 也可直接用 `--manifest .verify/crosscheck-stage/manifest.json` 替代 5 行 `--reviewer`（直接读取 manifest 的复核员列表，两者二选一），避免手敲拼错或与 manifest 不一致；
 - 阶段 1 离线准备或发请求前自检可加 `--check-config`（配 `--manifest` 或 `--reviewer`）：只做本地配置解析（校验 API Key 环境变量、base_url、模型名），**不发任何网络请求**，退出码 `0` 表示全部配置就绪、`1` 表示缺 Key 或配置无效（`--json` 只记录环境变量名与主机名，不落 Key 明文）；
 - 防误写输入保护（联网与 `--check-config` 均在发请求前检查，违规退出码 `2`）：`probe-reviewers` 的 `--json` 不得与 `--manifest` 同路径，也不得写入任何 `cases/` 目录内；`crosscheck` 的 `--json`/`--md`/`--record` 不得与 `--assertions`/`--responses` 输入文件同路径，也不得写入所验收案例目录内部（避免破坏案例指纹与 `--resume` 复用）；
+- 预检每条结果同时记录去敏规范化后的 `base_url` 与 `base_url_host`（经 `sanitize_base_url` 剥离 `user:pass@` 内嵌凭据、query token 与 fragment，并先去 query 再去尾部 `/chat/completions`，绝不落 URL 密码）；`verify_preflight` 若携带 `expected_base_urls` 参数则强制逐家核对 `base_url` 与之一致（缺省不传时只做环境无关的历史归档审计，不受事后换 shell 环境变量影响）；
 - 预检归档复制到 `docs/crosscheck-runs/preflight-2027-02-01.json`（或运行 `run_stage4_batches.py` 时用 `--preflight` 指向预检 JSON）；注意 `--check-config` 产出的离线报告 `probe_version` 不同，不能替代真实预检归档用于 `verify_preflight`；`verify_preflight` 同时拒绝 `ok=true` 却携带 `rate_limited`/`non_retryable`/`suspect_non_model_reply` 等异常标记或顶层列表非空的矛盾归档；
 - 预检失败不要直接开始候选复核。
 
@@ -145,15 +146,15 @@ python tools/run_stage4_batches.py \
   --work-dir .verify/crosscheck-runs
 ```
 
-- 预检缺失或任一复核员未通过（`ok=false` / `quota_exhausted`）时直接拒绝启动（退出码 2），不发任何候选请求；
+- 预检缺失或任一复核员未通过（`ok=false` / `quota_exhausted`）时直接拒绝启动（退出码 2），不发任何候选请求；同时默认强绑预检端点：逐家核对预检记录的 `base_url` 与当前环境实际将调用的 `base_url`（`current_base_urls_by_reviewer`，与 `resolve_config` 优先级一致）一致，若预检后修改了 `ASSERTBOARD_LLM_BASE_URL` / `ASSERTBOARD_LLM_BASE_URL_<厂商>` 或预检归档缺 `base_url` 字段则拒绝启动并提示重新运行 `probe-reviewers`（确认无需重检时可显式传 `--allow-endpoint-drift` 放行）；`--preflight` 不得指向执行器会覆写的记录/汇总/状态归档文件，CLI `--json` 汇总路径在启动前检查不得覆盖 `--manifest`/`--preflight`/`batch-summary.json`、不得指向目录或写入 `cases/`、`records_dir` 内部及轮次/状态归档名；
 - 单轮上限取 `--batch-max-calls`（0 时取该案例 `worst_case_calls_with_conflict_recheck`）与该轮全局剩余预算的较小值；默认全局硬上限为所选案例 `worst_case_calls_with_conflict_recheck` 合计（全量 14 案例为 750）；
 - 每轮 `study` 独立写入 `<case>.round-NNNN.json`（不覆盖旧轮；若重新 `--stage-dir` 或 state 丢失导致轮次序号回退，已存在的文件名自动顺延），并原子刷新 `<case>.record.json` 与 `<case>.state.json`；
 - 中断或重启后重跑同一命令会从 `.state.json` 记录的最新一轮自动 `--resume`（含欠账矛盾复核只补 recheck），已通过完整性校验的案例直接跳过（`already_complete`）；只跑子集可加 `--case i2c-pullup-min --case mounting-holes-m3`；
 - 触发 402/硬欠费配额熔断时全批安全暂停（`quota_paused`）；若是 HTTP 429 速率限流（含 Gemini 式 `Quota exceeded ... per minute` 每分钟限流文案，不误判为欠费），执行器先冷却 `--rate-limit-sleep` 秒（默认 `20`）再 `--resume` 补齐，连续 `--max-rate-limit-stalls` 轮（默认 `3`）无新增完成槽位才安全暂停（`rate_limit_paused`），稍后原命令重跑即可恢复；
 - 欠账/未澄清矛盾复核在 `verify_records` 与执行器中均判为未完成，只补发矛盾复核提示词、不重发初始提示词，补齐前拒绝合并。判定口径三处一致：`conflict_recheck_pending=true`、或 `reason_conflict=true` 且 `conflict_recheck_error` 非空、或 `reason_conflict=true` 但缺少 `conflict_initial`（例如此前未开 `--conflict-recheck` 跑出矛盾结论、后来补开 `--conflict-recheck --resume` 的情形）；已澄清过（`conflict_initial` 非空）仍矛盾升级人工的结论幂等复用，不会在续跑时反复重澄清；`reason_conflict`/`conflict_recheck_pending` 非布尔、`conflict_initial` 非对象或 null、顶层 `conflict_recheck.mode` 非 `"live"` 均判不通过；
-- 永久性请求错误防空耗：若某轮新发起的模型调用全部命中永久性请求错误（上下文长度或 `max_tokens` 超限 / `context_length_exceeded`、HTTP 401 / `invalid_api_key`、模型名不存在等，明确排除欠费与 429 限流）且槽位未齐，立即停止全批并置 `status="request_error_paused"`，避免在相同超限/无效参数上跑满 `--max-rounds` 空耗预算（同轮混有 5xx/超时/限流等瞬态错误时仍照常多轮 `--resume`）；`batch-summary.json` 每个案例附带纯本地估算的 `digest_chars`（盲审摘要字符数，超 80,000 字符时给出 `context_hint` 提示核对模型上下文窗口）；
+- 永久性请求错误防空耗：若某轮新发起的模型调用全部命中永久性请求错误（上下文长度或 `max_tokens` 超限 / `context_length_exceeded`、HTTP 401 / `invalid_api_key`、模型名不存在等，明确排除欠费与 429 限流）且槽位未齐，立即停止全批并置 `status="request_error_paused"`，避免在相同超限/无效参数上跑满 `--max-rounds` 空耗预算（同轮混有 5xx/超时/限流等瞬态错误时仍照常多轮 `--resume`）；此外单次复核与批量执行器对不可重试错误做分层处理：`_call_single_reviewer` 对任何永久性请求错误均**不做 `retries` 重发**（即使 `--retries > 0`，上下文超限也只尝试 1 次）；其中 401 密钥无效/认证失败/模型不存在或无权限属**复核员级致命错误**（`is_reviewer_fatal_request_error`），触发独立的 `request_circuit_breaker`（与 402 `quota_circuit_breaker` 分离），同复核员本批后续槽位直接跳过（`skipped_reason="request_fatal"`、`attempts=0` 不发请求），批量执行器检测到该熔断后立即以 `request_error_paused` 安全暂停全批（坏 Key 只发 1 次真实请求而非每断言重发，修复后重跑 `--resume` 自动复用其他健康复核员结果、只补该复核员）；而 `context_length_exceeded` 属**提示词级错误**，只跳过重试、**不触发**复核员级熔断（同模型后续较短提示词仍有机会成功），整批全部超限时再由上一条全量不可重试规则兜底暂停；`batch-summary.json` 每个案例附带纯本地估算的 `digest_chars`（盲审摘要字符数，超 80,000 字符时给出 `context_hint` 提示核对模型上下文窗口）；
 - 某轮新增调用为 0 且仍不完整时停止空转并如实标记 `stalled`；单案例达到 `--max-rounds` 未齐时标记 `max_rounds_reached` 后继续下一案例；
-- 执行器只写 `--records-dir` 与 `--work-dir`（拒绝指向 `cases/` 内），不改动 `cases/*/assertions.json`；候选并入仍按 3.4 节在人工核对后运行 `merge_expansion_candidates.py`（`main` 返回 `0` 表示所选案例全部通过完整性校验，`1` 表示未齐或安全暂停，`2` 表示预检/配置/输入错误）。
+- 执行器只写 `--records-dir` 与 `--work-dir`（拒绝指向 `cases/` 内）及显式指定的安全 `--json` 汇总路径，不改动 `cases/*/assertions.json`；候选并入仍按 3.4 节在人工核对后运行 `merge_expansion_candidates.py`（`main` 返回 `0` 表示所选案例全部通过完整性校验，`1` 表示未齐或安全暂停，`2` 表示预检/配置/输入错误）。
 
 ### 3.4 收口与并入案例
 

@@ -1125,6 +1125,8 @@ def study_to_record(study: dict) -> dict:
         record["conflict_recheck"] = study["conflict_recheck"]
     if study.get("quota_circuit_breaker"):
         record["quota_circuit_breaker"] = study["quota_circuit_breaker"]
+    if study.get("request_circuit_breaker"):
+        record["request_circuit_breaker"] = study["request_circuit_breaker"]
     if study.get("call_budget"):
         record["call_budget"] = study["call_budget"]
     if study.get("resume"):
@@ -1339,6 +1341,12 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             print(
                 f"配额熔断: 已跳过 {quota.get('skipped_calls', 0)} 次同复核员后续调用"
                 f"（{', '.join((quota.get('reviewers') or {}).keys())}）"
+            )
+        req_cb = study.get("request_circuit_breaker")
+        if req_cb and req_cb.get("triggered"):
+            print(
+                f"致命请求错误熔断: 已跳过 {req_cb.get('skipped_calls', 0)} 次同复核员后续调用"
+                f"（{', '.join((req_cb.get('reviewers') or {}).keys())}）"
             )
         budget_policy = study.get("call_budget")
         if budget_policy and budget_policy.get("mode") == "live":

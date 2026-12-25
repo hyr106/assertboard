@@ -38,6 +38,7 @@ from assertboard.crosscheck import (  # noqa: E402
 )
 from assertboard.engine import load_assertions  # noqa: E402
 from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
+from assertboard.llm.provider import sanitize_base_url  # noqa: E402
 
 
 def _write_json_atomic(path: Path, payload: Any) -> None:
@@ -267,8 +268,18 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
     return manifest, errors
 
 
-def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> list[str]:
-    """校验预检归档：5 家复核员在结果中全部 ok，且无配额不足。"""
+def verify_preflight(
+    preflight_path: Path,
+    expected_reviewers: list[str],
+    *,
+    expected_base_urls: dict[str, str] | None = None,
+) -> list[str]:
+    """校验预检归档：复核员在结果中全部 ok，且无配额/限流/非模型回复异常。
+
+    ``expected_base_urls`` 缺省为 ``None``（纯历史归档校验，不依赖当前 shell 环境变量）；
+    传入 ``{reviewer: 当前环境 base_url}`` 时额外要求预检条目记录了 ``base_url``
+    且与当前环境一致，防止预检后改换网关/中转站导致未预检端点直接跑大批预算。
+    """
     try:
         data = _load_json(preflight_path)
     except FileNotFoundError:
@@ -336,6 +347,16 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
             errors.append(
                 f"预检复核员 {reviewer} 标记 ok 但同时携带异常标记（欠费/限流/不可重试/非模型回复）"
             )
+        if "base_url" in item:
+            b_val = item.get("base_url")
+            if not isinstance(b_val, str) or not b_val.strip():
+                errors.append(f"预检复核员 {reviewer} 的 base_url 必须是非空字符串: {b_val!r}")
+            elif sanitize_base_url(b_val) != b_val:
+                errors.append(
+                    f"预检复核员 {reviewer} 的 base_url 未规范化或含凭据/查询参数: {b_val!r}"
+                )
+        if "base_url_host" in item and not isinstance(item.get("base_url_host"), str):
+            errors.append(f"预检复核员 {reviewer} 的 base_url_host 必须是字符串")
     if "probed" in data and (
         type(data.get("probed")) is not int or data.get("probed") != len(results)
     ):
@@ -360,6 +381,23 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
             errors.append(f"预检未通过: {rv}（{item.get('error') or '无错误信息'}）")
         elif item.get("quota_exhausted"):
             errors.append(f"预检疑似余额/配额不足: {rv}")
+        elif item.get("ok") is True and isinstance(expected_base_urls, dict):
+            exp_u = expected_base_urls.get(rv)
+            if isinstance(exp_u, str) and exp_u:
+                got_b = item.get("base_url")
+                if not isinstance(got_b, str) or not got_b.strip():
+                    errors.append(
+                        f"预检复核员 {rv} 缺少 base_url 端点绑定字段（旧版预检归档），"
+                        "请重新运行 probe-reviewers 以绑定当前环境端点"
+                    )
+                else:
+                    clean_exp = sanitize_base_url(exp_u)
+                    if got_b != clean_exp:
+                        errors.append(
+                            f"预检复核员 {rv} 的端点与当前环境不一致（预检 {got_b} != 当前 {clean_exp}），"
+                            "base_url 环境变量或网关已变更，请重新运行 probe-reviewers"
+                            "（或在确认无需重检时显式传 --allow-endpoint-drift）"
+                        )
     return errors
 
 
