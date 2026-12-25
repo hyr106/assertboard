@@ -400,6 +400,8 @@ def review_call_defect_reason(c: dict[str, Any]) -> str | None:
 
     可选字段仅在存在时校验类型，兼容精简合成夹具与 ``ReviewOutcome.to_dict`` 落盘形态。
     """
+    if not isinstance(c, dict):
+        return "槽位记录必须是 JSON 对象"
     if "error" in c and not isinstance(c.get("error"), str):
         return "error 必须是字符串"
     if str(c.get("error") or "").strip():

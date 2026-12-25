@@ -1477,6 +1477,136 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 _ = str(_cm_mg_an.exception).encode("utf-8")
                 self.assertEqual(_out_a_an.read_bytes(), _before_an)
 
+        # ── 批次 AY：分批执行器轮号/状态恢复、证据覆盖守卫、按案例预算字段防呆与非 dict 容错 ──
+        import run_stage4_batches as _rb_ay
+
+        # AY-1：非 dict study / 非法 max_candidates / 超长数字轮号后缀容错
+        self.assertEqual(_rb_ay._slot_counts(None, ["A1"], ["p/m1"])["missing"], 1)
+        self.assertEqual(_rb_ay._slot_counts("bad-study", ["A1"], ["p/m1"])["ok"], 0)
+        self.assertEqual(_rb_ay._slot_counts({}, None, None)["expected"], 0)
+        self.assertEqual(_rb_ay._rate_limit_sleep_seconds(None, 2.5), 2.5)
+        self.assertEqual(_rb_ay._rate_limit_sleep_seconds("bad", 1.0, 10.0), 1.0)
+        self.assertEqual(_rb_ay._round_attempt_breakdown(None), {"called": 0, "non_retryable": 0})
+        self.assertEqual(_rb_ay._round_attempt_breakdown("bad"), {"called": 0, "non_retryable": 0})
+        with tempfile.TemporaryDirectory() as _td_ay:
+            _wd_ay = Path(_td_ay)
+            # 30 位数字轮号文件在磁盘上真实存在（47 字符，NTFS 合法），但属于异常轮号，不得污染 rounds_done_total
+            (_wd_ay / ("caseAY.round-" + ("9" * 30) + ".json")).write_text("{}", encoding="utf-8")
+            _rf_ay, _rdt_ay, _ = _rb_ay._select_case_resume_start(
+                _wd_ay, case="caseAY", state={"rounds_total": 10 ** 4000},
+                afile=_wd_ay / "a.json", case_dir=_wd_ay, candidate_ids=["A1"], reviewer_names=["p/m1"],
+            )
+            self.assertIsNone(_rf_ay)
+            self.assertEqual(_rdt_ay, 0)
+            # 正常 round-0005.json 仍按轮号恢复，且畸形 max_candidates 不抛异常
+            (_wd_ay / "caseAY.round-0005.json").write_text("{}", encoding="utf-8")
+            _rf2_ay, _rdt2_ay, _ = _rb_ay._select_case_resume_start(
+                _wd_ay, case="caseAY", state=None, max_candidates="abc",
+                afile=_wd_ay / "a.json", case_dir=_wd_ay, candidate_ids=["A1"], reviewer_names=["p/m1"],
+            )
+            self.assertEqual(_rdt2_ay, 5)
+            self.assertEqual(_rb_ay._select_case_resume_start(
+                _wd_ay, case="", state={}, afile=_wd_ay / "a.json", case_dir=_wd_ay,
+                candidate_ids=["A1"], reviewer_names=["p/m1"],
+            )[0], None)
+
+        # AY-2：构造真实通过 verify_manifest 与 verify_preflight(allow_endpoint_drift=True) 的最小两案例夹具
+        with tempfile.TemporaryDirectory() as _td_ay2:
+            _rt_ay = Path(_td_ay2)
+            _stage_ay = _rt_ay / "stage"
+            _stage_ay.mkdir(parents=True)
+            _revs_ay = ["deepseek/deepseek-chat", "minimax/MiniMax-M2"]
+            _targets_ay = []
+            _archive_targets_ay = []
+            for _cn_ay, _cid_ay in (("caseAY1", "AY1"), ("caseAY2", "AY2")):
+                (_rt_ay / "cases" / _cn_ay).mkdir(parents=True)
+                _as_ay = {"id": _cid_ay, "kind": "net_exists", "params": {"net": "GND"}, "description": "t"}
+                _af_ay = _stage_ay / f"{_cn_ay}.assertions.json"
+                _af_ay.write_text(
+                    json.dumps({"project": _cn_ay, "assertions": [_as_ay]}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                _archive_targets_ay.append({"case": _cn_ay, "assertions": [_as_ay]})
+                _targets_ay.append({
+                    "case": _cn_ay,
+                    "assertions_file": f"stage/{_cn_ay}.assertions.json",
+                    "assertions_sha256": hashlib.sha256(_af_ay.read_bytes()).hexdigest(),
+                    "candidate_ids": [_cid_ay],
+                    "worst_case_calls_with_conflict_recheck": 4,
+                })
+            _src_cand_ay = _rt_ay / "candidates-source.json"
+            _src_cand_ay.write_text(
+                json.dumps({"targets": _archive_targets_ay}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            _mp_ay = _rt_ay / "manifest.json"
+            _mp_ay.write_text(
+                json.dumps({
+                    "schema": 1, "reviewers": _revs_ay, "targets": _targets_ay,
+                    "source_candidates": str(_src_cand_ay),
+                }, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            _pf_ay = _rt_ay / "preflight.json"
+            _pf_ay.write_text(
+                json.dumps({
+                    "probe_version": PROBE_PROMPT_VERSION, "ok": True, "failed": 0,
+                    "probed": 2, "passed": 2,
+                    "results": [{"reviewer": r, "ok": True} for r in _revs_ay],
+                }, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            _manifest_obj_ay = _rb_ay.records_guard.verify_manifest(_mp_ay)
+            self.assertIsNotNone(_manifest_obj_ay[0])
+            self.assertEqual(_manifest_obj_ay[1], [])
+            self.assertEqual(
+                _rb_ay.records_guard.verify_preflight(_pf_ay, _revs_ay, expected_base_urls=None),
+                [],
+            )
+
+            # staged 断言集与 source_candidates 均不可作为 --json 汇总输出（支持传 str 或 Path）
+            for _bad_out_ay in (
+                _stage_ay / "caseAY1.assertions.json",
+                str(_stage_ay / "caseAY1.assertions.json"),
+                _src_cand_ay,
+                str(_src_cand_ay),
+            ):
+                with self.assertRaisesRegex(ValueError, "不得覆盖"):
+                    _rb_ay._guard_batch_summary_output(
+                        _bad_out_ay, manifest_path=str(_mp_ay), preflight_path=str(_pf_ay),
+                        records_dir=str(_rt_ay / "rec"), work_dir=str(_rt_ay / "work"),
+                        root_dir=str(_rt_ay),
+                    )
+            # CLI 端到端：--json 指向 staged 断言文件时在调用模型前返回 2，原文件字节不变
+            _af0_ay = _stage_ay / "caseAY1.assertions.json"
+            _before_af_ay = _af0_ay.read_bytes()
+            _rc_ay = _rb_ay.main([
+                "--manifest", str(_mp_ay), "--preflight", str(_pf_ay),
+                "--records-dir", str(_rt_ay / "rec"), "--work-dir", str(_rt_ay / "work"),
+                "--root", str(_rt_ay), "--allow-endpoint-drift",
+                "--json", str(_af0_ay),
+            ])
+            self.assertEqual(_rc_ay, 2)
+            self.assertEqual(_af0_ay.read_bytes(), _before_af_ay)
+
+            # AY-3：按案例 worst_case_calls_with_conflict_recheck 为负数/非 int 时抛 ValueError 且零模型调用、不误停后续案例
+            def _forbid_call_ay(*_a, **_k):
+                raise AssertionError("预算字段配置错误时不允许发起模型调用")
+
+            for _bad_w_ay in (-5, "abc", {"x": 1}, [3], True, 2.5):
+                _m_ay = json.loads(_mp_ay.read_text(encoding="utf-8"))
+                _m_ay["targets"][0]["worst_case_calls_with_conflict_recheck"] = _bad_w_ay
+                # 同步移除 manifest.summary（本夹具未写 summary，无 summary 一致性误报）
+                _mp_ay.write_text(json.dumps(_m_ay, ensure_ascii=False), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "worst_case_calls_with_conflict_recheck"):
+                    _rb_ay.run_batches(
+                        _mp_ay, _rt_ay / "rec-badw", _rt_ay / "work-badw",
+                        preflight_path=_pf_ay, repo_root=_rt_ay, max_rounds=1,
+                        allow_endpoint_drift=True, call=_forbid_call_ay,
+                    )
+                # 确认未产生任何轮次归档或调用记录目录写入
+                self.assertFalse((_rt_ay / "work-badw").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

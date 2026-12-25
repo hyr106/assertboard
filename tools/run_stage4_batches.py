@@ -86,15 +86,28 @@ def _safe_repr(value: Any) -> str:
         return repr(_safe_str(value))
 
 
+_MAX_ROUND_SEQ = 999_999_999
+
+
 def _slot_counts(
     study: dict[str, Any],
     candidate_ids: list[str],
     reviewer_names: list[str],
 ) -> dict[str, int]:
     """在内存中按 verify_records 同等口径统计未完成槽位，避免每轮全量扫盘。"""
+    safe_cids = (
+        [c for c in candidate_ids if isinstance(c, str)]
+        if isinstance(candidate_ids, (list, tuple))
+        else []
+    )
+    safe_rns = (
+        [r for r in reviewer_names if isinstance(r, str)]
+        if isinstance(reviewer_names, (list, tuple))
+        else []
+    )
     by_slot: dict[tuple[str, str], dict[str, Any]] = {}
     slot_counts: dict[tuple[str, str], int] = {}
-    items = study.get("items")
+    items = study.get("items") if isinstance(study, dict) else None
     if isinstance(items, list):
         for it in items:
             if not isinstance(it, dict):
@@ -113,8 +126,8 @@ def _slot_counts(
 
     missing = failed = skipped = quota = pending_recheck = rate_limited = 0
     non_retryable = 0
-    for cid in candidate_ids:
-        for rname in reviewer_names:
+    for cid in safe_cids:
+        for rname in safe_rns:
             c = by_slot.get((cid, rname))
             if c is None:
                 missing += 1
@@ -150,7 +163,7 @@ def _slot_counts(
                 )
             ):
                 pending_recheck += 1
-    expected = len(candidate_ids) * len(reviewer_names)
+    expected = len(safe_cids) * len(safe_rns)
     unfinished = missing + failed + skipped + quota + pending_recheck
     return {
         "expected": expected,
@@ -192,7 +205,7 @@ def _rate_limit_sleep_seconds(
     cap_base = cap_f if math.isfinite(cap_f) and cap_f > 0 else 0.0
     cap = max(base, cap_base)
     ra_max = 0.0
-    items = study.get("items")
+    items = study.get("items") if isinstance(study, dict) else None
     if not isinstance(items, list):
         return base
     for it in items:
@@ -222,7 +235,7 @@ def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
     ``attempts`` 字段，默认值为 1；``skipped_reason`` 非空的槽位未发起真实请求。
     """
     called = non_retryable = 0
-    items = study.get("items")
+    items = study.get("items") if isinstance(study, dict) else None
     if not isinstance(items, list):
         return {"called": called, "non_retryable": non_retryable}
     for it in items:
@@ -290,9 +303,15 @@ def _select_case_resume_start(
       按「可复用健康槽位数 → 是否 state 指向轮 → 轮号」择优（兼容 state 丢失/损坏/落后场景）；
     - 最佳候选偏离 ``state["last_round_file"]`` 时返回 ``recovered_info``；无可用候选则从头跑。
     """
-    raw_rt = state.get("rounds_total", 0)
-    rounds_done_total = int(raw_rt) if type(raw_rt) is int and raw_rt >= 0 else 0
-    pat = re.compile(rf"^{re.escape(case)}\.round-(\d+)\.json$")
+    if not isinstance(case, str) or not case:
+        return None, 0, None
+    raw_rt = state.get("rounds_total", 0) if isinstance(state, dict) else 0
+    rounds_done_total = (
+        int(raw_rt) if type(raw_rt) is int and 0 <= raw_rt <= _MAX_ROUND_SEQ else 0
+    )
+    # 轮号后缀限 1~9 位数字：既兼容正常 0001/9001 轮文件，又拒绝磁盘/状态文件中的超长数字串，
+    # 防止拼出超过文件系统上限（如 Windows 255 字符）的 round 文件名导致每轮归档 OSError。
+    pat = re.compile(rf"^{re.escape(case)}\.round-(\d{{1,9}})\.json$")
     try:
         entries = list(work_dir.iterdir())
     except OSError:
@@ -315,14 +334,19 @@ def _select_case_resume_start(
         candidates.append((n, p))
     rounds_done_total = max(rounds_done_total, max_existing_round)
 
-    state_last = state.get("last_round_file")
+    state_last = state.get("last_round_file") if isinstance(state, dict) else None
     state_last_name = (
         state_last
         if isinstance(state_last, str) and state_last and Path(state_last).name == state_last
         else None
     )
     candidates.sort(key=lambda item: item[0], reverse=True)
-    pool: list[tuple[int, Path]] = list(candidates[: max(1, int(max_candidates))])
+    mc = (
+        max_candidates
+        if type(max_candidates) is int and not isinstance(max_candidates, bool) and 1 <= max_candidates <= 10000
+        else 20
+    )
+    pool: list[tuple[int, Path]] = list(candidates[:mc])
     pool_resolved: set[str] = set()
     for _n, p in pool:
         try:
@@ -567,6 +591,14 @@ def run_batches(
         case = str(t.get("case", ""))
         if not (root_dir / "cases" / case).is_dir():
             raise ValueError(f"案例目录不存在: {root_dir / 'cases' / case}")
+        w_raw = t.get("worst_case_calls_with_conflict_recheck")
+        if w_raw is not None and (
+            type(w_raw) is not int or w_raw < 0 or w_raw.bit_length() > 63
+        ):
+            raise ValueError(
+                f"案例 {case} 的 worst_case_calls_with_conflict_recheck 必须是非负整数"
+                f"（0 表示按该案例默认上限），实际 {_safe_repr(w_raw)}"
+            )
 
     if global_max_calls is None:
         global_cap = 0
@@ -890,11 +922,42 @@ def _guard_batch_summary_output(
         return
     if not isinstance(json_path, (str, os.PathLike)) or not str(json_path).strip():
         raise ValueError(f"--json 汇总路径必须是非空字符串或路径对象，实际 {_safe_repr(json_path)}")
+    manifest_path = Path(manifest_path).resolve()
+    preflight_path = Path(preflight_path).resolve()
+    records_dir = Path(records_dir).resolve()
+    work_dir = Path(work_dir).resolve()
+    root_dir = Path(root_dir).resolve()
     jp = Path(json_path).resolve()
     if jp.is_dir():
         raise ValueError(f"--json 汇总路径不得为已存在目录: {jp}")
     if jp in {manifest_path, preflight_path, (work_dir / "batch-summary.json").resolve()}:
         raise ValueError(f"--json 不得覆盖 manifest、预检或批次汇总原文件: {jp}")
+    # 保护 manifest 声明的 staged 断言集与 source_candidates 候选档案源文件：
+    # 否则 --json 误指向它们时，会在批次跑完真实调用后把证据链输入覆盖成批次汇总 JSON。
+    mdoc: Any = None
+    try:
+        mdoc = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+        mdoc = None
+    if isinstance(mdoc, dict):
+        m_parent = manifest_path.parent
+        raw_targets = mdoc.get("targets")
+        if isinstance(raw_targets, list):
+            for t in raw_targets:
+                if not isinstance(t, dict):
+                    continue
+                raw_af = t.get("assertions_file")
+                if isinstance(raw_af, str) and raw_af.strip():
+                    af_p = (m_parent / raw_af).resolve()
+                    if jp == af_p:
+                        raise ValueError(f"--json 不得覆盖 staged 断言集输入文件（同一文件）: {jp}")
+        src = mdoc.get("source_candidates")
+        if isinstance(src, str) and src.strip():
+            sp = Path(src)
+            if not sp.is_absolute():
+                sp = m_parent / sp
+            if jp == sp.resolve():
+                raise ValueError(f"--json 不得覆盖 source_candidates 候选档案源文件（同一文件）: {jp}")
     cases_root = (root_dir / "cases").resolve()
     if jp == cases_root or cases_root in jp.parents:
         raise ValueError(f"--json 不得写入 cases/ 目录内: {jp}")

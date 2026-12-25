@@ -578,6 +578,12 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 self.assertTrue(guard.verify_preflight(pf_w, REVIEWERS), f"ok={bad_ok_w!r}")
             # 不可哈希 expected_reviewers 元素不得导致 TypeError 崩溃，只返回校验错误
             self.assertTrue(guard.verify_preflight(pf_w, [{"bad": 1}, "a/b"]))
+        # 批次 AY：review_call_defect_reason 对非 dict 槽位记录返回可读缺陷说明而非 TypeError/AttributeError
+        for _bad_c_ay in (None, "bad", 123, [1, 2]):
+            self.assertIsNotNone(guard.review_call_defect_reason(_bad_c_ay))
+        self.assertIsNone(
+            guard.review_call_defect_reason({"ok": True, "error": "", "usage": {"prompt_tokens": 5}})
+        )
 
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:
