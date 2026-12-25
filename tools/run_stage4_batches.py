@@ -379,8 +379,27 @@ def run_batches(
             raise ValueError(f"{name} 必须是 >= {min_v} 的整数，实际 {val!r}")
     if global_max_calls is not None and (type(global_max_calls) is not int or global_max_calls < 0):
         raise ValueError(f"global_max_calls 必须是非负整数或 None，实际 {global_max_calls!r}")
-    if timeout <= 0:
-        raise ValueError(f"timeout 必须是正数，实际 {timeout!r}")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError(f"timeout 必须是有限正数，实际 {timeout!r}")
+    if not isinstance(verify_digest, bool):
+        raise ValueError(f"verify_digest 必须是布尔值（True 或 False），实际 {verify_digest!r}")
+    if cases is not None:
+        if (
+            isinstance(cases, (str, bytes))
+            or not isinstance(cases, (list, tuple))
+            or len(cases) == 0
+        ):
+            raise ValueError(
+                "cases 若指定必须是非空案例名列表（不能传空列表或字符串；"
+                f"如需全量请传 None），实际 {cases!r}"
+            )
+        if not all(isinstance(c, str) and c.strip() for c in cases):
+            raise ValueError("cases 中的每个案例名必须是非空白字符串")
     if (
         isinstance(rate_limit_sleep_s, bool)
         or not isinstance(rate_limit_sleep_s, (int, float))
@@ -439,15 +458,30 @@ def run_batches(
     )
     if pf_errors:
         raise ValueError("预检未通过，拒绝开始候选复核: " + "; ".join(pf_errors[:8]))
+    batch_warnings: list[str] = []
+    try:
+        pf_meta = json.loads(pf_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        pf_meta = {}
+    pf_mt = pf_meta.get("max_tokens") if isinstance(pf_meta, dict) else None
+    if type(pf_mt) is int and pf_mt > 0 and pf_mt < max_tokens:
+        batch_warnings.append(
+            f"预检探测 max_tokens={pf_mt} 小于本轮批量 max_tokens={max_tokens}："
+            "预检通过仅证明较小 token 预算可通；若模型硬上限低于批量 max_tokens，"
+            "批量阶段仍可能返回 HTTP 400 max_tokens 超限并触发 request_error_paused，"
+            "建议确认模型输出上限或改用与预检一致的 --max-tokens"
+        )
     all_targets = [t for t in manifest["targets"] if isinstance(t, dict)]
     known_cases = {str(t.get("case", "")) for t in all_targets}
 
-    if cases:
+    if cases is not None:
         unknown = sorted({str(c) for c in cases} - known_cases)
         if unknown:
             raise ValueError(f"--case 指定的案例不在 manifest 中: {unknown}")
         wanted = {str(c) for c in cases}
         selected_targets = [t for t in all_targets if str(t.get("case")) in wanted]
+        if not selected_targets:
+            raise ValueError(f"cases 选择为空（未匹配到任何目标案例）: {sorted(wanted)}")
     else:
         selected_targets = all_targets
 
@@ -626,7 +660,23 @@ def run_batches(
                     and rounds_this_run < max_rounds
                     and (global_cap == 0 or session_new_calls < global_cap)
                 ):
-                    time.sleep(sleep_s)
+                    # 若本轮已触发不可重试全熔断或请求致命熔断、下一刻即将 request_error_paused，
+                    # 不再白睡几十秒到数分钟的限流冷却（状态优先级与 rate_limit_stalls 计数保持不变）。
+                    _att_peek = _round_attempt_breakdown(study)
+                    _rcb_peek = study.get("request_circuit_breaker")
+                    _incomplete = slots["ok"] < slots["expected"]
+                    _nonretry_soon = (
+                        n_new > 0
+                        and _att_peek["non_retryable"] >= n_new
+                        and _incomplete
+                    )
+                    _fatal_soon = (
+                        isinstance(_rcb_peek, dict)
+                        and bool(_rcb_peek.get("triggered"))
+                        and _incomplete
+                    )
+                    if not (_nonretry_soon or _fatal_soon):
+                        time.sleep(sleep_s)
             else:
                 rate_limit_stalls = 0
                 if slots["ok"] > best_slots_ok:
@@ -654,7 +704,14 @@ def run_batches(
                 and slots["ok"] < slots["expected"]
             ):
                 status = "request_error_paused"
-                fatal_names = sorted(str(k) for k in (rcb.get("reviewers") or {}).keys())
+                _raw_rev = rcb.get("reviewers")
+                if isinstance(_raw_rev, dict):
+                    _rev_iter = list(_raw_rev.keys())
+                elif isinstance(_raw_rev, list):
+                    _rev_iter = _raw_rev
+                else:
+                    _rev_iter = []
+                fatal_names = sorted(str(k) for k in _rev_iter)
                 global_paused_reason = (
                     f"{case}: 复核员 {', '.join(fatal_names)} 触发永久性请求错误熔断"
                     "（密钥无效 401/认证失败/模型不存在；同复核员后续未发槽位已按 attempts=0 跳过），"
@@ -718,6 +775,7 @@ def run_batches(
         "global_max_calls": global_cap,
         "session_new_model_calls": session_new_calls,
         "global_paused_reason": global_paused_reason,
+        "warnings": batch_warnings,
         "cases": case_summaries,
         "verify_records_summary": final_report["summary"],
         "verify_records_error_count": len(final_errors),
@@ -862,6 +920,10 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, CrosscheckError, OSError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
+
+    for _w in summary.get("warnings", []):
+        if isinstance(_w, str) and _w:
+            print(f"[WARN] {_w}", file=sys.stderr)
 
     for c in summary["cases"]:
         slots = c.get("slots", {})

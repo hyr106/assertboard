@@ -382,6 +382,8 @@ def probe_reviewers(
     return {
         "probe_version": PROBE_PROMPT_VERSION,
         "ok": failed == 0,
+        "timeout": float(timeout),
+        "max_tokens": int(max_tokens),
         "probed": len(results),
         "passed": passed,
         "failed": failed,
@@ -419,6 +421,17 @@ def render_probe_text(report: dict[str, Any]) -> str:
             )
         ),
     ]
+    p_mt = report.get("max_tokens")
+    p_to = report.get("timeout")
+    has_mt = isinstance(p_mt, int) and not isinstance(p_mt, bool)
+    has_to = isinstance(p_to, (int, float)) and not isinstance(p_to, bool)
+    if has_mt or has_to:
+        mt_txt = str(p_mt) if has_mt else "?"
+        to_txt = f"{float(p_to):g}" if has_to else "?"
+        lines.append(
+            f"探测参数：max_tokens={mt_txt}，timeout={to_txt}s"
+            "（批量复核若使用更大 max_tokens，请确认模型输出 token 上限）"
+        )
     results = report.get("results")
     if not isinstance(results, list):
         results = []

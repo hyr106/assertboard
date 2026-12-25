@@ -891,6 +891,105 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(rc_ok_bj, 2)
             self.assertFalse(ok_batch_json.exists())
 
+            # 10b) 批次 V：timeout/verify_digest/cases 严格防呆（空列表绝不静默放大为全量，NaN 拒绝）
+            for bad_to_v in (float("nan"), float("inf"), float("-inf"), 0, -3, True, "60"):
+                with self.subTest(bad_timeout_v=bad_to_v):
+                    with self.assertRaisesRegex(ValueError, "timeout"):
+                        batch_runner.run_batches(
+                            mpath, t / "rec-v-to", t / "work-v-to", preflight_path=pf_path,
+                            repo_root=ROOT, call=forbidden_call, timeout=bad_to_v,
+                        )
+            with self.assertRaisesRegex(ValueError, "verify_digest"):
+                batch_runner.run_batches(
+                    mpath, t / "rec-v-vd", t / "work-v-vd", preflight_path=pf_path,
+                    repo_root=ROOT, call=forbidden_call, verify_digest="false",
+                )
+            for bad_cases_v in ([], "", "i2c-pullup-min", ["  "], [123], ("",)):
+                with self.subTest(bad_cases_v=bad_cases_v):
+                    with self.assertRaisesRegex(ValueError, "cases"):
+                        batch_runner.run_batches(
+                            mpath, t / "rec-v-c", t / "work-v-c", preflight_path=pf_path,
+                            repo_root=ROOT, call=forbidden_call, cases=bad_cases_v,
+                        )
+            # CLI --timeout nan 被 argparse 解析为 float('nan')，也必须在进入模型调用前拒绝并返回 2
+            import contextlib as _ctx_v
+            import io as _io_v
+            err_nan_v = _io_v.StringIO()
+            with _ctx_v.redirect_stderr(err_nan_v):
+                rc_nan_v = batch_runner.main([
+                    "--manifest", str(mpath), "--preflight", str(pf_path),
+                    "--records-dir", str(t / "rec-v-nan"), "--work-dir", str(t / "work-v-nan"),
+                    "--root", str(ROOT), "--timeout", "nan",
+                ])
+            self.assertEqual(rc_nan_v, 2)
+            self.assertIn("timeout", err_nan_v.getvalue())
+            self.assertFalse((t / "work-v-nan").exists())
+
+            # 预检 max_tokens 小于批量 max_tokens 时给出非阻断预警；一致时零预警
+            pf_mt_v = t / "pf-mt-128.json"
+            pf_mt_doc_v = json.loads(pf_path.read_text(encoding="utf-8-sig"))
+            pf_mt_doc_v["max_tokens"] = 128
+            pf_mt_v.write_text(json.dumps(pf_mt_doc_v, ensure_ascii=False), encoding="utf-8")
+
+            def fake_ok_v(messages, **kw):
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足全部检查项"}, ensure_ascii=False),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=1,
+                )
+
+            w_high_v = batch_runner.run_batches(
+                mpath, t / "rec-v-mth", t / "work-v-mth", preflight_path=pf_mt_v,
+                repo_root=ROOT, cases=[subset[0]], batch_max_calls=1, max_rounds=1,
+                workers=1, verify_digest=False, call=fake_ok_v, max_tokens=8192,
+            )
+            self.assertTrue(any("max_tokens=128" in w and "max_tokens=8192" in w for w in w_high_v["warnings"]))
+            self.assertIsInstance(w_high_v["warnings"], list)
+            # CLI 预警打印到 stderr 且不落错误码：通过 mock run_batches 返回带 warnings 的 summary 离线验证
+            fake_summary_v = dict(w_high_v, warnings=["预检测试预警ABC"])
+            err_w_v = _io_v.StringIO()
+            with mock.patch.object(batch_runner, "run_batches", return_value=fake_summary_v), \
+                    _ctx_v.redirect_stderr(err_w_v), \
+                    _ctx_v.redirect_stdout(_io_v.StringIO()):
+                rc_w_v = batch_runner.main([
+                    "--manifest", str(mpath), "--preflight", str(pf_mt_v),
+                    "--records-dir", str(t / "rec-v-mtw"), "--work-dir", str(t / "work-v-mtw"),
+                    "--root", str(ROOT),
+                ])
+            self.assertIn("[WARN]", err_w_v.getvalue())
+            self.assertIn("预检测试预警ABC", err_w_v.getvalue())
+            self.assertIn(rc_w_v, (0, 1))
+
+            w_same_v = batch_runner.run_batches(
+                mpath, t / "rec-v-mts", t / "work-v-mts", preflight_path=pf_mt_v,
+                repo_root=ROOT, cases=[subset[0]], batch_max_calls=1, max_rounds=1,
+                workers=1, verify_digest=False, call=fake_ok_v, max_tokens=128,
+            )
+            self.assertEqual(w_same_v["warnings"], [])
+
+            # 限流冷却 sleep 与致命熔断同轮出现时：不白睡冷却直接按 request_error_paused 收尾
+            def mixed_401_429_v(messages, **kw):
+                prov = kw.get("provider")
+                if prov == "deepseek":
+                    raise LLMError("HTTP 401 invalid_api_key 鉴权失败")
+                if prov == "gemini":
+                    raise LLMError(
+                        '模型调用失败 HTTP 429 响应: {"error":{"message":"Quota exceeded for generate_content_requests_per_minute"}}'
+                    )
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足全部要求"}, ensure_ascii=False),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=2,
+                )
+
+            with mock.patch.object(batch_runner.time, "sleep") as mock_sleep_v:
+                w_mix_v = batch_runner.run_batches(
+                    mpath, t / "rec-v-mix", t / "work-v-mix", preflight_path=pf_path,
+                    repo_root=ROOT, cases=[subset[0]], max_rounds=5,
+                    workers=1, verify_digest=False, call=mixed_401_429_v,
+                    rate_limit_sleep_s=45, max_rate_limit_sleep_s=100, max_rate_limit_stalls=5,
+                )
+            self.assertEqual(mock_sleep_v.call_count, 0)
+            self.assertEqual(w_mix_v["cases"][0]["status"], "request_error_paused")
+
             # 9) 批次 P：state 损坏/落后 + 磁盘坏轮文件干扰下的最佳轮次自恢复（离线预筛，零异常跳过）
             from assertboard.crosscheck import (  # noqa: F811
                 CrosscheckError as _CCErrorP,

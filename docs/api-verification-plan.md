@@ -209,3 +209,15 @@ python tools/merge_expansion_candidates.py \
 | 续跑时 `stale_spec_skipped > 0` | 同 ID 断言的规格指纹已变化（或旧版记录没有指纹），这些调用位不复用并重新调用；属保护行为，不要关闭 |
 | 模型结论与引擎不一致 | 仅升级人工复核，**模型投票不得翻转引擎判定** |
 | 网络中断 | 已写入的 JSON 保留，按同一断言集与同一 `--ids` 续跑 |
+
+## 批次 V 补充：阶段 4 参数边界与预检-批量 token 预算落差防呆
+
+- `tools/run_stage4_batches.py`（`run_batches`）入口严格参数校验：
+  - `timeout` 必须是有限正数（拦截 `NaN`、`+inf`、`-inf`、布尔、字符串、非正数，统一抛 `ValueError`；CLI `--timeout nan` 返回 `2` 且不创建运行目录）。
+  - `verify_digest` 必须为 `bool`。
+  - `cases` 若指定必须是非空案例名列表且每项为非空白字符串：明确拒绝 `cases=[]`（旧版 `if cases:` 会把空列表当 falsy 静默放大为全量运行），如需全量必须显式传 `None`；`cases` 选择匹配为空时也拒绝。
+- 预检 token 预算落差预警：
+  - `probe_reviewers` 返回报告新增 `timeout` 与 `max_tokens` 字段，`render_probe_text` 同步展示探测参数（旧版无该字段的归档仍正常渲染）。
+  - `run_batches` 在预检门禁通过后读取预检归档，若其中 `max_tokens` 为正整数且小于本轮批量 `max_tokens`（例如预检默认 256 而批量默认 8192），写入 `summary["warnings"]` 非阻断预警，CLI 同步向 stderr 打印 `[WARN]`，提醒小 token 预检全绿并不证明更大 `max_tokens` 不会触发 HTTP 400 `max_tokens` 超限。
+- 限流冷却与熔断同轮重叠时不白睡：
+  - 当某轮同时出现 `HTTP 429` 限流冷却需求与「不可重试全熔断 / 请求致命熔断即将导致 `request_error_paused`」时，跳过 `time.sleep` 限流冷却直接收尾退出；不改变各暂停状态的优先级、`global_paused_reason` 文案及 `rate_limit_stalls` 计数语义。

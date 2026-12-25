@@ -221,6 +221,18 @@ class TestProbeReviewers(unittest.TestCase):
                     probe_reviewers([R1], call=fake, **kwargs)
         self.assertEqual(called, [])
 
+        # 批次 V：预检报告记录探测时的 timeout / max_tokens，供批量阶段核对 token 上限落差
+        n_before_v = len(called)
+        rep_v = probe_reviewers([R1], call=fake, timeout=12.5, max_tokens=333)
+        self.assertEqual(len(called), n_before_v + 1)
+        self.assertEqual(rep_v["timeout"], 12.5)
+        self.assertEqual(rep_v["max_tokens"], 333)
+        txt_v = render_probe_text(rep_v)
+        self.assertIn("max_tokens=333", txt_v)
+        self.assertIn("timeout=12.5s", txt_v)
+        self.assertNotIn("max_tokens", render_probe_text({"results": []}))
+        json.dumps(rep_v, allow_nan=False)
+
     def test_empty_reply_is_treated_as_failure(self):
         def fake(messages, **kw):
             return ChatResult(
