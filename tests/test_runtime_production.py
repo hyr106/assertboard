@@ -808,6 +808,16 @@ class TestDrcGroups(unittest.TestCase):
         r = evaluate(assertion("pcb_drc_groups", {}), make_ctx(evidence(pcbs=pcb)))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("failedItems/totalCount", r.note)
+        # state 缺失/未知或 failed 但全部分组为 0 时，不能当作通过
+        pcb = self._pcb(state="")
+        r = evaluate(assertion("pcb_drc_groups", {}), make_ctx(evidence(pcbs=pcb)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("DRC 状态", r.note)
+        pcb = self._pcb(state="failed", totalCount=0, failedItems=0,
+                        groups=[{"name": "Clearance Error", "count": 0}], violations=[])
+        r = evaluate(assertion("pcb_drc_groups", {}), make_ctx(evidence(pcbs=pcb)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("自相矛盾", r.note)
 
     def test_exempt_group_passes_with_note(self):
         ev = evidence(pcbs=self._pcb())

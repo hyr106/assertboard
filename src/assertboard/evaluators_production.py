@@ -1157,7 +1157,14 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
             )
 
 
+        state = cd.get("state")
+        if not isinstance(state, str) or state not in {"passed", "failed"}:
+            return _unverifiable(
+                a, f"PCB {name} 的 DRC 状态缺失或无法识别（{state!r}），无法判定"
+            )
+
         gtext = []
+        nonzero_groups = 0
         for g in groups:
             gname = str(g.get("name") or "")
             if "count" not in g:
@@ -1165,6 +1172,8 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
             cnt = _to_int(g.get("count"))
             if cnt is None or cnt < 0:
                 return _unverifiable(a, f"PCB {name} 分组 {gname} 的违规计数格式异常或为负数，无法判定")
+            if cnt > 0:
+                nonzero_groups += 1
             gtext.append(f"{gname}={cnt}")
             if gname in ignore:
                 if cnt:
@@ -1178,8 +1187,13 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
                         detail=f"PCB {name}；DRC 分组 {gname} 有 {cnt} 条违规",
                     )
                 )
+        if state == "failed" and nonzero_groups == 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC 状态为 failed，但所有分组违规计数均为 0，证据自相矛盾，无法判定",
+            )
         parts.append(
-            f"PCB {name} state={cd.get('state')} totalCount={total}；分组 {'、'.join(gtext) or '(无)'}"
+            f"PCB {name} state={state} totalCount={total}；分组 {'、'.join(gtext) or '(无)'}"
         )
 
     ev_text = (
