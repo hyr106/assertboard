@@ -587,11 +587,16 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
             ]
             for item in cfg_report["results"]:
                 if item["config_ok"]:
+                    key_used = item.get("key_env_used") or ""
+                    extra = f", key_from={key_used}" if key_used and key_used != item["key_env"] else ""
                     lines.append(
-                        f"  [OK] {item['reviewer']} (env={item['key_env']}, host={item['base_url_host']})"
+                        f"  [OK] {item['reviewer']} (env={item['key_env']}{extra}, "
+                        f"host={item['base_url_host']}, base_from={item.get('base_url_source', '')})"
                     )
                 else:
                     lines.append(f"  [FAIL] {item['reviewer']}: {item['error']}")
+            for w in cfg_report.get("warnings") or []:
+                lines.append(f"  [WARN] {w}")
             print("\n".join(lines))
         return 0 if cfg_report["ok"] else 1
 

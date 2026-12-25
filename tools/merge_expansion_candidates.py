@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -182,10 +183,14 @@ def merge_candidates(
         temps: list[tuple[Path, Path, str, str]] = []
         try:
             for out_path, text, expected_ids, _before_sha, expected_sha in pending_writes:
-                tmp = out_path.with_name(out_path.name + ".merge.tmp")
+                # 每次运行使用唯一临时文件名，避免并发执行或同名残留文件互相覆盖
+                fd, tmp_name = tempfile.mkstemp(
+                    prefix=f".{out_path.name}.", suffix=".merge.tmp", dir=str(out_path.parent)
+                )
+                tmp = Path(tmp_name)
                 # 先登记再写入：后续哈希/引擎/落盘任一环节失败都能在 finally 清理
                 temps.append((tmp, out_path, expected_sha, expected_ids))
-                with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
                     f.flush()
                     os.fsync(f.fileno())
@@ -228,8 +233,12 @@ def merge_candidates(
                 raise ValueError(msg) from exc
         finally:
             for tmp, _out_path, _sha, _ids in temps:
-                if tmp.exists():
-                    tmp.unlink()
+                try:
+                    if tmp.exists():
+                        tmp.unlink()
+                except OSError:
+                    # 临时文件清理失败不掩盖主异常，也不把已成功的合并变成报错
+                    pass
 
     return {
         "schema": 1,
@@ -280,7 +289,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.json:
-        _write_json_atomic(Path(args.json), report)
+        try:
+            _write_json_atomic(Path(args.json), report)
+        except OSError as exc:
+            done_state = "dry-run 已完成" if report["dry_run"] else "合并已完成"
+            print(f"错误: {done_state}，但合并报告写入失败: {exc}", file=sys.stderr)
+            return 1
     for t in report["targets"]:
         mode = "DRY_RUN" if report["dry_run"] else "MERGED"
         print(

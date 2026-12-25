@@ -369,6 +369,42 @@ class TestProbeReviewers(unittest.TestCase):
             self.assertTrue(all(r["config_ok"] for r in cfg_data["results"]))
             self.assertTrue(all(r["key_env"] for r in cfg_data["results"]))
 
+            # 通用 ASSERTBOARD_LLM_API_KEY / 全局 BASE_URL 覆盖：给出非阻断告警与来源溯源，不泄露 Key 明文
+            env_override = dict(env_ok)
+            env_override["ASSERTBOARD_LLM_API_KEY"] = "sk-generic-shared-key-999"
+            env_override["ASSERTBOARD_LLM_BASE_URL"] = "https://shared-gw.example.com/v1"
+            env_override.pop(f"ASSERTBOARD_LLM_BASE_URL_{R1.provider.upper()}", None)
+            env_override.pop(f"ASSERTBOARD_LLM_BASE_URL_{R2.provider.upper()}", None)
+            with patch.dict(os.environ, env_override, clear=True), patch(
+                "urllib.request.urlopen", side_effect=forbidden_net
+            ):
+                rc_ov = main(
+                    ["probe-reviewers", "--manifest", str(mpath), "--check-config", "--json", str(cfg_json), "--quiet"]
+                )
+            self.assertEqual(rc_ov, 0)
+            ov_text = cfg_json.read_text(encoding="utf-8")
+            self.assertNotIn("sk-generic-shared-key-999", ov_text)
+            self.assertNotIn("sk-offline-secret-key-111", ov_text)
+            ov_data = json.loads(ov_text)
+            self.assertTrue(ov_data["ok"])
+            self.assertTrue(ov_data["warnings"])
+            self.assertTrue(any("ASSERTBOARD_LLM_API_KEY" in w for w in ov_data["warnings"]))
+            self.assertTrue(any("ASSERTBOARD_LLM_BASE_URL" in w for w in ov_data["warnings"]))
+            self.assertTrue(all(r["key_env_used"] == "ASSERTBOARD_LLM_API_KEY" for r in ov_data["results"]))
+            self.assertTrue(all(r["base_url_host"] == "shared-gw.example.com" for r in ov_data["results"]))
+            self.assertTrue(all(r["base_url_source"] == "ASSERTBOARD_LLM_BASE_URL" for r in ov_data["results"]))
+            # 预期 key_env 仍为各家专属变量名，用于提示用户哪个变量被通用变量盖掉
+            self.assertEqual(ov_data["results"][0]["key_env"], key1)
+
+            # check_reviewer_configs 入参非法抛 ValueError
+            from assertboard.llm.preflight import check_reviewer_configs
+            with self.assertRaises(ValueError):
+                check_reviewer_configs([])
+            with self.assertRaises(ValueError):
+                check_reviewer_configs([R1, R1])
+            with self.assertRaises(ValueError):
+                check_reviewer_configs(["not-a-reviewer"])
+
             # 缺任一厂商 API Key 环境变量时退出码 1 且不发送任何请求
             env_missing = dict(os.environ)
             for k in (key1, key2, "ASSERTBOARD_LLM_API_KEY", "ASSERTBOARD_LLM_BASE_URL"):

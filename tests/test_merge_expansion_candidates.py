@@ -489,6 +489,32 @@ class TestMergeExpansionCandidates(unittest.TestCase):
                 )
             self.assertEqual(list(root.rglob("*.merge.tmp")), [])
 
+        # 预先存在的同名诱饵文件 assertions.json.merge.tmp 不被覆盖也不被清理（改用唯一 mkstemp 临时文件）
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            decoy = root / "cases" / "demo" / "assertions.json.merge.tmp"
+            decoy.write_text("DECOY-DO-NOT-TOUCH", encoding="utf-8")
+            rep = merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(rep["summary"]["added"], 2)
+            self.assertEqual(decoy.read_text(encoding="utf-8"), "DECOY-DO-NOT-TOUCH")
+            self.assertEqual(list(root.rglob("*.merge.tmp")), [decoy])
+
+        # finally 清理临时文件抛 OSError 不影响已成功的合并
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            real_unlink = Path.unlink
+
+            def unlink_fail_for_mergetmp(self_p, *a, **kw):
+                if self_p.name.endswith(".merge.tmp"):
+                    raise OSError("simulated lock on cleanup")
+                return real_unlink(self_p, *a, **kw)
+
+            with mock.patch.object(Path, "unlink", unlink_fail_for_mergetmp):
+                rep_u = merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(rep_u["summary"]["added"], 2)
+
     def test_cli_json_report_writes_complete_file_without_temp_leftovers(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
@@ -511,6 +537,44 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             self.assertEqual(report["summary"]["added"], 2)
             leftovers = [p.name for p in tmp.iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
+
+        # --json 指向目录等不可写目标时不抛裸 traceback，返回退出码 1（dry-run 不改案例）
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            before = (root / "cases" / "demo" / "assertions.json").read_bytes()
+            rc_bad = merger.main(
+                [
+                    "--manifest", str(mpath),
+                    "--records-dir", str(records),
+                    "--root", str(root),
+                    "--dry-run",
+                    "--json", str(tmp),  # 目录路径，写入必抛 OSError
+                ]
+            )
+            self.assertEqual(rc_bad, 1)
+            self.assertEqual(
+                (root / "cases" / "demo" / "assertions.json").read_bytes(), before
+            )
+            # 合并本身已成功的场景下报告写失败同样返回 1，但断言确实已并入（保持幂等）
+            rc_merged_bad_report = merger.main(
+                [
+                    "--manifest", str(mpath),
+                    "--records-dir", str(records),
+                    "--root", str(root),
+                    "--json", str(tmp),
+                ]
+            )
+            self.assertEqual(rc_merged_bad_report, 1)
+            # 幂等重跑（不带坏 --json）返回 0 且不重复添加
+            rc_again = merger.main(
+                [
+                    "--manifest", str(mpath),
+                    "--records-dir", str(records),
+                    "--root", str(root),
+                ]
+            )
+            self.assertEqual(rc_again, 0)
 
 
 if __name__ == "__main__":

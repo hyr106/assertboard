@@ -9,12 +9,14 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from ..crosscheck import Reviewer
 from .provider import (
+    PROVIDERS,
     ChatResult,
     LLMError,
     chat,
@@ -63,21 +65,41 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     绝不写出 API Key 明文，供阶段 1 离线就绪检查与阶段 4 发请求前自检使用。
     """
     _validate_reviewers(reviewers)
+    generic_key_set = bool(os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip())
+    generic_base_set = bool(os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip())
     results: list[dict[str, Any]] = []
     for rv in reviewers:
+        spec_known = PROVIDERS.get(rv.provider)
+        key_env_name = str(getattr(spec_known, "key_env", "") or "")
+        prov_base_env = f"ASSERTBOARD_LLM_BASE_URL_{rv.provider.upper()}"
+        if os.environ.get(prov_base_env, "").strip():
+            base_url_source = prov_base_env
+        elif generic_base_set:
+            base_url_source = "ASSERTBOARD_LLM_BASE_URL"
+        else:
+            base_url_source = "preset"
+        if generic_key_set:
+            key_env_used = "ASSERTBOARD_LLM_API_KEY"
+        elif key_env_name and os.environ.get(key_env_name, "").strip():
+            key_env_used = key_env_name
+        else:
+            key_env_used = ""
         item: dict[str, Any] = {
             "reviewer": rv.name,
             "provider": rv.provider,
             "model": rv.model,
             "config_ok": False,
             "error": "",
-            "key_env": "",
+            "key_env": key_env_name,
+            "key_env_used": key_env_used,
             "base_url_host": "",
+            "base_url_source": base_url_source,
         }
         try:
             spec, base_url, resolved_model, api_key = resolve_config(
                 provider=rv.provider, model=rv.model
             )
+            item["key_env"] = str(getattr(spec, "key_env", "") or key_env_name)
             if not isinstance(api_key, str) or not api_key.strip():
                 item["error"] = "未解析到 API Key（请检查对应环境变量）"
             elif not isinstance(base_url, str) or not base_url.strip():
@@ -89,7 +111,6 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
                     host = urlsplit(base_url.strip()).hostname or ""
                 except ValueError:
                     host = ""
-                item["key_env"] = str(getattr(spec, "key_env", "") or "")
                 item["base_url_host"] = str(host)
                 item["config_ok"] = True
         except LLMError as exc:
@@ -97,12 +118,46 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
         except Exception as exc:  # 防御非预期配置异常不中断整批检查
             item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
         results.append(item)
-    ready = sum(1 for r in results if r["config_ok"])
+
+    warnings: list[str] = []
+    ready_results = [r for r in results if r["config_ok"]]
+    if len(ready_results) >= 2 and generic_key_set and any(
+        r["key_env_used"] == "ASSERTBOARD_LLM_API_KEY" for r in ready_results
+    ):
+        warnings.append(
+            "通用环境变量 ASSERTBOARD_LLM_API_KEY 优先级高于各家专属 Key 变量，"
+            "当前多家复核员将共用同一把 Key；若非有意共用，请先清除该通用变量再运行交叉验证"
+        )
+    if generic_base_set and any(
+        r["base_url_source"] == "ASSERTBOARD_LLM_BASE_URL" for r in ready_results
+    ):
+        global_hosts = sorted({
+            r["base_url_host"] for r in ready_results
+            if r["base_url_source"] == "ASSERTBOARD_LLM_BASE_URL" and r["base_url_host"]
+        })
+        warnings.append(
+            "全局环境变量 ASSERTBOARD_LLM_BASE_URL 生效中（host="
+            + ", ".join(global_hosts)
+            + "），未被厂商专属 BASE_URL 覆盖的复核员都会打到该网关，请确认其确实支持这些模型"
+        )
+    host_providers: dict[str, set[str]] = {}
+    for r in ready_results:
+        if r["base_url_host"] and r["base_url_source"] != "preset":
+            host_providers.setdefault(r["base_url_host"], set()).add(r["provider"])
+    for host, provs in sorted(host_providers.items()):
+        if len(provs) >= 2:
+            warnings.append(
+                f"多个厂商复核员（{', '.join(sorted(provs))}）因环境变量配置指向同一非官方主机 "
+                f"{host}（若为中转账网关属预期配置，请确认各模型名在该网关均已开通）"
+            )
+
+    ready = len(ready_results)
     return {
         "mode": "offline_config_check",
         "ok": ready == len(results),
         "checked": len(results),
         "ready": ready,
+        "warnings": warnings,
         "results": results,
     }
 
