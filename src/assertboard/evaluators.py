@@ -7713,14 +7713,19 @@ def _sch_pages(a: Assertion, ev):
             return None, _unverifiable(a, f"图页 {name} 缺少一致性屏障证据，不得判定")
         if "__error" in wait:
             return None, _unverifiable(a, f"图页 {name} 的一致性屏障调用失败：{wait['__error']}")
-        if wait.get("timeout"):
+        timeout = wait.get("timeout")
+        if timeout is True:
             return None, _unverifiable(
                 a, f"图页 {name} 的一致性屏障超时，画布可能未落稳，不得判定"
             )
-        if not wait.get("ok"):
+        if timeout is not False:
+            return None, _unverifiable(
+                a, f"图页 {name} 的一致性屏障 timeout 字段格式异常（{timeout!r}），不得判定"
+            )
+        if wait.get("ok") is not True:
             # ok=false 且 timeout=false 表示接口不可用（如原理图编辑器未激活），不是超时
             return None, _unverifiable(
-                a, f"图页 {name} 的一致性屏障不可用（ok=false, timeout=false），不得判定"
+                a, f"图页 {name} 的一致性屏障不可用（ok 不是布尔 true），不得判定"
             )
     return pages, None
 

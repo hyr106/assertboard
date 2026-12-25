@@ -484,6 +484,18 @@ class TestSchErcClean(unittest.TestCase):
         r_missing = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=evidence(sch_pages=[pg])))
         self.assertEqual(r_missing.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("缺少一致性屏障", reason_of(r_missing))
+        # 字符串等真值不能冒充 ok=true / timeout=false
+        r_str_ok = evaluate(
+            assertion("sch_erc_clean"),
+            make_ctx(evidence=evidence(sch_pages=[page(wait={"ok": "true", "timeout": False})])),
+        )
+        self.assertEqual(r_str_ok.verdict, Verdict.UNVERIFIABLE)
+        r_str_timeout = evaluate(
+            assertion("sch_erc_clean"),
+            make_ctx(evidence=evidence(sch_pages=[page(wait={"ok": True, "timeout": "false"})])),
+        )
+        self.assertEqual(r_str_timeout.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("timeout", reason_of(r_str_timeout))
 
     def test_unverifiable_when_barrier_timeout(self):
         ev = evidence(sch_pages=[page(wait={"ok": False, "timeout": True})])
