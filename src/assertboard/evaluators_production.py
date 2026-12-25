@@ -63,7 +63,17 @@ def _production(a: Assertion, ctx: Context):
             _unverifiable(a, "运行时证据里的生产数据格式异常（不是对象），无法判定"),
         )
     prod = ev.production
-    errs = prod.get("errors") if isinstance(prod.get("errors"), dict) else {}
+    raw_errs = prod.get("errors")
+    if raw_errs is not None and not isinstance(raw_errs, dict):
+        return (
+            ev,
+            None,
+            _unverifiable(
+                a,
+                f"生产数据里的 errors 字段格式异常（{type(raw_errs).__name__}，不是对象），无法判定",
+            ),
+        )
+    errs = raw_errs if isinstance(raw_errs, dict) else {}
     if not prod or "__probe__" in errs:
         why = errs.get("__probe__") or "探针未执行"
         return (
@@ -827,6 +837,10 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
 
     for key in required:
         info = files.get(key)
+        if info is not None and not isinstance(info, dict):
+            return _unverifiable(
+                a, f"{key} 的文件记录格式异常（{type(info).__name__}，不是对象），无法判定"
+            )
         if not isinstance(info, dict):
             why = errs.get(key) or "导出接口未返回文件"
             violations.append(
@@ -839,14 +853,13 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
             parts.append(f"{key}:缺失")
             continue
         raw_size = info.get("size")
-        if raw_size in (None, ""):
-            size = 0
-        else:
-            size = _to_int(raw_size)
-            if size is None:
-                return _unverifiable(a, f"{key} 的文件大小字段格式异常（{raw_size!r}），无法判定")
-            if size < 0:
-                return _unverifiable(a, f"{key} 的文件大小为负数（{raw_size!r}），证据无效，无法判定")
+        if raw_size is None or raw_size == "":
+            return _unverifiable(a, f"{key} 的文件记录缺少有效的 size 字段，无法判定文件是否非空")
+        size = _to_int(raw_size)
+        if size is None:
+            return _unverifiable(a, f"{key} 的文件大小字段格式异常（{raw_size!r}），无法判定")
+        if size < 0:
+            return _unverifiable(a, f"{key} 的文件大小为负数（{raw_size!r}），证据无效，无法判定")
         parts.append(f"{key}:{info.get('name')}({size}B)")
         if size < min_bytes:
             violations.append(

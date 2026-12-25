@@ -608,7 +608,8 @@ class RuntimeEvidence:
 
     def provenance(self) -> dict:
         """面向报告/门禁的运行时证据来源摘要（不含完整工程数据）。"""
-        steps = [s.to_dict() for s in self.steps]
+        raw_steps = self.steps if isinstance(self.steps, list) else []
+        steps = [s.to_dict() if isinstance(s, RuntimeStep) else {"name": "", "ok": False} for s in raw_steps]
         return {
             "available": self.available,
             "source": self.source or "none",
@@ -621,35 +622,73 @@ class RuntimeEvidence:
             "project_sha256": self.project_sha256,
             "collected_at": self.collected_at,
             "external_project": self.external_project,
-            "upstream": dict(self.upstream or {}),
-            "project_files_sha256": dict(self.project_files or {}),
+            "upstream": dict(self.upstream) if isinstance(self.upstream, dict) else {},
+            "project_files_sha256": dict(self.project_files) if isinstance(self.project_files, dict) else {},
             "steps_total": len(steps),
-            "steps_failed": [s.get("name", "") for s in steps if not s.get("ok", True)],
+            "steps_failed": [s.get("name", "") for s in steps if s.get("ok") is not True],
         }
 
     @classmethod
     def from_dict(cls, d: dict) -> "RuntimeEvidence":
+        if not isinstance(d, dict):
+            raise ValueError("RuntimeEvidence 顶层必须是对象")
+
+        def _dict_field(key: str) -> dict:
+            val = d.get(key)
+            if val is None:
+                return {}
+            if not isinstance(val, dict):
+                raise ValueError(f"{key} 必须是 JSON 对象，实际为 {type(val).__name__}")
+            return dict(val)
+
+        project_files = _dict_field("project_files")
+        if not all(isinstance(k, str) and isinstance(v, str) for k, v in project_files.items()):
+            raise ValueError("project_files 的键和哈希值都必须是字符串")
+
+        raw_steps = d.get("steps")
+        if raw_steps is None:
+            raw_steps = []
+        if not isinstance(raw_steps, list):
+            raise ValueError("steps 必须是数组")
+        steps: list[RuntimeStep] = []
+        for item in raw_steps:
+            if not isinstance(item, dict) or "name" not in item or "ok" not in item:
+                raise ValueError("steps 条目必须是含 name 与 ok 的对象")
+            if not isinstance(item["name"], str) or not isinstance(item["ok"], bool):
+                raise ValueError("steps 条目的 name 必须是字符串、ok 必须是布尔值")
+            for str_key in ("detail", "audit_file"):
+                if str_key in item and item[str_key] is not None and not isinstance(item[str_key], str):
+                    raise ValueError(f"steps.{str_key} 必须是字符串")
+            steps.append(
+                RuntimeStep(
+                    name=item["name"],
+                    ok=item["ok"],
+                    detail=item.get("detail") or "",
+                    audit_file=item.get("audit_file") or "",
+                )
+            )
+
         return cls(
-            available=bool(d.get("available")),
-            reason=str(d.get("reason", "")),
-            note=str(d.get("note", "")),
-            source=str(d.get("source", "")),
-            cli=str(d.get("cli", "")),
-            cli_version=str(d.get("cli_version", "")),
-            session_id=str(d.get("session_id", "")),
-            project_dir=str(d.get("project_dir", "")),
-            project_sha256=str(d.get("project_sha256", "")),
-            project_files=dict(d.get("project_files") or {}),
-            external_project=bool(d.get("external_project")),
-            upstream=dict(d.get("upstream") or {}),
-            collected_at=str(d.get("collected_at", "")),
-            env=dict(d.get("env") or {}),
-            discovery=dict(d.get("discovery") or {}),
-            sch=dict(d.get("sch") or {}),
-            pcb=dict(d.get("pcb") or {}),
-            library=dict(d.get("library") or {}),
-            production=dict(d.get("production") or {}),
-            steps=[RuntimeStep(**s) for s in (d.get("steps") or []) if isinstance(s, dict)],
+            available=d.get("available") is True,
+            reason=str(d.get("reason") or ""),
+            note=str(d.get("note") or ""),
+            source=str(d.get("source") or ""),
+            cli=str(d.get("cli") or ""),
+            cli_version=str(d.get("cli_version") or ""),
+            session_id=str(d.get("session_id") or ""),
+            project_dir=str(d.get("project_dir") or ""),
+            project_sha256=str(d.get("project_sha256") or ""),
+            project_files=project_files,
+            external_project=d.get("external_project") is True,
+            upstream=_dict_field("upstream"),
+            collected_at=str(d.get("collected_at") or ""),
+            env=_dict_field("env"),
+            discovery=_dict_field("discovery"),
+            sch=_dict_field("sch"),
+            pcb=_dict_field("pcb"),
+            library=_dict_field("library"),
+            production=_dict_field("production"),
+            steps=steps,
         )
 
 
@@ -662,6 +701,19 @@ def unavailable(reason: str, steps: list[RuntimeStep] | None = None) -> RuntimeE
 # --------------------------------------------------------------------------
 
 
+def _walk_project_files(project_dir: str):
+    if not os.path.isdir(project_dir):
+        raise FileNotFoundError(f"工程目录不存在或不是目录: {project_dir}")
+
+    def _on_walk_error(exc: OSError) -> None:
+        raise OSError(f"工程子目录不可遍历: {getattr(exc, 'filename', '') or project_dir}: {exc}") from exc
+
+    for root, _dirs, files in os.walk(project_dir, onerror=_on_walk_error):
+        for fn in files:
+            if fn.lower().endswith(_PROJECT_SUFFIXES):
+                yield os.path.join(root, fn)
+
+
 def project_files_sha256(project_dir: str) -> dict[str, str]:
     """逐个工程源文件的 sha256（按相对路径排序）。
 
@@ -670,19 +722,18 @@ def project_files_sha256(project_dir: str) -> dict[str, str]:
 
     与 `project_manifest_sha256` 的关系：后者是这些条目的整体哈希，
     **算法保持不变**（已归档证据里的哈希不能因为重构而失效）。
+
+    任何工程源文件或子目录读取失败都会直接抛出 OSError，绝不静默跳过
+    （静默跳过会让清单漏文件，进而破坏采集前后与归档核对的一致性）。
     """
     out: dict[str, str] = {}
-    for root, _dirs, files in os.walk(project_dir):
-        for fn in files:
-            if not fn.lower().endswith(_PROJECT_SUFFIXES):
-                continue
-            full = os.path.join(root, fn)
-            rel = os.path.relpath(full, project_dir).replace("\\", "/")
-            try:
-                with open(full, "rb") as f:
-                    out[rel] = hashlib.sha256(f.read()).hexdigest()
-            except OSError:
-                continue
+    for full in _walk_project_files(project_dir):
+        rel = os.path.relpath(full, project_dir).replace("\\", "/")
+        try:
+            with open(full, "rb") as f:
+                out[rel] = hashlib.sha256(f.read()).hexdigest()
+        except OSError as exc:
+            raise OSError(f"读取工程源文件失败 {rel}: {exc}") from exc
     return dict(sorted(out.items()))
 
 
@@ -691,20 +742,17 @@ def project_manifest_sha256(project_dir: str) -> str:
 
     只覆盖编辑器会同步的工程源文件（`.eprj3` / `.esch2` / `.epcb2` / `.epan2` / `.ecfg`），
     不含 `export/` 下的导出产物——导出物变化不影响运行时取证的有效性。
+    对可读工程文件的哈希算法保持不变；读取失败抛出 OSError 而非跳过。
     """
     items: list[str] = []
-    for root, _dirs, files in os.walk(project_dir):
-        for fn in files:
-            if not fn.lower().endswith(_PROJECT_SUFFIXES):
-                continue
-            full = os.path.join(root, fn)
-            rel = os.path.relpath(full, project_dir).replace("\\", "/")
-            try:
-                with open(full, "rb") as f:
-                    digest = hashlib.sha256(f.read()).hexdigest()
-            except OSError:
-                continue
-            items.append(f"{rel}:{digest}")
+    for full in _walk_project_files(project_dir):
+        rel = os.path.relpath(full, project_dir).replace("\\", "/")
+        try:
+            with open(full, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+        except OSError as exc:
+            raise OSError(f"读取工程源文件失败 {rel}: {exc}") from exc
+        items.append(f"{rel}:{digest}")
     items.sort()
     return hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest()
 
@@ -864,13 +912,22 @@ def _invoke(
 
 
 def _schematics_synced(pages: list[dict], evidence: dict) -> bool:
+    """与运行时断言 `_sch_pages` 保持同一口径：ready/ok/timeout 必须是布尔 True/False。
+
+    `pages` 容器不是列表时一律视为未同步（False），不能把畸形容器当空列表放行。
+    """
+    if not isinstance(evidence, dict):
+        return False
+    raw_pages = evidence.get("pages")
+    if not isinstance(raw_pages, list):
+        return False
     synced = set()
-    for page in evidence.get("pages") or []:
+    for page in raw_pages:
         if not isinstance(page, dict):
             continue
         wait = page.get("wait")
         if (page.get("ready") is True and isinstance(wait, dict) and wait.get("ok") is True
-                and wait.get("timeout") is not True and "__error" not in wait):
+                and wait.get("timeout") is False and "__error" not in wait):
             synced.add(page.get("uuid"))
     return all(page["uuid"] in synced for page in pages)
 
@@ -1003,7 +1060,10 @@ def _collect_once(
         return unavailable(reason, steps)
     step("doctor", True, f"connected={endpoint.get('connected')} / versionMatch={endpoint.get('versionMatch')}", doctor_af)
 
-    manifest = project_manifest_sha256(project_dir)
+    try:
+        manifest = project_manifest_sha256(project_dir)
+    except OSError as exc:
+        return unavailable(f"工程清单哈希计算失败（有源文件不可读）：{type(exc).__name__}: {exc}", steps)
 
     tmp_root = tempfile.mkdtemp(prefix="assertboard-runtime-")
     copy_dir = os.path.join(tmp_root, os.path.basename(os.path.abspath(project_dir)))
@@ -1015,7 +1075,12 @@ def _collect_once(
         except (OSError, shutil.Error) as exc:
             step("copy", False, f"复制工程副本失败: {type(exc).__name__}: {exc}")
             return unavailable(f"复制工程副本失败：{type(exc).__name__}: {exc}", steps)
-        if project_manifest_sha256(copy_dir) != manifest:
+        try:
+            copy_manifest = project_manifest_sha256(copy_dir)
+        except OSError as exc:
+            step("copy", False, f"副本清单哈希计算失败: {type(exc).__name__}: {exc}")
+            return unavailable(f"副本清单哈希计算失败：{type(exc).__name__}: {exc}", steps)
+        if copy_manifest != manifest:
             step("copy", False, "复制后哈希与输入工程不一致")
             return unavailable("复制时工程发生变化，请在保存稳定后重新取证", steps)
         step("copy", True, f"已复制工程副本到 {copy_dir}")
@@ -1028,8 +1093,13 @@ def _collect_once(
             step("open", False, err, open_af)
             return unavailable(f"打开工程副本失败：{err}", steps)
         if not payload.get("ok"):
-            e = payload.get("error") or {}
-            msg = f"{e.get('code', '')} {e.get('message', '')}".strip()
+            raw_open_err = payload.get("error")
+            e = (
+                raw_open_err
+                if isinstance(raw_open_err, dict)
+                else ({"message": str(raw_open_err)} if raw_open_err else {})
+            )
+            msg = f"{e.get('code', '')} {e.get('message', '')}".strip() or "open 未返回 ok=true"
             step("open", False, msg, open_af)
             return unavailable(f"打开工程副本失败：{msg}", steps)
 
@@ -1043,6 +1113,12 @@ def _collect_once(
             return unavailable("打开工程副本后未取得 sessionId", steps)
         step("open", True, f"sessionId={session_id}", open_af)
 
+        try:
+            project_files = project_files_sha256(project_dir)
+        except OSError as exc:
+            step("project_files_sha256", False, f"{type(exc).__name__}: {exc}")
+            return unavailable(f"工程逐文件哈希计算失败（有源文件不可读）：{type(exc).__name__}: {exc}", steps)
+
         ev = RuntimeEvidence(
             available=True,
             source="fresh",
@@ -1050,9 +1126,9 @@ def _collect_once(
             session_id=session_id,
             project_dir=os.path.abspath(project_dir),
             project_sha256=manifest,
-            project_files=project_files_sha256(project_dir),
+            project_files=project_files,
             external_project=bool(external_project),
-            upstream=dict(upstream or {}),
+            upstream=dict(upstream) if isinstance(upstream, dict) else {},
             collected_at=datetime.datetime.now().isoformat(timespec="seconds"),
         )
         # 后续 step() 继续往同一个 list 追加，因此必须共享引用
@@ -1063,7 +1139,8 @@ def _collect_once(
             step("probe_env", False, err, env_af)
             return unavailable(f"环境探针失败：{err}", steps)
         ev.env = env_value
-        ev.cli_version = str((env_value.get("env") or {}).get("version") or "")
+        env_meta = env_value.get("env")
+        ev.cli_version = str(env_meta.get("version") or "") if isinstance(env_meta, dict) else ""
 
         if env_value.get("ready") is not True:
             step("probe_env", False, f"工程树始终未就绪（重试 {env_value.get('attempts')} 次）", env_af)
@@ -1088,20 +1165,46 @@ def _collect_once(
             ev.reason = reason
             return ev
 
+        raw_schematics = env_value.get("schematics")
+        raw_pcbs = env_value.get("pcbs")
+        discovery_problem = ""
+        if raw_schematics is not None and not isinstance(raw_schematics, list):
+            discovery_problem = "工程图页列表格式异常（schematics 不是数组）"
+        elif raw_pcbs is not None and not isinstance(raw_pcbs, list):
+            discovery_problem = "工程 PCB 列表格式异常（pcbs 不是数组）"
+
         pages: list[dict] = []
-        for s in env_value.get("schematics") or []:
-            if not isinstance(s, dict):
-                continue
-            for p in s.get("page") or []:
-                if isinstance(p, dict) and p.get("uuid"):
-                    pages.append(
-                        {"uuid": p["uuid"], "name": p.get("name", ""), "schematic": s.get("name", "")}
-                    )
-        pcbs: list[dict] = [
-            {"uuid": b.get("uuid"), "name": b.get("name", "")}
-            for b in (env_value.get("pcbs") or [])
-            if isinstance(b, dict) and b.get("uuid")
-        ]
+        pcbs: list[dict] = []
+        if not discovery_problem:
+            for s in raw_schematics or []:
+                if not isinstance(s, dict):
+                    discovery_problem = "工程图页列表包含非对象条目，无法确认完整图页范围"
+                    break
+                s_pages = s.get("page")
+                if s_pages is not None and not isinstance(s_pages, list):
+                    discovery_problem = "原理图页明细 page 字段不是数组"
+                    break
+                page_bad = any(not isinstance(p, dict) for p in (s_pages or []))
+                if page_bad:
+                    discovery_problem = "原理图页明细包含非对象条目，无法确认完整图页范围"
+                    break
+                for p in s_pages or []:
+                    if p.get("uuid"):
+                        pages.append(
+                            {"uuid": p["uuid"], "name": p.get("name", ""), "schematic": s.get("name", "")}
+                        )
+        if not discovery_problem:
+            for b in raw_pcbs or []:
+                if not isinstance(b, dict):
+                    discovery_problem = "PCB 列表包含非对象条目，无法确认完整 PCB 范围"
+                    break
+                if b.get("uuid"):
+                    pcbs.append({"uuid": b.get("uuid"), "name": b.get("name", "")})
+        if discovery_problem:
+            step("probe_env", False, discovery_problem, env_af)
+            ev.available = False
+            ev.reason = discovery_problem
+            return ev
         ev.discovery = {
             "ready": True,
             "attempts": env_value.get("attempts"),
@@ -1122,10 +1225,17 @@ def _collect_once(
             step("probe_sch", False, err, sch_af)
             return unavailable(f"原理图探针失败：{err}", steps)
         ev.sch = sch_value
-        step("probe_sch", True, f"图页 {len(sch_value.get('pages') or [])} 张", sch_af)
+        sch_pages_list = sch_value.get("pages") if isinstance(sch_value.get("pages"), list) else []
+        step("probe_sch", True, f"图页 {len(sch_pages_list)} 张", sch_af)
         sch_synced = _schematics_synced(pages, sch_value)
-        if pages:
-            step("wait_schematic", sch_synced, "原理图一致性屏障已通过" if sch_synced else "至少一个原理图页未完成一致性等待", sch_af)
+        if pages or not isinstance(sch_value.get("pages"), list):
+            wait_detail = (
+                "原理图一致性屏障已通过"
+                if sch_synced
+                else ("原理图探针 pages 字段缺失或不是数组" if not isinstance(sch_value.get("pages"), list)
+                      else "至少一个原理图页未完成一致性等待")
+            )
+            step("wait_schematic", sch_synced, wait_detail, sch_af)
 
         pcb_code = (PROBE_PCB.replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
                     .replace("__SCH_SYNCED__", json.dumps(sch_synced)))
@@ -1134,19 +1244,21 @@ def _collect_once(
             step("probe_pcb", False, err, pcb_af)
             return unavailable(f"PCB 探针失败：{err}", steps)
         ev.pcb = pcb_value
-        step("probe_pcb", True, f"PCB {len(pcb_value.get('pcbs') or [])} 块", pcb_af)
+        pcb_list = pcb_value.get("pcbs") if isinstance(pcb_value.get("pcbs"), list) else []
+        step("probe_pcb", isinstance(pcb_value.get("pcbs"), list), f"PCB {len(pcb_list)} 块", pcb_af)
 
         if with_production and not sch_synced:
             reason = "原理图文档未通过一致性屏障，未读取生产数据"
             step("probe_production", False, reason)
             ev.production = {"errors": {"__probe__": reason}}
         elif with_production:
+            prefixes = [detail_prefixes] if isinstance(detail_prefixes, str) else list(detail_prefixes or [])
             prod_code = (
                 PROBE_PRODUCTION.replace("__PAGES__", json.dumps(pages, ensure_ascii=False))
                 .replace("__PCBS__", json.dumps(pcbs, ensure_ascii=False))
                 .replace(
                     "__DETAIL_PREFIXES__",
-                    json.dumps(list(detail_prefixes or []), ensure_ascii=False),
+                    json.dumps([str(x) for x in prefixes], ensure_ascii=False),
                 )
             )
             prod_value, err, prod_af = invoke_audited(
@@ -1161,33 +1273,53 @@ def _collect_once(
                 # 生产数据探针失败不影响已取到的 ERC/DRC/叠层证据：只记失败。
                 step("probe_production", False, err, prod_af)
                 ev.production = {"errors": {"__probe__": err}}
+            elif prod_value.get("errors") is not None and not isinstance(prod_value.get("errors"), dict):
+                reason = f"生产探针 errors 字段格式异常（{type(prod_value.get('errors')).__name__}）"
+                ev.production = {"errors": {"__probe__": reason}}
+                step("probe_production", False, reason, prod_af)
             elif (prod_value.get("errors") or {}).get("__probe__"):
                 ev.production = prod_value
                 step("probe_production", False, str(prod_value["errors"]["__probe__"]), prod_af)
             else:
                 ev.production = prod_value
-                sch_sum = ((prod_value.get("sch") or {}).get("summary") or {})
-                pcb_sum = ((prod_value.get("pcb") or {}).get("summary") or {})
-                diff = prod_value.get("diff") or {}
-                step(
-                    "probe_production",
-                    True,
+                malformed_sections = [
+                    k for k in ("sch", "pcb", "diff", "files", "board")
+                    if prod_value.get(k) is not None and not isinstance(prod_value.get(k), dict)
+                ]
+                sch_node = prod_value.get("sch") if isinstance(prod_value.get("sch"), dict) else {}
+                pcb_node = prod_value.get("pcb") if isinstance(prod_value.get("pcb"), dict) else {}
+                for label, node in (("sch", sch_node), ("pcb", pcb_node)):
+                    if node.get("summary") is not None and not isinstance(node.get("summary"), dict):
+                        malformed_sections.append(f"{label}.summary")
+                sch_sum = sch_node.get("summary") if isinstance(sch_node.get("summary"), dict) else {}
+                pcb_sum = pcb_node.get("summary") if isinstance(pcb_node.get("summary"), dict) else {}
+                diff = prod_value.get("diff") if isinstance(prod_value.get("diff"), dict) else {}
+                only_pcb = diff.get("onlyInPcb") if isinstance(diff.get("onlyInPcb"), list) else []
+                files_map = prod_value.get("files") if isinstance(prod_value.get("files"), dict) else {}
+                detail = (
                     f"原理图器件 {sch_sum.get('components')} / PCB 器件 {pcb_sum.get('components')}；"
-                    f"仅 PCB {len(diff.get('onlyInPcb') or [])} 个；"
+                    f"仅 PCB {len(only_pcb)} 个；"
                     f"引脚级差异 {diff.get('pinDiffCount')} 条；"
-                    f"导出文件 {sorted((prod_value.get('files') or {}).keys())}",
-                    prod_af,
+                    f"导出文件 {sorted(str(k) for k in files_map.keys())}"
                 )
+                if malformed_sections:
+                    detail += f"；结构异常子项：{', '.join(malformed_sections)}"
+                step("probe_production", not malformed_sections, detail, prod_af)
 
         ids = lcsc_ids
+        if isinstance(ids, str):
+            ids = [ids]
         if ids is None:
             # 未显式给编号时，从网表摘要里推导（外部工程没有 export/ 网表文件）
-            ids = sorted(
-                set(((ev.production.get("sch") or {}).get("summary") or {}).get("uniqueLcsc") or [])
-            )
+            prod_dict = ev.production if isinstance(ev.production, dict) else {}
+            prod_sch = prod_dict.get("sch") if isinstance(prod_dict.get("sch"), dict) else {}
+            prod_sch_sum = prod_sch.get("summary") if isinstance(prod_sch.get("summary"), dict) else {}
+            raw_unique = prod_sch_sum.get("uniqueLcsc")
+            ids = list(raw_unique) if isinstance(raw_unique, list) else []
 
         if ids:
-            ids = sorted({str(i).strip() for i in ids if str(i).strip()})
+            ids = sorted({str(i).strip() for i in ids if isinstance(i, str) and i.strip()}) or []
+        if ids:
             code = PROBE_LIBRARY.replace("__IDS__", json.dumps(ids, ensure_ascii=False))
             lib_value, err, lib_af = invoke_audited("probe_library", session_id, code, tmp_root, "library")
             if lib_value is None:
@@ -1195,13 +1327,22 @@ def _collect_once(
                 step("probe_library", False, err, lib_af)
                 ev.library = {"systemLib": None, "devices": {}, "errors": {"__probe__": err}}
             else:
-                ev.library = lib_value
-                step(
-                    "probe_library",
-                    True,
-                    f"查询 {len(ids)} 个编号，命中 {len(lib_value.get('devices') or {})} 个",
-                    lib_af,
-                )
+                lib_devs = lib_value.get("devices")
+                lib_errs = lib_value.get("errors")
+                if (lib_devs is not None and not isinstance(lib_devs, dict)) or (
+                    lib_errs is not None and not isinstance(lib_errs, dict)
+                ):
+                    reason = "器件库探针返回的 devices/errors 容器格式异常"
+                    step("probe_library", False, reason, lib_af)
+                    ev.library = {"systemLib": lib_value.get("systemLib"), "devices": {}, "errors": {"__probe__": reason}}
+                else:
+                    ev.library = lib_value
+                    step(
+                        "probe_library",
+                        True,
+                        f"查询 {len(ids)} 个编号，命中 {len(lib_devs) if isinstance(lib_devs, dict) else 0} 个",
+                        lib_af,
+                    )
 
         return ev
     finally:
@@ -1211,10 +1352,11 @@ def _collect_once(
                 [cli_path(), "session", "close", "--session", session_id, "--destroy"],
                 timeout=60,
             )
-            if payload is not None and payload.get("ok"):
+            if isinstance(payload, dict) and payload.get("ok") is True:
                 steps.append(RuntimeStep("session_close", True, f"sessionId={session_id}", close_af))
             else:
-                reason = err or str((payload or {}).get("error") or "session close 未返回 ok=true")
+                close_err = payload.get("error") if isinstance(payload, dict) else None
+                reason = err or str(close_err or "session close 未返回 ok=true")
                 step("session_close", False, reason, close_af)
                 if ev is not None and ev.available:
                     ev.available = False
@@ -1268,12 +1410,20 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
             return unavailable(
                 f"归档证据不可读：无法读取工程目录: {type(exc).__name__}: {exc}"
             )
+    sha_hex = ev.project_sha256.strip().lower() if isinstance(ev.project_sha256, str) else ""
+    valid_sha = (
+        len(sha_hex) == 64 and all(c in "0123456789abcdef" for c in sha_hex)
+        and sha_hex != hashlib.sha256(b"").hexdigest()
+    )
+    if not valid_sha:
+        return unavailable("归档证据的 project_sha256 缺失或不是有效的工程清单哈希（64 位十六进制且非空清单）")
+
     if ev.external_project and not has_local_project:
         # 外部工程（无 LICENSE，不随仓库分发）：本地没有工程文件时无从校验哈希。
         # 这时归档证据仍然是「取证当时那份工程」的记录，可用于判定，
         # 但必须在 note 里写明「未校验工程一致性」并给出复现方式。
         ev.source = "archived"
-        up = ev.upstream or {}
+        up = ev.upstream if isinstance(ev.upstream, dict) else {}
         where = f"{up.get('repo', '')}@{up.get('commit', '')}/{up.get('path', '')}".strip("@/")
         ev.note = (
             "外部工程：工程文件不随本仓库分发，本地未取到工程，"
@@ -1282,7 +1432,15 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
         )
         return ev
 
-    current = project_manifest_sha256(project_dir)
+    if not has_local_project:
+        return unavailable(
+            "非外部工程归档在本地目录找不到 .eprj3 工程文件，拒绝免哈希核对放行"
+        )
+
+    try:
+        current = project_manifest_sha256(project_dir)
+    except OSError as exc:
+        return unavailable(f"无法读取工程目录并计算清单哈希: {type(exc).__name__}: {exc}")
     if ev.project_sha256 != current:
         return unavailable(
             "归档证据与当前工程不一致（工程文件清单哈希已变），"

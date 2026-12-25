@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -103,6 +104,63 @@ class TestCollectionBarriers(unittest.TestCase):
         self.assertIn("const schematicSynced = false;", invoke.call_args.args[1])
         self.assertIn("一致性屏障", evidence.production["errors"]["__probe__"])
         self.assertFalse(next(step for step in evidence.steps if step.name == "wait_schematic").ok)
+        # _schematics_synced 必须与运行时断言同一严格布尔口径，且拒绝非列表容器
+        self.assertFalse(rt._schematics_synced(
+            [{"uuid": "P1"}], {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True}}]}
+        ))
+        self.assertFalse(rt._schematics_synced(
+            [{"uuid": "P1"}],
+            {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True, "timeout": "false"}}]},
+        ))
+        self.assertFalse(rt._schematics_synced([{"uuid": "P1"}], {"pages": "oops"}))
+        # probe_env 的 schematics / pcbs 含非对象条目或非数组时必须整体不可用，不得静默跳过
+        for bad_field in ({"schematics": "oops"}, {"pcbs": "oops"}, {"schematics": ["bad"]}, {"pcbs": [123]}):
+            bad_env = json.loads(json.dumps(self.env))
+            bad_env.update(bad_field)
+            with mock.patch.object(rt, "_run", side_effect=[(self.doctor, ""), (self.opened, ""), (self.closed, "")]), \
+                 mock.patch.object(rt, "_invoke", side_effect=[(bad_env, "")]):
+                ev_bad = rt.collect(str(self.project))
+            self.assertFalse(ev_bad.available, bad_field)
+            self.assertIn("列表", ev_bad.reason)
+        # 生产探针 errors 非对象、uniqueLcsc 字符串、detail_prefixes 字符串都不得崩溃或拆成单字符
+        clean_sch = {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True, "timeout": False}}]}
+        env_one = json.loads(json.dumps(self.env))
+        env_one["schematics"] = [{"name": "S1", "page": [{"uuid": "P1"}]}]
+        bad_prod = {"errors": "boom"}
+        with mock.patch.object(rt, "_run", side_effect=[(self.doctor, ""), (self.opened, ""), (self.closed, "")]), \
+             mock.patch.object(rt, "_invoke", side_effect=[(env_one, ""), (clean_sch, ""), ({"pcbs": []}, ""), (bad_prod, "")]):
+            ev_bad_err = rt.collect(str(self.project), detail_prefixes="LED")
+        self.assertTrue(ev_bad_err.available)
+        self.assertIn("__probe__", ev_bad_err.production["errors"])
+        self.assertFalse(next(s for s in ev_bad_err.steps if s.name == "probe_production").ok)
+
+        str_lcsc_prod = {
+            "errors": {},
+            "sch": {"summary": {"components": 2, "uniqueLcsc": "C123"}},
+            "pcb": {"summary": {"components": 2}},
+            "diff": {}, "files": {},
+        }
+        inv_seen: list = []
+
+        def _fake_invoke(session_id, code, workdir, name, **kw):
+            inv_seen.append((name, code))
+            mapping = {
+                "env": env_one,
+                "sch": clean_sch,
+                "pcb": {"pcbs": []},
+                "production": str_lcsc_prod,
+            }
+            return mapping[name], ""
+
+        with mock.patch.object(rt, "_run", side_effect=[(self.doctor, ""), (self.opened, ""), (self.closed, "")]), \
+             mock.patch.object(rt, "_invoke", side_effect=_fake_invoke):
+            ev_str_lcsc = rt.collect(str(self.project), detail_prefixes="LED")
+        self.assertTrue(ev_str_lcsc.available)
+        called_names = [n for n, _ in inv_seen]
+        self.assertNotIn("library", called_names, "uniqueLcsc 为字符串时不得按单字符查询库")
+        prod_codes = [c for n, c in inv_seen if n == "production"]
+        self.assertEqual(len(prod_codes), 1)
+        self.assertIn('const detailPrefixes = ["LED"];', prod_codes[0])
 
     def test_failed_session_close_cannot_yield_available_evidence(self):
         self.env["schematics"] = []
@@ -124,8 +182,8 @@ class TestCollectionBarriers(unittest.TestCase):
 
     def test_audit_dir_persists_per_step_raw_json_and_round_trips(self):
         audit_dir = self.project.parent / "step-logs"
-        sch = {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True}},
-                         {"uuid": "P2", "ready": True, "wait": {"ok": True}}]}
+        sch = {"pages": [{"uuid": "P1", "ready": True, "wait": {"ok": True, "timeout": False}},
+                         {"uuid": "P2", "ready": True, "wait": {"ok": True, "timeout": False}}]}
         pcb_out = {"pcbs": [{"uuid": "B1", "ready": True}]}
         prod_out = {"sch": {"summary": {"components": 1, "uniqueLcsc": ["C22775"]}},
                     "pcb": {"summary": {"components": 1}}, "diff": {"onlyInPcb": [], "pinDiffCount": 0}, "files": {}}
@@ -1302,6 +1360,23 @@ class TestArchive(unittest.TestCase):
         p = self._project()
         h1 = rt.project_manifest_sha256(p)
         self.assertEqual(h1, rt.project_manifest_sha256(p))
+        # 缺失目录与不可读源文件必须抛 OSError，不得静默跳过文件伪造空清单哈希
+        with self.assertRaises(FileNotFoundError):
+            rt.project_manifest_sha256(os.path.join(p, "no-such-dir"))
+        with self.assertRaises(OSError):
+            rt.project_files_sha256(os.path.join(p, "no-such-dir"))
+        real_open = open
+
+        def _deny_sch(file, *args, **kwargs):
+            if str(file).lower().endswith(".esch2"):
+                raise PermissionError("locked")
+            return real_open(file, *args, **kwargs)
+
+        with mock.patch("builtins.open", side_effect=_deny_sch):
+            with self.assertRaises(OSError):
+                rt.project_manifest_sha256(p)
+            with self.assertRaises(OSError):
+                rt.project_files_sha256(p)
         with open(os.path.join(p, "sch", "a.esch2"), "w", encoding="utf-8") as f:
             f.write('[{"x":1}]')
         self.assertNotEqual(h1, rt.project_manifest_sha256(p))
@@ -1350,12 +1425,33 @@ class TestArchive(unittest.TestCase):
         p = self._project()
         path = os.path.join(p, "runtime", "evidence.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        for raw in ("[]", '{"project_files": ["x"]}', '{"steps": [{"bogus": 1}]}'):
+        for raw in (
+            "[]",
+            '{"project_files": ["x"]}',
+            '{"steps": [{"bogus": 1}]}',
+            '{"steps": "oops"}',
+            '{"steps": [{"name": "a"}]}',
+            '{"steps": [{"name": "a", "ok": "false"}]}',
+            '{"sch": ["x"]}',
+            '{"production": "bad"}',
+            '{"project_files": {"a": 123}}',
+        ):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(raw)
             got = rt.load_archived(path, p)
             self.assertFalse(got.available, raw)
             self.assertIn("归档证据不可读", got.reason)
+        # 非外部工程归档在本地无 .eprj3 目录时不得靠空清单哈希放行；非法 project_sha256 也拒绝
+        for ext, sha, proj_dir in (
+            (False, hashlib.sha256(b"").hexdigest(), os.path.join(p, "empty-dir")),
+            (False, "", p),
+            (True, "not-a-hash", os.path.join(p, "no-dir")),
+        ):
+            os.makedirs(os.path.join(p, "empty-dir"), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"available": True, "external_project": ext, "project_sha256": sha}, f)
+            got = rt.load_archived(path, proj_dir)
+            self.assertFalse(got.available, (ext, sha))
 
     def test_unreadable_project_dir_is_unavailable(self):
         p = self._project()
@@ -1379,6 +1475,17 @@ class TestArchive(unittest.TestCase):
         self.assertEqual(back.cli_version, ev.cli_version)
         self.assertEqual(len(back.sch["pages"]), 1)
         self.assertEqual(len(back.steps), len(ev.steps))
+        # 字符串 "false" / "true" 不得被 bool() 当作 True；provenance 对畸形容器也不崩溃
+        b2 = rt.RuntimeEvidence.from_dict({"available": "false", "external_project": "false"})
+        self.assertIs(b2.available, False)
+        self.assertIs(b2.external_project, False)
+        b2.upstream = "bad"
+        b2.project_files = ["bad"]
+        b2.steps = ["bad"]
+        prov = b2.provenance()
+        self.assertEqual(prov["upstream"], {})
+        self.assertEqual(prov["project_files_sha256"], {})
+        self.assertEqual(prov["steps_failed"], [""])
 
     def test_obtain_off_mode(self):
         old = os.environ.get("ASSERTBOARD_RUNTIME")

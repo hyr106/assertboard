@@ -638,6 +638,26 @@ class TestManufactureFiles(unittest.TestCase):
         r_no_files = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod)))
         self.assertEqual(r_no_files.verdict, Verdict.UNVERIFIABLE, r_no_files.note)
         self.assertIn("文件清单", r_no_files.note)
+        # size 缺失、空字符串、或文件记录本身非对象都属于证据异常 → UNVERIFIABLE，不能当成 0 字节 FAIL
+        for bad_size in (None, ""):
+            prod_s = production()
+            prod_s["files"]["gerber"]["size"] = bad_size
+            r_s = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod_s)))
+            self.assertEqual(r_s.verdict, Verdict.UNVERIFIABLE, r_s.note)
+            self.assertIn("size", r_s.note)
+        prod_del = production()
+        prod_del["files"]["gerber"].pop("size")
+        r_del = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod_del)))
+        self.assertEqual(r_del.verdict, Verdict.UNVERIFIABLE, r_del.note)
+        prod_rec = production()
+        prod_rec["files"]["gerber"] = "corrupted"
+        r_rec = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod_rec)))
+        self.assertEqual(r_rec.verdict, Verdict.UNVERIFIABLE, r_rec.note)
+        prod_errs = production()
+        prod_errs["errors"] = "corrupted-errors"
+        r_errs = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod_errs)))
+        self.assertEqual(r_errs.verdict, Verdict.UNVERIFIABLE, r_errs.note)
+        self.assertIn("errors", r_errs.note)
 
 
 class TestBomQuantity(unittest.TestCase):
