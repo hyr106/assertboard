@@ -22,6 +22,51 @@ from .reasons import decidability_summary
 from .severity import kind_severity, normalize_severity, release_summary
 
 
+def _safe_text(value: Any) -> str:
+    """安全转字符串并剔除孤立代理字符，保证 JSON/UTF-8 可编码。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _safe_repr(value: Any) -> str:
+    try:
+        text = repr(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _result_verdict_value(v: Any) -> str:
+    raw = getattr(v, "value", v)
+    return _safe_text(raw)
+
+
+def _violation_dict(v: Any) -> dict[str, str]:
+    if isinstance(v, Violation):
+        return v.to_dict()
+    if isinstance(v, dict):
+        out: dict[str, str] = {}
+        for k, val in v.items():
+            s = _safe_text(val)
+            if s:
+                out[_safe_text(k)] = s
+        return out
+    return {}
+
+
 class Verdict(str, Enum):
     PASS = "PASS"
     FAIL = "FAIL"
@@ -59,31 +104,40 @@ class Violation:
             "designator", "pin", "net", "expected", "actual", "detail",
             "pcb_x_mm", "pcb_y_mm", "sch_page", "sch_x", "sch_y",
         ):
-            v = getattr(self, k)
+            v = _safe_text(getattr(self, k, ""))
             if v:
                 out[k] = v
         return out
 
     def describe(self) -> str:
         parts = []
-        if self.designator:
-            loc = self.designator
-            if self.pin:
-                loc += f".{self.pin}"
+        des = _safe_text(self.designator)
+        pin = _safe_text(self.pin)
+        net = _safe_text(self.net)
+        sch_page = _safe_text(self.sch_page)
+        sch_x = _safe_text(self.sch_x)
+        sch_y = _safe_text(self.sch_y)
+        pcb_x = _safe_text(self.pcb_x_mm)
+        pcb_y = _safe_text(self.pcb_y_mm)
+        detail = _safe_text(self.detail)
+        if des:
+            loc = des
+            if pin:
+                loc += f".{pin}"
             parts.append(loc)
-        if self.net:
-            parts.append(f"net={self.net}")
-        if self.sch_page:
-            loc = f"图页 {self.sch_page}"
-            if self.sch_x or self.sch_y:
-                loc += f"({self.sch_x},{self.sch_y})"
+        if net:
+            parts.append(f"net={net}")
+        if sch_page:
+            loc = f"图页 {sch_page}"
+            if sch_x or sch_y:
+                loc += f"({sch_x},{sch_y})"
             parts.append(loc)
-        if self.pcb_x_mm or self.pcb_y_mm:
-            parts.append(f"PCB({self.pcb_x_mm},{self.pcb_y_mm})mm")
-        if self.expected or self.actual:
-            parts.append(f"期望 {self.expected!r} / 实际 {self.actual!r}")
-        if self.detail:
-            parts.append(self.detail)
+        if pcb_x or pcb_y:
+            parts.append(f"PCB({pcb_x},{pcb_y})mm")
+        if self.expected or self.actual or _safe_text(self.expected) or _safe_text(self.actual):
+            parts.append(f"期望 {_safe_repr(self.expected)} / 实际 {_safe_repr(self.actual)}")
+        if detail:
+            parts.append(detail)
         return " | ".join(parts) if parts else "(无定位信息)"
 
 
@@ -112,19 +166,21 @@ class Result:
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
-            "id": self.assertion_id,
-            "kind": self.kind,
-            "description": self.description,
-            "verdict": self.verdict.value,
-            "severity": self.severity,
-            "violations": [v.to_dict() for v in self.violations],
-            "evidence": self.evidence,
-            "note": self.note,
+            "id": _safe_text(self.assertion_id),
+            "kind": _safe_text(self.kind),
+            "description": _safe_text(self.description),
+            "verdict": _result_verdict_value(self.verdict),
+            "severity": _safe_text(self.severity),
+            "violations": [_violation_dict(v) for v in (self.violations or [])],
+            "evidence": _safe_text(self.evidence),
+            "note": _safe_text(self.note),
         }
-        if self.reason_code:
-            out["reason_code"] = self.reason_code
-        if self.remediation:
-            out["remediation"] = self.remediation
+        reason_code = _safe_text(self.reason_code)
+        remediation = _safe_text(self.remediation)
+        if reason_code:
+            out["reason_code"] = reason_code
+        if remediation:
+            out["remediation"] = remediation
         return out
 
 
@@ -162,11 +218,18 @@ class Assertion:
             )
 
         def _text(value: Any) -> str:
-            return "" if value is None else str(value)
+            return _safe_text(value)
+
+        def _ident_text(value: Any, field_name: str) -> str:
+            if value is None:
+                return ""
+            if not isinstance(value, str):
+                raise ValueError(f"断言 {field_name} 必须是字符串，实际为 {type(value).__name__}")
+            return _safe_text(value)
 
         return cls(
-            id=_text(d.get("id")),
-            kind=_text(d.get("kind")),
+            id=_ident_text(d.get("id"), "id"),
+            kind=_ident_text(d.get("kind"), "kind"),
             description=_text(d.get("description")),
             params=params,
             source=_text(d.get("source")),
@@ -185,10 +248,18 @@ class Report:
     runtime_provenance: dict[str, Any] | None = None
 
     def add(self, r: Result) -> None:
+        if not isinstance(self.results, list):
+            self.results = []
         self.results.append(r)
 
     def count(self, v: Verdict) -> int:
-        return sum(1 for r in self.results if r.verdict == v)
+        target = v.value if isinstance(v, Verdict) else _safe_text(v)
+        n = 0
+        for r in self.results or []:
+            raw = r.get("verdict") if isinstance(r, dict) else getattr(r, "verdict", None)
+            if _result_verdict_value(raw) == target:
+                n += 1
+        return n
 
     @property
     def summary(self) -> dict[str, int]:
@@ -202,24 +273,33 @@ class Report:
 
     @property
     def release(self) -> dict[str, Any]:
-        return release_summary(self.results)
+        return release_summary(self.results or [])
 
     @property
     def decidability(self) -> dict[str, Any]:
-        return decidability_summary(self.results)
+        return decidability_summary(self.results or [])
 
     def to_dict(self) -> dict[str, Any]:
+        results_out: list[Any] = []
+        for r in self.results or []:
+            if isinstance(r, Result):
+                results_out.append(r.to_dict())
+            elif isinstance(r, dict):
+                results_out.append(dict(r))
         out = {
-            "case": self.case,
-            "generated_at": self.generated_at,
+            "case": _safe_text(self.case),
+            "generated_at": _safe_text(self.generated_at),
             "summary": self.summary,
             "release": self.release,
             "decidability": self.decidability,
-            "results": [r.to_dict() for r in self.results],
+            "results": results_out,
         }
         if self.runtime_provenance is not None:
             out["runtime_provenance"] = self.runtime_provenance
         return out
 
     def to_json(self, indent: int = 2) -> str:
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
+        try:
+            return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError(f"报告 JSON 序列化失败: {_safe_text(exc)}") from exc

@@ -83,6 +83,26 @@ class TestSchematicEvidence(unittest.TestCase):
     def test_unknown_designator_returns_none(self):
         self.assertIsNone(load_schematic(SCH3).by_designator("R99"))
 
+        # BOM 原理图 / 非路径参数 / 异常引脚字典入参容错。
+        self.assertIsNone(load_schematic(SCH3).by_designator({}))
+        self.assertIsNone(load_schematic(SCH3).pin_position("R1", 10**5000))
+        with self.assertRaises(SchematicParseError):
+            parse_schematic(10**5000)
+        with self.assertRaises(SchematicParseError):
+            load_schematic([1, 2])
+        import tempfile as _tf_aj
+
+        with _tf_aj.TemporaryDirectory() as td_bom:
+            bp = os.path.join(td_bom, "P1.esch2")
+            with open(bp, "w", encoding="utf-8-sig") as f:
+                f.write('{"type":"DOCHEAD","id":"d1"}||{"docType":"SCH_PAGE","uuid":"u1"}|\n')
+                f.write('{"type":"META","id":"m1"}||{"title":"PB"}|\n')
+                f.write('{"type":"COMPONENT","id":"c1"}||{"x":12,"y":34}|\n')
+                f.write('{"type":"ATTR","id":"a1"}||{"parentId":"c1","key":"Designator","value":"R7"}|\n')
+            sb = load_schematic(td_bom)
+            self.assertEqual(sb.page_names, ["PB"])
+            self.assertEqual(sb.by_designator("R7").x, 12.0)
+
     def test_non_object_head_and_body_are_counted_separately(self):
         import tempfile
 
@@ -353,6 +373,32 @@ class TestLocationEnrichment(unittest.TestCase):
         self.assertEqual(d["sch_page"], "P1")
         self.assertEqual(d["pcb_x_mm"], "1.5")
         self.assertNotIn("sch_y", d)  # 空字段不输出
+
+        # 超大整数/孤立代理 Violation、字符串 verdict 的 Result、坏 id 的 Assertion 与 dict 型 results 的 Report 不崩溃。
+        v_big = Violation(designator="R\ud800", expected=10**5000, actual="x\ud800")
+        v_big.describe().encode("utf-8")
+        vd = v_big.to_dict()
+        for val in vd.values():
+            val.encode("utf-8")
+        r_str = Result("A\ud800", "k", "d", "PASS").to_dict()
+        self.assertEqual(r_str["verdict"], "PASS")
+        r_str["id"].encode("utf-8")
+        with self.assertRaises(ValueError):
+            Assertion.from_dict({"id": 10**5000, "kind": "k", "description": "d"})
+        a_clean = Assertion.from_dict({"id": "A", "kind": "k", "description": "d\ud800"})
+        a_clean.description.encode("utf-8")
+        from assertboard.assertion import Report as _ReportAJ
+
+        rep_mix = _ReportAJ(
+            case="c\ud800",
+            results=[
+                {"verdict": "PASS", "kind": "k"},
+                Result("B", "k", "d", Verdict.FAIL),
+            ],
+        )
+        self.assertEqual(rep_mix.count(Verdict.PASS), 1)
+        self.assertEqual(rep_mix.count(Verdict.FAIL), 1)
+        rep_mix.to_json()
 
 
 if __name__ == "__main__":

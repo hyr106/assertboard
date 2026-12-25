@@ -34,6 +34,25 @@ class SchematicParseError(RuntimeError):
     """原理图文件不可解析。"""
 
 
+def _safe_text(value: object) -> str:
+    """安全转字符串（容忍异常 __str__ 与超大整数）并剔除孤立代理字符。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _is_path(value: object) -> bool:
+    return isinstance(value, (str, os.PathLike)) and bool(os.fspath(value).strip())
+
+
 @dataclass
 class SchComponent:
     """图页上的一个器件。"""
@@ -61,8 +80,12 @@ class SchComponent:
             "mirror": self.mirror,
             "unique_id": self.unique_id,
         }
-        if self.pins:
-            out["pins"] = {pin: [xy[0], xy[1]] for pin, xy in sorted(self.pins.items())}
+        if self.pins and isinstance(self.pins, dict):
+            out["pins"] = {
+                _safe_text(pin): [xy[0], xy[1]]
+                for pin, xy in sorted(self.pins.items(), key=lambda kv: _safe_text(kv[0]))
+                if isinstance(xy, (tuple, list)) and len(xy) >= 2
+            }
         return out
 
 
@@ -83,8 +106,13 @@ class Schematic:
     stats: dict[str, int] = field(default_factory=dict)
 
     def by_designator(self, designator: str) -> SchComponent | None:
+        if not isinstance(designator, str) or not designator:
+            return None
         for p in self.pages:
-            c = p.components.get(designator)
+            comps = getattr(p, "components", None)
+            if not isinstance(comps, dict):
+                continue
+            c = comps.get(designator)
             if c is not None:
                 return c
         return None
@@ -92,18 +120,26 @@ class Schematic:
     def pin_position(self, designator: str, pin: str) -> tuple[str, float, float] | None:
         """返回指定器件引脚在图页上的 (page_name, x, y)，未解析出时返回 None。"""
         c = self.by_designator(designator)
-        if c is None:
+        if c is None or not isinstance(getattr(c, "pins", None), dict):
             return None
-        xy = c.pins.get(str(pin))
-        if xy is None:
+        xy = c.pins.get(_safe_text(pin))
+        if not xy:
             return None
-        return c.page, xy[0], xy[1]
+        try:
+            x, y = float(xy[0]), float(xy[1])
+        except (TypeError, ValueError, IndexError, KeyError, OverflowError):
+            return None
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return None
+        return _safe_text(c.page), x, y
 
     def all_components(self) -> list[SchComponent]:
         out: list[SchComponent] = []
         for p in self.pages:
-            out.extend(p.components.values())
-        return sorted(out, key=lambda c: c.designator)
+            comps = getattr(p, "components", None)
+            if isinstance(comps, dict):
+                out.extend(comps.values())
+        return sorted(out, key=lambda c: _safe_text(getattr(c, "designator", "")))
 
     @property
     def page_names(self) -> list[str]:
@@ -115,13 +151,16 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
 
     空 body 不算解析失败（删除图元后残留的墓碑记录），与 PCB 解析口径一致。
     """
+    if not _is_path(path):
+        raise SchematicParseError(f"原理图路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path_s = os.fspath(path)
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path_s, encoding="utf-8-sig") as f:
             lines = f.read().split("\n")
     except FileNotFoundError:
         raise
-    except (OSError, UnicodeDecodeError) as exc:
-        raise SchematicParseError(f"原理图不可读: {path}: {exc}") from exc
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise SchematicParseError(f"原理图不可读: {path_s}: {_safe_text(exc)}") from exc
 
     recs: list[tuple[dict, dict]] = []
     stats = {"lines": 0, "bad_head": 0, "bad_body": 0, "empty_body": 0}
@@ -175,7 +214,7 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
         dh = doc[0][1]
         if dh.get("docType") != "SYMBOL":
             continue
-        uid = str(dh.get("uuid") or "")
+        uid = _safe_text(dh.get("uuid") or "")
         if not uid:
             continue
         raw_pins: dict[str, dict] = {}
@@ -183,21 +222,22 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
         for head, body in doc:
             t = head.get("type")
             if t == "PIN":
-                pid = str(head.get("id") or "")
+                pid = _safe_text(head.get("id") or "")
                 if pid:
                     if body:
                         raw_pins[pid] = body
                     else:
                         raw_pins.pop(pid, None)
             elif t == "ATTR" and body:
-                parent = str(body.get("parentId") or "")
+                parent = _safe_text(body.get("parentId") or "")
                 key = body.get("key")
                 if parent and key:
-                    pin_attrs.setdefault(parent, {})[str(key)] = body.get("value")
+                    pin_attrs.setdefault(parent, {})[_safe_text(key)] = body.get("value")
         entries: list[tuple[str, float, float, str]] = []
         for pid, body in raw_pins.items():
             pnum = pin_attrs.get(pid, {}).get("Pin Number")
-            if pnum is None or str(pnum).strip() == "":
+            pnum_s = _safe_text(pnum).strip()
+            if not pnum_s:
                 continue
             try:
                 px = float(body["x"])
@@ -206,7 +246,7 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
                 continue
             if not (math.isfinite(px) and math.isfinite(py)):
                 continue
-            entries.append((str(pnum).strip(), px, py, str(body.get("partId") or "")))
+            entries.append((pnum_s, px, py, _safe_text(body.get("partId") or "")))
         if entries:
             symbols[uid] = entries
     return symbols
@@ -215,8 +255,9 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
 def parse_schematic(path: str) -> Schematic:
     """解析单个 `.esch2` 图页文件。"""
     recs, stats = _read_records(path)
+    path_s = os.fspath(path)
     if not recs:
-        raise SchematicParseError(f"原理图文件无有效记录: {path}")
+        raise SchematicParseError(f"原理图文件无有效记录: {path_s}")
 
     # 按 DOCHEAD 分块：前置块含 SYMBOL 符号库，最后一块是图页本体
     docs: list[list[tuple[dict, dict]]] = []
@@ -228,7 +269,7 @@ def parse_schematic(path: str) -> Schematic:
         if cur is not None:
             cur.append((head, body))
     if not docs:
-        raise SchematicParseError(f"原理图文件缺少 DOCHEAD: {path}")
+        raise SchematicParseError(f"原理图文件缺少 DOCHEAD: {path_s}")
 
     symbol_pins = _extract_symbol_pins(docs[:-1])
     page_recs = docs[-1]
@@ -240,24 +281,24 @@ def parse_schematic(path: str) -> Schematic:
     for head, body in page_recs:
         t = head.get("type")
         if t == "META" and not page_name:
-            page_name = str(body.get("title") or "")
+            page_name = _safe_text(body.get("title") or "")
         elif t == "COMPONENT":
-            cid = str(head.get("id") or "")
+            cid = _safe_text(head.get("id") or "")
             if cid and body:
                 raw_comps[cid] = body
         elif t == "ATTR":
-            parent = str(body.get("parentId") or "")
+            parent = _safe_text(body.get("parentId") or "")
             key = body.get("key")
             if parent and key:
-                attrs.setdefault(parent, {})[str(key)] = body.get("value")
+                attrs.setdefault(parent, {})[_safe_text(key)] = body.get("value")
 
     if not page_name:
-        page_name = os.path.splitext(os.path.basename(path))[0]
+        page_name = os.path.splitext(os.path.basename(path_s))[0]
 
-    page = SchematicPage(name=page_name, file=os.path.basename(path))
+    page = SchematicPage(name=page_name, file=os.path.basename(path_s))
     for cid, body in raw_comps.items():
         a = attrs.get(cid, {})
-        des = str(a.get("Designator") or "").strip()
+        des = _safe_text(a.get("Designator") or "").strip()
         if not des:
             continue  # 电源/地符号等无位号对象不是器件
         try:
@@ -269,8 +310,8 @@ def parse_schematic(path: str) -> Schematic:
         if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(rot)):
             continue  # NaN/Inf 坐标会让后续版面与距离计算得出假结果
         mirror = bool(body.get("isMirror"))
-        part_id = str(body.get("partId") or "")
-        sym_uuid = str(a.get("Symbol") or "")
+        part_id = _safe_text(body.get("partId") or "")
+        sym_uuid = _safe_text(a.get("Symbol") or "")
         resolved_pins: dict[str, tuple[float, float]] = {}
         raw_entries = symbol_pins.get(sym_uuid) or []
         if raw_entries:
@@ -279,17 +320,23 @@ def parse_schematic(path: str) -> Schematic:
             for pnum, _, _, _ in matched:
                 seen_counts[pnum] = seen_counts.get(pnum, 0) + 1
             for pnum, dx, dy, _ in matched:
-                if seen_counts[pnum] == 1:
-                    resolved_pins[pnum] = _transform_pin(x, y, dx, dy, rot, mirror)
+                if seen_counts[pnum] != 1:
+                    continue
+                try:
+                    px, py = _transform_pin(x, y, dx, dy, rot, mirror)
+                except (ValueError, OverflowError, ZeroDivisionError):
+                    continue
+                if math.isfinite(px) and math.isfinite(py):
+                    resolved_pins[pnum] = (px, py)
         page.components[des] = SchComponent(
             designator=des,
             page=page_name,
-            page_file=os.path.basename(path),
+            page_file=os.path.basename(path_s),
             x=x,
             y=y,
             rotation=rot,
             mirror=mirror,
-            unique_id=str(a.get("Unique ID") or ""),
+            unique_id=_safe_text(a.get("Unique ID") or ""),
             part_id=part_id,
             symbol_uuid=sym_uuid,
             pins=resolved_pins,
@@ -304,20 +351,23 @@ def load_schematic(sch_dir: str) -> Schematic:
     多图页工程按文件名排序合并；任一图页解析失败都会抛错，
     不静默跳过——少读一页会让「器件在哪个图页」变成错误结论。
     """
-    if not os.path.isdir(sch_dir):
-        raise SchematicParseError(f"原理图目录不存在: {sch_dir}")
+    if not _is_path(sch_dir):
+        raise SchematicParseError(f"原理图目录路径必须是非空字符串或路径对象，实际为 {type(sch_dir).__name__}")
+    sch_dir_s = os.fspath(sch_dir)
+    if not os.path.isdir(sch_dir_s):
+        raise SchematicParseError(f"原理图目录不存在: {sch_dir_s}")
 
     try:
-        files = sorted(f for f in os.listdir(sch_dir) if f.endswith(".esch2"))
-    except OSError as exc:
-        raise SchematicParseError(f"原理图目录不可读: {sch_dir}: {exc}") from exc
+        files = sorted(f for f in os.listdir(sch_dir_s) if isinstance(f, str) and f.endswith(".esch2"))
+    except (OSError, TypeError, ValueError) as exc:
+        raise SchematicParseError(f"原理图目录不可读: {sch_dir_s}: {_safe_text(exc)}") from exc
     if not files:
-        raise SchematicParseError(f"原理图目录下没有 .esch2 文件: {sch_dir}")
+        raise SchematicParseError(f"原理图目录下没有 .esch2 文件: {sch_dir_s}")
 
     pages: list[SchematicPage] = []
     stats = {"lines": 0, "bad_head": 0, "bad_body": 0, "empty_body": 0}
     for f in files:
-        sch = parse_schematic(os.path.join(sch_dir, f))
+        sch = parse_schematic(os.path.join(sch_dir_s, f))
         pages.extend(sch.pages)
         for k, v in sch.stats.items():
             stats[k] = stats.get(k, 0) + v

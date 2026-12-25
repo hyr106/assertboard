@@ -9,6 +9,20 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
+
+def _safe_text(value: Any) -> str:
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
 REASON_LABELS = {
     "EVIDENCE_MISSING": "证据缺失/不可取证",
     "GEOMETRY_INCOMPLETE": "几何数据不完整",
@@ -32,8 +46,8 @@ REASON_HINTS = {
 
 def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
     """把 UNVERIFIABLE 的自由文本归入稳定原因码。"""
-    k = str(kind or "").strip()
-    text = f"{note or ''} {evidence or ''}"
+    k = _safe_text(kind).strip()
+    text = f"{_safe_text(note)} {_safe_text(evidence)}"
     low = text.lower()
 
     if "分歧" in text or "disagree" in low:
@@ -64,13 +78,13 @@ def classify_unverifiable(kind: str, note: str = "", evidence: str = "") -> str:
 
 def extract_remediation(note: str, code: str) -> str:
     """从 note 中抽取「建议验证方法：」后的内容；没有则按原因码给默认建议。"""
-    text = str(note or "").strip()
+    text = _safe_text(note).strip()
     for marker in ("建议验证方法：", "建议验证方法:"):
         if marker in text:
             tail = text.split(marker, 1)[1].strip()
             if tail:
                 return tail
-    return REASON_HINTS.get(code, REASON_HINTS["OTHER"])
+    return REASON_HINTS.get(_safe_text(code), REASON_HINTS["OTHER"])
 
 
 def annotation_for(kind: str, note: str = "", evidence: str = "") -> tuple[str, str]:
@@ -84,17 +98,27 @@ def decidability_summary(results: Iterable[Any]) -> dict[str, Any]:
 
     ``results`` 可以是 Result 对象或报告 JSON 里的 result dict。
     """
-    items = list(results)
+    if results is None:
+        items: list[Any] = []
+    elif isinstance(results, dict) and isinstance(results.get("results"), list):
+        items = results["results"]
+    else:
+        try:
+            items = list(results)
+        except TypeError:
+            items = []
     by_reason: dict[str, int] = {}
     pass_n = fail_n = unv_n = error_n = 0
     for r in items:
         if isinstance(r, dict):
-            verdict = str(r.get("verdict", "") or "").upper()
-            code = str(r.get("reason_code", "") or "")
+            raw_v = r.get("verdict", "")
+            raw_c = r.get("reason_code", "")
         else:
-            verdict = getattr(getattr(r, "verdict", ""), "value", str(getattr(r, "verdict", "")))
-            verdict = str(verdict).upper()
-            code = str(getattr(r, "reason_code", "") or "")
+            raw_v = getattr(r, "verdict", "")
+            raw_c = getattr(r, "reason_code", "")
+        v_val = getattr(raw_v, "value", raw_v)
+        verdict = _safe_text(v_val).strip().upper()
+        code = _safe_text(raw_c)
         if verdict == "PASS":
             pass_n += 1
         elif verdict == "FAIL":

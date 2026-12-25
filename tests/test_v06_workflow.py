@@ -201,6 +201,26 @@ class TestReasons(unittest.TestCase):
         self.assertEqual(s["unverifiable_by_reason"], {"EVIDENCE_MISSING": 1, "MANUAL_JUDGMENT": 1, "OTHER": 1})
         self.assertEqual(decidability_summary([])["decidable_rate"], 0.0)
 
+        # 原因码归因对坏 __str__ / 超大整数 / 不可哈希 code 与畸形入参安全降级。
+        from assertboard.reasons import classify_unverifiable, extract_remediation
+
+        class _BadStrReason(RuntimeError):
+            def __str__(self):
+                raise RuntimeError("broken __str__")
+
+        self.assertEqual(classify_unverifiable("k", note=10**5000), "OTHER")
+        self.assertEqual(classify_unverifiable("k", note="铺铜缺失\ud800"), "GEOMETRY_INCOMPLETE")
+        self.assertIsInstance(extract_remediation(10**5000, []), str)
+        self.assertIsInstance(extract_remediation(_BadStrReason(), "OTHER"), str)
+        self.assertEqual(decidability_summary(None)["total"], 0)
+        self.assertEqual(decidability_summary(10**5000)["total"], 0)
+        s_weird = decidability_summary([
+            {"verdict": "UNVERIFIABLE", "reason_code": 10**5000},
+            {"verdict": "PASS\ud800"},
+        ])
+        self.assertEqual(s_weird["total"], 2)
+        self.assertEqual(sum(s_weird["unverifiable_by_reason"].values()), 1)
+
     def test_real_case_decidability(self):
         report = run_case(_case("ldo-3v3-min"))
         s = report.decidability

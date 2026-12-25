@@ -76,7 +76,9 @@ class Component:
         必须用 number 而非 name —— 同名多引脚（Type-C 双 VBUS/双 GND）
         按 name 索引会互相覆盖，导致漏检悬空引脚。
         """
-        return self.pins.get(str(number))
+        if not isinstance(self.pins, dict):
+            return None
+        return self.pins.get(_text(number))
 
     def pins_by_name(self, name: str) -> list[Pin]:
         """按引脚名取全部同名引脚（用于同名多引脚断言）。"""

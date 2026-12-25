@@ -81,6 +81,48 @@ class TestTopologyGraph(unittest.TestCase):
         self.assertFalse(matches_via("R2", ["C"]))
         self.assertFalse(matches_via("R2", ["R4"]))
 
+        # 非字符串/超大整数 via、排除网络误传单个字符串、非法预算与多引脚 2 网络器件建模。
+        self.assertEqual(designator_prefix(None), "")
+        self.assertFalse(matches_via("R2", 10**5000))
+        self.assertIsNone(via_blocked_by_multinet(self.topo, 10**5000))
+        self.assertEqual(
+            find_path(self.topo, "VBUS", "VCC", ["R", "C"], max_hops=8, exclude_nets="GND").found,
+            find_path(self.topo, "VBUS", "VCC", ["R", "C"], max_hops=8, exclude_nets=["GND"]).found,
+        )
+        for bad_budget in (0, -1, float("nan"), float("inf"), "10", True, None):
+            with self.subTest(kind_name="budget"):
+                with self.assertRaises(ValueError):
+                    find_path(self.topo, "VBUS", "VCC", ["R"], budget=bad_budget)
+        with self.assertRaises(ValueError):
+            find_path(self.topo, "VBUS", "VCC", ["R"], min_hops="abc")
+        with self.assertRaises(ValueError):
+            reachable(self.topo, "VBUS", ["R"], max_hops="abc")
+        with self.assertRaises(ValueError):
+            build_topology("not a netlist")
+
+        from assertboard.evidence import parse_netlist as _parse_nl_aj
+
+        nl3 = _parse_nl_aj({
+            "components": {
+                "j9": {
+                    "props": {"Designator": "J9"},
+                    "pinInfoMap": {
+                        "1": {"number": "1", "net": "NET_A"},
+                        "2": {"number": "2", "net": "NET_A"},
+                        "3": {"number": "3", "net": "NET_A"},
+                        "4": {"number": "4", "net": "NET_B"},
+                    },
+                }
+            }
+        })
+        topo3 = build_topology(nl3)
+        self.assertNotIn("J9", {e.designator for e in topo3.edges})
+        self.assertTrue(all(e.net_a != e.net_b for e in topo3.edges))
+        self.assertIn("J9", topo3.untraversable)
+        self.assertIsNotNone(via_blocked_by_multinet(topo3, ["J"]))
+        self.assertFalse(find_path(topo3, "NET_A", "NET_B", ["J"]).found)
+        self.assertIsNone(nl3.by_designator("J9").pin(10**5000))
+
     def test_u1_has_resistive_path_u2_does_not(self):
         """真实缺陷：U1 有 RB，U2 缺 RB。这是本模块存在的理由。"""
         u1 = find_path(self.topo, "N1_DC", "N1_TH", ["R"], max_hops=8)
