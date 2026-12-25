@@ -250,6 +250,11 @@ class TestProbeReviewers(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, needle):
                     probe_reviewers([R1], call=fake, **kwargs)
         self.assertEqual(called, [])
+        # 批次 AD：非 callable 的 call 必须在发起任何调用前抛 ValueError
+        for bad_call in (123, "not-callable", {"x": 1}, []):
+            with self.assertRaisesRegex(ValueError, "call"):
+                probe_reviewers([R1], call=bad_call)
+        self.assertEqual(called, [])
 
         # 批次 V：预检报告记录探测时的 timeout / max_tokens，供批量阶段核对 token 上限落差
         n_before_v = len(called)
@@ -317,6 +322,24 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertEqual(item["finish_reason"], "")
         self.assertEqual(item["usage"], {})
         self.assertGreaterEqual(item["elapsed_ms"], 0)
+        # 批次 AD：__int__ 抛错/超大整数 elapsed_ms 仅回退实测耗时，不抹杀有效 OK 回复
+        class BadIntFloat(float):
+            def __int__(self):
+                raise RuntimeError("int conversion boom")
+        for weird_ms in (BadIntFloat(5.0), 10**400, float("inf")):
+            odd_ok = type("OddOk", (), {
+                "content": "OK", "model": "m", "raw_finish_reason": "stop",
+                "elapsed_ms": weird_ms, "usage": {},
+            })()
+            rep_ok = probe_reviewers([R1], call=lambda messages, _o=odd_ok, **kw: _o)
+            it_ok = rep_ok["results"][0]
+            self.assertTrue(it_ok["ok"], repr(it_ok))
+            self.assertIs(type(it_ok["elapsed_ms"]), int)
+            self.assertGreaterEqual(it_ok["elapsed_ms"], 0)
+        from assertboard.llm.preflight import _detect_non_model_reply
+        with patch("assertboard.llm.preflight.json.dumps", side_effect=RecursionError("nest boom")):
+            gw_msg = _detect_non_model_reply('{"error": "gateway error detail"}')
+        self.assertIn("error", gw_msg)
 
     def test_unexpected_exception_does_not_abort_other_reviewers(self):
         def fake(messages, **kw):
@@ -766,6 +789,14 @@ class TestRenderProbeTextMalformed(unittest.TestCase):
         self.assertIn("c/d", text)
         self.assertIn("500", text)
         self.assertNotIn("not-a-list", text)
+        # 批次 AD：畸形报告中的超大整数/非有限 timeout 与 max_tokens 不抛 OverflowError/ValueError
+        for bad_to in (10**400, float("nan"), float("inf")):
+            t_safe = render_probe_text({
+                "ok": True, "timeout": bad_to, "max_tokens": 10**5000,
+                "results": [{"reviewer": "r", "ok": True, "elapsed_ms": 1}],
+            })
+            self.assertIn("READY", t_safe)
+            self.assertIn("timeout=?s", t_safe)
 
     def test_non_dict_report_renders_not_ready(self):
         text = render_probe_text(None)  # type: ignore[arg-type]

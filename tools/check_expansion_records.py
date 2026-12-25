@@ -73,6 +73,8 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
 
 
 def _load_json(path: Path) -> Any:
+    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+        raise ValueError(f"JSON 路径必须是非空字符串或路径对象，实际 {path!r}")
     with open(path, encoding="utf-8-sig") as f:
         return json.load(f)
 
@@ -124,10 +126,11 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
     """读取 manifest 并核对每个 staged 断言集存在且 sha256 未变。"""
     errors: list[str] = []
     try:
+        manifest_path = Path(manifest_path)
         manifest = _load_json(manifest_path)
     except FileNotFoundError:
         return None, [f"manifest 不存在: {manifest_path}"]
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, RecursionError) as exc:
         return None, [f"manifest 不可读或不是合法 JSON: {exc}"]
     if (
         not isinstance(manifest, dict)
@@ -269,7 +272,7 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         else:
             try:
                 cand_doc = _load_json(src_path)
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
                 errors.append(f"manifest.source_candidates 候选档案不可读: {src_path}: {exc}")
         if isinstance(cand_doc, dict):
             archive_cases: dict[str, dict[str, Any]] = {}
@@ -403,7 +406,7 @@ def verify_preflight(
         data = _load_json(preflight_path)
     except FileNotFoundError:
         return [f"预检文件不存在: {preflight_path}"]
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         return [f"预检文件不可读或不是合法 JSON: {exc}"]
     if not isinstance(data, dict):
         return ["预检文件顶层必须是 JSON 对象"]
@@ -438,12 +441,13 @@ def verify_preflight(
                     )
     if "timeout" in data:
         to_v = data.get("timeout")
-        if (
-            isinstance(to_v, bool)
-            or not isinstance(to_v, (int, float))
-            or not math.isfinite(to_v)
-            or to_v <= 0
-        ):
+        to_bad = isinstance(to_v, bool) or not isinstance(to_v, (int, float)) or to_v <= 0
+        if not to_bad:
+            try:
+                to_bad = not math.isfinite(to_v)
+            except OverflowError:
+                to_bad = True
+        if to_bad:
             errors.append(f"预检 timeout 必须是有限正数: {to_v!r}")
     if "max_tokens" in data:
         mt_v = data.get("max_tokens")
@@ -600,6 +604,15 @@ def verify_records(
     if manifest is None or not isinstance(manifest.get("targets"), list):
         return report, errors
 
+    if not isinstance(records_dir, (str, os.PathLike)) or not str(records_dir).strip():
+        return report, errors + [f"records_dir 必须是非空路径字符串或路径对象: {records_dir!r}"]
+    if repo_root is not None and not isinstance(repo_root, (str, os.PathLike)):
+        return report, errors + [f"repo_root 必须是路径或 None: {repo_root!r}"]
+    manifest_path = Path(manifest_path)
+    records_dir = Path(records_dir)
+    repo_root_dir = (
+        Path(repo_root) if isinstance(repo_root, (str, os.PathLike)) else (repo_root or ROOT)
+    )
     raw_manifest_reviewers = manifest.get("reviewers")
     expected_reviewers = (
         [str(r) for r in raw_manifest_reviewers]
@@ -644,7 +657,7 @@ def verify_records(
         else:
             try:
                 record = _load_json(record_path)
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
                 record = None
                 case_errors.append(f"记录不可读或不是合法 JSON: {exc}")
             if record is not None:
@@ -698,7 +711,7 @@ def verify_records(
                 if verify_digest:
                     try:
                         meta_for_digest, _a = load_assertions(str(afile))
-                        case_dir = (repo_root or ROOT) / "cases" / case
+                        case_dir = repo_root_dir / "cases" / case
                         digest_text = build_blind_digest(
                             str(case_dir),
                             meta_for_digest.get("project")
@@ -1038,6 +1051,10 @@ def _guard_json_output(
     """拒绝把 ``--json`` 校验报告写到目录、cases/ 或任何输入/证据文件上。"""
     if not json_path:
         return
+    if not isinstance(json_path, (str, os.PathLike)) or not str(json_path).strip():
+        raise ValueError(f"--json 校验报告路径必须是非空字符串或路径对象: {json_path!r}")
+    manifest_path = Path(manifest_path)
+    records_dir = Path(records_dir)
     target = Path(json_path).resolve()
     if target.is_dir():
         raise ValueError(f"--json 校验报告路径是目录: {target}")
@@ -1133,13 +1150,17 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)
         return 1
-    report, errors = verify_records(
-        manifest_path,
-        records_dir,
-        preflight_path,
-        verify_digest=args.verify_digest,
-        repo_root=Path(args.repo_root).resolve(),
-    )
+    try:
+        report, errors = verify_records(
+            manifest_path,
+            records_dir,
+            preflight_path,
+            verify_digest=args.verify_digest,
+            repo_root=Path(args.repo_root).resolve(),
+        )
+    except (OSError, ValueError, RecursionError) as exc:
+        print(f"[FAIL] 校验执行失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
     if args.json:
         try:
             _write_json_atomic(Path(args.json), report)

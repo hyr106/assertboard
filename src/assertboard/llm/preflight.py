@@ -237,7 +237,7 @@ def _detect_non_model_reply(reply: str) -> str:
         if isinstance(obj, dict) and obj.get("error") and "verdict" not in obj:
             try:
                 detail = json.dumps(obj["error"], ensure_ascii=False)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, RecursionError):
                 detail = str(obj["error"])
             return (
                 "网关以 HTTP 200 返回了 error 对象（疑似中转网关未透传错误状态码）: "
@@ -264,6 +264,8 @@ def probe_reviewers(
         raise ValueError(f"预检 timeout 必须是有限正数，实际 {timeout!r}")
     if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
         raise ValueError(f"预检 max_tokens 必须是正整数，实际 {max_tokens!r}")
+    if call is not None and not callable(call):
+        raise ValueError(f"预检 call 必须可调用（或 None），实际 {type(call).__name__}")
     if call is None:
         def _single_request_caller(messages, **kw):
             # 预检承诺每家只发 1 次 HTTP 请求：关闭 chat() 内部隐式传输重试，
@@ -332,19 +334,24 @@ def probe_reviewers(
                 raw_elapsed = getattr(res, "elapsed_ms", 0)
                 measured_elapsed = int((time.monotonic() - started) * 1000)
                 elapsed_valid = False
-                if (
-                    isinstance(raw_elapsed, (int, float))
-                    and not isinstance(raw_elapsed, bool)
-                    and raw_elapsed >= 0
-                ):
-                    try:
-                        elapsed_valid = math.isfinite(raw_elapsed)
-                    except OverflowError:
-                        elapsed_valid = False
-                # NaN/Infinity/超大整数/负数只是耗时字段异常，不应把已经
+                cand_elapsed = 0
+                try:
+                    if (
+                        isinstance(raw_elapsed, (int, float))
+                        and not isinstance(raw_elapsed, bool)
+                        and raw_elapsed >= 0
+                        and math.isfinite(raw_elapsed)
+                    ):
+                        cand_elapsed = int(raw_elapsed)
+                        str(cand_elapsed)
+                        elapsed_valid = True
+                except (OverflowError, ValueError, TypeError, RuntimeError):
+                    elapsed_valid = False
+                    cand_elapsed = 0
+                # NaN/Infinity/超大整数/自定义异常只是耗时字段异常，不应把已经
                 # 拿到有效回复的预检判成失败；回退到本地实测耗时即可。
                 item["elapsed_ms"] = (
-                    int(raw_elapsed) if elapsed_valid and raw_elapsed else measured_elapsed
+                    cand_elapsed if elapsed_valid and cand_elapsed else measured_elapsed
                 )
                 raw_usage = getattr(res, "usage", None)
                 item["usage"] = sanitize_usage(raw_usage)
@@ -437,9 +444,21 @@ def render_probe_text(report: dict[str, Any]) -> str:
     p_to = report.get("timeout")
     has_mt = isinstance(p_mt, int) and not isinstance(p_mt, bool)
     has_to = isinstance(p_to, (int, float)) and not isinstance(p_to, bool)
+    mt_txt = "?"
+    to_txt = "?"
+    if has_mt:
+        try:
+            mt_txt = str(p_mt)
+        except ValueError:
+            mt_txt = "?"
+    if has_to:
+        try:
+            fv_to = float(p_to)
+            if math.isfinite(fv_to):
+                to_txt = f"{fv_to:g}"
+        except (OverflowError, ValueError):
+            to_txt = "?"
     if has_mt or has_to:
-        mt_txt = str(p_mt) if has_mt else "?"
-        to_txt = f"{float(p_to):g}" if has_to else "?"
         lines.append(
             f"探测参数：max_tokens={mt_txt}，timeout={to_txt}s"
             "（批量复核若使用更大 max_tokens，请确认模型输出 token 上限）"

@@ -35,6 +35,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -231,7 +232,7 @@ def _case_digest_chars(case_dir: Path, afile: Path) -> int:
 def _load_state(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -372,6 +373,17 @@ def run_batches(
     allow_endpoint_drift: bool = False,
 ) -> dict[str, Any]:
     """执行分批盲审，返回批次汇总字典（不抛非配置类异常，配置错误抛 ValueError）。"""
+    for _plabel, _pval, _pnone_ok in (
+        ("manifest_path", manifest_path, False),
+        ("records_dir", records_dir, False),
+        ("work_dir", work_dir, False),
+        ("preflight_path", preflight_path, True),
+        ("repo_root", repo_root, True),
+    ):
+        if _pval is None and _pnone_ok:
+            continue
+        if not isinstance(_pval, (str, os.PathLike)) or not str(_pval).strip():
+            raise ValueError(f"{_plabel} 必须是非空字符串或路径对象，实际 {_pval!r}")
     manifest_path = Path(manifest_path).resolve()
     records_dir = Path(records_dir).resolve()
     work_dir = Path(work_dir).resolve()
@@ -433,6 +445,8 @@ def run_batches(
     for label, d in (("records_dir", records_dir), ("work_dir", work_dir)):
         if d == cases_root or cases_root in d.parents:
             raise ValueError(f"{label} 不得位于案例目录 {cases_root} 之内：{d}")
+        if d.exists() and not d.is_dir():
+            raise ValueError(f"{label} 指向已存在的普通文件而非目录: {d}")
 
     manifest, m_errors = records_guard.verify_manifest(manifest_path)
     if manifest is None or m_errors:
@@ -469,7 +483,7 @@ def run_batches(
     batch_warnings: list[str] = []
     try:
         pf_meta = json.loads(pf_path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         pf_meta = {}
     pf_mt = pf_meta.get("max_tokens") if isinstance(pf_meta, dict) else None
     if type(pf_mt) is int and pf_mt > 0 and pf_mt < max_tokens:
@@ -516,8 +530,11 @@ def run_batches(
         t["case"] for t in pre_report.get("targets", []) if isinstance(t, dict) and t.get("ok")
     }
 
-    records_dir.mkdir(parents=True, exist_ok=True)
-    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        records_dir.mkdir(parents=True, exist_ok=True)
+        work_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ValueError(f"records_dir/work_dir 目录创建失败: {type(exc).__name__}: {exc}") from exc
 
     pf_sha = hashlib.sha256(pf_path.read_bytes()).hexdigest()
     session_new_calls = 0
@@ -605,7 +622,7 @@ def run_batches(
 
             try:
                 study = run_crosscheck(str(case_dir), **cc_kw)
-            except (CrosscheckError, FileNotFoundError, ValueError) as exc:
+            except (CrosscheckError, OSError, ValueError, RecursionError) as exc:
                 status = "error"
                 err_msg = f"{type(exc).__name__}: {exc}"
                 break
@@ -619,20 +636,25 @@ def run_batches(
                 rounds_done_total += 1
                 round_name = f"{case}.round-{rounds_done_total:04d}.json"
                 round_path = work_dir / round_name
-            records_guard._write_json_atomic(round_path, study)
+            try:
+                records_guard._write_json_atomic(round_path, study)
 
-            record = study_to_record(study)
-            records_guard._write_json_atomic(records_dir / f"{case}.record.json", record)
-            records_guard._write_json_atomic(
-                state_path,
-                {
-                    "case": case,
-                    "assertions_sha256": expected_sha,
-                    "last_round_file": round_name,
-                    "rounds_total": rounds_done_total,
-                    "updated_at": study.get("generated_at", ""),
-                },
-            )
+                record = study_to_record(study)
+                records_guard._write_json_atomic(records_dir / f"{case}.record.json", record)
+                records_guard._write_json_atomic(
+                    state_path,
+                    {
+                        "case": case,
+                        "assertions_sha256": expected_sha,
+                        "last_round_file": round_name,
+                        "rounds_total": rounds_done_total,
+                        "updated_at": study.get("generated_at", ""),
+                    },
+                )
+            except OSError as exc:
+                status = "error"
+                err_msg = f"批次归档写入失败: {type(exc).__name__}: {exc}"
+                break
 
             n_new_raw = study.get("real_model_calls", 0)
             n_new = n_new_raw if type(n_new_raw) is int and n_new_raw >= 0 else 0
@@ -805,6 +827,8 @@ def _guard_batch_summary_output(
     """在启动批次前拒绝 ``--json`` 汇总写到目录、输入文件或归档目录内部（纯路径检查）。"""
     if json_path is None:
         return
+    if not isinstance(json_path, (str, os.PathLike)) or not str(json_path).strip():
+        raise ValueError(f"--json 汇总路径必须是非空字符串或路径对象，实际 {json_path!r}")
     jp = Path(json_path).resolve()
     if jp.is_dir():
         raise ValueError(f"--json 汇总路径不得为已存在目录: {jp}")

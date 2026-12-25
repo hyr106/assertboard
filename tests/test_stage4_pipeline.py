@@ -210,6 +210,43 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                     mpath, ROOT / "cases", t / "w3", preflight_path=pf_path,
                     repo_root=ROOT, cases=subset, call=forbidden_call,
                 )
+            # 批次 AD：run_batches 路径参数类型、已存在普通文件、--json 类型均抛 ValueError 且 0 调用
+            with self.assertRaisesRegex(ValueError, "manifest_path"):
+                batch_runner.run_batches(
+                    0, t / "r_cfg", t / "w_cfg", preflight_path=pf_path,
+                    repo_root=ROOT, call=forbidden_call,
+                )
+            rec_file_ad = t / "rec-is-file"
+            rec_file_ad.write_text("x", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "普通文件"):
+                batch_runner.run_batches(
+                    mpath, rec_file_ad, t / "w_file", preflight_path=pf_path,
+                    repo_root=ROOT, cases=subset, call=forbidden_call,
+                )
+            with self.assertRaises(ValueError):
+                batch_runner._guard_batch_summary_output(
+                    123, manifest_path=mpath, preflight_path=pf_path,
+                    records_dir=t / "r", work_dir=t / "w", root_dir=ROOT,
+                )
+            # 批次 AD：state 文件深层嵌套损坏时不抛 RecursionError，自动按无 state 恢复
+            deep_state_txt = "[" * 20000 + "]" * 20000
+            bad_state_p = t / "bad-deep.state.json"
+            bad_state_p.write_text(deep_state_txt, encoding="utf-8")
+            self.assertEqual(batch_runner._load_state(bad_state_p), {})
+            # 批次 AD：单案例 run_crosscheck 抛 OSError（权限/目录占用）只标该案例 error 并落盘汇总
+            from unittest import mock as _mock_ad
+            with _mock_ad.patch.object(
+                batch_runner, "run_crosscheck",
+                side_effect=PermissionError("simulated read permission denied"),
+            ):
+                s_perm = batch_runner.run_batches(
+                    mpath, t / "rec_perm_ad", t / "work_perm_ad", preflight_path=pf_path,
+                    repo_root=ROOT, cases=["i2c-pullup-min"], call=forbidden_call,
+                    workers=1, max_rounds=2,
+                )
+            self.assertEqual(s_perm["cases"][0]["status"], "error")
+            self.assertIn("PermissionError", s_perm["cases"][0].get("error", ""))
+            self.assertTrue((t / "work_perm_ad" / "batch-summary.json").is_file())
 
             # 2) 多轮小预算 + 瞬时 503 失败 → max_rounds 暂停 → 跨进程恢复完成 → 再次运行幂等零调用
             calls_n = {"n": 0}
