@@ -3901,6 +3901,9 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
         return [], "叠层中铜层缺少整数 layerId，无法唯一确定铜层"
     if len(set(copper_ids)) != len(copper_ids):
         return [], "叠层中铜层 layerId 重复，无法唯一确定铜层"
+    z_values = [row["z_index"] for row in ordered]
+    if len(set(z_values)) != len(z_values):
+        return [], "叠层中铜层/介质层 zIndex 重复，无法唯一确定物理顺序"
     ordered.sort(key=lambda r: r["z_index"])
     z_cursor = 0.0
     for item in ordered:
