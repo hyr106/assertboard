@@ -7971,8 +7971,8 @@ def eval_pcb_drc_gate(a: Assertion, ctx: Context) -> Result:
             if (
                 cd_ok
                 and str(cd.get("state")) == "passed"
-                and _int_field(cd, "totalCount") == 0
-                and _int_field(cd, "failedItems") == 0
+                and _to_int(cd.get("totalCount")) == 0
+                and _to_int(cd.get("failedItems")) == 0
             ):
                 return _unverifiable(
                     a,
@@ -8036,12 +8036,20 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
             or any(not isinstance(v, dict) for v in raw_detail)
         ):
             return _unverifiable(a, f"PCB {name} 的 DRC 违规明细格式异常，无法判定")
-        failed_items = _int_field(cd, "failedItems")
-        total = _int_field(cd, "totalCount")
-        if failed_items is None or total is None:
-            return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常，无法判定")
+        if "failedItems" not in cd or "totalCount" not in cd:
+            return _unverifiable(a, f"PCB {name} 的 DRC 结果缺少 failedItems/totalCount 计数字段，无法判定")
+        failed_items = _to_int(cd.get("failedItems"))
+        total = _to_int(cd.get("totalCount"))
+        if failed_items is None or total is None or failed_items < 0 or total < 0:
+            return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常或为负数，无法判定")
         state = str(cd.get("state") or "")
         groups = raw_groups or []
+        for g in groups:
+            gname = str(g.get("name") or "")
+            if "count" not in g or _to_int(g.get("count")) is None or _to_int(g.get("count")) < 0:
+                return _unverifiable(
+                    a, f"PCB {name} 分组 {gname or '(未命名)'} 的违规计数缺失、格式异常或为负数，无法判定"
+                )
         gtext = "、".join(
             f"{g.get('name')}={g.get('count')}" for g in groups
         )

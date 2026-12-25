@@ -680,6 +680,22 @@ class TestPcbDrc(unittest.TestCase):
         r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
         self.assertIn("不判为通过", reason_of(r))
+        # 计数字段缺失/负数、分组缺 count 时必须降级，不能默认按 0 判通过
+        ev_missing = evidence(pcbs=[pcb(detailed={
+            "state": "passed", "failedItems": 0, "violations": [], "groups": [{"name": "G", "count": 0}],
+        })])
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev_missing))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        ev_neg = evidence(pcbs=[pcb(detailed={
+            "state": "passed", "totalCount": -1, "failedItems": 0, "violations": [], "groups": [{"name": "G", "count": 0}],
+        })])
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev_neg))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        ev_nocount = evidence(pcbs=[pcb(detailed={
+            "state": "passed", "totalCount": 0, "failedItems": 0, "violations": [], "groups": [{"name": "G"}],
+        })])
+        r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev_nocount))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
     def test_detailed_failed_items_is_unverifiable(self):
         ev = evidence(

@@ -31,7 +31,6 @@ from .evaluators import (
     _ok,
     _pcb_records,
     _reselection_evidence_text,
-    _int_field,
     _runtime_or_unverifiable,
     _to_int,
     _uncompared_field_message,
@@ -1145,10 +1144,12 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
                 a,
                 f"PCB {name} 的 DRC 结果没有任何分组明细，无法确认规则检查是否完整",
             )
-        failed_items = _int_field(cd, "failedItems")
-        total = _int_field(cd, "totalCount")
-        if failed_items is None or total is None:
-            return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常，无法判定")
+        if "failedItems" not in cd or "totalCount" not in cd:
+            return _unverifiable(a, f"PCB {name} 的 DRC 结果缺少 failedItems/totalCount 计数字段，无法判定")
+        failed_items = _to_int(cd.get("failedItems"))
+        total = _to_int(cd.get("totalCount"))
+        if failed_items is None or total is None or failed_items < 0 or total < 0:
+            return _unverifiable(a, f"PCB {name} 的 DRC 计数字段格式异常或为负数，无法判定")
         if failed_items > 0:
             return _unverifiable(
                 a,
@@ -1159,9 +1160,11 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
         gtext = []
         for g in groups:
             gname = str(g.get("name") or "")
-            cnt = _int_field(g, "count")
-            if cnt is None:
-                return _unverifiable(a, f"PCB {name} 分组 {gname} 的违规计数格式异常，无法判定")
+            if "count" not in g:
+                return _unverifiable(a, f"PCB {name} 分组 {gname or '(未命名)'} 缺少违规计数，无法判定")
+            cnt = _to_int(g.get("count"))
+            if cnt is None or cnt < 0:
+                return _unverifiable(a, f"PCB {name} 分组 {gname} 的违规计数格式异常或为负数，无法判定")
             gtext.append(f"{gname}={cnt}")
             if gname in ignore:
                 if cnt:
