@@ -54,6 +54,85 @@ class DefectBenchmarkGuardTest(unittest.TestCase):
         errors2 = benchmark_guard.validate_benchmark_data(non_object)
         self.assertIn("results 存在非对象条目", "\n".join(errors2))
 
+        # 批次 BA：非 dict 顶层、cases_summary 多余案例、control_false_alarms 非空、超大整数/深嵌套 JSON 容错
+        import contextlib
+        import io
+        import tempfile
+
+        self.assertIn("顶层必须是 JSON 对象", "\n".join(benchmark_guard.validate_benchmark_data(["bad"])))
+
+        bad_extra = copy.deepcopy(data)
+        bad_extra["cases_summary"].append({**bad_extra["cases_summary"][0], "case": "unexpected-extra-case"})
+        joined_extra = "\n".join(benchmark_guard.validate_benchmark_data(bad_extra))
+        self.assertIn("cases_summary 含现行之外案例", joined_extra)
+        self.assertIn("unexpected-extra-case", joined_extra)
+
+        bad_cfa = copy.deepcopy(data)
+        bad_cfa["summary"]["control_false_alarms"] = [{"case": "breath-led"}]
+        self.assertIn("control_false_alarms", "\n".join(benchmark_guard.validate_benchmark_data(bad_cfa)))
+
+        with tempfile.TemporaryDirectory() as td:
+            fake_repo = os.path.join(td, "repo")
+            doc_dir = os.path.join(fake_repo, "docs", "defect-injection-unified")
+            os.makedirs(doc_dir)
+            arch_path = os.path.join(doc_dir, "summary.json")
+            huge_int_json = '{"summary": {"x": ' + ("9" * 5000) + "}}"
+            with open(arch_path, "w", encoding="utf-8") as f:
+                f.write(huge_int_json)
+            deep_json = "[" * 1500 + "]" * 1500
+            orig_repo = benchmark_guard.REPO
+            try:
+                benchmark_guard.REPO = fake_repo
+                buf_huge = io.StringIO()
+                with contextlib.redirect_stdout(buf_huge):
+                    rc_huge = benchmark_guard.main()
+                self.assertEqual(rc_huge, 1)
+                self.assertIn("DEFECT_BENCHMARK_GUARD: FAIL", buf_huge.getvalue())
+
+                with open(arch_path, "w", encoding="utf-8") as f:
+                    f.write(deep_json)
+                buf_deep = io.StringIO()
+                with contextlib.redirect_stdout(buf_deep):
+                    rc_deep = benchmark_guard.main()
+                self.assertEqual(rc_deep, 1)
+                self.assertIn("DEFECT_BENCHMARK_GUARD: FAIL", buf_deep.getvalue())
+            finally:
+                benchmark_guard.REPO = orig_repo
+
+        # run_defect_benchmark.main 在跑昂贵注入前先拦截危险 --outdir，且不覆盖受保护归档
+        if os.path.join(REPO, "tools") not in sys.path:
+            sys.path.insert(0, os.path.join(REPO, "tools"))
+        import run_defect_benchmark as bench_runner  # noqa: E402
+
+        self.assertEqual(bench_runner.BENCHMARK_CASES, list(benchmark_guard.current_defect_totals()))
+        cov_summary = os.path.join(REPO, "docs", "crosscheck-coverage", "summary.json")
+        with open(cov_summary, "rb") as f:
+            cov_before = f.read()
+        err_cov = io.StringIO()
+        with contextlib.redirect_stderr(err_cov):
+            rc_cov = bench_runner.main(["--outdir", os.path.join(REPO, "docs", "crosscheck-coverage")])
+        self.assertEqual(rc_cov, 2)
+        self.assertIn("盲审覆盖矩阵台账", err_cov.getvalue())
+        with open(cov_summary, "rb") as f:
+            self.assertEqual(f.read(), cov_before)
+
+        err_cases = io.StringIO()
+        with contextlib.redirect_stderr(err_cases):
+            rc_cases = bench_runner.main(["--outdir", os.path.join(REPO, "cases", "bench-forbidden-outdir")])
+        self.assertEqual(rc_cases, 2)
+        self.assertFalse(os.path.exists(os.path.join(REPO, "cases", "bench-forbidden-outdir")))
+
+        with tempfile.TemporaryDirectory() as td:
+            reg_file = os.path.join(td, "regular-file")
+            with open(reg_file, "w", encoding="utf-8") as f:
+                f.write("keep")
+            err_reg = io.StringIO()
+            with contextlib.redirect_stderr(err_reg):
+                rc_reg = bench_runner.main(["--outdir", reg_file])
+            self.assertEqual(rc_reg, 2)
+            with open(reg_file, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "keep")
+
 
 if __name__ == "__main__":
     unittest.main()

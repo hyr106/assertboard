@@ -24,15 +24,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from assertboard.cli import _write_text_atomic  # noqa: E402
 from assertboard.inject import run_study  # noqa: E402
 
-BENCHMARK_CASES = [
-    "breath-led",
-    "dfm-prod-min",
-    "eight-layer-hs",
-    "i2c-pullup-min",
-    "i2c-address-shared",
-    "ldo-3v3-min",
-    "six-layer-hs",
-]
+try:
+    from check_defect_benchmark import current_defect_totals
+except ImportError:  # pragma: no cover - 以包路径导入时回退
+    from tools.check_defect_benchmark import current_defect_totals
+
+BENCHMARK_CASES = list(current_defect_totals())
 DEFAULT_OUT = ROOT / "docs" / "defect-injection-unified"
 
 
@@ -218,17 +215,51 @@ def render_markdown(summary: dict) -> str:
     return "\n".join(lines)
 
 
-def main() -> int:
+def _guard_outdir(raw_outdir: str | Path) -> Path:
+    """在跑昂贵缺陷注入前校验输出目录：禁止覆盖兄弟门禁归档或写入 cases/ 内。"""
+    outdir = Path(raw_outdir).resolve()
+    protected_dirs = {
+        (ROOT / "docs" / "crosscheck-coverage").resolve(): "盲审覆盖矩阵台账",
+        (ROOT / "docs" / "crosscheck-expansion").resolve(): "盲审扩面候选归档",
+    }
+    if outdir in protected_dirs:
+        raise ValueError(
+            f"--outdir 不得指向{protected_dirs[outdir]}目录（会覆盖其 summary.json/README.md）: {outdir}"
+        )
+    cases_root = (ROOT / "cases").resolve()
+    try:
+        outdir.relative_to(cases_root)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"--outdir 不得写入 cases/ 目录内: {outdir}")
+    if outdir.exists() and not outdir.is_dir():
+        raise ValueError(f"--outdir 已存在且不是目录: {outdir}")
+    return outdir
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="运行统一缺陷注入基准并写归档")
     ap.add_argument("--outdir", default=str(DEFAULT_OUT))
     ap.add_argument("--json-only", action="store_true")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    try:
+        outdir = _guard_outdir(args.outdir)
+    except (ValueError, OSError) as exc:
+        print(f"错误: 输出目录校验失败: {exc}", file=sys.stderr)
+        return 2
     summary = build_summary()
-    outdir = Path(args.outdir)
-    outdir.mkdir(parents=True, exist_ok=True)
-    _write_text_atomic(str(outdir / "summary.json"), json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
-    if not args.json_only:
-        _write_text_atomic(str(outdir / "README.md"), render_markdown(summary))
+    try:
+        outdir.mkdir(parents=True, exist_ok=True)
+        _write_text_atomic(
+            str(outdir / "summary.json"),
+            json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        )
+        if not args.json_only:
+            _write_text_atomic(str(outdir / "README.md"), render_markdown(summary))
+    except (ValueError, OSError) as exc:
+        print(f"错误: 基准归档写入失败: {exc}", file=sys.stderr)
+        return 2
     s = summary["summary"]
     print(
         f"统一缺陷基准已写入 {outdir}: cases={s['case_count']} injected={s['injected_defects']} "

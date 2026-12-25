@@ -33,6 +33,8 @@ def current_defect_totals() -> dict[str, int]:
 
 
 def validate_benchmark_data(data: dict) -> list[str]:
+    if not isinstance(data, dict):
+        return ["归档顶层必须是 JSON 对象"]
     errors: list[str] = []
     s = data.get("summary")
     if not isinstance(s, dict):
@@ -59,6 +61,8 @@ def validate_benchmark_data(data: dict) -> list[str]:
         errors.append(f"预期断言未命中: {s.get('missed_defects')}")
     if s.get("cases_with_control_false_alarm"):
         errors.append(f"对照组误报案例数 {s.get('cases_with_control_false_alarm')}")
+    if s.get("control_false_alarms"):
+        errors.append("summary.control_false_alarms 非空（存在对照组误报明细）")
 
     raw_summary_rows = data.get("cases_summary")
     if not isinstance(raw_summary_rows, list):
@@ -73,6 +77,9 @@ def validate_benchmark_data(data: dict) -> list[str]:
         if case in rows:
             errors.append(f"cases_summary 重复案例: {case}")
         rows[case] = row
+    extra_summary = sorted(set(rows) - set(expected_totals))
+    if extra_summary:
+        errors.append(f"cases_summary 含现行之外案例: {extra_summary}")
     for case, n in expected_totals.items():
         row = rows.get(case)
         if not row:
@@ -129,8 +136,8 @@ def main() -> int:
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        print(f"DEFECT_BENCHMARK_GUARD: FAIL — 归档不可读或不是合法 JSON: {exc}")
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        print(f"DEFECT_BENCHMARK_GUARD: FAIL — 归档不可读或不是合法 JSON: {type(exc).__name__}: {exc}")
         return 1
     if not isinstance(data, dict):
         print("DEFECT_BENCHMARK_GUARD: FAIL — 归档顶层必须是 JSON 对象")

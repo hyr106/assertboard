@@ -145,6 +145,61 @@ class TestNoDuplicateTopLevelDefinitions(unittest.TestCase):
                 self.assertEqual(mod.main(["--root", tmp]), 1)
             self.assertNotIn(dummy_real, err_buf.getvalue())
 
+        # 批次 BA：CI 密钥扫描口径与 redact_secrets 对齐（sk- 连字符/下划线、AIza、JWT），
+        # 同时不误伤 tests/ 白名单假样例与 desk- 之类前缀包含 sk- 的普通文本。
+        k_proj = "sk-" + "proj-Ab9Cd8Ef7Gh6Ij5Kl4Mn3Op2Qr1St0UvWxYz"
+        k_us = "sk-" + "AbC_def1234567890_Ghi"
+        k_gem = "AIza" + "Sy0123456789abcdefghijklmnopqrstuvwx"
+        k_jwt = ".".join(
+            (
+                "eyJhbGciOiJIUzI1NiJ9",
+                "abcdefghij0123456789abcd",
+                "ABCDEFGHIJ0123456789abcd",
+            )
+        )
+        extra_dummy = "sk-" + "offline-secret-key-111"
+        self.assertIn(extra_dummy, mod.ALLOWED_TEST_DUMMIES)
+        with tempfile.TemporaryDirectory(prefix="ab-secret-ext-") as tmp:
+            for sub in ("src", "tests", "docs"):
+                os.makedirs(os.path.join(tmp, sub), exist_ok=True)
+            # 1) desk-... 前缀含 sk- 但不是独立 token 边界，不应误报
+            with open(os.path.join(tmp, "src", "ordinary.py"), "w", encoding="utf-8") as f:
+                f.write('S = "desk-1234567890abcdef"\n')
+            self.assertEqual(mod.find_leaks(tmp), [])
+
+            # 2) tests/ 内白名单新增假样例放行；放到 docs/ 下必须检出
+            with open(os.path.join(tmp, "tests", "t_dummy.py"), "w", encoding="utf-8") as f:
+                f.write(f'K = "{extra_dummy}"\n')
+            self.assertEqual(mod.find_leaks(tmp), [])
+            with open(os.path.join(tmp, "docs", "d_leak.md"), "w", encoding="utf-8") as f:
+                f.write(f"example = {extra_dummy}\n")
+            leaks_docs = mod.find_leaks(tmp)
+            self.assertEqual(len(leaks_docs), 1)
+            self.assertEqual(leaks_docs[0][0], "docs/d_leak.md")
+            os.remove(os.path.join(tmp, "docs", "d_leak.md"))
+
+            # 3) 五类非白名单现代凭证（含 tests/ 内非白名单）各计一次且日志不落完整 token
+            all_tokens = (k_proj, k_us, k_gem, k_jwt, dummy_real)
+            with open(os.path.join(tmp, "src", "multi.txt"), "w", encoding="utf-8") as f:
+                for t in all_tokens:
+                    f.write(f"token={t}\n")
+                f.write(f"dup={k_proj} and again {k_proj}\n")
+            with open(os.path.join(tmp, "tests", "t_not_white.py"), "w", encoding="utf-8") as f:
+                f.write(f"K = {k_gem}\n")
+            leaks_multi = mod.find_leaks(tmp)
+            self.assertEqual(len(leaks_multi), 7)
+            for rel_l, _ln, _prev in leaks_multi:
+                self.assertTrue(rel_l.startswith("src/") or rel_l.startswith("tests/"))
+            err_ext = io.StringIO()
+            with contextlib.redirect_stderr(err_ext):
+                self.assertEqual(mod.main(["--root", tmp]), 1)
+            err_text = err_ext.getvalue()
+            for t in all_tokens:
+                self.assertNotIn(t, err_text)
+            self.assertNotIn(extra_dummy, err_text)
+
+        self.assertEqual(mod.find_leaks(repo_root), [])
+
 class TestCorruptPcbDiagnostics(unittest.TestCase):
     """PCB 文件损坏：判定降级为 UNVERIFIABLE，但必须写明失败原因。"""
 

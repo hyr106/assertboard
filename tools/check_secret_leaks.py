@@ -21,29 +21,60 @@ import subprocess
 import sys
 from collections.abc import Iterable
 
-PATTERN = re.compile(r"sk-[A-Za-z0-9]{16,}")
+# 与 assertboard.llm.provider.redact_secrets 对齐：覆盖经典 sk- 密钥、带 - / _ 的混合密钥
+# （如 sk-proj-...）、Gemini AIza... 密钥，以及三段式 JWT 形态凭证。
+PATTERN = re.compile(
+    r"(?:\bsk-[A-Za-z0-9_-]{16,}|\bAIza[0-9A-Za-z_-]{30,}\b"
+    r"|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})"
+)
 
 def _dummy(body: str) -> str:
     # 拆开拼接，避免本文件自身的白名单定义被行级正则当成泄露样例
     return "sk-" + body
 
 
+def _parts(*chunks: str) -> str:
+    # 分段拼接非 sk- 前缀的测试假样例，避免本文件自身被 PATTERN 命中
+    return "".join(chunks)
+
+
 # tests/ 中专门构造的脱敏测试假密钥（均为可辨识的合成序列，非任何真实凭证）
 ALLOWED_TEST_DUMMIES: frozenset[str] = frozenset(
-    _dummy(b)
-    for b in (
-        "11112222333344445555",
-        "1234567890abcdef1234567890",
-        "1234567890abcdefghijkl",
-        "99887766554433221100",
-        "abcdef1234567890abcdef1234567890",
-        "abcdef1234567890ghijkl",
-        "jsonsecret1234567890",
-        "liveABCDEFGH12345678abcdef",
-    )
+    [
+        _dummy(b)
+        for b in (
+            "11112222333344445555",
+            "1234567890abcdef1234567890",
+            "1234567890abcdefghijkl",
+            "99887766554433221100",
+            "abcdef1234567890abcdef1234567890",
+            "abcdef1234567890ghijkl",
+            "jsonsecret1234567890",
+            "liveABCDEFGH12345678abcdef",
+            "PREFLIGHT-SECRET-9876543210",
+            "SHOULD-NEVER-APPEAR-IN-DOCTOR-OUTPUT-1234567890",
+            "TOPSECRET-BASE-URL-CHECK-1234567890",
+            "TOPSECRET-GENERIC-KEY-1234567890",
+            "TOPSECRET-NEVER-LEAK-9876543210",
+            "WRAP-LEAK-KEY-123456",
+            "cleaned-key-1234567890",
+            "generic-shared-key-999",
+            "offline-secret-key-111",
+            "offline-secret-key-222",
+            "real-key-12345678",
+            "test-secret-1234567890",
+            "timeout-test-key-12345678",
+        )
+    ]
+    + [
+        _parts("AIza", "SyABCDEFGHIJKLMNOPQRSTUVWXYZ123456789"),
+    ]
 )
 
-_SKIP_DIRS = frozenset({".git", "__pycache__"})
+_SKIP_DIRS = frozenset({
+    ".git", "__pycache__", ".venv", "venv", "node_modules",
+    ".pytest_cache", ".mypy_cache", ".ruff_cache",
+})
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -91,11 +122,15 @@ def find_leaks(root: str) -> list[tuple[str, int, str]]:
         rel = os.path.relpath(path, root_abs).replace(os.sep, "/")
         in_tests = rel.startswith("tests/")
         for lineno, line in enumerate(text.splitlines(), 1):
+            seen_tokens: set[str] = set()
             for m in PATTERN.finditer(line):
                 tok = m.group(0)
+                if tok in seen_tokens:
+                    continue
+                seen_tokens.add(tok)
                 if in_tests and tok in ALLOWED_TEST_DUMMIES:
                     continue
-                preview = f"{tok[:6]}***{tok[-4:]}"
+                preview = f"{tok[:6]}***{tok[-4:]}" if len(tok) >= 10 else "***"
                 leaks.append((rel, lineno, preview))
     return leaks
 
