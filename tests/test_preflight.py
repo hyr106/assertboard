@@ -210,6 +210,36 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertIn("RuntimeError", report["results"][0]["error"])
 
+        # 错误文本中的密钥 / Bearer token / URL 口令必须脱敏后才落盘或打印
+        secret = "sk-PREFLIGHT-SECRET-9876543210"
+
+        def leaky(messages, **kw):
+            raise LLMError(
+                f"HTTP 401 failed Authorization: Bearer {secret} "
+                f"https://user:pass@gw.example/v1?api_key={secret}"
+            )
+
+        leak_rep = probe_reviewers([R1], call=leaky)
+        leaked_blob = json.dumps(leak_rep, ensure_ascii=False) + render_probe_text(leak_rep)
+        self.assertNotIn(secret, leaked_blob)
+        self.assertNotIn("user:pass@", leaked_blob)
+        self.assertIn("***REDACTED***", leak_rep["results"][0]["error"])
+
+        # 默认 chat 通路必须显式关闭隐式传输重试（transport_retries=0），保证每家只发 1 次
+        seen_kw = []
+
+        def spy(messages, **kw):
+            seen_kw.append(kw)
+            return ChatResult(
+                content="OK", model=kw["model"], provider=kw["provider"], elapsed_ms=1
+            )
+
+        with patch("assertboard.llm.preflight.chat", spy):
+            ok_rep = probe_reviewers([R1, R2])
+        self.assertTrue(ok_rep["ok"])
+        self.assertEqual(len(seen_kw), 2)
+        self.assertTrue(all(k.get("transport_retries") == 0 for k in seen_kw))
+
     def test_cli_writes_json_and_returns_zero_when_all_pass(self):
         from assertboard.cli import main
 

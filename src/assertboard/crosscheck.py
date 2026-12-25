@@ -34,7 +34,7 @@ from typing import Any, Callable
 
 from .assertion import Assertion, Report, Result, Verdict
 from .engine import load_assertions, run_case
-from .llm.provider import LLMError, chat, is_quota_error_text
+from .llm.provider import LLMError, chat, is_quota_error_text, redact_secrets
 
 VALID_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
 CONFIDENCES = ("high", "medium", "low")
@@ -1132,19 +1132,24 @@ def _call_single_reviewer_once(
     max_tokens: int,
 ) -> ReviewOutcome:
     """隔离调用单个复核员一次并解析结果，单员异常绝不中断其他复核员。"""
+    call_kw: dict[str, Any] = {
+        "provider": rv.provider,
+        "model": rv.model,
+        "temperature": 0.0,
+        "max_tokens": max_tokens,
+        "timeout": timeout,
+    }
+    if call is chat:
+        # 内置 chat() 默认会做最多 2 次隐式传输重试，若不在此关闭，502/503 时
+        # 一次逻辑调用会发出多个 HTTP POST，导致实际请求数超过 --max-calls 与
+        # real_model_calls 记账。关闭后重试统一由 --retries 层负责并计入预算。
+        call_kw["transport_retries"] = 0
     try:
-        res = call(
-            messages,
-            provider=rv.provider,
-            model=rv.model,
-            temperature=0.0,
-            max_tokens=max_tokens,
-            timeout=timeout,
-        )
+        res = call(messages, **call_kw)
     except LLMError as exc:
-        return ReviewOutcome(rv.name, False, error=str(exc))
+        return ReviewOutcome(rv.name, False, error=redact_secrets(str(exc)))
     except Exception as exc:  # 复核员失败不得中断整批
-        return ReviewOutcome(rv.name, False, error=f"{type(exc).__name__}: {exc}")
+        return ReviewOutcome(rv.name, False, error=redact_secrets(f"{type(exc).__name__}: {exc}"))
 
     elapsed_ms, usage = _safe_response_meta(res)
     try:
@@ -1153,7 +1158,7 @@ def _call_single_reviewer_once(
         return ReviewOutcome(
             rv.name,
             False,
-            error=f"{type(exc).__name__}: {exc}",
+            error=redact_secrets(f"{type(exc).__name__}: {exc}"),
             elapsed_ms=elapsed_ms,
             usage=usage,
         )

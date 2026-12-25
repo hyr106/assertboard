@@ -13,7 +13,7 @@ import time
 from typing import Any, Callable
 
 from ..crosscheck import Reviewer
-from .provider import ChatResult, LLMError, chat, is_quota_error_text
+from .provider import ChatResult, LLMError, chat, is_quota_error_text, redact_secrets
 
 PROBE_PROMPT_VERSION = "reviewer-probe/1"
 
@@ -60,7 +60,16 @@ def probe_reviewers(
         raise ValueError(f"预检 timeout 必须是有限正数，实际 {timeout!r}")
     if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
         raise ValueError(f"预检 max_tokens 必须是正整数，实际 {max_tokens!r}")
-    caller = call or chat
+    if call is None:
+        def _single_request_caller(messages, **kw):
+            # 预检承诺每家只发 1 次 HTTP 请求：关闭 chat() 内部隐式传输重试，
+            # 避免网关 502/503 或 ASSERTBOARD_LLM_RETRIES 放大实际请求数。
+            kw.setdefault("transport_retries", 0)
+            return chat(messages, **kw)
+
+        caller: Callable[..., ChatResult] = _single_request_caller
+    else:
+        caller = call
     results: list[dict[str, Any]] = []
     for rv in reviewers:
         started = time.monotonic()
@@ -88,11 +97,11 @@ def probe_reviewers(
             )
         except LLMError as exc:
             err = str(exc)
-            item["error"] = err
+            item["error"] = redact_secrets(err)
             item["quota_exhausted"] = is_quota_error_text(err)
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         except Exception as exc:  # 单员失败不影响其他复核员预检
-            item["error"] = f"{type(exc).__name__}: {exc}"
+            item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         else:
             try:
@@ -129,7 +138,7 @@ def probe_reviewers(
             except Exception as exc:
                 # 单员返回畸形对象不能中断整批预检，更不能被当成可用。
                 item["ok"] = False
-                item["error"] = f"预检响应结构异常: {type(exc).__name__}: {exc}"
+                item["error"] = redact_secrets(f"预检响应结构异常: {type(exc).__name__}: {exc}")
                 item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         results.append(item)
 
@@ -180,7 +189,7 @@ def render_probe_text(report: dict[str, Any]) -> str:
             detail += "）"
         else:
             error = item.get("error")
-            detail = f"失败（{item.get('elapsed_ms', 0)} ms）：{str(error or '')[:160]}"
+            detail = f"失败（{item.get('elapsed_ms', 0)} ms）：{redact_secrets(str(error or ''))[:160]}"
             if item.get("skipped_reason"):
                 detail += f" [{item.get('skipped_reason')}]"
             if item.get("quota_exhausted"):

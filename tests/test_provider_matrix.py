@@ -212,6 +212,16 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
             self.assertIn("ollama", info["llm"]["configured_vendors"])
             self.assertNotIn(sentinel, json.dumps(info, ensure_ascii=False))
 
+        from assertboard.llm.provider import redact_secrets
+
+        cleaned = redact_secrets(
+            f"Authorization: Bearer {sentinel} https://u:p@h/v1?key={sentinel}&api_key={sentinel}",
+            sentinel,
+        )
+        self.assertNotIn(sentinel, cleaned)
+        self.assertNotIn("u:p@", cleaned)
+        self.assertIn("***REDACTED***", cleaned)
+
     def test_stream_fallback_still_runs_after_transport_retries_exhausted(self) -> None:
         env = {k: v for k, v in os.environ.items()
                if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}

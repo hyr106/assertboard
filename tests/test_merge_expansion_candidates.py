@@ -395,6 +395,100 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             leftovers = list(root.rglob("*.merge.tmp"))
             self.assertEqual(leftovers, [])
 
+        # 第二阶段第 2 个文件 os.replace 失败时，第 1 个已替换文件必须回滚且不留临时文件
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "repo"
+            stage = tmp / "stage"
+            records = tmp / "records"
+            stage.mkdir()
+            records.mkdir()
+            targets = []
+            before_texts = {}
+            for case in ("a", "b"):
+                cand_id = f"X-{case.upper()}"
+                base = {
+                    "id": "BASE-1", "kind": "component_count",
+                    "description": "基础断言", "params": {"count": 2}, "source": "intent.md",
+                }
+                cand = {
+                    "id": cand_id, "kind": "component_count",
+                    "description": f"{case} 候选", "params": {"count": 2}, "source": "intent.md §1",
+                }
+                case_dir = root / "cases" / case
+                case_dir.mkdir(parents=True)
+                txt = json.dumps(
+                    {"case": case, "project": {"name": case}, "assertions": [base]},
+                    ensure_ascii=False, indent=2,
+                ) + "\n"
+                (case_dir / "assertions.json").write_text(txt, encoding="utf-8")
+                before_texts[case] = txt
+                staged_path = stage / f"{case}.assertions.json"
+                raw = (
+                    json.dumps(
+                        {"case": case, "project": {"name": case}, "assertions": [base, cand]},
+                        ensure_ascii=False, indent=2,
+                    ) + "\n"
+                ).encode("utf-8")
+                staged_path.write_bytes(raw)
+                sha = hashlib.sha256(raw).hexdigest()
+                targets.append({
+                    "case": case, "assertions_file": staged_path.name,
+                    "assertions_sha256": sha, "candidate_ids": [cand_id],
+                })
+                _meta, assertions = load_assertions(str(staged_path))
+                specs = {a.id: assertion_spec_sha256(a) for a in assertions if a.id == cand_id}
+                record = {
+                    "mode": "live", "blind": True, "case": case,
+                    "prompt_version": BLIND_PROMPT_VERSION,
+                    "prompt_sha256": prompt_fingerprint(blind=True),
+                    "digest_sha256": "0123456789abcdef",
+                    "assertion_file": staged_path.name, "assertions_sha256": sha,
+                    "reviewed_ids": [cand_id], "reviewers": list(REVIEWERS),
+                    "assertion_specs_sha256": specs,
+                    "calls": [
+                        {"assertion_id": cand_id, "reviewer": rv, "ok": True,
+                         "verdict": "PASS", "attempts": 1, "reused": False}
+                        for rv in REVIEWERS
+                    ],
+                    "real_model_calls": len(REVIEWERS),
+                    "summary": {
+                        "reviewed": 1, "consensus": 1, "disputed": 0, "suspect": 0,
+                        "suspect_flagged": 0, "incomplete": 0, "failed": 0,
+                        "skipped": 0, "escalated": 0,
+                    },
+                }
+                (records / f"{case}.record.json").write_text(
+                    json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+            mpath = stage / "manifest.json"
+            mpath.write_text(
+                json.dumps({"schema": 1, "reviewers": REVIEWERS, "targets": targets}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+
+            real_replace = merger.os.replace
+            calls = {"n": 0}
+
+            def flaky_replace(src, dst):
+                calls["n"] += 1
+                if calls["n"] == 2:
+                    raise OSError("locked by another process")
+                return real_replace(src, dst)
+
+            with mock.patch.object(merger.os, "replace", side_effect=flaky_replace):
+                with self.assertRaises(ValueError) as ctx:
+                    merger.merge_candidates(mpath, records, root=root)
+            self.assertIn("回滚", str(ctx.exception))
+            for case in ("a", "b"):
+                self.assertEqual(
+                    (root / "cases" / case / "assertions.json").read_text(encoding="utf-8"),
+                    before_texts[case],
+                )
+            self.assertEqual(list(root.rglob("*.merge.tmp")), [])
+
     def test_cli_json_report_writes_complete_file_without_temp_leftovers(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

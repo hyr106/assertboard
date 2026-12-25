@@ -83,6 +83,7 @@ def merge_candidates(
     stage_dir = manifest_path.parent
     targets_out: list[dict[str, Any]] = []
     pending_writes: list[tuple[Path, str, list[str], str, str]] = []
+    orig_contents: dict[Path, bytes] = {}
     total_add = total_skip = 0
 
     # 第一阶段：校验并规划全部案例，任何冲突都在写盘前拒绝（避免部分并入）
@@ -90,15 +91,22 @@ def merge_candidates(
         case = str(target["case"])
         candidate_ids = [str(i) for i in (target.get("candidate_ids") or [])]
         staged_doc = _load_json(stage_dir / str(target["assertions_file"]))
+        if not isinstance(staged_doc, dict):
+            raise ValueError(f"{case}: staged 断言集顶层必须是 JSON 对象")
+        staged_assertions = staged_doc.get("assertions")
+        if not isinstance(staged_assertions, list):
+            raise ValueError(f"{case}: staged 断言集缺少 assertions 数组")
         by_id = {
             str(a.get("id", "")): a
-            for a in (staged_doc.get("assertions") or [])
+            for a in staged_assertions
             if isinstance(a, dict)
         }
         out_path = root / "cases" / case / "assertions.json"
         if not out_path.is_file():
             raise ValueError(f"{case}: 案例断言集不存在: {out_path}")
         out_doc = _load_json(out_path)
+        if not isinstance(out_doc, dict):
+            raise ValueError(f"{case}: 案例断言集顶层必须是 JSON 对象")
         assertions = out_doc.get("assertions")
         if not isinstance(assertions, list):
             raise ValueError(f"{case}: 断言集缺少 assertions 数组")
@@ -109,7 +117,7 @@ def merge_candidates(
         candidate_set = set(candidate_ids)
         staged_base = [
             a
-            for a in (staged_doc.get("assertions") or [])
+            for a in staged_assertions
             if isinstance(a, dict) and str(a.get("id", "")) not in candidate_set
         ]
         current_base = [
@@ -135,7 +143,9 @@ def merge_candidates(
                 raise ValueError(f"{case}: 候选 {cid} 已存在但内容不同，拒绝覆盖")
             additions.append(cand)
 
-        before_sha = hashlib.sha256(out_path.read_bytes()).hexdigest()
+        raw_before = out_path.read_bytes()
+        before_sha = hashlib.sha256(raw_before).hexdigest()
+        orig_contents[out_path] = raw_before
         after_sha = before_sha
         if additions:
             out_doc["assertions"] = assertions + additions
@@ -193,10 +203,29 @@ def merge_candidates(
                     ) from exc
                 if [a.id for a in parsed] != expected_ids:
                     raise ValueError(f"{out_path}: 合并结果加载后的断言 ID 序列不一致")
-            for tmp, out_path, expected_sha, _expected_ids in temps:
-                os.replace(tmp, out_path)
-                if hashlib.sha256(out_path.read_bytes()).hexdigest() != expected_sha:
-                    raise ValueError(f"{out_path}: 落盘后 sha256 自检失败")
+            replaced: list[Path] = []
+            try:
+                for tmp, out_path, expected_sha, _expected_ids in temps:
+                    orig_bytes = orig_contents.get(out_path, b"")
+                    if hashlib.sha256(out_path.read_bytes()).hexdigest() != hashlib.sha256(orig_bytes).hexdigest():
+                        raise ValueError(f"{out_path}: 落盘前检测到断言集已被外部修改，拒绝覆盖")
+                    # 先登记再替换：即便 os.replace 成功后自检抛错也能一并回滚
+                    replaced.append(out_path)
+                    os.replace(tmp, out_path)
+                    if hashlib.sha256(out_path.read_bytes()).hexdigest() != expected_sha:
+                        raise ValueError(f"{out_path}: 落盘后 sha256 自检失败")
+            except Exception as exc:  # noqa: BLE001 - 任一案例落盘失败须回滚全部已替换案例
+                restore_errors: list[str] = []
+                for done in reversed(replaced):
+                    try:
+                        done.write_bytes(orig_contents.get(done, b""))
+                    except OSError as rerr:
+                        restore_errors.append(f"{done}: {rerr}")
+                detail = str(exc) if isinstance(exc, ValueError) else f"{type(exc).__name__}: {exc}"
+                msg = f"合并落盘中断，已回滚 {len(replaced) - len(restore_errors)} 个已替换文件: {detail}"
+                if restore_errors:
+                    msg += f"；另有 {len(restore_errors)} 个文件回滚失败需手工核对: {restore_errors[0]}"
+                raise ValueError(msg) from exc
         finally:
             for tmp, _out_path, _sha, _ids in temps:
                 if tmp.exists():
@@ -246,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
             verify_digest=args.verify_digest,
         )
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 1
 

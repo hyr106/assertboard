@@ -26,6 +26,7 @@ import http.client
 import json
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -135,6 +136,29 @@ class LLMError(RuntimeError):
     """模型调用失败。消息面向用户，必须可读且可定位。"""
 
 
+_BEARER_RE = re.compile(r"(?i)\b(Bearer\s+)([^\s,;\"'\\]+)")
+_QUERY_SECRET_RE = re.compile(
+    r"(?i)([?&](?:api_?key|token|access_token|key)=)([^&\s\"']+)"
+)
+_USERINFO_RE = re.compile(r"(https?://)[^/@\s:]+:[^/@\s]+@")
+
+
+def redact_secrets(text: Any, api_key: str | None = None) -> str:
+    """脱敏错误文本中的 API key、Bearer token、URL 内嵌口令与查询串密钥。
+
+    预检记录（probe.json）、交叉验证归档（study / record.json）会落盘甚至提交，
+    网关 401 详情、代理错误页或畸形 URL 回显中若夹带密钥必须在此处清除。
+    """
+    s = str(text or "")
+    k = str(api_key).strip() if api_key is not None else ""
+    if k and k != "local-no-key":
+        s = s.replace(k, "***REDACTED***")
+    s = _BEARER_RE.sub(r"\1***REDACTED***", s)
+    s = _QUERY_SECRET_RE.sub(r"\1***REDACTED***", s)
+    s = _USERINFO_RE.sub(r"\1***REDACTED***@", s)
+    return s
+
+
 @dataclass
 class ChatResult:
     """一次模型调用的结果与计量。"""
@@ -172,13 +196,14 @@ def normalize_base_url(url: str) -> str:
 
 def base_url_problem(base_url: str) -> str | None:
     """返回 base URL 的配置问题；合法时返回 None。"""
+    shown = redact_secrets(base_url)
     try:
         parsed = urlparse(str(base_url))
     except ValueError as exc:
-        return f"模型端点地址无效：{base_url!r}（{exc}）"
+        return f"模型端点地址无效：{shown!r}（{redact_secrets(str(exc))}）"
     if not base_url or parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
         return (
-            f"模型端点地址无效：{base_url!r}"
+            f"模型端点地址无效：{shown!r}"
             "（需要以 http:// 或 https:// 开头并包含主机名）"
         )
     return None
@@ -252,7 +277,7 @@ def resolve_config(
     )
     problem = base_url_problem(final_base)
     if problem:
-        raise LLMError(problem)
+        raise LLMError(redact_secrets(problem, key))
 
     return spec, final_base, final_model, key
 
@@ -571,14 +596,17 @@ def chat(
         )
 
         started = time.monotonic()
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            if use_stream:
-                content, model_seen, finish_reason, usage = _parse_sse_stream(resp)
-                elapsed_ms = int((time.monotonic() - started) * 1000)
-                return content, model_seen or final_model, finish_reason, usage, elapsed_ms
-            raw = resp.read().decode("utf-8", errors="replace")
-        elapsed_ms = int((time.monotonic() - started) * 1000)
-        content, model_seen, finish_reason, usage = _parse_chat_json(raw, final_model)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if use_stream:
+                    content, model_seen, finish_reason, usage = _parse_sse_stream(resp)
+                    elapsed_ms = int((time.monotonic() - started) * 1000)
+                    return content, model_seen or final_model, finish_reason, usage, elapsed_ms
+                raw = resp.read().decode("utf-8", errors="replace")
+            elapsed_ms = int((time.monotonic() - started) * 1000)
+            content, model_seen, finish_reason, usage = _parse_chat_json(raw, final_model)
+        except LLMError as exc:
+            raise LLMError(redact_secrets(str(exc), key)) from exc
         return content, model_seen, finish_reason, usage, elapsed_ms
 
     url = f"{final_base}/chat/completions"
@@ -603,7 +631,9 @@ def chat(
                 continue
             detail = ""
             try:
-                detail = exc.read().decode("utf-8", errors="replace")[:600]
+                detail = redact_secrets(
+                    exc.read().decode("utf-8", errors="replace")[:600], key
+                )
             except Exception:
                 pass
             hint = {
@@ -640,25 +670,29 @@ def chat(
                 attempt += 1
                 time.sleep(min(4.0, 1.5 * attempt))
                 continue
-            reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+            reason = redact_secrets(
+                exc.reason if isinstance(exc, urllib.error.URLError) else exc, key
+            )
             raise LLMError(
-                f"无法连接模型端点 {url}\n原因: {reason}\n"
+                f"无法连接模型端点 {redact_secrets(url, key)}\n原因: {reason}\n"
                 "若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
             ) from exc
         except TimeoutError as exc:
             raise LLMError(f"模型调用超时（{timeout}s）：{url}") from exc
         except (ValueError, http.client.InvalidURL, TypeError, UnicodeError) as exc:
             raise LLMError(
-                f"模型端点或请求无效（{spec.name} / {final_model}）：{type(exc).__name__}: {exc}"
+                f"模型端点或请求无效（{spec.name} / {final_model}）："
+                f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"
             ) from exc
         except OSError as exc:
             raise LLMError(
-                f"模型网络调用失败（{url}）：{type(exc).__name__}: {exc}"
+                f"模型网络调用失败（{redact_secrets(url, key)}）："
+                f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"
             ) from exc
         except http.client.HTTPException as exc:
             raise LLMError(
                 f"模型网关响应异常（{spec.name} / {final_model}）："
-                f"{type(exc).__name__}: {exc}"
+                f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"
             ) from exc
 
     def _truncated() -> LLMError:

@@ -405,6 +405,44 @@ class TestReviewOneLive(unittest.TestCase):
         round_trip = ReviewOutcome.from_dict(outs_meta[0].to_dict())
         self.assertTrue(round_trip.ok)
 
+        # 错误文本脱敏（Bearer / api_key 查询参数）
+        leaky = lambda messages, **kw: (_ for _ in ()).throw(
+            RuntimeError(
+                "Authorization: Bearer tok-secret-123456789 failed at ?api_key=tok-secret-123456789"
+            )
+        )
+        outs_leak = review_one(make_result(), None, [R1], call=leaky)
+        self.assertNotIn("tok-secret-123456789", outs_leak[0].error)
+        self.assertIn("***REDACTED***", outs_leak[0].error)
+
+        # 内置 chat 通路关闭隐式传输重试：即使 ASSERTBOARD_LLM_RETRIES=5，503 也只发 1 次 HTTP POST
+        import io
+        import urllib.error
+        from unittest import mock
+
+        http_calls = []
+
+        def fake_urlopen(req, timeout=None):
+            http_calls.append(req)
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "Service Unavailable", hdrs=None,
+                fp=io.BytesIO(b'{"error":"backend down key=sk-http-secret"}'),
+            )
+
+        env = {
+            k: v for k, v in os.environ.items()
+            if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")
+        }
+        env["DEEPSEEK_API_KEY"] = "sk-http-secret"
+        env["ASSERTBOARD_LLM_RETRIES"] = "5"
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch(
+            "assertboard.llm.provider.urllib.request.urlopen", side_effect=fake_urlopen
+        ):
+            out_http = review_one(make_result(), None, [R1], timeout=3, max_tokens=64)[0]
+        self.assertFalse(out_http.ok)
+        self.assertEqual(len(http_calls), 1, "内置 chat 不应在 503 时隐式重试放大 HTTP 请求数")
+        self.assertNotIn("sk-http-secret", out_http.error)
+
     def test_usage_and_elapsed_recorded(self):
         call = self._fake_call([resp("FAIL")])
         outs = review_one(make_result(), None, [R1, R2], call=call)
