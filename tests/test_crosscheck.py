@@ -714,6 +714,34 @@ class TestCli(unittest.TestCase):
             with open(shared, encoding="utf-8") as f:
                 self.assertEqual(f.read(), "SENTINEL-DO-NOT-CLOBBER")
 
+            # 输入保护：不得覆盖 --assertions / --responses 输入文件，也不得把任何输出写进案例目录内
+            custom_af = os.path.join(td, "custom-assertions.json")
+            with open(custom_af, "w", encoding="utf-8") as f:
+                f.write("SENTINEL-AF-DO-NOT-CLOBBER")
+            fixp = os.path.join(td, "fix-responses.json")
+            with open(fixp, "w", encoding="utf-8") as f:
+                f.write('{"keep": "SENTINEL-FIXTURE"}')
+            case_abs = os.path.abspath(CASE)
+            input_protect_sets = [
+                ["--assertions", custom_af, "--json", custom_af],
+                ["--assertions", custom_af, "--record", custom_af],
+                ["--responses", fixp, "--json", fixp],
+                ["--responses", fixp, "--md", fixp],
+                ["--json", os.path.join(case_abs, "new-study.json")],
+                ["--md", os.path.join(case_abs, "sub", "report.md")],
+                ["--record", os.path.join(case_abs, "assertions.json")],
+            ]
+            with mock.patch("assertboard.crosscheck.chat") as chat_mock:
+                for extra in input_protect_sets:
+                    with self.subTest(protect=extra[0]):
+                        self.assertEqual(self._run(base + extra), 2)
+                chat_mock.assert_not_called()
+            with open(custom_af, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "SENTINEL-AF-DO-NOT-CLOBBER")
+            with open(fixp, encoding="utf-8") as f:
+                self.assertEqual(f.read(), '{"keep": "SENTINEL-FIXTURE"}')
+            self.assertFalse(os.path.exists(os.path.join(case_abs, "new-study.json")))
+
             # 白名单：--resume 与 --json 同路径原地续跑 study JSON 是允许的（原子替换）
             inplace = os.path.join(td, "inplace-study.json")
 

@@ -79,10 +79,12 @@ python -m assertboard probe-reviewers \
   --timeout 60 --json .verify/crosscheck-preflight/preflight.json
 ```
 
-- 退出码 `0` = 5 家全部 ready；`1` = 有失败，按 `quota_exhausted` / 延迟 / 错误决定是否跳过该厂商或补足余额；
+- 退出码 `0` = 5 家全部 ready；`1` = 有失败，按 `quota_exhausted` / `rate_limited`（限流稍后重试）/ `non_retryable`（401 密钥无效、模型名不存在、上下文超限等不可重试请求错误，需改配置而非重试）/ 延迟决定是否补足余额或更换配置；
+- 网关假通过防护：若某家以 HTTP 200 返回 HTML 错误页（如反代 502 页面）或 JSON `error` 对象（中转网关未透传状态码），预检判 `ok=false` 并标记 `suspect_non_model_reply`，不会被当成 READY 放进正式交叉验证；普通非 `OK` 文本仍算连通（另记 `reply_matches_probe` 供参考）；`error` 与 `reply` 均经 `redact_secrets` 脱敏（含裸 `sk-...`、Gemini `AIza...`、JSON `api_key` 字段）；
 - 也可直接用 `--manifest .verify/crosscheck-stage/manifest.json` 替代 5 行 `--reviewer`（直接读取 manifest 的复核员列表，两者二选一），避免手敲拼错或与 manifest 不一致；
 - 阶段 1 离线准备或发请求前自检可加 `--check-config`（配 `--manifest` 或 `--reviewer`）：只做本地配置解析（校验 API Key 环境变量、base_url、模型名），**不发任何网络请求**，退出码 `0` 表示全部配置就绪、`1` 表示缺 Key 或配置无效（`--json` 只记录环境变量名与主机名，不落 Key 明文）；
-- 预检归档复制到 `docs/crosscheck-runs/preflight-2027-02-01.json`（或运行 `run_stage4_batches.py` 时用 `--preflight` 指向预检 JSON）；注意 `--check-config` 产出的离线报告 `probe_version` 不同，不能替代真实预检归档用于 `verify_preflight`；
+- 防误写输入保护（联网与 `--check-config` 均在发请求前检查，违规退出码 `2`）：`probe-reviewers` 的 `--json` 不得与 `--manifest` 同路径，也不得写入任何 `cases/` 目录内；`crosscheck` 的 `--json`/`--md`/`--record` 不得与 `--assertions`/`--responses` 输入文件同路径，也不得写入所验收案例目录内部（避免破坏案例指纹与 `--resume` 复用）；
+- 预检归档复制到 `docs/crosscheck-runs/preflight-2027-02-01.json`（或运行 `run_stage4_batches.py` 时用 `--preflight` 指向预检 JSON）；注意 `--check-config` 产出的离线报告 `probe_version` 不同，不能替代真实预检归档用于 `verify_preflight`；`verify_preflight` 同时拒绝 `ok=true` 却携带 `rate_limited`/`non_retryable`/`suspect_non_model_reply` 等异常标记或顶层列表非空的矛盾归档；
 - 预检失败不要直接开始候选复核。
 
 ### 3.3 分案例盲审（每条候选 × 5 厂商）

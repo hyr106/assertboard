@@ -221,6 +221,14 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
         self.assertNotIn(sentinel, cleaned)
         self.assertNotIn("u:p@", cleaned)
         self.assertIn("***REDACTED***", cleaned)
+        bare = redact_secrets(
+            'Invalid API key: sk-liveABCDEFGH12345678abcdef and {"api_key": "sk-jsonsecret1234567890"} '
+            "x-api-key: bareheaderkey99 Gemini=AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ123456789"
+        )
+        for leaked in ("sk-liveABCDEFGH12345678abcdef", "sk-jsonsecret1234567890", "bareheaderkey99", "AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ123456789"):
+            self.assertNotIn(leaked, bare)
+        # 普通文本与短占位串不被误脱敏
+        self.assertIn("sk-short", redact_secrets("model sk-short ok"))
 
         # HTTP 429 Gemini 式 quota exceeded：不做隐式传输重试、不报充值提醒、带 Retry-After 提示
         import io

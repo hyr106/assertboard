@@ -57,6 +57,20 @@ def _preflight_output_target(path: str, label: str) -> None:
         raise OSError(f"{label}目录不可写: {directory}")
 
 
+def _norm_path_key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _is_path_inside(child: str, parent_dir: str) -> bool:
+    """判断 child 是否位于 parent_dir 目录内（含等于目录本身）；跨盘符返回 False。"""
+    c = os.path.normcase(os.path.abspath(child))
+    p = os.path.normcase(os.path.abspath(parent_dir))
+    try:
+        return os.path.commonpath([c, p]) == p
+    except ValueError:
+        return False
+
+
 def _ensure_parent(path: str) -> None:
     """确保输出文件的父目录存在。
 
@@ -561,6 +575,23 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
+
+    if args.json:
+        # 输入保护（联网预检与 --check-config 均在发请求/写盘前生效）：
+        # 防止 --json 覆盖 --manifest 清单或写入 cases/ 案例目录
+        if manifest_arg and _norm_path_key(args.json) == _norm_path_key(manifest_arg):
+            print(
+                f"错误: --json 不得与 --manifest 指向同一文件 {args.json}（会覆盖预检清单）",
+                file=sys.stderr,
+            )
+            return 2
+        path_parts = [p.lower() for p in os.path.abspath(args.json).split(os.sep)[:-1]]
+        if "cases" in path_parts:
+            print(
+                f"错误: --json 预检输出不得写入 cases/ 目录内: {args.json}",
+                file=sys.stderr,
+            )
+            return 2
 
     if check_config:
         # 纯离线配置检查：只解析环境变量与 base_url，绝不进入 probe_reviewers / 网络请求
@@ -1196,6 +1227,25 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             print(
                 f"错误: --resume 不能与 {seen_paths[rkey]} 指向同一文件 {resume_arg}"
                 "（仅允许 --resume 与 --json 同路径原地续跑 study JSON）",
+                file=sys.stderr,
+            )
+            return 2
+
+    # 输入保护：输出绝不覆盖断言集/夹具文件，也不写入案例目录（避免破坏断点续跑指纹或污染工程）
+    protected_inputs = [("--assertions", args.assertions), ("--responses", args.responses)]
+    for out_flag, out_val in (("--json", args.json), ("--md", args.md), ("--record", args.record)):
+        if not out_val:
+            continue
+        for in_flag, in_val in protected_inputs:
+            if in_val and _norm_path_key(out_val) == _norm_path_key(in_val):
+                print(
+                    f"错误: {out_flag} 不得覆盖输入文件 {in_flag}（同一文件 {out_val}）",
+                    file=sys.stderr,
+                )
+                return 2
+        if _is_path_inside(out_val, case_dir):
+            print(
+                f"错误: {out_flag} 输出路径不得位于案例目录内（{out_val}），请写到案例目录之外的归档目录",
                 file=sys.stderr,
             )
             return 2

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import time
@@ -20,6 +21,7 @@ from .provider import (
     ChatResult,
     LLMError,
     chat,
+    is_non_retryable_request_error,
     is_quota_error_text,
     is_rate_limit_error_text,
     redact_secrets,
@@ -162,6 +164,40 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     }
 
 
+def _detect_non_model_reply(reply: str) -> str:
+    """识别 HTTP 200 但内容实为网关 HTML 错误页或 JSON error 对象的「假通过」回复。
+
+    返回空串表示未发现此类异常；返回非空串为错误说明（调用方据此判 ok=False）。
+    普通非 ``OK`` 文本（例如模型回复“收到”）不在此列，不误判连通性失败。
+    """
+    if not reply:
+        return ""
+    stripped = reply.lstrip()
+    low_head = stripped[:500].lower()
+    if (
+        low_head.startswith("<!doctype html")
+        or low_head.startswith("<html")
+        or ("<html" in low_head and "</html>" in low_head)
+        or low_head.startswith("<head>")
+    ):
+        return "预检返回 HTML 页面而非模型回复（疑似网关错误页或 base_url 指向了网页地址）"
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            obj = json.loads(stripped)
+        except (ValueError, RecursionError):
+            obj = None
+        if isinstance(obj, dict) and obj.get("error") and "verdict" not in obj:
+            try:
+                detail = json.dumps(obj["error"], ensure_ascii=False)
+            except (TypeError, ValueError):
+                detail = str(obj["error"])
+            return (
+                "网关以 HTTP 200 返回了 error 对象（疑似中转网关未透传错误状态码）: "
+                + redact_secrets(detail)[:200]
+            )
+    return ""
+
+
 def probe_reviewers(
     reviewers: list[Reviewer],
     *,
@@ -201,6 +237,9 @@ def probe_reviewers(
             "error": "",
             "quota_exhausted": False,
             "rate_limited": False,
+            "non_retryable": False,
+            "suspect_non_model_reply": False,
+            "reply_matches_probe": False,
             "reply": "",
             "model_seen": "",
             "finish_reason": "",
@@ -221,6 +260,11 @@ def probe_reviewers(
             item["error"] = redact_secrets(err)
             item["quota_exhausted"] = is_quota_error_text(err)
             item["rate_limited"] = is_rate_limit_error_text(err) and not item["quota_exhausted"]
+            item["non_retryable"] = (
+                is_non_retryable_request_error(err)
+                and not item["quota_exhausted"]
+                and not item["rate_limited"]
+            )
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         except Exception as exc:  # 单员失败不影响其他复核员预检
             item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
@@ -229,7 +273,7 @@ def probe_reviewers(
             try:
                 content = getattr(res, "content", "")
                 reply = content.strip() if isinstance(content, str) else ""
-                item["reply"] = reply[:120]
+                item["reply"] = redact_secrets(reply)[:120]
                 model_seen = getattr(res, "model", "")
                 item["model_seen"] = model_seen if isinstance(model_seen, str) else ""
                 finish = getattr(res, "raw_finish_reason", "")
@@ -253,7 +297,26 @@ def probe_reviewers(
                 )
                 raw_usage = getattr(res, "usage", None)
                 item["usage"] = dict(raw_usage) if isinstance(raw_usage, dict) else {}
-                if reply:
+                item["reply_matches_probe"] = "ok" in reply.lower() if reply else False
+                gw_err = _detect_non_model_reply(reply) if reply else ""
+                if gw_err:
+                    # HTTP 200 包裹的 HTML 错误页或 error 对象：判不可用，不放入 READY
+                    item["suspect_non_model_reply"] = True
+                    item["error"] = redact_secrets(gw_err)
+                    full_probe = reply[:2000]
+                    item["quota_exhausted"] = is_quota_error_text(full_probe) or is_quota_error_text(gw_err)
+                    item["rate_limited"] = (
+                        is_rate_limit_error_text(full_probe) and not item["quota_exhausted"]
+                    )
+                    item["non_retryable"] = (
+                        (
+                            is_non_retryable_request_error(full_probe)
+                            or is_non_retryable_request_error(gw_err)
+                        )
+                        and not item["quota_exhausted"]
+                        and not item["rate_limited"]
+                    )
+                elif reply:
                     item["ok"] = True
                 else:
                     item["error"] = "模型返回空内容"
@@ -277,6 +340,12 @@ def probe_reviewers(
         ],
         "rate_limited": [
             r["reviewer"] for r in results if r.get("rate_limited") and not r.get("ok")
+        ],
+        "non_retryable": [
+            r["reviewer"] for r in results if r.get("non_retryable") and not r.get("ok")
+        ],
+        "suspect_non_model_reply": [
+            r["reviewer"] for r in results if r.get("suspect_non_model_reply") and not r.get("ok")
         ],
         "results": results,
     }
@@ -310,7 +379,7 @@ def render_probe_text(report: dict[str, Any]) -> str:
             detail = f"OK（{item.get('elapsed_ms', 0)} ms"
             reply = item.get("reply")
             if reply:
-                detail += f"，回复 {str(reply)[:30]!r}"
+                detail += f"，回复 {redact_secrets(str(reply))[:30]!r}"
             detail += "）"
         else:
             error = item.get("error")
@@ -321,6 +390,10 @@ def render_probe_text(report: dict[str, Any]) -> str:
                 detail += " [余额/配额不足]"
             elif item.get("rate_limited"):
                 detail += " [速率限流，稍后重试]"
+            elif item.get("non_retryable"):
+                detail += " [不可重试请求错误：检查密钥/模型名/上下文]"
+            if item.get("suspect_non_model_reply"):
+                detail += " [疑似网关错误页/非模型回复]"
         lines.append(f"  - {item.get('reviewer')}: {detail}")
     lines.append("")
     lines.append(f"总体状态: {'READY' if report.get('ok') else 'NOT_READY'}")

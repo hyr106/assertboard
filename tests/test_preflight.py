@@ -123,6 +123,59 @@ class TestProbeReviewers(unittest.TestCase):
         line_r1 = next(line for line in rl_text.splitlines() if line.strip().startswith(f"- {R1.name}:"))
         self.assertNotIn("[余额/配额不足]", line_r1)
 
+        # 永久性请求错误（401 密钥无效 / 400 上下文超限）与 HTML 错误页、200 包裹 error 对象识别
+        def mixed_non_retryable_call(messages, **kw):
+            prov = kw["provider"]
+            if prov == R1.provider:
+                raise LLMError("模型调用失败 HTTP 401：Incorrect API key provided (invalid_api_key)")
+            if prov == R2.provider:
+                raise LLMError(
+                    "模型调用失败 HTTP 400：This model's maximum context length is 8192 tokens (context_length_exceeded)"
+                )
+            return ChatResult(content="收到，请继续", model=kw["model"], provider=prov, elapsed_ms=5)
+
+        nr_rep = probe_reviewers([R1, R2, R3], call=mixed_non_retryable_call, timeout=30.0)
+        self.assertFalse(nr_rep["ok"])
+        self.assertEqual(nr_rep["quota_exhausted"], [])
+        self.assertEqual(nr_rep["rate_limited"], [])
+        self.assertEqual(set(nr_rep["non_retryable"]), {R1.name, R2.name})
+        by_nr = {r["reviewer"]: r for r in nr_rep["results"]}
+        self.assertTrue(by_nr[R1.name]["non_retryable"])
+        self.assertTrue(by_nr[R2.name]["non_retryable"])
+        # 普通非 OK 文本不误判连通性失败，但 reply_matches_probe=False 供诊断参考
+        self.assertTrue(by_nr[R3.name]["ok"])
+        self.assertFalse(by_nr[R3.name]["reply_matches_probe"])
+        self.assertTrue(by_nr[R1.name]["reply_matches_probe"] is False)
+        nr_text = render_probe_text(nr_rep)
+        self.assertIn("[不可重试请求错误：检查密钥/模型名/上下文]", nr_text)
+
+        def fake_ok_wrapper_gateway(messages, **kw):
+            prov = kw["provider"]
+            if prov == R1.provider:
+                return ChatResult(
+                    content="<!DOCTYPE html><html><body>502 Bad Gateway</body></html>",
+                    model=kw["model"], provider=prov, elapsed_ms=8,
+                )
+            if prov == R2.provider:
+                # 中转网关吞掉 401 状态码、以 HTTP 200 返回 error JSON；且错误里带密钥须脱敏
+                secret_k = "sk-WRAP-LEAK-KEY-123456"
+                self_probe_err = (
+                    '{"error":{"message":"Invalid API key sk-WRAP-LEAK-KEY-123456","code":"invalid_api_key"}}'
+                )
+                self_last[0] = secret_k
+                return ChatResult(content=self_probe_err, model=kw["model"], provider=prov, elapsed_ms=9)
+            return ChatResult(content="OK", model=kw["model"], provider=prov, elapsed_ms=5)
+
+        self_last = [""]
+        gw_rep = probe_reviewers([R1, R2, R3], call=fake_ok_wrapper_gateway, timeout=30.0)
+        self.assertFalse(gw_rep["ok"])
+        self.assertEqual(gw_rep["passed"], 1)
+        self.assertEqual(gw_rep["suspect_non_model_reply"], [R1.name, R2.name])
+        self.assertEqual(gw_rep["non_retryable"], [R2.name])
+        blob_gw = json.dumps(gw_rep, ensure_ascii=False) + render_probe_text(gw_rep)
+        self.assertNotIn(self_last[0], blob_gw)
+        self.assertIn("[疑似网关错误页/非模型回复]", render_probe_text(gw_rep))
+
     def test_empty_reviewer_list_is_rejected_not_vacuously_ready(self):
         with self.assertRaisesRegex(ValueError, "至少需要 1 个复核员"):
             probe_reviewers([])
@@ -497,6 +550,26 @@ class TestProbeReviewers(unittest.TestCase):
                 )
             self.assertEqual(code, 2)
             self.assertTrue(os.path.isdir(tmp))
+
+        # 防覆盖输入清单与禁写 cases/ 目录：联网与 --check-config 两种模式都必须在调用前返回 2
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mp = Path(tmp) / "manifest.json"
+            mp.write_text('{"reviewers": ["deepseek/deepseek-chat"], "sentinel": 1}', encoding="utf-8")
+            orig_text = mp.read_text(encoding="utf-8")
+            alias_same = str(Path(tmp) / "." / "manifest.json")
+            cases_out = str(Path(tmp) / "cases" / "demo" / "probe.json")
+            for extra in (
+                ["--manifest", str(mp), "--json", alias_same, "--quiet"],
+                ["--manifest", str(mp), "--json", alias_same, "--check-config", "--quiet"],
+                ["--reviewer", R1.name, "--json", cases_out, "--quiet"],
+                ["--reviewer", R1.name, "--json", cases_out, "--check-config", "--quiet"],
+            ):
+                with self.subTest(protect=extra[:3]), patch("assertboard.llm.preflight.chat", fake):
+                    self.assertEqual(main(["probe-reviewers", *extra]), 2)
+            self.assertEqual(mp.read_text(encoding="utf-8"), orig_text)
+            self.assertFalse(os.path.exists(cases_out))
 
 
 class TestRenderProbeTextMalformed(unittest.TestCase):

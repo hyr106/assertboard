@@ -340,6 +340,15 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 lambda d: d.update(passed=False),
                 lambda d: d.update(quota_exhausted="none"),
                 lambda d: d["results"][0].update(error="unexpected 402"),
+                lambda d: d.update(rate_limited=[REVIEWERS[0]]),
+                lambda d: d.update(rate_limited="bad"),
+                lambda d: d.update(non_retryable=[REVIEWERS[0]]),
+                lambda d: d.update(non_retryable=123),
+                lambda d: d.update(suspect_non_model_reply=[REVIEWERS[0]]),
+                lambda d: d.update(suspect_non_model_reply="bad"),
+                lambda d: d["results"][0].update(rate_limited=True),
+                lambda d: d["results"][0].update(non_retryable=True),
+                lambda d: d["results"][0].update(suspect_non_model_reply=True),
             ):
                 import copy
                 cand = copy.deepcopy(good_pf)
@@ -347,6 +356,8 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 pf.write_text(json.dumps(cand, ensure_ascii=False), encoding="utf-8")
                 pf_errors = guard.verify_preflight(pf, REVIEWERS)
                 self.assertTrue(pf_errors, f"应拒绝异常预检字段: {cand}")
+            pf.write_text(json.dumps(good_pf, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
 
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:

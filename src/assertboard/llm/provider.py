@@ -141,6 +141,15 @@ _QUERY_SECRET_RE = re.compile(
     r"(?i)([?&](?:api_?key|token|access_token|key)=)([^&\s\"']+)"
 )
 _USERINFO_RE = re.compile(r"(https?://)[^/@\s:]+:[^/@\s]+@")
+# 裸密钥模式：即使错误文本没带 Bearer/api_key= 前缀（如网关回显 "Invalid API key: sk-..."）也能脱敏
+_SK_KEY_RE = re.compile(r"\bsk-[A-Za-z0-9][A-Za-z0-9_-]{15,}[A-Za-z0-9]")
+_GEMINI_KEY_RE = re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")
+_JSON_KEY_FIELD_RE = re.compile(
+    r"(?i)(\"(?:api_?key|access_token|refresh_token|id_token|password)\"\s*:\s*\")([^\"]+)(\")"
+)
+_HEADER_KEY_RE = re.compile(
+    r"(?i)\b((?:x-api-key|api-key|api_key|apikey)\s*[:=]\s*)([^\s,;\"']+)"
+)
 
 
 def redact_secrets(text: Any, api_key: str | None = None) -> str:
@@ -148,14 +157,19 @@ def redact_secrets(text: Any, api_key: str | None = None) -> str:
 
     预检记录（probe.json）、交叉验证归档（study / record.json）会落盘甚至提交，
     网关 401 详情、代理错误页或畸形 URL 回显中若夹带密钥必须在此处清除。
+    除显式传入的 ``api_key`` 外，也识别裸 ``sk-...``、Gemini ``AIza...``、JSON 字段与键值头。
     """
     s = str(text or "")
     k = str(api_key).strip() if api_key is not None else ""
-    if k and k != "local-no-key":
+    if k and k != "local-no-key" and len(k) >= 8:
         s = s.replace(k, "***REDACTED***")
     s = _BEARER_RE.sub(r"\1***REDACTED***", s)
     s = _QUERY_SECRET_RE.sub(r"\1***REDACTED***", s)
     s = _USERINFO_RE.sub(r"\1***REDACTED***@", s)
+    s = _JSON_KEY_FIELD_RE.sub(r"\1***REDACTED***\3", s)
+    s = _SK_KEY_RE.sub("sk-***REDACTED***", s)
+    s = _GEMINI_KEY_RE.sub("AIza***REDACTED***", s)
+    s = _HEADER_KEY_RE.sub(r"\1***REDACTED***", s)
     return s
 
 

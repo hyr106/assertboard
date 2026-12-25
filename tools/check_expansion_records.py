@@ -295,6 +295,21 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
         errors.append(f"预检余额/配额不足字段 quota_exhausted 异常: {qe_top!r}")
     elif qe_top:
         errors.append(f"预检报告余额/配额不足: {qe_top}")
+    rl_top = data.get("rate_limited")
+    if rl_top is not None and not isinstance(rl_top, list):
+        errors.append(f"预检速率限流字段 rate_limited 异常: {rl_top!r}")
+    elif rl_top:
+        errors.append(f"预检报告存在速率限流复核员: {rl_top}")
+    nr_top = data.get("non_retryable")
+    if nr_top is not None and not isinstance(nr_top, list):
+        errors.append(f"预检不可重试错误字段 non_retryable 异常: {nr_top!r}")
+    elif nr_top:
+        errors.append(f"预检报告存在不可重试请求错误复核员: {nr_top}")
+    suspect_top = data.get("suspect_non_model_reply")
+    if suspect_top is not None and not isinstance(suspect_top, list):
+        errors.append(f"预检非模型回复字段 suspect_non_model_reply 异常: {suspect_top!r}")
+    elif suspect_top:
+        errors.append(f"预检报告存在疑似网关错误页/非模型回复的复核员: {suspect_top}")
     results = data.get("results")
     if not isinstance(results, list):
         errors.append("预检 results 必须是数组")
@@ -312,6 +327,15 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
             errors.append(f"预检结果含期望之外的复核员: {reviewer}")
         if item.get("ok") is True and item.get("error"):
             errors.append(f"预检复核员 {reviewer} 标记 ok 但同时携带 error: {item.get('error')!r}")
+        if item.get("ok") is True and (
+            item.get("quota_exhausted")
+            or item.get("rate_limited")
+            or item.get("non_retryable")
+            or item.get("suspect_non_model_reply")
+        ):
+            errors.append(
+                f"预检复核员 {reviewer} 标记 ok 但同时携带异常标记（欠费/限流/不可重试/非模型回复）"
+            )
     if "probed" in data and (
         type(data.get("probed")) is not int or data.get("probed") != len(results)
     ):
