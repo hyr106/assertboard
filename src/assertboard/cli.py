@@ -577,6 +577,24 @@ def _cmd_suggest(args: argparse.Namespace) -> int:
     if not os.path.isdir(case_dir):
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
+    seen_out: dict[str, str] = {}
+    for flag_name, val in (("--json", args.json), ("--md", args.md)):
+        if not val:
+            continue
+        key = _norm_path_key(val)
+        if key in seen_out:
+            print(
+                f"错误: {seen_out[key]} 与 {flag_name} 指向同一文件 {val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_out[key] = flag_name
+        if _is_path_inside(val, case_dir):
+            print(
+                f"错误: {flag_name} 输出路径不得位于案例目录内（{val}），suggest 保持案例目录只读",
+                file=sys.stderr,
+            )
+            return 2
     for target, label in (
         (args.json, "候选 JSON"),
         (args.md, "候选 Markdown"),
@@ -599,20 +617,28 @@ def _cmd_suggest(args: argparse.Namespace) -> int:
     try:
         _, _, ctx = build_context(case_dir)
     except Exception as exc:
-        print(f"错误: 读取案例失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 读取案例失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     try:
         result = suggest_for_context(ctx, modules=modules, all_packs=args.all)
     except ValueError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
+    try:
+        if args.json:
+            _write_text_atomic(args.json, _clean_output_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n"))
+        if args.md:
+            _write_text_atomic(args.md, _clean_output_text(render_suggest_markdown(result)))
+    except OSError:
+        raise
+    except (ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 候选结果写入失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
+        return 2
     if args.json:
-        _write_text_atomic(args.json, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
         print(f"候选 JSON 已写入: {args.json}")
     if args.md:
-        _write_text_atomic(args.md, render_suggest_markdown(result))
         print(f"候选 Markdown 已写入: {args.md}")
 
     if not args.quiet:
@@ -1234,7 +1260,7 @@ def _cmd_quality(args: argparse.Namespace) -> int:
         os.makedirs(work, exist_ok=True)
         study = run_quality(case_dir, work, sets)
     except Exception as exc:
-        print(f"错误: 质量量化失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 质量量化失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     finally:
         if not args.keep and not args.work:
@@ -1243,12 +1269,12 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     try:
         if args.json:
             _write_text_atomic(
-                args.json, json.dumps(study, ensure_ascii=False, indent=2)
+                args.json, _clean_output_text(json.dumps(study, ensure_ascii=False, indent=2))
             )
         if args.md:
-            _write_text_atomic(args.md, render_report(study))
-    except OSError as exc:
-        print(f"错误: 量化结果写入失败: {exc}", file=sys.stderr)
+            _write_text_atomic(args.md, _clean_output_text(render_report(study)))
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 量化结果写入失败: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     if args.json:
         print(f"量化结果已写入: {args.json}")
@@ -1675,6 +1701,9 @@ def _cmd_repair(args: argparse.Namespace) -> int:
 
         try:
             work = args.work or tempfile.mkdtemp(prefix="assertboard-repair-source-")
+            if _is_path_inside(work, case_dir) or _is_path_inside(case_dir, work):
+                print(f"错误: 工作目录不能与源案例目录重叠（{work} 与 {case_dir}）", file=sys.stderr)
+                return 2
             os.makedirs(work, exist_ok=True)
             res = apply_confirmed_via_source_api(
                 case_dir,
@@ -1685,10 +1714,10 @@ def _cmd_repair(args: argparse.Namespace) -> int:
                 execute_live=args.live_source_api,
             )
         except ConfirmationGateError as exc:
-            print(f"人工确认门禁拒绝: {exc}", file=sys.stderr)
+            print(f"人工确认门禁拒绝: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         except Exception as exc:
-            print(f"错误: 经确认的修复写回失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+            print(f"错误: 经确认的修复写回失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         finally:
             if work and not args.keep and not args.work:
@@ -1697,10 +1726,10 @@ def _cmd_repair(args: argparse.Namespace) -> int:
         if args.json:
             try:
                 _write_text_atomic(
-                    args.json, json.dumps(res, ensure_ascii=False, indent=2) + "\n"
+                    args.json, _clean_output_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n")
                 )
-            except OSError as exc:
-                print(f"错误: 修复结果 JSON 写入失败: {exc}", file=sys.stderr)
+            except (OSError, ValueError, TypeError, RecursionError) as exc:
+                print(f"错误: 修复结果 JSON 写入失败: {_safe_cli_text(exc)}", file=sys.stderr)
                 return 2
             print(f"经确认写回与回归结果已写入: {args.json}")
         if not args.quiet:
@@ -1728,6 +1757,9 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     try:
         if args.regress:
             work = args.work or tempfile.mkdtemp(prefix="assertboard-repair-")
+            if _is_path_inside(work, case_dir) or _is_path_inside(case_dir, work):
+                print(f"错误: 工作目录不能与源案例目录重叠（{work} 与 {case_dir}）", file=sys.stderr)
+                return 2
             os.makedirs(work, exist_ok=True)
             study = run_repair_study(
                 case_dir, work, args.assertions, refresh_runtime=args.refresh_runtime
@@ -1744,7 +1776,7 @@ def _cmd_repair(args: argparse.Namespace) -> int:
                 "regression": None,
             }
     except Exception as exc:
-        print(f"错误: 修复提案生成失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 修复提案生成失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     finally:
         if work and not args.keep and not args.work:
@@ -1753,12 +1785,12 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     try:
         if args.json:
             _write_text_atomic(
-                args.json, json.dumps(study, ensure_ascii=False, indent=2)
+                args.json, _clean_output_text(json.dumps(study, ensure_ascii=False, indent=2))
             )
         if args.md:
-            _write_text_atomic(args.md, render_repair_markdown(study))
-    except OSError as exc:
-        print(f"错误: 修复报告写入失败: {exc}", file=sys.stderr)
+            _write_text_atomic(args.md, _clean_output_text(render_repair_markdown(study)))
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 修复报告写入失败: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     if args.json:
         print(f"提案与回归结果已写入: {args.json}")

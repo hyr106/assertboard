@@ -38,17 +38,37 @@ _LAYER_COLORS: dict[int, str] = {
 }
 
 
+def _plain(value: object) -> str:
+    """安全转普通字符串并剔除孤立代理字符，供属性编码与纯文本拼接使用。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _esc(value: object, quote: bool = True) -> str:
+    """安全 HTML 转义：接受非字符串与孤立代理字符输入，不抛 AttributeError/UnicodeEncodeError。"""
+    return html.escape(_plain(value), quote=quote)
+
+
 def _event_attr(handler: str, *args: object) -> str:
     """构造内联 onclick 属性：参数用 JSON 编码后再做 HTML 属性转义，避免引号/换行逃逸。"""
     encoded_args: list[str] = []
     for arg in args:
-        value = arg if isinstance(arg, bool) else str(arg)
+        value = arg if isinstance(arg, bool) else _plain(arg)
         encoded = json.dumps(value, ensure_ascii=False)
         for ch, repl in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
             encoded = encoded.replace(ch, repl)
         encoded_args.append(encoded)
-    code = f"{handler}({', '.join(encoded_args)})"
-    return f'onclick="{html.escape(code, quote=True)}"'
+    code = f"{_plain(handler)}({', '.join(encoded_args)})"
+    return f'onclick="{_esc(code, quote=True)}"'
 
 
 def _find_case_pcb(case_dir: str | None) -> PcbBoard | None:
@@ -140,8 +160,8 @@ def _render_pcb_svg(
         net_name = (t.net or "").strip()
         if net_name:
             nets_set.add(net_name)
-        net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
-        title = f"<title>Track net={html.escape(net_name or '(无网络)')} L={t.layer_id} W={mil_to_mm(t.width_mil):.2f}mm</title>"
+        net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
+        title = f"<title>Track net={_esc(net_name or '(无网络)')} L={t.layer_id} W={mil_to_mm(t.width_mil):.2f}mm</title>"
         by_layer.setdefault(t.layer_id, []).append(
             f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(t.x1)):.3f}" y1="{sy(mil_to_mm(t.y1)):.3f}" '
             f'x2="{sx(mil_to_mm(t.x2)):.3f}" y2="{sy(mil_to_mm(t.y2)):.3f}" '
@@ -153,8 +173,8 @@ def _render_pcb_svg(
         net_name = (arc.net or "").strip()
         if net_name:
             nets_set.add(net_name)
-        net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
-        title = f"<title>Arc net={html.escape(net_name or '(无网络)')} L={arc.layer_id} W={mil_to_mm(arc.width_mil):.2f}mm</title>"
+        net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
+        title = f"<title>Arc net={_esc(net_name or '(无网络)')} L={arc.layer_id} W={mil_to_mm(arc.width_mil):.2f}mm</title>"
         by_layer.setdefault(arc.layer_id, []).append(
             f'<line class="net-geom"{net_attr} x1="{sx(mil_to_mm(arc.x1)):.3f}" y1="{sy(mil_to_mm(arc.y1)):.3f}" '
             f'x2="{sx(mil_to_mm(arc.x2)):.3f}" y2="{sy(mil_to_mm(arc.y2)):.3f}" '
@@ -212,7 +232,7 @@ def _render_pcb_svg(
                     parts.append(
                         f'<polygon points="{pts}" fill="rgba(245,158,11,0.14)" '
                         f'stroke="#f59e0b" stroke-dasharray="0.8 0.5" stroke-width="{max(0.16, stroke_scale * 0.3):.3f}">'
-                        f"<title>Keepout ({html.escape(ko.name or ko.record_id or 'zone')})</title></polygon>"
+                        f"<title>Keepout ({_esc(ko.name or ko.record_id or 'zone')})</title></polygon>"
                     )
         parts.append("</g>")
 
@@ -236,11 +256,11 @@ def _render_pcb_svg(
         net_name = (p.net or "").strip()
         if net_name:
             nets_set.add(net_name)
-        net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
+        net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
         parts.append(
             f'<rect class="net-geom"{net_attr} x="{cx - pw / 2:.3f}" y="{cy - ph / 2:.3f}" width="{pw:.3f}" height="{ph:.3f}" '
             f'rx="{min(pw, ph) * 0.2:.3f}" fill="{col}" opacity="0.88">'
-            f"<title>{html.escape(p.designator)}.{html.escape(p.pin)} ({html.escape(net_name)})</title></rect>"
+            f"<title>{_esc(p.designator)}.{_esc(p.pin)} ({_esc(net_name)})</title></rect>"
         )
     parts.append("</g>")
 
@@ -255,12 +275,12 @@ def _render_pcb_svg(
             net_name = (v.net or "").strip()
             if net_name:
                 nets_set.add(net_name)
-            net_attr = f' data-net="{html.escape(net_name)}"' if net_name else ""
+            net_attr = f' data-net="{_esc(net_name)}"' if net_name else ""
             parts.append(
                 f'<g class="via-item net-geom"{net_attr}>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{r_out:.3f}" fill="#cbd5e1" opacity="0.9"/>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{r_in:.3f}" fill="#0f172a">'
-                f"<title>VIA net={html.escape(net_name)} ({mil_to_mm(v.hole_mil):.2f}/{mil_to_mm(v.diameter_mil):.2f}mm)</title></circle>"
+                f"<title>VIA net={_esc(net_name)} ({mil_to_mm(v.hole_mil):.2f}/{mil_to_mm(v.diameter_mil):.2f}mm)</title></circle>"
                 f"</g>"
             )
         parts.append("</g>")
@@ -274,7 +294,7 @@ def _render_pcb_svg(
         parts.append(
             f'<text x="{cx:.3f}" y="{cy:.3f}" text-anchor="middle" dominant-baseline="central" '
             f'font-size="{font_size:.2f}" font-family="ui-monospace,Consolas,monospace" '
-            f'fill="#e2e8f0" opacity="0.88">{html.escape(des)}</text>'
+            f'fill="#e2e8f0" opacity="0.88">{_esc(des)}</text>'
         )
     parts.append("</g>")
 
@@ -309,13 +329,13 @@ def _render_pcb_svg(
             cy = sy(y_mm)
             label = f"{r.assertion_id} {v.designator or v.net or ''}".strip()
             parts.append(
-                f'<g class="defect-pin" data-aid="{html.escape(r.assertion_id)}" '
+                f'<g class="defect-pin" data-aid="{_esc(r.assertion_id)}" '
                 f'{_event_attr("focusAssertion", r.assertion_id)}>'
                 f'<circle class="pin-pulse" cx="{cx:.3f}" cy="{cy:.3f}" r="{pin_r * 1.9:.3f}" '
                 f'fill="rgba(244,63,94,0.22)" stroke="#fb7185" stroke-width="{max(0.16, stroke_scale * 0.35):.3f}"/>'
                 f'<circle cx="{cx:.3f}" cy="{cy:.3f}" r="{pin_r * 0.72:.3f}" fill="#f43f5e" '
                 f'stroke="#fff" stroke-width="{max(0.12, stroke_scale * 0.22):.3f}"/>'
-                f"<title>{html.escape(label)}: {html.escape(v.describe())}</title>"
+                f"<title>{_esc(label)}: {_esc(v.describe())}</title>"
                 f"</g>"
             )
     parts.append("</g>")
@@ -399,16 +419,16 @@ def render_html(
                     c_txt = f"图页 {v.sch_page}"
                     if v.sch_x or v.sch_y:
                         c_txt += f"({v.sch_x},{v.sch_y})"
-                    coords.append(f'<span class="tag tag-sch">{html.escape(c_txt)}</span>')
+                    coords.append(f'<span class="tag tag-sch">{_esc(c_txt)}</span>')
                 if v.pcb_x_mm or v.pcb_y_mm:
                     coords.append(
-                        f'<span class="tag tag-pcb">PCB({html.escape(v.pcb_x_mm)},{html.escape(v.pcb_y_mm)})mm</span>'
+                        f'<span class="tag tag-pcb">PCB({_esc(v.pcb_x_mm)},{_esc(v.pcb_y_mm)})mm</span>'
                     )
                 if v.designator:
                     d_txt = v.designator + (f".{v.pin}" if v.pin else "")
-                    coords.append(f'<span class="tag tag-des">{html.escape(d_txt)}</span>')
+                    coords.append(f'<span class="tag tag-des">{_esc(d_txt)}</span>')
                 if v.net:
-                    net_esc = html.escape(v.net)
+                    net_esc = _esc(v.net)
                     coords.append(
                         f'<span class="tag tag-net clickable-net" title="点击在 PCB 视图中高亮该网络" '
                         f'{_event_attr("highlightNet", v.net, True)}>net={net_esc}</span>'
@@ -416,36 +436,36 @@ def render_html(
                 exp_act = ""
                 if v.expected or v.actual:
                     exp_act = (
-                        f'<div class="kv">期望 <code>{html.escape(v.expected)}</code> '
-                        f'· 实际 <code>{html.escape(v.actual)}</code></div>'
+                        f'<div class="kv">期望 <code>{_esc(v.expected)}</code> '
+                        f'· 实际 <code>{_esc(v.actual)}</code></div>'
                     )
-                det = f'<div class="det">{html.escape(v.detail)}</div>' if v.detail else ""
+                det = f'<div class="det">{_esc(v.detail)}</div>' if v.detail else ""
                 v_items.append(f'<div class="viol-item"><div>{"".join(coords)}</div>{exp_act}{det}</div>')
             viol_html = '<div class="viol-list">' + "".join(v_items) + "</div>"
 
-        note_html = f'<div class="note">{html.escape(r.note)}</div>' if r.note else ""
+        note_html = f'<div class="note">{_esc(r.note)}</div>' if r.note else ""
         reason_html = ""
         if r.reason_code:
             reason_html += (
-                f'<div class="reason-tag"><span class="code">{html.escape(r.reason_code)}</span>'
-                f'{html.escape(REASON_LABELS.get(r.reason_code, r.reason_code))}</div>'
+                f'<div class="reason-tag"><span class="code">{_esc(r.reason_code)}</span>'
+                f'{_esc(REASON_LABELS.get(r.reason_code, r.reason_code))}</div>'
             )
         if r.remediation:
-            reason_html += f'<div class="remediation">补齐建议：{html.escape(r.remediation)}</div>'
-        ev_html = f'<div class="ev">{html.escape(r.evidence)}</div>' if r.evidence else ""
+            reason_html += f'<div class="remediation">补齐建议：{_esc(r.remediation)}</div>'
+        ev_html = f'<div class="ev">{_esc(r.evidence)}</div>' if r.evidence else ""
         sev_label = SEVERITY_LABELS.get(r.severity, r.severity)
-        search_blob = html.escape(
+        search_blob = _esc(
             f"{r.assertion_id} {r.kind} {r.description} {r.evidence} {r.note} {r.severity} "
             f"{r.reason_code} {r.remediation} "
             + " ".join(v.describe() for v in r.violations)
         ).lower()
 
         rows_html.append(
-            f'<tr id="row-{html.escape(r.assertion_id)}" class="a-row" data-verdict="{v_str}" data-severity="{html.escape(r.severity)}" data-search="{search_blob}">'
-            f'<td class="col-id"><strong>{html.escape(r.assertion_id)}</strong><div class="kind">{html.escape(r.kind)}</div></td>'
+            f'<tr id="row-{_esc(r.assertion_id)}" class="a-row" data-verdict="{v_str}" data-severity="{_esc(r.severity)}" data-search="{search_blob}">'
+            f'<td class="col-id"><strong>{_esc(r.assertion_id)}</strong><div class="kind">{_esc(r.kind)}</div></td>'
             f'<td class="col-v"><span class="badge {badge_cls}">{v_str}</span>'
-            f'<span class="sev sev-{html.escape(r.severity)}">{html.escape(sev_label)}</span></td>'
-            f'<td class="col-desc"><div class="desc">{html.escape(r.description)}</div>{viol_html}{ev_html}{note_html}{reason_html}</td>'
+            f'<span class="sev sev-{_esc(r.severity)}">{_esc(sev_label)}</span></td>'
+            f'<td class="col-desc"><div class="desc">{_esc(r.description)}</div>{viol_html}{ev_html}{note_html}{reason_html}</td>'
             f"</tr>"
         )
 
@@ -456,25 +476,31 @@ def render_html(
         "needs_design": ("需重新设计 / 布线", "lvl-des"),
     }
     for p in proposals:
-        lvl = str(p.get("level") or "needs_design")
+        if not isinstance(p, dict):
+            continue
+        lvl = _plain(p.get("level") or "needs_design")
         lvl_text, lvl_cls = level_zh.get(lvl, (lvl, "lvl-des"))
         effects = p.get("side_effects") or []
+        if isinstance(effects, str):
+            effects = [effects]
+        elif not isinstance(effects, (list, tuple)):
+            effects = []
         eff_html = ""
         if effects:
             eff_html = (
                 '<ul class="eff-list">'
-                + "".join(f"<li>{html.escape(str(e))}</li>" for e in effects)
+                + "".join(f"<li>{_esc(e)}</li>" for e in effects)
                 + "</ul>"
             )
-        aid = html.escape(str(p.get("assertion_id") or ""))
-        summary_txt = str(p.get("action") or p.get("summary") or "")
-        reason_txt = str(p.get("reason") or "")
-        reason_div = f'<div class="det">{html.escape(reason_txt)}</div>' if reason_txt and reason_txt != summary_txt else ""
+        aid = _esc(p.get("assertion_id") or "")
+        summary_txt = _plain(p.get("action") or p.get("summary") or "")
+        reason_txt = _plain(p.get("reason") or "")
+        reason_div = f'<div class="det">{_esc(reason_txt)}</div>' if reason_txt and reason_txt != summary_txt else ""
         prop_cards.append(
             f'<div class="prop-card" {_event_attr("focusAssertion", p.get("assertion_id") or "")}>'
             f'<div class="prop-head"><strong>{aid}</strong>'
-            f'<span class="lvl {lvl_cls}">{html.escape(lvl_text)}</span></div>'
-            f'<div class="prop-summary">{html.escape(summary_txt or reason_txt)}</div>'
+            f'<span class="lvl {lvl_cls}">{_esc(lvl_text)}</span></div>'
+            f'<div class="prop-summary">{_esc(summary_txt or reason_txt)}</div>'
             f"{reason_div}"
             f"{eff_html}"
             f"</div>"
@@ -484,9 +510,11 @@ def render_html(
     if board_meta.get("available"):
         layer_checks: list[str] = []
         for le in board_meta.get("layer_entries") or []:
-            lid = le["id"]
-            lbl = html.escape(str(le["label"]))
-            col = html.escape(str(le["color"]))
+            if not isinstance(le, dict):
+                continue
+            lid = _esc(le.get("id"))
+            lbl = _esc(le.get("label"))
+            col = _esc(le.get("color"))
             layer_checks.append(
                 f'<label class="layer-chip">'
                 f'<input type="checkbox" class="layer-cb" data-layer-id="{lid}" checked '
@@ -503,7 +531,7 @@ def render_html(
             ]
         )
         net_options = "".join(
-            f'<option value="{html.escape(n)}">{html.escape(n)}</option>'
+            f'<option value="{_esc(n)}">{_esc(n)}</option>'
             for n in (board_meta.get("nets") or [])
         )
         pcb_section = f"""
@@ -552,8 +580,8 @@ def render_html(
         </section>
         """
 
-    case_esc = html.escape(report.case)
-    gen_esc = html.escape(report.generated_at)
+    case_esc = _esc(report.case)
+    gen_esc = _esc(report.generated_at)
 
     verdict_cls = {"NO_GO": "verdict-nogo", "CONDITIONAL": "verdict-cond", "PASS": "verdict-pass"}.get(
         rel["decision"], "verdict-cond"
@@ -561,14 +589,14 @@ def render_html(
     ids_bits: list[str] = []
     if rel["blocking_ids"]:
         links = " ".join(
-            f'<a class="tag tag-des" href="javascript:void(0)" {_event_attr("focusAssertion", aid)}>{html.escape(aid)}</a>'
+            f'<a class="tag tag-des" href="javascript:void(0)" {_event_attr("focusAssertion", aid)}>{_esc(aid)}</a>'
             for aid in rel["blocking_ids"][:12]
         )
         more = f" …等 {len(rel['blocking_ids'])} 项" if len(rel["blocking_ids"]) > 12 else ""
         ids_bits.append(f'<div class="verdict-ids">阻断项：{links}{more}</div>')
     if rel["conditional_ids"]:
         ids_bits.append(
-            f'<div class="verdict-ids">待确认/改进项：{html.escape(", ".join(rel["conditional_ids"][:12]))}'
+            f'<div class="verdict-ids">待确认/改进项：{_esc(", ".join(rel["conditional_ids"][:12]))}'
             + (f" …共 {len(rel['conditional_ids'])} 项" if len(rel["conditional_ids"]) > 12 else "")
             + "</div>"
         )
@@ -577,8 +605,8 @@ def render_html(
   <section class="card verdict-card {verdict_cls}">
     <div class="card-head">
       <div>
-        <span class="verdict-badge">投板结论：{html.escape(rel['label'])}（{html.escape(rel['decision'])}）</span>
-        <span class="sub">{html.escape(rel['reason'])}</span>
+        <span class="verdict-badge">投板结论：{_esc(rel['label'])}（{_esc(rel['decision'])}）</span>
+        <span class="sub">{_esc(rel['reason'])}</span>
       </div>
       <span class="sub">可判定率 {dec['decidable']}/{dec['total']}（{dec['decidable_rate'] * 100:.1f}%）</span>
     </div>
@@ -586,7 +614,7 @@ def render_html(
     <div class="verdict-meta">风险分级：阻断 FAIL/ERROR {rel['severity_counts']['blocker']['FAIL'] + rel['severity_counts']['blocker']['ERROR']} ·
       重大 FAIL/ERROR {rel['severity_counts']['major']['FAIL'] + rel['severity_counts']['major']['ERROR']} ·
       一般 FAIL/ERROR {rel['severity_counts']['minor']['FAIL'] + rel['severity_counts']['minor']['ERROR']} ·
-      UNVERIFIABLE {dec['unverifiable']}{('（' + html.escape(reason_breakdown) + '）') if reason_breakdown else ''}</div>
+      UNVERIFIABLE {dec['unverifiable']}{('（' + _esc(reason_breakdown) + '）') if reason_breakdown else ''}</div>
   </section>
 """
 

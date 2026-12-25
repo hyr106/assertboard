@@ -178,6 +178,35 @@ class TestHtmlReport(unittest.TestCase):
         self.assertIn('onclick="highlightNet(&quot;N&#x27;);alert(2);//', doc)
         self.assertNotIn(evil, doc)
 
+        # 非字符串 evidence / 数值期望与坐标 / 孤立代理 / 超大整数提案与字符串连带影响不得击穿渲染与 UTF-8 编码。
+        from assertboard.html_report import _event_attr
+
+        rich_report = Report(
+            case="case\ud800",
+            results=[
+                Result(
+                    assertion_id="A\ud800",
+                    kind="component_value",
+                    description="含孤立代理\ud800与闭合标签</script>",
+                    verdict=Verdict.FAIL,
+                    evidence={"pin": 1},
+                    violations=[Violation(expected=10.5, pcb_x_mm=12.5, pcb_y_mm=3.5)],
+                )
+            ],
+        )
+        rich_doc = render_html(
+            rich_report,
+            proposals=[{"assertion_id": "A\ud800", "action": 10**5000, "side_effects": "abc"}],
+        )
+        rich_doc.encode("utf-8")
+        self.assertIn("{&#x27;pin&#x27;: 1}", rich_doc)
+        self.assertIn("10.5", rich_doc)
+        self.assertIn("12.5", rich_doc)
+        self.assertIn("&lt;/script&gt;", rich_doc)
+        self.assertIn("<li>abc</li>", rich_doc)
+        self.assertNotIn("<li>a</li>", rich_doc)
+        self.assertIn("focusAssertion(", _event_attr("focusAssertion", 10**5000))
+
     def test_eight_layer_html_renders_keepout_and_approved_gate(self):
         report = run_case(CASE8)
         doc = render_html(report, case_dir=CASE8)

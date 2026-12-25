@@ -37,6 +37,18 @@ REAL_DEFECT_DESIGNATORS = {"R5", "R6", "R7"}
 REAL_DEFECT_NETS = {"N2_TH"}
 
 
+def _safe_str(value: object) -> str:
+    try:
+        text = str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 def _is_real_defect_related(result) -> bool:
     for v in result.violations:
         if v.designator in REAL_DEFECT_DESIGNATORS:
@@ -52,10 +64,11 @@ def _rewrite_project(data: dict, variant_dir: str) -> dict:
     不改写的话，engine._resolve 的向上回溯会找到原始案例文件，
     13 个变体全部退化成同一个工程，实验静默失效。
     """
-    proj = dict(data.get("project") or {})
+    raw_proj = data.get("project")
+    proj = dict(raw_proj) if isinstance(raw_proj, dict) else {}
 
     def _rel_under(raw: str, anchor: str) -> str:
-        parts = [p for p in str(raw).replace("\\", "/").split("/") if p]
+        parts = [p for p in raw.replace("\\", "/").split("/") if p]
         indices = [i for i, part in enumerate(parts) if part == anchor]
         if indices:
             # 使用最内层（最后一个）锚点，避免父目录同名时截断到错误层级。
@@ -63,17 +76,20 @@ def _rewrite_project(data: dict, variant_dir: str) -> dict:
             if tail:
                 return os.path.join(anchor, *tail)
             return anchor
-        return os.path.join(anchor, os.path.basename(str(raw).replace("\\", "/")))
+        return os.path.join(anchor, os.path.basename(raw.replace("\\", "/")))
 
-    if proj.get("netlist"):
+    # 非字符串或空白路径值不做 str() 强转（避免把 123/大整数变成畸形文件名），直接按缺失处理。
+    if isinstance(proj.get("netlist"), str) and proj["netlist"].strip():
         proj["netlist"] = _rel_under(proj["netlist"], "export")
+    else:
+        proj.pop("netlist", None)
     proj["export_dir"] = "export"
-    if proj.get("pcb"):
+    if isinstance(proj.get("pcb"), str) and proj["pcb"].strip():
         proj["pcb"] = _rel_under(proj["pcb"], "pcb")
     else:
         proj.pop("pcb", None)
 
-    if proj.get("sch_dir"):
+    if isinstance(proj.get("sch_dir"), str) and proj["sch_dir"].strip():
         proj["sch_dir"] = _rel_under(proj["sch_dir"], "sch")
     else:
         proj.pop("sch_dir", None)
@@ -127,14 +143,14 @@ class SetResult:
 def _load_assertion_set(src_path: str) -> dict:
     """加载并校验断言集，避免畸形输入落到 AttributeError 等模糊异常。"""
     if not isinstance(src_path, (str, os.PathLike)) or not str(src_path).strip():
-        raise ValueError(f"断言集路径必须是非空字符串或路径对象: {src_path!r}")
+        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(src_path).__name__}")
     try:
         with open(src_path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise ValueError(f"断言集不可读或不是合法 JSON: {src_path}: {exc}") from exc
+        raise ValueError(f"断言集不可读或不是合法 JSON: {_safe_str(src_path)}: {_safe_str(exc)}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"断言集顶层必须是 JSON 对象: {src_path}")
     project = data.get("project")
@@ -145,10 +161,23 @@ def _load_assertion_set(src_path: str) -> dict:
 
 
 def _prepare_assertion_file(src_path: str, variant_dir: str, tag: str) -> str:
+    if not isinstance(variant_dir, (str, os.PathLike)) or not str(variant_dir).strip():
+        raise ValueError("variant_dir 必须是非空路径字符串或路径对象")
+    if (
+        not isinstance(tag, str)
+        or not tag.strip()
+        or tag in (".", "..")
+        or "/" in tag
+        or "\\" in tag
+        or "\x00" in tag
+        or os.path.basename(tag) != tag
+    ):
+        raise ValueError(f"断言文件标签非法（不得包含路径分隔符）: {_safe_str(tag)!r}")
     data = _load_assertion_set(src_path)
     data = _rewrite_project(data, variant_dir)
-    out = os.path.join(variant_dir, f"assertions.{tag}.json")
-    _write_text_atomic(out, json.dumps(data, ensure_ascii=False, indent=2))
+    out = os.path.join(os.fspath(variant_dir), f"assertions.{tag}.json")
+    # ensure_ascii=True 产出纯 ASCII JSON：孤立代理等字符经 \uXXXX 无损转义，json.load 原样还原且不触发编码错误。
+    _write_text_atomic(out, json.dumps(data, ensure_ascii=True, indent=2))
     return out
 
 

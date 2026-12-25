@@ -454,6 +454,34 @@ class AtomicOutputTest(unittest.TestCase):
                     self.assertIn("路径是目录", err.getvalue())
                     self.assertNotIn("Traceback", err.getvalue())
 
+        # suggest 输出互斥、只读案例目录保护，以及 repair --regress 工作目录重叠前置拦截。
+        import shutil as _shutil_ah
+
+        with tempfile.TemporaryDirectory() as td2:
+            same_out = str(Path(td2) / "both.out")
+            err_s = io.StringIO()
+            with contextlib.redirect_stderr(err_s):
+                rc_same = cli.main(["suggest", str(case_dir), "--json", same_out, "--md", same_out, "--quiet"])
+            self.assertEqual(rc_same, 2)
+            self.assertIn("会互相覆盖", err_s.getvalue())
+            self.assertFalse(Path(same_out).exists())
+
+            case_copy = Path(td2) / "breath-led"
+            _shutil_ah.copytree(case_dir, case_copy)
+            inside_json = str(case_copy / "suggest.json")
+            err_in = io.StringIO()
+            with contextlib.redirect_stderr(err_in):
+                rc_in = cli.main(["suggest", str(case_copy), "--json", inside_json, "--quiet"])
+            self.assertEqual(rc_in, 2)
+            self.assertIn("不得位于案例目录内", err_in.getvalue())
+            self.assertFalse(Path(inside_json).exists())
+
+            err_w = io.StringIO()
+            with contextlib.redirect_stderr(err_w):
+                rc_w = cli.main(["repair", str(case_copy), "--regress", "--work", str(case_copy), "--quiet"])
+            self.assertEqual(rc_w, 2)
+            self.assertIn("工作目录不能与源案例目录重叠", err_w.getvalue())
+
     def test_format_check_and_intent_coverage_preflight_outputs_before_work(self):
         from assertboard import cli
 

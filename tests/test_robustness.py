@@ -1492,6 +1492,42 @@ class TestVariantErrorWrapping(unittest.TestCase):
         self.assertNotIn("netlist", missing["project"])
         self.assertEqual(missing["project"]["export_dir"], "export")
 
+        # 非字符串路径元信息不做 str() 强转；非法 tag 防目录穿越；孤立代理描述经 ASCII JSON 无损往返。
+        from assertboard.quality import _load_assertion_set, _prepare_assertion_file
+
+        weird = _rewrite_project(
+            {"case": "c", "project": {"netlist": 10**5000, "pcb": 123, "sch_dir": "cases/c/sch"}},
+            "variant",
+        )
+        self.assertNotIn("netlist", weird["project"])
+        self.assertNotIn("pcb", weird["project"])
+        self.assertEqual(weird["project"]["sch_dir"], "sch")
+        with self.assertRaisesRegex(ValueError, "路径必须是非空"):
+            _load_assertion_set(10**5000)
+
+        with tempfile.TemporaryDirectory() as td:
+            src_json = Path(td) / "set.json"
+            src_json.write_text(
+                json.dumps(
+                    {
+                        "project": {"netlist": "export/a.net"},
+                        "assertions": [
+                            {"id": "A", "kind": "component_value", "description": "d\ud800", "params": {}}
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            vdir = Path(td) / "variant"
+            vdir.mkdir()
+            with self.assertRaises(ValueError):
+                _prepare_assertion_file(str(src_json), str(vdir), "../../escaped")
+            self.assertEqual(list(Path(td).glob("*.json")), [src_json])
+            prep = _prepare_assertion_file(str(src_json), str(vdir), "base")
+            with open(prep, encoding="utf-8") as f:
+                loaded = json.load(f)
+            self.assertEqual(loaded["assertions"][0]["description"], "d\ud800")
+
 
 class TestPathologicalCliAndManifestJson(unittest.TestCase):
     """病态 JSON（超深嵌套、超长整数）在 CLI 夹具与工程清单校验中必须优雅降级。"""

@@ -393,6 +393,57 @@ class TestCompareSemantics(unittest.TestCase):
         self.assertEqual(reg["unverified_after"], ["A-1"])
         self.assertFalse(reg["passed"], "修复后无法验证不得判回归通过")
 
+        # render_markdown 容忍超大整数/字符串连带影响；_refresh_runtime_evidence 对异常 __str__ 如实降级不抛出。
+        import unittest.mock as _mock_ah
+
+        from assertboard.repair import _refresh_runtime_evidence, render_markdown as _render_repair_md
+
+        class _BadStrError(RuntimeError):
+            def __str__(self):
+                raise RuntimeError("broken __str__")
+
+        md = _render_repair_md(
+            {
+                "case": "c",
+                "proposals": [
+                    {
+                        "assertion_id": "A",
+                        "description": 10**5000,
+                        "kind": "k",
+                        "level": "mechanical",
+                        "designator": "",
+                        "location": "loc",
+                        "action": "act",
+                        "reason": "why",
+                        "source": "",
+                        "side_effects": "abc",
+                    }
+                ],
+                "applied": [],
+                "regression": None,
+            }
+        )
+        self.assertIn("<int>", md)
+        self.assertIn("- abc", md)
+        self.assertNotIn("  - a\n", md)
+
+        with _mock_ah.patch("assertboard.evidence.runtime.cli_available", return_value=True), _mock_ah.patch(
+            "assertboard.evidence.runtime.collect", side_effect=_BadStrError()
+        ):
+            refresh = _refresh_runtime_evidence(os.path.join(os.path.dirname(CASE1), "nonexistent_refresh_case"))
+        self.assertFalse(refresh["refreshed"])
+        self.assertIn("_BadStrError", refresh["reason"])
+
+        with _mock_ah.patch("assertboard.evidence.runtime.cli_available", side_effect=_BadStrError()):
+            refresh2 = _refresh_runtime_evidence(os.path.join(os.path.dirname(CASE1), "nonexistent_refresh_case"))
+        self.assertFalse(refresh2["refreshed"])
+        self.assertIn("_BadStrError", refresh2["reason"])
+
+        with self.assertRaisesRegex(ValueError, "重叠"):
+            run_repair_study(CASE1, CASE1)
+        with self.assertRaisesRegex(ValueError, "重叠"):
+            run_repair_study(os.path.join(os.path.dirname(CASE1), "nonexistent_src_xyz"), os.path.dirname(CASE1))
+
 
 class TestCliExitCodes(unittest.TestCase):
     """退出码必须能当门禁用。"""
@@ -541,6 +592,22 @@ class TestRepairWithCustomAssertions(unittest.TestCase):
         self.assertEqual(reg["after_summary"]["total"], 1)
         self.assertEqual(reg["fixed"], ["B1-3"])
         self.assertTrue(reg["passed"])
+
+        # 带 UTF-8 BOM 的自定义断言集：load_assertions 通过后，安装到副本时也必须正常读取而非误报 BOM 不可读。
+        from assertboard.repair import _install_study_assertions
+
+        with tempfile.TemporaryDirectory() as tmp2:
+            bom_af = os.path.join(tmp2, "custom_bom.json")
+            payload = {"project": project, "assertions": [b13]}
+            with open(bom_af, "w", encoding="utf-8-sig") as f:
+                json.dump(payload, f, ensure_ascii=False)
+            dst2 = os.path.join(tmp2, "dst")
+            os.makedirs(dst2)
+            _install_study_assertions(CASE1, dst2, bom_af)
+            with open(os.path.join(dst2, "assertions.json"), encoding="utf-8") as f:
+                installed = json.load(f)
+            self.assertEqual(len(installed["assertions"]), 1)
+            self.assertEqual(installed["assertions"][0]["id"], "B1-3")
 
 
 if __name__ == "__main__":

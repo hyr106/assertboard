@@ -38,6 +38,25 @@ from .assertion import Assertion, Report, Result, Verdict, Violation
 from .engine import build_context, load_assertions, run_case
 from .evidence import load_netlist
 
+
+def _safe_text(value: object) -> str:
+    """安全转字符串（容忍异常 __str__ 与超大整数）并剔除孤立代理字符。"""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _md_cell_text(value: object) -> str:
+    return _safe_text(value).replace("\n", " ").replace("|", "\\|")
+
+
+
 # 提案级别
 LEVEL_MECHANICAL = "mechanical"  # 属性级单值替换，可机械执行（仍需人工确认后才写回工程）
 LEVEL_NEEDS_DECISION = "needs_decision"  # 需人工判定（跨来源矛盾 / 没有目标值）
@@ -474,7 +493,7 @@ def _netlist_path(case: str) -> str:
     try:
         hits = sorted(f for f in os.listdir(d) if f.endswith("-netlist.net"))
     except OSError as exc:
-        raise RepairError(f"导出目录不可读: {d}: {exc}") from exc
+        raise RepairError(f"导出目录不可读: {d}: {_safe_text(exc)}") from exc
     if len(hits) != 1:
         raise RepairError(f"{d} 中匹配 -netlist.net 的文件应恰好 1 个，实际 {len(hits)} 个: {hits}")
     return os.path.join(d, hits[0])
@@ -485,7 +504,7 @@ def _read_netlist_json(path: str) -> dict:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise RepairError(f"网表不可读: {path}: {exc}") from exc
+        raise RepairError(f"网表不可读: {_safe_text(path)}: {_safe_text(exc)}") from exc
 
 
 def _find_comp(data: dict, designator: str) -> dict:
@@ -617,6 +636,24 @@ def run_repair_study(
     CLI 不可用或未采集时，回归会如实把这些项列进 `unverified_after`，
     **不会**把它们算作已修复。
     """
+    if (
+        not isinstance(case_dir, (str, os.PathLike))
+        or not str(case_dir).strip()
+        or not isinstance(work_dir, (str, os.PathLike))
+        or not str(work_dir).strip()
+    ):
+        raise ValueError("案例目录与回归工作目录必须是非空字符串或路径对象")
+    src_abs = os.path.normcase(os.path.abspath(os.fspath(case_dir)))
+    work_abs = os.path.normcase(os.path.abspath(os.fspath(work_dir)))
+    try:
+        common = os.path.commonpath([src_abs, work_abs])
+    except ValueError:
+        common = None
+    if common is not None and (common == src_abs or common == work_abs):
+        raise ValueError(
+            "回归工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
+            f"case={_safe_text(case_dir)}, work={_safe_text(work_dir)}"
+        )
     before = run_case(case_dir, assertion_file)
     proposals = build_proposals(case_dir, assertion_file, report=before)
 
@@ -649,16 +686,16 @@ def _install_study_assertions(src_case: str, dst_case: str, assertion_file: str 
         pass
     load_assertions(assertion_file)
     try:
-        with open(assertion_file, encoding="utf-8") as f:
+        with open(assertion_file, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise RepairError(f"断言集不可读: {assertion_file}: {exc}") from exc
+        raise RepairError(f"断言集不可读: {_safe_text(assertion_file)}: {_safe_text(exc)}") from exc
     from .inject import rewrite_variant_assertions
 
     rewritten = rewrite_variant_assertions(data, "REPAIR")
     _write_text_atomic(
         os.path.join(dst_case, "assertions.json"),
-        json.dumps(rewritten, ensure_ascii=False, indent=2),
+        json.dumps(rewritten, ensure_ascii=True, indent=2),
     )
 
 
@@ -676,14 +713,22 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
     except OSError as exc:
         return {
             "refreshed": False,
-            "reason": f"工程目录不可读: {project_dir}: {exc}",
+            "reason": f"工程目录不可读: {project_dir}: {_safe_text(exc)}",
         }
     if not has_project_manifest:
         project_dir = case_dir
-    if not rt.cli_available():
+    try:
+        cli_ok = rt.cli_available()
+        cli_path = rt.cli_path() if not cli_ok else ""
+    except Exception as exc:
         return {
             "refreshed": False,
-            "reason": f"{rt.cli_path()} 不可用：副本上的运行时断言将降级为 UNVERIFIABLE",
+            "reason": f"运行时 CLI 可用性检测异常: {type(exc).__name__}: {_safe_text(exc)}",
+        }
+    if not cli_ok:
+        return {
+            "refreshed": False,
+            "reason": f"{cli_path} 不可用：副本上的运行时断言将降级为 UNVERIFIABLE",
         }
     try:
         netlist = _netlist_path(case_dir)
@@ -703,22 +748,22 @@ def _refresh_runtime_evidence(case_dir: str) -> dict[str, Any]:
     except Exception as exc:
         return {
             "refreshed": False,
-            "reason": f"运行时证据采集异常: {type(exc).__name__}: {exc}",
+            "reason": f"运行时证据采集异常: {type(exc).__name__}: {_safe_text(exc)}",
         }
     if not ev.available:
-        return {"refreshed": False, "reason": ev.reason}
+        return {"refreshed": False, "reason": _safe_text(ev.reason)}
     try:
         rt.save_archived(ev, archive)
     except Exception as exc:
         return {
             "refreshed": False,
-            "reason": f"运行时证据归档写入失败: {archive}: {type(exc).__name__}: {exc}",
+            "reason": f"运行时证据归档写入失败: {archive}: {type(exc).__name__}: {_safe_text(exc)}",
         }
     return {
         "refreshed": True,
-        "cli_version": ev.cli_version,
-        "collected_at": ev.collected_at,
-        "project_sha256": ev.project_sha256[:16],
+        "cli_version": _safe_text(ev.cli_version),
+        "collected_at": _safe_text(ev.collected_at),
+        "project_sha256": _safe_text(ev.project_sha256)[:16],
         "archive": os.path.relpath(archive, case_dir).replace("\\", "/"),
     }
 
@@ -736,12 +781,12 @@ _LEVEL_LABEL = {
 
 def render_markdown(study: dict[str, Any]) -> str:
     lines: list[str] = []
-    lines.append(f"# 修复提案与回归验证：{study['case']}")
+    lines.append(f"# 修复提案与回归验证：{_safe_text(study.get('case'))}")
     lines.append("")
     lines.append("> 本报告**不写回工程文件**。可机械执行的提案只应用到案例副本，用于回归验证。")
     lines.append("")
 
-    props = study["proposals"]
+    props = study.get("proposals") or []
     lines.append("## 一、修复提案")
     lines.append("")
     if not props:
@@ -750,7 +795,9 @@ def render_markdown(study: dict[str, Any]) -> str:
     else:
         counts: dict[str, int] = {}
         for p in props:
-            counts[p["level"]] = counts.get(p["level"], 0) + 1
+            lvl = p.get("level") if isinstance(p, dict) else None
+            key = lvl if isinstance(lvl, str) else _safe_text(lvl)
+            counts[key] = counts.get(key, 0) + 1
         lines.append("| 级别 | 条数 |")
         lines.append("|---|---|")
         for lvl in (LEVEL_MECHANICAL, LEVEL_NEEDS_DECISION, LEVEL_NEEDS_DESIGN):
@@ -759,21 +806,28 @@ def render_markdown(study: dict[str, Any]) -> str:
         lines.append("")
 
         for p in props:
-            lines.append(f"### {p['assertion_id']} — {p['description']}")
+            if not isinstance(p, dict):
+                continue
+            lvl = p.get("level")
+            level_label = (_LEVEL_LABEL.get(lvl, lvl) if isinstance(lvl, str) else _safe_text(lvl))
+            lines.append(f"### {_safe_text(p.get('assertion_id'))} — {_safe_text(p.get('description'))}")
             lines.append("")
-            lines.append(f"- 断言类型：`{p['kind']}`")
-            lines.append(f"- 级别：**{_LEVEL_LABEL.get(p['level'], p['level'])}**")
-            if p["designator"]:
-                lines.append(f"- 位号：{p['designator']}")
-            lines.append(f"- 现状：{p['location']}")
-            lines.append(f"- 提案：{p['action']}")
-            lines.append(f"- 理由：{p['reason']}")
-            if p["source"]:
-                lines.append(f"- 意图依据：{p['source']}")
-            if p["side_effects"]:
+            lines.append(f"- 断言类型：`{_safe_text(p.get('kind'))}`")
+            lines.append(f"- 级别：**{_safe_text(level_label)}**")
+            if p.get("designator"):
+                lines.append(f"- 位号：{_safe_text(p['designator'])}")
+            lines.append(f"- 现状：{_safe_text(p.get('location'))}")
+            lines.append(f"- 提案：{_safe_text(p.get('action'))}")
+            lines.append(f"- 理由：{_safe_text(p.get('reason'))}")
+            if p.get("source"):
+                lines.append(f"- 意图依据：{_safe_text(p['source'])}")
+            effects = p.get("side_effects") or []
+            if isinstance(effects, str):
+                effects = [effects]
+            if effects:
                 lines.append("- **连带影响（必须同时处理）**：")
-                for s in p["side_effects"]:
-                    lines.append(f"  - {s}")
+                for s in effects if isinstance(effects, (list, tuple)) else []:
+                    lines.append(f"  - {_safe_text(s)}")
             lines.append("")
 
     reg = study.get("regression")
@@ -784,70 +838,80 @@ def render_markdown(study: dict[str, Any]) -> str:
         lines.append("")
         return "\n".join(lines)
 
-    lines.append(f"已应用提案：{', '.join(study['applied']) or '无'}")
+    applied_txt = ", ".join(_safe_text(x) for x in (study.get("applied") or []))
+    lines.append(f"已应用提案：{applied_txt or '无'}")
     lines.append("")
 
     rr = study.get("runtime_refresh")
     if rr is not None:
         if rr.get("refreshed"):
             lines.append(
-                f"副本上的运行时证据已重新采集（CLI {rr.get('cli_version')}，"
-                f"{rr.get('collected_at')}，工程清单哈希 {rr.get('project_sha256')}）。"
+                f"副本上的运行时证据已重新采集（CLI {_safe_text(rr.get('cli_version'))}，"
+                f"{_safe_text(rr.get('collected_at'))}，工程清单哈希 {_safe_text(rr.get('project_sha256'))}）。"
             )
         else:
-            lines.append(f"副本上的运行时证据**未**重新采集：{rr.get('reason')}")
+            lines.append(f"副本上的运行时证据**未**重新采集：{_safe_text(rr.get('reason'))}")
         lines.append("")
 
     lines.append("| 项 | 修复前 | 修复后 |")
     lines.append("|---|---|---|")
-    bs, as_ = reg["before_summary"], reg["after_summary"]
+    bs = reg.get("before_summary") or {}
+    as_ = reg.get("after_summary") or {}
     for key, label in (("total", "断言总数"), ("pass", "PASS"), ("fail", "FAIL"), ("unverifiable", "UNVERIFIABLE"), ("error", "ERROR")):
-        lines.append(f"| {label} | {bs.get(key, 0)} | {as_.get(key, 0)} |")
+        lines.append(f"| {label} | {bs.get(key, 0) if isinstance(bs, dict) else 0} | {as_.get(key, 0) if isinstance(as_, dict) else 0} |")
     lines.append("")
+
+    def _join_ids(items: object) -> str:
+        if not isinstance(items, (list, tuple)):
+            return ""
+        return ", ".join(_safe_text(x) for x in items)
+
     lines.append("| 分类 | 断言 |")
     lines.append("|---|---|")
-    lines.append(f"| 已修复（FAIL→PASS） | {', '.join(reg['fixed']) or '无'} |")
-    lines.append(f"| 仍违反 | {', '.join(reg['still_violated']) or '无'} |")
+    lines.append(f"| 已修复（FAIL→PASS） | {_md_cell_text(_join_ids(reg.get('fixed')) or '无')} |")
+    lines.append(f"| 仍违反 | {_md_cell_text(_join_ids(reg.get('still_violated')) or '无')} |")
     lines.append(
-        f"| **修复后无法验证**（不得算已修复） | {', '.join(reg.get('unverified_after') or []) or '无'} |"
+        f"| **修复后无法验证**（不得算已修复） | {_md_cell_text(_join_ids(reg.get('unverified_after')) or '无')} |"
     )
-    lines.append(f"| **新增违反** | {', '.join(reg['new_violation']) or '无'} |")
-    lines.append(f"| 新增求值错误 | {', '.join(reg['new_error']) or '无'} |")
+    lines.append(f"| **新增违反** | {_md_cell_text(_join_ids(reg.get('new_violation')) or '无')} |")
+    lines.append(f"| 新增求值错误 | {_md_cell_text(_join_ids(reg.get('new_error')) or '无')} |")
     lines.append(
-        f"| **修复后断言结果缺失**（不得算已修复） | {', '.join(reg.get('missing_after') or []) or '无'} |"
+        f"| **修复后断言结果缺失**（不得算已修复） | {_md_cell_text(_join_ids(reg.get('missing_after')) or '无')} |"
     )
     lines.append("")
-    if reg["verdict_changed"]:
+    if reg.get("verdict_changed"):
         lines.append("判定变化明细：")
         lines.append("")
         lines.append("| 断言 | 修复前 | 修复后 |")
         lines.append("|---|---|---|")
         for c in reg["verdict_changed"]:
-            lines.append(f"| {c['id']} | {c['before']} | {c['after']} |")
+            if not isinstance(c, dict):
+                continue
+            lines.append(f"| {_md_cell_text(c.get('id'))} | {_md_cell_text(c.get('before'))} | {_md_cell_text(c.get('after'))} |")
         lines.append("")
 
     lines.append("## 三、结论")
     lines.append("")
-    if reg["passed"]:
+    if reg.get("passed"):
         lines.append("**回归通过**：无新增违反、无新增求值错误，且没有「修复后无法验证」的项。")
     else:
         lines.append(
             "**回归未通过**：出现新增违反 / 新增求值错误 / 修复后无法验证 / 修复后结果缺失的项，"
             "说明只应用属性级提案会引入新的不一致，**不得单独写回**。"
         )
-        if reg["new_violation"]:
+        if reg.get("new_violation"):
             lines.append("")
-            lines.append(f"新增违反：{', '.join(reg['new_violation'])}")
+            lines.append(f"新增违反：{_safe_text(_join_ids(reg['new_violation']))}")
         if reg.get("unverified_after"):
             lines.append("")
             lines.append(
                 f"修复后无法验证（证据缺失或取证失败，**不算已修复**）："
-                f"{', '.join(reg['unverified_after'])}"
+                f"{_safe_text(_join_ids(reg['unverified_after']))}"
             )
         if reg.get("missing_after"):
             lines.append("")
             lines.append(
-                f"修复后断言结果缺失（**不得算已修复**）：{', '.join(reg['missing_after'])}"
+                f"修复后断言结果缺失（**不得算已修复**）：{_safe_text(_join_ids(reg['missing_after']))}"
             )
     lines.append("")
     return "\n".join(lines)
