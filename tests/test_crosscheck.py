@@ -229,6 +229,39 @@ class TestParseReview(unittest.TestCase):
         p = parse_review(json.dumps({"verdict": "FAIL", "reason": "x", "confidence": "极高"}))
         self.assertEqual(p["confidence"], "unknown")
 
+        # 批次 X：<think> 思维链剥离（防思维链草稿 JSON 覆盖正文最终 verdict）
+        draft_fail_final_pass = (
+            '<think>先分析：也许该判 {"verdict": "FAIL", "reason": "思考草稿结论"} 再看看。</think>\n'
+            '{"verdict": "PASS", "reason": "正文最终理由", "confidence": "HIGH"}'
+        )
+        got_x = parse_review(draft_fail_final_pass)
+        self.assertEqual(got_x["verdict"], "PASS")
+        self.assertEqual(got_x["reason"], "正文最终理由")
+        self.assertEqual(got_x["confidence"], "high")
+
+        # thinking 变体、大小写混合、多块、嵌套、思维链内带 markdown 代码围栏干扰
+        tricky_x = (
+            '<THINK>草稿围栏：```json\n{"verdict": "FAIL", "reason": "围栏内草稿"}\n```</THINK>'
+            '<thinking>嵌套外 <think>内层 {"verdict": "ERROR", "reason": "内层"}</think> 尾</thinking>'
+            '说明：```json\n{"verdict": "UNVERIFIABLE", "reason": "证据不足", "confidence": "low"}\n```'
+        )
+        got_tricky = parse_review(tricky_x)
+        self.assertEqual(got_tricky["verdict"], "UNVERIFIABLE")
+        self.assertEqual(got_tricky["confidence"], "low")
+
+        # 未闭合 <think>（推理截断）绝不采信草稿 verdict；纯 think 无正文判解析失败
+        for only_think_x in (
+            '<think>未闭合草稿 {"verdict": "PASS", "reason": "幻觉草稿"}',
+            '<think>只有思考，没有最终答案</think>',
+            '<think>外层 <think>内层</think> 仍在思考中',
+        ):
+            with self.subTest(only_think_x=only_think_x):
+                with self.assertRaisesRegex(ReviewParseError, "响应为空"):
+                    parse_review(only_think_x)
+        # 孤立闭合标签不影响正文解析
+        orphan_x = '</think>\n{"verdict": "FAIL", "reason": "孤立闭合后正文"}'
+        self.assertEqual(parse_review(orphan_x)["verdict"], "FAIL")
+
 
 class TestBuildMessages(unittest.TestCase):
     def test_contains_intent_source_and_evidence(self):

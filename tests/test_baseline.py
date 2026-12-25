@@ -186,6 +186,28 @@ class ParseTest(unittest.TestCase):
                 with self.assertRaises(BaselineParseError):
                     parse_findings(payload)
 
+        # 批次 X：单模型自查基线 parse_findings 同样剥离 <think> 思维链（含思维链内假代码围栏）
+        bl_think_x = (
+            '<think>推理草稿：{"findings": [{"designator": "R99", "issue": "草稿假缺陷"}]}\n'
+            '```json\n{"findings": [{"designator": "R88", "issue": "围栏草稿"}]}\n```</think>\n'
+            '```json\n{"findings": [{"designator": "R8", "issue": "真实问题", "evidence": "实测"}]}\n```'
+        )
+        got_bl_x = parse_findings(bl_think_x)
+        self.assertEqual(len(got_bl_x), 1)
+        self.assertEqual(got_bl_x[0]["designator"], "R8")
+        self.assertEqual(got_bl_x[0]["issue"], "真实问题")
+        bare_arr_think_x = '<think>想 {"designator":"X"}</think>\n[{"designator":"C1","issue":"漏贴"}]'
+        self.assertEqual(parse_findings(bare_arr_think_x)[0]["designator"], "C1")
+        inline_fence_bl_x = parse_findings('结论：```json\n{"findings": [{"issue":"同行围栏"}]}\n```')
+        self.assertEqual(inline_fence_bl_x[0]["issue"], "同行围栏")
+        for bad_think_bl in (
+            '<think>未闭合 {"findings":[{"issue":"草稿"}]}',
+            '<think>思考完但没输出数组</think>',
+        ):
+            with self.subTest(bad_think_bl=bad_think_bl):
+                with self.assertRaises(BaselineParseError):
+                    parse_findings(bad_think_bl)
+
 
 class SignatureTest(unittest.TestCase):
     def test_match_requires_designator_and_keyword(self):

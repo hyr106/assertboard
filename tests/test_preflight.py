@@ -176,6 +176,36 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertNotIn(self_last[0], blob_gw)
         self.assertIn("[疑似网关错误页/非模型回复]", render_probe_text(gw_rep))
 
+        # 批次 X：预检剥离 <think> 思维链后判 reply_matches_probe（词边界不误中 token/broken）；
+        # 纯思维链无正文回复判预检失败；普通非 OK 可见正文仍按契约判连通 ok=True
+        def think_probe_call(messages, **kw):
+            prov = kw["provider"]
+            if prov == R1.provider:
+                return ChatResult(
+                    content="<think>用户要 OK，检查 token 和 broken 等词</think>\nOK",
+                    model=kw["model"], provider=prov, elapsed_ms=4,
+                )
+            if prov == R2.provider:
+                return ChatResult(
+                    content="Let me check token limits, it might be broken.",
+                    model=kw["model"], provider=prov, elapsed_ms=4,
+                )
+            return ChatResult(
+                content="<think>只有思维链，没有任何正文答案 OK</think>",
+                model=kw["model"], provider=prov, elapsed_ms=4,
+            )
+
+        tpf_rep = probe_reviewers([R1, R2, R3], call=think_probe_call, timeout=30.0)
+        tpf_by = {r["reviewer"]: r for r in tpf_rep["results"]}
+        self.assertTrue(tpf_by[R1.name]["ok"])
+        self.assertTrue(tpf_by[R1.name]["reply_matches_probe"])
+        self.assertTrue(tpf_by[R2.name]["ok"])
+        self.assertFalse(tpf_by[R2.name]["reply_matches_probe"])
+        self.assertFalse(tpf_by[R3.name]["ok"])
+        self.assertIn("思维链", tpf_by[R3.name]["error"])
+        self.assertFalse(tpf_rep["ok"])
+        render_probe_text(tpf_rep)
+
     def test_empty_reviewer_list_is_rejected_not_vacuously_ready(self):
         with self.assertRaisesRegex(ValueError, "至少需要 1 个复核员"):
             probe_reviewers([])

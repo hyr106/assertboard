@@ -32,6 +32,7 @@ from .provider import (
     resolve_config,
     sanitize_base_url,
     sanitize_usage,
+    strip_think_blocks,
 )
 
 __all__ = [
@@ -58,5 +59,6 @@ __all__ = [
     "resolve_config",
     "sanitize_base_url",
     "sanitize_usage",
+    "strip_think_blocks",
     "validate_assertions",
 ]

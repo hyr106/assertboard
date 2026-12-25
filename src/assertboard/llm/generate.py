@@ -34,7 +34,7 @@ from .prompt import (
     format_recommended_kinds_hint,
     netlist_summary,
 )
-from .provider import ChatResult, LLMError, chat
+from .provider import ChatResult, LLMError, chat, strip_think_blocks
 
 
 class GenerationError(RuntimeError):
@@ -113,12 +113,13 @@ def extract_json(text: str) -> dict[str, Any]:
     """
     if not isinstance(text, str):
         raise GenerationError(f"模型输出不是字符串（{type(text).__name__}）")
+    t_clean = strip_think_blocks(text)
     candidates: list[str] = []
 
-    for m in _FENCE.finditer(text):
+    for m in _FENCE.finditer(t_clean):
         candidates.append(m.group(1).strip())
     if not candidates:
-        candidates.append(text.strip())
+        candidates.append(t_clean.strip())
 
     for cand in candidates:
         start = cand.find("{")
@@ -147,7 +148,7 @@ def extract_json(text: str) -> dict[str, Any]:
             pos = cand.find("{", pos + 1)
 
     raise GenerationError(
-        "模型输出中找不到合法 JSON 对象。前 400 字符：\n" + text[:400]
+        "模型输出中找不到合法 JSON 对象（已剥离思维链）。前 400 字符：\n" + t_clean[:400]
     )
 
 

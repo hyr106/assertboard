@@ -44,6 +44,7 @@ from .llm.provider import (
     redact_outbound_value,
     redact_secrets,
     sanitize_usage,
+    strip_think_blocks,
 )
 
 VALID_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
@@ -646,14 +647,25 @@ def _strip_fence(text: str) -> str:
     for idx, line in enumerate(lines):
         s = line.strip()
         for ch in ("`", "~"):
-            if s.startswith(ch * 3):
-                j = 3
+            # 兼容「说明文字 ```json」同行围栏（排除 rest 为空的纯闭合围栏行被误当开栏）；
+            # 行首围栏判定与旧版完全一致，行内仅在围栏后带语言标记时认定为起始围栏。
+            pos = s.find(ch * 3)
+            while pos != -1:
+                j = pos + 3
                 while j < len(s) and s[j] == ch:
                     j += 1
-                start_idx = idx
-                marker_char = ch
-                marker_len = j
-                open_rest = s[j:].strip()
+                rest = s[j:].strip()
+                if pos == 0 or (rest and re.fullmatch(r"[A-Za-z0-9_+-]+", rest)):
+                    start_idx = idx
+                    marker_char = ch
+                    marker_len = j - pos
+                    open_rest = rest
+                    break
+                next_pos = s.find(ch * 3, pos + 3)
+                if next_pos == -1:
+                    break
+                pos = next_pos
+            if start_idx is not None:
                 break
         if start_idx is not None:
             break
@@ -690,8 +702,11 @@ def parse_review(text: str) -> dict[str, str]:
     """
     if not isinstance(text, str):
         raise ReviewParseError(f"响应不是字符串（{type(text).__name__}）")
-    raw = _strip_fence(text)
+    t_no_think = strip_think_blocks(text)
+    raw = _strip_fence(t_no_think)
     if not raw:
+        if not t_no_think:
+            raise ReviewParseError("响应为空（剥离 <think> 思维链后无正文 JSON，疑似推理预算耗尽截断）")
         raise ReviewParseError("响应为空")
 
     data: Any

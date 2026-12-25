@@ -28,6 +28,7 @@ from .provider import (
     resolve_config,
     sanitize_base_url,
     sanitize_usage,
+    strip_think_blocks,
 )
 
 PROBE_PROMPT_VERSION = "reviewer-probe/1"
@@ -347,7 +348,16 @@ def probe_reviewers(
                 )
                 raw_usage = getattr(res, "usage", None)
                 item["usage"] = sanitize_usage(raw_usage)
-                item["reply_matches_probe"] = "ok" in reply.lower() if reply else False
+                visible_reply = strip_think_blocks(reply)
+                norm_probe = "".join(
+                    ch if (ch.isascii() and ch.isalnum()) else " "
+                    for ch in visible_reply.lower()
+                )
+                item["reply_matches_probe"] = (
+                    any(tok == "ok" for tok in norm_probe.split())
+                    if visible_reply
+                    else False
+                )
                 gw_err = _detect_non_model_reply(reply) if reply else ""
                 if gw_err:
                     # HTTP 200 包裹的 HTML 错误页或 error 对象：判不可用，不放入 READY
@@ -366,8 +376,10 @@ def probe_reviewers(
                         and not item["quota_exhausted"]
                         and not item["rate_limited"]
                     )
-                elif reply:
+                elif reply and visible_reply:
                     item["ok"] = True
+                elif reply and not visible_reply:
+                    item["error"] = "模型返回仅含 <think> 思维链或思维链未闭合，剥离后无可见正文回复"
                 else:
                     item["error"] = "模型返回空内容"
             except Exception as exc:

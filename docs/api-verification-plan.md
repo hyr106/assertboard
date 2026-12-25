@@ -236,3 +236,14 @@ python tools/merge_expansion_candidates.py \
 - `run_stage4_batches._slot_counts` 槽位口径与 `verify_records` 完全对齐：
   - 同一 `(assertion_id, reviewer)` 出现多条记录时计入 `failed` 而非字典覆盖后仍计 `ok`，保证 `ok` 数与 `verify_records` 的 `ok_calls` 相等；
   - `study["items"]` 中 `id` 非字符串时不经 `str()` 强转混入合法槽位（按 `missing` 处理）。
+
+
+## 批次 X 补充：推理模型思维链（<think>）剥离与代码围栏解析加固
+
+- 新增共享纯函数 `assertboard.llm.provider.strip_think_blocks`（同步从 `assertboard.llm` 导出）：线性深度计数扫描剥离 `<think>` / `<thinking>` 标签块（兼容大小写、属性、多块与嵌套），丢弃未闭合 `<think>` 起的全部尾部草稿，移除孤立闭合标签；不含思维链标签的正常文本原样返回 `strip()`。
+- 思维链防护接入四条模型输出解析/预检路径（防止未开启 reasoning-parser 的中转网关或把思维链混进 `content` 的模型污染结论）：
+  - `crosscheck.parse_review`（盲审交叉验证）：先剥离思维链再剥离围栏与解析 JSON，杜绝思维链内草稿 `{"verdict": ...}` 覆盖正文最终结论；剥离后为空抛 `ReviewParseError`（信息保留「响应为空」前缀，按失败进 `incomplete` 而不误判同意）。
+  - `baseline.parse_findings`（单模型自查基线）：先剥离思维链再解析 JSON，杜绝思考草稿假缺陷计入检出率；剥离后为空抛 `BaselineParseError`。
+  - `generate.extract_json`（意图转断言生成）：先剥离思维链再扫描 Markdown 围栏与 JSON 对象，防止命中思维链内的 schema 示例对象。
+  - `preflight.probe_reviewers`（API 连通性预检）：`reply_matches_probe` 改为在剥离思维链后的可见正文上做词边界匹配（独立单词 `ok`，不再因含 `token`/`broken` 子串而误报 `True`）；普通非 OK 可见文本仍保持 `ok=True` 连通通过契约，但仅含 `<think>` 思维链（或未闭合思维链截断）而无可见正文时判预检失败。
+- `crosscheck.py` 与 `baseline.py` 的 `_strip_fence` 同步加固：支持 `结论：```json` 这类散文与起始代码围栏同行写法，避免漏识别开栏而把末尾闭合围栏误当开栏返回空串。

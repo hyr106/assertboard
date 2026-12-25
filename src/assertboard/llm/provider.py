@@ -284,6 +284,37 @@ class ChatResult:
         }
 
 
+_THINK_TAG_RE = re.compile(r"</?(?:think|thinking)\b[^>]*>", re.IGNORECASE)
+
+
+def strip_think_blocks(text: Any) -> str:
+    """剥离模型正文中的 ``<think>`` / ``<thinking>`` 思维链块，只保留最终可见回复。
+
+    采用线性深度计数扫描（非贪婪正则在嵌套/畸形混写时会把残留思维链暴露给下游）：
+    - 完整块（含大小写混合、多块、属性）整块丢弃，块内草稿 JSON/代码围栏不干扰解析；
+    - 未闭合 ``<think>``（推理被截断或网关漏发闭合标签）：丢弃自未闭合处起的全部尾部内容，
+      绝不把未完成的思考草稿当最终结论；
+    - 孤立的闭合标签直接丢弃，不吞掉其前后正常正文。
+    非字符串入参返回空字符串；不含思维链标签的正常文本返回 ``text.strip()``。
+    """
+    if not isinstance(text, str):
+        return ""
+    depth = 0
+    last = 0
+    out: list[str] = []
+    for m in _THINK_TAG_RE.finditer(text):
+        if depth == 0:
+            out.append(text[last : m.start()])
+        if m.group(0).startswith("</"):
+            depth = max(0, depth - 1)
+        else:
+            depth += 1
+        last = m.end()
+    if depth == 0:
+        out.append(text[last:])
+    return "".join(out).strip()
+
+
 def normalize_base_url(url: str) -> str:
     """Normalize an OpenAI-compatible base URL.
 

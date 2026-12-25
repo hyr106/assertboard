@@ -134,6 +134,30 @@ class ExtractJsonTest(unittest.TestCase):
                 with self.assertRaisesRegex(GenerationError, "不是字符串"):
                     extract_json(bad)
 
+        # 批次 X：extract_json 剥离 <think> 思维链（防止命中思维链里的 schema 示例 JSON）
+        gen_think_x = (
+            '<think>示例格式：{"assertions": [{"id": "EXAMPLE", "kind": "net_exists"}]}</think>\n'
+            '```json\n{"assertions": [{"id": "REAL-1", "kind": "net_exists"}]}\n```'
+        )
+        self.assertEqual(
+            extract_json(gen_think_x),
+            {"assertions": [{"id": "REAL-1", "kind": "net_exists"}]},
+        )
+        for only_think_g in (
+            '<think>只有示例 {"assertions": [1]} 未闭合',
+            '<think>思考完但没给结果</think>',
+        ):
+            with self.subTest(only_think_g=only_think_g):
+                with self.assertRaises(GenerationError):
+                    extract_json(only_think_g)
+
+        # strip_think_blocks 直接单测（非字符串/嵌套/孤立标签）
+        from assertboard.llm.provider import strip_think_blocks as _stb_x
+        self.assertEqual(_stb_x(None), "")
+        self.assertEqual(_stb_x(123), "")
+        self.assertEqual(_stb_x("<think>a<think>b</think>c</think> OK "), "OK")
+        self.assertEqual(_stb_x("</thinking>正文</think>"), "正文")
+
 
 class ValidateAssertionsTest(unittest.TestCase):
     @classmethod
