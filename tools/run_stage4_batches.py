@@ -67,6 +67,25 @@ from assertboard.llm.provider import (  # noqa: E402
 )
 
 
+def _safe_str(value: Any) -> str:
+    try:
+        s = value if isinstance(value, str) else str(value)
+    except Exception:  # noqa: BLE001
+        return "<unprintable>"
+    try:
+        s.encode("utf-8")
+        return s
+    except UnicodeEncodeError:
+        return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_repr(value: Any) -> str:
+    try:
+        return repr(value)
+    except Exception:  # noqa: BLE001
+        return repr(_safe_str(value))
+
+
 def _slot_counts(
     study: dict[str, Any],
     candidate_ids: list[str],
@@ -108,7 +127,7 @@ def _slot_counts(
                 quota += 1
             elif c.get("ok") is not True or c.get("verdict") not in VALID_VERDICTS:
                 failed += 1
-                err = str(c.get("error") or "")
+                err = _safe_str(c.get("error") or "")
                 if is_rate_limit_error_text(err):
                     rate_limited += 1
                 elif is_non_retryable_request_error(err):
@@ -126,7 +145,7 @@ def _slot_counts(
             elif c.get("conflict_recheck_pending") is True or (
                 c.get("reason_conflict") is True
                 and (
-                    str(c.get("conflict_recheck_error") or "").strip()
+                    _safe_str(c.get("conflict_recheck_error") or "").strip()
                     or not c.get("conflict_initial")
                 )
             ):
@@ -157,9 +176,21 @@ def _rate_limit_sleep_seconds(
     规则：取全部限流错误里的最大 ``Retry-After`` 秒数，只延长不缩短 ``default_sleep_s``；
     并封顶在 ``max(max_sleep_s, default_sleep_s)``，避免异常上游返回天文数字导致批次长时间挂起。
     """
-    base = max(0.0, float(default_sleep_s))
-    cap_base = max_sleep_s if isinstance(max_sleep_s, (int, float)) and not isinstance(max_sleep_s, bool) else 0.0
-    cap = max(base, float(cap_base))
+    try:
+        base_f = float(default_sleep_s)
+    except (TypeError, ValueError, OverflowError):
+        base_f = 0.0
+    base = base_f if math.isfinite(base_f) and base_f > 0 else 0.0
+    try:
+        cap_f = (
+            float(max_sleep_s)
+            if isinstance(max_sleep_s, (int, float)) and not isinstance(max_sleep_s, bool)
+            else 0.0
+        )
+    except (TypeError, ValueError, OverflowError):
+        cap_f = 0.0
+    cap_base = cap_f if math.isfinite(cap_f) and cap_f > 0 else 0.0
+    cap = max(base, cap_base)
     ra_max = 0.0
     items = study.get("items")
     if not isinstance(items, list):
@@ -383,31 +414,46 @@ def run_batches(
         if _pval is None and _pnone_ok:
             continue
         if not isinstance(_pval, (str, os.PathLike)) or not str(_pval).strip():
-            raise ValueError(f"{_plabel} 必须是非空字符串或路径对象，实际 {_pval!r}")
+            raise ValueError(f"{_plabel} 必须是非空字符串或路径对象，实际 {_safe_repr(_pval)}")
     manifest_path = Path(manifest_path).resolve()
     records_dir = Path(records_dir).resolve()
     work_dir = Path(work_dir).resolve()
     root_dir = Path(repo_root).resolve() if repo_root is not None else ROOT
 
+    _int_bit_caps = {
+        "batch_max_calls": 63,
+        "max_rounds": 31,
+        "workers": 31,
+        "max_tokens": 31,
+    }
     for name, val, min_v in (
         ("batch_max_calls", batch_max_calls, 0),
         ("max_rounds", max_rounds, 1),
         ("workers", workers, 1),
         ("max_tokens", max_tokens, 1),
     ):
-        if type(val) is not int or val < min_v:
-            raise ValueError(f"{name} 必须是 >= {min_v} 的整数，实际 {val!r}")
-    if global_max_calls is not None and (type(global_max_calls) is not int or global_max_calls < 0):
-        raise ValueError(f"global_max_calls 必须是非负整数或 None，实际 {global_max_calls!r}")
+        if (
+            type(val) is not int
+            or val < min_v
+            or val.bit_length() > _int_bit_caps[name]
+        ):
+            raise ValueError(f"{name} 必须是 >= {min_v} 的整数，实际 {_safe_repr(val)}")
+    if global_max_calls is not None and (
+        type(global_max_calls) is not int
+        or global_max_calls < 0
+        or global_max_calls.bit_length() > 63
+    ):
+        raise ValueError(f"global_max_calls 必须是非负整数或 None，实际 {_safe_repr(global_max_calls)}")
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
+        or (isinstance(timeout, int) and timeout.bit_length() > 1024)
         or not math.isfinite(timeout)
         or timeout <= 0
     ):
-        raise ValueError(f"timeout 必须是有限正数，实际 {timeout!r}")
+        raise ValueError(f"timeout 必须是有限正数，实际 {_safe_repr(timeout)}")
     if not isinstance(verify_digest, bool):
-        raise ValueError(f"verify_digest 必须是布尔值（True 或 False），实际 {verify_digest!r}")
+        raise ValueError(f"verify_digest 必须是布尔值（True 或 False），实际 {_safe_repr(verify_digest)}")
     if cases is not None:
         if (
             isinstance(cases, (str, bytes))
@@ -416,30 +462,36 @@ def run_batches(
         ):
             raise ValueError(
                 "cases 若指定必须是非空案例名列表（不能传空列表或字符串；"
-                f"如需全量请传 None），实际 {cases!r}"
+                f"如需全量请传 None），实际 {_safe_repr(cases)}"
             )
         if not all(isinstance(c, str) and c.strip() for c in cases):
             raise ValueError("cases 中的每个案例名必须是非空白字符串")
     if (
         isinstance(rate_limit_sleep_s, bool)
         or not isinstance(rate_limit_sleep_s, (int, float))
+        or (isinstance(rate_limit_sleep_s, int) and rate_limit_sleep_s.bit_length() > 1024)
         or not math.isfinite(rate_limit_sleep_s)
         or rate_limit_sleep_s < 0
     ):
-        raise ValueError(f"rate_limit_sleep_s 必须是非负有限数，实际 {rate_limit_sleep_s!r}")
+        raise ValueError(f"rate_limit_sleep_s 必须是非负有限数，实际 {_safe_repr(rate_limit_sleep_s)}")
     if (
         isinstance(max_rate_limit_sleep_s, bool)
         or not isinstance(max_rate_limit_sleep_s, (int, float))
+        or (isinstance(max_rate_limit_sleep_s, int) and max_rate_limit_sleep_s.bit_length() > 1024)
         or not math.isfinite(max_rate_limit_sleep_s)
         or max_rate_limit_sleep_s < 0
     ):
         raise ValueError(
-            f"max_rate_limit_sleep_s 必须是非负有限数，实际 {max_rate_limit_sleep_s!r}"
+            f"max_rate_limit_sleep_s 必须是非负有限数，实际 {_safe_repr(max_rate_limit_sleep_s)}"
         )
-    if type(max_rate_limit_stalls) is not int or max_rate_limit_stalls < 1:
-        raise ValueError(f"max_rate_limit_stalls 必须是 >= 1 的整数，实际 {max_rate_limit_stalls!r}")
+    if (
+        type(max_rate_limit_stalls) is not int
+        or max_rate_limit_stalls < 1
+        or max_rate_limit_stalls.bit_length() > 31
+    ):
+        raise ValueError(f"max_rate_limit_stalls 必须是 >= 1 的整数，实际 {_safe_repr(max_rate_limit_stalls)}")
     if not isinstance(allow_endpoint_drift, bool):
-        raise ValueError(f"allow_endpoint_drift 必须是布尔值，实际 {allow_endpoint_drift!r}")
+        raise ValueError(f"allow_endpoint_drift 必须是布尔值，实际 {_safe_repr(allow_endpoint_drift)}")
 
     cases_root = (root_dir / "cases").resolve()
     for label, d in (("records_dir", records_dir), ("work_dir", work_dir)):
@@ -622,9 +674,9 @@ def run_batches(
 
             try:
                 study = run_crosscheck(str(case_dir), **cc_kw)
-            except (CrosscheckError, OSError, ValueError, RecursionError) as exc:
+            except Exception as exc:  # noqa: BLE001 - 单案例异常不中断全批，标 error 并落盘汇总
                 status = "error"
-                err_msg = f"{type(exc).__name__}: {exc}"
+                err_msg = _safe_str(f"{type(exc).__name__}: {_safe_str(exc)}")
                 break
 
             rounds_this_run += 1
@@ -651,9 +703,9 @@ def run_batches(
                         "updated_at": study.get("generated_at", ""),
                     },
                 )
-            except OSError as exc:
+            except Exception as exc:  # noqa: BLE001 - ValueError/UnicodeEncodeError 等同样只停当前案例
                 status = "error"
-                err_msg = f"批次归档写入失败: {type(exc).__name__}: {exc}"
+                err_msg = _safe_str(f"批次归档写入失败: {type(exc).__name__}: {_safe_str(exc)}")
                 break
 
             n_new_raw = study.get("real_model_calls", 0)
@@ -741,7 +793,7 @@ def run_batches(
                     _rev_iter = _raw_rev
                 else:
                     _rev_iter = []
-                fatal_names = sorted(str(k) for k in _rev_iter)
+                fatal_names = sorted(_safe_str(k) for k in _rev_iter)
                 global_paused_reason = (
                     f"{case}: 复核员 {', '.join(fatal_names)} 触发永久性请求错误熔断"
                     "（密钥无效 401/认证失败/模型不存在；同复核员后续未发槽位已按 attempts=0 跳过），"
@@ -811,7 +863,12 @@ def run_batches(
         "verify_records_error_count": len(final_errors),
         "verify_records_errors_preview": final_errors[:30],
     }
-    records_guard._write_json_atomic(work_dir / "batch-summary.json", summary)
+    try:
+        records_guard._write_json_atomic(work_dir / "batch-summary.json", summary)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        summary["warnings"].append(
+            _safe_str(f"batch-summary.json 写入失败: {type(exc).__name__}: {_safe_str(exc)}")
+        )
     return summary
 
 
@@ -828,7 +885,7 @@ def _guard_batch_summary_output(
     if json_path is None:
         return
     if not isinstance(json_path, (str, os.PathLike)) or not str(json_path).strip():
-        raise ValueError(f"--json 汇总路径必须是非空字符串或路径对象，实际 {json_path!r}")
+        raise ValueError(f"--json 汇总路径必须是非空字符串或路径对象，实际 {_safe_repr(json_path)}")
     jp = Path(json_path).resolve()
     if jp.is_dir():
         raise ValueError(f"--json 汇总路径不得为已存在目录: {jp}")
@@ -949,8 +1006,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         if args.json:
             records_guard._write_json_atomic(Path(args.json).resolve(), summary)
-    except (ValueError, CrosscheckError, OSError) as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+    except (ValueError, CrosscheckError, OSError, TypeError, RecursionError) as exc:
+        print(f"错误: {_safe_str(exc)}", file=sys.stderr)
         return 2
 
     for _w in summary.get("warnings", []):

@@ -1318,6 +1318,68 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(fx_doc_p["mode"], "fixture")
             self.assertEqual(fx_doc_p["summary"]["consensus"], 1)
 
+            # 批次 AM：run_batches 超大 int 参数在预检/目录创建/模型调用前统一抛 ValueError
+            from unittest import mock as _mock_am
+
+            def _ok_am(messages, **kw):
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "PASS", "reason": "证据充分正常", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw.get("model", "m"), provider=kw.get("provider", "p"), elapsed_ms=1,
+                )
+
+            for _kw_am, _needle_am in [
+                ({"timeout": 10**5000}, "timeout"),
+                ({"rate_limit_sleep_s": 10**5000}, "rate_limit_sleep_s"),
+                ({"max_rate_limit_sleep_s": 10**5000}, "max_rate_limit_sleep_s"),
+                ({"max_tokens": 10**5000}, "max_tokens"),
+                ({"batch_max_calls": 10**100}, "batch_max_calls"),
+                ({"workers": 10**100}, "workers"),
+                ({"global_max_calls": 10**100}, "global_max_calls"),
+            ]:
+                with self.assertRaises(ValueError) as _ctx_am:
+                    batch_runner.run_batches(
+                        mpath, t / "rec_am_cfg", t / "work_am_cfg",
+                        preflight_path=pf_path, repo_root=ROOT, call=_ok_am, **_kw_am,
+                    )
+                _msg_am = str(_ctx_am.exception)
+                self.assertIn(_needle_am, _msg_am)
+                self.assertNotIn("Exceeds the limit", _msg_am)
+            self.assertFalse((t / "work_am_cfg").exists())
+            self.assertEqual(batch_runner._rate_limit_sleep_seconds({"items": []}, 10**5000, 10**5000), 0.0)
+
+            # 批次 AM：归档 record 转换抛 ValueError 不再外泄中断全批，标 error 并正常写 batch-summary.json
+            with _mock_am.patch.object(
+                batch_runner, "study_to_record", side_effect=ValueError("模拟归档转换 ValueError")
+            ):
+                _s_arc_am = batch_runner.run_batches(
+                    mpath, t / "rec_am_arc", t / "work_am_arc",
+                    preflight_path=pf_path, repo_root=ROOT, cases=["i2c-pullup-min"],
+                    call=_ok_am, workers=1, max_rounds=1, verify_digest=False, rate_limit_sleep_s=0,
+                )
+            self.assertEqual(_s_arc_am["cases"][0]["status"], "error")
+            self.assertIn("ValueError", _s_arc_am["cases"][0].get("error", ""))
+            self.assertTrue((t / "work_am_arc" / "batch-summary.json").is_file())
+
+            # 批次 AM：run_crosscheck 抛损坏 __str__ 或含孤立代理的异常对象时单案例隔离且汇总可编码
+            class _BadStrExcAm(Exception):
+                def __str__(self) -> str:
+                    raise RuntimeError("__str__ broken")
+
+            with _mock_am.patch.object(
+                batch_runner, "run_crosscheck", side_effect=_BadStrExcAm("x")
+            ):
+                _s_bstr_am = batch_runner.run_batches(
+                    mpath, t / "rec_am_bstr", t / "work_am_bstr",
+                    preflight_path=pf_path, repo_root=ROOT, cases=["i2c-pullup-min"],
+                    call=_ok_am, workers=1, max_rounds=1, verify_digest=False,
+                )
+            self.assertEqual(_s_bstr_am["cases"][0]["status"], "error")
+            _bstr_txt = (t / "work_am_bstr" / "batch-summary.json").read_text(encoding="utf-8")
+            self.assertIn("error", json.loads(_bstr_txt)["cases"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

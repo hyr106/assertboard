@@ -491,6 +491,38 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             pf.write_text(json.dumps(cand_u_ok, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
 
+            # 批次 AM：usage 内非数值/布尔/超大整数在预检守卫与记录守卫中一致拒绝
+            for bad_u_am in (
+                {"total_tokens": "5"}, {"total_tokens": True},
+                {"total_tokens": None}, {"total_tokens": [5]}, {"x": 10**5000},
+            ):
+                self.assertIsNotNone(
+                    guard.review_call_defect_reason({
+                        "ok": True, "verdict": "PASS", "reason": "ok", "usage": bad_u_am,
+                    }),
+                    "usage 非纯数值应判缺陷",
+                )
+            cand_ub = _cp.deepcopy(good_pf)
+            cand_ub["results"][0]["usage"] = {"total_tokens": "5"}
+            pf.write_text(json.dumps(cand_ub, ensure_ascii=False), encoding="utf-8")
+            self.assertTrue(guard.verify_preflight(pf, REVIEWERS))
+            raw_big_pf = json.dumps(cand_u_ok, ensure_ascii=True).replace('"total_tokens": 5', '"total_tokens": ' + ("9" * 5000))
+            pf.write_text(raw_big_pf, encoding="utf-8")
+            self.assertTrue(guard.verify_preflight(pf, REVIEWERS))
+
+            # 批次 AM：预检错误回显含孤立代理时，错误列表与 _write_json_atomic 输出均可安全编码
+            cand_sur_pf = _cp.deepcopy(good_pf)
+            cand_sur_pf["results"][0]["ok"] = False
+            cand_sur_pf["results"][0]["error"] = "401 无效" + chr(0xD800) + "token"
+            pf.write_text(json.dumps(cand_sur_pf, ensure_ascii=True), encoding="utf-8")
+            errs_sur_pf = guard.verify_preflight(pf, REVIEWERS)
+            self.assertTrue(errs_sur_pf)
+            for _e_sp in errs_sur_pf:
+                _ = _e_sp.encode("utf-8")
+            _sur_pf_out = pf.parent / "pf-sur-report.json"
+            guard._write_json_atomic(_sur_pf_out, {"errors": errs_sur_pf})
+            _ = _sur_pf_out.read_bytes().decode("utf-8")
+
             # 批次 W：预检参数防真空通过、防绑定静默缺失、探测参数类型自洽
             pf_w = tmp / "pf-batch-w.json"
             pf_good_w = _cp.deepcopy(good_pf)
@@ -869,6 +901,32 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertEqual(errs_gm, [])
             self.assertTrue(rep_gm["summary"]["all_complete"])
             self.assertEqual(_counts_for(rec_good_meta)["ok"], rep_gm["summary"]["ok_calls"])
+
+            # 批次 AM：usage 非纯数值缺陷在 verify_records 与 _slot_counts 的 ok 计数严格一致
+            for _bad_u_rec in (
+                {"total_tokens": "10"}, {"total_tokens": False},
+                {"detail": [1, 2]},
+            ):
+                rep_bu, _ = _check(lambda rec, u=_bad_u_rec: rec["calls"][0].update({"usage": u}))
+                self.assertFalse(rep_bu["summary"]["all_complete"])
+                rec_bu_now = json.loads(rpath.read_text(encoding="utf-8"))
+                self.assertEqual(_counts_for(rec_bu_now)["ok"], rep_bu["summary"]["ok_calls"])
+
+            # 批次 AM：记录 ok=False 携带孤立代理 error 时 verify_records 错误与 --json 写盘不崩溃
+            rec_sur_am = json.loads(json.dumps(rec_good_meta))
+            rec_sur_am["calls"][0]["ok"] = False
+            rec_sur_am["calls"][0]["error"] = "调用失败含代理" + chr(0xD800)
+            rpath.write_text(json.dumps(rec_sur_am, ensure_ascii=True), encoding="utf-8")
+            rep_sur_am, errs_sur_am = guard.verify_records(mpath, records)
+            self.assertFalse(rep_sur_am["summary"]["all_complete"])
+            self.assertTrue(errs_sur_am)
+            _ = json.dumps(rep_sur_am, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            for _e_s in errs_sur_am:
+                _ = _e_s.encode("utf-8")
+            _rec_sur_out = rpath.parent / "sur-verify-report.json"
+            guard._write_json_atomic(_rec_sur_out, rep_sur_am)
+            _ = _rec_sur_out.read_bytes().decode("utf-8")
+            self.assertIsNotNone(guard.case_name_problem("bad" + chr(0xD800)))
 
             # 批次 W：重复槽位在 _slot_counts 与 verify_records 中同步扣减 ok（旧版 _slot_counts 字典覆盖漏计）
             rec_dup_w = json.loads(json.dumps(rec_good_meta))

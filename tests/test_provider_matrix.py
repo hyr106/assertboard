@@ -171,6 +171,49 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
                     chat([{"role": "user", "content": "ping"}],
                          provider="deepseek", transport_retries=0, timeout=0.01)
 
+            # 批次 AM：transport_retries=inf 回退默认重试而非 OverflowError；chat 参数超大 int 统一 LLMError
+            with mock.patch("urllib.request.urlopen", return_value=_FakeHttpResponse(payload)):
+                res_inf = chat([{"role": "user", "content": "ping"}],
+                               provider="deepseek", transport_retries=float("inf"))
+            self.assertEqual(res_inf.content, "ok")
+            for _bad_kw_pm, _kw_name_pm in [
+                ({"timeout": 10**5000}, "timeout"),
+                ({"temperature": 10**5000}, "temperature"),
+                ({"max_tokens": 10**5000}, "max_tokens"),
+            ]:
+                with mock.patch("urllib.request.urlopen") as _m_open_pm:
+                    with self.assertRaises(LLMError) as _ctx_pm:
+                        chat([{"role": "user", "content": "ping"}],
+                             provider="deepseek", transport_retries=0, **_bad_kw_pm)
+                    self.assertIn(_kw_name_pm, str(_ctx_pm.exception))
+                    self.assertNotIn("Exceeds the limit", str(_ctx_pm.exception))
+                    _m_open_pm.assert_not_called()
+            # model 含孤立代理经 _clean_copied_text 清洗后可正常 UTF-8 编码请求体，不抛 UnicodeEncodeError
+            with mock.patch("urllib.request.urlopen", return_value=_FakeHttpResponse(payload)):
+                res_sur_m = chat([{"role": "user", "content": "ping"}],
+                                 provider="deepseek", model="model" + chr(0xD800), transport_retries=0)
+            self.assertEqual(res_sur_m.content, "ok")
+
+        # 批次 AM：_parse_chat_json 对 JSON 转义孤立代理输出清洗；配额/限流识别函数拒绝非 str 输入
+        from assertboard.llm.provider import (
+            _parse_chat_json as _pcj_am,
+            is_quota_error_text as _iqt_am,
+            is_rate_limit_error_text as _irt_am,
+        )
+        _c_am, _m_am, _f_am, _u_am = _pcj_am(
+            r'{"model":"m\ud800","choices":[{"message":{"content":"ok"},"finish_reason":"st\ud800"}],"usage":{"\ud800k":3}}',
+            "m",
+        )
+        for _s_am in (_c_am, _m_am, _f_am, json.dumps(_u_am, ensure_ascii=False)):
+            _ = _s_am.encode("utf-8")
+        with self.assertRaises(LLMError) as _ctx_e_am:
+            _pcj_am(r'{"error":{"message":"bad\ud800 gateway"}}', "m")
+        _ = str(_ctx_e_am.exception).encode("utf-8")
+        self.assertFalse(_iqt_am(123))
+        self.assertFalse(_iqt_am(None))
+        self.assertFalse(_irt_am([1]))
+        self.assertFalse(_irt_am(10**5000))
+
     def test_chat_validates_messages_and_wraps_protocol_errors(self) -> None:
         env = {k: v for k, v in os.environ.items()
                if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}

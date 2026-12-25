@@ -406,15 +406,27 @@ def sanitize_base_url(url: str) -> str:
 _INVISIBLE_COPY_CHARS_TABLE = str.maketrans("", "", "\u200b\u200c\u200d\u2060\ufeff\u00ad")
 
 
+def _repr_p(value: Any) -> str:
+    try:
+        return repr(value)
+    except Exception:  # noqa: BLE001
+        return repr(_to_str_safe(value))
+
+
 def _clean_copied_text(raw: Any) -> str:
     """清理从网页 / PDF / .env / PowerShell 复制文本时常夹带的零宽不可见字符与成对外层引号。
 
     对 Key、base_url、模型名均适用；只剥一层首尾成对的单/双引号，普通不含引号的字符串原样保留。
+    额外保证结果不含孤立代理字符、不因超大 int str() 超限而抛 ValueError。
     """
-    s = str(raw or "").translate(_INVISIBLE_COPY_CHARS_TABLE).strip()
+    try:
+        raw_nonnull = raw or ""
+    except Exception:  # noqa: BLE001
+        raw_nonnull = raw
+    s = _clean_utf8(_to_str_safe(raw_nonnull)).translate(_INVISIBLE_COPY_CHARS_TABLE).strip()
     if len(s) >= 3 and s[0] in ("'", '"') and s[-1] == s[0]:
         s = s[1:-1].translate(_INVISIBLE_COPY_CHARS_TABLE).strip()
-    return s
+    return _clean_utf8(s)
 
 
 def _api_key_format_problem(key: str) -> str | None:
@@ -725,7 +737,7 @@ def _parse_chat_json(
             )
         else:
             detail = err_obj
-        raise LLMError(f"模型网关返回错误：{str(detail)[:400]}")
+        raise LLMError(_clean_utf8(f"模型网关返回错误：{_to_str_safe(detail)[:400]}"))
     if not isinstance(choices, list) or not choices:
         raise LLMError(f"模型响应缺少 choices 字段：{json.dumps(data, ensure_ascii=False)[:400]}")
     c0 = choices[0]
@@ -747,9 +759,13 @@ def _parse_chat_json(
     content = _content_to_text(msg.get("content"))
     if not content:
         content = _content_to_text(msg.get("reasoning_content"))
+    content = _clean_utf8(content) if isinstance(content, str) else _to_str_safe(content)
     raw_model = data.get("model")
-    model_seen = raw_model if isinstance(raw_model, str) and raw_model else final_model
-    finish_reason = str(c0.get("finish_reason") or "")
+    model_seen = (
+        _clean_utf8(raw_model) if isinstance(raw_model, str) and raw_model
+        else _clean_utf8(_to_str_safe(final_model))
+    )
+    finish_reason = _clean_utf8(_to_str_safe(c0.get("finish_reason") or ""))
     return content, model_seen, finish_reason, usage
 
 
@@ -840,12 +856,16 @@ def is_quota_error_text(text: str) -> bool:
     注意区分 HTTP 429 / RPM 速率限流（可稍后恢复）与 402 / insufficient_quota 欠费，
     避免 Gemini 等返回 ``429 Quota exceeded ... per minute`` 时误触发欠费熔断。
     """
-    return _classify_billing_quota((text or "").lower())
+    if not isinstance(text, str) or not text:
+        return False
+    return _classify_billing_quota(text.lower())
 
 
 def is_rate_limit_error_text(text: str) -> bool:
     """识别 HTTP 429 / RPM·TPM 限流等速率限制错误（供提示与退避调度，区别于欠费熔断）。"""
-    low = (text or "").lower()
+    if not isinstance(text, str) or not text:
+        return False
+    low = text.lower()
     if _has_status_marker(low, 429):
         return True
     return any(k in low for k in _RATE_LIMIT_KEYWORDS) and not any(
@@ -1036,30 +1056,39 @@ def chat(
     if (
         isinstance(temperature, bool)
         or not isinstance(temperature, (int, float))
+        or (isinstance(temperature, int) and temperature.bit_length() > 1024)
         or not math.isfinite(temperature)
         or temperature < 0
     ):
-        raise LLMError(f"temperature 必须是有限非负数，实际 {temperature!r}")
-    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
-        raise LLMError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+        raise LLMError(f"temperature 必须是有限非负数，实际 {_repr_p(temperature)}")
+    if (
+        isinstance(max_tokens, bool)
+        or not isinstance(max_tokens, int)
+        or max_tokens < 1
+        or max_tokens.bit_length() > 31
+    ):
+        raise LLMError(f"max_tokens 必须是正整数，实际 {_repr_p(max_tokens)}")
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
+        or (isinstance(timeout, int) and timeout.bit_length() > 1024)
         or not math.isfinite(timeout)
         or timeout <= 0
     ):
-        raise LLMError(f"timeout 必须是有限正数，实际 {timeout!r}")
+        raise LLMError(f"timeout 必须是有限正数，实际 {_repr_p(timeout)}")
     use_stream_init = stream or os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes")
     if transport_retries is None:
         raw_ret = os.environ.get("ASSERTBOARD_LLM_RETRIES", "").strip()
         try:
             max_transport_retries = max(0, min(5, int(raw_ret))) if raw_ret else 2
-        except ValueError:
+        except (ValueError, TypeError, OverflowError):
             max_transport_retries = 2
     else:
         try:
+            if isinstance(transport_retries, bool):
+                raise ValueError("bool transport_retries")
             max_transport_retries = max(0, min(5, int(transport_retries)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             max_transport_retries = 2
 
     def _do_request(use_stream: bool) -> tuple[str, str, str, dict[str, Any], int]:
@@ -1101,7 +1130,7 @@ def chat(
             elapsed_ms = int((time.monotonic() - started) * 1000)
             content, model_seen, finish_reason, usage = _parse_chat_json(raw, final_model)
         except LLMError as exc:
-            raise LLMError(redact_secrets(str(exc), key)) from exc
+            raise LLMError(redact_secrets(exc, key)) from exc
         return content, model_seen, finish_reason, usage, elapsed_ms
 
     url = f"{final_base}/chat/completions"

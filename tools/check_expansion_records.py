@@ -42,6 +42,54 @@ from assertboard.llm.preflight import PROBE_PROMPT_VERSION  # noqa: E402
 from assertboard.llm.provider import sanitize_base_url  # noqa: E402
 
 
+def _no_surrogates(s: str) -> str:
+    try:
+        s.encode("utf-8")
+        return s
+    except UnicodeEncodeError:
+        return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_str(value: Any) -> str:
+    try:
+        s = value if isinstance(value, str) else str(value)
+    except Exception:  # noqa: BLE001
+        return "<unprintable>"
+    return _no_surrogates(s)
+
+
+def _safe_repr(value: Any) -> str:
+    try:
+        return repr(value)
+    except Exception:  # noqa: BLE001
+        return repr(_safe_str(value))
+
+
+def _clean_err(e: Any) -> str:
+    return _safe_str(e)
+
+
+def _clean_errs(errs: Any) -> list[str]:
+    if not isinstance(errs, list):
+        return [_clean_err(errs)]
+    return [_clean_err(e) for e in errs]
+
+
+def _clean_json_strings(value: Any, depth: int = 0) -> Any:
+    if depth > 40:
+        return value
+    if isinstance(value, str):
+        return _no_surrogates(value)
+    if isinstance(value, dict):
+        return {
+            (_no_surrogates(k) if isinstance(k, str) else k): _clean_json_strings(v, depth + 1)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_clean_json_strings(x, depth + 1) for x in value]
+    return value
+
+
 def _write_json_atomic(path: Path, payload: Any) -> None:
     """阶段 4 报告原子写入，失败时保留旧报告并清理临时文件。"""
     import tempfile
@@ -57,7 +105,7 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2, allow_nan=False)
+            json.dump(_clean_json_strings(payload), f, ensure_ascii=False, indent=2, allow_nan=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
@@ -74,7 +122,7 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
 
 def _load_json(path: Path) -> Any:
     if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
-        raise ValueError(f"JSON 路径必须是非空字符串或路径对象，实际 {path!r}")
+        raise ValueError(f"JSON 路径必须是非空字符串或路径对象，实际 {_safe_repr(path)}")
     with open(path, encoding="utf-8-sig") as f:
         return json.load(f)
 
@@ -114,6 +162,8 @@ def case_name_problem(case: Any) -> str | None:
         return "case 不得包含冒号（避免盘符相对路径或 NTFS ADS 数据流）"
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in case):
         return "case 不得包含控制字符"
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in case):
+        return "case 不得包含孤立代理字符"
     if len(case) > 100:
         return "case 长度不得超过 100 个字符（避免 Windows MAX_PATH 超限）"
     stem = case.split(".", 1)[0].upper()
@@ -122,7 +172,7 @@ def case_name_problem(case: Any) -> str | None:
     return None
 
 
-def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[str]]:
+def _verify_manifest_unchecked(manifest_path: Path) -> tuple[dict[str, Any] | None, list[str]]:
     """读取 manifest 并核对每个 staged 断言集存在且 sha256 未变。"""
     errors: list[str] = []
     try:
@@ -311,6 +361,12 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
     return manifest, errors
 
 
+def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[str]]:
+    """读取并校验 manifest，返回清洗过孤立代理的错误列表（保证可 UTF-8 编码）。"""
+    manifest, errs = _verify_manifest_unchecked(manifest_path)
+    return manifest, _clean_errs(errs)
+
+
 def _has_nonfinite_float(value: Any, depth: int = 0) -> bool:
     if isinstance(value, float):
         return not math.isfinite(value)
@@ -321,6 +377,22 @@ def _has_nonfinite_float(value: Any, depth: int = 0) -> bool:
     if isinstance(value, list):
         return any(_has_nonfinite_float(v, depth + 1) for v in value)
     return False
+
+
+def _usage_has_bad_values(value: Any, depth: int = 0) -> bool:
+    """usage 仅允许有限数值或嵌套数值对象（与 sanitize_usage / ReviewOutcome.from_dict 对齐）。"""
+    if isinstance(value, dict):
+        if depth > 8:
+            return True
+        for k, v in value.items():
+            if not isinstance(k, str) or _usage_has_bad_values(v, depth + 1):
+                return True
+        return False
+    if type(value) is int:
+        return value.bit_length() > 4096
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    return True
 
 
 def review_call_defect_reason(c: dict[str, Any]) -> str | None:
@@ -349,8 +421,8 @@ def review_call_defect_reason(c: dict[str, Any]) -> str | None:
         return "previous_errors 必须是字符串数组"
     if "usage" in c and not isinstance(c.get("usage"), dict):
         return "usage 必须是对象"
-    if isinstance(c.get("usage"), dict) and _has_nonfinite_float(c.get("usage")):
-        return "usage 含非有限数值（NaN/Infinity）"
+    if isinstance(c.get("usage"), dict) and _usage_has_bad_values(c.get("usage")):
+        return "usage 值必须是有限数值或嵌套对象（不含非数值/布尔/超大整数）"
     if "elapsed_ms" in c and (
         type(c.get("elapsed_ms")) is not int or c.get("elapsed_ms") < 0
     ):
@@ -391,6 +463,18 @@ def review_call_defect_reason(c: dict[str, Any]) -> str | None:
 
 
 def verify_preflight(
+    preflight_path: Path,
+    expected_reviewers: list[str],
+    *,
+    expected_base_urls: dict[str, str] | None = None,
+) -> list[str]:
+    errs = _verify_preflight_unchecked(
+        preflight_path, expected_reviewers, expected_base_urls=expected_base_urls
+    )
+    return _clean_errs(errs)
+
+
+def _verify_preflight_unchecked(
     preflight_path: Path,
     expected_reviewers: list[str],
     *,
@@ -515,7 +599,7 @@ def verify_preflight(
             )
         if item.get("ok") is True and "usage" in item:
             u_val = item.get("usage")
-            if not isinstance(u_val, dict) or _has_nonfinite_float(u_val):
+            if not isinstance(u_val, dict) or _usage_has_bad_values(u_val):
                 errors.append(f"预检复核员 {reviewer} 的 usage 必须是对象且不含非有限数值")
         if "base_url" in item:
             b_val = item.get("base_url")
@@ -574,6 +658,25 @@ def verify_preflight(
 
 
 def verify_records(
+    manifest_path: Path,
+    records_dir: Path,
+    preflight_path: Path | None = None,
+    *,
+    verify_digest: bool = False,
+    repo_root: Path | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    report, errs = _verify_records_unchecked(
+        manifest_path, records_dir, preflight_path,
+        verify_digest=verify_digest, repo_root=repo_root,
+    )
+    if isinstance(report, dict):
+        for t in report.get("targets", []):
+            if isinstance(t, dict) and isinstance(t.get("errors"), list):
+                t["errors"] = _clean_errs(t["errors"])
+    return report, _clean_errs(errs)
+
+
+def _verify_records_unchecked(
     manifest_path: Path,
     records_dir: Path,
     preflight_path: Path | None = None,
@@ -1052,7 +1155,7 @@ def _guard_json_output(
     if not json_path:
         return
     if not isinstance(json_path, (str, os.PathLike)) or not str(json_path).strip():
-        raise ValueError(f"--json 校验报告路径必须是非空字符串或路径对象: {json_path!r}")
+        raise ValueError(f"--json 校验报告路径必须是非空字符串或路径对象: {_safe_repr(json_path)}")
     manifest_path = Path(manifest_path)
     records_dir = Path(records_dir)
     target = Path(json_path).resolve()
@@ -1158,14 +1261,14 @@ def main(argv: list[str] | None = None) -> int:
             verify_digest=args.verify_digest,
             repo_root=Path(args.repo_root).resolve(),
         )
-    except (OSError, ValueError, RecursionError) as exc:
-        print(f"[FAIL] 校验执行失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"[FAIL] 校验执行失败: {type(exc).__name__}: {_safe_str(exc)}", file=sys.stderr)
         return 1
     if args.json:
         try:
             _write_json_atomic(Path(args.json), report)
-        except (OSError, ValueError) as exc:
-            print(f"[FAIL] --json 校验报告写入失败: {exc}", file=sys.stderr)
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            print(f"[FAIL] --json 校验报告写入失败: {_safe_str(exc)}", file=sys.stderr)
             return 1
 
     s = report.get("summary", {})
