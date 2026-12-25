@@ -4137,8 +4137,14 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
         for p in board.pours:
             if p.net:
                 pours_by_layer.setdefault(p.layer_id, set()).add(p.net)
-    rt_prod = ev.production if isinstance(ev.production, dict) else {}
-    rt_board = rt_prod.get("board") if isinstance(rt_prod.get("board"), dict) else {}
+    raw_prod = ev.production
+    if raw_prod is not None and not isinstance(raw_prod, dict):
+        return _unverifiable(a, "运行时生产数据格式异常，无法读取覆铜记录")
+    rt_prod = raw_prod if isinstance(raw_prod, dict) else {}
+    raw_rt_board = rt_prod.get("board")
+    if raw_rt_board is not None and not isinstance(raw_rt_board, dict):
+        return _unverifiable(a, "运行时生产数据 board 字段格式异常，无法读取覆铜记录")
+    rt_board = raw_rt_board if isinstance(raw_rt_board, dict) else {}
     rt_pours = rt_board.get("pours")
     if rt_pours is not None:
         if not isinstance(rt_pours, list) or any(not isinstance(p, dict) for p in rt_pours):

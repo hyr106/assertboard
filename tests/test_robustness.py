@@ -4034,6 +4034,10 @@ class TestNanGeometryGuards(unittest.TestCase):
         rt_null_net = _rt(layers_ok)
         rt_null_net.production["board"]["pours"] = [{"layer": 2, "net": None}]
         self.assertEqual(_eval(rt_null_net).verdict, Verdict.UNVERIFIABLE)
+        # 运行时生产数据 board 本身格式异常时，不能静默忽略运行时覆铜退回源码覆铜
+        rt_bad_board = _rt(layers_ok)
+        rt_bad_board.production["board"] = "bad"
+        self.assertEqual(_eval(rt_bad_board).verdict, Verdict.UNVERIFIABLE)
         # 铜层 layerId 重复或不是整数时，无法唯一确定物理叠层
         layers_dup = [dict(row) for row in layers_ok]
         layers_dup[2]["layerId"] = layers_dup[0]["layerId"]
