@@ -511,6 +511,17 @@ class TestPourNet(unittest.TestCase):
     def test_unknown_layer_is_unverifiable(self):
         r = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "Nope", "net": "GND"}]}), make_ctx())
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        # 叠层证据损坏时不得静默退回图层清单继续解析
+        ev = evidence(pcbs=[{"uuid": "b", "name": "PCB1", "ready": True, "stackup": {"__error": "boom"}}])
+        r_bad = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L1", "net": "GND"}]}), make_ctx(ev))
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
+        self.assertIn("叠层读取失败", r_bad.note)
+        bad_layers = evidence(pcbs=[{"uuid": "b", "name": "PCB1", "ready": True,
+                                    "stackup": {"layers": [{"layerId": 1, "kind": "copper", "zIndex": 1000},
+                                                           {"layerId": 1, "kind": "copper", "zIndex": 9000}]}}])
+        r_dup = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L1", "net": "GND"}]}), make_ctx(bad_layers))
+        self.assertEqual(r_dup.verdict, Verdict.UNVERIFIABLE, r_dup.note)
+        self.assertIn("layerId", r_dup.note)
 
     def test_six_layer_aliases_map_by_physical_z_index(self):
         """六层板上 L4 必须映射到第 4 层铜 Inner3（id=17），绝不能误映射到底层（id=2）；L6 映射到 Bottom。"""

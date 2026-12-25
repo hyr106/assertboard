@@ -122,21 +122,50 @@ def _layer_index(ev, board: dict) -> dict:
     正是这一点把 In2 错解析成了底层铜层。
     """
     stackup_layers: list[dict] = []
+    stackup_error = ""
     pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
     pcbs = pcb_ev.get("pcbs")
-    for b in pcbs if isinstance(pcbs, list) else []:
+    if pcbs is not None and not isinstance(pcbs, list):
+        stackup_error = "运行时 PCB 证据格式异常，无法读取叠层"
+        pcbs = []
+    for b in pcbs or []:
         if not isinstance(b, dict):
+            stackup_error = "运行时 PCB 记录格式异常，无法读取叠层"
+            continue
+        if "stackup" not in b or b.get("stackup") is None:
             continue
         st = b.get("stackup")
-        if isinstance(st, dict):
-            layers = st.get("layers")
-            for layer in layers if isinstance(layers, list) else []:
-                if isinstance(layer, dict):
-                    stackup_layers.append(layer)
+        if isinstance(st, dict) and "__error" in st:
+            stackup_error = f"叠层读取失败：{st['__error']}"
+            continue
+        if not isinstance(st, dict):
+            stackup_error = "叠层结果不是对象，无法判定图层"
+            continue
+        layers = st.get("layers")
+        if not isinstance(layers, list) or any(not isinstance(layer, dict) for layer in layers):
+            stackup_error = "叠层明细格式异常，无法判定图层"
+            continue
+        stackup_layers.extend(layers)
 
     by_id: dict[str, dict] = {}
     by_name: dict[str, object] = {}
     copper: list[dict] = []
+    if not stackup_error:
+        copper_ids = [
+            layer.get("layerId", layer.get("id"))
+            for layer in stackup_layers
+            if layer.get("kind") == "copper"
+        ]
+        copper_z = [layer.get("zIndex") for layer in stackup_layers if layer.get("kind") == "copper"]
+        if copper_ids and (
+            any(type(lid) is not int for lid in copper_ids) or len(set(copper_ids)) != len(copper_ids)
+        ):
+            stackup_error = "叠层铜层 layerId 缺失、非整数或重复，无法唯一确定铜层"
+        elif copper_z and (
+            any(type(z) is not int for z in copper_z) or len(set(copper_z)) != len(copper_z)
+        ):
+            stackup_error = "叠层铜层 zIndex 缺失、非整数或重复，无法唯一确定物理顺序"
+
     for layer in stackup_layers:
         lid = layer.get("layerId", layer.get("id"))
         nm = str(layer.get("layerName") or layer.get("name") or "")
@@ -169,6 +198,7 @@ def _layer_index(ev, board: dict) -> dict:
         "by_name": by_name,
         "copper": copper,
         "has_stackup": bool(stackup_layers),
+        "stackup_error": stackup_error,
         "palette_by_name": palette_by_name,
         "palette_by_id": palette_by_id,
     }
@@ -179,6 +209,8 @@ def _resolve_layer(want: str, index: dict) -> tuple[object, str]:
     raw = str(want or "").strip()
     if not raw:
         return None, "图层写法为空"
+    if index.get("stackup_error"):
+        return None, index["stackup_error"]
 
     if index["has_stackup"]:
         if raw in index["by_id"]:
