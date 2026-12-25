@@ -7762,10 +7762,10 @@ def eval_sch_erc_clean(a: Assertion, ctx: Context) -> Result:
             return _unverifiable(
                 a, f"图页 {name} 的 ERC 详细结果不是数组（{type(d).__name__}），不得判定"
             )
+        if any(not isinstance(item, dict) for item in d):
+            return _unverifiable(a, f"图页 {name} 的 ERC 详细结果包含非对象条目，无法判定")
 
         for item in d:
-            if not isinstance(item, dict):
-                continue
             t = str(item.get("type", ""))
             rule = str(item.get("rule", ""))
             names: list[str] = []
@@ -7855,15 +7855,14 @@ def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
         if not isinstance(r, dict):
             return _unverifiable(a, f"图页 {name} 的器件重叠结果不是对象，不得判定")
 
+        if "uncheckedComponents" not in r:
+            return _unverifiable(a, f"图页 {name} 的 overlaps 结果缺少 uncheckedComponents 字段，无法判定")
         raw_unchecked = r.get("uncheckedComponents")
-        if raw_unchecked is None:
-            unchecked = []
-        elif not isinstance(raw_unchecked, list) or any(
+        if not isinstance(raw_unchecked, list) or any(
             not isinstance(u, dict) for u in raw_unchecked
         ):
             return _unverifiable(a, f"图页 {name} 的 uncheckedComponents 字段格式异常，无法判定")
-        else:
-            unchecked = raw_unchecked
+        unchecked = raw_unchecked
         if unchecked:
             names = [
                 str(u.get("designator") or u.get("primitiveId") or u)
@@ -7885,11 +7884,10 @@ def eval_sch_component_no_overlap(a: Assertion, ctx: Context) -> Result:
         checked_total += checked
 
         raw_overlaps = r.get("overlaps")
-        if raw_overlaps is not None and (
-            not isinstance(raw_overlaps, list)
-            or any(not isinstance(o, dict) for o in raw_overlaps)
+        if "overlaps" not in r or not isinstance(raw_overlaps, list) or any(
+            not isinstance(o, dict) for o in raw_overlaps
         ):
-            return _unverifiable(a, f"图页 {name} 的 overlaps 字段格式异常，无法判定")
+            return _unverifiable(a, f"图页 {name} 的 overlaps 字段缺失或格式异常，无法判定")
         for o in raw_overlaps or []:
             ca = o.get("componentA")
             ca = ca if isinstance(ca, dict) else {}

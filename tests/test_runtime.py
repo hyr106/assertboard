@@ -500,6 +500,10 @@ class TestSchErcClean(unittest.TestCase):
         r = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("boom", reason_of(r))
+        # ERC 明细里的非对象条目不能被静默跳过（可能藏有无法解析的 error）
+        ev_bad = evidence(sch_pages=[page(erc_detail=["bad"])])
+        r_bad = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev_bad))
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
 
 
 # --------------------------------------------------------------------------
@@ -513,6 +517,14 @@ class TestSchComponentNoOverlap(unittest.TestCase):
         r = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev))
         self.assertEqual(r.verdict, Verdict.PASS)
         self.assertIn("检查器件 20 个", r.evidence)
+        # checkedCount>0 但证据缺 uncheckedComponents/overlaps 字段时不得默认当作空
+        for partial in (
+            {"checkedCount": 20, "overlaps": []},
+            {"checkedCount": 20, "uncheckedComponents": []},
+        ):
+            ev_missing = evidence(sch_pages=[page(overlaps=partial)])
+            r_missing = evaluate(assertion("sch_component_no_overlap"), make_ctx(evidence=ev_missing))
+            self.assertEqual(r_missing.verdict, Verdict.UNVERIFIABLE, r_missing.note)
 
     def test_fail_pair(self):
         ev = evidence(
