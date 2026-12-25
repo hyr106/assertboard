@@ -673,6 +673,85 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             out_case_doc = json.loads(out_case_raw.decode("utf-8"))
             self.assertEqual([a["id"] for a in out_case_doc["assertions"]], ["BASE-1", "X-1", "X-2"])
 
+        # 批次 AE：merge_candidates 接受 str 路径并拒绝非法路径类型与非布尔 dry_run/verify_digest
+        from unittest import mock as _mock_mg_ae
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            before_case = (root / "cases" / "demo" / "assertions.json").read_bytes()
+            dry_rep = merger.merge_candidates(str(mpath), str(records), root=str(root), dry_run=True)
+            self.assertTrue(dry_rep["dry_run"])
+            self.assertEqual(dry_rep["summary"]["would_add"], 2)
+            for bad_kw in (
+                {"manifest_path": 0}, {"manifest_path": "   "},
+                {"records_dir": 123}, {"records_dir": None},
+                {"root": 0}, {"root": "  "},
+                {"dry_run": "false"}, {"dry_run": 0},
+                {"verify_digest": "yes"}, {"verify_digest": 1},
+                {"preflight_path": 0}, {"preflight_path": "  "},
+            ):
+                base_kw: dict = dict(
+                    manifest_path=mpath, records_dir=records, root=root, dry_run=True
+                )
+                base_kw.update(bad_kw)
+                m_arg = base_kw.pop("manifest_path")
+                r_arg = base_kw.pop("records_dir")
+                with self.subTest(bad_kw=repr(bad_kw)):
+                    with self.assertRaises(ValueError):
+                        merger.merge_candidates(m_arg, r_arg, **base_kw)
+            self.assertEqual(
+                (root / "cases" / "demo" / "assertions.json").read_bytes(), before_case
+            )
+
+            # --json 非路径类型或空白串抛 ValueError 而非裸 TypeError
+            for bad_jp in (123, ["x"], "   ", True):
+                with self.subTest(bad_jp=repr(bad_jp)):
+                    with self.assertRaises(ValueError):
+                        merger._guard_report_output(
+                            bad_jp, manifest_path=mpath, preflight_path=None,
+                            records_dir=records, root=root, cases=["demo"],
+                        )
+
+            # 合并内部二次读取 manifest 遇到深层嵌套 RecursionError / 超大整数 ValueError 统一转 ValueError
+            with _mock_mg_ae.patch.object(merger, "_load_json", side_effect=RecursionError("deep json")):
+                with self.assertRaises(ValueError):
+                    merger.merge_candidates(mpath, records, root=root)
+            with _mock_mg_ae.patch.object(merger, "_load_json", side_effect=ValueError("int limit")):
+                with self.assertRaises(ValueError):
+                    merger.merge_candidates(mpath, records, root=root)
+            self.assertEqual(
+                (root / "cases" / "demo" / "assertions.json").read_bytes(), before_case
+            )
+
+            # manifest targets 非数组时 CLI 不抛裸 TypeError 且返回 1、不动案例文件
+            bad_m = tmp / "bad-targets-manifest.json"
+            m_doc_bt = json.loads(mpath.read_text(encoding="utf-8"))
+            m_doc_bt["targets"] = 123
+            bad_m.write_text(json.dumps(m_doc_bt, ensure_ascii=False), encoding="utf-8")
+            err_bt = _io_m.StringIO()
+            with _ctx_m.redirect_stderr(err_bt):
+                rc_bt = merger.main([
+                    "--manifest", str(bad_m), "--records-dir", str(records),
+                    "--root", str(root),
+                ])
+            self.assertEqual(rc_bt, 1)
+            self.assertTrue(err_bt.getvalue().strip())
+            self.assertEqual(
+                (root / "cases" / "demo" / "assertions.json").read_bytes(), before_case
+            )
+
+            # 合并报告原子写抛 RecursionError 时 CLI 同样捕获返回 1
+            with _mock_mg_ae.patch.object(
+                merger, "_write_json_atomic", side_effect=RecursionError("report too deep")
+            ):
+                with _ctx_m.redirect_stderr(_io_m.StringIO()):
+                    rc_rp = merger.main([
+                        "--manifest", str(mpath), "--records-dir", str(records),
+                        "--root", str(root), "--dry-run", "--json", str(tmp / "rp.json"),
+                    ])
+            self.assertEqual(rc_rp, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

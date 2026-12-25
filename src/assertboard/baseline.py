@@ -86,6 +86,25 @@ class BaselineParseError(BaselineError):
     """评审员输出无法解析成 findings 列表。"""
 
 
+def _safe_str(value: Any) -> str:
+    """安全调用 str()：自定义对象 __str__ 抛错或超大整数转字符串超限时回退占位文本。"""
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001 - 异常隔离边界内绝不因异常对象自身 __str__ 损坏而外抛
+        return "<unprintable>"
+
+
+def _safe_nonneg_int(value: Any) -> int | None:
+    """返回可安全 str()/json.dumps 的非负精确 int，其余（负值/布尔/超大位数）一律回退 None。"""
+    if type(value) is not int or value < 0:
+        return None
+    try:
+        str(value)
+    except ValueError:
+        return None
+    return value
+
+
 # --------------------------------------------------------------------------
 # 数据摘要
 # --------------------------------------------------------------------------
@@ -1190,7 +1209,7 @@ def build_variant_digests(
                     case_dir=dst,
                     digest="",
                     digest_sha256="",
-                    error=f"{type(exc).__name__}: {exc}",
+                    error=f"{type(exc).__name__}: {_safe_str(exc)}",
                 )
             )
             # 只清理确实由本工具生成的变体；若 dst 是拒绝覆盖的外部目录，绝不能顺手删掉。
@@ -1309,19 +1328,39 @@ def run_single_model_baseline(
     norm_models = _normalize_baseline_models(models)
     if not callable(call):
         raise BaselineError("call 必须是可调用的模型调用函数")
-    if not isinstance(work_dir, str) or not work_dir.strip():
-        raise BaselineError("work_dir 必须是非空字符串")
+    for pname, pval in (("src_case", src_case), ("sig_path", sig_path), ("work_dir", work_dir)):
+        if not isinstance(pval, (str, os.PathLike)) or not str(pval).strip():
+            raise BaselineError(f"{pname} 必须是非空路径字符串或路径对象，实际类型 {type(pval).__name__}")
+    src_case = os.fspath(src_case)
+    sig_path = os.fspath(sig_path)
+    work_dir = os.fspath(work_dir)
+    if intent_file is not None:
+        if not isinstance(intent_file, (str, os.PathLike)) or not str(intent_file).strip():
+            raise BaselineError(
+                f"intent_file 必须是非空路径或 None，实际类型 {type(intent_file).__name__}"
+            )
+        intent_file = os.fspath(intent_file)
     if type(max_calls) is not int or max_calls < 0:
         raise BaselineError(f"max_calls 必须是非负整数（0 表示不限），实际 {max_calls!r}")
     if type(retries) is not int or not (0 <= retries <= 10):
         raise BaselineError(f"retries 必须是 0~10 的整数，实际 {retries!r}")
     if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)):
-        raise BaselineError(f"retry_delay 必须是非负数值，实际 {retry_delay!r}")
-    retry_delay_f = float(retry_delay)
-    if not (0.0 <= retry_delay_f <= 300.0 and retry_delay_f == retry_delay_f):
-        raise BaselineError(f"retry_delay 必须在 0~300 秒内，实际 {retry_delay!r}")
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or float(timeout) <= 0:
-        raise BaselineError(f"timeout 必须是正数秒，实际 {timeout!r}")
+        raise BaselineError(f"retry_delay 必须是非负数值，实际 {_safe_str(retry_delay)}")
+    try:
+        retry_delay_f = float(retry_delay)
+    except (OverflowError, ValueError) as exc:
+        raise BaselineError(f"retry_delay 必须在 0~300 秒内，实际 {_safe_str(retry_delay)}") from exc
+    if not (0.0 <= retry_delay_f <= 300.0 and math.isfinite(retry_delay_f)):
+        raise BaselineError(f"retry_delay 必须在 0~300 秒内，实际 {_safe_str(retry_delay)}")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise BaselineError(f"timeout 必须是正数秒，实际 {_safe_str(timeout)}")
+    try:
+        timeout_f = float(timeout)
+    except (OverflowError, ValueError) as exc:
+        raise BaselineError(f"timeout 必须是有限正数秒，实际 {_safe_str(timeout)}") from exc
+    if not math.isfinite(timeout_f) or timeout_f <= 0:
+        raise BaselineError(f"timeout 必须是正数秒，实际 {_safe_str(timeout)}")
+    timeout = timeout_f
     if type(max_tokens) is not int or max_tokens <= 0:
         raise BaselineError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
     if on_update is not None and not callable(on_update):
@@ -1355,7 +1394,10 @@ def run_single_model_baseline(
     control_id = control_defect_id(signatures)
     intent = _read_intent_text(src_case, intent_file)
 
-    variants = build_variant_digests(src_case, work_dir, keep=keep)
+    try:
+        variants = build_variant_digests(src_case, work_dir, keep=keep)
+    except OSError as exc:
+        raise BaselineError(f"变体工作目录不可用: {work_dir}: {_safe_str(exc)}") from exc
     records: list[dict[str, Any]] = []
     real_calls = 0
     budget_used = 0
@@ -1411,8 +1453,10 @@ def run_single_model_baseline(
         if notify and on_update is not None:
             try:
                 on_update(study)
-            except (OSError, ValueError, TypeError) as exc:
-                raise BaselineError(f"基线增量检查点落盘失败: {type(exc).__name__}: {exc}") from exc
+            except (OSError, ValueError, TypeError, RecursionError) as exc:
+                raise BaselineError(
+                    f"基线增量检查点落盘失败: {type(exc).__name__}: {_safe_str(exc)}"
+                ) from exc
 
     def _budget_left() -> bool:
         return max_calls == 0 or budget_used < max_calls
@@ -1447,21 +1491,26 @@ def run_single_model_baseline(
             rname = f"{provider}/{model}"
             prev = prior_map.get((v.defect_id, rname))
             if prev is not None and _is_reusable(prev, v.digest_sha256):
-                findings_copy = [
-                    {
-                        "designator": str(f.get("designator", "")),
-                        "issue": str(f.get("issue", "")),
-                        "evidence": str(f.get("evidence", "")),
-                    }
-                    for f in prev["findings"]
-                    if isinstance(f, dict)
-                ]
+                findings_copy = []
+                for f in prev["findings"]:
+                    if not isinstance(f, dict):
+                        continue
+                    clean_f: dict[str, str] = {}
+                    for fld in ("designator", "issue", "evidence"):
+                        raw_v = f.get(fld)
+                        if isinstance(raw_v, str):
+                            clean_f[fld] = raw_v
+                        elif raw_v is None:
+                            clean_f[fld] = ""
+                        else:
+                            clean_f[fld] = _safe_str(raw_v)
+                    findings_copy.append(clean_f)
                 reused_entry: dict[str, Any] = {
                     "reviewer": rname,
                     "digest_sha256": v.digest_sha256,
                     "reused": True,
                     "attempts": 0,
-                    "elapsed_ms": prev.get("elapsed_ms") if type(prev.get("elapsed_ms")) is int else None,
+                    "elapsed_ms": _safe_nonneg_int(prev.get("elapsed_ms")),
                     "usage": sanitize_usage(prev.get("usage")),
                     "findings": findings_copy,
                     "score": score_findings(
@@ -1535,7 +1584,7 @@ def run_single_model_baseline(
                     got_response = True
                     break
                 except Exception as exc:  # 单次失败不得中断整批（含其他模型）
-                    detail = redact_secrets(f"{type(exc).__name__}: {exc}")
+                    detail = redact_secrets(f"{type(exc).__name__}: {_safe_str(exc)}")
                     last_err = detail
                     if is_reviewer_fatal_request_error(detail):
                         fatal_reviewers.add(rname)
@@ -1574,11 +1623,7 @@ def run_single_model_baseline(
             real_calls += 1
             try:
                 raw_elapsed = getattr(res, "elapsed_ms", None)
-                entry["elapsed_ms"] = (
-                    raw_elapsed
-                    if type(raw_elapsed) is int and raw_elapsed >= 0
-                    else None
-                )
+                entry["elapsed_ms"] = _safe_nonneg_int(raw_elapsed)
                 entry["usage"] = sanitize_usage(getattr(res, "usage", None))
                 raw_content = getattr(res, "content", None)
                 entry["raw_response"] = raw_content if isinstance(raw_content, str) else ""
@@ -1588,7 +1633,7 @@ def run_single_model_baseline(
                 model_results.append(entry)
                 continue
             except Exception as exc:
-                detail = redact_secrets(f"{type(exc).__name__}: {exc}")
+                detail = redact_secrets(f"{type(exc).__name__}: {_safe_str(exc)}")
                 entry["error"] = f"响应结构异常: {detail}"
                 model_results.append(entry)
                 continue

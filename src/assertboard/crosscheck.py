@@ -72,6 +72,14 @@ class CrosscheckError(RuntimeError):
     """交叉验证无法执行（配置错误、断言 ID 不存在等）。"""
 
 
+def _safe_str(value: Any) -> str:
+    """安全调用 str()：自定义对象 __str__ 抛错或超大整数转字符串超限时回退占位文本。"""
+    try:
+        return str(value)
+    except Exception:  # noqa: BLE001 - 异常隔离边界内绝不因异常对象自身 __str__ 损坏而外抛
+        return "<unprintable>"
+
+
 def assertion_spec_sha256(a: Assertion | None) -> str:
     """断言定义的语义指纹（16 位十六进制）。
 
@@ -155,7 +163,9 @@ class CallBudget:
     """整批交叉验证的硬性模型调用次数上限（线程安全，0 表示不限）。"""
 
     def __init__(self, limit: int = 0) -> None:
-        self.limit = max(0, int(limit or 0))
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+            raise ValueError(f"CallBudget limit 必须是非负整数（0 表示不限），实际 {_safe_str(limit)}")
+        self.limit = limit
         self.used = 0
         self.blocked = 0
         self._lock = threading.Lock()
@@ -1271,9 +1281,11 @@ def _call_single_reviewer_once(
     try:
         res = call(messages, **call_kw)
     except LLMError as exc:
-        return ReviewOutcome(rv.name, False, error=redact_secrets(str(exc)))
+        return ReviewOutcome(rv.name, False, error=redact_secrets(_safe_str(exc)))
     except Exception as exc:  # 复核员失败不得中断整批
-        return ReviewOutcome(rv.name, False, error=redact_secrets(f"{type(exc).__name__}: {exc}"))
+        return ReviewOutcome(
+            rv.name, False, error=redact_secrets(f"{type(exc).__name__}: {_safe_str(exc)}")
+        )
 
     try:
         elapsed_ms, usage = _safe_response_meta(res)
@@ -1285,7 +1297,7 @@ def _call_single_reviewer_once(
         return ReviewOutcome(
             rv.name,
             False,
-            error=redact_secrets(f"{type(exc).__name__}: {exc}"),
+            error=redact_secrets(f"{type(exc).__name__}: {_safe_str(exc)}"),
             elapsed_ms=elapsed_ms,
             usage=usage,
         )
@@ -1311,7 +1323,7 @@ def _call_single_reviewer_once(
         return ReviewOutcome(
             rv.name,
             False,
-            error=redact_secrets(f"{type(exc).__name__}: {exc}")[:300],
+            error=redact_secrets(f"{type(exc).__name__}: {_safe_str(exc)}")[:300],
             elapsed_ms=elapsed_ms,
             usage=usage,
         )
@@ -1334,7 +1346,17 @@ def _merge_usage(acc: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
                 if (type(prev) is int or (isinstance(prev, float) and math.isfinite(prev)))
                 else 0
             )
-            merged[key] = prev_ok + value
+            try:
+                summed = prev_ok + value
+            except (OverflowError, ValueError):
+                continue
+            if isinstance(summed, float) and not math.isfinite(summed):
+                continue
+            try:
+                str(summed)
+            except ValueError:
+                continue
+            merged[key] = summed
         elif key not in merged and isinstance(value, dict):
             merged[key] = dict(value)
     return merged
@@ -1650,6 +1672,29 @@ def review_one(
     conflict_recheck=True 时对理由与结论疑似矛盾的复核自动澄清复核一次。
     health / budget 为跨断言共享的复核员配额熔断与整批调用预算（夹具模式忽略）。
     """
+    if fixture is None:
+        if isinstance(workers, bool) or not isinstance(workers, int) or workers < 0:
+            raise CrosscheckError(f"workers 必须是非负整数，实际 {_safe_str(workers)}")
+        if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+            raise CrosscheckError(f"retries 必须是非负整数，实际 {_safe_str(retries)}")
+        if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)):
+            raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {_safe_str(retry_delay)}")
+        try:
+            rd_val = float(retry_delay)
+        except (OverflowError, ValueError) as exc:
+            raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {_safe_str(retry_delay)}") from exc
+        if not math.isfinite(rd_val) or rd_val < 0:
+            raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {_safe_str(retry_delay)}")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise CrosscheckError(f"timeout 必须是有限正数，实际 {_safe_str(timeout)}")
+        try:
+            t_val = float(timeout)
+        except (OverflowError, ValueError) as exc:
+            raise CrosscheckError(f"timeout 必须是有限正数，实际 {_safe_str(timeout)}") from exc
+        if not math.isfinite(t_val) or t_val <= 0:
+            raise CrosscheckError(f"timeout 必须是有限正数，实际 {_safe_str(timeout)}")
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
+            raise CrosscheckError(f"max_tokens 必须是正整数，实际 {_safe_str(max_tokens)}")
     if blind:
         messages = build_blind_messages(result, assertion, engineering_digest, intent_excerpt)
     else:
@@ -1667,11 +1712,20 @@ def review_one(
             if isinstance(raw, dict) and raw.get("error"):
                 outcomes.append(ReviewOutcome(rv.name, False, error=str(raw["error"])))
                 continue
-            text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
             try:
+                text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
                 parsed = parse_review(text)
             except ReviewParseError as exc:
-                outcomes.append(ReviewOutcome(rv.name, False, error=redact_secrets(str(exc))[:300]))
+                outcomes.append(ReviewOutcome(rv.name, False, error=redact_secrets(_safe_str(exc))[:300]))
+                continue
+            except Exception as exc:  # noqa: BLE001 - 夹具值不可序列化或解析内部异常只记单员失败
+                outcomes.append(
+                    ReviewOutcome(
+                        rv.name,
+                        False,
+                        error=redact_secrets(f"{type(exc).__name__}: {_safe_str(exc)}")[:300],
+                    )
+                )
                 continue
             outcomes.append(_make_outcome(rv.name, parsed))
         return outcomes
@@ -1764,6 +1818,12 @@ def select_results(
     默认只复核非 PASS 项：PASS 项的边际价值低（模型看不到工程文件，
     很难仅凭证据发现"漏检"），而调用成本与条数成正比。
     """
+    if ids is not None:
+        if isinstance(ids, (str, bytes)) or not isinstance(ids, (list, tuple, set, frozenset)):
+            raise CrosscheckError(f"ids 必须是字符串序列或 None，实际类型 {type(ids).__name__}")
+        for i in ids:
+            if not isinstance(i, str) or not i.strip():
+                raise CrosscheckError(f"ids 元素必须是非空字符串，实际类型 {type(i).__name__}")
     if ids:
         known = {r.assertion_id for r in report.results}
         unknown = [i for i in ids if i not in known]
@@ -1874,6 +1934,10 @@ def evaluate_resume_candidate(
         isinstance(reviewer_names, (str, bytes))
         or not isinstance(reviewer_names, (list, tuple, set, frozenset))
     ):
+        return None
+    if candidate_ids is not None and not all(isinstance(x, str) for x in candidate_ids):
+        return None
+    if reviewer_names is not None and not all(isinstance(x, str) for x in reviewer_names):
         return None
     pv = prompt_version or (BLIND_PROMPT_VERSION if blind else PROMPT_VERSION)
     ps = prompt_sha or prompt_fingerprint(blind=blind)
@@ -2134,9 +2198,10 @@ def run_crosscheck(
                     continue
                 try:
                     rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
-                except (TypeError, ValueError, AttributeError) as exc:
+                except (TypeError, ValueError, AttributeError, OverflowError, RecursionError) as exc:
                     raise CrosscheckError(
-                        f"续跑文件条目无法解析：{aid or '?'} × {rv_data.get('reviewer')!r}: {exc}"
+                        f"续跑文件条目无法解析：{aid or '?'} × {_safe_str(rv_data.get('reviewer'))}: "
+                        f"{_safe_str(exc)}"
                     ) from exc
                 if not rv_obj.reviewer:
                     raise CrosscheckError(f"续跑文件条目缺少 reviewer：{aid or '?'}")

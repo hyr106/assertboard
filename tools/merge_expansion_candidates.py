@@ -57,6 +57,16 @@ def _load_json(path: Path) -> Any:
         return json.load(f)
 
 
+def _read_json_for_merge(path: Path, label: str) -> Any:
+    """合并阶段读取 JSON：把 IO/编码/超大整数/深层嵌套异常统一包装为 ValueError。"""
+    try:
+        return _load_json(path)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise ValueError(
+            f"{label} 不可读或不是合法 JSON: {path}: {type(exc).__name__}: {exc}"
+        ) from exc
+
+
 def _write_bytes_atomic(path: Path, data: bytes, mode: int | None = None) -> None:
     """把原始字节原子写回目标文件（用于落盘中断回滚），并恢复原权限位。"""
     fd, tmp_name = tempfile.mkstemp(
@@ -89,8 +99,10 @@ def _guard_report_output(
     extra_protected: list[tuple[str, Path]] | None = None,
 ) -> None:
     """合并前校验 ``--json`` 报告路径，避免合并成功后报告覆盖刚写好的断言集/清单/记录/输入档案。"""
-    if not json_path:
+    if json_path is None:
         return
+    if not isinstance(json_path, (str, os.PathLike)) or not str(json_path).strip():
+        raise ValueError(f"--json 合并报告路径必须是非空路径字符串或路径对象: {type(json_path).__name__}")
     target = Path(json_path).resolve()
     if target.is_dir():
         raise ValueError(f"--json 合并报告路径是目录: {json_path}")
@@ -124,6 +136,26 @@ def merge_candidates(
     verify_digest: bool = False,
 ) -> dict[str, Any]:
     """校验记录后合并候选；返回合并报告。记录不完整/冲突时抛 ValueError。"""
+    for pname, pval in (
+        ("manifest_path", manifest_path),
+        ("records_dir", records_dir),
+        ("root", root),
+    ):
+        if not isinstance(pval, (str, os.PathLike)) or not str(pval).strip():
+            raise ValueError(f"{pname} 必须是非空路径字符串或路径对象，实际类型 {type(pval).__name__}")
+    if preflight_path is not None and (
+        not isinstance(preflight_path, (str, os.PathLike)) or not str(preflight_path).strip()
+    ):
+        raise ValueError(f"preflight_path 必须是非空路径或 None，实际类型 {type(preflight_path).__name__}")
+    if not isinstance(dry_run, bool):
+        raise ValueError(f"dry_run 必须是布尔值，实际 {dry_run!r}")
+    if not isinstance(verify_digest, bool):
+        raise ValueError(f"verify_digest 必须是布尔值，实际 {verify_digest!r}")
+    manifest_path = Path(manifest_path)
+    records_dir = Path(records_dir)
+    root = Path(root)
+    preflight_path = Path(preflight_path) if preflight_path is not None else None
+
     report, errors = records_guard.verify_records(
         manifest_path,
         records_dir,
@@ -135,7 +167,9 @@ def merge_candidates(
         raise ValueError(
             f"记录校验未通过（{len(errors)} 项），拒绝合并：{errors[0]}"
         )
-    manifest = _load_json(manifest_path)
+    manifest = _read_json_for_merge(manifest_path, "manifest")
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("targets"), list):
+        raise ValueError("manifest 顶层必须是含 targets 数组的 JSON 对象")
     stage_dir = manifest_path.parent
     targets_out: list[dict[str, Any]] = []
     pending_writes: list[tuple[Path, str, list[str], str, str]] = []
@@ -145,9 +179,24 @@ def merge_candidates(
 
     # 第一阶段：校验并规划全部案例，任何冲突都在写盘前拒绝（避免部分并入）
     for target in manifest.get("targets") or []:
-        case = str(target["case"])
-        candidate_ids = [str(i) for i in (target.get("candidate_ids") or [])]
-        staged_doc = _load_json(stage_dir / str(target["assertions_file"]))
+        if not isinstance(target, dict):
+            raise ValueError("manifest.targets 存在非对象条目")
+        raw_case = target.get("case")
+        raw_af = target.get("assertions_file")
+        raw_cids = target.get("candidate_ids")
+        if not isinstance(raw_case, str) or not raw_case.strip():
+            raise ValueError("manifest.targets 的 case 必须是非空字符串")
+        if not isinstance(raw_af, str) or not raw_af.strip():
+            raise ValueError(f"{raw_case}: assertions_file 必须是非空字符串")
+        if not isinstance(raw_cids, list) or not all(
+            isinstance(i, str) and i.strip() for i in raw_cids
+        ):
+            raise ValueError(f"{raw_case}: candidate_ids 必须是非空字符串数组")
+        case = raw_case
+        candidate_ids = list(raw_cids)
+        staged_doc = _read_json_for_merge(
+            stage_dir / raw_af, f"{case}: staged 断言集"
+        )
         if not isinstance(staged_doc, dict):
             raise ValueError(f"{case}: staged 断言集顶层必须是 JSON 对象")
         staged_assertions = staged_doc.get("assertions")
@@ -165,7 +214,7 @@ def merge_candidates(
         out_path = root / "cases" / case / "assertions.json"
         if not out_path.is_file():
             raise ValueError(f"{case}: 案例断言集不存在: {out_path}")
-        out_doc = _load_json(out_path)
+        out_doc = _read_json_for_merge(out_path, f"{case}: 案例断言集")
         if not isinstance(out_doc, dict):
             raise ValueError(f"{case}: 案例断言集顶层必须是 JSON 对象")
         assertions = out_doc.get("assertions")
@@ -220,7 +269,10 @@ def merge_candidates(
         after_sha = before_sha
         if additions:
             out_doc["assertions"] = assertions + additions
-            text = json.dumps(out_doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            try:
+                text = json.dumps(out_doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            except (TypeError, ValueError, RecursionError) as exc:
+                raise ValueError(f"{case}: 合并结果无法序列化为严格 JSON: {exc}") from exc
             after_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if not dry_run:
                 pending_writes.append(
@@ -355,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         manifest_pre = _load_json(Path(args.manifest).resolve())
         raw_targets_pre = manifest_pre.get("targets") if isinstance(manifest_pre, dict) else []
+        if not isinstance(raw_targets_pre, list):
+            raw_targets_pre = []
         pre_cases = [
             str(t.get("case", "")) for t in (raw_targets_pre or []) if isinstance(t, dict)
         ]
@@ -382,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
             cases=pre_cases,
             extra_protected=extra_protected,
         )
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 1
 
@@ -395,14 +449,14 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
             verify_digest=args.verify_digest,
         )
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 1
 
     if args.json:
         try:
             _write_json_atomic(Path(args.json), report)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
             done_state = "dry-run 已完成" if report["dry_run"] else "合并已完成"
             print(f"错误: {done_state}，但合并报告写入失败: {exc}", file=sys.stderr)
             return 1

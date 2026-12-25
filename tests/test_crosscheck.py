@@ -372,6 +372,41 @@ class TestReviewOneFixture(unittest.TestCase):
             fixture={R1.name: resp("FAIL"), R2.name: "我觉得没问题"},
         )
         self.assertFalse(outs[1].ok)
+        # 批次 AE：夹具值为循环引用对象、不可 JSON 序列化对象或超 4300 位大整数时降级为单员失败
+        circ: dict = {}
+        circ["self"] = circ
+        for bad_val in (circ, object(), {"verdict": "PASS", "reason": 10 ** 5000}):
+            with self.subTest(bad_type=type(bad_val).__name__):
+                o_fix = review_one(
+                    make_result(), None, [R1, R2],
+                    fixture={R1.name: resp("FAIL"), R2.name: bad_val},
+                )
+                self.assertTrue(o_fix[0].ok)
+                self.assertFalse(o_fix[1].ok)
+                self.assertTrue(o_fix[1].error)
+                json.dumps([o.to_dict() for o in o_fix], ensure_ascii=False, allow_nan=False)
+        # 批次 AE：review_one 直连调用时非法限额参数在发起模型调用前抛 CrosscheckError
+        live_calls: list = []
+
+        def _count_live(messages, **kw):
+            live_calls.append(1)
+            return ChatResult(resp("PASS"), kw["model"], kw["provider"], 1, {})
+
+        for bad_kw in (
+            {"workers": -1}, {"workers": "2"}, {"workers": True},
+            {"retries": -1}, {"retries": "x"}, {"retries": True},
+            {"retry_delay": float("nan")}, {"retry_delay": float("inf")},
+            {"retry_delay": -0.1}, {"retry_delay": 10 ** 5000},
+            {"timeout": float("nan")}, {"timeout": float("inf")},
+            {"timeout": 10 ** 400}, {"timeout": 0},
+            {"max_tokens": 0}, {"max_tokens": True},
+        ):
+            with self.subTest(bad_kw_keys=sorted(bad_kw), types=[type(v).__name__ for v in bad_kw.values()]):
+                with self.assertRaises(CrosscheckError):
+                    review_one(
+                        make_result(), None, [R1, R2], call=_count_live, **bad_kw
+                    )
+        self.assertEqual(live_calls, [])
 
     def test_fixture_dict_response_accepted(self):
         outs = review_one(
@@ -649,6 +684,15 @@ class TestSelectResults(unittest.TestCase):
     def test_unknown_scope_rejected(self):
         with self.assertRaises(CrosscheckError):
             select_results(self.report, scope="everything")
+        # 批次 AE：ids 非序列、裸字符串、不可哈希元素或非字符串项统一抛 CrosscheckError，不抛裸 TypeError
+        for bad_ids in (
+            "A-1", "", 123, [["A-1"]], [{"id": "A-1"}], [123], [None], ["  "], ["A-1", 5],
+        ):
+            with self.subTest(bad_ids=repr(bad_ids)[:60]):
+                with self.assertRaises(CrosscheckError):
+                    select_results(self.report, ids=bad_ids)
+        self.assertEqual([r.assertion_id for r in select_results(self.report, ids=("A-2",))], ["A-2"])
+        self.assertEqual([r.assertion_id for r in select_results(self.report, ids={"A-3"})], ["A-3"])
 
 
 class TestRunCrosscheck(unittest.TestCase):
@@ -2127,6 +2171,52 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
         self.assertIn("模型调用预算", md)
         self.assertIn("上限 1 次", md)
 
+        # 批次 AE：CallBudget 拒绝负数/布尔/浮点/字符串，绝不把负预算静默变成「不限」
+        from assertboard.crosscheck import CallBudget, _merge_usage
+
+        for bad_limit in (-1, -100, True, False, 1.5, "2", float("nan"), None):
+            with self.subTest(bad_limit=repr(bad_limit)):
+                with self.assertRaises(ValueError):
+                    CallBudget(bad_limit)
+        cb0 = CallBudget(0)
+        self.assertTrue(cb0.reserve())
+        cb1 = CallBudget(1)
+        self.assertTrue(cb1.reserve())
+        self.assertFalse(cb1.reserve())
+        self.assertEqual(cb1.summary(), {"limit": 1, "used": 1, "blocked": 1, "exhausted": True})
+
+        # 批次 AE：usage 多次累加 float 溢出 inf 或 int 超出 4300 位数字时保留有限可落盘前值
+        u_acc1 = _merge_usage({"total_tokens": 1e308}, {"total_tokens": 1e308})
+        self.assertEqual(u_acc1, {"total_tokens": 1e308})
+        json.dumps(u_acc1, allow_nan=False)
+        big_prev = 6 * 10 ** 4299
+        self.assertEqual(len(str(big_prev)), 4300)
+        u_acc2 = _merge_usage({"t": big_prev}, {"t": big_prev})
+        self.assertEqual(u_acc2, {"t": big_prev})
+        json.dumps(u_acc2, allow_nan=False)
+
+        # 批次 AE：异常对象 __str__ 自身损坏时仍隔离为单员失败，串行/并发均不抛穿
+        class _BrokenStrExcAE(Exception):
+            def __str__(self):
+                raise RuntimeError("broken exception __str__")
+
+        def _raise_broken_str(messages, **kw):
+            raise _BrokenStrExcAE()
+
+        for w in (1, 3):
+            outs_bs = review_one(
+                make_result(), None, [R1, R2], call=_raise_broken_str, workers=w, retries=0
+            )
+            self.assertTrue(all(not o.ok for o in outs_bs))
+            self.assertTrue(all("BadStrExc" in o.error or "_BrokenStrExcAE" in o.error for o in outs_bs))
+            self.assertTrue(all("<unprintable>" in o.error for o in outs_bs))
+            json.dumps([o.to_dict() for o in outs_bs], ensure_ascii=False, allow_nan=False)
+        s_bs = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3"], call=_raise_broken_str, workers=2, retries=0
+        )
+        self.assertTrue(all(r["ok"] is False for it in s_bs["items"] for r in it["reviews"]))
+        json.dumps(s_bs, ensure_ascii=False, allow_nan=False)
+
     def test_cli_passes_max_calls_and_records_budget(self):
         import tempfile
         from assertboard.cli import main
@@ -2223,6 +2313,30 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     self.assertEqual(study2["summary"]["escalated"], 1)
                     md = render_report(study2)
                     self.assertIn("断点续跑：复用前次成功复核 3 条", md)
+
+            # 批次 AE：续跑条目 from_dict 抛 OverflowError/RecursionError 统一包装为 CrosscheckError 且不外呼
+            from unittest import mock as _mock_cc_ae
+
+            for _exc_cls in (OverflowError, RecursionError):
+                ae_prior_calls: list = []
+
+                def _ae_no_call(messages, _c=ae_prior_calls, **kw):
+                    _c.append(1)
+                    return self._ok(kw)
+
+                with _mock_cc_ae.patch.object(
+                    ReviewOutcome, "from_dict", side_effect=_exc_cls("bad prior meta")
+                ):
+                    with self.assertRaises(CrosscheckError):
+                        run_crosscheck(
+                            CASE,
+                            reviewers=[R1, R2],
+                            ids=["B1-3", "B2-5"],
+                            call=_ae_no_call,
+                            workers=1,
+                            resume_from=prior,
+                        )
+                self.assertEqual(ae_prior_calls, [])
 
     def test_resume_does_not_reuse_when_item_prompt_context_changes(self):
         import tempfile
@@ -2395,6 +2509,19 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     prior, case_name="breath-led", spec_hashes={}, candidate_ids="not-a-list"
                 )
             )
+            # 批次 AE：不可哈希或非字符串元素直接返回 None，不抛裸 TypeError 也不误匹配
+            for bad_seq_c in ([[1]], [{"x": 1}], [None], [123]):
+                self.assertIsNone(
+                    evaluate_resume_candidate(
+                        prior, case_name="breath-led", spec_hashes={}, candidate_ids=bad_seq_c
+                    )
+                )
+            for bad_seq_r in ([{}], [["r"]], [None]):
+                self.assertIsNone(
+                    evaluate_resume_candidate(
+                        prior, case_name="breath-led", spec_hashes={}, reviewer_names=bad_seq_r
+                    )
+                )
             for bad_cd in (0, False, "   "):
                 with self.assertRaises(CrosscheckError, msg=repr(bad_cd)):
                     run_crosscheck(

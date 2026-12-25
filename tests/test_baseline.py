@@ -671,6 +671,95 @@ class RunBaselineTest(unittest.TestCase):
                 on_update=_bad_disk,
             )
 
+        # 批次 AE：续跑脏字段清洗（None 不变 "None"、负/超位 elapsed_ms 置 None）且 Path 路径参数可用
+        from pathlib import Path as _PathAE
+
+        mut_ae = json.loads(json.dumps(s_resumed))
+        target_did_ae = None
+        target_rv_ae = None
+        for vr in mut_ae["variants"]:
+            if vr.get("model_results"):
+                mr0 = vr["model_results"][0]
+                if not mr0.get("error") and not mr0.get("skipped_reason"):
+                    target_did_ae = vr["defect_id"]
+                    target_rv_ae = mr0["reviewer"]
+                    mr0["findings"] = [{"designator": None, "issue": None, "evidence": None}]
+                    mr0["elapsed_ms"] = -7
+                    break
+        self.assertIsNotNone(target_did_ae)
+
+        def _ae_should_not_call_for_mut(messages, _did=target_did_ae, _rv=target_rv_ae, **kw):
+            # 修改后的槽位仍可复用（findings 是列表且无 error/skipped），因此只复用不该再调对应模型
+            return self._fake_call(messages, **kw)
+
+        s_hy = run_single_model_baseline(
+            _PathAE(CASE1),
+            _PathAE(SIG),
+            [("m1", "a"), ("m2", "b")],
+            call=_ae_should_not_call_for_mut,
+            work_dir=_PathAE(self.tmp) / "work_ae_resume_hygiene",
+            resume_from=mut_ae,
+        )
+        hy_entry = next(
+            mr
+            for vr in s_hy["variants"]
+            if vr["defect_id"] == target_did_ae
+            for mr in vr["model_results"]
+            if mr["reviewer"] == target_rv_ae
+        )
+        self.assertTrue(hy_entry.get("reused"))
+        self.assertEqual(hy_entry["findings"], [{"designator": "", "issue": "", "evidence": ""}])
+        self.assertIsNone(hy_entry["elapsed_ms"])
+        json.dumps(s_hy, ensure_ascii=False, allow_nan=False)
+
+        # 复用条目携带超 4300 位 elapsed_ms 时清洗为 None，落盘 allow_nan=False 不炸
+        mut_huge = json.loads(json.dumps(s_resumed))
+        for vr in mut_huge["variants"]:
+            for mr in vr["model_results"]:
+                mr["elapsed_ms"] = 10 ** 5000
+        s_huge_re = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("m1", "a")],
+            call=self._fake_call,
+            work_dir=os.path.join(self.tmp, "work_ae_huge_re_ms"),
+            resume_from=mut_huge,
+        )
+        for vr in s_huge_re["variants"]:
+            for mr in vr["model_results"]:
+                if mr.get("reused"):
+                    self.assertIsNone(mr["elapsed_ms"])
+        json.dumps(s_huge_re, ensure_ascii=False, allow_nan=False)
+
+        # 新调用响应携带超 4300 位 elapsed_ms 时同样清洗为 None 而非污染归档
+        def _huge_ms_call(messages, **kw):
+            return type(
+                "HugeMsResAE",
+                (),
+                {
+                    "content": json.dumps(
+                        {"findings": [{"designator": "R1", "issue": "x", "evidence": "y"}]}
+                    ),
+                    "elapsed_ms": 10 ** 5000,
+                    "usage": {"total_tokens": 1},
+                },
+            )()
+
+        s_hms = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("huge", "m")],
+            call=_huge_ms_call,
+            work_dir=os.path.join(self.tmp, "work_ae_fresh_huge_ms"),
+        )
+        self.assertTrue(all(
+            mr["elapsed_ms"] is None
+            for vr in s_hms["variants"]
+            for mr in vr["model_results"]
+            if not vr.get("error") and not mr.get("skipped_reason")
+        ))
+        json.dumps(s_hms, ensure_ascii=False, allow_nan=False)
+
     def test_call_failure_is_recorded_not_fatal(self):
         def boom(messages, **kwargs):
             raise RuntimeError("模拟失败")
@@ -749,7 +838,76 @@ class RunBaselineTest(unittest.TestCase):
                         work_dir=os.path.join(self.tmp, "work_bad_kw"),
                         **bad_kw,
                     )
+        for bad_kw2 in (
+            {"timeout": float("nan")},
+            {"timeout": float("inf")},
+            {"timeout": float("-inf")},
+            {"timeout": 10 ** 400},
+            {"retry_delay": 10 ** 400},
+            {"retry_delay": float("inf")},
+            {"intent_file": 123},
+            {"intent_file": "   "},
+        ):
+            with self.subTest(bad_kw2_keys=sorted(bad_kw2), types=[type(v).__name__ for v in bad_kw2.values()]):
+                with self.assertRaises(BaselineError):
+                    run_single_model_baseline(
+                        CASE1,
+                        SIG,
+                        [("fake", "m")],
+                        call=never_call,
+                        work_dir=os.path.join(self.tmp, "work_bad_kw2"),
+                        **bad_kw2,
+                    )
+        for bad_sc, bad_sig in (
+            (0, SIG), (None, SIG), ("   ", SIG), (["x"], SIG),
+            (CASE1, 0), (CASE1, None), (CASE1, "  "),
+        ):
+            with self.subTest(pos=(type(bad_sc).__name__, type(bad_sig).__name__)):
+                with self.assertRaises(BaselineError):
+                    run_single_model_baseline(
+                        bad_sc,
+                        bad_sig,
+                        [("fake", "m")],
+                        call=never_call,
+                        work_dir=os.path.join(self.tmp, "work_bad_paths"),
+                    )
+        for bad_wd in (0, None, "   ", ["x"]):
+            with self.assertRaises(BaselineError):
+                run_single_model_baseline(
+                    CASE1, SIG, [("fake", "m")], call=never_call, work_dir=bad_wd,
+                )
+        # work_dir 指向已存在普通文件时抛 BaselineError 而非裸 FileExistsError
+        wf_file = os.path.join(self.tmp, "ae_regular_file")
+        with open(wf_file, "w", encoding="utf-8") as f:
+            f.write("occupied")
+        with self.assertRaises(BaselineError):
+            run_single_model_baseline(
+                CASE1, SIG, [("fake", "m")], call=never_call, work_dir=wf_file,
+            )
         self.assertEqual(never_calls, [])
+
+        # 批次 AE：异常对象 __str__ 损坏时记录脱敏占位错误且按 retries 记账，不击穿基线整批
+        class _BadStrExcBase(Exception):
+            def __str__(self):
+                raise RuntimeError("bad __str__")
+
+        def _call_bad_str(messages, **kw):
+            raise _BadStrExcBase()
+
+        s_bstr = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "m")],
+            call=_call_bad_str,
+            work_dir=os.path.join(self.tmp, "work_bad_str"),
+            retries=1,
+            retry_delay=0.0,
+        )
+        mr_bstr = s_bstr["variants"][0]["model_results"][0]
+        self.assertIn("_BadStrExcBase", mr_bstr["error"])
+        self.assertIn("<unprintable>", mr_bstr["error"])
+        self.assertGreaterEqual(mr_bstr["attempts"], 1)
+        json.dumps(s_bstr, ensure_ascii=False, allow_nan=False)
 
         # 批次 U：401 鉴权熔断与 402 欠费配额熔断按模型隔离，且不可重试错误绝不因 retries 放大
         fatal_calls = {"badkey": 0, "nobal": 0, "good": 0}
