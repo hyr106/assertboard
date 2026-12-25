@@ -222,6 +222,39 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
         self.assertNotIn("u:p@", cleaned)
         self.assertIn("***REDACTED***", cleaned)
 
+        # HTTP 429 Gemini 式 quota exceeded：不做隐式传输重试、不报充值提醒、带 Retry-After 提示
+        import io
+        import urllib.error
+        from assertboard.llm.provider import chat, is_quota_error_text, is_rate_limit_error_text
+
+        rl_calls = []
+
+        def raise_429(req, timeout=None):
+            rl_calls.append(req)
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "Too Many Requests",
+                hdrs={"Retry-After": "17"},
+                fp=io.BytesIO(
+                    b'{"error":{"message":"Quota exceeded for requests per minute. Please retry in 17s."}}'
+                ),
+            )
+
+        with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": "dummy-rl-key"}, clear=False), \
+             mock.patch("assertboard.llm.provider.urllib.request.urlopen", side_effect=raise_429):
+            with self.assertRaises(LLMError) as ctx_rl:
+                chat(
+                    [{"role": "user", "content": "hi"}],
+                    provider="deepseek", model="deepseek-chat",
+                    transport_retries=3, timeout=5,
+                )
+        msg_rl = str(ctx_rl.exception)
+        self.assertEqual(len(rl_calls), 1)
+        self.assertNotIn("余额/额度提醒", msg_rl)
+        self.assertIn("速率限流提示", msg_rl)
+        self.assertIn("Retry-After: 17", msg_rl)
+        self.assertFalse(is_quota_error_text(msg_rl))
+        self.assertTrue(is_rate_limit_error_text(msg_rl))
+
     def test_stream_fallback_still_runs_after_transport_retries_exhausted(self) -> None:
         env = {k: v for k, v in os.environ.items()
                if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}

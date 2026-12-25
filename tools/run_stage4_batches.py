@@ -33,7 +33,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -49,6 +51,9 @@ from assertboard.crosscheck import (  # noqa: E402
     Reviewer,
     run_crosscheck,
 )
+
+
+from assertboard.llm.provider import is_rate_limit_error_text  # noqa: E402
 
 
 def _slot_counts(
@@ -71,7 +76,7 @@ def _slot_counts(
                 if isinstance(rv, dict) and isinstance(rv.get("reviewer"), str):
                     by_slot[(str(aid), rv["reviewer"])] = rv
 
-    missing = failed = skipped = quota = pending_recheck = 0
+    missing = failed = skipped = quota = pending_recheck = rate_limited = 0
     for cid in candidate_ids:
         for rname in reviewer_names:
             c = by_slot.get((cid, rname))
@@ -83,6 +88,8 @@ def _slot_counts(
                 quota += 1
             elif c.get("ok") is not True or c.get("verdict") not in VALID_VERDICTS:
                 failed += 1
+                if is_rate_limit_error_text(str(c.get("error") or "")):
+                    rate_limited += 1
             elif c.get("conflict_recheck_pending"):
                 pending_recheck += 1
     expected = len(candidate_ids) * len(reviewer_names)
@@ -95,6 +102,7 @@ def _slot_counts(
         "skipped": skipped,
         "quota_exhausted": quota,
         "pending_recheck": pending_recheck,
+        "rate_limited": rate_limited,
     }
 
 
@@ -122,6 +130,8 @@ def run_batches(
     cases: list[str] | None = None,
     verify_digest: bool = True,
     call: Callable[..., Any] | None = None,
+    rate_limit_sleep_s: float = 20.0,
+    max_rate_limit_stalls: int = 3,
 ) -> dict[str, Any]:
     """执行分批盲审，返回批次汇总字典（不抛非配置类异常，配置错误抛 ValueError）。"""
     manifest_path = Path(manifest_path).resolve()
@@ -141,6 +151,15 @@ def run_batches(
         raise ValueError(f"global_max_calls 必须是非负整数或 None，实际 {global_max_calls!r}")
     if timeout <= 0:
         raise ValueError(f"timeout 必须是正数，实际 {timeout!r}")
+    if (
+        isinstance(rate_limit_sleep_s, bool)
+        or not isinstance(rate_limit_sleep_s, (int, float))
+        or not math.isfinite(rate_limit_sleep_s)
+        or rate_limit_sleep_s < 0
+    ):
+        raise ValueError(f"rate_limit_sleep_s 必须是非负有限数，实际 {rate_limit_sleep_s!r}")
+    if type(max_rate_limit_stalls) is not int or max_rate_limit_stalls < 1:
+        raise ValueError(f"max_rate_limit_stalls 必须是 >= 1 的整数，实际 {max_rate_limit_stalls!r}")
 
     cases_root = (root_dir / "cases").resolve()
     for label, d in (("records_dir", records_dir), ("work_dir", work_dir)):
@@ -251,6 +270,8 @@ def run_batches(
             target.get("worst_case_calls_with_conflict_recheck")
             or (len(candidate_ids) * len(reviewer_names) * 2)
         )
+        best_slots_ok = -1
+        rate_limit_stalls = 0
 
         while rounds_this_run < max_rounds:
             remaining_global = None if global_cap == 0 else (global_cap - session_new_calls)
@@ -323,6 +344,28 @@ def run_batches(
                 status = "quota_paused"
                 global_paused_reason = f"{case}: 触发复核员余额/配额熔断，安全暂停全批"
                 break
+            if slots.get("rate_limited", 0) > 0:
+                if slots["ok"] > best_slots_ok:
+                    best_slots_ok = slots["ok"]
+                    rate_limit_stalls = 0
+                else:
+                    rate_limit_stalls += 1
+                if rate_limit_stalls >= max_rate_limit_stalls:
+                    status = "rate_limit_paused"
+                    global_paused_reason = (
+                        f"{case}: 连续多轮仍触发速率限流（HTTP 429），已安全暂停以便稍后重跑恢复"
+                    )
+                    break
+                if (
+                    rate_limit_sleep_s > 0
+                    and rounds_this_run < max_rounds
+                    and (global_cap == 0 or session_new_calls < global_cap)
+                ):
+                    time.sleep(rate_limit_sleep_s)
+            else:
+                rate_limit_stalls = 0
+                if slots["ok"] > best_slots_ok:
+                    best_slots_ok = slots["ok"]
             if n_new == 0:
                 status = "stalled"
                 break
@@ -415,6 +458,18 @@ def main(argv: list[str] | None = None) -> int:
         help="整批会话新增 real_model_calls 硬上限（默认=所选案例 worst-case 合计，0=不限）",
     )
     parser.add_argument("--max-rounds", type=int, default=20, help="单案例单次调用最大续跑轮数")
+    parser.add_argument(
+        "--rate-limit-sleep",
+        type=float,
+        default=20.0,
+        help="单轮仍有速率限流（429）槽位未完成时，进入下一轮 --resume 前的冷却秒数（默认 20，0=不等待）",
+    )
+    parser.add_argument(
+        "--max-rate-limit-stalls",
+        type=int,
+        default=3,
+        help="连续多少轮速率限流且无新增完成槽位即安全暂停全批（默认 3）",
+    )
     parser.add_argument("--workers", type=int, default=5, help="并发复核线程数")
     parser.add_argument("--timeout", type=float, default=240.0, help="单次请求超时秒数")
     parser.add_argument("--max-tokens", type=int, default=8192, help="单次响应 max_tokens")
@@ -444,6 +499,8 @@ def main(argv: list[str] | None = None) -> int:
             max_tokens=args.max_tokens,
             cases=args.case,
             verify_digest=not args.no_verify_digest,
+            rate_limit_sleep_s=args.rate_limit_sleep,
+            max_rate_limit_stalls=args.max_rate_limit_stalls,
         )
         if args.json:
             records_guard._write_json_atomic(Path(args.json).resolve(), summary)

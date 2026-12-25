@@ -317,6 +317,46 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(bq["cases"][0]["status"], "quota_paused")
             self.assertLessEqual(q_calls["deepseek"], 2)
 
+            # 5) 速率限流 429（含 quota exceeded 文案）：不触发欠费熔断，连续无进展达到阈值后 rate_limit_paused，稍后恢复
+            rl_state = {"on": True, "calls": 0}
+
+            def rate_limit_call(messages, **kw):
+                rl_state["calls"] += 1
+                if rl_state["on"] and kw.get("provider") == "gemini":
+                    raise LLMError(
+                        '模型调用失败 HTTP 429 响应: {"error":{"message":"Quota exceeded for generate_content_requests_per_minute"}}'
+                    )
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足 8 项要求"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            br1 = batch_runner.run_batches(
+                mpath, t / "rec-rl", t / "work-rl", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=20, max_rounds=20,
+                cases=subset, workers=1, verify_digest=True, call=rate_limit_call,
+                rate_limit_sleep_s=0, max_rate_limit_stalls=2,
+            )
+            self.assertFalse(br1["ok"])
+            self.assertIn("限流", br1["global_paused_reason"])
+            self.assertEqual(len(br1["cases"]), 1)
+            self.assertEqual(br1["cases"][0]["status"], "rate_limit_paused")
+            # 前两轮仍在补预算跳过的非 gemini 槽位（ok 数仍增长），第 3、4 轮只剩 gemini 429 空转触发停滞阈值 2
+            self.assertEqual(br1["cases"][0]["rounds_this_run"], 4)
+            self.assertEqual(br1["cases"][0]["slots"]["quota_exhausted"], 0)
+            self.assertGreater(br1["cases"][0]["slots"]["rate_limited"], 0)
+
+            # 限流窗口过去后重新执行：从 state 记录的轮次恢复并完成所选案例
+            rl_state["on"] = False
+            br2 = batch_runner.run_batches(
+                mpath, t / "rec-rl", t / "work-rl", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=20, max_rounds=20,
+                cases=subset, workers=1, verify_digest=True, call=rate_limit_call,
+                rate_limit_sleep_s=0, max_rate_limit_stalls=3,
+            )
+            self.assertTrue(br2["ok"], json.dumps(br2, ensure_ascii=False)[:1200])
+            self.assertTrue(all(c["status"] in ("complete", "already_complete") for c in br2["cases"]))
+
 
 if __name__ == "__main__":
     unittest.main()

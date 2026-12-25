@@ -449,12 +449,12 @@ def _parse_chat_json(
 
 
 _TRANSIENT_HTTP_CODES = (502, 503, 504, 520, 522, 524)
-_QUOTA_KEYWORDS = (
+
+# 硬账单/余额不足信号：即使部分网关或 OpenAI 用 HTTP 429 携带这些码返回，也视为余额耗尽
+_BILLING_QUOTA_KEYWORDS = (
     "insufficient_quota",
     "insufficient_balance",
     "insufficient balance",
-    "quota exceeded",
-    "exceeded your current quota",
     "out of credits",
     "余额不足",
     "欠费",
@@ -462,20 +462,90 @@ _QUOTA_KEYWORDS = (
     "额度已用完",
 )
 
+# 泛化配额措辞：既可能指账户总额度，也可能是 RPM/TPM 速率配额（需结合限流特征区分）
+_GENERIC_QUOTA_KEYWORDS = (
+    "quota exceeded",
+    "exceeded your current quota",
+)
+
+_QUOTA_KEYWORDS = _BILLING_QUOTA_KEYWORDS + _GENERIC_QUOTA_KEYWORDS
+
+# 速率限流特征（RPM/TPM/每秒每分钟配额/限流冷却），不应触发欠费熔断
+_RATE_LIMIT_KEYWORDS = (
+    "rate_limit",
+    "rate limit",
+    "ratelimit",
+    "too many requests",
+    "requests per",
+    "tokens per",
+    "per minute",
+    "per second",
+    "每分钟",
+    "每秒",
+    "限流",
+    "请求频率",
+    "请求过于频繁",
+    "并发超限",
+    "retry in ",
+    "retry after",
+    "retry-after",
+)
+
+
+def _has_status_marker(low: str, code: int) -> bool:
+    s = str(code)
+    return any(
+        tok in low
+        for tok in (
+            f"http {s}",
+            f"http status code: {s}",
+            f"status {s}",
+            f"code {s}",
+            f"error {s}",
+            f'"code": {s}',
+            f'"code":{s}',
+            f'"status": {s}',
+            f'"status":{s}',
+        )
+    )
+
+
+def _classify_billing_quota(low: str, code: int | None = None) -> bool:
+    if code == 402 or _has_status_marker(low, 402):
+        return True
+    # 1. 硬账单关键词：真实欠费/硬配额耗尽（兼容 429 insufficient_quota）
+    if any(k in low for k in _BILLING_QUOTA_KEYWORDS):
+        return True
+    # 2. 无硬账单信号，但有 HTTP 429 或速率限流特征：是限流而非欠费（如 Gemini 429 "Quota exceeded ... per minute"）
+    if code == 429 or _has_status_marker(low, 429):
+        return False
+    if any(k in low for k in _RATE_LIMIT_KEYWORDS):
+        return False
+    # 3. 纯 quota exceeded 文案且无速率特征：按原口径归为配额耗尽
+    return any(k in low for k in _GENERIC_QUOTA_KEYWORDS)
+
 
 def _is_quota_error(code: int, detail: str) -> bool:
-    if code == 402:
-        return True
-    low = (detail or "").lower()
-    return any(k in low for k in _QUOTA_KEYWORDS)
+    return _classify_billing_quota((detail or "").lower(), code=code)
 
 
 def is_quota_error_text(text: str) -> bool:
-    """兜底识别已经格式化成字符串的余额/配额不足错误（用于熔断重试与并发调度）。"""
+    """兜底识别已经格式化成字符串的余额/配额不足错误（用于熔断重试与并发调度）。
+
+    注意区分 HTTP 429 / RPM 速率限流（可稍后恢复）与 402 / insufficient_quota 欠费，
+    避免 Gemini 等返回 ``429 Quota exceeded ... per minute`` 时误触发欠费熔断。
+    """
+    return _classify_billing_quota((text or "").lower())
+
+
+def is_rate_limit_error_text(text: str) -> bool:
+    """识别 HTTP 429 / RPM·TPM 限流等速率限制错误（供提示与退避调度，区别于欠费熔断）。"""
     low = (text or "").lower()
-    if any(k in low for k in _QUOTA_KEYWORDS):
+    if _has_status_marker(low, 429):
         return True
-    return any(tok in low for tok in ("http 402", "status 402", "code 402", "error 402"))
+    return any(k in low for k in _RATE_LIMIT_KEYWORDS) and not any(
+        k in low for k in ("余额不足", "欠费", "insufficient_balance", "out of credits")
+    )
 
 
 def _is_transient_transport_error(exc: BaseException) -> bool:
@@ -644,16 +714,32 @@ def chat(
                 429: "触发限流或配额不足，请稍后重试或检查账户余额",
                 524: "网关等待首字节超时（已尝试流式重试仍失败）",
             }.get(exc.code, "")
+            is_billing_quota = _is_quota_error(exc.code, detail)
             quota_alert = (
                 f"\n【余额/额度提醒】检测到 {spec.name}/{final_model} 可能余额不足或配额耗尽，"
                 f"请检查充值或更换 {spec.key_env}。"
-                if _is_quota_error(exc.code, detail)
+                if is_billing_quota
                 else ""
             )
+            rate_hint = ""
+            if exc.code == 429 and not is_billing_quota:
+                ra = ""
+                try:
+                    hdrs = getattr(exc, "headers", None)
+                    if hdrs is not None and hasattr(hdrs, "get"):
+                        raw_ra = hdrs.get("Retry-After")
+                        if raw_ra is not None:
+                            ra = redact_secrets(str(raw_ra)[:64], key).strip()
+                except Exception:  # noqa: BLE001 - 头信息异常不影响主错误抛出
+                    ra = ""
+                rate_hint = "\n【速率限流提示】属 429 速率限制而非余额耗尽，请稍后重跑 --resume 补齐未完成槽位"
+                if ra:
+                    rate_hint += f"（Retry-After: {ra}）"
             raise LLMError(
                 f"模型调用失败 HTTP {exc.code}（{spec.name} / {final_model}）"
                 + (f"：{hint}" if hint else "")
                 + quota_alert
+                + rate_hint
                 + (f"\n响应: {detail}" if detail else "")
             ) from exc
         except (

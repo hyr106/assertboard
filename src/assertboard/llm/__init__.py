@@ -17,7 +17,16 @@ from .generate import (
     validate_assertions,
 )
 from .prompt import KIND_SPECS, SpecDriftError, build_system_prompt, netlist_summary
-from .provider import PROVIDERS, ChatResult, LLMError, chat, redact_secrets, resolve_config
+from .provider import (
+    PROVIDERS,
+    ChatResult,
+    LLMError,
+    chat,
+    is_quota_error_text,
+    is_rate_limit_error_text,
+    redact_secrets,
+    resolve_config,
+)
 
 __all__ = [
     "Attempt",
@@ -32,6 +41,8 @@ __all__ = [
     "chat",
     "extract_json",
     "generate_assertions",
+    "is_quota_error_text",
+    "is_rate_limit_error_text",
     "netlist_summary",
     "redact_secrets",
     "resolve_config",

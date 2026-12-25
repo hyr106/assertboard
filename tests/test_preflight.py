@@ -93,6 +93,36 @@ class TestProbeReviewers(unittest.TestCase):
         self.assertIn(R2.name, text)
         self.assertIn("余额/配额不足", text)
 
+        # HTTP 429 速率限流（含 Gemini 式 "Quota exceeded ... per minute"）不得误判为欠费
+        def rate_limited_fake(messages, **kw):
+            if kw["model"] == R1.model:
+                raise LLMError(
+                    '模型调用失败 HTTP 429：触发限流 响应: {"error":{"message":'
+                    '"Quota exceeded for generate_content_requests_per_model_per_minute. '
+                    'Please retry in 28s.","status":"RESOURCE_EXHAUSTED"}}'
+                )
+            if kw["model"] == R2.model:
+                # 部分网关/OpenAI 用 429 携带硬欠费码 insufficient_quota → 仍判余额不足
+                raise LLMError(
+                    'HTTP 429 {"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}'
+                )
+            return ChatResult(content="OK", model=kw["model"], provider=kw["provider"], elapsed_ms=10)
+
+        rl_rep = probe_reviewers([R1, R2, R3], call=rate_limited_fake, timeout=30.0)
+        self.assertFalse(rl_rep["ok"])
+        self.assertEqual(rl_rep["quota_exhausted"], [R2.name])
+        self.assertEqual(rl_rep["rate_limited"], [R1.name])
+        b_rl = {r["reviewer"]: r for r in rl_rep["results"]}
+        self.assertFalse(b_rl[R1.name]["quota_exhausted"])
+        self.assertTrue(b_rl[R1.name]["rate_limited"])
+        self.assertTrue(b_rl[R2.name]["quota_exhausted"])
+        self.assertFalse(b_rl[R2.name]["rate_limited"])
+        rl_text = render_probe_text(rl_rep)
+        self.assertIn("[速率限流，稍后重试]", rl_text)
+        self.assertIn("[余额/配额不足]", rl_text)
+        line_r1 = next(line for line in rl_text.splitlines() if line.strip().startswith(f"- {R1.name}:"))
+        self.assertNotIn("[余额/配额不足]", line_r1)
+
     def test_empty_reviewer_list_is_rejected_not_vacuously_ready(self):
         with self.assertRaisesRegex(ValueError, "至少需要 1 个复核员"):
             probe_reviewers([])

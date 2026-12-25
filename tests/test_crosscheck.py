@@ -1374,6 +1374,61 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
         self.assertIn("余额不足", health.quota_error(R1.name))
         self.assertEqual(health.summary()["triggered"], True)
 
+        # 429 速率限流与 402/硬欠费的边界：Gemini "Quota exceeded ... per minute" 不触发欠费熔断
+        from assertboard.llm.provider import is_quota_error_text, is_rate_limit_error_text
+
+        cases_q = [
+            ("模型调用失败 HTTP 402：账户余额不足", True, False),
+            ('HTTP 429 响应: {"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}', True, False),
+            ("HTTP 429 rate limit: 余额不足", True, False),
+            ('HTTP 429 响应: {"error":{"message":"Quota exceeded for generate_content_requests_per_model_per_minute. Please retry in 28s.","status":"RESOURCE_EXHAUSTED"}}', False, True),
+            ("HTTP 429: rate_limit_exceeded RPM exceeded, retry after 5s", False, True),
+            ("status 429 quota exceeded for requests per minute", False, True),
+            ("Error code: 429 - 请求过于频繁/限流，请稍后重试", False, True),
+            ("quota exceeded", True, False),
+        ]
+        for text_q, exp_q, exp_rl in cases_q:
+            with self.subTest(err=text_q[:40]):
+                self.assertEqual(is_quota_error_text(text_q), exp_q)
+                if exp_rl:
+                    self.assertTrue(is_rate_limit_error_text(text_q))
+
+        # 集成：Gemini 429 quota exceeded 只让该槽位失败，不触发整批 quota_circuit_breaker，resume 可补齐
+        q_state = {"429_left": 2}
+
+        def flaky_429_call(messages, **kw):
+            if kw["model"] == R1.model and q_state["429_left"] > 0:
+                q_state["429_left"] -= 1
+                raise LLMError(
+                    '模型调用失败 HTTP 429：触发限流 响应: {"error":{"message":"Quota exceeded for requests per minute"}}'
+                )
+            return ChatResult(resp("PASS", "满足要求，数值 3.3 正常"), kw["model"], kw["provider"], 5, {})
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            st1 = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-1a", "B1-3"],
+                call=flaky_429_call, workers=1,
+            )
+            self.assertFalse(st1.get("quota_circuit_breaker", {}).get("triggered", False))
+            st1_r1 = [
+                rv for it in st1["items"] for rv in it["reviews"]
+                if rv["reviewer"] == R1.name
+            ]
+            self.assertFalse(any(rv.get("quota_exhausted") for rv in st1_r1))
+            p_st1 = os.path.join(td, "st1.json")
+            with open(p_st1, "w", encoding="utf-8") as f:
+                json.dump(st1, f, ensure_ascii=False)
+            st2 = run_crosscheck(
+                CASE, reviewers=[R1, R2], ids=["B1-1a", "B1-3"],
+                call=flaky_429_call, workers=1, resume_from=p_st1,
+            )
+            self.assertTrue(st2["resume"]["reused"] >= 1)
+            for it in st2["items"]:
+                for rv in it["reviews"]:
+                    self.assertTrue(rv["ok"], rv.get("error"))
+
     def test_run_crosscheck_skips_exhausted_reviewer_across_assertions(self):
         import threading
 

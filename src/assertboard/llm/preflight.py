@@ -13,7 +13,14 @@ import time
 from typing import Any, Callable
 
 from ..crosscheck import Reviewer
-from .provider import ChatResult, LLMError, chat, is_quota_error_text, redact_secrets
+from .provider import (
+    ChatResult,
+    LLMError,
+    chat,
+    is_quota_error_text,
+    is_rate_limit_error_text,
+    redact_secrets,
+)
 
 PROBE_PROMPT_VERSION = "reviewer-probe/1"
 
@@ -80,6 +87,7 @@ def probe_reviewers(
             "ok": False,
             "error": "",
             "quota_exhausted": False,
+            "rate_limited": False,
             "reply": "",
             "model_seen": "",
             "finish_reason": "",
@@ -99,6 +107,7 @@ def probe_reviewers(
             err = str(exc)
             item["error"] = redact_secrets(err)
             item["quota_exhausted"] = is_quota_error_text(err)
+            item["rate_limited"] = is_rate_limit_error_text(err) and not item["quota_exhausted"]
             item["elapsed_ms"] = int((time.monotonic() - started) * 1000)
         except Exception as exc:  # 单员失败不影响其他复核员预检
             item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
@@ -153,6 +162,9 @@ def probe_reviewers(
         "quota_exhausted": [
             r["reviewer"] for r in results if r.get("quota_exhausted")
         ],
+        "rate_limited": [
+            r["reviewer"] for r in results if r.get("rate_limited") and not r.get("ok")
+        ],
         "results": results,
     }
 
@@ -194,6 +206,8 @@ def render_probe_text(report: dict[str, Any]) -> str:
                 detail += f" [{item.get('skipped_reason')}]"
             if item.get("quota_exhausted"):
                 detail += " [余额/配额不足]"
+            elif item.get("rate_limited"):
+                detail += " [速率限流，稍后重试]"
         lines.append(f"  - {item.get('reviewer')}: {detail}")
     lines.append("")
     lines.append(f"总体状态: {'READY' if report.get('ok') else 'NOT_READY'}")
