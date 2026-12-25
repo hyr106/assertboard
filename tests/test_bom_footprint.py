@@ -21,6 +21,7 @@ BOM 用封装库全名（`R0603`、`SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL`），
 
 from __future__ import annotations
 
+import copy
 import os
 import sys
 import unittest
@@ -121,6 +122,17 @@ class TestBomFootprintMatch(unittest.TestCase):
         v = r.violations[0]
         self.assertEqual(v.designator, "R1")
         self.assertIn("尺寸码", v.detail)
+        # 重复 BOM 行封装互相冲突时，不能由最后一行的字典覆盖决定 PASS/FAIL
+        ctx = make_ctx()
+        rows = ctx.bom()
+        conflict = copy.copy(next(row for row in rows if "R1" in row.designator))
+        conflict.footprint = "R0402"
+        ctx._bom = [*rows, conflict]
+        r = evaluate(assertion({"designators": ["R1"]}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertTrue(
+            any(v.designator == "R1" and "封装字段互相冲突" in v.detail for v in r.violations)
+        )
 
     def test_mismatched_ic_package_is_fail(self):
         """IC 封装引脚数不一致 → FAIL。"""

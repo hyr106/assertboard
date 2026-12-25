@@ -1186,11 +1186,29 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
     absent = sorted(set(only or []) - set(netlist_ids))
 
     bom_fp: dict[str, str] = {}
+    bom_conflicts: dict[str, tuple[str, str]] = {}
     for row in bom:
+        fp_side = str(row.footprint).strip()
         for part in str(row.designator).replace(";", ",").split(","):
             part = part.strip()
-            if part:
-                bom_fp[part] = str(row.footprint).strip()
+            if not part:
+                continue
+            prev = bom_fp.get(part)
+            if prev is not None and prev != fp_side:
+                if only is None or part in only:
+                    bom_conflicts.setdefault(part, (prev, fp_side))
+            else:
+                bom_fp[part] = fp_side
+
+    conflict_violations = [
+        Violation(
+            designator=part,
+            expected="BOM 中同一位号的封装字段一致",
+            actual=f"{prev!r} / {cur!r}",
+            detail="BOM 重复位号且封装字段互相冲突，无法确定以哪一行为准",
+        )
+        for part, (prev, cur) in sorted(bom_conflicts.items())
+    ]
 
     violations: list[Violation] = []
     uncomparable: list[str] = []
@@ -1248,17 +1266,18 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
         else:
             uncomparable.append(f"{d}（网表 {net_fp!r} / BOM {bom_side!r}）")
 
-    if violations:
+    all_violations = [*conflict_violations, *violations]
+    if all_violations:
         ev = _bom_footprint_evidence_text(
-            head=f"比对 {compared + len(violations)} 个器件，{len(violations)} 个封装不一致",
+            head=f"比对 {compared + len(violations)} 个器件，{len(all_violations)} 个封装不一致",
             scope_count=scope_count,
             bom_missing=bom_missing,
             compared=compared,
-            diff_count=len(violations),
+            diff_count=len(all_violations),
             uncomparable_count=len(uncomparable),
             detail_lines=detail_lines,
         )
-        return _fail(a, violations, ev)
+        return _fail(a, all_violations, ev)
 
     if uncomparable and not allow_uncomparable:
         return _unverifiable(
