@@ -67,7 +67,7 @@ def _write_text_atomic(path: Path, text: str) -> None:
 
 
 def _load_json(path: Path):
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         return json.load(f)
 
 
@@ -81,9 +81,9 @@ def _is_countable_call(call: object) -> bool:
         return False
     aid = call.get("assertion_id")
     reviewer = call.get("reviewer")
-    if not isinstance(aid, str) or not aid:
+    if not isinstance(aid, str) or not aid.strip():
         return False
-    if not isinstance(reviewer, str) or not reviewer:
+    if not isinstance(reviewer, str) or not reviewer.strip():
         return False
     if call.get("ok") is not True:
         return False
@@ -103,11 +103,21 @@ def collect() -> dict:
     for ap in sorted(glob.glob(str(ROOT / "cases" / "*" / "assertions.json"))):
         case_dir = Path(ap).parent
         case = case_dir.name
-        data = _load_json(Path(ap))
+        try:
+            data = _load_json(Path(ap))
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+            continue
+        if not isinstance(data, dict):
+            continue
         case_meta[case] = data
-        for a in data.get("assertions", []):
+        raw_assertions = data.get("assertions")
+        if not isinstance(raw_assertions, list):
+            continue
+        for a in raw_assertions:
+            if not isinstance(a, dict):
+                continue
             k = a.get("kind")
-            if k in kind_set:
+            if isinstance(k, str) and k in kind_set:
                 kind_to_cases[k].add(case)
                 kind_to_assertions[k] += 1
 
@@ -130,18 +140,23 @@ def collect() -> dict:
         path = Path(rp)
         try:
             rec = _load_json(path)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError):
             continue
         scanned_records += 1
+        if not isinstance(rec, dict):
+            continue
         if rec.get("mode") != "live" or rec.get("blind") is not True:
             continue
         case = rec.get("case", "")
-        if case not in case_meta:
+        if not isinstance(case, str) or case not in case_meta:
             continue
+        raw_case_assertions = case_meta[case].get("assertions")
+        if not isinstance(raw_case_assertions, list):
+            raw_case_assertions = []
         id_to_kind = {
             a.get("id"): a.get("kind")
-            for a in case_meta[case].get("assertions", [])
-            if a.get("kind") in kind_set
+            for a in raw_case_assertions
+            if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("kind"), str) and a.get("kind") in kind_set
         }
         rel = _rel(path)
         raw_calls = rec.get("calls", [])

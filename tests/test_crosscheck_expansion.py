@@ -58,6 +58,8 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertFalse(expansion.evidence_substantive("原理图网表核对 VIN 的禁止成员"))
         self.assertTrue(expansion.evidence_substantive("核对 3 个禁止成员"))
         self.assertTrue(expansion.evidence_substantive("间距 0.35 mm >= 0.2 mm"))
+        for bad_ev in (None, 123, ["3"], {"a": 1}, True):
+            self.assertFalse(expansion.evidence_substantive(bad_ev))
 
     def test_validate_rejects_bad_kind_duplicate_and_missing_source(self):
         bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))
@@ -396,6 +398,60 @@ class TestCrosscheckExpansion(unittest.TestCase):
             ):
                 errors = expansion.validate_candidates(candidates)
             self.assertIn("基础断言集缺少 assertions 数组", "\n".join(errors))
+
+        # 批次 AZ：schema=True 不得冒充整数 1；文件缺失/坏 JSON 返回错误列表而非抛异常
+        import os as _os_az
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p_schema_true = root / "schema-true.json"
+            p_schema_true.write_text(
+                json.dumps({"schema": True, "targets": [{"case": "x", "assertions": [{"id": "A"}]}]}),
+                encoding="utf-8",
+            )
+            errs_st = expansion.validate_candidates(p_schema_true)
+            self.assertIn("schema=1", "\n".join(errs_st))
+            self.assertTrue(expansion.validate_candidates(root / "missing-candidates.json"))
+            p_broken = root / "broken.json"
+            p_broken.write_text("{broken-json", encoding="utf-8")
+            self.assertTrue(expansion.validate_candidates(p_broken))
+
+            # 覆盖矩阵 summary.json 损坏/结构异常时 validate_candidates 也返回错误列表
+            # schema=True 在读取 gaps 前已被短路返回；另构造合法 schema=1 的 candidates 触发 gaps 分支
+            p_good_schema = root / "good-schema.json"
+            p_good_schema.write_text(
+                json.dumps({"schema": 1, "targets": [{"case": "cbase", "assertions": [{"id": "C1", "kind": "pcb_track_width", "source": "intent.md", "params": {}}]}]}),
+                encoding="utf-8",
+            )
+            with mock.patch.object(expansion, "_open_gap_kinds", side_effect=OSError("summary missing")):
+                errs_gap2 = expansion.validate_candidates(p_good_schema)
+            self.assertIn("summary.json", "\n".join(errs_gap2))
+
+            # project 字段非 dict（字符串）时 stage_candidates 不抛 AttributeError，且 source_candidates 落绝对路径
+            case_dir = root / "cases" / "cbase"
+            case_dir.mkdir(parents=True)
+            (case_dir / "assertions.json").write_text(
+                json.dumps({"project": "not-a-dict", "assertions": [{"id": "B1", "kind": "net_exists", "params": {"net": "GND"}}]}),
+                encoding="utf-8",
+            )
+            import check_expansion_records as _cer_az
+
+            old_cwd = _os_az.getcwd()
+            try:
+                _os_az.chdir(str(root))
+                rel_cand = Path("good-schema.json")
+                with mock.patch.object(expansion, "ROOT", root), mock.patch.object(
+                    expansion, "_open_gap_kinds", return_value={"pcb_track_width"}
+                ):
+                    errs_base = expansion.validate_candidates(rel_cand)
+                    self.assertEqual(errs_base, [], errs_base)
+                    m_staged = expansion.stage_candidates(Path("staged"), rel_cand)
+            finally:
+                _os_az.chdir(old_cwd)
+            self.assertTrue(Path(m_staged["source_candidates"]).is_absolute())
+            self.assertEqual(Path(m_staged["source_candidates"]).resolve(), p_good_schema.resolve())
+            _mv_doc, m_verify_errs = _cer_az.verify_manifest(root / "staged" / "manifest.json")
+            self.assertEqual(m_verify_errs, [], m_verify_errs)
 
 
     def test_stage_dir_rejects_check_mode_combination(self):

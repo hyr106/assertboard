@@ -70,6 +70,9 @@ class CoverageLedgerTest(unittest.TestCase):
             "verdict": "PASS",
         }
         self.assertTrue(cov._is_countable_call(good))
+        self.assertFalse(cov._is_countable_call({**good, "reviewer": "   "}))
+        self.assertFalse(cov._is_countable_call({**good, "assertion_id": "  "}))
+        self.assertFalse(cov._is_countable_call({**good, "assertion_id": 123}))
         for bad in (
             "not-a-dict",
             {**good, "assertion_id": ["unhashable"]},
@@ -81,6 +84,43 @@ class CoverageLedgerTest(unittest.TestCase):
             {**good, "verdict": "MAYBE"},
         ):
             self.assertFalse(cov._is_countable_call(bad), bad)
+
+        # 非 dict 顶层合法 JSON 记录与畸形 assertions.json 不得使 collect() 抛异常，也不改变有效条目统计
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            tr = Path(td)
+            rec_dir = tr / "docs" / "crosscheck-runs" / "sub"
+            rec_dir.mkdir(parents=True)
+            for i, raw_rec in enumerate(("[1, 2, 3]", "null", "123", '"str"')):
+                (rec_dir / f"r{i}.record.json").write_text(raw_rec, encoding="utf-8")
+            # 正常但缺本地工程事实的记录（非 dict case 字段等）也不崩溃
+            (rec_dir / "r_ok_noncase.record.json").write_text(
+                json.dumps({"mode": "live", "blind": True, "case": ["bad"], "calls": [good]}),
+                encoding="utf-8",
+            )
+            for cname, raw_as in (
+                ("c_list_top", '["not-dict-top"]'),
+                ("c_none_assertions", '{"assertions": null}'),
+                ("c_dict_assertions", '{"assertions": {"a": 1}}'),
+                (
+                    "c_mixed_items",
+                    '{"assertions": [null, "str", {"id": ["unhash"], "kind": ["unhash"]},'
+                    ' {"id": "A1", "kind": "net_exists"}]}',
+                ),
+            ):
+                cdir = tr / "cases" / cname
+                cdir.mkdir(parents=True)
+                (cdir / "assertions.json").write_text(raw_as, encoding="utf-8")
+            with mock.patch.object(cov, "ROOT", tr):
+                s_tmp = cov.collect()
+            self.assertEqual(s_tmp["scanned_records"], 5)
+            self.assertEqual(s_tmp["records_with_blind_calls"], 0)
+            ne_row = next(r for r in s_tmp["kinds"] if r["kind"] == "net_exists")
+            self.assertEqual(ne_row["assertion_count"], 1)
+            self.assertEqual(ne_row["case_count"], 1)
 
 
 if __name__ == "__main__":

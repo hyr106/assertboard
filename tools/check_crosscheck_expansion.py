@@ -71,19 +71,28 @@ def _write_bytes_atomic(path: Path, raw: bytes, mode: int | None = None) -> None
 
 def _open_gap_kinds() -> set[str]:
     data = _load_json(COVERAGE_SUMMARY)
-    return {r["kind"] for r in data["kinds"] if r["status"] == "no_local_case"}
+    if not isinstance(data, dict) or not isinstance(data.get("kinds"), list):
+        raise ValueError("覆盖矩阵 summary.json 顶层缺少 kinds 数组")
+    return {
+        r["kind"]
+        for r in data["kinds"]
+        if isinstance(r, dict) and r.get("status") == "no_local_case" and isinstance(r.get("kind"), str)
+    }
 
 
 def evidence_substantive(evidence: str) -> bool:
     """PASS 证据必须带实测量化信息（至少一个数字），不能只有空泛结论。"""
-    return bool(re.search(r"\d", evidence or ""))
+    return isinstance(evidence, str) and bool(re.search(r"\d", evidence))
 
 
 def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]:
     """只做静态校验，不跑引擎；返回错误列表（空表示合法）。"""
     errors: list[str] = []
-    data = _load_json(candidates_path)
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    try:
+        data = _load_json(candidates_path)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        return [f"candidates.json 不可读或不是合法 JSON: {type(exc).__name__}: {exc}"]
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or data.get("schema") != 1:
         return ["candidates.json 顶层必须是 schema=1 的对象"]
     targets = data.get("targets")
     if not isinstance(targets, list) or not targets:
@@ -94,7 +103,10 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
     except ImportError:
         from tools.check_expansion_records import case_name_problem as _cnp
 
-    gaps = _open_gap_kinds()
+    try:
+        gaps = _open_gap_kinds()
+    except (OSError, UnicodeDecodeError, ValueError, TypeError, KeyError, RecursionError) as exc:
+        return [f"覆盖矩阵 summary.json 不可读或结构异常: {type(exc).__name__}: {exc}"]
     seen_ids: dict[str, str] = {}
     seen_cases: set[str] = set()
     for target in targets:
@@ -123,7 +135,7 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
             continue
         try:
             base = _load_json(base_path)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
             errors.append(f"{case}: 基础断言集不可读或不是合法 JSON: {exc}")
             continue
         if not isinstance(base, dict):
@@ -201,16 +213,18 @@ def _run_case(case_dir: Path, assertions_path: Path, report_path: Path) -> dict[
 def _merged_assertions_doc(case_dir: Path, base_doc: dict, target: dict) -> dict:
     """把候选断言并入案例断言集副本，并把相对工程路径解析为绝对路径。"""
     merged = copy.deepcopy(base_doc)
-    for key, value in list((merged.get("project") or {}).items()):
-        if isinstance(value, str) and value and not os.path.isabs(value):
-            root_candidate = ROOT / value
-            case_candidate = case_dir / value
-            if root_candidate.exists():
-                merged["project"][key] = str(root_candidate.resolve())
-            elif case_candidate.exists():
-                merged["project"][key] = str(case_candidate.resolve())
-            else:
-                merged["project"][key] = str(root_candidate.resolve())
+    proj_obj = merged.get("project")
+    if isinstance(proj_obj, dict):
+        for key, value in list(proj_obj.items()):
+            if isinstance(value, str) and value and not os.path.isabs(value):
+                root_candidate = ROOT / value
+                case_candidate = case_dir / value
+                if root_candidate.exists():
+                    proj_obj[key] = str(root_candidate.resolve())
+                elif case_candidate.exists():
+                    proj_obj[key] = str(case_candidate.resolve())
+                else:
+                    proj_obj[key] = str(root_candidate.resolve())
     merged["assertions"].extend(copy.deepcopy(target["assertions"]))
     return merged
 
@@ -225,6 +239,7 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
     errors = validate_candidates(candidates_path)
     if errors:
         raise ValueError("; ".join(errors))
+    candidates_path = Path(candidates_path).resolve()
     data = _load_json(candidates_path)
     out_dir = Path(out_dir)
     targets_out: list[dict[str, Any]] = []
@@ -488,8 +503,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         result = build_verification(cand_path)
-    except (OSError, ValueError) as exc:
-        print(f"[FAIL] 候选校验失败: {exc}")
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, RecursionError) as exc:
+        print(f"[FAIL] 候选校验失败: {type(exc).__name__}: {exc}")
         return 1
 
     for target in result["targets"]:
