@@ -614,6 +614,24 @@ def verify_records(
                             failed_calls += 1
                             case_errors.append(f"{cid} × {rv}: 结论非法 {verdict!r}")
                             continue
+                        if "conflict_recheck_pending" in c and type(
+                            c.get("conflict_recheck_pending")
+                        ) is not bool:
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: conflict_recheck_pending 必须是布尔值"
+                            )
+                            continue
+                        if c.get("conflict_recheck_pending") is True or (
+                            c.get("reason_conflict")
+                            and str(c.get("conflict_recheck_error") or "").strip()
+                        ):
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: 矛盾复核欠账未完成（初始 ok 但 recheck 未成功），"
+                                "须 --resume 补齐后再合并"
+                            )
+                            continue
                         ok_calls += 1
 
                 summary = record.get("summary")

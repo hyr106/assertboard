@@ -210,6 +210,31 @@ def parse_probe_reviewers(items: list[str] | None, *, minimum: int = 1) -> list[
     return out
 
 
+def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
+    """从阶段 4 ``manifest.json`` 读取复核员列表（供预检 ``--manifest`` 使用）。
+
+    纯本地读取，绝不发起网络调用；文件缺失、JSON 非法或 reviewers 字段不合法时抛 CrosscheckError。
+    """
+    try:
+        with open(manifest_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError as exc:
+        raise CrosscheckError(f"manifest 文件不存在: {manifest_path}") from exc
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise CrosscheckError(f"manifest 文件不可读或不是合法 JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise CrosscheckError("manifest 顶层必须是 JSON 对象")
+    raw = data.get("reviewers")
+    if not isinstance(raw, list) or not raw:
+        raise CrosscheckError("manifest 缺少非空 reviewers 数组")
+    for i, item in enumerate(raw):
+        if not isinstance(item, str) or not item.strip():
+            raise CrosscheckError(
+                f"manifest reviewers[{i}] 必须是非空字符串（厂商/模型），实际 {item!r}"
+            )
+    return parse_probe_reviewers(raw, minimum=1)
+
+
 #: 提示词版本。改动 SYSTEM_PROMPT 的语义（尤其判定口径）时必须递增，
 #: 运行记录里会写入版本与指纹，否则"同一份记录"无法证明用的是哪版提示词。
 #:

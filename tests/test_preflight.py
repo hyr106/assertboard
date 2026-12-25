@@ -333,6 +333,101 @@ class TestProbeReviewers(unittest.TestCase):
         code = main(["probe-reviewers"])
         self.assertEqual(code, 2)
 
+        # --manifest 与 --check-config（全程禁止网络请求与 chat 调用）
+        from pathlib import Path
+        from assertboard.llm.provider import PROVIDERS
+
+        def forbidden_net(*a, **kw):
+            raise AssertionError("network/chat must NOT be called in offline --check-config")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            mpath = tmp_p / "manifest.json"
+            mpath.write_text(
+                json.dumps({"reviewers": [R1.name, R2.name]}), encoding="utf-8"
+            )
+            cfg_json = tmp_p / "cfg.json"
+            key1 = PROVIDERS[R1.provider].key_env
+            key2 = PROVIDERS[R2.provider].key_env
+            env_ok = dict(os.environ)
+            env_ok[key1] = "sk-offline-secret-key-111"
+            env_ok[key2] = "sk-offline-secret-key-222"
+            with patch.dict(os.environ, env_ok, clear=True), patch(
+                "urllib.request.urlopen", side_effect=forbidden_net
+            ), patch("assertboard.llm.preflight.chat", side_effect=forbidden_net):
+                rc_ok = main(
+                    ["probe-reviewers", "--manifest", str(mpath), "--check-config", "--json", str(cfg_json)]
+                )
+            self.assertEqual(rc_ok, 0)
+            raw_cfg_text = cfg_json.read_text(encoding="utf-8")
+            self.assertNotIn("sk-offline-secret-key-111", raw_cfg_text)
+            self.assertNotIn("sk-offline-secret-key-222", raw_cfg_text)
+            cfg_data = json.loads(raw_cfg_text)
+            self.assertTrue(cfg_data["ok"])
+            self.assertEqual(cfg_data["mode"], "offline_config_check")
+            self.assertEqual(cfg_data["ready"], 2)
+            self.assertTrue(all(r["config_ok"] for r in cfg_data["results"]))
+            self.assertTrue(all(r["key_env"] for r in cfg_data["results"]))
+
+            # 缺任一厂商 API Key 环境变量时退出码 1 且不发送任何请求
+            env_missing = dict(os.environ)
+            for k in (key1, key2, "ASSERTBOARD_LLM_API_KEY", "ASSERTBOARD_LLM_BASE_URL"):
+                env_missing.pop(k, None)
+            with patch.dict(os.environ, env_missing, clear=True), patch(
+                "urllib.request.urlopen", side_effect=forbidden_net
+            ), patch("assertboard.llm.preflight.chat", side_effect=forbidden_net):
+                rc_miss = main(
+                    [
+                        "probe-reviewers", "--reviewer", R1.name, "--check-config",
+                        "--json", str(cfg_json), "--quiet",
+                    ]
+                )
+            self.assertEqual(rc_miss, 1)
+            self.assertFalse(json.loads(cfg_json.read_text(encoding="utf-8"))["ok"])
+
+        # --manifest 联网预检走 manifest 复核员；非法组合/坏 manifest 在调用前返回 2
+        called_models = []
+
+        def fake_manifest_call(messages, **kw):
+            called_models.append(kw["model"])
+            return ChatResult(content="OK", model=kw["model"], provider=kw["provider"], elapsed_ms=5)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            mpath = tmp_p / "manifest.json"
+            mpath.write_text(
+                json.dumps({"reviewers": [R1.name, R2.name]}), encoding="utf-8"
+            )
+            out_pf = tmp_p / "pf.json"
+            with patch("assertboard.llm.preflight.chat", side_effect=fake_manifest_call):
+                rc_pf = main(
+                    ["probe-reviewers", "--manifest", str(mpath), "--json", str(out_pf), "--quiet"]
+                )
+                self.assertEqual(rc_pf, 0)
+                self.assertEqual(called_models, [R1.model, R2.model])
+                # 互斥：--manifest 与 --reviewer 同时给 → 2，不发请求
+                self.assertEqual(
+                    main(["probe-reviewers", "--manifest", str(mpath), "--reviewer", R1.name]),
+                    2,
+                )
+                self.assertEqual(len(called_models), 2)
+
+            for bad_payload in (
+                {"reviewers": "bad"},
+                {"reviewers": [123, R1.name]},
+                {"reviewers": ["unknownprov/model-x"]},
+                {"reviewers": [R1.name, R1.name]},
+                [],
+            ):
+                bad_m = tmp_p / "bad.json"
+                bad_m.write_text(json.dumps(bad_payload), encoding="utf-8")
+                with self.subTest(bad=bad_payload):
+                    self.assertEqual(main(["probe-reviewers", "--manifest", str(bad_m)]), 2)
+            self.assertEqual(
+                main(["probe-reviewers", "--manifest", str(tmp_p / "nope.json")]), 2
+            )
+            self.assertEqual(len(called_models), 2)
+
 
     def test_cli_rejects_invalid_limits_before_any_call(self):
         from assertboard.cli import main

@@ -357,6 +357,59 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertTrue(br2["ok"], json.dumps(br2, ensure_ascii=False)[:1200])
             self.assertTrue(all(c["status"] in ("complete", "already_complete") for c in br2["cases"]))
 
+            # 6) 欠账矛盾复核（ok=True 但 recheck 500 未成功）不得被 verify_records 判 complete，
+            #    也不得在下一轮批量执行器启动时被当作 already_complete 跳过
+            pend_state = {"recheck_ok": False, "initial_calls": 0, "recheck_calls": 0}
+
+            def pending_recheck_call(messages, **kw):
+                content = str(messages[-1].get("content", "")) if messages else ""
+                if "请重新逐句核对理由与判定口径" in content:
+                    pend_state["recheck_calls"] += 1
+                    if not pend_state["recheck_ok"]:
+                        raise LLMError("HTTP 500 recheck transient error")
+                    return ChatResult(
+                        content=json.dumps({"verdict": "PASS", "reason": "复核确认满足 8 项要求"}),
+                        model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                    )
+                pend_state["initial_calls"] += 1
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "违反要求但按测试故意答 PASS"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            bp1 = batch_runner.run_batches(
+                mpath, t / "rec-pend", t / "work-pend", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=200, max_rounds=1,
+                cases=subset, workers=1, verify_digest=True, call=pending_recheck_call,
+                rate_limit_sleep_s=0,
+            )
+            self.assertEqual(bp1["cases"][0]["status"], "max_rounds_reached")
+            # 初始 7×5=35 全部 ok=True 完成，recheck 均 500 → 35 个欠账槽位
+            self.assertEqual(bp1["cases"][0]["slots"]["ok"], 0)
+            self.assertEqual(bp1["cases"][0]["slots"]["pending_recheck"], 35)
+            vr_pend, _errs_pend = batch_runner.records_guard.verify_records(
+                Path(mpath), t / "rec-pend", pf_path, verify_digest=True, repo_root=ROOT
+            )
+            self.assertTrue(all(not t["ok"] for t in vr_pend["targets"]))
+            self.assertFalse(vr_pend["summary"]["all_complete"])
+            expected_pend = sum(c["slots"]["pending_recheck"] for c in bp1["cases"])
+            self.assertEqual(expected_pend, 40)  # 7 + 1 条候选 × 5 家复核员
+
+            init_before = pend_state["initial_calls"]
+            recheck_before = pend_state["recheck_calls"]
+            pend_state["recheck_ok"] = True
+            bp2 = batch_runner.run_batches(
+                mpath, t / "rec-pend", t / "work-pend", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=200, max_rounds=5,
+                cases=subset, workers=1, verify_digest=True, call=pending_recheck_call,
+                rate_limit_sleep_s=0,
+            )
+            self.assertTrue(bp2["ok"], json.dumps(bp2, ensure_ascii=False)[:1200])
+            self.assertEqual(bp2["cases"][0]["status"], "complete")
+            # 只补发欠账 recheck，绝不重发初始提示词
+            self.assertEqual(pend_state["initial_calls"], init_before)
+            self.assertEqual(pend_state["recheck_calls"] - recheck_before, expected_pend)
+
 
 if __name__ == "__main__":
     unittest.main()

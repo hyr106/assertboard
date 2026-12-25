@@ -501,6 +501,58 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("调用记录不在本轮候选/复核员范围内", joined)
             self.assertIn("记录含 manifest 之外的复核员", joined)
 
+        # 欠账矛盾复核（ok=True 但 recheck 未完成）必须判为未通过；已完成的矛盾结论（升级人工）仍允许通过
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            mpath, records, record = self._make(tmp)
+            rpath = records / "demo.record.json"
+
+            def _check(record_mutate):
+                rec = json.loads(json.dumps(record))
+                record_mutate(rec)
+                rpath.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+                return guard.verify_records(mpath, records)
+
+            def _pend(rec):
+                rec["calls"][0].update({
+                    "reason_conflict": True,
+                    "conflict_recheck_pending": True,
+                    "conflict_recheck_error": "HTTP 500 recheck boom",
+                })
+
+            rep_p, errs_p = _check(_pend)
+            self.assertFalse(rep_p["summary"]["all_complete"])
+            self.assertEqual(rep_p["summary"]["ok_calls"], 3)
+            self.assertIn("矛盾复核欠账", "\n".join(errs_p))
+
+            def _legacy_err(rec):
+                rec["calls"][0].update({
+                    "reason_conflict": True,
+                    "conflict_recheck_error": "timeout",
+                })
+
+            rep_l, errs_l = _check(_legacy_err)
+            self.assertFalse(rep_l["summary"]["all_complete"])
+            self.assertIn("矛盾复核欠账", "\n".join(errs_l))
+
+            def _bad_type(rec):
+                rec["calls"][0]["conflict_recheck_pending"] = "yes"
+
+            rep_t, errs_t = _check(_bad_type)
+            self.assertFalse(rep_t["summary"]["all_complete"])
+            self.assertIn("conflict_recheck_pending 必须是布尔值", "\n".join(errs_t))
+
+            def _resolved_conflict(rec):
+                rec["calls"][0].update({
+                    "reason_conflict": True,
+                    "conflict_recheck_pending": False,
+                    "conflict_recheck_error": "",
+                })
+
+            rep_ok, errs_ok = _check(_resolved_conflict)
+            self.assertEqual(errs_ok, [])
+            self.assertTrue(rep_ok["summary"]["all_complete"])
+
     def test_malformed_reviewers_and_call_entries_are_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

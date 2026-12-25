@@ -545,14 +545,56 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
     import json as _json
 
-    from .crosscheck import CrosscheckError, parse_probe_reviewers
-    from .llm.preflight import probe_reviewers, render_probe_text
+    from .crosscheck import CrosscheckError, parse_probe_reviewers, reviewers_from_manifest
+    from .llm.preflight import check_reviewer_configs, probe_reviewers, render_probe_text
 
+    manifest_arg = getattr(args, "manifest", None)
+    check_config = getattr(args, "check_config", False)
+    if manifest_arg and args.reviewer:
+        print("错误: --manifest 与 --reviewer 不能同时使用（避免预检复核员口径混淆）", file=sys.stderr)
+        return 2
     try:
-        reviewers = parse_probe_reviewers(args.reviewer)
+        if manifest_arg:
+            reviewers = reviewers_from_manifest(manifest_arg)
+        else:
+            reviewers = parse_probe_reviewers(args.reviewer)
     except CrosscheckError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
+
+    if check_config:
+        # 纯离线配置检查：只解析环境变量与 base_url，绝不进入 probe_reviewers / 网络请求
+        try:
+            cfg_report = check_reviewer_configs(reviewers)
+        except ValueError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            try:
+                _preflight_output_target(args.json, "离线配置检查记录")
+                _write_text_atomic(
+                    args.json, _json.dumps(cfg_report, ensure_ascii=False, indent=2) + "\n"
+                )
+            except OSError as exc:
+                print(f"错误: 离线配置检查记录写入失败: {exc}", file=sys.stderr)
+                return 2
+            if not args.quiet:
+                print(f"离线配置检查记录已写入: {args.json}")
+        if not args.quiet:
+            lines = [
+                f"API 离线配置预检：{'READY' if cfg_report['ok'] else 'NOT_READY'} "
+                f"({cfg_report['ready']}/{cfg_report['checked']} 配置就绪，未发送任何网络请求)"
+            ]
+            for item in cfg_report["results"]:
+                if item["config_ok"]:
+                    lines.append(
+                        f"  [OK] {item['reviewer']} (env={item['key_env']}, host={item['base_url_host']})"
+                    )
+                else:
+                    lines.append(f"  [FAIL] {item['reviewer']}: {item['error']}")
+            print("\n".join(lines))
+        return 0 if cfg_report["ok"] else 1
+
     if args.json:
         try:
             _preflight_output_target(args.json, "预检记录")
@@ -1683,6 +1725,16 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         metavar="厂商/模型",
         help="待预检的复核员，可重复；至少 1 个，如 --reviewer deepseek/deepseek-chat",
+    )
+    p_probe.add_argument(
+        "--manifest",
+        metavar="PATH",
+        help="直接读取 manifest.json 中的 reviewers 列表作为待预检复核员（与 --reviewer 二选一）",
+    )
+    p_probe.add_argument(
+        "--check-config",
+        action="store_true",
+        help="纯离线检查 API Key 环境变量、base_url、模型名能否本地解析（不发任何网络请求）",
     )
     p_probe.add_argument("--timeout", type=float, default=30.0, help="单家请求超时秒数（默认 30）")
     p_probe.add_argument("--max-tokens", type=int, default=256, help="单次预检最大输出 token（默认 256）")

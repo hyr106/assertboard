@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import time
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from ..crosscheck import Reviewer
 from .provider import (
@@ -20,6 +21,7 @@ from .provider import (
     is_quota_error_text,
     is_rate_limit_error_text,
     redact_secrets,
+    resolve_config,
 )
 
 PROBE_PROMPT_VERSION = "reviewer-probe/1"
@@ -32,14 +34,8 @@ PROBE_MESSAGES: list[dict[str, str]] = [
 ]
 
 
-def probe_reviewers(
-    reviewers: list[Reviewer],
-    *,
-    call: Callable[..., ChatResult] | None = None,
-    timeout: float = 30.0,
-    max_tokens: int = 256,
-) -> dict[str, Any]:
-    """逐个探测复核员连通性；每次只调用一次，不做重试，不抛单员异常。"""
+def _validate_reviewers(reviewers: list[Reviewer]) -> None:
+    """校验待探测复核员列表（类型、非空、字段完整、不重复）。"""
     if not isinstance(reviewers, (list, tuple)):
         raise ValueError("reviewers 必须是复核员列表")
     if not reviewers:
@@ -58,6 +54,68 @@ def probe_reviewers(
         if rv.name in seen:
             raise ValueError(f"复核员重复: {rv.name}（预检无需重复探测同一模型）")
         seen.add(rv.name)
+
+
+def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
+    """纯离线配置预检：校验每家复核员的 API Key、base_url、模型名能否本地解析。
+
+    **绝不发起任何网络请求**；输出只包含环境变量名与 base_url 主机名，
+    绝不写出 API Key 明文，供阶段 1 离线就绪检查与阶段 4 发请求前自检使用。
+    """
+    _validate_reviewers(reviewers)
+    results: list[dict[str, Any]] = []
+    for rv in reviewers:
+        item: dict[str, Any] = {
+            "reviewer": rv.name,
+            "provider": rv.provider,
+            "model": rv.model,
+            "config_ok": False,
+            "error": "",
+            "key_env": "",
+            "base_url_host": "",
+        }
+        try:
+            spec, base_url, resolved_model, api_key = resolve_config(
+                provider=rv.provider, model=rv.model
+            )
+            if not isinstance(api_key, str) or not api_key.strip():
+                item["error"] = "未解析到 API Key（请检查对应环境变量）"
+            elif not isinstance(base_url, str) or not base_url.strip():
+                item["error"] = "未解析到 base_url"
+            elif not isinstance(resolved_model, str) or not resolved_model.strip():
+                item["error"] = "未解析到模型名"
+            else:
+                try:
+                    host = urlsplit(base_url.strip()).hostname or ""
+                except ValueError:
+                    host = ""
+                item["key_env"] = str(getattr(spec, "key_env", "") or "")
+                item["base_url_host"] = str(host)
+                item["config_ok"] = True
+        except LLMError as exc:
+            item["error"] = redact_secrets(str(exc))
+        except Exception as exc:  # 防御非预期配置异常不中断整批检查
+            item["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
+        results.append(item)
+    ready = sum(1 for r in results if r["config_ok"])
+    return {
+        "mode": "offline_config_check",
+        "ok": ready == len(results),
+        "checked": len(results),
+        "ready": ready,
+        "results": results,
+    }
+
+
+def probe_reviewers(
+    reviewers: list[Reviewer],
+    *,
+    call: Callable[..., ChatResult] | None = None,
+    timeout: float = 30.0,
+    max_tokens: int = 256,
+) -> dict[str, Any]:
+    """逐个探测复核员连通性；每次只调用一次，不做重试，不抛单员异常。"""
+    _validate_reviewers(reviewers)
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))

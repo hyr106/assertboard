@@ -90,7 +90,13 @@ def _slot_counts(
                 failed += 1
                 if is_rate_limit_error_text(str(c.get("error") or "")):
                     rate_limited += 1
-            elif c.get("conflict_recheck_pending"):
+            elif (
+                c.get("conflict_recheck_pending") is True
+                or (
+                    c.get("reason_conflict")
+                    and str(c.get("conflict_recheck_error") or "").strip()
+                )
+            ):
                 pending_recheck += 1
     expected = len(candidate_ids) * len(reviewer_names)
     unfinished = missing + failed + skipped + quota + pending_recheck
