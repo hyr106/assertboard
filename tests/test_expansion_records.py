@@ -323,6 +323,31 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             _report2, errors2 = guard.verify_records(mpath, records, pf)
             self.assertIn("预检 results 必须是数组", "\n".join(errors2))
 
+            good_pf = {
+                "probe_version": PROBE_PROMPT_VERSION,
+                "ok": True,
+                "probed": len(REVIEWERS),
+                "passed": len(REVIEWERS),
+                "failed": 0,
+                "quota_exhausted": [],
+                "results": [{"reviewer": rv, "ok": True} for rv in REVIEWERS],
+            }
+            for mutate in (
+                lambda d: d.pop("failed"),
+                lambda d: d.update(failed=None),
+                lambda d: d.update(failed=False),
+                lambda d: d.update(probed=True),
+                lambda d: d.update(passed=False),
+                lambda d: d.update(quota_exhausted="none"),
+                lambda d: d["results"][0].update(error="unexpected 402"),
+            ):
+                import copy
+                cand = copy.deepcopy(good_pf)
+                mutate(cand)
+                pf.write_text(json.dumps(cand, ensure_ascii=False), encoding="utf-8")
+                pf_errors = guard.verify_preflight(pf, REVIEWERS)
+                self.assertTrue(pf_errors, f"应拒绝异常预检字段: {cand}")
+
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
@@ -566,7 +591,7 @@ class TestExpansionRecordsGuard(unittest.TestCase):
     def test_manifest_reviewer_and_candidate_id_schema_is_strict(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            mpath, _records, _record = self._make(tmp)
+            mpath, records, _record = self._make(tmp)
             manifest = json.loads(mpath.read_text(encoding="utf-8"))
             manifest["reviewers"] = [REVIEWERS[0], REVIEWERS[0]]
             mpath.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
@@ -582,6 +607,27 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertIn("每项都必须是 '厂商/模型'", joined)
             self.assertIn("candidate_ids 每项必须是非空字符串", joined)
             self.assertIn("source_candidates 必须是非空路径字符串", joined)
+
+            # 非数组字段（整数/字符串/字典）不得让 verify_records 抛 TypeError
+            base_manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            for bad_reviewers in (123, "p/m", {"a": 1}):
+                m = dict(base_manifest, reviewers=bad_reviewers)
+                mpath.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
+                _r, errs = guard.verify_records(mpath, records)
+                self.assertTrue(errs)
+            for bad_ids in (5, "X-1", {"x": 1}):
+                m = json.loads(json.dumps(base_manifest))
+                m["targets"][0]["candidate_ids"] = bad_ids
+                mpath.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
+                _r, errs = guard.verify_records(mpath, records)
+                self.assertTrue(errs)
+            cand_file = tmp / "bad-cand.json"
+            cand_file.write_text(json.dumps({"targets": 123}), encoding="utf-8")
+            m = json.loads(json.dumps(base_manifest))
+            m["source_candidates"] = str(cand_file)
+            mpath.write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
+            _r, errs = guard.verify_records(mpath, records)
+            self.assertTrue(any("targets 必须是数组" in e for e in errs))
 
 
     def test_reviewed_ids_types_and_extra_specs_are_rejected(self):

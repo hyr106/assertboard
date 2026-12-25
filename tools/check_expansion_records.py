@@ -156,7 +156,11 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         if not afile.is_file():
             errors.append(f"{case}: staged 断言集不存在: {afile}")
             continue
-        actual = _sha256_file(afile)
+        try:
+            actual = _sha256_file(afile)
+        except OSError as exc:
+            errors.append(f"{case}: staged 断言集不可读: {exc}")
+            continue
         if actual != target.get("assertions_sha256"):
             errors.append(
                 f"{case}: staged 断言集 sha256 与 manifest 不一致"
@@ -164,12 +168,17 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
             )
         try:
             staged_doc = _load_json(afile)
+            raw_assertions = (
+                staged_doc.get("assertions") if isinstance(staged_doc, dict) else None
+            )
+            if not isinstance(raw_assertions, list):
+                raise TypeError("staged 断言集缺少 assertions 数组")
             staged_by_case[case] = {
                 str(a.get("id", "")): a
-                for a in (staged_doc.get("assertions") or [])
+                for a in raw_assertions
                 if isinstance(a, dict)
             }
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, RecursionError):
             pass  # sha/内容校验步骤会报告具体错误；这里只缺候选新鲜度比对
         ids = target.get("candidate_ids")
         if not isinstance(ids, list) or not ids:
@@ -223,11 +232,15 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
                 errors.append(f"manifest.source_candidates 候选档案不可读: {src_path}: {exc}")
         if isinstance(cand_doc, dict):
             archive_cases: dict[str, dict[str, Any]] = {}
-            for ct in cand_doc.get("targets") or []:
+            raw_targets = cand_doc.get("targets")
+            if raw_targets is not None and not isinstance(raw_targets, list):
+                errors.append("manifest.source_candidates 的 targets 必须是数组")
+            for ct in raw_targets if isinstance(raw_targets, list) else []:
                 if isinstance(ct, dict):
+                    raw_as = ct.get("assertions")
                     archive_cases[str(ct.get("case", ""))] = {
                         str(a.get("id", "")): a
-                        for a in (ct.get("assertions") or [])
+                        for a in (raw_as if isinstance(raw_as, list) else [])
                         if isinstance(a, dict)
                     }
             for target in targets:
@@ -271,10 +284,17 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
         )
     if data.get("ok") is not True:
         errors.append("预检总状态 ok 不为 true")
-    if data.get("failed") not in (0, None):
-        errors.append(f"预检存在失败项: failed={data.get('failed')!r}")
-    if data.get("quota_exhausted"):
-        errors.append(f"预检报告余额/配额不足: {data.get('quota_exhausted')}")
+    if data.get("failed") is not None and (
+        type(data.get("failed")) is not int or data.get("failed") != 0
+    ):
+        errors.append(f"预检存在失败项或 failed 非整数 0: failed={data.get('failed')!r}")
+    if data.get("failed") is None:
+        errors.append("预检缺少 failed 字段（必须为整数 0）")
+    qe_top = data.get("quota_exhausted")
+    if qe_top is not None and not isinstance(qe_top, list):
+        errors.append(f"预检余额/配额不足字段 quota_exhausted 异常: {qe_top!r}")
+    elif qe_top:
+        errors.append(f"预检报告余额/配额不足: {qe_top}")
     results = data.get("results")
     if not isinstance(results, list):
         errors.append("预检 results 必须是数组")
@@ -290,7 +310,11 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
         by_reviewer[reviewer] = item
         if reviewer not in expected_reviewers:
             errors.append(f"预检结果含期望之外的复核员: {reviewer}")
-    if "probed" in data and data.get("probed") != len(results):
+        if item.get("ok") is True and item.get("error"):
+            errors.append(f"预检复核员 {reviewer} 标记 ok 但同时携带 error: {item.get('error')!r}")
+    if "probed" in data and (
+        type(data.get("probed")) is not int or data.get("probed") != len(results)
+    ):
         errors.append(
             f"预检 probed 与 results 数量不一致（probed={data.get('probed')!r} "
             f"results={len(results)}）"
@@ -299,7 +323,7 @@ def verify_preflight(preflight_path: Path, expected_reviewers: list[str]) -> lis
         actual_passed = sum(
             1 for item in results if isinstance(item, dict) and item.get("ok") is True
         )
-        if data.get("passed") != actual_passed:
+        if type(data.get("passed")) is not int or data.get("passed") != actual_passed:
             errors.append(
                 f"预检 passed 与 results 不一致（passed={data.get('passed')!r} "
                 f"实算={actual_passed}）"
@@ -346,7 +370,12 @@ def verify_records(
     if manifest is None or not isinstance(manifest.get("targets"), list):
         return report, errors
 
-    expected_reviewers = [str(r) for r in (manifest.get("reviewers") or [])]
+    raw_manifest_reviewers = manifest.get("reviewers")
+    expected_reviewers = (
+        [str(r) for r in raw_manifest_reviewers]
+        if isinstance(raw_manifest_reviewers, list)
+        else []
+    )
     if preflight_path is not None:
         pf_errors = verify_preflight(preflight_path, expected_reviewers)
         report["preflight"] = {
@@ -364,7 +393,12 @@ def verify_records(
         if not isinstance(target, dict):
             continue
         case = str(target.get("case", ""))
-        candidate_ids = [str(i) for i in (target.get("candidate_ids") or [])]
+        raw_candidate_ids = target.get("candidate_ids")
+        candidate_ids = (
+            [str(i) for i in raw_candidate_ids]
+            if isinstance(raw_candidate_ids, list)
+            else []
+        )
         case_errors: list[str] = []
         record_path = records_dir / f"{case}.record.json"
         expected_calls = len(candidate_ids) * len(expected_reviewers)

@@ -374,6 +374,37 @@ class TestReviewOneLive(unittest.TestCase):
         self.assertTrue(all(not o.ok for o in outs))
         self.assertIn("ValueError", outs[0].error)
 
+        class _BrokenProp:
+            @property
+            def content(self):
+                raise RuntimeError("content boom")
+
+        malformed_returns = [
+            None,
+            type("BadMeta", (), {"content": 12345, "usage": ["x"], "elapsed_ms": float("inf")})(),
+            _BrokenProp(),
+        ]
+        for bad_obj in malformed_returns:
+            bad_call = lambda messages, _o=bad_obj, **kw: _o
+            for w in (1, 2):
+                study = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-3"], call=bad_call, workers=w, retries=0
+                )
+                self.assertEqual(study["items"][0]["outcome"], OUTCOME_FAILED)
+                self.assertTrue(all(r["ok"] is False for r in study["items"][0]["reviews"]))
+
+        # content 合法但 usage/elapsed_ms 畸形时保留结论、元数据安全回退
+        good_content_bad_meta = lambda messages, **kw: type(
+            "GoodContentBadMeta", (),
+            {"content": resp("FAIL"), "usage": ["bad"], "elapsed_ms": float("nan")},
+        )()
+        outs_meta = review_one(make_result(), None, [R1], call=good_content_bad_meta)
+        self.assertTrue(outs_meta[0].ok)
+        self.assertEqual(outs_meta[0].usage, {})
+        self.assertEqual(outs_meta[0].elapsed_ms, 0)
+        round_trip = ReviewOutcome.from_dict(outs_meta[0].to_dict())
+        self.assertTrue(round_trip.ok)
+
     def test_usage_and_elapsed_recorded(self):
         call = self._fake_call([resp("FAIL")])
         outs = review_one(make_result(), None, [R1, R2], call=call)
@@ -1098,6 +1129,48 @@ class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
         item = summarize_item(make_result(verdict=Verdict.PASS), [out])
         self.assertTrue(item["suspect_reviewers"])
 
+        # 矛盾复核阶段触发 402 配额不足也必须计入熔断，且该类结果被续跑视为不可复用
+        def quota_on_recheck(messages, **kw):
+            if any("矛盾" in m.get("content", "") for m in messages if m.get("role") == "user"):
+                raise LLMError("HTTP 402: insufficient_quota")
+            return ChatResult(
+                resp("PASS", "违反要求，不满足"), kw["model"], kw["provider"], 5, {}
+            )
+
+        study = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            ids=["B1-3", "B1-21"],
+            call=quota_on_recheck,
+            conflict_recheck=True,
+            retries=0,
+            workers=1,
+            max_calls=20,
+        )
+        self.assertTrue(study["quota_circuit_breaker"]["triggered"])
+        self.assertEqual(study["real_model_calls"], 4)
+        self.assertEqual(study["call_budget"]["used"], 4)
+        second_reviews = study["items"][1]["reviews"]
+        self.assertTrue(all(r.get("skipped_reason") == "quota_exhausted" for r in second_reviews))
+        self.assertTrue(all(r.get("attempts") == 0 for r in second_reviews))
+        first_reviews = study["items"][0]["reviews"]
+        self.assertTrue(all(r.get("quota_exhausted") is True for r in first_reviews))
+
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            prior_path = os.path.join(td, "prior.json")
+            with open(prior_path, "w", encoding="utf-8") as f:
+                json.dump(study, f, ensure_ascii=False)
+            resumed = run_crosscheck(
+                CASE,
+                reviewers=[R1, R2],
+                ids=["B1-3", "B1-21"],
+                call=lambda m, **kw: ChatResult(resp("FAIL"), kw["model"], kw["provider"], 5, {}),
+                resume_from=prior_path,
+                conflict_recheck=False,
+            )
+        self.assertEqual(resumed["resume"]["reused"], 0)
+
     def test_run_crosscheck_conflict_recheck_counts_and_reports(self):
         n = {"calls": 0}
 
@@ -1214,6 +1287,14 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
         ]
         self.assertEqual(len(skipped), 3)
         self.assertTrue(all(s["ok"] is False for s in skipped))
+        self.assertTrue(all(s.get("attempts") == 0 for s in skipped))
+        self.assertEqual(
+            sum(rv.get("attempts", 1) for it in study["items"] for rv in it["reviews"] if not rv.get("reused")),
+            study["real_model_calls"],
+        )
+        for s in skipped:
+            d = ReviewOutcome.from_dict(s).to_dict()
+            self.assertEqual(d["attempts"], 0)
         md = render_report(study)
         self.assertIn("模型调用预算", md)
         self.assertIn("上限 1 次", md)

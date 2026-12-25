@@ -380,6 +380,14 @@ class TestPathologicalJsonInputs(unittest.TestCase):
         ok = ReviewOutcome.from_dict({**base, "attempts": 2, "previous_errors": ["x"]})
         self.assertEqual(ok.attempts, 2)
         self.assertEqual(ok.previous_errors, ["x"])
+        with self.assertRaises(ValueError):
+            ReviewOutcome.from_dict({**base, "attempts": -1})
+        skipped = ReviewOutcome.from_dict({"reviewer": "r", "ok": False, "error": "skip", "attempts": 0})
+        self.assertEqual(skipped.attempts, 0)
+        self.assertEqual(skipped.to_dict()["attempts"], 0)
+        null_fields = ReviewOutcome.from_dict({**base, "conflict_hint": None, "conflict_recheck_error": None})
+        self.assertEqual(null_fields.conflict_hint, "")
+        self.assertEqual(null_fields.conflict_recheck_error, "")
 
     def test_pathological_json_files_degrade_to_clear_errors(self):
         from unittest import mock

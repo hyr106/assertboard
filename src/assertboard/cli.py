@@ -1139,7 +1139,9 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                     "verdict": rv.get("verdict", ""),
                     "reason_conflict": rv.get("reason_conflict", False),
                     "conflict_hint": rv.get("conflict_hint", ""),
-                    "attempts": rv.get("attempts", 1),
+                    "attempts": rv.get(
+                        "attempts", 0 if rv.get("skipped_reason") else 1
+                    ),
                     "reused": rv.get("reused", False),
                     "previous_errors": rv.get("previous_errors", []),
                     "conflict_initial": rv.get("conflict_initial"),

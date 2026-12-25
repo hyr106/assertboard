@@ -1008,7 +1008,7 @@ class ReviewOutcome:
                 out["conflict_hint"] = self.conflict_hint
         else:
             out["error"] = self.error
-        if self.attempts > 1:
+        if self.attempts != 1:
             out["attempts"] = self.attempts
         if self.previous_errors:
             out["previous_errors"] = list(self.previous_errors)
@@ -1041,10 +1041,10 @@ class ReviewOutcome:
         attempts_raw = data.get("attempts", 1)
         if attempts_raw is None:
             attempts = 1
-        elif type(attempts_raw) is int and attempts_raw >= 1:
+        elif type(attempts_raw) is int and attempts_raw >= 0:
             attempts = attempts_raw
         else:
-            raise ValueError(f"attempts 必须是正整数，实际 {attempts_raw!r}")
+            raise ValueError(f"attempts 必须是非负整数，实际 {attempts_raw!r}")
         elapsed_raw = data.get("elapsed_ms", 0)
         if elapsed_raw is None:
             elapsed_ms = 0
@@ -1085,15 +1085,42 @@ class ReviewOutcome:
             elapsed_ms=elapsed_ms,
             usage=usage,
             reason_conflict=bool(data.get("reason_conflict", False)),
-            conflict_hint=str(data.get("conflict_hint", "")),
+            conflict_hint=str(data.get("conflict_hint") or ""),
             attempts=attempts,
             previous_errors=previous_errors,
             conflict_initial=conflict_initial,
-            conflict_recheck_error=str(data.get("conflict_recheck_error", "")),
+            conflict_recheck_error=str(data.get("conflict_recheck_error") or ""),
             quota_exhausted=bool(data.get("quota_exhausted", False)),
             skipped_reason=str(data.get("skipped_reason", "")),
             reused=bool(reused or data.get("reused", False)),
         )
+
+
+def _safe_response_meta(res: Any) -> tuple[int, dict[str, Any]]:
+    """从模型返回值安全提取 elapsed_ms（非负 int）与 usage（dict）。
+
+    网关或自定义回调返回非标准对象、属性访问抛错、usage 为列表时均回退默认值，
+    保证单个复核员的畸形响应绝不拖垮整批交叉验证。
+    """
+    try:
+        raw_ms = getattr(res, "elapsed_ms", 0)
+    except Exception:  # noqa: BLE001 - 属性 getter 异常按缺失处理
+        raw_ms = 0
+    if (
+        isinstance(raw_ms, (int, float))
+        and not isinstance(raw_ms, bool)
+        and math.isfinite(raw_ms)
+        and raw_ms >= 0
+    ):
+        elapsed_ms = int(raw_ms)
+    else:
+        elapsed_ms = 0
+    try:
+        raw_usage = getattr(res, "usage", None)
+    except Exception:  # noqa: BLE001 - 属性 getter 异常按缺失处理
+        raw_usage = None
+    usage = dict(raw_usage) if isinstance(raw_usage, dict) else {}
+    return elapsed_ms, usage
 
 
 def _call_single_reviewer_once(
@@ -1119,25 +1146,44 @@ def _call_single_reviewer_once(
     except Exception as exc:  # 复核员失败不得中断整批
         return ReviewOutcome(rv.name, False, error=f"{type(exc).__name__}: {exc}")
 
+    elapsed_ms, usage = _safe_response_meta(res)
     try:
-        parsed = parse_review(res.content)
+        content = getattr(res, "content", None)
+    except Exception as exc:  # noqa: BLE001 - content 属性异常按单员失败处理
+        return ReviewOutcome(
+            rv.name,
+            False,
+            error=f"{type(exc).__name__}: {exc}",
+            elapsed_ms=elapsed_ms,
+            usage=usage,
+        )
+    if not isinstance(content, str):
+        return ReviewOutcome(
+            rv.name,
+            False,
+            error=f"模型响应 content 非字符串（{type(content).__name__}）",
+            elapsed_ms=elapsed_ms,
+            usage=usage,
+        )
+    try:
+        parsed = parse_review(content)
     except ReviewParseError as exc:
         return ReviewOutcome(
             rv.name,
             False,
             error=str(exc),
-            elapsed_ms=res.elapsed_ms,
-            usage=res.usage,
+            elapsed_ms=elapsed_ms,
+            usage=usage,
         )
 
-    return _make_outcome(rv.name, parsed, elapsed_ms=res.elapsed_ms, usage=res.usage)
+    return _make_outcome(rv.name, parsed, elapsed_ms=elapsed_ms, usage=usage)
 
 
 def _merge_usage(acc: dict[str, Any], usage: dict[str, Any]) -> dict[str, Any]:
     """把多次尝试的 token 用量按数值字段累加，便于审计真实开销。"""
-    if not usage:
-        return acc
-    merged = dict(acc)
+    if not isinstance(usage, dict) or not usage:
+        return dict(acc) if isinstance(acc, dict) else {}
+    merged = dict(acc) if isinstance(acc, dict) else {}
     for key, value in usage.items():
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             prev = merged.get(key, 0)
@@ -1262,6 +1308,8 @@ def _call_single_reviewer(
             else:
                 outcome.conflict_initial = initial
                 outcome.conflict_recheck_error = second.error or "复核调用失败"
+                if is_quota_error_text(outcome.conflict_recheck_error):
+                    outcome.quota_exhausted = True
 
         outcome.attempts = calls_made
         outcome.previous_errors = previous_errors
@@ -1312,8 +1360,11 @@ def _call_with_guards(
     )
     if not outcome.ok and is_quota_error_text(outcome.error):
         outcome.quota_exhausted = True
-        if health is not None:
-            health.mark_quota(rv.name, outcome.error)
+    if outcome.quota_exhausted and health is not None:
+        health.mark_quota(
+            rv.name,
+            outcome.error or outcome.conflict_recheck_error or "quota_exhausted",
+        )
     return outcome
 
 
