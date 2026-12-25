@@ -458,6 +458,108 @@ class TestProbeReviewers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_reviewer_configs(["not-a-reviewer"])
 
+            # 批次 S 补充：API Key 复制粘贴污染（零宽字符/成对引号）自动净化 + 引号包裹 URL 端点绑定一致
+            # + Bearer 前缀/内嵌换行/非 ASCII 全角字符前置拒绝且零网络外呼
+            from assertboard.llm.provider import chat as _chat_s, resolve_config as _rc_s, LLMError as _LE_s
+            from assertboard.llm.preflight import current_base_urls_by_reviewer as _cur_urls_s
+
+            good_key1 = "sk-cleaned-key-1234567890"
+            env_dirty_ok = dict(env_ok)
+            env_dirty_ok[key1] = f'"{good_key1}"\u200b'  # 首尾引号 + 零宽空格，应自动净化且给出非阻断告警
+            env_dirty_ok[key2] = f"'{good_key1}-2'"  # 单引号包裹，自动净化
+            env_dirty_ok.pop("ASSERTBOARD_LLM_API_KEY", None)
+            env_dirty_ok[f"ASSERTBOARD_LLM_BASE_URL_{R1.provider.upper()}"] = (
+                '"https://relay-s.example.com/v1"\u200b'
+            )
+            env_dirty_ok[f"ASSERTBOARD_LLM_BASE_URL_{R2.provider.upper()}"] = "https://relay-z.example.com/v1"
+            with patch.dict(os.environ, env_dirty_ok, clear=True), patch(
+                "urllib.request.urlopen", side_effect=forbidden_net
+            ), patch("assertboard.llm.preflight.chat", side_effect=forbidden_net):
+                cc_dirty = check_reviewer_configs([R1, R2])
+                self.assertTrue(cc_dirty["ok"], cc_dirty)
+                self.assertTrue(all(r["config_ok"] for r in cc_dirty["results"]))
+                self.assertTrue(
+                    any(key1 in w and "引号或零宽" in w for w in cc_dirty["warnings"]),
+                    cc_dirty["warnings"],
+                )
+                self.assertFalse(any(good_key1 in w for w in cc_dirty["warnings"]))
+                # base_url 引号与零宽字符净化后，current_base_urls_by_reviewer 与 resolve_config 一致
+                cur_urls = _cur_urls_s([R1, R2])
+                self.assertEqual(cur_urls[R1.name], "https://relay-s.example.com/v1")
+                self.assertEqual(cur_urls[R2.name], "https://relay-z.example.com/v1")
+                _spec1, base1, model1_clean, key_res1 = _rc_s(provider=R1.provider, model=R1.model)
+                self.assertEqual(key_res1, good_key1)
+                self.assertEqual(base1, cur_urls[R1.name])
+
+                # 通过 chat() 实际发出的 Authorization 头验证净化后的 Key 真正生效（mock urlopen 零外呼）
+                seen_auth_s = []
+
+                class _RespS:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return False
+
+                    def read(self):
+                        return json.dumps({
+                            "model": R1.model,
+                            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                        }).encode("utf-8")
+
+                def fake_uo_s(req, timeout=None):
+                    seen_auth_s.append(req.get_header("Authorization"))
+                    return _RespS()
+
+                with patch("urllib.request.urlopen", side_effect=fake_uo_s):
+                    _chat_s(
+                        [{"role": "user", "content": "hi"}],
+                        provider=R1.provider, model=R1.model, transport_retries=0, timeout=2,
+                    )
+                self.assertEqual(seen_auth_s, [f"Bearer {good_key1}"])
+
+            # 模型名带零宽字符亦被净化
+            with patch.dict(os.environ, env_ok, clear=True):
+                _sp_m, _b_m, mod_cleaned, _k_m = _rc_s(
+                    provider=R1.provider, model=f"  {R1.model}\u200b"
+                )
+                self.assertEqual(mod_cleaned, R1.model)
+
+            # 不可自动净化的错误格式：Bearer 前缀 / 内嵌换行或空格 / 中文全角标点 → 离线预检拒绝且不发网络请求
+            bad_keys = (
+                (f"Bearer {good_key1}", "Bearer"),
+                (f"{good_key1[:10]}\n{good_key1[10:]}", "空白或换行"),
+                (f"{good_key1} extra", "空白或换行"),
+                ("“sk-fullwidth-quote”", "非 ASCII"),
+            )
+            for bad_k, needle in bad_keys:
+                env_bad_k = dict(env_ok)
+                env_bad_k[key1] = bad_k
+                env_bad_k.pop("ASSERTBOARD_LLM_API_KEY", None)
+                with self.subTest(bad_key_kind=needle):
+                    with patch.dict(os.environ, env_bad_k, clear=True), patch(
+                        "urllib.request.urlopen", side_effect=forbidden_net
+                    ), patch("assertboard.llm.preflight.chat", side_effect=forbidden_net):
+                        with self.assertRaisesRegex(_LE_s, needle):
+                            _rc_s(provider=R1.provider)
+                        cc_bad = check_reviewer_configs([R1, R2])
+                        self.assertFalse(cc_bad["ok"])
+                        r1_item = next(r for r in cc_bad["results"] if r["reviewer"] == R1.name)
+                        r2_item = next(r for r in cc_bad["results"] if r["reviewer"] == R2.name)
+                        self.assertFalse(r1_item["config_ok"])
+                        self.assertIn(needle, r1_item["error"])
+                        self.assertTrue(r2_item["config_ok"])
+                        # 落盘 JSON 不泄露密钥内容（含去换行拼接片段）
+                        err_blob = json.dumps(cc_bad, ensure_ascii=False)
+                        self.assertNotIn(good_key1[:10] + "\n", err_blob)
+                        if "fullwidth" in bad_k:
+                            self.assertNotIn("fullwidth", err_blob)
+
+            # resolve_config 显式参数里带 Bearer 前缀也直接报清晰错误
+            with patch.dict(os.environ, env_ok, clear=True):
+                with self.assertRaisesRegex(_LE_s, "Bearer"):
+                    _rc_s(provider=R1.provider, api_key=f"Bearer {good_key1}")
+
             # 批次 N：probe_reviewers 记录去敏 base_url 并与 current_base_urls_by_reviewer 对齐，绝不泄露 URL 内嵌密码/query token
             from assertboard.llm.preflight import current_base_urls_by_reviewer, probe_reviewers
             from assertboard.llm.provider import ChatResult as _CR

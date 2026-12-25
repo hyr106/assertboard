@@ -14,6 +14,8 @@
 | Gemini | `gemini/gemini-4-neon` | `GEMINI_API_KEY` |
 
 > 网关可用 `ASSERTBOARD_LLM_BASE_URL_<PROVIDER>` 按厂商覆盖；密钥只放环境变量，不入库。
+>
+> **API Key 复制粘贴容错与前置拦截**：`resolve_config` 对 `api_key` / `base_url` / `model` 自动剔除网页、PDF、PowerShell 复制时常见的零宽不可见字符（`\u200b`/`\u200c`/`\u200d`/`\u2060`/`\ufeff`/`\u00ad`）及首尾成对单/双引号；离线预检 `check_reviewer_configs`（`--check-config`）检测到环境变量含外层引号或零宽字符而自动净化时给出非阻断 `warnings`（按变量名去重、不输出密钥本体），且 `_resolve_endpoint_for_provider` 与 `resolve_config` 对 URL 净化口径一致（保证端点绑定哈希比对不误报漂移）。对无法安全自动修正的格式问题——误带 `Bearer ` 前缀、Key 内部含空白/换行控制字符、含中文全角标点等非 ASCII 字符——在 `resolve_config` 阶段直接抛出不含密钥本体的清晰 `LLMError`（`--check-config` 标记 `config_ok=false`），不发任何网络请求，避免真实预检时产生无谓 401 或 HTTP `InvalidHeader` 崩溃。
 >
 > **传输与出站防泄密约束**：非本机回环端点（非 `localhost` / `127.0.0.0/8` / `::1`）一律要求 `https://`，禁止 `http://` 明文发送 Bearer API Key 与提示词（可信局域网自建模型确需明文时可显式设置 `ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP=1` 豁免；`doctor`、离线 `check_reviewer_configs` 与 `resolve_config` 共用同一校验）。发往外部模型的提示词（`crosscheck` 盲审/非盲消息、`baseline` 意图与摘要）与直连 `chat()` 请求体均经幂等脱敏（通用 `sk-...`/`AIza...`/`Bearer`/`api_key=` 模式 + 当前环境变量中已配置的非占位 `*_API_KEY` 精确值），脱敏在 `messages_sha256` 计算之前完成，故不含密钥的提示词消息哈希与历史完全不变，含密钥提示词的归档哈希与实际发送内容严格一致；模型返回的 `reason`/`conflict_hint` 在写入 `study`/`record.json` 前亦做同样脱敏，防止回显密钥入库。
 

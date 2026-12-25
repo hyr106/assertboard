@@ -336,6 +336,33 @@ def sanitize_base_url(url: str) -> str:
     return urlunparse((parsed.scheme.lower(), netloc, parsed.path, "", "", ""))
 
 
+_INVISIBLE_COPY_CHARS_TABLE = str.maketrans("", "", "\u200b\u200c\u200d\u2060\ufeff\u00ad")
+
+
+def _clean_copied_text(raw: Any) -> str:
+    """清理从网页 / PDF / .env / PowerShell 复制文本时常夹带的零宽不可见字符与成对外层引号。
+
+    对 Key、base_url、模型名均适用；只剥一层首尾成对的单/双引号，普通不含引号的字符串原样保留。
+    """
+    s = str(raw or "").translate(_INVISIBLE_COPY_CHARS_TABLE).strip()
+    if len(s) >= 3 and s[0] in ("'", '"') and s[-1] == s[0]:
+        s = s[1:-1].translate(_INVISIBLE_COPY_CHARS_TABLE).strip()
+    return s
+
+
+def _api_key_format_problem(key: str) -> str | None:
+    """返回非占位 API Key 的格式错误说明（绝不回显 Key 本体）；合法返回 None。"""
+    if not key or key == "local-no-key":
+        return None
+    if key.lower().startswith("bearer "):
+        return "包含了多余的 'Bearer ' 前缀（Authorization 头会自动添加，请只填密钥本体）"
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        return "内部含有空白或换行控制字符（可能误复制了多行文本，请只保留单行密钥本体）"
+    if any(ord(ch) > 126 for ch in key):
+        return "含有非 ASCII 字符（可能是中文全角引号或全角标点，请核对密钥本体）"
+    return None
+
+
 def _is_loopback_host(host: str) -> bool:
     h = str(host or "").strip().lower().rstrip(".")
     if not h:
@@ -395,10 +422,10 @@ def resolve_config(
         spec = PROVIDERS[provider]
     else:
         # 按已有 key 自动推断，避免用户必须显式指定厂商
-        generic = os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip()
+        generic = _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_API_KEY", ""))
         if not generic:
             for cand in PROVIDERS.values():
-                if os.environ.get(cand.key_env, "").strip():
+                if _clean_copied_text(os.environ.get(cand.key_env, "")):
                     spec = cand
                     break
         if spec is None:
@@ -415,29 +442,34 @@ def resolve_config(
                 + "\n".join(f"  {p.key_env}（{p.name}）" for p in PROVIDERS.values())
             )
 
-    explicit_key = str(api_key).strip() if api_key is not None else ""
+    explicit_key = _clean_copied_text(api_key) if api_key is not None else ""
     key = (
         explicit_key
-        or os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip()
-        or os.environ.get(spec.key_env, "").strip()
+        or _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_API_KEY", ""))
+        or _clean_copied_text(os.environ.get(spec.key_env, ""))
     )
     if not key:
         if not spec.requires_api_key:
             key = "local-no-key"
         else:
             raise LLMError(f"未找到 {spec.name} 的 API key（环境变量 {spec.key_env}）")
+    key_problem = _api_key_format_problem(key)
+    if key_problem is not None:
+        raise LLMError(f"{spec.name} 的 API Key 格式无效：{key_problem}")
 
-    prov_base_env = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", "").strip()
-    explicit_base = str(base_url).strip() if base_url else ""
+    prov_base_env = _clean_copied_text(os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", ""))
+    explicit_base = _clean_copied_text(base_url) if base_url else ""
     final_base = normalize_base_url(
         explicit_base
         or prov_base_env
-        or os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
+        or _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", ""))
         or spec.base_url
     )
-    explicit_model = str(model).strip() if model else ""
+    explicit_model = _clean_copied_text(model) if model else ""
     final_model = (
-        explicit_model or os.environ.get("ASSERTBOARD_LLM_MODEL", "").strip() or spec.default_model
+        explicit_model
+        or _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_MODEL", ""))
+        or spec.default_model
     )
     problem = base_url_problem(final_base)
     if problem:

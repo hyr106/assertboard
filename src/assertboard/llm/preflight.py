@@ -70,9 +70,11 @@ def _resolve_endpoint_for_provider(provider: str) -> tuple[str, str, str]:
     spec = PROVIDERS.get(str(provider or "").strip().lower())
     if spec is None:
         return "", "", ""
+    from .provider import _clean_copied_text
+
     prov_env = f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}"
-    prov_val = os.environ.get(prov_env, "").strip()
-    glob_val = os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
+    prov_val = _clean_copied_text(os.environ.get(prov_env, ""))
+    glob_val = _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", ""))
     if prov_val:
         raw, source = prov_val, prov_env
     elif glob_val:
@@ -99,9 +101,11 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     **绝不发起任何网络请求**；输出只包含环境变量名与 base_url 主机名，
     绝不写出 API Key 明文，供阶段 1 离线就绪检查与阶段 4 发请求前自检使用。
     """
+    from .provider import _clean_copied_text
+
     _validate_reviewers(reviewers)
-    generic_key_set = bool(os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip())
-    generic_base_set = bool(os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip())
+    generic_key_set = bool(_clean_copied_text(os.environ.get("ASSERTBOARD_LLM_API_KEY", "")))
+    generic_base_set = bool(_clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", "")))
     results: list[dict[str, Any]] = []
     for rv in reviewers:
         spec_known = PROVIDERS.get(rv.provider)
@@ -109,7 +113,7 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
         _, _, base_url_source = _resolve_endpoint_for_provider(rv.provider)
         if generic_key_set:
             key_env_used = "ASSERTBOARD_LLM_API_KEY"
-        elif key_env_name and os.environ.get(key_env_name, "").strip():
+        elif key_env_name and _clean_copied_text(os.environ.get(key_env_name, "")):
             key_env_used = key_env_name
         else:
             key_env_used = ""
@@ -149,6 +153,22 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
         results.append(item)
 
     warnings: list[str] = []
+    cleaned_env_warned: set[str] = set()
+    for item in results:
+        if not item.get("config_ok"):
+            continue
+        ku = str(item.get("key_env_used") or "")
+        if ku and ku not in cleaned_env_warned:
+            raw_env_val = os.environ.get(ku, "")
+            if (
+                raw_env_val != _clean_copied_text(raw_env_val)
+                and any(ch in raw_env_val for ch in ("'", '"', "\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"))
+            ):
+                warnings.append(
+                    f"环境变量 {ku} 含外层引号或零宽不可见字符，本次已自动净化后解析；"
+                    "建议手动清理该环境变量原值，避免其他工具直接读取时鉴权失败"
+                )
+                cleaned_env_warned.add(ku)
     ready_results = [r for r in results if r["config_ok"]]
     if len(ready_results) >= 2 and generic_key_set and any(
         r["key_env_used"] == "ASSERTBOARD_LLM_API_KEY" for r in ready_results
