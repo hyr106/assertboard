@@ -190,20 +190,26 @@ class Proposal:
     location: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        if isinstance(self.side_effects, (list, tuple)):
+            effects = [_safe_text(x) for x in self.side_effects]
+        elif self.side_effects is None:
+            effects = []
+        else:
+            effects = [_safe_text(self.side_effects)]
         return {
-            "assertion_id": self.assertion_id,
-            "kind": self.kind,
-            "description": self.description,
-            "source": self.source,
-            "level": self.level,
-            "designator": self.designator,
-            "action": self.action,
-            "field": self.field_name,
-            "from": self.from_value,
-            "to": self.to_value,
-            "side_effects": self.side_effects,
-            "reason": self.reason,
-            "location": self.location,
+            "assertion_id": _safe_text(self.assertion_id),
+            "kind": _safe_text(self.kind),
+            "description": _safe_text(self.description),
+            "source": _safe_text(self.source),
+            "level": _safe_text(self.level),
+            "designator": _safe_text(self.designator),
+            "action": _safe_text(self.action),
+            "field": _safe_text(self.field_name),
+            "from": _safe_text(self.from_value),
+            "to": _safe_text(self.to_value),
+            "side_effects": effects,
+            "reason": _safe_text(self.reason),
+            "location": _safe_text(self.location),
         }
 
 
@@ -271,14 +277,15 @@ def _mechanical_target(assertion: Assertion, v: Violation) -> tuple[str, str] | 
     if kind not in MECHANICAL_FIELDS:
         return None
     prop, _label = MECHANICAL_FIELDS[kind]
+    params = assertion.params if isinstance(assertion.params, dict) else {}
 
     if kind == "component_value":
-        want = str(assertion.params.get("value", "") or v.expected)
+        want = _safe_text(params.get("value", "") or v.expected)
     elif kind == "component_footprint":
-        want = str(assertion.params.get("footprint", "") or v.expected)
+        want = _safe_text(params.get("footprint", "") or v.expected)
     else:  # component_lcsc
-        want = assertion.params.get("lcsc")
-        want = str(want) if want else ""
+        want = params.get("lcsc")
+        want = _safe_text(want) if want else ""
     if not want:
         return None
     return prop, want
@@ -302,15 +309,26 @@ def build_proposals(
     bom_rows = _bom_index(ctx)
     proposals: list[Proposal] = []
 
-    for r in report.results:
-        if r.verdict != Verdict.FAIL:
+    rows = report.results if isinstance(report.results, (list, tuple)) else []
+    for r in rows:
+        if not isinstance(r, Result) or r.verdict != Verdict.FAIL:
             continue
-        a = by_id.get(r.assertion_id)
+        r_aid = _safe_text(r.assertion_id)
+        a = by_id.get(r_aid)
         if a is None:
             # 报告来自别处（例如归档的模型断言集）时仍要给出方向，不能静默丢弃。
-            a = Assertion(id=r.assertion_id, kind=r.kind, description=r.description)
+            a = Assertion(id=r_aid, kind=_safe_text(r.kind), description=_safe_text(r.description))
 
-        for v in r.violations or [Violation()]:
+        raw_v = r.violations
+        if isinstance(raw_v, (list, tuple)):
+            v_list = list(raw_v) or [Violation()]
+        elif isinstance(raw_v, Violation):
+            v_list = [raw_v]
+        else:
+            v_list = [Violation()]
+        for v in v_list:
+            if not isinstance(v, Violation):
+                v = Violation()
             proposals.append(_proposal_for(a, r, v, ctx, bom_rows, assertions))
 
     return _merge_design_proposals(proposals)
@@ -365,13 +383,13 @@ def _proposal_for(
     assertions: list[Assertion],
 ) -> Proposal:
     base = Proposal(
-        assertion_id=r.assertion_id,
-        kind=r.kind,
-        description=r.description,
-        source=a.source,
+        assertion_id=_safe_text(r.assertion_id),
+        kind=_safe_text(r.kind),
+        description=_safe_text(r.description),
+        source=_safe_text(a.source),
         level=LEVEL_NEEDS_DESIGN,
-        designator=v.designator,
-        location=v.describe(),
+        designator=_safe_text(v.designator),
+        location=_safe_text(v.describe()),
     )
 
     target = _mechanical_target(a, v)
@@ -443,7 +461,16 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
     """
     from .inject import Defect, InjectionError, make_variant  # 同包复用，避免两套复制逻辑漂移
 
-    applied = [p for p in proposals if p.level == LEVEL_MECHANICAL and p.field_name and p.designator]
+    plist = proposals if isinstance(proposals, (list, tuple)) else []
+    applied = [
+        p for p in plist
+        if getattr(p, "level", None) == LEVEL_MECHANICAL
+        and isinstance(getattr(p, "field_name", None), str)
+        and p.field_name
+        and p.field_name not in ("__proto__", "prototype", "constructor")
+        and isinstance(getattr(p, "designator", None), str)
+        and p.designator
+    ]
 
     def _apply(case: str) -> None:
         netlist = _netlist_path(case)
@@ -456,7 +483,7 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
                 comp["props"] = props
             elif not isinstance(props, dict):
                 raise RepairError(f"网表器件 {p.designator} 的 props 必须是 JSON 对象")
-            props[p.field_name] = p.to_value
+            props[p.field_name] = _safe_text(p.to_value)
         _write_text_atomic(netlist, json.dumps(data, ensure_ascii=False, indent=2))
 
     def _verify(case: str) -> bool:
@@ -464,7 +491,7 @@ def apply_to_copy(src_case: str, dst_case: str, proposals: list[Proposal]) -> li
         data = _read_netlist_json(netlist)
         for p in applied:
             comp = _find_comp(data, p.designator)
-            if str((comp.get("props") or {}).get(p.field_name, "")) != p.to_value:
+            if _safe_text((comp.get("props") or {}).get(p.field_name, "")) != _safe_text(p.to_value):
                 return False
         return True
 
@@ -549,8 +576,26 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
     一律算作已修复，就会把「验证不了」谎报成「修好了」——
     这正是本项目最不能犯的错。
     """
-    b = {r.assertion_id: r for r in before.results}
-    a = {r.assertion_id: r for r in after.results}
+    def _vstr(v: Any) -> str:
+        raw = v.value if isinstance(v, Verdict) else v
+        return _safe_text(raw).strip().upper()
+
+    def _collect(rows: Any) -> dict[str, Any]:
+        items = rows if isinstance(rows, (list, tuple)) else []
+        out: dict[str, Any] = {}
+        for r in items:
+            if not isinstance(r, (Result, dict)):
+                continue
+            rid = _safe_text(r.get("id") if isinstance(r, dict) else r.assertion_id)
+            if rid:
+                out[rid] = r
+        return out
+
+    def _vof(r: Any) -> str:
+        return _vstr(r.get("verdict") if isinstance(r, dict) else getattr(r, "verdict", None))
+
+    b = _collect(before.results)
+    a = _collect(after.results)
 
     fixed: list[str] = []
     still: list[str] = []
@@ -564,42 +609,41 @@ def compare_reports(before: Report, after: Report) -> dict[str, Any]:
         rb = b.get(aid)
         ra = a.get(aid)
         if rb is None:
-            changed.append({"id": aid, "before": "(缺失)", "after": ra.verdict.value})
+            changed.append({"id": aid, "before": "(缺失)", "after": _vof(ra)})
             continue
         if ra is None:
             # 修复前有的断言在修复后消失，无法证明已修复，必须阻断而不是静默跳过。
             missing_after.append(aid)
-            changed.append({"id": aid, "before": rb.verdict.value, "after": "(缺失)"})
+            changed.append({"id": aid, "before": _vof(rb), "after": "(缺失)"})
             continue
 
-        if rb.verdict == ra.verdict:
-            if rb.verdict == Verdict.FAIL:
+        vb, va = _vof(rb), _vof(ra)
+        if vb == va:
+            if va == Verdict.FAIL:
                 still.append(aid)
             continue
 
-        if rb.verdict == Verdict.FAIL:
-            if ra.verdict == Verdict.PASS:
+        if vb == Verdict.FAIL:
+            if va == Verdict.PASS:
                 fixed.append(aid)
-            elif ra.verdict == Verdict.FAIL:
+            elif va == Verdict.FAIL:
                 still.append(aid)
             else:
                 unverified_after.append(aid)
-                changed.append(
-                    {"id": aid, "before": rb.verdict.value, "after": ra.verdict.value}
-                )
+                changed.append({"id": aid, "before": vb, "after": va})
             continue
 
-        if ra.verdict == Verdict.FAIL:
+        if va == Verdict.FAIL:
             new_violation.append(aid)
-            changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+            changed.append({"id": aid, "before": vb, "after": va})
             continue
 
-        if ra.verdict == Verdict.ERROR:
+        if va == Verdict.ERROR:
             new_error.append(aid)
-            changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+            changed.append({"id": aid, "before": vb, "after": va})
             continue
 
-        changed.append({"id": aid, "before": rb.verdict.value, "after": ra.verdict.value})
+        changed.append({"id": aid, "before": vb, "after": va})
 
     passed = (
         not new_violation
@@ -780,6 +824,8 @@ _LEVEL_LABEL = {
 
 
 def render_markdown(study: dict[str, Any]) -> str:
+    if not isinstance(study, dict):
+        raise ValueError(f"修复研究数据必须是 dict，实际为 {type(study).__name__}")
     lines: list[str] = []
     lines.append(f"# 修复提案与回归验证：{_safe_text(study.get('case'))}")
     lines.append("")
@@ -843,6 +889,8 @@ def render_markdown(study: dict[str, Any]) -> str:
     lines.append("")
 
     rr = study.get("runtime_refresh")
+    if rr is not None and not isinstance(rr, dict):
+        rr = {"refreshed": False, "reason": _safe_text(rr)}
     if rr is not None:
         if rr.get("refreshed"):
             lines.append(
@@ -858,7 +906,7 @@ def render_markdown(study: dict[str, Any]) -> str:
     bs = reg.get("before_summary") or {}
     as_ = reg.get("after_summary") or {}
     for key, label in (("total", "断言总数"), ("pass", "PASS"), ("fail", "FAIL"), ("unverifiable", "UNVERIFIABLE"), ("error", "ERROR")):
-        lines.append(f"| {label} | {bs.get(key, 0) if isinstance(bs, dict) else 0} | {as_.get(key, 0) if isinstance(as_, dict) else 0} |")
+        lines.append(f"| {label} | {_safe_text(bs.get(key, 0)) if isinstance(bs, dict) else '0'} | {_safe_text(as_.get(key, 0)) if isinstance(as_, dict) else '0'} |")
     lines.append("")
 
     def _join_ids(items: object) -> str:

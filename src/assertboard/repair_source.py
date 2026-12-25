@@ -47,13 +47,28 @@ class ConfirmationGateError(ValueError):
     """人工确认门禁拒绝执行（缺少确认人、缺少提案 ID、或尝试写回非机械提案）。"""
 
 
+def _rs_text(value: Any) -> str:
+    """安全字符串：None 归空串、超大整数/坏 __str__ 不抛错、孤立代理替换为 '?'。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 def validate_confirmed_proposals(
     proposals: list[Proposal],
     confirm_ids: list[str] | None,
     confirmed_by: str | None,
 ) -> list[Proposal]:
     """校验人工确认凭据与提案级别，返回允许执行的 mechanical 提案列表。"""
-    approver = confirmed_by.strip() if isinstance(confirmed_by, str) else ""
+    approver = _rs_text(confirmed_by).strip() if isinstance(confirmed_by, str) else ""
     if not approver:
         raise ConfirmationGateError(
             "写回前必须人工确认：请通过 --confirmed-by <确认人> 明确记录确认人"
@@ -79,9 +94,13 @@ def validate_confirmed_proposals(
             "写回前必须人工确认：请通过 --confirm-proposal <断言ID> 显式指定要应用的提案"
         )
 
+    if not isinstance(proposals, (list, tuple)):
+        raise ConfirmationGateError("提案列表必须是 Proposal 列表")
     by_id: dict[str, list[Proposal]] = {}
     for p in proposals:
-        by_id.setdefault(p.assertion_id, []).append(p)
+        if not isinstance(p, Proposal):
+            raise ConfirmationGateError(f"提案列表含非 Proposal 条目（{type(p).__name__}），拒绝执行")
+        by_id.setdefault(_rs_text(p.assertion_id), []).append(p)
 
     selected: list[Proposal] = []
     seen: set[str] = set()
@@ -92,7 +111,8 @@ def validate_confirmed_proposals(
         matches = by_id.get(pid)
         if not matches:
             raise ConfirmationGateError(
-                f"确认的提案 ID 不存在于本次违反提案中：{pid}（可选：{sorted(by_id)}）"
+                f"确认的提案 ID 不存在于本次违反提案中：{_rs_text(pid)}"
+                f"（可选：{_rs_text(sorted(by_id))}）"
             )
         for p in matches:
             if p.level != LEVEL_MECHANICAL:
@@ -127,6 +147,13 @@ def validate_confirmed_proposals(
                 raise ConfirmationGateError(
                     f"提案 {p.assertion_id} 的字段名为 JavaScript 原型危险键（{p.field_name}），拒绝写回"
                 )
+            for _field_val in (p.assertion_id, p.designator, p.field_name, p.to_value):
+                try:
+                    _field_val.encode("utf-8")
+                except UnicodeEncodeError as exc:
+                    raise ConfirmationGateError(
+                        f"提案 {_rs_text(pid)} 的标识/目标字段含孤立代理字符，拒绝写回"
+                    ) from exc
             selected.append(p)
 
     return selected
@@ -145,17 +172,18 @@ def build_source_api_patch_script(proposals: list[Proposal]) -> str:
     - `eda.sch_Document.save`
     - `eda.sch_ManufactureData.getNetlistFile`
     """
+    plist = proposals if isinstance(proposals, (list, tuple)) else []
     patches = [
         {
-            "assertion_id": p.assertion_id,
-            "designator": p.designator,
-            "field": p.field_name,
-            "from_value": p.from_value,
-            "to_value": p.to_value,
+            "assertion_id": _rs_text(getattr(p, "assertion_id", "")),
+            "designator": _rs_text(getattr(p, "designator", "")),
+            "field": _rs_text(getattr(p, "field_name", "")),
+            "from_value": _rs_text(getattr(p, "from_value", "")),
+            "to_value": _rs_text(getattr(p, "to_value", "")),
         }
-        for p in proposals
+        for p in plist
     ]
-    patches_json = json.dumps(patches, ensure_ascii=False, indent=2)
+    patches_json = json.dumps(patches, ensure_ascii=False, indent=2, default=str)
 
     return f"""// AssertBoard Source API 修复脚本（须经人工确认后仅在工程副本执行）
 const patches = {patches_json};
@@ -211,6 +239,7 @@ for (const item of patches) {{
   pending.get(item.designator).push(item);
 }}
 const doneIds = new Set();
+const doneRefs = new Set();
 
 for (const page of pages) {{
   const tabId = await eda.dmt_EditorControl.openDocument(page.uuid);
@@ -259,6 +288,7 @@ for (const page of pages) {{
       if (actual === item.to_value) {{
         out.verified.push(item.assertion_id);
         doneIds.add(item.assertion_id);
+        doneRefs.add(item);
       }} else {{
         out.errors.push(
           `回读不匹配: ${{des}}.${{item.field}} 期望 ${{item.to_value}} 实际 ${{actual}}`
@@ -275,7 +305,7 @@ for (const page of pages) {{
 }}
 
 for (const item of patches) {{
-  if (!doneIds.has(item.assertion_id)) {{
+  if (!doneRefs.has(item) && !out.missing.includes(item.assertion_id)) {{
     out.missing.push(item.assertion_id);
   }}
 }}
@@ -308,9 +338,13 @@ def _case_fingerprint(case_dir: str) -> str:
         for fn in sorted(files):
             full = os.path.join(root, fn)
             rel = os.path.relpath(full, case_dir).replace("\\", "/")
-            h.update(rel.encode("utf-8"))
+            h.update(rel.encode("utf-8", errors="surrogatepass"))
             with open(full, "rb") as f:
-                h.update(f.read())
+                while True:
+                    chunk = f.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    h.update(chunk)
     return h.hexdigest()
 
 
@@ -413,9 +447,13 @@ def _execute_live_source_patch(
             if not invoke_value.get("ready"):
                 reason = "waitForReady 未就绪，未执行写回"
             elif errs:
-                reason = "Source API 写回报错：" + "；".join(str(x) for x in errs)
+                reason = "Source API 写回报错：" + "；".join(_rs_text(x) for x in errs[:20])
             elif missing:
-                reason = f"部分确认提案未能在原理图中定位并回读确认：{missing}"
+                reason = (
+                    "部分确认提案未能在原理图中定位并回读确认："
+                    + "、".join(_rs_text(x) for x in missing[:20])
+                    + (f" …（共 {len(missing)} 项）" if len(missing) > 20 else "")
+                )
             elif not consistent_ok or not persist_ok:
                 reason = "写回后等待屏障未通过（waitForAllDocsConsistent / waitForPersistReady）"
             else:
@@ -433,9 +471,9 @@ def _execute_live_source_patch(
                             reason = f"修复后网表路径逃逸副本目录，拒绝写入: {nl_path}"
                         else:
                             _write_text_atomic(nl_path, netlist_text)
-                    except (RepairError, OSError, RuntimeError) as exc:
+                    except (RuntimeError, OSError, ValueError, TypeError) as exc:
                         ok = False
-                        reason = f"修复后网表写入副本失败: {type(exc).__name__}: {exc}"
+                        reason = f"修复后网表写入副本失败: {type(exc).__name__}: {_rs_text(exc)}"
     finally:
         closed, cerr = run_step(
             "session_close",
@@ -448,7 +486,7 @@ def _execute_live_source_patch(
             close_msg = f"session close 失败：{cerr or closed_payload.get('error')}"
             reason = f"{reason}；{close_msg}" if reason else close_msg
 
-    return ok, reason, invoke_value
+    return ok, _rs_text(reason), invoke_value
 
 
 def _write_text_atomic(path: Path, text: str) -> None:
@@ -492,6 +530,10 @@ def apply_confirmed_via_source_api(
     runtime_refresher: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """人工确认门禁 + Source API 脚本生成/副本写回 + 格式校验 + 全量回归。"""
+    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
+        raise ValueError(f"案例目录路径必须是非空字符串或路径对象，实际为 {type(case_dir).__name__}")
+    if not isinstance(work_dir, (str, os.PathLike)) or not str(work_dir).strip():
+        raise ValueError(f"修复工作目录路径必须是非空字符串或路径对象，实际为 {type(work_dir).__name__}")
     case_abs = Path(case_dir).resolve()
     work_abs = Path(work_dir).resolve()
     if (
@@ -501,9 +543,11 @@ def apply_confirmed_via_source_api(
     ):
         raise ValueError(
             "修复工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
-            f"case={case_dir}, work={work_dir}"
+            f"case={_rs_text(case_dir)}, work={_rs_text(work_dir)}"
         )
-    source_digest_before = _case_fingerprint(case_dir)
+    if not case_abs.is_dir():
+        raise ValueError(f"源案例目录不存在或不是目录: {_rs_text(case_dir)}")
+    source_digest_before = _case_fingerprint(str(case_abs))
 
     before = case_runner(case_dir, assertion_file)
     proposals = build_proposals(case_dir, assertion_file, report=before)
@@ -516,7 +560,7 @@ def apply_confirmed_via_source_api(
     _write_text_atomic(script_path, script)
 
     confirmation = {
-        "confirmed_by": (confirmed_by or "").strip(),
+        "confirmed_by": _rs_text(confirmed_by).strip(),
         "confirmed_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "confirmed_proposals": [p.assertion_id for p in selected],
         "source_sha256_before": source_digest_before,
@@ -524,7 +568,7 @@ def apply_confirmed_via_source_api(
     }
     audit_path = work / "confirmation-audit.json"
     _write_text_atomic(
-        audit_path, json.dumps(confirmation, ensure_ascii=False, indent=2) + "\n"
+        audit_path, json.dumps(confirmation, ensure_ascii=False, indent=2, default=str) + "\n"
     )
 
     copy_dir = work / "source-repair-copy"
@@ -601,13 +645,15 @@ def apply_confirmed_via_source_api(
         if eprj is not None:
             validator = format_validator or validate_project
             format_result = validator(eprj.parent)
+            if not isinstance(format_result, dict):
+                format_result = {"status": "error", "reason": f"格式校验返回非对象（{type(format_result).__name__}）"}
             if format_result.get("status") != "passed":
                 source_digest_after = _case_fingerprint(case_dir)
                 return {
                     "case": before.case,
                     "status": "blocked",
                     "exit_code": 2,
-                    "reason": f"写回后官方格式校验未通过：{format_result.get('reason', format_result.get('status'))}",
+                    "reason": f"写回后官方格式校验未通过：{_rs_text(format_result.get('reason', format_result.get('status')))}",
                     "execution_mode": execution_mode,
                     "confirmation": confirmation,
                     "applied": [p.assertion_id for p in selected],

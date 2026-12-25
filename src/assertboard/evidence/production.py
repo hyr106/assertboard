@@ -50,10 +50,25 @@ class CplRow:
 
 
 def _pick(row: dict[str, str], *names: str) -> str:
-    """按候选表头名取值，兼容不同版本导出字段命名。"""
+    """按候选表头名取值，兼容不同版本导出字段命名；非 str/None/代理字符安全归一。"""
+    if not isinstance(row, dict):
+        return ""
     for n in names:
         if n in row:
-            return row[n]
+            v = row[n]
+            if v is None:
+                return ""
+            if isinstance(v, str):
+                try:
+                    v.encode("utf-8")
+                    return v
+                except UnicodeEncodeError:
+                    return v.encode("utf-8", errors="replace").decode("utf-8")
+            try:
+                s = str(v)
+            except Exception:
+                s = f"<{type(v).__name__}>"
+            return s.encode("utf-8", errors="replace").decode("utf-8")
     return ""
 
 

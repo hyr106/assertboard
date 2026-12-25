@@ -114,6 +114,20 @@ class TestConfirmationGate(unittest.TestCase):
             with self.assertRaises(ConfirmationGateError, msg=f"must reject {kw}"):
                 validate_confirmed_proposals([cand], [cand.assertion_id], "alice")
 
+        # 批次 AS：孤立代理目标值/非 Proposal 列表/非 str assertion_id 混合排序均安全拒绝且不抛裸 TypeError
+        with self.assertRaises(ConfirmationGateError):
+            validate_confirmed_proposals(
+                [dataclasses.replace(base_p, to_value="X" + chr(0xD800))], ["B1-3"], "alice"
+            )
+        with self.assertRaises(ConfirmationGateError):
+            validate_confirmed_proposals(None, ["B1-3"], "alice")  # type: ignore[arg-type]
+        with self.assertRaises(ConfirmationGateError):
+            validate_confirmed_proposals(["not-proposal"], ["B1-3"], "alice")  # type: ignore[list-item]
+        _odd_p = dataclasses.replace(base_p, assertion_id=123)  # type: ignore[arg-type]
+        with self.assertRaises(ConfirmationGateError) as _cm_odd:
+            validate_confirmed_proposals([_odd_p, base_p], ["NO-SUCH"], "alice")
+        str(_cm_odd.exception).encode("utf-8")
+
 
 class TestSourceApiScriptAndRegression(unittest.TestCase):
     def test_generated_script_uses_official_source_api_and_wait_barriers(self):
@@ -137,6 +151,100 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
         self.assertIn("eda.sch_Document.save()", script)
         self.assertIn('"designator": "R5"', script)
         self.assertIn('"to_value": "220Ω"', script)
+
+        # 批次 AS：同一断言多器件提案在原理图只命中部分器件时，脚本必须报告 missing 而非误判全部完成。
+        # 结构断言 + 若本机有 node 则用 mock eda 真实执行生成的 JS 验证跨语言行为（纯离线，无外呼）。
+        import dataclasses as _dc_as
+        import shutil as _shutil_as
+        import subprocess as _sub_as
+
+        _p1_as = Proposal(
+            assertion_id="B1-5", kind="component_value", description="R1", source="intent",
+            level=LEVEL_MECHANICAL, designator="R1", field_name="Value", from_value="100Ω", to_value="220Ω",
+        )
+        _p2_as = Proposal(
+            assertion_id="B1-5", kind="component_value", description="R2", source="intent",
+            level=LEVEL_MECHANICAL, designator="R2", field_name="Value", from_value="100Ω", to_value="220Ω",
+        )
+        _script_as = build_source_api_patch_script([_p1_as, _p2_as])
+        self.assertIn("doneRefs.has(item)", _script_as)
+        self.assertNotIn("!doneIds.has(item.assertion_id)", _script_as)
+        _bad_s_as = build_source_api_patch_script([_dc_as.replace(_p1_as, from_value="bad" + chr(0xD800))])
+        self.assertNotIn(chr(0xD800), _bad_s_as)
+        _bad_s_as.encode("utf-8")
+
+        _node_as = _shutil_as.which("node")
+        if _node_as:
+            _js_lines_as = [
+                "const fs = require('fs');",
+                "const scriptText = fs.readFileSync(process.argv[2], 'utf8');",
+                "function makeEda(compsList) {",
+                "  const comps = compsList.map((c) => {",
+                "    let props = { Value: c.value };",
+                "    const ref = {",
+                "      getState_Designator: () => c.des,",
+                "      getState_PrimitiveId: () => c.id,",
+                "      getState_OtherProperty: () => Object.assign({}, props),",
+                "    };",
+                "    return { id: c.id, ref: ref, setProps: (np) => { props = np; } };",
+                "  });",
+                "  const byId = {};",
+                "  comps.forEach((c) => { byId[c.id] = c; });",
+                "  return {",
+                "    dmt_Project: {",
+                "      waitForReady: async () => true,",
+                "      getCurrentProjectInfo: async () => ({ uuid: 'proj-1' }),",
+                "    },",
+                "    sch_SourceDocument: { waitForPersistReady: async () => ({ ok: true }) },",
+                "    dmt_Schematic: { getAllSchematicsInfo: async () => [{ page: [{ uuid: 'pg1', name: 'P1' }] }] },",
+                "    dmt_EditorControl: {",
+                "      openDocument: async () => 'tab1',",
+                "      waitForDocumentReady: async () => true,",
+                "    },",
+                "    sch_Document: {",
+                "      waitForAllDocsConsistent: async () => ({ ok: true }),",
+                "      save: async () => true,",
+                "    },",
+                "    sch_PrimitiveComponent: {",
+                "      getAll: async () => comps.map((c) => c.ref),",
+                "      modify: async (id, opts) => {",
+                "        const entry = byId[id];",
+                "        if (entry && opts && opts.otherProperty) entry.setProps(opts.otherProperty);",
+                "      },",
+                "      get: async (id) => byId[id].ref,",
+                "    },",
+                "    sch_ManufactureData: {",
+                "      getNetlistFile: async () => ({ arrayBuffer: async () => new Uint8Array([123, 125]).buffer }),",
+                "    },",
+                "  };",
+                "}",
+                "(async () => {",
+                "  const fn = new Function('eda', ['return (async () => {', scriptText, '})();'].join(String.fromCharCode(10)));",
+                "  const allFound = await fn(makeEda([{ id: 'c1', des: 'R1', value: '100Ω' }, { id: 'c2', des: 'R2', value: '100Ω' }]));",
+                "  const partial = await fn(makeEda([{ id: 'c1', des: 'R1', value: '100Ω' }]));",
+                "  const summary = {",
+                "    allFound: { missing: allFound.missing, errors: allFound.errors, verified: allFound.verified },",
+                "    partial: { missing: partial.missing, errors: partial.errors },",
+                "  };",
+                "  process.stdout.write(JSON.stringify(summary));",
+                "})().catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });",
+            ]
+            with tempfile.TemporaryDirectory() as _td_as:
+                _script_file = Path(_td_as) / "patch.js"
+                _runner_file = Path(_td_as) / "run_patch.js"
+                _script_file.write_text(_script_as, encoding="utf-8")
+                _runner_file.write_text("\n".join(_js_lines_as), encoding="utf-8")
+                _proc_as = _sub_as.run(
+                    [_node_as, str(_runner_file), str(_script_file)],
+                    capture_output=True, text=True, encoding="utf-8", timeout=30,
+                )
+            self.assertEqual(_proc_as.returncode, 0, _proc_as.stderr)
+            _out_as = json.loads(_proc_as.stdout)
+            self.assertEqual(_out_as["allFound"]["missing"], [])
+            self.assertEqual(_out_as["allFound"]["errors"], [])
+            self.assertEqual(len(_out_as["allFound"]["verified"]), 2)
+            self.assertEqual(_out_as["partial"]["missing"], ["B1-5"])
+            self.assertEqual(_out_as["partial"]["errors"], [])
 
     def test_overlapping_work_dir_is_rejected_before_reading_or_writing(self):
         before = _case_fingerprint(CASE1)

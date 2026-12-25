@@ -367,6 +367,42 @@ class TestCompareSemantics(unittest.TestCase):
         self.assertTrue(reg["passed"])
         self.assertEqual(reg["verdict_changed"], [{"id": "A-1", "before": "PASS", "after": "UNVERIFIABLE"}])
 
+        # 批次 AS：Result.verdict 为裸字符串、results 含非 Result 项、results=None 时 compare_reports 不抛 AttributeError
+        import json as _json_as
+        from assertboard.repair import Proposal as _Prop_as
+        _b_s = Report(case="s", results=[Result("X1", "k", "d", "PASS"), "bad-row"])  # type: ignore[arg-type,list-item]
+        _a_s = Report(case="s", results=[Result("X1", "k", "d", "FAIL")])
+        _reg_s = compare_reports(_b_s, _a_s)
+        self.assertFalse(_reg_s["passed"])
+        self.assertEqual(_reg_s["new_violation"], ["X1"])
+        self.assertEqual(_reg_s["verdict_changed"], [{"id": "X1", "before": "PASS", "after": "FAIL"}])
+        self.assertEqual(
+            compare_reports(Report("n", results=None), _a_s)["verdict_changed"],
+            [{"id": "X1", "before": "(缺失)", "after": "FAIL"}],
+        )
+        _reg_none = compare_reports(Report("n", results=None), Report("n2", results=[]))
+        self.assertTrue(_reg_none["passed"])
+
+        # Proposal.to_dict 对代理/非列表 side_effects 安全清洗；BOM _pick 非 str 值归一
+        _pd_as = _Prop_as(
+            assertion_id="A" + chr(0xD800), kind="k", description="d" + chr(0xD800), source="s",
+            level=LEVEL_MECHANICAL, side_effects="effect" + chr(0xD800),
+        ).to_dict()
+        _json_as.dumps(_pd_as, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        self.assertEqual(_pd_as["assertion_id"], "A?")
+        self.assertEqual(_pd_as["side_effects"], ["effect?"])
+
+        from assertboard.evidence.production import load_bom as _lb_as
+        from unittest import mock as _m_as
+        with _m_as.patch("assertboard.evidence.production.read_xlsx_dicts", return_value=[
+            {"Designator": None, "Value": 10**5000, "Footprint": "R0603" + chr(0xD800), "Comment": "C1"},
+        ]):
+            _boms_as = _lb_as("fake.xlsx")
+        self.assertEqual(_boms_as[0].designator, "")
+        self.assertIsInstance(_boms_as[0].value, str)
+        self.assertEqual(_boms_as[0].footprint, "R0603?")
+        _json_as.dumps([{"value": _boms_as[0].value, "fp": _boms_as[0].footprint}], ensure_ascii=False).encode("utf-8")
+
     def test_missing_after_result_blocks_regression(self):
         """修复后某条断言结果消失，不能当作已修复或忽略，必须阻断。"""
         b, a = self._reports(
