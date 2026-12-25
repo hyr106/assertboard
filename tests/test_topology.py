@@ -484,6 +484,28 @@ class TestViaThroughMultinetDevice(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.FAIL)
 
+        # 批次 AT：via 为 dict 等非列表容器时按 _token_list 归一口径处理，不得在 _allowed_edges 中过滤掉全部边
+        from types import SimpleNamespace as _NS_at
+
+        def _mkc_at(des, pairs):
+            pins = {str(i): _NS_at(net=n, number=str(i)) for i, n in enumerate(pairs, 1)}
+            return _NS_at(designator=des, pins=pins)
+
+        _nl_at = _NS_at(components={
+            "r1": _mkc_at("R1", ["NA", "NB"]),
+            "r2": _mkc_at("R2", ["NB", "NC"]),
+            "u1": _mkc_at("U1", ["NA", "NB", "NC"]),
+        })
+        _topo_at = build_topology(_nl_at)
+        _p_empty = find_path(_topo_at, "NA", "NC", via=[])
+        _p_dict = find_path(_topo_at, "NA", "NC", via={"R": 1})  # type: ignore[arg-type]
+        self.assertTrue(_p_empty.found)
+        self.assertEqual(_p_dict.found, _p_empty.found)
+        self.assertEqual(len(_p_dict.path or []), len(_p_empty.path or []))
+        self.assertEqual(reachable(_topo_at, "NA", via=[]), reachable(_topo_at, "NA", via={"R": 1}))  # type: ignore[arg-type]
+        self.assertIsNone(via_blocked_by_multinet(_topo_at, via={"U": 1}))  # type: ignore[arg-type]
+        self.assertTrue(matches_via("R1", "R"))  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

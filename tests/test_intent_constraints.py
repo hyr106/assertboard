@@ -101,3 +101,14 @@ class TestIntentConstraints(unittest.TestCase):
         self.assertIn(alternate_uuid, result.violations[0].actual)
         board.components["U1"].footprint_uuid = "unknown"
         self.assertEqual(self.check(kind, **config).verdict, Verdict.UNVERIFIABLE)
+
+        # 批次 AT：intent_params 分发入口对非 dict params 与混合类型 dict 键不抛 TypeError/AttributeError
+        from assertboard.intent_params import coverage_intent_error as _cie_at
+        from assertboard.intent_params import production_intent_error as _pie_at
+
+        self.assertTrue(_cie_at("component_attribute_present", None))  # type: ignore[arg-type]
+        self.assertEqual(_cie_at("not_a_coverage_kind", None), "")  # type: ignore[arg-type]
+        self.assertTrue(_pie_at("led_matrix_connectivity", None))  # type: ignore[arg-type]
+        self.assertEqual(_pie_at("not_a_prod_kind", None), "")  # type: ignore[arg-type]
+        _err_kp = _pie_at("key_part_present", {"parts": [{"designator": "R1", "zzz": "y", 1: "x"}]})  # type: ignore[dict-item]
+        self.assertIn("不支持的字段", _err_kp)

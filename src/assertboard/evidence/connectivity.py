@@ -39,6 +39,21 @@ from .via_layers import OUTER_LAYERS, ViaLayers, load_via_layers
 MULTI_LAYER_ID = 12
 
 
+def _st(value: object) -> str:
+    """安全字符串：None 归空串、坏 __str__ 与孤立代理字符安全降级。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 def _finite_nums(*vals) -> bool:
     for v in vals:
         if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -143,7 +158,13 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
         return []
     theta = math.radians(arc.angle_deg)
     steps = max(4, int(math.ceil(abs(arc.angle_deg) / max(1.0, max_step_deg))))
-    mode = str(arc.arc_type or "DOT").upper()
+    if steps > 720:
+        return []
+    mode = _st(arc.arc_type or "DOT").upper()
+    if not _finite_nums(max_step_deg):
+        max_step_deg = 10.0
+    if abs(arc.angle_deg) > 720.0:
+        return []
     pts: list[tuple[float, float]] = []
     if mode == "CENT":
         cx, cy = arc.x1, arc.y1
@@ -226,16 +247,20 @@ def unmodeled_copper_reason(
     """
     hits: list[str] = []
     modeled_ids = modeled_pour_ids or set()
-    if board.plane_layer_ids:
-        hits.append(f"内电层 {sorted(board.plane_layer_ids, key=str)} 的负片铜皮未重建")
-    for p in getattr(board, "pours", []) or []:
-        label = p.name or p.pour_type or "?"
-        if p.net == net:
-            if p.record_id and p.record_id in modeled_ids:
+    _plane_ids = getattr(board, "plane_layer_ids", None)
+    if _plane_ids:
+        hits.append(f"内电层 {sorted(_plane_ids, key=str)} 的负片铜皮未重建")
+    pours_raw = getattr(board, "pours", None)
+    for p in (pours_raw if isinstance(pours_raw, (list, tuple)) else []):
+        _pnet = getattr(p, "net", "")
+        label = _st(getattr(p, "name", "") or getattr(p, "pour_type", "") or "?")
+        if _pnet == net:
+            _prid = _st(getattr(p, "record_id", ""))
+            if _prid and _prid in modeled_ids:
                 continue
-            hits.append(f"同网络覆铜（layer {p.layer_id}, name={label}）")
-        elif not p.net:
-            hits.append(f"未标注网络的铜层覆铜（layer {p.layer_id}）")
+            hits.append(f"同网络覆铜（layer {_st(getattr(p, 'layer_id', ''))}, name={label}）")
+        elif not _pnet:
+            hits.append(f"未标注网络的铜层覆铜（layer {_st(getattr(p, 'layer_id', ''))}）")
     for u in getattr(board, "unmodeled_copper", []) or []:
         if not isinstance(u, dict):
             hits.append("未建模铜几何记录（格式异常）")
@@ -273,8 +298,12 @@ def analyze_net(
     include_filled_pours: bool = False,
 ) -> NetConnectivity:
     """分析单个网络的铜连通性（含直走线、合法 TPcbArc 圆弧走线、过孔及可选 POURED 铜皮孤岛）。"""
-    pads = [p for p in board.pads if p.net == net]
-    raw_tracks = list(board.tracks_of(net))
+    _pads_raw = getattr(board, "pads", None)
+    pads = [p for p in (_pads_raw if isinstance(_pads_raw, list) else []) if getattr(p, "net", None) == net]
+    try:
+        raw_tracks = list(board.tracks_of(net))
+    except (TypeError, AttributeError):
+        raw_tracks = []
     tracks: list[PcbTrack] = []
     unverified: list[str] = []
     invalid_pads: set[int] = set()
@@ -289,16 +318,16 @@ def analyze_net(
         )
         if not fields_ok or not layer_ok or pad.width_mil < 0 or pad.height_mil < 0 or pad.hole_mil < 0:
             invalid_pads.add(pi)
-            unverified.append(f"焊盘 {pad.designator}.{pad.pin} 的几何/钻孔/层信息无效，未纳入连通性判定")
+            unverified.append(f"焊盘 {_st(pad.designator)}.{_st(pad.pin)} 的几何/钻孔/层信息无效，未纳入连通性判定")
     for track in raw_tracks:
-        if not (track.source_geometry_known and track.source_layer_known):
-            unverified.append(f"走线 {track.record_id or '?'} 的层/几何未知，未纳入连通性判定")
+        if not (getattr(track, "source_geometry_known", False) and getattr(track, "source_layer_known", False)):
+            unverified.append(f"走线 {_st(getattr(track, 'record_id', '')) or '?'} 的层/几何未知，未纳入连通性判定")
             continue
         geom_ok = _finite_nums(
             track.x1, track.y1, track.x2, track.y2, track.width_mil
         )
         if not geom_ok or track.width_mil < 0:
-            unverified.append(f"走线 {track.record_id or '?'} 的几何/线宽无效，未纳入连通性判定")
+            unverified.append(f"走线 {_st(getattr(track, 'record_id', '')) or '?'} 的几何/线宽无效，未纳入连通性判定")
             continue
         tracks.append(track)
     arcs = list(board.arcs_of(net)) if hasattr(board, "arcs_of") else []
@@ -325,15 +354,17 @@ def analyze_net(
                 )
         else:
             unverified.append(
-                f"圆弧走线 {arc.record_id or '?'} 的几何无法离散为有限弦段，未纳入连通性判定"
+                f"圆弧走线 {_st(getattr(arc, 'record_id', '')) or '?'} 的几何无法离散为有限弦段，未纳入连通性判定"
             )
     pour_islands: list[tuple[int, list]] = []
     modeled_pour_ids: set[str] = set()
     if include_filled_pours:
-        for p in getattr(board, "pours", []) or []:
-            if p.net != net or not p.has_fill_record or not p.record_id:
+        for p in (getattr(board, "pours", None) or []):
+            _prid = _st(getattr(p, "record_id", ""))
+            if getattr(p, "net", None) != net or not getattr(p, "has_fill_record", False) or not _prid:
                 continue
-            fills = (getattr(board, "filled_pours", None) or {}).get(p.record_id)
+            _fp_src = getattr(board, "filled_pours", None)
+            fills = _fp_src.get(_prid) if isinstance(_fp_src, dict) else None
             if isinstance(fills, list) and fills:
                 valid_paths: list[list] = []
                 for fp in fills:
@@ -344,11 +375,11 @@ def analyze_net(
                 if valid_paths:
                     modeled_pour_ids.add(p.record_id)
                     for fp in valid_paths:
-                        pour_islands.append((p.layer_id, fp))
+                        pour_islands.append((getattr(p, "layer_id", 0), fp))
 
     result = NetConnectivity(
-        net=net,
-        pads=[(p.designator, p.pin) for p in pads],
+        net=_st(net),
+        pads=[(_st(p.designator), _st(p.pin)) for p in pads],
         track_count=len(raw_tracks),
         arc_count=modeled_arcs,
         via_count=len(vias),
@@ -361,7 +392,7 @@ def analyze_net(
     if vias:
         layout = layer_layout if layer_layout is not None else load_via_layers(board)
         for via in vias:
-            identity = via.record_id or "无图元 ID"
+            identity = _st(via.record_id) or "无图元 ID"
             layers = layout.contact_layers(via)
             if (layers is None or not via.source_position_known
                     or not _finite_nums(via.x_mil, via.y_mil, via.diameter_mil)
@@ -477,7 +508,7 @@ def analyze_net(
 
     groups: dict[int, list[tuple[str, str]]] = {}
     for pi, p in enumerate(pads):
-        groups.setdefault(uf.find(pad_i(pi)), []).append((p.designator, p.pin))
+        groups.setdefault(uf.find(pad_i(pi)), []).append((_st(p.designator), _st(p.pin)))
 
     result.groups = sorted((sorted(g) for g in groups.values()), key=lambda g: (-len(g), g))
     if len(result.groups) > 1:
@@ -506,13 +537,20 @@ def analyze_board(
     """分析多个网络（默认全部有焊盘的网络）。"""
     if nets is None:
         nets = sorted({p.net for p in board.pads if isinstance(p.net, str) and p.net})
+    elif isinstance(nets, str):
+        nets = [nets]
+    elif not isinstance(nets, (list, tuple, set, frozenset)):
+        nets = []
     layout = load_via_layers(board)
-    return {
-        n: analyze_net(
+    out: dict[str, NetConnectivity] = {}
+    for raw_n in nets:
+        n = _st(raw_n)
+        if not n:
+            continue
+        out[n] = analyze_net(
             board,
             n,
             layer_layout=layout,
             include_filled_pours=include_filled_pours,
         )
-        for n in nets
-    }
+    return out

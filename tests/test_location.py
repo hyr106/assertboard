@@ -154,6 +154,42 @@ class TestSchematicEvidence(unittest.TestCase):
             sch = parse_schematic(path)
         self.assertIsNone(sch.by_designator("R2"))
 
+        # 批次 AT：空 body 墓碑记录撤销先前同 id 的 COMPONENT / ATTR，同 id ATTR 改键不残留旧键
+        import json as _json_at
+        from assertboard.evidence.schematic import Schematic as _Sch_at
+
+        def _ln_at(h, b=None):
+            tail = "|" if b is None else _json_at.dumps(b) + "|"
+            return _json_at.dumps(h) + "||" + tail
+
+        _lines_at = [
+            _ln_at({"type": "DOCHEAD", "id": "d1"}, {}),
+            _ln_at({"type": "META", "id": "m1"}, {"title": "T_AT"}),
+            _ln_at({"type": "COMPONENT", "id": "c1"}, {"x": 10, "y": 20}),
+            _ln_at({"type": "ATTR", "id": "a1"}, {"parentId": "c1", "key": "Designator", "value": "R1"}),
+            _ln_at({"type": "COMPONENT", "id": "c2"}, {"x": 30, "y": 40}),
+            _ln_at({"type": "ATTR", "id": "a2"}, {"parentId": "c2", "key": "Designator", "value": "R2"}),
+            _ln_at({"type": "COMPONENT", "id": "c3"}, {"x": 50, "y": 60}),
+            _ln_at({"type": "ATTR", "id": "a3"}, {"parentId": "c3", "key": "Designator", "value": "R3"}),
+            _ln_at({"type": "ATTR", "id": "au1"}, {"parentId": "c3", "key": "Unique ID", "value": "u-old"}),
+            _ln_at({"type": "ATTR", "id": "au1"}, {"parentId": "c3", "key": "Symbol", "value": "sym-x"}),
+            _ln_at({"type": "COMPONENT", "id": "c2"}, None),
+            _ln_at({"type": "ATTR", "id": "a1"}, None),
+        ]
+        with tempfile.TemporaryDirectory() as _td_at:
+            _p_at = os.path.join(_td_at, "tomb.esch2")
+            with open(_p_at, "w", encoding="utf-8") as _f_at:
+                _f_at.write("\n".join(_lines_at) + "\n")
+            _sch_t = parse_schematic(_p_at)
+        self.assertEqual(_sch_t.page_names, ["T_AT"])
+        self.assertIsNone(_sch_t.by_designator("R1"))
+        self.assertIsNone(_sch_t.by_designator("R2"))
+        _r3_at = _sch_t.by_designator("R3")
+        self.assertIsNotNone(_r3_at)
+        self.assertEqual(_r3_at.unique_id, "")
+        self.assertEqual(_r3_at.symbol_uuid, "sym-x")
+        self.assertEqual(_Sch_at(pages=None).page_names, [])
+
     def test_unreadable_dir_is_wrapped_as_schematic_error(self):
         import tempfile
         from unittest import mock

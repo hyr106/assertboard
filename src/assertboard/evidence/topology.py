@@ -225,8 +225,10 @@ class PathSearch:
 
 def _allowed_edges(topo: Topology, via: list[str]) -> dict[str, list[TopoEdge]]:
     adj: dict[str, list[TopoEdge]] = {}
-    for e in topo.edges:
-        if via and not matches_via(e.designator, via):
+    tokens = _token_list(via)
+    edges = topo.edges if isinstance(getattr(topo, "edges", None), list) else []
+    for e in edges:
+        if tokens and not matches_via(e.designator, tokens):
             continue
         adj.setdefault(e.net_a, []).append(e)
         adj.setdefault(e.net_b, []).append(e)
@@ -340,7 +342,8 @@ def via_blocked_by_multinet(topo: Topology, via: list[str]) -> str | None:
     - via 中只要还有可穿越的边（哪怕最终走不通），返回 None——否则会掩盖真实缺陷；
     - via 完全匹配不到任何器件时返回 None——板上根本没有这类器件是真实缺陷，必须 FAIL。
     """
-    if not via:
+    tokens = _token_list(via)
+    if not tokens:
         return None
     multinet = getattr(topo, "multinet", None)
     edges = getattr(topo, "edges", None)
@@ -349,11 +352,11 @@ def via_blocked_by_multinet(topo: Topology, via: list[str]) -> str | None:
     blocked = {
         _safe_text(d): nets
         for d, nets in multinet.items()
-        if matches_via(_safe_text(d), via)
+        if matches_via(_safe_text(d), tokens)
     }
     if not blocked:
         return None
-    if any(matches_via(getattr(e, "designator", ""), via) for e in edges):
+    if any(matches_via(getattr(e, "designator", ""), tokens) for e in edges):
         return None
     parts = []
     for d, nets in sorted(blocked.items()):

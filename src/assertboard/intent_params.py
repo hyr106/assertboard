@@ -1225,6 +1225,8 @@ def coverage_intent_error(kind: str, params: dict) -> str:
     """121–140 类覆盖扩展断言的参数语义校验。"""
     if kind not in COVERAGE_KINDS:
         return ""
+    if not isinstance(params, dict):
+        return "params 须为对象（dict）"
     if kind == "component_attribute_present":
         fields = params.get("fields", ["value_or_mpn"])
         allowed = {"value", "value_or_mpn", "footprint", "mpn", "lcsc"}
@@ -1396,6 +1398,14 @@ def _non_negative_mm(value: object) -> bool:
 
 def production_intent_error(kind: str, params: dict) -> str:
     """Validate runtime production / netlist assertion parameters before probing evidence."""
+    if not isinstance(params, dict):
+        handled = (
+            "runtime_board_size", "runtime_component_count", "netlist_source_consistency",
+            "led_matrix_connectivity", "pcb_pour_net", "manufacture_files_nonempty",
+            "bom_quantity_matches_components", "key_part_present", "lcsc_coverage",
+            "nets_all_routed", "pcb_drc_groups",
+        )
+        return "params 须为对象（dict）" if kind in handled else ""
     if kind == "runtime_board_size":
         if not positive_mm(params.get("width_mm")) or not positive_mm(params.get("height_mm")):
             return "width_mm 与 height_mm 须为有限正数"
@@ -1485,7 +1495,7 @@ def production_intent_error(kind: str, params: dict) -> str:
             if des in seen:
                 return f"parts[{i}].designator 重复: {des}"
             seen.add(des)
-            unknown = sorted(set(item) - allowed)
+            unknown = sorted(set(item) - allowed, key=str)
             if unknown:
                 return f"parts[{i}] 含不支持的字段 {unknown}；仅支持 {sorted(allowed)}"
             for key in ("mpn", "lcsc", "footprint", "value", "device"):

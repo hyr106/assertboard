@@ -212,6 +212,28 @@ class TestPcbTrackPairClearance(unittest.TestCase):
         self.params["layer_ids"] = [15, 16]
         self.assertEqual(self.check().verdict, Verdict.UNVERIFIABLE)
 
+        # 批次 AT：sample_arc_segments 超大角度拒绝 OOM；analyze_board 字符串 nets 与混合 pin 类型不崩溃
+        from assertboard.evidence.pcb import PcbArc as _PArc_at
+        from assertboard.evidence.connectivity import sample_arc_segments as _sarc_at
+
+        self.assertEqual(_sarc_at(_PArc_at("A", 1, 6, 0, 0, 100, 100, 1e9, "DOT")), [])
+        _segs_at = _sarc_at(_PArc_at("A", 1, 6, 0, 0, 100, 100, 90, "DOT"))
+        self.assertGreater(len(_segs_at), 0)
+        self.assertLessEqual(len(_segs_at), 720)
+
+        _b_at = PcbBoard(path="", copper_layer_ids={1, 2})
+        _b_at.pads = [
+            PcbPad("R1", "1", "NET_AT", 0, 0, 12, 12, 1),
+            PcbPad("R1", 2, "NET_AT", 1, 0, 12, 12, 1),  # type: ignore[arg-type]
+        ]
+        _b_at.tracks = [PcbTrack("NET_AT", 1, 6, 0, 0, 1, 0)]
+        _res_at = analyze_board(_b_at, nets="NET_AT")
+        self.assertEqual(list(_res_at.keys()), ["NET_AT"])
+        _grp_at = _res_at["NET_AT"].groups
+        self.assertEqual(len(_grp_at), 1)
+        self.assertTrue(all(isinstance(x, str) and isinstance(y, str) for x, y in _grp_at[0]))
+        self.assertEqual(_grp_at[0], [("R1", "1"), ("R1", "2")])
+
     def test_model_and_evaluator_reject_invalid_intent(self):
         kind = "pcb_track_pair_clearance"
         self.assertEqual(check_param_types(kind, self.params), [])

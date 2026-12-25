@@ -143,7 +143,8 @@ class Schematic:
 
     @property
     def page_names(self) -> list[str]:
-        return [p.name for p in self.pages]
+        pages = self.pages if isinstance(self.pages, list) else []
+        return [_safe_text(p.name) for p in pages if isinstance(p, SchematicPage)]
 
 
 def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
@@ -160,7 +161,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], dict[str, int]]:
     except FileNotFoundError:
         raise
     except (OSError, UnicodeDecodeError, ValueError) as exc:
-        raise SchematicParseError(f"原理图不可读: {path_s}: {_safe_text(exc)}") from exc
+        raise SchematicParseError(f"原理图不可读: {_safe_text(path_s)}: {_safe_text(exc)}") from exc
 
     recs: list[tuple[dict, dict]] = []
     stats = {"lines": 0, "bad_head": 0, "bad_body": 0, "empty_body": 0}
@@ -219,20 +220,32 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
             continue
         raw_pins: dict[str, dict] = {}
         pin_attrs: dict[str, dict[str, object]] = {}
+        pin_attr_locs: dict[str, tuple[str, str]] = {}
         for head, body in doc:
             t = head.get("type")
+            hid = _safe_text(head.get("id") or "")
             if t == "PIN":
-                pid = _safe_text(head.get("id") or "")
-                if pid:
+                if hid:
                     if body:
-                        raw_pins[pid] = body
+                        raw_pins[hid] = body
                     else:
-                        raw_pins.pop(pid, None)
-            elif t == "ATTR" and body:
-                parent = _safe_text(body.get("parentId") or "")
-                key = body.get("key")
-                if parent and key:
-                    pin_attrs.setdefault(parent, {})[_safe_text(key)] = body.get("value")
+                        raw_pins.pop(hid, None)
+            elif t == "ATTR":
+                if not body:
+                    if hid and hid in pin_attr_locs:
+                        _par, _k = pin_attr_locs.pop(hid)
+                        pin_attrs.get(_par, {}).pop(_k, None)
+                else:
+                    parent = _safe_text(body.get("parentId") or "")
+                    key = body.get("key")
+                    if parent and key:
+                        k_str = _safe_text(key)
+                        if hid and hid in pin_attr_locs:
+                            _opar, _ok = pin_attr_locs.pop(hid)
+                            pin_attrs.get(_opar, {}).pop(_ok, None)
+                        pin_attrs.setdefault(parent, {})[k_str] = body.get("value")
+                        if hid:
+                            pin_attr_locs[hid] = (parent, k_str)
         entries: list[tuple[str, float, float, str]] = []
         for pid, body in raw_pins.items():
             pnum = pin_attrs.get(pid, {}).get("Pin Number")
@@ -257,7 +270,7 @@ def parse_schematic(path: str) -> Schematic:
     recs, stats = _read_records(path)
     path_s = os.fspath(path)
     if not recs:
-        raise SchematicParseError(f"原理图文件无有效记录: {path_s}")
+        raise SchematicParseError(f"原理图文件无有效记录: {_safe_text(path_s)}")
 
     # 按 DOCHEAD 分块：前置块含 SYMBOL 符号库，最后一块是图页本体
     docs: list[list[tuple[dict, dict]]] = []
@@ -269,7 +282,7 @@ def parse_schematic(path: str) -> Schematic:
         if cur is not None:
             cur.append((head, body))
     if not docs:
-        raise SchematicParseError(f"原理图文件缺少 DOCHEAD: {path_s}")
+        raise SchematicParseError(f"原理图文件缺少 DOCHEAD: {_safe_text(path_s)}")
 
     symbol_pins = _extract_symbol_pins(docs[:-1])
     page_recs = docs[-1]
@@ -277,20 +290,38 @@ def parse_schematic(path: str) -> Schematic:
     page_name = ""
     raw_comps: dict[str, dict] = {}
     attrs: dict[str, dict[str, str]] = {}
+    attr_locs: dict[str, tuple[str, str]] = {}
 
     for head, body in page_recs:
         t = head.get("type")
-        if t == "META" and not page_name:
+        hid = _safe_text(head.get("id") or "")
+        if t == "META" and body and not page_name:
             page_name = _safe_text(body.get("title") or "")
         elif t == "COMPONENT":
             cid = _safe_text(head.get("id") or "")
-            if cid and body:
-                raw_comps[cid] = body
+            if cid:
+                if body:
+                    raw_comps[cid] = body
+                else:
+                    # 空 body 为删除墓碑记录：撤销先前同 id 的器件，防已删器件复活。
+                    raw_comps.pop(cid, None)
+                    attrs.pop(cid, None)
         elif t == "ATTR":
-            parent = _safe_text(body.get("parentId") or "")
-            key = body.get("key")
-            if parent and key:
-                attrs.setdefault(parent, {})[_safe_text(key)] = body.get("value")
+            if not body:
+                if hid and hid in attr_locs:
+                    _par, _k = attr_locs.pop(hid)
+                    attrs.get(_par, {}).pop(_k, None)
+            else:
+                parent = _safe_text(body.get("parentId") or "")
+                key = body.get("key")
+                if parent and key:
+                    k_str = _safe_text(key)
+                    if hid and hid in attr_locs:
+                        _opar, _ok = attr_locs.pop(hid)
+                        attrs.get(_opar, {}).pop(_ok, None)
+                    attrs.setdefault(parent, {})[k_str] = body.get("value")
+                    if hid:
+                        attr_locs[hid] = (parent, k_str)
 
     if not page_name:
         page_name = os.path.splitext(os.path.basename(path_s))[0]
@@ -355,14 +386,14 @@ def load_schematic(sch_dir: str) -> Schematic:
         raise SchematicParseError(f"原理图目录路径必须是非空字符串或路径对象，实际为 {type(sch_dir).__name__}")
     sch_dir_s = os.fspath(sch_dir)
     if not os.path.isdir(sch_dir_s):
-        raise SchematicParseError(f"原理图目录不存在: {sch_dir_s}")
+        raise SchematicParseError(f"原理图目录不存在: {_safe_text(sch_dir_s)}")
 
     try:
         files = sorted(f for f in os.listdir(sch_dir_s) if isinstance(f, str) and f.endswith(".esch2"))
     except (OSError, TypeError, ValueError) as exc:
-        raise SchematicParseError(f"原理图目录不可读: {sch_dir_s}: {_safe_text(exc)}") from exc
+        raise SchematicParseError(f"原理图目录不可读: {_safe_text(sch_dir_s)}: {_safe_text(exc)}") from exc
     if not files:
-        raise SchematicParseError(f"原理图目录下没有 .esch2 文件: {sch_dir_s}")
+        raise SchematicParseError(f"原理图目录下没有 .esch2 文件: {_safe_text(sch_dir_s)}")
 
     pages: list[SchematicPage] = []
     stats = {"lines": 0, "bad_head": 0, "bad_body": 0, "empty_body": 0}
