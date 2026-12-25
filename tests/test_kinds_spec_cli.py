@@ -204,18 +204,18 @@ class TestCplNetlistMatchUnit(unittest.TestCase):
         )
         self.assertEqual(evaluate(_a("cpl_netlist_match", {}), ctx).verdict, Verdict.PASS)
 
-    def test_both_empty_is_unverifiable_not_pass(self):
+    def test_blank_cpl_designator_is_fail_not_pass(self):
         ctx = _ctx([], cpl=[self._row("")])
         r = evaluate(_a("cpl_netlist_match", {}), ctx)
-        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
-        self.assertIn("不判为通过", r.note)
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertIn("位号为空", r.violations[0].actual)
 
-    def test_bom_and_netlist_both_empty_is_unverifiable_not_pass(self):
+    def test_blank_bom_designator_is_fail_not_pass(self):
         ctx = _ctx([])
         ctx._bom = [BomRow("", "", "", "", "", 1)]
         r = evaluate(_a("bom_netlist_match", {}), ctx)
-        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
-        self.assertIn("不判为通过", r.note)
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertIn("位号为空", r.violations[0].actual)
 
 
 class TestI2cAddressUniqueUnit(unittest.TestCase):

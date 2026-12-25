@@ -989,19 +989,26 @@ def eval_bom_netlist_match(a: Assertion, ctx: Context) -> Result:
 
     # BOM 的 Designator 可能是 "C1,C2" 这类合并写法
     bom_des: set[str] = set()
-    for row in bom:
-        for part in str(row.designator).replace(";", ",").split(","):
-            part = part.strip()
-            if part:
-                bom_des.add(part)
+    violations: list[Violation] = []
+    for idx, row in enumerate(bom, 1):
+        parts = [part.strip() for part in str(row.designator).replace(";", ",").split(",") if part.strip()]
+        if not parts:
+            violations.append(
+                Violation(
+                    expected="BOM 每行含有效位号",
+                    actual="位号为空",
+                    detail=f"BOM 第 {idx} 行",
+                )
+            )
+            continue
+        bom_des.update(parts)
 
     net_des = set(ctx.netlist.designators())
-    if not bom_des and not net_des:
+    if not bom_des and not net_des and not violations:
         return _unverifiable(
             a, "BOM 与网表的位号集合均为空，没有可核对的器件，不判为通过"
         )
 
-    violations: list[Violation] = []
     for d in sorted(net_des - bom_des):
         violations.append(Violation(designator=d, expected="在 BOM 中", actual="缺失", detail="网表有但 BOM 无"))
     for d in sorted(bom_des - net_des):
@@ -1018,14 +1025,26 @@ def eval_cpl_netlist_match(a: Assertion, ctx: Context) -> Result:
     if not cpl:
         return _error(a, ctx.cpl_error or "坐标文件不存在或解析为空")
 
-    cpl_des = {str(r.designator).strip() for r in cpl if str(r.designator).strip()}
+    cpl_des: set[str] = set()
+    violations: list[Violation] = []
+    for idx, r in enumerate(cpl, 1):
+        des = str(r.designator).strip()
+        if not des:
+            violations.append(
+                Violation(
+                    expected="坐标文件每行含有效位号",
+                    actual="位号为空",
+                    detail=f"坐标文件第 {idx} 行",
+                )
+            )
+            continue
+        cpl_des.add(des)
     net_des = set(ctx.netlist.designators())
-    if not cpl_des and not net_des:
+    if not cpl_des and not net_des and not violations:
         return _unverifiable(
             a, "坐标文件与网表的位号集合均为空，没有可核对的器件，不判为通过"
         )
 
-    violations: list[Violation] = []
     for d in sorted(net_des - cpl_des):
         violations.append(Violation(designator=d, expected="在坐标文件中", actual="缺失", detail="网表有但坐标文件无"))
     for d in sorted(cpl_des - net_des):

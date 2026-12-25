@@ -484,6 +484,11 @@ class TestProductionAndSilkCoverage(unittest.TestCase):
         self.assertEqual(r.violations[0].designator, "R2")
         self.assertEqual(evaluate(_a("bom_supplier_part_present", {"exclude": ["R2"]}), _ctx(bom=bad)).verdict, Verdict.PASS)
 
+        bad_blank = ok + [BomRow("", "", "0603", "C25804", "", "1")]
+        r = evaluate(_a("bom_supplier_part_present", {}), _ctx(bom=bad_blank))
+        self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
+        self.assertIn("位号为空", r.violations[0].actual)
+
         dnp_only = [BomRow("R9", "DNP", "0603", "", "", "1")]
         self.assertEqual(evaluate(_a("bom_supplier_part_present", {}), _ctx(bom=dnp_only)).verdict, Verdict.UNVERIFIABLE)
         self.assertEqual(evaluate(_a("bom_supplier_part_present", {}), _ctx(bom=[])).verdict, Verdict.UNVERIFIABLE)
