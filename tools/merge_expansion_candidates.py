@@ -53,7 +53,7 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
 
 
 def _load_json(path: Path) -> Any:
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         return json.load(f)
 
 

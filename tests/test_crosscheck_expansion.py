@@ -246,6 +246,117 @@ class TestCrosscheckExpansion(unittest.TestCase):
             leftovers = [p.name for p in out.iterdir() if p.name.endswith(".tmp")]
             self.assertEqual(leftovers, [])
 
+        # 批次 Q 补充：整组原子提交中途失败回滚 / 新建清理 / 路径守卫 / BOM 读取兼容
+        with tempfile.TemporaryDirectory() as td_q:
+            base_tq = Path(td_q)
+
+            # Q1: 已有完整暂存集后重暂存，第 12 次 os.replace 失败 → 整组恢复原字节，旧 manifest 哈希不失配
+            out_full = base_tq / "full"
+            exp_m1 = expansion.stage_candidates(out_full)
+            self.assertEqual(len(exp_m1["targets"]), 14)
+            snap_full = {p.name: p.read_bytes() for p in out_full.iterdir() if p.is_file()}
+            real_merged_q = expansion._merged_assertions_doc
+            real_replace_q = expansion.os.replace
+            call_no = {"n": 0}
+
+            def changed_merged(case_dir, base_doc, target):
+                doc = real_merged_q(case_dir, base_doc, target)
+                doc["_batch_q_probe"] = "different-bytes"
+                return doc
+
+            def fail_12th_replace(src, dst):
+                call_no["n"] += 1
+                if call_no["n"] == 12:
+                    raise PermissionError("simulated file lock on 12th replace")
+                return real_replace_q(src, dst)
+
+            with mock.patch.object(expansion, "_merged_assertions_doc", side_effect=changed_merged):
+                with mock.patch.object(expansion.os, "replace", side_effect=fail_12th_replace):
+                    with self.assertRaisesRegex(ValueError, "整组回滚"):
+                        expansion.stage_candidates(out_full)
+            self.assertEqual({p.name for p in out_full.iterdir()}, set(snap_full))
+            for name, raw in snap_full.items():
+                self.assertEqual((out_full / name).read_bytes(), raw, name)
+
+            # Q2: 目录原先仅有旧 manifest.json（无 staged 断言集）→ 最后一步替换 manifest 首次失败回滚
+            #     既恢复旧 manifest 内容，又删除本次新建的全部 14 个 .assertions.json，不残留 .tmp
+            out_partial = base_tq / "partial"
+            out_partial.mkdir()
+            (out_partial / "manifest.json").write_text('{"old_manifest": true}\n', encoding="utf-8")
+            replaced_flag = {"manifest_failed_once": False}
+
+            def fail_manifest_once(src, dst):
+                if Path(dst).name == "manifest.json" and not replaced_flag["manifest_failed_once"]:
+                    replaced_flag["manifest_failed_once"] = True
+                    raise PermissionError("simulated lock on manifest replace")
+                return real_replace_q(src, dst)
+
+            with mock.patch.object(expansion.os, "replace", side_effect=fail_manifest_once):
+                with self.assertRaisesRegex(ValueError, "整组回滚"):
+                    expansion.stage_candidates(out_partial)
+            self.assertEqual(replaced_flag["manifest_failed_once"], True)
+            self.assertEqual({p.name for p in out_partial.iterdir()}, {"manifest.json"})
+            self.assertEqual(
+                (out_partial / "manifest.json").read_text(encoding="utf-8"),
+                '{"old_manifest": true}\n',
+            )
+
+            # Q3: 路径守卫：不得写入 cases/ 内、不得指向普通文件、目标名已被目录占用时写盘前拒绝
+            guarded_cases_sub = expansion.ROOT / "cases" / "batch-q-must-not-create"
+            self.assertFalse(guarded_cases_sub.exists())
+            with self.assertRaisesRegex(ValueError, "cases/"):
+                expansion.stage_candidates(guarded_cases_sub)
+            self.assertFalse(guarded_cases_sub.exists())
+
+            reg_file = base_tq / "regular-file"
+            reg_file.write_text("keep me", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "不是目录"):
+                expansion.stage_candidates(reg_file)
+            self.assertEqual(reg_file.read_text(encoding="utf-8"), "keep me")
+
+            out_dir_conflict = base_tq / "dir-conflict"
+            out_dir_conflict.mkdir()
+            (out_dir_conflict / "smt-fiducial-min.assertions.json").mkdir()
+            with self.assertRaisesRegex(ValueError, "不是普通文件"):
+                expansion.stage_candidates(out_dir_conflict)
+            self.assertFalse((out_dir_conflict / "manifest.json").exists())
+            self.assertEqual([p for p in out_dir_conflict.iterdir() if p.name.endswith(".tmp")], [])
+
+            # Q4: main 的 --out 防覆盖守卫与 --stage-dir 失败退出码（mock build_verification 秒级返回）
+            dummy_v = {
+                "schema": 1,
+                "candidates": "mock",
+                "coverage_status": "staged_not_merged",
+                "summary": {
+                    "cases": 1, "assertions": 1, "kinds": 1,
+                    "open_gap_kinds": [], "all_ok": True,
+                },
+                "targets": [],
+            }
+            src_cand_bytes = expansion.DEFAULT_CANDIDATES.read_bytes()
+            with mock.patch.object(expansion, "build_verification", return_value=dummy_v):
+                with redirect_stdout(io.StringIO()):
+                    rc_oc = expansion.main(["--out", str(expansion.DEFAULT_CANDIDATES)])
+                    rc_odir = expansion.main(["--out", str(base_tq)])
+                    rc_sbad = expansion.main(
+                        ["--stage-dir", str(expansion.ROOT / "cases" / "batch-q-main-must-not-create")]
+                    )
+            self.assertEqual((rc_oc, rc_odir, rc_sbad), (1, 1, 1))
+            self.assertEqual(expansion.DEFAULT_CANDIDATES.read_bytes(), src_cand_bytes)
+            self.assertFalse(
+                (expansion.ROOT / "cases" / "batch-q-main-must-not-create").exists()
+            )
+
+            # Q5: _load_json 接受 UTF-8 BOM 但严格拒绝 UTF-16 BOM（不静默按 UTF-16 解码）
+            bom_json = base_tq / "bom.json"
+            bom_json.write_bytes(b"\xef\xbb\xbf" + json.dumps({"k": "中文值"}, ensure_ascii=False).encode("utf-8"))
+            self.assertEqual(expansion._load_json(bom_json), {"k": "中文值"})
+            utf16_json = base_tq / "utf16.json"
+            utf16_json.write_bytes(b"\xff\xfe" + json.dumps({"k": "值"}).encode("utf-16-le"))
+            with self.assertRaises(UnicodeDecodeError):
+                expansion._load_json(utf16_json)
+
+
     def test_validate_candidates_rejects_malformed_base_assertions_without_crash(self):
         from unittest import mock
 

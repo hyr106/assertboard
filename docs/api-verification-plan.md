@@ -65,6 +65,10 @@ python tools/check_crosscheck_expansion.py --stage-dir .verify/crosscheck-stage
 - `targets[].assertions_file` / `assertions_sha256`：断点前核对文件未被改动；
 - `summary.base_calls=375`、`summary.worst_case_calls_with_conflict_recheck=750`、`summary.preflight_calls=5`。
 
+`--stage-dir` 落盘采用**整组原子提交与回滚**：先将 14 个断言集与 `manifest.json` 以 `allow_nan=False` 序列化并预写同目录隐藏临时文件（逐个 sha256 自检），再按序替换 14 个 `<case>.assertions.json`、最后替换 `manifest.json`；任一替换或自检失败立即整组回滚（原已存在文件恢复原始字节与权限位、本次新建文件全部删除，不留 `.tmp` 残留），杜绝「前 N 个断言集已更新而 manifest 仍是旧版哈希」的半提交破损。路径与错误处理守卫：`--stage-dir` 不得位于 `cases/` 内、不得指向已存在的普通文件，且其 `manifest.json` 不得与源候选档案同路径；`--out` 不得覆盖源候选档案/覆盖矩阵、不得写入 `cases/` 内或指向已存在目录；暂存/归档写入失败统一打印 `[FAIL]` 并返回退出码 `1`（不裸抛 traceback）。
+
+**UTF-8 BOM 兼容（Windows 记事本 / PowerShell `Set-Content` 另存场景）**：阶段 4 链路的 JSON 与夹具文本解析统一按 `utf-8-sig` 读取（断言文件 `load_assertions`、`manifest.json`、`preflight.json`、`.record.json`、`candidates.json`、`.state.json`、`--resume` 历史轮文件、`--responses` 夹具、`--intent-file` 文本），对无 BOM 文件与 `utf-8` 完全等价、对带 UTF-8 BOM 文件自动剥离 BOM。原始字节 sha256 哈希口径完全不变（含 BOM 的断言文件仍按磁盘实际字节哈希与 `assertions_sha256` 比对）；UTF-16 BOM 或其他非 UTF-8 字节仍按 `UnicodeDecodeError` 拒绝，不静默按其他编码解码。
+
 该通路有离线守卫：`tests/test_crosscheck_expansion.py` 验证 14 个 staged 断言集均可构造盲审摘要，并用 fixture 验证 `crosscheck --assertions <staged> --ids X-FID-1 --blind` 能正常产出盲审结果（不调用真实模型）。
 
 ### 3.2 预检余额与连通性（5 次调用）

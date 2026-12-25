@@ -37,18 +37,19 @@ COVERAGE_SUMMARY = ROOT / "docs" / "crosscheck-coverage" / "summary.json"
 
 
 def _load_json(path: Path) -> Any:
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         return json.load(f)
 
 
-def _write_bytes_atomic(path: Path, raw: bytes) -> None:
-    """同目录临时文件 + 原子替换，失败时清理临时文件。"""
+def _write_bytes_atomic(path: Path, raw: bytes, mode: int | None = None) -> None:
+    """同目录临时文件 + 原子替换，失败时清理临时文件；可显式传入原文件权限位回滚恢复。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    existing_mode = None
-    try:
-        existing_mode = os.stat(path).st_mode & 0o7777
-    except OSError:
-        pass
+    existing_mode = mode
+    if existing_mode is None:
+        try:
+            existing_mode = os.stat(path).st_mode & 0o7777
+        except OSError:
+            pass
     fd, tmp_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
     )
@@ -227,7 +228,7 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         base_doc = _load_json(case_dir / "assertions.json")
         merged = _merged_assertions_doc(case_dir, base_doc, target)
         assertions_path = out_dir / f"{case}.assertions.json"
-        raw = (json.dumps(merged, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        raw = (json.dumps(merged, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
         prepared.append((assertions_path, raw))
         ids = [str(a["id"]) for a in target["assertions"]]
         total_candidates += len(ids)
@@ -266,15 +267,97 @@ def stage_candidates(out_dir: Path, candidates_path: Path = DEFAULT_CANDIDATES) 
         },
         "targets": targets_out,
     }
-    # 第二阶段：先逐个原子写入断言集，最后写入 manifest（清单最后落地）
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for assertions_path, raw in prepared:
-        _write_bytes_atomic(assertions_path, raw)
+    # 第二阶段：同目录临时文件预写自检 -> 先替换全部断言集、最后替换 manifest -> 任一失败整组回滚，
+    # 杜绝「前 N 个断言集已更新而 manifest 仍是旧版 sha256」的半提交破损状态。
+    cases_root = (ROOT / "cases").resolve()
+    out_res = out_dir.resolve()
+    try:
+        out_res.relative_to(cases_root)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"暂存目录不得位于 cases/ 目录内: {out_dir}")
     manifest_path = out_dir / "manifest.json"
-    _write_bytes_atomic(
-        manifest_path,
-        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
-    )
+    if manifest_path.resolve() == Path(candidates_path).resolve():
+        raise ValueError(f"暂存 manifest.json 会覆盖源候选档案，请更换暂存目录: {out_dir}")
+    if out_dir.exists() and not out_dir.is_dir():
+        raise ValueError(f"暂存路径已存在且不是目录: {out_dir}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    manifest_raw = (
+        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    ).encode("utf-8")
+    commit_items: list[tuple[Path, bytes, str]] = [
+        (p, raw, hashlib.sha256(raw).hexdigest()) for p, raw in prepared
+    ] + [(manifest_path, manifest_raw, hashlib.sha256(manifest_raw).hexdigest())]
+
+    orig_state: dict[Path, tuple[bool, bytes, int | None]] = {}
+    for target_p, _raw, _sha in commit_items:
+        existed = target_p.exists()
+        if existed and not target_p.is_file():
+            raise ValueError(f"暂存目标路径已存在且不是普通文件: {target_p}")
+        b_raw = target_p.read_bytes() if existed else b""
+        m_mode: int | None = None
+        if existed:
+            try:
+                m_mode = os.stat(target_p).st_mode & 0o7777
+            except OSError:
+                m_mode = None
+        orig_state[target_p] = (existed, b_raw, m_mode)
+
+    temps: list[tuple[Path, Path]] = []
+    touched: list[Path] = []
+    try:
+        for target_p, raw, expected_sha in commit_items:
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=f".{target_p.name}.", suffix=".tmp", dir=str(out_dir)
+            )
+            tmp_p = Path(tmp_name)
+            temps.append((tmp_p, target_p))
+            with os.fdopen(fd, "wb") as f:
+                f.write(raw)
+                f.flush()
+                os.fsync(f.fileno())
+            _ex0, _raw0, mode0 = orig_state[target_p]
+            if mode0 is not None:
+                os.chmod(tmp_p, mode0)
+            if hashlib.sha256(tmp_p.read_bytes()).hexdigest() != expected_sha:
+                raise ValueError(f"{target_p}: 暂存临时文件 sha256 自检失败")
+
+        expected_by_path = {tp: s for tp, _r, s in commit_items}
+        for tmp_p, target_p in temps:
+            touched.append(target_p)
+            expected_sha = expected_by_path[target_p]
+            os.replace(tmp_p, target_p)
+            if hashlib.sha256(target_p.read_bytes()).hexdigest() != expected_sha:
+                raise ValueError(f"{target_p}: 暂存落盘后 sha256 自检失败")
+    except Exception as exc:  # noqa: BLE001 - 任一文件落盘失败须整组回滚，保护旧暂存清单一致性
+        restore_errors: list[str] = []
+        for done_p in reversed(touched):
+            existed0, raw0, mode0 = orig_state[done_p]
+            try:
+                if existed0:
+                    _write_bytes_atomic(done_p, raw0, mode0)
+                    if hashlib.sha256(done_p.read_bytes()).digest() != hashlib.sha256(raw0).digest():
+                        restore_errors.append(f"{done_p}: 回滚后 sha256 不一致")
+                elif done_p.exists():
+                    done_p.unlink()
+            except OSError as rerr:
+                restore_errors.append(f"{done_p}: {rerr}")
+        detail = str(exc) if isinstance(exc, ValueError) else f"{type(exc).__name__}: {exc}"
+        msg = (
+            f"暂存集落盘中断，已整组回滚（涉及 {len(touched)} 个目标文件）: {detail}"
+        )
+        if restore_errors:
+            msg += f"；另有 {len(restore_errors)} 个文件回滚失败需手工核对: {restore_errors[0]}"
+        raise ValueError(msg) from exc
+    finally:
+        for tmp_p, _tp in temps:
+            try:
+                if tmp_p.exists():
+                    tmp_p.unlink()
+            except OSError:
+                pass
     return manifest
 
 
@@ -303,7 +386,7 @@ def build_verification(
             merged = _merged_assertions_doc(case_dir, base_doc, target)
             merged_path = tmp / f"{case}-merged.json"
             with open(merged_path, "w", encoding="utf-8") as f:
-                json.dump(merged, f, ensure_ascii=False, indent=2)
+                json.dump(merged, f, ensure_ascii=False, indent=2, allow_nan=False)
             merged_report = _run_case(
                 case_dir, merged_path, tmp / f"{case}-merged-report.json"
             )
@@ -382,6 +465,18 @@ def main(argv: list[str] | None = None) -> int:
 
     cand_path = Path(args.candidates).resolve()
     out_path = Path(args.out).resolve()
+    cases_root = (ROOT / "cases").resolve()
+    try:
+        out_path.relative_to(cases_root)
+        out_in_cases = True
+    except ValueError:
+        out_in_cases = False
+    if out_in_cases or out_path in (cand_path, COVERAGE_SUMMARY.resolve()):
+        print(f"[FAIL] --out 不得覆盖源候选档案/覆盖矩阵或写入 cases/ 目录: {out_path}")
+        return 1
+    if out_path.exists() and out_path.is_dir():
+        print(f"[FAIL] --out 指向已存在目录: {out_path}")
+        return 1
     try:
         result = build_verification(cand_path)
     except (OSError, ValueError) as exc:
@@ -425,7 +520,11 @@ def main(argv: list[str] | None = None) -> int:
         if not summary["all_ok"]:
             print("[FAIL] 存在未通过候选，拒绝生成阶段 4 暂存断言集")
             return 1
-        manifest = stage_candidates(Path(args.stage_dir).resolve(), cand_path)
+        try:
+            manifest = stage_candidates(Path(args.stage_dir).resolve(), cand_path)
+        except (ValueError, OSError) as exc:
+            print(f"[FAIL] 暂存断言集写入失败: {exc}")
+            return 1
         ms = manifest["summary"]
         print(
             f"阶段 4 候选断言集已写入: {Path(args.stage_dir).resolve()} "
@@ -434,10 +533,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    _write_bytes_atomic(
-        out_path,
-        (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
-    )
+    try:
+        _write_bytes_atomic(
+            out_path,
+            (json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[FAIL] 归档写入失败: {exc}")
+        return 1
     print(f"扩面预演记录已写入: {out_path}")
     if not summary["all_ok"]:
         print("[FAIL] 存在未通过候选")

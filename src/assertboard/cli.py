@@ -754,7 +754,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         if not os.path.exists(args.intent_file):
             print(f"错误: 意图文件不存在: {args.intent_file}", file=sys.stderr)
             return 2
-        with open(args.intent_file, encoding="utf-8") as f:
+        with open(args.intent_file, encoding="utf-8-sig") as f:
             intent = f.read()
     if not intent.strip():
         print("错误: 必须提供 --intent 或 --intent-file", file=sys.stderr)
@@ -1167,7 +1167,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             print(f"错误: 夹具文件不存在: {args.responses}", file=sys.stderr)
             return 2
         try:
-            with open(args.responses, encoding="utf-8") as f:
+            with open(args.responses, encoding="utf-8-sig") as f:
                 fixture = _json.load(f)
         except UnicodeDecodeError as exc:
             print(f"错误: 夹具文件不是合法 UTF-8: {exc}", file=sys.stderr)
@@ -1572,7 +1572,7 @@ def _runtime_project_meta(case_dir: str) -> dict:
     if not os.path.isfile(apath):
         return {}
     try:
-        with open(apath, encoding="utf-8") as f:
+        with open(apath, encoding="utf-8-sig") as f:
             raw = json.load(f)
         if not isinstance(raw, dict):
             raise ValueError("断言集顶层必须是 JSON 对象")

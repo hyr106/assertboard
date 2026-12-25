@@ -212,7 +212,7 @@ def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
 def _case_digest_chars(case_dir: Path, afile: Path) -> int:
     """纯本地估算盲审摘要字符数（不调用模型，不影响归档指纹）。"""
     try:
-        doc = json.loads(afile.read_text(encoding="utf-8"))
+        doc = json.loads(afile.read_text(encoding="utf-8-sig"))
         meta = doc.get("project") if isinstance(doc, dict) else None
         text = build_blind_digest(str(case_dir), meta if isinstance(meta, dict) else None)
         return len(text)
@@ -222,7 +222,7 @@ def _case_digest_chars(case_dir: Path, afile: Path) -> int:
 
 def _load_state(path: Path) -> dict[str, Any]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError, UnicodeDecodeError):
         return {}
     return data if isinstance(data, dict) else {}

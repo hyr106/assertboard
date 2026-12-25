@@ -1110,5 +1110,78 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(rb2_path.read_bytes(), rb2_bytes_before)
 
 
+            # 10) 批次 Q：UTF-8 BOM 文件在续跑/预检中正常兼容，UTF-16 BOM 明确拒绝且不抛裸异常
+            w_bom = t / "w-resume-bom"
+            r_bom = t / "r-resume-bom"
+            sent_bom1 = []
+            bb1 = batch_runner.run_batches(
+                mpath, r_bom, w_bom, preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=6, max_rounds=1,
+                cases=[case_p], workers=1, verify_digest=True, call=make_pass_call_p(sent_bom1),
+                rate_limit_sleep_s=0,
+            )
+            self.assertFalse(bb1["ok"])
+            self.assertEqual(len(sent_bom1), 6)
+            rbom_r1 = w_bom / f"{case_p}.round-0001.json"
+            rbom_st = w_bom / f"{case_p}.state.json"
+            rbom_r1.write_bytes(b"\xef\xbb\xbf" + rbom_r1.read_bytes())
+            rbom_st.write_bytes(b"\xef\xbb\xbf" + rbom_st.read_bytes())
+
+            pf_bom_path = t / "preflight-bom.json"
+            pf_bom_path.write_bytes(b"\xef\xbb\xbf" + pf_path.read_bytes())
+            self.assertEqual(
+                batch_runner.records_guard.verify_preflight(pf_bom_path, reviewers), []
+            )
+            pf_u16_path = t / "preflight-utf16.json"
+            pf_u16_path.write_bytes(
+                b"\xff\xfe" + pf_path.read_text(encoding="utf-8").encode("utf-16-le")
+            )
+            errs_u16 = batch_runner.records_guard.verify_preflight(pf_u16_path, reviewers)
+            self.assertTrue(errs_u16)
+            self.assertTrue(any("预检文件不可读" in e for e in errs_u16))
+
+            sent_bom2 = []
+            bb2 = batch_runner.run_batches(
+                mpath, r_bom, w_bom, preflight_path=pf_bom_path,
+                repo_root=ROOT, batch_max_calls=200, max_rounds=10,
+                cases=[case_p], workers=1, verify_digest=True, call=make_pass_call_p(sent_bom2),
+                rate_limit_sleep_s=0,
+            )
+            self.assertTrue(bb2["ok"], json.dumps(bb2, ensure_ascii=False)[:1200])
+            self.assertEqual(len(sent_bom2), total_slots_p - 6)
+            cb_bom = next(c for c in bb2["cases"] if c["case"] == case_p)
+            self.assertEqual(cb_bom["status"], "complete")
+            self.assertNotIn("resume_recovered", cb_bom)
+            self.assertTrue(rbom_r1.read_bytes().startswith(b"\xef\xbb\xbf"))
+
+            # 夹具 --responses 带 UTF-8 BOM 时 CLI crosscheck 正常加载（0 模型调用、fixture 模式）
+            from assertboard.cli import main as _cli_main_bom
+
+            fx_bom_path = t / "fixture-bom.json"
+            fx_bom_path.write_bytes(
+                b"\xef\xbb\xbf" + json.dumps({
+                    cand_ids_p[0]: {
+                        rev_names_p[0]: good_payload_p,
+                        rev_names_p[1]: good_payload_p,
+                    }
+                }, ensure_ascii=False).encode("utf-8")
+            )
+            fx_out_p = t / "fixture-bom-study.json"
+            with _ctx.redirect_stderr(_io.StringIO()):
+                rc_fxbom = _cli_main_bom([
+                    "crosscheck", str(ROOT / "cases" / case_p),
+                    "--assertions", str(afile_p),
+                    "--ids", cand_ids_p[0],
+                    "--reviewer", rev_names_p[0],
+                    "--reviewer", rev_names_p[1],
+                    "--responses", str(fx_bom_path),
+                    "--blind", "--json", str(fx_out_p), "--quiet",
+                ])
+            self.assertEqual(rc_fxbom, 0)
+            fx_doc_p = json.loads(fx_out_p.read_text(encoding="utf-8"))
+            self.assertEqual(fx_doc_p["mode"], "fixture")
+            self.assertEqual(fx_doc_p["summary"]["consensus"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

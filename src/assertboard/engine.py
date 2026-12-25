@@ -23,7 +23,7 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
     流入门禁/增量对比。
     """
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise

@@ -641,5 +641,38 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             )
 
 
+        # 批次 Q：带 UTF-8 BOM 的 manifest / 记录 / staged 断言集（经记事本另存场景）均可正常解析合并
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            staged_p = mpath.parent / "demo.assertions.json"
+            staged_bom_raw = b"\xef\xbb\xbf" + staged_p.read_bytes()
+            staged_p.write_bytes(staged_bom_raw)
+            staged_bom_sha = hashlib.sha256(staged_bom_raw).hexdigest()
+
+            m_doc = json.loads(mpath.read_text(encoding="utf-8"))
+            m_doc["targets"][0]["assertions_sha256"] = staged_bom_sha
+            mpath.write_bytes(
+                b"\xef\xbb\xbf" + json.dumps(m_doc, ensure_ascii=False, indent=2).encode("utf-8")
+            )
+            rec_p = records / "demo.record.json"
+            r_doc = json.loads(rec_p.read_text(encoding="utf-8"))
+            r_doc["assertions_sha256"] = staged_bom_sha
+            rec_p.write_bytes(
+                b"\xef\xbb\xbf" + json.dumps(r_doc, ensure_ascii=False, indent=2).encode("utf-8")
+            )
+
+            with _ctx_m.redirect_stdout(_io_m.StringIO()), _ctx_m.redirect_stderr(_io_m.StringIO()):
+                rc_bom_m = merger.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--root", str(root),
+                ])
+            self.assertEqual(rc_bom_m, 0)
+            out_case_raw = (root / "cases" / "demo" / "assertions.json").read_bytes()
+            self.assertFalse(out_case_raw.startswith(b"\xef\xbb\xbf"))
+            out_case_doc = json.loads(out_case_raw.decode("utf-8"))
+            self.assertEqual([a["id"] for a in out_case_doc["assertions"]], ["BASE-1", "X-1", "X-2"])
+
+
 if __name__ == "__main__":
     unittest.main()

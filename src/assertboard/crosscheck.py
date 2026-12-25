@@ -247,7 +247,7 @@ def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
     纯本地读取，绝不发起网络调用；文件缺失、JSON 非法或 reviewers 字段不合法时抛 CrosscheckError。
     """
     try:
-        with open(manifest_path, encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError as exc:
         raise CrosscheckError(f"manifest 文件不存在: {manifest_path}") from exc
@@ -519,7 +519,7 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
     if not source or not os.path.isfile(path):
         return ""
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             text = f.read()
     except (OSError, UnicodeDecodeError):
         return ""
@@ -1762,7 +1762,7 @@ def _read_validated_prior_study(
     供批量执行器在扫描磁盘历史轮次文件时预筛可用候选（避免坏文件直接中断案例）。
     """
     try:
-        with open(resume_from, encoding="utf-8") as f:
+        with open(resume_from, encoding="utf-8-sig") as f:
             prior_study = json.load(f)
     except FileNotFoundError as exc:
         raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
