@@ -663,6 +663,74 @@ class TestCli(unittest.TestCase):
                 )
                 self.assertEqual(code, 2)
 
+        # 输出路径互斥：--json/--md/--record 两两撞路径、--resume 撞 --record 都在调用前返回 2 且不覆盖原文件
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            shared = os.path.join(td, "shared.out")
+            with open(shared, "w", encoding="utf-8") as f:
+                f.write("SENTINEL-DO-NOT-CLOBBER")
+            base = [
+                "crosscheck", CASE,
+                "--reviewer", "deepseek/deepseek-chat",
+                "--reviewer", "zeoapi/gpt-6.2-astra",
+                "--ids", "B1-1a", "--quiet",
+            ]
+            collide_sets = [
+                ["--json", shared, "--record", shared],
+                ["--json", shared, "--md", shared],
+                ["--json", shared, "--record", os.path.join(td, ".", "shared.out")],
+                ["--md", shared, "--record", shared],
+                ["--resume", shared, "--record", shared],
+                ["--resume", shared, "--md", shared],
+            ]
+            with mock.patch("assertboard.crosscheck.chat") as chat_mock:
+                for extra in collide_sets:
+                    with self.subTest(collide=extra[0]):
+                        self.assertEqual(self._run(base + extra), 2)
+                chat_mock.assert_not_called()
+            with open(shared, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "SENTINEL-DO-NOT-CLOBBER")
+
+            # 白名单：--resume 与 --json 同路径原地续跑 study JSON 是允许的（原子替换）
+            inplace = os.path.join(td, "inplace-study.json")
+
+            def ev_call(messages, **kw):
+                ev = ev_call.verdict
+                return ChatResult(resp(ev, "复核结论与证据一致"), kw["model"], kw["provider"], 5, {})
+
+            ev_call.verdict = "PASS"
+            with mock.patch("assertboard.crosscheck.chat", side_effect=ev_call):
+                self._run(
+                    [
+                        "crosscheck", CASE,
+                        "--reviewer", "deepseek/deepseek-chat",
+                        "--reviewer", "zeoapi/gpt-6.2-astra",
+                        "--ids", "B1-1a", "--quiet",
+                        "--json", inplace,
+                    ]
+                )
+            with open(inplace, encoding="utf-8") as f:
+                st_saved = json.load(f)
+            ev_call.verdict = st_saved["items"][0]["engine_verdict"]
+
+            with mock.patch("assertboard.crosscheck.chat", side_effect=ev_call):
+                rc_inplace = self._run(
+                    [
+                        "crosscheck", CASE,
+                        "--reviewer", "deepseek/deepseek-chat",
+                        "--reviewer", "zeoapi/gpt-6.2-astra",
+                        "--ids", "B1-1a", "--quiet",
+                        "--resume", inplace, "--json", inplace,
+                    ]
+                )
+            self.assertIn(rc_inplace, (0, 1))
+            self.assertNotEqual(rc_inplace, 2)
+            with open(inplace, encoding="utf-8") as f:
+                st_after = json.load(f)
+            self.assertIn("resume", st_after)
+
     def test_single_reviewer_exits_2(self):
         code = self._run(
             ["crosscheck", CASE, "--reviewer", "deepseek/deepseek-chat", "--quiet"]

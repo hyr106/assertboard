@@ -145,7 +145,7 @@ python tools/run_stage4_batches.py \
 
 - 预检缺失或任一复核员未通过（`ok=false` / `quota_exhausted`）时直接拒绝启动（退出码 2），不发任何候选请求；
 - 单轮上限取 `--batch-max-calls`（0 时取该案例 `worst_case_calls_with_conflict_recheck`）与该轮全局剩余预算的较小值；默认全局硬上限为所选案例 `worst_case_calls_with_conflict_recheck` 合计（全量 14 案例为 750）；
-- 每轮 `study` 独立写入 `<case>.round-NNNN.json`（不覆盖旧轮），并原子刷新 `<case>.record.json` 与 `<case>.state.json`；
+- 每轮 `study` 独立写入 `<case>.round-NNNN.json`（不覆盖旧轮；若重新 `--stage-dir` 或 state 丢失导致轮次序号回退，已存在的文件名自动顺延），并原子刷新 `<case>.record.json` 与 `<case>.state.json`；
 - 中断或重启后重跑同一命令会从 `.state.json` 记录的最新一轮自动 `--resume`（含欠账矛盾复核只补 recheck），已通过完整性校验的案例直接跳过（`already_complete`）；只跑子集可加 `--case i2c-pullup-min --case mounting-holes-m3`；
 - 触发 402/硬欠费配额熔断时全批安全暂停（`quota_paused`）；若是 HTTP 429 速率限流（含 Gemini 式 `Quota exceeded ... per minute` 每分钟限流文案，不误判为欠费），执行器先冷却 `--rate-limit-sleep` 秒（默认 `20`）再 `--resume` 补齐，连续 `--max-rate-limit-stalls` 轮（默认 `3`）无新增完成槽位才安全暂停（`rate_limit_paused`），稍后原命令重跑即可恢复；
 - 欠账矛盾复核（初始 `ok=true` 但 `conflict_recheck_pending=true` 或 `conflict_recheck_error` 非空）在 `verify_records` 与执行器中均判为未完成，只补发矛盾复核提示词、不重发初始提示词，补齐前拒绝合并；

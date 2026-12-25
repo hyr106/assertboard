@@ -410,6 +410,44 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(pend_state["initial_calls"], init_before)
             self.assertEqual(pend_state["recheck_calls"] - recheck_before, expected_pend)
 
+            # 7) 历史轮归档绝不覆盖：即使 .state.json 丢失/序号归零，旧 round-0001.json 仍原样保留
+            arch_work = t / "work-arch"
+
+            def pass_call(messages, **kw):
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足要求"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            ba = batch_runner.run_batches(
+                mpath, t / "rec-arch1", arch_work, preflight_path=pf_path,
+                repo_root=ROOT, cases=["i2c-pullup-min"], workers=1,
+                verify_digest=True, call=pass_call, rate_limit_sleep_s=0,
+            )
+            self.assertTrue(ba["ok"])
+            old_rounds = {
+                p.name: p.read_bytes()
+                for p in arch_work.glob("i2c-pullup-min.round-*.json")
+            }
+            self.assertIn("i2c-pullup-min.round-0001.json", old_rounds)
+            # 人为把 state 改坏（模拟旧代 state / assertions_sha256 变化），并使用全新 records_dir 避免 already_complete
+            state_file = arch_work / "i2c-pullup-min.state.json"
+            st_obj = json.loads(state_file.read_text(encoding="utf-8"))
+            st_obj["assertions_sha256"] = "0" * 64
+            st_obj["rounds_total"] = 0
+            state_file.write_text(json.dumps(st_obj), encoding="utf-8")
+
+            bb = batch_runner.run_batches(
+                mpath, t / "rec-arch2", arch_work, preflight_path=pf_path,
+                repo_root=ROOT, cases=["i2c-pullup-min"], workers=1,
+                verify_digest=True, call=pass_call, rate_limit_sleep_s=0,
+            )
+            self.assertTrue(bb["ok"])
+            self.assertEqual(bb["cases"][0]["status"], "complete")
+            for name, raw_bytes in old_rounds.items():
+                self.assertEqual((arch_work / name).read_bytes(), raw_bytes)
+            self.assertTrue((arch_work / "i2c-pullup-min.round-0002.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

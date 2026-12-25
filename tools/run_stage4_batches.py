@@ -321,6 +321,11 @@ def run_batches(
             rounds_done_total += 1
             round_name = f"{case}.round-{rounds_done_total:04d}.json"
             round_path = work_dir / round_name
+            # 即使 state 丢失或重新 --stage-dir 导致序号回退，也绝不覆盖历史轮归档
+            while round_path.exists():
+                rounds_done_total += 1
+                round_name = f"{case}.round-{rounds_done_total:04d}.json"
+                round_path = work_dir / round_name
             records_guard._write_json_atomic(round_path, study)
 
             record = study_to_record(study)

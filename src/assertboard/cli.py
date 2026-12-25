@@ -1171,6 +1171,35 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
 
+    # 输出路径两两互斥检查必须在模型调用之前：防止 --json/--md/--record 互相覆盖白烧调用
+    seen_paths: dict[str, str] = {}
+    for flag_name, val in (
+        ("--json", args.json),
+        ("--md", args.md),
+        ("--record", args.record),
+    ):
+        if not val:
+            continue
+        key = os.path.normcase(os.path.abspath(val))
+        if key in seen_paths:
+            print(
+                f"错误: {seen_paths[key]} 与 {flag_name} 指向同一文件 {val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_paths[key] = flag_name
+
+    resume_arg = getattr(args, "resume", None)
+    if resume_arg:
+        rkey = os.path.normcase(os.path.abspath(resume_arg))
+        if rkey in seen_paths and seen_paths[rkey] != "--json":
+            print(
+                f"错误: --resume 不能与 {seen_paths[rkey]} 指向同一文件 {resume_arg}"
+                "（仅允许 --resume 与 --json 同路径原地续跑 study JSON）",
+                file=sys.stderr,
+            )
+            return 2
+
     try:
         study = run_crosscheck(
             case_dir,
