@@ -33,6 +33,7 @@ import math
 import os
 import random
 import shutil
+import time
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
@@ -43,7 +44,16 @@ from .evidence.pcb import load_pcb, mil_to_mm
 from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
 from .evidence.track_rules import track_rule_summary
 from .inject import Defect, InjectionError, defects_for, is_generated_variant_dir, make_variant
-from .llm.provider import redact_outbound_text
+from .llm.provider import (
+    chat,
+    is_non_retryable_request_error,
+    is_quota_error_text,
+    is_rate_limit_error_text,
+    is_reviewer_fatal_request_error,
+    redact_outbound_text,
+    redact_secrets,
+    sanitize_usage,
+)
 
 PROMPT_VERSION = "baseline-single-model/1"
 
@@ -977,7 +987,7 @@ def parse_findings(text: str) -> list[dict[str, str]]:
 
 def load_signatures(path: str) -> dict[str, Any]:
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise BaselineError(f"签名文件不可读: {path}: {exc}") from exc
@@ -1199,10 +1209,43 @@ def build_variant_digests(
 def _read_intent_text(src_case: str, intent_file: str | None = None) -> str:
     path = intent_file or os.path.join(src_case, "intent.md")
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             return f.read()
     except (OSError, UnicodeDecodeError) as exc:
         raise BaselineError(f"设计意图文件不可读: {path}: {exc}") from exc
+
+
+def _normalize_baseline_models(models: Iterable[Any]) -> list[tuple[str, str]]:
+    """校验并规范化 ``(provider, model)`` 列表，拒绝重复项与非二元组脏输入。
+
+    重复模型会让 ``summarize`` 的 ``detected`` 重复累加导致检出率虚高甚至 >1，
+    也会让 ``render_report`` 的 ``by_name`` 字典互相覆盖，因此在入口处直接拒绝。
+    """
+    if models is None or isinstance(models, (str, bytes)):
+        raise BaselineError("models 必须是 (provider, model) 二元组列表")
+    try:
+        items = list(models)
+    except TypeError as exc:
+        raise BaselineError("models 必须是可迭代的 (provider, model) 序列") from exc
+    if not items:
+        raise BaselineError("models 不能为空：至少需要一个 (provider, model)")
+    norm: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for item in items:
+        if isinstance(item, (str, bytes)) or not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise BaselineError(f"每个模型必须是 (provider, model) 二元组，实际 {item!r}")
+        p_raw, m_raw = item
+        if not isinstance(p_raw, str) or not isinstance(m_raw, str):
+            raise BaselineError(f"provider 与 model 必须是字符串，实际 {item!r}")
+        p, m = p_raw.strip(), m_raw.strip()
+        if not p or not m:
+            raise BaselineError(f"provider 与 model 不能为空字符串，实际 {item!r}")
+        rname = f"{p}/{m}"
+        if rname in seen:
+            raise BaselineError(f"models 中存在重复模型 {rname}（重复会导致检出计数虚增）")
+        seen.add(rname)
+        norm.append((p, m))
+    return norm
 
 
 def run_single_model_baseline(
@@ -1216,12 +1259,83 @@ def run_single_model_baseline(
     timeout: float = 180.0,
     max_tokens: int = 4096,
     intent_file: str | None = None,
+    max_calls: int = 0,
+    retries: int = 0,
+    retry_delay: float = 2.0,
+    resume_from: dict[str, Any] | None = None,
+    on_update: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """跑「单模型自查」基线。
 
     每个模型独立构成一条基线（单模型自查的定义就是**只有一个模型**在看），
     不做多模型汇总，也不参考引擎判定。
+
+    离线稳健性契约（全部可选参数向后兼容，缺省保持单次跑完语义）：
+    - ``max_calls``：本轮累计发起的 ``call`` 调用次数硬上限（含重试；``0`` 表示不限）。
+      内置 ``chat`` 通道强制 ``transport_retries=0``，确保每次 ``call`` 至多 1 次 HTTP POST，
+      实际外呼次数绝不因环境变量 ``ASSERTBOARD_LLM_RETRIES`` 放大。预算耗尽后未执行槽位
+      记 ``skipped_reason="budget_exhausted"`` 且 ``attempts=0``，不再发起 ``call``。
+    - ``retries`` / ``retry_delay``：单个槽位遇到瞬态异常（5xx/超时/429）时的额外重试次数
+      与退避秒数（429 响应若带 ``Retry-After`` 则取较大值并封顶 60s）。欠费（``quota``）、
+      鉴权/模型不存在/上下文超限等不可重试错误立即终止重试；其中欠费与 401/模型级致命错误
+      分别触发该模型后续槽位的 ``quota_exhausted`` / ``request_fatal`` 跳过，绝不影响其他模型。
+    - ``resume_from``：先前归档的基线结果字典。只有 ``prompt_fingerprint`` 与当前一致、
+      且先前槽位 ``ok``（无 ``error``、无 ``skipped_reason``、``findings`` 为列表）且
+      ``digest_sha256`` 与本轮变体摘要完全相同的槽位才复用（标 ``reused=True``、``attempts=0``，
+      并**按当前签名规则重新打分**，因此签名修订不会复用旧分数）；其余槽位一律重新调用。
+    - ``on_update``：每完成一个变体（含变体构建失败记录）回调一次当前 ``study``（其中
+      ``summary`` 已同步刷新）。供上层做增量检查点落盘，进程中断时已完成变体不丢失；
+      回调自身抛 ``OSError``/``ValueError`` 时包装为 ``BaselineError``，绝不静默丢检查点。
+    - 安全与可序列化：所有落盘错误文本经 ``redact_secrets`` 脱敏，``usage`` 经 ``sanitize_usage``
+      清洗非有限数值，可直接 ``json.dumps(..., allow_nan=False)``。
+    - ``study["real_model_calls"]`` 沿用历史定义：本轮 ``call`` **正常返回（未抛异常）**的次数
+      （含响应解析失败但 HTTP 返回的情况）；本轮发起的总 ``call`` 尝试次数另记于 ``call_attempts``。
     """
+    norm_models = _normalize_baseline_models(models)
+    if not callable(call):
+        raise BaselineError("call 必须是可调用的模型调用函数")
+    if not isinstance(work_dir, str) or not work_dir.strip():
+        raise BaselineError("work_dir 必须是非空字符串")
+    if type(max_calls) is not int or max_calls < 0:
+        raise BaselineError(f"max_calls 必须是非负整数（0 表示不限），实际 {max_calls!r}")
+    if type(retries) is not int or not (0 <= retries <= 10):
+        raise BaselineError(f"retries 必须是 0~10 的整数，实际 {retries!r}")
+    if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)):
+        raise BaselineError(f"retry_delay 必须是非负数值，实际 {retry_delay!r}")
+    retry_delay_f = float(retry_delay)
+    if not (0.0 <= retry_delay_f <= 300.0 and retry_delay_f == retry_delay_f):
+        raise BaselineError(f"retry_delay 必须在 0~300 秒内，实际 {retry_delay!r}")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or float(timeout) <= 0:
+        raise BaselineError(f"timeout 必须是正数秒，实际 {timeout!r}")
+    if type(max_tokens) is not int or max_tokens <= 0:
+        raise BaselineError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+    if on_update is not None and not callable(on_update):
+        raise BaselineError("on_update 必须可调用或为 None")
+
+    current_prompt_fp = prompt_fingerprint()
+    prior_map: dict[tuple[str, str], dict[str, Any]] = {}
+    prior_real_calls = 0
+    if resume_from is not None:
+        if not isinstance(resume_from, dict) or not isinstance(resume_from.get("variants"), list):
+            raise BaselineError("resume_from 必须是含 variants 列表的基线归档对象")
+        if resume_from.get("prompt_fingerprint") != current_prompt_fp:
+            raise BaselineError(
+                "续跑归档的提示词指纹与当前不一致，拒绝跨提示词版本复用"
+                "（请去掉 --resume 全量重跑）"
+            )
+        prc = resume_from.get("real_model_calls", 0)
+        prior_real_calls = prc if type(prc) is int and prc >= 0 else 0
+        for rec in resume_from["variants"]:
+            if not isinstance(rec, dict) or not isinstance(rec.get("defect_id"), str):
+                continue
+            did_p = rec["defect_id"]
+            mrs = rec.get("model_results")
+            if not isinstance(mrs, list):
+                continue
+            for mr in mrs:
+                if isinstance(mr, dict) and isinstance(mr.get("reviewer"), str) and mr["reviewer"]:
+                    prior_map[(did_p, mr["reviewer"])] = mr
+
     signatures = load_signatures(sig_path)
     control_id = control_defect_id(signatures)
     intent = _read_intent_text(src_case, intent_file)
@@ -1229,6 +1343,72 @@ def run_single_model_baseline(
     variants = build_variant_digests(src_case, work_dir, keep=keep)
     records: list[dict[str, Any]] = []
     real_calls = 0
+    budget_used = 0
+    reused_count = 0
+    quota_reviewers: set[str] = set()
+    fatal_reviewers: set[str] = set()
+
+    study: dict[str, Any] = {
+        "mode": "real",
+        "real_model_calls": real_calls,
+        "prompt_version": PROMPT_VERSION,
+        "prompt_fingerprint": current_prompt_fp,
+        "case": os.path.basename(os.path.normpath(src_case)),
+        "control_defect_id": control_id,
+        "signature_file": os.path.basename(sig_path),
+        "models": [f"{p}/{m}" for p, m in norm_models],
+        "scoring_rules": [
+            "finding 文本 = designator + issue + evidence",
+            "命中签名 ⇔ 含签名任一 designator（签名未给 designator 时跳过）且含 keywords_any 任一关键词（大小写不敏感）",
+            "只把本变体实际注入的缺陷计入检出；命中其它注入缺陷的签名只作参考",
+            "检出率 = 命中的注入缺陷数 / 注入缺陷总数",
+            "误报只在对照组统计：未命中任何已知真实违反签名的 finding 计为误报；命中其它注入缺陷的签名不构成豁免",
+        ],
+        "variants": records,
+        "summary": {},
+        "call_attempts": 0,
+    }
+    if max_calls > 0:
+        study["call_budget"] = {"max_calls": max_calls, "used": 0, "mode": "live"}
+
+    def _refresh_and_notify(notify: bool = True) -> None:
+        study["real_model_calls"] = real_calls
+        study["call_attempts"] = budget_used
+        if max_calls > 0:
+            study["call_budget"] = {"max_calls": max_calls, "used": budget_used, "mode": "live"}
+        study["summary"] = summarize(records, signatures)
+        if quota_reviewers:
+            study["quota_circuit_breaker"] = {
+                "triggered": True,
+                "reviewers": sorted(quota_reviewers),
+            }
+        if fatal_reviewers:
+            study["request_circuit_breaker"] = {
+                "triggered": True,
+                "reviewers": sorted(fatal_reviewers),
+            }
+        if resume_from is not None:
+            study["resume"] = {
+                "reused": reused_count,
+                "prior_real_model_calls": prior_real_calls,
+                "new_model_calls": real_calls,
+            }
+        if notify and on_update is not None:
+            try:
+                on_update(study)
+            except (OSError, ValueError, TypeError) as exc:
+                raise BaselineError(f"基线增量检查点落盘失败: {type(exc).__name__}: {exc}") from exc
+
+    def _budget_left() -> bool:
+        return max_calls == 0 or budget_used < max_calls
+
+    def _is_reusable(mr: dict[str, Any], digest_sha: str) -> bool:
+        if mr.get("error") or mr.get("skipped_reason"):
+            return False
+        if not isinstance(mr.get("findings"), list):
+            return False
+        d_sha = mr.get("digest_sha256")
+        return bool(digest_sha) and isinstance(d_sha, str) and d_sha == digest_sha
 
     for v in variants:
         if v.error:
@@ -1237,48 +1417,164 @@ def run_single_model_baseline(
                     "defect_id": v.defect_id,
                     "name": v.name,
                     "layer": v.layer,
-                    "error": v.error,
+                    "description": v.description,
+                    "error": redact_secrets(v.error),
                     "model_results": [],
                 }
             )
+            _refresh_and_notify()
             continue
 
         messages = build_messages(intent, v.digest)
         model_results: list[dict[str, Any]] = []
 
-        for provider, model in models:
-            entry: dict[str, Any] = {
-                "reviewer": f"{provider}/{model}",
-                "digest_sha256": v.digest_sha256,
-            }
-            try:
-                res = call(
-                    messages,
-                    provider=provider,
-                    model=model,
-                    temperature=0.0,
-                    max_tokens=max_tokens,
-                    timeout=timeout,
+        for provider, model in norm_models:
+            rname = f"{provider}/{model}"
+            prev = prior_map.get((v.defect_id, rname))
+            if prev is not None and _is_reusable(prev, v.digest_sha256):
+                findings_copy = [
+                    {
+                        "designator": str(f.get("designator", "")),
+                        "issue": str(f.get("issue", "")),
+                        "evidence": str(f.get("evidence", "")),
+                    }
+                    for f in prev["findings"]
+                    if isinstance(f, dict)
+                ]
+                reused_entry: dict[str, Any] = {
+                    "reviewer": rname,
+                    "digest_sha256": v.digest_sha256,
+                    "reused": True,
+                    "attempts": 0,
+                    "elapsed_ms": prev.get("elapsed_ms") if type(prev.get("elapsed_ms")) is int else None,
+                    "usage": sanitize_usage(prev.get("usage")),
+                    "findings": findings_copy,
+                    "score": score_findings(
+                        findings_copy,
+                        signatures,
+                        control=(v.defect_id == control_id),
+                        defect_id=v.defect_id,
+                    ),
+                }
+                if isinstance(prev.get("raw_response"), str):
+                    reused_entry["raw_response"] = prev["raw_response"]
+                if isinstance(prev.get("raw_response_file"), str) and prev["raw_response_file"]:
+                    reused_entry["raw_response_file"] = prev["raw_response_file"]
+                model_results.append(reused_entry)
+                reused_count += 1
+                continue
+
+            if rname in quota_reviewers:
+                model_results.append(
+                    {
+                        "reviewer": rname,
+                        "digest_sha256": v.digest_sha256,
+                        "skipped_reason": "quota_exhausted",
+                        "quota_exhausted": True,
+                        "attempts": 0,
+                    }
                 )
-            except Exception as exc:  # 单次失败不得中断整批
-                entry["error"] = f"{type(exc).__name__}: {exc}"
+                continue
+            if rname in fatal_reviewers:
+                model_results.append(
+                    {
+                        "reviewer": rname,
+                        "digest_sha256": v.digest_sha256,
+                        "skipped_reason": "request_fatal",
+                        "attempts": 0,
+                    }
+                )
+                continue
+
+            entry: dict[str, Any] = {
+                "reviewer": rname,
+                "digest_sha256": v.digest_sha256,
+                "attempts": 0,
+            }
+            if not _budget_left():
+                entry["skipped_reason"] = "budget_exhausted"
+                model_results.append(entry)
+                continue
+
+            call_kw: dict[str, Any] = {
+                "provider": provider,
+                "model": model,
+                "temperature": 0.0,
+                "max_tokens": max_tokens,
+                "timeout": timeout,
+            }
+            if call is chat:
+                call_kw["transport_retries"] = 0
+
+            res = None
+            got_response = False
+            last_err = ""
+            prev_errs: list[str] = []
+            for attempt_idx in range(retries + 1):
+                if not _budget_left():
+                    break
+                budget_used += 1
+                entry["attempts"] += 1
+                try:
+                    res = call(messages, **call_kw)
+                    got_response = True
+                    break
+                except Exception as exc:  # 单次失败不得中断整批（含其他模型）
+                    detail = redact_secrets(f"{type(exc).__name__}: {exc}")
+                    last_err = detail
+                    if is_reviewer_fatal_request_error(detail):
+                        fatal_reviewers.add(rname)
+                        break
+                    if is_quota_error_text(detail):
+                        quota_reviewers.add(rname)
+                        break
+                    if is_non_retryable_request_error(detail):
+                        break
+                    if attempt_idx < retries and _budget_left():
+                        delay = retry_delay_f
+                        if is_rate_limit_error_text(detail) or "Retry-After" in detail:
+                            m_ra = re.search(
+                                r"Retry-After:\s*([0-9]+(?:\.[0-9]+)?)", detail
+                            )
+                            if m_ra:
+                                delay = max(delay, min(60.0, float(m_ra.group(1))))
+                        prev_errs.append(detail)
+                        if delay > 0:
+                            time.sleep(min(60.0, delay))
+                        continue
+                    break
+
+            if not got_response:
+                if entry["attempts"] == 0:
+                    entry["skipped_reason"] = "budget_exhausted"
+                else:
+                    entry["error"] = last_err
+                    if prev_errs:
+                        entry["previous_errors"] = prev_errs
+                    if is_quota_error_text(last_err):
+                        entry["quota_exhausted"] = True
                 model_results.append(entry)
                 continue
 
             real_calls += 1
             try:
-                entry["elapsed_ms"] = getattr(res, "elapsed_ms", None)
-                raw_usage = getattr(res, "usage", None)
-                entry["usage"] = raw_usage if isinstance(raw_usage, dict) else {}
+                raw_elapsed = getattr(res, "elapsed_ms", None)
+                entry["elapsed_ms"] = (
+                    raw_elapsed
+                    if type(raw_elapsed) is int and raw_elapsed >= 0
+                    else None
+                )
+                entry["usage"] = sanitize_usage(getattr(res, "usage", None))
                 raw_content = getattr(res, "content", None)
                 entry["raw_response"] = raw_content if isinstance(raw_content, str) else ""
                 findings = parse_findings(raw_content)
             except BaselineParseError as exc:
-                entry["error"] = f"解析失败: {exc}"
+                entry["error"] = redact_secrets(f"解析失败: {exc}")
                 model_results.append(entry)
                 continue
             except Exception as exc:
-                entry["error"] = f"响应结构异常: {type(exc).__name__}: {exc}"
+                detail = redact_secrets(f"{type(exc).__name__}: {exc}")
+                entry["error"] = f"响应结构异常: {detail}"
                 model_results.append(entry)
                 continue
 
@@ -1301,72 +1597,150 @@ def run_single_model_baseline(
                 "model_results": model_results,
             }
         )
+        _refresh_and_notify()
 
-    return {
-        "mode": "real",
-        "real_model_calls": real_calls,
-        "prompt_version": PROMPT_VERSION,
-        "prompt_fingerprint": prompt_fingerprint(),
-        "case": os.path.basename(os.path.normpath(src_case)),
-        "control_defect_id": control_id,
-        "signature_file": os.path.basename(sig_path),
-        "models": [f"{p}/{m}" for p, m in models],
-        "scoring_rules": [
-            "finding 文本 = designator + issue + evidence",
-            "命中签名 ⇔ 含签名任一 designator（签名未给 designator 时跳过）且含 keywords_any 任一关键词（大小写不敏感）",
-            "只把本变体实际注入的缺陷计入检出；命中其它注入缺陷的签名只作参考",
-            "检出率 = 命中的注入缺陷数 / 注入缺陷总数",
-            "误报只在对照组统计：未命中任何已知真实违反签名的 finding 计为误报；命中其它注入缺陷的签名不构成豁免",
-        ],
-        "variants": records,
-        "summary": summarize(records, signatures),
-    }
+    _refresh_and_notify(notify=False)
+    return study
 
 
 def summarize(records: list[dict[str, Any]], signatures: dict[str, Any]) -> dict[str, Any]:
+    """汇总单模型基线打分（对重复条目幂等去重，并显式区分「漏检」与「未成功评估」）。
+
+    - ``detected`` / ``missed`` / ``errors`` / ``skipped`` 均按缺陷编号去重（保序），
+      防止重复模型结果把 ``detected`` 累加到超过分母导致检出率 >1；
+    - ``skipped_reason`` 非空的槽位只进 ``skipped``（预算耗尽 / 熔断跳过），不混入 ``missed`` 或 ``errors``；
+    - ``not_evaluated`` 列出所有未成功评分的非对照注入变体（调用失败、解析失败、预算/熔断跳过、
+      变体构建失败或该模型缺结果）；``detection_rate`` 采用保守口径（分母恒为签名声明的注入缺陷数，
+      未成功评估项计入分母但不混入 ``missed``），保证 ``len(detected)+len(missed)+not_evaluated_count``
+      与评估账目闭合可核对。
+    """
+    if not isinstance(records, list):
+        raise BaselineError("records 必须是列表")
     control_id = control_defect_id(signatures)
     injected_ids = [
         did for did in (signatures.get("injected") or {}) if did != control_id
     ]
+    ordered_noncontrol_dids: list[str] = []
+    seen_noncontrol: set[str] = set()
+    for did in injected_ids:
+        if did not in seen_noncontrol:
+            seen_noncontrol.add(did)
+            ordered_noncontrol_dids.append(did)
+    for rec in records:
+        if isinstance(rec, dict):
+            d = rec.get("defect_id")
+            if isinstance(d, str) and d and d != control_id and d not in seen_noncontrol:
+                seen_noncontrol.add(d)
+                ordered_noncontrol_dids.append(d)
+
+    variant_errors: list[dict[str, str]] = []
+    seen_var_err: set[str] = set()
+    for rec in records:
+        if isinstance(rec, dict) and rec.get("error"):
+            did_r = str(rec.get("defect_id") or "")
+            if did_r and did_r not in seen_var_err:
+                seen_var_err.add(did_r)
+                variant_errors.append(
+                    {
+                        "defect_id": did_r,
+                        "error": redact_secrets(rec["error"]),
+                    }
+                )
+
     per_model: dict[str, dict[str, Any]] = {}
+    aux: dict[str, dict[str, Any]] = {}
 
     for rec in records:
-        for mr in rec.get("model_results", []):
+        if not isinstance(rec, dict):
+            continue
+        mrs = rec.get("model_results")
+        if not isinstance(mrs, list):
+            continue
+        did = rec.get("defect_id")
+        did_s = str(did or "")
+        for mr in mrs:
+            if not isinstance(mr, dict):
+                continue
             name = mr.get("reviewer", "?")
-            slot = per_model.setdefault(
-                name,
-                {
+            if not isinstance(name, str):
+                name = str(name)
+            slot = per_model.get(name)
+            if slot is None:
+                slot = {
                     "detected": [],
                     "missed": [],
                     "errors": [],
+                    "skipped": [],
                     "control_false_positives": None,
                     "control_known_real_recall": None,
                     "control_findings": None,
-                },
-            )
-            if mr.get("error"):
-                slot["errors"].append({"defect_id": rec["defect_id"], "error": mr["error"]})
+                }
+                per_model[name] = slot
+                aux[name] = {
+                    "detected_set": set(),
+                    "missed_set": set(),
+                    "err_keys": set(),
+                    "skip_dids": set(),
+                }
+            a = aux[name]
+            skip_reason = mr.get("skipped_reason")
+            if skip_reason:
+                if did_s and did_s not in a["skip_dids"]:
+                    a["skip_dids"].add(did_s)
+                    slot["skipped"].append(
+                        {"defect_id": did_s, "reason": str(skip_reason)}
+                    )
                 continue
-            score = mr.get("score") or {}
-            if rec["defect_id"] == control_id:
+            if mr.get("error"):
+                ekey = (did_s, redact_secrets(mr["error"]))
+                if ekey not in a["err_keys"]:
+                    a["err_keys"].add(ekey)
+                    slot["errors"].append({"defect_id": did_s, "error": ekey[1]})
+                continue
+            score = mr.get("score") if isinstance(mr.get("score"), dict) else {}
+            if did == control_id or did_s == control_id:
                 slot["control_false_positives"] = score.get("false_positives")
                 slot["control_known_real_recall"] = score.get("known_real_recall")
                 slot["control_findings"] = score.get("n_findings")
                 continue
+            if not did_s or did_s in a["detected_set"] or did_s in a["missed_set"]:
+                continue
             if score.get("detected"):
-                slot["detected"].append(rec["defect_id"])
+                slot["detected"].append(did_s)
+                a["detected_set"].add(did_s)
             else:
-                slot["missed"].append(rec["defect_id"])
+                slot["missed"].append(did_s)
+                a["missed_set"].add(did_s)
 
-    for slot in per_model.values():
+    for name, slot in per_model.items():
         total = len(injected_ids)
         slot["detection_rate"] = (
             round(len(slot["detected"]) / total, 4) if total else None
+        )
+        a = aux[name]
+        not_evaluated = [
+            d for d in ordered_noncontrol_dids
+            if d not in a["detected_set"] and d not in a["missed_set"]
+        ]
+        slot["not_evaluated"] = not_evaluated
+        slot["not_evaluated_count"] = len(not_evaluated)
+        slot["accounted_total"] = (
+            len(slot["detected"]) + len(slot["missed"]) + len(not_evaluated)
+        )
+        slot["control_evaluated"] = (
+            slot["control_false_positives"] is not None
+            and slot["control_findings"] is not None
         )
 
     return {
         "injected_total": len(injected_ids),
         "per_model": per_model,
+        "variant_errors": variant_errors,
+        "detection_rate_policy": (
+            "保守口径：检出率分母为签名声明的全部注入缺陷数；未成功评估项"
+            "（调用/解析失败、预算或熔断跳过、变体构建失败）计入未检出分母，"
+            "但不混入 missed 列表，逐一列于各模型 not_evaluated"
+        ),
     }
 
 
@@ -1428,6 +1802,11 @@ def rescore_study(study: dict[str, Any], signatures: dict[str, Any]) -> dict[str
     return study
 
 
+def _md_cell(value: Any) -> str:
+    """转义 Markdown 表格单元格中的竖线与换行，防止内容撑破表格或伪造表头行。"""
+    return str(value if value is not None else "").replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+
+
 def render_report(study: dict[str, Any]) -> str:
     lines: list[str] = []
     lines.append(f"# 单模型自查基线：{study['case']}")
@@ -1468,21 +1847,35 @@ def render_report(study: dict[str, Any]) -> str:
             else:
                 sc = mr.get("score") or {}
                 cells.append("检出" if sc.get("detected") else "漏检")
-        lines.append(f"| {rec['defect_id']} {rec.get('name', '')} | {rec.get('layer', '')} | " + " | ".join(cells) + " |")
+        lines.append(f"| {_md_cell(rec['defect_id'])} {_md_cell(rec.get('name', ''))} | {_md_cell(rec.get('layer', ''))} | " + " | ".join(cells) + " |")
     lines.append("")
     lines.append("## 三、汇总")
     lines.append("")
-    lines.append("| 模型 | 检出 | 漏检 | 检出率 | 对照组误报 | 对照组命中已知真实违反 | 失败调用 |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| 模型 | 检出 | 漏检 | 未成功评估 | 跳过 | 检出率（保守口径） | 对照组误报 | 对照组命中已知真实违反 | 失败调用 |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
     for name, slot in study["summary"]["per_model"].items():
+        ne_count = slot.get("not_evaluated_count")
+        if ne_count is None:
+            ne_count = len(slot.get("not_evaluated") or [])
         lines.append(
-            f"| {name} | {len(slot['detected'])} | {len(slot['missed'])}"
+            f"| {_md_cell(name)} | {len(slot['detected'])} | {len(slot['missed'])}"
+            f" | {ne_count} | {len(slot.get('skipped') or [])}"
             f" | {slot['detection_rate']}"
             f" | {slot['control_false_positives']}"
             f" | {slot['control_known_real_recall']}"
             f" | {len(slot['errors'])} |"
         )
     lines.append("")
+    policy_text = study["summary"].get("detection_rate_policy")
+    if policy_text:
+        lines.append(f"> {policy_text}。变体构建失败项：{[v['defect_id'] for v in study['summary'].get('variant_errors', [])] or '无'}。")
+        for name, slot in study["summary"]["per_model"].items():
+            if slot.get("not_evaluated") or slot.get("skipped"):
+                lines.append(
+                    f"> - `{name}` 未成功评估清单：`{slot.get('not_evaluated', [])}`；"
+                    f"跳过明细：`{slot.get('skipped', [])}`"
+                )
+        lines.append("")
     lines.append("## 四、未命中任何签名的报告（逐条列出，不得只给数字）")
     lines.append("")
     any_unmatched = False
@@ -1498,7 +1891,7 @@ def render_report(study: dict[str, Any]) -> str:
                 )
                 lines.append(
                     f"- `{rec['defect_id']}` / {mr.get('reviewer')} / {tag}："
-                    f"{u.get('designator') or '(无对象)'} —— {u.get('issue')}"
+                    f"{_md_cell(u.get('designator') or '(无对象)')} —— {_md_cell(u.get('issue'))}"
                 )
     if not any_unmatched:
         lines.append("- 无")
@@ -1518,6 +1911,9 @@ def render_report(study: dict[str, Any]) -> str:
                  "注入变体上的额外报告不计入误报率。")
     lines.append("- 命中其它注入缺陷的签名**不构成豁免**：一个变体只注入一种缺陷，"
                  "报出别的缺陷的样子同样算未覆盖报告（早期版本把它排除在外，会低估对照组误报，已修正）。")
+    if study.get("resume"):
+        lines.append("- 本报告含**断点续跑复用**项（`reused=true`）：复用槽位未重新调用模型，沿用归档 `findings` 并按当前签名规则重新打分；其余槽位为本轮真实调用结果。")
+    lines.append("- 失败、解析异常、预算耗尽或熔断跳过的槽位均不算入 `missed`（漏检列表），而是单列于「未成功评估」与「跳过」列，检出率分母保守包含它们，避免把基础设施/预算问题与模型漏检混为一谈。")
     if study.get("rescored"):
         lines.append("- 本报告为**重算结果**（`rescored=true`）：模型调用未重跑，只用归档的原始响应重新打分。")
     return "\n".join(lines) + "\n"

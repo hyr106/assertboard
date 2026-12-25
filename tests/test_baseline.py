@@ -508,6 +508,147 @@ class RunBaselineTest(unittest.TestCase):
         self.assertEqual(slot["detected"], ["D01"])
         self.assertEqual(len(slot["missed"]), study["summary"]["injected_total"] - 1)
 
+        # 批次 U：预算硬上限（max_calls 含重试计入发起次数）+ 断点续跑复用 + 增量检查点回调
+        run1_calls = []
+
+        def counting_call(messages, **kw):
+            run1_calls.append((kw["provider"], kw["model"]))
+            return self._fake_call(messages, **kw)
+
+        s_budget = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("m1", "a"), ("m2", "b")],
+            call=counting_call,
+            work_dir=os.path.join(self.tmp, "work_budget"),
+            max_calls=5,
+        )
+        self.assertEqual(len(run1_calls), 5)
+        self.assertEqual(s_budget["call_attempts"], 5)
+        self.assertEqual(s_budget["call_budget"]["used"], 5)
+        total_slots_1 = sum(
+            len(r["model_results"]) for r in s_budget["variants"] if not r["error"]
+        )
+        ok_slots_1 = 0
+        skipped_1 = 0
+        for r in s_budget["variants"]:
+            for mr in r["model_results"]:
+                if mr.get("skipped_reason") == "budget_exhausted":
+                    self.assertEqual(mr.get("attempts"), 0)
+                    self.assertFalse(mr.get("error"))
+                    skipped_1 += 1
+                elif not mr.get("error"):
+                    ok_slots_1 += 1
+                    self.assertEqual(mr.get("attempts"), 1)
+        self.assertEqual(ok_slots_1, 5)
+        self.assertEqual(total_slots_1 - ok_slots_1, skipped_1)
+        json.dumps(s_budget, allow_nan=False)
+        # 未成功评估项与漏检列表严格区分、互不重叠
+        for mslot in s_budget["summary"]["per_model"].values():
+            self.assertFalse(set(mslot["missed"]) & set(mslot["not_evaluated"]))
+            self.assertFalse(set(mslot["detected"]) & set(mslot["not_evaluated"]))
+            self.assertEqual(
+                len(mslot["detected"]) + len(mslot["missed"]) + mslot["not_evaluated_count"],
+                mslot["accounted_total"],
+            )
+
+        run2_calls = []
+
+        def counting_call2(messages, **kw):
+            run2_calls.append((kw["provider"], kw["model"]))
+            return self._fake_call(messages, **kw)
+
+        s_resumed = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("m1", "a"), ("m2", "b")],
+            call=counting_call2,
+            work_dir=os.path.join(self.tmp, "work_resume"),
+            resume_from=s_budget,
+        )
+        self.assertEqual(len(run2_calls), total_slots_1 - ok_slots_1)
+        self.assertEqual(s_resumed["real_model_calls"], len(run2_calls))
+        reused_n = 0
+        for r in s_resumed["variants"]:
+            for mr in r["model_results"]:
+                if mr.get("reused"):
+                    reused_n += 1
+                    self.assertEqual(mr.get("attempts"), 0)
+                else:
+                    self.assertEqual(mr.get("attempts"), 1)
+        self.assertEqual(reused_n, ok_slots_1)
+        self.assertEqual(s_resumed["resume"]["reused"], ok_slots_1)
+        self.assertEqual(s_resumed["summary"]["per_model"]["m1/a"]["detected"], ["D01"])
+
+        # digest 漂移的槽位不得复用，必须重新调用
+        tampered = json.loads(json.dumps(s_resumed))
+        tampered_target_did = None
+        for r in tampered["variants"]:
+            if r["model_results"]:
+                r["model_results"][0]["digest_sha256"] = "tampered-digest-sha"
+                tampered_target_did = r["defect_id"]
+                break
+        run3_calls = []
+
+        def counting_call3(messages, **kw):
+            run3_calls.append((kw["provider"], kw["model"]))
+            return self._fake_call(messages, **kw)
+
+        s_r3 = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("m1", "a"), ("m2", "b")],
+            call=counting_call3,
+            work_dir=os.path.join(self.tmp, "work_resume_drift"),
+            resume_from=tampered,
+        )
+        self.assertEqual(len(run3_calls), 1)
+        for r in s_r3["variants"]:
+            for mr in r["model_results"]:
+                self.assertEqual(bool(mr.get("reused")), r["defect_id"] != tampered_target_did or mr["reviewer"] != "m1/a")
+
+        # 提示词指纹不一致时拒绝续跑（且在任何模型调用前报错）
+        bad_fp = json.loads(json.dumps(s_resumed))
+        bad_fp["prompt_fingerprint"] = "0" * 64
+        with self.assertRaises(BaselineError):
+            run_single_model_baseline(
+                CASE1,
+                SIG,
+                [("m1", "a")],
+                call=self._fake_call,
+                work_dir=os.path.join(self.tmp, "work_resume_badfp"),
+                resume_from=bad_fp,
+            )
+
+        # on_update 每完成一个变体回调一次；检查点写盘异常包装为 BaselineError
+        progress_counts = []
+
+        def _on_upd(snap):
+            progress_counts.append(len(snap["variants"]))
+
+        s_cb = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=self._fake_call,
+            work_dir=os.path.join(self.tmp, "work_cb"),
+            on_update=_on_upd,
+        )
+        self.assertEqual(progress_counts, list(range(1, len(s_cb["variants"]) + 1)))
+
+        def _bad_disk(snap):
+            raise OSError("模拟磁盘写满")
+
+        with self.assertRaises(BaselineError):
+            run_single_model_baseline(
+                CASE1,
+                SIG,
+                [("fake", "fake-model")],
+                call=self._fake_call,
+                work_dir=os.path.join(self.tmp, "work_cb_err"),
+                on_update=_bad_disk,
+            )
+
     def test_call_failure_is_recorded_not_fatal(self):
         def boom(messages, **kwargs):
             raise RuntimeError("模拟失败")
@@ -522,6 +663,159 @@ class RunBaselineTest(unittest.TestCase):
         self.assertEqual(study["real_model_calls"], 0)
         slot = study["summary"]["per_model"]["fake/fake-model"]
         self.assertTrue(slot["errors"])
+
+        # 批次 U：异常文本密钥脱敏（网关 401 回显 Bearer/sk 不得落盘明文）
+        secret_raw = "sk-abcdef1234567890abcdef1234567890"
+
+        def leak_exc(messages, **kwargs):
+            raise RuntimeError(f"401 invalid api key: Authorization: Bearer {secret_raw}")
+
+        s_leak = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=leak_exc,
+            work_dir=os.path.join(self.tmp, "work_leak"),
+        )
+        err_text = s_leak["variants"][0]["model_results"][0]["error"]
+        self.assertNotIn(secret_raw, err_text)
+        self.assertNotIn(secret_raw, json.dumps(s_leak, ensure_ascii=False))
+        self.assertIn("***REDACTED***", err_text)
+
+        # 非法 / 重复 models 与非法预算参数在入口拒绝，绝不发起任何 call
+        never_calls = []
+
+        def never_call(messages, **kwargs):
+            never_calls.append(1)
+            return self._fake_call(messages, **kwargs)
+
+        for bad_models in (
+            [],
+            ["fake/m"],
+            [("fake",)],
+            [("fake", "m"), ("fake", "m")],
+            [("  ", "m")],
+            [(123, "m")],
+            None,
+        ):
+            with self.subTest(models=bad_models):
+                with self.assertRaises(BaselineError):
+                    run_single_model_baseline(
+                        CASE1,
+                        SIG,
+                        bad_models,
+                        call=never_call,
+                        work_dir=os.path.join(self.tmp, "work_bad_models"),
+                    )
+        for bad_kw in (
+            {"max_calls": -1},
+            {"max_calls": True},
+            {"retries": -1},
+            {"retries": 11},
+            {"retries": 1.5},
+            {"retry_delay": -0.5},
+            {"timeout": 0},
+            {"max_tokens": 0},
+        ):
+            with self.subTest(kw=bad_kw):
+                with self.assertRaises(BaselineError):
+                    run_single_model_baseline(
+                        CASE1,
+                        SIG,
+                        [("fake", "m")],
+                        call=never_call,
+                        work_dir=os.path.join(self.tmp, "work_bad_kw"),
+                        **bad_kw,
+                    )
+        self.assertEqual(never_calls, [])
+
+        # 批次 U：401 鉴权熔断与 402 欠费配额熔断按模型隔离，且不可重试错误绝不因 retries 放大
+        fatal_calls = {"badkey": 0, "nobal": 0, "good": 0}
+
+        def breaker_fake(messages, **kw):
+            prov = kw["provider"]
+            fatal_calls[prov] += 1
+            if prov == "badkey":
+                raise RuntimeError("HTTP 401 invalid_api_key")
+            if prov == "nobal":
+                raise RuntimeError("HTTP 402 insufficient_balance")
+            return self._fake_call(messages, **kw)
+
+        s_brk = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("badkey", "m"), ("nobal", "m"), ("good", "m")],
+            call=breaker_fake,
+            work_dir=os.path.join(self.tmp, "work_breaker"),
+            retries=3,
+            retry_delay=0.0,
+        )
+        self.assertEqual(fatal_calls, {"badkey": 1, "nobal": 1, "good": len(s_brk["variants"])})
+        self.assertTrue(s_brk["request_circuit_breaker"]["triggered"])
+        self.assertTrue(s_brk["quota_circuit_breaker"]["triggered"])
+        seen_first = {"badkey/m": False, "nobal/m": False}
+        for r in s_brk["variants"]:
+            by_r = {mr["reviewer"]: mr for mr in r["model_results"]}
+            self.assertFalse(by_r["good/m"].get("error"))
+            self.assertFalse(by_r["good/m"].get("skipped_reason"))
+            for rname, skip_kind in (("badkey/m", "request_fatal"), ("nobal/m", "quota_exhausted")):
+                mr = by_r[rname]
+                if not seen_first[rname]:
+                    seen_first[rname] = True
+                    self.assertTrue(mr.get("error"))
+                    self.assertEqual(mr.get("attempts"), 1)
+                else:
+                    self.assertEqual(mr.get("skipped_reason"), skip_kind)
+                    self.assertEqual(mr.get("attempts"), 0)
+                    self.assertFalse(mr.get("error"))
+
+        # 429 可重试 + Retry-After 解析：第一次 429 后第二次成功，attempts=2 且 real_model_calls 只计成功返回
+        flaky_calls = []
+
+        def flaky(messages, **kw):
+            flaky_calls.append(1)
+            if len(flaky_calls) == 1:
+                raise RuntimeError("HTTP 429 Too Many Requests Retry-After: 0")
+            return self._fake_call(messages, **kw)
+
+        s_flaky = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "m")],
+            call=flaky,
+            work_dir=os.path.join(self.tmp, "work_flaky"),
+            retries=2,
+            retry_delay=0.0,
+        )
+        self.assertEqual(s_flaky["variants"][0]["model_results"][0]["attempts"], 2)
+        self.assertFalse(s_flaky["variants"][0]["model_results"][0].get("error"))
+        self.assertEqual(len(flaky_calls), len(s_flaky["variants"]) + 1)
+        self.assertEqual(s_flaky["real_model_calls"], len(s_flaky["variants"]))
+        self.assertEqual(s_flaky["call_attempts"], len(s_flaky["variants"]) + 1)
+
+        # 预算在重试过程中耗尽也不得超额发起 call
+        always503_calls = []
+
+        def always503(messages, **kw):
+            always503_calls.append(1)
+            raise RuntimeError("HTTP 503 Service Unavailable")
+
+        s_503 = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "m")],
+            call=always503,
+            work_dir=os.path.join(self.tmp, "work_503"),
+            retries=5,
+            retry_delay=0.0,
+            max_calls=2,
+        )
+        self.assertEqual(len(always503_calls), 2)
+        self.assertEqual(s_503["variants"][0]["model_results"][0]["attempts"], 2)
+        self.assertEqual(
+            s_503["variants"][1]["model_results"][0].get("skipped_reason"),
+            "budget_exhausted",
+        )
 
     def test_malformed_response_object_is_recorded_not_fatal(self):
         def returns_none(messages, **kwargs):
@@ -559,6 +853,67 @@ class RunBaselineTest(unittest.TestCase):
         self.assertTrue(slot2["errors"])
         self.assertIn("响应结构异常", study2["variants"][0]["model_results"][0]["error"])
 
+        # 批次 U：usage 中 NaN/Infinity 被清洗，归档可直接 allow_nan=False 序列化
+        class WeirdUsage:
+            content = '{"findings": []}'
+            elapsed_ms = -3
+            usage = {"total_tokens": 12, "bad": float("nan"), "inf": float("inf"), "nested": {"ok": 3}}
+
+        s_wu = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=lambda messages, **kw: WeirdUsage(),
+            work_dir=os.path.join(self.tmp, "work_wu"),
+        )
+        self.assertEqual(
+            s_wu["variants"][0]["model_results"][0]["usage"],
+            {"total_tokens": 12, "nested": {"ok": 3}},
+        )
+        self.assertIsNone(s_wu["variants"][0]["model_results"][0]["elapsed_ms"])
+        json.dumps(s_wu, allow_nan=False)
+
+        # summarize 对重复 model_results 幂等去重，detected 不会翻倍导致检出率 >1
+        dup_summary = summarize(
+            [
+                {
+                    "defect_id": "D01",
+                    "model_results": [
+                        {"reviewer": "m", "score": {"detected": True}},
+                        {"reviewer": "m", "score": {"detected": True}},
+                    ],
+                },
+                {
+                    "defect_id": "D01",
+                    "model_results": [{"reviewer": "m", "score": {"detected": False}}],
+                },
+            ],
+            self.sig if hasattr(self, "sig") else load_signatures(SIG),
+        )
+        dslot = dup_summary["per_model"]["m"]
+        self.assertEqual(dslot["detected"], ["D01"])
+        self.assertEqual(dslot["missed"], [])
+        self.assertNotIn("D01", dslot["not_evaluated"])
+        self.assertLessEqual(dslot["detection_rate"], 1.0)
+
+        # Windows BOM 兼容：带 BOM 的签名文件与 intent.md 均可正常读取
+        sig_bom_path = os.path.join(self.tmp, "sig_bom.json")
+        with open(sig_bom_path, "w", encoding="utf-8-sig") as f:
+            json.dump(load_signatures(SIG), f, ensure_ascii=False)
+        self.assertEqual(load_signatures(sig_bom_path)["case"], load_signatures(SIG)["case"])
+        intent_bom_path = os.path.join(self.tmp, "intent_bom.md")
+        with open(intent_bom_path, "w", encoding="utf-8-sig") as f:
+            f.write("# 设计意图\n阻值匹配。\n")
+        s_bom = run_single_model_baseline(
+            CASE1,
+            SIG,
+            [("fake", "fake-model")],
+            call=self._fake_call,
+            work_dir=os.path.join(self.tmp, "work_bom"),
+            intent_file=intent_bom_path,
+        )
+        self.assertIn("D01", s_bom["summary"]["per_model"]["fake/fake-model"]["detected"])
+
     def test_report_declares_rules_and_boundaries(self):
         study = run_single_model_baseline(
             CASE1,
@@ -571,6 +926,106 @@ class RunBaselineTest(unittest.TestCase):
         self.assertIn("误报只在对照组统计", text)
         self.assertIn("只跑一次", text)
         self.assertIn(study["prompt_fingerprint"], text)
+
+        # Markdown 表格注入防护：缺陷名称/位号含竖线与换行不得撑破表格
+        ugly = json.loads(json.dumps(study))
+        ugly["variants"][0]["name"] = "异常|名称\n第二行"
+        text_ugly = render_report(ugly)
+        self.assertIn("异常\\|名称 第二行", text_ugly)
+        self.assertNotIn("异常|名称\n第二行", text_ugly)
+
+        # CLI（tools/exp_baseline_single_model.py）离线端到端：参数/路径防呆、预算 partial 落盘、--resume 续跑、--rescore
+        import contextlib
+        import io
+        import types as _types
+
+        tools_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import exp_baseline_single_model as exp_cli
+
+        cli_root = os.path.join(self.tmp, "cli_base")
+        os.makedirs(cli_root, exist_ok=True)
+
+        def run_cli(argv, chat_fn=None):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                if chat_fn is not None:
+                    with patch.object(exp_cli, "chat", side_effect=chat_fn):
+                        return exp_cli.main(argv)
+                return exp_cli.main(argv)
+
+        # 参数与路径防呆（不发起任何模型调用、不污染源案例）
+        self.assertEqual(run_cli(["--model", "badfmt", "--out", os.path.join(cli_root, "o1"), "--work", os.path.join(cli_root, "w1")]), 2)
+        self.assertEqual(run_cli(["--model", "fake/m", "--model", "fake/m", "--out", os.path.join(cli_root, "o2"), "--work", os.path.join(cli_root, "w2")]), 2)
+        self.assertEqual(run_cli(["--model", "fake/m", "--max-calls", "-1", "--out", os.path.join(cli_root, "o3"), "--work", os.path.join(cli_root, "w3")]), 2)
+        bad_work_in_case = os.path.join(CASE1, "tmp-should-never-exist-baseline-work")
+        self.assertEqual(run_cli(["--model", "fake/m", "--case", CASE1, "--signatures", SIG, "--work", bad_work_in_case, "--out", os.path.join(cli_root, "o4")]), 2)
+        self.assertFalse(os.path.exists(bad_work_in_case))
+        self.assertEqual(run_cli(["--model", "fake/m", "--case", CASE1, "--signatures", SIG, "--resume", "--out", os.path.join(cli_root, "o_empty"), "--work", os.path.join(cli_root, "w5")]), 2)
+        self.assertEqual(run_cli(["--rescore", "--case", CASE1, "--signatures", SIG, "--out", os.path.join(cli_root, "o_empty2"), "--work", os.path.join(cli_root, "w6")]), 2)
+        self.assertEqual(run_cli([]), 2)
+
+        cli_out = os.path.join(cli_root, "out")
+        cli_work = os.path.join(cli_root, "work")
+        cli_calls = []
+
+        def cli_fake_chat(messages, **kw):
+            cli_calls.append(1)
+            return _types.SimpleNamespace(
+                content='{"findings": [{"designator": "R8", "issue": "阻值与意图不符", "evidence": "1kΩ"}]}',
+                elapsed_ms=7,
+                usage={"total_tokens": 5},
+            )
+
+        # 第一轮预算=2：返回 1，只写 result.partial.json 与 raw/，不污染正式 result.json/report.md
+        rc1 = run_cli(
+            ["--model", "fake/m", "--case", CASE1, "--signatures", SIG, "--out", cli_out, "--work", cli_work, "--max-calls", "2"],
+            cli_fake_chat,
+        )
+        self.assertEqual(rc1, 1)
+        self.assertEqual(len(cli_calls), 2)
+        self.assertTrue(os.path.isfile(os.path.join(cli_out, "result.partial.json")))
+        self.assertFalse(os.path.exists(os.path.join(cli_out, "result.json")))
+        self.assertFalse(os.path.exists(os.path.join(cli_out, "report.md")))
+        raw_files = [f for f in os.listdir(os.path.join(cli_out, "raw")) if f.endswith(".json")]
+        self.assertEqual(len(raw_files), 2)
+        with open(os.path.join(cli_out, "result.partial.json"), encoding="utf-8") as f:
+            part_doc = json.loads(f.read())
+        self.assertFalse(any("raw_response" in mr for r in part_doc["variants"] for mr in r["model_results"]))
+
+        # 第二轮 --resume：复用前 2 个成功槽位（不再调 chat），补跑剩余槽位，清理 partial，返回 0
+        cli_calls.clear()
+        rc2 = run_cli(
+            ["--model", "fake/m", "--case", CASE1, "--signatures", SIG, "--out", cli_out, "--work", cli_work, "--resume"],
+            cli_fake_chat,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertFalse(os.path.exists(os.path.join(cli_out, "result.partial.json")))
+        self.assertTrue(os.path.isfile(os.path.join(cli_out, "result.json")))
+        self.assertTrue(os.path.isfile(os.path.join(cli_out, "report.md")))
+        with open(os.path.join(cli_out, "result.json"), encoding="utf-8") as f:
+            final_doc = json.loads(f.read())
+        n_variants_cli = len(final_doc["variants"])
+        self.assertEqual(len(cli_calls), n_variants_cli - 2)
+        reused_in_final = sum(
+            1 for r in final_doc["variants"] for mr in r["model_results"] if mr.get("reused")
+        )
+        self.assertEqual(reused_in_final, 2)
+
+        # 第三轮 --rescore：不调用模型、不破坏 raw/ 原始响应文件
+        with open(os.path.join(cli_out, "raw", raw_files[0]), encoding="utf-8") as f:
+            raw_before = f.read()
+        rc3 = run_cli(
+            ["--rescore", "--case", CASE1, "--signatures", SIG, "--out", cli_out, "--work", cli_work],
+            lambda messages, **kw: (_ for _ in ()).throw(AssertionError("rescore 不得调用模型")),
+        )
+        self.assertEqual(rc3, 0)
+        with open(os.path.join(cli_out, "result.json"), encoding="utf-8") as f:
+            rs_doc = json.loads(f.read())
+        self.assertTrue(rs_doc.get("rescored"))
+        with open(os.path.join(cli_out, "raw", raw_files[0]), encoding="utf-8") as f:
+            self.assertEqual(f.read(), raw_before)
+
 
 
 class RescoreStudyMalformedTest(unittest.TestCase):

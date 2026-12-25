@@ -181,6 +181,8 @@ PYTHONPATH=src python tools/manual_baseline_pack.py score \
     --out docs/baselines/manual-pack-result.json
 ```
 
+> **阶段 4 安全跑批与断点续跑（离线已固化契约）**：单模型自查基线支持 `--max-calls N`（本轮累计发起的模型调用硬上限，含 `--retries` 重试，`0` 为不限；内置 `chat` 通道强制 `transport_retries=0` 防环境变量放大）与 `--resume`（优先从 `<out>/result.partial.json` 恢复，仅复用提示词指纹与 `digest_sha256` 均未变且先前成功的槽位，并按当前签名重算分数；失败/跳过/摘要漂移槽位自动重跑）。运行中每完成一个变体原子写 `result.partial.json` 与 `raw/*.json`；存在失败/跳过/预算未完成槽位时返回退出码 `1` 且**只写 `result.partial.json` 检查点、不覆盖正式 `result.json` / `report.md`**（除非显式加 `--allow-partial`）；全部完成后写正式报告、清理检查点并返回 `0`。参数或路径非法（重复 `--model`、`--work`/`--out` 与源案例或彼此重叠、`--resume` 无历史归档等）返回 `2` 且不发起任何调用。401/模型不存在等鉴权类错误触发该模型后续槽位 `request_fatal` 跳过、402 欠费触发 `quota_exhausted` 跳过，均不影响其他厂商模型；错误文本统一脱敏、`usage` 清洗 `NaN/Infinity`。
+
 ## 9. 刻意没做的
 
 - **没有把基线做成 CLI 子命令**：它是实验工具，不是验收能力；Skill 与 MCP 都不暴露。
