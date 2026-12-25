@@ -129,7 +129,11 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         return None, [f"manifest 不存在: {manifest_path}"]
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return None, [f"manifest 不可读或不是合法 JSON: {exc}"]
-    if not isinstance(manifest, dict) or manifest.get("schema") != 1:
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("schema")) is not int
+        or manifest.get("schema") != 1
+    ):
         return None, ["manifest 顶层必须是 schema=1 的对象"]
     reviewers = manifest.get("reviewers")
     if (
@@ -243,7 +247,9 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
                 "preflight_calls": n_reviewers,
             }
             for key, expected in expected_summary.items():
-                if key in summary and summary[key] != expected:
+                if key in summary and (
+                    type(summary[key]) is not int or summary[key] != expected
+                ):
                     errors.append(
                         f"manifest.summary.{key} 与实算不一致"
                         f"（manifest={summary[key]!r} 实算={expected}）"
@@ -402,6 +408,47 @@ def verify_preflight(
     if not isinstance(data, dict):
         return ["预检文件顶层必须是 JSON 对象"]
     errors: list[str] = []
+    exp_rv_ok = (
+        isinstance(expected_reviewers, list)
+        and len(expected_reviewers) > 0
+        and all(isinstance(r, str) and r.strip() for r in expected_reviewers)
+    )
+    if not exp_rv_ok:
+        errors.append(
+            "expected_reviewers 必须是非空非空白复核员字符串列表（空列表拒绝真空通过）"
+        )
+    elif len(set(expected_reviewers)) != len(expected_reviewers):
+        errors.append("expected_reviewers 存在重复复核员")
+    exp_rv_lookup: list[str] = (
+        [r for r in expected_reviewers if isinstance(r, str)]
+        if isinstance(expected_reviewers, list)
+        else []
+    )
+    if expected_base_urls is not None:
+        if not isinstance(expected_base_urls, dict):
+            errors.append("expected_base_urls 必须是 dict 或 None")
+        elif isinstance(expected_reviewers, list):
+            for rv_b in expected_reviewers:
+                if not isinstance(rv_b, str) or not rv_b:
+                    continue
+                eu_b = expected_base_urls.get(rv_b)
+                if not isinstance(eu_b, str) or not eu_b.strip():
+                    errors.append(
+                        f"expected_base_urls 缺少复核员 {rv_b} 的有效 base_url 绑定"
+                    )
+    if "timeout" in data:
+        to_v = data.get("timeout")
+        if (
+            isinstance(to_v, bool)
+            or not isinstance(to_v, (int, float))
+            or not math.isfinite(to_v)
+            or to_v <= 0
+        ):
+            errors.append(f"预检 timeout 必须是有限正数: {to_v!r}")
+    if "max_tokens" in data:
+        mt_v = data.get("max_tokens")
+        if type(mt_v) is not int or mt_v <= 0:
+            errors.append(f"预检 max_tokens 必须是正整数: {mt_v!r}")
     if data.get("probe_version") != PROBE_PROMPT_VERSION:
         errors.append(
             f"预检版本不一致: {data.get('probe_version')!r} != {PROBE_PROMPT_VERSION!r}"
@@ -447,8 +494,10 @@ def verify_preflight(
         if reviewer in by_reviewer:
             errors.append(f"预检结果重复列出复核员: {reviewer}")
         by_reviewer[reviewer] = item
-        if reviewer not in expected_reviewers:
+        if reviewer not in exp_rv_lookup:
             errors.append(f"预检结果含期望之外的复核员: {reviewer}")
+        if type(item.get("ok")) is not bool:
+            errors.append(f"预检复核员 {reviewer} 的 ok 字段必须是布尔值")
         if item.get("ok") is True and item.get("error"):
             errors.append(f"预检复核员 {reviewer} 标记 ok 但同时携带 error: {item.get('error')!r}")
         if item.get("ok") is True and (
@@ -490,7 +539,9 @@ def verify_preflight(
                 f"预检 passed 与 results 不一致（passed={data.get('passed')!r} "
                 f"实算={actual_passed}）"
             )
-    for rv in expected_reviewers:
+    for rv in exp_rv_lookup:
+        if not isinstance(rv, str):
+            continue
         item = by_reviewer.get(rv)
         if item is None:
             errors.append(f"预检结果缺少复核员: {rv}")
@@ -976,6 +1027,69 @@ def verify_records(
     return report, errors
 
 
+def _guard_json_output(
+    json_path: str | None,
+    *,
+    manifest_path: Path,
+    preflight_path: Path | None,
+    records_dir: Path,
+    root: Path,
+) -> None:
+    """拒绝把 ``--json`` 校验报告写到目录、cases/ 或任何输入/证据文件上。"""
+    if not json_path:
+        return
+    target = Path(json_path).resolve()
+    if target.is_dir():
+        raise ValueError(f"--json 校验报告路径是目录: {target}")
+    protected: list[tuple[str, Path]] = [("--manifest", manifest_path.resolve())]
+    if preflight_path is not None:
+        protected.append(("--preflight", preflight_path.resolve()))
+    mdoc: Any = None
+    try:
+        mdoc = _load_json(manifest_path)
+    except (OSError, UnicodeDecodeError, ValueError):
+        mdoc = None
+    if isinstance(mdoc, dict):
+        if isinstance(mdoc.get("targets"), list):
+            for t in mdoc["targets"]:
+                if not isinstance(t, dict):
+                    continue
+                cname = t.get("case")
+                if isinstance(cname, str) and cname:
+                    protected.append(
+                        (
+                            f"记录文件 {cname}.record.json",
+                            (records_dir / f"{cname}.record.json").resolve(),
+                        )
+                    )
+                raw_af = t.get("assertions_file")
+                if isinstance(raw_af, str) and raw_af.strip():
+                    protected.append(
+                        ("staged 断言集文件", (manifest_path.parent / raw_af).resolve())
+                    )
+        src = mdoc.get("source_candidates")
+        if isinstance(src, str) and src.strip():
+            sp = Path(src)
+            if not sp.is_absolute():
+                sp = manifest_path.parent / sp
+            protected.append(("source_candidates 候选档案", sp.resolve()))
+    records_res = records_dir.resolve()
+    if target.parent == records_res and target.name.endswith(".record.json"):
+        raise ValueError(f"--json 不得覆盖记录归档槽位文件: {target}")
+    for label, p in protected:
+        if target == p:
+            raise ValueError(
+                f"--json 不得与 {label} 指向同一文件: {target}（会覆盖校验输入或证据文件）"
+            )
+    cases_root = (root / "cases").resolve()
+    try:
+        target.relative_to(cases_root)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"--json 校验报告不得写入 cases/ 目录内: {target}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="校验阶段 4 扩面盲审记录完整性（离线）")
     parser.add_argument(
@@ -1008,6 +1122,17 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = Path(args.manifest).resolve()
     records_dir = Path(args.records_dir).resolve()
     preflight_path = Path(args.preflight).resolve() if args.preflight else None
+    try:
+        _guard_json_output(
+            args.json,
+            manifest_path=manifest_path,
+            preflight_path=preflight_path,
+            records_dir=records_dir,
+            root=Path(args.repo_root).resolve(),
+        )
+    except ValueError as exc:
+        print(f"[FAIL] {exc}", file=sys.stderr)
+        return 1
     report, errors = verify_records(
         manifest_path,
         records_dir,
@@ -1016,7 +1141,11 @@ def main(argv: list[str] | None = None) -> int:
         repo_root=Path(args.repo_root).resolve(),
     )
     if args.json:
-        _write_json_atomic(Path(args.json), report)
+        try:
+            _write_json_atomic(Path(args.json), report)
+        except (OSError, ValueError) as exc:
+            print(f"[FAIL] --json 校验报告写入失败: {exc}", file=sys.stderr)
+            return 1
 
     s = report.get("summary", {})
     for t in report.get("targets", []):

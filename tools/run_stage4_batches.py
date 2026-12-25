@@ -73,18 +73,23 @@ def _slot_counts(
 ) -> dict[str, int]:
     """在内存中按 verify_records 同等口径统计未完成槽位，避免每轮全量扫盘。"""
     by_slot: dict[tuple[str, str], dict[str, Any]] = {}
+    slot_counts: dict[tuple[str, str], int] = {}
     items = study.get("items")
     if isinstance(items, list):
         for it in items:
             if not isinstance(it, dict):
                 continue
             aid = it.get("id")
+            if not isinstance(aid, str):
+                continue
             reviews = it.get("reviews")
             if not isinstance(reviews, list):
                 continue
             for rv in reviews:
                 if isinstance(rv, dict) and isinstance(rv.get("reviewer"), str):
-                    by_slot[(str(aid), rv["reviewer"])] = rv
+                    key = (aid, rv["reviewer"])
+                    slot_counts[key] = slot_counts.get(key, 0) + 1
+                    by_slot[key] = rv
 
     missing = failed = skipped = quota = pending_recheck = rate_limited = 0
     non_retryable = 0
@@ -93,6 +98,9 @@ def _slot_counts(
             c = by_slot.get((cid, rname))
             if c is None:
                 missing += 1
+            elif slot_counts.get((cid, rname), 0) > 1:
+                # 与 verify_records 的重复槽位口径一致：重复即无法判定哪条有效，计入 failed
+                failed += 1
             elif c.get("skipped_reason"):
                 skipped += 1
             elif c.get("quota_exhausted"):

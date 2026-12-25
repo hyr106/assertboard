@@ -221,3 +221,18 @@ python tools/merge_expansion_candidates.py \
   - `run_batches` 在预检门禁通过后读取预检归档，若其中 `max_tokens` 为正整数且小于本轮批量 `max_tokens`（例如预检默认 256 而批量默认 8192），写入 `summary["warnings"]` 非阻断预警，CLI 同步向 stderr 打印 `[WARN]`，提醒小 token 预检全绿并不证明更大 `max_tokens` 不会触发 HTTP 400 `max_tokens` 超限。
 - 限流冷却与熔断同轮重叠时不白睡：
   - 当某轮同时出现 `HTTP 429` 限流冷却需求与「不可重试全熔断 / 请求致命熔断即将导致 `request_error_paused`」时，跳过 `time.sleep` 限流冷却直接收尾退出；不改变各暂停状态的优先级、`global_paused_reason` 文案及 `rate_limit_stalls` 计数语义。
+
+
+## 批次 W 补充：记录审计器 --json 防覆盖与预检/槽位口径自洽
+
+- `tools/check_expansion_records.py` CLI `--json` 防覆盖与写盘保护（与合并器、批量执行器、预检 CLI 口径一致）：
+  - 在跑校验前先检查 `--json` 路径，拒绝覆盖 `--manifest`、`--preflight`、任何 `<case>.record.json`（含记录目录下未列名的 `*.record.json`）、staged 断言集文件与 `source_candidates` 候选档案；拒绝指向已存在目录或写入 `cases/` 目录内。
+  - 路径非法或落盘 `OSError`/`ValueError` 时打印 `[FAIL] ...` 到 stderr 并返回退出码 `1`（该脚本约定 `0` 通过、`1` 校验/写入失败、`2` 参数解析错误），不再抛裸 traceback 破坏旧报告。
+- `verify_preflight` 入参防真空通过与字段类型自洽：
+  - `expected_reviewers` 必须是非空、无重复、元素为非空白字符串的列表（空列表 + 空 `results` 不再真空判 PASS；`None`/字符串/字典/不可哈希元素等非法入参只报错不抛 `TypeError`）。
+  - `expected_base_urls` 若指定必须是 `dict`，且覆盖每个 `expected_reviewers` 的非空字符串 `base_url`，防止传部分字典或非 `dict` 静默跳过端点绑定校验；条目 `ok` 字段必须是布尔值。
+  - 批次 V 新增的 `timeout`/`max_tokens` 字段若存在则强校验（有限正数 `timeout`、正整数 `max_tokens`），旧版无该字段归档继续兼容通过。
+- `verify_manifest` 严格整数类型：`schema` 与 `summary` 计数字段必须用 `type(x) is int` 校验，拦截 Python 中 `True == 1` 导致的布尔值冒充 `1` 及 `1.0` 冒充整数。
+- `run_stage4_batches._slot_counts` 槽位口径与 `verify_records` 完全对齐：
+  - 同一 `(assertion_id, reviewer)` 出现多条记录时计入 `failed` 而非字典覆盖后仍计 `ok`，保证 `ok` 数与 `verify_records` 的 `ok_calls` 相等；
+  - `study["items"]` 中 `id` 非字符串时不经 `str()` 强转混入合法槽位（按 `missing` 处理）。

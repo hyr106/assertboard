@@ -135,6 +135,67 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             saved = json.loads(out.read_text(encoding="utf-8"))
             self.assertTrue(saved["summary"]["all_complete"])
 
+            # 批次 W：--json 不得覆盖 manifest / 记录文件 / staged 断言集 / 候选档案，也不得写入 cases/ 或目录
+            import contextlib as _ctx_w
+            import io as _io_w
+
+            rec_file_w = records / "demo.record.json"
+            m_raw_w = mpath.read_bytes()
+            r_raw_w = rec_file_w.read_bytes()
+            stg_file_w = mpath.parent / json.loads(mpath.read_text(encoding="utf-8"))["targets"][0]["assertions_file"]
+            stg_raw_w = stg_file_w.read_bytes()
+            protected_w = [mpath, rec_file_w, stg_file_w]
+            err_w = _io_w.StringIO()
+            with _ctx_w.redirect_stderr(err_w), _ctx_w.redirect_stdout(_io_w.StringIO()):
+                for prot_w in protected_w:
+                    rc_p = guard.main([
+                        "--manifest", str(mpath), "--records-dir", str(records),
+                        "--json", str(prot_w),
+                    ])
+                    self.assertEqual(rc_p, 1)
+                # --json 指向任意未列名的 .record.json 槽位也拒绝
+                rc_unlisted = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--json", str(records / "other-case.record.json"),
+                ])
+                self.assertEqual(rc_unlisted, 1)
+                # 已存在目录、写不进的路径、以及 cases/ 目录内部路径均返回 1（不抛裸 OSError traceback）
+                cases_dir_w = guard.ROOT / "cases"
+                rc_dir = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--json", str(tmp),
+                ])
+                self.assertEqual(rc_dir, 1)
+                rc_cases = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--json", str(cases_dir_w / "batch-w-guard-should-not-exist.json"),
+                    "--repo-root", str(guard.ROOT),
+                ])
+                self.assertEqual(rc_cases, 1)
+                self.assertFalse((cases_dir_w / "batch-w-guard-should-not-exist.json").exists())
+                blocker_w = tmp / "blocker-file"
+                blocker_w.write_text("x", encoding="utf-8")
+                rc_blocked = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--json", str(blocker_w / "sub" / "report.json"),
+                ])
+                self.assertEqual(rc_blocked, 1)
+            self.assertIn("--json", err_w.getvalue())
+            self.assertEqual(mpath.read_bytes(), m_raw_w)
+            self.assertEqual(rec_file_w.read_bytes(), r_raw_w)
+            self.assertEqual(stg_file_w.read_bytes(), stg_raw_w)
+            self.assertFalse((records / "other-case.record.json").exists())
+            # 被 --preflight 指定的预检文件同样受保护
+            pf_protect_w = tmp / "pf-protect-w.json"
+            pf_protect_w.write_text("{\"keep\": true}", encoding="utf-8")
+            with _ctx_w.redirect_stderr(_io_w.StringIO()), _ctx_w.redirect_stdout(_io_w.StringIO()):
+                rc_pf_prot = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--preflight", str(pf_protect_w), "--json", str(pf_protect_w),
+                ])
+            self.assertEqual(rc_pf_prot, 1)
+            self.assertEqual(pf_protect_w.read_text(encoding="utf-8"), "{\"keep\": true}")
+
     def test_missing_or_failed_calls_are_reported(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
@@ -258,6 +319,33 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             joined2 = "\n".join(errors2)
             self.assertIn("manifest 中重复出现同一案例", joined2)
             self.assertIn("候选 ID 在 manifest 中跨案例重复", joined2)
+
+            # 批次 W：schema 与 summary 计数字段拒绝 bool / float 冒充整数（True == 1 漏洞）
+            m_mut_path_w = mpath.parent / "manifest-w-mut.json"
+            m_base_w = json.loads(mpath.read_text(encoding="utf-8"))
+            m_schema_w = json.loads(json.dumps(m_base_w))
+            m_schema_w["schema"] = True
+            m_mut_path_w.write_text(json.dumps(m_schema_w, ensure_ascii=False), encoding="utf-8")
+            m_ret_w, m_errs_w = guard.verify_manifest(m_mut_path_w)
+            self.assertIsNone(m_ret_w)
+            self.assertTrue(any("schema=1" in e for e in m_errs_w))
+
+            for fake_num_w in (float(len(m_base_w["targets"])), True):
+                m_sum_w = json.loads(json.dumps(m_base_w))
+                # 只把 summary.cases 设为等值非 int（2.0 或 True），其余 summary 字段同步设为合法值以隔离变量
+                m_sum_w["summary"] = {
+                    "cases": fake_num_w,
+                    "candidates": sum(len(t["candidate_ids"]) for t in m_base_w["targets"]),
+                    "base_calls": sum(len(t["candidate_ids"]) for t in m_base_w["targets"]) * len(m_base_w["reviewers"]),
+                    "worst_case_calls_with_conflict_recheck": 2 * sum(len(t["candidate_ids"]) for t in m_base_w["targets"]) * len(m_base_w["reviewers"]),
+                    "preflight_calls": len(m_base_w["reviewers"]),
+                }
+                m_mut_path_w.write_text(json.dumps(m_sum_w, ensure_ascii=False), encoding="utf-8")
+                _mr_w, me_w = guard.verify_manifest(m_mut_path_w)
+                self.assertTrue(
+                    any("manifest.summary.cases 与实算不一致" in e for e in me_w),
+                    f"应拒绝非严格 int 的 summary.cases={fake_num_w!r}: {me_w}",
+                )
 
     def test_staged_candidates_must_match_current_candidates_archive(self):
         with tempfile.TemporaryDirectory() as td:
@@ -402,6 +490,62 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             cand_u_ok["results"][0]["usage"] = {"total_tokens": 5}
             pf.write_text(json.dumps(cand_u_ok, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(guard.verify_preflight(pf, REVIEWERS), [])
+
+            # 批次 W：预检参数防真空通过、防绑定静默缺失、探测参数类型自洽
+            pf_w = tmp / "pf-batch-w.json"
+            pf_good_w = _cp.deepcopy(good_pf)
+            pf_good_w["timeout"] = 30.0
+            pf_good_w["max_tokens"] = 256
+            pf_w.write_text(json.dumps(pf_good_w, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(guard.verify_preflight(pf_w, REVIEWERS), [])
+            # 旧版无 timeout/max_tokens 归档仍兼容通过
+            pf_no_mt_w = _cp.deepcopy(good_pf)
+            pf_no_mt_w.pop("timeout", None)
+            pf_no_mt_w.pop("max_tokens", None)
+            pf_w.write_text(json.dumps(pf_no_mt_w, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(guard.verify_preflight(pf_w, REVIEWERS), [])
+            for bad_to_w in (0, -1, True, "30", float("nan"), float("inf")):
+                cand_t_w = _cp.deepcopy(pf_good_w)
+                cand_t_w["timeout"] = bad_to_w
+                pf_w.write_text(json.dumps(cand_t_w, allow_nan=True), encoding="utf-8")
+                self.assertTrue(guard.verify_preflight(pf_w, REVIEWERS), f"timeout={bad_to_w!r}")
+            for bad_mt_w in (0, -5, True, "256", 256.5):
+                cand_m_w = _cp.deepcopy(pf_good_w)
+                cand_m_w["max_tokens"] = bad_mt_w
+                pf_w.write_text(json.dumps(cand_m_w, ensure_ascii=False), encoding="utf-8")
+                self.assertTrue(guard.verify_preflight(pf_w, REVIEWERS), f"max_tokens={bad_mt_w!r}")
+            for bad_exp_w in ([], [REVIEWERS[0], REVIEWERS[0]], [123, "a/b"], "not-a-list", None, 123, {"r": 1}):
+                self.assertTrue(
+                    guard.verify_preflight(pf_w, bad_exp_w), f"expected_reviewers={bad_exp_w!r}"
+                )
+            # 极端真空场景：空 results + 空 expected_reviewers 也不得判 PASS
+            vac_w = {"probe_version": PROBE_PROMPT_VERSION, "ok": True, "failed": 0, "probed": 0, "passed": 0, "results": []}
+            pf_vac_w = tmp / "pf-vac-w.json"
+            pf_vac_w.write_text(json.dumps(vac_w), encoding="utf-8")
+            self.assertTrue(guard.verify_preflight(pf_vac_w, []))
+
+            bound_all_w = {rv: f"https://gw-{i}.example.com/v1" for i, rv in enumerate(REVIEWERS)}
+            bound_pf_w = _cp.deepcopy(pf_good_w)
+            for it_bw in bound_pf_w["results"]:
+                it_bw["base_url"] = bound_all_w[it_bw["reviewer"]]
+            pf_w.write_text(json.dumps(bound_pf_w, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(
+                guard.verify_preflight(pf_w, REVIEWERS, expected_base_urls=bound_all_w), []
+            )
+            partial_b_w = {REVIEWERS[0]: bound_all_w[REVIEWERS[0]]}
+            blank_b_w = {rv: "   " for rv in REVIEWERS}
+            for bad_burls_w in ("not-a-dict", {}, partial_b_w, blank_b_w, [1, 2]):
+                self.assertTrue(
+                    guard.verify_preflight(pf_w, REVIEWERS, expected_base_urls=bad_burls_w),
+                    f"expected_base_urls={bad_burls_w!r} 应被拒绝",
+                )
+            for bad_ok_w in ("yes", 1, None, 0):
+                cand_ok_w = _cp.deepcopy(bound_pf_w)
+                cand_ok_w["results"][0]["ok"] = bad_ok_w
+                pf_w.write_text(json.dumps(cand_ok_w, ensure_ascii=False), encoding="utf-8")
+                self.assertTrue(guard.verify_preflight(pf_w, REVIEWERS), f"ok={bad_ok_w!r}")
+            # 不可哈希 expected_reviewers 元素不得导致 TypeError 崩溃，只返回校验错误
+            self.assertTrue(guard.verify_preflight(pf_w, [{"bad": 1}, "a/b"]))
 
     def test_reviewed_ids_and_assertion_file_binding_are_enforced(self):
         with tempfile.TemporaryDirectory() as td:
@@ -725,6 +869,41 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             self.assertEqual(errs_gm, [])
             self.assertTrue(rep_gm["summary"]["all_complete"])
             self.assertEqual(_counts_for(rec_good_meta)["ok"], rep_gm["summary"]["ok_calls"])
+
+            # 批次 W：重复槽位在 _slot_counts 与 verify_records 中同步扣减 ok（旧版 _slot_counts 字典覆盖漏计）
+            rec_dup_w = json.loads(json.dumps(rec_good_meta))
+            rec_dup_w["calls"].append(json.loads(json.dumps(rec_dup_w["calls"][0])))
+            rpath.write_text(json.dumps(rec_dup_w, ensure_ascii=False), encoding="utf-8")
+            rep_dup_w, _errs_dup_w = guard.verify_records(mpath, records)
+            self.assertFalse(rep_dup_w["summary"]["all_complete"])
+            _counts_dup_w = _counts_for(rec_dup_w)
+            self.assertEqual(_counts_dup_w["ok"], rep_dup_w["summary"]["ok_calls"])
+            self.assertEqual(_counts_dup_w["ok"], rep_gm["summary"]["ok_calls"] - 1)
+            self.assertGreaterEqual(_counts_dup_w["failed"], 1)
+
+            # study["items"] 中非字符串 id（如 123）不得经 str() 强转冒充字符串候选 "123"
+            one_rev_call = {
+                "reviewer": rv_names[0], "ok": True, "verdict": "PASS",
+                "reason": "满足要求", "attempts": 1,
+            }
+            sc_non_str_w = batch_runner._slot_counts(
+                {"items": [{"id": 123, "reviews": [one_rev_call]}]},
+                ["123"],
+                [rv_names[0]],
+            )
+            self.assertEqual(sc_non_str_w["ok"], 0)
+            self.assertEqual(sc_non_str_w["missing"], 1)
+            # 重复 reviewer 同槽位两条记录同步判 failed（不计入 ok）
+            sc_dup_items_w = batch_runner._slot_counts(
+                {"items": [{"id": "c1", "reviews": [one_rev_call, dict(one_rev_call)]}]},
+                ["c1"],
+                [rv_names[0]],
+            )
+            self.assertEqual(sc_dup_items_w["ok"], 0)
+            self.assertEqual(sc_dup_items_w["failed"], 1)
+
+            # 清理现场：恢复干净记录文件，避免影响本测试后续断言
+            rpath.write_text(json.dumps(rec_good_meta, ensure_ascii=False), encoding="utf-8")
 
             # 非字符串 assertion_id / reviewer 不得被 str() 强转混同到合法槽位
             for bad_field in ("assertion_id", "reviewer"):
