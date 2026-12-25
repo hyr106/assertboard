@@ -2228,6 +2228,8 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
         or not str(dst_case).strip()
     ):
         raise InjectionError("源案例目录与变体输出目录必须是非空字符串或路径对象")
+    if not isinstance(defect, Defect):
+        raise InjectionError(f"defect 必须是 Defect 对象，实际为 {type(defect).__name__}")
     try:
         src_abs = Path(src_case).resolve()
         dst_abs = Path(dst_case).resolve()
@@ -2240,7 +2242,7 @@ def make_variant(src_case: str, dst_case: str, defect: Defect) -> str:
     ):
         raise InjectionError(
             "变体输出目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
-            f"src={src_case}, dst={dst_case}"
+            f"src={_safe_text(src_case)}, dst={_safe_text(dst_case)}"
         )
     if os.path.exists(dst_case):
         if not os.path.isdir(dst_case):
@@ -2376,51 +2378,65 @@ class VariantResult:
     unverifiable_expected: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
+        def _l(v: object) -> list:
+            return [_safe_text(x) for x in v] if isinstance(v, list) else []
+
         return {
-            "defect_id": self.defect_id,
-            "name": self.name,
-            "layer": self.layer,
-            "description": self.description,
-            "expected": self.expected,
-            "fail_ids": self.fail_ids,
-            "new_fail_ids": self.new_fail_ids,
-            "hit": self.hit,
-            "missed": self.missed,
-            "collateral": self.collateral,
-            "detected": self.detected,
-            "note": self.note,
-            "error": self.error,
-            "unverifiable_expected": self.unverifiable_expected,
+            "defect_id": _safe_text(self.defect_id),
+            "name": _safe_text(self.name),
+            "layer": _safe_text(self.layer),
+            "description": _safe_text(self.description),
+            "expected": _l(self.expected),
+            "fail_ids": _l(self.fail_ids),
+            "new_fail_ids": _l(self.new_fail_ids),
+            "hit": _l(self.hit),
+            "missed": _l(self.missed),
+            "collateral": _l(self.collateral),
+            "detected": bool(self.detected),
+            "note": _safe_text(self.note),
+            "error": _safe_text(self.error),
+            "unverifiable_expected": (
+                {_safe_text(k): _safe_text(v) for k, v in self.unverifiable_expected.items()}
+                if isinstance(self.unverifiable_expected, dict) else {}
+            ),
         }
 
 
 def baseline_fail_ids(src_case: str) -> set[str]:
     report = run_case(src_case)
-    return {r.assertion_id for r in report.results if r.verdict == Verdict.FAIL}
+    rows = report.results if isinstance(report.results, list) else []
+    return {_safe_text(getattr(r, "assertion_id", "")) for r in rows if getattr(r, "verdict", None) == Verdict.FAIL}
 
 
 def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> VariantResult:
+    if not isinstance(defect, Defect):
+        raise InjectionError(f"defect 必须是 Defect 对象，实际为 {type(defect).__name__}")
+    base_set = (
+        {_safe_text(x) for x in base_fails}
+        if isinstance(base_fails, (set, frozenset, list, tuple)) else set()
+    )
+    expected = [str(x) for x in defect.expected] if isinstance(defect.expected, (list, tuple)) else []
     try:
         report = run_case(case_dir)
     except Exception as exc:  # 变体本身坏了也要记录，不能静默跳过
         return VariantResult(
             defect_id=defect.id, name=defect.name, layer=defect.layer,
-            description=defect.description, expected=list(defect.expected),
-            fail_ids=[], new_fail_ids=[], hit=[], missed=list(defect.expected),
+            description=defect.description, expected=list(expected),
+            fail_ids=[], new_fail_ids=[], hit=[], missed=list(expected),
             collateral=[], detected=False, note=defect.note,
             error=f"{type(exc).__name__}: {_safe_text(exc)}",
         )
 
-    fails = sorted(r.assertion_id for r in report.results if r.verdict == Verdict.FAIL)
-    new = sorted(set(fails) - base_fails)
-    expected = list(defect.expected)
+    rows = report.results if isinstance(report.results, (list, tuple)) else []
+    fails = sorted(_safe_text(getattr(r, "assertion_id", "")) for r in rows if getattr(r, "verdict", None) == Verdict.FAIL)
+    new = sorted(set(fails) - base_set)
     hit = sorted(set(new) & set(expected))
     missed = sorted(set(expected) - set(new))
     collateral = sorted(set(new) - set(expected))
     unv_expected = {
-        r.assertion_id: (r.note or r.evidence or "未提供原因")
-        for r in report.results
-        if r.verdict == Verdict.UNVERIFIABLE and r.assertion_id in set(expected)
+        _safe_text(getattr(r, "assertion_id", "")): _safe_text(getattr(r, "note", "") or getattr(r, "evidence", "") or "未提供原因")
+        for r in rows
+        if getattr(r, "verdict", None) == Verdict.UNVERIFIABLE and _safe_text(getattr(r, "assertion_id", "")) in set(expected)
     }
 
     return VariantResult(
@@ -2459,7 +2475,7 @@ def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None)
         common = ""
     if common in (src_abs, work_abs):
         raise InjectionError(
-            f"注入工作目录不能与源案例目录重叠: case={src_case}, work={work_dir}"
+            f"注入工作目录不能与源案例目录重叠: case={_safe_text(src_case)}, work={_safe_text(work_dir)}"
         )
     if defect_ids is not None:
         if isinstance(defect_ids, (str, bytes)) or not isinstance(defect_ids, (list, tuple)):
@@ -2521,11 +2537,26 @@ def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None)
 
 
 def render_report(study: dict) -> str:
-    s = study["summary"]
-    case = _safe_text(study.get("case") or "未知案例")
-    results = [r for r in (study.get("results") or []) if isinstance(r, dict)]
+    if not isinstance(study, dict):
+        raise ValueError("注入研究报告数据必须是 dict")
+    s_raw = study.get("summary")
+    s = s_raw if isinstance(s_raw, dict) else {}
+    raw_res = study.get("results")
+    results = [r for r in (raw_res if isinstance(raw_res, list) else []) if isinstance(r, dict)]
     control = next((r for r in results if r.get("layer") == "control"), None)
     control_id = _safe_text(control.get("defect_id")) if control else "对照组"
+
+    def _join_ids(v: object, default: str = "无") -> str:
+        if not isinstance(v, (list, tuple)):
+            return default
+        return ", ".join(_safe_text(x) for x in v) or default
+
+    try:
+        rate_txt = f"{float(s.get('detection_rate', 0.0)) * 100:.1f}%"  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        rate_txt = "0.0%"
+
+    case = _safe_text(study.get("case") or "未知案例")
     lines: list[str] = []
     lines.append(f"# 缺陷注入对照实验报告（{case}）")
     lines.append("")
@@ -2536,18 +2567,18 @@ def render_report(study: dict) -> str:
     lines.append("")
     lines.append("| 项 | 值 |")
     lines.append("|---|---|")
-    lines.append(f"| 基线 FAIL（案例自带的真实缺陷） | {_md_cell(', '.join(s.get('baseline_fail_ids') or []) or '无')} |")
-    lines.append(f"| 注入缺陷数 | {s['injected']} |")
-    lines.append(f"| 检出数 | {s['detected']} |")
-    lines.append(f"| 检出率 | {s['detection_rate'] * 100:.1f}% |")
-    lines.append(f"| 预期断言命中 | {s['expected_hit']} |")
-    lines.append(f"| 有预期断言但未命中 | {_md_cell(', '.join(s.get('missed') or []) or '无')} |")
-    lines.append(f"| **完全未检出的缺陷** | {_md_cell(', '.join(s.get('undetected') or []) or '无')} |")
+    lines.append(f"| 基线 FAIL（案例自带的真实缺陷） | {_md_cell(_join_ids(s.get('baseline_fail_ids')))} |")
+    lines.append(f"| 注入缺陷数 | {_md_cell(s.get('injected', 0))} |")
+    lines.append(f"| 检出数 | {_md_cell(s.get('detected', 0))} |")
+    lines.append(f"| 检出率 | {rate_txt} |")
+    lines.append(f"| 预期断言命中 | {_md_cell(s.get('expected_hit', 0))} |")
+    lines.append(f"| 有预期断言但未命中 | {_md_cell(_join_ids(s.get('missed')))} |")
+    lines.append(f"| **完全未检出的缺陷** | {_md_cell(_join_ids(s.get('undetected')))} |")
     fa = s.get("false_alarm_in_control")
     if fa is None:
         lines.append("| 对照组误报 | 未运行对照组 |")
     else:
-        lines.append(f"| 对照组（{_md_cell(control_id)}，不注入）新 FAIL | {_md_cell(', '.join(fa) or '无（零误报）')} |")
+        lines.append(f"| 对照组（{_md_cell(control_id)}，不注入）新 FAIL | {_md_cell(_join_ids(fa, '无（零误报）'))} |")
     lines.append("")
 
     # 未检出的缺陷逐条说明原因，不笼统归为「引擎漏检」
@@ -2580,10 +2611,10 @@ def render_report(study: dict) -> str:
             verdict = "**漏检**"
         lines.append(
             f"| {_md_cell(r.get('defect_id'))} | {_md_cell(r.get('name'))} | {_md_cell(r.get('layer'))} | "
-            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('expected') or []))) or '—'} | "
-            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('hit') or []))) or '—'} | "
-            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('missed') or []))) or '—'} | "
-            f"{_md_cell(', '.join(_safe_text(x) for x in (r.get('collateral') or []))) or '—'} | "
+            f"{_md_cell(_join_ids(r.get('expected'), '—'))} | "
+            f"{_md_cell(_join_ids(r.get('hit'), '—'))} | "
+            f"{_md_cell(_join_ids(r.get('missed'), '—'))} | "
+            f"{_md_cell(_join_ids(r.get('collateral'), '—'))} | "
             f"{_md_cell(verdict)} |"
         )
     lines.append("")
@@ -2596,9 +2627,9 @@ def render_report(study: dict) -> str:
         )
         if r.get("note"):
             lines.append(f"  - 备注：{_safe_text(r['note'])}")
-        if r.get("collateral"):
+        if isinstance(r.get("collateral"), (list, tuple)) and r.get("collateral"):
             lines.append(
-                f"  - 附带检出 {', '.join(_safe_text(x) for x in r['collateral'])}：不在预期内，"
+                f"  - 附带检出 {_join_ids(r['collateral'])}：不在预期内，"
                 "可能是该缺陷的真实连带影响，也可能是误报，需人工判定"
             )
     lines.append("")

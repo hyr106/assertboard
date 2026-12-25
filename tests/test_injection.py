@@ -394,7 +394,39 @@ class TestRunStudyValidation(unittest.TestCase):
                 rc_cli = _cli_ah.main(["inject", CASE, "--defects", " , ", "--quiet"])
             self.assertEqual(rc_cli, 2)
             self.assertFalse(m_study.called)
-            self.assertIn("不会静默放大", err_cli.getvalue())
+        self.assertIn("不会静默放大", err_cli.getvalue())
+
+        # 批次 AU：evaluate_variant base_fails 传 list 可正常差集；VariantResult.to_dict 清洗代理；make_variant 拒绝非 Defect
+        from assertboard.assertion import Report as _Rep_au, Result as _Res_au, Verdict as _Verdict_au
+        from assertboard.inject import render_report as _inject_render_ah
+        _mock_report_au = _Rep_au("t", [
+            _Res_au("A", "k", "d", _Verdict_au.FAIL),
+            _Res_au("B", "k", "d", _Verdict_au.FAIL),
+            _Res_au("C", "k", "d", _Verdict_au.UNVERIFIABLE, note="u" + chr(0xD800)),
+        ])
+        _d_au = _inject_ah.Defect("Z1", "z", "netlist", "", lambda c: None, ["B", "C"])
+        with _mock_ah.patch("assertboard.inject.run_case", return_value=_mock_report_au):
+            _vr_au = _inject_ah.evaluate_variant("x", _d_au, ["A"])  # type: ignore[arg-type]
+        self.assertEqual(_vr_au.new_fail_ids, ["B"])
+        self.assertEqual(_vr_au.hit, ["B"])
+        self.assertEqual(_vr_au.missed, ["C"])
+        _vr_au.name = "n" + chr(0xD800)
+        _json_ah.dumps(_vr_au.to_dict(), ensure_ascii=False, allow_nan=False).encode("utf-8")
+        with tempfile.TemporaryDirectory() as tmp3:
+            with self.assertRaises(InjectionError):
+                _inject_ah.make_variant(tmp3, os.path.join(tmp3, "sub_dst"), "not-defect")  # type: ignore[arg-type]
+
+        # 注入报告渲染对缺失/非列表字段不抛 TypeError/KeyError 且 UTF-8 可编码
+        for _bad_st_au in (
+            {},
+            {"summary": "bad", "results": [None, {"layer": "control", "new_fail_ids": "X"}]},
+            {"summary": {"injected": "5", "detection_rate": "bad", "missed": [10**5000], "false_alarm_in_control": "FA1"}, "results": "bad"},
+        ):
+            _md_au = _inject_render_ah(_bad_st_au)
+            _md_au.encode("utf-8")
+            self.assertIn("缺陷注入对照实验报告", _md_au)
+        with self.assertRaises(ValueError):
+            _inject_render_ah(None)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

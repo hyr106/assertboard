@@ -674,6 +674,29 @@ class TestQualityMalformedSet(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "缺陷集缺少对照组目录"):
                 quality.evaluate_set("bad", str(p), "case", {}, {"D00": "control"})
 
+            # 批次 AU：variants/layers 非 dict、src_case 非路径对象均抛明确 ValueError 而非裸 TypeError/AttributeError
+            with self.assertRaises(ValueError):
+                quality.evaluate_set("bad", str(p), "case", None, {})  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                quality.evaluate_set("bad", str(p), "case", {}, ["D00"])  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                quality.run_quality(None, str(Path(tmp) / "w_none"), {"A": str(p)})  # type: ignore[arg-type]
+
+            # SetResult.to_dict 与 render_report 对代理/畸形结构安全输出 UTF-8 文本
+            _sr_au = quality.SetResult(name="n" + chr(0xD800), path="p", detected=["D1"], missed=["D2"], layers={"D1": "netlist"})
+            _sr_d = _sr_au.to_dict()
+            json.dumps(_sr_d, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            self.assertEqual(_sr_d["name"], "n?")
+            _md_au = quality.render_report({
+                "injected": 123,
+                "results": [
+                    "not-a-dict",
+                    {"name": "S" + chr(0xD800), "detected": None, "missed": "D1", "by_layer": {"pcb": None}},
+                ],
+            })
+            _md_au.encode("utf-8")
+            self.assertIn("断言集质量量化报告", _md_au)
+
     def test_run_quality_validates_sets_before_building_variants(self):
         from assertboard import quality
 

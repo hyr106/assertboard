@@ -50,10 +50,11 @@ def _safe_str(value: object) -> str:
 
 
 def _is_real_defect_related(result) -> bool:
-    for v in result.violations:
-        if v.designator in REAL_DEFECT_DESIGNATORS:
+    vs = getattr(result, "violations", None)
+    for v in (vs if isinstance(vs, (list, tuple)) else []):
+        if getattr(v, "designator", None) in REAL_DEFECT_DESIGNATORS:
             return True
-        if v.net in REAL_DEFECT_NETS:
+        if getattr(v, "net", None) in REAL_DEFECT_NETS:
             return True
     return False
 
@@ -116,27 +117,30 @@ class SetResult:
     layers: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        total = len(self.detected) + len(self.missed)
+        det = list(self.detected) if isinstance(self.detected, list) else []
+        mis = list(self.missed) if isinstance(self.missed, list) else []
+        layers_map = self.layers if isinstance(self.layers, dict) else {}
         by_layer: dict[str, dict[str, list[str]]] = {}
-        if self.layers:
-            for did in self.detected:
-                by_layer.setdefault(self.layers.get(did, "?"), {"detected": [], "missed": []})["detected"].append(did)
-            for did in self.missed:
-                by_layer.setdefault(self.layers.get(did, "?"), {"detected": [], "missed": []})["missed"].append(did)
+        if layers_map:
+            for did in det:
+                by_layer.setdefault(_safe_str(layers_map.get(did, "?")), {"detected": [], "missed": []})["detected"].append(_safe_str(did))
+            for did in mis:
+                by_layer.setdefault(_safe_str(layers_map.get(did, "?")), {"detected": [], "missed": []})["missed"].append(_safe_str(did))
+        total_s = len(det) + len(mis)
         return {
-            "name": self.name,
-            "path": self.path,
-            "assertion_count": self.assertion_count,
-            "baseline_fail": self.baseline_fail,
-            "baseline_real_defect_related": self.baseline_real,
-            "baseline_other": self.baseline_other,
-            "baseline_errors": self.baseline_errors,
-            "detected": self.detected,
-            "missed": self.missed,
-            "detection_rate": round(len(self.detected) / total, 4) if total else 0.0,
-            "by_layer": by_layer,
-            "per_defect": self.per_defect,
-            "errors": self.errors,
+            "name": _safe_str(self.name),
+            "path": _safe_str(self.path),
+            "assertion_count": self.assertion_count if type(self.assertion_count) is int else 0,
+            "baseline_fail": [_safe_str(x) for x in self.baseline_fail] if isinstance(self.baseline_fail, list) else [],
+            "baseline_real_defect_related": [_safe_str(x) for x in self.baseline_real] if isinstance(self.baseline_real, list) else [],
+            "baseline_other": [_safe_str(x) for x in self.baseline_other] if isinstance(self.baseline_other, list) else [],
+            "baseline_errors": {_safe_str(k): _safe_str(v) for k, v in self.baseline_errors.items()} if isinstance(self.baseline_errors, dict) else {},
+            "detected": [_safe_str(x) for x in det],
+            "missed": [_safe_str(x) for x in mis],
+            "detection_rate": round(len(det) / total_s, 4) if total_s else 0.0,
+            "by_layer": by_layer if isinstance(by_layer, dict) else {},
+            "per_defect": {_safe_str(k): [_safe_str(x) for x in v] for k, v in self.per_defect.items() if isinstance(v, list)} if isinstance(self.per_defect, dict) else {},
+            "errors": {_safe_str(k): _safe_str(v) for k, v in self.errors.items()} if isinstance(self.errors, dict) else {},
         }
 
 
@@ -193,7 +197,16 @@ def evaluate_set(
     variants: 缺陷编号 -> 变体案例目录（含对照组）
     layers:   缺陷编号 -> 所在层（netlist / pcb / bom / cpl / gerber / control）
     """
-    res = SetResult(name=name, path=src_path, layers=dict(layers or {}))
+    if not isinstance(variants, dict):
+        raise ValueError("variants 必须是 缺陷编号 -> 目录 的字典")
+    if layers is not None and not isinstance(layers, dict):
+        raise ValueError("layers 必须是字典或 None")
+
+    res = SetResult(
+        name=name if isinstance(name, str) else _safe_str(name),
+        path=src_path if isinstance(src_path, str) else os.fspath(src_path),
+        layers=dict(layers or {}),
+    )
 
     res.assertion_count = len(_load_assertion_set(src_path)["assertions"])
 
@@ -208,32 +221,38 @@ def evaluate_set(
     base_path = _prepare_assertion_file(src_path, variants[control_id], "base")
     base_report = run_case(variants[control_id], base_path)
     base_fails = [r for r in base_report.results if r.verdict == Verdict.FAIL]
-    res.baseline_fail = sorted(r.assertion_id for r in base_fails)
-    res.baseline_real = sorted(r.assertion_id for r in base_fails if _is_real_defect_related(r))
-    res.baseline_other = sorted(r.assertion_id for r in base_fails if not _is_real_defect_related(r))
-    res.baseline_errors = {r.assertion_id: r.note for r in base_report.results if r.verdict == Verdict.ERROR}
+    res.baseline_fail = sorted(_safe_str(r.assertion_id) for r in base_fails)
+    res.baseline_real = sorted(_safe_str(r.assertion_id) for r in base_fails if _is_real_defect_related(r))
+    res.baseline_other = sorted(_safe_str(r.assertion_id) for r in base_fails if not _is_real_defect_related(r))
+    base_rows = base_report.results if isinstance(base_report.results, list) else []
+    res.baseline_errors = {
+        _safe_str(r.assertion_id): _safe_str(r.note)
+        for r in base_rows if getattr(r, "verdict", None) == Verdict.ERROR
+    }
     base_ids = set(res.baseline_fail)
 
     for did, vdir in variants.items():
-        if did == control_id:
+        dkey = did if isinstance(did, str) else _safe_str(did)
+        if did == control_id or dkey == control_id:
             continue
         try:
             af = _prepare_assertion_file(src_path, vdir, "run")
             report = run_case(vdir, af)
         except Exception as exc:
-            res.errors[did] = f"{type(exc).__name__}: {exc}"
-            res.missed.append(did)
+            res.errors[dkey] = f"{type(exc).__name__}: {_safe_str(exc)}"
+            res.missed.append(dkey)
             continue
+        rep_rows = report.results if isinstance(report.results, list) else []
         new = sorted(
-            r.assertion_id
-            for r in report.results
-            if r.verdict == Verdict.FAIL and r.assertion_id not in base_ids
+            _safe_str(r.assertion_id)
+            for r in rep_rows
+            if getattr(r, "verdict", None) == Verdict.FAIL and r.assertion_id not in base_ids
         )
-        res.per_defect[did] = new
+        res.per_defect[dkey] = new
         if new:
-            res.detected.append(did)
+            res.detected.append(dkey)
         else:
-            res.missed.append(did)
+            res.missed.append(dkey)
 
     res.detected.sort()
     res.missed.sort()
@@ -249,6 +268,10 @@ def run_quality(
     """生成变体并评估全部断言集。"""
     if not isinstance(assertion_sets, dict) or not assertion_sets:
         raise ValueError("没有可比较的断言集，至少需要 1 个断言集")
+    if not isinstance(src_case, (str, os.PathLike)) or not str(src_case).strip():
+        raise ValueError(f"src_case 必须是非空路径字符串或路径对象，实际为 {type(src_case).__name__}")
+    if not isinstance(work_dir, (str, os.PathLike)) or not str(work_dir).strip():
+        raise ValueError(f"work_dir 必须是非空路径字符串或路径对象，实际为 {type(work_dir).__name__}")
     src_abs = Path(src_case).resolve()
     work_abs = Path(work_dir).resolve()
     if (
@@ -258,7 +281,7 @@ def run_quality(
     ):
         raise ValueError(
             "质量量化工作目录不能与源案例目录重叠（相同、位于源案例内或包含源案例）: "
-            f"case={src_case}, work={work_dir}"
+            f"case={_safe_str(src_case)}, work={_safe_str(work_dir)}"
         )
     # 先校验全部断言集，避免畸形输入在生成全部缺陷变体后才失败、留下无效工作目录。
     for name, path in assertion_sets.items():
@@ -322,57 +345,87 @@ def default_sets(case_dir: str, repo_root: str) -> dict[str, str]:
 
 
 def render_report(study: dict) -> str:
+    if not isinstance(study, dict):
+        raise ValueError("质量量化报告数据必须是 dict")
+
+    def _lst(v: object) -> list:
+        return v if isinstance(v, list) else []
+
+    def _dct(v: object) -> dict:
+        return v if isinstance(v, dict) else {}
+
+    def _pct(v: object) -> str:
+        try:
+            return f"{float(v) * 100:.1f}%"  # type: ignore[arg-type]
+        except (TypeError, ValueError, OverflowError):
+            return "0.0%"
+
+    injected = _lst(study.get("injected"))
+    raw_results = study.get("results")
+    results = [r for r in (raw_results if isinstance(raw_results, list) else []) if isinstance(r, dict)]
+
     lines: list[str] = []
     lines.append("# 断言集质量量化报告")
     lines.append("")
-    lines.append(f"> 同一批 {len(study['injected'])} 种注入缺陷，用于比较不同断言集的检出能力。")
+    lines.append(f"> 同一批 {len(injected)} 种注入缺陷，用于比较不同断言集的检出能力。")
     lines.append("")
     lines.append("## 汇总")
     lines.append("")
     lines.append("| 断言集 | 断言数 | 基线 FAIL | 命中已知位号或网络 | 其余基线 FAIL | 注入检出 | 检出率 |")
     lines.append("|---|---|---|---|---|---|---|")
-    for r in study["results"]:
-        total = len(r["detected"]) + len(r["missed"])
+    for r in results:
+        det = _lst(r.get("detected"))
+        mis = _lst(r.get("missed"))
+        total = len(det) + len(mis)
         lines.append(
-            f"| {_md_cell(r['name'])} | {r['assertion_count']} | {len(r['baseline_fail'])} | "
-            f"{len(r['baseline_real_defect_related'])} | {len(r['baseline_other'])} | "
-            f"{len(r['detected'])} / {total} | {r['detection_rate'] * 100:.1f}% |"
+            f"| {_md_cell(r.get('name', ''))} | {_md_cell(r.get('assertion_count', 0))} | {len(_lst(r.get('baseline_fail')))} | "
+            f"{len(_lst(r.get('baseline_real_defect_related')))} | {len(_lst(r.get('baseline_other')))} | "
+            f"{len(det)} / {total} | {_pct(r.get('detection_rate', 0.0))} |"
         )
     lines.append("")
     lines.append("## 分层检出率（区分「口径差异」与「能力差异」）")
     lines.append("")
     lines.append("| 断言集 | 非 PCB 层（网表/BOM/坐标/Gerber） | PCB 层 |")
     lines.append("|---|---|---|")
-    for r in study["results"]:
-        bl = r.get("by_layer") or {}
-        non_pcb_det = sum(len(v["detected"]) for k, v in bl.items() if k != "pcb")
-        non_pcb_tot = sum(len(v["detected"]) + len(v["missed"]) for k, v in bl.items() if k != "pcb")
-        pcb_det = len(bl.get("pcb", {}).get("detected", []))
-        pcb_tot = len(bl.get("pcb", {}).get("detected", [])) + len(bl.get("pcb", {}).get("missed", []))
+    for r in results:
+        bl = _dct(r.get("by_layer"))
+        pcb_bl = _dct(bl.get("pcb"))
+        non_pcb_det = sum(len(_lst(_dct(v).get("detected"))) for k, v in bl.items() if k != "pcb")
+        non_pcb_tot = sum(
+            len(_lst(_dct(v).get("detected"))) + len(_lst(_dct(v).get("missed")))
+            for k, v in bl.items() if k != "pcb"
+        )
+        pcb_det = len(_lst(pcb_bl.get("detected")))
+        pcb_tot = len(_lst(pcb_bl.get("detected"))) + len(_lst(pcb_bl.get("missed")))
         lines.append(
-            f"| {_md_cell(r['name'])} | {non_pcb_det} / {non_pcb_tot} | {pcb_det} / {pcb_tot} |"
+            f"| {_md_cell(r.get('name', ''))} | {non_pcb_det} / {non_pcb_tot} | {pcb_det} / {pcb_tot} |"
         )
     lines.append("")
     lines.append("## 逐缺陷检出情况")
     lines.append("")
-    header = "| 缺陷 | " + " | ".join(_md_cell(r["name"]) for r in study["results"]) + " |"
+    header = "| 缺陷 | " + " | ".join(_md_cell(r.get("name", "")) for r in results) + " |"
     lines.append(header)
-    lines.append("|---" * (len(study["results"]) + 1) + "|")
-    for did in study["injected"]:
+    lines.append("|---" * (len(results) + 1) + "|")
+    for did in injected:
         cells = []
-        for r in study["results"]:
-            hit = r["per_defect"].get(did) or []
-            cells.append(_md_cell(", ".join(str(h) for h in hit)) if hit else "—")
-        lines.append(f"| {did} | " + " | ".join(cells) + " |")
+        for r in results:
+            pd = _dct(r.get("per_defect"))
+            try:
+                hit = pd.get(did) or []
+            except TypeError:
+                hit = []
+            hit_l = _lst(hit)
+            cells.append(_md_cell(", ".join(_safe_str(h) for h in hit_l)) if hit_l else "—")
+        lines.append(f"| {_md_cell(did)} | " + " | ".join(cells) + " |")
     lines.append("")
     lines.append("## 关键发现")
     lines.append("")
 
     # 全部断言集共同漏检的缺陷 —— 通常是意图盲区，而非某一套断言集的缺陷
-    if study["results"]:
-        common = set(study["results"][0]["missed"])
-        for r in study["results"][1:]:
-            common &= set(r["missed"])
+    if results:
+        common = { _safe_str(x) for x in _lst(results[0].get("missed")) }
+        for r in results[1:]:
+            common &= {_safe_str(x) for x in _lst(r.get("missed"))}
         if common:
             lines.append(
                 f"- **所有断言集共同漏检**：{', '.join(sorted(common))}。"
@@ -382,11 +435,11 @@ def render_report(study: dict) -> str:
 
     # 非 PCB 层能力对比
     non_pcb: list[tuple[str, int, int]] = []
-    for r in study["results"]:
-        bl = r.get("by_layer") or {}
-        det = sum(len(v["detected"]) for k, v in bl.items() if k != "pcb")
-        tot = sum(len(v["detected"]) + len(v["missed"]) for k, v in bl.items() if k != "pcb")
-        non_pcb.append((r["name"], det, tot))
+    for r in results:
+        bl = _dct(r.get("by_layer"))
+        det = sum(len(_lst(_dct(v).get("detected"))) for k, v in bl.items() if k != "pcb")
+        tot = sum(len(_lst(_dct(v).get("detected"))) + len(_lst(_dct(v).get("missed"))) for k, v in bl.items() if k != "pcb")
+        non_pcb.append((r.get("name", ""), det, tot))
     if non_pcb:
         best = max(non_pcb, key=lambda x: x[1])
         worst = min(non_pcb, key=lambda x: x[1])
@@ -404,12 +457,12 @@ def render_report(study: dict) -> str:
     lines.append("- 基线含原始工程的真实缺陷。R5、R6、R7 和 N2_TH 的命中用于初筛，误报率需另行复核。")
     lines.append("- 检出按基线之外的新 FAIL 计数。逐缺陷表给出断言编号，可据此复核新 FAIL 是否确由注入引起。")
     lines.append("")
-    for r in study["results"]:
-        for assertion_id, reason in r.get("baseline_errors", {}).items():
+    for r in results:
+        for assertion_id, reason in _dct(r.get("baseline_errors")).items():
             lines.append(
-                f"- {_md_text(r['name'])} 在对照组的断言 `{_md_text(assertion_id)}` 求值出错：{_md_text(reason)}"
+                f"- {_md_text(r.get('name', ''))} 在对照组的断言 `{_md_text(assertion_id)}` 求值出错：{_md_text(reason)}"
             )
-        if r["errors"]:
-            lines.append(f"- ⚠️ {_md_text(r['name'])} 执行出错：{_md_text(r['errors'])}")
+        if r.get("errors"):
+            lines.append(f"- ⚠️ {_md_text(r.get('name', ''))} 执行出错：{_md_text(r['errors'])}")
     lines.append("")
     return "\n".join(lines).rstrip() + "\n"
