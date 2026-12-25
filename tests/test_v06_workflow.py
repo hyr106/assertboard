@@ -330,6 +330,62 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(suite.get("skipped"), "2")  # C 存量 FAIL + D 新 UNV
         self.assertEqual(len(suite.findall("testcase")), 7)
 
+        # 门禁策略与 JUnit 失败计数必须一致（防 CI 仅凭 JUnit 误判放行）
+        old_c = {"case": "x", "results": [_report_result("A", "PASS"), _report_result("B", "PASS")]}
+        new_c = {"case": "x", "results": [_report_result("A", "UNVERIFIABLE"), _report_result("B", "FAIL")]}
+        d_unv = compare_reports(old_c, new_c, fail_on="new-fail-or-unverifiable")
+        self.assertFalse(d_unv["gate"]["passed"])
+        su = ET.fromstring(junit_for_diff(d_unv, new_c)).find("testsuite")
+        self.assertEqual((su.get("tests"), su.get("failures"), su.get("errors"), su.get("skipped")), ("2", "2", "0", "0"))
+
+        su_any_u = ET.fromstring(report_to_junit(new_c, fail_on="new-fail-or-unverifiable")).find("testsuite")
+        self.assertEqual((su_any_u.get("failures"), su_any_u.get("skipped")), ("2", "0"))
+        su_any_pass = ET.fromstring(report_to_junit(new_c, fail_on="any-fail")).find("testsuite")
+        self.assertEqual((su_any_pass.get("failures"), su_any_pass.get("skipped")), ("1", "1"))
+        self.assertEqual(
+            ET.fromstring(report_to_junit(new_c)).find("testsuite").get("skipped"), "1"
+        )
+
+        old_p = {"case": "x", "results": [_report_result("A", "FAIL"), _report_result("B", "PASS")]}
+        new_p = {"case": "x", "results": [_report_result("A", "FAIL"), _report_result("B", "PASS")]}
+        for policy in ("new-fail", "new-fail-or-unverifiable", "any-fail"):
+            d_p = compare_reports(old_p, new_p, fail_on=policy)
+            s_j = ET.fromstring(junit_for_diff(d_p, new_p)).find("testsuite")
+            nf, ne = int(s_j.get("failures")), int(s_j.get("errors"))
+            if d_p["gate"]["passed"]:
+                self.assertEqual((nf, ne), (0, 0), policy)
+            else:
+                self.assertGreater(nf + ne, 0, policy)
+
+        empty_new = {"case": "x", "results": []}
+        d_emp = compare_reports(old_p, empty_new, fail_on="new-fail")
+        self.assertFalse(d_emp["gate"]["passed"])
+        s_emp = ET.fromstring(junit_for_diff(d_emp, empty_new)).find("testsuite")
+        self.assertEqual((s_emp.get("tests"), s_emp.get("failures")), ("1", "1"))
+        s_emp_rep = ET.fromstring(report_to_junit(empty_new, fail_on="any-fail")).find("testsuite")
+        self.assertEqual((s_emp_rep.get("tests"), s_emp_rep.get("failures")), ("1", "1"))
+        with self.assertRaises(ValueError):
+            report_to_junit(new_c, fail_on="bogus")
+        with self.assertRaises(ValueError):
+            junit_for_diff({"gate": {"policy": "bogus"}, "new": {}, "buckets": {}}, new_c)
+
+        md_add_rem = render_diff_markdown(
+            compare_reports(
+                {"case": "x", "results": [_report_result("A", "PASS"), _report_result("B", "FAIL")]},
+                {"case": "x", "results": [_report_result("A", "PASS"), _report_result("C", "PASS")]},
+            )
+        )
+        self.assertIn("新增断言", md_add_rem)
+        self.assertIn("移除断言", md_add_rem)
+        self.assertNotIn("前后报告未发现判定变化。", md_add_rem)
+        md_unchanged = render_diff_markdown(
+            compare_reports(
+                {"case": "x", "results": [_report_result("A", "PASS")]},
+                {"case": "x", "results": [_report_result("A", "PASS")]},
+            )
+        )
+        self.assertIn("前后报告未发现判定变化。", md_unchanged)
+
     def test_sarif_uri_is_percent_encoded_and_empty_kind_falls_back(self):
         report = {"case": "板子 1/2", "results": [
             {"id": "A", "kind": "", "verdict": "FAIL", "description": "描述"},
@@ -416,6 +472,15 @@ class TestDiffAndGate(unittest.TestCase):
                 with self.subTest(name=os.path.basename(path)):
                     with self.assertRaisesRegex(ValueError, "报告不可读或不是合法 JSON"):
                         load_report(path)
+            bom_path = os.path.join(td, "bom.json")
+            with open(bom_path, "wb") as f:
+                f.write(b"\xef\xbb\xbf" + json.dumps({"case": "bom", "results": [_report_result("A", "PASS")]}).encode("utf-8"))
+            self.assertEqual(load_report(bom_path)["case"], "bom")
+            u16_path = os.path.join(td, "u16.json")
+            with open(u16_path, "wb") as f:
+                f.write(b"\xff\xfe" + '{"case": "u16", "results": []}'.encode("utf-16-le"))
+            with self.assertRaisesRegex(ValueError, "报告不可读或不是合法 JSON"):
+                load_report(u16_path)
 
     def test_empty_results_never_pass_gate(self):
         empty = {"case": "x", "results": []}
@@ -648,6 +713,42 @@ class TestDiffAndGate(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(["gate", os.path.join(tmp, "missing.json")]), 2)
             self.assertEqual(main(["diff", os.path.join(tmp, "missing.json"), p_pass]), 2)
+
+        p_unv = os.path.join(tmp, "unv.json")
+        with open(p_unv, "w", encoding="utf-8") as f:
+            json.dump({"case": "a", "results": [_report_result("A", "UNVERIFIABLE")]}, f)
+
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["gate", p_unv, "--fail-on", "new-fail-or-unverifiable", "--junit", os.path.join(out, "u1.xml"), "--quiet"]), 1)
+            self.assertEqual(main(["gate", p_unv, "--junit", os.path.join(out, "u2.xml"), "--quiet"]), 0)
+            self.assertEqual(main(["gate", p_unv, "--since", p_pass, "--fail-on", "new-fail-or-unverifiable", "--junit", os.path.join(out, "u3.xml"), "--quiet"]), 1)
+            self.assertEqual(main(["gate", p_fail, "--since", p_fail, "--fail-on", "any-fail", "--junit", os.path.join(out, "u4.xml"), "--quiet"]), 1)
+        for name, expect_fail in (("u1.xml", True), ("u2.xml", False), ("u3.xml", True), ("u4.xml", True)):
+            sx = ET.fromstring(open(os.path.join(out, name), encoding="utf-8").read()).find("testsuite")
+            nf = int(sx.get("failures")) + int(sx.get("errors"))
+            self.assertEqual(nf > 0, expect_fail, name)
+
+        old_before = open(p_old, encoding="utf-8").read()
+        pass_before = open(p_pass, encoding="utf-8").read()
+        fail_before = open(p_fail, encoding="utf-8").read()
+        same_out = os.path.join(tmp, "clash.out")
+        for argv in (
+            ["diff", p_old, p_pass, "--json", p_pass],
+            ["diff", p_old, p_pass, "--md", p_old],
+            ["diff", p_old, p_pass, "--json", same_out, "--sarif", same_out],
+            ["gate", p_fail, "--json", p_fail],
+            ["gate", p_fail, "--since", p_old, "--json", p_old],
+            ["gate", p_fail, "--json", same_out, "--junit", same_out],
+        ):
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                rc_bad = main(argv)
+            self.assertEqual(rc_bad, 2, argv)
+            self.assertNotIn("Traceback", err.getvalue())
+        self.assertFalse(os.path.exists(same_out))
+        self.assertEqual(open(p_old, encoding="utf-8").read(), old_before)
+        self.assertEqual(open(p_pass, encoding="utf-8").read(), pass_before)
+        self.assertEqual(open(p_fail, encoding="utf-8").read(), fail_before)
 
 
 class TestTemplatesAndSuggest(unittest.TestCase):

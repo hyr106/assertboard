@@ -53,7 +53,7 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
 
 def load_report(path: str) -> dict[str, Any]:
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise
@@ -227,6 +227,8 @@ def render_diff_markdown(diff: dict[str, Any]) -> str:
         ("new_unverifiable", "新变为 UNVERIFIABLE"),
         ("fixed", "已修复"),
         ("unverifiable_resolved", "UNVERIFIABLE → 可判定"),
+        ("added", "新增断言"),
+        ("removed", "移除断言（不在新报告中）"),
     ]
     for key, title in sections:
         items = diff["buckets"].get(key) or []
@@ -368,9 +370,18 @@ def _xml_text(text: object) -> str:
     return saxutils.escape(_xml_clean(text))
 
 
-def report_to_junit(report: dict[str, Any]) -> str:
-    """把单份报告转成 JUnit XML；FAIL→failure，ERROR→error，UNV→skipped。"""
+def report_to_junit(report: dict[str, Any], *, fail_on: str | None = None) -> str:
+    """把单份报告转成 JUnit XML；FAIL→failure，ERROR→error，UNV→skipped。
+
+    传入 ``fail_on`` 时按门禁策略对齐失败数：``new-fail-or-unverifiable`` 下
+    UNVERIFIABLE 也记为 failure，且门禁阻断的空报告生成 1 条失败用例，
+    避免下游 CI 仅凭 JUnit ``failures=0`` 误判放行。不传 ``fail_on`` 保持原映射。
+    """
     validate_report(report, source="报告")
+    if fail_on is not None and fail_on not in POLICIES:
+        raise ValueError(f"未知门禁策略: {fail_on}")
+    gate_failed = fail_on is not None and not gate_report(report, fail_on=fail_on)["gate"]["passed"]
+    block_unv = fail_on == "new-fail-or-unverifiable"
     case = str(report.get("case", "") or "report")
     rows = report.get("results") or []
     failures = errors = skipped = 0
@@ -396,6 +407,11 @@ def report_to_junit(report: dict[str, Any]) -> str:
             cases_xml.append(
                 head + f'<error type="AssertionError" message={_xml_attr(str(r.get("note", "") or desc))}>{_xml_text(body)}</error></testcase>'
             )
+        elif v == "UNVERIFIABLE" and block_unv:
+            failures += 1
+            cases_xml.append(
+                head + f'<failure type="UnverifiableGate" message={_xml_attr(str(r.get("note", "") or "策略要求阻断 UNVERIFIABLE"))}></failure></testcase>'
+            )
         elif v == "UNVERIFIABLE":
             skipped += 1
             cases_xml.append(
@@ -403,9 +419,17 @@ def report_to_junit(report: dict[str, Any]) -> str:
             )
         else:
             cases_xml.append(head + "</testcase>")
+    total_tests = len(rows)
+    if gate_failed and not rows:
+        total_tests = 1
+        failures = 1
+        cases_xml.append(
+            '<testcase classname="assertboard.gate" name="gate-nonempty" time="0">'
+            '<failure type="GateBlocked" message="报告断言结果为空，拒绝放行"></failure></testcase>'
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<testsuites><testsuite name={_xml_attr("assertboard." + case)} tests="{len(rows)}" '
+        f'<testsuites><testsuite name={_xml_attr("assertboard." + case)} tests="{total_tests}" '
         f'failures="{failures}" errors="{errors}" skipped="{skipped}" time="0">'
         + "".join(cases_xml)
         + "</testsuite></testsuites>\n"
@@ -413,7 +437,15 @@ def report_to_junit(report: dict[str, Any]) -> str:
 
 
 def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = None) -> str:
-    """增量门禁的 JUnit：只有 new_fail 记为 failure，其余非 PASS 记为 skipped。"""
+    """增量门禁的 JUnit：失败项与 ``diff["gate"]`` 的策略口径保持一致。
+
+    ``new-fail``：仅 new_fail 记 failure；``new-fail-or-unverifiable``：new_fail 与
+    new_unverifiable 均记 failure；``any-fail``：新报告中所有 FAIL/ERROR 均记 failure。
+    """
+    gate_info = diff.get("gate") or {}
+    policy = str(gate_info.get("policy") or "new-fail")
+    if policy not in POLICIES:
+        raise ValueError(f"未知门禁策略: {policy}")
     case = str(diff.get("new", {}).get("case", "") or "diff")
     new_fail_ids = {it["id"] for it in diff["buckets"].get("new_fail") or []}
     new_unv_ids = {it["id"] for it in diff["buckets"].get("new_unverifiable") or []}
@@ -437,6 +469,16 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
                 head + f'<failure type="NewRegression" message={_xml_attr("新引入: " + desc)}>'
                 + f"{_xml_text(detail)}</failure></testcase>"
             )
+        elif policy == "any-fail" and v in FAIL_VERDICTS:
+            failures += 1
+            cases_xml.append(
+                head + f'<failure type="GateFailure" message={_xml_attr("策略 any-fail 阻断: " + desc)}></failure></testcase>'
+            )
+        elif v == "UNVERIFIABLE" and policy == "new-fail-or-unverifiable" and rid in new_unv_ids:
+            failures += 1
+            cases_xml.append(
+                head + f'<failure type="NewUnverifiable" message={_xml_attr("新变为 UNVERIFIABLE（策略阻断）: " + desc)}></failure></testcase>'
+            )
         elif v in FAIL_VERDICTS:
             skipped += 1
             cases_xml.append(head + '<skipped message="基线已存在，非本次新增"/></testcase>')
@@ -446,9 +488,17 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
             cases_xml.append(head + f'<skipped message={_xml_attr(tag)}/></testcase>')
         else:
             cases_xml.append(head + "</testcase>")
+    total_tests = len(rows)
+    if gate_info.get("passed") is False and not rows:
+        total_tests = 1
+        failures = 1
+        cases_xml.append(
+            '<testcase classname="assertboard.gate" name="gate-nonempty" time="0">'
+            '<failure type="GateBlocked" message="新报告断言结果为空，拒绝放行"></failure></testcase>'
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<testsuites><testsuite name={_xml_attr("assertboard.diff." + case)} tests="{len(rows)}" '
+        f'<testsuites><testsuite name={_xml_attr("assertboard.diff." + case)} tests="{total_tests}" '
         f'failures="{failures}" errors="{errors}" skipped="{skipped}" time="0">'
         + "".join(cases_xml)
         + "</testsuite></testsuites>\n"

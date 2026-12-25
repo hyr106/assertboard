@@ -220,6 +220,32 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         write_text,
     )
 
+    out_flags = (
+        ("--json", args.json),
+        ("--md", args.md),
+        ("--sarif", args.sarif),
+        ("--junit", args.junit),
+    )
+    seen_out: dict[str, str] = {}
+    for out_flag, out_val in out_flags:
+        if not out_val:
+            continue
+        key = _norm_path_key(out_val)
+        if key in seen_out:
+            print(
+                f"错误: {seen_out[key]} 与 {out_flag} 指向同一文件 {out_val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_out[key] = out_flag
+        for in_flag, in_val in (("--old", args.old), ("--new", args.new)):
+            if in_val and key == _norm_path_key(in_val):
+                print(
+                    f"错误: {out_flag} 不得覆盖输入报告 {in_flag}（同一文件 {out_val}）",
+                    file=sys.stderr,
+                )
+                return 2
+
     for target, label in (
         (args.json, "增量 JSON"),
         (args.md, "增量 Markdown"),
@@ -262,7 +288,8 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     print(f"版本对比: {diff['old']['case']} ({diff['old']['generated_at']}) → {diff['new']['case']} ({diff['new']['generated_at']})")
     print(
         f"已修复 {s['fixed']} · 新引入 FAIL {s['new_fail']} · 仍存在 {s['persisting']} · "
-        f"新变为 UNVERIFIABLE {s['new_unverifiable']} · 可判定化 {s['unverifiable_resolved']}"
+        f"新变为 UNVERIFIABLE {s['new_unverifiable']} · 可判定化 {s['unverifiable_resolved']} · "
+        f"新增断言 {s['added']} · 移除断言 {s['removed']}"
     )
     print(f"门禁({g['policy']}): {'通过' if g['passed'] else '阻断'} — {g['rule']}")
     return 0 if g["passed"] else 1
@@ -281,6 +308,30 @@ def _cmd_gate(args: argparse.Namespace) -> int:
         report_to_sarif,
         write_text,
     )
+
+    seen_gate_out: dict[str, str] = {}
+    for out_flag, out_val in (
+        ("--json", args.json),
+        ("--sarif", args.sarif),
+        ("--junit", args.junit),
+    ):
+        if not out_val:
+            continue
+        key = _norm_path_key(out_val)
+        if key in seen_gate_out:
+            print(
+                f"错误: {seen_gate_out[key]} 与 {out_flag} 指向同一文件 {out_val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_gate_out[key] = out_flag
+        for in_flag, in_val in (("报告", args.report), ("--since", args.since)):
+            if in_val and key == _norm_path_key(in_val):
+                print(
+                    f"错误: {out_flag} 不得覆盖输入报告 {in_flag}（同一文件 {out_val}）",
+                    file=sys.stderr,
+                )
+                return 2
 
     for target, label in (
         (args.json, "门禁 JSON"),
@@ -313,7 +364,7 @@ def _cmd_gate(args: argparse.Namespace) -> int:
             policy = args.fail_on or "any-fail"
             payload = gate_report(new, fail_on=policy)
             sarif_obj = report_to_sarif(new)
-            junit_text = report_to_junit(new)
+            junit_text = report_to_junit(new, fail_on=policy)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
         return 2
