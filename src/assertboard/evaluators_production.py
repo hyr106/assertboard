@@ -124,7 +124,11 @@ def _layer_index(ev, board: dict) -> dict:
     """
     stackup_layers: list[dict] = []
     stackup_error = ""
-    pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
+    if ev.pcb is not None and not isinstance(ev.pcb, dict):
+        stackup_error = "运行时证据 pcb 容器格式异常（不是对象），无法读取叠层"
+        pcb_ev: dict = {}
+    else:
+        pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
     pcbs = pcb_ev.get("pcbs")
     if pcbs is not None and not isinstance(pcbs, list):
         stackup_error = "运行时 PCB 证据格式异常，无法读取叠层"

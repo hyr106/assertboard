@@ -7682,7 +7682,10 @@ def _sch_pages(a: Assertion, ev):
     params.sch_name（可选）：一个工程里可能有多张原理图（多板工程），此时图页级断言
     必须能指明判定哪一张原理图。按图页记录的 `schematic` 字段精确匹配；缺省时全部图页参与判定。
     """
-    sch = ev.sch if isinstance(ev.sch, dict) else {}
+    raw_sch = ev.sch
+    if raw_sch is not None and not isinstance(raw_sch, dict):
+        return None, _unverifiable(a, "运行时证据 sch 容器格式异常（不是对象），无法判定")
+    sch = raw_sch if isinstance(raw_sch, dict) else {}
     pages = sch.get("pages")
     if not isinstance(pages, list) or not pages:
         return None, _unverifiable(a, "运行时证据里没有原理图图页记录，无法判定")
@@ -7736,7 +7739,10 @@ def _pcb_records(a: Assertion, ev):
     params.pcb_name（可选）：一个工程里可能有多块板（例如同一工程同时放了 2 层转接板与
     6 层主控板），此时板级断言必须能指明判定哪一块。缺省保持原行为：全部板都参与判定。
     """
-    pcb_ev = ev.pcb if isinstance(ev.pcb, dict) else {}
+    raw_pcb = ev.pcb
+    if raw_pcb is not None and not isinstance(raw_pcb, dict):
+        return None, _unverifiable(a, "运行时证据 pcb 容器格式异常（不是对象），无法判定")
+    pcb_ev = raw_pcb if isinstance(raw_pcb, dict) else {}
     pcbs = pcb_ev.get("pcbs")
     if not isinstance(pcbs, list) or not pcbs:
         return None, _unverifiable(a, "运行时证据里没有 PCB 记录，无法判定")

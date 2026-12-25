@@ -547,6 +547,15 @@ class TestPourNet(unittest.TestCase):
         )
         self.assertEqual(r_non_copper.verdict, Verdict.UNVERIFIABLE, r_non_copper.note)
         self.assertIn("不是铜层", r_non_copper.note)
+        # ev.pcb 容器本身损坏时不得静默退回源码图层清单
+        ev_str = evidence()
+        ev_str.pcb = "corrupted"
+        r_container = evaluate(
+            assertion("pcb_pour_net", {"expect": [{"layer": "L1", "net": "GND"}]}),
+            make_ctx(ev_str),
+        )
+        self.assertEqual(r_container.verdict, Verdict.UNVERIFIABLE, r_container.note)
+        self.assertIn("pcb 容器格式异常", r_container.note)
 
     def test_six_layer_aliases_map_by_physical_z_index(self):
         """六层板上 L4 必须映射到第 4 层铜 Inner3（id=17），绝不能误映射到底层（id=2）；L6 映射到 Bottom。"""

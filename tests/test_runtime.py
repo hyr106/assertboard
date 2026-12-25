@@ -924,6 +924,19 @@ class TestPcbStackup(unittest.TestCase):
             )
             self.assertEqual(r_count.verdict, Verdict.UNVERIFIABLE, r_count.note)
             self.assertIn("copperLayerCount", r_count.note)
+        for bad_sch in ("oops", [1, 2], 123):
+            ev_sch = evidence([page()])
+            ev_sch.sch = bad_sch
+            for kind in ("sch_erc_clean", "sch_component_no_overlap"):
+                r_sch = evaluate(assertion(kind, {}), make_ctx(evidence=ev_sch))
+                self.assertEqual(r_sch.verdict, Verdict.UNVERIFIABLE, (bad_sch, kind, r_sch.note))
+                self.assertIn("sch 容器格式异常", r_sch.note)
+        for bad_pcb in ("oops", [1, 2], 123):
+            ev_pcb = evidence(pcbs=[pcb()])
+            ev_pcb.pcb = bad_pcb
+            r_pcb = evaluate(assertion("pcb_drc_gate", {}), make_ctx(evidence=ev_pcb))
+            self.assertEqual(r_pcb.verdict, Verdict.UNVERIFIABLE, (bad_pcb, r_pcb.note))
+            self.assertIn("pcb 容器格式异常", r_pcb.note)
 
     def test_bad_thickness_intent_and_unknown_unit_never_pass(self):
         bad = {"range_mm": [1, float("inf")]}
