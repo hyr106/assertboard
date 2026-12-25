@@ -557,6 +557,41 @@ def resolve_config(
     return spec, final_base, final_model, key
 
 
+_MAX_NONSTREAM_BODY_BYTES = 64 * 1024 * 1024
+_SSE_MAX_TOTAL_LINES = 200_000
+_SSE_MAX_TOTAL_CHARS = 32 * 1024 * 1024
+
+
+def _close_quietly(obj: Any) -> None:
+    """尽力关闭响应/HTTPError 句柄，忽略对象不支持 close 或关闭异常。"""
+    try:
+        fn = getattr(obj, "close", None)
+        if callable(fn):
+            fn()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _read_nonstream_body(resp: Any) -> str:
+    """带字节上限读取非流式响应体；兼容只定义无参 ``read()`` 的自定义响应对象。"""
+    max_b = _MAX_NONSTREAM_BODY_BYTES
+    try:
+        data = resp.read(max_b + 1)
+    except TypeError:
+        data = resp.read()
+    if isinstance(data, str):
+        if len(data) > max_b or len(data.encode("utf-8", errors="replace")) > max_b:
+            raise LLMError(f"模型响应体超过大小上限（{max_b} 字节），已中止读取")
+        return _clean_utf8(data)
+    if isinstance(data, memoryview):
+        data = data.tobytes()
+    if not isinstance(data, (bytes, bytearray)):
+        raise LLMError(f"模型响应体不是字节流（{type(data).__name__}）")
+    if len(data) > max_b:
+        raise LLMError(f"模型响应体超过大小上限（{max_b} 字节），已中止读取")
+    return bytes(data).decode("utf-8-sig", errors="replace")
+
+
 def _content_to_text(value: Any) -> str:
     """把 OpenAI 兼容接口的 content 归一化为纯文本。
 
@@ -619,10 +654,10 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
                 )
             else:
                 detail = err_obj
-            error_detail = str(detail)[:400]
+            error_detail = _clean_utf8(_to_str_safe(detail))[:400]
             return
         if isinstance(obj.get("model"), str) and obj["model"]:
-            model_seen = obj["model"]
+            model_seen = _clean_utf8(obj["model"])
         if isinstance(obj.get("usage"), dict) and obj["usage"]:
             usage = sanitize_usage(obj["usage"])
         choices = obj.get("choices")
@@ -631,16 +666,17 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
         c0 = choices[0]
         if not isinstance(c0, dict):
             return
-        if c0.get("finish_reason"):
-            finish_reason = str(c0["finish_reason"])
+        fr = c0.get("finish_reason")
+        if isinstance(fr, str) and fr:
+            finish_reason = _clean_utf8(fr)
         delta = c0.get("delta")
         if not isinstance(delta, dict):
             return
-        content_piece = _content_to_text(delta.get("content"))
+        content_piece = _clean_utf8(_content_to_text(delta.get("content")))
         if content_piece:
             chunks.append(content_piece)
         else:
-            reasoning_piece = _content_to_text(delta.get("reasoning_content"))
+            reasoning_piece = _clean_utf8(_content_to_text(delta.get("reasoning_content")))
             if reasoning_piece:
                 reasoning_chunks.append(reasoning_piece)
 
@@ -670,11 +706,19 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
                 continue
             _handle_obj(obj)
 
+    total_lines = 0
+    total_chars = 0
     for raw_line in resp:
+        total_lines += 1
         if isinstance(raw_line, (bytes, bytearray)):
             line = raw_line.decode("utf-8-sig", errors="replace").strip()
         else:
-            line = str(raw_line).lstrip("\ufeff").strip()
+            line = _clean_utf8(_to_str_safe(raw_line)).lstrip("\ufeff").strip()
+        total_chars += len(line)
+        # 防止网关持续发心跳或垃圾帧导致永不结束（socket 读超时每帧都会重置）；
+        # 达到全局行数/字符预算上限后停止消费并解析已收到的完整事件。
+        if total_lines > _SSE_MAX_TOTAL_LINES or total_chars > _SSE_MAX_TOTAL_CHARS:
+            break
         if not line:
             _flush_event()
             continue
@@ -682,7 +726,7 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
             # SSE 注释/心跳行（如 ": ping"），忽略且不误当作非 SSE 响应体
             continue
         if not line.startswith("data:"):
-            if not saw_sse:
+            if not saw_sse and len(non_sse_lines) < 8192:
                 non_sse_lines.append(line)
             continue
         saw_sse = True
@@ -699,7 +743,7 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
     if not saw_sse and non_sse_lines:
         # 部分网关忽略 stream=true，直接返回普通 chat/completions JSON。
         return _parse_chat_json("\n".join(non_sse_lines), model_seen or "")
-    text = "".join(chunks) or "".join(reasoning_chunks)
+    text = _clean_utf8("".join(chunks) or "".join(reasoning_chunks))
     # 即使已经收到部分内容，只要流中出现 error 帧就说明本次生成未正常完成，
     # 不能把半截输出当作成功结果交给复核/生成逻辑。
     if error_detail:
@@ -1126,7 +1170,7 @@ def chat(
                     content, model_seen, finish_reason, usage = _parse_sse_stream(resp)
                     elapsed_ms = int((time.monotonic() - started) * 1000)
                     return content, model_seen or final_model, finish_reason, usage, elapsed_ms
-                raw = resp.read().decode("utf-8-sig", errors="replace")
+                raw = _read_nonstream_body(resp)
             elapsed_ms = int((time.monotonic() - started) * 1000)
             content, model_seen, finish_reason, usage = _parse_chat_json(raw, final_model)
         except LLMError as exc:
@@ -1148,9 +1192,11 @@ def chat(
                 # 标志改成 True 就放弃。
                 use_stream = True
                 stream_fallback_used = True
+                _close_quietly(exc)
                 continue
             if exc.code in _TRANSIENT_HTTP_CODES and attempt < max_transport_retries:
                 attempt += 1
+                _close_quietly(exc)
                 time.sleep(min(4.0, 1.5 * attempt))
                 continue
             detail = ""
@@ -1183,7 +1229,7 @@ def chat(
                     if hdrs is not None and hasattr(hdrs, "get"):
                         raw_ra = hdrs.get("Retry-After")
                         if raw_ra is not None:
-                            ra = redact_secrets(str(raw_ra)[:64], key).strip()
+                            ra = redact_secrets(_to_str_safe(raw_ra)[:64], key).strip()
                 except Exception:  # noqa: BLE001 - 头信息异常不影响主错误抛出
                     ra = ""
                 rate_hint = "\n【速率限流提示】属 429 速率限制而非余额耗尽，请稍后重跑 --resume 补齐未完成槽位"
@@ -1228,17 +1274,17 @@ def chat(
         ) as exc:
             raise LLMError(
                 f"模型端点或请求无效（{spec.name} / {final_model}）："
-                f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"
+                f"{type(exc).__name__}: {redact_secrets(_to_str_safe(exc), key)}"
             ) from exc
         except OSError as exc:
             raise LLMError(
                 f"模型网络调用失败（{redact_secrets(url, key)}）："
-                f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"
+                f"{type(exc).__name__}: {redact_secrets(_to_str_safe(exc), key)}"
             ) from exc
         except http.client.HTTPException as exc:
             raise LLMError(
                 f"模型网关响应异常（{spec.name} / {final_model}）："
-                f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"
+                f"{type(exc).__name__}: {redact_secrets(_to_str_safe(exc), key)}"
             ) from exc
 
     def _truncated() -> LLMError:

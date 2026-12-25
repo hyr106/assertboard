@@ -154,12 +154,14 @@ class ReviewerHealth:
 
     def quota_error(self, reviewer: str) -> str:
         with self._lock:
-            return self._quota_exhausted.get(reviewer, "")
+            return self._quota_exhausted.get(_safe_str(reviewer), "")
 
     def mark_quota(self, reviewer: str, error: str) -> None:
+        key = _safe_str(reviewer)
+        val = _safe_str(error)
         with self._lock:
-            if reviewer not in self._quota_exhausted:
-                self._quota_exhausted[reviewer] = error
+            if key not in self._quota_exhausted:
+                self._quota_exhausted[key] = val
 
     def count_skip(self) -> None:
         with self._lock:
@@ -167,12 +169,14 @@ class ReviewerHealth:
 
     def fatal_error(self, reviewer: str) -> str:
         with self._lock:
-            return self._fatal_requests.get(reviewer, "")
+            return self._fatal_requests.get(_safe_str(reviewer), "")
 
     def mark_fatal(self, reviewer: str, error: str) -> None:
+        key = _safe_str(reviewer)
+        val = _safe_str(error)
         with self._lock:
-            if reviewer not in self._fatal_requests:
-                self._fatal_requests[reviewer] = error
+            if key not in self._fatal_requests:
+                self._fatal_requests[key] = val
 
     def count_fatal_skip(self) -> None:
         with self._lock:
@@ -182,7 +186,7 @@ class ReviewerHealth:
         with self._lock:
             return {
                 "triggered": bool(self._fatal_requests),
-                "reviewers": dict(self._fatal_requests),
+                "reviewers": {_safe_str(k): _safe_str(v) for k, v in self._fatal_requests.items()},
                 "skipped_calls": self.fatal_skipped_calls,
             }
 
@@ -190,7 +194,7 @@ class ReviewerHealth:
         with self._lock:
             return {
                 "triggered": bool(self._quota_exhausted),
-                "reviewers": dict(self._quota_exhausted),
+                "reviewers": {_safe_str(k): _safe_str(v) for k, v in self._quota_exhausted.items()},
                 "skipped_calls": self.skipped_calls,
             }
 
@@ -1431,7 +1435,7 @@ def _call_single_reviewer_once(
         return ReviewOutcome(
             rv.name,
             False,
-            error=redact_secrets(str(exc))[:300],
+            error=redact_secrets(_safe_str(exc))[:300],
             elapsed_ms=elapsed_ms,
             usage=usage,
         )

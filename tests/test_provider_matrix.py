@@ -386,6 +386,45 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
         # 前 2 次非流式瞬时失败 + 1 次非流式 504，之后必须真的发出一次 SSE 请求。
         self.assertEqual(flags, [False, False, False, True])
 
+        # 批次 AP：兼容无参 read() 响应对象；响应体字节上限生效；异常 __str__ 损坏仍抛 LLMError
+        _env_ap = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("ASSERTBOARD_LLM_")}
+        _env_ap["DEEPSEEK_API_KEY"] = "dummy-token"
+        _body_ap = json.dumps(
+            {"model": "m", "choices": [{"message": {"content": '{"ok":true}'}, "finish_reason": "stop"}]}
+        ).encode("utf-8")
+
+        class _NoArgReadResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                return False
+
+            def read(self):
+                return _body_ap
+
+        with mock.patch.dict(os.environ, _env_ap, clear=True):
+            with mock.patch("urllib.request.urlopen", return_value=_NoArgReadResp()):
+                _r_noarg = chat([{"role": "user", "content": "hi"}], provider="deepseek", model="m")
+            self.assertEqual(_r_noarg.content, '{"ok":true}')
+
+            with mock.patch("assertboard.llm.provider._MAX_NONSTREAM_BODY_BYTES", 16):
+                with mock.patch("urllib.request.urlopen", return_value=_NoArgReadResp()):
+                    with self.assertRaises(LLMError) as _cm_cap_ap:
+                        chat([{"role": "user", "content": "hi"}], provider="deepseek", model="m")
+            self.assertIn("响应体超过大小上限", str(_cm_cap_ap.exception))
+
+        class _BadStrVE(ValueError):
+            def __str__(self):
+                raise RuntimeError("broken __str__")
+
+        with mock.patch.dict(os.environ, _env_ap, clear=True):
+            with mock.patch("urllib.request.urlopen", side_effect=_BadStrVE("x")):
+                with self.assertRaises(LLMError) as _cm_bve:
+                    chat([{"role": "user", "content": "hi"}], provider="deepseek", model="m")
+        self.assertIn("请求无效", str(_cm_bve.exception))
+        _ = str(_cm_bve.exception).encode("utf-8")
+
     def test_probe_reviewers_treats_bad_elapsed_as_fallback_not_failure(self) -> None:
         from assertboard.crosscheck import Reviewer
         from assertboard.llm.preflight import probe_reviewers

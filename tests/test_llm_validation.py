@@ -1178,6 +1178,32 @@ class TestSseMalformedFrames(unittest.TestCase):
         self.assertEqual(content_f, "AFTER")
         self.assertEqual(reason_f, "stop")
 
+        # 批次 AP：SSE 文本/model/finish_reason 去除孤立代理，非 str finish_reason 忽略
+        _sg_ap = chr(0xD800)
+        _lines_ap = [
+            f'data: {{"model":"m{_sg_ap}","choices":[{{"delta":{{"content":"O{_sg_ap}K"}},"finish_reason":123}}]}}\n',
+            f'data: {{"choices":[{{"delta":{{"content":"END"}},"finish_reason":"stop{_sg_ap}"}}]}}\n',
+            "data: [DONE]\n",
+        ]
+        _c_ap, _m_ap, _f_ap, _u_ap = _parse_sse_stream(_lines_ap)
+        for _s_ap in (_c_ap, _m_ap, _f_ap):
+            _ = _s_ap.encode("utf-8")
+        self.assertEqual(_c_ap, "O?KEND")
+        self.assertEqual(_f_ap, "stop?")
+
+        # 非 bytes 非 str 行不抛异常；总量行数超上限提前停止消费后续迭代器
+        _consumed_ap = {"n": 0}
+
+        def _endless_ap():
+            for _i in range(500):
+                _consumed_ap["n"] += 1
+                yield ": keep-alive ping\n"
+
+        with mock.patch("assertboard.llm.provider._SSE_MAX_TOTAL_LINES", 10):
+            _sse_empty_ap = _parse_sse_stream(_endless_ap())
+        self.assertEqual(_sse_empty_ap, ("", "", "", {}))
+        self.assertLessEqual(_consumed_ap["n"], 20)
+
 
 class TestProviderCompatibility(unittest.TestCase):
     """OpenAI 兼容网关的常见响应变体与配置归一化。"""

@@ -2377,6 +2377,17 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
         with self.assertRaises(CrosscheckError):
             review_one(make_result(), None, [R1], fixture=[1, 2])
 
+        # 批次 AP：ReviewerHealth 熔断表键与错误串去孤立代理且按同一规则查找，摘要可 UTF-8 编码
+        from assertboard.crosscheck import ReviewerHealth as _RH_ap
+        _rh_ap = _RH_ap()
+        _rk_ap = "deepseek/m" + chr(0xD800)
+        _rh_ap.mark_quota(_rk_ap, "402 余额不足" + chr(0xD800))
+        self.assertTrue(_rh_ap.quota_error(_rk_ap))
+        _rh_ap.mark_fatal(_rk_ap, "401 invalid key")
+        for _hs_ap in (_rh_ap.summary(), _rh_ap.fatal_summary()):
+            self.assertTrue(_hs_ap["triggered"])
+            _ = __import__("json").dumps(_hs_ap, ensure_ascii=False).encode("utf-8")
+
     def test_cli_passes_max_calls_and_records_budget(self):
         import tempfile
         from assertboard.cli import main
