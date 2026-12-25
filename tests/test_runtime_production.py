@@ -324,6 +324,15 @@ class TestBoardSize(unittest.TestCase):
         r = evaluate(assertion("runtime_board_size", {"width_mm": 96.5, "height_mm": 49.5, "tolerance_mm": 0.05}), make_ctx())
         self.assertEqual(r.verdict, Verdict.PASS)
         self.assertIn("96.52mm x 49.53mm", r.evidence)
+        # 板信息里的尺寸文本被截断/写成 "." 时，不得按数字解析异常报 ERROR
+        prod = production()
+        prod["board"]["pcbInfoText"] = "板子尺寸: . mil x 1950mil"
+        r_bad = evaluate(
+            assertion("runtime_board_size", {"width_mm": 96.5, "height_mm": 49.5}),
+            make_ctx(evidence(prod)),
+        )
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
+        self.assertIn("板子尺寸", r_bad.note)
 
     def test_fail_outside_tolerance(self):
         r = evaluate(assertion("runtime_board_size", {"width_mm": 100.0, "height_mm": 49.5}), make_ctx())
@@ -344,6 +353,14 @@ class TestComponentCount(unittest.TestCase):
         )
         r = evaluate(assertion("runtime_component_count", {"side": "pcb", "count": 294}), ctx)
         self.assertEqual(r.verdict, Verdict.FAIL)
+        prod = production()
+        prod["sch"]["summary"]["components"] = -1
+        r_bad = evaluate(
+            assertion("runtime_component_count", {"side": "schematic", "count": 0, "tolerance": 1}),
+            make_ctx(evidence(prod)),
+        )
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
+        self.assertIn("负数", r_bad.note)
 
 
 class TestNetlistSourceConsistency(unittest.TestCase):
@@ -574,6 +591,15 @@ class TestBomQuantity(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
         self.assertIn("均为 0", r.note)
+        # 负数量（损坏证据）不能因与负器件数相等而判 PASS
+        prod["files"]["pcbBom"]["quantitySum"] = -5
+        prod["pcb"]["summary"]["components"] = -5
+        r_neg = evaluate(
+            assertion("bom_quantity_matches_components", {"bom": "pcbBom", "side": "pcb"}),
+            make_ctx(evidence(prod)),
+        )
+        self.assertEqual(r_neg.verdict, Verdict.UNVERIFIABLE, r_neg.note)
+        self.assertIn("负数", r_neg.note)
 
     def test_no_quantity_column_is_unverifiable(self):
         prod = production()

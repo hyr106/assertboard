@@ -41,7 +41,9 @@ from .evaluators import (
 
 MIL_TO_MM = 0.0254
 
-_BOARD_SIZE_RE = re.compile(r"板子尺寸[:：]\s*([\d.]+)\s*mil\s*[xX×]\s*([\d.]+)\s*mil")
+_BOARD_SIZE_RE = re.compile(
+    r"板子尺寸[:：]\s*(\d+(?:\.\d+)?)\s*mil\s*[xX×]\s*(\d+(?:\.\d+)?)\s*mil"
+)
 _NET_ROUTE_RE = re.compile(r"网络[:：]\s*总计\s*(\d+)\s*[,，]\s*未布线\s*(\d+)")
 _COPPER_LAYER_RE = re.compile(r"层[:：]\s*总计\s*(\d+)\s*[,，]\s*铜箔层\s*(\d+)")
 
@@ -323,6 +325,8 @@ def eval_runtime_component_count(a: Assertion, ctx: Context) -> Result:
     actual_value = _to_int(actual)
     if actual_value is None:
         return _unverifiable(a, f"{where}摘要里的器件数量格式异常（{actual!r}），无法判定")
+    if actual_value < 0:
+        return _unverifiable(a, f"{where}摘要里的器件数量为负数（{actual!r}），证据无效，无法判定")
     if abs(actual_value - want) <= tol:
         return _ok(a, ev_text)
     return _fail(
@@ -820,6 +824,11 @@ def eval_bom_quantity_matches_components(a: Assertion, ctx: Context) -> Result:
     comps_value = _to_int(comps)
     if qty_value is None or comps_value is None:
         return _unverifiable(a, f"{bom_key} 或 {side} 侧器件数量不是有效整数，无法判定")
+    if qty_value < 0 or comps_value < 0:
+        return _unverifiable(
+            a,
+            f"{bom_key} 数量合计（{qty!r}）或 {side} 侧器件数量（{comps!r}）为负数，证据无效，无法判定",
+        )
     if qty_value == 0 and comps_value == 0:
         return _unverifiable(
             a,
