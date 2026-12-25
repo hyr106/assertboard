@@ -835,6 +835,14 @@ class TestPcbStackup(unittest.TestCase):
         ev = evidence(pcbs=[pcb(copper=4)])
         result = evaluate(assertion("pcb_stackup", {"copper_layers": 4}), make_ctx(evidence=ev))
         self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+        # 叠层出现未知 kind 时不能静默跳过（可能藏着未计入的铜层）
+        bad = pcb()
+        bad["stackup"]["layers"].append({"kind": "mystery", "layerType": "?", "zIndex": 5000})
+        result = evaluate(
+            assertion("pcb_stackup", {"copper_layers": 2}), make_ctx(evidence=evidence(pcbs=[bad]))
+        )
+        self.assertEqual(result.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("未知类别", result.note)
 
     def test_total_and_single_layer_thickness(self):
         b = pcb()
@@ -851,6 +859,21 @@ class TestPcbStackup(unittest.TestCase):
                 self.assertEqual(result.verdict, want)
                 if want == Verdict.FAIL:
                     self.assertIn("Dielectric1", result.violations[0].detail)
+        # 单层厚度检查遇到畸形/未知类别的分层明细时，不得忽略它们继续判定
+        bad_rows = pcb()
+        bad_rows["stackup"]["layers"].append("bad")
+        r_bad = evaluate(
+            assertion("pcb_stackup_thickness", {"range_mm": [1.5, 1.52], "layer_id": 361}),
+            make_ctx(evidence=evidence(pcbs=[bad_rows])),
+        )
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE)
+        bad_kind = pcb()
+        bad_kind["stackup"]["layers"].append({"layerId": 999, "kind": "mystery", "thickness": 0.1})
+        r_kind = evaluate(
+            assertion("pcb_stackup_thickness", {"range_mm": [1.5, 1.52], "layer_id": 361}),
+            make_ctx(evidence=evidence(pcbs=[bad_kind])),
+        )
+        self.assertEqual(r_kind.verdict, Verdict.UNVERIFIABLE)
 
     def test_bad_thickness_intent_and_unknown_unit_never_pass(self):
         bad = {"range_mm": [1, float("inf")]}

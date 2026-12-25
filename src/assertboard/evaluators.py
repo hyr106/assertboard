@@ -8174,6 +8174,11 @@ def eval_pcb_stackup(a: Assertion, ctx: Context) -> Result:
         layers = st.get("layers")
         if not isinstance(layers, list) or any(not isinstance(layer, dict) for layer in layers):
             return _unverifiable(a, f"PCB {name} 缺少完整叠层明细")
+        unknown_kinds = sorted(
+            {str(layer.get("kind")) for layer in layers if layer.get("kind") not in ("copper", "dielectric", "other")}
+        )
+        if unknown_kinds:
+            return _unverifiable(a, f"PCB {name} 叠层包含未知类别 {unknown_kinds}，无法确认铜层是否完整")
         copper = [layer for layer in layers if layer.get("kind") == "copper"]
         if len(copper) != n or not copper:
             return _unverifiable(a, f"PCB {name} 铜层计数 {n} 与叠层明细 {len(copper)} 层不一致")
@@ -8315,12 +8320,15 @@ def eval_pcb_stackup_thickness(a: Assertion, ctx: Context) -> Result:
         thickness = stackup.get("totalThickness")
         if layer_id is not None:
             rows = stackup.get("layers")
-            if not isinstance(rows, list):
-                missing.append(f"PCB {name} 缺少分层明细")
+            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+                missing.append(f"PCB {name} 缺少有效分层明细")
+                continue
+            if any(row.get("kind") not in ("copper", "dielectric", "other") for row in rows):
+                missing.append(f"PCB {name} 分层明细包含未知类别")
                 continue
             matches = [
                 row for row in rows
-                if isinstance(row, dict) and type(row.get("layerId")) is int and row["layerId"] == layer_id
+                if type(row.get("layerId")) is int and row["layerId"] == layer_id
                 and row.get("kind") in ("copper", "dielectric")
             ]
             if len(matches) != 1:
