@@ -891,6 +891,224 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(rc_ok_bj, 2)
             self.assertFalse(ok_batch_json.exists())
 
+            # 9) 批次 P：state 损坏/落后 + 磁盘坏轮文件干扰下的最佳轮次自恢复（离线预筛，零异常跳过）
+            from assertboard.crosscheck import (  # noqa: F811
+                CrosscheckError as _CCErrorP,
+                evaluate_resume_candidate as _eval_cand_p,
+                run_crosscheck as _run_cc_p,
+            )
+
+            case_p = "i2c-pullup-min"
+            m_doc_p = json.loads(mpath.read_text(encoding="utf-8"))
+            tgt_p = next(x for x in m_doc_p["targets"] if x["case"] == case_p)
+            cand_ids_p = [str(x) for x in tgt_p["candidate_ids"]]
+            rev_names_p = [str(x) for x in m_doc_p["reviewers"]]
+            afile_p = mpath.parent / str(tgt_p["assertions_file"])
+            spec_hashes_p = {a.id: assertion_spec_sha256(a) for a in load_assertions(str(afile_p))[1]}
+            total_slots_p = len(cand_ids_p) * len(rev_names_p)
+            self.assertGreater(total_slots_p, 12)
+            good_payload_p = json.dumps(
+                {"verdict": "PASS", "reason": "参数核对一致结论成立", "confidence": "high"},
+                ensure_ascii=False,
+            )
+
+            def make_pass_call_p(sent_log):
+                def _call(messages, **kw):
+                    sent_log.append(str(kw.get("model", "")))
+                    return ChatResult(
+                        content=good_payload_p,
+                        model=kw["model"], provider=kw["provider"], elapsed_ms=2,
+                    )
+                return _call
+
+            # P1: 先以 batch_max_calls=6 跑 2 轮，得到 round-0001（6 槽健康）与 round-0002（12 槽健康）
+            sent_p1 = []
+            w_p = t / "w-resume-p"
+            r_p = t / "r-resume-p"
+            bp_p1 = batch_runner.run_batches(
+                mpath, r_p, w_p, preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=6, max_rounds=2,
+                cases=[case_p], workers=1, verify_digest=True, call=make_pass_call_p(sent_p1),
+                rate_limit_sleep_s=0,
+            )
+            self.assertFalse(bp_p1["ok"])
+            self.assertEqual(len(sent_p1), 12)
+            r1p_path = w_p / f"{case_p}.round-0001.json"
+            r2p_path = w_p / f"{case_p}.round-0002.json"
+            self.assertTrue(r1p_path.is_file() and r2p_path.is_file())
+            r1p_bytes = r1p_path.read_bytes()
+            r2p_bytes = r2p_path.read_bytes()
+            r2p_doc = json.loads(r2p_bytes.decode("utf-8"))
+            n_ok_r2 = sum(
+                1 for it in r2p_doc["items"] for rv in it["reviews"]
+                if rv.get("ok") is True and not rv.get("skipped_reason")
+            )
+            self.assertEqual(n_ok_r2, 12)
+            rem_expected_p = total_slots_p - n_ok_r2
+            self.assertGreater(rem_expected_p, 0)
+
+            # P2: state.json 损坏为非法 JSON → 自动从磁盘 round-0002 恢复 12 个健康槽位，只补剩余
+            (w_p / f"{case_p}.state.json").write_text("{broken json", encoding="utf-8")
+            sent_pa = []
+            bpa = batch_runner.run_batches(
+                mpath, r_p, w_p, preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=200, max_rounds=10,
+                cases=[case_p], workers=1, verify_digest=True, call=make_pass_call_p(sent_pa),
+                rate_limit_sleep_s=0,
+            )
+            self.assertTrue(bpa["ok"], json.dumps(bpa, ensure_ascii=False)[:1200])
+            self.assertEqual(len(sent_pa), rem_expected_p)
+            self.assertEqual(bpa["session_new_model_calls"], rem_expected_p)
+            ca_p = next(c for c in bpa["cases"] if c["case"] == case_p)
+            self.assertEqual(ca_p["status"], "complete")
+            self.assertEqual(ca_p["resume_recovered"]["source_round"], f"{case_p}.round-0002.json")
+            self.assertEqual(ca_p["resume_recovered"]["state_last_round"], "")
+            self.assertEqual(ca_p["resume_recovered"]["reusable_slots"], n_ok_r2)
+            self.assertGreaterEqual(ca_p["rounds_total"], 3)
+            self.assertTrue((w_p / f"{case_p}.round-0003.json").is_file())
+            self.assertEqual(r1p_path.read_bytes(), r1p_bytes)
+            self.assertEqual(r2p_path.read_bytes(), r2p_bytes)
+
+            # P3: 与 run_crosscheck 真实装载对照：预筛判可用的候选必能装载，判 None 的必抛 CrosscheckError
+            info_r2 = _eval_cand_p(
+                str(r2p_path), case_name=case_p, spec_hashes=spec_hashes_p,
+                blind=True, digest_sha256=str(r2p_doc["digest_sha256"]),
+                candidate_ids=cand_ids_p, reviewer_names=rev_names_p,
+            )
+            self.assertIsNotNone(info_r2)
+            self.assertEqual(info_r2["score"], n_ok_r2)
+
+            sup_items = []
+            first_aid_used = None
+            for it in r2p_doc["items"]:
+                ok_rv0 = next((rv for rv in it["reviews"] if rv.get("ok") is True), None)
+                if ok_rv0 is not None:
+                    it_one = dict(it)
+                    it_one["reviews"] = [dict(ok_rv0)]
+                    sup_items.append(it_one)
+                    first_aid_used = str(it.get("id"))
+                    break
+            sup_items.append({
+                "id": f"{case_p}-stale-skip",
+                "spec_sha256": "0" * 64,
+                "messages_sha256": "stale-msg",
+                "reviews": [
+                    {"ok": True, "reviewer": "ghost-dup", "verdict": "GARBAGE_VERDICT"},
+                    {"ok": True, "reviewer": "ghost-dup", "verdict": "GARBAGE_VERDICT"},
+                ],
+            })
+            sup_doc = {k: v for k, v in r2p_doc.items() if k != "items"}
+            sup_doc["items"] = sup_items
+            sup_path = t / "superset-cand.json"
+            sup_path.write_text(json.dumps(sup_doc, ensure_ascii=False), encoding="utf-8")
+            sup_info = _eval_cand_p(
+                str(sup_path), case_name=case_p, spec_hashes=spec_hashes_p,
+                blind=True, digest_sha256=str(sup_doc["digest_sha256"]),
+            )
+            # stale-spec 条目里的非法 verdict/重复键在 run_crosscheck 短路顺序下根本不会执行 → 可用
+            self.assertEqual(sup_info, {"score": 1, "reusable_slots": 1, "recheck_only_slots": 0})
+            single_rev_name = str(sup_items[0]["reviews"][0]["reviewer"])
+            self.assertTrue(any(r.name == single_rev_name for r in rv_objs))
+            sup_calls: list = []
+
+            def counting_cc_sup(messages, **kw):
+                sup_calls.append(1)
+                return ChatResult(
+                    content=good_payload_p,
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=2,
+                )
+
+            n_other_rvs = sum(1 for r in rv_objs if r.name != single_rev_name)
+            cc_sup = _run_cc_p(
+                str(ROOT / "cases" / case_p), assertion_file=str(afile_p),
+                reviewers=rv_objs, ids=[first_aid_used], blind=True,
+                max_calls=0, workers=1, call=counting_cc_sup, resume_from=str(sup_path),
+            )
+            self.assertEqual(cc_sup["resume"]["reused"], 1)
+            self.assertEqual(cc_sup["resume"]["stale_spec_skipped"], 2)
+            self.assertEqual(cc_sup["real_model_calls"], n_other_rvs)
+            self.assertEqual(len(sup_calls), n_other_rvs)
+
+            # P4: 非法文件（截断 JSON / prompt 漂移 / 重复槽位）预筛返回 None 且 run_crosscheck 抛 CrosscheckError
+            w_pb = t / "w-resume-pb"
+            r_pb = t / "r-resume-pb"
+            sent_pb1 = []
+            batch_runner.run_batches(
+                mpath, r_pb, w_pb, preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=6, max_rounds=2,
+                cases=[case_p], workers=1, verify_digest=True, call=make_pass_call_p(sent_pb1),
+                rate_limit_sleep_s=0,
+            )
+            rb1_path = w_pb / f"{case_p}.round-0001.json"
+            rb2_path = w_pb / f"{case_p}.round-0002.json"
+            rb1_bytes_before = rb1_path.read_bytes()
+            rb2_bytes_before = rb2_path.read_bytes()
+
+            bad_trunc_p = w_pb / f"{case_p}.round-9001.json"
+            bad_trunc_p.write_bytes(b'{"mode": "live", "case": "i2c-pullup-min", "items": [')
+            stale_prompt_doc = json.loads(rb2_bytes_before.decode("utf-8"))
+            stale_prompt_doc["prompt_sha256"] = "0" * 64
+            bad_prompt_p = w_pb / f"{case_p}.round-9002.json"
+            bad_prompt_p.write_text(json.dumps(stale_prompt_doc, ensure_ascii=False), encoding="utf-8")
+            dup_doc = json.loads(rb2_bytes_before.decode("utf-8"))
+            for it in dup_doc["items"]:
+                ok_rvs_d = [rv for rv in it["reviews"] if rv.get("ok") is True]
+                if ok_rvs_d:
+                    it["reviews"].append(dict(ok_rvs_d[0]))
+                    break
+            bad_dup_p = w_pb / f"{case_p}.round-9003.json"
+            bad_dup_p.write_text(json.dumps(dup_doc, ensure_ascii=False), encoding="utf-8")
+            decoys_bytes_p = {p: p.read_bytes() for p in (bad_trunc_p, bad_prompt_p, bad_dup_p)}
+            dig_sha_p = str(dup_doc["digest_sha256"])
+
+            for bad_p in (bad_trunc_p, bad_prompt_p, bad_dup_p):
+                self.assertIsNone(
+                    _eval_cand_p(
+                        str(bad_p), case_name=case_p, spec_hashes=spec_hashes_p,
+                        blind=True, digest_sha256=dig_sha_p,
+                    )
+                )
+            with self.assertRaises(_CCErrorP):
+                _run_cc_p(
+                    str(ROOT / "cases" / case_p), assertion_file=str(afile_p),
+                    reviewers=rv_objs, ids=cand_ids_p, blind=True,
+                    call=forbidden_call, resume_from=str(bad_dup_p),
+                )
+            with self.assertRaises(_CCErrorP):
+                _run_cc_p(
+                    str(ROOT / "cases" / case_p), assertion_file=str(afile_p),
+                    reviewers=rv_objs, ids=cand_ids_p, blind=True,
+                    call=forbidden_call, resume_from=str(bad_prompt_p),
+                )
+
+            # state 落后指向 round-0001，且目录里混着 9001~9003 坏文件 → 跳过坏文件、恢复更优的 round-0002
+            st_pb_path = w_pb / f"{case_p}.state.json"
+            st_pb = json.loads(st_pb_path.read_text(encoding="utf-8"))
+            self.assertEqual(st_pb["last_round_file"], f"{case_p}.round-0002.json")
+            st_pb["last_round_file"] = f"{case_p}.round-0001.json"
+            st_pb_path.write_text(json.dumps(st_pb, ensure_ascii=False), encoding="utf-8")
+
+            sent_pb2 = []
+            bpb2 = batch_runner.run_batches(
+                mpath, r_pb, w_pb, preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=200, max_rounds=10,
+                cases=[case_p], workers=1, verify_digest=True, call=make_pass_call_p(sent_pb2),
+                rate_limit_sleep_s=0,
+            )
+            self.assertTrue(bpb2["ok"], json.dumps(bpb2, ensure_ascii=False)[:1200])
+            self.assertEqual(len(sent_pb2), rem_expected_p)
+            cb_p = next(c for c in bpb2["cases"] if c["case"] == case_p)
+            self.assertEqual(cb_p["status"], "complete")
+            self.assertEqual(cb_p["resume_recovered"]["source_round"], f"{case_p}.round-0002.json")
+            self.assertEqual(cb_p["resume_recovered"]["state_last_round"], f"{case_p}.round-0001.json")
+            self.assertGreaterEqual(cb_p["rounds_total"], 9004)
+            self.assertTrue((w_pb / f"{case_p}.round-9004.json").is_file())
+            self.assertFalse((w_pb / f"{case_p}.round-0003.json").exists())
+            for dp, db in decoys_bytes_p.items():
+                self.assertEqual(dp.read_bytes(), db)
+            self.assertEqual(rb1_path.read_bytes(), rb1_bytes_before)
+            self.assertEqual(rb2_path.read_bytes(), rb2_bytes_before)
+
 
 if __name__ == "__main__":
     unittest.main()

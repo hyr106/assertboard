@@ -577,5 +577,69 @@ class TestMergeExpansionCandidates(unittest.TestCase):
             self.assertEqual(rc_again, 0)
 
 
+        # 批次 P：--json 不得覆盖 staged 输入断言集或 source_candidates 候选档案，拒绝在任何写盘前发生
+        import contextlib as _ctx_m
+        import io as _io_m
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root, mpath, records = self._make(tmp)
+            staged_p = mpath.parent / "demo.assertions.json"
+            staged_raw = staged_p.read_bytes()
+            case_raw = (root / "cases" / "demo" / "assertions.json").read_bytes()
+            err_buf_s = _io_m.StringIO()
+            with _ctx_m.redirect_stderr(err_buf_s):
+                rc_s = merger.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--root", str(root), "--json", str(staged_p),
+                ])
+            self.assertEqual(rc_s, 1)
+            self.assertIn("staged 断言集", err_buf_s.getvalue())
+            self.assertEqual(staged_p.read_bytes(), staged_raw)
+            self.assertEqual((root / "cases" / "demo" / "assertions.json").read_bytes(), case_raw)
+
+            cand_file = mpath.parent / "candidates-archive.json"
+            cand_file.write_text('{"targets": []}\n', encoding="utf-8")
+            cand_raw = cand_file.read_bytes()
+            m_doc = json.loads(mpath.read_text(encoding="utf-8"))
+            m_doc["source_candidates"] = cand_file.name  # 相对 manifest 目录
+            mpath.write_text(json.dumps(m_doc, ensure_ascii=False), encoding="utf-8")
+            err_buf_c = _io_m.StringIO()
+            with _ctx_m.redirect_stderr(err_buf_c):
+                rc_c = merger.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                    "--root", str(root), "--json", str(cand_file),
+                ])
+            self.assertEqual(rc_c, 1)
+            self.assertIn("source_candidates 候选档案", err_buf_c.getvalue())
+            self.assertEqual(cand_file.read_bytes(), cand_raw)
+            self.assertEqual((root / "cases" / "demo" / "assertions.json").read_bytes(), case_raw)
+
+            # 严格 JSON 原子写：NaN/Infinity 抛 ValueError 且保留旧报告、不留临时文件；正常负载可写
+            strict_rep = tmp / "strict-merge-report.json"
+            strict_rep.write_bytes(b'{"old": true}\n')
+            for bad_v in (float("nan"), float("inf"), float("-inf")):
+                with self.assertRaises(ValueError):
+                    merger._write_json_atomic(strict_rep, {"nested": {"x": bad_v}})
+                self.assertEqual(strict_rep.read_bytes(), b'{"old": true}\n')
+            self.assertEqual([p.name for p in tmp.iterdir() if p.name.endswith(".tmp")], [])
+            merger._write_json_atomic(strict_rep, {"ok": True, "items": [1, 2]})
+            self.assertEqual(
+                json.loads(strict_rep.read_text(encoding="utf-8")),
+                {"ok": True, "items": [1, 2]},
+            )
+
+            # 向后兼容：不传 extra_protected 直接调用 _guard_report_output 仍保护 manifest 且允许常规路径
+            with self.assertRaises(ValueError):
+                merger._guard_report_output(
+                    str(mpath), manifest_path=mpath, preflight_path=None,
+                    records_dir=records, root=root, cases=["demo"],
+                )
+            merger._guard_report_output(
+                str(tmp / "plain-report.json"), manifest_path=mpath, preflight_path=None,
+                records_dir=records, root=root, cases=["demo"],
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

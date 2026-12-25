@@ -15,7 +15,8 @@
    ``<case>.round-NNNN.json`` 作为 ``resume_from``，只补跑失败/跳过/欠矛盾复核的槽位。
    每轮文件独立保留（绝不覆盖上一轮），同时原子刷新 ``<case>.record.json`` 与
    ``<case>.state.json``。进程中断/电脑重启后再次运行同一命令，会从 state 记录的
-   最后一轮继续，已经完整通过 ``verify_records`` 的案例直接跳过（``already_complete``）。
+    最后一轮继续；若 state 丢失/损坏或落后于磁盘，自动扫描最近的可用 ``<case>.round-NNNN.json``
+    按可复用健康槽位恢复，绝不覆盖或删除历史轮文件；已完整通过 ``verify_records`` 的案例直接跳过。
 4. **异常与配额保护**：单轮抛 ``CrosscheckError`` 立即把该案例标为 ``error`` 并继续
    其它案例；触发余额/配额熔断时全批安全暂停（``quota_paused``）；若某轮
    ``real_model_calls=0`` 且记录仍不完整（无法靠再发请求推进）则标 ``stalled`` 停止空转；
@@ -50,9 +51,12 @@ from assertboard.crosscheck import (  # noqa: E402
     VALID_VERDICTS,
     CrosscheckError,
     Reviewer,
+    assertion_spec_sha256,
     build_blind_digest,
+    evaluate_resume_candidate,
     run_crosscheck,
 )
+from assertboard.engine import load_assertions  # noqa: E402
 
 
 from assertboard.llm.preflight import current_base_urls_by_reviewer  # noqa: E402
@@ -224,6 +228,120 @@ def _load_state(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _select_case_resume_start(
+    work_dir: Path,
+    *,
+    case: str,
+    state: dict[str, Any],
+    afile: Path,
+    case_dir: Path,
+    candidate_ids: list[str],
+    reviewer_names: list[str],
+    max_candidates: int = 20,
+) -> tuple[str | None, int, dict[str, Any] | None]:
+    """纯离线选择某案例的最佳续跑起点：返回 ``(resume_from, rounds_done_total, recovered_info)``。
+
+    - ``rounds_done_total`` 不小于磁盘已有最大轮号与 state 记录轮数，绝不覆盖旧轮文件；
+    - 扫描 ``<case>.round-NNNN.json`` 并用 ``evaluate_resume_candidate`` 预筛可安全装载的候选，
+      按「可复用健康槽位数 → 是否 state 指向轮 → 轮号」择优（兼容 state 丢失/损坏/落后场景）；
+    - 最佳候选偏离 ``state["last_round_file"]`` 时返回 ``recovered_info``；无可用候选则从头跑。
+    """
+    raw_rt = state.get("rounds_total", 0)
+    rounds_done_total = int(raw_rt) if type(raw_rt) is int and raw_rt >= 0 else 0
+    pat = re.compile(rf"^{re.escape(case)}\.round-(\d+)\.json$")
+    try:
+        entries = list(work_dir.iterdir())
+    except OSError:
+        entries = []
+    candidates: list[tuple[int, Path]] = []
+    max_existing_round = 0
+    for p in entries:
+        try:
+            is_file = p.is_file()
+        except OSError:
+            is_file = False
+        if not is_file:
+            continue
+        m = pat.match(p.name)
+        if not m:
+            continue
+        n = int(m.group(1))
+        if n > max_existing_round:
+            max_existing_round = n
+        candidates.append((n, p))
+    rounds_done_total = max(rounds_done_total, max_existing_round)
+
+    state_last = state.get("last_round_file")
+    state_last_name = (
+        state_last
+        if isinstance(state_last, str) and state_last and Path(state_last).name == state_last
+        else None
+    )
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    pool: list[tuple[int, Path]] = list(candidates[: max(1, int(max_candidates))])
+    pool_resolved: set[str] = set()
+    for _n, p in pool:
+        try:
+            pool_resolved.add(str(p.resolve()))
+        except OSError:
+            pool_resolved.add(str(p))
+    if state_last_name:
+        sp = work_dir / state_last_name
+        try:
+            sp_res = str(sp.resolve())
+            sp_is_file = sp.is_file()
+        except OSError:
+            sp_res = str(sp)
+            sp_is_file = False
+        if sp_is_file and sp_res not in pool_resolved:
+            m = pat.match(state_last_name)
+            pool.append((int(m.group(1)) if m else 0, sp))
+
+    if not pool:
+        return None, rounds_done_total, None
+    try:
+        meta_a, assertions = load_assertions(str(afile))
+        spec_hashes = {a.id: assertion_spec_sha256(a) for a in assertions}
+        proj = meta_a.get("project") if isinstance(meta_a, dict) else None
+        digest_text = build_blind_digest(
+            str(case_dir), proj if isinstance(proj, dict) else None
+        )
+        digest_sha = hashlib.sha256(digest_text.encode("utf-8")).hexdigest()[:16]
+    except (OSError, ValueError, CrosscheckError, RecursionError):
+        return None, rounds_done_total, None
+
+    best_key: tuple[int, int, int] | None = None
+    best_meta: dict[str, int] | None = None
+    best_path: Path | None = None
+    for n, path in pool:
+        info = evaluate_resume_candidate(
+            str(path),
+            case_name=case,
+            spec_hashes=spec_hashes,
+            blind=True,
+            digest_sha256=digest_sha,
+            candidate_ids=candidate_ids,
+            reviewer_names=reviewer_names,
+        )
+        if info is None or info["score"] <= 0:
+            continue
+        key = (int(info["score"]), 1 if path.name == state_last_name else 0, n)
+        if best_key is None or key > best_key:
+            best_key = key
+            best_meta = info
+            best_path = path
+    if best_path is None or best_meta is None:
+        return None, rounds_done_total, None
+    recovered_info: dict[str, Any] | None = None
+    if state_last_name != best_path.name:
+        recovered_info = {
+            "source_round": best_path.name,
+            "state_last_round": state_last_name or "",
+            "reusable_slots": best_meta["score"],
+        }
+    return str(best_path), rounds_done_total, recovered_info
+
+
 def run_batches(
     manifest_path: Path | str,
     records_dir: Path | str,
@@ -387,19 +505,15 @@ def run_batches(
 
         state_path = work_dir / f"{case}.state.json"
         state = _load_state(state_path) if state_path.is_file() else {}
-        rounds_done_total = state.get("rounds_total", 0)
-        if type(rounds_done_total) is not int or rounds_done_total < 0:
-            rounds_done_total = 0
-        resume_from: str | None = None
-        if state.get("assertions_sha256") == expected_sha and isinstance(state.get("last_round_file"), str):
-            last_name = Path(state["last_round_file"]).name
-            candidate_last = work_dir / last_name
-            if last_name == state["last_round_file"] and candidate_last.is_file():
-                resume_from = str(candidate_last)
-            else:
-                rounds_done_total = 0
-        else:
-            rounds_done_total = 0
+        resume_from, rounds_done_total, resume_recovered = _select_case_resume_start(
+            work_dir,
+            case=case,
+            state=state,
+            afile=afile,
+            case_dir=case_dir,
+            candidate_ids=candidate_ids,
+            reviewer_names=reviewer_names,
+        )
 
         case_new_calls = 0
         rounds_this_run = 0
@@ -574,6 +688,8 @@ def run_batches(
             )
         if err_msg:
             entry["error"] = err_msg
+        if resume_recovered is not None:
+            entry["resume_recovered"] = resume_recovered
         case_summaries.append(entry)
         if global_paused_reason:
             break

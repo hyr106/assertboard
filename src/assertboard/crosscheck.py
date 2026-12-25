@@ -1747,6 +1747,152 @@ def select_results(
     return [r for r in report.results if r.verdict != Verdict.PASS]
 
 
+def _read_validated_prior_study(
+    resume_from: str,
+    *,
+    case_name: str,
+    blind: bool,
+    prompt_version: str,
+    prompt_sha: str,
+    digest_sha256: str,
+) -> dict[str, Any]:
+    """读取并校验断点续跑 study 文件的头部与结构（纯本地，不发任何模型请求）。
+
+    与 ``run_crosscheck`` 共用同一实现，保证错误文案、短路顺序与容错缺省完全一致；
+    供批量执行器在扫描磁盘历史轮次文件时预筛可用候选（避免坏文件直接中断案例）。
+    """
+    try:
+        with open(resume_from, encoding="utf-8") as f:
+            prior_study = json.load(f)
+    except FileNotFoundError as exc:
+        raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise CrosscheckError(f"续跑文件不可读或不是合法 JSON: {exc}") from exc
+    if not isinstance(prior_study, dict):
+        raise CrosscheckError("续跑文件顶层必须是 study JSON 对象（crosscheck --json 的输出）")
+    if prior_study.get("mode") != "live":
+        raise CrosscheckError("续跑文件不是真实模型运行结果（mode=live），不能复用")
+    if prior_study.get("case") != case_name:
+        raise CrosscheckError(
+            f"续跑文件案例不一致：{prior_study.get('case')!r} != {case_name!r}"
+        )
+    prior_blind = prior_study.get("blind")
+    if not isinstance(prior_blind, bool) or prior_blind != bool(blind):
+        raise CrosscheckError("续跑文件的 blind 口径与本次不一致，拒绝复用")
+    if prior_study.get("prompt_version") != prompt_version:
+        raise CrosscheckError("续跑文件的提示词版本与本次不一致，拒绝复用")
+    if prior_study.get("prompt_sha256") != prompt_sha:
+        raise CrosscheckError("续跑文件的提示词指纹与本次不一致，拒绝复用")
+    if blind and prior_study.get("digest_sha256") != digest_sha256:
+        raise CrosscheckError("续跑文件的盲审摘要指纹与本次不一致，拒绝复用")
+    prior_calls_raw = prior_study.get("real_model_calls", 0)
+    if type(prior_calls_raw) is not int or prior_calls_raw < 0:
+        raise CrosscheckError(
+            f"续跑文件 real_model_calls 必须是非负整数，实际 {prior_calls_raw!r}"
+        )
+    prior_items = prior_study.get("items", [])
+    if prior_items is None:
+        prior_items = []
+    if not isinstance(prior_items, list):
+        raise CrosscheckError("续跑文件 items 必须是数组")
+    for it in prior_items:
+        if not isinstance(it, dict):
+            raise CrosscheckError("续跑文件 items 存在非对象条目")
+        aid = str(it.get("id", ""))
+        prior_reviews = it.get("reviews", [])
+        if prior_reviews is None:
+            prior_reviews = []
+        if not isinstance(prior_reviews, list):
+            raise CrosscheckError(f"续跑文件 {aid or '?'} 的 reviews 必须是数组")
+        for rv_data in prior_reviews:
+            if not isinstance(rv_data, dict):
+                raise CrosscheckError(f"续跑文件 {aid or '?'} 的 reviews 存在非对象条目")
+    return prior_study
+
+
+def evaluate_resume_candidate(
+    resume_from: str,
+    *,
+    case_name: str,
+    spec_hashes: dict[str, str],
+    blind: bool = True,
+    prompt_version: str | None = None,
+    prompt_sha: str | None = None,
+    digest_sha256: str = "",
+    candidate_ids: list[str] | None = None,
+    reviewer_names: list[str] | None = None,
+) -> dict[str, int] | None:
+    """纯离线评估候选续跑文件的可复用健康槽位数；不可安全续跑时返回 ``None``。
+
+    复用 ``_read_validated_prior_study`` 头部校验，再按 ``run_crosscheck`` 装载短路顺序
+    预演 ``from_dict`` / reviewer / verdict / 重复槽位检查（不预演 messages_sha 上下文项，
+    因此采用保守超集判重：此处判定可用的文件交给 ``run_crosscheck`` 装载必然零异常）。
+    返回 ``{"score", "reusable_slots", "recheck_only_slots"}``；绝不发起网络请求。
+    """
+    pv = prompt_version or (BLIND_PROMPT_VERSION if blind else PROMPT_VERSION)
+    ps = prompt_sha or prompt_fingerprint(blind=blind)
+    try:
+        prior_study = _read_validated_prior_study(
+            resume_from,
+            case_name=case_name,
+            blind=blind,
+            prompt_version=pv,
+            prompt_sha=ps,
+            digest_sha256=digest_sha256,
+        )
+    except CrosscheckError:
+        return None
+    cand_set = set(candidate_ids) if candidate_ids is not None else None
+    rev_set = set(reviewer_names) if reviewer_names is not None else None
+    seen_keys: set[tuple[str, str]] = set()
+    reusable = 0
+    recheck_only = 0
+    prior_items = prior_study.get("items")
+    for it in prior_items if isinstance(prior_items, list) else []:
+        aid = str(it.get("id", ""))
+        current_spec = spec_hashes.get(aid, "")
+        prior_spec = str(it.get("spec_sha256", "") or "")
+        if not (bool(current_spec) and prior_spec == current_spec):
+            continue
+        for rv_data in it.get("reviews") or []:
+            if rv_data.get("ok") is not True:
+                continue
+            if rv_data.get("skipped_reason") or rv_data.get("quota_exhausted"):
+                continue
+            try:
+                rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
+            except (TypeError, ValueError, AttributeError):
+                return None
+            if not rv_obj.reviewer or rv_obj.verdict not in VALID_VERDICTS:
+                return None
+            key = (aid, rv_obj.reviewer)
+            if key in seen_keys:
+                return None
+            seen_keys.add(key)
+            if cand_set is not None and aid not in cand_set:
+                continue
+            if rev_set is not None and rv_obj.reviewer not in rev_set:
+                continue
+            if (
+                rv_data.get("conflict_recheck_pending") is True
+                or (
+                    rv_obj.reason_conflict
+                    and (
+                        bool(str(rv_obj.conflict_recheck_error).strip())
+                        or not rv_obj.conflict_initial
+                    )
+                )
+            ):
+                recheck_only += 1
+            else:
+                reusable += 1
+    return {
+        "score": reusable + recheck_only,
+        "reusable_slots": reusable,
+        "recheck_only_slots": recheck_only,
+    }
+
+
 def run_crosscheck(
     case_dir: str,
     *,
@@ -1894,45 +2040,20 @@ def run_crosscheck(
     if resume_from:
         if fixture is not None:
             raise CrosscheckError("夹具模式不能与断点续跑（--resume）同时使用")
-        try:
-            with open(resume_from, encoding="utf-8") as f:
-                prior_study = json.load(f)
-        except FileNotFoundError as exc:
-            raise CrosscheckError(f"续跑文件不存在: {resume_from}") from exc
-        except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-            raise CrosscheckError(f"续跑文件不可读或不是合法 JSON: {exc}") from exc
-        if not isinstance(prior_study, dict):
-            raise CrosscheckError("续跑文件顶层必须是 study JSON 对象（crosscheck --json 的输出）")
-        if prior_study.get("mode") != "live":
-            raise CrosscheckError("续跑文件不是真实模型运行结果（mode=live），不能复用")
-        if prior_study.get("case") != report.case:
-            raise CrosscheckError(
-                f"续跑文件案例不一致：{prior_study.get('case')!r} != {report.case!r}"
-            )
-        prior_blind = prior_study.get("blind")
-        if not isinstance(prior_blind, bool) or prior_blind != bool(blind):
-            raise CrosscheckError("续跑文件的 blind 口径与本次不一致，拒绝复用")
-        if prior_study.get("prompt_version") != prompt_version:
-            raise CrosscheckError("续跑文件的提示词版本与本次不一致，拒绝复用")
-        if prior_study.get("prompt_sha256") != prompt_sha:
-            raise CrosscheckError("续跑文件的提示词指纹与本次不一致，拒绝复用")
-        if blind and prior_study.get("digest_sha256") != digest_sha256:
-            raise CrosscheckError("续跑文件的盲审摘要指纹与本次不一致，拒绝复用")
-        prior_calls_raw = prior_study.get("real_model_calls", 0)
-        if type(prior_calls_raw) is not int or prior_calls_raw < 0:
-            raise CrosscheckError(
-                f"续跑文件 real_model_calls 必须是非负整数，实际 {prior_calls_raw!r}"
-            )
-        prior_real_calls = prior_calls_raw
+        prior_study = _read_validated_prior_study(
+            resume_from,
+            case_name=report.case,
+            blind=bool(blind),
+            prompt_version=prompt_version,
+            prompt_sha=prompt_sha,
+            digest_sha256=digest_sha256,
+        )
+        prior_real_calls = prior_study.get("real_model_calls", 0)
         stale_spec_skipped = 0
-        prior_items = prior_study.get("items", [])
-        if prior_items is None:
-            prior_items = []
+        prior_items = prior_study.get("items")
         if not isinstance(prior_items, list):
-            raise CrosscheckError("续跑文件 items 必须是数组")
+            prior_items = []
         for it in prior_items:
-            if not isinstance(it, dict):
-                raise CrosscheckError("续跑文件 items 存在非对象条目")
             aid = str(it.get("id", ""))
             current_spec = spec_hashes.get(aid, "")
             prior_spec = str(it.get("spec_sha256", "") or "")
@@ -1940,14 +2061,7 @@ def run_crosscheck(
             current_msg_sha = messages_sha_by_id.get(aid, "")
             prior_msg_sha = str(it.get("messages_sha256", "") or "")
             context_matches = bool(current_msg_sha) and prior_msg_sha == current_msg_sha
-            prior_reviews = it.get("reviews", [])
-            if prior_reviews is None:
-                prior_reviews = []
-            if not isinstance(prior_reviews, list):
-                raise CrosscheckError(f"续跑文件 {aid or '?'} 的 reviews 必须是数组")
-            for rv_data in prior_reviews:
-                if not isinstance(rv_data, dict):
-                    raise CrosscheckError(f"续跑文件 {aid or '?'} 的 reviews 存在非对象条目")
+            for rv_data in (it.get("reviews") or []):
                 if rv_data.get("ok") is not True:
                     continue
                 if not spec_matches:

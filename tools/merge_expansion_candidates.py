@@ -26,8 +26,6 @@ import check_expansion_records as records_guard  # noqa: E402
 
 def _write_json_atomic(path: Path, payload: Any) -> None:
     """阶段 4 报告原子写入，失败时保留旧报告并清理临时文件。"""
-    import tempfile
-
     path.parent.mkdir(parents=True, exist_ok=True)
     existing_mode = None
     try:
@@ -39,7 +37,7 @@ def _write_json_atomic(path: Path, payload: Any) -> None:
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+            json.dump(payload, f, ensure_ascii=False, indent=2, allow_nan=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
@@ -88,8 +86,9 @@ def _guard_report_output(
     records_dir: Path,
     root: Path,
     cases: list[str],
+    extra_protected: list[tuple[str, Path]] | None = None,
 ) -> None:
-    """合并前校验 ``--json`` 报告路径，避免合并成功后报告覆盖刚写好的断言集/清单/记录。"""
+    """合并前校验 ``--json`` 报告路径，避免合并成功后报告覆盖刚写好的断言集/清单/记录/输入档案。"""
     if not json_path:
         return
     target = Path(json_path).resolve()
@@ -101,8 +100,8 @@ def _guard_report_output(
     records_res = records_dir.resolve()
     for c in cases:
         protected_exact.append((f"记录文件 {c}.record.json", records_res / f"{c}.record.json"))
-    for label, p in protected_exact:
-        if target == p:
+    for label, p in protected_exact + list(extra_protected or []):
+        if target == p.resolve():
             raise ValueError(f"--json 不得与 {label} 指向同一文件: {target}（会覆盖合并输入或输出）")
     cases_root = (root / "cases").resolve()
     try:
@@ -221,7 +220,7 @@ def merge_candidates(
         after_sha = before_sha
         if additions:
             out_doc["assertions"] = assertions + additions
-            text = json.dumps(out_doc, ensure_ascii=False, indent=2) + "\n"
+            text = json.dumps(out_doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
             after_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if not dry_run:
                 pending_writes.append(
@@ -359,13 +358,29 @@ def main(argv: list[str] | None = None) -> int:
         pre_cases = [
             str(t.get("case", "")) for t in (raw_targets_pre or []) if isinstance(t, dict)
         ]
+        manifest_abs = Path(args.manifest).resolve()
+        extra_protected: list[tuple[str, Path]] = []
+        for t in raw_targets_pre or []:
+            if isinstance(t, dict) and isinstance(t.get("assertions_file"), str):
+                rel_a = t["assertions_file"]
+                ap = Path(rel_a)
+                if not ap.is_absolute():
+                    ap = manifest_abs.parent / ap
+                extra_protected.append((f"staged 断言集 {rel_a}", ap.resolve()))
+        src_pre = manifest_pre.get("source_candidates") if isinstance(manifest_pre, dict) else None
+        if isinstance(src_pre, str) and src_pre.strip():
+            sp = Path(src_pre)
+            if not sp.is_absolute():
+                sp = manifest_abs.parent / sp
+            extra_protected.append(("source_candidates 候选档案", sp.resolve()))
         _guard_report_output(
             args.json,
-            manifest_path=Path(args.manifest).resolve(),
+            manifest_path=manifest_abs,
             preflight_path=Path(args.preflight).resolve() if args.preflight else None,
             records_dir=Path(args.records_dir).resolve(),
             root=Path(args.root).resolve(),
             cases=pre_cases,
+            extra_protected=extra_protected,
         )
     except (ValueError, OSError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
@@ -387,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         try:
             _write_json_atomic(Path(args.json), report)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             done_state = "dry-run 已完成" if report["dry_run"] else "合并已完成"
             print(f"错误: {done_state}，但合并报告写入失败: {exc}", file=sys.stderr)
             return 1
