@@ -8086,6 +8086,12 @@ def eval_pcb_drc_detailed_clean(a: Assertion, ctx: Context) -> Result:
             + (f"；分组 {gtext}" if gtext else "")
         )
 
+        if total <= 0 and any(_to_int(g.get("count")) > 0 for g in groups):
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC 分组违规计数大于 0，但 totalCount={total}，证据自相矛盾，无法判定",
+            )
+
         if failed_items > 0:
             return _unverifiable(
                 a,

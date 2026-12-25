@@ -727,6 +727,14 @@ class TestPcbDrc(unittest.TestCase):
         })])
         r = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev_nocount))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        # totalCount=0 但分组计数大于 0，自相矛盾时不能判通过
+        ev_contra = evidence(pcbs=[pcb(detailed={
+            "state": "passed", "totalCount": 0, "failedItems": 0, "violations": [],
+            "groups": [{"name": "Clearance Error", "count": 2}],
+        })])
+        r_contra = evaluate(assertion("pcb_drc_detailed_clean"), make_ctx(evidence=ev_contra))
+        self.assertEqual(r_contra.verdict, Verdict.UNVERIFIABLE, r_contra.note)
+        self.assertIn("自相矛盾", r_contra.note)
 
     def test_detailed_failed_items_is_unverifiable(self):
         ev = evidence(

@@ -1233,6 +1233,11 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
                         detail=f"PCB {name}；DRC 分组 {gname} 有 {cnt} 条违规",
                     )
                 )
+        if total <= 0 and nonzero_groups > 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 DRC 分组违规计数大于 0，但 totalCount={total}，证据自相矛盾，无法判定",
+            )
         if state == "failed" and nonzero_groups == 0:
             return _unverifiable(
                 a,

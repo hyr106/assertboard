@@ -849,6 +849,12 @@ class TestDrcGroups(unittest.TestCase):
         r = evaluate(assertion("pcb_drc_groups", {}), make_ctx(evidence(pcbs=pcb)))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertIn("自相矛盾", r.note)
+        pcb = self._pcb(state="passed", totalCount=0, failedItems=0,
+                        groups=[{"name": "Clearance Error", "count": 2}], violations=[])
+        r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": ["Clearance Error"]}),
+                     make_ctx(evidence(pcbs=pcb)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        self.assertIn("自相矛盾", r.note)
 
     def test_exempt_group_passes_with_note(self):
         ev = evidence(pcbs=self._pcb())
