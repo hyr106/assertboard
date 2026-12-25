@@ -915,6 +915,15 @@ class TestPcbStackup(unittest.TestCase):
         )
         self.assertEqual(r_err.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("getStackup failed", r_err.note)
+        # 叠层铜层数与 copperLayerCount 矛盾时，总厚/单层厚度都不能继续判定
+        count_bad = pcb(copper=4)
+        for params in ({"range_mm": [1.59, 1.61]}, {"range_mm": [1.5, 1.52], "layer_id": 361}):
+            r_count = evaluate(
+                assertion("pcb_stackup_thickness", params),
+                make_ctx(evidence=evidence(pcbs=[count_bad])),
+            )
+            self.assertEqual(r_count.verdict, Verdict.UNVERIFIABLE, r_count.note)
+            self.assertIn("copperLayerCount", r_count.note)
 
     def test_bad_thickness_intent_and_unknown_unit_never_pass(self):
         bad = {"range_mm": [1, float("inf")]}

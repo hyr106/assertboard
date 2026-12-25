@@ -8376,6 +8376,16 @@ def eval_pcb_stackup_thickness(a: Assertion, ctx: Context) -> Result:
         if any(row.get("kind") not in ("copper", "dielectric", "other") for row in rows):
             missing.append(f"PCB {name} 分层明细包含未知类别")
             continue
+        declared = board.get("copperLayerCount")
+        if declared is not None:
+            declared_i = _to_int(declared)
+            copper_n = sum(1 for row in rows if row.get("kind") == "copper")
+            if declared_i is None or declared_i <= 0:
+                missing.append(f"PCB {name} 的 copperLayerCount 格式异常")
+                continue
+            if copper_n != declared_i:
+                missing.append(f"PCB {name} 叠层铜层数 {copper_n} 与 copperLayerCount={declared_i} 不一致")
+                continue
         thickness = stackup.get("totalThickness")
         if layer_id is not None:
             matches = [
