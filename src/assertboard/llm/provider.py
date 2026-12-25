@@ -12,6 +12,7 @@
     ASSERTBOARD_LLM_BASE_URL   覆盖预置 base_url
     ASSERTBOARD_LLM_BASE_URL_<PROVIDER>  按厂商独立覆盖网关（支持并跑多家）
     ASSERTBOARD_LLM_MODEL      覆盖预置模型名
+    ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP  设为 1/true/yes 时允许非回环 http:// 端点（默认禁止明文，防密钥泄露）
 
 厂商专用 key（ASSERTBOARD_LLM_API_KEY 未设置时生效）：
     DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / MOONSHOT_API_KEY
@@ -23,6 +24,7 @@
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
 import math
 import os
@@ -32,7 +34,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from urllib.parse import urlparse, urlunparse
-from typing import Any
+from typing import Any, Iterable
 
 
 @dataclass(frozen=True)
@@ -150,6 +152,55 @@ _JSON_KEY_FIELD_RE = re.compile(
 _HEADER_KEY_RE = re.compile(
     r"(?i)\b((?:x-api-key|api-key|api_key|apikey)\s*[:=]\s*)([^\s,;\"']+)"
 )
+
+
+def _configured_env_secret_values() -> list[str]:
+    """收集当前环境中已配置的真实形态 API Key（用于出站文本防夹带脱敏，长度>=12）。
+
+    按长度降序、字典序升序排列保证确定性与最长优先替换；排除占位串与回显哨兵子串，
+    保证与 ``***REDACTED***`` 组合重复执行时完全幂等。
+    """
+    found: set[str] = set()
+    for name, raw in os.environ.items():
+        uname = str(name).upper()
+        if not (uname == "ASSERTBOARD_LLM_API_KEY" or uname.endswith("_API_KEY")):
+            continue
+        v = str(raw or "").strip()
+        if len(v) < 12 or v == "local-no-key" or v in "***REDACTED***":
+            continue
+        if len(set(v)) < 3:
+            continue
+        found.add(v)
+    return sorted(found, key=lambda s: (-len(s), s))
+
+
+def redact_outbound_text(text: Any, *, extra_keys: Iterable[str] = ()) -> str:
+    """对即将发往外部模型或写入归档文本做密钥脱敏（幂等）。
+
+    覆盖通用 ``sk-...`` / ``AIza...`` / ``Bearer`` / ``api_key=`` / URL 内嵌口令，以及当前
+    环境变量里已配置的各家 ``*_API_KEY`` 精确值（兼容中转站非 ``sk-`` 前缀自定义 Key）。
+    不含密钥的文本逐字节保持不变；重复调用结果不变，保证提示词哈希与实际发送内容一致。
+    """
+    s = redact_secrets(text)
+    keys = _configured_env_secret_values() + [
+        str(k).strip() for k in extra_keys if str(k or "").strip()
+    ]
+    for k in sorted(set(keys), key=lambda x: (-len(x), x)):
+        if len(k) >= 8 and k != "local-no-key" and k not in "***REDACTED***" and k in s:
+            s = s.replace(k, "***REDACTED***")
+    return s
+
+
+def redact_outbound_value(value: Any, *, extra_keys: Iterable[str] = ()) -> Any:
+    if isinstance(value, str):
+        return redact_outbound_text(value, extra_keys=extra_keys)
+    if isinstance(value, dict):
+        return {k: redact_outbound_value(v, extra_keys=extra_keys) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_outbound_value(v, extra_keys=extra_keys) for v in value]
+    if isinstance(value, tuple):
+        return [redact_outbound_value(v, extra_keys=extra_keys) for v in value]
+    return value
 
 
 def redact_secrets(text: Any, api_key: str | None = None) -> str:
@@ -285,6 +336,18 @@ def sanitize_base_url(url: str) -> str:
     return urlunparse((parsed.scheme.lower(), netloc, parsed.path, "", "", ""))
 
 
+def _is_loopback_host(host: str) -> bool:
+    h = str(host or "").strip().lower().rstrip(".")
+    if not h:
+        return False
+    if h == "localhost" or h.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(h).is_loopback
+    except ValueError:
+        return False
+
+
 def base_url_problem(base_url: str) -> str | None:
     """返回 base URL 的配置问题；合法时返回 None。"""
     shown = redact_secrets(base_url)
@@ -297,6 +360,16 @@ def base_url_problem(base_url: str) -> str | None:
             f"模型端点地址无效：{shown!r}"
             "（需要以 http:// 或 https:// 开头并包含主机名）"
         )
+    if parsed.scheme.lower() == "http" and not _is_loopback_host(parsed.hostname or ""):
+        allow_http = os.environ.get("ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP", "").strip().lower() in (
+            "1", "true", "yes",
+        )
+        if not allow_http:
+            return (
+                f"非本机回环端点禁止使用 http:// 明文传输（{shown!r} 会在网络中暴露 "
+                "Bearer API Key 与提示词内容），请改用 https://；若为可信局域网自建模型服务，"
+                "可显式设置 ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP=1"
+            )
     return None
 
 
@@ -886,9 +959,11 @@ def chat(
             max_transport_retries = 2
 
     def _do_request(use_stream: bool) -> tuple[str, str, str, dict[str, Any], int]:
+        # 传输层出站兜底：不修改调用方 messages，序列化前剔除文本里夹带的密钥（幂等）
+        safe_messages = redact_outbound_value(messages, extra_keys=(key,))
         payload: dict[str, Any] = {
             "model": final_model,
-            "messages": messages,
+            "messages": safe_messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": use_stream,

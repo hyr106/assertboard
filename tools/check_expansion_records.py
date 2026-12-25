@@ -91,6 +91,35 @@ def _valid_hex(value: Any, length: int) -> bool:
     return all(c in "0123456789abcdef" for c in value.lower())
 
 
+_WINDOWS_RESERVED_STEMS = {
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+    *(f"COM{i}" for i in range(10)),
+    *(f"LPT{i}" for i in range(10)),
+}
+
+
+def case_name_problem(case: Any) -> str | None:
+    """案例目录名的安全约束：防盘符/NTFS ADS 冒号逃逸、控制字符、首尾空白/尾随点别名、
+    Windows 保留设备名（CON/NUL/COM1 等）及超长目录名（MAX_PATH 风险）。合法返回 None。
+    """
+    if not isinstance(case, str) or not case:
+        return "case 必须是非空字符串"
+    if any(sep in case for sep in ("/", "\\")) or case in (".", ".."):
+        return "case 必须是单级案例目录名"
+    if case != case.strip() or case.endswith("."):
+        return "case 不得含首尾空白或尾随点（Windows 目录名归一化会产生别名）"
+    if ":" in case:
+        return "case 不得包含冒号（避免盘符相对路径或 NTFS ADS 数据流）"
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in case):
+        return "case 不得包含控制字符"
+    if len(case) > 100:
+        return "case 长度不得超过 100 个字符（避免 Windows MAX_PATH 超限）"
+    stem = case.split(".", 1)[0].upper()
+    if stem in _WINDOWS_RESERVED_STEMS:
+        return f"case 不得使用 Windows 保留设备名: {stem}"
+    return None
+
+
 def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[str]]:
     """读取 manifest 并核对每个 staged 断言集存在且 sha256 未变。"""
     errors: list[str] = []
@@ -135,6 +164,10 @@ def verify_manifest(manifest_path: Path) -> tuple[dict[str, Any] | None, list[st
         case = raw_case
         if any(sep in case for sep in ("/", "\\")) or case in (".", ".."):
             errors.append(f"{case}: case 必须是单级案例目录名")
+            continue
+        extra_case_err = case_name_problem(case)
+        if extra_case_err is not None:
+            errors.append(f"{case}: {extra_case_err}")
             continue
         if case in seen_cases:
             errors.append(f"{case}: manifest 中重复出现同一案例")

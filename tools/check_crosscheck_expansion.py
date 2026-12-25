@@ -89,6 +89,11 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
     if not isinstance(targets, list) or not targets:
         return ["candidates.json 缺少非空 targets 数组"]
 
+    try:
+        from check_expansion_records import case_name_problem as _cnp
+    except ImportError:
+        from tools.check_expansion_records import case_name_problem as _cnp
+
     gaps = _open_gap_kinds()
     seen_ids: dict[str, str] = {}
     seen_cases: set[str] = set()
@@ -103,6 +108,10 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
         case = raw_case
         if any(sep in case for sep in ("/", "\\")) or case in (".", ".."):
             errors.append(f"{case}: case 必须是单级目录名")
+            continue
+        extra_case_err = _cnp(case)
+        if extra_case_err is not None:
+            errors.append(f"{case}: {extra_case_err}")
             continue
         if case in seen_cases:
             errors.append(f"候选目标重复案例: {case}")

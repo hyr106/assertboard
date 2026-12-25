@@ -43,6 +43,7 @@ from .evidence.pcb import load_pcb, mil_to_mm
 from .evidence.production import check_file_magic, inspect_gerber, load_bom, load_cpl
 from .evidence.track_rules import track_rule_summary
 from .inject import Defect, InjectionError, defects_for, is_generated_variant_dir, make_variant
+from .llm.provider import redact_outbound_text
 
 PROMPT_VERSION = "baseline-single-model/1"
 
@@ -860,9 +861,9 @@ def digest_fingerprint(digest: str) -> str:
 def build_messages(intent: str, digest: str) -> list[dict[str, str]]:
     user = (
         "## 设计意图\n\n"
-        + intent.strip()
+        + redact_outbound_text(intent.strip())
         + "\n\n## 工程数据摘要\n\n"
-        + digest.strip()
+        + redact_outbound_text(digest.strip())
         + "\n\n请按系统提示的 JSON 格式输出你发现的问题列表。"
     )
     return [

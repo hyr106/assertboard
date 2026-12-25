@@ -910,6 +910,58 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             _m, errors3 = guard.verify_manifest(mpath)
             self.assertIn("重复指向同一文件", "\n".join(errors3))
 
+            # 批次 R 补充：case_name_problem 拦截冒号 ADS/盘符逃逸、保留设备名、别名与控制字符
+            for ok_name in ("i2c-pullup-min", "demo.copy-1", "案例甲"):
+                self.assertIsNone(guard.case_name_problem(ok_name), ok_name)
+            bad_names = (
+                "C:", "foo:bar", "NUL", "con", "COM1", "lpt9.txt", "CONIN$",
+                " leading", "trailing ", "trailing.", "a\nb", "a\x00b", "x" * 101, "CON.txt",
+            )
+            for bad_name in bad_names:
+                self.assertIsNotNone(guard.case_name_problem(bad_name), bad_name)
+
+            manifest_clean = json.loads(mpath.read_text(encoding="utf-8"))
+            manifest_clean["targets"] = [manifest_clean["targets"][0]]
+            for bad_case in ("C:evil", "foo:stream", "NUL", "con.state", "bad\nname", "trail. ", "nul"):
+                m_bad = json.loads(json.dumps(manifest_clean))
+                m_bad["targets"][0]["case"] = bad_case
+                mpath.write_text(json.dumps(m_bad, ensure_ascii=False), encoding="utf-8")
+                _m_b, errs_b = guard.verify_manifest(mpath)
+                self.assertTrue(errs_b, bad_case)
+
+            # run_batches 在写 state/record 或发起调用前即被 verify_manifest 拒绝
+            sys_tools = str(Path(__file__).resolve().parents[1] / "tools")
+            if sys_tools not in sys.path:
+                sys.path.insert(0, sys_tools)
+            import run_stage4_batches as _rbs_r
+
+            m_path_case = m_bad
+            m_path_case["targets"][0]["case"] = "CON"
+            m_path_case["reviewers"] = [
+                "deepseek/deepseek-chat", "zeoapi/gpt-6.2-astra",
+            ]
+            mpath.write_text(json.dumps(m_path_case, ensure_ascii=False), encoding="utf-8")
+            work_r = tmp / "batch-work-should-stay-empty"
+            rec_r = tmp / "batch-rec-should-stay-empty"
+            with self.assertRaisesRegex(ValueError, "manifest 校验未通过"):
+                _rbs_r.run_batches(mpath, rec_r, work_r, call=lambda *a, **k: None)
+            self.assertFalse(work_r.exists())
+            self.assertFalse(rec_r.exists())
+
+            # candidates.json 带冒号案例名时 validate_candidates 报错、stage_candidates 不建目录
+            import check_crosscheck_expansion as _cce_r
+            cand_src = _cce_r.DEFAULT_CANDIDATES
+            cand_doc = json.loads(cand_src.read_text(encoding="utf-8"))
+            cand_doc["targets"][0]["case"] = "i2c:evil"
+            cand_tmp = tmp / "bad-candidates.json"
+            cand_tmp.write_text(json.dumps(cand_doc, ensure_ascii=False), encoding="utf-8")
+            v_errs = _cce_r.validate_candidates(cand_tmp)
+            self.assertTrue(any("冒号" in e for e in v_errs), v_errs)
+            stage_target = tmp / "stage-out-should-not-exist"
+            with self.assertRaises(ValueError):
+                _cce_r.stage_candidates(stage_target, cand_tmp)
+            self.assertFalse(stage_target.exists())
+
 
     def test_malformed_encoding_is_reported_not_crash(self):
         with tempfile.TemporaryDirectory() as td:

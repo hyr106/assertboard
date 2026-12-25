@@ -40,6 +40,8 @@ from .llm.provider import (
     is_non_retryable_request_error,
     is_quota_error_text,
     is_reviewer_fatal_request_error,
+    redact_outbound_text,
+    redact_outbound_value,
     redact_secrets,
     sanitize_usage,
 )
@@ -584,13 +586,14 @@ def build_blind_messages(
             "params": assertion.params if assertion else {},
         }
     }
+    payload = redact_outbound_value(payload)
     if intent_excerpt:
-        payload["intent_excerpt"] = intent_excerpt
+        payload["intent_excerpt"] = redact_outbound_text(intent_excerpt)
     user = (
         "## 待独立判定的断言\n\n"
         + json.dumps(payload, ensure_ascii=False, indent=2)
         + "\n\n## 原始工程数据摘要\n\n"
-        + engineering_digest.strip()
+        + redact_outbound_text(engineering_digest.strip())
         + "\n\n请仅依据上述原始工程数据摘要独立判断该断言是否成立，只输出一个 JSON 对象。"
     )
     return [
@@ -618,6 +621,7 @@ def build_messages(result: Result, assertion: Assertion | None) -> list[dict[str
         "violations": [v.to_dict() for v in result.violations],
         "engine_note": result.note,
     }
+    payload = redact_outbound_value(payload)
     user = (
         "请独立复核下面这条断言的判定：\n\n"
         + json.dumps(payload, ensure_ascii=False, indent=2)
@@ -1026,10 +1030,10 @@ def _make_outcome(
         reviewer,
         True,
         verdict=parsed["verdict"],
-        reason=parsed["reason"],
+        reason=redact_outbound_text(parsed["reason"]),
         confidence=parsed["confidence"],
         reason_conflict=bool(hint),
-        conflict_hint=hint,
+        conflict_hint=redact_outbound_text(hint) if hint else "",
         elapsed_ms=elapsed_ms,
         usage=usage or {},
     )

@@ -14,6 +14,8 @@
 | Gemini | `gemini/gemini-4-neon` | `GEMINI_API_KEY` |
 
 > 网关可用 `ASSERTBOARD_LLM_BASE_URL_<PROVIDER>` 按厂商覆盖；密钥只放环境变量，不入库。
+>
+> **传输与出站防泄密约束**：非本机回环端点（非 `localhost` / `127.0.0.0/8` / `::1`）一律要求 `https://`，禁止 `http://` 明文发送 Bearer API Key 与提示词（可信局域网自建模型确需明文时可显式设置 `ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP=1` 豁免；`doctor`、离线 `check_reviewer_configs` 与 `resolve_config` 共用同一校验）。发往外部模型的提示词（`crosscheck` 盲审/非盲消息、`baseline` 意图与摘要）与直连 `chat()` 请求体均经幂等脱敏（通用 `sk-...`/`AIza...`/`Bearer`/`api_key=` 模式 + 当前环境变量中已配置的非占位 `*_API_KEY` 精确值），脱敏在 `messages_sha256` 计算之前完成，故不含密钥的提示词消息哈希与历史完全不变，含密钥提示词的归档哈希与实际发送内容严格一致；模型返回的 `reason`/`conflict_hint` 在写入 `study`/`record.json` 前亦做同样脱敏，防止回显密钥入库。
 
 ## 2. 调用预算总表
 
@@ -64,6 +66,8 @@ python tools/check_crosscheck_expansion.py --stage-dir .verify/crosscheck-stage
 - `targets[].candidate_ids`：该案例本轮要复核的候选 ID，传给 `--ids`；
 - `targets[].assertions_file` / `assertions_sha256`：断点前核对文件未被改动；
 - `summary.base_calls=375`、`summary.worst_case_calls_with_conflict_recheck=750`、`summary.preflight_calls=5`。
+
+案例目录名安全约束（`case_name_problem`，由 `verify_manifest` 与候选 `validate_candidates` 共同执行）：除单级目录名外，拒绝盘符/NTFS ADS 冒号（`C:`、`a:b`）、控制字符、首尾空白或尾随点（Windows 目录归一化别名）、Windows 保留设备名（`CON`/`PRN`/`AUX`/`NUL`/`COM0-9`/`LPT0-9`/`CONIN$`/`CONOUT$`，防 `NUL.state.json` 写入设备黑洞）以及超过 100 字符的超长目录名；非法 `case` 在写任何暂存/批次状态文件或发起模型调用前直接拒绝。
 
 `--stage-dir` 落盘采用**整组原子提交与回滚**：先将 14 个断言集与 `manifest.json` 以 `allow_nan=False` 序列化并预写同目录隐藏临时文件（逐个 sha256 自检），再按序替换 14 个 `<case>.assertions.json`、最后替换 `manifest.json`；任一替换或自检失败立即整组回滚（原已存在文件恢复原始字节与权限位、本次新建文件全部删除，不留 `.tmp` 残留），杜绝「前 N 个断言集已更新而 manifest 仍是旧版哈希」的半提交破损。路径与错误处理守卫：`--stage-dir` 不得位于 `cases/` 内、不得指向已存在的普通文件，且其 `manifest.json` 不得与源候选档案同路径；`--out` 不得覆盖源候选档案/覆盖矩阵、不得写入 `cases/` 内或指向已存在目录；暂存/归档写入失败统一打印 `[FAIL]` 并返回退出码 `1`（不裸抛 traceback）。
 

@@ -1175,6 +1175,118 @@ class TestProviderCompatibility(unittest.TestCase):
         self.assertIn("截断", str(cm.exception))
         self.assertIn("未知", str(cm.exception))
 
+        # 批次 R 补充：出站脱敏幂等性、非回环 HTTP 明文拦截与传输层请求体防泄密
+        import os as _os_r
+        from unittest import mock as _mock_r
+        from assertboard.llm.provider import (
+            base_url_problem as _bup_r,
+            redact_outbound_text as _rot_r,
+            redact_outbound_value as _rov_r,
+        )
+
+        custom_env_key = "relayCustomKey987654321XYZ"
+        sk_lit = "sk-1234567890abcdef1234567890"
+        gem_lit = "AIza" + "A1b2C3d4E5f6" * 3
+        with _mock_r.patch.dict(_os_r.environ, {"CUSTOM_TEST_API_KEY": custom_env_key}, clear=False):
+            clean_txt = "PCB 差分对长度 100mm，型号 sk-short 与 R5=220Ω 不应变化"
+            self.assertEqual(_rot_r(clean_txt), clean_txt)
+            dirty = (
+                f"自定义key={custom_env_key}；裸key={sk_lit}；gem={gem_lit}；"
+                f"Authorization: Bearer tok-secret-123；URL https://u:pw123@h/v1?api_key={sk_lit}"
+            )
+            once = _rot_r(dirty)
+            twice = _rot_r(once)
+            self.assertEqual(once, twice, "redact_outbound_text 必须幂等")
+            for secret_piece in (custom_env_key, sk_lit, gem_lit, "tok-secret-123", "pw123"):
+                self.assertNotIn(secret_piece, once)
+            self.assertIn("***REDACTED***", once)
+
+            raw_val = {"list": [custom_env_key, 42, True, None], "nested": {"sk": sk_lit}}
+            red_val = _rov_r(raw_val)
+            self.assertEqual(raw_val["list"][0], custom_env_key, "不得原地修改调用方数据结构")
+            self.assertEqual(raw_val["nested"]["sk"], sk_lit)
+            self.assertEqual(red_val["list"][1:], [42, True, None])
+            self.assertNotIn(custom_env_key, json.dumps(red_val, ensure_ascii=False))
+
+        # 非回环 http:// 端点拒绝；localhost / 127.0.0.1 / [::1] 回环放行；显式豁免可开启局域网 http
+        clean_env = {
+            k: v for k, v in _os_r.environ.items()
+            if k != "ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP"
+        }
+        with _mock_r.patch.dict(_os_r.environ, clean_env, clear=True):
+            for loop_url in (
+                "http://localhost:11434/v1", "http://127.0.0.1:8000/v1",
+                "http://[::1]:8080/v1", "https://gateway.example.test/v1",
+            ):
+                self.assertIsNone(_bup_r(loop_url), loop_url)
+            prob = _bup_r("http://gateway.example.test/v1?api_key=" + sk_lit)
+            self.assertIsNotNone(prob)
+            self.assertIn("https://", prob)
+            self.assertNotIn(sk_lit, prob, "错误信息不得回显 URL 中的密钥")
+
+            with _mock_r.patch("assertboard.llm.provider.urllib.request.urlopen") as uo_http:
+                with self.assertRaisesRegex(LLMError, "http://"):
+                    chat(
+                        [{"role": "user", "content": "hi"}],
+                        provider="deepseek", model="deepseek-chat",
+                        api_key="sk-real-key-12345678",
+                        base_url="http://gateway.example.test/v1",
+                        transport_retries=0,
+                    )
+                uo_http.assert_not_called()
+
+        with _mock_r.patch.dict(_os_r.environ, {"ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP": "1"}):
+            self.assertIsNone(_bup_r("http://192.168.1.50:8000/v1"))
+        with _mock_r.patch.dict(_os_r.environ, {"ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP": "0"}):
+            self.assertIsNotNone(_bup_r("http://192.168.1.50:8000/v1"))
+
+        # 传输层出站兜底：直连 chat() 调用（不经 crosscheck 预脱敏）也不会把密钥写进 HTTP body
+        captured_bodies = []
+
+        class _OkRespR:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({
+                    "model": "deepseek-chat",
+                    "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                    "usage": {"total_tokens": 3},
+                }).encode("utf-8")
+
+        def fake_urlopen_r(req, timeout=None):
+            captured_bodies.append(json.loads(req.data.decode("utf-8")))
+            return _OkRespR()
+
+        caller_msgs = [{
+            "role": "user",
+            "content": (
+                f"配置参考 {custom_env_key} 和 {sk_lit} "
+                "以及 Authorization: Bearer wireBearerSecret98765"
+            ),
+        }]
+        import copy as _copy_r
+        caller_snapshot = _copy_r.deepcopy(caller_msgs)
+        with _mock_r.patch.dict(_os_r.environ, {"CUSTOM_TEST_API_KEY": custom_env_key}, clear=False):
+            with _mock_r.patch(
+                "assertboard.llm.provider.urllib.request.urlopen", side_effect=fake_urlopen_r
+            ):
+                res_r = chat(
+                    caller_msgs, provider="deepseek", model="deepseek-chat",
+                    api_key="wireDirectApiKey12345678", base_url="https://api.deepseek.com/v1",
+                    transport_retries=0,
+                )
+        self.assertEqual(res_r.content, "ok")
+        self.assertEqual(caller_msgs, caller_snapshot, "chat 不得修改调用方传入的 messages")
+        self.assertEqual(len(captured_bodies), 1)
+        wire_blob = json.dumps(captured_bodies[0], ensure_ascii=False)
+        for leak in (custom_env_key, "wireDirectApiKey12345678", sk_lit, "wireBearerSecret98765"):
+            self.assertNotIn(leak, wire_blob)
+        self.assertIn("***REDACTED***", wire_blob)
+
     def test_sse_error_after_partial_content_is_not_treated_as_success(self):
         from assertboard.llm.provider import LLMError, _parse_sse_stream
 

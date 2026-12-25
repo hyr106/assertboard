@@ -1053,6 +1053,110 @@ class TestBlindCrosscheck(unittest.TestCase):
         self.assertNotIn("SECRET_ENGINE_NOTE_MARKER", blob)
         self.assertNotIn("SECRET_VIOLATION_ACTUAL", blob)
 
+        # 批次 R 补充：含密钥的摘要/意图/参数在构造提示词时脱敏，messages_sha256 与线上实收一致
+        import hashlib as _hl_r
+        from unittest import mock as _mock_cr
+        from assertboard.baseline import build_messages as _baseline_msgs_r
+        from assertboard.crosscheck import build_messages as _plain_msgs_r, _make_outcome as _mk_out_r
+        from assertboard.crosscheck import BLIND_SYSTEM_PROMPT as _blind_sys_r
+
+        env_secret = "relayPromptSecret777888999"
+        with _mock_cr.patch.dict(os.environ, {"ZEOAPI_API_KEY": env_secret}, clear=False):
+            a_leak = Assertion.from_dict({
+                "id": "T-LEAK",
+                "kind": "component_value",
+                "description": f"备注里误贴了 key={env_secret}",
+                "source": "intent.md 第 3 节 api_key=abcdef1234567890",
+                "params": {"note": f"token {env_secret}", "value": 100},
+            })
+            r_leak = make_result(
+                aid="T-LEAK", verdict=Verdict.PASS,
+                evidence=f"evidence {env_secret}", note="sk-99887766554433221100",
+            )
+            clean_digest = "# 工程数据摘要\n- R5: 220Ω"
+            bmsgs = build_blind_messages(
+                r_leak, a_leak, clean_digest + f"\n注释 {env_secret}", "意图含 Bearer tok9876543210abcd"
+            )
+            bmsgs_again = build_blind_messages(
+                r_leak, a_leak, clean_digest + f"\n注释 {env_secret}", "意图含 Bearer tok9876543210abcd"
+            )
+            self.assertEqual(bmsgs, bmsgs_again)
+            b_blob = json.dumps(bmsgs, ensure_ascii=False)
+            for leaked in (env_secret, "abcdef1234567890", "tok9876543210abcd", "sk-99887766554433221100"):
+                self.assertNotIn(leaked, b_blob)
+            self.assertIn("220Ω", b_blob)
+            self.assertEqual(bmsgs[0]["content"], _blind_sys_r)
+
+            # 不含密钥的提示词输出保持稳定且不带脱敏哨兵
+            clean_r = make_result(aid="T-CLEAN", verdict=Verdict.PASS, evidence="R5=220Ω", note="")
+            clean_a = Assertion.from_dict({
+                "id": "T-CLEAN", "kind": "component_value", "description": "R5 阻值",
+                "source": "intent.md 第 1 节", "params": {"designator": "R5"},
+            })
+            cm1 = build_blind_messages(clean_r, clean_a, clean_digest)
+            cm2 = build_blind_messages(clean_r, clean_a, clean_digest)
+            self.assertEqual(cm1, cm2)
+            self.assertNotIn("REDACTED", json.dumps(cm1, ensure_ascii=False))
+
+            # 非盲提示词 evidence / violations / note 亦脱敏
+            pmsgs = _plain_msgs_r(r_leak, a_leak)
+            self.assertNotIn(env_secret, json.dumps(pmsgs, ensure_ascii=False))
+
+            # baseline 单模型提示词亦脱敏且干净文本零漂移
+            b_base = _baseline_msgs_r(f"设计意图含 {env_secret}", clean_digest)
+            self.assertNotIn(env_secret, json.dumps(b_base, ensure_ascii=False))
+            self.assertIn(clean_digest, b_base[1]["content"])
+
+            # 模型理由回显密钥时，落盘 reason/conflict_hint 在归档前脱敏
+            oc_leak = _mk_out_r("p/m", {
+                "verdict": "FAIL",
+                "reason": f"结论不成立，见配置 {env_secret} 与 sk-11112222333344445555",
+                "confidence": "high",
+            })
+            self.assertNotIn(env_secret, oc_leak.reason)
+            self.assertNotIn("sk-11112222333344445555", oc_leak.reason)
+            self.assertIn("***REDACTED***", oc_leak.reason)
+
+        # 端到端：构造带密钥的 intent_excerpt 跑 run_crosscheck，验证 study 落盘无密钥且 messages_sha256==实收消息哈希
+        wire_hash_by_aid = {}
+        received_blob_all = []
+
+        def capture_call_r(messages, *, provider, model, **kwargs):
+            payload_part = (
+                messages[1]["content"]
+                .split("## 待独立判定的断言\n\n", 1)[1]
+                .split("\n\n## 原始工程数据摘要", 1)[0]
+            )
+            aid = json.loads(payload_part)["assertion"]["id"]
+            canon = json.dumps(messages, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            wire_hash_by_aid.setdefault(aid, set()).add(_hl_r.sha256(canon.encode("utf-8")).hexdigest())
+            received_blob_all.append(json.dumps(messages, ensure_ascii=False))
+            return ChatResult(
+                content=resp("PASS", "参数核对一致结论成立"),
+                model=model, provider=provider, elapsed_ms=3,
+            )
+
+        with _mock_cr.patch(
+            "assertboard.crosscheck.extract_intent_excerpt",
+            return_value="设计约束要求 Authorization: Bearer intentSecretBearer777777 与 api_key=intentKey123456789",
+        ), _mock_cr.patch.dict(os.environ, {"CUSTOM_R_API_KEY": env_secret}):
+            for wcount in (1, 4):
+                wire_hash_by_aid.clear()
+                received_blob_all.clear()
+                st_r = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-3"],
+                    call=capture_call_r, blind=True, workers=wcount, retries=0,
+                    conflict_recheck=False, max_calls=20,
+                )
+                self.assertTrue(wire_hash_by_aid)
+                self.assertTrue(received_blob_all)
+                for blob_r in received_blob_all:
+                    self.assertNotIn("intentSecretBearer777777", blob_r)
+                    self.assertNotIn("intentKey123456789", blob_r)
+                for it_r in st_r["items"]:
+                    if it_r["id"] in wire_hash_by_aid:
+                        self.assertIn(it_r["messages_sha256"], wire_hash_by_aid[it_r["id"]])
+
     def test_blind_run_sends_only_digest_and_never_flips_engine_verdict(self):
         seen_prompts: list[str] = []
 
