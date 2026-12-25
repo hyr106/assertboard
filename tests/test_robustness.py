@@ -4034,6 +4034,13 @@ class TestNanGeometryGuards(unittest.TestCase):
         rt_null_net = _rt(layers_ok)
         rt_null_net.production["board"]["pours"] = [{"layer": 2, "net": None}]
         self.assertEqual(_eval(rt_null_net).verdict, Verdict.UNVERIFIABLE)
+        # 铜层 layerId 重复或不是整数时，无法唯一确定物理叠层
+        layers_dup = [dict(row) for row in layers_ok]
+        layers_dup[2]["layerId"] = layers_dup[0]["layerId"]
+        self.assertEqual(_eval(_rt(layers_dup)).verdict, Verdict.UNVERIFIABLE)
+        layers_bad_id = [dict(row) for row in layers_ok]
+        layers_bad_id[0]["layerId"] = "1"
+        self.assertEqual(_eval(_rt(layers_bad_id)).verdict, Verdict.UNVERIFIABLE)
 
     def test_testpoint_coverage_nan_pad_dims_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad

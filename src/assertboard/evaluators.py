@@ -3894,6 +3894,13 @@ def _extract_stackup_profile(ev: "RuntimeEvidence") -> tuple[list[dict[str, Any]
         })
     if not ordered:
         return [], "叠层中未找到有效的铜层或介质层"
+    copper_ids = [row["layer_id"] for row in ordered if row["kind"] == "copper"]
+    if not copper_ids:
+        return [], "叠层中没有铜层，无法构建物理叠层"
+    if any(type(layer_id) is not int for layer_id in copper_ids):
+        return [], "叠层中铜层缺少整数 layerId，无法唯一确定铜层"
+    if len(set(copper_ids)) != len(copper_ids):
+        return [], "叠层中铜层 layerId 重复，无法唯一确定铜层"
     ordered.sort(key=lambda r: r["z_index"])
     z_cursor = 0.0
     for item in ordered:
