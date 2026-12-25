@@ -64,7 +64,12 @@ def validate_file(path: str, lenient: bool = True) -> FormatValidation | None:
 
     try:
         proc = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=TIMEOUT_SEC, encoding="utf-8"
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_SEC,
+            encoding="utf-8",
+            errors="replace",
         )
     except (subprocess.TimeoutExpired, OSError, UnicodeError):
         return None
@@ -155,11 +160,15 @@ def load_validation_archive(archive_path: str, pcb_path: str) -> FormatValidatio
     调用方必须降级为 UNVERIFIABLE，不得把过期/不可信的归档当作交叉验证。
     """
     try:
-        with open(archive_path, encoding="utf-8") as f:
+        with open(archive_path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError):
         return None
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    if (
+        not isinstance(data, dict)
+        or type(data.get("schema")) is not int
+        or data.get("schema") != 1
+    ):
         return None
     if not pcb_path or not os.path.isfile(pcb_path):
         return None

@@ -470,6 +470,31 @@ class TestValidateFileParsing(unittest.TestCase):
                     self.assertIsNone(
                         format_check.load_validation_archive(str(archive), str(pcb))
                     )
+            base = {
+                "schema": 1,
+                "pcb_sha256": hashlib.sha256(b"pcb-content").hexdigest(),
+                "lenient": True,
+                "result": {"ok": True, "records": 1, "docs": 1},
+            }
+            # schema=True 不能靠 Python True == 1 混过类型检查
+            for bad_schema in (True, False, "1", 1.0, None):
+                bad_doc = dict(base, schema=bad_schema)
+                archive.write_text(json.dumps(bad_doc), encoding="utf-8")
+                self.assertIsNone(
+                    format_check.load_validation_archive(str(archive), str(pcb)),
+                    repr(bad_schema),
+                )
+            # UTF-8 BOM 归档可读；UTF-16 仍拒绝
+            archive.write_bytes(
+                b"\xef\xbb\xbf" + json.dumps(base).encode("utf-8")
+            )
+            self.assertIsNotNone(
+                format_check.load_validation_archive(str(archive), str(pcb))
+            )
+            archive.write_bytes(json.dumps(base).encode("utf-16"))
+            self.assertIsNone(
+                format_check.load_validation_archive(str(archive), str(pcb))
+            )
 
     def test_save_archive_hash_failure_returns_none_without_writing(self):
         with TemporaryDirectory() as folder:

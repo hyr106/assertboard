@@ -44,6 +44,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -788,10 +789,14 @@ def _write_text_atomic(path: str, text: str) -> None:
         raise
 
 
-def _last_json(stdout: str) -> dict | None:
-    """取 stdout 中最后一个完整 JSON 行（CLI 会混入 electron 噪声行）。"""
-    for line in reversed((stdout or "").splitlines()):
-        line = line.strip()
+def _last_json(stdout: str | bytes | None) -> dict | None:
+    """取 stdout 中最后一个完整 JSON 行（CLI 会混入 electron 噪声行或行首 BOM）。"""
+    if isinstance(stdout, (bytes, bytearray)):
+        stdout = bytes(stdout).decode("utf-8", errors="replace")
+    elif not isinstance(stdout, str):
+        return None
+    for line in reversed(stdout.splitlines()):
+        line = line.strip().lstrip("\ufeff").strip()
         if not (line.startswith("{") and line.endswith("}")):
             continue
         try:
@@ -803,20 +808,45 @@ def _last_json(stdout: str) -> dict | None:
     return None
 
 
-def _run(cmd: list[str], timeout: int = CMD_TIMEOUT_SEC) -> tuple[dict | None, str]:
+def _run(cmd: list[str], timeout: float = CMD_TIMEOUT_SEC) -> tuple[dict | None, str]:
     """执行一条 CLI 命令，返回 (payload, 错误描述)。payload 为 None 表示未取得可解析结果。"""
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        return None, f"非法 timeout 参数（须为有限正数秒）: {timeout!r}"
+    label = " ".join(str(x) for x in cmd[:3])
     try:
         proc = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=timeout, encoding="utf-8"
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            encoding="utf-8",
+            errors="replace",
         )
-    except subprocess.TimeoutExpired:
-        return None, f"超时（>{timeout}s）: {' '.join(cmd[:3])}"
+    except subprocess.TimeoutExpired as exc:
+        msg = f"超时（>{timeout}s）: {label}"
+        tail_raw = exc.stdout if exc.stdout is not None else exc.output
+        if isinstance(tail_raw, bytes):
+            tail_raw = tail_raw.decode("utf-8", errors="replace")
+        if isinstance(tail_raw, str) and tail_raw.strip():
+            tail = " ".join(tail_raw.split())[-200:]
+            msg += f"；超时前输出末尾: {tail}"
+        return None, msg
     except (OSError, UnicodeError) as exc:
         return None, f"无法执行 CLI: {type(exc).__name__}: {exc}"
 
     payload = _last_json(proc.stdout)
     if payload is None:
-        tail = (proc.stdout or "").strip().splitlines()[-3:]
+        out_raw = proc.stdout
+        if isinstance(out_raw, (bytes, bytearray)):
+            out_raw = bytes(out_raw).decode("utf-8", errors="replace")
+        elif not isinstance(out_raw, str):
+            out_raw = ""
+        tail = out_raw.strip().splitlines()[-3:]
         return None, "输出不可解析（无 JSON 行）: " + " | ".join(tail)
     return payload, ""
 
@@ -1386,7 +1416,7 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
     if not os.path.exists(path):
         return unavailable(f"没有归档证据：{path}")
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         return unavailable(f"归档证据不可读：{type(exc).__name__}: {exc}")
@@ -1441,7 +1471,7 @@ def load_archived(path: str, project_dir: str) -> RuntimeEvidence:
         current = project_manifest_sha256(project_dir)
     except OSError as exc:
         return unavailable(f"无法读取工程目录并计算清单哈希: {type(exc).__name__}: {exc}")
-    if ev.project_sha256 != current:
+    if sha_hex != current.lower():
         return unavailable(
             "归档证据与当前工程不一致（工程文件清单哈希已变），"
             f"归档 {ev.project_sha256[:12]} / 当前 {current[:12]}；"

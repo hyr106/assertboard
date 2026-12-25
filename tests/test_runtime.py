@@ -1398,6 +1398,19 @@ class TestArchive(unittest.TestCase):
         got = rt.load_archived(path, p)
         self.assertTrue(got.available)
         self.assertEqual(got.source, "archived")
+        # 归档哈希大小写/首尾空白归一化后与当前工程一致即可用（不得因大写 hex 误报不一致）
+        ev.project_sha256 = "  " + ev.project_sha256.upper() + "  "
+        rt.save_archived(ev, path)
+        got_upper = rt.load_archived(path, p)
+        self.assertTrue(got_upper.available, got_upper.reason)
+        # UTF-8 BOM 归档可读；真正改变哈希仍拒绝
+        raw_bom = b"\xef\xbb\xbf" + json.dumps(ev.to_dict(), ensure_ascii=False).encode("utf-8")
+        with open(path, "wb") as f:
+            f.write(raw_bom)
+        self.assertTrue(rt.load_archived(path, p).available)
+        ev.project_sha256 = ("0" if ev.project_sha256.strip()[0] != "0" else "1") + ev.project_sha256.strip()[1:]
+        rt.save_archived(ev, path)
+        self.assertFalse(rt.load_archived(path, p).available)
 
     def test_archived_evidence_rejected_when_project_changed(self):
         p = self._project()
@@ -1615,6 +1628,41 @@ class TestRuntimeCliParsingRobustness(unittest.TestCase):
             payload, message = rt._run(["lceda-pro", "doctor"])
         self.assertIsNone(payload)
         self.assertIn("UnicodeDecodeError", message)
+
+        # Electron 噪声里混入非 UTF-8 字节时靠 errors="replace" 保住 JSON 解析
+        def fake_ok(cmd, **kwargs):
+            self.assertEqual(kwargs.get("errors"), "replace")
+            return rt.subprocess.CompletedProcess(cmd, 0, "noise \ufffd\n" + '{"ok": true}\n', "")
+
+        with mock.patch.object(rt.subprocess, "run", side_effect=fake_ok):
+            payload_ok, msg_ok = rt._run(["lceda-pro", "doctor"])
+        self.assertEqual(payload_ok, {"ok": True})
+        self.assertEqual(msg_ok, "")
+
+        # 非法 timeout 不启动子进程、不抛未捕获 TypeError
+        for bad_timeout in (0, -1, True, False, float("nan"), float("inf"), "10", None):
+            with self.subTest(timeout=bad_timeout):
+                with mock.patch.object(rt.subprocess, "run") as m_run:
+                    p_bad, m_bad = rt._run(["lceda-pro", "doctor"], timeout=bad_timeout)
+                self.assertIsNone(p_bad)
+                self.assertIn("timeout", m_bad)
+                m_run.assert_not_called()
+
+        # TimeoutExpired 附带超时前部分输出尾部，便于定位卡死环节
+        def fake_timeout(cmd, **kwargs):
+            raise rt.subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs["timeout"], output=b"progress step 17 ...\n")
+
+        with mock.patch.object(rt.subprocess, "run", side_effect=fake_timeout):
+            p_to, m_to = rt._run(["lceda-pro", "doctor"], timeout=5)
+        self.assertIsNone(p_to)
+        self.assertIn("超时", m_to)
+        self.assertIn("progress step 17", m_to)
+
+        # _last_json 兼容 BOM、bytes 与非字符串输入
+        self.assertEqual(rt._last_json("\ufeff" + '{"a": 1}\n'), {"a": 1})
+        self.assertEqual(rt._last_json(b'noise\n{"b": 2}'), {"b": 2})
+        self.assertIsNone(rt._last_json(123))
+        self.assertIsNone(rt._last_json(None))
 
     def test_invoke_normalizes_non_dict_error_payload(self):
         with tempfile.TemporaryDirectory() as td:
