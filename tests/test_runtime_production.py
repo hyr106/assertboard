@@ -333,6 +333,16 @@ class TestBoardSize(unittest.TestCase):
         )
         self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
         self.assertIn("板子尺寸", r_bad.note)
+        # 总位数过大溢出成 inf 或 0 尺寸的数字，不是有效物理尺寸
+        for bad_text in ("板子尺寸: " + "9" * 400 + " mil x 1950mil", "板子尺寸: 0 mil x 1950mil"):
+            prod = production()
+            prod["board"]["pcbInfoText"] = bad_text
+            r_num = evaluate(
+                assertion("runtime_board_size", {"width_mm": 96.5, "height_mm": 49.5}),
+                make_ctx(evidence(prod)),
+            )
+            self.assertEqual(r_num.verdict, Verdict.UNVERIFIABLE, r_num.note)
+            self.assertIn("数值无效", r_num.note)
 
     def test_fail_outside_tolerance(self):
         r = evaluate(assertion("runtime_board_size", {"width_mm": 100.0, "height_mm": 49.5}), make_ctx())

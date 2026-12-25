@@ -27,6 +27,7 @@ from .evaluators import (
     Context,
     _error,
     _fail,
+    _finite_nums,
     _norm_attr,
     _ok,
     _pcb_records,
@@ -316,6 +317,11 @@ def eval_runtime_board_size(a: Assertion, ctx: Context) -> Result:
         return _unverifiable(a, "板信息文件里没有「板子尺寸」行，无法判定")
 
     w_mil, h_mil = float(m.group(1)), float(m.group(2))
+    if not _finite_nums(w_mil, h_mil) or w_mil <= 0 or h_mil <= 0:
+        return _unverifiable(
+            a,
+            f"板信息文件里的板子尺寸数值无效（{m.group(1)}mil x {m.group(2)}mil），无法判定",
+        )
     w_mm, h_mm = round(w_mil * MIL_TO_MM, 3), round(h_mil * MIL_TO_MM, 3)
 
     want_w = float(a.params["width_mm"])
