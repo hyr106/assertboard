@@ -164,6 +164,159 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertEqual(again["summary"]["added"], 0)
             self.assertEqual(again["summary"]["skipped_existing"], 75)
 
+        # ── 阶段 4 分批执行器 run_stage4_batches 端到端（离线 mock call，repo cases 只读）──
+        import run_stage4_batches as batch_runner
+        from assertboard.crosscheck import Reviewer
+        from assertboard.llm.preflight import probe_reviewers
+        from assertboard.llm.provider import ChatResult, LLMError
+
+        rv_objs = [Reviewer(*rv.split("/", 1)) for rv in reviewers]
+        pf_real = probe_reviewers(
+            rv_objs,
+            call=lambda m, **kw: ChatResult(
+                content="OK", model=kw.get("model", "m"), provider=kw.get("provider", "p"), elapsed_ms=1
+            ),
+        )
+        self.assertTrue(pf_real["ok"])
+
+        subset = ["i2c-pullup-min", "mounting-holes-m3"]
+
+        def forbidden_call(messages, **kw):
+            raise AssertionError("该场景绝不应发起模型调用")
+
+        with tempfile.TemporaryDirectory() as td:
+            t = Path(td)
+            stg = t / "stage"
+            expansion.stage_candidates(stg)
+            mpath = stg / "manifest.json"
+            pf_path = t / "preflight-real.json"
+            pf_path.write_text(json.dumps(pf_real, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            # 1) 预检未通过 / 缺预检 / 目录指向 cases/ 内：硬拒绝且 0 模型调用
+            bad_pf = t / "bad-pf.json"
+            bad_pf.write_text(json.dumps({"probe_version": pf_real["probe_version"], "ok": False, "failed": 1, "results": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "预检"):
+                batch_runner.run_batches(
+                    mpath, t / "r1", t / "w1", preflight_path=bad_pf,
+                    repo_root=ROOT, cases=subset, call=forbidden_call,
+                )
+            with self.assertRaisesRegex(ValueError, "preflight"):
+                batch_runner.run_batches(
+                    mpath, t / "r2", t / "w2", preflight_path=None,
+                    repo_root=ROOT, cases=subset, call=forbidden_call,
+                )
+            with self.assertRaisesRegex(ValueError, "不得位于案例目录"):
+                batch_runner.run_batches(
+                    mpath, ROOT / "cases", t / "w3", preflight_path=pf_path,
+                    repo_root=ROOT, cases=subset, call=forbidden_call,
+                )
+
+            # 2) 多轮小预算 + 瞬时 503 失败 → max_rounds 暂停 → 跨进程恢复完成 → 再次运行幂等零调用
+            calls_n = {"n": 0}
+
+            def flaky_then_ok(messages, **kw):
+                calls_n["n"] += 1
+                if calls_n["n"] <= 9:
+                    raise LLMError("HTTP 503 transient overload")
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "PASS", "reason": "数值 3.3V 满足范围", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=5,
+                )
+
+            b1 = batch_runner.run_batches(
+                mpath, t / "rec", t / "work", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=4, max_rounds=2, cases=subset,
+                workers=1, verify_digest=True, call=flaky_then_ok,
+            )
+            self.assertFalse(b1["ok"])
+            c1_i2c = next(c for c in b1["cases"] if c["case"] == "i2c-pullup-min")
+            self.assertEqual(c1_i2c["status"], "max_rounds_reached")
+            self.assertTrue((t / "work" / "i2c-pullup-min.round-0001.json").is_file())
+            self.assertTrue((t / "work" / "i2c-pullup-min.round-0002.json").is_file())
+            r1_round1_before = (t / "work" / "i2c-pullup-min.round-0001.json").read_bytes()
+
+            # 模拟进程重启后第二次调用（无内存状态），从 state 记录的第 2 轮自动 resume
+            b2 = batch_runner.run_batches(
+                mpath, t / "rec", t / "work", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=5, max_rounds=50, cases=subset,
+                workers=3, verify_digest=True, call=flaky_then_ok,
+            )
+            self.assertTrue(b2["ok"], json.dumps(b2, ensure_ascii=False)[:1500])
+            self.assertTrue(all(c["status"] in ("complete", "already_complete") for c in b2["cases"]))
+            c2_i2c = next(c for c in b2["cases"] if c["case"] == "i2c-pullup-min")
+            self.assertEqual(c2_i2c["status"], "complete")
+            self.assertGreaterEqual(c2_i2c["rounds_total"], 3)
+            self.assertGreaterEqual(c2_i2c["rounds_this_run"], 1)
+            # 历史轮文件绝不覆盖
+            self.assertEqual(
+                (t / "work" / "i2c-pullup-min.round-0001.json").read_bytes(),
+                r1_round1_before,
+            )
+            self.assertTrue((t / "work" / "i2c-pullup-min.round-0003.json").is_file())
+
+            b3 = batch_runner.run_batches(
+                mpath, t / "rec", t / "work", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=5, max_rounds=50, cases=subset,
+                workers=3, verify_digest=True, call=forbidden_call,
+            )
+            self.assertTrue(b3["ok"])
+            self.assertEqual(b3["session_new_model_calls"], 0)
+            self.assertTrue(all(c["status"] == "already_complete" for c in b3["cases"]))
+
+            # 完成子集的记录通过权威 verify_records（含 verify_digest）
+            _rep, errs = batch_runner.records_guard.verify_records(
+                mpath, t / "rec", pf_path, verify_digest=True, repo_root=ROOT
+            )
+            sub_target_reports = [x for x in _rep["targets"] if x["case"] in subset]
+            self.assertTrue(all(x["ok"] for x in sub_target_reports), errs[:3])
+
+            # 3) 全局预算硬顶：实际 call 次数与 real_model_calls 均不超过 global_max_calls
+            cap_calls = {"n": 0}
+
+            def ok_counter(messages, **kw):
+                cap_calls["n"] += 1
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足 12 项指标", "confidence": "high"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            bg = batch_runner.run_batches(
+                mpath, t / "rec-g", t / "work-g", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=3, global_max_calls=7, max_rounds=50,
+                cases=subset, workers=1, verify_digest=True, call=ok_counter,
+            )
+            self.assertFalse(bg["ok"])
+            self.assertTrue(bg["global_paused_reason"])
+            self.assertLessEqual(bg["session_new_model_calls"], 7)
+            self.assertEqual(cap_calls["n"], bg["session_new_model_calls"])
+
+            # 4) 配额熔断：某厂商 402 时全局安全暂停，不继续烧其它案例请求
+            q_calls = {"deepseek": 0, "total": 0}
+
+            def quota_call(messages, **kw):
+                q_calls["total"] += 1
+                if kw.get("provider") == "deepseek":
+                    q_calls["deepseek"] += 1
+                    raise LLMError("HTTP 402 insufficient_quota 余额不足")
+                return ChatResult(
+                    content=json.dumps({"verdict": "PASS", "reason": "满足 5 项指标"}),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            bq = batch_runner.run_batches(
+                mpath, t / "rec-q", t / "work-q", preflight_path=pf_path,
+                repo_root=ROOT, batch_max_calls=20, max_rounds=10,
+                cases=subset, workers=1, verify_digest=True, call=quota_call,
+            )
+            self.assertFalse(bq["ok"])
+            self.assertIn("配额", bq["global_paused_reason"])
+            self.assertEqual(len(bq["cases"]), 1)
+            self.assertEqual(bq["cases"][0]["status"], "quota_paused")
+            self.assertLessEqual(q_calls["deepseek"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

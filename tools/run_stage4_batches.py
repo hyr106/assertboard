@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""阶段 4 分批盲审执行器（先预检、按预算分批跑、断点续跑并逐轮归档）。
+
+把 ``docs/api-verification-plan.md`` §3.2~§3.4 的执行纪律固化为代码，替代手工
+逐轮复制 ``--ids`` / ``--resume`` 命令：
+
+1. **预检硬门禁**：启动前必须用 ``records_guard.verify_preflight`` 校验
+   ``--preflight``（5 家全部 ``ok=true``、无 ``quota_exhausted``、版本/数量匹配）。
+   预检缺失或未通过时直接抛 ``ValueError``，**一次模型调用都不会发出**。
+2. **双预算封顶**：单轮调用数不超过 ``--batch-max-calls``（0 时取该案例
+   ``worst_case_calls_with_conflict_recheck``），且所有案例本轮会话新增
+   ``real_model_calls`` 总和绝不超过 ``--global-max-calls``（默认按所选案例
+   ``worst_case_calls_with_conflict_recheck`` 汇总，与预算表一致；显式传 0 表示不限）。
+3. **链式断点续跑**：每个案例从第 1 轮开始，后续轮自动以上一轮落盘的
+   ``<case>.round-NNNN.json`` 作为 ``resume_from``，只补跑失败/跳过/欠矛盾复核的槽位。
+   每轮文件独立保留（绝不覆盖上一轮），同时原子刷新 ``<case>.record.json`` 与
+   ``<case>.state.json``。进程中断/电脑重启后再次运行同一命令，会从 state 记录的
+   最后一轮继续，已经完整通过 ``verify_records`` 的案例直接跳过（``already_complete``）。
+4. **异常与配额保护**：单轮抛 ``CrosscheckError`` 立即把该案例标为 ``error`` 并继续
+   其它案例；触发余额/配额熔断时全批安全暂停（``quota_paused``）；若某轮
+   ``real_model_calls=0`` 且记录仍不完整（无法靠再发请求推进）则标 ``stalled`` 停止空转；
+   单案例达到 ``--max-rounds`` 未齐时标 ``max_rounds_reached`` 并继续下一案例。
+5. **不改动 cases/ 与断言文件**：只向 ``records_dir`` 与 ``work_dir`` 写文件，且拒绝
+   把这两个目录指向 ``<root>/cases`` 之内。结束统一跑 ``verify_records``（默认含
+   ``verify_digest``）并写 ``batch-summary.json``。
+
+离线演练说明：模块函数 ``run_batches(..., call=...)`` 支持注入回调做纯离线测试；
+命令行入口不带 ``call`` 注入，仅当用户在阶段 4 显式执行时才发起真实模型请求。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import check_expansion_records as records_guard  # noqa: E402
+from assertboard.cli import study_to_record  # noqa: E402
+from assertboard.crosscheck import (  # noqa: E402
+    VALID_VERDICTS,
+    CrosscheckError,
+    Reviewer,
+    run_crosscheck,
+)
+
+
+def _slot_counts(
+    study: dict[str, Any],
+    candidate_ids: list[str],
+    reviewer_names: list[str],
+) -> dict[str, int]:
+    """在内存中按 verify_records 同等口径统计未完成槽位，避免每轮全量扫盘。"""
+    by_slot: dict[tuple[str, str], dict[str, Any]] = {}
+    items = study.get("items")
+    if isinstance(items, list):
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            aid = it.get("id")
+            reviews = it.get("reviews")
+            if not isinstance(reviews, list):
+                continue
+            for rv in reviews:
+                if isinstance(rv, dict) and isinstance(rv.get("reviewer"), str):
+                    by_slot[(str(aid), rv["reviewer"])] = rv
+
+    missing = failed = skipped = quota = pending_recheck = 0
+    for cid in candidate_ids:
+        for rname in reviewer_names:
+            c = by_slot.get((cid, rname))
+            if c is None:
+                missing += 1
+            elif c.get("skipped_reason"):
+                skipped += 1
+            elif c.get("quota_exhausted"):
+                quota += 1
+            elif c.get("ok") is not True or c.get("verdict") not in VALID_VERDICTS:
+                failed += 1
+            elif c.get("conflict_recheck_pending"):
+                pending_recheck += 1
+    expected = len(candidate_ids) * len(reviewer_names)
+    unfinished = missing + failed + skipped + quota + pending_recheck
+    return {
+        "expected": expected,
+        "ok": max(0, expected - unfinished),
+        "missing": missing,
+        "failed": failed,
+        "skipped": skipped,
+        "quota_exhausted": quota,
+        "pending_recheck": pending_recheck,
+    }
+
+
+def _load_state(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def run_batches(
+    manifest_path: Path | str,
+    records_dir: Path | str,
+    work_dir: Path | str,
+    *,
+    preflight_path: Path | str | None = None,
+    repo_root: Path | str | None = None,
+    batch_max_calls: int = 0,
+    global_max_calls: int | None = None,
+    max_rounds: int = 20,
+    workers: int = 5,
+    timeout: float = 240.0,
+    max_tokens: int = 8192,
+    cases: list[str] | None = None,
+    verify_digest: bool = True,
+    call: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """执行分批盲审，返回批次汇总字典（不抛非配置类异常，配置错误抛 ValueError）。"""
+    manifest_path = Path(manifest_path).resolve()
+    records_dir = Path(records_dir).resolve()
+    work_dir = Path(work_dir).resolve()
+    root_dir = Path(repo_root).resolve() if repo_root is not None else ROOT
+
+    for name, val, min_v in (
+        ("batch_max_calls", batch_max_calls, 0),
+        ("max_rounds", max_rounds, 1),
+        ("workers", workers, 1),
+        ("max_tokens", max_tokens, 1),
+    ):
+        if type(val) is not int or val < min_v:
+            raise ValueError(f"{name} 必须是 >= {min_v} 的整数，实际 {val!r}")
+    if global_max_calls is not None and (type(global_max_calls) is not int or global_max_calls < 0):
+        raise ValueError(f"global_max_calls 必须是非负整数或 None，实际 {global_max_calls!r}")
+    if timeout <= 0:
+        raise ValueError(f"timeout 必须是正数，实际 {timeout!r}")
+
+    cases_root = (root_dir / "cases").resolve()
+    for label, d in (("records_dir", records_dir), ("work_dir", work_dir)):
+        if d == cases_root or cases_root in d.parents:
+            raise ValueError(f"{label} 不得位于案例目录 {cases_root} 之内：{d}")
+
+    manifest, m_errors = records_guard.verify_manifest(manifest_path)
+    if manifest is None or m_errors:
+        raise ValueError("manifest 校验未通过，拒绝开始批量复核: " + "; ".join(m_errors[:8]))
+
+    if preflight_path is None:
+        raise ValueError("必须先提供 --preflight 预检归档（预检未通过不得开始候选复核）")
+    pf_path = Path(preflight_path).resolve()
+    pf_errors = records_guard.verify_preflight(pf_path, list(manifest["reviewers"]))
+    if pf_errors:
+        raise ValueError("预检未通过，拒绝开始候选复核: " + "; ".join(pf_errors[:8]))
+
+    reviewer_names = [str(r) for r in manifest["reviewers"]]
+    reviewers = [Reviewer(*name.split("/", 1)) for name in reviewer_names]
+    all_targets = [t for t in manifest["targets"] if isinstance(t, dict)]
+    known_cases = {str(t.get("case", "")) for t in all_targets}
+
+    if cases:
+        unknown = sorted({str(c) for c in cases} - known_cases)
+        if unknown:
+            raise ValueError(f"--case 指定的案例不在 manifest 中: {unknown}")
+        wanted = {str(c) for c in cases}
+        selected_targets = [t for t in all_targets if str(t.get("case")) in wanted]
+    else:
+        selected_targets = all_targets
+
+    for t in selected_targets:
+        case = str(t.get("case", ""))
+        if not (root_dir / "cases" / case).is_dir():
+            raise ValueError(f"案例目录不存在: {root_dir / 'cases' / case}")
+
+    if global_max_calls is None:
+        global_cap = 0
+        for t in selected_targets:
+            ids_len = len(t.get("candidate_ids") or [])
+            default_worst = ids_len * len(reviewer_names) * 2
+            w = t.get("worst_case_calls_with_conflict_recheck", default_worst)
+            global_cap += int(w) if type(w) is int and w > 0 else default_worst
+    else:
+        global_cap = global_max_calls
+
+    # 启动先做一次权威只读校验，已完整落盘的案例直接跳过（跨进程幂等恢复）
+    pre_report, _ = records_guard.verify_records(
+        manifest_path, records_dir, pf_path, verify_digest=verify_digest, repo_root=root_dir
+    )
+    already_ok_cases = {
+        t["case"] for t in pre_report.get("targets", []) if isinstance(t, dict) and t.get("ok")
+    }
+
+    records_dir.mkdir(parents=True, exist_ok=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    pf_sha = hashlib.sha256(pf_path.read_bytes()).hexdigest()
+    session_new_calls = 0
+    global_paused_reason = ""
+    case_summaries: list[dict[str, Any]] = []
+
+    for target in selected_targets:
+        case = str(target["case"])
+        candidate_ids = [str(x) for x in target["candidate_ids"]]
+        expected_sha = str(target.get("assertions_sha256", ""))
+        afile = manifest_path.parent / str(target["assertions_file"])
+        case_dir = root_dir / "cases" / case
+
+        if case in already_ok_cases:
+            case_summaries.append({
+                "case": case,
+                "status": "already_complete",
+                "rounds_this_run": 0,
+                "new_model_calls": 0,
+                "slots": {
+                    "expected": len(candidate_ids) * len(reviewer_names),
+                    "ok": len(candidate_ids) * len(reviewer_names),
+                },
+            })
+            continue
+
+        state_path = work_dir / f"{case}.state.json"
+        state = _load_state(state_path) if state_path.is_file() else {}
+        rounds_done_total = state.get("rounds_total", 0)
+        if type(rounds_done_total) is not int or rounds_done_total < 0:
+            rounds_done_total = 0
+        resume_from: str | None = None
+        if state.get("assertions_sha256") == expected_sha and isinstance(state.get("last_round_file"), str):
+            last_name = Path(state["last_round_file"]).name
+            candidate_last = work_dir / last_name
+            if last_name == state["last_round_file"] and candidate_last.is_file():
+                resume_from = str(candidate_last)
+            else:
+                rounds_done_total = 0
+        else:
+            rounds_done_total = 0
+
+        case_new_calls = 0
+        rounds_this_run = 0
+        status = "incomplete"
+        err_msg = ""
+        slots = _slot_counts(
+            {"items": []}, candidate_ids, reviewer_names
+        )
+
+        default_round_cap = int(
+            target.get("worst_case_calls_with_conflict_recheck")
+            or (len(candidate_ids) * len(reviewer_names) * 2)
+        )
+
+        while rounds_this_run < max_rounds:
+            remaining_global = None if global_cap == 0 else (global_cap - session_new_calls)
+            if remaining_global is not None and remaining_global <= 0:
+                status = "global_budget_paused"
+                global_paused_reason = f"达到全局新增调用上限（{global_cap}）"
+                break
+
+            round_cap = batch_max_calls if batch_max_calls > 0 else default_round_cap
+            if remaining_global is not None:
+                round_cap = min(round_cap, remaining_global)
+            if round_cap <= 0:
+                status = "global_budget_paused"
+                global_paused_reason = "单轮可用预算为 0"
+                break
+
+            cc_kw: dict[str, Any] = {
+                "assertion_file": str(afile),
+                "reviewers": reviewers,
+                "ids": list(candidate_ids),
+                "blind": True,
+                "workers": workers,
+                "timeout": timeout,
+                "max_tokens": max_tokens,
+                "retries": 0,
+                "conflict_recheck": True,
+                "max_calls": round_cap,
+                "resume_from": resume_from,
+            }
+            if call is not None:
+                cc_kw["call"] = call
+
+            try:
+                study = run_crosscheck(str(case_dir), **cc_kw)
+            except (CrosscheckError, FileNotFoundError, ValueError) as exc:
+                status = "error"
+                err_msg = f"{type(exc).__name__}: {exc}"
+                break
+
+            rounds_this_run += 1
+            rounds_done_total += 1
+            round_name = f"{case}.round-{rounds_done_total:04d}.json"
+            round_path = work_dir / round_name
+            records_guard._write_json_atomic(round_path, study)
+
+            record = study_to_record(study)
+            records_guard._write_json_atomic(records_dir / f"{case}.record.json", record)
+            records_guard._write_json_atomic(
+                state_path,
+                {
+                    "case": case,
+                    "assertions_sha256": expected_sha,
+                    "last_round_file": round_name,
+                    "rounds_total": rounds_done_total,
+                    "updated_at": study.get("generated_at", ""),
+                },
+            )
+
+            n_new_raw = study.get("real_model_calls", 0)
+            n_new = n_new_raw if type(n_new_raw) is int and n_new_raw >= 0 else 0
+            case_new_calls += n_new
+            session_new_calls += n_new
+            slots = _slot_counts(study, candidate_ids, reviewer_names)
+
+            if slots["ok"] == slots["expected"] and slots["expected"] > 0:
+                status = "complete"
+                break
+            qcb = study.get("quota_circuit_breaker")
+            if isinstance(qcb, dict) and qcb.get("triggered") and slots["quota_exhausted"] > 0:
+                status = "quota_paused"
+                global_paused_reason = f"{case}: 触发复核员余额/配额熔断，安全暂停全批"
+                break
+            if n_new == 0:
+                status = "stalled"
+                break
+            resume_from = str(round_path)
+
+        if status == "incomplete":
+            status = "max_rounds_reached"
+
+        entry: dict[str, Any] = {
+            "case": case,
+            "status": status,
+            "rounds_this_run": rounds_this_run,
+            "rounds_total": rounds_done_total,
+            "new_model_calls": case_new_calls,
+            "slots": slots,
+        }
+        if err_msg:
+            entry["error"] = err_msg
+        case_summaries.append(entry)
+        if global_paused_reason:
+            break
+
+    final_report, final_errors = records_guard.verify_records(
+        manifest_path, records_dir, pf_path, verify_digest=verify_digest, repo_root=root_dir
+    )
+    selected_names = {str(t["case"]) for t in selected_targets}
+    selected_reports = [
+        t for t in final_report.get("targets", []) if t.get("case") in selected_names
+    ]
+    selected_ok = (
+        not global_paused_reason
+        and len(selected_reports) == len(selected_targets)
+        and all(t.get("ok") is True for t in selected_reports)
+    )
+
+    summary = {
+        "schema": 1,
+        "ok": selected_ok,
+        "manifest": str(manifest_path),
+        "records_dir": str(records_dir),
+        "work_dir": str(work_dir),
+        "preflight": str(pf_path),
+        "preflight_sha256": pf_sha,
+        "global_max_calls": global_cap,
+        "session_new_model_calls": session_new_calls,
+        "global_paused_reason": global_paused_reason,
+        "cases": case_summaries,
+        "verify_records_summary": final_report["summary"],
+        "verify_records_error_count": len(final_errors),
+        "verify_records_errors_preview": final_errors[:30],
+    }
+    records_guard._write_json_atomic(work_dir / "batch-summary.json", summary)
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="阶段 4 分批盲审执行器：先校验预检，再按 --max-calls/--resume 分批跑并逐轮归档"
+    )
+    parser.add_argument(
+        "--manifest",
+        default=".verify/crosscheck-stage/manifest.json",
+        help="--stage-dir 生成的 manifest.json 路径",
+    )
+    parser.add_argument(
+        "--records-dir",
+        default="docs/crosscheck-runs/expansion-2027-02-01",
+        help="输出 <case>.record.json 的目录（不在其中覆盖 cases/）",
+    )
+    parser.add_argument(
+        "--work-dir",
+        default=".verify/crosscheck-runs",
+        help="逐轮 study JSON、state 与 batch-summary.json 归档目录",
+    )
+    parser.add_argument(
+        "--preflight",
+        default="docs/crosscheck-runs/preflight-2027-02-01.json",
+        help="probe-reviewers 预检 JSON（必须 5 家全部 ok 才允许开始）",
+    )
+    parser.add_argument(
+        "--batch-max-calls",
+        type=int,
+        default=0,
+        help="每案例单轮 --max-calls 上限（默认 0=按该案例 worst_case_calls_with_conflict_recheck）",
+    )
+    parser.add_argument(
+        "--global-max-calls",
+        type=int,
+        default=None,
+        help="整批会话新增 real_model_calls 硬上限（默认=所选案例 worst-case 合计，0=不限）",
+    )
+    parser.add_argument("--max-rounds", type=int, default=20, help="单案例单次调用最大续跑轮数")
+    parser.add_argument("--workers", type=int, default=5, help="并发复核线程数")
+    parser.add_argument("--timeout", type=float, default=240.0, help="单次请求超时秒数")
+    parser.add_argument("--max-tokens", type=int, default=8192, help="单次响应 max_tokens")
+    parser.add_argument(
+        "--case",
+        action="append",
+        default=None,
+        help="只跑指定案例（可重复传入多个 --case）",
+    )
+    parser.add_argument("--no-verify-digest", action="store_true", help="跳过盲审摘要指纹重算校验")
+    parser.add_argument("--root", default=str(ROOT), help="仓库根目录（用于定位 cases/<case>）")
+    parser.add_argument("--json", help="把批次汇总额外写入该 JSON 文件")
+    args = parser.parse_args(argv)
+
+    try:
+        summary = run_batches(
+            args.manifest,
+            args.records_dir,
+            args.work_dir,
+            preflight_path=args.preflight,
+            repo_root=Path(args.root),
+            batch_max_calls=args.batch_max_calls,
+            global_max_calls=args.global_max_calls,
+            max_rounds=args.max_rounds,
+            workers=args.workers,
+            timeout=args.timeout,
+            max_tokens=args.max_tokens,
+            cases=args.case,
+            verify_digest=not args.no_verify_digest,
+        )
+        if args.json:
+            records_guard._write_json_atomic(Path(args.json).resolve(), summary)
+    except (ValueError, CrosscheckError, OSError) as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    for c in summary["cases"]:
+        slots = c.get("slots", {})
+        print(
+            f"[{c['status']}] {c['case']}: 本轮新增 {c.get('new_model_calls', 0)} 次，"
+            f"槽位 {slots.get('ok', 0)}/{slots.get('expected', 0)}"
+        )
+    print(
+        f"BATCH_STAGE4: ok={summary['ok']} 本次新增调用={summary['session_new_model_calls']} "
+        f"案例状态={len(summary['cases'])} 全局暂停原因={summary['global_paused_reason'] or '无'}"
+    )
+    return 0 if summary["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

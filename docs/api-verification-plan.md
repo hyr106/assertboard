@@ -128,6 +128,26 @@ python -m assertboard crosscheck cases/i2c-pullup-min \
 - `--record` 额外写入 `digest_sha256`（盲审摘要指纹）、`assertions_sha256`（所用断言集文件 sha256，与 manifest 对齐）、`reviewed_ids` 与 `assertion_specs_sha256`（逐条断言规格指纹），供阶段 4 离线校验；
 - 每轮结束后检查记录中的 `real_model_calls`、`resume.reused`、`resume.stale_spec_skipped`、`resume.new_model_calls` 与失败/跳过项；失败项留到下一轮续跑，不手工伪造成功。
 
+### 3.3.1 自动分批执行器（推荐：`tools/run_stage4_batches.py`）
+
+上述逐案例、逐轮手工命令也可用 `tools/run_stage4_batches.py` 自动完成「预检硬校验 → 多案例分批 → 链式 `--resume` 续跑 → 逐轮归档 → 收口校验」，避免手工拼 `--ids` 或续跑错轮次文件：
+
+```bash
+# 默认按所选案例 worst-case 预算封顶；也可加 --batch-max-calls 35 --global-max-calls 375 控制首批只花基础预算
+python tools/run_stage4_batches.py \
+  --manifest .verify/crosscheck-stage/manifest.json \
+  --preflight docs/crosscheck-runs/preflight-2027-02-01.json \
+  --records-dir docs/crosscheck-runs/expansion-2027-02-01 \
+  --work-dir .verify/crosscheck-runs
+```
+
+- 预检缺失或任一复核员未通过（`ok=false` / `quota_exhausted`）时直接拒绝启动（退出码 2），不发任何候选请求；
+- 单轮上限取 `--batch-max-calls`（0 时取该案例 `worst_case_calls_with_conflict_recheck`）与该轮全局剩余预算的较小值；默认全局硬上限为所选案例 `worst_case_calls_with_conflict_recheck` 合计（全量 14 案例为 750）；
+- 每轮 `study` 独立写入 `<case>.round-NNNN.json`（不覆盖旧轮），并原子刷新 `<case>.record.json` 与 `<case>.state.json`；
+- 中断或重启后重跑同一命令会从 `.state.json` 记录的最新一轮自动 `--resume`（含欠账矛盾复核只补 recheck），已通过完整性校验的案例直接跳过（`already_complete`）；只跑子集可加 `--case i2c-pullup-min --case mounting-holes-m3`；
+- 触发 402/配额熔断时全批安全暂停（`quota_paused`）；某轮新增调用为 0 且仍不完整时停止空转并如实标记 `stalled`；单案例达到 `--max-rounds` 未齐时标记 `max_rounds_reached` 后继续下一案例；
+- 执行器只写 `--records-dir` 与 `--work-dir`（拒绝指向 `cases/` 内），不改动 `cases/*/assertions.json`；候选并入仍按 3.4 节在人工核对后运行 `merge_expansion_candidates.py`（`main` 返回 `0` 表示所选案例全部通过完整性校验，`1` 表示未齐或安全暂停，`2` 表示预检/配置/输入错误）。
+
 ### 3.4 收口与并入案例
 
 1. 14 个案例的 5 厂商记录全部完整（无失败/不完整；分歧与矛盾复核按既有规则升级人工）；

@@ -992,6 +992,68 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     return 0
 
 
+def study_to_record(study: dict) -> dict:
+    """把 ``run_crosscheck`` 的 study 结果转换为 ``--record`` 运行记录字典。
+
+    独立成函数供 ``crosscheck --record`` 与阶段 4 批量执行器共用，避免两处格式漂移。
+    """
+    record = {
+        "mode": study["mode"],
+        "blind": bool(study.get("blind")),
+        "prompt_version": study.get("prompt_version", ""),
+        "prompt_sha256": study.get("prompt_sha256", ""),
+        "digest_sha256": study.get("digest_sha256", ""),
+        "assertion_file": study.get("assertion_file", ""),
+        "assertions_sha256": study.get("assertions_sha256", ""),
+        "reviewed_ids": [it["id"] for it in study["items"]],
+        "assertion_specs_sha256": {
+            it["id"]: it.get("spec_sha256", "") for it in study["items"]
+        },
+        "real_model_calls": study["real_model_calls"],
+        "reviewers": study["reviewers"],
+        "case": study["case"],
+        "generated_at": study["generated_at"],
+        "scope": study["scope"],
+        "summary": study["summary"],
+        "calls": [
+            {
+                "assertion_id": it["id"],
+                "reviewer": rv["reviewer"],
+                "ok": rv["ok"],
+                "verdict": rv.get("verdict", ""),
+                "reason_conflict": rv.get("reason_conflict", False),
+                "conflict_hint": rv.get("conflict_hint", ""),
+                "attempts": rv.get(
+                    "attempts", 0 if rv.get("skipped_reason") else 1
+                ),
+                "reused": rv.get("reused", False),
+                "previous_errors": rv.get("previous_errors", []),
+                "conflict_initial": rv.get("conflict_initial"),
+                "conflict_recheck_error": rv.get("conflict_recheck_error", ""),
+                "elapsed_ms": rv.get("elapsed_ms", 0),
+                "usage": rv.get("usage", {}),
+                "quota_exhausted": rv.get("quota_exhausted", False),
+                "conflict_recheck_pending": rv.get("conflict_recheck_pending", False),
+                "skipped_reason": rv.get("skipped_reason", ""),
+                "error": rv.get("error", ""),
+            }
+            for it in study["items"]
+            for rv in it["reviews"]
+        ],
+    }
+    if study.get("retry_policy"):
+        record["retry_policy"] = study["retry_policy"]
+    if study.get("conflict_recheck"):
+        record["conflict_recheck"] = study["conflict_recheck"]
+    if study.get("quota_circuit_breaker"):
+        record["quota_circuit_breaker"] = study["quota_circuit_breaker"]
+    if study.get("call_budget"):
+        record["call_budget"] = study["call_budget"]
+    if study.get("resume"):
+        record["resume"] = study["resume"]
+    return record
+
+
 def _cmd_crosscheck(args: argparse.Namespace) -> int:
     """多模型交叉验证：多个模型独立复核判定，分歧项升级为人工复核。"""
     import json as _json
@@ -1113,60 +1175,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         except OSError as exc:
             print(f"错误: 无法创建运行记录目录: {exc}", file=sys.stderr)
             return 2
-        record = {
-            "mode": study["mode"],
-            "blind": bool(study.get("blind")),
-            "prompt_version": study.get("prompt_version", ""),
-            "prompt_sha256": study.get("prompt_sha256", ""),
-            "digest_sha256": study.get("digest_sha256", ""),
-            "assertion_file": study.get("assertion_file", ""),
-            "assertions_sha256": study.get("assertions_sha256", ""),
-            "reviewed_ids": [it["id"] for it in study["items"]],
-            "assertion_specs_sha256": {
-                it["id"]: it.get("spec_sha256", "") for it in study["items"]
-            },
-            "real_model_calls": study["real_model_calls"],
-            "reviewers": study["reviewers"],
-            "case": study["case"],
-            "generated_at": study["generated_at"],
-            "scope": study["scope"],
-            "summary": study["summary"],
-            "calls": [
-                {
-                    "assertion_id": it["id"],
-                    "reviewer": rv["reviewer"],
-                    "ok": rv["ok"],
-                    "verdict": rv.get("verdict", ""),
-                    "reason_conflict": rv.get("reason_conflict", False),
-                    "conflict_hint": rv.get("conflict_hint", ""),
-                    "attempts": rv.get(
-                        "attempts", 0 if rv.get("skipped_reason") else 1
-                    ),
-                    "reused": rv.get("reused", False),
-                    "previous_errors": rv.get("previous_errors", []),
-                    "conflict_initial": rv.get("conflict_initial"),
-                    "conflict_recheck_error": rv.get("conflict_recheck_error", ""),
-                    "elapsed_ms": rv.get("elapsed_ms", 0),
-                    "usage": rv.get("usage", {}),
-                    "quota_exhausted": rv.get("quota_exhausted", False),
-                    "conflict_recheck_pending": rv.get("conflict_recheck_pending", False),
-                    "skipped_reason": rv.get("skipped_reason", ""),
-                    "error": rv.get("error", ""),
-                }
-                for it in study["items"]
-                for rv in it["reviews"]
-            ],
-        }
-        if study.get("retry_policy"):
-            record["retry_policy"] = study["retry_policy"]
-        if study.get("conflict_recheck"):
-            record["conflict_recheck"] = study["conflict_recheck"]
-        if study.get("quota_circuit_breaker"):
-            record["quota_circuit_breaker"] = study["quota_circuit_breaker"]
-        if study.get("call_budget"):
-            record["call_budget"] = study["call_budget"]
-        if study.get("resume"):
-            record["resume"] = study["resume"]
+        record = study_to_record(study)
         try:
             _write_text_atomic(
                 args.record, _json.dumps(record, ensure_ascii=False, indent=2) + "\n"
