@@ -530,6 +530,13 @@ class TestPourNet(unittest.TestCase):
         r_count = evaluate(assertion("pcb_pour_net", {"expect": [{"layer": "L1", "net": "GND"}]}), make_ctx(bad_count))
         self.assertEqual(r_count.verdict, Verdict.UNVERIFIABLE, r_count.note)
         self.assertIn("copperLayerCount", r_count.note)
+        # 叠层里明确是非铜层（丝印/介质）时，不能当铜层去判“无覆铜”缺陷
+        r_non_copper = evaluate(
+            assertion("pcb_pour_net", {"expect": [{"layer": "Top Silkscreen Layer", "net": "GND"}]}),
+            make_ctx(),
+        )
+        self.assertEqual(r_non_copper.verdict, Verdict.UNVERIFIABLE, r_non_copper.note)
+        self.assertIn("不是铜层", r_non_copper.note)
 
     def test_six_layer_aliases_map_by_physical_z_index(self):
         """六层板上 L4 必须映射到第 4 层铜 Inner3（id=17），绝不能误映射到底层（id=2）；L6 映射到 Bottom。"""

@@ -161,6 +161,10 @@ def _layer_index(ev, board: dict) -> dict:
     by_name: dict[str, object] = {}
     copper: list[dict] = []
     if not stackup_error:
+        all_ids = [layer.get("layerId", layer.get("id")) for layer in stackup_layers]
+        if any(type(lid) is not int for lid in all_ids) or len(set(all_ids)) != len(all_ids):
+            stackup_error = "叠层图层 layerId 缺失、非整数或重复，无法唯一确定图层"
+    if not stackup_error:
         copper_ids = [
             layer.get("layerId", layer.get("id"))
             for layer in stackup_layers
@@ -224,10 +228,25 @@ def _resolve_layer(want: str, index: dict) -> tuple[object, str]:
 
     if index["has_stackup"]:
         if raw in index["by_id"]:
-            return index["by_id"][raw]["id"], ""
+            rec = index["by_id"][raw]
+            if rec.get("kind") != "copper":
+                return (
+                    None,
+                    f"图层 {raw!r} 不是铜层（kind={rec.get('kind')!r}），无法按覆铜判定",
+                )
+            return rec["id"], ""
         norm = _norm_layer_name(raw)
         if norm in index["by_name"]:
-            return index["by_name"][norm], ""
+            lid = index["by_name"][norm]
+            rec = index["by_id"].get(str(lid)) if lid is not None else None
+            if rec is None:
+                return None, f"图层 {raw!r} 缺少可解析的图层 id，无法判定"
+            if rec.get("kind") != "copper":
+                return (
+                    None,
+                    f"图层 {raw!r} 不是铜层（kind={rec.get('kind')!r}），无法按覆铜判定",
+                )
+            return lid, ""
 
         # 名称只在图层清单里、不在叠层里：该层未使用，不能按覆铜判 FAIL
         if norm in index["palette_by_name"] or raw in index["palette_by_id"]:
