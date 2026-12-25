@@ -350,6 +350,16 @@ class TestDfmSiAndBomKinds(unittest.TestCase):
         self.assertEqual(r_bad.verdict, Verdict.FAIL)
         self.assertIn("45.00°", r_bad.violations[0].actual)
 
+        # 有走线段但没有任何端点重合的交汇点：不得以「无交汇点」判 PASS
+        t3 = PcbTrack("SIG", 1, 8.0, 0.0, 100.0, 100.0, 100.0, record_id="t3")
+        t4 = PcbTrack("SIG", 1, 8.0, 0.0, 200.0, 100.0, 200.0, record_id="t4")
+        r_none = evaluate(
+            _a("pcb_acid_trap_acute_angle", {"min_angle_deg": 85.0}),
+            _ctx(board=_board(tracks=[t3, t4])),
+        )
+        self.assertEqual(r_none.verdict, Verdict.UNVERIFIABLE, r_none.evidence)
+        self.assertIn("不判为通过", r_none.note)
+
     def test_pcb_trace_current_capacity_ipc2221(self):
         # 2.0 A, 1 oz, ΔT=10℃ outer requires ~30.5 mil (0.775 mm); inner requires ~79.4 mil (2.017 mm)
         t_wide = PcbTrack("VBUS", 1, 40.0, 0.0, 0.0, 200.0, 0.0, record_id="tw")

@@ -6922,6 +6922,14 @@ def eval_pcb_acid_trap_acute_angle(a: Assertion, ctx: Context) -> Result:
                                 )
                             )
 
+    if junctions_checked == 0:
+        return _unverifiable(
+            a,
+            "指定范围内有可检查走线，但未找到端点重合的同网同层交汇点"
+            "（实际核对 0 处），不判为通过"
+            + (f"；另有 {unknown_tracks} 段走线几何缺失" if unknown_tracks else ""),
+        )
+
     uncertainty = unknown_tracks + unknown_junctions
     evidence = (
         f"PCB 锐角酸陷阱检查：核对 {junctions_checked} 处同网走线交汇点，"
