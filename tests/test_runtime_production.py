@@ -404,6 +404,21 @@ class TestNetlistSourceConsistency(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL)
         v = r.violations[0]
         self.assertEqual((v.designator, v.pin, v.expected, v.actual), ("R5", "1", "VCC", "GND"))
+        # 计数缺失、负数、或小于明细分条数都属于不可判定证据
+        prod["diff"] = {"onlyInSchematic": [], "onlyInPcb": [], "pinDiffs": []}
+        r = evaluate(assertion("netlist_source_consistency", {"max_pin_diffs": 0}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        prod["diff"] = {"onlyInSchematic": [], "onlyInPcb": [], "pinDiffCount": -1, "pinDiffs": []}
+        r = evaluate(assertion("netlist_source_consistency", {"max_pin_diffs": 0}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
+        prod["diff"] = {
+            "onlyInSchematic": [],
+            "onlyInPcb": [],
+            "pinDiffCount": 0,
+            "pinDiffs": [{"designator": "R5", "kind": "net", "pin": "1", "sch": "VCC", "pcb": "GND"}],
+        }
+        r = evaluate(assertion("netlist_source_consistency", {"max_pin_diffs": 0}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
 
 
 class TestLedMatrix(unittest.TestCase):

@@ -386,9 +386,16 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
         max_pin = int(a.params.get("max_pin_diffs", 0))
     except (TypeError, ValueError, OverflowError):
         return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
-    pin_diff_count = _int_field(diff, "pinDiffCount")
-    if pin_diff_count is None:
-        return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
+    if "pinDiffCount" not in diff or diff.get("pinDiffCount") is None:
+        return _unverifiable(a, "生产数据里的网表差异缺少 pinDiffCount 字段，无法判定")
+    pin_diff_count = _to_int(diff.get("pinDiffCount"))
+    if pin_diff_count is None or pin_diff_count < 0:
+        return _unverifiable(a, "生产数据里的网表差异计数字段格式异常或为负数，无法判定")
+    if pin_diff_count < len(raw_pin_diffs):
+        return _unverifiable(
+            a,
+            f"生产数据里的网表差异计数（{pin_diff_count}）小于明细条数（{len(raw_pin_diffs)}），证据自相矛盾，无法判定",
+        )
 
     only_sch = list(raw_only_sch)
     only_pcb = list(raw_only_pcb)
