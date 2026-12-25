@@ -702,6 +702,14 @@ class TestLcscCoverage(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertIn("NOT_FOUND", r.violations[0].detail)
+        # 库查询返回非对象值时不能当成“命中”
+        bad_lib = {"systemLib": "0819f05c", "devices": {"C130719": "bad", "C3001172": {}}, "errors": {}}
+        r_bad = evaluate(
+            assertion("lcsc_coverage", {"side": "schematic", "require_in_library": True}),
+            make_ctx(evidence(library=bad_lib)),
+        )
+        self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
+        self.assertIn("格式异常", r_bad.note)
 
     def test_zero_components_is_unverifiable_not_pass(self):
         prod = production()

@@ -1006,7 +1006,15 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
                 "运行时证据里没有器件库查询结果（lib_Device.getByLcscIds 未成功），"
                 "无法判定编号是否命中系统库",
             )
-        miss_lib = [i for i in ids if not devices.get(i)]
+        miss_lib = []
+        for i in ids:
+            dev = devices.get(i)
+            if dev is None:
+                miss_lib.append(i)
+            elif not isinstance(dev, dict):
+                return _unverifiable(
+                    a, f"系统库返回的 {i} 器件属性格式异常（{type(dev).__name__}），无法判定"
+                )
         for i in miss_lib:
             violations.append(
                 Violation(
