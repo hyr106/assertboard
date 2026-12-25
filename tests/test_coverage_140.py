@@ -494,6 +494,11 @@ class TestProductionAndSilkCoverage(unittest.TestCase):
         r = evaluate(_a("bom_supplier_part_present", {}), _ctx(bom=bad_blank))
         self.assertEqual(r.verdict, Verdict.FAIL, r.evidence)
         self.assertIn("位号为空", r.violations[0].actual)
+        # DNP 行不能因为被跳过核对立创编号，就把空位号一并跳过
+        bad_blank_dnp = ok + [BomRow("", "DNP", "0603", "", "", "1")]
+        r_dnp = evaluate(_a("bom_supplier_part_present", {}), _ctx(bom=bad_blank_dnp))
+        self.assertEqual(r_dnp.verdict, Verdict.FAIL, r_dnp.evidence)
+        self.assertTrue(any(v.actual == "位号为空" for v in r_dnp.violations))
 
         dnp_only = [BomRow("R9", "DNP", "0603", "", "", "1")]
         self.assertEqual(evaluate(_a("bom_supplier_part_present", {}), _ctx(bom=dnp_only)).verdict, Verdict.UNVERIFIABLE)

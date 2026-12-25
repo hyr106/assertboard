@@ -1674,19 +1674,19 @@ def eval_bom_supplier_part_present(a: Assertion, ctx: Context) -> Result:
     checked = 0
     violations: list[Violation] = []
     for idx, row in enumerate(rows, 1):
-        if _is_dnp_row(row):
-            continue
         parts = _split_designators(row.designator)
         if not parts:
             checked += 1
             violations.append(
                 Violation(
                     designator="",
-                    expected="BOM 非 DNP 行含有效位号与立创编号",
+                    expected="BOM 每行含有效位号与立创编号",
                     actual="位号为空",
-                    detail=f"BOM 第 {idx} 行是位号为空的非 DNP 行，无法核对 Supplier Part",
+                    detail=f"BOM 第 {idx} 行位号为空（无论是否标记 DNP），无法核对 Supplier Part",
                 )
             )
+            continue
+        if _is_dnp_row(row):
             continue
         sp = str(row.supplier_part or "").strip()
         for des in parts:
