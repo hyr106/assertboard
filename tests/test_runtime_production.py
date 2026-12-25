@@ -623,6 +623,12 @@ class TestManufactureFiles(unittest.TestCase):
         r_neg = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod)))
         self.assertEqual(r_neg.verdict, Verdict.UNVERIFIABLE, r_neg.note)
         self.assertIn("负数", r_neg.note)
+        # 整个 files 字段缺失属于证据缺失，不能误判成“文件未生成”缺陷
+        prod = production()
+        prod.pop("files")
+        r_no_files = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod)))
+        self.assertEqual(r_no_files.verdict, Verdict.UNVERIFIABLE, r_no_files.note)
+        self.assertIn("文件清单", r_no_files.note)
 
 
 class TestBomQuantity(unittest.TestCase):

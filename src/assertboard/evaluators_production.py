@@ -812,7 +812,9 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
     min_bytes = int(a.params.get("min_bytes", 1))
 
     raw_files = prod.get("files")
-    if raw_files is not None and not isinstance(raw_files, dict):
+    if raw_files is None:
+        return _unverifiable(a, "生产数据里缺少导出文件清单（files），无法判定文件是否生成")
+    if not isinstance(raw_files, dict):
         return _unverifiable(a, "生产数据里的导出文件清单格式异常，无法判定")
     files = _files(prod)
     errs = prod.get("errors") if isinstance(prod.get("errors"), dict) else {}
