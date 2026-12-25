@@ -291,6 +291,14 @@ class TestRunStudyValidation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(InjectionError, "未知的缺陷编号.*D01"):
                 run_study(CASE, tmp, ["NO_SUCH_DEFECT"])
+            for bad_ids in ([], "D01", b"D01", [123], ["  "], 123):
+                with self.subTest(defect_ids=bad_ids):
+                    with self.assertRaisesRegex(InjectionError, "defect_ids"):
+                        run_study(CASE, tmp, bad_ids)
+            overlap_work = os.path.join(os.fspath(CASE), "overlap-work-should-not-exist")
+            with self.assertRaisesRegex(InjectionError, "不能与源案例目录重叠"):
+                run_study(CASE, overlap_work, None)
+            self.assertFalse(os.path.exists(overlap_work))
             self.assertEqual(os.listdir(tmp), [])
 
 

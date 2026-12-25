@@ -686,6 +686,70 @@ class TestQualityMalformedSet(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("名称不能为空", err.getvalue())
 
+        from assertboard import quality
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            work.mkdir()
+            # defect_ids=[] 不得静默放大为全部缺陷；非列表/非字符串元素一律拒绝
+            for bad_ids in ([], "D01", [123], ["  "], 123):
+                with self.subTest(defect_ids=bad_ids):
+                    with self.assertRaisesRegex(ValueError, "defect_ids"):
+                        quality.run_quality(str(case), str(work), {"手写": str(assertion)}, bad_ids)
+            self.assertEqual(list(work.iterdir()), [])
+            with self.assertRaisesRegex(ValueError, "至少需要 1 个断言集"):
+                quality.run_quality(str(case), str(work), ["not-a-dict"])
+            with self.assertRaisesRegex(ValueError, "断言集名称必须是非空字符串"):
+                quality.run_quality(str(case), str(work), {"  ": str(assertion)})
+            self.assertEqual(list(work.iterdir()), [])
+            # _load_assertion_set 拒绝 int fd 路径，并兼容 UTF-8 BOM 断言集
+            with self.assertRaisesRegex(ValueError, "路径必须是非空"):
+                quality._load_assertion_set(0)
+            bom_set = Path(tmp) / "bom-set.json"
+            bom_set.write_bytes(
+                b"\xef\xbb\xbf"
+                + json.dumps({"assertions": [{"id": "A", "kind": "component_count"}]}).encode("utf-8")
+            )
+            self.assertEqual(len(quality._load_assertion_set(bom_set)["assertions"]), 1)
+
+            # render_report 转义名称与断言编号中的竖线和换行，不破坏表格结构
+            study = {
+                "injected": ["D01"],
+                "results": [
+                    {
+                        "name": "A|B\n## 注入标题",
+                        "assertion_count": 1,
+                        "baseline_fail": [],
+                        "baseline_real_defect_related": [],
+                        "baseline_other": [],
+                        "detected": [],
+                        "missed": ["D01"],
+                        "detection_rate": 0.0,
+                        "per_defect": {"D01": ["X|1"]},
+                        "errors": {"D01": "err\nline"},
+                        "baseline_errors": {},
+                        "by_layer": {},
+                    }
+                ],
+            }
+            md = quality.render_report(study)
+            self.assertIn("A\\|B ## 注入标题", md)
+            self.assertIn("X\\|1", md)
+            self.assertFalse(any(line.startswith("## 注入标题") for line in md.splitlines()))
+
+        # CLI quality 输出互斥与案例目录防覆盖，且不调用 run_quality
+        for extra, expected in (
+            (["--json", str(Path(tempfile.gettempdir()) / "q-out.json"),
+              "--md", str(Path(tempfile.gettempdir()) / "q-out.json")], "指向同一文件"),
+            (["--json", str(case / "out.json")], "不得位于案例目录内"),
+        ):
+            err2 = io.StringIO()
+            with mock.patch("assertboard.quality.run_quality", side_effect=AssertionError("must not run")):
+                with contextlib.redirect_stderr(err2):
+                    rc2 = cli.main(["quality", str(case), "--no-default", "--set", f"A={assertion}"] + extra)
+            self.assertEqual(rc2, 2)
+            self.assertIn(expected, err2.getvalue())
+
     def test_quality_cli_rejects_duplicate_and_blank_set_paths_before_running(self):
         import contextlib
         import io
@@ -5754,9 +5818,17 @@ class TestNanGeometryGuards(unittest.TestCase):
     def test_blind_digest_fallback_survives_malformed_pcb_fields(self):
         from unittest import mock
 
+        import assertboard.evidence as _ab_ev_pkg
+        import assertboard.evidence.pcb as _ab_ev_pcb
+        import assertboard.html_report as _ab_html_report
+        from assertboard import baseline as _ab_baseline
         from assertboard.crosscheck import build_blind_digest
         from assertboard.evidence.pcb import PcbBoard, PcbComponent
 
+        # 预导入在模块级 `from .evidence.pcb import load_pcb` 绑定该符号的消费者：
+        # 否则 build_blind_digest 内部 `from .baseline import ...` 会在补丁窗口内首次
+        # 导入 baseline，使其模块级 load_pcb 永久捕获补丁 MagicMock（跨测试污染）。
+        _real_load_pcb = _ab_ev_pcb.load_pcb
         with tempfile.TemporaryDirectory() as tmp:
             pcb_path = os.path.join(tmp, "bad.epcb2")
             with open(pcb_path, "w", encoding="utf-8") as fh:
@@ -5774,6 +5846,8 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertIn("TRACK 规则需人工确认", digest)
         self.assertIn("- U1: (nan, nan) mm", digest)
         self.assertIn("封装=(未取到)", digest)
+        for _mod in (_ab_ev_pcb, _ab_ev_pkg, _ab_baseline, _ab_html_report):
+            self.assertIs(_mod.load_pcb, _real_load_pcb)
 
     def test_all_pcb_evaluators_survive_fully_malformed_records(self):
         from assertboard.evidence.netlist import Netlist

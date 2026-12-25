@@ -15,6 +15,7 @@ import ast
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -53,6 +54,46 @@ class TestNoDuplicateTopLevelDefinitions(unittest.TestCase):
                 if repeated:
                     duplicates[os.path.relpath(path, SRC)] = repeated
         self.assertEqual(duplicates, {}, f"存在重名顶层函数定义: {duplicates}")
+
+        # 补丁窗口内首次惰性导入模块级 `from ... import ...` 消费者会把补丁 Mock
+        # 永久绑进消费者模块命名空间（字母序全量跑因提前导入而掩盖，乱序子集必现）。
+        # 在干净子进程中首跑已知边界用例，验证结束后无任何模块属性残留 Mock 或未停止补丁。
+        child_code = (
+            "import io, json, sys, unittest\n"
+            "import unittest.mock as um\n"
+            "tname = 'tests.test_robustness.TestNanGeometryGuards.test_blind_digest_fallback_survives_malformed_pcb_fields'\n"
+            "pre = 'assertboard.baseline' in sys.modules\n"
+            "suite = unittest.defaultTestLoader.loadTestsFromName(tname)\n"
+            "res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)\n"
+            "leaks = []\n"
+            "for mname, mod in list(sys.modules.items()):\n"
+            "    if not mname.startswith('assertboard'):\n"
+            "        continue\n"
+            "    for k, v in list(getattr(mod, '__dict__', {}).items()):\n"
+            "        if not k.startswith('__') and isinstance(v, um.NonCallableMock):\n"
+            "            leaks.append(f'{mname}.{k}')\n"
+            "leaks.extend(f'ACTIVE_PATCH:{p.attribute}' for p in list(getattr(um._patch, '_active_patches', [])))\n"
+            "print(json.dumps({'preloaded': pre, 'ok': res.wasSuccessful(), 'run': res.testsRun, 'leaks': leaks}))\n"
+        )
+        repo_root = os.path.dirname(HERE)
+        env = dict(os.environ)
+        env["PYTHONPATH"] = SRC + os.pathsep + env.get("PYTHONPATH", "")
+        proc = subprocess.run(
+            [sys.executable, "-X", "utf8", "-c", child_code],
+            cwd=repo_root,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+        )
+        self.assertEqual(proc.returncode, 0, f"子进程异常退出: {proc.stderr[-500:]}")
+        payload = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertFalse(payload["preloaded"], "子进程前置断言失败：baseline 应尚未导入")
+        self.assertEqual(payload["run"], 1)
+        self.assertTrue(payload["ok"], "干净子进程内目标测试失败")
+        self.assertEqual(payload["leaks"], [], f"检测到跨测试模块 Mock 泄漏: {payload['leaks']}")
 
 class TestCorruptPcbDiagnostics(unittest.TestCase):
     """PCB 文件损坏：判定降级为 UNVERIFIABLE，但必须写明失败原因。"""

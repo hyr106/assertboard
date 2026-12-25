@@ -973,6 +973,25 @@ def _cmd_inject(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    seen_out: dict[str, str] = {}
+    for flag_name, val in (("--json", args.json), ("--md", args.md)):
+        if not val:
+            continue
+        key = _norm_path_key(val)
+        if key in seen_out:
+            print(
+                f"错误: {seen_out[key]} 与 {flag_name} 指向同一文件 {val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_out[key] = flag_name
+        if _is_path_inside(val, case_dir):
+            print(
+                f"错误: {flag_name} 输出路径不得位于案例目录内（{val}），请写到案例目录之外的归档目录",
+                file=sys.stderr,
+            )
+            return 2
+
     for target, label in ((args.json, "实验结果"), (args.md, "实验报告")):
         if target:
             try:
@@ -990,8 +1009,14 @@ def _cmd_inject(args: argparse.Namespace) -> int:
         return 2
 
     work = args.work or tempfile.mkdtemp(prefix="assertboard-inject-")
-    os.makedirs(work, exist_ok=True)
     try:
+        if _is_path_inside(work, case_dir) or _is_path_inside(case_dir, work):
+            print(
+                f"错误: 工作目录不能与源案例目录重叠（{work} 与 {case_dir}）",
+                file=sys.stderr,
+            )
+            return 2
+        os.makedirs(work, exist_ok=True)
         study = run_study(case_dir, work, ids or None)
     except Exception as exc:
         print(f"错误: 注入实验失败: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -1001,13 +1026,19 @@ def _cmd_inject(args: argparse.Namespace) -> int:
             shutil.rmtree(work, ignore_errors=True)
 
     s = study["summary"]
+    try:
+        if args.json:
+            _write_text_atomic(
+                args.json, json.dumps(study, ensure_ascii=False, indent=2)
+            )
+        if args.md:
+            _write_text_atomic(args.md, render_report(study))
+    except OSError as exc:
+        print(f"错误: 实验结果写入失败: {exc}", file=sys.stderr)
+        return 2
     if args.json:
-        _write_text_atomic(
-            args.json, json.dumps(study, ensure_ascii=False, indent=2)
-        )
         print(f"实验结果已写入: {args.json}")
     if args.md:
-        _write_text_atomic(args.md, render_report(study))
         print(f"实验报告已写入: {args.md}")
 
     if not args.quiet:
@@ -1046,6 +1077,25 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     if not os.path.isdir(case_dir):
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
+
+    seen_out: dict[str, str] = {}
+    for flag_name, val in (("--json", args.json), ("--md", args.md)):
+        if not val:
+            continue
+        key = _norm_path_key(val)
+        if key in seen_out:
+            print(
+                f"错误: {seen_out[key]} 与 {flag_name} 指向同一文件 {val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_out[key] = flag_name
+        if _is_path_inside(val, case_dir):
+            print(
+                f"错误: {flag_name} 输出路径不得位于案例目录内（{val}），请写到案例目录之外的归档目录",
+                file=sys.stderr,
+            )
+            return 2
 
     for target, label in ((args.json, "量化结果"), (args.md, "量化报告")):
         if target:
@@ -1087,8 +1137,14 @@ def _cmd_quality(args: argparse.Namespace) -> int:
         return 2
 
     work = args.work or tempfile.mkdtemp(prefix="assertboard-quality-")
-    os.makedirs(work, exist_ok=True)
     try:
+        if _is_path_inside(work, case_dir) or _is_path_inside(case_dir, work):
+            print(
+                f"错误: 工作目录不能与源案例目录重叠（{work} 与 {case_dir}）",
+                file=sys.stderr,
+            )
+            return 2
+        os.makedirs(work, exist_ok=True)
         study = run_quality(case_dir, work, sets)
     except Exception as exc:
         print(f"错误: 质量量化失败: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -1097,13 +1153,19 @@ def _cmd_quality(args: argparse.Namespace) -> int:
         if not args.keep and not args.work:
             shutil.rmtree(work, ignore_errors=True)
 
+    try:
+        if args.json:
+            _write_text_atomic(
+                args.json, json.dumps(study, ensure_ascii=False, indent=2)
+            )
+        if args.md:
+            _write_text_atomic(args.md, render_report(study))
+    except OSError as exc:
+        print(f"错误: 量化结果写入失败: {exc}", file=sys.stderr)
+        return 2
     if args.json:
-        _write_text_atomic(
-            args.json, json.dumps(study, ensure_ascii=False, indent=2)
-        )
         print(f"量化结果已写入: {args.json}")
     if args.md:
-        _write_text_atomic(args.md, render_report(study))
         print(f"量化报告已写入: {args.md}")
 
     if not args.quiet:

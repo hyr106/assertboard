@@ -22,6 +22,8 @@ def load_assertions(path: str) -> tuple[dict, list[Assertion]]:
     空断言集、非对象顶层、缺失/重复/空 ID 均直接报错，避免空报告或歧义 ID
     流入门禁/增量对比。
     """
+    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+        raise ValueError(f"断言集路径必须是非空字符串或路径对象: {path!r}")
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)

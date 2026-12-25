@@ -2302,14 +2302,35 @@ def evaluate_variant(case_dir: str, defect: Defect, base_fails: set[str]) -> Var
 
 def run_study(src_case: str, work_dir: str, defect_ids: list[str] | None = None) -> dict:
     """执行完整注入实验，返回结果字典。"""
+    src_abs = os.path.normcase(os.path.abspath(src_case))
+    work_abs = os.path.normcase(os.path.abspath(work_dir))
+    try:
+        common = os.path.commonpath([src_abs, work_abs])
+    except ValueError:
+        common = ""
+    if common in (src_abs, work_abs):
+        raise InjectionError(
+            f"注入工作目录不能与源案例目录重叠: case={src_case}, work={work_dir}"
+        )
+    if defect_ids is not None:
+        if isinstance(defect_ids, (str, bytes)) or not isinstance(defect_ids, (list, tuple)):
+            raise InjectionError(
+                f"defect_ids 必须是缺陷编号列表，实际为 {type(defect_ids).__name__}"
+            )
+        if not defect_ids:
+            raise InjectionError(
+                "defect_ids 为空列表，不会静默放大为全部缺陷；如需全部缺陷请传 None"
+            )
+        if not all(isinstance(i, str) and i.strip() for i in defect_ids):
+            raise InjectionError("defect_ids 中的缺陷编号必须是非空字符串")
     pool = defects_for(src_case)
-    if defect_ids:
+    if defect_ids is not None:
         known = {d.id for d in pool}
         unknown = [i for i in defect_ids if i not in known]
         if unknown:
             raise InjectionError(f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}")
     base = baseline_fail_ids(src_case)
-    defects = [d for d in pool if not defect_ids or d.id in defect_ids]
+    defects = [d for d in pool if defect_ids is None or d.id in defect_ids]
 
     results: list[VariantResult] = []
     for d in defects:

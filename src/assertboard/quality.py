@@ -29,7 +29,7 @@ from pathlib import Path
 
 from .cli import _write_text_atomic
 from .assertion import Verdict
-from .engine import load_assertions, run_case
+from .engine import _md_cell, _md_text, load_assertions, run_case
 from .inject import defects_for, make_variant
 
 # 案例 1 已知的真实缺陷特征，用于区分「检出真实缺陷」与「疑似误报」
@@ -126,8 +126,10 @@ class SetResult:
 
 def _load_assertion_set(src_path: str) -> dict:
     """加载并校验断言集，避免畸形输入落到 AttributeError 等模糊异常。"""
+    if not isinstance(src_path, (str, os.PathLike)) or not str(src_path).strip():
+        raise ValueError(f"断言集路径必须是非空字符串或路径对象: {src_path!r}")
     try:
-        with open(src_path, encoding="utf-8") as f:
+        with open(src_path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise
@@ -216,7 +218,7 @@ def run_quality(
     defect_ids: list[str] | None = None,
 ) -> dict:
     """生成变体并评估全部断言集。"""
-    if not assertion_sets:
+    if not isinstance(assertion_sets, dict) or not assertion_sets:
         raise ValueError("没有可比较的断言集，至少需要 1 个断言集")
     src_abs = Path(src_case).resolve()
     work_abs = Path(work_dir).resolve()
@@ -230,15 +232,25 @@ def run_quality(
             f"case={src_case}, work={work_dir}"
         )
     # 先校验全部断言集，避免畸形输入在生成全部缺陷变体后才失败、留下无效工作目录。
-    for path in assertion_sets.values():
+    for name, path in assertion_sets.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"断言集名称必须是非空字符串: {name!r}")
         _load_assertion_set(path)
     pool = defects_for(src_case)
-    if defect_ids:
+    if defect_ids is not None:
+        if isinstance(defect_ids, (str, bytes)) or not isinstance(defect_ids, (list, tuple)):
+            raise ValueError(
+                f"defect_ids 必须是缺陷编号列表，实际为 {type(defect_ids).__name__}"
+            )
+        if not defect_ids:
+            raise ValueError("defect_ids 为空列表，不会静默放大为全部缺陷；如需全部请传 None")
+        if not all(isinstance(i, str) and i.strip() for i in defect_ids):
+            raise ValueError("defect_ids 中的缺陷编号必须是非空字符串")
         known = {d.id for d in pool}
         unknown = [i for i in defect_ids if i not in known]
         if unknown:
             raise ValueError(f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}")
-    defects = [d for d in pool if not defect_ids or d.id in defect_ids]
+    defects = [d for d in pool if defect_ids is None or d.id in defect_ids]
     if not any(d.layer == "control" for d in defects):
         raise ValueError("所选缺陷集缺少对照组（layer=control），无法建立基线")
     variants: dict[str, str] = {}
@@ -293,7 +305,7 @@ def render_report(study: dict) -> str:
     for r in study["results"]:
         total = len(r["detected"]) + len(r["missed"])
         lines.append(
-            f"| {r['name']} | {r['assertion_count']} | {len(r['baseline_fail'])} | "
+            f"| {_md_cell(r['name'])} | {r['assertion_count']} | {len(r['baseline_fail'])} | "
             f"{len(r['baseline_real_defect_related'])} | {len(r['baseline_other'])} | "
             f"{len(r['detected'])} / {total} | {r['detection_rate'] * 100:.1f}% |"
         )
@@ -309,19 +321,19 @@ def render_report(study: dict) -> str:
         pcb_det = len(bl.get("pcb", {}).get("detected", []))
         pcb_tot = len(bl.get("pcb", {}).get("detected", [])) + len(bl.get("pcb", {}).get("missed", []))
         lines.append(
-            f"| {r['name']} | {non_pcb_det} / {non_pcb_tot} | {pcb_det} / {pcb_tot} |"
+            f"| {_md_cell(r['name'])} | {non_pcb_det} / {non_pcb_tot} | {pcb_det} / {pcb_tot} |"
         )
     lines.append("")
     lines.append("## 逐缺陷检出情况")
     lines.append("")
-    header = "| 缺陷 | " + " | ".join(r["name"] for r in study["results"]) + " |"
+    header = "| 缺陷 | " + " | ".join(_md_cell(r["name"]) for r in study["results"]) + " |"
     lines.append(header)
     lines.append("|---" * (len(study["results"]) + 1) + "|")
     for did in study["injected"]:
         cells = []
         for r in study["results"]:
             hit = r["per_defect"].get(did) or []
-            cells.append(", ".join(hit) if hit else "—")
+            cells.append(_md_cell(", ".join(str(h) for h in hit)) if hit else "—")
         lines.append(f"| {did} | " + " | ".join(cells) + " |")
     lines.append("")
     lines.append("## 关键发现")
@@ -353,8 +365,8 @@ def render_report(study: dict) -> str:
             lines.append(f"- 所有断言集的非 PCB 层检出均为 {best[1]}/{best[2]}。")
         else:
             lines.append(
-                f"- **非 PCB 层检出能力**：最高 {best[0]}（{best[1]}/{best[2]}），"
-                f"最低 {worst[0]}（{worst[1]}/{worst[2]}）。"
+                f"- **非 PCB 层检出能力**：最高 {_md_text(best[0])}（{best[1]}/{best[2]}），"
+                f"最低 {_md_text(worst[0])}（{worst[1]}/{worst[2]}）。"
             )
 
     lines.append("")
@@ -365,8 +377,10 @@ def render_report(study: dict) -> str:
     lines.append("")
     for r in study["results"]:
         for assertion_id, reason in r.get("baseline_errors", {}).items():
-            lines.append(f"- {r['name']} 在对照组的断言 `{assertion_id}` 求值出错：{reason}")
+            lines.append(
+                f"- {_md_text(r['name'])} 在对照组的断言 `{_md_text(assertion_id)}` 求值出错：{_md_text(reason)}"
+            )
         if r["errors"]:
-            lines.append(f"- ⚠️ {r['name']} 执行出错：{r['errors']}")
+            lines.append(f"- ⚠️ {_md_text(r['name'])} 执行出错：{_md_text(r['errors'])}")
     lines.append("")
     return "\n".join(lines).rstrip() + "\n"

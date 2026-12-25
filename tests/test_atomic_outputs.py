@@ -333,6 +333,52 @@ class AtomicOutputTest(unittest.TestCase):
                     self.assertIn("路径是目录", err.getvalue())
                     self.assertNotIn("Traceback", err.getvalue())
 
+        # 互斥、案例目录防覆盖、--work 重叠/文件冲突与写盘 OSError 均返回 2 且无 Traceback
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dummy_case = root / "case"
+            dummy_case.mkdir()
+            shared = root / "shared.json"
+            inside = dummy_case / "out.json"
+            existing_file = root / "not-a-dir"
+            existing_file.write_text("x", encoding="utf-8")
+            for sub in ("inject", "quality"):
+                for argv, expected in (
+                    ([sub, str(dummy_case), "--json", str(shared), "--md", str(shared)], "指向同一文件"),
+                    ([sub, str(dummy_case), "--json", str(inside)], "不得位于案例目录内"),
+                    ([sub, str(dummy_case), "--work", str(dummy_case / "w")], "不能与源案例目录重叠"),
+                    ([sub, str(dummy_case), "--work", str(existing_file)], "注入实验失败" if sub == "inject" else "质量量化失败"),
+                ):
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                        code = cli.main(argv)
+                    self.assertEqual(code, 2, argv)
+                    self.assertIn(expected, err.getvalue())
+                    self.assertNotIn("Traceback", err.getvalue())
+                    self.assertFalse(inside.exists())
+                self.assertFalse((dummy_case / "w").exists())
+
+            # 写盘 OSError 不抛裸 Traceback，返回 2
+            fake_study = {
+                "summary": {
+                    "baseline_fail_ids": [], "injected": 0, "detected": 0,
+                    "detection_rate": 0.0, "missed": [], "undetected": [],
+                    "false_alarm_in_control": None,
+                },
+                "results": [],
+            }
+            out_json = root / "result.json"
+            err = io.StringIO()
+            with (
+                mock.patch("assertboard.inject.run_study", return_value=fake_study),
+                mock.patch("assertboard.cli._write_text_atomic", side_effect=OSError("disk full")),
+                contextlib.redirect_stderr(err),
+            ):
+                code = cli.main(["inject", str(dummy_case), "--quiet", "--json", str(out_json)])
+            self.assertEqual(code, 2)
+            self.assertIn("写入失败", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
     def test_report_commands_preflight_outputs_before_running(self):
         from assertboard import cli
 

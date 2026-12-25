@@ -549,6 +549,14 @@ class TestDiffAndGate(unittest.TestCase):
                         load_assertions(path)
             with self.assertRaises(FileNotFoundError):
                 load_assertions(os.path.join(td, "missing.json"))
+            # 非路径类型（尤其 int 会被 open 当作文件描述符）必须在 open 前拒绝
+            for bad_path in (0, 1, 123, None, "", "   ", [], {}):
+                with self.subTest(path=bad_path):
+                    with self.assertRaisesRegex(ValueError, "路径必须是非空"):
+                        load_assertions(bad_path)
+            from pathlib import Path as _P
+            with self.assertRaisesRegex(ValueError, "不可读或不是合法 JSON"):
+                load_assertions(_P(bad_json))
 
     def test_build_context_normalizes_null_project_paths_and_case(self):
         with tempfile.TemporaryDirectory() as td:
