@@ -889,6 +889,20 @@ class TestPcbStackup(unittest.TestCase):
             make_ctx(evidence=evidence(pcbs=[bad_kind])),
         )
         self.assertEqual(r_kind.verdict, Verdict.UNVERIFIABLE)
+        # 总厚检查同样不能被畸形分层明细放行
+        r_total_bad = evaluate(
+            assertion("pcb_stackup_thickness", {"range_mm": [1.59, 1.61]}),
+            make_ctx(evidence=evidence(pcbs=[bad_rows])),
+        )
+        self.assertEqual(r_total_bad.verdict, Verdict.UNVERIFIABLE)
+        bad_err = pcb()
+        bad_err["stackup"] = {"__error": "getStackup failed"}
+        r_err = evaluate(
+            assertion("pcb_stackup_thickness", {"range_mm": [1.59, 1.61]}),
+            make_ctx(evidence=evidence(pcbs=[bad_err])),
+        )
+        self.assertEqual(r_err.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("getStackup failed", r_err.note)
 
     def test_bad_thickness_intent_and_unknown_unit_never_pass(self):
         bad = {"range_mm": [1, float("inf")]}

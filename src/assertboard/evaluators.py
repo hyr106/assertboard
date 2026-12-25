@@ -8358,18 +8358,21 @@ def eval_pcb_stackup_thickness(a: Assertion, ctx: Context) -> Result:
         name = board.get("name") or board.get("uuid")
         stackup = board.get("stackup")
         subject = "叠层总厚" if layer_id is None else f"层 ID {layer_id}"
+        if isinstance(stackup, dict) and "__error" in stackup:
+            missing.append(f"PCB {name} 叠层读取失败：{stackup['__error']}")
+            continue
         if not isinstance(stackup, dict):
             missing.append(f"PCB {name} 缺少叠层")
             continue
+        rows = stackup.get("layers")
+        if not isinstance(rows, list) or not rows or any(not isinstance(row, dict) for row in rows):
+            missing.append(f"PCB {name} 缺少有效分层明细")
+            continue
+        if any(row.get("kind") not in ("copper", "dielectric", "other") for row in rows):
+            missing.append(f"PCB {name} 分层明细包含未知类别")
+            continue
         thickness = stackup.get("totalThickness")
         if layer_id is not None:
-            rows = stackup.get("layers")
-            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-                missing.append(f"PCB {name} 缺少有效分层明细")
-                continue
-            if any(row.get("kind") not in ("copper", "dielectric", "other") for row in rows):
-                missing.append(f"PCB {name} 分层明细包含未知类别")
-                continue
             matches = [
                 row for row in rows
                 if type(row.get("layerId")) is int and row["layerId"] == layer_id
