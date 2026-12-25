@@ -581,6 +581,12 @@ class TestManufactureFiles(unittest.TestCase):
         prod["files"]["gerber"]["size"] = 0
         r = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"], "min_bytes": 1}), make_ctx(evidence(prod)))
         self.assertEqual(r.verdict, Verdict.FAIL)
+        # 负文件大小是畸形证据，不应按“空文件”判 FAIL
+        prod = production()
+        prod["files"]["gerber"]["size"] = -5
+        r_neg = evaluate(assertion("manufacture_files_nonempty", {"required": ["gerber"]}), make_ctx(evidence(prod)))
+        self.assertEqual(r_neg.verdict, Verdict.UNVERIFIABLE, r_neg.note)
+        self.assertIn("负数", r_neg.note)
 
 
 class TestBomQuantity(unittest.TestCase):

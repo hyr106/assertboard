@@ -772,6 +772,8 @@ def eval_manufacture_files_nonempty(a: Assertion, ctx: Context) -> Result:
             size = _to_int(raw_size)
             if size is None:
                 return _unverifiable(a, f"{key} 的文件大小字段格式异常（{raw_size!r}），无法判定")
+            if size < 0:
+                return _unverifiable(a, f"{key} 的文件大小为负数（{raw_size!r}），证据无效，无法判定")
         parts.append(f"{key}:{info.get('name')}({size}B)")
         if size < min_bytes:
             violations.append(
