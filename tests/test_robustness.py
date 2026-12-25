@@ -1808,6 +1808,35 @@ class TestParamSanityGuards(unittest.TestCase):
                 self.assertEqual(result.verdict, Verdict.ERROR)
                 self.assertIn("range_mm", result.note)
 
+        # 批次 AG：超过 4300 位整数转换上限的参数值/键名不得在预检 repr/str 时抛 ValueError
+        from unittest import mock
+
+        from assertboard.evaluators import _non_finite_param_error
+
+        r_huge_val = E.evaluate(
+            self._a("pcb_stackup_thickness", {"range_mm": [1.0, 10**5000]}),
+            ctx,
+        )
+        self.assertEqual(r_huge_val.verdict, Verdict.ERROR)
+        self.assertIn("非有限", r_huge_val.note)
+        self.assertIsNone(_non_finite_param_error({10**5000: "ok"}))
+        self.assertIsNotNone(_non_finite_param_error({10**5000: float("nan")}))
+
+        class _BadStrError(RuntimeError):
+            def __str__(self):
+                raise ValueError("broken __str__")
+
+        def _raise_bad_str(assertion, context):
+            raise _BadStrError()
+
+        with mock.patch.dict(E._EVALUATORS, {"pcb_stackup_thickness": _raise_bad_str}):
+            r_bad_exc = E.evaluate(
+                self._a("pcb_stackup_thickness", {"range_mm": [1.0, 2.0]}),
+                ctx,
+            )
+        self.assertEqual(r_bad_exc.verdict, Verdict.ERROR)
+        self.assertIn("求值异常", r_bad_exc.note)
+
     def test_deep_and_cyclic_params_do_not_crash_or_pass(self):
         ctx = self._ctx_board(None)
         deep: object = 1.0

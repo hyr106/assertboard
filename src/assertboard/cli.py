@@ -41,20 +41,42 @@ def _preflight_directory_target(path: str, label: str) -> None:
             raise OSError(f"{label}目录不可读: {path}: {exc}") from exc
 
 
+def _clean_output_text(text: str) -> str:
+    """把孤立代理字符替换为 '?'，确保文本可按 UTF-8 编码写盘。"""
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_cli_text(value: object) -> str:
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    return _clean_output_text(text)
+
+
 def _preflight_output_target(path: str, label: str) -> None:
     """在发起付费模型调用前检查输出路径；不可写时尽早失败。"""
     if not path:
         return
-    target = os.path.abspath(path)
-    if os.path.isdir(target):
-        raise OSError(f"{label}路径是目录: {path}")
-    directory = os.path.dirname(target) or "."
     try:
-        os.makedirs(directory, exist_ok=True)
-    except OSError as exc:
-        raise OSError(f"{label}目录不可创建: {directory}: {exc}") from exc
-    if not os.access(directory, os.W_OK):
-        raise OSError(f"{label}目录不可写: {directory}")
+        target = os.path.abspath(path)
+        if os.path.isdir(target):
+            raise OSError(f"{label}路径是目录: {path}")
+        directory = os.path.dirname(target) or "."
+        try:
+            os.makedirs(directory, exist_ok=True)
+        except OSError as exc:
+            raise OSError(f"{label}目录不可创建: {directory}: {exc}") from exc
+        if not os.access(directory, os.W_OK):
+            raise OSError(f"{label}目录不可写: {directory}")
+    except OSError:
+        raise
+    except (ValueError, TypeError) as exc:
+        raise OSError(f"{label}路径无效: {_safe_cli_text(path)} ({_safe_cli_text(exc)})") from exc
 
 
 def _norm_path_key(path: str) -> str:
@@ -83,6 +105,10 @@ def _ensure_parent(path: str) -> None:
 
 def _write_text_atomic(path: str, text: str) -> None:
     """原子写入文本输出：中断或失败时不破坏同路径的既有文件。"""
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"输出路径类型无效: {type(path).__name__}")
+    if not isinstance(text, str):
+        raise ValueError(f"输出内容必须是字符串，实际为 {type(text).__name__}")
     _ensure_parent(path)
     directory = os.path.dirname(os.path.abspath(path)) or "."
     existing_mode = None
@@ -115,6 +141,28 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    run_outputs = (
+        ("--json", getattr(args, "json", None)),
+        ("--md", getattr(args, "md", None)),
+        ("--html", getattr(args, "html", None)),
+    )
+    seen_run_out: dict[str, str] = {}
+    input_assertions_key = _norm_path_key(args.assertions or os.path.join(case_dir, "assertions.json"))
+    for out_flag, out_val in run_outputs:
+        if not out_val:
+            continue
+        key = _norm_path_key(out_val)
+        if key == input_assertions_key:
+            print(f"错误: {out_flag} 不得覆盖输入断言集文件（{out_val}）", file=sys.stderr)
+            return 2
+        if key in seen_run_out:
+            print(
+                f"错误: {seen_run_out[key]} 与 {out_flag} 指向同一文件 {out_val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_run_out[key] = out_flag
+
     for target, label in (
         (args.json, "JSON 报告"),
         (args.md, "Markdown 报告"),
@@ -132,18 +180,18 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:
-        print(f"错误: 验收执行失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 验收执行失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     s = report.summary
 
     try:
         if args.json:
-            _write_text_atomic(args.json, report.to_json())
+            _write_text_atomic(args.json, _clean_output_text(report.to_json()))
             print(f"JSON 报告已写入: {args.json}")
 
         if args.md:
-            _write_text_atomic(args.md, render_markdown(report))
+            _write_text_atomic(args.md, _clean_output_text(render_markdown(report)))
             print(f"Markdown 报告已写入: {args.md}")
 
         if getattr(args, "html", None):
@@ -151,11 +199,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
             _write_text_atomic(
                 args.html,
-                render_html(report, case_dir=args.case, assertion_file=args.assertions),
+                _clean_output_text(
+                    render_html(report, case_dir=args.case, assertion_file=args.assertions)
+                ),
             )
             print(f"HTML 交互报告已写入: {args.html}")
-    except OSError as exc:
-        print(f"错误: 无法写入输出文件: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 无法写入输出文件: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     if not args.quiet:
@@ -262,8 +312,8 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         old = load_report(args.old)
         new = load_report(args.new)
         diff = compare_reports(old, new, fail_on=args.fail_on)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
-        print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError, OverflowError) as exc:
+        print(f"错误: 无法读取报告: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     try:
@@ -279,8 +329,8 @@ def _cmd_diff(args: argparse.Namespace) -> int:
         if args.junit:
             write_text(args.junit, junit_for_diff(diff, new))
             print(f"JUnit 已写入: {args.junit}")
-    except OSError as exc:
-        print(f"错误: 无法写入输出文件: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 无法写入输出文件: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     s = diff["summary"]
@@ -365,8 +415,8 @@ def _cmd_gate(args: argparse.Namespace) -> int:
             payload = gate_report(new, fail_on=policy)
             sarif_obj = report_to_sarif(new)
             junit_text = report_to_junit(new, fail_on=policy)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
-        print(f"错误: 无法读取报告: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError, OverflowError) as exc:
+        print(f"错误: 无法读取报告: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     try:
@@ -376,8 +426,8 @@ def _cmd_gate(args: argparse.Namespace) -> int:
             write_text(args.sarif, json.dumps(sarif_obj, ensure_ascii=False, indent=2) + "\n")
         if args.junit:
             write_text(args.junit, junit_text)
-    except OSError as exc:
-        print(f"错误: 无法写入输出文件: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 无法写入输出文件: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     if not args.quiet:
         g = payload["gate"]
@@ -745,8 +795,8 @@ def _cmd_intent_coverage(args: argparse.Namespace) -> int:
                 return 2
     try:
         report = evaluate_intent_coverage(args.case, args.assertions)
-    except (OSError, ValueError) as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     s = report["summary"]
     print(f"案例: {report['case']}")
@@ -770,10 +820,13 @@ def _cmd_intent_coverage(args: argparse.Namespace) -> int:
         print(f"未知 kind: {s['unknown_kinds']}")
     if args.json:
         _write_text_atomic(
-            args.json, json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+            args.json,
+            _clean_output_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n"),
         )
     if args.md:
-        _write_text_atomic(args.md, render_intent_coverage_markdown(report))
+        _write_text_atomic(
+            args.md, _clean_output_text(render_intent_coverage_markdown(report))
+        )
     return 0
 
 

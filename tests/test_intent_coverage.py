@@ -33,6 +33,13 @@ class IntentCoverageTest(unittest.TestCase):
         self.assertEqual(normalize_heading("6. DFM 与生产交付意图（dfm-prod-min 专项断言）"), "DFM与生产交付意图（dfm-prod-min专项断言）")
         self.assertEqual(base_heading(normalize_heading("6. DFM 与生产交付意图（dfm-prod-min 专项断言）")), "DFM与生产交付意图")
         self.assertEqual(normalize_heading("**上拉**"), "上拉")
+        self.assertEqual(normalize_heading(None), "")
+        self.assertEqual(normalize_heading(123), "")
+        self.assertEqual(base_heading(None), "")
+        bom_secs = parse_intent_sections("\ufeff## 1. 电气意图\n正文\n## 2. 去耦\n")
+        self.assertEqual([s["title"] for s in bom_secs], ["1. 电气意图", "2. 去耦"])
+        with self.assertRaises(ValueError):
+            parse_intent_sections(None)
 
     def test_parse_sections_and_table_subitems(self):
         intent = "# 标题\n\n## 1. 电气意图\n\n| 项 | 要求 |\n|---|---|\n| **上拉** | 4.7kΩ |\n| 去耦 | 100nF |\n\n## 2. 其他（说明）\n\n正文\n"
@@ -184,6 +191,44 @@ class IntentCoverageTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evaluate_intent_coverage(case)
             self.assertEqual(main(["intent-coverage", case]), 2)
+
+        from unittest import mock
+
+        with self.assertRaises(ValueError):
+            load_assertions(0)
+        with self.assertRaises(ValueError):
+            evaluate_intent_coverage(123)
+
+        # 批次 AG：Windows 记事本带 BOM 的 intent.md / assertions.json 均能正确识别首章节
+        with tempfile.TemporaryDirectory() as tmp2:
+            ic_dir = os.path.join(tmp2, "bom-case")
+            os.makedirs(ic_dir)
+            with open(os.path.join(ic_dir, "intent.md"), "wb") as f:
+                f.write(b"\xef\xbb\xbf" + "## 1. 电气意图\n\n正文\n\n## 2. 去耦电容\n".encode("utf-8"))
+            with open(os.path.join(ic_dir, "assertions.json"), "wb") as f:
+                f.write(b"\xef\xbb\xbf" + json.dumps({
+                    "assertions": [{"id": "A", "kind": "manual_confirm", "source": "intent.md 1. 电气意图"}]
+                }).encode("utf-8"))
+            cov_bom = evaluate_intent_coverage(ic_dir)
+            self.assertEqual(cov_bom["summary"]["intent_sections"], 2)
+            self.assertEqual(cov_bom["summary"]["covered_sections"], 1)
+            self.assertEqual(cov_bom["summary"]["traceable_assertions"], 1)
+
+            # 非字符串 source（如 dict）不得 str(dict) 后虚假匹配章节、虚增可追溯率
+            with open(os.path.join(ic_dir, "assertions.json"), "w", encoding="utf-8") as f:
+                json.dump({"assertions": [{"id": "A", "kind": "manual_confirm", "source": {"ref": "1. 电气意图"}}]}, f)
+            cov_dict_src = evaluate_intent_coverage(ic_dir)
+            self.assertEqual(cov_dict_src["summary"]["traceable_assertions"], 0)
+            self.assertEqual(cov_dict_src["summary"]["source_trace_rate"], 0.0)
+            self.assertEqual(cov_dict_src["summary"]["covered_sections"], 0)
+
+            # kind 推荐函数异常时只降级提示，不影响覆盖率统计
+            with mock.patch("assertboard.llm.prompt.recommend_kinds_for_intent", side_effect=RuntimeError("boom")):
+                cov_rec_fallback = evaluate_intent_coverage(ic_dir)
+            self.assertEqual(cov_rec_fallback["summary"]["intent_sections"], 2)
+            for sec_row in cov_rec_fallback["sections"]:
+                self.assertEqual(sec_row["suggested_kinds"], [])
+            render_intent_coverage_markdown(cov_rec_fallback).encode("utf-8")
 
     def test_non_utf8_intent_and_assertions_report_clear_errors(self):
         from assertboard.cli import main

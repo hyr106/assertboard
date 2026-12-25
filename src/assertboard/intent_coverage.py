@@ -23,9 +23,25 @@ _SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
 _NUMBER_PREFIX_RE = re.compile(r"^(?:\d+|[一二三四五六七八九十]+)[\.、\)]\s*")
 
 
+def _safe_str(value: Any) -> str:
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 def normalize_heading(title: str) -> str:
     """去掉章节序号、Markdown 粗体与空白，保留可匹配的核心标题。"""
-    text = title.strip().strip("#").strip()
+    if not isinstance(title, str):
+        return ""
+    text = title.strip().lstrip("\ufeff").strip("#").strip()
     text = _NUMBER_PREFIX_RE.sub("", text)
     text = text.replace("**", "").replace("`", "").strip()
     return re.sub(r"\s+", "", text)
@@ -33,6 +49,8 @@ def normalize_heading(title: str) -> str:
 
 def base_heading(normalized: str) -> str:
     """去掉标题末尾的括注说明（如「（dfm-prod-min 专项断言）」），便于匹配简短引用。"""
+    if not isinstance(normalized, str):
+        return ""
     for sep in ("（", "("):
         if sep in normalized:
             return normalized.split(sep, 1)[0].strip()
@@ -45,8 +63,11 @@ def _table_item_label(line: str) -> str:
     if not stripped.startswith("|"):
         return ""
     # 保护 Markdown 表格里转义的 \\|，避免把同一单元格拆成两列。
-    body = stripped.strip("|").replace("\\|", "\x00")
-    cells = [c.strip().replace("\x00", "|") for c in body.split("|")]
+    token = "\x00"
+    while token in stripped:
+        token += "\x00"
+    body = stripped.strip("|").replace("\\|", token)
+    cells = [c.strip().replace(token, "|") for c in body.split("|")]
     if not cells:
         return ""
     label = cells[0].replace("**", "").replace("`", "").strip()
@@ -56,6 +77,10 @@ def _table_item_label(line: str) -> str:
 
 
 def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
+    if not isinstance(intent_text, str):
+        raise ValueError(f"设计意图内容必须是字符串，实际为 {type(intent_text).__name__}")
+    if intent_text.startswith("\ufeff"):
+        intent_text = intent_text[1:]
     sections: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     fence_char = ""
@@ -108,8 +133,10 @@ def parse_intent_sections(intent_text: str) -> list[dict[str, Any]]:
 
 def load_assertions(path: str) -> list[dict[str, Any]]:
     """加载并校验断言集；空集、重复/空 ID、非对象条目直接报错。"""
+    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise
@@ -143,6 +170,15 @@ def load_assertions(path: str) -> list[dict[str, Any]]:
 
 
 def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) -> dict[str, Any]:
+    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
+        raise ValueError(f"案例目录路径必须是非空字符串或路径对象，实际为 {type(case_dir).__name__}")
+    case_dir = os.fspath(case_dir)
+    if assertions_path is not None and (
+        not isinstance(assertions_path, (str, os.PathLike)) or not str(assertions_path).strip()
+    ):
+        raise ValueError(f"断言集路径必须是非空字符串或路径对象，实际为 {type(assertions_path).__name__}")
+    if assertions_path is not None:
+        assertions_path = os.fspath(assertions_path)
     intent_path = os.path.join(case_dir, "intent.md")
     if not os.path.isfile(intent_path):
         raise FileNotFoundError(f"案例缺少 intent.md: {intent_path}")
@@ -152,10 +188,10 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
         raise FileNotFoundError(f"断言集不存在: {assertions_path}")
 
     try:
-        with open(intent_path, encoding="utf-8") as f:
+        with open(intent_path, encoding="utf-8-sig") as f:
             intent_text = f.read()
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ValueError(f"设计意图文件不可读: {intent_path}: {exc}") from exc
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"设计意图文件不可读: {intent_path}: {_safe_str(exc)}") from exc
     sections = parse_intent_sections(intent_text)
     assertions = load_assertions(assertions_path)
 
@@ -179,8 +215,8 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
     kind_counts: dict[str, int] = {}
     for a in assertions:
         aid = str(a.get("id", ""))
-        kind = str(a.get("kind", ""))
-        source = str(a.get("source", "") or "")
+        kind = _safe_str(a.get("kind", ""))
+        source = _safe_str(a.get("source")) if isinstance(a.get("source"), str) else ""
         source_norm = re.sub(r"\s+", "", source)
         kind_counts[kind] = kind_counts.get(kind, 0) + 1
         if kind not in known:
@@ -233,7 +269,13 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
             })
         suggested: list[str] = []
         if recommend_kinds_for_intent is not None and not hits:
-            suggested = recommend_kinds_for_intent(f"{s['title']}\n{s['body']}")[:8]
+            try:
+                raw_suggested = recommend_kinds_for_intent(f"{s['title']}\n{s['body']}")[:8]
+            except Exception:
+                # 推荐失败只影响「可参考 kind」提示，不影响覆盖率事实统计
+                raw_suggested = []
+            if isinstance(raw_suggested, (list, tuple)):
+                suggested = [_safe_str(k) for k in raw_suggested if isinstance(k, str)]
         section_rows.append({
             "title": s["title"],
             "normalized": title,
@@ -271,10 +313,16 @@ def evaluate_intent_coverage(case_dir: str, assertions_path: str | None = None) 
 
 
 def _md_cell(value: Any) -> str:
-    return str(value).replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    return _safe_str(value).replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
 
 
 def render_intent_coverage_markdown(report: dict[str, Any]) -> str:
+    if (
+        not isinstance(report, dict)
+        or not isinstance(report.get("summary"), dict)
+        or not isinstance(report.get("sections"), list)
+    ):
+        raise ValueError("覆盖率报告结构无效（缺少 summary/sections）")
     s = report["summary"]
     lines = [
         f"# 意图→断言覆盖率评测：{_md_cell(report['case'])}",

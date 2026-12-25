@@ -10135,6 +10135,29 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
     return _ok(a, evidence)
 
 
+def _safe_text(value: Any) -> str:
+    """转为可按 UTF-8 编码的字符串，防超大整数或异常 __str__ 击穿错误处理。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
+def _safe_param_repr(value: Any) -> str:
+    try:
+        text = repr(value)
+    except Exception:
+        text = _safe_text(value)
+    return _safe_text(text)
+
+
 def _non_finite_param_error(params: dict[str, Any]) -> str | None:
     """在参数树中查找非有限数值（NaN/Infinity）与溢出整数。
 
@@ -10154,7 +10177,7 @@ def _non_finite_param_error(params: dict[str, Any]) -> str | None:
             except OverflowError:
                 finite = False
             if not finite:
-                return f"断言参数含非有限或溢出的数值（{path} = {value!r}），无法求值"
+                return f"断言参数含非有限或溢出的数值（{path} = {_safe_param_repr(value)}），无法求值"
             continue
         if isinstance(value, dict):
             oid = id(value)
@@ -10162,7 +10185,8 @@ def _non_finite_param_error(params: dict[str, Any]) -> str | None:
                 continue
             seen.add(oid)
             for key, child in value.items():
-                child_path = f"{path}.{key}" if depth < 8 else f"{path}.*"
+                key_text = _safe_text(key) if isinstance(key, str) else _safe_param_repr(key)
+                child_path = f"{path}.{key_text}" if depth < 8 else f"{path}.*"
                 stack.append((child, child_path, depth + 1))
         elif isinstance(value, (list, tuple)):
             oid = id(value)
@@ -10177,16 +10201,19 @@ def _non_finite_param_error(params: dict[str, Any]) -> str | None:
 
 def evaluate(assertion: Assertion, ctx: Context) -> Result:
     """对单条断言求值。"""
-    fn = _EVALUATORS.get(assertion.kind)
+    fn = _EVALUATORS.get(assertion.kind) if isinstance(assertion.kind, str) else None
     if fn is None:
         return Result(
             assertion.id,
             assertion.kind,
             assertion.description,
             Verdict.ERROR,
-            note=f"未知的断言类型 {assertion.kind!r}，可用类型: {', '.join(available_kinds())}",
+            note=f"未知的断言类型 {_safe_param_repr(getattr(assertion, 'kind', ''))}，可用类型: {', '.join(available_kinds())}",
         )
-    bad_param = _non_finite_param_error(assertion.params)
+    try:
+        bad_param = _non_finite_param_error(assertion.params)
+    except Exception as exc:
+        bad_param = f"断言参数结构异常（无法完成非有限值预检）: {type(exc).__name__}: {_safe_text(exc)}"
     if bad_param:
         return Result(assertion.id, assertion.kind, assertion.description, Verdict.ERROR, note=bad_param)
     try:
@@ -10203,7 +10230,7 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             assertion.kind,
             assertion.description,
             Verdict.ERROR,
-            note="断言参数校验失败：" + "；".join(str(e) for e in param_errors[:4]),
+            note="断言参数校验失败：" + "；".join(_safe_text(e) for e in param_errors[:4]),
         )
     if ctx.netlist_error and assertion.kind in NETLIST_DEPENDENT_KINDS:
         # 网表不可用时不得用空网表求值：否则「证据缺失」会被误报成板子缺陷。
@@ -10222,7 +10249,7 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
             assertion.kind,
             assertion.description,
             Verdict.ERROR,
-            note=f"求值异常: {type(exc).__name__}: {exc}",
+            note=f"求值异常: {type(exc).__name__}: {_safe_text(exc)}",
         )
     try:
         return enrich_location(result, ctx)

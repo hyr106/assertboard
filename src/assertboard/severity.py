@@ -96,9 +96,23 @@ def normalize_severity(value: Any) -> str:
     return v if v in SEVERITIES else ""
 
 
+def _safe_str(value: Any) -> str:
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 def kind_severity(kind: str) -> str:
     """按断言类型返回默认严重度。"""
-    k = str(kind or "").strip()
+    k = _safe_str(kind).strip()
     if k in BLOCKER_KINDS:
         return "blocker"
     if k in MINOR_KINDS:
@@ -133,10 +147,10 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
 
     for item in items:
         raw_verdict = _field(item, "verdict", "")
-        verdict = str(getattr(raw_verdict, "value", raw_verdict) or "").upper()
-        kind = str(_field(item, "kind", "") or "")
+        verdict = _safe_str(getattr(raw_verdict, "value", raw_verdict) or "").upper()
+        kind = _safe_str(_field(item, "kind", "") or "")
         severity = resolve_severity(kind, _field(item, "severity", ""))
-        rid = str(_field(item, "id", "") or _field(item, "assertion_id", "") or "?")
+        rid = _safe_str(_field(item, "id", "") or _field(item, "assertion_id", "") or "?")
         if verdict not in counts[severity]:
             invalid.append(rid)
             continue

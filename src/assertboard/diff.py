@@ -27,6 +27,37 @@ VALID_REPORT_VERDICTS = ("PASS", "FAIL", "UNVERIFIABLE", "ERROR")
 POLICIES = ("new-fail", "new-fail-or-unverifiable", "any-fail")
 
 
+def _clean_utf8(text: str) -> str:
+    """把孤立代理字符替换为 '?'，确保文本可按 UTF-8 写盘与编码。"""
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_str(value: Any) -> str:
+    """安全转字符串（超大整数/异常 __str__ 不抛出）并清理孤立代理字符。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    return _clean_utf8(text)
+
+
+def _as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _bucket_items(buckets: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    raw = buckets.get(key) or []
+    if not isinstance(raw, list):
+        return []
+    return [it for it in raw if isinstance(it, dict)]
+
+
 def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
     """校验报告 JSON 的基础结构，避免畸形 results 条目在门禁/增量路径中崩溃。"""
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):
@@ -52,43 +83,45 @@ def validate_report(data: Any, *, source: str = "报告") -> dict[str, Any]:
 
 
 def load_report(path: str) -> dict[str, Any]:
+    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+        raise ValueError(f"报告路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
     try:
         with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         raise
-    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise ValueError(f"报告不可读或不是合法 JSON: {path}: {exc}") from exc
-    return validate_report(data, source=f"报告 {path} ")
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError(f"报告不可读或不是合法 JSON: {_safe_str(path)}: {_safe_str(exc)}") from exc
+    return validate_report(data, source=f"报告 {_safe_str(path)} ")
 
 
 def _index(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for r in report.get("results") or []:
         if isinstance(r, dict):
-            rid = str(r.get("id", "") or "")
+            rid = _safe_str(r.get("id", "") or "")
             if rid:
                 out[rid] = r
     return out
 
 
 def _entry(rid: str, old: dict[str, Any] | None, new: dict[str, Any] | None) -> dict[str, Any]:
-    base = new or old or {}
-    kind = str(base.get("kind", "") or "")
+    base = _as_dict(new or old)
+    kind = _safe_str(base.get("kind") or "")
     return {
-        "id": rid,
+        "id": _safe_str(rid),
         "kind": kind,
-        "description": str(base.get("description", "") or ""),
+        "description": _safe_str(base.get("description") or ""),
         "severity": resolve_severity(kind, base.get("severity", "")),
-        "old_verdict": str(old.get("verdict", "") or "") if old else None,
-        "new_verdict": str(new.get("verdict", "") or "") if new else None,
+        "old_verdict": _safe_str(old.get("verdict") or "") if isinstance(old, dict) else None,
+        "new_verdict": _safe_str(new.get("verdict") or "") if isinstance(new, dict) else None,
     }
 
 
 def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = "new-fail") -> dict[str, Any]:
     """对比前后两份报告并给出增量分类与门禁结论。"""
     if fail_on not in POLICIES:
-        raise ValueError(f"未知门禁策略: {fail_on}")
+        raise ValueError(f"未知门禁策略: {_safe_str(fail_on)}")
     validate_report(old, source="旧报告")
     validate_report(new, source="新报告")
     old_map, new_map = _index(old), _index(new)
@@ -175,13 +208,13 @@ def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = 
     return {
         "schema": 1,
         "old": {
-            "case": old.get("case", ""),
-            "generated_at": old.get("generated_at", ""),
+            "case": _safe_str(old.get("case", "")),
+            "generated_at": _safe_str(old.get("generated_at", "")),
             "release": rel_old,
         },
         "new": {
-            "case": new.get("case", ""),
-            "generated_at": new.get("generated_at", ""),
+            "case": _safe_str(new.get("case", "")),
+            "generated_at": _safe_str(new.get("generated_at", "")),
             "release": rel_new,
         },
         "summary": summary,
@@ -191,33 +224,39 @@ def compare_reports(old: dict[str, Any], new: dict[str, Any], *, fail_on: str = 
 
 
 def _release_label(report: dict[str, Any]) -> str:
-    rel = report.get("release")
-    return str(rel.get("label", "") or "") if isinstance(rel, dict) else ""
+    rel = _as_dict(report).get("release")
+    return _safe_str(rel.get("label") or "") if isinstance(rel, dict) else ""
 
 
 def _md_cell(value: object) -> str:
-    text = str(value if value is not None else "")
+    text = _safe_str(value)
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
     return text.replace("|", "\\|")
 
 
 def render_diff_markdown(diff: dict[str, Any]) -> str:
-    s = diff["summary"]
-    old, new = diff["old"], diff["new"]
+    if not isinstance(diff, dict) or not isinstance(diff.get("buckets"), dict):
+        raise ValueError("增量报告缺少有效的 buckets 对象")
+    buckets = diff["buckets"]
+    s = _as_dict(diff.get("summary"))
+    gate = _as_dict(diff.get("gate"))
+    old = _as_dict(diff.get("old"))
+    new = _as_dict(diff.get("new"))
     lines = [
         "# AssertBoard 版本增量验收报告",
         "",
-        f"- 旧版本：`{old.get('case', '')}` · {old.get('generated_at', '')} · {_release_label(old)}",
-        f"- 新版本：`{new.get('case', '')}` · {new.get('generated_at', '')} · {_release_label(new)}",
-        f"- 门禁策略：`{diff['gate']['policy']}`（{diff['gate']['rule']}）→ "
-        f"**{'通过' if diff['gate']['passed'] else '阻断'}**",
+        f"- 旧版本：`{_safe_str(old.get('case', ''))}` · {_safe_str(old.get('generated_at', ''))} · {_release_label(old)}",
+        f"- 新版本：`{_safe_str(new.get('case', ''))}` · {_safe_str(new.get('generated_at', ''))} · {_release_label(new)}",
+        f"- 门禁策略：`{_safe_str(gate.get('policy', ''))}`（{_safe_str(gate.get('rule', ''))}）→ "
+        f"**{'通过' if gate.get('passed') else '阻断'}**",
         "",
         "## 增量汇总",
         "",
         "| 已修复 | 新引入 FAIL | 仍存在 | 新变为 UNVERIFIABLE | UNV 已可判定 | 未变 | 新增断言 | 移除断言 |",
         "|---:|---:|---:|---:|---:|---:|---:|---:|",
-        f"| {s['fixed']} | {s['new_fail']} | {s['persisting']} | {s['new_unverifiable']} | "
-        f"{s['unverifiable_resolved']} | {s['unchanged']} | {s['added']} | {s['removed']} |",
+        f"| {_safe_str(s.get('fixed', 0))} | {_safe_str(s.get('new_fail', 0))} | {_safe_str(s.get('persisting', 0))} | "
+        f"{_safe_str(s.get('new_unverifiable', 0))} | {_safe_str(s.get('unverifiable_resolved', 0))} | "
+        f"{_safe_str(s.get('unchanged', 0))} | {_safe_str(s.get('added', 0))} | {_safe_str(s.get('removed', 0))} |",
         "",
     ]
 
@@ -231,7 +270,7 @@ def render_diff_markdown(diff: dict[str, Any]) -> str:
         ("removed", "移除断言（不在新报告中）"),
     ]
     for key, title in sections:
-        items = diff["buckets"].get(key) or []
+        items = _bucket_items(buckets, key)
         if not items:
             continue
         lines.append(f"## {title}（{len(items)}）")
@@ -239,14 +278,14 @@ def render_diff_markdown(diff: dict[str, Any]) -> str:
         lines.append("| ID | 类型 | 严重度 | 旧判定 | 新判定 | 描述 |")
         lines.append("|---|---|---|---|---|---|")
         for it in items:
-            kind = _md_cell(it["kind"]).replace("`", "\\`")
+            kind = _md_cell(it.get("kind", "")).replace("`", "\\`")
             lines.append(
-                f"| {_md_cell(it['id'])} | `{kind}` | {_md_cell(it['severity'])} | "
-                f"{_md_cell(it['old_verdict'] or '—')} | {_md_cell(it['new_verdict'] or '—')} | "
-                f"{_md_cell(it['description'])} |"
+                f"| {_md_cell(it.get('id', ''))} | `{kind}` | {_md_cell(it.get('severity', ''))} | "
+                f"{_md_cell(it.get('old_verdict') or '—')} | {_md_cell(it.get('new_verdict') or '—')} | "
+                f"{_md_cell(it.get('description', ''))} |"
             )
         lines.append("")
-    if not any(diff["buckets"].get(k) for k, _ in sections):
+    if not any(buckets.get(k) for k, _ in sections):
         lines.append("前后报告未发现判定变化。")
         lines.append("")
     return "\n".join(lines)
@@ -259,7 +298,9 @@ def _sarif_level(verdict: str) -> str:
 def _rules_for(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     seen: dict[str, dict[str, Any]] = {}
     for it in items:
-        kind = str(it.get("kind") or "unknown")
+        if not isinstance(it, dict):
+            continue
+        kind = _safe_str(it.get("kind") or "unknown")
         if kind not in seen:
             seen[kind] = {
                 "id": kind,
@@ -273,7 +314,7 @@ def _rules_for(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True) -> dict[str, Any]:
     """把单份报告转成 SARIF 2.1.0。"""
     validate_report(report, source="报告")
-    case = str(report.get("case", "") or "report")
+    case = _safe_str(report.get("case") or "report")
     case_uri = f"assertboard://{urllib.parse.quote(case, safe='')}"
     chosen: list[dict[str, Any]] = []
     for r in report.get("results") or []:
@@ -283,11 +324,12 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
     rules = _rules_for(chosen)
     results: list[dict[str, Any]] = []
     for r in chosen:
-        v = str(r.get("verdict", "")).upper()
-        rid = str(r.get("id", ""))
-        kind = str(r.get("kind") or "unknown")
+        v = _safe_str(r.get("verdict", "")).upper()
+        rid = _safe_str(r.get("id", ""))
+        kind = _safe_str(r.get("kind") or "unknown")
         sev = resolve_severity(kind, r.get("severity", ""))
-        msg = f"[{rid}] {r.get('description', '')} — {r.get('evidence', '') or r.get('note', '')}".strip()
+        ev_or_note = _safe_str(r.get("evidence") or r.get("note", ""))
+        msg = f"[{rid}] {_safe_str(r.get('description', ''))} — {ev_or_note}".strip()
         results.append({
             "ruleId": kind,
             "level": _sarif_level(v),
@@ -317,18 +359,21 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
 
 def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
     """增量报告转 SARIF：只报告新引入问题（new_fail + new_unverifiable）。"""
-    case = str(diff.get("new", {}).get("case", "") or "diff")
+    if not isinstance(diff, dict) or not isinstance(diff.get("buckets"), dict):
+        raise ValueError("增量报告缺少有效的 buckets 对象")
+    buckets = diff["buckets"]
+    case = _safe_str(_as_dict(diff.get("new")).get("case") or "diff")
     case_uri = f"assertboard://{urllib.parse.quote(case, safe='')}"
-    chosen = list(diff["buckets"].get("new_fail") or []) + list(diff["buckets"].get("new_unverifiable") or [])
+    chosen = _bucket_items(buckets, "new_fail") + _bucket_items(buckets, "new_unverifiable")
     rules = _rules_for(chosen)
     results: list[dict[str, Any]] = []
     for it in chosen:
-        verdict = str(it.get("new_verdict") or "FAIL")
-        msg = (
-            f"[{it['id']}] {verdict}（旧：{it.get('old_verdict') or '新增'}）：{it.get('description', '')}"
-        )
+        verdict = _safe_str(it.get("new_verdict") or "FAIL")
+        rid = _safe_str(it.get("id", ""))
+        old_v = _safe_str(it.get("old_verdict") or "新增")
+        msg = f"[{rid}] {verdict}（旧：{old_v}）：{_safe_str(it.get('description', ''))}"
         results.append({
-            "ruleId": it.get("kind") or "unknown",
+            "ruleId": _safe_str(it.get("kind") or "unknown"),
             "level": _sarif_level(verdict),
             "message": {"text": msg},
             "locations": [{
@@ -338,10 +383,10 @@ def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
                 }
             }],
             "properties": {
-                "assertion_id": it["id"],
-                "old_verdict": it.get("old_verdict"),
+                "assertion_id": rid,
+                "old_verdict": _safe_str(it["old_verdict"]) if it.get("old_verdict") is not None else None,
                 "new_verdict": verdict,
-                "severity": it.get("severity"),
+                "severity": _safe_str(it["severity"]) if it.get("severity") is not None else None,
             },
         })
     return {
@@ -357,7 +402,7 @@ def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
 def _xml_clean(text: object) -> str:
     """移除 XML 1.0 不允许的字符（控制字符、孤立代理项等），避免 JUnit 报告无法解析。"""
     return "".join(
-        ch for ch in str(text)
+        ch for ch in _safe_str(text)
         if ch in "\t\n\r" or 0x20 <= ord(ch) <= 0xD7FF or 0xE000 <= ord(ch) <= 0xFFFD or 0x10000 <= ord(ch) <= 0x10FFFF
     )
 
@@ -379,20 +424,20 @@ def report_to_junit(report: dict[str, Any], *, fail_on: str | None = None) -> st
     """
     validate_report(report, source="报告")
     if fail_on is not None and fail_on not in POLICIES:
-        raise ValueError(f"未知门禁策略: {fail_on}")
+        raise ValueError(f"未知门禁策略: {_safe_str(fail_on)}")
     gate_failed = fail_on is not None and not gate_report(report, fail_on=fail_on)["gate"]["passed"]
     block_unv = fail_on == "new-fail-or-unverifiable"
-    case = str(report.get("case", "") or "report")
+    case = _safe_str(report.get("case") or "report")
     rows = report.get("results") or []
     failures = errors = skipped = 0
     cases_xml: list[str] = []
     for r in rows:
-        rid = str(r.get("id", "?"))
-        kind = str(r.get("kind", ""))
-        desc = str(r.get("description", ""))
-        v = str(r.get("verdict", "")).upper()
+        rid = _safe_str(r.get("id", "?"))
+        kind = _safe_str(r.get("kind", ""))
+        desc = _safe_str(r.get("description", ""))
+        v = _safe_str(r.get("verdict", "")).upper()
         sev = resolve_severity(kind, r.get("severity", ""))
-        body = f"severity={sev}; verdict={v}; evidence={r.get('evidence', '')}; note={r.get('note', '')}"
+        body = f"severity={sev}; verdict={v}; evidence={_safe_str(r.get('evidence', ''))}; note={_safe_str(r.get('note', ''))}"
         head = (
             f'<testcase classname={_xml_attr("assertboard." + case)} '
             f'name={_xml_attr(rid + " " + kind)} time="0">'
@@ -442,21 +487,25 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
     ``new-fail``：仅 new_fail 记 failure；``new-fail-or-unverifiable``：new_fail 与
     new_unverifiable 均记 failure；``any-fail``：新报告中所有 FAIL/ERROR 均记 failure。
     """
-    gate_info = diff.get("gate") or {}
-    policy = str(gate_info.get("policy") or "new-fail")
+    if not isinstance(diff, dict) or not isinstance(diff.get("buckets"), dict):
+        raise ValueError("增量报告缺少有效的 buckets 对象")
+    buckets = diff["buckets"]
+    gate_info = _as_dict(diff.get("gate"))
+    policy = _safe_str(gate_info.get("policy") or "new-fail")
     if policy not in POLICIES:
         raise ValueError(f"未知门禁策略: {policy}")
-    case = str(diff.get("new", {}).get("case", "") or "diff")
-    new_fail_ids = {it["id"] for it in diff["buckets"].get("new_fail") or []}
-    new_unv_ids = {it["id"] for it in diff["buckets"].get("new_unverifiable") or []}
-    rows = (new_report or {}).get("results") or []
+    case = _safe_str(_as_dict(diff.get("new")).get("case") or "diff")
+    new_fail_ids = {_safe_str(it.get("id")) for it in _bucket_items(buckets, "new_fail")}
+    new_unv_ids = {_safe_str(it.get("id")) for it in _bucket_items(buckets, "new_unverifiable")}
+    raw_rows = _as_dict(new_report).get("results") or []
+    rows = [r for r in raw_rows if isinstance(r, dict)] if isinstance(raw_rows, list) else []
     failures = skipped = errors = 0
     cases_xml: list[str] = []
     for r in rows:
-        rid = str(r.get("id", "?"))
-        kind = str(r.get("kind", ""))
-        desc = str(r.get("description", ""))
-        v = str(r.get("verdict", "")).upper()
+        rid = _safe_str(r.get("id", "?"))
+        kind = _safe_str(r.get("kind", ""))
+        desc = _safe_str(r.get("description", ""))
+        v = _safe_str(r.get("verdict", "")).upper()
         sev = resolve_severity(kind, r.get("severity", ""))
         head = (
             f'<testcase classname={_xml_attr("assertboard." + case)} '
@@ -507,6 +556,11 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
 
 def write_text(path: str, text: str) -> None:
     """原子写出 diff/gate 报告：失败时保留旧报告并清理临时文件。"""
+    if not isinstance(path, (str, os.PathLike)) or not str(path).strip():
+        raise ValueError(f"输出路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    if not isinstance(text, str):
+        raise ValueError(f"写出内容必须是字符串，实际为 {type(text).__name__}")
+    text = _clean_utf8(text)
     parent = os.path.dirname(os.path.abspath(path))
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -514,7 +568,7 @@ def write_text(path: str, text: str) -> None:
     existing_mode = None
     try:
         existing_mode = os.stat(path).st_mode & 0o7777
-    except OSError:
+    except (OSError, ValueError):
         pass
     fd, tmp_path = tempfile.mkstemp(
         prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory
@@ -538,11 +592,11 @@ def write_text(path: str, text: str) -> None:
 def gate_report(report: dict[str, Any], *, fail_on: str = "any-fail") -> dict[str, Any]:
     """单报告门禁（无基线时）：根据现有 verdict 直接判定。"""
     if fail_on not in POLICIES:
-        raise ValueError(f"未知门禁策略: {fail_on}")
+        raise ValueError(f"未知门禁策略: {_safe_str(fail_on)}")
     validate_report(report, source="报告")
     results = report.get("results") or []
-    fails = [str(r.get("id", "")) for r in results if str(r.get("verdict", "")).upper() in FAIL_VERDICTS]
-    unvs = [str(r.get("id", "")) for r in results if str(r.get("verdict", "")).upper() == "UNVERIFIABLE"]
+    fails = [_safe_str(r.get("id", "")) for r in results if str(r.get("verdict", "")).upper() in FAIL_VERDICTS]
+    unvs = [_safe_str(r.get("id", "")) for r in results if str(r.get("verdict", "")).upper() == "UNVERIFIABLE"]
     if not results:
         passed = False
         rule = "报告断言结果为空，拒绝放行"
@@ -558,8 +612,8 @@ def gate_report(report: dict[str, Any], *, fail_on: str = "any-fail") -> dict[st
     rel = release_summary(results)
     return {
         "schema": 1,
-        "case": report.get("case", ""),
-        "generated_at": report.get("generated_at", ""),
+        "case": _safe_str(report.get("case", "")),
+        "generated_at": _safe_str(report.get("generated_at", "")),
         "release": rel,
         "gate": {"policy": fail_on, "passed": passed, "rule": rule},
         "fail_ids": fails,

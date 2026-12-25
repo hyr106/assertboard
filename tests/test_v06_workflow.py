@@ -386,6 +386,34 @@ class TestDiffAndGate(unittest.TestCase):
         )
         self.assertIn("前后报告未发现判定变化。", md_unchanged)
 
+        # 批次 AG：含孤立代理字符/超大整数字段时各格式渲染可编码且 JUnit 可解析
+        old_s = {"case": "c\ud800", "results": [{"id": "A", "kind": "k", "verdict": "PASS", "description": "d\ud800"}]}
+        new_s = {"case": "c\ud800", "results": [
+            {"id": "A", "kind": 10**5000, "verdict": "FAIL", "description": "d\ud800", "note": "n\ud800"}
+        ]}
+        d_s = compare_reports(old_s, new_s)
+        render_diff_markdown(d_s).encode("utf-8")
+        json.dumps(d_s, ensure_ascii=False).encode("utf-8")
+        json.dumps(diff_to_sarif(d_s), ensure_ascii=False).encode("utf-8")
+        json.dumps(report_to_sarif(new_s), ensure_ascii=False).encode("utf-8")
+        ET.fromstring(junit_for_diff(d_s, new_s))
+        ET.fromstring(report_to_junit(new_s))
+        with self.assertRaises(ValueError):
+            render_diff_markdown(None)
+        with self.assertRaises(ValueError):
+            diff_to_sarif({"new": {}})
+        with self.assertRaises(ValueError):
+            junit_for_diff({}, new_s)
+        junit_fallback = junit_for_diff(
+            {"gate": {"policy": "new-fail"}, "buckets": {"new_fail": [{"id": "GHOST"}]}},
+            [1, 2],
+        )
+        ET.fromstring(junit_fallback)
+        with self.assertRaises(ValueError):
+            gate_report(new_s, fail_on=10**5000)
+        with self.assertRaises(ValueError):
+            compare_reports(old_s, new_s, fail_on=10**5000)
+
     def test_sarif_uri_is_percent_encoded_and_empty_kind_falls_back(self):
         report = {"case": "板子 1/2", "results": [
             {"id": "A", "kind": "", "verdict": "FAIL", "description": "描述"},
@@ -481,6 +509,17 @@ class TestDiffAndGate(unittest.TestCase):
                 f.write(b"\xff\xfe" + '{"case": "u16", "results": []}'.encode("utf-16-le"))
             with self.assertRaisesRegex(ValueError, "报告不可读或不是合法 JSON"):
                 load_report(u16_path)
+            for bad_path in (0, 1, 123, 10**5000, None, "", "   "):
+                with self.subTest(kind=type(bad_path).__name__):
+                    with self.assertRaisesRegex(ValueError, "路径必须是非空"):
+                        load_report(bad_path)
+            from assertboard.diff import write_text as _write_text_diff
+            with self.assertRaises(ValueError):
+                _write_text_diff(0, "x")
+            non_str_out = os.path.join(td, "non-str.txt")
+            with self.assertRaises(ValueError):
+                _write_text_diff(non_str_out, 123)
+            self.assertFalse(os.path.exists(non_str_out))
 
     def test_empty_results_never_pass_gate(self):
         empty = {"case": "x", "results": []}
@@ -534,6 +573,13 @@ class TestDiffAndGate(unittest.TestCase):
             report_to_sarif(dup)
         with self.assertRaises(ValueError):
             report_to_junit(dup)
+        # 批次 AG：kind 为超大整数时门禁/增量/投板结论不崩
+        big_kind = {"case": "x", "results": [{"id": "A", "kind": 10**5000, "verdict": "FAIL"}]}
+        validate_report(big_kind)
+        self.assertFalse(gate_report(big_kind)["gate"]["passed"])
+        compare_reports(big_kind, big_kind)
+        json.dumps(report_to_sarif(big_kind), ensure_ascii=False).encode("utf-8")
+        ET.fromstring(report_to_junit(big_kind))
 
     def test_load_assertions_read_errors_become_value_error(self):
         with tempfile.TemporaryDirectory() as td:
@@ -557,6 +603,15 @@ class TestDiffAndGate(unittest.TestCase):
             from pathlib import Path as _P
             with self.assertRaisesRegex(ValueError, "不可读或不是合法 JSON"):
                 load_assertions(_P(bad_json))
+            from unittest import mock
+            with self.assertRaisesRegex(ValueError, "路径必须是非空"):
+                load_assertions(10**5000)
+            valid_json = os.path.join(td, "valid-for-mock.json")
+            with open(valid_json, "w", encoding="utf-8") as f:
+                f.write("{}")
+            with mock.patch("json.load", return_value={"assertions": [{"id": "A", "kind": 10**5000}]}):
+                with self.assertRaisesRegex(ValueError, r"assertions\[0\] 字段非法"):
+                    load_assertions(valid_json)
 
     def test_build_context_normalizes_null_project_paths_and_case(self):
         with tempfile.TemporaryDirectory() as td:
@@ -582,6 +637,29 @@ class TestDiffAndGate(unittest.TestCase):
             self.assertEqual(ctx.sch_dir, "")
             report = run_case(case)
             self.assertEqual(report.case, "case-dir")
+
+            from assertboard.engine import render_markdown
+            from unittest import mock
+            with self.assertRaises(ValueError):
+                build_context(123)
+            big_meta = {
+                "case": 10**5000,
+                "project": {
+                    "runtime_only": True,
+                    "netlist": 10**5000,
+                    "production_detail_prefixes": [10**5000, "A"],
+                },
+                "assertions": [{"id": "A", "kind": "manual_confirm", "params": {"threshold": 10**5000}}],
+            }
+            with mock.patch("json.load", return_value=big_meta):
+                _meta_b, _assertions_b, ctx_big = build_context(case)
+                self.assertEqual(ctx_big.netlist_path, "")
+                self.assertEqual(ctx_big.runtime_detail_prefixes, ["A"])
+                rep_big = run_case(case)
+            self.assertIsInstance(rep_big.case, str)
+            self.assertEqual(len(rep_big.results), 1)
+            self.assertEqual(rep_big.results[0].verdict, Verdict.ERROR)
+            render_markdown(rep_big).encode("utf-8")
 
     def test_assertion_file_rejects_empty_duplicate_and_bad_shapes(self):
         bad_cases = [
@@ -643,6 +721,42 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("断言集为空", err.getvalue())
 
+        # 批次 AG：run 输出不得覆盖输入断言集，也不得多个输出参数指向同一文件
+        with tempfile.TemporaryDirectory() as td:
+            rcase = os.path.join(td, "rcase")
+            os.makedirs(rcase)
+            a_path = os.path.join(rcase, "assertions.json")
+            original_payload = {
+                "case": "x",
+                "project": {"runtime_only": True},
+                "assertions": [{"id": "A", "kind": "manual_confirm", "params": {}}],
+            }
+            with open(a_path, "w", encoding="utf-8") as f:
+                json.dump(original_payload, f)
+            for extra in (["--json", a_path], ["--md", a_path], ["--html", a_path]):
+                err_o = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err_o):
+                    rc_o = main(["run", rcase, *extra])
+                self.assertEqual(rc_o, 2, extra)
+                self.assertIn("不得覆盖输入断言集", err_o.getvalue())
+                with open(a_path, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f), original_payload)
+            shared = os.path.join(td, "both.out")
+            err_s = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err_s):
+                rc_s = main(["run", rcase, "--json", shared, "--md", shared])
+            self.assertEqual(rc_s, 2)
+            self.assertIn("会互相覆盖", err_s.getvalue())
+            self.assertFalse(os.path.exists(shared))
+            j_out = os.path.join(td, "ok.json")
+            m_out = os.path.join(td, "ok.md")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc_ok = main(["run", rcase, "--json", j_out, "--md", m_out, "--quiet"])
+            self.assertIn(rc_ok, (0, 1))
+            with open(j_out, encoding="utf-8") as f:
+                self.assertIn("results", json.load(f))
+            self.assertTrue(os.path.getsize(m_out) > 0)
+
     def test_cli_gate_reports_malformed_baseline_without_traceback(self):
         with tempfile.TemporaryDirectory() as td:
             bad = os.path.join(td, "bad.json")
@@ -653,6 +767,48 @@ class TestDiffAndGate(unittest.TestCase):
                 code = main(["gate", bad])
             self.assertEqual(code, 2)
             self.assertIn("results[0] 必须是对象", err.getvalue())
+
+        # 批次 AG：磁盘合法 JSON 内的 \ud800 与含 NUL 的输出路径不得让 CLI 泄裸异常
+        with tempfile.TemporaryDirectory() as td2:
+            old_p = os.path.join(td2, "old-surrogate.json")
+            new_p = os.path.join(td2, "new-surrogate.json")
+            with open(old_p, "w", encoding="utf-8") as f:
+                json.dump({"case": "c", "results": [{"id": "A", "kind": "k", "verdict": "PASS", "description": "d\ud800"}]}, f)
+            with open(new_p, "w", encoding="utf-8") as f:
+                json.dump({"case": "c", "results": [{"id": "A", "kind": "k", "verdict": "FAIL", "description": "d\ud800"}]}, f)
+            out_paths = [
+                os.path.join(td2, "d.json"),
+                os.path.join(td2, "d.md"),
+                os.path.join(td2, "d.sarif"),
+                os.path.join(td2, "d.xml"),
+            ]
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc_diff = main([
+                    "diff", old_p, new_p,
+                    "--json", out_paths[0], "--md", out_paths[1],
+                    "--sarif", out_paths[2], "--junit", out_paths[3],
+                ])
+            self.assertEqual(rc_diff, 1)
+            with open(out_paths[0], encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["summary"]["new_fail"], 1)
+            for p in out_paths[1:]:
+                with open(p, encoding="utf-8") as f:
+                    f.read().encode("utf-8")
+            ET.parse(out_paths[3])
+            err_g = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err_g):
+                rc_gate = main([
+                    "gate", new_p, "--since", old_p,
+                    "--json", os.path.join(td2, "g.json"),
+                    "--sarif", os.path.join(td2, "g.sarif"),
+                    "--junit", os.path.join(td2, "g.xml"),
+                ])
+            self.assertEqual(rc_gate, 1, err_g.getvalue())
+            err_n = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err_n):
+                rc_null = main(["diff", old_p, new_p, "--md", "bad\x00path.md"])
+            self.assertEqual(rc_null, 2)
+            self.assertNotIn("Traceback", err_n.getvalue())
 
     def test_gate_report(self):
         r = {"case": "x", "results": [_report_result("A", "PASS"), _report_result("B", "UNVERIFIABLE")]}
