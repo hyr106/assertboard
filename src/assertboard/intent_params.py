@@ -1509,6 +1509,8 @@ def production_intent_error(kind: str, params: dict) -> str:
         for key in ("require_all", "require_in_library"):
             if key in params and type(params[key]) is not bool:
                 return f"{key} 须为布尔值"
+        if params.get("require_all", True) is False and params.get("require_in_library", False) is False:
+            return "require_all 与 require_in_library 不能同时为 False（不产生任何编号或库核对项，会空转通过）"
         if "ignore_designators" in params and not _str_list_ok(
             params["ignore_designators"], allow_empty=True
         ):

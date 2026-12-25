@@ -1117,9 +1117,11 @@ def eval_lcsc_coverage(a: Assertion, ctx: Context) -> Result:
             f"；系统库 {lib.get('systemLib')} 命中 {len(ids) - len(miss_lib)}/{len(ids)} 个编号"
         )
 
+    raw_unique = summary.get("uniqueLcsc")
+    unique_count = len(raw_unique) if isinstance(raw_unique, list) else 0
     ev_text = (
         f"{side} 侧：器件 {comp_count} 个、唯一立创编号 "
-        f"{len(summary.get('uniqueLcsc') or [])} 个、缺编号 {len(missing)} 个"
+        f"{unique_count} 个、缺编号 {len(missing)} 个"
         + (f"（已豁免 {sorted(ignore)}）" if ignore else "")
         + lib_note
         + f"；来源 {ev.source}（CLI {ev.cli_version}）"
@@ -1293,6 +1295,11 @@ def eval_pcb_drc_groups(a: Assertion, ctx: Context) -> Result:
             return _unverifiable(
                 a,
                 f"PCB {name} 的 DRC 分组违规计数大于 0，但 totalCount={total}，证据自相矛盾，无法判定",
+            )
+        if total > 0 and nonzero_groups == 0:
+            return _unverifiable(
+                a,
+                f"PCB {name} 的 totalCount={total} 大于 0，但所有 DRC 分组违规计数均为 0，证据自相矛盾，无法判定",
             )
         if state == "failed" and nonzero_groups == 0:
             return _unverifiable(

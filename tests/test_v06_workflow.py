@@ -1435,6 +1435,81 @@ class TestTemplatesAndSuggest(unittest.TestCase):
         self.assertIn("A\\|B", md)
         self.assertIn("sda_net\\|scl_net 需确认", md)
         self.assertIn("第一行 第二行", md)
+        from types import SimpleNamespace as _SN_aw
+
+        from assertboard.templates import (
+            render_suggest_markdown as _render_aw,
+            suggest_for_context as _sg_aw,
+        )
+        for bad_res in (None, [1, 2], "text"):
+            with self.assertRaises(ValueError):
+                _render_aw(bad_res)
+        # 字符串类型的模块列表不得逐字拆成 "i, 2, c"；非字典候选与非 list 参数不得抛异常
+        md_odd = _render_aw({
+            "case": "c",
+            "detected_modules": "i2c",
+            "selected_modules": "i2c",
+            "candidates": "bad",
+        })
+        self.assertNotIn("i, 2, c", md_odd)
+        self.assertIn("未检测到匹配的领域模板", md_odd)
+        md_mixed = _render_aw({
+            "case": "c",
+            "detected_modules": [],
+            "selected_modules": ["i2c", 123],
+            "candidates": [
+                None,
+                42,
+                "str",
+                {"module": "i2c"},
+                {
+                    "module": "i2c",
+                    "id": "I|1\nX" + chr(0xD800),
+                    "kind": "k",
+                    "params": "not-dict",
+                    "needs_input": "not-list",
+                    "source": "s\n2",
+                    "description": None,
+                },
+            ],
+        })
+        md_mixed.encode("utf-8")
+        self.assertNotIn(chr(0xD800), md_mixed)
+        self.assertIn("I\\|1 X?", md_mixed)
+        # suggest_for_context 对缺失 netlist 的 ctx 明确拒绝，对含非字符串网络名/None 位号的网表稳健排序
+        for bad_ctx in (None, object(), _SN_aw(netlist=None)):
+            with self.assertRaises(ValueError):
+                _sg_aw(bad_ctx)
+        raw_ctx = _SN_aw(
+            netlist=_SN_aw(
+                all_pins=lambda: [
+                    ("C1", _SN_aw(net="GND")),
+                    ("C2", _SN_aw(net=123)),
+                    ("C3", _SN_aw(net="3V3")),
+                    ("C4", "not-a-pin"),
+                ],
+                components={
+                    "C1": _SN_aw(
+                        designator=None, value="1k", device_name="R",
+                        supplier_part="C1", supplier_footprint="0603",
+                    ),
+                    "C2": _SN_aw(
+                        designator="R1", value="1k", device_name="R",
+                        supplier_part="C1", supplier_footprint="0603",
+                    ),
+                },
+            ),
+            case_name="syn" + chr(0xD800),
+        )
+        out_empty = _sg_aw(raw_ctx, modules=[])
+        self.assertEqual(out_empty["selected_modules"], [])
+        self.assertNotIn(chr(0xD800), out_empty["case"])
+        out_auto = _sg_aw(raw_ctx)
+        self.assertIsInstance(out_auto["candidates"], list)
+        _render_aw(out_auto).encode("utf-8")
+        # 正常上下文下渲染输出保持完整可读且可 UTF-8 编码
+        _, _, good_ctx = build_context(_case("i2c-pullup-min"))
+        _render_aw(_sg_aw(good_ctx, all_packs=True)).encode("utf-8")
 
     def test_cli_suggest_read_only(self):
         tmp = tempfile.mkdtemp(prefix="assertboard-test-suggest-")

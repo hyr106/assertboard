@@ -819,6 +819,40 @@ class TestLcscCoverage(unittest.TestCase):
         )
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
         self.assertIn("缺编号清单", r.note)
+        # 验收语义：require_all 关闭且 require_in_library 关闭（显式或默认省略 False）不得空转 PASS
+        prod_miss = production()
+        prod_miss["pcb"]["summary"]["components"] = 295
+        prod_miss["pcb"]["summary"]["missingLcsc"] = ["U6"]
+        for bad_p in (
+            {"side": "pcb", "require_all": False, "require_in_library": False},
+            {"side": "pcb", "require_all": False},
+        ):
+            r_vac = evaluate(assertion("lcsc_coverage", bad_p), make_ctx(evidence(prod_miss)))
+            self.assertEqual(r_vac.verdict, Verdict.ERROR, r_vac.note)
+            self.assertIn("require_all", r_vac.note)
+            self.assertIn("不能同时为 False", r_vac.note)
+        # 仍保留至少一项有效核对的组合不受影响
+        r_only_missing = evaluate(
+            assertion("lcsc_coverage", {"side": "pcb", "require_all": True, "require_in_library": False}),
+            make_ctx(evidence(prod_miss)),
+        )
+        self.assertEqual(r_only_missing.verdict, Verdict.FAIL)
+        r_lib_only = evaluate(
+            assertion("lcsc_coverage", {"side": "pcb", "require_all": False, "require_in_library": True}),
+            make_ctx(evidence(prod_miss)),
+        )
+        self.assertNotEqual(r_lib_only.verdict, Verdict.ERROR)
+        # uniqueLcsc 为非 list 时不得按字符数误算或在 len() 上抛 TypeError
+        for bad_unique, expected_cnt in (("C14663", 0), (123, 0), (["C130719", "C3001172"], 2)):
+            prod_u = production()
+            prod_u["sch"]["summary"]["missingLcsc"] = []
+            prod_u["sch"]["summary"]["uniqueLcsc"] = bad_unique
+            r_u = evaluate(
+                assertion("lcsc_coverage", {"side": "schematic", "require_in_library": False}),
+                make_ctx(evidence(prod_u)),
+            )
+            self.assertEqual(r_u.verdict, Verdict.PASS, r_u.note)
+            self.assertIn(f"唯一立创编号 {expected_cnt} 个", r_u.evidence)
 
     def test_unique_lcsc_non_list_is_unverifiable(self):
         prod = production()
@@ -955,6 +989,45 @@ class TestDrcGroups(unittest.TestCase):
         ev = evidence(pcbs=self._pcb(groups=[], totalCount=1))
         r = evaluate(assertion("pcb_drc_groups", {"ignore_groups": []}), make_ctx(ev))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        # 非空分组但计数全为 0、state=passed，而 totalCount>0：属于计数自相矛盾，不可判 PASS
+        r_zero_groups = evaluate(
+            assertion("pcb_drc_groups", {}),
+            make_ctx(
+                evidence(
+                    pcbs=self._pcb(
+                        state="passed",
+                        totalCount=5,
+                        failedItems=0,
+                        groups=[{"name": "Clearance Error", "count": 0}],
+                        violations=[],
+                    )
+                )
+            ),
+        )
+        self.assertEqual(r_zero_groups.verdict, Verdict.UNVERIFIABLE, r_zero_groups.evidence)
+        self.assertIn("totalCount=5", r_zero_groups.note)
+        self.assertIn("矛盾", r_zero_groups.note)
+        # 正常 0 违规分组仍判 PASS，豁免分组后的 PASS 口径不变
+        r_clean = evaluate(
+            assertion("pcb_drc_groups", {}),
+            make_ctx(
+                evidence(
+                    pcbs=self._pcb(
+                        state="passed",
+                        totalCount=0,
+                        failedItems=0,
+                        groups=[{"name": "Clearance Error", "count": 0}],
+                        violations=[],
+                    )
+                )
+            ),
+        )
+        self.assertEqual(r_clean.verdict, Verdict.PASS, r_clean.evidence)
+        r_exempt = evaluate(
+            assertion("pcb_drc_groups", {"ignore_groups": ["Netlist Error"]}),
+            make_ctx(evidence(pcbs=self._pcb())),
+        )
+        self.assertEqual(r_exempt.verdict, Verdict.PASS, r_exempt.evidence)
 
 
 class TestRuntimeReselection(unittest.TestCase):
@@ -1160,6 +1233,8 @@ class TestProductionParamValidation(unittest.TestCase):
             ("key_part_present", {"parts": [{"designator": "U1", "lcsc_id": "C1"}]}),
             ("lcsc_coverage", {"side": "foo"}),
             ("lcsc_coverage", {"require_all": "false"}),
+            ("lcsc_coverage", {"require_all": False, "require_in_library": False}),
+            ("lcsc_coverage", {"require_all": False}),
             ("nets_all_routed", {"max_unrouted": -1}),
             ("nets_all_routed", {"expected_nets": 0}),
             ("pcb_drc_groups", {"max_count": -1}),

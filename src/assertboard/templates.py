@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .assertion import _safe_text
 from .llm.prompt import KIND_SPECS
 
 MODULE_NAMES = {
@@ -33,9 +34,16 @@ def _norm_net(s: str) -> str:
 
 def _all_nets(ctx: Any) -> list[str]:
     out: list[str] = []
-    for _comp, pin in ctx.netlist.all_pins():
-        if pin.net and pin.net not in out:
-            out.append(pin.net)
+    netlist = getattr(ctx, "netlist", None)
+    all_pins = getattr(netlist, "all_pins", None)
+    if not callable(all_pins):
+        return out
+    for item in all_pins():
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            continue
+        net = getattr(item[1], "net", None)
+        if isinstance(net, str) and net and net not in out:
+            out.append(net)
     return sorted(out)
 
 
@@ -96,12 +104,16 @@ def _rail_net(nets: list[str], prefer: tuple[str, ...] = _DEFAULT_RAIL_PREFER) -
 
 
 def _components(ctx: Any) -> list[Any]:
-    return sorted(ctx.netlist.components.values(), key=lambda c: c.designator)
+    netlist = getattr(ctx, "netlist", None)
+    comps = getattr(netlist, "components", None)
+    if not isinstance(comps, dict):
+        return []
+    return sorted(comps.values(), key=lambda c: _safe_text(getattr(c, "designator", "")))
 
 
 def _component_text(c: Any) -> str:
     return " ".join(
-        str(x or "") for x in (c.designator, c.value, c.device_name, c.supplier_part, c.supplier_footprint)
+        _safe_text(getattr(c, k, "")) for k in ("designator", "value", "device_name", "supplier_part", "supplier_footprint")
     ).upper()
 
 
@@ -558,16 +570,19 @@ def _enforce_netlist_grounding(cand: dict[str, Any], nets: set[str]) -> dict[str
             missing.setdefault(path, val)
     if missing and cand.get("inferred"):
         cand["inferred"] = False
-        needs = list(cand.get("needs_input") or [])
+        raw_needs = cand.get("needs_input")
+        needs = list(raw_needs) if isinstance(raw_needs, (list, tuple)) else []
         for key, val in missing.items():
-            if not any(str(item).startswith(key) for item in needs):
-                needs.append(f"{key}（未在网表中找到，当前占位 {val}）")
+            if not any(_safe_text(item).startswith(key) for item in needs):
+                needs.append(f"{key}（未在网表中找到，当前占位 {_safe_text(val)}）")
         cand["needs_input"] = needs
     return cand
 
 
 def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs: bool = False) -> dict[str, Any]:
     """为已构建的 Context 生成候选断言列表（不写文件、不修改工程）。"""
+    if ctx is None or getattr(ctx, "netlist", None) is None:
+        raise ValueError("ctx 必须带有可用的 netlist（原理图网表上下文）")
     detected = detect_modules(ctx)
     if all_packs:
         selected = list(MODULE_ORDER)
@@ -591,7 +606,7 @@ def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs
         candidates.extend(_enforce_netlist_grounding(c, net_set) for c in built)
     return {
         "schema": 1,
-        "case": str(getattr(ctx, "case_name", "") or getattr(ctx, "case_dir", "")),
+        "case": _safe_text(getattr(ctx, "case_name", "") or getattr(ctx, "case_dir", "")),
         "detected_modules": detected,
         "selected_modules": selected,
         "auto_write": False,
@@ -601,40 +616,60 @@ def suggest_for_context(ctx: Any, modules: list[str] | None = None, *, all_packs
 
 
 def _md_cell(value: Any) -> str:
-    return str(value).replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    return _safe_text(value).replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+
+
+def _name_list(value: Any) -> str:
+    if not isinstance(value, (list, tuple)):
+        return ""
+    return ", ".join(_md_cell(v) for v in value if v is not None and _safe_text(v))
 
 
 def render_suggest_markdown(result: dict[str, Any]) -> str:
+    if not isinstance(result, dict):
+        raise ValueError("result 必须是 suggest_for_context 返回的字典")
     lines = [
         f"# 领域断言候选建议：{_md_cell(result.get('case', ''))}",
         "",
-        f"- 自动检测到的模块：{', '.join(result.get('detected_modules') or []) or '（无）'}",
-        f"- 本次展示模块：{', '.join(result.get('selected_modules') or []) or '（无）'}",
+        f"- 自动检测到的模块：{_name_list(result.get('detected_modules')) or '（无）'}",
+        f"- 本次展示模块：{_name_list(result.get('selected_modules')) or '（无）'}",
         "- 说明：仅生成候选建议，**不自动写入断言集**；所有候选的 `source` 均为待补占位，必须补齐设计意图依据后才可合并。",
         "",
     ]
-    items = result.get("candidates") or []
+    raw_items = result.get("candidates")
+    items = [c for c in raw_items if isinstance(c, dict)] if isinstance(raw_items, list) else []
     if not items:
         lines.append("未检测到匹配的领域模板，可使用 `--modules` 指定模块（如 `--modules i2c`）或 `--all`。")
         return "\n".join(lines)
-    for mod in result.get("selected_modules") or []:
-        mod_items = [c for c in items if c["module"] == mod]
+    raw_mods = result.get("selected_modules")
+    mods = [m for m in raw_mods if isinstance(m, str)] if isinstance(raw_mods, (list, tuple)) else []
+    for mod in mods:
+        mod_items = [c for c in items if c.get("module") == mod]
         if not mod_items:
             continue
-        lines.append(f"## {MODULE_NAMES.get(mod, mod)}（{len(mod_items)} 条候选）")
+        lines.append(f"## {_md_cell(MODULE_NAMES.get(mod, mod))}（{len(mod_items)} 条候选）")
         lines.append("")
         lines.append("| 候选 ID | 断言类型 | 参数摘要 | 推断状态 | 仍需补充 |")
         lines.append("|---|---|---|---|---|")
         for c in mod_items:
-            params_short = ", ".join(f"{k}={v}" for k, v in c["params"].items())
+            pdict = c.get("params") if isinstance(c.get("params"), dict) else {}
+            params_short = ", ".join(f"{_safe_text(k)}={_safe_text(v)}" for k, v in pdict.items())
             if len(params_short) > 100:
                 params_short = params_short[:97] + "…"
             params_short = _md_cell(params_short)
-            state = "已从网表推断" if c["inferred"] else "需人工填写"
-            needs = _md_cell("；".join(c.get("needs_input") or []) or "—")
-            lines.append(f"| {c['id']} | `{c['kind']}` | {params_short} | {state} | {needs} |")
+            state = "已从网表推断" if c.get("inferred") else "需人工填写"
+            raw_needs = c.get("needs_input")
+            needs_items = raw_needs if isinstance(raw_needs, (list, tuple)) else []
+            needs = _md_cell("；".join(_safe_text(x) for x in needs_items) or "—")
+            lines.append(
+                f"| {_md_cell(c.get('id', ''))} | `{_md_cell(c.get('kind', ''))}` "
+                f"| {params_short} | {state} | {needs} |"
+            )
         lines.append("")
         for c in mod_items:
-            lines.append(f"- **{c['id']}** {_md_cell(c['description'])}（来源：`{c['source']}`）")
+            lines.append(
+                f"- **{_md_cell(c.get('id', ''))}** {_md_cell(c.get('description'))}"
+                f"（来源：`{_md_cell(c.get('source'))}`）"
+            )
         lines.append("")
     return "\n".join(lines)
