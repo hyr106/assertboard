@@ -1430,6 +1430,34 @@ def _cmd_repair(args: argparse.Namespace) -> int:
         print(f"错误: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    out_flags = [("--json", args.json)]
+    if not args.apply_confirmed:
+        out_flags.append(("--md", args.md))
+    seen_out: dict[str, str] = {}
+    for flag_name, val in out_flags:
+        if not val:
+            continue
+        key = os.path.normcase(os.path.abspath(val))
+        if key in seen_out:
+            print(
+                f"错误: {seen_out[key]} 与 {flag_name} 指向同一文件 {val}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_out[key] = flag_name
+        if args.assertions and key == _norm_path_key(args.assertions):
+            print(
+                f"错误: {flag_name} 不得覆盖输入文件 --assertions（同一文件 {val}）",
+                file=sys.stderr,
+            )
+            return 2
+        if _is_path_inside(val, case_dir):
+            print(
+                f"错误: {flag_name} 输出路径不得位于案例目录内（{val}），请写到案例目录之外的归档目录",
+                file=sys.stderr,
+            )
+            return 2
+
     preflight_targets = [(args.json, "修复结果")]
     if not args.apply_confirmed:
         preflight_targets.append((args.md, "修复报告"))
@@ -1467,9 +1495,13 @@ def _cmd_repair(args: argparse.Namespace) -> int:
                 shutil.rmtree(work, ignore_errors=True)
 
         if args.json:
-            _write_text_atomic(
-                args.json, json.dumps(res, ensure_ascii=False, indent=2) + "\n"
-            )
+            try:
+                _write_text_atomic(
+                    args.json, json.dumps(res, ensure_ascii=False, indent=2) + "\n"
+                )
+            except OSError as exc:
+                print(f"错误: 修复结果 JSON 写入失败: {exc}", file=sys.stderr)
+                return 2
             print(f"经确认写回与回归结果已写入: {args.json}")
         if not args.quiet:
             print(f"案例: {res['case']}")
@@ -1518,13 +1550,19 @@ def _cmd_repair(args: argparse.Namespace) -> int:
         if work and not args.keep and not args.work:
             shutil.rmtree(work, ignore_errors=True)
 
+    try:
+        if args.json:
+            _write_text_atomic(
+                args.json, json.dumps(study, ensure_ascii=False, indent=2)
+            )
+        if args.md:
+            _write_text_atomic(args.md, render_repair_markdown(study))
+    except OSError as exc:
+        print(f"错误: 修复报告写入失败: {exc}", file=sys.stderr)
+        return 2
     if args.json:
-        _write_text_atomic(
-            args.json, json.dumps(study, ensure_ascii=False, indent=2)
-        )
         print(f"提案与回归结果已写入: {args.json}")
     if args.md:
-        _write_text_atomic(args.md, render_repair_markdown(study))
         print(f"提案与回归报告已写入: {args.md}")
 
     props = study["proposals"]

@@ -53,16 +53,22 @@ def validate_confirmed_proposals(
     confirmed_by: str | None,
 ) -> list[Proposal]:
     """校验人工确认凭据与提案级别，返回允许执行的 mechanical 提案列表。"""
-    approver = (confirmed_by or "").strip()
+    approver = confirmed_by.strip() if isinstance(confirmed_by, str) else ""
     if not approver:
         raise ConfirmationGateError(
             "写回前必须人工确认：请通过 --confirmed-by <确认人> 明确记录确认人"
         )
 
-    if isinstance(confirm_ids, str):
+    if confirm_ids is None:
+        confirm_ids = []
+    elif isinstance(confirm_ids, str):
         confirm_ids = [confirm_ids]
+    elif not isinstance(confirm_ids, (list, tuple)):
+        raise ConfirmationGateError(
+            "确认提案 ID 参数必须是字符串或字符串列表（不接受 dict/set 等其它类型）"
+        )
     wanted: list[str] = []
-    for item in confirm_ids or []:
+    for item in confirm_ids:
         if not isinstance(item, str):
             continue
         text = item.strip()
@@ -94,9 +100,32 @@ def validate_confirmed_proposals(
                     f"提案 {p.assertion_id} 级别为 {p.level}（非 {LEVEL_MECHANICAL}），"
                     "不得经 Source API 自动写回，必须由人工在编辑器中决策/设计"
                 )
-            if not (p.designator and p.field_name and p.to_value):
+            if not (
+                isinstance(p.designator, str)
+                and p.designator.strip()
+                and isinstance(p.field_name, str)
+                and p.field_name
+                and isinstance(p.to_value, str)
+                and p.to_value
+            ):
                 raise ConfirmationGateError(
-                    f"提案 {p.assertion_id} 缺少确定的目标器件/字段/目标值，拒绝写回"
+                    f"提案 {p.assertion_id} 缺少确定的目标器件/字段/目标值（须为非空字符串），拒绝写回"
+                )
+            if p.designator != p.designator.strip() or any(
+                ord(ch) < 32 or ord(ch) == 127 for ch in p.designator
+            ):
+                raise ConfirmationGateError(
+                    f"提案 {p.assertion_id} 的目标器件位号含首尾空白或控制字符，拒绝写回"
+                )
+            if p.field_name != p.field_name.strip() or any(
+                ord(ch) < 32 or ord(ch) == 127 for ch in p.field_name
+            ):
+                raise ConfirmationGateError(
+                    f"提案 {p.assertion_id} 的字段名含首尾空白或控制字符，拒绝写回"
+                )
+            if p.field_name in ("__proto__", "prototype", "constructor"):
+                raise ConfirmationGateError(
+                    f"提案 {p.assertion_id} 的字段名为 JavaScript 原型危险键（{p.field_name}），拒绝写回"
                 )
             selected.append(p)
 
@@ -275,6 +304,7 @@ def _case_fingerprint(case_dir: str) -> str:
     """对案例目录所有文件计算整体哈希，用于证明源案例严格只读。"""
     h = hashlib.sha256()
     for root, _dirs, files in os.walk(case_dir):
+        _dirs.sort()
         for fn in sorted(files):
             full = os.path.join(root, fn)
             rel = os.path.relpath(full, case_dir).replace("\\", "/")
@@ -391,12 +421,21 @@ def _execute_live_source_patch(
             else:
                 ok = True
                 netlist_text = invoke_value.get("netlistText")
-                if isinstance(netlist_text, str) and netlist_text.strip():
+                if not (isinstance(netlist_text, str) and netlist_text.strip()):
+                    ok = False
+                    reason = "Source API 写回完成但未导出有效修复后网表（netlistText 为空），拒绝基于旧网表做回归"
+                else:
                     try:
-                        nl_path = _netlist_path(str(copy_dir))
-                        _write_text_atomic(Path(nl_path), netlist_text)
-                    except RepairError:
-                        pass
+                        copy_root = Path(copy_dir).resolve()
+                        nl_path = Path(_netlist_path(str(copy_dir))).resolve()
+                        if not nl_path.is_relative_to(copy_root):
+                            ok = False
+                            reason = f"修复后网表路径逃逸副本目录，拒绝写入: {nl_path}"
+                        else:
+                            _write_text_atomic(nl_path, netlist_text)
+                    except (RepairError, OSError, RuntimeError) as exc:
+                        ok = False
+                        reason = f"修复后网表写入副本失败: {type(exc).__name__}: {exc}"
     finally:
         closed, cerr = run_step(
             "session_close",
@@ -534,6 +573,7 @@ def apply_confirmed_via_source_api(
                 "live_result": live_detail,
                 "format_validation": None,
                 "regression": None,
+                "runtime_refresh": None,
                 "source_immutable": source_digest_after == source_digest_before,
             }
 
@@ -593,7 +633,7 @@ def apply_confirmed_via_source_api(
         try:
             rel = Path(assertion_file).resolve().relative_to(Path(case_dir).resolve())
         except ValueError:
-            copy_assertion_file = assertion_file
+            copy_assertion_file = str(Path(assertion_file).resolve())
         else:
             copy_assertion_file = str(Path(copy_dir) / rel)
 

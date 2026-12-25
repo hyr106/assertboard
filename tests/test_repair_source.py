@@ -82,6 +82,38 @@ class TestConfirmationGate(unittest.TestCase):
         )
         self.assertEqual([p.assertion_id for p in selected2], ["B1-3"])
 
+        import dataclasses
+
+        for bad_by in (123, True, ["alice"], None):
+            with self.assertRaises(ConfirmationGateError) as cm_bad_by:
+                validate_confirmed_proposals(self._sample_proposals(), ["B1-3"], bad_by)
+            self.assertIn("--confirmed-by", str(cm_bad_by.exception))
+        for bad_ids in ({"B1-3": 1}, 123, {"B1-3"}, True):
+            with self.assertRaises(ConfirmationGateError):
+                validate_confirmed_proposals(self._sample_proposals(), bad_ids, "alice")
+        selected_t = validate_confirmed_proposals(
+            self._sample_proposals(), ("B1-3", "B1-3"), "alice"
+        )
+        self.assertEqual([p.assertion_id for p in selected_t], ["B1-3"])
+
+        base_p = self._sample_proposals()[0]
+        bad_variants = [
+            {"to_value": 123},
+            {"designator": 123},
+            {"field_name": 123},
+            {"designator": " R5 "},
+            {"designator": "R5\x00"},
+            {"field_name": " Value "},
+            {"field_name": "Value\n"},
+            {"field_name": "__proto__"},
+            {"field_name": "prototype"},
+            {"field_name": "constructor"},
+        ]
+        for kw in bad_variants:
+            cand = dataclasses.replace(base_p, **kw)
+            with self.assertRaises(ConfirmationGateError, msg=f"must reject {kw}"):
+                validate_confirmed_proposals([cand], [cand.assertion_id], "alice")
+
 
 class TestSourceApiScriptAndRegression(unittest.TestCase):
     def test_generated_script_uses_official_source_api_and_wait_barriers(self):
@@ -116,6 +148,30 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
                 )
         self.assertFalse(os.path.exists(nested))
         self.assertEqual(before, _case_fingerprint(CASE1))
+
+        real_walk = os.walk
+
+        def reversed_walk(top):
+            for root, dirs, files in real_walk(top):
+                dirs.reverse()
+                files.reverse()
+                yield root, dirs, files
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "case"
+            (root / "sub_b" / "deep").mkdir(parents=True)
+            (root / "sub_a").mkdir()
+            (root / "sub_b" / "f1.txt").write_text("b1", encoding="utf-8")
+            (root / "sub_b" / "deep" / "f2.txt").write_text("d2", encoding="utf-8")
+            (root / "sub_a" / "f0.txt").write_text("a0", encoding="utf-8")
+            (root / "z.txt").write_text("z", encoding="utf-8")
+            (root / "a.txt").write_text("a", encoding="utf-8")
+            fp_normal = _case_fingerprint(str(root))
+            with mock.patch("assertboard.repair_source.os.walk", side_effect=reversed_walk):
+                fp_reversed = _case_fingerprint(str(root))
+            self.assertEqual(fp_normal, fp_reversed)
+            (root / "sub_b" / "deep" / "f2.txt").write_text("d2-changed", encoding="utf-8")
+            self.assertNotEqual(fp_normal, _case_fingerprint(str(root)))
 
     def test_copy_regression_blocks_when_side_effect_causes_new_violation_and_keeps_source_immutable(self):
         """只改 R6 封装（B1-4a）不改 BOM，必触发 B1-15c（bom_footprint_match）新增违反 → 退出码 3 且源目录不变。"""
@@ -282,6 +338,43 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
             )
             self.assertIn("--destroy", calls[-1])
 
+            blocked_responses = [
+                ({"ok": True, "value": {"connected": False}}, ""),
+                ({"ok": True, "value": {"sessionId": "sid-b"}}, ""),
+                (
+                    {
+                        "ok": True,
+                        "value": {
+                            "ready": True,
+                            "verified": [],
+                            "missing": ["M-1"],
+                            "errors": [],
+                            "consistentAfter": {"ok": True},
+                            "persistAfter": {"ok": True},
+                        },
+                    },
+                    "",
+                ),
+                ({"ok": True}, ""),
+            ]
+            res_b = apply_confirmed_via_source_api(
+                str(case),
+                str(root / "work-blocked"),
+                confirm_ids=["M-1"],
+                confirmed_by="reviewer-li",
+                execute_live=True,
+                runner=lambda cmd, timeout=180: blocked_responses.pop(0),
+                format_validator=lambda _p: {"status": "passed", "files": []},
+                runtime_refresher=mock.Mock(
+                    side_effect=AssertionError("blocked 时不应调用 runtime_refresher")
+                ),
+            )
+            self.assertEqual(res_b["status"], "blocked")
+            self.assertEqual(res_b["exit_code"], 2)
+            self.assertIn("runtime_refresh", res_b)
+            self.assertIsNone(res_b["runtime_refresh"])
+            self.assertIs(res_b["source_immutable"], True)
+
     def test_live_source_post_write_scan_error_returns_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -377,6 +470,83 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
         self.assertIn("部分确认提案未能在原理图中定位并回读确认", reason)
         self.assertIn("M-1", reason)
 
+        # 网表落盘失败关闭与副本边界
+        with tempfile.TemporaryDirectory() as tmp2:
+            root2 = Path(tmp2)
+            copy2 = root2 / "copy"
+            nl_dir = copy2 / "export"
+            nl_dir.mkdir(parents=True, exist_ok=True)
+            (copy2 / "demo.eprj3").write_text("{}", encoding="utf-8")
+            nl_file = nl_dir / "mini-netlist.net"
+            nl_file.write_text('{"old": true}', encoding="utf-8")
+
+            base_value = {
+                "ready": True,
+                "modified": [{"assertion_id": "M-1", "designator": "R1"}],
+                "verified": ["M-1"],
+                "missing": [],
+                "savedPages": [{"page": "P1", "saved": True}],
+                "consistentAfter": {"ok": True},
+                "persistAfter": {"ok": True},
+                "errors": [],
+            }
+            seq = [0]
+
+            def run_patch_nl(value):
+                seq[0] += 1
+                resps = [
+                    ({"ok": True, "value": {}}, ""),
+                    ({"ok": True, "value": {"sessionId": "sid-nl"}}, ""),
+                    ({"ok": True, "value": value}, ""),
+                    ({"ok": True}, ""),
+                ]
+                with mock.patch(
+                    "assertboard.repair_source.rt.cli_path", return_value="fake-cli"
+                ):
+                    return _execute_live_source_patch(
+                        copy2,
+                        root2 / "script.js",
+                        root2 / f"steps-nl-{seq[0]}",
+                        runner=lambda cmd, timeout=180: resps.pop(0),
+                    )
+
+            ok1, reason1, _ = run_patch_nl({**base_value, "netlistText": '{"new": 1}'})
+            self.assertTrue(ok1, reason1)
+            self.assertEqual(nl_file.read_text(encoding="utf-8"), '{"new": 1}')
+
+            for bad_nt in (None, "", "   "):
+                val = dict(base_value)
+                if bad_nt is not None:
+                    val["netlistText"] = bad_nt
+                ok2, reason2, _ = run_patch_nl(val)
+                self.assertFalse(ok2)
+                self.assertIn("netlistText 为空", reason2)
+                self.assertEqual(nl_file.read_text(encoding="utf-8"), '{"new": 1}')
+
+            outside_dir = root2 / "outside"
+            outside_dir.mkdir(exist_ok=True)
+            outside_nl = outside_dir / "escape-netlist.net"
+            outside_nl.write_text("OUTSIDE_SENTINEL", encoding="utf-8")
+            with mock.patch(
+                "assertboard.repair_source._netlist_path", return_value=str(outside_nl)
+            ):
+                ok3, reason3, _ = run_patch_nl({**base_value, "netlistText": "HACK"})
+            self.assertFalse(ok3)
+            self.assertIn("逃逸副本目录", reason3)
+            self.assertEqual(outside_nl.read_text(encoding="utf-8"), "OUTSIDE_SENTINEL")
+            self.assertEqual(nl_file.read_text(encoding="utf-8"), '{"new": 1}')
+
+            with mock.patch(
+                "assertboard.repair_source._write_text_atomic",
+                side_effect=OSError("disk full"),
+            ):
+                ok4, reason4, _ = run_patch_nl({**base_value, "netlistText": '{"new": 2}'})
+            self.assertFalse(ok4)
+            self.assertIn("修复后网表写入副本失败", reason4)
+            self.assertIn("OSError", reason4)
+            self.assertEqual(nl_file.read_text(encoding="utf-8"), '{"new": 1}')
+            self.assertTrue((root2 / f"steps-nl-{seq[0]}" / "04-session_close.json").exists())
+
     def test_live_source_patch_reports_non_dict_invoke_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -440,6 +610,87 @@ class TestSourceApiScriptAndRegression(unittest.TestCase):
                 ]
             )
             self.assertEqual(code_ok, 0)
+
+        import contextlib
+        import io
+
+        case_fp_before = _case_fingerprint(CASE1)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            for argv, needle in (
+                (["repair", CASE1, "--json", str(Path(CASE1) / "_no.json")], "不得位于案例目录内"),
+                (["repair", CASE1, "--md", str(Path(CASE1) / "_no.md")], "不得位于案例目录内"),
+                (
+                    [
+                        "repair", CASE1, "--apply-confirmed",
+                        "--confirm-proposal", "B1-3", "--confirmed-by", "alice",
+                        "--json", str(Path(CASE1) / "_no_c.json"),
+                    ],
+                    "不得位于案例目录内",
+                ),
+                (
+                    [
+                        "repair", CASE1, "--json", str(tmp_p / "same.out"),
+                        "--md", str(tmp_p / "same.out"),
+                    ],
+                    "指向同一文件",
+                ),
+            ):
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    rc = main(argv)
+                self.assertEqual(rc, 2, argv)
+                self.assertIn(needle, err.getvalue())
+                self.assertNotIn("Traceback", err.getvalue())
+            self.assertFalse((Path(CASE1) / "_no.json").exists())
+            self.assertFalse((Path(CASE1) / "_no.md").exists())
+            self.assertFalse((Path(CASE1) / "_no_c.json").exists())
+            self.assertFalse((tmp_p / "same.out").exists())
+            self.assertEqual(_case_fingerprint(CASE1), case_fp_before)
+
+            custom_a = tmp_p / "custom-assertions.json"
+            custom_a.write_text("SENTINEL_NOT_JSON", encoding="utf-8")
+            err2 = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err2):
+                rc_a = main(["repair", CASE1, "--assertions", str(custom_a), "--json", str(custom_a)])
+            self.assertEqual(rc_a, 2)
+            self.assertIn("不得覆盖输入文件 --assertions", err2.getvalue())
+            self.assertEqual(custom_a.read_text(encoding="utf-8"), "SENTINEL_NOT_JSON")
+
+            with mock.patch("assertboard.cli._write_text_atomic", side_effect=OSError("disk full")):
+                err3 = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err3):
+                    rc_w1 = main(["repair", CASE1, "--quiet", "--json", str(tmp_p / "w1.json")])
+            self.assertEqual(rc_w1, 2)
+            self.assertIn("修复报告写入失败", err3.getvalue())
+
+            fake_res = {
+                "case": "c",
+                "status": "passed",
+                "exit_code": 0,
+                "reason": "ok",
+                "execution_mode": "script_and_copy_regression",
+                "confirmation": {"confirmed_by": "alice"},
+                "applied": [],
+            }
+            with (
+                mock.patch(
+                    "assertboard.repair_source.apply_confirmed_via_source_api",
+                    return_value=fake_res,
+                ),
+                mock.patch("assertboard.cli._write_text_atomic", side_effect=OSError("disk full")),
+            ):
+                err4 = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err4):
+                    rc_w2 = main(
+                        [
+                            "repair", CASE1, "--apply-confirmed",
+                            "--confirm-proposal", "B1-3", "--confirmed-by", "alice",
+                            "--quiet", "--json", str(tmp_p / "w2.json"),
+                        ]
+                    )
+            self.assertEqual(rc_w2, 2)
+            self.assertIn("修复结果 JSON 写入失败", err4.getvalue())
 
 
     def test_live_mode_refuses_to_delete_unmarked_existing_copy_dir(self):
