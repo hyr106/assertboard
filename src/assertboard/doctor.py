@@ -25,11 +25,28 @@ from .evidence.runtime import cli_available, cli_path
 from .llm.provider import PROVIDERS, base_url_problem, normalize_base_url
 
 
+def _safe_text(value: Any) -> str:
+    """安全转字符串并替换孤立代理，避免诊断报告在 stdout/JSON 编码时崩溃。"""
+    try:
+        s = value if isinstance(value, str) else str(value)
+    except Exception:  # noqa: BLE001
+        return "<unprintable>"
+    return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
 def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[str, Any]:
     if not check_eda:
         return {"checked": False, "available": False, "note": "已通过 --no-eda 跳过本机 CLI 探测"}
 
-    exe = cli_path() if cli_available() else ""
+    try:
+        exe = cli_path() if cli_available() else ""
+    except Exception as exc:
+        return {
+            "checked": True,
+            "available": False,
+            "path": "",
+            "note": f"嘉立创 CLI 探测异常（离线模式不受影响）: {_safe_text(exc)}",
+        }
     if not exe:
         return {
             "checked": True,
@@ -83,7 +100,7 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
             info["doctor_ok"] = d.returncode == 0
     except Exception as exc:
         info["doctor_ok"] = False
-        info["doctor_error"] = f"{type(exc).__name__}: {exc}"
+        info["doctor_error"] = f"{type(exc).__name__}: {_safe_text(exc)}"
 
     return info
 
@@ -116,11 +133,16 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
     return rows
 
 
-def _probe_cases(cases_root: str | None) -> list[dict[str, Any]]:
-    if not cases_root or not os.path.isdir(cases_root):
+def _probe_cases(cases_root: str | os.PathLike | None) -> list[dict[str, Any]]:
+    if cases_root is None or not isinstance(cases_root, (str, os.PathLike)):
+        return []
+    root_str = os.fspath(cases_root)
+    if not isinstance(root_str, str) or not root_str.strip():
+        return []
+    if not os.path.isdir(root_str):
         return []
     out: list[dict[str, Any]] = []
-    root = Path(cases_root)
+    root = Path(root_str)
     try:
         children = sorted(root.iterdir())
     except OSError:
@@ -169,10 +191,11 @@ def run_doctor(
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
+        or (isinstance(timeout, int) and timeout.bit_length() > 1024)
         or not math.isfinite(timeout)
         or timeout <= 0
     ):
-        raise ValueError(f"timeout 必须是有限正数，实际 {timeout!r}")
+        raise ValueError(f"timeout 必须是有限正数，实际 {_safe_text(timeout)!r}")
     kinds = available_kinds()
     py_ver = platform.python_version()
     py_ok = sys.version_info >= (3, 9)
@@ -189,15 +212,23 @@ def run_doctor(
     ]
 
     explicit_root = cases_root is not None
+    root_type_invalid = explicit_root and not isinstance(cases_root, (str, os.PathLike))
+    if root_type_invalid:
+        cases_root = ""
+    elif isinstance(cases_root, os.PathLike):
+        cases_root = os.fspath(cases_root)
     if cases_root is None:
         default_cases = Path(__file__).resolve().parents[2] / "cases"
         if default_cases.is_dir():
             cases_root = str(default_cases)
     root_ok = True
     root_error = ""
-    if explicit_root and (not cases_root or not Path(cases_root).is_dir()):
+    if root_type_invalid:
         root_ok = False
-        root_error = f"指定的案例根目录不存在或不是目录: {cases_root or '(空路径)'}"
+        root_error = "指定的案例根目录必须是路径字符串"
+    elif explicit_root and (not cases_root or not Path(cases_root).is_dir()):
+        root_ok = False
+        root_error = f"指定的案例根目录不存在或不是目录: {_safe_text(cases_root or '(空路径)')}"
     cases = _probe_cases(cases_root)
     bad_cases = [c["case"] for c in cases if not c["valid_json"]]
 
@@ -219,7 +250,7 @@ def run_doctor(
             "providers": providers,
         },
         "cases": {
-            "root": cases_root or "",
+            "root": _safe_text(cases_root or ""),
             "root_ok": root_ok,
             "error": root_error,
             "count": len(cases),
@@ -230,33 +261,37 @@ def run_doctor(
 
 
 def render_doctor_text(diag: dict[str, Any]) -> str:
-    lines: list[str] = []
-    lines.append(f"AssertBoard Doctor · v{diag['assertboard_version']}")
-    lines.append(
-        f"  Python          {diag['python']['version']} ({'OK' if diag['python']['ok'] else '需 >=3.9'})"
-    )
-    lines.append(f"  已注册断言类型  {diag['assertion_kinds_count']} 类（零第三方运行依赖）")
+    def _n(key_val: Any) -> int:
+        return int(key_val) if isinstance(key_val, (int, float)) else 0
 
-    eda = diag["lceda_cli"]
+    lines: list[str] = []
+    lines.append(f"AssertBoard Doctor · v{_safe_text(diag.get('assertboard_version', ''))}")
+    py = diag.get("python") or {}
+    lines.append(
+        f"  Python          {_safe_text(py.get('version', ''))} ({'OK' if py.get('ok') else '需 >=3.9'})"
+    )
+    lines.append(f"  已注册断言类型  {_n(diag.get('assertion_kinds_count'))} 类（零第三方运行依赖）")
+
+    eda = diag.get("lceda_cli") or {}
     if not eda.get("checked"):
-        lines.append(f"  嘉立创 CLI      已跳过（{eda.get('note', '')}）")
+        lines.append(f"  嘉立创 CLI      已跳过（{_safe_text(eda.get('note', ''))}）")
     elif not eda.get("available"):
-        lines.append(f"  嘉立创 CLI      未检测到（{eda.get('note', '')}）")
+        lines.append(f"  嘉立创 CLI      未检测到（{_safe_text(eda.get('note', ''))}）")
     else:
         doc_state = "OK" if eda.get("doctor_ok") else "未就绪（离线/归档模式仍可用）"
-        ver = f" v{eda['version']}" if eda.get("version") else ""
-        lines.append(f"  嘉立创 CLI      已检测到{ver} | doctor={doc_state} | {eda.get('path')}")
+        ver = f" v{_safe_text(eda['version'])}" if eda.get("version") else ""
+        lines.append(f"  嘉立创 CLI      已检测到{ver} | doctor={doc_state} | {_safe_text(eda.get('path'))}")
 
-    llm = diag["llm"]
-    vendors = llm["configured_vendors"]
+    llm = diag.get("llm") or {}
+    vendors = [_safe_text(v) for v in (llm.get("configured_vendors") or [])]
     v_txt = ", ".join(vendors) if vendors else "无（离线验收引擎不需要模型 Key）"
     lines.append(
-        f"  模型厂商配置    已注册 {llm['registered_count']} 家 | 当前已配置 key: {v_txt}"
+        f"  模型厂商配置    已注册 {_n(llm.get('registered_count'))} 家 | 当前已配置 key: {v_txt}"
     )
     if llm.get("invalid_base_urls"):
         lines.append(
             "  模型端点配置    地址无效: "
-            + ", ".join(llm["invalid_base_urls"])
+            + ", ".join(_safe_text(x) for x in llm["invalid_base_urls"])
             + "（需以 http:// 或 https:// 开头并包含主机名）"
         )
     if llm.get("generic_key_unassigned"):
@@ -265,25 +300,27 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
             "调用模型前请指定厂商（如 deepseek），或改用各厂商专用 Key"
         )
 
-    cinfo = diag["cases"]
+    cinfo = diag.get("cases") or {}
     if cinfo.get("root_ok", True):
+        invalid_items = [_safe_text(x) for x in (cinfo.get("invalid") or [])]
         lines.append(
-            f"  本地案例健康度  {cinfo['count']} 个案例"
-            + (f"（异常: {cinfo['invalid']}）" if cinfo["invalid"] else "（全部合法）")
+            f"  本地案例健康度  {_n(cinfo.get('count'))} 个案例"
+            + (f"（异常: {invalid_items}）" if invalid_items else "（全部合法）")
         )
     else:
-        lines.append(f"  本地案例健康度  不可用（{cinfo.get('error') or '案例根目录无效'}）")
-    for item in cinfo["items"]:
+        lines.append(f"  本地案例健康度  不可用（{_safe_text(cinfo.get('error') or '案例根目录无效')}）")
+    for item in (cinfo.get("items") or []):
         tags = []
-        if item["has_eprj3"]:
+        if item.get("has_eprj3"):
             tags.append(".eprj3")
-        if item["has_archived_runtime"]:
+        if item.get("has_archived_runtime"):
             tags.append("runtime归档")
-        if not item["valid_json"]:
+        if not item.get("valid_json"):
             tags.append("JSON无效")
         tag_s = f" [{', '.join(tags)}]" if tags else ""
-        lines.append(f"    - {item['case']:22} {item['assertions']:3} 条断言{tag_s}")
+        case_label = f"{_safe_text(item.get('case', '')):22}"
+        lines.append(f"    - {case_label} {_n(item.get('assertions')):3} 条断言{tag_s}")
 
     lines.append("")
-    lines.append(f"总体状态: {'READY' if diag['ok'] else 'DEGRADED'}")
+    lines.append(f"总体状态: {'READY' if diag.get('ok') else 'DEGRADED'}")
     return "\n".join(lines)

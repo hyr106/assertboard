@@ -208,6 +208,8 @@ def _parse_reviewer_list(items: list[str] | None) -> list[Reviewer]:
     """解析 ``--reviewer 厂商/模型`` 列表（不检查最少数量）。"""
     from .llm.provider import PROVIDERS
 
+    if items is not None and not isinstance(items, (list, tuple, set, frozenset)):
+        raise CrosscheckError(f"--reviewer 列表必须是字符串序列，实际 {type(items).__name__}")
     if not items:
         raise CrosscheckError(
             "必须用 --reviewer 指定复核员，形如 厂商/模型，例如 "
@@ -217,6 +219,8 @@ def _parse_reviewer_list(items: list[str] | None) -> list[Reviewer]:
     out: list[Reviewer] = []
     seen: set[str] = set()
     for item in items:
+        if not isinstance(item, str):
+            raise CrosscheckError(f"--reviewer 条目必须是字符串，实际 {type(item).__name__}")
         if "/" not in item:
             raise CrosscheckError(f"--reviewer 需形如 厂商/模型，收到 {item!r}")
         provider, model = item.split("/", 1)
@@ -260,7 +264,7 @@ def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
     纯本地读取，绝不发起网络调用；文件缺失、JSON 非法或 reviewers 字段不合法时抛 CrosscheckError。
     """
     if not isinstance(manifest_path, (str, os.PathLike)) or not str(manifest_path).strip():
-        raise CrosscheckError(f"manifest 路径必须是非空字符串或路径对象，实际 {manifest_path!r}")
+        raise CrosscheckError(f"manifest 路径必须是非空字符串或路径对象，实际 {_safe_str(manifest_path)!r}")
     try:
         with open(manifest_path, encoding="utf-8-sig") as f:
             data = json.load(f)
@@ -276,7 +280,7 @@ def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
     for i, item in enumerate(raw):
         if not isinstance(item, str) or not item.strip():
             raise CrosscheckError(
-                f"manifest reviewers[{i}] 必须是非空字符串（厂商/模型），实际 {item!r}"
+                f"manifest reviewers[{i}] 必须是非空字符串（厂商/模型），实际 {_safe_str(item)!r}"
             )
     return parse_probe_reviewers(raw, minimum=1)
 
@@ -1821,6 +1825,10 @@ def select_results(
     if ids is not None:
         if isinstance(ids, (str, bytes)) or not isinstance(ids, (list, tuple, set, frozenset)):
             raise CrosscheckError(f"ids 必须是字符串序列或 None，实际类型 {type(ids).__name__}")
+        if not ids:
+            raise CrosscheckError(
+                "ids 不能为空序列；如需按 scope 复核请传 ids=None（拒绝空 ids 静默放大为按 scope 全选）"
+            )
         for i in ids:
             if not isinstance(i, str) or not i.strip():
                 raise CrosscheckError(f"ids 元素必须是非空字符串，实际类型 {type(i).__name__}")
@@ -1835,7 +1843,7 @@ def select_results(
     if scope == "all":
         return list(report.results)
     if scope != "non-pass":
-        raise CrosscheckError(f"未知 scope: {scope!r}（可选 non-pass / all）")
+        raise CrosscheckError(f"未知 scope: {_safe_str(scope)!r}（可选 non-pass / all）")
     return [r for r in report.results if r.verdict != Verdict.PASS]
 
 

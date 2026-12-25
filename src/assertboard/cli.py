@@ -677,9 +677,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         timeout=args.timeout,
     )
     if args.json:
-        print(_json.dumps(diag, ensure_ascii=False, indent=2))
+        print(_clean_output_text(_json.dumps(diag, ensure_ascii=False, indent=2)))
     else:
-        print(render_doctor_text(diag))
+        print(_clean_output_text(render_doctor_text(diag)))
     return 0 if diag["ok"] else 1
 
 
@@ -699,8 +699,8 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
             reviewers = reviewers_from_manifest(manifest_arg)
         else:
             reviewers = parse_probe_reviewers(args.reviewer)
-    except CrosscheckError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+    except (CrosscheckError, ValueError, OSError, RecursionError) as exc:
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     if args.json:
@@ -708,14 +708,14 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
         # 防止 --json 覆盖 --manifest 清单或写入 cases/ 案例目录
         if manifest_arg and _norm_path_key(args.json) == _norm_path_key(manifest_arg):
             print(
-                f"错误: --json 不得与 --manifest 指向同一文件 {args.json}（会覆盖预检清单）",
+                f"错误: --json 不得与 --manifest 指向同一文件 {_safe_cli_text(args.json)}（会覆盖预检清单）",
                 file=sys.stderr,
             )
             return 2
         path_parts = [p.lower() for p in os.path.abspath(args.json).split(os.sep)[:-1]]
         if "cases" in path_parts:
             print(
-                f"错误: --json 预检输出不得写入 cases/ 目录内: {args.json}",
+                f"错误: --json 预检输出不得写入 cases/ 目录内: {_safe_cli_text(args.json)}",
                 file=sys.stderr,
             )
             return 2
@@ -724,20 +724,20 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
         # 纯离线配置检查：只解析环境变量与 base_url，绝不进入 probe_reviewers / 网络请求
         try:
             cfg_report = check_reviewer_configs(reviewers)
-        except ValueError as exc:
-            print(f"错误: {exc}", file=sys.stderr)
+        except (ValueError, TypeError, RecursionError) as exc:
+            print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         if args.json:
             try:
                 _preflight_output_target(args.json, "离线配置检查记录")
                 _write_text_atomic(
-                    args.json, _json.dumps(cfg_report, ensure_ascii=False, indent=2) + "\n"
+                    args.json, _clean_output_text(_json.dumps(cfg_report, ensure_ascii=False, indent=2) + "\n")
                 )
-            except OSError as exc:
-                print(f"错误: 离线配置检查记录写入失败: {exc}", file=sys.stderr)
+            except (OSError, ValueError, TypeError, RecursionError) as exc:
+                print(f"错误: 离线配置检查记录写入失败: {_safe_cli_text(exc)}", file=sys.stderr)
                 return 2
             if not args.quiet:
-                print(f"离线配置检查记录已写入: {args.json}")
+                print(f"离线配置检查记录已写入: {_safe_cli_text(args.json)}")
         if not args.quiet:
             lines = [
                 f"API 离线配置预检：{'READY' if cfg_report['ok'] else 'NOT_READY'} "
@@ -755,14 +755,14 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
                     lines.append(f"  [FAIL] {item['reviewer']}: {item['error']}")
             for w in cfg_report.get("warnings") or []:
                 lines.append(f"  [WARN] {w}")
-            print("\n".join(lines))
+            print(_clean_output_text("\n".join(lines)))
         return 0 if cfg_report["ok"] else 1
 
     if args.json:
         try:
             _preflight_output_target(args.json, "预检记录")
-        except OSError as exc:
-            print(f"错误: {exc}", file=sys.stderr)
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
 
     try:
@@ -771,20 +771,20 @@ def _cmd_probe_reviewers(args: argparse.Namespace) -> int:
             timeout=args.timeout,
             max_tokens=args.max_tokens,
         )
-    except ValueError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+    except (ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     if args.json:
         try:
             _write_text_atomic(
-                args.json, _json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+                args.json, _clean_output_text(_json.dumps(report, ensure_ascii=False, indent=2) + "\n")
             )
-        except OSError as exc:
-            print(f"错误: 预检记录写入失败: {exc}", file=sys.stderr)
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            print(f"错误: 预检记录写入失败: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
-        print(f"预检记录已写入: {args.json}")
+        print(f"预检记录已写入: {_safe_cli_text(args.json)}")
     if not args.quiet:
-        print(render_probe_text(report))
+        print(_clean_output_text(render_probe_text(report)))
     return 0 if report["ok"] else 1
 
 
@@ -1379,7 +1379,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         )
         from .llm.provider import LLMError
     except Exception as exc:
-        print(f"错误: 交叉验证模块加载失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 交叉验证模块加载失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     case_dir = args.case
@@ -1390,7 +1390,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
     try:
         reviewers = parse_reviewers(args.reviewer)
     except CrosscheckError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     fixture = None
@@ -1402,24 +1402,31 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             with open(args.responses, encoding="utf-8-sig") as f:
                 fixture = _json.load(f)
         except UnicodeDecodeError as exc:
-            print(f"错误: 夹具文件不是合法 UTF-8: {exc}", file=sys.stderr)
+            print(f"错误: 夹具文件不是合法 UTF-8: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         except _json.JSONDecodeError as exc:
-            print(f"错误: 夹具文件不是合法 JSON: {exc}", file=sys.stderr)
+            print(f"错误: 夹具文件不是合法 JSON: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         except (ValueError, RecursionError) as exc:
             # 超长整数字面量会触发 ValueError，深层嵌套会触发 RecursionError；
             # 两者都属于病态 JSON 输入，应按普通文件错误返回 2，而不是抛 traceback。
-            print(f"错误: 夹具文件不是合法 JSON（数值或嵌套过深）: {type(exc).__name__}: {exc}", file=sys.stderr)
+            print(f"错误: 夹具文件不是合法 JSON（数值或嵌套过深）: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         except OSError as exc:
-            print(f"错误: 夹具文件不可读: {exc}", file=sys.stderr)
+            print(f"错误: 夹具文件不可读: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         if not isinstance(fixture, dict):
             print("错误: 夹具顶层必须是对象（断言ID → 复核员 → 响应）", file=sys.stderr)
             return 2
 
     ids = [s.strip() for s in (args.ids or "").split(",") if s.strip()]
+    if args.ids is not None and not ids:
+        print(
+            "错误: --ids 未指定任何有效断言 ID，不会静默放大为按 scope 复核全部断言"
+            "（如需复核全部请用 --scope all 并省略 --ids）",
+            file=sys.stderr,
+        )
+        return 2
     if args.workers < 0:
         print("错误: --workers 必须是非负整数", file=sys.stderr)
         return 2
@@ -1433,7 +1440,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         if args.record:
             _preflight_output_target(args.record, "运行记录")
     except OSError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     # 输出路径两两互斥检查必须在模型调用之前：防止 --json/--md/--record 互相覆盖白烧调用
@@ -1490,7 +1497,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             assertion_file=args.assertions,
             reviewers=reviewers,
             scope=args.scope,
-            ids=ids or None,
+            ids=ids if args.ids is not None else None,
             timeout=args.timeout,
             max_tokens=args.max_tokens,
             fixture=fixture,
@@ -1503,47 +1510,47 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
             resume_from=getattr(args, "resume", None),
         )
     except CrosscheckError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     except FileNotFoundError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     except LLMError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        print(f"错误: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
     except Exception as exc:
-        print(f"错误: 交叉验证执行失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"错误: 交叉验证执行失败: {type(exc).__name__}: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     try:
         if args.json:
             _write_text_atomic(
                 args.json,
-                _json.dumps(study, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                _clean_output_text(_json.dumps(study, ensure_ascii=False, indent=2, allow_nan=False) + "\n"),
             )
             print(f"交叉验证结果已写入: {args.json}")
 
         if args.md:
-            _write_text_atomic(args.md, render_report(study))
+            _write_text_atomic(args.md, _clean_output_text(render_report(study)))
             print(f"交叉验证报告已写入: {args.md}")
-    except (OSError, ValueError) as exc:
-        print(f"错误: 无法写入交叉验证输出文件: {exc}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 无法写入交叉验证输出文件: {_safe_cli_text(exc)}", file=sys.stderr)
         return 2
 
     if args.record:
         try:
             _ensure_parent(args.record)
-        except OSError as exc:
-            print(f"错误: 无法创建运行记录目录: {exc}", file=sys.stderr)
+        except (OSError, ValueError, TypeError) as exc:
+            print(f"错误: 无法创建运行记录目录: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
-        record = study_to_record(study)
         try:
+            record = study_to_record(study)
             _write_text_atomic(
                 args.record,
-                _json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                _clean_output_text(_json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n"),
             )
-        except (OSError, ValueError) as exc:
-            print(f"错误: 无法写入运行记录: {exc}", file=sys.stderr)
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            print(f"错误: 无法写入运行记录: {_safe_cli_text(exc)}", file=sys.stderr)
             return 2
         print(f"运行记录已写入: {args.record}")
 
@@ -1552,9 +1559,9 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         if study["mode"] == "fixture":
             print("⚠️ 夹具模式：未调用任何模型，输出不得作为模型运行记录。")
             print()
-        print(f"案例: {study['case']}")
-        print(f"复核员: {', '.join(study['reviewers'])}")
-        print(f"复核范围: {study['scope']}")
+        print(f"案例: {_safe_cli_text(study['case'])}")
+        print(f"复核员: {', '.join(_safe_cli_text(r) for r in study['reviewers'])}")
+        print(f"复核范围: {_safe_cli_text(study['scope'])}")
         if study.get("blind"):
             print(f"盲审模式: 是（摘要指纹 {study.get('digest_sha256', '?')}）")
         print(
@@ -1574,13 +1581,13 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         if quota and quota.get("triggered"):
             print(
                 f"配额熔断: 已跳过 {quota.get('skipped_calls', 0)} 次同复核员后续调用"
-                f"（{', '.join((quota.get('reviewers') or {}).keys())}）"
+                f"（{', '.join(_safe_cli_text(k) for k in (quota.get('reviewers') or {}).keys())}）"
             )
         req_cb = study.get("request_circuit_breaker")
         if req_cb and req_cb.get("triggered"):
             print(
                 f"致命请求错误熔断: 已跳过 {req_cb.get('skipped_calls', 0)} 次同复核员后续调用"
-                f"（{', '.join((req_cb.get('reviewers') or {}).keys())}）"
+                f"（{', '.join(_safe_cli_text(k) for k in (req_cb.get('reviewers') or {}).keys())}）"
             )
         budget_policy = study.get("call_budget")
         if budget_policy and budget_policy.get("mode") == "live":
@@ -1592,7 +1599,7 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         if resume_info:
             print(
                 f"断点续跑: 复用 {resume_info.get('reused', 0)} 条"
-                f"（来源 {resume_info.get('source') or '?'}），"
+                f"（来源 {_safe_cli_text(resume_info.get('source') or '?')}），"
                 f"本次新增调用 {resume_info.get('new_model_calls', 0)} 次"
             )
         print()
@@ -1610,8 +1617,8 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
         for it in study["items"]:
             if not it["escalated"]:
                 continue
-            print(f"[{it['outcome'].upper()}] {it['id']}  {it['description']}")
-            print(f"       引擎判定 {it['engine_verdict']}（不因模型结论改变）")
+            print(f"[{_safe_cli_text(it['outcome']).upper()}] {_safe_cli_text(it['id'])}  {_safe_cli_text(it['description'])}")
+            print(f"       引擎判定 {_safe_cli_text(it['engine_verdict'])}（不因模型结论改变）")
             for rv in it["reviews"]:
                 if rv["ok"]:
                     mark = "≠" if rv["verdict"] != it["engine_verdict"] else "="
@@ -1620,18 +1627,18 @@ def _cmd_crosscheck(args: argparse.Namespace) -> int:
                         warn += f"（共尝试 {rv['attempts']} 次后成功）"
                     if rv.get("reason_conflict"):
                         warn += (
-                            f" ⚠️理由与结论疑似矛盾（{rv.get('conflict_hint', '')}）"
+                            f" ⚠️理由与结论疑似矛盾（{_safe_cli_text(rv.get('conflict_hint', ''))}）"
                         )
                     print(
-                        f"       {rv['reviewer']}: {rv['verdict']} {mark} 引擎"
-                        f" — {rv['reason'][:80]}{warn}"
+                        f"       {_safe_cli_text(rv['reviewer'])}: {_safe_cli_text(rv['verdict'])} {mark} 引擎"
+                        f" — {_safe_cli_text(rv['reason'])[:80]}{_clean_output_text(warn)}"
                     )
                 else:
                     attempts_txt = (
                         f"（共尝试 {rv['attempts']} 次）" if rv.get("attempts", 1) > 1 else ""
                     )
                     print(
-                        f"       {rv['reviewer']}: 失败{attempts_txt} — {rv['error'][:80]}"
+                        f"       {_safe_cli_text(rv['reviewer'])}: 失败{attempts_txt} — {_safe_cli_text(rv['error'])[:80]}"
                     )
             print()
 

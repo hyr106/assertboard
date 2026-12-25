@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import sys
@@ -47,6 +48,52 @@ SUPPORTED_PROTOCOLS = ("2025-06-18", "2024-11-05")
 DEFAULT_PROTOCOL = "2024-11-05"
 
 
+def _safe_text(value: Any) -> str:
+    """安全转字符串（防 10**5000 repr 溢出与坏 __str__）并清除孤立代理。"""
+    try:
+        s = value if isinstance(value, str) else str(value)
+    except Exception:  # noqa: BLE001
+        return "<unprintable>"
+    return _clean_str(s)
+
+
+def _clean_str(s: str) -> str:
+    """把孤立 UTF-16 代理字符替换为 '?'，确保 UTF-8 编码与 stdio 输出不崩。"""
+    if not isinstance(s, str):
+        return _clean_str(_safe_text(s))
+    return s.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _json_safe(value: Any, _depth: int = 0) -> Any:
+    """递归清洗为严格 JSON 可编码结构（无 NaN/Infinity、无超大 int、无孤立代理）。"""
+    if _depth > 64:
+        return "<deep>"
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, int):
+        return value if value.bit_length() <= 4096 else _safe_text(value)
+    if isinstance(value, str):
+        return _clean_str(value)
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            key = _clean_str(k) if isinstance(k, str) else _safe_text(k)
+            out[key] = _json_safe(v, _depth + 1)
+        return out
+    if isinstance(value, (list, tuple, set, frozenset)):
+        seq = value if isinstance(value, (list, tuple)) else sorted(value, key=_safe_text)
+        return [_json_safe(x, _depth + 1) for x in seq]
+    return _safe_text(value)
+
+
+def _json_dumps(obj: Any, *, ensure_ascii: bool = False, indent: int | None = 2) -> str:
+    cleaned = _json_safe(obj)
+    text = json.dumps(cleaned, ensure_ascii=ensure_ascii, indent=indent, allow_nan=False, default=_safe_text)
+    return _clean_str(text)
+
+
 # --------------------------------------------------------------------------
 # 工具实现：每个函数返回 (文本, is_error)
 # --------------------------------------------------------------------------
@@ -58,14 +105,14 @@ def _tool_list_assertion_kinds(args: dict[str, Any]) -> tuple[str, bool]:
     if describe:
         from assertboard.llm.prompt import describe_kind
 
-        payload = describe_kind(str(describe))
+        payload = describe_kind(_safe_text(describe))
         if payload is None:
             return (
-                f"未知的断言类型: {describe}。不带 describe 调用本工具可查看全部 {len(kinds)} 类。",
+                f"未知的断言类型: {_safe_text(describe)}。不带 describe 调用本工具可查看全部 {len(kinds)} 类。",
                 True,
             )
-        return json.dumps(payload, ensure_ascii=False, indent=2), False
-    return json.dumps(
+        return _json_dumps(payload, ensure_ascii=False, indent=2), False
+    return _json_dumps(
         {
             "count": len(kinds),
             "kinds": kinds,
@@ -77,15 +124,17 @@ def _tool_list_assertion_kinds(args: dict[str, Any]) -> tuple[str, bool]:
 
 
 def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
-    root = args.get("cases_root") or os.path.join(REPO_ROOT, "cases")
-    root = os.path.abspath(str(root))
+    raw_root = args.get("cases_root")
+    if raw_root is not None and raw_root != "" and not isinstance(raw_root, (str, os.PathLike)):
+        return f"参数 cases_root 必须是路径字符串，实际类型 {type(raw_root).__name__}", True
+    root = os.path.abspath(os.fspath(raw_root) if raw_root else os.path.join(REPO_ROOT, "cases"))
     if not os.path.isdir(root):
         return f"案例根目录不存在: {root}", True
 
     try:
         entries = sorted(os.listdir(root))
     except OSError as exc:
-        return f"案例根目录不可读: {root}: {exc}", True
+        return f"案例根目录不可读: {_safe_text(root)}: {_safe_text(exc)}", True
     out = []
     for name in entries:
         apath = os.path.join(root, name, "assertions.json")
@@ -94,24 +143,27 @@ def _tool_list_cases(args: dict[str, Any]) -> tuple[str, bool]:
         try:
             meta, assertions = load_assertions(apath)
         except Exception as exc:
-            out.append({"case": name, "error": f"{type(exc).__name__}: {exc}"})
+            out.append({"case": _clean_str(name), "error": f"{type(exc).__name__}: {_safe_text(exc)}"})
             continue
         out.append(
             {
-                "case": meta.get("case", name),
-                "dir": os.path.join(root, name),
+                "case": _clean_str(meta.get("case", name)) if isinstance(meta, dict) else _clean_str(name),
+                "dir": _clean_str(os.path.join(root, name)),
                 "assertion_count": len(assertions),
                 "kinds_used": sorted({a.kind for a in assertions}),
             }
         )
 
     if not out:
-        return f"在 {root} 下没有找到含 assertions.json 的案例", True
-    return json.dumps({"cases": out}, ensure_ascii=False, indent=2), False
+        return f"在 {_safe_text(root)} 下没有找到含 assertions.json 的案例", True
+    return _json_dumps({"cases": out}, ensure_ascii=False, indent=2), False
 
 
 def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
-    case_dir = str(args.get("case_dir") or "")
+    raw_case_dir = args.get("case_dir")
+    if raw_case_dir is not None and not isinstance(raw_case_dir, (str, os.PathLike)):
+        return f"参数 case_dir 必须是路径字符串，实际类型 {type(raw_case_dir).__name__}", True
+    case_dir = os.fspath(raw_case_dir) if raw_case_dir else ""
     if not case_dir:
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
@@ -120,20 +172,25 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
 
     assertion_file = args.get("assertions_file")
     if assertion_file:
-        assertion_file = os.path.abspath(str(assertion_file))
+        if not isinstance(assertion_file, (str, os.PathLike)):
+            return "参数 assertions_file 必须是路径字符串", True
+        assertion_file = os.path.abspath(os.fspath(assertion_file))
         if not os.path.isfile(assertion_file):
-            return f"断言集文件不存在: {assertion_file}", True
+            return f"断言集文件不存在: {_safe_text(assertion_file)}", True
 
     try:
         report = run_case(case_dir, assertion_file)
     except FileNotFoundError as exc:
-        return f"取证失败: {exc}", True
+        return f"取证失败: {_safe_text(exc)}", True
     except Exception as exc:
-        return f"验收执行失败: {type(exc).__name__}: {exc}", True
+        return f"验收执行失败: {type(exc).__name__}: {_safe_text(exc)}", True
 
-    fails = [r for r in report.results if r.verdict.value == "FAIL"]
-    unver = [r for r in report.results if r.verdict.value == "UNVERIFIABLE"]
-    errors = [r for r in report.results if r.verdict.value == "ERROR"]
+    def _verdict_str(v: Any) -> str:
+        return v.value if hasattr(v, "value") and isinstance(v.value, str) else _safe_text(v)
+
+    fails = [r for r in report.results if _verdict_str(r.verdict) == "FAIL"]
+    unver = [r for r in report.results if _verdict_str(r.verdict) == "UNVERIFIABLE"]
+    errors = [r for r in report.results if _verdict_str(r.verdict) == "ERROR"]
 
     payload: dict[str, Any] = {
         "case": report.case,
@@ -169,19 +226,19 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
         if not os.path.isfile(baseline_path):
             return f"基线报告不存在: {baseline_path}", True
         try:
-            with open(baseline_path, encoding="utf-8") as f:
+            with open(baseline_path, encoding="utf-8-sig") as f:
                 old_report = json.load(f)
         except Exception as exc:
-            return f"基线报告读取失败: {type(exc).__name__}: {exc}", True
+            return f"基线报告读取失败: {type(exc).__name__}: {_safe_text(exc)}", True
         try:
             validate_report(old_report, source="基线报告")
         except ValueError as exc:
-            return f"基线报告格式无效：{exc}", True
+            return f"基线报告格式无效：{_safe_text(exc)}", True
         policy = str(args.get("fail_on") or "new-fail")
         try:
             diff = compare_reports(old_report, report.to_dict(), fail_on=policy)
         except ValueError as exc:
-            return f"{exc}（可选 new-fail / new-fail-or-unverifiable / any-fail）", True
+            return f"{_safe_text(exc)}（可选 new-fail / new-fail-or-unverifiable / any-fail）", True
         buckets = diff["buckets"]
         payload["baseline_comparison"] = {
             "old": {
@@ -207,7 +264,7 @@ def _tool_run_acceptance(args: dict[str, Any]) -> tuple[str, bool]:
     if args.get("include_markdown"):
         payload["markdown"] = render_markdown(report)
 
-    return json.dumps(payload, ensure_ascii=False, indent=2), False
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
 
 
 def _tool_run_handoff(args: dict[str, Any]) -> tuple[str, bool]:
@@ -219,44 +276,63 @@ def _tool_run_handoff(args: dict[str, Any]) -> tuple[str, bool]:
     try:
         output = output.resolve()
         gate = run_handoff(project, assertions, output)
-    except (OSError, ValueError, RuntimeError) as exc:
-        return f"交接作业未完成: {exc}", True
-    return json.dumps({**gate, "output_dir": str(output)}, ensure_ascii=False, indent=2), False
+    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+        return f"交接作业未完成: {_safe_text(exc)}", True
+    return _json_dumps({**gate, "output_dir": str(output)}, ensure_ascii=False, indent=2), False
 
 
 def _tool_run_defect_injection(args: dict[str, Any]) -> tuple[str, bool]:
-    case_dir = str(args.get("case_dir") or "")
+    raw_case_dir = args.get("case_dir")
+    if raw_case_dir is not None and not isinstance(raw_case_dir, (str, os.PathLike)):
+        return f"参数 case_dir 必须是路径字符串，实际类型 {type(raw_case_dir).__name__}", True
+    case_dir = os.fspath(raw_case_dir) if raw_case_dir else ""
     if not case_dir:
         return "缺少参数 case_dir", True
     case_dir = os.path.abspath(case_dir)
     if not os.path.isdir(case_dir):
-        return f"案例目录不存在: {case_dir}", True
+        return f"案例目录不存在: {_safe_text(case_dir)}", True
 
     from assertboard.inject import defects_for, run_study
 
-    raw = args.get("defects") or ""
-    if isinstance(raw, list):
-        ids = [str(x).strip() for x in raw if str(x).strip()]
+    raw = args.get("defects")
+    if raw is None:
+        ids: list[str] | None = None
+    elif isinstance(raw, list):
+        ids = [x.strip() for x in raw if isinstance(x, str) and x.strip()]
+    elif isinstance(raw, str):
+        ids = [s.strip() for s in raw.split(",") if s.strip()]
     else:
-        ids = [s.strip() for s in str(raw).split(",") if s.strip()]
+        return "参数 defects 必须是逗号分隔的缺陷编号字符串", True
+    if raw is not None and not ids:
+        return (
+            "参数 defects 未指定任何有效缺陷编号，不会静默放大为全部缺陷；"
+            "如需运行全部缺陷请省略 defects 参数",
+            True,
+        )
 
     # 缺陷编号与位号/网络名是案例专属的：必须按当前案例的缺陷池校验，
     # 不能拿案例 1 的 DEFECTS 列表拒绝其它案例的合法编号（如 E01）。
-    known = {d.id for d in defects_for(case_dir)}
-    unknown = [i for i in ids if i not in known]
-    if unknown:
-        return f"未知的缺陷编号 {unknown}；该案例可选: {sorted(known)}", True
-
-    work = tempfile.mkdtemp(prefix="assertboard-mcp-inject-")
     try:
-        study = run_study(case_dir, work, ids or None)
+        known = {d.id for d in defects_for(case_dir)}
     except Exception as exc:
-        return f"注入实验失败: {type(exc).__name__}: {exc}", True
+        return f"读取案例缺陷池失败: {type(exc).__name__}: {_safe_text(exc)}", True
+    unknown = [i for i in ids or [] if i not in known]
+    if unknown:
+        return f"未知的缺陷编号 {_safe_text(unknown)}；该案例可选: {_safe_text(sorted(known))}", True
+
+    try:
+        work = tempfile.mkdtemp(prefix="assertboard-mcp-inject-")
+    except OSError as exc:
+        return f"无法创建注入临时目录: {_safe_text(exc)}", True
+    try:
+        study = run_study(case_dir, work, ids if ids else None)
+    except Exception as exc:
+        return f"注入实验失败: {type(exc).__name__}: {_safe_text(exc)}", True
     finally:
         # 源案例只读；临时副本用完即删，不留垃圾目录。
         shutil.rmtree(work, ignore_errors=True)
 
-    return json.dumps(
+    return _json_dumps(
         {
             "summary": study["summary"],
             "results": study["results"],
@@ -295,7 +371,7 @@ def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
                 )
                 regression_info = study.get("regression")
     except Exception as exc:
-        return f"生成修复提案失败: {type(exc).__name__}: {exc}", True
+        return f"生成修复提案失败: {type(exc).__name__}: {_safe_text(exc)}", True
 
     by_level: dict[str, int] = {}
     for p in proposals:
@@ -312,7 +388,7 @@ def _tool_propose_repairs(args: dict[str, Any]) -> tuple[str, bool]:
     if regression_info is not None:
         payload["copy_regression"] = regression_info
 
-    return json.dumps(payload, ensure_ascii=False, indent=2), False
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
 
 
 def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
@@ -323,27 +399,32 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
     if not os.path.isdir(case_dir):
         return f"案例目录不存在: {case_dir}", True
 
-    assertion_file = args.get("assertions_file") or os.path.join(case_dir, "assertions.json")
-    assertion_file = os.path.abspath(str(assertion_file))
+    raw_af = args.get("assertions_file")
+    if raw_af is not None and not isinstance(raw_af, (str, os.PathLike)):
+        return "参数 assertions_file 必须是路径字符串", True
+    assertion_file = os.path.abspath(os.fspath(raw_af) if raw_af else os.path.join(case_dir, "assertions.json"))
     if not os.path.isfile(assertion_file):
         return f"断言集文件不存在: {assertion_file}", True
 
-    intent_text = str(args.get("intent_text") or "")
+    raw_intent = args.get("intent_text")
+    if raw_intent is not None and not isinstance(raw_intent, str):
+        return "参数 intent_text 必须是字符串", True
+    intent_text = raw_intent or ""
     if not intent_text:
         default_intent = os.path.join(case_dir, "intent.md")
         if os.path.isfile(default_intent):
             try:
-                with open(default_intent, encoding="utf-8") as f:
+                with open(default_intent, encoding="utf-8-sig") as f:
                     intent_text = f.read()
             except (OSError, UnicodeDecodeError) as exc:
-                return f"设计意图文件不可读: {default_intent}: {exc}", True
+                return f"设计意图文件不可读: {_safe_text(default_intent)}: {_safe_text(exc)}", True
 
     from assertboard.cli import _find_netlist
     from assertboard.evidence import load_netlist
     from assertboard.llm.generate import audit_assertion_coverage, validate_assertions
 
     try:
-        with open(assertion_file, encoding="utf-8") as f:
+        with open(assertion_file, encoding="utf-8-sig") as f:
             doc = json.load(f)
         nl_path = _find_netlist(case_dir)
         if not nl_path or not os.path.isfile(nl_path):
@@ -362,9 +443,9 @@ def _tool_audit_assertions(args: dict[str, Any]) -> tuple[str, bool]:
             else []
         )
     except Exception as exc:
-        return f"断言审计失败: {type(exc).__name__}: {exc}", True
+        return f"断言审计失败: {type(exc).__name__}: {_safe_text(exc)}", True
 
-    return json.dumps(
+    return _json_dumps(
         {
             "assertions_file": assertion_file,
             "valid": len(schema_errors) == 0,
@@ -390,9 +471,9 @@ def _tool_inspect_board_summary(args: dict[str, Any]) -> tuple[str, bool]:
     try:
         digest = build_digest(case_dir, include_track_rule_scope=True)
     except Exception as exc:
-        return f"读取工程事实摘要失败: {type(exc).__name__}: {exc}", True
+        return f"读取工程事实摘要失败: {type(exc).__name__}: {_safe_text(exc)}", True
 
-    return json.dumps(
+    return _json_dumps(
         {
             "case_dir": case_dir,
             "digest": digest,
@@ -600,7 +681,9 @@ _ARG_TYPE_CHECKS: dict[str, Callable[[Any], bool]] = {
     "object": lambda v: isinstance(v, dict),
     "array": lambda v: isinstance(v, list),
     "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
-    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and (
+        v.bit_length() <= 1024 if isinstance(v, int) else math.isfinite(v)
+    ),
 }
 
 
@@ -608,32 +691,36 @@ def _validate_tool_arguments(schema: dict[str, Any], arguments: dict[str, Any]) 
     """按 inputSchema 校验 arguments；通过返回空串，失败返回可读原因。"""
     props = schema.get("properties") or {}
     for key in schema.get("required") or []:
-        if key not in arguments:
-            return f"缺少必填参数 {key}"
+        skey = _safe_text(key)
+        if skey not in arguments:
+            return f"缺少必填参数 {skey}"
     if schema.get("additionalProperties") is False:
-        extra = sorted(set(arguments) - set(props))
+        extra = sorted({_safe_text(k) for k in arguments if k not in props})
         if extra:
             return f"包含未声明参数: {', '.join(extra)}"
     for key, value in arguments.items():
-        spec = props.get(key)
+        spec = props.get(key) if isinstance(key, str) else None
         if not isinstance(spec, dict):
             continue
+        k_disp = _safe_text(key)
         expected = spec.get("type")
         if isinstance(expected, str) and expected in _ARG_TYPE_CHECKS:
             if not _ARG_TYPE_CHECKS[expected](value):
                 return (
-                    f"参数 {key} 必须是 {expected} 类型，"
+                    f"参数 {k_disp} 必须是 {expected} 类型，"
                     f"实际为 {type(value).__name__}"
                 )
         options = spec.get("enum")
         if isinstance(options, list) and value not in options:
-            return f"参数 {key} 必须是以下值之一: {', '.join(str(x) for x in options)}"
+            return f"参数 {k_disp} 必须是以下值之一: {', '.join(_safe_text(x) for x in options)}"
     return ""
 
 
 def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     """处理一条 JSON-RPC 消息。通知（无 id）返回 None。"""
-    method = str(msg.get("method") or "")
+    if not isinstance(msg, dict):
+        return _error(None, -32600, "请求必须是对象")
+    method = _safe_text(msg.get("method") or "")
     msg_id = msg.get("id")
 
     if msg_id is None:
@@ -647,7 +734,7 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         return _error(msg_id, -32602, "params 必须是对象")
 
     if method == "initialize":
-        wanted = str(params.get("protocolVersion") or "")
+        wanted = _safe_text(params.get("protocolVersion") or "")
         version = wanted if wanted in SUPPORTED_PROTOCOLS else DEFAULT_PROTOCOL
         return _result(
             msg_id,
@@ -669,10 +756,11 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         return _result(msg_id, {"tools": _tools_list_payload()})
 
     if method == "tools/call":
-        name = str(params.get("name") or "")
-        spec = TOOLS.get(name)
+        raw_name = params.get("name")
+        name = _clean_str(raw_name) if isinstance(raw_name, str) else ""
+        spec = TOOLS.get(name) if name else None
         if spec is None:
-            return _error(msg_id, -32602, f"未知工具: {name}（可用: {sorted(TOOLS)}）")
+            return _error(msg_id, -32602, f"未知工具: {_safe_text(name)}（可用: {sorted(TOOLS)}）")
         raw_arguments = params.get("arguments")
         arguments = {} if raw_arguments is None else raw_arguments
         if not isinstance(arguments, dict):
@@ -682,22 +770,24 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
             return _result(
                 msg_id,
                 {
-                    "content": [{"type": "text", "text": f"参数校验失败：{problem}"}],
+                    "content": [{"type": "text", "text": _clean_str(f"参数校验失败：{problem}")}],
                     "isError": True,
                 },
             )
         try:
             text, is_error = spec["handler"](arguments)
+            text = _clean_str(text if isinstance(text, str) else _safe_text(text))
+            is_error = bool(is_error)
         except Exception as exc:
             # 工具内部异常也要变成可读文本，不能让 server 崩掉
             print(traceback.format_exc(), file=sys.stderr)
-            text, is_error = f"{type(exc).__name__}: {exc}", True
+            text, is_error = f"{type(exc).__name__}: {_safe_text(exc)}", True
         return _result(
             msg_id,
             {"content": [{"type": "text", "text": text}], "isError": is_error},
         )
 
-    return _error(msg_id, -32601, f"未实现的方法: {method}")
+    return _error(msg_id, -32601, f"未实现的方法: {_safe_text(method)}")
 
 
 def serve(
@@ -706,9 +796,14 @@ def serve(
     *,
     on_message: Callable[[dict[str, Any]], None] | None = None,
 ) -> None:
-    """运行 stdio 循环：逐行读 JSON-RPC，逐行写响应。"""
+    """运行 stdio 循环：逐行读 JSON-RPC，逐行写响应；单条坏消息绝不中断整个服务。"""
     inp = stdin if stdin is not None else sys.stdin
     out = stdout if stdout is not None else sys.stdout
+
+    def _write_frame(resp: dict[str, Any]) -> None:
+        frame = _clean_str(json.dumps(_json_safe(resp), ensure_ascii=False, allow_nan=False))
+        out.write(frame + "\n")
+        out.flush()
 
     for line in inp:
         line = line.strip()
@@ -716,25 +811,27 @@ def serve(
             continue
         try:
             msg = json.loads(line)
-        except json.JSONDecodeError:
-            resp = _error(None, -32700, "解析失败：不是合法 JSON")
-            out.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            out.flush()
+        except (ValueError, RecursionError):
+            _write_frame(_error(None, -32700, "解析失败：不是合法 JSON"))
             continue
 
         if not isinstance(msg, dict):
-            resp = _error(None, -32600, "请求必须是对象")
-            out.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            out.flush()
+            _write_frame(_error(None, -32600, "请求必须是对象"))
             continue
 
-        resp = handle_message(msg)
+        try:
+            resp = handle_message(msg)
+        except Exception:  # noqa: BLE001 - 兜底防御，stdio 主循环绝不能因单帧异常退出
+            print(traceback.format_exc(), file=sys.stderr)
+            resp = _error(None, -32603, "消息处理内部异常")
         if on_message is not None:
-            on_message(msg)
+            try:
+                on_message(msg)
+            except Exception:  # noqa: BLE001 - 观测回调异常不影响协议帧输出
+                print(traceback.format_exc(), file=sys.stderr)
         if resp is None:
             continue
-        out.write(json.dumps(resp, ensure_ascii=False) + "\n")
-        out.flush()
+        _write_frame(resp)
 
 
 if __name__ == "__main__":

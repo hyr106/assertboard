@@ -674,6 +674,24 @@ class TestProbeReviewers(unittest.TestCase):
             self.assertEqual(rc_miss, 1)
             self.assertFalse(json.loads(cfg_json.read_text(encoding="utf-8"))["ok"])
 
+        # 批次 AK：--check-config 写盘遇 ValueError（如 UnicodeEncodeError）时返回 2 而非让异常逃逸
+        import io as _io_ak
+        from contextlib import redirect_stderr as _rse_ak
+        with tempfile.TemporaryDirectory() as tmp_w:
+            cfg_target = str(Path(tmp_w) / "cfg.json")
+            for exc_w in (ValueError("encode failure"), OSError("disk full")):
+                err_w = _io_ak.StringIO()
+                with patch("assertboard.cli._write_text_atomic", side_effect=exc_w), _rse_ak(err_w):
+                    rc_w = main(
+                        [
+                            "probe-reviewers", "--reviewer", R1.name, "--check-config",
+                            "--json", cfg_target,
+                        ]
+                    )
+                self.assertEqual(rc_w, 2)
+                self.assertIn("离线配置检查记录写入失败", err_w.getvalue())
+                err_w.getvalue().encode("utf-8")
+
         # --manifest 联网预检走 manifest 复核员；非法组合/坏 manifest 在调用前返回 2
         called_models = []
 

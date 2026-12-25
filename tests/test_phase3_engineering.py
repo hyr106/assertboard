@@ -266,6 +266,20 @@ class TestDoctorCommand(unittest.TestCase):
             self.assertFalse(diag3["ok"])
             self.assertFalse(diag3["cases"]["root_ok"])
 
+        # 批次 AK：非路径类型 cases_root 优雅降级返回字典而非抛 TypeError/ValueError
+        for bad_root in (123, 10 ** 5000, []):
+            d_bad = run_doctor(check_eda=False, cases_root=bad_root)
+            self.assertFalse(d_bad["ok"])
+            self.assertFalse(d_bad["cases"]["root_ok"])
+            self.assertEqual(d_bad["cases"]["count"], 0)
+            txt_bad = render_doctor_text(d_bad)
+            self.assertIn("DEGRADED", txt_bad)
+            txt_bad.encode("utf-8")
+
+        for bad_timeout in (10 ** 5000, float("nan")):
+            with self.assertRaises(ValueError):
+                run_doctor(check_eda=False, timeout=bad_timeout)
+
     def test_doctor_cli_json_exit_zero(self):
         import io
         from contextlib import redirect_stdout

@@ -694,6 +694,30 @@ class TestSelectResults(unittest.TestCase):
         self.assertEqual([r.assertion_id for r in select_results(self.report, ids=("A-2",))], ["A-2"])
         self.assertEqual([r.assertion_id for r in select_results(self.report, ids={"A-3"})], ["A-3"])
 
+        # 批次 AK：空 ids 序列拒绝静默放大为按 scope 全选；scope / manifest / reviewer 非字符串健壮抛 CrosscheckError
+        with self.assertRaisesRegex(CrosscheckError, "ids 不能为空序列"):
+            select_results(self.report, ids=[])
+        with self.assertRaises(CrosscheckError):
+            select_results(self.report, scope=10 ** 5000)
+
+        import tempfile as _tf_ak
+        from pathlib import Path as _Path_ak
+        from assertboard.crosscheck import parse_probe_reviewers, reviewers_from_manifest
+
+        for bad_rev in (10 ** 5000, 123, [123, "deepseek/deepseek-chat"], [None]):
+            with self.assertRaises(CrosscheckError):
+                parse_probe_reviewers(bad_rev)
+        with self.assertRaises(CrosscheckError):
+            reviewers_from_manifest(10 ** 5000)
+        with _tf_ak.TemporaryDirectory() as td_m:
+            mp = _Path_ak(td_m) / "manifest.json"
+            mp.write_text(json.dumps({"reviewers": [123]}), encoding="utf-8")
+            with self.assertRaisesRegex(CrosscheckError, "必须是非空字符串"):
+                reviewers_from_manifest(str(mp))
+            mp.write_text('{"reviewers": [' + ("9" * 5000) + "]}'", encoding="utf-8")
+            with self.assertRaises(CrosscheckError):
+                reviewers_from_manifest(str(mp))
+
 
 class TestRunCrosscheck(unittest.TestCase):
     def test_malformed_fixture_shapes_raise_crosscheck_error(self):
@@ -969,6 +993,20 @@ class TestCli(unittest.TestCase):
             with open(inplace, encoding="utf-8") as f:
                 st_after = json.load(f)
             self.assertIn("resume", st_after)
+
+            # 批次 AK：--ids " , " 显式空选择拒绝静默放大，不调用 run_crosscheck
+            with mock.patch("assertboard.crosscheck.run_crosscheck") as rc_mock:
+                for blank_ids in (" , ", "", "   "):
+                    self.assertEqual(
+                        self._run([
+                            "crosscheck", CASE,
+                            "--reviewer", "deepseek/deepseek-chat",
+                            "--reviewer", "zeoapi/gpt-6.2-astra",
+                            "--ids", blank_ids, "--quiet",
+                        ]),
+                        2,
+                    )
+                rc_mock.assert_not_called()
 
     def test_single_reviewer_exits_2(self):
         code = self._run(

@@ -439,6 +439,23 @@ class TestRunDefectInjection(unittest.TestCase):
         r = call_tool("run_defect_injection", {})
         self.assertTrue(r["isError"])
 
+        # 批次 AK：显式传空 defects（如 " , " 或 ""）不得静默放大为全部缺陷，也不调用 run_study
+        for blank in (" , ", "", "   "):
+            with self.subTest(blank=blank), patch("assertboard.inject.run_study") as rs_mock:
+                rb = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": blank})
+                self.assertTrue(rb["isError"])
+                self.assertIn("不会静默放大", tool_text(rb))
+                rs_mock.assert_not_called()
+        with patch("assertboard.inject.run_study") as rs_unknown:
+            r_unk = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "D999"})
+            self.assertTrue(r_unk["isError"])
+            self.assertIn("D999", tool_text(r_unk))
+            rs_unknown.assert_not_called()
+        with patch("assertboard.inject.defects_for", side_effect=RuntimeError("池读取失败")):
+            r_pool = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "D01"})
+            self.assertTrue(r_pool["isError"])
+            self.assertIn("读取案例缺陷池失败", tool_text(r_pool))
+
     def test_case_specific_defect_ids_are_validated_against_that_case(self):
         # E01 属于 i2c-pullup-min 的缺陷池，MCP 不能拿案例 1 的 D* 池误判为未知。
         bad = call_tool("run_defect_injection", {"case_dir": CASE1, "defects": "E01"})
@@ -566,6 +583,55 @@ class TestServeLoop(unittest.TestCase):
             out,
         )
         self.assertEqual(out.getvalue().strip(), "")
+
+        # 批次 AK：超大整数字面量（普通 ValueError 而非 JSONDecodeError）、深嵌套 RecursionError、
+        # method/name 为超大 int 或含孤立代理时，serve 循环不中断且每帧均为可 UTF-8 编码的合法 JSON
+        huge = "9" * 5000
+        deep = "[" * 2000 + "]" * 2000
+        poison_lines = [
+            '{"jsonrpc":"2.0","id":' + huge + ',"method":"ping"}',
+            '{"jsonrpc":"2.0","id":99,"method":{"bad":1}}',
+            deep,
+            '{"jsonrpc":"2.0","id":7,"method":"ping"}',
+        ]
+        out2 = io.StringIO()
+        mcp.serve(io.StringIO("\n".join(poison_lines) + "\n"), out2)
+        frames = [json.loads(x) for x in out2.getvalue().splitlines() if x.strip()]
+        self.assertEqual(len(frames), 4)
+        self.assertEqual(frames[0]["error"]["code"], -32700)
+        self.assertEqual(frames[1]["error"]["code"], -32601)
+        self.assertIn(frames[2]["error"]["code"], (-32700, -32600))
+        self.assertEqual(frames[3]["id"], 7)
+        self.assertEqual(frames[3]["result"], {})
+        out2.getvalue().encode("utf-8")
+
+        r_bad_m = mcp.handle_message({"jsonrpc": "2.0", "id": 8, "method": 10 ** 5000})
+        self.assertEqual(r_bad_m["error"]["code"], -32601)
+        r_bad_k = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {"name": "run_acceptance", "arguments": {"case_dir": CASE1, 1: "x"}},
+            }
+        )
+        self.assertTrue(r_bad_k["result"]["isError"])
+        self.assertIn("未声明参数", tool_text(r_bad_k["result"]))
+
+        out3 = io.StringIO()
+        req_sur = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {"name": "run_acceptance", "arguments": {"case_dir": "bad\ud800dir"}},
+            },
+            ensure_ascii=True,
+        )
+        mcp.serve(io.StringIO(req_sur + "\n"), out3)
+        out3.getvalue().encode("utf-8")
+        f3 = json.loads(out3.getvalue())
+        self.assertTrue(f3["result"]["isError"])
 
 
 class TestStdioSubprocess(unittest.TestCase):
@@ -728,6 +794,24 @@ class TestToolArgumentValidation(unittest.TestCase):
     def test_valid_arguments_still_execute(self):
         result = call_tool("run_acceptance", {"case_dir": CASE1, "include_markdown": False})
         self.assertFalse(result["isError"])
+
+        # 批次 AK：UTF-8 BOM 断言集文件（audit_assertions）与 BOM 基线报告（run_acceptance）均可读取
+        with tempfile.TemporaryDirectory() as tmp:
+            af = os.path.join(tmp, "assertions_bom.json")
+            raw_doc = Path(os.path.join(CASE3, "assertions.json")).read_bytes()
+            with open(af, "wb") as f:
+                f.write(b"\xef\xbb\xbf" + raw_doc.lstrip(b"\xef\xbb\xbf"))
+            ra = call_tool("audit_assertions", {"case_dir": CASE3, "assertions_file": af, "intent_text": "I2C 上拉"})
+            self.assertFalse(ra["isError"], tool_text(ra))
+            self.assertTrue(json.loads(tool_text(ra))["valid"])
+
+            old = mcp.run_case(CASE3).to_dict()
+            bp = os.path.join(tmp, "baseline_bom.json")
+            with open(bp, "wb") as f:
+                f.write(b"\xef\xbb\xbf" + json.dumps(old, ensure_ascii=False).encode("utf-8"))
+            rb = call_tool("run_acceptance", {"case_dir": CASE3, "since_report": bp})
+            self.assertFalse(rb["isError"], tool_text(rb))
+            self.assertTrue(json.loads(tool_text(rb))["baseline_comparison"]["gate"]["passed"])
 
 
 if __name__ == "__main__":
