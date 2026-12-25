@@ -179,6 +179,16 @@ class TestParseReview(unittest.TestCase):
             parse_review('结论：{"verdict": "MAYBE", "reason": "x"}')
         self.assertIn("verdict", str(cm.exception))
 
+        # 批次 AN：病态 '{' 洪峰有扫描上限不卡顿；解码成功跳过嵌套内部直接找后面的真实复核 JSON
+        import time as _time_an
+        _t0_an = _time_an.monotonic()
+        with self.assertRaises(ReviewParseError):
+            parse_review("{" * 20000)
+        self.assertLess(_time_an.monotonic() - _t0_an, 5.0)
+        _outer_an = json.dumps({"a": [{"k": i} for i in range(200)]}, ensure_ascii=False)
+        _p_mixed_an = parse_review(_outer_an + " 后续正式结论：" + resp("PASS"))
+        self.assertEqual(_p_mixed_an["verdict"], "PASS")
+
     def test_non_string_response_rejected(self):
         for bad in (None, 123, ["x"]):
             with self.subTest(bad=bad):
@@ -192,6 +202,19 @@ class TestParseReview(unittest.TestCase):
         with self.assertRaises(ReviewParseError) as cm:
             parse_review(json.dumps({"verdict": "MAYBE", "reason": "x"}))
         self.assertIn("verdict", str(cm.exception))
+
+        # 批次 AN：非 str verdict 拒绝且不依赖危险 repr；confidence 非 str 归 unknown
+        for _bad_v_an in (123, ["PASS"], {"v": 1}, True):
+            with self.assertRaises(ReviewParseError) as _cm_v_an:
+                parse_review(json.dumps({"verdict": _bad_v_an, "reason": "x"}))
+            self.assertIn("verdict", str(_cm_v_an.exception))
+        _p_c_an = parse_review(json.dumps({"verdict": "PASS", "reason": "x", "confidence": {"a": [1]}}))
+        self.assertEqual(_p_c_an["confidence"], "unknown")
+        _p_s_an = parse_review(r'{"verdict":"PASS","reason":"正常理由\ud800尾"}')
+        _ = _p_s_an["reason"].encode("utf-8")
+        from assertboard.crosscheck import detect_reason_conflict as _drc_an
+        self.assertEqual(_drc_an("PASS", ["违反"]), "")
+        self.assertEqual(_drc_an(123, "违反"), "")
 
     def test_non_string_or_null_reason_rejected(self):
         for bad in (None, 123, ["x"], {"text": "x"}):
@@ -2254,6 +2277,55 @@ class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
         )
         self.assertTrue(all(r["ok"] is False for it in s_bs["items"] for r in it["reviews"]))
         json.dumps(s_bs, ensure_ascii=False, allow_nan=False)
+
+        # 批次 AN：CallBudget 拒绝超大 limit；多线程重试共享预算绝不超发
+        with self.assertRaises(ValueError):
+            CallBudget(10**5000)
+        import threading as _th_an
+        from unittest import mock as _mock_an
+        _calls_mt = {"n": 0}
+        _lk_mt = _th_an.Lock()
+        _rvs_mt = [Reviewer("deepseek", f"m{i}") for i in range(6)]
+
+        def _always_500(messages, **kw):
+            with _lk_mt:
+                _calls_mt["n"] += 1
+            raise LLMError("HTTP 500 internal server error")
+
+        cb_mt = CallBudget(17)
+        outs_mt = review_one(
+            make_result(), None, _rvs_mt, call=_always_500,
+            workers=6, retries=10, budget=cb_mt, retry_delay=0,
+        )
+        self.assertEqual(_calls_mt["n"], 17)
+        self.assertEqual(cb_mt.summary()["used"], 17)
+        self.assertEqual(sum(o.attempts for o in outs_mt), 17)
+        self.assertTrue(all(not o.ok for o in outs_mt))
+
+        # 批次 AN：review_one / run_crosscheck 拒绝超大 workers/retries/max_tokens 在发起调用前
+        _used_call_an = {"n": 0}
+
+        def _count_call_an(messages, **kw):
+            _used_call_an["n"] += 1
+            return ChatResult(resp("PASS"), kw["model"], kw["provider"], 1, {})
+
+        for _kw_ro_an in ({"workers": 10**100}, {"retries": 10**100}, {"max_tokens": 10**100}):
+            with self.assertRaises(CrosscheckError):
+                review_one(make_result(), None, [R1, R2], call=_count_call_an, **_kw_ro_an)
+        self.assertEqual(_used_call_an["n"], 0)
+        with _mock_an.patch("assertboard.crosscheck.run_case", side_effect=AssertionError("不应加载案例")):
+            for _kw_cc_an in ({"workers": 10**100}, {"retries": 10**100}):
+                with self.assertRaises(CrosscheckError):
+                    run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], **_kw_cc_an)
+
+        # 批次 AN：fixture 模式异常 error 值（超大 int）不逃逸，非 dict fixture 抛 CrosscheckError
+        _fx_err_an = review_one(
+            make_result(), None, [R1], fixture={R1.name: {"error": 10**5000}}
+        )
+        self.assertFalse(_fx_err_an[0].ok)
+        self.assertTrue(_fx_err_an[0].error)
+        with self.assertRaises(CrosscheckError):
+            review_one(make_result(), None, [R1], fixture=[1, 2])
 
     def test_cli_passes_max_calls_and_records_budget(self):
         import tempfile

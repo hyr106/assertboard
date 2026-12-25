@@ -1380,6 +1380,103 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             _bstr_txt = (t / "work_am_bstr" / "batch-summary.json").read_text(encoding="utf-8")
             self.assertIn("error", json.loads(_bstr_txt)["cases"][0])
 
+            # 批次 AN：_round_attempt_breakdown 遇超大整数 error 不抛 ValueError
+            _bd_an = batch_runner._round_attempt_breakdown(
+                {
+                    "items": [
+                        {
+                            "reviews": [
+                                {"ok": False, "error": 10**5000, "attempts": 2},
+                                {"ok": False, "error": "401 Unauthorized", "attempts": 1},
+                                {"ok": False, "error": 123, "previous_errors": [10**5000], "attempts": 1},
+                            ]
+                        }
+                    ]
+                }
+            )
+            self.assertEqual(_bd_an["called"], 4)
+            self.assertGreaterEqual(_bd_an["non_retryable"], 0)
+
+            # 批次 AN：merge_candidates 独立防护重复 candidate_ids 与含孤立代理候选的 UTF-8 序列化
+            import copy as _copy_an
+            from unittest import mock as _mock_an
+
+            _mroot_an = t / "m_an"
+            _repo_an = _mroot_an / "repo"
+            _stage_an = _mroot_an / "stage"
+            _rec_an = _mroot_an / "rec"
+            for _d_an in (_stage_an, _rec_an):
+                _d_an.mkdir(parents=True, exist_ok=True)
+            _src_doc_an = json.loads(
+                (ROOT / "cases" / "i2c-pullup-min" / "assertions.json").read_text(encoding="utf-8")
+            )
+            _real_an = list(_src_doc_an["assertions"])
+            _m_an = _stage_an / "manifest.json"
+            _out_a_an = _repo_an / "cases" / "case-an" / "assertions.json"
+
+            def _write_m_an() -> bytes:
+                _bd0 = dict(_src_doc_an)
+                _b_an = _copy_an.deepcopy(_real_an[0])
+                _b_an["id"] = "AN-BASE-1"
+                _c_an = _copy_an.deepcopy(_real_an[1 % len(_real_an)])
+                _c_an["id"] = "AN-CAND-1"
+                _bd0["assertions"] = [_b_an]
+                _out_a_an.parent.mkdir(parents=True, exist_ok=True)
+                _out_a_an.write_text(
+                    json.dumps(_bd0, ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+                )
+                _sd0 = dict(_bd0)
+                _sd0["assertions"] = [_b_an, _c_an]
+                (_stage_an / "case-an.json").write_text(
+                    json.dumps(_sd0, ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+                )
+                _m_an.write_text(
+                    json.dumps(
+                        {
+                            "reviewers": ["r1/m1", "r2/m2"],
+                            "targets": [
+                                {
+                                    "case": "case-an",
+                                    "candidate_ids": ["AN-CAND-1"],
+                                    "assertions_file": "case-an.json",
+                                }
+                            ],
+                        },
+                        ensure_ascii=True,
+                    ),
+                    encoding="utf-8",
+                )
+                return _out_a_an.read_bytes()
+
+            with _mock_an.patch.object(
+                merger.records_guard, "verify_records", return_value=({"ok": True}, [])
+            ):
+                # 重复 candidate_ids：dry_run 与正式合并均在写盘前抛 ValueError，零部分写入
+                _before_an = _write_m_an()
+                _mdata_an = json.loads(_m_an.read_text(encoding="utf-8"))
+                _mdata_an["targets"][0]["candidate_ids"] = ["AN-CAND-1", "AN-CAND-1"]
+                _m_an.write_text(json.dumps(_mdata_an, ensure_ascii=True), encoding="utf-8")
+                for _dry_an in (True, False):
+                    with self.assertRaisesRegex(ValueError, "candidate_ids 存在重复"):
+                        merger.merge_candidates(
+                            _m_an, _rec_an, root=_repo_an, dry_run=_dry_an
+                        )
+                self.assertEqual(_out_a_an.read_bytes(), _before_an)
+
+                # 候选含 JSON \ud800 转义（文件本身纯 ASCII）→ 合并结果 UTF-8 编码失败被包装为契约 ValueError
+                _before_an = _write_m_an()
+                _sp_an = _stage_an / "case-an.json"
+                _sdata_an = json.loads(_sp_an.read_text(encoding="utf-8"))
+                _sdata_an["assertions"][1]["description"] = "候选理由含孤立代理" + chr(0xD800)
+                _sp_an.write_text(
+                    json.dumps(_sdata_an, ensure_ascii=True, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, "无法序列化为严格 JSON") as _cm_mg_an:
+                    merger.merge_candidates(_m_an, _rec_an, root=_repo_an)
+                _ = str(_cm_mg_an.exception).encode("utf-8")
+                self.assertEqual(_out_a_an.read_bytes(), _before_an)
+
 
 if __name__ == "__main__":
     unittest.main()

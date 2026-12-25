@@ -199,7 +199,12 @@ class CallBudget:
     """整批交叉验证的硬性模型调用次数上限（线程安全，0 表示不限）。"""
 
     def __init__(self, limit: int = 0) -> None:
-        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        if (
+            isinstance(limit, bool)
+            or not isinstance(limit, int)
+            or limit < 0
+            or limit.bit_length() > 63
+        ):
             raise ValueError(f"CallBudget limit 必须是非负整数（0 表示不限），实际 {_safe_str(limit)}")
         self.limit = limit
         self.used = 0
@@ -288,6 +293,12 @@ def parse_reviewers(items: list[str] | None) -> list[Reviewer]:
 
 def parse_probe_reviewers(items: list[str] | None, *, minimum: int = 1) -> list[Reviewer]:
     """解析预检复核员列表；预检允许逐个探测单个复核员。"""
+    if (
+        isinstance(minimum, bool)
+        or not isinstance(minimum, int)
+        or minimum.bit_length() > 31
+    ):
+        raise CrosscheckError(f"minimum 必须是整数，实际 {_safe_repr(minimum)}")
     out = _parse_reviewer_list(items)
     if len(out) < max(1, minimum):
         raise CrosscheckError(f"至少需要 {minimum} 个复核员，当前只有 {len(out)} 个。")
@@ -305,9 +316,9 @@ def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
         with open(manifest_path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError as exc:
-        raise CrosscheckError(f"manifest 文件不存在: {manifest_path}") from exc
+        raise CrosscheckError(f"manifest 文件不存在: {_safe_str(manifest_path)}") from exc
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise CrosscheckError(f"manifest 文件不可读或不是合法 JSON: {exc}") from exc
+        raise CrosscheckError(f"manifest 文件不可读或不是合法 JSON: {_safe_str(exc)}") from exc
     if not isinstance(data, dict):
         raise CrosscheckError("manifest 顶层必须是 JSON 对象")
     raw = data.get("reviewers")
@@ -770,7 +781,7 @@ def parse_review(text: str) -> dict[str, str]:
         # 覆盖病态深层嵌套——它们都只是模型响应不合法，不能让整批复核崩掉。
         start, end = raw.find("{"), raw.rfind("}")
         if start == -1 or end <= start:
-            raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
+            raise ReviewParseError(f"响应不是 JSON：{_no_surrogates(raw[:200])}") from None
         data = None
         try:
             data = json.loads(raw[start : end + 1])
@@ -778,15 +789,22 @@ def parse_review(text: str) -> dict[str, str]:
             decoder = json.JSONDecoder()
             pos = start
             first_dict: dict[str, Any] | None = None
-            while pos != -1:
+            tries = 0
+            # 上限 64 个 '{' 候选起点防止 "{"*N 病态输入触发 O(n^2) raw_decode 卡顿；
+            # 成功解码一个 dict 后直接越过其内部区间，避免重复扫描嵌套大括号。
+            while pos != -1 and tries < 64:
+                tries += 1
+                next_pos = raw.find("{", pos + 1)
                 try:
-                    candidate, _ = decoder.raw_decode(raw, pos)
+                    candidate, end_idx = decoder.raw_decode(raw, pos)
                 except (ValueError, RecursionError):
                     candidate = None
+                    end_idx = pos + 1
                 if isinstance(candidate, dict):
                     if first_dict is None:
                         first_dict = candidate
-                    cand_verdict = str(candidate.get("verdict", "")).strip().upper()
+                    cand_v_raw = candidate.get("verdict")
+                    cand_verdict = cand_v_raw.strip().upper() if isinstance(cand_v_raw, str) else ""
                     cand_reason = candidate.get("reason")
                     if (
                         cand_verdict in VALID_VERDICTS
@@ -795,21 +813,24 @@ def parse_review(text: str) -> dict[str, str]:
                     ):
                         data = candidate
                         break
-                pos = raw.find("{", pos + 1)
+                    pos = raw.find("{", max(pos + 1, end_idx))
+                else:
+                    pos = next_pos
             if data is None:
                 # 没扫到合格复核对象时退回第一个 dict，保留 verdict/reason 具体报错口径
                 data = first_dict
             if data is None:
                 data = _recover_review_json_with_unescaped_quotes(raw[start : end + 1])
             if data is None:
-                raise ReviewParseError(f"响应不是 JSON：{raw[:200]}") from None
+                raise ReviewParseError(f"响应不是 JSON：{_no_surrogates(raw[:200])}") from None
 
     if not isinstance(data, dict):
         raise ReviewParseError("响应顶层不是对象")
 
-    verdict = str(data.get("verdict", "")).strip().upper()
+    verdict_raw = data.get("verdict", "")
+    verdict = verdict_raw.strip().upper() if isinstance(verdict_raw, str) else ""
     if verdict not in VALID_VERDICTS:
-        raise ReviewParseError(f"verdict 取值非法: {data.get('verdict')!r}")
+        raise ReviewParseError(f"verdict 取值非法: {_safe_repr(verdict_raw)}")
 
     raw_reason = data.get("reason")
     if raw_reason is None:
@@ -818,11 +839,12 @@ def parse_review(text: str) -> dict[str, str]:
         raise ReviewParseError(
             f"reason 必须是字符串，实际为 {type(raw_reason).__name__}"
         )
-    reason = raw_reason.strip()
+    reason = _no_surrogates(raw_reason.strip())
     if not reason:
         raise ReviewParseError("缺少 reason（必须给出判定理由）")
 
-    confidence = str(data.get("confidence", "")).strip().lower()
+    raw_conf = data.get("confidence", "")
+    confidence = raw_conf.strip().lower() if isinstance(raw_conf, str) else "unknown"
     if confidence not in CONFIDENCES:
         confidence = "unknown"
 
@@ -1050,8 +1072,10 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
     真实起因：案例 1 的 B1-19 上，deepseek-flash 的 reason 写"支持违反结论"
     却填了 PASS，而 parse_review 只校验 verdict 取值合法与 reason 非空，发现不了。
     """
-    v = (verdict or "").strip().upper()
-    r = reason or ""
+    if not isinstance(verdict, str) or not isinstance(reason, str):
+        return ""
+    v = verdict.strip().upper()
+    r = reason
     if v == "PASS":
         phrases = _PASS_CONFLICT_PHRASES
     elif v == "FAIL":
@@ -1485,8 +1509,15 @@ def _call_single_reviewer(
     **不重试**并直接标记 ``quota_exhausted=True``，由外层熔断同一批复核的后续调用。
     ``budget`` 设置了硬上限时，一旦额度用尽后续调用位直接跳过且不发起请求。
     """
-    max_attempts = 1 + max(0, int(retries or 0))
-    delay = max(0.0, float(retry_delay or 0.0))
+    try:
+        max_attempts = 1 + max(0, int(retries or 0))
+    except (TypeError, ValueError, OverflowError):
+        max_attempts = 1
+    try:
+        delay_f = float(retry_delay or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        delay_f = 0.0
+    delay = max(0.0, delay_f) if math.isfinite(delay_f) else 0.0
     previous_errors: list[str] = []
     total_elapsed_ms = 0
     total_usage: dict[str, Any] = {}
@@ -1754,9 +1785,19 @@ def review_one(
     health / budget 为跨断言共享的复核员配额熔断与整批调用预算（夹具模式忽略）。
     """
     if fixture is None:
-        if isinstance(workers, bool) or not isinstance(workers, int) or workers < 0:
+        if (
+            isinstance(workers, bool)
+            or not isinstance(workers, int)
+            or workers < 0
+            or workers.bit_length() > 31
+        ):
             raise CrosscheckError(f"workers 必须是非负整数，实际 {_safe_str(workers)}")
-        if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+        if (
+            isinstance(retries, bool)
+            or not isinstance(retries, int)
+            or retries < 0
+            or retries.bit_length() > 31
+        ):
             raise CrosscheckError(f"retries 必须是非负整数，实际 {_safe_str(retries)}")
         if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)):
             raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {_safe_str(retry_delay)}")
@@ -1774,7 +1815,12 @@ def review_one(
             raise CrosscheckError(f"timeout 必须是有限正数，实际 {_safe_str(timeout)}") from exc
         if not math.isfinite(t_val) or t_val <= 0:
             raise CrosscheckError(f"timeout 必须是有限正数，实际 {_safe_str(timeout)}")
-        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
+        if (
+            isinstance(max_tokens, bool)
+            or not isinstance(max_tokens, int)
+            or max_tokens <= 0
+            or max_tokens.bit_length() > 31
+        ):
             raise CrosscheckError(f"max_tokens 必须是正整数，实际 {_safe_str(max_tokens)}")
     if blind:
         messages = build_blind_messages(result, assertion, engineering_digest, intent_excerpt)
@@ -1782,6 +1828,8 @@ def review_one(
         messages = build_messages(result, assertion)
 
     if fixture is not None:
+        if not isinstance(fixture, dict):
+            raise CrosscheckError(f"fixture 必须是对象（字典）或 None，实际 {type(fixture).__name__}")
         outcomes: list[ReviewOutcome] = []
         for rv in reviewers:
             raw = fixture.get(rv.name)
@@ -1791,7 +1839,7 @@ def review_one(
                 )
                 continue
             if isinstance(raw, dict) and raw.get("error"):
-                outcomes.append(ReviewOutcome(rv.name, False, error=str(raw["error"])))
+                outcomes.append(ReviewOutcome(rv.name, False, error=_safe_str(raw["error"])))
                 continue
             try:
                 text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
@@ -2165,9 +2213,19 @@ def run_crosscheck(
         or max_tokens.bit_length() > 31
     ):
         raise CrosscheckError(f"max_tokens 必须是正整数，实际 {_safe_repr(max_tokens)}")
-    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 0:
+    if (
+        isinstance(workers, bool)
+        or not isinstance(workers, int)
+        or workers < 0
+        or workers.bit_length() > 31
+    ):
         raise CrosscheckError(f"workers 必须是非负整数，实际 {_safe_repr(workers)}")
-    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+    if (
+        isinstance(retries, bool)
+        or not isinstance(retries, int)
+        or retries < 0
+        or retries.bit_length() > 31
+    ):
         raise CrosscheckError(f"retries 必须是非负整数，实际 {_safe_repr(retries)}")
     if (
         isinstance(retry_delay, bool)
@@ -2489,17 +2547,17 @@ def run_crosscheck(
         return sum(1 for i in items if i["outcome"] == outcome)
 
     study: dict[str, Any] = {
-        "case": report.case,
+        "case": _safe_str(report.case),
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "mode": "fixture" if fixture is not None else "live",
         "blind": bool(blind),
-        "assertion_file": os.path.basename(assertion_file),
+        "assertion_file": _safe_str(os.path.basename(assertion_file)),
         "assertions_sha256": assertions_sha256,
         "prompt_version": prompt_version,
         "prompt_sha256": prompt_sha,
         "real_model_calls": real_calls,
-        "reviewers": [rv.name for rv in reviewers],
-        "scope": "ids" if ids else scope,
+        "reviewers": [_safe_str(rv.name) for rv in reviewers],
+        "scope": "ids" if ids else _safe_str(scope),
         "engine_summary": report.summary,
         "summary": {
             "reviewed": len(items),
@@ -2547,8 +2605,8 @@ def run_crosscheck(
             1 for it in items for rev in it["reviews"] if rev.get("reused")
         )
         study["resume"] = {
-            "source": os.path.basename(resume_from or ""),
-            "prior_generated_at": prior_study.get("generated_at", ""),
+            "source": _safe_str(os.path.basename(resume_from or "")),
+            "prior_generated_at": _safe_str(prior_study.get("generated_at") or ""),
             "reused": reused_count,
             "recheck_only": len(pending_rechecks),
             "new_model_calls": real_calls,

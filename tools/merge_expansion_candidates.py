@@ -24,6 +24,19 @@ sys.path.insert(0, str(ROOT / "tools"))
 import check_expansion_records as records_guard  # noqa: E402
 
 
+def _safe_str(value: Any) -> str:
+    """安全转字符串并剔除孤立 UTF-16 代理字符（不抛异常）。"""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = "<unprintable>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
+
+
 def _write_json_atomic(path: Path, payload: Any) -> None:
     """阶段 4 报告原子写入，失败时保留旧报告并清理临时文件。"""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -63,7 +76,8 @@ def _read_json_for_merge(path: Path, label: str) -> Any:
         return _load_json(path)
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ValueError(
-            f"{label} 不可读或不是合法 JSON: {path}: {type(exc).__name__}: {exc}"
+            f"{_safe_str(label)} 不可读或不是合法 JSON: {_safe_str(path)}: "
+            f"{type(exc).__name__}: {_safe_str(exc)}"
         ) from exc
 
 
@@ -248,7 +262,11 @@ def merge_candidates(
             )
         additions: list[dict[str, Any]] = []
         skipped: list[str] = []
+        seen_cids: set[str] = set()
         for cid in candidate_ids:
+            if cid in seen_cids:
+                raise ValueError(f"{case}: candidate_ids 存在重复 ID: {_safe_str(cid)}")
+            seen_cids.add(cid)
             cand = by_id.get(cid)
             if cand is None:
                 raise ValueError(f"{case}: staged 断言集缺少候选 {cid}")
@@ -271,8 +289,11 @@ def merge_candidates(
             out_doc["assertions"] = assertions + additions
             try:
                 text = json.dumps(out_doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+                text.encode("utf-8")
             except (TypeError, ValueError, RecursionError) as exc:
-                raise ValueError(f"{case}: 合并结果无法序列化为严格 JSON: {exc}") from exc
+                raise ValueError(
+                    f"{case}: 合并结果无法序列化为严格 JSON: {_safe_str(exc)}"
+                ) from exc
             after_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if not dry_run:
                 pending_writes.append(
@@ -330,7 +351,7 @@ def merge_candidates(
                     _meta, parsed = load_assertions(str(tmp))
                 except Exception as exc:  # noqa: BLE001 - 给出可读的合并失败原因
                     raise ValueError(
-                        f"{out_path}: 合并结果无法通过引擎加载: {type(exc).__name__}: {exc}"
+                        f"{out_path}: 合并结果无法通过引擎加载: {type(exc).__name__}: {_safe_str(exc)}"
                     ) from exc
                 if [a.id for a in parsed] != expected_ids:
                     raise ValueError(f"{out_path}: 合并结果加载后的断言 ID 序列不一致")

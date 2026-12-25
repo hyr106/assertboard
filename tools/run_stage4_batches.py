@@ -239,11 +239,15 @@ def _round_attempt_breakdown(study: dict[str, Any]) -> dict[str, int]:
                 continue
             called += att
             errs: list[str] = []
-            if str(rv.get("error") or "").strip():
-                errs.append(str(rv["error"]))
+            _err_s = _safe_str(rv.get("error"))
+            if _err_s.strip():
+                errs.append(_err_s)
             prev = rv.get("previous_errors")
             if isinstance(prev, list):
-                errs.extend(str(e) for e in prev if str(e).strip())
+                for _e in prev:
+                    _es = _safe_str(_e)
+                    if _es.strip():
+                        errs.append(_es)
             if not rv.get("ok") and errs and all(is_non_retryable_request_error(e) for e in errs):
                 non_retryable += att
     return {"called": called, "non_retryable": non_retryable}
