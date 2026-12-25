@@ -4122,10 +4122,17 @@ def eval_pcb_signal_layer_reference_adjacent(a: Assertion, ctx: Context) -> Resu
                 pours_by_layer.setdefault(p.layer_id, set()).add(p.net)
     rt_prod = ev.production if isinstance(ev.production, dict) else {}
     rt_board = rt_prod.get("board") if isinstance(rt_prod.get("board"), dict) else {}
-    rt_pours = rt_board.get("pours") if isinstance(rt_board.get("pours"), list) else []
-    for p in rt_pours:
-        if isinstance(p, dict) and type(p.get("layer")) is int and p.get("net"):
-            pours_by_layer.setdefault(p["layer"], set()).add(str(p["net"]))
+    rt_pours = rt_board.get("pours")
+    if rt_pours is not None:
+        if not isinstance(rt_pours, list) or any(not isinstance(p, dict) for p in rt_pours):
+            return _unverifiable(a, "运行时生产数据里的覆铜记录格式异常，无法判定")
+        for p in rt_pours:
+            lid = p.get("layer")
+            net = p.get("net")
+            if type(lid) is not int or not isinstance(net, str):
+                return _unverifiable(a, "运行时覆铜记录缺少有效的图层 id 或网络字段，无法判定")
+            if net.strip():
+                pours_by_layer.setdefault(lid, set()).add(net)
 
     if not pours_by_layer:
         return _unverifiable(a, "未从 PCB 源码或运行时证据读取到任何覆铜网络，无法判定参考平面邻接")

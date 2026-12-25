@@ -4027,6 +4027,13 @@ class TestNanGeometryGuards(unittest.TestCase):
             {"layerId": 1, "layerName": "Top", "layerType": "TOP", "kind": "mystery", "zIndex": 1000, "thickness": 0.035},
         ]
         self.assertEqual(_eval(_rt(layers_unknown_kind)).verdict, Verdict.UNVERIFIABLE)
+        # 运行时覆铜记录格式异常时不能静默忽略（可能漏掉参考平面或错误网络）
+        rt_bad_pours = _rt(layers_ok)
+        rt_bad_pours.production["board"]["pours"] = ["bad"]
+        self.assertEqual(_eval(rt_bad_pours).verdict, Verdict.UNVERIFIABLE)
+        rt_null_net = _rt(layers_ok)
+        rt_null_net.production["board"]["pours"] = [{"layer": 2, "net": None}]
+        self.assertEqual(_eval(rt_null_net).verdict, Verdict.UNVERIFIABLE)
 
     def test_testpoint_coverage_nan_pad_dims_is_unverifiable_not_fail(self):
         from assertboard.evidence.pcb import PcbPad
