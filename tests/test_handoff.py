@@ -54,6 +54,46 @@ class TestHandoff(unittest.TestCase):
         saved = json.loads((output / "gate.json").read_text(encoding="utf-8"))
         self.assertEqual(saved, gate)
 
+        # 批次 AF：异常 __str__ 本身抛错时也必须落 gate.json 且返回与磁盘一致
+        class _BrokenStrError(Exception):
+            def __str__(self):
+                raise RuntimeError("str boom")
+
+        out_broken = self.root / "job-broken-str"
+        with patch("assertboard.handoff._snapshot_manifest", side_effect=_BrokenStrError("x")):
+            gate_broken = run_handoff(self.project, self.assertions, out_broken)
+        self.assertEqual(gate_broken["status"], "blocked")
+        self.assertTrue(gate_broken["reason"])
+        self.assertEqual(json.loads((out_broken / "gate.json").read_text(encoding="utf-8")), gate_broken)
+
+        # 批次 AF：gate 序列化自身失败时回退写最小严格阻断 gate.json，绝不残留无 gate.json 的作业目录
+        out_serial = self.root / "job-serial-fail"
+        real_write_json = None
+        from assertboard import handoff as _ho_af
+
+        real_write_json = _ho_af._write_json
+
+        def flaky_write_json(path, data):
+            if Path(path).name == "gate.json":
+                raise ValueError("simulated gate serialization failure")
+            return real_write_json(path, data)
+
+        with patch("assertboard.handoff._snapshot_manifest", side_effect=KeyError("boom")), \
+             patch("assertboard.handoff._write_json", side_effect=flaky_write_json):
+            gate_fb = run_handoff(self.project, self.assertions, out_serial)
+        self.assertEqual((gate_fb["status"], gate_fb["exit_code"]), ("blocked", 2))
+        self.assertEqual(json.loads((out_serial / "gate.json").read_text(encoding="utf-8")), gate_fb)
+
+        # 批次 AF：assertions 传 str 路径或 bytes 可用；传非法类型记入 blocked gate 而非 AttributeError
+        out_str_a = self.root / "job-str-assertions"
+        with patch("assertboard.handoff.collect", side_effect=self._capture):
+            g_str = run_handoff(str(self.project), str(self.assertions), str(out_str_a))
+        self.assertIn(g_str["status"], ("passed", "rejected", "needs_review"))
+        out_bad_a = self.root / "job-bad-assertions"
+        g_bad = run_handoff(self.project, 123, out_bad_a)
+        self.assertEqual(g_bad["status"], "blocked")
+        self.assertEqual(json.loads((out_bad_a / "gate.json").read_text(encoding="utf-8")), g_bad)
+
     def test_snapshot_manifest_read_error_has_file_context(self):
         from assertboard.handoff import _snapshot_manifest
 
@@ -138,6 +178,27 @@ class TestHandoff(unittest.TestCase):
                     since=self.assertions,
                 )
 
+        # 批次 AF：非路径类型与空路径统一抛 ValueError（非裸 AttributeError/TypeError）；str 路径可用
+        for bad_p in (0, None, ["x"], "   "):
+            with self.assertRaises(ValueError):
+                run_handoff(bad_p, self.assertions, self.root / "job-bad-p")
+        with self.assertRaisesRegex(ValueError, "基线报告"):
+            run_handoff(self.project, self.assertions, self.root / "job-bad-since", since=123)
+
+        inbox_af = self.root / "inbox-str-mode"
+        inbox_af.mkdir()
+        self.assertions.write_text('{"assertions": []}', encoding="utf-8")
+        out_str_w = str(self.root / "watcher-str-out")
+        self.assertEqual(list(watch_handoffs(str(inbox_af), str(self.assertions), out_str_w, idle_timeout=0)), [])
+        # 字符串 idle_timeout 仍拒绝；超大整数 10**400/10**5000 抛 ValueError 而非 OverflowError/repr 崩溃
+        for bad_idle in ("1", True, 10**400):
+            with self.assertRaisesRegex(ValueError, "idle_timeout"):
+                list(watch_handoffs(inbox_af, self.assertions, self.root / "watcher-bad-idle", idle_timeout=bad_idle))
+        with self.assertRaises(ValueError):
+            list(watch_handoffs(inbox_af, self.assertions, self.root / "watcher-bad-idle", idle_timeout=10**5000))
+        with self.assertRaisesRegex(ValueError, "断言集"):
+            list(watch_handoffs(inbox_af, 123, self.root / "watcher-bad-assertions", idle_timeout=0))
+
     def test_watch_unreadable_inbox_has_readable_error(self):
         inbox = self.root / "inbox"
         inbox.mkdir()
@@ -195,6 +256,13 @@ class TestHandoff(unittest.TestCase):
         self.assertEqual(netlist["components"]["R1"]["pinInfoMap"]["1"]["net"], "GND")
         with self.assertRaisesRegex(ValueError, "完整引脚明细"):
             _project_netlist({"sch": {"table": {"R1": "not-an-object"}}})
+        # 批次 AF：errors 值为列表等非字符串时，ValueError 消息仍是可读字符串
+        try:
+            _project_netlist({"sch": {}, "errors": {"schNetlist": ["boom"]}})
+            self.fail("expected ValueError")
+        except ValueError as exc:
+            self.assertIsInstance(exc.args[0], str)
+            self.assertIn("boom", str(exc))
 
     def test_optional_artifact_failures_recorded_in_gate(self):
         self._write([{"id": "T1", "kind": "net_exists", "source": "intent", "params": {"net": "MISSING"}}])

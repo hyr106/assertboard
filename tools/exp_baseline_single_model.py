@@ -26,7 +26,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -58,10 +60,70 @@ def _paths_overlap(a: str, b: str) -> bool:
         return False
 
 
+def _safe_str(value: Any) -> str:
+    try:
+        return str(value)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
 def _safe_stem(text: str) -> str:
-    cleaned = re.sub(r"[^0-9A-Za-z_.-]", "_", str(text))
-    cleaned = cleaned.strip(".")
+    raw_text = _safe_str(text)
+    cleaned = re.sub(r"[^0-9A-Za-z_.-]", "_", raw_text).strip(".")
+    if len(cleaned) > 64:
+        # 长模型名截断并拼摘要，防止 Windows 单段文件名超 255 字符报 WinError 206 拖垮整批实验
+        digest = hashlib.sha256(raw_text.encode("utf-8", errors="replace")).hexdigest()[:8]
+        cleaned = f"{cleaned[:55]}_{digest}"
     return cleaned or "item"
+
+
+def _load_json_dict(path: str) -> dict[str, Any]:
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            doc = json.load(f)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise BaselineError(f"归档 JSON 不可读或已损坏: {path}（{type(exc).__name__}）") from exc
+    if not isinstance(doc, dict):
+        raise BaselineError(f"归档顶层不是 JSON 对象: {path}")
+    return doc
+
+
+def _raw_filename_for(
+    reviewer: Any,
+    defect_id: Any,
+    raw_dir: str,
+    claimed: dict[str, tuple[str, str]],
+) -> str:
+    """为 raw 响应分配不互相覆盖的文件名。
+
+    不同 provider/model 字符串可能被 _safe_stem 净化成同一 stem（如 a/b_c 与 a_b/c），
+    在本轮内或磁盘已有其他模型的同名文件时追加稳定摘要后缀，绝不互相覆盖原始证据。
+    """
+    rev_key = _safe_str(reviewer)
+    def_key = _safe_str(defect_id)
+    base = f"{_safe_stem(rev_key)}__{_safe_stem(def_key)}.json"
+    digest = hashlib.sha256(f"{rev_key}\n{def_key}".encode("utf-8", errors="replace")).hexdigest()[:10]
+    stem = base[:-5]
+    candidate = base
+    for attempt in range(3):
+        key = os.path.normcase(candidate)
+        owner = claimed.get(key)
+        disk_conflict = False
+        path = os.path.join(raw_dir, candidate)
+        if owner is None and os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    prev = json.load(f)
+                if isinstance(prev, dict) and isinstance(prev.get("reviewer"), str) and prev["reviewer"] != rev_key:
+                    disk_conflict = True
+            except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+                disk_conflict = False
+        if (owner is None or owner == (rev_key, def_key)) and not disk_conflict:
+            claimed[key] = (rev_key, def_key)
+            return candidate
+        candidate = f"{stem}__{digest}.json" if attempt == 0 else f"{stem}_{digest}_{attempt}.json"
+    claimed[os.path.normcase(candidate)] = (rev_key, def_key)
+    return candidate
 
 
 def _persist_study(
@@ -80,6 +142,7 @@ def _persist_study(
     os.makedirs(raw_dir, exist_ok=True)
     detached: dict[str, Any] = dict(study)
     out_variants: list[dict[str, Any]] = []
+    claimed_raw: dict[str, tuple[str, str]] = {}
     for rec in study.get("variants", []):
         if not isinstance(rec, dict):
             out_variants.append(rec)
@@ -93,9 +156,8 @@ def _persist_study(
             mr_copy = dict(mr)
             raw = mr_copy.pop("raw_response", None)
             if isinstance(raw, str):
-                fname = (
-                    f"{_safe_stem(mr.get('reviewer', 'unknown'))}"
-                    f"__{_safe_stem(rec.get('defect_id', 'unknown'))}.json"
+                fname = _raw_filename_for(
+                    mr.get("reviewer", "unknown"), rec.get("defect_id", "unknown"), raw_dir, claimed_raw
                 )
                 raw_path = os.path.join(raw_dir, fname)
                 _write_text_atomic(
@@ -125,11 +187,11 @@ def _persist_study(
         _write_text_atomic(os.path.join(out_dir, "result.partial.json"), text)
         return
 
+    # 先渲染报告再写正式文件：渲染失败时不留下「新 result.json + 旧 report.md」的不一致组合
+    report_text = render_report(study)
     result_path = os.path.join(out_dir, "result.json")
     _write_text_atomic(result_path, text)
-    _write_text_atomic(
-        os.path.join(out_dir, "report.md"), render_report(study)
-    )
+    _write_text_atomic(os.path.join(out_dir, "report.md"), report_text)
     partial_path = os.path.join(out_dir, "result.partial.json")
     if os.path.isfile(partial_path):
         os.remove(partial_path)
@@ -188,12 +250,17 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _run_main(args: argparse.Namespace) -> int:
-    if args.max_calls < 0:
-        raise BaselineError(f"--max-calls 必须 >= 0，实际 {args.max_calls}")
-    if not (0 <= args.retries <= 10):
-        raise BaselineError(f"--retries 必须在 0~10 之间，实际 {args.retries}")
-    if not (0.0 <= args.retry_delay <= 300.0) or args.retry_delay != args.retry_delay:
-        raise BaselineError(f"--retry-delay 必须在 0~300 之间，实际 {args.retry_delay}")
+    if isinstance(args.max_calls, bool) or not isinstance(args.max_calls, int) or args.max_calls < 0:
+        raise BaselineError(f"--max-calls 必须 >= 0 且为整数，实际 {_safe_str(args.max_calls)}")
+    if isinstance(args.retries, bool) or not isinstance(args.retries, int) or not (0 <= args.retries <= 10):
+        raise BaselineError(f"--retries 必须是 0~10 之间的整数，实际 {_safe_str(args.retries)}")
+    try:
+        delay_val = float("nan") if isinstance(args.retry_delay, bool) else float(args.retry_delay)
+        delay_ok = math.isfinite(delay_val) and 0.0 <= delay_val <= 300.0
+    except (OverflowError, TypeError, ValueError):
+        delay_ok = False
+    if not delay_ok:
+        raise BaselineError(f"--retry-delay 必须在 0~300 之间且有限，实际 {_safe_str(args.retry_delay)}")
     if not args.case or not os.path.isdir(args.case):
         raise BaselineError(f"--case 目录不存在: {args.case}")
     load_signatures(args.signatures)
@@ -214,8 +281,7 @@ def _run_main(args: argparse.Namespace) -> int:
     if args.rescore:
         if not os.path.isfile(result_path):
             raise BaselineError(f"--rescore 找不到已归档结果: {result_path}")
-        with open(result_path, encoding="utf-8-sig") as f:
-            study = json.load(f)
+        study = _load_json_dict(result_path)
         study = rescore_study(study, load_signatures(args.signatures))
         # rescore 模式下 raw_response 不在 result.json 中（已是 raw_response_file 指针），
         # _persist_study 会原样保留指针且不覆盖已有 raw/*.json。
@@ -245,18 +311,28 @@ def _run_main(args: argparse.Namespace) -> int:
 
     resume_from = None
     if args.resume:
-        src = partial_path if os.path.isfile(partial_path) else (
-            result_path if os.path.isfile(result_path) else None
-        )
-        if src is None:
+        if os.path.isfile(partial_path):
+            try:
+                resume_from = _load_json_dict(partial_path)
+            except BaselineError as partial_exc:
+                # 中断写检查点或外部损坏时，若已有完整的 result.json 则回退续跑；否则报清晰原因
+                if not os.path.isfile(result_path):
+                    raise partial_exc from None
+                try:
+                    resume_from = _load_json_dict(result_path)
+                except BaselineError:
+                    raise partial_exc from None
+                print(
+                    "警告: result.partial.json 损坏，已回退使用正式 result.json 作为续跑基线",
+                    file=sys.stderr,
+                )
+        elif os.path.isfile(result_path):
+            resume_from = _load_json_dict(result_path)
+        else:
             raise BaselineError(
                 f"--resume 找不到可续跑归档（既无 {partial_path} 也无 {result_path}）；"
                 "如需全新运行请去掉 --resume"
             )
-        with open(src, encoding="utf-8-sig") as f:
-            resume_from = json.load(f)
-        if not isinstance(resume_from, dict):
-            raise BaselineError(f"续跑归档顶层不是 JSON 对象: {src}")
 
     def _on_update(current: dict[str, Any]) -> None:
         _persist_study(current, out_dir=args.out, raw_dir=raw_dir, partial=True)
@@ -310,8 +386,8 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     try:
         return _run_main(args)
-    except (BaselineError, OSError, UnicodeDecodeError, ValueError, TypeError, RecursionError) as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+    except (BaselineError, OSError, UnicodeDecodeError, ValueError, TypeError, KeyError, RecursionError) as exc:
+        print(f"错误: {_safe_str(exc)}", file=sys.stderr)
         return 2
 
 

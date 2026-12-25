@@ -128,6 +128,15 @@ class ExtractJsonTest(unittest.TestCase):
     def test_multiple_objects_returns_first_valid(self):
         self.assertEqual(extract_json('{"a": 1} {"b": 2}'), {"a": 1})
 
+        # 批次 AF：非 JSON 说明围栏或坏 JSON 示例围栏在前时，仍回退解析围栏外的真实 JSON
+        bare_target = {"assertions": [{"id": "AF-1"}]}
+        text_example_first = "```text\nhello 这里只是示例\n```\n最终答案：\n" + json.dumps(bare_target)
+        self.assertEqual(extract_json(text_example_first), bare_target)
+        broken_fence_first = '```json\n{broken: ,\n```\n\n最终：{"assertions": [{"id": "AF-2"}]}'
+        self.assertEqual(extract_json(broken_fence_first), {"assertions": [{"id": "AF-2"}]})
+        # 合法围栏优先于围栏外裸 JSON 的顺序不变
+        self.assertEqual(extract_json('```json\n{"a": 1}\n```\n{"b": 2}'), {"a": 1})
+
     def test_non_string_input_raises_generation_error(self):
         for bad in (None, 123, [{"a": 1}], {"a": 1}):
             with self.subTest(bad=bad):
@@ -277,6 +286,41 @@ class ValidateAssertionsTest(unittest.TestCase):
         )
         self.assertTrue(errs)
 
+        # 批次 AF：超大整数 count 与语义校验里的超大整数不得让 validate_assertions 抛异常
+        for bad_cnt in (10**5000, True, 1.5):
+            got = self._v(
+                {"assertions": [{"id": "G-1", "kind": "component_count", "description": "x", "params": {"count": bad_cnt}}]}
+            )
+            self.assertTrue(got)
+        # 嵌套数组/对象里的 NaN/Infinity 与非有限浮点必须拦下（外层 array/object 类型校验抓不到）
+        nan_arr = self._v(
+            {"assertions": [{"id": "G-1", "kind": "all_components_lcsc", "description": "x", "params": {"exclude": [float("nan")]}}]}
+        )
+        self.assertTrue(any("非有限数值" in e for e in nan_arr))
+        inf_nested = self._v(
+            {"assertions": [{"id": "G-1", "kind": "all_components_lcsc", "description": "x", "params": {"extra": {"v": float("inf")}}}]}
+        )
+        self.assertTrue(any("非有限数值" in e for e in inf_nested))
+        # json.loads 可产生的孤立代理字符（\ud800）必须在生成阶段拦下，不能留到写 UTF-8 文件时崩
+        sur_doc = json.loads(r'{"assertions": [{"id": "G-1", "kind": "net_exists", "description": "bad\ud800", "params": {"net": "GND"}}]}')
+        sur_errs = self._v(sur_doc)
+        self.assertTrue(any("UTF-8" in e for e in sur_errs))
+        sur_param = json.loads(r'{"assertions": [{"id": "G-1", "kind": "net_exists", "description": "ok", "params": {"net": "GND\ud800"}}]}')
+        self.assertTrue(any("UTF-8" in e for e in self._v(sur_param)))
+        # pins / exclude 中的 5000 位整数触发 repr/str 时不崩溃（不开 subTest 避免 repr 大整数）
+        pins_errs = self._v(
+            {"assertions": [{"id": "G-1", "kind": "same_name_pins", "description": "x", "params": {"designator": "U1", "pins": [10**5000]}}]}
+        )
+        self.assertIsInstance(pins_errs, list)
+        exc_errs = self._v(
+            {"assertions": [{"id": "G-1", "kind": "all_components_lcsc", "description": "x", "params": {"exclude": [10**5000]}}]}
+        )
+        self.assertTrue(exc_errs)
+        # 循环引用 dict（程序化调用边界）也不会死循环
+        cyc: dict = {"net": "GND"}
+        cyc["self"] = cyc
+        self.assertIsInstance(self._v({"assertions": [{"id": "G-1", "kind": "net_exists", "description": "x", "params": cyc}]}), list)
+
     def test_absent_net_name_allowed(self):
         """网络名是「期望值」，允许不存在——断言某网络未接入正是有效的缺陷检出。"""
         errs = self._v(
@@ -331,9 +375,29 @@ class GenerateRetryTest(unittest.TestCase):
         with self.assertRaises(GenerationError):
             self._run([HALLUCINATED] * 3)
 
+        # 批次 AF：validate 通过后 Assertion.from_dict 仍抛错时转为干跑/加载错误重试，而非裸 ValueError 崩出
+        with mock.patch("assertboard.assertion.Assertion.from_dict", side_effect=ValueError("cannot load")):
+            with self.assertRaises(GenerationError) as ctx:
+                self._run([GOOD] * 3)
+            self.assertIn("断言对象加载失败", str(ctx.exception))
+
     def test_gives_up_on_non_json(self):
         with self.assertRaises(GenerationError):
             self._run(["无法完成。"] * 3)
+
+        # 批次 AF：chat 返回非字符串 content 时，回灌 messages 的 assistant content 仍必须是字符串
+        captured_msgs = []
+
+        def fake_none_chat(messages, **kw):
+            captured_msgs.append([dict(m) for m in messages])
+            return ChatResult(content=None, model="m", provider="p", elapsed_ms=1, usage={})
+
+        with mock.patch("assertboard.llm.generate.chat", side_effect=fake_none_chat):
+            with self.assertRaises(GenerationError):
+                generate_assertions("测试意图", self.nl, max_retries=2, log=lambda *a: None)
+        self.assertEqual(len(captured_msgs), 2)
+        for m in captured_msgs[-1]:
+            self.assertIsInstance(m["content"], str)
 
     def test_rejects_invalid_limits_before_model_call(self):
         cases = [
@@ -354,6 +418,39 @@ class GenerateRetryTest(unittest.TestCase):
                     with self.assertRaisesRegex(GenerationError, needle):
                         generate_assertions("测试意图", self.nl, **kwargs)
                     chat.assert_not_called()
+
+        # 批次 AF：10**400 触发 math.isfinite OverflowError、10**5000 触发 repr ValueError，都必须包装为 GenerationError
+        for big_val, key, needle in ((10**400, "timeout", "timeout"), (10**5000, "timeout", "timeout"),
+                                     (10**400, "temperature", "temperature")):
+            with mock.patch("assertboard.llm.generate.chat") as chat:
+                with self.assertRaisesRegex(GenerationError, needle):
+                    generate_assertions("测试意图", self.nl, **{key: big_val})
+                chat.assert_not_called()
+
+        # 前置参数守卫：在发起任何模型调用前拒绝非法 case_name/engineering_evidence/intent/project/critique/log
+        bad_kwargs_af = [
+            ({"case_name": ""}, "case_name"),
+            ({"case_name": 123}, "case_name"),
+            ({"case_dir": 123}, "case_dir"),
+            ({"engineering_evidence": None}, "engineering_evidence"),
+            ({"engineering_evidence": "x\ud800"}, "UTF-8"),
+            ({"case_name": "x\ud800"}, "UTF-8"),
+            ({"intent": "x\ud800"}, "UTF-8"),
+            ({"project": [1, 2]}, "project"),
+            ({"project": {"netlist": "x", "v": float("nan")}}, "project"),
+            ({"critique": "yes"}, "critique"),
+            ({"log": None}, "log"),
+            ({"log": "print"}, "log"),
+        ]
+        for extra, needle in bad_kwargs_af:
+            call_args = {"intent": "测试意图", "nl": self.nl}
+            call_args.update(extra)
+            intent_val = call_args.pop("intent")
+            nl_val = call_args.pop("nl")
+            with mock.patch("assertboard.llm.generate.chat") as chat:
+                with self.assertRaisesRegex(GenerationError, needle):
+                    generate_assertions(intent_val, nl_val, **call_args)
+                chat.assert_not_called()
 
     def test_generated_fields_are_trimmed_and_severity_canonicalized(self):
         payload = json.dumps(
@@ -485,6 +582,17 @@ class TestParamTypes(unittest.TestCase):
         )
         self.assertTrue(errs)
         self.assertIn("members", errs[0])
+
+        # 批次 AF：check_param_types 自身遇 5000 位整数不得抛 ValueError，且 int/max_hops 超大整数必须拒绝
+        from assertboard.llm.prompt import PARAM_TYPES, check_param_types
+
+        num_errs = check_param_types("component_value_range", {"min_si": 10**5000})
+        self.assertTrue(num_errs)
+        int_errs = check_param_types("net_exists", {"min_members": 10**5000})
+        self.assertTrue(int_errs)
+        hops_kind = next(k for k, s in PARAM_TYPES.items() if "max_hops" in s)
+        self.assertTrue(check_param_types(hops_kind, {"max_hops": 10**5000}))
+        self.assertEqual(check_param_types("net_exists", {"min_members": 5}), [])
 
 
 class TestPathResolution(unittest.TestCase):
@@ -721,6 +829,21 @@ class TestCoverageBlindspotCritic(unittest.TestCase):
             )
         self.assertFalse(res_fb.critique_applied)
         self.assertEqual(len(res_fb.assertions["assertions"]), 1)
+
+        # 批次 AF：自审轮非 LLMError/GenerationError 异常（如 RuntimeError/ValueError）也安全回退保留初版
+        replies_crash = [
+            ChatResult(content=round1, model="m", provider="p", elapsed_ms=10, usage={}),
+            RuntimeError("critique unexpected transport crash"),
+        ]
+        with mock.patch("assertboard.llm.generate.chat", side_effect=replies_crash):
+            res_crash = generate_assertions(
+                "555 定时振荡器：TH 与 DC 不可短接",
+                self.nl,
+                critique=True,
+                log=lambda *a: None,
+            )
+        self.assertFalse(res_crash.critique_applied)
+        self.assertEqual(len(res_crash.assertions["assertions"]), 1)
 
     def test_provider_sse_stream_parser(self):
         from assertboard.llm.provider import _parse_sse_stream

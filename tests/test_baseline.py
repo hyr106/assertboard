@@ -1206,6 +1206,54 @@ class RunBaselineTest(unittest.TestCase):
         with open(os.path.join(cli_out, "raw", raw_files[0]), encoding="utf-8") as f:
             self.assertEqual(f.read(), raw_before)
 
+        # 批次 AF：_safe_stem 长名截断有界且稳定；净化后同 stem 的 reviewer 不互相覆盖 raw 文件
+        af_long_a = "m" * 300
+        af_long_b = "m" * 299 + "x"
+        self.assertLessEqual(len(exp_cli._safe_stem(af_long_a)), 64)
+        self.assertNotEqual(exp_cli._safe_stem(af_long_a), exp_cli._safe_stem(af_long_b))
+
+        af_coll_out = os.path.join(cli_root, "collide_out")
+        af_coll_raw = os.path.join(af_coll_out, "raw")
+        os.makedirs(af_coll_out, exist_ok=True)
+        af_study1 = {"variants": [{"defect_id": "D1", "model_results": [{"reviewer": "a/b_c", "raw_response": "RAW-FROM-A"}]}]}
+        af_study2 = {"variants": [{"defect_id": "D1", "model_results": [{"reviewer": "a_b/c", "raw_response": "RAW-FROM-B"}]}]}
+        exp_cli._persist_study(af_study1, out_dir=af_coll_out, raw_dir=af_coll_raw, partial=True)
+        exp_cli._persist_study(af_study2, out_dir=af_coll_out, raw_dir=af_coll_raw, partial=True)
+        af_coll_files = sorted(f for f in os.listdir(af_coll_raw) if f.endswith(".json"))
+        self.assertEqual(len(af_coll_files), 2)
+        af_raw_texts = []
+        for fn in af_coll_files:
+            with open(os.path.join(af_coll_raw, fn), encoding="utf-8") as f:
+                af_raw_texts.append(json.loads(f.read())["raw_response"])
+        self.assertEqual(sorted(af_raw_texts), ["RAW-FROM-A", "RAW-FROM-B"])
+
+        # 批次 AF：损坏的 result.partial.json 在存在正式 result.json 时回退续跑，不直接崩；两者皆坏则清晰报错退出 2
+        af_partial_path = os.path.join(cli_out, "result.partial.json")
+        with open(af_partial_path, "w", encoding="utf-8") as f:
+            f.write("{broken partial")
+        af_calls_before = len(cli_calls)
+        af_rc_resume = run_cli(
+            ["--model", "fake/m", "--case", CASE1, "--signatures", SIG, "--out", cli_out, "--work", cli_work, "--resume"],
+            cli_fake_chat,
+        )
+        self.assertEqual(af_rc_resume, 0)
+        self.assertEqual(len(cli_calls), af_calls_before)
+        self.assertFalse(os.path.exists(af_partial_path))
+
+        af_bad_only = os.path.join(cli_root, "bad_partial_only")
+        os.makedirs(af_bad_only, exist_ok=True)
+        with open(os.path.join(af_bad_only, "result.partial.json"), "w", encoding="utf-8") as f:
+            f.write('["not-a-dict"]')
+        af_err_only = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(af_err_only):
+            af_rc_bad = exp_cli.main(
+                ["--model", "fake/m", "--case", CASE1, "--signatures", SIG, "--out", af_bad_only,
+                 "--work", os.path.join(cli_root, "bad_partial_work"), "--resume"]
+            )
+        self.assertEqual(af_rc_bad, 2)
+        self.assertIn("错误", af_err_only.getvalue())
+        self.assertNotIn("Traceback", af_err_only.getvalue())
+
 
 
 class RescoreStudyMalformedTest(unittest.TestCase):

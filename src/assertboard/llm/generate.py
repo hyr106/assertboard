@@ -41,6 +41,100 @@ class GenerationError(RuntimeError):
     """断言生成失败。"""
 
 
+def _safe_str(value: Any) -> str:
+    try:
+        return str(value)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
+def _safe_repr(value: Any) -> str:
+    try:
+        return repr(value)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
+def _is_finite_number(value: Any) -> bool:
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _check_utf8_text(value: str, label: str) -> None:
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise GenerationError(f"{label} 含无法 UTF-8 编码的非法代理字符") from exc
+
+
+def _audit_item_values(item: dict[str, Any], label: str) -> list[str]:
+    """迭代扫描断言中的字符串/数值/对象键，提前拦截会让 json.dumps 或 UTF-8 落盘崩溃的值。
+
+    - 孤立代理字符（模型 JSON 含单个反斜杠代理转义即可产生）能过 json.loads，但写 UTF-8 文件必崩；
+    - 数组/嵌套对象内的 NaN/Infinity（如 1e999 溢出）不被外层 array/object 类型校验覆盖；
+    - 超过位数上限的超大整数会在 json.dumps 时抛 ValueError；
+    - 非字符串键（仅程序化调用可能遇到）会被 json.dumps 拒绝。
+    用迭代栈 + 容器 id 去重，深嵌套不触发 RecursionError，循环引用也不会死循环。
+    """
+    has_bad_utf8 = False
+    has_bad_float = False
+    has_bad_int = False
+    has_bad_key = False
+    seen_containers: set[int] = set()
+    stack: list[Any] = [item]
+    steps = 0
+    while stack and steps < 200000:
+        steps += 1
+        cur = stack.pop()
+        if isinstance(cur, str):
+            if not has_bad_utf8:
+                try:
+                    cur.encode("utf-8")
+                except UnicodeEncodeError:
+                    has_bad_utf8 = True
+        elif isinstance(cur, bool) or cur is None:
+            continue
+        elif isinstance(cur, float):
+            if not has_bad_float and not math.isfinite(cur):
+                has_bad_float = True
+        elif isinstance(cur, int):
+            if not has_bad_int:
+                try:
+                    str(cur)
+                except ValueError:
+                    has_bad_int = True
+        elif isinstance(cur, dict):
+            if id(cur) in seen_containers:
+                continue
+            seen_containers.add(id(cur))
+            for k, v in cur.items():
+                if not isinstance(k, str):
+                    has_bad_key = True
+                elif not has_bad_utf8:
+                    try:
+                        k.encode("utf-8")
+                    except UnicodeEncodeError:
+                        has_bad_utf8 = True
+                stack.append(v)
+        elif isinstance(cur, list):
+            if id(cur) in seen_containers:
+                continue
+            seen_containers.add(id(cur))
+            stack.extend(cur)
+    errs: list[str] = []
+    if has_bad_utf8:
+        errs.append(f"{label}: 含无法 UTF-8 编码的非法代理字符，请使用正常 Unicode 文本")
+    if has_bad_float:
+        errs.append(f"{label}: 含非有限数值（NaN/Infinity），数值参数必须是有限实数")
+    if has_bad_int:
+        errs.append(f"{label}: 含超出可序列化范围的超大整数")
+    if has_bad_key:
+        errs.append(f"{label}: 对象键必须是字符串")
+    return errs
+
+
 @dataclass
 class Attempt:
     """一次生成尝试的记录。"""
@@ -118,8 +212,11 @@ def extract_json(text: str) -> dict[str, Any]:
 
     for m in _FENCE.finditer(t_clean):
         candidates.append(m.group(1).strip())
-    if not candidates:
-        candidates.append(t_clean.strip())
+    # 围栏候选仍优先（保持「多个对象取第一个合法 JSON」与优先代码块语义）；
+    # 若围栏里都是说明文字/坏示例，仍回退尝试全文裸 JSON，避免漏掉围栏外的最终答案。
+    fallback_text = t_clean.strip()
+    if fallback_text and (not candidates or candidates[-1] != fallback_text):
+        candidates.append(fallback_text)
 
     for cand in candidates:
         start = cand.find("{")
@@ -257,6 +354,7 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
         kind = _strip_text_field(item, "kind", where, errs)
         desc = _strip_text_field(item, "description", where, errs)
         params = item.get("params")
+        errs.extend(_audit_item_values(item, f"{where} (id={aid or '?'})"))
 
         # ---- 2. 字段 ----
         raw_id = item.get("id")
@@ -332,8 +430,8 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                 if not isinstance(e, dict):
                     errs.append(f"{where} (id={aid}): {field_name}[{j}] 不是对象")
                     continue
-                des = str(e.get("designator", "")).strip()
-                pin = str(e.get("pin", "")).strip()
+                des = _safe_str(e.get("designator", "")).strip()
+                pin = _safe_str(e.get("pin", "")).strip()
                 if des not in designators:
                     errs.append(
                         f"{where} (id={aid}): {field_name}[{j}] 引用了网表中不存在的位号 {des!r}。"
@@ -348,7 +446,7 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                     )
 
         elif kind == "same_name_pins":
-            des = str(params.get("designator", "")).strip()
+            des = _safe_str(params.get("designator", "")).strip()
             if des and des not in designators:
                 errs.append(
                     f"{where} (id={aid}): 引用了网表中不存在的位号 {des!r}。"
@@ -359,9 +457,9 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                 pins = params.get("pins")
                 if comp is not None and isinstance(pins, list):
                     for p in pins:
-                        if comp.pin(str(p)) is None:
+                        if comp.pin(_safe_str(p)) is None:
                             errs.append(
-                                f"{where} (id={aid}): {des} 不存在引脚号 {p!r}。"
+                                f"{where} (id={aid}): {des} 不存在引脚号 {_safe_repr(p)}。"
                                 f"真实引脚号: {', '.join(sorted(comp.pins))}"
                             )
 
@@ -370,7 +468,7 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                 spec = params.get(key)
                 if not isinstance(spec, dict):
                     continue  # 结构/类型错误已由必填与类型校验报出
-                des = str(spec.get("designator", "")).strip()
+                des = _safe_str(spec.get("designator", "")).strip()
                 if des and des not in designators:
                     errs.append(
                         f"{where} (id={aid}): params.{key} 引用了网表中不存在的位号 {des!r}。"
@@ -378,7 +476,7 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                     )
                     continue
                 comp = nl.by_designator(des) if des else None
-                pin = str(spec.get("pin", "")).strip()
+                pin = _safe_str(spec.get("pin", "")).strip()
                 if comp is not None and pin and comp.pin(pin) is None:
                     errs.append(
                         f"{where} (id={aid}): params.{key} 引用了 {des} 不存在的引脚号 {pin!r}。"
@@ -386,7 +484,7 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
                     )
 
         elif kind in ("component_value", "component_footprint", "component_lcsc"):
-            des = str(params.get("designator", "")).strip()
+            des = _safe_str(params.get("designator", "")).strip()
             if des and des not in designators:
                 errs.append(
                     f"{where} (id={aid}): 引用了网表中不存在的位号 {des!r}。"
@@ -397,15 +495,15 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
             exclude = params.get("exclude")
             if isinstance(exclude, list):
                 for des in exclude:
-                    if str(des) not in designators:
+                    if _safe_str(des) not in designators:
                         errs.append(
-                            f"{where} (id={aid}): exclude 引用了不存在的位号 {des!r}"
+                            f"{where} (id={aid}): exclude 引用了不存在的位号 {_safe_repr(des)}"
                         )
 
         elif kind == "component_count":
             cnt = params.get("count")
             if not isinstance(cnt, int) or isinstance(cnt, bool):
-                errs.append(f"{where} (id={aid}): count 必须是整数，实际 {cnt!r}")
+                errs.append(f"{where} (id={aid}): count 必须是整数，实际 {_safe_repr(cnt)}")
 
     return errs
 
@@ -763,24 +861,46 @@ def generate_assertions(
     """
     if not isinstance(intent, str) or not intent.strip():
         raise GenerationError("设计意图为空")
+    _check_utf8_text(intent, "设计意图")
     if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 1:
-        raise GenerationError(f"max_retries 必须是正整数，实际 {max_retries!r}")
+        raise GenerationError(f"max_retries 必须是正整数，实际 {_safe_repr(max_retries)}")
     if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
-        raise GenerationError(f"max_tokens 必须是正整数，实际 {max_tokens!r}")
+        raise GenerationError(f"max_tokens 必须是正整数，实际 {_safe_repr(max_tokens)}")
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
-        or not math.isfinite(timeout)
+        or not _is_finite_number(timeout)
         or timeout <= 0
     ):
-        raise GenerationError(f"timeout 必须是有限正数，实际 {timeout!r}")
+        raise GenerationError(f"timeout 必须是有限正数，实际 {_safe_repr(timeout)}")
     if (
         isinstance(temperature, bool)
         or not isinstance(temperature, (int, float))
-        or not math.isfinite(temperature)
+        or not _is_finite_number(temperature)
         or temperature < 0
     ):
-        raise GenerationError(f"temperature 必须是有限非负数，实际 {temperature!r}")
+        raise GenerationError(f"temperature 必须是有限非负数，实际 {_safe_repr(temperature)}")
+    if not isinstance(case_name, str) or not case_name.strip():
+        raise GenerationError(f"case_name 必须是非空字符串，实际为 {type(case_name).__name__}")
+    _check_utf8_text(case_name, "case_name")
+    if case_dir is not None:
+        if not isinstance(case_dir, (str, os.PathLike)) or not os.fspath(case_dir).strip():
+            raise GenerationError(f"case_dir 必须是非空路径或 None，实际为 {type(case_dir).__name__}")
+        case_dir = os.fspath(case_dir)
+    if not isinstance(engineering_evidence, str):
+        raise GenerationError(f"engineering_evidence 必须是字符串，实际为 {type(engineering_evidence).__name__}")
+    _check_utf8_text(engineering_evidence, "engineering_evidence")
+    if project is not None:
+        if not isinstance(project, dict):
+            raise GenerationError(f"project 必须是对象或 None，实际为 {type(project).__name__}")
+        try:
+            json.dumps(project, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError, UnicodeEncodeError) as exc:
+            raise GenerationError(f"project 含不可 JSON 序列化或非法编码的值: {_safe_str(exc)}") from exc
+    if not isinstance(critique, bool):
+        raise GenerationError(f"critique 必须是布尔值，实际为 {type(critique).__name__}")
+    if not callable(log):
+        raise GenerationError(f"log 必须可调用，实际为 {type(log).__name__}")
 
     system = build_system_prompt()
     summary = engineering_evidence or netlist_summary(nl)
@@ -835,8 +955,9 @@ def generate_assertions(
             )
         except LLMError as exc:
             # 网络/鉴权类错误重试无意义，直接上抛
-            attempt.errors = [f"模型调用失败: {exc}"]
-            raise GenerationError(str(exc)) from exc
+            detail = _safe_str(exc)
+            attempt.errors = [f"模型调用失败: {detail}"]
+            raise GenerationError(detail) from exc
 
         attempt.chat = res.to_dict()
         log(
@@ -849,7 +970,7 @@ def generate_assertions(
         except GenerationError as exc:
             attempt.errors = [str(exc)]
             last_errors = attempt.errors
-            messages.append({"role": "assistant", "content": res.content})
+            messages.append({"role": "assistant", "content": res.content if isinstance(res.content, str) else ""})
             messages.append(
                 {
                     "role": "user",
@@ -885,7 +1006,11 @@ def generate_assertions(
         from ..assertion import Assertion
 
         dry_errors: list[str] = []
-        assertions = [Assertion.from_dict(a) for a in data["assertions"]]
+        try:
+            assertions = [Assertion.from_dict(a) for a in data["assertions"]]
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+            assertions = []
+            dry_errors.append(f"断言对象加载失败：{type(exc).__name__}: {_safe_str(exc)}")
         for a in assertions:
             if not a.id or not a.kind:
                 dry_errors.append(f"断言加载后字段缺失: {a}")
@@ -980,9 +1105,10 @@ def generate_assertions(
                 else:
                     c_attempt.errors = c_errs
                     log(f"[自审] 修订版未通过校验（{len(c_errs)} 个问题），安全回退保留初版")
-            except (GenerationError, LLMError) as exc:
-                c_attempt.errors = [f"自审轮失败，保留初版: {exc}"]
-                log(f"[自审] 修订轮异常（{exc}），安全回退保留初版")
+            except Exception as exc:
+                # 自审修订轮任何非系统异常（含 from_dict/审计器异常）都安全回退保留初版，绝不拖垮已通过结果
+                c_attempt.errors = [f"自审轮失败，保留初版: {_safe_str(exc)}"]
+                log(f"[自审] 修订轮异常（{_safe_str(exc)}），安全回退保留初版")
 
         return GenerationResult(
             assertions=data,

@@ -20,11 +20,33 @@ from .html_report import render_html
 from .repair import build_proposals
 
 
-def _resolve_path(path: Path, label: str) -> Path:
+def _safe_str(value: object) -> str:
     try:
-        return path.resolve()
-    except (OSError, RuntimeError) as exc:
-        raise ValueError(f"无法解析{label}路径 {path}: {exc}") from exc
+        return str(value)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
+def _safe_repr(value: object) -> str:
+    try:
+        return repr(value)
+    except Exception:
+        return f"<{type(value).__name__}>"
+
+
+def _resolve_path(path: Path | str, label: str) -> Path:
+    if not isinstance(path, (str, os.PathLike)):
+        raise ValueError(f"无法解析{label}路径：路径类型无效（{type(path).__name__}）")
+    try:
+        raw = os.fspath(path)
+    except TypeError as exc:
+        raise ValueError(f"无法解析{label}路径：路径类型无效（{type(path).__name__}）") from exc
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"无法解析{label}路径：路径为空或不是文本路径")
+    try:
+        return Path(raw).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError(f"无法解析{label}路径 {raw}: {_safe_str(exc)}") from exc
 
 
 def _find_previous_report(output: Path, assertions_sha256: str, *, case_name: str = "") -> Path | None:
@@ -140,10 +162,8 @@ def _project_netlist(production: dict) -> dict:
         errors = production.get("errors")
         if not isinstance(errors, dict):
             errors = {}
-        raise ValueError(
-            errors.get("__probe__") or errors.get("schNetlist")
-            or "客户端未返回原理图网表器件明细"
-        )
+        detail = errors.get("__probe__") or errors.get("schNetlist") or "客户端未返回原理图网表器件明细"
+        raise ValueError(detail if isinstance(detail, str) else _safe_str(detail))
     components = {}
     for name, component in table.items():
         pins = component.get("pins") if isinstance(component, dict) else None
@@ -178,7 +198,7 @@ def run_handoff(
     output = _resolve_path(output, "输出目录")
     if fail_on not in POLICIES:
         raise ValueError(f"未知门禁策略: {fail_on}")
-    explicit_baseline = _resolve_path(Path(since), "基线报告") if since is not None else None
+    explicit_baseline = _resolve_path(since, "基线报告") if since is not None else None
     folder = project.parent if project.suffix.lower() == ".eprj3" else project
     if output.is_relative_to(folder):
         raise ValueError("输出目录必须位于工程目录之外")
@@ -190,14 +210,19 @@ def run_handoff(
         if len(manifests) != 1 or (project != folder and project != manifests[0]):
             raise ValueError("交接目录须包含唯一一份 .eprj3 工程清单")
         submitted = output / "assertions.input.json"
-        contents = assertions if isinstance(assertions, bytes) else assertions.read_bytes()
+        if isinstance(assertions, bytes):
+            contents = assertions
+        elif isinstance(assertions, (str, os.PathLike)):
+            contents = Path(os.fspath(assertions)).read_bytes()
+        else:
+            raise ValueError(f"断言集必须是文件路径或 bytes，实际为 {type(assertions).__name__}")
         submitted.write_bytes(contents)
         gate["assertions_sha256"] = hashlib.sha256(contents).hexdigest()
         if explicit_baseline is not None:
             try:
                 baseline_report = load_report(str(explicit_baseline))
-            except (OSError, ValueError) as exc:
-                raise ValueError(f"无法读取基线报告: {exc}") from exc
+            except (OSError, ValueError, RecursionError) as exc:
+                raise ValueError(f"无法读取基线报告: {_safe_str(exc)}") from exc
         else:
             baseline_report = None
         meta, checks = load_assertions(str(submitted))
@@ -294,7 +319,7 @@ def run_handoff(
                 gate["repair_proposals"] = "repair-proposals.json"
             except Exception as exc:
                 proposals_dicts = []
-                gate["repair_proposals_error"] = f"{type(exc).__name__}: {exc}"
+                gate["repair_proposals_error"] = f"{type(exc).__name__}: {_safe_str(exc)}"
 
         try:
             from .evidence.pcb import load_pcb
@@ -306,7 +331,7 @@ def run_handoff(
             )
             gate["report_html"] = "report.html"
         except Exception as exc:
-            gate["report_html_error"] = f"{type(exc).__name__}: {exc}"
+            gate["report_html_error"] = f"{type(exc).__name__}: {_safe_str(exc)}"
 
         gate["stage"] = "verify_version"
         if _snapshot_manifest(folder) != manifest:
@@ -343,8 +368,8 @@ def run_handoff(
                     "diff_json": "diff.json",
                     "diff_md": "diff.md",
                 }
-            except (OSError, ValueError) as exc:
-                gate["incremental"] = {"available": False, "error": str(exc)}
+            except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+                gate["incremental"] = {"available": False, "error": _safe_str(exc)}
         else:
             gate["incremental"] = {"available": False, "reason": "未找到同断言集的上一版报告"}
 
@@ -359,15 +384,30 @@ def run_handoff(
             gate.update(status="passed", exit_code=0, reason="提交的断言全部通过")
     except Exception as exc:
         # 任何未预期异常也必须落 gate.json，否则作业目录残留半成品且 watcher 会永久跳过。
-        gate["reason"] = str(exc)
+        gate["reason"] = _safe_str(exc)
 
-    _write_json(output / "gate.json", gate)
+    try:
+        _write_json(output / "gate.json", gate)
+    except Exception as exc:
+        # gate 混入不可序列化对象时，回退写最小严格门禁记录，确保磁盘有 gate.json 且与返回值一致。
+        reason_text = _safe_str(gate.get("reason", ""))[:300]
+        fallback = {
+            "status": "blocked",
+            "exit_code": 2,
+            "stage": _safe_str(gate.get("stage") or "unknown"),
+            "reason": f"门禁结果序列化失败（{_safe_str(exc)}），已回退写最小阻断记录；原原因：{reason_text}",
+        }
+        _write_text_atomic(
+            output / "gate.json",
+            json.dumps(fallback, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        )
+        return fallback
     return gate
 
 
 def watch_handoffs(
     inbox: Path,
-    assertions: Path,
+    assertions: Path | str,
     output: Path,
     *,
     idle_timeout: float | None = None,
@@ -376,23 +416,28 @@ def watch_handoffs(
     """Audit each explicitly published directory once, using the same assertion bytes."""
     if fail_on not in POLICIES:
         raise ValueError(f"未知门禁策略: {fail_on}")
-    if idle_timeout is not None and (
-        isinstance(idle_timeout, bool)
-        or not isinstance(idle_timeout, (int, float))
-        or not math.isfinite(idle_timeout)
-        or idle_timeout < 0
-    ):
-        raise ValueError(f"idle_timeout 必须是非负有限秒数，实际 {idle_timeout!r}")
+    if idle_timeout is not None:
+        finite_ok = False
+        if not isinstance(idle_timeout, bool) and isinstance(idle_timeout, (int, float)):
+            try:
+                finite_ok = math.isfinite(idle_timeout)
+            except OverflowError:
+                finite_ok = False
+        if not finite_ok or idle_timeout < 0:
+            raise ValueError(f"idle_timeout 必须是非负有限秒数，实际 {_safe_repr(idle_timeout)}")
     inbox = _resolve_path(inbox, "收件目录")
     output = _resolve_path(output, "输出根目录")
     if not inbox.is_dir():
         raise ValueError("交接收件目录不存在")
     if output.is_relative_to(inbox):
         raise ValueError("作业输出根目录必须位于收件目录之外")
+    if not isinstance(assertions, (str, os.PathLike)) or not os.fspath(assertions).strip():
+        raise ValueError("交接断言集路径必须是非空路径字符串或 Path")
+    assertions_path = Path(os.fspath(assertions))
     try:
-        policy = assertions.read_bytes()
-    except OSError as exc:
-        raise ValueError(f"交接断言集不可读: {assertions}: {exc}") from exc
+        policy = assertions_path.read_bytes()
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"交接断言集不可读: {assertions_path}: {_safe_str(exc)}") from exc
     output.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + idle_timeout if idle_timeout is not None else None
     while True:

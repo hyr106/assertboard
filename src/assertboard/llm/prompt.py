@@ -413,6 +413,23 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
 }
 
 
+def _safe_param_repr(val: Any) -> str:
+    """大整数等对象 repr 超限时安全回退，保证类型错误信息本身绝不抛异常。"""
+    try:
+        return repr(val)
+    except Exception:
+        return f"<{type(val).__name__}>"
+
+
+def _int_serializable(val: int) -> bool:
+    """超过解释器整数字符串位数上限的 int 会在 json.dumps 时抛 ValueError，须提前拒绝。"""
+    try:
+        str(val)
+    except (ValueError, OverflowError):
+        return False
+    return True
+
+
 def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
     """校验 params 的类型与已声明的取值约束。返回错误列表。
 
@@ -429,7 +446,7 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
             continue
         val = params[key]
         if key == "max_hops":
-            if type(val) is not int or val < 1:
+            if type(val) is not int or val < 1 or not _int_serializable(val):
                 errors.append(f"参数 max_hops 取值错误（kind={kind}）：必须是大于等于 1 的整数")
             continue
         if val is None:
@@ -438,7 +455,7 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         if expect == "str":
             ok = isinstance(val, str)
         elif expect == "int":
-            ok = isinstance(val, int) and not isinstance(val, bool)
+            ok = isinstance(val, int) and not isinstance(val, bool) and _int_serializable(val)
         elif expect == "bool":
             ok = isinstance(val, bool)
         elif expect == "array":
@@ -460,7 +477,7 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         if not ok:
             got = type(val).__name__
             errors.append(
-                f"参数 {key!r} 类型错误（kind={kind}）：期望 {expect}，实际 {got}（{val!r}）"
+                f"参数 {_safe_param_repr(key)} 类型错误（kind={kind}）：期望 {expect}，实际 {got}（{_safe_param_repr(val)}）"
             )
 
     if kind == "pcb_track_width":

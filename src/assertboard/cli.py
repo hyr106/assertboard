@@ -800,13 +800,23 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         )
         return 2
 
-    intent = args.intent or ""
+    if args.intent is not None and not isinstance(args.intent, str):
+        print("错误: --intent 必须是字符串", file=sys.stderr)
+        return 2
+    intent = args.intent if isinstance(args.intent, str) else ""
     if not intent.strip() and args.intent_file:
-        if not os.path.exists(args.intent_file):
-            print(f"错误: 意图文件不存在: {args.intent_file}", file=sys.stderr)
+        if not os.path.isfile(args.intent_file):
+            print(f"错误: 意图文件不存在或不是普通文件: {args.intent_file}", file=sys.stderr)
             return 2
-        with open(args.intent_file, encoding="utf-8-sig") as f:
-            intent = f.read()
+        try:
+            with open(args.intent_file, encoding="utf-8-sig") as f:
+                intent = f.read()
+        except UnicodeDecodeError as exc:
+            print(f"错误: 文件编码错误（需要 UTF-8）: {exc}", file=sys.stderr)
+            return 2
+        except (OSError, ValueError) as exc:
+            print(f"错误: 意图文件不可读: {args.intent_file}: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
     if not intent.strip():
         print("错误: 必须提供 --intent 或 --intent-file", file=sys.stderr)
         return 2
@@ -879,6 +889,26 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    seen_targets: dict[str, str] = {}
+    for af_label, af_target in (
+        ("断言集输出", out_path),
+        ("覆盖率 JSON", getattr(args, "coverage_json", None)),
+        ("覆盖率 Markdown", getattr(args, "coverage_md", None)),
+        ("模型运行记录", args.record),
+    ):
+        if af_target is None or af_target == "":
+            continue
+        if not isinstance(af_target, str) or not af_target.strip():
+            print(f"错误: {af_label}路径无效", file=sys.stderr)
+            return 2
+        af_key = _norm_path_key(af_target)
+        if af_key in seen_targets:
+            print(
+                f"错误: {seen_targets[af_key]} 与 {af_label} 指向同一文件 {af_target}，会互相覆盖，请改用不同路径",
+                file=sys.stderr,
+            )
+            return 2
+        seen_targets[af_key] = af_label
     try:
         _preflight_output_target(str(out_path), "断言集")
         if getattr(args, "coverage_json", None):
@@ -887,7 +917,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
             _preflight_output_target(args.coverage_md, "覆盖率 Markdown")
         if args.record:
             _preflight_output_target(args.record, "模型运行记录")
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
 
@@ -912,40 +942,44 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
 
-    _write_text_atomic(
-        str(out_path), json.dumps(result.assertions, ensure_ascii=False, indent=2) + "\n"
-    )
-    print(f"\n断言集已写入: {out_path}")
-
-    cov_json = getattr(args, "coverage_json", None)
-    cov_md = getattr(args, "coverage_md", None)
-    if cov_json or cov_md:
-        from .intent_coverage import evaluate_intent_coverage, render_intent_coverage_markdown
-
-        cov = evaluate_intent_coverage(case_dir, out_path)
-        cs = cov["summary"]
-        print(
-            f"意图覆盖率: 章节 {cs['covered_sections']}/{cs['intent_sections']}"
-            f"（{cs['section_coverage_rate'] * 100:.1f}%），来源可追溯 {cs['traceable_assertions']}/{cs['assertion_count']}"
-        )
-        if cs.get("table_subitems"):
-            print(
-                f"意图表格细项命中: {cs['covered_subitems']}/{cs['table_subitems']}"
-                f"（{cs['subitem_coverage_rate'] * 100:.1f}%）"
-            )
-        if cov_json:
-            _write_text_atomic(
-                cov_json, json.dumps(cov, ensure_ascii=False, indent=2) + "\n"
-            )
-        if cov_md:
-            _write_text_atomic(cov_md, render_intent_coverage_markdown(cov))
-
-    if args.record:
+    try:
         _write_text_atomic(
-            args.record,
-            json.dumps(result.to_record(), ensure_ascii=False, indent=2) + "\n",
+            str(out_path), json.dumps(result.assertions, ensure_ascii=False, indent=2) + "\n"
         )
-        print(f"模型运行记录已写入: {args.record}")
+        print(f"\n断言集已写入: {out_path}")
+
+        cov_json = getattr(args, "coverage_json", None)
+        cov_md = getattr(args, "coverage_md", None)
+        if cov_json or cov_md:
+            from .intent_coverage import evaluate_intent_coverage, render_intent_coverage_markdown
+
+            cov = evaluate_intent_coverage(case_dir, out_path)
+            cs = cov["summary"]
+            print(
+                f"意图覆盖率: 章节 {cs['covered_sections']}/{cs['intent_sections']}"
+                f"（{cs['section_coverage_rate'] * 100:.1f}%），来源可追溯 {cs['traceable_assertions']}/{cs['assertion_count']}"
+            )
+            if cs.get("table_subitems"):
+                print(
+                    f"意图表格细项命中: {cs['covered_subitems']}/{cs['table_subitems']}"
+                    f"（{cs['subitem_coverage_rate'] * 100:.1f}%）"
+                )
+            if cov_json:
+                _write_text_atomic(
+                    cov_json, json.dumps(cov, ensure_ascii=False, indent=2) + "\n"
+                )
+            if cov_md:
+                _write_text_atomic(cov_md, render_intent_coverage_markdown(cov))
+
+        if args.record:
+            _write_text_atomic(
+                args.record,
+                json.dumps(result.to_record(), ensure_ascii=False, indent=2) + "\n",
+            )
+            print(f"模型运行记录已写入: {args.record}")
+    except (OSError, UnicodeEncodeError, ValueError, TypeError, RecursionError) as exc:
+        print(f"错误: 生成结果写入失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
 
     if args.verify:
         print("\n=== 用生成的断言集试跑 ===")

@@ -309,6 +309,56 @@ class AtomicOutputTest(unittest.TestCase):
                     self.assertNotIn("Traceback", err.getvalue())
             self.assertEqual(existing.read_text(encoding="utf-8"), "{}\n")
 
+            # 批次 AF：多输出目标互相覆盖、--intent-file 传目录必须在调模型前拒绝
+            af_shared = str(Path(td) / "shared.json")
+            af_cov_same = str(Path(td) / "cov.json")
+            for af_argv in (
+                ["generate", str(case_dir), "--intent", "x", "--out", af_shared, "--record", af_shared],
+                ["generate", str(case_dir), "--intent", "x", "--out", af_shared, "--coverage-json", af_shared],
+                ["generate", str(case_dir), "--intent", "x", "--coverage-json", af_cov_same, "--coverage-md", af_cov_same],
+                ["generate", str(case_dir), "--intent-file", str(out_dir)],
+            ):
+                af_err = io.StringIO()
+                with mock.patch("assertboard.llm.generate_assertions") as af_gen, \
+                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(af_err):
+                    af_code = cli.main(af_argv)
+                self.assertEqual(af_code, 2, af_argv)
+                self.assertNotIn("Traceback", af_err.getvalue())
+                af_gen.assert_not_called()
+            self.assertFalse(Path(af_shared).exists())
+            self.assertFalse(Path(af_cov_same).exists())
+
+            # 批次 AF：写盘 OSError("disk full") 与 surrogate 导致 UTF-8 编码失败都收口为返回 2 且无 Traceback
+            import types as _types_af
+
+            af_fake_result = _types_af.SimpleNamespace(
+                assertions={"case": "x", "assertions": [{"id": "T1", "kind": "net_exists", "source": "s", "params": {"net": "GND"}}]},
+                to_record=lambda: {"model": "fake"},
+            )
+            af_out = Path(td) / "diskfull.json"
+            af_err2 = io.StringIO()
+            with mock.patch("assertboard.llm.generate_assertions", return_value=af_fake_result), \
+                 mock.patch("assertboard.cli._write_text_atomic", side_effect=OSError("disk full")), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(af_err2):
+                af_code2 = cli.main(["generate", str(case_dir), "--intent", "x", "--out", str(af_out)])
+            self.assertEqual(af_code2, 2)
+            self.assertIn("写入失败", af_err2.getvalue())
+            self.assertNotIn("Traceback", af_err2.getvalue())
+            self.assertFalse(af_out.exists())
+
+            af_sur_res = _types_af.SimpleNamespace(
+                assertions={"case": "x", "assertions": [{"id": "T1", "kind": "net_exists", "params": {"net": "G\ud800"}}]},
+                to_record=lambda: {"model": "fake"},
+            )
+            af_sur_out = Path(td) / "surrogate.json"
+            af_err3 = io.StringIO()
+            with mock.patch("assertboard.llm.generate_assertions", return_value=af_sur_res), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(af_err3):
+                af_code3 = cli.main(["generate", str(case_dir), "--intent", "x", "--out", str(af_sur_out)])
+            self.assertEqual(af_code3, 2)
+            self.assertNotIn("Traceback", af_err3.getvalue())
+            self.assertFalse(af_sur_out.exists())
+
     def test_local_study_commands_preflight_outputs_before_running(self):
         from assertboard import cli
 
