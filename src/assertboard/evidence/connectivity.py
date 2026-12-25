@@ -368,6 +368,8 @@ def analyze_net(
             if isinstance(fills, list) and fills:
                 valid_paths: list[list] = []
                 for fp in fills:
+                    if isinstance(fp, dict) and fp.get("fill") is False:
+                        continue
                     if isinstance(fp, dict) and isinstance(fp.get("path"), list) and fp["path"]:
                         valid_paths.append(fp["path"])
                     elif isinstance(fp, list) and fp:

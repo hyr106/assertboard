@@ -136,3 +136,80 @@ class TestPcbReferencePlane(unittest.TestCase):
         self.board.tracks = [seg_a, seg_b]
         self.params["track_ids"] = ["seg_a", "seg_b"]
         self.assertEqual(self.result().verdict, Verdict.PASS)
+
+        # 批次 AV：merge_connected_gaps / point_in_pour_island / reference_gaps 畸形输入不抛裸异常
+        from unittest import mock
+        from assertboard.evidence.reference_plane import merge_connected_gaps, point_in_pour_island
+
+        self.assertEqual(merge_connected_gaps(None), [])
+        self.assertEqual(merge_connected_gaps(123), [])
+        self.assertEqual(merge_connected_gaps([None, (None, None), "bad"]), [])
+        ok_piece = merge_connected_gaps([
+            (self.trace, [("bad", 1), (0, 10**5000), (float("nan"), 5), (5, 4), (-50, 10), (80, 500)]),
+        ])
+        self.assertEqual(len(ok_piece), 2)
+        self.assertAlmostEqual(ok_piece[0].segments[0].start_mil, 0.0)
+        self.assertAlmostEqual(ok_piece[0].length_mil, 10.0)
+        with self.assertRaises(ValueError):
+            point_in_pour_island("bad", 0.0, [OUTER])
+        with self.assertRaises(ValueError):
+            point_in_pour_island(float("nan"), 0.0, [OUTER])
+        with self.assertRaises(ValueError):
+            reference_gaps(self.trace, None)
+        with self.assertRaises(ValueError):
+            reference_gaps(None, [[OUTER]])
+
+        # 求值器层：reference_gaps / merge_connected_gaps 内部异常一律归入 UNVERIFIABLE 而非抛错或误报
+        self.board.tracks = [self.trace]
+        self.board.filled_pours["pour"] = [{"fill": True, "path": [OUTER]}]
+        self.params = {**KIND_SPECS[KIND]["example"]["params"], "track_ids": ["trace"], "max_gap_mm": 0.3}
+        with mock.patch("assertboard.evaluators.reference_gaps", side_effect=TypeError("bad geom")):
+            self.assertEqual(self.result().verdict, Verdict.UNVERIFIABLE)
+        with mock.patch("assertboard.evaluators.merge_connected_gaps", side_effect=ValueError("merge boom")):
+            self.assertEqual(self.result().verdict, Verdict.UNVERIFIABLE)
+
+        # 差分对耦合与跨分割求值器同样受 merge_connected_gaps / reference_gaps 异常保护
+        b_dp = PcbBoard(path="dp.epcb2", copper_layer_ids={1, 15})
+        b_dp.tracks = [
+            PcbTrack("USB_DP", 1, 4.0, 0.0, 0.0, 100.0, 0.0, record_id="p1"),
+            PcbTrack("USB_DN", 1, 4.0, 0.0, 10.0, 100.0, 10.0, record_id="n1"),
+        ]
+        b_dp.pours = [PcbPour("GND", 15, record_id="rp", has_fill_record=True)]
+        b_dp.filled_pours = {"rp": [{"fill": True, "path": [OUTER]}]}
+        dp_a = Assertion.from_dict({
+            "id": "DP1", "kind": "pcb_diff_pair_coupling_and_split",
+            "params": {
+                "positive_net": "USB_DP", "negative_net": "USB_DN",
+                "gap_range_mm": [0.05, 0.5], "reference_net": "GND",
+                "reference_layer_id": 15, "max_split_gap_mm": 0.25,
+            },
+        })
+        dp_ctx = Context(case_dir="", netlist_path="", export_dir="")
+        dp_ctx._pcb, dp_ctx._pcb_loaded = b_dp, True
+        self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.PASS)
+        # 注入参考层分割缺口（10-mil 单位 CUTOUT 覆盖 x=[40..60] mil）：跨分割检查必须真实检出而非永远 UNVERIFIABLE
+        b_dp.filled_pours = {"rp": [{"fill": True, "path": [OUTER, CUTOUT]}]}
+        split_res = evaluate(dp_a, dp_ctx)
+        self.assertEqual(split_res.verdict, Verdict.FAIL, split_res.note or split_res.evidence)
+        self.assertTrue(any("跨参考分割缺口" in v.actual for v in split_res.violations))
+        self.assertEqual(split_res.violations[0].actual, "跨参考分割缺口 0.5080 mm")
+        # 仅含 fill=False（热焊盘/非铺铜笔画）记录时不得当作正铜填充计算，仍判 UNVERIFIABLE
+        b_dp.filled_pours = {"rp": [{"fill": False, "path": [OUTER]}]}
+        self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.UNVERIFIABLE)
+        # 裸 list 路径格式（原生简单 pourFill）视为正铜覆盖路径
+        b_dp.filled_pours = {"rp": [[OUTER]]}
+        self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.PASS)
+        b_dp.filled_pours = {"rp": [[OUTER, CUTOUT]]}
+        self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.FAIL)
+        b_dp.filled_pours = {"rp": [{"fill": True, "path": [OUTER]}]}
+        # pcb_reference_plane_gap 仅含 fill=False 热笔画且无正铜时判 UNVERIFIABLE，不把整条走线误判为缺口
+        self.board.tracks = [self.trace]
+        self.board.filled_pours["pour"] = [{"fill": False, "path": [OUTER]}]
+        self.assertEqual(self.result().verdict, Verdict.UNVERIFIABLE)
+        self.board.filled_pours["pour"] = [[OUTER]]
+        self.assertEqual(self.result().verdict, Verdict.PASS)
+        b_dp.filled_pours = {"rp": [{"fill": True, "path": [OUTER]}]}
+        with mock.patch("assertboard.evaluators.reference_gaps", side_effect=TypeError("geom boom")):
+            self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.UNVERIFIABLE)
+        with mock.patch("assertboard.evaluators.merge_connected_gaps", side_effect=TypeError("merge boom")):
+            self.assertEqual(evaluate(dp_a, dp_ctx).verdict, Verdict.UNVERIFIABLE)

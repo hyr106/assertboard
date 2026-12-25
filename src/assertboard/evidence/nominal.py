@@ -1,6 +1,6 @@
 """Parse passive component nominal values without guessing an electrical dimension."""
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 import re
 
 
@@ -35,5 +35,5 @@ def nominal_si(value: str, unit: str) -> Decimal | None:
         return None
     try:
         return Decimal(number).scaleb(_SCALE[prefix])
-    except (InvalidOperation, KeyError):
+    except (ArithmeticError, KeyError, ValueError):
         return None

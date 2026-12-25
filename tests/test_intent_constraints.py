@@ -28,6 +28,42 @@ class TestIntentConstraints(unittest.TestCase):
         self.assertIsNone(nominal_si(None, "ohm"))  # type: ignore[arg-type]
         self.assertIsNone(nominal_si(100, "ohm"))  # type: ignore[arg-type]
 
+        # 批次 AV：超大数值超出 Decimal 上下文指数范围时返回 None 而非抛 decimal.Overflow
+        self.assertIsNone(nominal_si("9" * 1100000 + "G", "ohm"))
+        self.assertEqual(nominal_si("4K7", "ohm"), Decimal("4700"))
+
+        from types import SimpleNamespace
+        from assertboard.evidence.track_rules import project_track_minima, track_rule_summary
+
+        valid_rule = {
+            "TRACK:T1": {
+                "ruleState": "DEFAULT",
+                "ruleContext": {"track": {"isOpen": True, "content": [{"layerId": 1, "stroMin": 5.0}]}},
+            }
+        }
+        board_bad_sel = SimpleNamespace(
+            parse_stats=SimpleNamespace(bad_records=0), rule_selectors=123,
+            rules=valid_rule, copper_layer_ids={1}, tracks=[],
+        )
+        self.assertEqual(project_track_minima(board_bad_sel)[1], {})
+        board_bad_key = SimpleNamespace(
+            parse_stats=SimpleNamespace(bad_records=0), rule_selectors=[{"ruleKeyValue": {123: 1}}],
+            rules=valid_rule, copper_layer_ids={1}, tracks=[],
+        )
+        self.assertEqual(project_track_minima(board_bad_key)[1], {})
+        board_bad_layers = SimpleNamespace(
+            parse_stats=SimpleNamespace(bad_records=0), rule_selectors=[], rules=valid_rule,
+            copper_layer_ids=123, tracks=[],
+        )
+        self.assertEqual(project_track_minima(board_bad_layers)[1], {})
+        self.assertIn("需人工确认", track_rule_summary(board_bad_layers))
+        board_ok = SimpleNamespace(
+            parse_stats=SimpleNamespace(bad_records=0), rule_selectors=[], rules=valid_rule,
+            copper_layer_ids={1, 2}, tracks=[object()],
+        )
+        name, minima, reason = project_track_minima(board_ok)
+        self.assertEqual((name, minima, reason), ("T1", {1: 5.0, 2: 5.0}, ""))
+
     def test_value_range_pass_fail_and_no_evidence(self):
         kind = "component_value_range"
         self.assertEqual(self.check(kind, designator="C1", unit="F", min_si=1e-5, max_si=1e-5).verdict, Verdict.PASS)

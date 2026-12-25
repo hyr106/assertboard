@@ -118,6 +118,29 @@ class GeometryPrimitivesTest(unittest.TestCase):
         self.assertAlmostEqual(pts[0][0], 1.0, places=6)
         self.assertAlmostEqual(pts[-1][1], 1.0, places=6)
 
+        # 批次 AV：畸形多边形顶点与 steps 参数不抛 TypeError/ValueError/OverflowError
+        self.assertFalse(point_in_polygon(0, 0, [(0, 0), (10, 0), 5]))
+        self.assertFalse(point_in_polygon(0, 0, [(0, 0), (10, 0), {}]))
+        self.assertFalse(point_in_polygon(0, 0, [(0, 0), (10, 0), (10, float("nan"))]))
+        self.assertFalse(point_in_polygon(0, 0, [(0, 0), (10, 0), (10**500, 0)]))
+        self.assertFalse(point_in_polygon(0, 0, {"a": 1}))
+        # 带额外第 3 分量的坐标点取前两维而不抛解包 ValueError
+        self.assertTrue(point_in_polygon(5, 5, [(0, 0, 9), (10, 0, 9), (10, 10, 9), (0, 10, 9)]))
+        for bad_poly in ([(0, 0), (10, 0), 5], [(0, 0, 1), "bad"]):
+            self.assertTrue(math.isnan(segment_polygon_distance(-5, 5, 5, 5, bad_poly)))
+            self.assertTrue(math.isnan(rect_polygon_distance(0, 0, 2, 2, 0, bad_poly)))
+        for bad_steps in (None, "abc", float("nan"), True):
+            self.assertEqual(len(arc_points(1, 0, 0, 1, 90, steps=bad_steps)), 65)
+        self.assertEqual(len(arc_points(1, 0, 0, 1, 90, steps=0)), 3)
+        self.assertEqual(len(arc_points(1, 0, 0, 1, 90, steps=10**8)), 4097)
+
+        from assertboard.evaluators import _point_in_polygon as _ev_pip
+        sq = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+        self.assertTrue(_ev_pip(5.0, 5.0, sq))
+        self.assertFalse(_ev_pip(10**5000, 5.0, sq))
+        self.assertFalse(_ev_pip(5.0, 5.0, [(0, 0), 5, (10, 10)]))
+        self.assertFalse(_ev_pip(True, 5.0, sq))
+
     def test_arc_rect_distance_quarter_circle(self):
         # 单位四分之一圆弧到 (3,3) 处 1×1 矩形的最近距离：45° 弧点到矩形左下角 (2.5,2.5)
         d = arc_rect_distance(1, 0, 0, 1, 90, "DOT", 3.0, 3.0, 1.0, 1.0, 0.0)

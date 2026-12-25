@@ -25,6 +25,23 @@ def _finite(*vals: float) -> bool:
     return True
 
 
+def _clean_poly(poly: object) -> list[tuple[float, float]] | None:
+    if not isinstance(poly, (list, tuple)) or len(poly) < 3:
+        return None
+    pts: list[tuple[float, float]] = []
+    for p in poly:
+        if not isinstance(p, (list, tuple)) or len(p) < 2:
+            return None
+        x, y = p[0], p[1]
+        if not _finite(x, y):
+            return None
+        fx, fy = float(x), float(y)
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            return None
+        pts.append((fx, fy))
+    return pts
+
+
 def point_rect_distance(
     px: float,
     py: float,
@@ -125,13 +142,10 @@ def rect_rect_distance(
 
 def point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
     """Return True when a point lies inside or on the boundary of a polygon."""
-    if (
-        not _finite(px, py)
-        or not isinstance(poly, (list, tuple))
-        or len(poly) < 3
-        or any(not _finite(p[0], p[1]) for p in poly)
-    ):
+    pts = _clean_poly(poly)
+    if not _finite(px, py) or pts is None:
         return False
+    poly = pts
     n = len(poly)
     for i in range(n):
         x1, y1 = poly[i]
@@ -164,13 +178,10 @@ def segment_polygon_distance(
     x1: float, y1: float, x2: float, y2: float, poly: list[tuple[float, float]]
 ) -> float:
     """Shortest distance between a line segment and a filled polygon (0 if intersecting)."""
-    if (
-        not _finite(x1, y1, x2, y2)
-        or not isinstance(poly, (list, tuple))
-        or len(poly) < 3
-        or any(not _finite(p[0], p[1]) for p in poly)
-    ):
+    pts = _clean_poly(poly)
+    if not _finite(x1, y1, x2, y2) or pts is None:
         return math.nan
+    poly = pts
     if point_in_polygon(x1, y1, poly) or point_in_polygon(x2, y2, poly):
         return 0.0
     n = len(poly)
@@ -195,15 +206,15 @@ def rect_polygon_distance(
     poly: list[tuple[float, float]],
 ) -> float:
     """Shortest distance between an oriented rectangle and a filled polygon (0 if overlapping)."""
+    pts = _clean_poly(poly)
     if (
         not _finite(cx, cy, width, height, angle_deg)
         or width < 0
         or height < 0
-        or not isinstance(poly, (list, tuple))
-        or len(poly) < 3
-        or any(not _finite(p[0], p[1]) for p in poly)
+        or pts is None
     ):
         return math.nan
+    poly = pts
     a = math.radians(angle_deg)
     ca, sa = math.cos(a), math.sin(a)
     hw, hh = width / 2.0, height / 2.0
@@ -247,7 +258,14 @@ def arc_points(
     phi = math.radians(angle_deg)
     if abs(phi) <= 1e-12:
         return [(x1, y1), (x2, y2)]
-    n = max(2, int(steps))
+    if isinstance(steps, bool):
+        n_raw = 64
+    else:
+        try:
+            n_raw = int(steps)
+        except (TypeError, ValueError, OverflowError):
+            n_raw = 64
+    n = max(2, min(n_raw, 4096))
     points: list[tuple[float, float]] = []
     if str(arc_type).upper() == "CENT":
         cx, cy = x1, y1

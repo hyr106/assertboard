@@ -13,11 +13,15 @@ def project_track_minima(board: PcbBoard) -> tuple[str, dict[int, float], str]:
     if getattr(parse_stats, "bad_records", 0):
         return "", {}, "PCB 存在无法解析的记录，无法确认完整规则"
     selectors = getattr(board, "rule_selectors", None) or []
+    if not isinstance(selectors, (list, tuple)):
+        return "", {}, "规则选择器格式异常，需人工确认实际生效规则"
     for selector in selectors:
         if not isinstance(selector, dict):
             return "", {}, "规则选择器格式异常，需人工确认实际生效规则"
         bindings = selector.get("ruleKeyValue")
-        if not isinstance(bindings, dict) or any(key.upper() == "TRACK" for key in bindings):
+        if not isinstance(bindings, dict) or any(not isinstance(key, str) for key in bindings):
+            return "", {}, "规则选择器格式异常，需确认实际生效规则"
+        if any(key.upper() == "TRACK" for key in bindings):
             return "", {}, "存在 TRACK 规则选择器，需确认实际生效规则"
 
     rules = getattr(board, "rules", None)
@@ -40,6 +44,8 @@ def project_track_minima(board: PcbBoard) -> tuple[str, dict[int, float], str]:
         return name, {}, "默认 TRACK 规则的线宽检查未启用或缺少配置"
     if not board.copper_layer_ids:
         return name, {}, "未取得启用的铜层清单"
+    if not isinstance(board.copper_layer_ids, (list, tuple, set, frozenset)):
+        return name, {}, "PCB 铜层清单格式异常"
     rows = track.get("content")
     if (not isinstance(rows, list) or len(rows) != 1
             or not isinstance(rows[0], dict)

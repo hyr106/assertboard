@@ -82,6 +82,23 @@ class TestLayerAwareConnectivity(unittest.TestCase):
         self.board.pads[1].layer_id = 15
         self.assertTrue(analyze_net(self.board, "A").fully_connected)
 
+        # 批次 AV：include_filled_pours=True 只把 fill=True 正铜与裸路径孤岛视为铜皮，不把 fill=False 热笔画当铜桥
+        from assertboard.evidence.pcb import PcbPour
+        ring = [-10, -10, "L", 30, -10, 30, 10, -10, 10, -10, -10]
+        b_pour = PcbBoard(path="", copper_layer_ids={1})
+        b_pour.pads = [PcbPad("P1", "1", "A", 0, 0, 12, 12, 1), PcbPad("P2", "1", "A", 200, 0, 12, 12, 1)]
+        b_pour.pours = [PcbPour("A", 1, record_id="p1", has_fill_record=True)]
+        b_pour.filled_pours = {"p1": [{"fill": False, "path": [ring]}]}
+        r_th = analyze_net(b_pour, "A", include_filled_pours=True)
+        self.assertEqual(r_th.pour_island_count, 0)
+        self.assertFalse(r_th.fully_connected)
+        b_pour.filled_pours = {"p1": [{"fill": True, "path": [ring]}]}
+        r_pos = analyze_net(b_pour, "A", include_filled_pours=True)
+        self.assertEqual(r_pos.pour_island_count, 1)
+        self.assertTrue(r_pos.fully_connected)
+        b_pour.filled_pours = {"p1": [[ring]]}
+        self.assertTrue(analyze_net(b_pour, "A", include_filled_pours=True).fully_connected)
+
     def test_overlapping_vias_connect_only_when_their_spans_share_copper(self):
         self.via.via_type, self.via.rule_name = "BLIND", "top-i1"
         second = PcbVia("A", 54, 0, 10, 18, via_type="BLIND", rule_name="i2-bottom")

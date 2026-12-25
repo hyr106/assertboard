@@ -44,7 +44,7 @@ from .evidence.geometry import (
     segment_rect_distance,
 )
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
-from .evidence.reference_plane import merge_connected_gaps, reference_gaps
+from .evidence.reference_plane import extract_pour_copper_paths, merge_connected_gaps, reference_gaps
 from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
@@ -1958,12 +1958,17 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
 
     parents = {p.record_id for p in board.pours if p.net == reference and p.layer_id == reference_layer
                and p.has_fill_record}
-    if not parents or any(board.filled_pours.get(parent) is None for parent in parents):
+    fp_map = board.filled_pours if isinstance(board.filled_pours, dict) else {}
+    if not parents or any(fp_map.get(parent) is None for parent in parents):
         return _unverifiable(a, f"缺少 {reference} 在铜层 {reference_layer} 的实际覆铜填充，请在 EDA 重铺铜并保存")
-    fills = [fill for parent in sorted(parents) for fill in board.filled_pours[parent]]
-    if any(not isinstance(fill, dict) or type(fill.get("fill")) is not bool for fill in fills):
-        return _unverifiable(a, "实际覆铜填充记录不完整")
-    paths = [fill.get("path") for fill in fills if fill["fill"]]
+    paths: list[list] = []
+    for parent in sorted(parents):
+        parent_paths = extract_pour_copper_paths(fp_map.get(parent))
+        if parent_paths is None:
+            return _unverifiable(a, "实际覆铜填充记录不完整")
+        paths.extend(parent_paths)
+    if not paths:
+        return _unverifiable(a, f"缺少 {reference} 在铜层 {reference_layer} 的正铜填充（仅含热焊盘或非铺铜笔画）")
 
     tracks = [t for t in board.tracks if t.net == signal and (not selected or t.record_id in selected)
               and (not t.source_layer_known or t.layer_id == signal_layer)]
@@ -1988,11 +1993,16 @@ def eval_pcb_reference_plane_gap(a: Assertion, ctx: Context) -> Result:
             continue
         try:
             gaps = reference_gaps(track, paths)
-        except (ValueError, OverflowError) as exc:
+        except (ValueError, TypeError, ArithmeticError) as exc:
             uncertain.append(f"图元 {track.record_id} 无法计算覆盖范围（{exc}）")
             continue
         measured.append((track, gaps))
-    for gap in merge_connected_gaps(measured):
+    try:
+        merged_gaps = merge_connected_gaps(measured)
+    except (ValueError, TypeError, ArithmeticError) as exc:
+        uncertain.append(f"跨段连续缺口合并计算受限（{exc}）")
+        merged_gaps = []
+    for gap in merged_gaps:
         gap_mm = mil_to_mm(gap.length_mil)
         longest = max(longest, gap_mm)
         if gap_mm <= limit + 1e-9:
@@ -3147,15 +3157,29 @@ def eval_pcb_diff_pair_via_symmetry(a: Assertion, ctx: Context) -> Result:
 
 
 def _point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
-    if not poly or not math.isfinite(px) or not math.isfinite(py):
+    if not isinstance(poly, (list, tuple)) or len(poly) < 3 or isinstance(px, bool) or isinstance(py, bool):
+        return False
+    try:
+        fx, fy = float(px), float(py)
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            return False
+        pts: list[tuple[float, float]] = []
+        for p in poly:
+            if not isinstance(p, (list, tuple)) or len(p) < 2 or isinstance(p[0], bool) or isinstance(p[1], bool):
+                return False
+            x, y = float(p[0]), float(p[1])
+            if not (math.isfinite(x) and math.isfinite(y)):
+                return False
+            pts.append((x, y))
+    except (TypeError, ValueError, OverflowError):
         return False
     # 与 evidence.geometry.point_in_polygon 相同：大坐标下 (py-y1)*(x2-x1)
     # 会溢出成 inf/NaN 令 x_int 失真，先把点和多边形按最大坐标归一化。
-    scale = max([abs(px), abs(py)] + [abs(v) for p in poly for v in (p[0], p[1])])
+    scale = max([abs(fx), abs(fy)] + [abs(v) for p in pts for v in p])
     if not math.isfinite(scale) or scale == 0.0:
         return False
-    npx, npy = px / scale, py / scale
-    npoly = [(p[0] / scale, p[1] / scale) for p in poly]
+    npx, npy = fx / scale, fy / scale
+    npoly = [(p[0] / scale, p[1] / scale) for p in pts]
     inside = False
     n = len(npoly)
     for i in range(n):
@@ -3214,8 +3238,10 @@ def eval_pcb_copper_edge_clearance(a: Assertion, ctx: Context) -> Result:
     nets_filter = set(a.params.get("nets") or [])
     exclude_des = set(a.params.get("exclude_designators") or [])
     layer_filter = set(a.params.get("layer_ids") or [])
-    if layer_filter and not layer_filter <= board.copper_layer_ids:
-        return _unverifiable(a, f"指定的铜层 {sorted(layer_filter - board.copper_layer_ids)} 未启用")
+    if not isinstance(board.copper_layer_ids, (list, tuple, set, frozenset)):
+        return _unverifiable(a, "PCB 铜层清单格式异常，无法核对板边铜距")
+    if layer_filter and not layer_filter <= set(board.copper_layer_ids):
+        return _unverifiable(a, f"指定的铜层 {sorted(layer_filter - set(board.copper_layer_ids))} 未启用")
 
     violations: list[Violation] = []
     uncertain: list[str] = []
@@ -4682,13 +4708,14 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
         split_worst_mm = 0.0
         ref_pours = [p for p in board.pours if p.net == ref_net_s and p.layer_id == ref_lid and p.has_fill_record]
         filled_paths: list[list] = []
+        filled_map = board.filled_pours if isinstance(board.filled_pours, dict) else {}
         ref_ok = bool(ref_pours)
         for rp in ref_pours:
-            fp = board.filled_pours.get(rp.record_id)
-            if not isinstance(fp, list) or not fp:
+            parent_paths = extract_pour_copper_paths(filled_map.get(rp.record_id))
+            if parent_paths is None:
                 ref_ok = False
                 break
-            filled_paths.extend(fp)
+            filled_paths.extend(parent_paths)
         if not ref_ok or not filled_paths:
             uncertain.append(f"参考层 {ref_lid}({ref_net_s}) 缺少有效的已保存覆铜填充（POURED）")
         else:
@@ -4698,11 +4725,16 @@ def eval_pcb_diff_pair_coupling_and_split(a: Assertion, ctx: Context) -> Result:
                 for tr in side_tracks:
                     try:
                         intervals = reference_gaps(tr, filled_paths)
-                    except ValueError as exc:
+                    except (ValueError, TypeError, ArithmeticError) as exc:
                         uncertain.append(f"{side_net} 走线 {tr.record_id or '?'} 跨分割计算受限：{exc}")
                         continue
                     track_gaps.append((tr, intervals))
-                for gap in merge_connected_gaps(track_gaps):
+                try:
+                    merged_split_gaps = merge_connected_gaps(track_gaps)
+                except (ValueError, TypeError, ArithmeticError) as exc:
+                    uncertain.append(f"{side_net} 跨分割缺口合并计算受限：{exc}")
+                    merged_split_gaps = []
+                for gap in merged_split_gaps:
                     g_mm = mil_to_mm(gap.length_mil)
                     if g_mm > split_worst_mm:
                         split_worst_mm = g_mm

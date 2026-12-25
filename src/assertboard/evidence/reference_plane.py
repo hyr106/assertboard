@@ -161,8 +161,41 @@ def _uncovered(intervals: list[Interval], low: float, high: float) -> list[Inter
     return gaps
 
 
+def extract_pour_copper_paths(fills: object) -> list[list] | None:
+    """从 POURED pourFill 提取正铜覆盖路径列表（每项为 [外环, *孔环]）。
+
+    兼容两种原生条目格式：
+      - dict {"fill": True, "path": [...]}：正铜多边形（fill=False 的热焊盘/非铺铜笔画跳过）
+      - list [ring, ...]：无包装字典的裸正铜路径（部分原生工程格式）
+    遇到结构非法条目返回 None，由调用方按证据不完整判 UNVERIFIABLE。
+    """
+    if not isinstance(fills, list) or not fills:
+        return None
+    paths: list[list] = []
+    for fp in fills:
+        if isinstance(fp, dict):
+            flag = fp.get("fill")
+            if type(flag) is not bool:
+                return None
+            if not flag:
+                continue
+            p = fp.get("path")
+            if not isinstance(p, list) or not p:
+                return None
+            paths.append(p)
+        elif isinstance(fp, list) and fp:
+            paths.append(fp)
+        else:
+            return None
+    return paths
+
+
 def reference_gaps(track: PcbTrack, filled_paths: list[list]) -> list[Interval]:
     """Return uncovered distances along the trace centerline, in mil."""
+    if not isinstance(track, PcbTrack):
+        raise ValueError("走线对象无效")
+    if not isinstance(filled_paths, (list, tuple)):
+        raise ValueError("覆铜填充列表格式无效")
     try:
         tx1, ty1 = _number(track.x1), _number(track.y1)
         tx2, ty2 = _number(track.x2), _number(track.y2)
@@ -199,6 +232,8 @@ def point_in_pour_island(x_mil: float, y_mil: float, path: list) -> bool:
     """判断点 (x_mil, y_mil) 是否落在单个 POURED 铜皮孤岛 path=[outer, *holes] 内（含弧段边界）。"""
     if not isinstance(path, list) or not path:
         raise ValueError("覆铜填充缺少外轮廓")
+    x_mil = _number(x_mil)
+    y_mil = _number(y_mil)
 
     def _test_at(py: float) -> bool:
         def project(x, y):
@@ -253,11 +288,32 @@ def _chain_midpoint(chain: list[tuple[GapSegment, bool]]) -> Point:
 def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> list[MergedReferenceGap]:
     """Merge uncovered gaps that meet at shared straight-trace endpoints into continuous chains."""
     pieces: list[GapSegment] = []
-    for track, intervals in track_gaps:
-        length = track.length_mil
+    if not isinstance(track_gaps, (list, tuple)):
+        return []
+    for item in track_gaps:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            continue
+        track, intervals = item
+        if not isinstance(track, PcbTrack) or not isinstance(intervals, (list, tuple)):
+            continue
+        try:
+            length = float(track.length_mil)
+        except (TypeError, ValueError, OverflowError):
+            continue
         if not math.isfinite(length) or length <= EPS:
             continue
-        for start, end in intervals:
+        for interval in intervals:
+            if not isinstance(interval, (list, tuple)) or len(interval) != 2:
+                continue
+            try:
+                start, end = float(interval[0]), float(interval[1])
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not (math.isfinite(start) and math.isfinite(end)):
+                continue
+            start, end = max(0.0, start), min(length, end)
+            if end - start <= EPS:
+                continue
             pieces.append(GapSegment(
                 track=track,
                 start_mil=start,
