@@ -170,7 +170,7 @@ python tools/check_expansion_records.py \
 ```
 
    `--verify-digest` 额外按当前 `cases/<case>` 工程与 staged 断言重算盲审摘要指纹并与记录比对（需完整案例工程；记录须为当前工程快照生成）。退出码 `0` 表示预检归档 5 家全部 ready（`probe_version=reviewer-probe/1`、`ok=true`、无 `quota_exhausted`，`results` 为数组且复核员唯一、全部属于 manifest 复核员，`probed`/`passed` 与 `results` 实际条目一致），且 14 个案例全部完整（每个案例的 `mode=live`、`blind=true`、提示词版本匹配、`prompt_sha256` 与当前盲审提示词指纹一致、`digest_sha256` 合法且与重算结果一致、`assertions_sha256` 与 manifest 一致、`assertions_sha256` 与 manifest 一致、`assertion_file` 与 manifest 一致、`reviewed_ids` 与 `candidate_ids` 完全一致、每条候选规格指纹一致、staged 候选定义与 `manifest.source_candidates` 当前候选档案一致（不一致或已删除则须重新 `--stage-dir` 并重跑盲审）、全部候选 × 5 家复核员均有 `ok=true` 的合法结论，且没有重复/范围外调用位、重复或额外的 `reviewers` 条目、非对象 `calls`/`reviewers` 结构，调用项 `quota_exhausted` 不为 true）；否则逐项列出缺失/失败/绑定不一致项，先 `--resume` 补齐再合并；
-3. 用 `tools/merge_expansion_candidates.py` 并入候选（内置同一套记录/预检校验，任何一项未通过都拒绝写入；支持先 `--dry-run` 预览，重复执行幂等，同 ID 内容冲突拒绝覆盖）：
+3. 用 `tools/merge_expansion_candidates.py` 并入候选（内置同一套记录/预检校验，任何一项未通过都拒绝写入；支持先 `--dry-run` 预览，重复执行幂等，同 ID 内容冲突拒绝覆盖；第一阶段严格拒绝断言集内非对象条目、空/纯空白 `id` 与重复 `id`，任何冲突均在写盘前报错而不产生部分并入；第二阶段临时文件恢复原文件权限位再原子替换，若中途某案例落盘失败，已替换案例按原始字节原子回滚并做 sha256 复核、清理全部临时文件；若指定 `--json` 合并报告路径，在合并开始前检查不得指向 `--manifest`/`--preflight`/各案例 `.record.json` 或写入 `cases/` 目录内，防止合并成功后报告反向覆盖刚写好的 `assertions.json` 或清单，违规退出码 `1`）：
 
 ```bash
 python tools/merge_expansion_candidates.py \

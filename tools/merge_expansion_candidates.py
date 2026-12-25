@@ -59,6 +59,62 @@ def _load_json(path: Path) -> Any:
         return json.load(f)
 
 
+def _write_bytes_atomic(path: Path, data: bytes, mode: int | None = None) -> None:
+    """把原始字节原子写回目标文件（用于落盘中断回滚），并恢复原权限位。"""
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".rollback.tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if mode is not None:
+            os.chmod(tmp_name, mode)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _guard_report_output(
+    json_path: str | None,
+    *,
+    manifest_path: Path,
+    preflight_path: Path | None,
+    records_dir: Path,
+    root: Path,
+    cases: list[str],
+) -> None:
+    """合并前校验 ``--json`` 报告路径，避免合并成功后报告覆盖刚写好的断言集/清单/记录。"""
+    if not json_path:
+        return
+    target = Path(json_path).resolve()
+    if target.is_dir():
+        raise ValueError(f"--json 合并报告路径是目录: {json_path}")
+    protected_exact: list[tuple[str, Path]] = [("--manifest", manifest_path.resolve())]
+    if preflight_path is not None:
+        protected_exact.append(("--preflight", preflight_path.resolve()))
+    records_res = records_dir.resolve()
+    for c in cases:
+        protected_exact.append((f"记录文件 {c}.record.json", records_res / f"{c}.record.json"))
+    for label, p in protected_exact:
+        if target == p:
+            raise ValueError(f"--json 不得与 {label} 指向同一文件: {target}（会覆盖合并输入或输出）")
+    cases_root = (root / "cases").resolve()
+    try:
+        target.relative_to(cases_root)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(
+            f"--json 合并报告不得写入 cases/ 目录内（{target}），请写到 cases/ 之外的归档路径"
+        )
+
+
 def merge_candidates(
     manifest_path: Path,
     records_dir: Path,
@@ -85,6 +141,7 @@ def merge_candidates(
     targets_out: list[dict[str, Any]] = []
     pending_writes: list[tuple[Path, str, list[str], str, str]] = []
     orig_contents: dict[Path, bytes] = {}
+    orig_modes: dict[Path, int | None] = {}
     total_add = total_skip = 0
 
     # 第一阶段：校验并规划全部案例，任何冲突都在写盘前拒绝（避免部分并入）
@@ -97,11 +154,15 @@ def merge_candidates(
         staged_assertions = staged_doc.get("assertions")
         if not isinstance(staged_assertions, list):
             raise ValueError(f"{case}: staged 断言集缺少 assertions 数组")
-        by_id = {
-            str(a.get("id", "")): a
-            for a in staged_assertions
-            if isinstance(a, dict)
-        }
+        seen_staged_ids: set[str] = set()
+        for pos, entry in enumerate(staged_assertions):
+            if not isinstance(entry, dict) or not isinstance(entry.get("id"), str) or not entry["id"].strip():
+                raise ValueError(f"{case}: staged 断言集[{pos}] 必须是含非空字符串 id 的对象")
+            eid = entry["id"]
+            if eid in seen_staged_ids:
+                raise ValueError(f"{case}: staged 断言集存在重复断言 ID: {eid}")
+            seen_staged_ids.add(eid)
+        by_id = {str(a["id"]): a for a in staged_assertions}
         out_path = root / "cases" / case / "assertions.json"
         if not out_path.is_file():
             raise ValueError(f"{case}: 案例断言集不存在: {out_path}")
@@ -111,9 +172,15 @@ def merge_candidates(
         assertions = out_doc.get("assertions")
         if not isinstance(assertions, list):
             raise ValueError(f"{case}: 断言集缺少 assertions 数组")
-        existing = {
-            str(a.get("id", "")): a for a in assertions if isinstance(a, dict)
-        }
+        seen_base_ids: set[str] = set()
+        for pos, entry in enumerate(assertions):
+            if not isinstance(entry, dict) or not isinstance(entry.get("id"), str) or not entry["id"].strip():
+                raise ValueError(f"{case}: 当前断言集 assertions[{pos}] 必须是含非空字符串 id 的对象")
+            eid = entry["id"]
+            if eid in seen_base_ids:
+                raise ValueError(f"{case}: 当前断言集存在重复断言 ID: {eid}")
+            seen_base_ids.add(eid)
+        existing = {str(a["id"]): a for a in assertions}
         # 基础断言漂移守卫：staged 合并集去掉候选后必须与当前案例断言集完全一致
         candidate_set = set(candidate_ids)
         staged_base = [
@@ -147,6 +214,10 @@ def merge_candidates(
         raw_before = out_path.read_bytes()
         before_sha = hashlib.sha256(raw_before).hexdigest()
         orig_contents[out_path] = raw_before
+        try:
+            orig_modes[out_path] = os.stat(out_path).st_mode & 0o7777
+        except OSError:
+            orig_modes[out_path] = None
         after_sha = before_sha
         if additions:
             out_doc["assertions"] = assertions + additions
@@ -157,7 +228,7 @@ def merge_candidates(
                     (
                         out_path,
                         text,
-                        [str(a.get("id", "")) for a in out_doc["assertions"]],
+                        [str(a["id"]) for a in out_doc["assertions"]],
                         before_sha,
                         after_sha,
                     )
@@ -194,6 +265,10 @@ def merge_candidates(
                     f.write(text)
                     f.flush()
                     os.fsync(f.fileno())
+                # mkstemp 默认权限为 0600：替换前恢复原文件权限（避免 Linux 下 0644 变 0600）
+                orig_mode = orig_modes.get(out_path)
+                if orig_mode is not None:
+                    os.chmod(tmp, orig_mode)
                 actual_tmp_sha = hashlib.sha256(tmp.read_bytes()).hexdigest()
                 if actual_tmp_sha != expected_sha:
                     raise ValueError(
@@ -222,8 +297,11 @@ def merge_candidates(
             except Exception as exc:  # noqa: BLE001 - 任一案例落盘失败须回滚全部已替换案例
                 restore_errors: list[str] = []
                 for done in reversed(replaced):
+                    orig_bytes = orig_contents.get(done, b"")
                     try:
-                        done.write_bytes(orig_contents.get(done, b""))
+                        _write_bytes_atomic(done, orig_bytes, orig_modes.get(done))
+                        if hashlib.sha256(done.read_bytes()).digest() != hashlib.sha256(orig_bytes).digest():
+                            restore_errors.append(f"{done}: 回滚后 sha256 校验不一致")
                     except OSError as rerr:
                         restore_errors.append(f"{done}: {rerr}")
                 detail = str(exc) if isinstance(exc, ValueError) else f"{type(exc).__name__}: {exc}"
@@ -274,6 +352,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", help="把合并报告写入该路径")
     args = parser.parse_args(argv)
+
+    try:
+        manifest_pre = _load_json(Path(args.manifest).resolve())
+        raw_targets_pre = manifest_pre.get("targets") if isinstance(manifest_pre, dict) else []
+        pre_cases = [
+            str(t.get("case", "")) for t in (raw_targets_pre or []) if isinstance(t, dict)
+        ]
+        _guard_report_output(
+            args.json,
+            manifest_path=Path(args.manifest).resolve(),
+            preflight_path=Path(args.preflight).resolve() if args.preflight else None,
+            records_dir=Path(args.records_dir).resolve(),
+            root=Path(args.root).resolve(),
+            cases=pre_cases,
+        )
+    except (ValueError, OSError) as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 1
 
     try:
         report = merge_candidates(

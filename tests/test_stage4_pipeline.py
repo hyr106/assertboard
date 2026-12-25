@@ -498,6 +498,164 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             self.assertNotEqual(bn2["cases"][0]["status"], "request_error_paused")
             self.assertEqual(bn2["cases"][0]["rounds_this_run"], 3)
 
+            # 9) 合并器深层加固：非 dict/空 id/重复 ID 在写盘前干净拒绝（零部分写入）、
+            #    POSIX 权限保持、第 2 案例 replace 失败原子回滚第 1 案例、--json 防覆盖合并输出
+            import os
+            import stat
+            from unittest import mock
+
+            m9root = t / "m9"
+            repo9 = m9root / "repo"
+            stage9 = m9root / "stage"
+            rec9 = m9root / "records"
+            for d in (stage9, rec9):
+                d.mkdir(parents=True, exist_ok=True)
+            m9 = stage9 / "manifest.json"
+            pf9 = m9root / "pf.json"
+            pf9.write_text('{"ok": true}', encoding="utf-8")
+            rec_dummy = rec9 / "case-a.record.json"
+            rec_dummy.write_text("REC-SENTINEL-DO-NOT-CLOBBER", encoding="utf-8")
+
+            src_doc9 = json.loads(
+                (ROOT / "cases" / "i2c-pullup-min" / "assertions.json").read_text(encoding="utf-8")
+            )
+            real_items9 = list(src_doc9["assertions"])
+
+            def _reset_m9() -> None:
+                for case, cid in (("case-a", "M9-CAND-A"), ("case-b", "M9-CAND-B")):
+                    base_doc = dict(src_doc9)
+                    b0 = dict(real_items9[0])
+                    b0["id"] = f"M9-BASE-{case}"
+                    cand = dict(real_items9[1 % len(real_items9)])
+                    cand["id"] = cid
+                    base_doc["assertions"] = [b0]
+                    out_p = repo9 / "cases" / case / "assertions.json"
+                    out_p.parent.mkdir(parents=True, exist_ok=True)
+                    out_p.write_text(json.dumps(base_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                    stg_doc = dict(base_doc)
+                    stg_doc["assertions"] = [b0, cand]
+                    (stage9 / f"{case}.json").write_text(
+                        json.dumps(stg_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                    )
+                m9.write_text(
+                    json.dumps(
+                        {
+                            "reviewers": ["r1/m1", "r2/m2"],
+                            "targets": [
+                                {"case": "case-a", "candidate_ids": ["M9-CAND-A"], "assertions_file": "case-a.json"},
+                                {"case": "case-b", "candidate_ids": ["M9-CAND-B"], "assertions_file": "case-b.json"},
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+
+            out_a9 = repo9 / "cases" / "case-a" / "assertions.json"
+            out_b9 = repo9 / "cases" / "case-b" / "assertions.json"
+
+            with mock.patch.object(merger.records_guard, "verify_records", return_value=({"ok": True}, [])):
+                # (a) 正常合并 + POSIX 权限保持 + 幂等
+                _reset_m9()
+                os.chmod(out_a9, 0o644)
+                r_m9 = merger.merge_candidates(m9, rec9, root=repo9)
+                self.assertEqual(r_m9["summary"]["added"], 2)
+                self.assertEqual(len(load_assertions(str(out_a9))[1]), 2)
+                if os.name != "nt":
+                    self.assertEqual(stat.S_IMODE(out_a9.stat().st_mode), 0o644)
+                r_m9b = merger.merge_candidates(m9, rec9, root=repo9)
+                self.assertEqual(r_m9b["summary"]["added"], 0)
+                self.assertEqual(r_m9b["summary"]["skipped_existing"], 2)
+
+                # (b1) 后一个案例（case-b）含非 dict 条目：第一阶段抛 ValueError（非 AttributeError），case-a 零写入
+                _reset_m9()
+                snap_a = out_a9.read_bytes()
+                bdoc = json.loads(out_b9.read_text(encoding="utf-8"))
+                bdoc["assertions"].append("not-a-dict-entry")
+                raw_b_bad = json.dumps(bdoc, ensure_ascii=False).encode("utf-8")
+                out_b9.write_bytes(raw_b_bad)
+                with self.assertRaises(ValueError):
+                    merger.merge_candidates(m9, rec9, root=repo9)
+                self.assertEqual(out_a9.read_bytes(), snap_a)
+                self.assertEqual(out_b9.read_bytes(), raw_b_bad)
+
+                # (b2) staged 候选 ID 重复：第一阶段拒绝，两个案例均不写盘
+                _reset_m9()
+                stg_a_p = stage9 / "case-a.json"
+                sdoc = json.loads(stg_a_p.read_text(encoding="utf-8"))
+                sdoc["assertions"].append(dict(sdoc["assertions"][1]))
+                stg_a_p.write_text(json.dumps(sdoc, ensure_ascii=False), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "重复断言 ID"):
+                    merger.merge_candidates(m9, rec9, root=repo9)
+                self.assertEqual(out_a9.read_bytes(), snap_a)
+
+                # (b3) 空/纯空白 id：第一阶段抛 ValueError
+                _reset_m9()
+                sdoc2 = json.loads(stg_a_p.read_text(encoding="utf-8"))
+                sdoc2["assertions"][1]["id"] = "   "
+                stg_a_p.write_text(json.dumps(sdoc2, ensure_ascii=False), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    merger.merge_candidates(m9, rec9, root=repo9)
+                self.assertEqual(out_a9.read_bytes(), snap_a)
+
+                # (c) 第二阶段 case-b 的 os.replace 失败：已替换的 case-a 原子回滚为逐字节一致且无残留临时文件
+                _reset_m9()
+                raw_a9 = out_a9.read_bytes()
+                raw_b9 = out_b9.read_bytes()
+                real_os_replace = os.replace
+
+                def fail_on_b_replace(src, dst):
+                    if os.path.normcase(str(dst)) == os.path.normcase(str(out_b9)):
+                        raise OSError("simulated case-b replace failure")
+                    return real_os_replace(src, dst)
+
+                with mock.patch.object(merger.os, "replace", side_effect=fail_on_b_replace):
+                    with self.assertRaisesRegex(ValueError, "已回滚 1 个已替换文件"):
+                        merger.merge_candidates(m9, rec9, root=repo9)
+                self.assertEqual(out_a9.read_bytes(), raw_a9)
+                self.assertEqual(out_b9.read_bytes(), raw_b9)
+                for case_p in (out_a9, out_b9):
+                    leftovers = [n for n in os.listdir(case_p.parent) if n.endswith(".tmp")]
+                    self.assertEqual(leftovers, [], f"残留临时文件: {leftovers}")
+
+            # (d) main --json 报告路径防覆盖：在任何合并与 verify_records 调用之前返回 1（本工具 ValueError 契约）
+            _reset_m9()
+            pre_a9 = out_a9.read_bytes()
+            pre_m9 = m9.read_bytes()
+            bad_json_targets = [
+                str(m9),
+                str(out_a9),
+                str(out_b9.parent / "nested" / "report.json"),
+                str(rec_dummy),
+                str(pf9),
+            ]
+            with mock.patch.object(
+                merger.records_guard,
+                "verify_records",
+                side_effect=AssertionError("verify_records must NOT run when --json guard fails"),
+            ):
+                for bad_j in bad_json_targets:
+                    with self.subTest(json_guard=bad_j):
+                        rc_g = merger.main([
+                            "--manifest", str(m9), "--records-dir", str(rec9),
+                            "--preflight", str(pf9), "--root", str(repo9), "--json", bad_j,
+                        ])
+                        self.assertEqual(rc_g, 1)
+            self.assertEqual(out_a9.read_bytes(), pre_a9)
+            self.assertEqual(m9.read_bytes(), pre_m9)
+            self.assertEqual(rec_dummy.read_text(encoding="utf-8"), "REC-SENTINEL-DO-NOT-CLOBBER")
+            self.assertFalse((out_b9.parent / "nested" / "report.json").exists())
+
+            # 合法外部 --json 路径正常写入报告
+            ok_j = m9root / "merge-report-ok.json"
+            with mock.patch.object(merger.records_guard, "verify_records", return_value=({"ok": True}, [])):
+                rc_ok_j = merger.main([
+                    "--manifest", str(m9), "--records-dir", str(rec9),
+                    "--preflight", str(pf9), "--root", str(repo9), "--json", str(ok_j),
+                ])
+            self.assertEqual(rc_ok_j, 0)
+            self.assertEqual(json.loads(ok_j.read_text(encoding="utf-8"))["summary"]["added"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
