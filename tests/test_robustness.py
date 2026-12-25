@@ -433,6 +433,35 @@ class TestPathologicalJsonInputs(unittest.TestCase):
             "m",
         )
         self.assertEqual(u_json, {"total_tokens": 5})
+        # 批次 AC：超大整数在 sanitize_usage 阶段剔除，避免 json.dumps 位数上限报错
+        import json as _json_ac
+        big_u = sanitize_usage({
+            "total_tokens": 10**5000,
+            "ok_n": 5,
+            "nested": {"huge": 10**6000, "keep": 7},
+        })
+        self.assertEqual(big_u, {"ok_n": 5, "nested": {"keep": 7}})
+        _json_ac.dumps(big_u, allow_nan=False)
+        # 批次 AC：响应 BOM 兼容、非文本 raw 统一包装为 LLMError、SSE 首行 BOM 不丢帧
+        from assertboard.llm.provider import _parse_sse_stream
+        bc, _bm, _bf, _bu = _parse_chat_json(
+            "\ufeff" + '{"model":"m","choices":[{"message":{"content":"bom-ok"},"finish_reason":"stop"}]}',
+            "m",
+        )
+        self.assertEqual(bc, "bom-ok")
+        bb_c, _bbm, _bbf, _bbu = _parse_chat_json(
+            b'{"model":"m","choices":[{"message":{"content":"bytes-ok"},"finish_reason":"stop"}]}',
+            "m",
+        )
+        self.assertEqual(bb_c, "bytes-ok")
+        with self.assertRaises(LLMError):
+            _parse_chat_json(None, "m")
+        sse_c, _sm, _sf, _su = _parse_sse_stream(iter([
+            b'\xef\xbb\xbfdata: {"choices":[{"delta":{"content":"Hel"}}]}\n',
+            b'data: {"choices":[{"delta":{"content":"lo"}}]}\n',
+            b"data: [DONE]\n",
+        ]))
+        self.assertEqual(sse_c, "Hello")
 
         # 超时错误 URL 中的 userinfo 密码也必须脱敏
         from unittest import mock

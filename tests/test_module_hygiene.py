@@ -95,6 +95,56 @@ class TestNoDuplicateTopLevelDefinitions(unittest.TestCase):
         self.assertTrue(payload["ok"], "干净子进程内目标测试失败")
         self.assertEqual(payload["leaks"], [], f"检测到跨测试模块 Mock 泄漏: {payload['leaks']}")
 
+        # 批次 AC：CI Secret leak guard 必须不误杀 tests/ 内固定脱敏假样例，同时对真泄露失败关闭
+        import contextlib
+        import importlib.util
+        import io
+
+        repo_root = os.path.abspath(os.path.join(HERE, ".."))
+        script_path = os.path.join(repo_root, "tools", "check_secret_leaks.py")
+        spec = importlib.util.spec_from_file_location("check_secret_leaks_mod", script_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.find_leaks(repo_root), [])
+
+        with open(os.path.join(repo_root, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            ci_text = f.read()
+        self.assertIn("python tools/check_secret_leaks.py", ci_text)
+        self.assertNotIn("pat.search(p.read_text", ci_text)
+
+        dummy_ok = "sk-abcdef1234567890abcdef1234567890"
+        dummy_real = "sk-" + "Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk"
+        with tempfile.TemporaryDirectory(prefix="ab-secret-guard-") as tmp:
+            os.makedirs(os.path.join(tmp, "tests"))
+            os.makedirs(os.path.join(tmp, "src"))
+            # tests/ 内已知合成假密钥放行
+            with open(os.path.join(tmp, "tests", "t_ok.py"), "w", encoding="utf-8") as f:
+                f.write(f'K = "{dummy_ok}"\n')
+            self.assertEqual(mod.find_leaks(tmp), [])
+            buf_out = io.StringIO()
+            with contextlib.redirect_stdout(buf_out):
+                self.assertEqual(mod.main(["--root", tmp]), 0)
+            self.assertIn("ZERO_SECRET_KEYS_FOUND", buf_out.getvalue())
+
+            # 同一假密钥放到 tests/ 之外必须判泄露，且输出日志绝不包含完整密钥
+            with open(os.path.join(tmp, "src", "leak.py"), "w", encoding="utf-8") as f:
+                f.write(f'K = "{dummy_ok}"\n')
+            leaks_outside = mod.find_leaks(tmp)
+            self.assertEqual(len(leaks_outside), 1)
+            self.assertEqual(leaks_outside[0][0], "src/leak.py")
+            self.assertNotIn(dummy_ok, leaks_outside[0][2])
+            os.remove(os.path.join(tmp, "src", "leak.py"))
+
+            # 未在固定白名单内的密钥即便位于 tests/ 内也必须判泄露，main 返回非零
+            with open(os.path.join(tmp, "tests", "t_real.py"), "w", encoding="utf-8") as f:
+                f.write(f'K = "{dummy_real}"\n')
+            leaks_in_tests = mod.find_leaks(tmp)
+            self.assertEqual(len(leaks_in_tests), 1)
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                self.assertEqual(mod.main(["--root", tmp]), 1)
+            self.assertNotIn(dummy_real, err_buf.getvalue())
+
 class TestCorruptPcbDiagnostics(unittest.TestCase):
     """PCB 文件损坏：判定降级为 UNVERIFIABLE，但必须写明失败原因。"""
 

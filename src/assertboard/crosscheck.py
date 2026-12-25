@@ -249,6 +249,8 @@ def reviewers_from_manifest(manifest_path: str) -> list[Reviewer]:
 
     纯本地读取，绝不发起网络调用；文件缺失、JSON 非法或 reviewers 字段不合法时抛 CrosscheckError。
     """
+    if not isinstance(manifest_path, (str, os.PathLike)) or not str(manifest_path).strip():
+        raise CrosscheckError(f"manifest 路径必须是非空字符串或路径对象，实际 {manifest_path!r}")
     try:
         with open(manifest_path, encoding="utf-8-sig") as f:
             data = json.load(f)
@@ -1228,14 +1230,14 @@ def _safe_response_meta(res: Any) -> tuple[int, dict[str, Any]]:
         raw_ms = getattr(res, "elapsed_ms", 0)
     except Exception:  # noqa: BLE001 - 属性 getter 异常按缺失处理
         raw_ms = 0
-    if (
-        isinstance(raw_ms, (int, float))
-        and not isinstance(raw_ms, bool)
-        and math.isfinite(raw_ms)
-        and raw_ms >= 0
-    ):
-        elapsed_ms = int(raw_ms)
-    else:
+    try:
+        if isinstance(raw_ms, (int, float)) and not isinstance(raw_ms, bool) and raw_ms >= 0:
+            cand_ms = int(raw_ms)
+            str(cand_ms)
+            elapsed_ms = cand_ms if math.isfinite(cand_ms) else 0
+        else:
+            elapsed_ms = 0
+    except Exception:  # noqa: BLE001 - 超大整数 OverflowError/位数超限等一律回退 0，绝不外抛
         elapsed_ms = 0
     try:
         raw_usage = getattr(res, "usage", None)
@@ -1273,7 +1275,10 @@ def _call_single_reviewer_once(
     except Exception as exc:  # 复核员失败不得中断整批
         return ReviewOutcome(rv.name, False, error=redact_secrets(f"{type(exc).__name__}: {exc}"))
 
-    elapsed_ms, usage = _safe_response_meta(res)
+    try:
+        elapsed_ms, usage = _safe_response_meta(res)
+    except Exception:  # noqa: BLE001 - 元数据提取异常绝不外抛拖垮整批
+        elapsed_ms, usage = 0, {}
     try:
         content = getattr(res, "content", None)
     except Exception as exc:  # noqa: BLE001 - content 属性异常按单员失败处理
@@ -1299,6 +1304,14 @@ def _call_single_reviewer_once(
             rv.name,
             False,
             error=redact_secrets(str(exc))[:300],
+            elapsed_ms=elapsed_ms,
+            usage=usage,
+        )
+    except Exception as exc:  # noqa: BLE001 - 解析器未预期异常同样只记为单员失败
+        return ReviewOutcome(
+            rv.name,
+            False,
+            error=redact_secrets(f"{type(exc).__name__}: {exc}")[:300],
             elapsed_ms=elapsed_ms,
             usage=usage,
         )
@@ -1780,6 +1793,8 @@ def _read_validated_prior_study(
     与 ``run_crosscheck`` 共用同一实现，保证错误文案、短路顺序与容错缺省完全一致；
     供批量执行器在扫描磁盘历史轮次文件时预筛可用候选（避免坏文件直接中断案例）。
     """
+    if not isinstance(resume_from, (str, os.PathLike)) or not str(resume_from).strip():
+        raise CrosscheckError(f"续跑文件路径必须是非空字符串或路径对象，实际 {resume_from!r}")
     try:
         with open(resume_from, encoding="utf-8-sig") as f:
             prior_study = json.load(f)
@@ -1848,6 +1863,18 @@ def evaluate_resume_candidate(
     因此采用保守超集判重：此处判定可用的文件交给 ``run_crosscheck`` 装载必然零异常）。
     返回 ``{"score", "reusable_slots", "recheck_only_slots"}``；绝不发起网络请求。
     """
+    if not isinstance(spec_hashes, dict):
+        return None
+    if candidate_ids is not None and (
+        isinstance(candidate_ids, (str, bytes))
+        or not isinstance(candidate_ids, (list, tuple, set, frozenset))
+    ):
+        return None
+    if reviewer_names is not None and (
+        isinstance(reviewer_names, (str, bytes))
+        or not isinstance(reviewer_names, (list, tuple, set, frozenset))
+    ):
+        return None
     pv = prompt_version or (BLIND_PROMPT_VERSION if blind else PROMPT_VERSION)
     ps = prompt_sha or prompt_fingerprint(blind=blind)
     try:
@@ -1880,7 +1907,7 @@ def evaluate_resume_candidate(
                 continue
             try:
                 rv_obj = ReviewOutcome.from_dict(rv_data, reused=True)
-            except (TypeError, ValueError, AttributeError):
+            except (TypeError, ValueError, AttributeError, OverflowError, RecursionError):
                 return None
             if not rv_obj.reviewer or rv_obj.verdict not in VALID_VERDICTS:
                 return None
@@ -1995,6 +2022,16 @@ def run_crosscheck(
         raise CrosscheckError(f"retry_delay 必须是有限非负数，实际 {retry_delay!r}")
     if isinstance(max_calls, bool) or not isinstance(max_calls, int) or max_calls < 0:
         raise CrosscheckError(f"max_calls 必须是非负整数，实际 {max_calls!r}")
+    if not isinstance(case_dir, (str, os.PathLike)) or not str(case_dir).strip():
+        raise CrosscheckError(f"case_dir 必须是非空字符串或路径对象，实际 {case_dir!r}")
+    if assertion_file is not None and (
+        not isinstance(assertion_file, (str, os.PathLike)) or not str(assertion_file).strip()
+    ):
+        raise CrosscheckError(f"assertion_file 必须是非空字符串或路径对象，实际 {assertion_file!r}")
+    if resume_from is not None and (
+        not isinstance(resume_from, (str, os.PathLike)) or not str(resume_from).strip()
+    ):
+        raise CrosscheckError(f"resume_from 必须是非空字符串或路径对象，实际 {resume_from!r}")
     retries = int(retries)
     retry_delay = float(retry_delay)
     max_calls = int(max_calls)
@@ -2056,7 +2093,7 @@ def run_crosscheck(
     prior_real_calls = 0
     stale_spec_skipped = 0
     stale_context_skipped = 0
-    if resume_from:
+    if resume_from is not None:
         if fixture is not None:
             raise CrosscheckError("夹具模式不能与断点续跑（--resume）同时使用")
         prior_study = _read_validated_prior_study(

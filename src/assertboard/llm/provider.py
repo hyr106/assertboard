@@ -229,6 +229,11 @@ _USAGE_DROP = object()
 
 def _clean_usage_value(value: Any, depth: int = 0) -> Any:
     if type(value) is int:
+        try:
+            str(value)
+        except ValueError:
+            # 超出 Python 整数位数上限的大整数在 json.dumps 时会抛 ValueError，归档前剔除
+            return _USAGE_DROP
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else _USAGE_DROP
@@ -624,9 +629,9 @@ def _parse_sse_stream(resp) -> tuple[str, str, str, dict[str, Any]]:
 
     for raw_line in resp:
         if isinstance(raw_line, (bytes, bytearray)):
-            line = raw_line.decode("utf-8", errors="replace").strip()
+            line = raw_line.decode("utf-8-sig", errors="replace").strip()
         else:
-            line = str(raw_line).strip()
+            line = str(raw_line).lstrip("\ufeff").strip()
         if not line:
             _flush_event()
             continue
@@ -663,6 +668,11 @@ def _parse_chat_json(
     raw: str, final_model: str
 ) -> tuple[str, str, str, dict[str, Any]]:
     """解析非流式 chat/completions 响应，所有结构异常统一转成 LLMError。"""
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8-sig", errors="replace")
+    if not isinstance(raw, str):
+        raise LLMError(f"模型响应不是文本（{type(raw).__name__}）")
+    raw = raw.lstrip("\ufeff")
     try:
         data = json.loads(raw)
     except (ValueError, RecursionError) as exc:
@@ -1035,7 +1045,7 @@ def chat(
             payload["stream_options"] = {"include_usage": True}
 
         url = f"{final_base}/chat/completions"
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
         req = urllib.request.Request(
             url,
@@ -1056,7 +1066,7 @@ def chat(
                     content, model_seen, finish_reason, usage = _parse_sse_stream(resp)
                     elapsed_ms = int((time.monotonic() - started) * 1000)
                     return content, model_seen or final_model, finish_reason, usage, elapsed_ms
-                raw = resp.read().decode("utf-8", errors="replace")
+                raw = resp.read().decode("utf-8-sig", errors="replace")
             elapsed_ms = int((time.monotonic() - started) * 1000)
             content, model_seen, finish_reason, usage = _parse_chat_json(raw, final_model)
         except LLMError as exc:
@@ -1149,7 +1159,13 @@ def chat(
             ) from exc
         except TimeoutError as exc:
             raise LLMError(f"模型调用超时（{timeout}s）：{redact_secrets(url, key)}") from exc
-        except (ValueError, http.client.InvalidURL, TypeError, UnicodeError) as exc:
+        except (
+            ValueError,
+            RecursionError,
+            http.client.InvalidURL,
+            TypeError,
+            UnicodeError,
+        ) as exc:
             raise LLMError(
                 f"模型端点或请求无效（{spec.name} / {final_model}）："
                 f"{type(exc).__name__}: {redact_secrets(str(exc), key)}"

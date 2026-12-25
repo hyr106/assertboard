@@ -78,9 +78,4 @@ jobs:
           python -m ruff check src tests mcp tools
 
       - name: Secret leak guard
-        run: |
-          python -c "import pathlib, re
-          pat = re.compile(r'sk-[A-Za-z0-9]{16,}')
-          hits = [str(p) for p in pathlib.Path('.').rglob('*') if p.is_file() and '.git' not in p.parts and '__pycache__' not in p.parts and pat.search(p.read_text(encoding='utf-8', errors='ignore'))]
-          assert not hits, f'Leaked API keys detected: {hits}'
-          print('ZERO_SECRET_KEYS_FOUND')"
+        run: python tools/check_secret_leaks.py

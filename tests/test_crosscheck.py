@@ -459,6 +459,37 @@ class TestReviewOneLive(unittest.TestCase):
         round_trip = ReviewOutcome.from_dict(outs_meta[0].to_dict())
         self.assertTrue(round_trip.ok)
 
+        # 批次 AC：超大整数 elapsed_ms/usage 不抛 OverflowError/不落盘爆炸，保留合法结论
+        huge_meta_call = lambda messages, **kw: type(
+            "HugeMetaRes", (),
+            {
+                "content": resp("FAIL"),
+                "usage": {"total_tokens": 10**5000, "ok_t": 3},
+                "elapsed_ms": 10**400,
+            },
+        )()
+        for w in (1, 2):
+            outs_huge = review_one(make_result(), None, [R1, R2], call=huge_meta_call, workers=w, retries=0)
+            self.assertTrue(all(o.ok for o in outs_huge))
+            self.assertTrue(all(o.elapsed_ms == 0 for o in outs_huge))
+            self.assertTrue(all(o.usage == {"ok_t": 3} for o in outs_huge))
+            json.dumps([o.to_dict() for o in outs_huge], allow_nan=False)
+        study_huge = run_crosscheck(
+            CASE, reviewers=[R1, R2], ids=["B1-3"], call=huge_meta_call, workers=2, retries=0
+        )
+        self.assertTrue(all(r["ok"] is True for r in study_huge["items"][0]["reviews"]))
+        json.dumps(study_huge, ensure_ascii=False, allow_nan=False)
+        # 批次 AC：解析器未预期内部异常同样隔离为单员失败，不抛穿并发池
+        from unittest import mock
+        with mock.patch("assertboard.crosscheck.parse_review", side_effect=RuntimeError("parser internal boom")):
+            for w in (1, 2):
+                outs_p = review_one(
+                    make_result(), None, [R1, R2],
+                    call=lambda messages, **kw: type("R", (), {"content": resp("FAIL")})(),
+                    workers=w, retries=0,
+                )
+                self.assertTrue(all(not o.ok and "RuntimeError" in o.error for o in outs_p))
+
         # 错误文本脱敏（Bearer / api_key 查询参数）
         leaky = lambda messages, **kw: (_ for _ in ()).throw(
             RuntimeError(
@@ -2336,6 +2367,40 @@ class TestResumeFromCheckpoint(unittest.TestCase):
                     resume_from=prior,
                 )
             self.assertIn("不可读或不是合法 JSON", str(ctx.exception))
+            # 批次 AC：resume_from / manifest_path 拒绝整数 fd/布尔/空白/容器，且不触发 run_case
+            from unittest import mock
+            from assertboard.crosscheck import (
+                evaluate_resume_candidate,
+                reviewers_from_manifest,
+            )
+            for bad_rf in (0, 1, False, True, 123, ["x"], {"p": 1}, "   ", ""):
+                with mock.patch("assertboard.crosscheck.run_case", side_effect=AssertionError("run_case must not be called")):
+                    with self.assertRaises(CrosscheckError, msg=repr(bad_rf)):
+                        run_crosscheck(
+                            CASE, reviewers=[R1, R2], ids=["B1-3"],
+                            call=lambda messages, **kw: self._ok(kw), resume_from=bad_rf,
+                        )
+            for bad_mp in (0, 1, False, ["x"], "  "):
+                with self.assertRaises(CrosscheckError, msg=repr(bad_mp)):
+                    reviewers_from_manifest(bad_mp)
+            # 批次 AC：evaluate_resume_candidate 对坏参数返回 None 而非抛异常
+            self.assertIsNone(
+                evaluate_resume_candidate(0, case_name="breath-led", spec_hashes={})
+            )
+            self.assertIsNone(
+                evaluate_resume_candidate(prior, case_name="breath-led", spec_hashes=None)
+            )
+            self.assertIsNone(
+                evaluate_resume_candidate(
+                    prior, case_name="breath-led", spec_hashes={}, candidate_ids="not-a-list"
+                )
+            )
+            for bad_cd in (0, False, "   "):
+                with self.assertRaises(CrosscheckError, msg=repr(bad_cd)):
+                    run_crosscheck(
+                        bad_cd, reviewers=[R1, R2], ids=["B1-3"],
+                        call=lambda messages, **kw: self._ok(kw),
+                    )
 
     def test_resume_rejects_incompatible_study(self):
         import tempfile

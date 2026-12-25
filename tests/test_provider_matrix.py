@@ -192,6 +192,44 @@ class TestProviderMatrix16Vendors(unittest.TestCase):
                         provider="deepseek",
                         transport_retries=0,
                     )
+            # 批次 AC：循环引用 messages 在本地转 LLMError（不外泄 RecursionError）
+            cyc: list = []
+            cyc.append(cyc)
+            with mock.patch("urllib.request.urlopen") as m_open_cyc:
+                with self.assertRaisesRegex(LLMError, "请求无效"):
+                    chat(
+                        [{"role": "user", "content": cyc}],
+                        provider="deepseek",
+                        transport_retries=0,
+                    )
+            m_open_cyc.assert_not_called()
+            # 批次 AC：消息含 NaN/Inf 在本地序列化前拦截（allow_nan=False），不发畸形 HTTP
+            with mock.patch("urllib.request.urlopen") as m_open_nan:
+                with self.assertRaisesRegex(LLMError, "请求无效"):
+                    chat(
+                        [{"role": "user", "content": "x", "extra": float("nan")}],
+                        provider="deepseek",
+                        transport_retries=0,
+                    )
+            m_open_nan.assert_not_called()
+            # 批次 AC：非流式响应带 UTF-8 BOM 也能正常解析
+            class _BomResp:
+                def __enter__(self):
+                    return self
+                def __exit__(self, *args):
+                    return False
+                def read(self):
+                    return (
+                        b'\xef\xbb\xbf{"model":"m","choices":[{"message":{"content":"bom-net-ok"},'
+                        b'"finish_reason":"stop"}]}'
+                    )
+            with mock.patch("urllib.request.urlopen", return_value=_BomResp()):
+                r_bom = chat(
+                    [{"role": "user", "content": "ping"}],
+                    provider="deepseek",
+                    transport_retries=0,
+                )
+            self.assertEqual(r_bom.content, "bom-net-ok")
 
     def test_malformed_base_url_including_ipv6_reports_llm_error(self) -> None:
         env = {k: v for k, v in os.environ.items()
