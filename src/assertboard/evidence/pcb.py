@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass, field
 
 MIL_TO_MM = 0.0254
@@ -53,6 +54,21 @@ MULTI_LAYER_ID = 12
 # 必须由 connectivity 降级为「不可判定」而不是直接报 FAIL。
 # 注：POUR / POURED 已单独识别（见 load_pcb），不在此列。
 UNMODELED_COPPER_TYPES = {"ARC", "REGION", "FILL", "SOLID", "POLYGON", "COPPER"}
+
+
+def _s(value: object) -> str:
+    """安全字符串转换：None 归空串、超大整数/坏 __str__ 不抛裸错、剥离孤立代理。"""
+    if value is None:
+        return ""
+    try:
+        text = value if isinstance(value, str) else str(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = text.encode("utf-8", errors="replace").decode("utf-8")
+    return text
 
 
 def mil_to_mm(v: float) -> float:
@@ -401,13 +417,18 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
 
     坏行不抛异常但**必须计数**：静默丢弃会让后续断言在空数据上"通过"。
     """
+    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path).strip():
+        raise ValueError(f"PCB 路径必须是非空字符串或路径对象，实际为 {type(path).__name__}")
+    path_s = os.fspath(path)
     recs: list[tuple[dict, dict]] = []
     stats = ParseStats()
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path_s, encoding="utf-8") as f:
             raw_lines = f.read().splitlines()
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ValueError(f"PCB 文件不可读或不是合法 UTF-8: {path}: {exc}") from exc
+    except FileNotFoundError:
+        raise
+    except (OSError, TypeError, ValueError) as exc:
+        raise ValueError(f"PCB 文件不可读或不是合法 UTF-8: {_s(path_s)}: {_s(exc)}") from exc
     for raw_line in raw_lines:
         line = raw_line.strip()
         if not line:
@@ -435,7 +456,7 @@ def _read_records(path: str) -> tuple[list[tuple[dict, dict]], ParseStats]:
                     stats.bad_body += 1
                     body = {}
         else:
-            t = str(head.get("type", "?"))
+            t = _s(head.get("type", "?"))
             stats.empty_body[t] = stats.empty_body.get(t, 0) + 1
         recs.append((head, body))
     return recs, stats
@@ -456,12 +477,12 @@ def _split_docs(recs: list[tuple[dict, dict]]) -> list[list[tuple[dict, dict]]]:
 def _parse_id(raw) -> list[str]:
     """记录的 id 可能是 JSON 数组字符串（如 '["PAD_NET","cid","1","e14"]'）。"""
     if isinstance(raw, list):
-        return [str(x) for x in raw]
+        return [_s(x) for x in raw]
     if isinstance(raw, str) and raw.startswith("["):
         try:
             v = json.loads(raw)
             if isinstance(v, list):
-                return [str(x) for x in v]
+                return [_s(x) for x in v]
         except (ValueError, RecursionError):
             pass
     return []
@@ -615,7 +636,7 @@ def load_pcb(path: str) -> PcbBoard:
     recs, stats = _read_records(path)
     docs = _split_docs(recs)
     if not docs:
-        raise ValueError(f"未找到任何文档块: {path}")
+        raise ValueError(f"未找到任何文档块: {_s(path)}")
 
     board_doc = docs[-1]
 
@@ -627,8 +648,8 @@ def load_pcb(path: str) -> PcbBoard:
         doc_type = ""
         for h, b in d:
             if h.get("type") == "DOCHEAD" and b.get("uuid"):
-                uuid = str(b["uuid"])
-                doc_type = str(b.get("docType", "") or "")
+                uuid = _s(b.get("uuid"))
+                doc_type = _s(b.get("docType"))
                 break
         if not uuid:
             continue
@@ -643,9 +664,9 @@ def load_pcb(path: str) -> PcbBoard:
             if not b or name:
                 continue
             if t == "META":
-                name = str(b.get("title", "") or "").strip()
-            elif t == "ATTR" and str(b.get("key", "") or "") in ("Footprint", "Name"):
-                name = str(b.get("value", "") or "").strip()
+                name = _s(b.get("title")).strip()
+            elif t == "ATTR" and _s(b.get("key")) in ("Footprint", "Name"):
+                name = _s(b.get("value")).strip()
         if name:
             footprint_names[uuid] = name
 
@@ -661,16 +682,16 @@ def load_pcb(path: str) -> PcbBoard:
             continue  # 墓碑记录（删除图元后残留的空 body），不参与解析
         if t == "LAYER":
             lid = b.get("layerId")
-            if not isinstance(lid, int):
+            if type(lid) is not int:
                 parsed_lid = _parse_id(h.get("id"))
                 if len(parsed_lid) >= 2:
                     try:
                         lid = int(parsed_lid[1])
                     except (TypeError, ValueError):
                         lid = None
-            ltype = str(b.get("layerType", ""))
-            if isinstance(lid, int):
-                board.layer_names[lid] = str(b.get("layerName", ltype))
+            ltype = _s(b.get("layerType"))
+            if type(lid) is int:
+                board.layer_names[lid] = _s(b.get("layerName", ltype))
                 # 只统计**已启用**的铜层：未启用的内层（Inner1..Inner32）上即使
                 # 残留多边形也不构成成品铜皮，计入会导致误判。
                 if ltype in COPPER_LAYER_TYPES and b.get("use"):
@@ -714,26 +735,26 @@ def load_pcb(path: str) -> PcbBoard:
         if not b:
             continue  # 墓碑记录
         lid = b.get("layerId")
-        on_copper = isinstance(lid, int) and lid in board.copper_layer_ids
-        net = str(b.get("netName", "") or "")
+        on_copper = type(lid) is int and lid in board.copper_layer_ids
+        net = _s(b.get("netName"))
         if t == "POUR":
             polys, has_arc = _parse_polygons(b.get("path"))
             pt = b.get("pourType")
             pour_type = ""
             if isinstance(pt, dict):
-                pour_type = str(pt.get("pourType", "") or "")
+                pour_type = _s(pt.get("pourType"))
             elif pt is not None:
-                pour_type = str(pt)
+                pour_type = _s(pt)
             if polys or net or on_copper:
                 board.pours.append(
                     PcbPour(
                         net=net,
-                        layer_id=int(lid) if isinstance(lid, int) else -1,
+                        layer_id=int(lid) if type(lid) is int else -1,
                         polygons=polys,
                         has_arc=has_arc,
-                        name=str(b.get("name", "") or ""),
+                        name=_s(b.get("name")),
                         pour_type=pour_type,
-                        record_id=str(h.get("id", "")),
+                        record_id=_s(h.get("id")),
                         has_fill_record=True,
                     )
                 )
@@ -759,19 +780,19 @@ def load_pcb(path: str) -> PcbBoard:
                     layer_id=int(lid),
                     polygons=polys,
                     has_arc=has_arc,
-                    pour_type=str(b.get("polyType", "") or ""),
-                    record_id=str(h.get("id", "")),
+                    pour_type=_s(b.get("polyType")),
+                    record_id=_s(h.get("id")),
                 )
             )
         elif t == "REGION" and b.get("regionType") == "PROHIBIT":
             polys, has_arc = _parse_polygons(b.get("path"))
             ptypes = b.get("prohibitType")
-            prohibit_tuple = tuple(str(x).upper() for x in ptypes if isinstance(x, str)) if isinstance(ptypes, list) else ()
+            prohibit_tuple = tuple(_s(x).upper() for x in ptypes if isinstance(x, str)) if isinstance(ptypes, list) else ()
             board.keepouts.append(
                 PcbKeepout(
-                    record_id=str(h.get("id", "")),
-                    name=str(b.get("name", "") or ""),
-                    layer_id=int(lid) if isinstance(lid, int) else -1,
+                    record_id=_s(h.get("id")),
+                    name=_s(b.get("name")),
+                    layer_id=int(lid) if type(lid) is int else -1,
                     prohibit_types=prohibit_tuple,
                     polygons=polys,
                     has_arc=has_arc,
@@ -794,9 +815,9 @@ def load_pcb(path: str) -> PcbBoard:
                 x2=float(b.get("endX", 0) or 0) if geom_ok else 0.0,
                 y2=float(b.get("endY", 0) or 0) if geom_ok else 0.0,
                 angle_deg=angle_val,
-                arc_type=str(b.get("arcType", "DOT") or "DOT"),
+                arc_type=_s(b.get("arcType")) or "DOT",
                 source_layer_known=layer_known,
-                record_id=str(h.get("id", "")),
+                record_id=_s(h.get("id")),
                 source_geometry_known=valid_arc,
             )
             board.arcs.append(arc_rec)
@@ -831,28 +852,29 @@ def load_pcb(path: str) -> PcbBoard:
         if not b:
             continue  # 墓碑记录
         if t == "COMPONENT":
-            comp_raw[str(h.get("id"))] = b
+            comp_raw[_s(h.get("id"))] = b
         elif t == "ATTR":
-            parent = str(b.get("parentId", ""))
-            key = str(b.get("key", ""))
+            parent = _s(b.get("parentId"))
+            key = _s(b.get("key"))
             val = b.get("value")
             if key == "Designator":
-                designator_of[parent] = str(val)
+                designator_of[parent] = _s(val)
                 designator_vis_of[parent] = bool(b.get("valueVisible", True))
                 dlid = b.get("layerId")
-                designator_layer_of[parent] = int(dlid) if isinstance(dlid, int) else 3
+                designator_layer_of[parent] = int(dlid) if type(dlid) is int else 3
             elif key == "Footprint":
-                footprint_of[parent] = str(val)
+                footprint_of[parent] = _s(val)
             elif key == "Device":
-                device_of[parent] = str(val)
+                device_of[parent] = _s(val)
 
+    comp_by_cid: dict[str, PcbComponent] = {}
     for cid, c in comp_raw.items():
         des = designator_of.get(cid, "")
         if not des:
             # 没有位号的实例（机械件/安装孔等）不参与电气断言
             continue
         comp_layer_id = _safe_int(c.get("layerId", 1) or 1, 1)
-        board.components[des] = PcbComponent(
+        _comp_obj = PcbComponent(
             designator=des,
             x_mil=_safe_float(c.get("x")),
             y_mil=_safe_float(c.get("y")),
@@ -863,6 +885,8 @@ def load_pcb(path: str) -> PcbBoard:
             designator_visible=designator_vis_of.get(cid, True),
             designator_layer_id=designator_layer_of.get(cid, 4 if comp_layer_id == BOTTOM_LAYER_ID else 3),
         )
+        board.components[des] = _comp_obj
+        comp_by_cid[cid] = _comp_obj
 
     # 焊盘网络：id = ["PAD_NET", componentId, pinNumber, padId]
     pad_net_records: list[tuple[str, str, str, str]] = []
@@ -875,7 +899,7 @@ def load_pcb(path: str) -> PcbBoard:
         if len(rid) < 4:
             continue
         _, cid, pin, pad_id = rid[0], rid[1], rid[2], rid[3]
-        pad_net_records.append((cid, pin, pad_id, str(b.get("padNet", "") or "")))
+        pad_net_records.append((cid, pin, pad_id, _s(b.get("padNet"))))
 
     # 封装库内的焊盘几何：uuid -> {padId: body}
     fp_pads: dict[str, dict[str, dict]] = {}
@@ -883,13 +907,13 @@ def load_pcb(path: str) -> PcbBoard:
         m: dict[str, dict] = {}
         for h, b in d:
             if h.get("type") == "PAD":
-                m[str(h.get("id"))] = b
+                m[_s(h.get("id"))] = b
         fp_pads[uuid] = m
 
     seen: set[tuple[str, str]] = set()
     for cid, pin, pad_id, net in pad_net_records:
         des = designator_of.get(cid, "")
-        comp = board.components.get(des)
+        comp = comp_by_cid.get(cid)
         if not des or comp is None:
             continue
         key = (des, pin)
@@ -963,7 +987,7 @@ def load_pcb(path: str) -> PcbBoard:
         if t == "LINE" and b.get("netName") and not _on_plane_layer(b.get("layerId"), board.plane_layer_ids):
             board.tracks.append(
                 PcbTrack(
-                    net=str(b.get("netName")),
+                    net=_s(b.get("netName")),
                     layer_id=_safe_int(b.get("layerId", 1) or 1, 1),
                     width_mil=_safe_float(b.get("width")),
                     x1=_safe_float(b.get("startX")),
@@ -971,7 +995,7 @@ def load_pcb(path: str) -> PcbBoard:
                     x2=_safe_float(b.get("endX")),
                     y2=_safe_float(b.get("endY")),
                     source_layer_known=type(b.get("layerId")) is int and b["layerId"] > 0,
-                    record_id=str(h.get("id", "")),
+                    record_id=_s(h.get("id")),
                     source_geometry_known=all(
                         _finite_number(b.get(key))
                         for key in ("startX", "startY", "endX", "endY", "width")
@@ -982,12 +1006,12 @@ def load_pcb(path: str) -> PcbBoard:
             hidden_layers = b.get("unusedInnerLayers", [])
             board.vias.append(
                 PcbVia(
-                    net=str(b.get("netName", "") or ""),
+                    net=_s(b.get("netName")),
                     x_mil=_safe_float(b.get("centerX")),
                     y_mil=_safe_float(b.get("centerY")),
                     hole_mil=_safe_float(b.get("holeDiameter")),
                     diameter_mil=_safe_float(b.get("viaDiameter")),
-                    record_id=str(h.get("id", "")),
+                    record_id=_s(h.get("id")),
                     via_type=b["viaType"] if isinstance(b.get("viaType"), str) else "",
                     rule_name=b["ruleName"] if isinstance(b.get("ruleName"), str) else None,
                     source_position_known=all(_finite_number(b.get(key)) for key in ("centerX", "centerY")),

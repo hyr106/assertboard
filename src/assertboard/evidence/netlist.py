@@ -82,7 +82,8 @@ class Component:
 
     def pins_by_name(self, name: str) -> list[Pin]:
         """按引脚名取全部同名引脚（用于同名多引脚断言）。"""
-        return [p for p in self.pins.values() if p.name == name]
+        vals = self.pins.values() if isinstance(self.pins, dict) else []
+        return [p for p in vals if isinstance(p, Pin) and p.name == name]
 
 
 @dataclass
@@ -203,20 +204,22 @@ def parse_netlist(data: dict) -> Netlist:
             )
         pins: dict[str, Pin] = {}
 
+        uid_s = _text(uid)
         for pnum, pinfo in raw_pins.items():
             if not isinstance(pinfo, dict):
                 raise ValueError(
                     f"网表器件 {_text(uid)!r} 引脚 {_text(pnum)!r} 必须是 JSON 对象，实际为 {type(pinfo).__name__}"
                 )
+            pnum_s = _text(pnum)
             raw_number = pinfo.get("number")
-            pins[str(pnum)] = Pin(
-                number=str(pnum) if raw_number in (None, "") else _text(raw_number),
+            pins[pnum_s] = Pin(
+                number=pnum_s if raw_number in (None, "") else _text(raw_number),
                 name=_text(pinfo.get("name")),
                 net=_text(pinfo.get("net")),
             )
 
-        components[uid] = Component(
-            unique_id=uid,
+        components[uid_s] = Component(
+            unique_id=uid_s,
             designator=_prop(props, "Designator"),
             value=_prop(props, "Value"),
             supplier_part=_prop(props, "Supplier Part"),

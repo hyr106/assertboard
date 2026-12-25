@@ -200,6 +200,21 @@ class TestBomFootprintMatch(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("可比对 0 个", r.note)
 
+        # 批次 AR 核验（对应 bom_footprint_match 真空通过/属性缺失规则）：
+        # 1) 范围内位号在 BOM 整行缺失（bom_missing 覆盖全部范围 -> compared=0）时，
+        #    即便显式设置 allow_uncomparable=True 也必须 UNVERIFIABLE，绝不真空 PASS。
+        ctx = make_ctx()
+        ctx._bom = [row for row in ctx.bom() if "R1" not in row.designator]
+        r_missing_bom = evaluate(assertion({"designators": ["R1"]}), ctx)
+        self.assertEqual(r_missing_bom.verdict, Verdict.UNVERIFIABLE)
+        self.assertNotEqual(r_missing_bom.verdict, Verdict.PASS)
+        r_missing_allow = evaluate(assertion({"designators": ["R1"], "allow_uncomparable": True}), ctx)
+        self.assertEqual(r_missing_allow.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("BOM 缺位号 1 个", r_missing_allow.evidence + r_missing_allow.note)
+        # 2) 两侧都提取不出共同可比较 token 时不因 allow_uncomparable 而判 PASS。
+        r_uncomp_allow = evaluate(assertion({"designators": ["J1"], "allow_uncomparable": True}), make_ctx())
+        self.assertEqual(r_uncomp_allow.verdict, Verdict.UNVERIFIABLE)
+
 
 class TestEvidenceGranularity(unittest.TestCase):
     """2026-12-06：PASS 证据必须给出两侧取值与逐器件明细。

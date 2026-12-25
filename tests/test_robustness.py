@@ -1544,6 +1544,23 @@ class TestNetlistStructureValidation(unittest.TestCase):
         big_nl2 = parse_netlist({"components": {"u1": {"props": {"Value": "a\ud800b"}}}})
         big_nl2.components["u1"].value.encode("utf-8")
 
+        # 批次 AR：非 str 键（超大整数 pnum 键）与含代理键名走 _text 安全转换；pins_by_name 防非 dict pins
+        nl_keys = parse_netlist({
+            "components": {
+                "u" + chr(0xD800): {
+                    "props": {"Designator": "U1"},
+                    "pinInfoMap": {10**5000: {"number": None, "net": "GND"}},
+                },
+            },
+        })
+        for _uk in nl_keys.components:
+            _uk.encode("utf-8")
+        for _c in nl_keys.components.values():
+            for _pk in _c.pins:
+                _pk.encode("utf-8")
+            _c.pins = "not-a-dict"  # type: ignore[assignment]
+            self.assertEqual(_c.pins_by_name("GND"), [])
+
     def test_load_netlist_non_utf8_and_bad_json_raise_value_error(self):
         from assertboard.evidence import load_netlist
 
@@ -6225,6 +6242,57 @@ class TestNanGeometryGuards(unittest.TestCase):
                 os.unlink(path)
             except OSError:
                 pass
+
+        # 批次 AR：非法路径类型报 ValueError；layerId=True 不当顶层 1；null Designator 不造 "None" 器件；
+        # 重复位号下每个焊盘按自身 cid 的坐标/角度计算，不借用被覆盖器件的坐标。
+        from assertboard.evidence.pcb import load_pcb as _lp_ar
+        for _bad_path_ar in (None, 123, "", "   "):
+            with self.subTest(bad_path=_bad_path_ar):
+                with self.assertRaises(ValueError):
+                    _lp_ar(_bad_path_ar)  # type: ignore[arg-type]
+
+        def _rec_ar(h, b=None):
+            return json.dumps(h) + "||" + (json.dumps(b) if b is not None else "") + "|"
+
+        _lines_ar = [
+            _rec_ar({"type": "DOCHEAD", "id": "d0"}, {"uuid": "fp1", "docType": "FOOTPRINT"}),
+            _rec_ar({"type": "PAD", "id": "p1"}, {"centerX": 10, "centerY": 20, "layerId": 1, "defaultPad": {"width": 40, "height": 40, "rotation": 0}}),
+            _rec_ar({"type": "DOCHEAD", "id": "d1"}, {"uuid": "b1", "docType": "PCB"}),
+            _rec_ar({"type": "LAYER"}, {"layerId": 1, "layerType": "TOP", "use": True, "layerName": "Top Layer"}),
+            _rec_ar({"type": "LAYER"}, {"layerId": True, "layerType": "TOP", "use": True, "layerName": "Bool Layer"}),
+            _rec_ar({"type": "COMPONENT", "id": "c1"}, {"x": 0, "y": 0, "angle": 0, "layerId": 1}),
+            _rec_ar({"type": "COMPONENT", "id": "c2"}, {"x": 2000, "y": 3000, "angle": 90, "layerId": 1}),
+            _rec_ar({"type": "ATTR", "id": "a1"}, {"parentId": "c1", "key": "Designator", "value": "R1"}),
+            _rec_ar({"type": "ATTR", "id": "a2"}, {"parentId": "c1", "key": "Footprint", "value": "fp1"}),
+            _rec_ar({"type": "ATTR", "id": "a3"}, {"parentId": "c2", "key": "Designator", "value": "R1"}),
+            _rec_ar({"type": "ATTR", "id": "a4"}, {"parentId": "c2", "key": "Footprint", "value": "fp1"}),
+            _rec_ar({"type": "PAD_NET", "id": ["PAD_NET", "c1", "1", "p1"]}, {"padNet": "NET_A"}),
+            _rec_ar({"type": "PAD_NET", "id": ["PAD_NET", "c2", "2", "p1"]}, {"padNet": "NET_B"}),
+            _rec_ar({"type": "COMPONENT", "id": "c3"}, {"x": 500, "y": 500, "angle": 0, "layerId": 1}),
+            _rec_ar({"type": "ATTR", "id": "a5"}, {"parentId": "c3", "key": "Designator", "value": None}),
+            _rec_ar({"type": "POUR", "id": "pour1"}, {"layerId": True, "netName": "GND", "path": [0, 0, "L", 100, 0, "L", 100, 100]}),
+        ]
+        _fd_ar, _path_ar = tempfile.mkstemp(suffix=".epcb2")
+        os.close(_fd_ar)
+        try:
+            Path(_path_ar).write_text("\n".join(_lines_ar) + "\n", encoding="utf-8")
+            _b_ar = _lp_ar(_path_ar)
+        finally:
+            try:
+                os.unlink(_path_ar)
+            except OSError:
+                pass
+        self.assertEqual(_b_ar.layer_names.get(1), "Top Layer")
+        self.assertNotIn("None", _b_ar.components)
+        self.assertEqual(set(_b_ar.components), {"R1"})
+        _by_pin_ar = {(p.designator, p.pin): p for p in _b_ar.pads}
+        self.assertAlmostEqual(_by_pin_ar[("R1", "1")].x_mil, 10.0, places=4)
+        self.assertAlmostEqual(_by_pin_ar[("R1", "1")].y_mil, 20.0, places=4)
+        # c2 位于 (2000,3000) 旋转 90 度，局部 (10,20) -> (-20,10)
+        self.assertAlmostEqual(_by_pin_ar[("R1", "2")].x_mil, 1980.0, places=4)
+        self.assertAlmostEqual(_by_pin_ar[("R1", "2")].y_mil, 3010.0, places=4)
+        for _pour_ar in _b_ar.pours:
+            self.assertEqual(_pour_ar.layer_id, -1)
 
     def test_corrupt_bom_and_cpl_xlsx_degrade_without_eval_error(self):
         from assertboard.llm.prompt import KIND_SPECS
