@@ -1187,12 +1187,24 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
 
     bom_fp: dict[str, str] = {}
     bom_conflicts: dict[str, tuple[str, str]] = {}
-    for row in bom:
+    structure_violations: list[Violation] = []
+    for idx, row in enumerate(bom, 1):
         fp_side = str(row.footprint).strip()
-        for part in str(row.designator).replace(";", ",").split(","):
-            part = part.strip()
-            if not part:
-                continue
+        parts = [
+            part.strip()
+            for part in str(row.designator).replace(";", ",").split(",")
+            if part.strip()
+        ]
+        if not parts:
+            structure_violations.append(
+                Violation(
+                    expected="BOM 每行含有效位号",
+                    actual="位号为空",
+                    detail=f"BOM 第 {idx} 行",
+                )
+            )
+            continue
+        for part in parts:
             prev = bom_fp.get(part)
             if prev is not None and prev != fp_side:
                 if only is None or part in only:
@@ -1266,14 +1278,18 @@ def eval_bom_footprint_match(a: Assertion, ctx: Context) -> Result:
         else:
             uncomparable.append(f"{d}（网表 {net_fp!r} / BOM {bom_side!r}）")
 
-    all_violations = [*conflict_violations, *violations]
+    all_violations = [*structure_violations, *conflict_violations, *violations]
     if all_violations:
+        mismatch_count = len(conflict_violations) + len(violations)
+        head = f"比对 {compared + len(violations)} 个器件，{mismatch_count} 个封装不一致"
+        if structure_violations:
+            head += f"；另有 {len(structure_violations)} 行 BOM 位号为空"
         ev = _bom_footprint_evidence_text(
-            head=f"比对 {compared + len(violations)} 个器件，{len(all_violations)} 个封装不一致",
+            head=head,
             scope_count=scope_count,
             bom_missing=bom_missing,
             compared=compared,
-            diff_count=len(all_violations),
+            diff_count=mismatch_count,
             uncomparable_count=len(uncomparable),
             detail_lines=detail_lines,
         )

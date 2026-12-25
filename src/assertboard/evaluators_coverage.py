@@ -1479,10 +1479,21 @@ def eval_cpl_excludes_dnp(a: Assertion, ctx: Context) -> Result:
 
     cpl_des: list[tuple[str, str]] = []
     violations: list[Violation] = []
+    structure_violations: list[Violation] = []
     for idx, row in enumerate(cpl, 1):
-        for des in _split_designators(row.designator):
+        parts = _split_designators(row.designator)
+        if not parts:
+            structure_violations.append(
+                Violation(
+                    expected="CPL 每行含有效位号",
+                    actual="位号为空",
+                    detail=f"CPL 第 {idx} 行",
+                )
+            )
+            continue
+        for des in parts:
             cpl_des.append((des, f"CPL 第 {idx} 行"))
-    if not cpl_des:
+    if not cpl_des and not structure_violations:
         return _unverifiable(a, "CPL 文件没有有效位号可核对")
 
     for des, loc in cpl_des:
@@ -1497,8 +1508,17 @@ def eval_cpl_excludes_dnp(a: Assertion, ctx: Context) -> Result:
             )
 
     evidence = f"依据{source}得到 DNP 位号 {len(dnp_set)} 个：{', '.join(sorted(dnp_set)) or '(无)'}；核对 CPL {len(cpl_des)} 个位号"
-    if violations:
-        return _fail(a, violations[:20], evidence + f"，发现 {len(violations)} 个 DNP 位号出现在 CPL")
+    if violations or structure_violations:
+        problems: list[str] = []
+        if violations:
+            problems.append(f"{len(violations)} 个 DNP 位号出现在 CPL")
+        if structure_violations:
+            problems.append(f"{len(structure_violations)} 行位号为空")
+        return _fail(
+            a,
+            [*structure_violations, *violations][:20],
+            evidence + "，发现" + "，".join(problems),
+        )
     return _ok(a, evidence + "，未出现 DNP 位号")
 
 

@@ -92,6 +92,14 @@ class TestBomFootprintMatch(unittest.TestCase):
         r = evaluate(assertion({"designators": ["R1", "R2", "C1", "U1"]}), make_ctx())
         self.assertEqual(r.verdict, Verdict.PASS, r.evidence)
         self.assertIn("4", r.evidence)
+        # BOM 中夹带的空位号行不能被静默跳过；同组有效器件仍全部匹配也应 FAIL
+        ctx = make_ctx()
+        blank = copy.copy(ctx.bom()[0])
+        blank.designator = ""
+        ctx._bom = [*ctx.bom(), blank]
+        r_blank = evaluate(assertion({"designators": ["R1", "R2", "C1", "U1"]}), ctx)
+        self.assertEqual(r_blank.verdict, Verdict.FAIL, r_blank.evidence)
+        self.assertTrue(any(v.actual == "位号为空" for v in r_blank.violations))
 
     def test_uncomparable_part_is_not_silently_passed(self):
         """J1 的封装两套命名无法比较 → 不得判为一致。"""

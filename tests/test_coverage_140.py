@@ -430,6 +430,12 @@ class TestProductionAndSilkCoverage(unittest.TestCase):
         explicit = evaluate(_a("cpl_excludes_dnp", {"dnp_designators": ["R2"]}), _ctx(cpl=cpl_bad))
         self.assertEqual(explicit.verdict, Verdict.FAIL)
         self.assertEqual(evaluate(_a("cpl_excludes_dnp", {}), _ctx(cpl=[])).verdict, Verdict.UNVERIFIABLE)
+        blank = evaluate(
+            _a("cpl_excludes_dnp", {}),
+            _ctx(bom=bom, cpl=cpl_ok + [CplRow("", "0603", "2", "0", "0", "0", "TOP", "0")]),
+        )
+        self.assertEqual(blank.verdict, Verdict.FAIL, blank.evidence)
+        self.assertTrue(any(v.actual == "位号为空" for v in blank.violations))
 
     def test_cpl_designator_unique(self):
         ok = [CplRow("R1", "0603", "0", "0", "0", "0", "TOP", "0"), CplRow("C1", "0603", "1", "0", "0", "0", "TOP", "0")]
