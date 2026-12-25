@@ -8014,6 +8014,21 @@ def eval_pcb_drc_gate(a: Assertion, ctx: Context) -> Result:
                     detail=f"PCB {name}（{b.get('uuid')}）",
                 )
             )
+        elif cd_ok:
+            cd_state = str(cd.get("state") or "")
+            cd_total = _to_int(cd.get("totalCount"))
+            cd_failed = _to_int(cd.get("failedItems"))
+            if (
+                cd_state == "failed"
+                or (cd_total is not None and cd_total > 0)
+                or (cd_failed is not None and cd_failed > 0)
+            ):
+                return _unverifiable(
+                    a,
+                    f"PCB {name} 的 DRC 门禁为 true，但 checkDetailed 显示"
+                    f" state={cd.get('state')} totalCount={cd.get('totalCount')}"
+                    f" failedItems={cd.get('failedItems')}——两者矛盾，需人工确认",
+                )
 
     ev_text = f"运行时 PCB DRC 门禁：{'；'.join(parts)}；来源 {ev.source}（CLI {ev.cli_version}）"
     if violations:

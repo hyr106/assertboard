@@ -644,6 +644,13 @@ class TestPcbDrc(unittest.TestCase):
         r = evaluate(assertion("pcb_drc_gate"), make_ctx(evidence=ev))
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
         self.assertIn("矛盾", reason_of(r))
+        # 反向矛盾：门禁 true 但详细结果明确 failed / 有违规计数
+        ev_rev = evidence(pcbs=[pcb(gate=True, detailed={
+            "state": "failed", "totalCount": 1, "failedItems": 0, "violations": [], "groups": [],
+        })])
+        r_rev = evaluate(assertion("pcb_drc_gate"), make_ctx(evidence=ev_rev))
+        self.assertEqual(r_rev.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("矛盾", reason_of(r_rev))
 
     def test_gate_non_bool_is_unverifiable(self):
         ev = evidence(pcbs=[pcb(gate="yes")])
