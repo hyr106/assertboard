@@ -504,6 +504,14 @@ class TestSchErcClean(unittest.TestCase):
         ev_bad = evidence(sch_pages=[page(erc_detail=["bad"])])
         r_bad = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev_bad))
         self.assertEqual(r_bad.verdict, Verdict.UNVERIFIABLE, r_bad.note)
+        # 条目的 primitives 不是对象数组时同样不能静默跳过
+        ev_pr = evidence(sch_pages=[page(erc_detail=[{"type": "error", "rule": "X", "primitives": ["bad"]}])])
+        r_pr = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev_pr))
+        self.assertEqual(r_pr.verdict, Verdict.UNVERIFIABLE, r_pr.note)
+        # 未知或缺失的 ERC 类型不得被当作 warning 静默放行
+        ev_type = evidence(sch_pages=[page(erc_detail=[{"rule": "X", "primitives": []}])])
+        r_type = evaluate(assertion("sch_erc_clean"), make_ctx(evidence=ev_type))
+        self.assertEqual(r_type.verdict, Verdict.UNVERIFIABLE, r_type.note)
 
 
 # --------------------------------------------------------------------------

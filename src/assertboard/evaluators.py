@@ -7767,9 +7767,19 @@ def eval_sch_erc_clean(a: Assertion, ctx: Context) -> Result:
 
         for item in d:
             t = str(item.get("type", ""))
+            if t not in {"error", "fatalError", "warn"}:
+                return _unverifiable(
+                    a, f"图页 {name} 的 ERC 条目类型 {t!r} 无法识别（官方类型仅 fatalError/error/warn），不得判定"
+                )
             rule = str(item.get("rule", ""))
+            raw_prims = item.get("primitives")
+            if raw_prims is not None and (
+                not isinstance(raw_prims, list)
+                or any(not isinstance(pr, dict) for pr in raw_prims)
+            ):
+                return _unverifiable(a, f"图页 {name} 的 ERC 条目 primitives 字段格式异常，无法判定")
             names: list[str] = []
-            for pr in item.get("primitives") or []:
+            for pr in raw_prims or []:
                 if not isinstance(pr, dict):
                     continue
                 nm = str(pr.get("designator") or pr.get("name") or pr.get("primitiveId") or "")
