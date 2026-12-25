@@ -30,8 +30,10 @@ def _ev():
             {"name": "USB Display", "uuid": "u-2", "ready": True, "copperLayerCount": 6},
         ]},
         sch={"pages": [
-            {"name": "01 USB and CC", "schematic": "USB Display", "ready": True},
-            {"name": "P1", "schematic": "Schematic1", "ready": True},
+            {"name": "01 USB and CC", "schematic": "USB Display", "ready": True,
+             "wait": {"ok": True, "timeout": False}},
+            {"name": "P1", "schematic": "Schematic1", "ready": True,
+             "wait": {"ok": True, "timeout": False}},
         ]},
     )
 

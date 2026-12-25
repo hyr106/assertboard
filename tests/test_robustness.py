@@ -3016,6 +3016,7 @@ class TestNanGeometryGuards(unittest.TestCase):
                     {
                         "name": "P1",
                         "ready": True,
+                        "wait": {"ok": True, "timeout": False},
                         "overlaps": {
                             "checkedCount": 1,
                             "uncheckedComponents": "bad",
@@ -3038,6 +3039,7 @@ class TestNanGeometryGuards(unittest.TestCase):
                     {
                         "name": "P1",
                         "ready": True,
+                        "wait": {"ok": True, "timeout": False},
                         "overlaps": {
                             "checkedCount": 2,
                             "uncheckedComponents": [],
@@ -3066,6 +3068,7 @@ class TestNanGeometryGuards(unittest.TestCase):
                     {
                         "name": "P1",
                         "ready": True,
+                        "wait": {"ok": True, "timeout": False},
                         "overlaps": {
                             "checkedCount": True,
                             "uncheckedComponents": [],
@@ -3088,6 +3091,7 @@ class TestNanGeometryGuards(unittest.TestCase):
                     {
                         "name": "P1",
                         "ready": True,
+                        "wait": {"ok": True, "timeout": False},
                         "overlaps": {
                             "checkedCount": 1,
                             "uncheckedComponents": {},

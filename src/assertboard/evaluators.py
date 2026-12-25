@@ -7677,18 +7677,19 @@ def _sch_pages(a: Assertion, ev):
                 a, f"图页 {name} 未就绪（openDocument / waitForDocumentReady 未通过），不得判定"
             )
         wait = p.get("wait")
-        if isinstance(wait, dict) and "__error" in wait:
+        if not isinstance(wait, dict):
+            return None, _unverifiable(a, f"图页 {name} 缺少一致性屏障证据，不得判定")
+        if "__error" in wait:
             return None, _unverifiable(a, f"图页 {name} 的一致性屏障调用失败：{wait['__error']}")
-        if isinstance(wait, dict):
-            if wait.get("timeout"):
-                return None, _unverifiable(
-                    a, f"图页 {name} 的一致性屏障超时，画布可能未落稳，不得判定"
-                )
-            if not wait.get("ok"):
-                # ok=false 且 timeout=false 表示接口不可用（如原理图编辑器未激活），不是超时
-                return None, _unverifiable(
-                    a, f"图页 {name} 的一致性屏障不可用（ok=false, timeout=false），不得判定"
-                )
+        if wait.get("timeout"):
+            return None, _unverifiable(
+                a, f"图页 {name} 的一致性屏障超时，画布可能未落稳，不得判定"
+            )
+        if not wait.get("ok"):
+            # ok=false 且 timeout=false 表示接口不可用（如原理图编辑器未激活），不是超时
+            return None, _unverifiable(
+                a, f"图页 {name} 的一致性屏障不可用（ok=false, timeout=false），不得判定"
+            )
     return pages, None
 
 
