@@ -366,15 +366,15 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
     raw_only_sch = diff.get("onlyInSchematic")
     raw_only_pcb = diff.get("onlyInPcb")
     raw_pin_diffs = diff.get("pinDiffs")
-    if raw_pin_diffs is None:
-        raw_pin_diffs = []
     if (
-        (raw_only_sch is not None and not isinstance(raw_only_sch, list))
-        or (raw_only_pcb is not None and not isinstance(raw_only_pcb, list))
+        not isinstance(raw_only_sch, list)
+        or not isinstance(raw_only_pcb, list)
         or not isinstance(raw_pin_diffs, list)
+        or any(not isinstance(x, str) for x in raw_only_sch)
+        or any(not isinstance(x, str) for x in raw_only_pcb)
         or any(not isinstance(item, dict) for item in raw_pin_diffs)
     ):
-        return _unverifiable(a, "生产数据里的网表差异字段格式异常，无法判定")
+        return _unverifiable(a, "生产数据里的网表差异字段缺失或格式异常，无法判定")
 
     allow_pcb = {str(x) for x in (a.params.get("allow_pcb_only") or [])}
     allow_sch = {str(x) for x in (a.params.get("allow_schematic_only") or [])}
@@ -386,8 +386,8 @@ def eval_netlist_source_consistency(a: Assertion, ctx: Context) -> Result:
     if pin_diff_count is None:
         return _unverifiable(a, "生产数据里的网表差异计数字段格式异常，无法判定")
 
-    only_sch = [str(x) for x in (raw_only_sch or [])]
-    only_pcb = [str(x) for x in (raw_only_pcb or [])]
+    only_sch = list(raw_only_sch)
+    only_pcb = list(raw_only_pcb)
 
     violations: list[Violation] = []
     for d in only_sch:

@@ -357,6 +357,24 @@ class TestNetlistSourceConsistency(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.FAIL)
         self.assertEqual(r.violations[0].designator, "U6")
 
+    def test_missing_diff_lists_is_unverifiable_not_pass(self):
+        prod = production()
+        prod["diff"] = {"onlyInSchematic": [], "onlyInPcb": [], "pinDiffCount": 0}
+        r = evaluate(assertion("netlist_source_consistency", {}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+        self.assertIn("缺失或格式异常", r.note)
+
+    def test_non_string_diff_member_is_unverifiable(self):
+        prod = production()
+        prod["diff"] = {
+            "onlyInSchematic": [],
+            "onlyInPcb": [{"designator": "U6"}],
+            "pinDiffCount": 0,
+            "pinDiffs": [],
+        }
+        r = evaluate(assertion("netlist_source_consistency", {}), make_ctx(evidence(prod)))
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.evidence)
+
     def test_pin_diff_fails_with_locator(self):
         prod = production()
         prod["diff"] = {
