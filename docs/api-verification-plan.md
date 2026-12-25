@@ -148,7 +148,7 @@ python tools/run_stage4_batches.py \
 - 每轮 `study` 独立写入 `<case>.round-NNNN.json`（不覆盖旧轮；若重新 `--stage-dir` 或 state 丢失导致轮次序号回退，已存在的文件名自动顺延），并原子刷新 `<case>.record.json` 与 `<case>.state.json`；
 - 中断或重启后重跑同一命令会从 `.state.json` 记录的最新一轮自动 `--resume`（含欠账矛盾复核只补 recheck），已通过完整性校验的案例直接跳过（`already_complete`）；只跑子集可加 `--case i2c-pullup-min --case mounting-holes-m3`；
 - 触发 402/硬欠费配额熔断时全批安全暂停（`quota_paused`）；若是 HTTP 429 速率限流（含 Gemini 式 `Quota exceeded ... per minute` 每分钟限流文案，不误判为欠费），执行器先冷却 `--rate-limit-sleep` 秒（默认 `20`）再 `--resume` 补齐，连续 `--max-rate-limit-stalls` 轮（默认 `3`）无新增完成槽位才安全暂停（`rate_limit_paused`），稍后原命令重跑即可恢复；
-- 欠账矛盾复核（初始 `ok=true` 但 `conflict_recheck_pending=true` 或 `conflict_recheck_error` 非空）在 `verify_records` 与执行器中均判为未完成，只补发矛盾复核提示词、不重发初始提示词，补齐前拒绝合并；
+- 欠账/未澄清矛盾复核在 `verify_records` 与执行器中均判为未完成，只补发矛盾复核提示词、不重发初始提示词，补齐前拒绝合并。判定口径三处一致：`conflict_recheck_pending=true`、或 `reason_conflict=true` 且 `conflict_recheck_error` 非空、或 `reason_conflict=true` 但缺少 `conflict_initial`（例如此前未开 `--conflict-recheck` 跑出矛盾结论、后来补开 `--conflict-recheck --resume` 的情形）；已澄清过（`conflict_initial` 非空）仍矛盾升级人工的结论幂等复用，不会在续跑时反复重澄清；`reason_conflict`/`conflict_recheck_pending` 非布尔、`conflict_initial` 非对象或 null、顶层 `conflict_recheck.mode` 非 `"live"` 均判不通过；
 - 某轮新增调用为 0 且仍不完整时停止空转并如实标记 `stalled`；单案例达到 `--max-rounds` 未齐时标记 `max_rounds_reached` 后继续下一案例；
 - 执行器只写 `--records-dir` 与 `--work-dir`（拒绝指向 `cases/` 内），不改动 `cases/*/assertions.json`；候选并入仍按 3.4 节在人工核对后运行 `merge_expansion_candidates.py`（`main` 返回 `0` 表示所选案例全部通过完整性校验，`1` 表示未齐或安全暂停，`2` 表示预检/配置/输入错误）。
 

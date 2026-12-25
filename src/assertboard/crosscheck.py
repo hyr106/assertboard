@@ -1888,9 +1888,12 @@ def run_crosscheck(
                     and (
                         rv_data.get("conflict_recheck_pending") is True
                         or bool(rv_obj.conflict_recheck_error)
+                        or not rv_obj.conflict_initial
                     )
                 ):
-                    # 初始回答已成功但欠一次有效矛盾复核：只补做 recheck，不重发初始提示词
+                    # 初始回答已成功但欠一次有效矛盾复核（含此前未开 --conflict-recheck
+                    # 导致 conflict_initial 为空的情形）：只补做 recheck，不重发初始提示词；
+                    # 已澄清过（conflict_initial 非空）仍矛盾的结论仍走 reused 幂等复用。
                     pending_rechecks[key] = rv_obj
                 else:
                     reused[key] = rv_obj

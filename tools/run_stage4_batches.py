@@ -91,10 +91,19 @@ def _slot_counts(
                 if is_rate_limit_error_text(str(c.get("error") or "")):
                     rate_limited += 1
             elif (
-                c.get("conflict_recheck_pending") is True
+                type(c.get("conflict_recheck_pending", False)) is not bool
+                or ("reason_conflict" in c and type(c.get("reason_conflict")) is not bool)
                 or (
-                    c.get("reason_conflict")
-                    and str(c.get("conflict_recheck_error") or "").strip()
+                    c.get("conflict_initial") is not None
+                    and not isinstance(c.get("conflict_initial"), dict)
+                )
+            ):
+                failed += 1
+            elif c.get("conflict_recheck_pending") is True or (
+                c.get("reason_conflict") is True
+                and (
+                    str(c.get("conflict_recheck_error") or "").strip()
+                    or not c.get("conflict_initial")
                 )
             ):
                 pending_recheck += 1

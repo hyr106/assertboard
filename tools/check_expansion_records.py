@@ -434,6 +434,13 @@ def verify_records(
                     case_errors.append(f"mode 必须为 live，实际 {record.get('mode')!r}")
                 if record.get("blind") is not True:
                     case_errors.append("blind 必须为 true（阶段 4 统一盲审）")
+                cr_policy = record.get("conflict_recheck")
+                if cr_policy is not None and (
+                    not isinstance(cr_policy, dict) or cr_policy.get("mode") != "live"
+                ):
+                    case_errors.append(
+                        f"conflict_recheck 策略字段非法或未处于 live 模式: {cr_policy!r}"
+                    )
                 if record.get("case") != case:
                     case_errors.append(f"case 不一致: {record.get('case')!r} != {case!r}")
                 if record.get("prompt_version") != BLIND_PROMPT_VERSION:
@@ -622,14 +629,37 @@ def verify_records(
                                 f"{cid} × {rv}: conflict_recheck_pending 必须是布尔值"
                             )
                             continue
-                        if c.get("conflict_recheck_pending") is True or (
+                        if "reason_conflict" in c and type(
                             c.get("reason_conflict")
+                        ) is not bool:
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: reason_conflict 必须是布尔值"
+                            )
+                            continue
+                        ci = c.get("conflict_initial")
+                        if ci is not None and not isinstance(ci, dict):
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: conflict_initial 必须是对象或 null"
+                            )
+                            continue
+                        if c.get("conflict_recheck_pending") is True or (
+                            c.get("reason_conflict") is True
                             and str(c.get("conflict_recheck_error") or "").strip()
                         ):
                             failed_calls += 1
                             case_errors.append(
                                 f"{cid} × {rv}: 矛盾复核欠账未完成（初始 ok 但 recheck 未成功），"
                                 "须 --resume 补齐后再合并"
+                            )
+                            continue
+                        if c.get("reason_conflict") is True and not ci:
+                            failed_calls += 1
+                            case_errors.append(
+                                f"{cid} × {rv}: 理由与结论矛盾但缺少澄清复核记录"
+                                "（conflict_initial 为空，疑似未开启 --conflict-recheck），"
+                                "须开启 --conflict-recheck 后 --resume 补做澄清"
                             )
                             continue
                         ok_calls += 1

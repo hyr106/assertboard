@@ -547,11 +547,96 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                     "reason_conflict": True,
                     "conflict_recheck_pending": False,
                     "conflict_recheck_error": "",
+                    "conflict_initial": {
+                        "verdict": "PASS",
+                        "reason": "违反要求",
+                        "conflict_hint": "违反",
+                    },
                 })
 
             rep_ok, errs_ok = _check(_resolved_conflict)
             self.assertEqual(errs_ok, [])
             self.assertTrue(rep_ok["summary"]["all_complete"])
+
+            # 真实「未澄清」拦截 + _slot_counts 与 verify_records 的 ok 集合一致性
+            import run_stage4_batches as batch_runner
+
+            manifest_doc = json.loads(mpath.read_text(encoding="utf-8"))
+            cand_ids = list(manifest_doc["targets"][0]["candidate_ids"])
+            rv_names = list(manifest_doc["reviewers"])
+
+            def _counts_for(rec):
+                by_slot = {}
+                for c in rec["calls"]:
+                    by_slot.setdefault(c["assertion_id"], []).append(c)
+                study_like = {
+                    "items": [
+                        {"id": cid, "reviews": by_slot.get(cid, [])} for cid in cand_ids
+                    ]
+                }
+                return batch_runner._slot_counts(study_like, cand_ids, rv_names)
+
+            rec_res = json.loads(json.dumps(record))
+            _resolved_conflict(rec_res)
+            rpath.write_text(json.dumps(rec_res, ensure_ascii=False), encoding="utf-8")
+            rep_r, _errs_r = guard.verify_records(mpath, records)
+            self.assertTrue(rep_r["summary"]["all_complete"])
+            self.assertEqual(_counts_for(rec_res)["ok"], rep_r["summary"]["ok_calls"])
+
+            for mut in (
+                lambda rec: rec["calls"][0].update({
+                    "reason_conflict": True,
+                    "conflict_recheck_pending": False,
+                    "conflict_recheck_error": "",
+                    "conflict_initial": None,
+                }),
+                lambda rec: rec["calls"][0].update({
+                    "reason_conflict": True,
+                    "conflict_recheck_pending": False,
+                    "conflict_recheck_error": "",
+                }),
+                lambda rec: rec["calls"][0].update({
+                    "reason_conflict": "false",
+                    "conflict_initial": None,
+                }),
+                lambda rec: rec["calls"][0].update({
+                    "conflict_initial": "not-a-dict",
+                }),
+                lambda rec: rec["calls"][0].update({
+                    "conflict_recheck_pending": "no",
+                }),
+            ):
+                rep_x, _errs_x = _check(mut)
+                self.assertFalse(rep_x["summary"]["all_complete"])
+                rec_x = json.loads(rpath.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    _counts_for(rec_x)["ok"],
+                    rep_x["summary"]["ok_calls"],
+                )
+
+            rep_uncl, errs_uncl = _check(
+                lambda rec: rec["calls"][0].update({
+                    "reason_conflict": True,
+                    "conflict_recheck_pending": False,
+                    "conflict_recheck_error": "",
+                    "conflict_initial": None,
+                })
+            )
+            self.assertIn("conflict_initial 为空", "\n".join(errs_uncl))
+
+            # 顶层 conflict_recheck 策略若存在必须处于 live 模式
+            rbase = json.loads(json.dumps(record))
+            rbase["conflict_recheck"] = {"mode": "fixture_ignored", "max_rechecks": 1}
+            rpath.write_text(json.dumps(rbase, ensure_ascii=False), encoding="utf-8")
+            rep_pf, errs_pf = guard.verify_records(mpath, records)
+            self.assertFalse(rep_pf["summary"]["all_complete"])
+            self.assertIn("conflict_recheck 策略字段", "\n".join(errs_pf))
+
+            rbase["conflict_recheck"] = {"mode": "live", "max_rechecks": 1}
+            rpath.write_text(json.dumps(rbase, ensure_ascii=False), encoding="utf-8")
+            rep_live, errs_live = guard.verify_records(mpath, records)
+            self.assertEqual(errs_live, [])
+            self.assertTrue(rep_live["summary"]["all_complete"])
 
     def test_malformed_reviewers_and_call_entries_are_rejected(self):
         with tempfile.TemporaryDirectory() as td:

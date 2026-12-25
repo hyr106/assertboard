@@ -1433,6 +1433,83 @@ class TestIntentExcerptAndConflictRecheck(unittest.TestCase):
             self.assertEqual(len(by_model.get(R2.model, [])), 1)
             self.assertNotIn("请重新逐句核对理由与判定口径", by_model[R2.model][0])
 
+        # 场景 3：此前未开 --conflict-recheck 产生未澄清矛盾（conflict_initial 为空），
+        # 补开 --conflict-recheck --resume 时只对该槽位补 recheck，其余正常槽位幂等复用；
+        # 而已澄清过仍矛盾（conflict_initial 非空）的槽位续跑时 0 新调用，绝不反复重澄清。
+        for w in (1, 3):
+            with self.subTest(scenario3_workers=w), tempfile.TemporaryDirectory() as td:
+                def call_uncl(messages, **kw):
+                    if kw["model"] == R1.model:
+                        return ChatResult(
+                            resp("PASS", "违反要求，不满足"), kw["model"], kw["provider"], 5, {}
+                        )
+                    return ChatResult(
+                        resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {}
+                    )
+
+                raw1 = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_uncl,
+                    conflict_recheck=False, workers=w,
+                )
+                self.assertIsNone(
+                    next(
+                        r for r in raw1["items"][0]["reviews"] if r["reviewer"] == R1.name
+                    ).get("conflict_initial")
+                )
+                u_path = os.path.join(td, "unclarified.json")
+                with open(u_path, "w", encoding="utf-8") as f:
+                    json.dump(raw1, f, ensure_ascii=False)
+
+                calls_u: list[tuple[str, str]] = []
+
+                def call_u_fix(messages, _sink=calls_u, **kw):
+                    _sink.append((kw["model"], messages[-1]["content"]))
+                    return ChatResult(
+                        resp("PASS", "满足要求，断言成立"), kw["model"], kw["provider"], 5, {}
+                    )
+
+                fixed = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-1a"], call=call_u_fix,
+                    conflict_recheck=True, resume_from=u_path, max_calls=5, workers=w,
+                )
+                self.assertEqual(len(calls_u), 1)
+                self.assertEqual(calls_u[0][0], R1.model)
+                self.assertIn("请重新逐句核对理由与判定口径", calls_u[0][1])
+                self.assertEqual(fixed["real_model_calls"], 1)
+                self.assertEqual(fixed["call_budget"]["used"], 1)
+                self.assertEqual(fixed["resume"]["recheck_only"], 1)
+                self.assertEqual(fixed["resume"]["reused"], 1)
+
+                still_conflict = json.loads(json.dumps(fixed))
+                rv_r1 = next(
+                    r for r in still_conflict["items"][0]["reviews"]
+                    if r["reviewer"] == R1.name
+                )
+                rv_r1["reason_conflict"] = True
+                rv_r1["conflict_initial"] = {
+                    "verdict": "PASS",
+                    "reason": "违反要求，不满足",
+                    "conflict_hint": "违反",
+                }
+                sc_path = os.path.join(td, "still_conflict.json")
+                with open(sc_path, "w", encoding="utf-8") as f:
+                    json.dump(still_conflict, f, ensure_ascii=False)
+                calls_sc: list[str] = []
+
+                def call_sc(messages, _sink=calls_sc, **kw):
+                    _sink.append(kw["model"])
+                    return ChatResult(resp("PASS", "ok"), kw["model"], kw["provider"], 5, {})
+
+                sc_again = run_crosscheck(
+                    CASE, reviewers=[R1, R2], ids=["B1-1a"],
+                    call=call_sc,
+                    conflict_recheck=True, resume_from=sc_path, workers=w,
+                )
+                self.assertEqual(calls_sc, [])
+                self.assertEqual(sc_again["real_model_calls"], 0)
+                self.assertEqual(sc_again["resume"]["recheck_only"], 0)
+                self.assertEqual(sc_again["resume"]["reused"], 2)
+
 
 class TestQuotaCircuitBreakerAndBudget(unittest.TestCase):
     def test_quota_error_not_retried_and_breaks_circuit(self):
