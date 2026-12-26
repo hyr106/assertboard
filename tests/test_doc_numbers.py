@@ -15,7 +15,10 @@
 11. 现行单模型自查基线归档 `docs/baselines/single-model/{result.json,report.md}` 与当前 `--rescore` 离线重算输出逐字段/逐行一致（含 `control_defect_id` / 保守口径汇总字段），核心分值 10/13 与 12/13 不变；
 12. 现行官方四层板验收归档 `docs/official-4layer/{result.json,report.md}` 与当前 CLI 从归档证据重算的输出一致（除 `generated_at` 外逐字段、报告除生成时间行外逐行），判定保持 21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE、退出码 1，且含 `decidability` / `release` / `runtime_provenance` / `severity` 字段与「投板结论」「运行时取证来源」章节；
 13. `docs/board-checks.md` 文末对官方四层板的转述必须区分 2026-12-09 时点（18/2/1）与 2026-12-16 改判后的现行基线（17/2/2），不得只留旧口径；
-14. 盲评包模板 `docs/baselines/manual-pack/` 与当前 `manual_baseline_pack.py prepare` 输出逐文件一致（README 含 `reviewed: true` 协议、摘要为现行格式且 PCB 标题唯一，`manual-pack-key.json` 映射一致），仍为 0 份填写（空包 score 拒绝出分）。
+14. 盲评包模板 `docs/baselines/manual-pack/` 与当前 `manual_baseline_pack.py prepare` 输出逐文件一致（README 含 `reviewed: true` 协议、摘要为现行格式且 PCB 标题唯一，`manual-pack-key.json` 映射一致），仍为 0 份填写（空包 score 拒绝出分）；
+15. 修复归档 `docs/repair/{result.json,report.md,exp-bom-sync.json}` 与当前 `assertboard repair --regress`（退出码 3）及 `exp_repair_with_bom_sync.py --out` 重算一致，提案 9 条 / 应用 3 条、新增违反 B1-15c/B1-27、回归未通过等核心结论不变；
+16. 去耦距离实验归档 `docs/decoupling-distance/{result.json,report.md}` 与当前 `exp_decoupling_distance.py` 重算一致（阈值 5/15mm 翻转结论不变）；
+17. 文档化工具脚本（manual_baseline_pack / exp_decoupling_distance / exp_runtime_evidence / exp_repair_with_bom_sync / gen_case4_coverage）的输出写出统一走 `tools/_atomic_io.write_text_atomic`（失败保留旧文件并清理临时文件）。
 """
 
 from __future__ import annotations
@@ -488,6 +491,176 @@ class TestDocNumbers(unittest.TestCase):
                 f"{os.path.relpath(path, ROOT)} 的复跑命令写入了历史快照目录 {m.group(0) if m else ''}，应改为输出到 tmp/",
             )
 
+        # 批次 CG：docs/repair 与 docs/decoupling-distance 是现行确定性实验归档，必须与当前工具离线重算一致
+        repair_dir = os.path.join(ROOT, "docs", "repair")
+        with open(os.path.join(repair_dir, "result.json"), encoding="utf-8") as f:
+            repair_archived = json.load(f)
+        self.assertEqual(len(repair_archived.get("proposals", [])), 9, "repair 归档提案数不符")
+        self.assertEqual(repair_archived.get("applied"), ["B1-3", "B1-4a", "B1-4b"], "repair 归档应用提案列表不符")
+        repair_reg = repair_archived.get("regression", {})
+        self.assertIs(repair_reg.get("passed"), False, "repair 归档回归结论应为未通过")
+        self.assertEqual(repair_reg.get("new_violation"), ["B1-15c", "B1-27"], "repair 归档新增违反不符")
+        self.assertEqual(
+            repair_reg.get("before_summary"),
+            {"total": 53, "pass": 37, "fail": 9, "unverifiable": 7, "error": 0},
+            "repair 归档修复前汇总不符",
+        )
+        self.assertEqual(
+            repair_reg.get("after_summary"),
+            {"total": 53, "pass": 39, "fail": 8, "unverifiable": 6, "error": 0},
+            "repair 归档修复后汇总不符",
+        )
+        with open(os.path.join(repair_dir, "report.md"), encoding="utf-8") as f:
+            repair_report = f.read()
+        for marker in ("**回归未通过**", "新增违反：B1-15c, B1-27"):
+            self.assertIn(marker, repair_report, f"docs/repair/report.md 缺少现行结论: {marker}")
+        with tempfile.TemporaryDirectory() as td:
+            repair_json = os.path.join(td, "result.json")
+            repair_md = os.path.join(td, "report.md")
+            proc_repair = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "assertboard",
+                    "repair",
+                    "cases/breath-led",
+                    "--regress",
+                    "--json",
+                    repair_json,
+                    "--md",
+                    repair_md,
+                    "--quiet",
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+            self.assertEqual(
+                proc_repair.returncode,
+                3,
+                f"repair --regress 复算退出码应为 3（回归未通过），实际 {proc_repair.returncode}："
+                f"{(proc_repair.stderr or proc_repair.stdout or '')[-300:]}",
+            )
+            with open(repair_json, encoding="utf-8") as f:
+                self.assertEqual(
+                    json.load(f),
+                    repair_archived,
+                    "docs/repair/result.json 与当前 repair --regress 输出不一致（需刷新归档）",
+                )
+            with open(repair_md, encoding="utf-8") as f:
+                self.assertEqual(
+                    f.read().replace("\r\n", "\n"),
+                    repair_report.replace("\r\n", "\n"),
+                    "docs/repair/report.md 与当前 repair --regress 输出不一致（需刷新归档）",
+                )
+
+        exp_bom_path = os.path.join(repair_dir, "exp-bom-sync.json")
+        with open(exp_bom_path, encoding="utf-8") as f:
+            exp_bom_archived = json.load(f)
+        self.assertEqual(len(exp_bom_archived.get("applied_proposals", [])), 3, "exp-bom-sync 归档应用提案数不符")
+        bom_changes = [
+            (c.get("designator"), c.get("field"), c.get("from"), c.get("to"))
+            for c in exp_bom_archived.get("bom_changes", [])
+        ]
+        self.assertEqual(
+            bom_changes,
+            [("R5", "Value", "100Ω", "220Ω"), ("R6", "Footprint", "R0402", "R0603"), ("R7", "Footprint", "R0402", "R0603")],
+            "exp-bom-sync 归档 BOM 同步记录不符",
+        )
+        exp_bom_reg = exp_bom_archived.get("regression", {})
+        self.assertIs(exp_bom_reg.get("passed"), False, "exp-bom-sync 回归结论应为未通过")
+        self.assertEqual(exp_bom_reg.get("new_violation"), ["B1-27"], "exp-bom-sync 新增违反不符")
+        self.assertEqual(
+            exp_bom_archived.get("reselection_verdicts_after"),
+            {"B1-27": "FAIL"},
+            "exp-bom-sync 重新选型断言判定不符",
+        )
+        with tempfile.TemporaryDirectory() as td:
+            fresh_bom = os.path.join(td, "exp-bom-sync.json")
+            proc_bom = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "exp_repair_with_bom_sync.py"),
+                    "--out",
+                    fresh_bom,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+            self.assertEqual(
+                proc_bom.returncode,
+                0,
+                f"exp_repair_with_bom_sync.py --out 复算失败: rc={proc_bom.returncode}，"
+                f"{(proc_bom.stderr or proc_bom.stdout or '')[-300:]}",
+            )
+            with open(fresh_bom, encoding="utf-8") as f:
+                self.assertEqual(
+                    json.load(f),
+                    exp_bom_archived,
+                    "docs/repair/exp-bom-sync.json 与当前 exp_repair_with_bom_sync.py 输出不一致（需刷新归档）",
+                )
+
+        dec_dir = os.path.join(ROOT, "docs", "decoupling-distance")
+        with open(os.path.join(dec_dir, "result.json"), encoding="utf-8") as f:
+            dec_archived = json.load(f)
+        self.assertEqual(dec_archived.get("thresholds_mm"), [5.0, 15.0], "去耦距离归档阈值不符")
+        self.assertIs(dec_archived.get("added_to_any_case_assertions"), False, "去耦距离实验不得加入案例断言")
+        dec_pairs = [
+            (p.get("case"), round(p.get("control_distance_mm", 0.0), 3), round(p.get("variant_distance_mm", 0.0), 3))
+            for p in dec_archived.get("pairs", [])
+        ]
+        self.assertEqual(
+            dec_pairs,
+            [("i2c-pullup-min", 9.713, 16.75), ("ldo-3v3-min", 4.282, 24.928), ("ldo-3v3-min", 8.183, 23.554)],
+            "去耦距离归档实测距离不符",
+        )
+        with open(os.path.join(dec_dir, "report.md"), encoding="utf-8") as f:
+            dec_report = f.read()
+        with tempfile.TemporaryDirectory() as td:
+            dec_json = os.path.join(td, "result.json")
+            dec_md = os.path.join(td, "report.md")
+            proc_dec = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "exp_decoupling_distance.py"),
+                    "--json",
+                    dec_json,
+                    "--md",
+                    dec_md,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+            self.assertEqual(
+                proc_dec.returncode,
+                0,
+                f"exp_decoupling_distance.py 复算失败: rc={proc_dec.returncode}，"
+                f"{(proc_dec.stderr or proc_dec.stdout or '')[-300:]}",
+            )
+            with open(dec_json, encoding="utf-8") as f:
+                self.assertEqual(
+                    json.load(f),
+                    dec_archived,
+                    "docs/decoupling-distance/result.json 与当前 exp_decoupling_distance.py 重算不一致",
+                )
+            with open(dec_md, encoding="utf-8") as f:
+                self.assertEqual(
+                    f.read().replace("\r\n", "\n"),
+                    dec_report.replace("\r\n", "\n"),
+                    "docs/decoupling-distance/report.md 与当前 exp_decoupling_distance.py 重算不一致",
+                )
+
     def _assert_documented_tool_examples_parse(self):
         import shlex
         import subprocess
@@ -558,8 +731,8 @@ class TestDocNumbers(unittest.TestCase):
             return help_cache[key]
 
         ops = {"|", "||", "&&", ";", "&", ">", ">>", "2>", "2>>", "<"}
-        # 无 argparse 的脚本（直接执行主体）不做 --help 探测，避免触发实验副作用
-        skip_scripts = {"tools/exp_repair_with_bom_sync.py"}
+        # 批次 CG：exp_repair_with_bom_sync 已支持 --help（新增 --out）；无 argparse 的脚本仍在此跳过探测
+        skip_scripts = set()
         checked = 0
         bad = []
         for path, lineno, cmd in commands:

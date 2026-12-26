@@ -27,12 +27,13 @@
   后果是修复后的副本里「编号仍指向旧料、值/封装却已改」这一矛盾会被
   `B1-27` 判为违反——本实验因此**不再**通过，这正是回归验证该拦住的东西。
 
-运行：
-    PYTHONPATH=src python tools/exp_repair_with_bom_sync.py
+运行（复跑输出到 tmp/，不覆盖 docs/repair/ 归档）：
+    PYTHONPATH=src python tools/exp_repair_with_bom_sync.py --out tmp/repair-exp-bom-sync.json
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -41,6 +42,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from assertboard.engine import load_assertions, run_case  # noqa: E402
 from assertboard.evaluators import _SIZE_CODE_RE  # noqa: E402  复用同一套尺寸码口径
@@ -51,6 +53,7 @@ from assertboard.repair import (  # noqa: E402
     build_proposals,
     compare_reports,
 )
+from _atomic_io import write_text_atomic  # noqa: E402
 
 CASE = os.path.join(ROOT, "cases", "breath-led")
 OUT_JSON = os.path.join(ROOT, "docs", "repair", "exp-bom-sync.json")
@@ -86,7 +89,12 @@ def _map_bom_footprint(current: str, target_netlist_fp: str) -> str:
     return _SIZE_CODE_RE.sub(want, current, count=1)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="属性级修复提案 + BOM 同步后的回归验证实验")
+    ap.add_argument("--out", default=OUT_JSON, help="输出 JSON 路径（默认写归档 docs/repair/exp-bom-sync.json）")
+    args = ap.parse_args(argv)
+    out_path = args.out
+
     before = run_case(CASE)
     proposals = build_proposals(CASE, report=before)
     mechanical = [p for p in proposals if p.level == LEVEL_MECHANICAL]
@@ -182,9 +190,7 @@ def main() -> int:
                 for p in applied
             ],
         }
-        os.makedirs(os.path.dirname(OUT_JSON), exist_ok=True)
-        with open(OUT_JSON, "w", encoding="utf-8") as f:
-            json.dump(result, f, ensure_ascii=False, indent=2)
+        write_text_atomic(out_path, json.dumps(result, ensure_ascii=False, indent=2))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -201,7 +207,7 @@ def main() -> int:
             + ", ".join(f"{aid}={v}" for aid, v in reselection_after.items())
         )
     print(f"回归结论        {'通过' if reg['passed'] else '未通过'}")
-    print(f"结果已写入      {os.path.relpath(OUT_JSON, ROOT)}")
+    print(f"结果已写入      {out_path}")
     return 0
 
 

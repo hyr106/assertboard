@@ -46,7 +46,7 @@
 
 ## 三、实验：再同步 BOM → 回归**依然未通过**
 
-`PYTHONPATH=src python tools/exp_repair_with_bom_sync.py`
+`PYTHONPATH=src python tools/exp_repair_with_bom_sync.py --out tmp/repair-exp-bom-sync.json`
 
 在副本上额外同步 BOM 的两列（Footprint / Value），不碰 PCB、不碰立创编号：
 
@@ -96,8 +96,8 @@ B1-10（U3 与 U1 画布包围盒重叠，须在编辑器里挪动器件）。
 # 提案 + 回归验证（只读源案例；退出码 0 无违反 / 1 有违反 / 2 失败 / 3 回归未通过）
 PYTHONPATH=src python -m assertboard.cli repair cases/breath-led --regress
 
-# 同步 BOM 的对照实验
-PYTHONPATH=src python tools/exp_repair_with_bom_sync.py
+# 同步 BOM 的对照实验（输出到 tmp/，不覆盖归档 docs/repair/exp-bom-sync.json）
+PYTHONPATH=src python tools/exp_repair_with_bom_sync.py --out tmp/repair-exp-bom-sync.json
 
 # 测试（含「源案例只读」「回归必须拦住半截修复」两条硬约束）
 PYTHONPATH=src python -m unittest tests.test_repair -v

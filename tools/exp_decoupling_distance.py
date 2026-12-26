@@ -42,12 +42,14 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from assertboard import harden_stdio_encoding  # noqa: E402
 from assertboard.assertion import Assertion  # noqa: E402
 from assertboard.evaluators import Context, evaluate  # noqa: E402
 from assertboard.evidence.pcb import load_pcb  # noqa: E402
 from assertboard.inject import InjectionError, _rewrite_pcb  # noqa: E402
+from _atomic_io import write_text_atomic  # noqa: E402
 
 MIL = 0.0254
 
@@ -387,11 +389,8 @@ def main() -> int:
         "topology_context": topology,
     }
 
-    os.makedirs(os.path.dirname(args.json), exist_ok=True)
-    with open(args.json, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
-    with open(args.md, "w", encoding="utf-8") as f:
-        f.write(render_report(result))
+    write_text_atomic(args.json, json.dumps(result, ensure_ascii=False, indent=2))
+    write_text_atomic(args.md, render_report(result))
 
     print(f"结果已写入: {args.json}")
     print(f"报告已写入: {args.md}")

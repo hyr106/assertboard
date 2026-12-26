@@ -32,11 +32,13 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from assertboard.assertion import Assertion  # noqa: E402
 from assertboard.evaluators import Context, evaluate  # noqa: E402
 from assertboard.evidence import load_netlist  # noqa: E402
 from assertboard.evidence import runtime as rt  # noqa: E402
+from _atomic_io import write_text_atomic  # noqa: E402
 
 # 断言定义：params 由实验给定（叠层铜层数来自被测工程本身，不是设计意图）
 KINDS = [
@@ -194,15 +196,11 @@ def main() -> int:
     }
 
     if args.json_out:
-        os.makedirs(os.path.dirname(os.path.abspath(args.json_out)), exist_ok=True)
-        with open(args.json_out, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        write_text_atomic(args.json_out, json.dumps(payload, ensure_ascii=False, indent=2))
         print(f"\n已写入 {args.json_out}")
 
     if args.md_out:
-        os.makedirs(os.path.dirname(os.path.abspath(args.md_out)), exist_ok=True)
-        with open(args.md_out, "w", encoding="utf-8") as f:
-            f.write(render_md(payload))
+        write_text_atomic(args.md_out, render_md(payload))
         print(f"已写入 {args.md_out}")
 
     return 0

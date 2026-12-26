@@ -176,6 +176,40 @@ class AtomicOutputTest(unittest.TestCase):
         self.assertIs(baseline._write_text_atomic, _write_text_atomic)
         self.assertIs(repair._write_text_atomic, _write_text_atomic)
 
+        # 批次 CG：tools/_atomic_io 共享助手 + 5 个文档化工具脚本统一走原子写出
+        import importlib.util as _ilu
+        import json as _json
+
+        spec = _ilu.spec_from_file_location("ab_tools_atomic_io", ROOT / "tools" / "_atomic_io.py")
+        mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "nested" / "out.json"
+            mod.write_json_atomic(path, {"ok": True})
+            self.assertEqual(_json.loads(path.read_text(encoding="utf-8")), {"ok": True})
+            path.write_text("old\n", encoding="utf-8")
+            with mock.patch.object(mod.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    mod.write_text_atomic(path, "new\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "old\n")
+            leftovers = [p.name for p in Path(path).parent.iterdir() if p.name.endswith(".tmp")]
+            self.assertEqual(leftovers, [])
+            with mock.patch.object(mod.os, "fsync") as fsync:
+                mod.write_text_atomic(path, "durable\n")
+            fsync.assert_called_once()
+            self.assertEqual(path.read_text(encoding="utf-8"), "durable\n")
+        tool_expectations = {
+            "tools/manual_baseline_pack.py": "write_text_atomic(args.out",
+            "tools/exp_decoupling_distance.py": "write_text_atomic(args.md",
+            "tools/exp_runtime_evidence.py": "write_text_atomic(args.json_out",
+            "tools/exp_repair_with_bom_sync.py": "write_text_atomic(out_path",
+            "tools/gen_case4_coverage.py": "write_text_atomic(out",
+        }
+        for rel, call in tool_expectations.items():
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("from _atomic_io import write_text_atomic", text, f"{rel} 未使用 tools/_atomic_io 共享原子写出")
+            self.assertIn(call, text, f"{rel} 的输出写出未走 write_text_atomic")
+
     def test_quality_assertion_rewrite_failure_preserves_existing_file(self):
         from assertboard import quality
 

@@ -26,9 +26,12 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_TOOLS_DIR, "..", "src"))
+sys.path.insert(0, _TOOLS_DIR)
 
 from assertboard.baseline import prepare_manual_pack, score_manual_pack  # noqa: E402
+from _atomic_io import write_text_atomic  # noqa: E402
 
 
 def main() -> int:
@@ -78,8 +81,7 @@ def main() -> int:
         print("请评审员填完后再跑；调试可加 --allow-incomplete。")
         return 2
 
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
+    write_text_atomic(args.out, json.dumps(result, ensure_ascii=False, indent=2))
     slot = result["summary"]["per_model"].get("manual", {})
     print(
         f"检出 {len(slot.get('detected', []))}/{result['summary']['injected_total']}"

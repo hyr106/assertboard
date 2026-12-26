@@ -25,6 +25,10 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from _atomic_io import write_text_atomic  # noqa: E402
+
 DEFAULT_STUDY = os.path.join("docs", "defect-injection-case4")
 
 # 首轮实验（F01–F12）跑完后发现 26 类断言中有 9 类从未被触发，
@@ -201,8 +205,7 @@ def main() -> int:
     )
     lines.append("")
 
-    with io.open(out, "w", encoding="utf-8", newline="") as f:
-        f.write("\n".join(lines))
+    write_text_atomic(out, "\n".join(lines))
 
     print("[已写入]", out)
     print(
