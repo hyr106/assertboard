@@ -9,7 +9,7 @@
 
 **Don't trust the generation process. Trust the engineering files.**
 
-AssertBoard is an independent acceptance gate for the step *after* an AI draws a schematic/PCB and *before* fabrication. It turns design intent into decidable electrical assertions (140 kinds), collects real evidence from JLCEDA Pro project files (`.eprj3`/`.esch2`/`.epcb2`/exports) and the `lceda-pro` CLI runtime, and reports **PASS / FAIL / UNVERIFIABLE** with page, designator, pin, net and coordinate locations. It does not draw boards — it audits the boards drawn by any agent and can be chained downstream of a generation agent.
+AssertBoard is an independent acceptance gate for the step *after* an AI draws a schematic/PCB and *before* fabrication. It turns design intent into decidable electrical assertions (144 kinds), collects real evidence from JLCEDA Pro project files (`.eprj3`/`.esch2`/`.epcb2`/exports) and the `lceda-pro` CLI runtime, and reports **PASS / FAIL / UNVERIFIABLE** with page, designator, pin, net and coordinate locations. It does not draw boards — it audits the boards drawn by any agent and can be chained downstream of a generation agent.
 
 ![AssertBoard HTML report preview](docs/assets/report-preview.png)
 
@@ -19,14 +19,15 @@ DRC/ERC only catch rule violations, not mismatches against intent: a missing I2C
 
 ## Core capabilities
 
-- **140 assertion kinds** across schematic topology, bus/interface protection, power/analog safety, high-speed multi-layer SI/PI, PCB DFM / high-voltage / SMT yield, and production/BOM/runtime evidence.
+- **144 assertion kinds** across schematic topology, bus/interface protection, power/analog safety, high-speed multi-layer SI/PI, PCB DFM / high-voltage / SMT yield, production/BOM/runtime evidence, and **offline component snapshots** (supply/stock/EOL, datasheet extraction, derating, thermal margin, SPICE operating point).
 - **Real evidence, never self-reported**: netlist, BOM, CPL, Gerber, PCB geometry, plus runtime probes for ERC/DRC/overlap/stackup/library data.
 - **Intent → assertions**: `assertboard generate` with an engineering evidence digest, anti-blindspot prompt, coverage audit and a zero-ERROR dry-run repair loop.
 - **Multi-model cross-check**: blind reviewers judge each assertion independently against the evidence; disagreements escalate to human review, and **model votes never override the engine verdict**.
-- **Read-only MCP server** (8 tools), an **Agent Skill** package and a **GitHub Action** for host agents and CI.
+- **Read-only MCP server** (11 tools, including `diff_reports`, `gate_report` and `suggest_assertions`), an **Agent Skill** package, a **GitHub Action**, a **reusable `workflow_call` gate workflow** and a **pre-commit hook** for host agents and CI.
 - **18 runnable cases**, including both official contest tutorial boards (`prompt-badge-4layer` 4-layer, `official-6layer-esp32p4` 6-layer), 6-layer and 8-layer high-speed boards, a 2-layer LED breathing board with defect-injection ground truth, a small RC low-pass board, a DFM/production case, a real M3 mounting-hole case, SMT fiducial-marker, crystal-keepout, QFN-fanout, HV-creepage, differential-pair-skew and 8×32 LED-matrix fixtures, and the netlist-only `schematic-blocks-min` coverage fixture.
 - **GitHub Action**: the composite `AssertBoard Gate` action (`action.yml` → `tools/github_action.py`) runs acceptance, gate, Job Summary and step outputs in one call. Incremental baseline mode (`baseline-report`) blocks only new failures, while existing FAILs stay visible; SARIF 2.1.0 and JUnit XML outputs plug into Code Scanning and test reports; an optional sticky PR comment (`pr-comment: auto`) is created or updated in place without spamming the PR. See [docs/ci-gate.md](docs/ci-gate.md).
-- **Current release line**: `v0.9.277` (2026-12-25) ships 140 assertion kinds, 18 runnable cases and 1675 tests (the authoritative numbers live in `docs/baselines/current.json` and the auto-generated block in [README.md](README.md)).
+- **Offline component snapshots** ([docs/device-snapshots.md](docs/device-snapshots.md)): `supply-snapshot.json` + `lcsc_supply_status` turn "is the part in stock / EOL / within BOM budget" from `UNVERIFIABLE` into a decidable verdict (missing snapshot stays `UNVERIFIABLE`); `datasheet-snapshot.json` + `assertboard datasheet <pdf>` feed `component_derating` and `thermal_margin`; `spice_operating_point` checks exported ngspice/JSON operating points.
+- **Current release line**: `v0.9.278` (2026-12-26) ships 144 assertion kinds, 18 runnable cases and 1726 tests (the authoritative numbers live in `docs/baselines/current.json` and the auto-generated block in [README.md](README.md)).
 - **Version-by-version history**: see [CHANGELOG.md](CHANGELOG.md) (Chinese) and the run records under `docs/`.
 
 ## Quick start
@@ -61,6 +62,7 @@ See the auto-generated table at the top of [README.md](README.md#现行基线自
 - [Contest compliance](docs/contest-compliance.md) · [Submission intro](docs/submission-intro.md)
 - [Cross-check run records (5 vendors, real calls)](docs/crosscheck-runs/README.md)
 - [Model generation records](docs/model-runs/README.md)
+- [Device snapshots: supply / datasheet / derating / thermal / SPICE](docs/device-snapshots.md)
 - [Changelog](CHANGELOG.md)
 
 ## License

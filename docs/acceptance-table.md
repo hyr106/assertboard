@@ -16,8 +16,17 @@
 | 版本增量门禁接入 `handoff` / `watch` | 自动发现同断言集上一版报告；写 `diff.json` / `diff.md` 与 `gate.json["incremental"]`（相对路径 `baseline_report`）；新增 `--since` / `--fail-on`；真实 `lceda-pro 4.1.128` 两版 `watch` 现场闭环：rev-1 5 PASS / 3 FAIL → rev-2 7 PASS / 1 FAIL（自动增量 0 新 FAIL，修复 RC-2/RC-3；全量门禁仍因存量 RC-8 阻断） | [`docs/end-to-end-handoff-live/`](end-to-end-handoff-live/README.md) · [`docs/ci-gate.md`](ci-gate.md) · `tests/test_handoff.py` 12 项 |
 | 真实安装孔样例与负例 | 第 11 个案例 `mounting-holes-m3`：真实 H1/H2 独立 M3 安装孔（3.2 mm 孔径），显式位号与无位号前缀扫描两条断言 **2/2 PASS**；6 项正/负例覆盖缺孔、孔径过大/过小、数量不足；`dfm-prod-min` 的 `DFM-08` 保留为历史回归并指向新案例 | `cases/mounting-holes-m3/` · `tests/test_mounting_holes.py` · `tools/build_mounting_holes_case.py` |
 | LED 限流电阻判定收紧 | `led_current_limit_resistor` 要求串联电阻另一端网络除该电阻外至少还有其它器件引脚，防止单端悬空真空通过；补正常/单端悬空/GPIO 串联用例；F27 注入复跑 1/1 检出 `D1-11` | `tests/test_coverage_140.py` · `src/assertboard/inject.py` |
-| 断言元数据与模板包说明 | `kinds --json` / `--describe` 增加 `severity` / `severity_label`、7 个 `unverifiable_reason_codes`（标签 + 补齐建议）与 `suggest_templates`；140 类目录补默认严重度列、UNV 原因码表与 6 个 `suggest` 模板包说明；Skill 文档同步 | `skill/assertboard/references/assertion-catalog-140.md` · `skill/assertboard/SKILL.md` · `tests/test_kinds_spec_cli.py` |
+| 断言元数据与模板包说明 | `kinds --json` / `--describe` 增加 `severity` / `severity_label`、7 个 `unverifiable_reason_codes`（标签 + 补齐建议）与 `suggest_templates`；144 类目录补默认严重度列、UNV 原因码表与 6 个 `suggest` 模板包说明；Skill 文档同步 | `skill/assertboard/references/assertion-catalog-144.md` · `skill/assertboard/SKILL.md` · `tests/test_kinds_spec_cli.py` |
 | 演示报告刷新与全量回归 | `docs/demo-reports/*.html` 与 `docs/assets/report-preview.png` 刷新为 v0.6+ 格式（含投板结论、可判定率、风险分级）；全量回归 **1023 项全绿**，`check_submission.py` 静态 **22/22**、全量 **33/33**，`sync_doc_numbers.py --check` **8/8**，`ruff` 全绿 | `docs/demo-reports/` · `docs/baselines/current.json` |
+
+## 2026-12-26 新增能力（v0.9.278：器件离线快照 + GitHub 生态补全）
+
+| 目标 | 实现与证据 | 可复核依据 |
+|---|---|---|
+| 贴片库存 / 价格 / EOL 从 UNVERIFIABLE 变为可判定 | 新增离线供应快照 `supply-snapshot.json` 与 `lcsc_supply_status` 断言：库存不足 / EOL / 超预算 FAIL，快照缺失或未覆盖编号仍 UNVERIFIABLE | [`device-snapshots.md`](device-snapshots.md) · `tests/test_snapshots.py` |
+| 数据手册 PDF 抽取、降额、热、SPICE | `assertboard datasheet <pdf>` / `assertboard spice <file>` 离线解析；`component_derating` / `thermal_margin` / `spice_operating_point`（额定值与热参数可内联或取自 `datasheet-snapshot.json`） | [`device-snapshots.md`](device-snapshots.md) · `tests/test_snapshots.py` |
+| GitHub 生态补全 | 复合 Action 支持 sticky PR 评论；可复用工作流 `reusable-gate.yml`（`workflow_call`）；pre-commit 钩子 `.pre-commit-hooks.yaml`；文档 Action 引用固定 `v0.9.278` | `.github/workflows/reusable-gate.yml` · `.pre-commit-hooks.yaml` · [`ci-gate.md`](ci-gate.md) |
+| MCP 工具补全 | 新增只读 `diff_reports` / `gate_report` / `suggest_assertions`（共 11 个，不写文件、不调用模型） | `mcp/assertboard_mcp.py` · `tests/test_mcp.py` |
 
 ## 2026-12-09 新增验证（120 类全覆盖断言 + POURED 铜皮孤岛连通 + GitHub CI + 6/8 层案例 + 5 厂商并发盲审 + HTML 可视化 + Source API 门禁）
 
@@ -1282,7 +1291,7 @@ BOM 与网表互相矛盾本身就是交付物缺陷，而引擎的 `bom_footpri
 | `PB-17` `lcsc_coverage`（原理图侧 + 库命中） | 每颗料有立创编号 | 器件 294、唯一编号 18、**缺编号 0**；系统库 `0819f05c…` **命中 18/18** | ✅ PASS |
 | `PB-18` `lcsc_coverage`（PCB 侧**严格**） | 每颗料有立创编号 | `U6` 编号为空（库命中仍 18/18） | ❌ **FAIL** |
 | `PB-19` `lcsc_coverage`（PCB 侧**豁免 `U6`**） | 每颗料有立创编号 | 器件 295、缺编号 0（已豁免 `U6`）；库命中 18/18 | ✅ PASS |
-| `PB-20` `manual_confirm` | 贴片库有货 | `otherProperty` **无任何库存字段**；`doc api --search stock` 0 命中 | ⚠️ **UNVERIFIABLE** |
+| `PB-20` `manual_confirm` | 贴片库有货 | `otherProperty` **无任何库存字段**；`doc api --search stock` 0 命中（另：归档离线供应快照后可用 `lcsc_supply_status` 机械判定，见 [device-snapshots.md](device-snapshots.md)） | ⚠️ **UNVERIFIABLE**（案例 5 归档口径；快照可用时改为可判定） |
 | `PB-21` `runtime_lcsc_reselection` | 换值/换封装必须重新选型 | 范围 294 个器件、可核对 294 个（字段 `Value` / `Supplier Footprint` / `Manufacturer Part`），差异 0；但 `Value` 仅比中 27/294，其余 **267 个器件两侧均无 `Value`**，未能全部比对 | ⚠️ **UNVERIFIABLE**（2026-12-16 前判 PASS） |
 
 **两条 FAIL 是真实口径差，不是引擎误报**——`U6` 是嘉立创二维码封装 `JLC-QRCODE-5x5`（0 焊盘、无立创编号），
@@ -1313,7 +1322,7 @@ BOM 与网表互相矛盾本身就是交付物缺陷，而引擎的 `bom_footpri
 ### 如实说明边界
 
 - **官方「BOM 导出 295 行」CLI 复现不了**：`getBomFile` 只能导出 19 行**分组** BOM（数量合计 295），已在 `intent.md` 记录。
-- **「贴片库有货」无 API 可取证** → `PB-20` 人工确认；是否接受这一处理需评审方确认。
+- **「贴片库有货」无 API 可取证** → `PB-20` 人工确认；是否接受这一处理需评审方确认。现已提供离线供应快照 + `lcsc_supply_status` 作为可判定路径（见 [device-snapshots.md](device-snapshots.md)），快照缺失时仍如实 UNVERIFIABLE。
 - **严格口径的 2 条 FAIL 是否可豁免需评审方确认**；本工具不替评审方做决定，两条口径都给出。
 - **文件层 `.epcb2` 解析器仍未在四层板上验证**：案例 5 是 `runtime_only`，不含工程文件。
 - **未对案例 5 做缺陷注入对照实验**：外部工程只归档证据、不含可改写的导出文件，注入器无从下手；

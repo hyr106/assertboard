@@ -2,7 +2,7 @@
 
 > 依据：项目立项书「场景与痛点 / 核心功能 / EDA 接入方案 / 预期交付与验证」四节。
 > 原则：只写仓库里能点开核对的证据；未做到的写「差距」，不写成「已实现」。
-> 2026-12-18 复核：全量测试 **1675 项全绿**，`python tools/check_submission.py` 静态 **23/23**、全量 **41/41**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
+> 2026-12-18 复核：全量测试 **1726 项全绿**，`python tools/check_submission.py` 静态 **24/24**、全量 **42/42**；断言规格可用 `assertboard kinds --json` / `--describe <kind>`（MCP 同名工具带 `describe` 参数）查询。
 
 ## 一、逐条对照
 
@@ -75,7 +75,7 @@
 |---|---|---|
 | PB-3 PCB DRC 0 违规 | **FAIL** | `Import Changes / Netlist Error`：原理图与 PCB 网表不一致（PCB 多出只放板上的 U6） |
 | PB-18 PCB 每颗料有立创编号 | **FAIL** | U6 为嘉立创二维码封装，编号为空 |
-| PB-20 贴片库有货 | **UNVERIFIABLE** | 无库存查询 API，只能人工核对 |
+| PB-20 贴片库有货 | **UNVERIFIABLE**（案例 5 归档时点） | 无库存查询 API；现提供离线供应快照 + `lcsc_supply_status` 断言，归档快照后可机械判定（见 [device-snapshots.md](device-snapshots.md)） |
 | PB-21 换值/换封装必须重新选型 | **UNVERIFIABLE** | 267 个器件两侧均无 `Value` 属性，未能全部比对（2026-12-16 口径变更前为 PASS） |
 
 同一工程的豁免口径 `PB-4` / `PB-19`（显式声明豁免 U6 与网表差异）为 PASS。

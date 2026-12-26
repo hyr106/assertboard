@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hyr106/assertboard@main
+      - uses: hyr106/assertboard@v0.9.278
         id: gate
         with:
           case-dir: cases/your-case
@@ -180,3 +180,86 @@ jobs:
 ```
 
 > 离线仓库测试不需要嘉立创 EDA 客户端；依赖运行时取证的案例在 CI 中应使用归档 `runtime/evidence.json`（`run` 的 archived 模式），或只跑离线可判定的断言子集。
+
+## 6. 可复用工作流（`workflow_call`）
+
+[`.github/workflows/reusable-gate.yml`](../.github/workflows/reusable-gate.yml) 把「检出 → 验收与门禁 →
+产物上传」封装成可复用工作流，其它仓库直接 `uses:` 即可（固定到发布 tag，避免上游变更影响调用方）：
+
+```yaml
+name: Board gate
+
+on: [pull_request]
+
+permissions:
+  contents: read
+  pull-requests: write   # 仅 pr-comment 写 sticky 评论时需要
+
+jobs:
+  assertboard:
+    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.9.278
+    with:
+      case-dir: cases/your-case
+      baseline-report: baselines/your-case.json
+      fail-on: new-fail
+      pr-comment: auto
+
+  publish-decision:
+    needs: assertboard
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECISION: ${{ needs.assertboard.outputs.release_decision }}
+          CODE: ${{ needs.assertboard.outputs.gate_exit_code }}
+        run: echo "release=$DECISION gate_exit_code=$CODE"
+```
+
+- 输入：`case-dir`（必填）、`assertions-file`、`baseline-report`、`fail-on`、`pr-comment`、
+  `report-path`、`gate-json`、`sarif`、`junit`、`artifact-name`、`python-version`；
+- 输出：`release_decision`（`PASS` / `CONDITIONAL` / `NO_GO`）、`gate_exit_code`（0/1/2）、
+  `pr_comment`（`created` / `updated` / `skipped` / `failed`）；
+- 无论放行或阻断，产物（报告 JSON / 门禁 JSON / SARIF / JUnit）都以 `if: always()` 上传；
+- 本仓库的 `.github/workflows/action-selftest.yml` 内置了 `reusable-workflow-case` 与
+  `verify-reusable-outputs`，在真实 Runner 上验证复用链路与 outputs 回传。
+
+## 7. pre-commit 钩子
+
+仓库根目录的 [`.pre-commit-hooks.yaml`](../.pre-commit-hooks.yaml) 声明了 `assertboard-gate`
+钩子（`language: system`，入口 `tools/pre_commit_hook.py`，只读、零第三方依赖）：
+
+```yaml
+# 目标仓库的 .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/hyr106/assertboard
+    rev: v0.9.278
+    hooks:
+      - id: assertboard-gate
+        # 只检查指定案例；带存量 FAIL 的案例用 baseline 走增量门禁
+        args: [--case-dir, cases/your-case, --baseline, baselines/your-case.json]
+```
+
+```bash
+# 手工运行等价命令
+python tools/pre_commit_hook.py --case-dir cases/crystal-guard-min
+python tools/pre_commit_hook.py --case-dir cases/breath-led --baseline tmp/breath-baseline.json
+# 也可传文件路径（pre-commit 的行为）：从变更文件向上查找含 assertions.json 的案例目录
+python tools/pre_commit_hook.py cases/breath-led/assertions.json
+```
+
+- 不给 `--case-dir` 时由变更文件反查案例目录；同一案例多个变更文件只检查一次；未触及任何案例则跳过（退出码 0）；
+- 未给 `--baseline` 默认 `any-fail`；给了 `--baseline` 默认 `new-fail`；`--fail-on` 可覆盖；
+- 退出码：0 通过/跳过，1 被门禁阻断（列出前 5 个阻断项），2 参数/路径/基线错误；
+- `--assertions` 可换用另一份断言集（仅单案例时可用）。钩子不修改案例目录，源目录哈希由测试校验。
+
+## 8. MCP 的对比 / 门禁 / 建议工具
+
+`mcp/assertboard_mcp.py` 在既有 8 个只读工具之外新增 3 个（共 11 个），全部不写文件、不调用模型：
+
+| 工具 | 作用 | 与 CLI 的关系 |
+|---|---|---|
+| `diff_reports` | 对比新旧两份报告：已修复 / 新引入 / 仍存在 / 新 UNVERIFIABLE / 新增与移除，附增量门禁结论 | 等价 `assertboard diff old.json new.json --json`（只返回 JSON） |
+| `gate_report` | 单报告全量门禁或带 `since_report` 的增量门禁 | 等价 `assertboard gate report.json [--since old.json]`（不写 SARIF/JUnit） |
+| `suggest_assertions` | 按案例网表推荐 6 个领域模板包的候选断言 | 等价 `assertboard suggest <case-dir> --json` |
+
+返回体中 `gate_exit_code_would_be` 给出与 CLI 一致的退出语义（0 放行 / 1 阻断）；空结果报告按
+门禁规则拒绝放行（`passed=false`），畸形报告以 `isError` 返回可读原因。

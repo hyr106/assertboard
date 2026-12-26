@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "kinds": 140,
+  "kinds": 144,
   "pcb_kinds": 69,
-  "tests": 1675,
+  "tests": 1726,
   "format_tests": 40,
   "location_tests": 26,
   "crosscheck_tests": 102,
   "crosscheck_guard_tests": 52,
-  "submission_static": 23,
-  "submission_full": 41,
+  "submission_static": 24,
+  "submission_full": 42,
   "cases": [
     {
       "name": "breath-led",
