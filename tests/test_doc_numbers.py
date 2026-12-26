@@ -715,7 +715,11 @@ class TestDocNumbers(unittest.TestCase):
         def _help(script, sub=None):
             key = (script, sub)
             if key not in help_cache:
-                env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH="src;tools")
+                env = dict(
+                    os.environ,
+                    PYTHONUTF8="1",
+                    PYTHONPATH=os.pathsep.join(["src", "tools"]),
+                )
                 argv = [sys.executable, "-X", "utf8", os.path.join(ROOT, *script.split("/"))]
                 if sub:
                     argv.append(sub)
