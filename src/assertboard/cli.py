@@ -21,7 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import __version__
+from . import __version__, harden_stdio_encoding
 from .assertion import Verdict
 from .engine import render_markdown, run_case
 from .evaluators import available_kinds
@@ -2000,6 +2000,7 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    harden_stdio_encoding()
     parser = argparse.ArgumentParser(
         prog="assertboard",
         description="AssertBoard — 断言式板级验收 Agent",

@@ -47,6 +47,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import check_expansion_records as records_guard  # noqa: E402
+from assertboard import harden_stdio_encoding  # noqa: E402
 from assertboard.cli import study_to_record  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
     VALID_VERDICTS,
@@ -1035,6 +1036,7 @@ def _guard_batch_summary_output(
 
 
 def main(argv: list[str] | None = None) -> int:
+    harden_stdio_encoding()
     parser = argparse.ArgumentParser(
         description="阶段 4 分批盲审执行器：先校验预检，再按 --max-calls/--resume 分批跑并逐轮归档"
     )

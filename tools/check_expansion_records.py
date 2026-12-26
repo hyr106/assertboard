@@ -30,6 +30,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from assertboard import harden_stdio_encoding  # noqa: E402
 from assertboard.crosscheck import (  # noqa: E402
     BLIND_PROMPT_VERSION,
     VALID_VERDICTS,
@@ -1240,6 +1241,7 @@ def _guard_json_output(
 
 
 def main(argv: list[str] | None = None) -> int:
+    harden_stdio_encoding()
     parser = argparse.ArgumentParser(description="校验阶段 4 扩面盲审记录完整性（离线）")
     parser.add_argument(
         "--manifest",

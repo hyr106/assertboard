@@ -91,6 +91,8 @@ python -m assertboard probe-reviewers \
   --timeout 60 --json .verify/crosscheck-preflight/preflight.json
 ```
 
+> 环境说明（Windows PowerShell）：若未 `pip install -e .`，先执行 `$env:PYTHONPATH="src"` 再运行 `python -m assertboard ...`（Git Bash/Linux 写作 `PYTHONPATH=src python -m assertboard ...`，与 README 一致）；未开启 UTF-8 模式的 GBK 控制台下，CLI 输出中无法用 GBK 编码的字符（如 `⚠️`、`↔`）会显示为 `?` 而不是中断命令（`harden_stdio_encoding` 兜底）。
+
 - 退出码 `0` = 5 家全部 ready；`1` = 有失败，按 `quota_exhausted` / `rate_limited`（限流稍后重试）/ `non_retryable`（401 密钥无效、模型名不存在、上下文超限等不可重试请求错误，需改配置而非重试）/ 延迟决定是否补足余额或更换配置；
 - 网关假通过防护：若某家以 HTTP 200 返回 HTML 错误页（如反代 502 页面）或 JSON `error` 对象（中转网关未透传状态码），预检判 `ok=false` 并标记 `suspect_non_model_reply`，不会被当成 READY 放进正式交叉验证；普通非 `OK` 文本仍算连通（另记 `reply_matches_probe` 供参考）；`error` 与 `reply` 均经 `redact_secrets` 脱敏（含裸 `sk-...`、Gemini `AIza...`、JSON `api_key` 字段）；
 - 也可直接用 `--manifest .verify/crosscheck-stage/manifest.json` 替代 5 行 `--reviewer`（直接读取 manifest 的复核员列表，两者二选一），避免手敲拼错或与 manifest 不一致；

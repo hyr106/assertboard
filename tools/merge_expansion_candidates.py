@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import check_expansion_records as records_guard  # noqa: E402
+from assertboard import harden_stdio_encoding  # noqa: E402
 
 
 def _safe_str(value: Any) -> str:
@@ -407,6 +408,7 @@ def merge_candidates(
 
 
 def main(argv: list[str] | None = None) -> int:
+    harden_stdio_encoding()
     parser = argparse.ArgumentParser(description="阶段 4 记录通过后并入暂存候选断言")
     parser.add_argument(
         "--manifest",

@@ -31,9 +31,12 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 DEFAULT_CANDIDATES = ROOT / "docs" / "crosscheck-expansion" / "candidates.json"
 DEFAULT_OUT = ROOT / "docs" / "crosscheck-expansion" / "verification.json"
 COVERAGE_SUMMARY = ROOT / "docs" / "crosscheck-coverage" / "summary.json"
+
+from assertboard import harden_stdio_encoding  # noqa: E402
 
 
 def _load_json(path: Path) -> Any:
@@ -474,6 +477,7 @@ def build_verification(
 
 
 def main(argv: list[str] | None = None) -> int:
+    harden_stdio_encoding()
     parser = argparse.ArgumentParser(description="盲审扩面候选断言离线预演校验")
     parser.add_argument("--candidates", default=str(DEFAULT_CANDIDATES))
     parser.add_argument("--out", default=str(DEFAULT_OUT))

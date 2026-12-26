@@ -1429,6 +1429,32 @@ class TestBlindCrosscheck(unittest.TestCase):
             self.assertTrue(saved["blind"])
             self.assertEqual(saved["prompt_version"], BLIND_PROMPT_VERSION)
 
+            # GBK 管道/重定向场景（未开 PYTHONUTF8 的 Windows）：⚠️ 等 GBK 无法编码的字符
+            # 必须被替换输出，而不是抛 UnicodeEncodeError 把整条 crosscheck CLI 命令打断。
+            import io
+            from unittest import mock
+
+            buf = io.BytesIO()
+            gbk_out = io.TextIOWrapper(buf, encoding="gbk", errors="strict")
+            try:
+                with mock.patch("sys.stdout", gbk_out), mock.patch("sys.stderr", gbk_out):
+                    code_gbk = main(
+                        [
+                            "crosscheck", CASE,
+                            "--reviewer", R1.name,
+                            "--reviewer", R2.name,
+                            "--responses", fx,
+                            "--ids", "B1-3",
+                            "--blind",
+                        ]
+                    )
+            finally:
+                gbk_out.flush()
+            self.assertEqual(code_gbk, 0)
+            gbk_text = buf.getvalue().decode("gbk")
+            self.assertIn("夹具模式", gbk_text)
+            self.assertNotIn("\u26a0", gbk_text)
+
 
 class TestReviewerRetries(unittest.TestCase):
     def test_review_one_retries_failed_reviewer_then_succeeds(self):
