@@ -95,7 +95,7 @@ python -m assertboard crosscheck cases/breath-led --blind \
 
 ## Current baseline
 
-See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI). Current snapshot: 140 assertion kinds, 16 runnable cases, 1080 tests; case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
+See the auto-generated table at the top of [README.md](README.md#现行基线自动生成) (refreshed by `python tools/sync_doc_numbers.py` and checked in CI) for the current snapshot — assertion kinds, full test count, runnable cases and per-case PASS/FAIL/UNVERIFIABLE counts. Case 1 `breath-led` = 53 assertions (37 PASS / 9 FAIL / 7 UNVERIFIABLE).
 
 ## Docs
 

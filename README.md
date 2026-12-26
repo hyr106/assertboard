@@ -553,7 +553,7 @@ U2 定时回路缺失，板内 VCC 无供电来源，原理图上 U3 与 U1 器�
 | 案例 1 `breath-led` | ✅ **可运行** | 53 断言：37 PASS / 9 FAIL / 7 UNVERIFIABLE，退出码 1（`B1-27` 自 2026-12-16 起为 UNVERIFIABLE，见上） |
 | 案例 2 缺陷注入对照实验 | ✅ **可运行** | 13 种注入缺陷检出 13 种（100%），对照组零误报，退出码 0 |
 | 案例 3 `i2c-pullup-min` | ✅ **可运行** | 35 断言：32 PASS / 0 FAIL / 3 UNVERIFIABLE，退出码 0；另有 6 种注入缺陷全部检出的对照实验（含板上封装错误） |
-| 案例 4 `ldo-3v3-min` | ✅ **可运行** | 53 断言：49 PASS / 0 FAIL / 4 UNVERIFIABLE，退出码 0；另有 26 种注入缺陷全部检出的对照实验（类别级覆盖 25 / 26）。**被测工程由本 Agent 自产自验，不是第三方画板 Agent 产出** |
+| 案例 4 `ldo-3v3-min` | ✅ **可运行** | 54 断言：49 PASS / 0 FAIL / 5 UNVERIFIABLE，退出码 0（`D2-7` 自 v0.9.117 起因本板零过孔改判 UNVERIFIABLE）；另有 27 种注入缺陷全部检出的对照实验（类别级覆盖 26 / 27）。**被测工程由本 Agent 自产自验，不是第三方画板 Agent 产出** |
 | 案例 5 `prompt-badge-4layer`（官方教程四层板） | ✅ **可运行** | 21 断言：**17 PASS / 2 FAIL / 2 UNVERIFIABLE**，退出码 1。外部工程（`runtime_only`）：证据已归档，**不需本机装有 EDA 客户端**；上游仓库无 LICENSE，故**只归档报告、派生事实与逐文件 SHA-256**。FAIL 为 `PB-3`（PCB DRC 严格口径，1 条 `Netlist Error`）与 `PB-18`（PCB 侧严格立创编号口径，`U6` 编号为空）；UNVERIFIABLE 为 `PB-20`（贴片库有货无 API 可取证）与 `PB-21`（267 个器件两侧均无 `Value`，未能全部比对，2026-12-16 起）。报告见 [`docs/official-4layer/report.md`](docs/official-4layer/report.md) |
 
 ## 四、测试案例 1：breath-led
@@ -765,15 +765,16 @@ PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
 
 板子：AMS1117-3.3 LDO + 2×10µF + 1kΩ + 红色 LED + 2 个 XH2.54-2P 接口，
 30×20mm 双面板，7 器件 / 5 网络 / 20 焊盘，42 段走线全在顶层、零过孔、零铺铜。
-纪律是**先写意图与断言、再画板**：53 条断言在画板前写好并冻结哈希。
+纪律是**先写意图与断言、再画板**：53 条断言在画板前写好并冻结哈希（v0.6.0 以 `D1-11` 补入 `led_current_limit_resistor` 后为 54 条，留痕见 `cases/ldo-3v3-min/assertions-amendments.md`）。
 
 ```bash
 PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
 ```
 
-实测结果：**53 条断言 / 49 PASS / 0 FAIL / 4 UNVERIFIABLE**，退出码 `0`。
+实测结果：**54 条断言 / 49 PASS / 0 FAIL / 5 UNVERIFIABLE**，退出码 `0`。
 
-4 条 UNVERIFIABLE：D1-8d（VIN 经 U1 到 3V3——引擎建模边界，见下）
+5 条 UNVERIFIABLE：D1-8d（VIN 经 U1 到 3V3——引擎建模边界，见下）
++ D2-7（`pcb_via_size`：本板零过孔，旧口径「核对 0 个过孔」判 PASS 自 v0.9.117 起改判 UNVERIFIABLE）
 + D3-0 / D3-1 / D3-2（温升纹波、输出电容 ESR 稳定窗口、LED 亮度，需人工核算）。
 
 首次运行是 **48 PASS / 2 FAIL / 3 UNVERIFIABLE（退出码 1）**，两条 FAIL 都不是板子缺陷：
@@ -794,17 +795,21 @@ PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
 
 | 指标 | 结果 |
 |---|---|
-| 注入缺陷数 | 26（F01–F26）+ 对照组 F00 |
-| 检出数 | **26 / 26 = 100%** |
+| 注入缺陷数 | 27（F01–F27）+ 对照组 F00 |
+| 检出数 | **27 / 27 = 100%** |
 | 有预期断言但未命中 | 无 |
 | 对照组（F00，不注入）新 FAIL | **无（零误报）** |
-| 断言**类别**覆盖 | **25 / 26 类被触发**（仅 `manual_confirm` 按设计不可机械触发） |
-| 断言**条目**覆盖 | 32 / 53 条被触发 |
+| 断言**类别**覆盖 | **26 / 27 类被触发**（仅 `manual_confirm` 按设计不可机械触发） |
+| 断言**条目**覆盖 | 33 / 54 条被触发 |
 
-第一批（F01–F12）跑完后做了覆盖分析，发现 26 类断言里有 **9 类从未被触发**，
+第一批（F01–F12）跑完后做了覆盖分析，发现当时 26 类断言里有 **9 类从未被触发**，
 于是补了第二批（F13–F25）专门覆盖盲区——**100% 检出率如果只靠几类断言刷出来，没有意义**。
 第三批只加了 F26（网表文件损坏）：它此前会让引擎直接崩溃、只能记成「执行出错」，
 本轮修好引擎容错之后，它才有资格作为「可检出的缺陷」进入实验。
+v0.6.0 追加 `D1-11`（`led_current_limit_resistor`）时又补了 F27（LED 无限流电阻，命中 `D1-11`），
+案例 4 现为 **27 个非对照缺陷 27/27 检出**、类别级覆盖 26 / 27、条目级覆盖 33 / 54。
+现行结果归档于统一缺陷注入基准 [`docs/defect-injection-unified/`](docs/defect-injection-unified/README.md)；
+[`docs/defect-injection-case4/`](docs/defect-injection-case4/report.md) 保留 F01–F26 时点的原始归档（26 / 25 / 32 等为当时口径）。
 
 本板特有风险与对应缺陷：
 
@@ -833,8 +838,9 @@ PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
 D1-8d 在任何注入下都**不会**变成 FAIL（`test_multinet_via_assertion_never_false_fails` 固化）——
 这正是引擎降级修复的回归防线。
 
-完整结果见 [`docs/defect-injection-case4/report.md`](docs/defect-injection-case4/report.md)，
-覆盖分析见 [`docs/defect-injection-case4/coverage.md`](docs/defect-injection-case4/coverage.md)。
+现行完整结果见统一缺陷注入基准 [`docs/defect-injection-unified/README.md`](docs/defect-injection-unified/README.md)；
+[`docs/defect-injection-case4/report.md`](docs/defect-injection-case4/report.md) 与
+[`docs/defect-injection-case4/coverage.md`](docs/defect-injection-case4/coverage.md) 为 F01–F26 时点的原始归档。
 
 ### 案例 5：prompt-badge-4layer（官方教程四层板，外部工程；4(a) 已落地）
 
@@ -1559,9 +1565,9 @@ assertboard/
     │   ├── panel/Panel1.epan2    面板
     │   └── export/               生产文件（Gerber / BOM / 坐标 / 网表）
     └── ldo-3v3-min/              测试案例 4：3.3V LDO 最小板（CLI 现场绘制，自产自验）
-        ├── assertions.json       断言集（53 条，画板前冻结哈希）
-        ├── assertions.sha256     断言集哈希（画板前冻结 / 修订后）
-        ├── assertions-amendments.md  断言修订留痕（唯一一处：D1-10a）
+        ├── assertions.json       断言集（54 条；画板前冻结 53 条，v0.6.0 追加 D1-11）
+        ├── assertions.sha256     断言集哈希（现行，追加 D1-11 后）
+        ├── assertions-amendments.md  断言修订留痕（D1-10a 修订 + v0.6.0 追加 D1-11）
         ├── intent.md             设计意图
         ├── selection.md          选型记录（立创编号）
         ├── ldo-3v3-min.eprj3     工程主文件
@@ -1595,7 +1601,7 @@ assertboard/
      案例 1 新增 `B1-15c`（限定 18 个命名可比器件）：对照组零误报、D02 检出、零连带，
      注入实验 12 / 13 → **13 / 13**。修订留痕见 `cases/breath-led/assertions-amendments.md`。
      刻意没做的：没有加「R8 封装必须是 0603」这类无意图依据的断言。
-3. ~~**案例 4**~~ **已完成**（`ldo-3v3-min`）：CLI 现场绘制 + 零人工介入验收 + 26 种缺陷注入对照实验。
+3. ~~**案例 4**~~ **已完成**（`ldo-3v3-min`）：CLI 现场绘制 + 零人工介入验收 + 缺陷注入对照实验（现行 27 种，F01–F27）。
    该板由同一个 Agent 画板与验收。独立上游产出的验证于 2026-12-07 使用 [RC 低通案例](docs/upstream-agent/README.md) 完成，自动取证结果为 5 PASS / 3 FAIL。
 4. ~~**修复补丁与回归验证（规划 2(4)）~~ **已完成（只读提案 + 副本回归验证）**：违反项定位、
    分级修复提案、连带影响清单、回归验证均已实现（`assertboard repair [--regress]`，
