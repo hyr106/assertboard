@@ -380,6 +380,49 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertTrue(d_quoted_url["ok"])
         self.assertNotIn("deepseek", d_quoted_url["llm"]["invalid_base_urls"])
 
+        # 批次 BI：doctor base_url_valid 与 resolve_config 同一 sanitize_base_url 口径（剥离 userinfo/query 后判定）
+        from assertboard.llm.provider import LLMError as _LLMError_bi
+        from assertboard.llm.provider import resolve_config as _resolve_cfg_bi
+
+        _accept_bi = [
+            "https://alice:s3cr3t pass99@proxy.example.test/v1/chat/completions?token=toksecret123#fragsecret77",
+            "https://user:pass@proxy.example.test/v1?api_key=toksecret123",
+        ]
+        for _u_bi in _accept_bi:
+            with mock.patch.dict(
+                os.environ,
+                {"DEEPSEEK_API_KEY": good_key, "ASSERTBOARD_LLM_BASE_URL_DEEPSEEK": _u_bi},
+                clear=True,
+            ):
+                _d_bi = run_doctor(check_eda=False)
+                _row_bi = next(p for p in _d_bi["llm"]["providers"] if p["provider"] == "deepseek")
+                _blob_bi = json.dumps(_d_bi, ensure_ascii=False) + render_doctor_text(_d_bi)
+                _sp_b, _base_bi, _m_b, _k_b = _resolve_cfg_bi(provider="deepseek")
+            self.assertTrue(_row_bi["base_url_valid"], msg=f"doctor 误拒 resolve_config 可用端点: {_u_bi}")
+            self.assertEqual(_row_bi["effective_base_url"], _base_bi)
+            self.assertTrue(_d_bi["ok"])
+            self.assertEqual(_d_bi["llm"]["invalid_base_urls"], [])
+            for _sec_bi in ("s3cr3t", "pass99", "toksecret123", "fragsecret77"):
+                self.assertNotIn(_sec_bi, _blob_bi)
+
+        _reject_bi = [
+            "https://proxy.example.test:99999/v1",
+            "http://192.0.2.10:8080/v1",
+            "gateway-no-scheme.example.test/v1",
+        ]
+        for _u_bi in _reject_bi:
+            with mock.patch.dict(
+                os.environ,
+                {"DEEPSEEK_API_KEY": good_key, "ASSERTBOARD_LLM_BASE_URL_DEEPSEEK": _u_bi},
+                clear=True,
+            ):
+                _d_rej_bi = run_doctor(check_eda=False)
+                _row_rej_bi = next(p for p in _d_rej_bi["llm"]["providers"] if p["provider"] == "deepseek")
+                with self.assertRaises(_LLMError_bi):
+                    _resolve_cfg_bi(provider="deepseek")
+            self.assertFalse(_row_rej_bi["base_url_valid"], msg=f"doctor 漏拒非法端点: {_u_bi}")
+            self.assertFalse(_d_rej_bi["ok"])
+
 
 class TestHandoffHtmlAndProposals(unittest.TestCase):
     def test_handoff_generates_html_and_repair_proposals_on_failure(self):

@@ -578,6 +578,31 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 self.assertTrue(guard.verify_preflight(pf_w, REVIEWERS), f"ok={bad_ok_w!r}")
             # 不可哈希 expected_reviewers 元素不得导致 TypeError 崩溃，只返回校验错误
             self.assertTrue(guard.verify_preflight(pf_w, [{"bad": 1}, "a/b"]))
+
+            # 批次 BI：复核员标识大小写/首尾空白规范化后统一匹配，且拦截规范化后重名
+            pf_w.write_text(json.dumps(bound_pf_w, ensure_ascii=False), encoding="utf-8")
+            mixed_exp_bi = [f" {rv.split('/', 1)[0].upper()} / {rv.split('/', 1)[1]} " for rv in REVIEWERS]
+            self.assertEqual(
+                guard.verify_preflight(pf_w, mixed_exp_bi, expected_base_urls=bound_all_w),
+                [],
+            )
+            mixed_keys_bu = {f" {k} ": v for k, v in bound_all_w.items()}
+            self.assertEqual(
+                guard.verify_preflight(pf_w, REVIEWERS, expected_base_urls=mixed_keys_bu),
+                [],
+            )
+            _p0_bi, _m0_bi = REVIEWERS[0].split("/", 1)
+            canon_dup_bi = f"{_p0_bi.upper()}/ {_m0_bi} "
+            self.assertTrue(guard.verify_preflight(pf_w, [REVIEWERS[0], canon_dup_bi]))
+
+            _m_dir_bi = tmp / "bi_canon_manifest"
+            _m_dir_bi.mkdir()
+            _mp_bi, _rec_bi, _ = self._make(_m_dir_bi)
+            _m_doc_bi = json.loads(_mp_bi.read_text(encoding="utf-8"))
+            _m_doc_bi["reviewers"] = [REVIEWERS[0], canon_dup_bi]
+            _mp_bi.write_text(json.dumps(_m_doc_bi, ensure_ascii=False), encoding="utf-8")
+            _, _m_errs_bi = guard.verify_manifest(_mp_bi)
+            self.assertIn("规范化后重复", "\n".join(_m_errs_bi))
         # 批次 AY：review_call_defect_reason 对非 dict 槽位记录返回可读缺陷说明而非 TypeError/AttributeError
         for _bad_c_ay in (None, "bad", 123, [1, 2]):
             self.assertIsNotNone(guard.review_call_defect_reason(_bad_c_ay))
@@ -617,6 +642,30 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             rep3, errs3 = guard.verify_records(mpath3, records3)
             self.assertEqual(errs3, [])
             self.assertTrue(rep3["summary"]["all_complete"])
+
+            # 批次 BI：manifest 位于上级目录、assertions_file 带子目录前缀（stage/xxx.json）时，
+            # record["assertion_file"] 为 basename（run_crosscheck 行为）也应判一致；错文件名仍拒绝。
+            sub_af_bi = Path(td) / "bi_sub_af"
+            sub_af_bi.mkdir()
+            mpath4, records4, rec4 = self._make(sub_af_bi)
+            _m_root_bi = sub_af_bi / "manifest.json"
+            _m_doc4 = json.loads(mpath4.read_text(encoding="utf-8"))
+            _m_doc4["targets"][0]["assertions_file"] = "stage/demo.assertions.json"
+            _m_root_bi.write_text(json.dumps(_m_doc4, ensure_ascii=False), encoding="utf-8")
+            _, _m_errs4 = guard.verify_manifest(_m_root_bi)
+            self.assertEqual(_m_errs4, [])
+            (records4 / "demo.record.json").write_text(
+                json.dumps(rec4, ensure_ascii=False), encoding="utf-8"
+            )
+            rep4, errs4 = guard.verify_records(_m_root_bi, records4)
+            self.assertEqual(errs4, [])
+            self.assertTrue(rep4["summary"]["all_complete"])
+            rec4["assertion_file"] = "stage/evil-other.assertions.json"
+            (records4 / "demo.record.json").write_text(
+                json.dumps(rec4, ensure_ascii=False), encoding="utf-8"
+            )
+            _rep4b, errs4b = guard.verify_records(_m_root_bi, records4)
+            self.assertIn("assertion_file 与 manifest 不一致", "\n".join(errs4b))
 
             for bad_ids in (["X-2"], ["X-1", "X-1"], ["X-1", "X-2", "X-3"], ["X-2", "X-99"]):
                 rec3["reviewed_ids"] = bad_ids

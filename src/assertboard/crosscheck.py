@@ -249,6 +249,22 @@ class Reviewer:
         return f"{self.provider}/{self.model}"
 
 
+def canonical_reviewer_name(raw: str) -> str:
+    """按 ``_parse_reviewer_list`` 同一字符串规则规范化 ``厂商/模型`` 标识（不校验 PROVIDERS 白名单）。
+
+    厂商部分 ``strip().lower()``、模型部分 ``strip()`` 后拼成 ``厂商/模型``；
+    拆不出非空两侧时返回 ``raw.strip()``。供 manifest、预检、记录守卫与批量执行器
+    统一复核员标识口径，避免大小写/首尾空白差异导致预检、续跑与核验互相不认。
+    """
+    if not isinstance(raw, str):
+        return _safe_str(raw).strip()
+    if "/" not in raw:
+        return raw.strip()
+    p, m = raw.split("/", 1)
+    p, m = p.strip().lower(), m.strip()
+    return f"{p}/{m}" if p and m else raw.strip()
+
+
 def _parse_reviewer_list(items: list[str] | None) -> list[Reviewer]:
     """解析 ``--reviewer 厂商/模型`` 列表（不检查最少数量）。"""
     from .llm.provider import PROVIDERS

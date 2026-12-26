@@ -54,6 +54,7 @@ from assertboard.crosscheck import (  # noqa: E402
     Reviewer,
     assertion_spec_sha256,
     build_blind_digest,
+    canonical_reviewer_name,
     evaluate_resume_candidate,
     run_crosscheck,
 )
@@ -544,7 +545,9 @@ def run_batches(
     if preflight_path is None:
         raise ValueError("必须先提供 --preflight 预检归档（预检未通过不得开始候选复核）")
     pf_path = Path(preflight_path).resolve()
-    reviewer_names = [str(r) for r in manifest["reviewers"]]
+    # 与 probe-reviewers --manifest 的 reviewers_from_manifest 走同一字符串规范化口径：
+    # 避免 "DeepSeek / model" 在预检中落为 "deepseek/model"，而批量器拿原始串核验误拒或拼出双空格 rv.name。
+    reviewer_names = [canonical_reviewer_name(str(r)) for r in manifest["reviewers"]]
     reviewers = [Reviewer(*name.split("/", 1)) for name in reviewer_names]
 
     protected_archive_paths = {
@@ -565,7 +568,7 @@ def run_batches(
         None if allow_endpoint_drift else current_base_urls_by_reviewer(reviewers)
     )
     pf_errors = records_guard.verify_preflight(
-        pf_path, list(manifest["reviewers"]), expected_base_urls=expected_urls
+        pf_path, list(reviewer_names), expected_base_urls=expected_urls
     )
     if pf_errors:
         raise ValueError("预检未通过，拒绝开始候选复核: " + "; ".join(pf_errors[:8]))

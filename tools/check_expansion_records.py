@@ -35,6 +35,7 @@ from assertboard.crosscheck import (  # noqa: E402
     VALID_VERDICTS,
     assertion_spec_sha256,
     build_blind_digest,
+    canonical_reviewer_name,
     prompt_fingerprint,
 )
 from assertboard.engine import load_assertions  # noqa: E402
@@ -199,6 +200,8 @@ def _verify_manifest_unchecked(manifest_path: Path) -> tuple[dict[str, Any] | No
         errors.append("manifest.reviewers 存在重复复核员")
     elif any(not all(part.strip() for part in r.split("/", 1)) for r in reviewers):
         errors.append("manifest.reviewers 每项都必须是 '厂商/模型'（两侧非空）")
+    elif len({canonical_reviewer_name(r) for r in reviewers}) != len(reviewers):
+        errors.append("manifest.reviewers 存在规范化后重复的复核员")
     targets = manifest.get("targets")
     if not isinstance(targets, list) or not targets:
         return None, errors + ["manifest.targets 必须是非空数组"]
@@ -508,23 +511,32 @@ def _verify_preflight_unchecked(
         )
     elif len(set(expected_reviewers)) != len(expected_reviewers):
         errors.append("expected_reviewers 存在重复复核员")
+    elif len({canonical_reviewer_name(r) for r in expected_reviewers}) != len(expected_reviewers):
+        errors.append("expected_reviewers 存在规范化后重复的复核员")
     exp_rv_lookup: list[str] = (
-        [r for r in expected_reviewers if isinstance(r, str)]
+        [canonical_reviewer_name(r) for r in expected_reviewers if isinstance(r, str)]
         if isinstance(expected_reviewers, list)
         else []
     )
+    exp_bu_norm: dict[str, Any] = {}
     if expected_base_urls is not None:
         if not isinstance(expected_base_urls, dict):
             errors.append("expected_base_urls 必须是 dict 或 None")
-        elif isinstance(expected_reviewers, list):
-            for rv_b in expected_reviewers:
-                if not isinstance(rv_b, str) or not rv_b:
-                    continue
-                eu_b = expected_base_urls.get(rv_b)
-                if not isinstance(eu_b, str) or not eu_b.strip():
-                    errors.append(
-                        f"expected_base_urls 缺少复核员 {rv_b} 的有效 base_url 绑定"
-                    )
+        else:
+            for _bk, _bv in expected_base_urls.items():
+                if isinstance(_bk, str):
+                    exp_bu_norm[canonical_reviewer_name(_bk)] = _bv
+            if isinstance(expected_reviewers, list):
+                for rv_b in expected_reviewers:
+                    if not isinstance(rv_b, str) or not rv_b:
+                        continue
+                    eu_b = expected_base_urls.get(rv_b)
+                    if eu_b is None and canonical_reviewer_name(rv_b) in exp_bu_norm:
+                        eu_b = exp_bu_norm[canonical_reviewer_name(rv_b)]
+                    if not isinstance(eu_b, str) or not eu_b.strip():
+                        errors.append(
+                            f"expected_base_urls 缺少复核员 {rv_b} 的有效 base_url 绑定"
+                        )
     if "timeout" in data:
         to_v = data.get("timeout")
         to_bad = isinstance(to_v, bool) or not isinstance(to_v, (int, float)) or to_v <= 0
@@ -581,10 +593,11 @@ def _verify_preflight_unchecked(
         if not isinstance(reviewer, str) or not reviewer:
             errors.append(f"预检 results[{idx}] 缺少合法 reviewer")
             continue
-        if reviewer in by_reviewer:
+        reviewer_key = canonical_reviewer_name(reviewer)
+        if reviewer_key in by_reviewer:
             errors.append(f"预检结果重复列出复核员: {reviewer}")
-        by_reviewer[reviewer] = item
-        if reviewer not in exp_rv_lookup:
+        by_reviewer[reviewer_key] = item
+        if reviewer_key not in exp_rv_lookup:
             errors.append(f"预检结果含期望之外的复核员: {reviewer}")
         if type(item.get("ok")) is not bool:
             errors.append(f"预检复核员 {reviewer} 的 ok 字段必须是布尔值")
@@ -641,6 +654,8 @@ def _verify_preflight_unchecked(
             errors.append(f"预检疑似余额/配额不足: {rv}")
         elif item.get("ok") is True and isinstance(expected_base_urls, dict):
             exp_u = expected_base_urls.get(rv)
+            if exp_u is None and rv in exp_bu_norm:
+                exp_u = exp_bu_norm[rv]
             if isinstance(exp_u, str) and exp_u:
                 got_b = item.get("base_url")
                 if not isinstance(got_b, str) or not got_b.strip():
@@ -720,7 +735,7 @@ def _verify_records_unchecked(
     )
     raw_manifest_reviewers = manifest.get("reviewers")
     expected_reviewers = (
-        [str(r) for r in raw_manifest_reviewers]
+        [canonical_reviewer_name(r) for r in raw_manifest_reviewers if isinstance(r, str)]
         if isinstance(raw_manifest_reviewers, list)
         else []
     )
@@ -777,7 +792,7 @@ def _verify_records_unchecked(
                     case_errors.append("reviewers 必须是复核员标识字符串数组")
                     record_reviewers = []
                 else:
-                    record_reviewers = list(raw_reviewers)
+                    record_reviewers = [canonical_reviewer_name(r) for r in raw_reviewers]
                 if record.get("mode") != "live":
                     case_errors.append(f"mode 必须为 live，实际 {record.get('mode')!r}")
                 if record.get("blind") is not True:
@@ -848,7 +863,15 @@ def _verify_records_unchecked(
                         f"（record={record.get('assertions_sha256')!r} "
                         f"manifest={target.get('assertions_sha256')!r}）"
                     )
-                if record.get("assertion_file") != target.get("assertions_file"):
+                _af_manifest_str = str(target.get("assertions_file") or "")
+                # study["assertion_file"] 落盘为 os.path.basename（crosscheck.py），
+                # 故允许与 manifest 原串或其文件名匹配；内容身份由上方 assertions_sha256 严格绑定。
+                _af_expected_name = Path(_af_manifest_str.replace("\\", "/")).name
+                _rec_af = record.get("assertion_file")
+                if (
+                    not isinstance(_rec_af, str)
+                    or _rec_af not in (_af_manifest_str, _af_expected_name)
+                ):
                     case_errors.append(
                         "assertion_file 与 manifest 不一致"
                         f"（record={record.get('assertion_file')!r} "
@@ -924,7 +947,7 @@ def _verify_records_unchecked(
                             )
                             attempts_complete = False
                             continue
-                        key = (c["assertion_id"], c["reviewer"])
+                        key = (c["assertion_id"], canonical_reviewer_name(c["reviewer"]))
                         attempts = c.get("attempts")
                         if (
                             not isinstance(attempts, int)

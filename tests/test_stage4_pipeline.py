@@ -1998,6 +1998,155 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                     self.assertEqual(_calls_guard_bh, [], f"冲突检查前不得发起任何模型调用: {_prot_c}")
                     self.assertEqual(_prot_c.read_bytes(), _before_bytes, f"输入文件被改动: {_prot_c}")
 
+            # ── 批次 BI：manifest reviewers 非规范化大小写/空白 + 子目录 assertions_file 端到端幂等 ──
+            from assertboard.crosscheck import canonical_reviewer_name as _crn_bi
+            from assertboard.crosscheck import reviewers_from_manifest as _rfm_bi
+
+            _cce_bi = sys.modules.get("check_crosscheck_expansion")
+            if _cce_bi is None:
+                import check_crosscheck_expansion as _cce_bi
+            import run_stage4_batches as _br_bi
+            import check_expansion_records as _g_bi
+
+            _cand_doc_bi = json.loads(_cce_bi.DEFAULT_CANDIDATES.read_text(encoding="utf-8"))
+            _tc_bi = next(t for t in _cand_doc_bi["targets"] if len(t["assertions"]) >= 2)
+            _case_bi = _tc_bi["case"]
+            _cands_bi = _tc_bi["assertions"][:2]
+            _raw_revs_bi = ["DeepSeek / deepseek-chat", "zeoapi / gpt-6.2-astra"]
+            _canon_revs_bi = [_crn_bi(r) for r in _raw_revs_bi]
+            with tempfile.TemporaryDirectory() as _td_bi:
+                _root_bi = Path(_td_bi)
+                _stg_bi = _root_bi / "stage"
+                _stg_bi.mkdir()
+                _base_doc_bi = json.loads(
+                    (ROOT / "cases" / _case_bi / "assertions.json").read_text(encoding="utf-8")
+                )
+                _merged_bi = _cce_bi._merged_assertions_doc(
+                    ROOT / "cases" / _case_bi, _base_doc_bi, {"assertions": _cands_bi}
+                )
+                _af_bi = _stg_bi / f"{_case_bi}.assertions.json"
+                _raw_af_bi = (json.dumps(_merged_bi, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                _af_bi.write_bytes(_raw_af_bi)
+                _mp_bi = _root_bi / "manifest.json"
+                _mp_bi.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "reviewers": list(_raw_revs_bi),
+                            "targets": [
+                                {
+                                    "case": _case_bi,
+                                    "assertions_file": f"stage/{_af_bi.name}",
+                                    "assertions_sha256": hashlib.sha256(_raw_af_bi).hexdigest(),
+                                    "candidate_ids": [a["id"] for a in _cands_bi],
+                                    "candidate_count": len(_cands_bi),
+                                    "worst_case_calls_with_conflict_recheck": len(_raw_revs_bi) * 4,
+                                }
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertEqual(_g_bi.verify_manifest(_mp_bi)[1], [])
+                _pf_doc_bi = probe_reviewers(
+                    _rfm_bi(str(_mp_bi)),
+                    call=lambda m, **kw: ChatResult(
+                        content="OK", model=kw.get("model"), provider=kw.get("provider"), elapsed_ms=1,
+                    ),
+                    timeout=30.0,
+                    max_tokens=1024,
+                )
+                self.assertTrue(_pf_doc_bi["ok"])
+                _pf_bi = _root_bi / "preflight.json"
+                _pf_bi.write_text(json.dumps(_pf_doc_bi, ensure_ascii=False), encoding="utf-8")
+
+                _calls_bi = []
+
+                def _spy_bi(messages, _bag=_calls_bi, **kw):
+                    _bag.append((kw.get("provider"), kw.get("model")))
+                    return ChatResult(
+                        content=json.dumps(
+                            {"verdict": "PASS", "reason": "已核对工程与规则证据一致", "confidence": "high"},
+                            ensure_ascii=False,
+                        ),
+                        model=str(kw.get("model") or "m"),
+                        provider=str(kw.get("provider") or "p"),
+                        elapsed_ms=5,
+                    )
+
+                # 正常用户链路：probe-reviewers --manifest 真实产物（含 base_url 绑定）直接喂 run_batches
+                _s1_bi = _br_bi.run_batches(
+                    _mp_bi, _root_bi / "records", _root_bi / "work",
+                    preflight_path=_pf_bi, repo_root=ROOT,
+                    batch_max_calls=0, global_max_calls=0, max_rounds=3, workers=1,
+                    timeout=30.0, max_tokens=1024, verify_digest=True,
+                    call=_spy_bi, rate_limit_sleep_s=0,
+                )
+                self.assertTrue(_s1_bi["ok"], msg=str(_s1_bi.get("verify_records_errors_preview"))[:500])
+                self.assertEqual(_s1_bi["session_new_model_calls"], 2 * len(_canon_revs_bi))
+                self.assertEqual(len(_calls_bi), 2 * len(_canon_revs_bi))
+                # 发往 chat 的 provider/model 也必须是规范化后的干净值
+                for _prov_bi, _mod_bi in _calls_bi:
+                    self.assertEqual(_prov_bi, _prov_bi.strip().lower())
+                    self.assertEqual(_mod_bi, _mod_bi.strip())
+
+                _s2_bi = _br_bi.run_batches(
+                    _mp_bi, _root_bi / "records", _root_bi / "work",
+                    preflight_path=_pf_bi, repo_root=ROOT,
+                    batch_max_calls=0, global_max_calls=0, max_rounds=3, workers=1,
+                    timeout=30.0, max_tokens=1024, verify_digest=True,
+                    call=_spy_bi, rate_limit_sleep_s=0,
+                )
+                self.assertTrue(_s2_bi["ok"])
+                self.assertEqual(_s2_bi["cases"][0]["status"], "already_complete")
+                self.assertEqual(_s2_bi["session_new_model_calls"], 0)
+                self.assertEqual(len(_calls_bi), 2 * len(_canon_revs_bi))
+
+            # 规范化后重名的 manifest 必须在任何模型调用之前被 verify_manifest / run_batches 拒绝
+            with tempfile.TemporaryDirectory() as _td_bid:
+                _root_bid = Path(_td_bid)
+                _stg_bid = _root_bid / "stage"
+                _stg_bid.mkdir()
+                _af_bid = _stg_bid / "dup.assertions.json"
+                _af_bid.write_text(
+                    json.dumps({"assertions": [{"id": "D1", "kind": "net_exists", "params": {"net": "GND"}}]}),
+                    encoding="utf-8",
+                )
+                _mp_bid = _root_bid / "manifest.json"
+                _mp_bid.write_text(
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "reviewers": ["deepseek/deepseek-chat", "DeepSeek/ deepseek-chat "],
+                            "targets": [
+                                {
+                                    "case": "dup-case",
+                                    "assertions_file": "stage/dup.assertions.json",
+                                    "assertions_sha256": hashlib.sha256(_af_bid.read_bytes()).hexdigest(),
+                                    "candidate_ids": ["D1"],
+                                }
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+                _, _m_errs_bid = _g_bi.verify_manifest(_mp_bid)
+                self.assertIn("规范化后重复", "\n".join(_m_errs_bid))
+                _calls_bid = []
+
+                def _forbid_bid(messages, _bag=_calls_bid, **kw):
+                    _bag.append(1)
+                    raise AssertionError("规范化重名 manifest 不得发起模型调用")
+
+                with self.assertRaisesRegex(ValueError, "manifest 校验未通过"):
+                    _br_bi.run_batches(
+                        _mp_bid, _root_bid / "records", _root_bid / "work",
+                        preflight_path=_mp_bid, repo_root=ROOT, call=_forbid_bid,
+                    )
+                self.assertEqual(_calls_bid, [])
+
 
 if __name__ == "__main__":
     unittest.main()

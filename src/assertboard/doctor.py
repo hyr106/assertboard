@@ -124,11 +124,12 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
         has_own = bool(own_key_clean)
         prov_base = _clean_copied_text(os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{name.upper()}", ""))
         eff_base_raw = prov_base or generic_base or spec.base_url
-        eff_base = normalize_base_url(eff_base_raw)
+        # 与 resolve_config 完全同一端点解析口径：先剥离 userinfo/query/fragment 再规范化尾部，
+        # 避免含空白字符的 user:pass@ 在剥离后实际可调用、doctor 却拿剥离前地址误判 base_url_valid=False。
+        # 留档同时天然不含 user:pass@、query 与 fragment，对齐「绝不包含任何密钥值」承诺。
+        eff_base = sanitize_base_url(eff_base_raw) or normalize_base_url(eff_base_raw)
         problem = base_url_problem(eff_base)
-        # 输出留档使用 sanitize_base_url（剥离 user:pass@、query 与 fragment），
-        # 对齐 run_doctor「绝不包含任何密钥值」的承诺与 redact/sanitize 口径。
-        eff_base_safe = _safe_text(sanitize_base_url(eff_base))
+        eff_base_safe = _safe_text(eff_base)
         eff_key_for_check = generic_key_clean or own_key_clean
         key_fmt_problem = (
             _api_key_format_problem(eff_key_for_check)
