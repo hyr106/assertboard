@@ -450,6 +450,57 @@ class TestDiffAndGate(unittest.TestCase):
         self.assertEqual(_rs_aq(None)["decision"], "NO_GO")
         self.assertEqual(_rs_aq(5)["decision"], "NO_GO")
 
+        # 批次 BC：report_to_junit 的 note 为超大整数（10**5000）时不抛 ValueError 且 XML 可解析
+        big_note = 10**5000
+        for _verdict, _kw in (
+            ("ERROR", {}),
+            ("UNVERIFIABLE", {}),
+            ("UNVERIFIABLE", {"fail_on": "new-fail-or-unverifiable"}),
+        ):
+            xml_big_note = report_to_junit(
+                {"case": "nb", "results": [{"id": "N1", "kind": "k", "verdict": _verdict, "note": big_note}]},
+                **_kw,
+            )
+            ET.fromstring(xml_big_note)
+
+        # 批次 BC：junit_for_diff 未传 new_report 时从 diff 桶合成阻断明细，不误报 gate-nonempty
+        old_bc = {"case": "bc", "results": [
+            {"id": "A", "kind": "k", "verdict": "PASS", "description": "reg"},
+            {"id": "U", "kind": "k", "verdict": "PASS", "description": "unv"},
+            {"id": "X", "kind": "k", "verdict": "FAIL", "description": "old"},
+        ]}
+        new_bc = {"case": "bc", "results": [
+            {"id": "A", "kind": "k", "verdict": "FAIL", "description": "reg", "evidence": big_note},
+            {"id": "U", "kind": "k", "verdict": "UNVERIFIABLE", "description": "unv"},
+            {"id": "X", "kind": "k", "verdict": "FAIL", "description": "old"},
+        ]}
+        d_bc_n = compare_reports(old_bc, new_bc, fail_on="new-fail")
+        su_bc_n = ET.fromstring(junit_for_diff(d_bc_n)).find("testsuite")
+        self.assertEqual(su_bc_n.get("failures"), "1")
+        self.assertEqual(su_bc_n.get("tests"), "1")
+        tc_n = su_bc_n.find("testcase")
+        self.assertIn("A", tc_n.get("name"))
+        self.assertEqual(tc_n.find("failure").get("type"), "NewRegression")
+
+        d_bc_u = compare_reports(old_bc, new_bc, fail_on="new-fail-or-unverifiable")
+        su_bc_u = ET.fromstring(junit_for_diff(d_bc_u)).find("testsuite")
+        self.assertEqual(su_bc_u.get("failures"), "2")
+        ftypes_u = {tc.find("failure").get("type") for tc in su_bc_u.findall("testcase")}
+        self.assertEqual(ftypes_u, {"NewRegression", "NewUnverifiable"})
+
+        d_bc_any = compare_reports(old_bc, new_bc, fail_on="any-fail")
+        su_bc_any = ET.fromstring(junit_for_diff(d_bc_any)).find("testsuite")
+        self.assertEqual(su_bc_any.get("failures"), "2")
+        self.assertIsNotNone(su_bc_any.find(".//failure[@type='GateFailure']"))
+
+        # new_report 提供但 evidence 为超大整数时同样可安全输出
+        ET.fromstring(junit_for_diff(d_bc_n, new_bc))
+        # 真正空报告仍输出 gate-nonempty
+        d_bc_empty = compare_reports(old_bc, {"case": "bc", "results": []}, fail_on="new-fail")
+        su_bc_empty = ET.fromstring(junit_for_diff(d_bc_empty)).find("testsuite")
+        self.assertEqual((su_bc_empty.get("tests"), su_bc_empty.get("failures")), ("1", "1"))
+        self.assertEqual(su_bc_empty.find("testcase").get("name"), "gate-nonempty")
+
     def test_sarif_uri_is_percent_encoded_and_empty_kind_falls_back(self):
         report = {"case": "板子 1/2", "results": [
             {"id": "A", "kind": "", "verdict": "FAIL", "description": "描述"},

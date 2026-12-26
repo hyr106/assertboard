@@ -69,6 +69,32 @@ def _check_utf8_text(value: str, label: str) -> None:
         raise GenerationError(f"{label} 含无法 UTF-8 编码的非法代理字符") from exc
 
 
+def _utf8_safe(value: Any) -> str:
+    """返回可按 UTF-8 编码的字符串（孤立代理替换为 '?'），用于错误记录与归档序列化。"""
+    text = value if isinstance(value, str) else _safe_str(value)
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_chat_record(chat_meta: Any) -> dict[str, Any]:
+    """清洗运行记录里的 chat 元信息，保证键值均可 JSON/UTF-8 安全序列化。"""
+    if not isinstance(chat_meta, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in chat_meta.items():
+        key = _utf8_safe(k)
+        if isinstance(v, (str,)):
+            out[key] = _utf8_safe(v)
+        elif isinstance(v, (int, float, bool)) or v is None:
+            out[key] = v
+        else:
+            out[key] = _utf8_safe(v)
+    return out
+
+
 def _audit_item_values(item: dict[str, Any], label: str) -> list[str]:
     """迭代扫描断言中的字符串/数值/对象键，提前拦截会让 json.dumps 或 UTF-8 落盘崩溃的值。
 
@@ -148,8 +174,8 @@ class Attempt:
         return {
             "attempt": self.index,
             "accepted": self.accepted,
-            "errors": self.errors,
-            "chat": self.chat,
+            "errors": [_utf8_safe(e) for e in self.errors] if isinstance(self.errors, list) else [],
+            "chat": _safe_chat_record(self.chat),
         }
 
 
@@ -175,17 +201,18 @@ class GenerationResult:
     def to_record(self) -> dict[str, Any]:
         """产出可归档的模型运行记录（赛事要求：厂商/版本/样例/命令）。"""
         acc = self.accepted_attempt
+        raw_items = self.assertions.get("assertions") if isinstance(self.assertions, dict) else None
         return {
-            "intent": self.intent,
+            "intent": _utf8_safe(self.intent),
             "system_prompt_sha256": self.system_prompt_sha256,
             "engineering_evidence_sha256": self.engineering_evidence_sha256,
             "accepted_on_attempt": acc.index if acc else None,
             "total_attempts": len(self.attempts),
             "critique_applied": self.critique_applied,
-            "coverage_audit": list(self.coverage_audit),
-            "model": acc.chat if acc else {},
+            "coverage_audit": [_utf8_safe(x) for x in self.coverage_audit] if isinstance(self.coverage_audit, list) else [],
+            "model": _safe_chat_record(acc.chat) if acc else {},
             "attempts": [a.to_dict() for a in self.attempts],
-            "assertion_count": len(self.assertions.get("assertions") or []),
+            "assertion_count": len(raw_items) if isinstance(raw_items, list) else 0,
         }
 
 
@@ -245,7 +272,7 @@ def extract_json(text: str) -> dict[str, Any]:
             pos = cand.find("{", pos + 1)
 
     raise GenerationError(
-        "模型输出中找不到合法 JSON 对象（已剥离思维链）。前 400 字符：\n" + t_clean[:400]
+        "模型输出中找不到合法 JSON 对象（已剥离思维链）。前 400 字符：\n" + _utf8_safe(t_clean[:400])
     )
 
 
@@ -518,9 +545,9 @@ def _endpoint_tokens(spec: object, nl: Netlist) -> set[str]:
     tokens: set[str] = set()
     if not isinstance(spec, dict):
         return tokens
-    des = str(spec.get("designator", "") or "").strip()
-    pin = str(spec.get("pin", "") or "").strip()
-    net = str(spec.get("net", "") or "").strip()
+    des = _safe_str(spec.get("designator", "") or "").strip()
+    pin = _safe_str(spec.get("pin", "") or "").strip()
+    net = _safe_str(spec.get("net", "") or "").strip()
     if des:
         tokens.add(f"D:{des}")
         if pin:
@@ -553,7 +580,8 @@ def audit_assertion_coverage(
         return []
     items = [a for a in raw_assertions if isinstance(a, dict)]
     intent = intent if isinstance(intent, str) else ""
-    kinds_present = {str(a.get("kind", "") or "").strip() for a in items}
+    engineering_evidence = engineering_evidence if isinstance(engineering_evidence, str) else ""
+    kinds_present = {_safe_str(a.get("kind", "") or "").strip() for a in items}
     warnings: list[str] = []
 
     # 收集所有正向拓扑通路断言覆盖的器件、引脚与网络
@@ -562,18 +590,19 @@ def audit_assertion_coverage(
     any_des_count: dict[str, int] = {}
 
     for a in items:
-        k = str(a.get("kind", "")).strip()
+        k = _safe_str(a.get("kind", "") or "").strip()
         p = a.get("params") or {}
         if not isinstance(p, dict):
             continue
         # 统计各器件被断言覆盖的次数
         if k == "net_connectivity":
-            for c in p.get("connections") or []:
+            conns = p.get("connections")
+            for c in conns if isinstance(conns, list) else []:
                 if isinstance(c, dict) and c.get("designator"):
-                    d = str(c["designator"]).strip()
+                    d = _safe_str(c["designator"]).strip()
                     any_des_count[d] = any_des_count.get(d, 0) + 1
         elif k in ("component_value", "component_footprint", "pcb_component_footprint", "component_lcsc"):
-            d = str(p.get("designator", "") or "").strip()
+            d = _safe_str(p.get("designator", "") or "").strip()
             if d:
                 any_des_count[d] = any_des_count.get(d, 0) + 1
         elif k == "topology_path":
@@ -595,7 +624,7 @@ def audit_assertion_coverage(
                     if isinstance(n, str) and n.strip():
                         path_tokens.add(f"N:{n.strip()}")
             for key in ("designator", "crystal_designator", "mcu_designator"):
-                d = str(p.get(key, "") or "").strip()
+                d = _safe_str(p.get(key, "") or "").strip()
                 if d:
                     path_tokens.add(f"D:{d}")
                     path_des_count[d] = path_des_count.get(d, 0) + 1
@@ -611,7 +640,7 @@ def audit_assertion_coverage(
         pin_or_net = {t for t in iso_tokens if t.startswith(("P:", "N:"))}
         if pin_or_net and not (pin_or_net & path_tokens):
             warnings.append(
-                f"【未短接≠拓扑正确】断言 {a.get('id', '?')} 仅用 topology_isolated 检查隔离未短接，"
+                f"【未短接≠拓扑正确】断言 {_safe_str(a.get('id', '?'))} 仅用 topology_isolated 检查隔离未短接，"
                 "但相关引脚/网络没有任何正向 topology_path（或上下拉/分压/晶振）通路断言；"
                 "若设计意图要求经电阻/无源器件形成充放电、定时、偏置或驱动回路，请补齐对应正向通路断言。"
             )
@@ -862,10 +891,20 @@ def generate_assertions(
     if not isinstance(intent, str) or not intent.strip():
         raise GenerationError("设计意图为空")
     _check_utf8_text(intent, "设计意图")
-    if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 1:
-        raise GenerationError(f"max_retries 必须是正整数，实际 {_safe_repr(max_retries)}")
-    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
-        raise GenerationError(f"max_tokens 必须是正整数，实际 {_safe_repr(max_tokens)}")
+    if (
+        isinstance(max_retries, bool)
+        or not isinstance(max_retries, int)
+        or max_retries < 1
+        or max_retries.bit_length() > 31
+    ):
+        raise GenerationError(f"max_retries 必须是正整数且不超过 2^31-1，实际 {_safe_repr(max_retries)}")
+    if (
+        isinstance(max_tokens, bool)
+        or not isinstance(max_tokens, int)
+        or max_tokens < 1
+        or max_tokens.bit_length() > 31
+    ):
+        raise GenerationError(f"max_tokens 必须是正整数且不超过 2^31-1，实际 {_safe_repr(max_tokens)}")
     if (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
@@ -893,6 +932,8 @@ def generate_assertions(
     if project is not None:
         if not isinstance(project, dict):
             raise GenerationError(f"project 必须是对象或 None，实际为 {type(project).__name__}")
+        if any(not isinstance(k, str) for k in project):
+            raise GenerationError("project 的键必须是字符串")
         try:
             json.dumps(project, allow_nan=False).encode("utf-8")
         except (TypeError, ValueError, UnicodeEncodeError) as exc:
@@ -970,7 +1011,7 @@ def generate_assertions(
         except GenerationError as exc:
             attempt.errors = [str(exc)]
             last_errors = attempt.errors
-            messages.append({"role": "assistant", "content": res.content if isinstance(res.content, str) else ""})
+            messages.append({"role": "assistant", "content": _utf8_safe(res.content) if isinstance(res.content, str) else ""})
             messages.append(
                 {
                     "role": "user",
@@ -987,7 +1028,7 @@ def generate_assertions(
             log(f"[生成] 校验未通过，{len(errors)} 个问题：")
             for e in errors[:10]:
                 log(f"        - {e}")
-            messages.append({"role": "assistant", "content": res.content})
+            messages.append({"role": "assistant", "content": _utf8_safe(res.content)})
             messages.append(
                 {
                     "role": "user",
@@ -1024,7 +1065,7 @@ def generate_assertions(
             attempt.errors = dry_errors
             last_errors = dry_errors
             log(f"[生成] 干跑校验未通过（{len(dry_errors)} 项 ERROR）：{dry_errors[0]}")
-            messages.append({"role": "assistant", "content": res.content})
+            messages.append({"role": "assistant", "content": _utf8_safe(res.content)})
             messages.append(
                 {
                     "role": "user",
@@ -1049,7 +1090,7 @@ def generate_assertions(
             log(f"[自审] 发现 {len(audit_notes)} 项疑似覆盖盲区，触发一轮盲区复核：")
             for w in audit_notes:
                 log(f"        ! {w}")
-            messages.append({"role": "assistant", "content": res.content})
+            messages.append({"role": "assistant", "content": _utf8_safe(res.content)})
             messages.append(
                 {
                     "role": "user",

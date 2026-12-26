@@ -452,6 +452,19 @@ class GenerateRetryTest(unittest.TestCase):
                     generate_assertions(intent_val, nl_val, **call_args)
                 chat.assert_not_called()
 
+        # 批次 BC：max_retries / max_tokens 超大整数与下游 chat/preflight bit_length<=31 口径对齐，且 project 键必须 str
+        for extra, needle in (
+            ({"max_retries": 10**400}, "max_retries"),
+            ({"max_retries": 2**31}, "max_retries"),
+            ({"max_tokens": 10**400}, "max_tokens"),
+            ({"max_tokens": 2**31}, "max_tokens"),
+            ({"project": {1: "a.csv"}}, "project"),
+        ):
+            with mock.patch("assertboard.llm.generate.chat") as chat:
+                with self.assertRaisesRegex(GenerationError, needle):
+                    generate_assertions("测试意图", self.nl, **extra, log=lambda *a: None)
+                chat.assert_not_called()
+
     def test_generated_fields_are_trimmed_and_severity_canonicalized(self):
         payload = json.dumps(
             {
@@ -1066,6 +1079,69 @@ class TestAuditCoverageMalformedInput(unittest.TestCase):
         for payload in ([], "oops", 123, None):
             with self.subTest(payload=payload):
                 self.assertEqual(audit_assertion_coverage(payload, nl), [])
+
+        # 批次 BC：非 str engineering_evidence、非数组 connections、超大整数 kind/designator/pin/id 均不崩溃
+        big_int = 10**5000
+        malformed_calls = [
+            ({"assertions": []}, "", big_int),
+            ({"assertions": [{"id": "A", "kind": "net_connectivity", "params": {"connections": 123}}]}, "", ""),
+            (
+                {"assertions": [{"id": big_int, "kind": "topology_isolated", "params": {
+                    "from": {"designator": big_int, "pin": big_int},
+                    "to": {"designator": "U1", "pin": "2"},
+                }}]},
+                "供电来源",
+                "PCB 摘要",
+            ),
+            ({"assertions": [{"id": "A", "kind": big_int, "params": {}}]}, "", ""),
+            ({"assertions": [{"id": "A", "kind": "net_connectivity", "params": {
+                "connections": [{"designator": big_int, "pin": "1"}],
+            }}]}, "", ""),
+        ]
+        for payload, intent_txt, ev_txt in malformed_calls:
+            out = audit_assertion_coverage(payload, nl, intent=intent_txt, engineering_evidence=ev_txt)
+            self.assertIsInstance(out, list)
+
+        # 失败轮次错误文本携带孤立代理时，to_record() 可安全 UTF-8 序列化；重试上下文同样安全
+        from assertboard.llm.generate import Attempt, GenerationResult, generate_assertions, validate_assertions
+        from assertboard.llm.provider import ChatResult
+
+        sur = chr(0xD800)
+        sur_errs = validate_assertions(
+            {"assertions": [{"id": "A" + sur, "kind": "component_count", "description": "d", "params": {"count": 1}}]},
+            nl,
+        )
+        self.assertTrue(any(sur in e for e in sur_errs))
+        rec = GenerationResult(
+            assertions={"assertions": []},
+            attempts=[Attempt(1, errors=sur_errs, chat={"finish_reason": "stop" + sur})],
+            intent="意图" + sur,
+            coverage_audit=["告警" + sur],
+        ).to_record()
+        encoded = json.dumps(rec, ensure_ascii=False, indent=2).encode("utf-8")
+        self.assertIn(b"?", encoded)
+        self.assertEqual(rec["attempts"][0]["chat"]["finish_reason"], "stop?")
+
+        good_json = json.dumps(
+            {"assertions": [{"id": "A", "kind": "component_count", "description": "d", "params": {"count": 1}}]}
+        )
+        replies = [
+            ChatResult(content="non-json output " + sur, model="m", provider="p", elapsed_ms=1, usage={}),
+            ChatResult(content=good_json, model="m", provider="p", elapsed_ms=1, usage={}),
+        ]
+        seen_messages = []
+
+        def _capture_chat(msgs, **kwargs):
+            for m in msgs:
+                m["content"].encode("utf-8")
+            seen_messages.append(msgs)
+            return replies[len(seen_messages) - 1]
+
+        with mock.patch("assertboard.llm.generate.chat", side_effect=_capture_chat):
+            res_s = generate_assertions("测试意图", nl, max_retries=3, log=lambda *a: None)
+        self.assertIsNotNone(res_s.accepted_attempt)
+        self.assertEqual(res_s.accepted_attempt.index, 2)
+        json.dumps(res_s.to_record(), ensure_ascii=False, indent=2).encode("utf-8")
 
 
 class TestProviderMalformedResponses(unittest.TestCase):

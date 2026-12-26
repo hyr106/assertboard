@@ -453,17 +453,17 @@ def report_to_junit(report: dict[str, Any], *, fail_on: str | None = None) -> st
         elif v == "ERROR":
             errors += 1
             cases_xml.append(
-                head + f'<error type="AssertionError" message={_xml_attr(str(r.get("note", "") or desc))}>{_xml_text(body)}</error></testcase>'
+                head + f'<error type="AssertionError" message={_xml_attr(_safe_str(r.get("note", "") or desc))}>{_xml_text(body)}</error></testcase>'
             )
         elif v == "UNVERIFIABLE" and block_unv:
             failures += 1
             cases_xml.append(
-                head + f'<failure type="UnverifiableGate" message={_xml_attr(str(r.get("note", "") or "策略要求阻断 UNVERIFIABLE"))}></failure></testcase>'
+                head + f'<failure type="UnverifiableGate" message={_xml_attr(_safe_str(r.get("note", "") or "策略要求阻断 UNVERIFIABLE"))}></failure></testcase>'
             )
         elif v == "UNVERIFIABLE":
             skipped += 1
             cases_xml.append(
-                head + f'<skipped message={_xml_attr(str(r.get("note", "") or "需人工确认"))}/></testcase>'
+                head + f'<skipped message={_xml_attr(_safe_str(r.get("note", "") or "需人工确认"))}/></testcase>'
             )
         else:
             cases_xml.append(head + "</testcase>")
@@ -502,6 +502,29 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
     new_unv_ids = {_safe_str(it.get("id")) for it in _bucket_items(buckets, "new_unverifiable")}
     raw_rows = _as_dict(new_report).get("results") or []
     rows = [r for r in raw_rows if isinstance(r, dict)] if isinstance(raw_rows, list) else []
+    if not rows and gate_info.get("passed") is False:
+        # 调用方未附 new_report 但门禁阻断时，从 diff 桶合成阻断项明细，
+        # 避免把真实的回归失败误报成「报告为空」的单条 GateBlocked。
+        bucket_keys = ("new_fail",)
+        if policy == "new-fail-or-unverifiable":
+            bucket_keys = ("new_fail", "new_unverifiable")
+        elif policy == "any-fail":
+            bucket_keys = ("new_fail", "persisting")
+        fallback_rows: dict[str, dict[str, Any]] = {}
+        for bkey in bucket_keys:
+            for it in _bucket_items(buckets, bkey):
+                rid = _safe_str(it.get("id", ""))
+                if rid and rid not in fallback_rows:
+                    raw_nv = it.get("new_verdict") or ("UNVERIFIABLE" if bkey == "new_unverifiable" else "FAIL")
+                    fallback_rows[rid] = {
+                        "id": rid,
+                        "kind": it.get("kind", ""),
+                        "description": it.get("description", ""),
+                        "verdict": _safe_str(raw_nv).upper(),
+                        "severity": it.get("severity", ""),
+                        "evidence": "",
+                    }
+        rows = list(fallback_rows.values())
     failures = skipped = errors = 0
     cases_xml: list[str] = []
     for r in rows:
@@ -516,7 +539,7 @@ def junit_for_diff(diff: dict[str, Any], new_report: dict[str, Any] | None = Non
         )
         if rid in new_fail_ids:
             failures += 1
-            detail = f"new verdict={v}; severity={sev}; evidence={r.get('evidence', '')}"
+            detail = f"new verdict={v}; severity={sev}; evidence={_safe_str(r.get('evidence', ''))}"
             cases_xml.append(
                 head + f'<failure type="NewRegression" message={_xml_attr("新引入: " + desc)}>'
                 + f"{_xml_text(detail)}</failure></testcase>"

@@ -1053,7 +1053,7 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         if args.record:
             _write_text_atomic(
                 args.record,
-                json.dumps(result.to_record(), ensure_ascii=False, indent=2) + "\n",
+                _clean_output_text(json.dumps(result.to_record(), ensure_ascii=False, indent=2) + "\n"),
             )
             print(f"模型运行记录已写入: {args.record}")
     except (OSError, UnicodeEncodeError, ValueError, TypeError, RecursionError) as exc:
