@@ -2471,7 +2471,14 @@ def run_crosscheck(
 
         for idx, r in enumerate(targets):
             if r.verdict == Verdict.ERROR:
-                items.append(summarize_item(r, []))
+                # 引擎 ERROR 项不发模型请求，但同样携带规格/意图/消息指纹字段（空串消息指纹），
+                # 保持 study["items"] 字段结构恒定，避免 study_to_record 写出空串规格指纹。
+                item = summarize_item(r, [])
+                a = amap.get(r.assertion_id)
+                item["intent_source"] = a.source if a else ""
+                item["spec_sha256"] = spec_hashes.get(r.assertion_id, "")
+                item["messages_sha256"] = messages_sha_by_id.get(r.assertion_id, "")
+                items.append(item)
                 continue
             outcomes = [o for o in outcomes_by_idx[idx] if o is not None]
             real_calls += sum(o.attempts for o in outcomes if not o.reused)
@@ -2486,7 +2493,13 @@ def run_crosscheck(
             if r.verdict == Verdict.ERROR:
                 # 引擎判定为 ERROR 说明取证或断言定义本身失败，
                 # 模型复核无意义（它同样拿不到可用证据）。直接跳过，不浪费调用。
-                items.append(summarize_item(r, []))
+                # 同样补齐规格/意图/消息指纹字段，保证 items 结构与非跳过项一致。
+                item = summarize_item(r, [])
+                a = amap.get(r.assertion_id)
+                item["intent_source"] = a.source if a else ""
+                item["spec_sha256"] = spec_hashes.get(r.assertion_id, "")
+                item["messages_sha256"] = messages_sha_by_id.get(r.assertion_id, "")
+                items.append(item)
                 continue
 
             if fixture is not None:

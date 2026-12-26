@@ -609,6 +609,59 @@ def run_batches(
                 f"（0 表示按该案例默认上限），实际 {_safe_repr(w_raw)}"
             )
 
+    # 输入证据链防覆盖（先于任何模型调用与批次写盘）：
+    # 保护 manifest、预检归档、全部 staged 断言集、source_candidates 不被批次执行器自身写出的
+    # batch-summary.json / <case>.record.json / <case>.state.json / <case>.round-N.json 覆盖。
+    # 否则输入被覆盖后，下一次 --resume 会因 manifest 损坏或断言集 sha256 漂移永久失败。
+    def _nc_bh(p: Path) -> str:
+        return os.path.normcase(str(p))
+
+    _input_files_bh: dict[str, tuple[Path, str]] = {}
+
+    def _reg_input_bh(p: Path, label: str) -> None:
+        _input_files_bh[_nc_bh(p)] = (p, label)
+
+    _reg_input_bh(manifest_path, "manifest 输入文件")
+    _reg_input_bh(pf_path, "--preflight 预检归档")
+    _raw_src_bh = manifest.get("source_candidates")
+    if isinstance(_raw_src_bh, str) and _raw_src_bh.strip():
+        _sp_bh = Path(_raw_src_bh)
+        if not _sp_bh.is_absolute():
+            _sp_bh = manifest_path.parent / _sp_bh
+        _reg_input_bh(_sp_bh.resolve(), "source_candidates 候选档案")
+    for _t_bh in manifest.get("targets", []):
+        if (
+            isinstance(_t_bh, dict)
+            and isinstance(_t_bh.get("assertions_file"), str)
+            and _t_bh["assertions_file"].strip()
+        ):
+            _af_in_bh = (manifest_path.parent / _t_bh["assertions_file"]).resolve()
+            _reg_input_bh(_af_in_bh, "staged 断言集输入文件")
+
+    _static_writes_bh: list[Path] = [(work_dir / "batch-summary.json").resolve()]
+    _sel_cases_bh = sorted({str(_t_bh["case"]) for _t_bh in selected_targets})
+    for _cn_bh in _sel_cases_bh:
+        _static_writes_bh.append((records_dir / f"{_cn_bh}.record.json").resolve())
+        _static_writes_bh.append((work_dir / f"{_cn_bh}.state.json").resolve())
+    for _out_bh in _static_writes_bh:
+        _hit_bh = _input_files_bh.get(_nc_bh(_out_bh))
+        if _hit_bh is not None:
+            raise ValueError(
+                f"批次归档输出路径 {_out_bh} 不得覆盖{_hit_bh[1]}（同一文件），"
+                "请调整 --manifest/--preflight/--work-dir/--records-dir 避免路径冲突"
+            )
+    for _ip_bh, _ilabel_bh in list(_input_files_bh.values()):
+        if _ip_bh.parent != work_dir:
+            continue
+        for _cn_bh in _sel_cases_bh:
+            if re.fullmatch(
+                rf"{re.escape(_cn_bh)}\.round-\d+\.json", _ip_bh.name, flags=re.IGNORECASE
+            ):
+                raise ValueError(
+                    f"{_ilabel_bh} {_ip_bh} 不得放在 --work-dir 内并命名为轮次归档格式 "
+                    f"{_cn_bh}.round-N.json（续跑写轮次时会覆盖该输入文件）"
+                )
+
     if global_max_calls is None:
         global_cap = 0
         for t in selected_targets:

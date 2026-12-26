@@ -860,7 +860,11 @@ def _verify_records_unchecked(
                 elif not all(isinstance(i, str) for i in reviewed_ids):
                     case_errors.append("reviewed_ids 每项必须是字符串")
                 else:
-                    if reviewed_ids != candidate_ids:
+                    # 与下方 reviewers 的集合口径一致：核对覆盖的候选 ID 集合完整且无重复即可，
+                    # 不强制排列顺序与 manifest.candidate_ids 相同（study["items"] 顺序来自
+                    # select_results 的断言文件顺序；集合完全相同却仅因顺序不同判失败，会让
+                    # --resume 每轮复用全部成功槽位却始终过不了门禁）。长度相等同时拦截重复项。
+                    if set(reviewed_ids) != set(candidate_ids) or len(reviewed_ids) != len(candidate_ids):
                         case_errors.append(
                             "reviewed_ids 与 manifest.candidate_ids 不一致"
                             f"（record={reviewed_ids!r} manifest={candidate_ids!r}）"

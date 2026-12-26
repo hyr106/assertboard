@@ -1841,5 +1841,163 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
             _c3_bf2 = _s_r3_bf2["cases"][0]
             self.assertEqual(_c3_bf2.get("resume_recovered", {}).get("source_round"), f"{_case_bf2}.round-0002.json")
 
+
+            # ===== 批次 BH-1：manifest.candidate_ids 顺序与 staged 文件顺序不同（集合相同）时完整通过 =====
+            import run_stage4_batches as _br_bh
+
+            _cce_bh = sys.modules.get("check_crosscheck_expansion")
+            if _cce_bh is None:
+                import check_crosscheck_expansion as _cce_bh
+
+            _cand_doc_bh = json.loads(_cce_bh.DEFAULT_CANDIDATES.read_text(encoding="utf-8"))
+            _tc_bh = next(t for t in _cand_doc_bh["targets"] if len(t["assertions"]) >= 2)
+            _case_bh = _tc_bh["case"]
+            _c0_bh, _c1_bh = _tc_bh["assertions"][0], _tc_bh["assertions"][1]
+            _rev_bh = ["deepseek/deepseek-chat", "zeoapi/gpt-6.2-astra"]
+            with tempfile.TemporaryDirectory() as _td_bh:
+                _root_bh = Path(_td_bh)
+                _stage_bh = _root_bh / "stage"
+                _stage_bh.mkdir()
+                _recs_bh = _root_bh / "records"
+                _work_bh = _root_bh / "work"
+                _base_doc_bh = json.loads(
+                    (ROOT / "cases" / _case_bh / "assertions.json").read_text(encoding="utf-8")
+                )
+                _merged_bh = _cce_bh._merged_assertions_doc(
+                    ROOT / "cases" / _case_bh, _base_doc_bh, {"assertions": [_c0_bh, _c1_bh]}
+                )
+                _af_bh = _stage_bh / f"{_case_bh}.assertions.json"
+                _raw_af_bh = (json.dumps(_merged_bh, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                _af_bh.write_bytes(_raw_af_bh)
+                _manifest_bh = {
+                    "schema": 1,
+                    "reviewers": list(_rev_bh),
+                    "targets": [
+                        {
+                            "case": _case_bh,
+                            "assertions_file": _af_bh.name,
+                            "assertions_sha256": hashlib.sha256(_raw_af_bh).hexdigest(),
+                            # 逆序：与 staged 文件中候选顺序不同
+                            "candidate_ids": [_c1_bh["id"], _c0_bh["id"]],
+                            "candidate_count": 2,
+                            "worst_case_calls_with_conflict_recheck": len(_rev_bh) * 4,
+                        }
+                    ],
+                }
+                _mp_bh = _stage_bh / "manifest.json"
+                _mp_bh.write_text(json.dumps(_manifest_bh, ensure_ascii=False), encoding="utf-8")
+                _pf_bh = _root_bh / "preflight.json"
+                _pf_bh.write_text(
+                    json.dumps(
+                        {
+                            "probe_version": PROBE_PROMPT_VERSION,
+                            "ok": True,
+                            "failed": 0,
+                            "probed": len(_rev_bh),
+                            "passed": len(_rev_bh),
+                            "results": [{"reviewer": r, "ok": True} for r in _rev_bh],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+                def _call_ok_bh(messages, **kw):
+                    return ChatResult(
+                        content=json.dumps(
+                            {"verdict": "PASS", "reason": "已核对工程与规则证据一致", "confidence": "high"},
+                            ensure_ascii=False,
+                        ),
+                        model=kw.get("model", "m"),
+                        provider=kw.get("provider", "p"),
+                        elapsed_ms=5,
+                    )
+
+                # BH-1a: 直接运行两轮批量（第一轮真跑完并 verify_records 通过，第二轮 already_complete 0 新调用）
+                _s1_bh = _br_bh.run_batches(
+                    _mp_bh, _recs_bh, _work_bh, preflight_path=_pf_bh, repo_root=ROOT,
+                    batch_max_calls=0, global_max_calls=0, max_rounds=3, workers=1, timeout=30.0, max_tokens=1024,
+                    verify_digest=True, call=_call_ok_bh, rate_limit_sleep_s=0, allow_endpoint_drift=True,
+                )
+                self.assertTrue(_s1_bh["ok"], msg=str(_s1_bh.get("verify_records_errors_preview"))[:500])
+                self.assertEqual(_s1_bh["session_new_model_calls"], 2 * len(_rev_bh))
+                _s2_bh = _br_bh.run_batches(
+                    _mp_bh, _recs_bh, _work_bh, preflight_path=_pf_bh, repo_root=ROOT,
+                    batch_max_calls=0, global_max_calls=0, max_rounds=3, workers=1, timeout=30.0, max_tokens=1024,
+                    verify_digest=True, call=_call_ok_bh, rate_limit_sleep_s=0, allow_endpoint_drift=True,
+                )
+                self.assertTrue(_s2_bh["ok"])
+                self.assertEqual(_s2_bh["cases"][0]["status"], "already_complete")
+                self.assertEqual(_s2_bh["session_new_model_calls"], 0)
+
+                # BH-2: 输入防覆盖矩阵：manifest / pf / staged assertions / source_candidates
+                # 碰撞 batch-summary.json、<case>.state.json、<case>.record.json、<case>.round-0001.json
+                # 全部必须在任何模型调用之前抛 ValueError，且原文件字节完全不变、call 调用次数为 0。
+                _guard_cases_bh = []
+                # (1) manifest 文件名就叫 batch-summary.json 放在 work_dir
+                _wd1_bh = _root_bh / "w1"
+                _wd1_bh.mkdir()
+                _mp_bsum_bh = _wd1_bh / "batch-summary.json"
+                _mp_bsum_bh.write_text(json.dumps(_manifest_bh, ensure_ascii=False), encoding="utf-8")
+                _guard_cases_bh.append((_mp_bsum_bh, _pf_bh, _af_bh, _wd1_bh, _recs_bh, _mp_bsum_bh))
+
+                import shutil as _sh_bh
+
+                # (2) manifest 命名为 <case>.state.json 放进 work_dir：直接测 state 归档覆盖 manifest 冲突
+                _mp_st_bh = _wd1_bh / f"{_case_bh}.state.json"
+                _mp_st_bh.write_text(json.dumps(_manifest_bh, ensure_ascii=False), encoding="utf-8")
+                _guard_cases_bh.append((_mp_st_bh, _pf_bh, _af_bh, _wd1_bh, _recs_bh, _mp_st_bh))
+
+                # (3) pf 放在 work_dir 且命名为 <case>.round-0003.json（原先未拦截 round 文件覆盖 pf！）
+                _wd2_bh = _root_bh / "w2"
+                _wd2_bh.mkdir()
+                _pf_r3_bh = _wd2_bh / f"{_case_bh}.round-0003.json"
+                _sh_bh.copy2(_pf_bh, _pf_r3_bh)
+                _guard_cases_bh.append((_mp_bh, _pf_r3_bh, _af_bh, _wd2_bh, _recs_bh, _pf_r3_bh))
+
+                # (4) pf 放在 records_dir 且命名为 <case>.record.json（既有的 protected_archive_paths 已覆盖，复核不退化）
+                _recs_bh.mkdir(parents=True, exist_ok=True)
+                _pf_rec_bh = _recs_bh / f"{_case_bh}.record.json"
+                _sh_bh.copy2(_pf_bh, _pf_rec_bh)
+                _guard_cases_bh.append((_mp_bh, _pf_rec_bh, _af_bh, _wd2_bh, _recs_bh, _pf_rec_bh))
+
+                # (5) staged 断言集文件本身叫 <case>.round-0002.json 位于 work_dir（manifest 放上级引用受限时，
+                # 直接验证同一目录下 manifest 同名 + round 文件名规则：用 manifest 名叫 <case>.round-0005.json 放 work_dir）
+                _mp_r5_bh = _wd2_bh / f"{_case_bh}.round-0005.json"
+                _mp_r5_bh.write_text(json.dumps(_manifest_bh, ensure_ascii=False), encoding="utf-8")
+                _guard_cases_bh.append((_mp_r5_bh, _pf_bh, _af_bh, _wd2_bh, _recs_bh, _mp_r5_bh))
+
+                # (6) source_candidates 候选档案位于 work_dir 且名为 batch-summary.json（新保护分支）
+                _wd3_bh = _root_bh / "w3"
+                _wd3_bh.mkdir()
+                _src_in_w_bh = _wd3_bh / "batch-summary.json"
+                _src_in_w_bh.write_text(
+                    json.dumps({"targets": [{"case": _case_bh, "assertions": [_c0_bh, _c1_bh]}]}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                _m_src_bh = json.loads(json.dumps(_manifest_bh))
+                _m_src_bh["source_candidates"] = str(_src_in_w_bh)
+                _mp_src_bh = _stage_bh / "m_src.json"
+                _mp_src_bh.write_text(json.dumps(_m_src_bh, ensure_ascii=False), encoding="utf-8")
+                _guard_cases_bh.append((_mp_src_bh, _pf_bh, _af_bh, _wd3_bh, _recs_bh, _src_in_w_bh))
+
+                for _mp_c, _pf_c, _af_c, _wd_c, _rc_c, _prot_c in _guard_cases_bh:
+                    _before_bytes = _prot_c.read_bytes()
+                    _calls_guard_bh = []
+
+                    def _spy_call_bh(messages, _bag=_calls_guard_bh, **kw):
+                        _bag.append(1)
+                        return _call_ok_bh(messages, **kw)
+
+                    with self.assertRaises(ValueError):
+                        _br_bh.run_batches(
+                            _mp_c, _rc_c, _wd_c, preflight_path=_pf_c, repo_root=ROOT,
+                            batch_max_calls=0, global_max_calls=0, max_rounds=2, workers=1,
+                            timeout=30.0, max_tokens=1024, verify_digest=True,
+                            call=_spy_call_bh, rate_limit_sleep_s=0, allow_endpoint_drift=True,
+                        )
+                    self.assertEqual(_calls_guard_bh, [], f"冲突检查前不得发起任何模型调用: {_prot_c}")
+                    self.assertEqual(_prot_c.read_bytes(), _before_bytes, f"输入文件被改动: {_prot_c}")
+
+
 if __name__ == "__main__":
     unittest.main()

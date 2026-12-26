@@ -606,6 +606,26 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             _report2, errors2 = guard.verify_records(mpath, records)
             self.assertIn("缺少 reviewed_ids 数组", "\n".join(errors2))
 
+            # 批次 BH：候选集合完全相同（仅排列顺序不同）判一致；缺项/多项/重复仍拒绝
+            sub_dir = Path(td) / "bh_perm"
+            sub_dir.mkdir()
+            mpath3, records3, rec3 = self._make(sub_dir)
+            rec3["reviewed_ids"] = ["X-2", "X-1"]
+            (records3 / "demo.record.json").write_text(
+                json.dumps(rec3, ensure_ascii=False), encoding="utf-8"
+            )
+            rep3, errs3 = guard.verify_records(mpath3, records3)
+            self.assertEqual(errs3, [])
+            self.assertTrue(rep3["summary"]["all_complete"])
+
+            for bad_ids in (["X-2"], ["X-1", "X-1"], ["X-1", "X-2", "X-3"], ["X-2", "X-99"]):
+                rec3["reviewed_ids"] = bad_ids
+                (records3 / "demo.record.json").write_text(
+                    json.dumps(rec3, ensure_ascii=False), encoding="utf-8"
+                )
+                _r, e_bad = guard.verify_records(mpath3, records3)
+                self.assertIn("reviewed_ids 与 manifest.candidate_ids 不一致", "\n".join(e_bad))
+
     def test_prompt_sha256_must_match_current_blind_prompt(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

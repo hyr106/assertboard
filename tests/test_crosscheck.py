@@ -847,6 +847,32 @@ class TestRunCrosscheck(unittest.TestCase):
         self.assertEqual(study["summary"]["skipped"], 1)
         self.assertEqual(study["real_model_calls"], 0)
 
+        # 批次 BH：引擎 ERROR 跳过项同样携带 spec_sha256 / messages_sha256 / intent_source 键，
+        # 真实断言 ID 的 spec_sha256 非空，与正常 item 结构一致（仍绝不发模型请求）。
+        from assertboard.cli import study_to_record as _s2r_bh
+
+        report_bh = Report(case="t")
+        report_bh.add(make_result("B1-3", Verdict.ERROR))
+        called_bh = []
+        study_bh = run_crosscheck(
+            CASE,
+            reviewers=[R1, R2],
+            report=report_bh,
+            ids=["B1-3"],
+            call=lambda messages, **kw: called_bh.append(kw),
+        )
+        self.assertEqual(called_bh, [])
+        self.assertEqual(study_bh["summary"]["skipped"], 1)
+        item_bh = study_bh["items"][0]
+        self.assertEqual(item_bh["outcome"], OUTCOME_SKIPPED)
+        self.assertTrue(item_bh["spec_sha256"])
+        self.assertEqual(item_bh["messages_sha256"], "")
+        self.assertIn("intent_source", item_bh)
+        self.assertEqual(
+            _s2r_bh(study_bh)["assertion_specs_sha256"]["B1-3"],
+            item_bh["spec_sha256"],
+        )
+
     def test_intent_source_attached(self):
         fixture = {"B1-3": {R1.name: resp("FAIL"), R2.name: resp("FAIL")}}
         study = run_crosscheck(CASE, reviewers=[R1, R2], ids=["B1-3"], fixture=fixture)
