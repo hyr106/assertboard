@@ -8,7 +8,8 @@
 4. 基线文件包含格式校验测试数与提交检查项数；
 5. README「案例 1 预期结果」示例块与现行 `run cases/breath-led` 实跑输出一致，不得过期；
 6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
-7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受。
+7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受；
+8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致。
 """
 
 from __future__ import annotations
@@ -92,6 +93,14 @@ class TestDocNumbers(unittest.TestCase):
         quick = re.search(r"# 运行测试套件（(\d+) 项，零依赖）", readme)
         self.assertIsNotNone(quick, "README quickstart 缺少测试套件项数注释")
         self.assertEqual(int(quick.group(1)), computed["tests"])
+
+        # 批次 BV：SKILL.md 标题的断言类数与可运行案例数必须与基线一致
+        with open(os.path.join(ROOT, "skill", "assertboard", "SKILL.md"), encoding="utf-8") as f:
+            skill_text = f.read()
+        skill_m = re.search(r"^# AssertBoard — 断言式板级验收（(\d+) 类断言 · (\d+) 个可运行案例）$", skill_text, re.M)
+        self.assertIsNotNone(skill_m, "SKILL.md 标题缺少断言类数/可运行案例数")
+        self.assertEqual(int(skill_m.group(1)), computed["kinds"])
+        self.assertEqual(int(skill_m.group(2)), len(computed["cases"]))
 
         # 批次 BT：全仓 Markdown 的 assertboard CLI 示例必须能被现行 argparse 解析
         self._assert_documented_cli_examples_parse()
