@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GitHub Action 的本地执行核心：一次调用完成「验收 → 门禁 → Job Summary → 步骤输出」。
+"""GitHub Action 的本地执行核心：一次调用完成「验收 → 门禁 → Job Summary → PR 评论 → 步骤输出」。
 
 由仓库根目录的 ``action.yml`` 复合步骤调用，也可以在本地直接运行（无第三方依赖）：
 
@@ -19,8 +19,10 @@
 * ``--gate-json``：门禁结论 JSON（缺省为 ``<report>.gate.json``）；
 * ``--sarif`` / ``--junit``：可选 SARIF 2.1.0 / JUnit XML；
 * ``--summary``：把 Markdown 报告追加到 ``GITHUB_STEP_SUMMARY``（未设置时退回 ``--summary-file``）；
+* ``--pr-comment auto|true|false``：在 ``pull_request`` 事件下把精简门禁结论写成 sticky PR 评论
+  （凭 ``GITHUB_TOKEN`` 调 REST API；失败只告警，不改变门禁结果与退出码）；
 * ``GITHUB_OUTPUT``（或 ``--github-output``）：追加 ``report`` / ``gate_json`` /
-  ``release_decision`` / ``gate_exit_code`` 四个步骤输出。
+  ``release_decision`` / ``gate_exit_code`` / ``pr_comment`` 五个步骤输出。
 
 返回码：``gate`` 的 0/1（放行/阻断）；参数或输入错误返回 2。
 """
@@ -30,8 +32,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from typing import Optional, Sequence
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +45,10 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 FAIL_ON_CHOICES = ("new-fail", "new-fail-or-unverifiable", "any-fail")
+PR_COMMENT_CHOICES = ("auto", "true", "false")
+PR_COMMENT_MARKER = "<!-- assertboard-gate:sticky -->"
+_PR_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_PR_URL_RE = re.compile(r"^https?://[^\s)]+$")
 
 
 def _call_cli(argv: Sequence[str]) -> int:
@@ -100,6 +109,210 @@ def _write_github_outputs(path: str, values: dict) -> None:
     _append_text(path, "".join(lines))
 
 
+def _inline(value: object, limit: int = 80) -> str:
+    """把任意值压成安全的单行 Markdown inline 文本（去反引号/换行并限长）。"""
+    text = "" if value is None else str(value)
+    text = text.replace("`", "'").replace("\r", " ").replace("\n", " ")
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > limit:
+        text = text[: max(0, limit - 1)].rstrip() + "…"
+    return text
+
+
+def _id_list(ids: object, limit: int = 20) -> str:
+    if not isinstance(ids, list):
+        return ""
+    clean = ["`%s`" % _inline(x, 40) for x in ids if isinstance(x, str) and x.strip()]
+    if not clean:
+        return ""
+    shown = "、".join(clean[:limit])
+    if len(clean) > limit:
+        shown += " 等 %d 项" % len(clean)
+    return shown
+
+
+def build_pr_comment(report: dict, gate: dict, run_url: str = "") -> str:
+    """生成 sticky PR 评论正文（纯函数，便于离线测试）。
+
+    ``report`` 为 ``assertboard run --json`` 报告，``gate`` 为 ``assertboard gate --json`` 结论；
+    两者都是读取自磁盘的 JSON 对象，所有外部字符串都经 :func:`_inline` 清洗后再写入 Markdown。
+    """
+    gate_obj = gate.get("gate") if isinstance(gate.get("gate"), dict) else {}
+    rel = gate.get("release") if isinstance(gate.get("release"), dict) else {}
+    if not rel and isinstance(report.get("release"), dict):
+        rel = report["release"]
+    passed = bool(gate_obj.get("passed"))
+    case = _inline(gate.get("case") or report.get("case") or "", 60)
+    decision = _inline(rel.get("decision") or "", 20)
+    label = _inline(rel.get("label") or "", 30)
+    policy = _inline(gate_obj.get("policy") or "", 40)
+    rule = _inline(gate_obj.get("rule") or "", 60)
+
+    lines = [PR_COMMENT_MARKER, "## AssertBoard 门禁：%s" % ("✅ 通过" if passed else "⛔ 阻断"), ""]
+    lines.append("| 项 | 结果 |")
+    lines.append("|---|---|")
+    if case:
+        lines.append("| 案例 | `%s` |" % case)
+    lines.append(
+        "| 门禁 | **%s**（policy=`%s`：%s） |"
+        % ("PASS" if passed else "BLOCK", policy or "-", rule or "-")
+    )
+    if decision:
+        reason = _inline(rel.get("reason") or "", 120)
+        lines.append(
+            "| 投板结论 | **%s**（`%s`）%s |"
+            % (label or decision, decision, (" — " + reason) if reason else "")
+        )
+    summ = report.get("summary") if isinstance(report.get("summary"), dict) else {}
+    if summ:
+        lines.append(
+            "| 断言汇总 | %d 条 · %d PASS / %d FAIL / %d UNVERIFIABLE / %d ERROR |"
+            % (
+                int(summ.get("total", 0) or 0),
+                int(summ.get("pass", 0) or 0),
+                int(summ.get("fail", 0) or 0),
+                int(summ.get("unverifiable", 0) or 0),
+                int(summ.get("error", 0) or 0),
+            )
+        )
+    diff = gate.get("diff_summary") if isinstance(gate.get("diff_summary"), dict) else None
+    if diff:
+        lines.append(
+            "| 基线增量 | 新增 FAIL %s · 新增 UNVERIFIABLE %s · 已修复 %s |"
+            % (diff.get("new_fail", 0), diff.get("new_unverifiable", 0), diff.get("fixed", 0))
+        )
+    lines.append("")
+    if not passed:
+        fail_ids = _id_list(gate.get("fail_ids"))
+        if fail_ids:
+            lines.append("**阻断项（FAIL）**：%s" % fail_ids)
+            lines.append("")
+        unv_ids = _id_list(gate.get("unverifiable_ids"))
+        if unv_ids:
+            lines.append("**需人工确认（UNVERIFIABLE）**：%s" % unv_ids)
+            lines.append("")
+
+    footer = "由 AssertBoard 自动生成并原地更新（sticky comment）。"
+    if run_url and _PR_URL_RE.match(run_url):
+        footer += " 完整报告、SARIF 与 JUnit 见 [本次运行](%s)。" % run_url
+    lines.append("<sub>%s</sub>" % footer)
+    return "\n".join(lines) + "\n"
+
+
+def _pr_request(method: str, url: str, token: str, payload: Optional[dict] = None, timeout: int = 30):
+    """调用 GitHub REST API；错误信息只含状态码与响应片段，绝不输出 token。"""
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "assertboard-action",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw) if raw.strip() else None
+    except urllib.error.HTTPError as exc:
+        snippet = ""
+        try:
+            snippet = exc.read().decode("utf-8", errors="replace")[:200]
+        except Exception:
+            snippet = ""
+        raise RuntimeError(
+            "GitHub API %s 返回 HTTP %s: %s" % (method, exc.code, _inline(snippet, 160))
+        ) from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError("GitHub API %s 网络错误: %s" % (method, _inline(exc.reason, 160))) from None
+
+
+def upsert_pr_comment(api_url: str, repo: str, number: int, token: str, body: str) -> str:
+    """按 sticky 标记创建或更新 PR 评论，返回 ``created`` / ``updated``。
+
+    局限：只扫描前 100 条 issue comments（GitHub 单页上限）；超过时可能新建第二条。
+    """
+    base = api_url.rstrip("/")
+    comments = _pr_request(
+        "GET", "%s/repos/%s/issues/%d/comments?per_page=100" % (base, repo, number), token
+    )
+    if comments is None:
+        comments = []
+    if not isinstance(comments, list):
+        raise RuntimeError("GitHub API 返回了非数组的评论列表")
+    for item in comments:
+        if (
+            isinstance(item, dict)
+            and PR_COMMENT_MARKER in (item.get("body") or "")
+            and isinstance(item.get("id"), int)
+        ):
+            _pr_request(
+                "PATCH",
+                "%s/repos/%s/issues/comments/%d" % (base, repo, item["id"]),
+                token,
+                {"body": body},
+            )
+            return "updated"
+    _pr_request(
+        "POST", "%s/repos/%s/issues/%d/comments" % (base, repo, number), token, {"body": body}
+    )
+    return "created"
+
+
+def _maybe_post_pr_comment(args: argparse.Namespace, report_path: str, gate_json: str) -> str:
+    """按 --pr-comment 策略尝试写 sticky PR 评论；任何失败只告警，不改变门禁结论。"""
+    mode = getattr(args, "pr_comment", "auto")
+    if mode == "false":
+        return "skipped"
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    if mode == "auto" and event not in ("pull_request", "pull_request_target"):
+        return "skipped"
+
+    event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+    payload = _load_json(event_path) if event_path else None
+    pr = payload.get("pull_request") if isinstance(payload, dict) and isinstance(payload.get("pull_request"), dict) else {}
+    number = pr.get("number")
+    if not isinstance(number, int) or number <= 0:
+        print("提示: 当前事件没有 pull_request 编号，跳过 PR 评论", file=sys.stderr)
+        return "skipped"
+
+    token = os.environ.get("GITHUB_TOKEN", "") or os.environ.get("GH_TOKEN", "")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if not token or not _PR_REPO_RE.match(repo):
+        print("提示: 缺少 GITHUB_TOKEN 或 GITHUB_REPOSITORY，跳过 PR 评论", file=sys.stderr)
+        return "skipped"
+
+    gate_obj = _load_json(gate_json) or {}
+    if not isinstance(gate_obj.get("gate"), dict):
+        print("提示: 门禁结论不可用，跳过 PR 评论", file=sys.stderr)
+        return "skipped"
+
+    run_url = ""
+    server = os.environ.get("GITHUB_SERVER_URL", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    if server and run_id:
+        candidate = "%s/%s/actions/runs/%s" % (server.rstrip("/"), repo, run_id)
+        if _PR_URL_RE.match(candidate):
+            run_url = candidate
+
+    report_obj = _load_json(report_path) or {}
+    body = build_pr_comment(report_obj, gate_obj, run_url)
+    api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+    try:
+        action = upsert_pr_comment(api_url, repo, number, token, body)
+    except Exception as exc:  # 评论失败绝不影响门禁结论与退出码
+        print("警告: PR 评论写入失败（不影响门禁结果）: %s" % _inline(exc, 200), file=sys.stderr)
+        return "failed"
+    print("PR 评论已%s: #%d" % ("更新" if action == "updated" else "创建", number))
+    return action
+
+
 def run_action(args: argparse.Namespace) -> int:
     case_dir = args.case_dir
     if not os.path.isdir(case_dir):
@@ -152,12 +365,14 @@ def run_action(args: argparse.Namespace) -> int:
     rc_gate = _call_cli(gate_argv)
 
     decision = _release_decision(report, gate_json)
+    pr_status = _maybe_post_pr_comment(args, report, gate_json)
 
     outputs = {
         "report": os.path.abspath(report),
         "gate_json": os.path.abspath(gate_json),
         "release_decision": decision,
         "gate_exit_code": rc_gate,
+        "pr_comment": pr_status,
     }
     github_output = args.github_output or os.environ.get("GITHUB_OUTPUT", "")
     if github_output:
@@ -209,6 +424,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--summary", action="store_true", help="把 Markdown 报告追加到 GITHUB_STEP_SUMMARY")
     p.add_argument("--summary-file", default="", help="本地/测试用：额外追加摘要的目标文件")
     p.add_argument("--github-output", default="", help="步骤输出文件（缺省读取环境变量 GITHUB_OUTPUT）")
+    p.add_argument(
+        "--pr-comment",
+        default="auto",
+        choices=PR_COMMENT_CHOICES,
+        help="PR 评论策略：auto=仅 pull_request 事件尝试；true=尽力尝试；false=关闭（失败只告警）",
+    )
     return p
 
 

@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 140 类 | 1668 项 | 18 个 |
+| 140 类 | 1675 项 | 18 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -258,7 +258,7 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 140 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1668 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1675 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（26 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
@@ -426,7 +426,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（1668 项，零依赖）
+# 运行测试套件（1675 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集；需本机装有 lceda-pro CLI；docs/runtime-evidence/ 是历史快照，复跑输出到 tmp/）
@@ -1466,7 +1466,7 @@ IC / 连接器等多引脚器件不可穿越——网表不描述其内部导通
 | **独立 CLI** | `pyproject.toml` + `src/assertboard/cli.py` | `pip install -e .` 后得到 `assertboard` 命令；不安装也可 `PYTHONPATH=src python -m assertboard` |
 | **Skill 包** | [`skill/assertboard/SKILL.md`](skill/assertboard/SKILL.md) | 供宿主 Agent 按需加载：命令、报告读法、5 条硬规则（不得补断言凑数、不得伪造模型记录、模型不翻转判定、不得手改工程文件、失败如实说） |
 | **MCP 模式** | [`mcp/assertboard_mcp.py`](mcp/assertboard_mcp.py) | 零依赖 stdio JSON-RPC server，提供 8 个工具，交接只写新作业目录 |
-| **GitHub Action** | [`action.yml`](action.yml) + [`tools/github_action.py`](tools/github_action.py) | 复合 Action「AssertBoard Gate」：一次调用完成验收 → 门禁 → Job Summary → 步骤输出；支持基线增量（存量 FAIL 不误伤）、SARIF / JUnit，阻断时仍写出报告；接入示例与输入输出表见 [docs/ci-gate.md](docs/ci-gate.md) |
+| **GitHub Action** | [`action.yml`](action.yml) + [`tools/github_action.py`](tools/github_action.py) | 复合 Action「AssertBoard Gate」：一次调用完成验收 → 门禁 → Job Summary → 步骤输出；支持基线增量（存量 FAIL 不误伤）、SARIF / JUnit、Job Summary 与可选 sticky PR 评论（原地更新，不刷屏），阻断时仍写出报告；接入示例与输入输出表见 [docs/ci-gate.md](docs/ci-gate.md) |
 
 MCP 工具包括 `list_assertion_kinds`、`list_cases`、`run_acceptance`、`run_handoff`、`run_defect_injection`、`propose_repairs`、`audit_assertions` 和 `inspect_board_summary`。其中 `run_acceptance` 直接返回风险分级投板结论（`release`：`PASS` / `CONDITIONAL` / `NO_GO`、阻断项与分级计数）和可判定率摘要（`decidability`，含 UNVERIFIABLE 原因码），宿主 Agent 无须自己从 summary 推断能否投板；传入可选的 `since_report`（旧版 `assertboard run --json` 报告路径）和 `fail_on` 还会返回相对基线的增量对比 `baseline_comparison`（新引入 FAIL / 仍存在 / 已修复 / 新 UNV、`gate.passed`）及 `gate_exit_code_would_be`。
 
@@ -1601,7 +1601,7 @@ assertboard/
     └── upstream-rc-filter/       测试案例 8：上游画板 Agent 无人值守交接 RC 低通滤波板（8 条断言）
 ```
 
-> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 64 个测试文件、1668 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
+> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 64 个测试文件、1675 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
 
 ## 八、后续开发计划
 

@@ -20,8 +20,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -40,11 +42,14 @@ def _clean_env() -> dict:
     return env
 
 
-def run_helper(args: list, cwd: str = REPO) -> subprocess.CompletedProcess:
+def run_helper(args: list, cwd: str = REPO, extra_env: dict | None = None) -> subprocess.CompletedProcess:
+    env = _clean_env()
+    if extra_env:
+        env.update(extra_env)
     return subprocess.run(
         [sys.executable, HELPER_PATH, *args],
         cwd=cwd,
-        env=_clean_env(),
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -88,6 +93,7 @@ class ActionManifestTest(unittest.TestCase):
             "sarif",
             "junit",
             "github-summary",
+            "pr-comment",
             "python-version",
         ]
         for name in expected_inputs:
@@ -115,11 +121,12 @@ class ActionManifestTest(unittest.TestCase):
             "--junit",
             "--summary",
             "--github-output",
+            "--pr-comment",
         ):
             self.assertIn('"%s"' % flag, helper_text, f"github_action.py 未定义参数 {flag}")
 
         # 四个步骤输出都要在清单里声明，并与 helper 写出的 key 一一对应
-        for key in ("report", "gate_json", "release_decision", "gate_exit_code"):
+        for key in ("report", "gate_json", "release_decision", "gate_exit_code", "pr_comment"):
             self.assertIn('"%s"' % key, helper_text, f"helper 未写出步骤输出 {key}")
             self.assertRegex(
                 text,
@@ -140,6 +147,8 @@ class ActionManifestTest(unittest.TestCase):
             "breath-led",
             "baseline-report:",
             "continue-on-error: true",
+            "pr-comment: auto",
+            "pull-requests: write",
             'OUTCOME: ${{ steps.gate.outcome }}',
         ):
             self.assertIn(needle, text, f"action self-test 工作流缺少 {needle}")
@@ -340,6 +349,241 @@ class ActionHelperTest(unittest.TestCase):
             text = step_summary.read_text(encoding="utf-8")
             self.assertIn("验收报告：crystal-guard-min", text)
             self.assertIn("投板结论", text)
+
+
+class _GitHubMock:
+    """本地假 GitHub REST API：记录请求并返回可控响应，绝不访问外网。"""
+
+    def __init__(self, comments=None, fail_status=None):
+        self.comments = comments or []
+        self.requests = []
+        self.fail_status = fail_status
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):  # 静默测试日志
+                pass
+
+            def _handle(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length).decode("utf-8") if length else ""
+                outer.requests.append(
+                    (self.command, self.path, raw, self.headers.get("Authorization", ""))
+                )
+                if outer.fail_status:
+                    data = json.dumps({"message": "Resource not accessible by integration"}).encode("utf-8")
+                    self.send_response(outer.fail_status)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                if self.command == "GET":
+                    resp = outer.comments
+                elif self.command == "PATCH":
+                    resp = {"id": 101, "body": "updated"}
+                else:
+                    resp = {"id": 102, "body": "created"}
+                data = json.dumps(resp).encode("utf-8")
+                self.send_response(201 if self.command == "POST" else 200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            do_GET = _handle
+            do_POST = _handle
+            do_PATCH = _handle
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    @property
+    def url(self) -> str:
+        return "http://127.0.0.1:%d" % self.server.server_address[1]
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+
+def _pr_env(td: str, api_url: str, event_name: str = "pull_request") -> dict:
+    event = Path(td) / "event.json"
+    event.write_text(json.dumps({"pull_request": {"number": 7}}), encoding="utf-8")
+    return {
+        "GITHUB_EVENT_NAME": event_name,
+        "GITHUB_EVENT_PATH": str(event),
+        "GITHUB_TOKEN": "test-token-not-a-secret",
+        "GITHUB_REPOSITORY": "acme/demo",
+        "GITHUB_API_URL": api_url,
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_RUN_ID": "12345",
+    }
+
+
+class PrCommentTest(unittest.TestCase):
+    """PR 评论：新建 / 原地更新 / 阻断时仍评论 / 失败不影响门禁 / 非 PR 事件跳过。"""
+
+    def test_pr_comment_created_with_sticky_marker_and_run_link(self) -> None:
+        with _GitHubMock(comments=[]) as mock, tempfile.TemporaryDirectory() as td:
+            gh_out = Path(td) / "gh.txt"
+            proc = run_helper(
+                [
+                    "--case-dir",
+                    PASS_CASE,
+                    "--report",
+                    str(Path(td) / "r.json"),
+                    "--pr-comment",
+                    "auto",
+                    "--github-output",
+                    str(gh_out),
+                ],
+                extra_env=_pr_env(td, mock.url),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual([r[0] for r in mock.requests], ["GET", "POST"])
+            self.assertTrue(mock.requests[0][1].endswith("/repos/acme/demo/issues/7/comments?per_page=100"))
+            self.assertTrue(mock.requests[1][1].endswith("/repos/acme/demo/issues/7/comments"))
+            self.assertEqual(mock.requests[1][3], "Bearer test-token-not-a-secret")
+            body = json.loads(mock.requests[1][2])["body"]
+            self.assertIn("<!-- assertboard-gate:sticky -->", body)
+            self.assertIn("## AssertBoard 门禁：✅ 通过", body)
+            self.assertIn("`crystal-guard-min`", body)
+            self.assertIn("**PASS**（policy=`any-fail`", body)
+            self.assertIn("https://github.com/acme/demo/actions/runs/12345", body)
+            self.assertEqual(parse_github_output(gh_out)["pr_comment"], "created")
+            # helper 自身输出绝不打印 token
+            self.assertNotIn("test-token-not-a-secret", proc.stdout + proc.stderr)
+
+    def test_pr_comment_updated_in_place_when_sticky_comment_exists(self) -> None:
+        existing = [{"id": 55, "body": "old\n<!-- assertboard-gate:sticky -->"}, {"id": 56, "body": "other comment"}]
+        with _GitHubMock(comments=existing) as mock, tempfile.TemporaryDirectory() as td:
+            gh_out = Path(td) / "gh.txt"
+            proc = run_helper(
+                [
+                    "--case-dir",
+                    PASS_CASE,
+                    "--report",
+                    str(Path(td) / "r.json"),
+                    "--github-output",
+                    str(gh_out),
+                ],
+                extra_env=_pr_env(td, mock.url),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual([r[0] for r in mock.requests], ["GET", "PATCH"])
+            self.assertTrue(mock.requests[1][1].endswith("/repos/acme/demo/issues/comments/55"))
+            self.assertEqual(parse_github_output(gh_out)["pr_comment"], "updated")
+
+    def test_blocked_gate_still_comments_with_fail_ids(self) -> None:
+        with _GitHubMock(comments=[]) as mock, tempfile.TemporaryDirectory() as td:
+            gh_out = Path(td) / "gh.txt"
+            proc = run_helper(
+                [
+                    "--case-dir",
+                    FAIL_CASE,
+                    "--report",
+                    str(Path(td) / "breath.json"),
+                    "--sarif",
+                    "",
+                    "--junit",
+                    "",
+                    "--pr-comment",
+                    "auto",
+                    "--github-output",
+                    str(gh_out),
+                ],
+                extra_env=_pr_env(td, mock.url),
+            )
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertEqual([r[0] for r in mock.requests], ["GET", "POST"])
+            body = json.loads(mock.requests[1][2])["body"]
+            self.assertIn("## AssertBoard 门禁：⛔ 阻断", body)
+            self.assertIn("**BLOCK**（policy=`any-fail`", body)
+            self.assertIn("NO_GO", body)
+            self.assertIn("阻断项（FAIL）", body)
+            self.assertEqual(parse_github_output(gh_out)["pr_comment"], "created")
+            self.assertEqual(parse_github_output(gh_out)["gate_exit_code"], "1")
+
+    def test_pr_comment_failure_is_non_fatal_for_gate(self) -> None:
+        with _GitHubMock(fail_status=403) as mock, tempfile.TemporaryDirectory() as td:
+            gh_out = Path(td) / "gh.txt"
+            proc = run_helper(
+                [
+                    "--case-dir",
+                    PASS_CASE,
+                    "--report",
+                    str(Path(td) / "r.json"),
+                    "--github-output",
+                    str(gh_out),
+                ],
+                extra_env=_pr_env(td, mock.url),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("PR 评论写入失败（不影响门禁结果）", proc.stderr)
+            self.assertIn("HTTP 403", proc.stderr)
+            self.assertNotIn("test-token-not-a-secret", proc.stdout + proc.stderr)
+            self.assertEqual(parse_github_output(gh_out)["pr_comment"], "failed")
+            self.assertEqual(parse_github_output(gh_out)["gate_exit_code"], "0")
+            self.assertEqual(len(mock.requests), 1)
+
+    def test_pr_comment_auto_skips_on_non_pull_request_events(self) -> None:
+        with _GitHubMock(comments=[]) as mock, tempfile.TemporaryDirectory() as td:
+            gh_out = Path(td) / "gh.txt"
+            proc = run_helper(
+                [
+                    "--case-dir",
+                    PASS_CASE,
+                    "--report",
+                    str(Path(td) / "r.json"),
+                    "--github-output",
+                    str(gh_out),
+                ],
+                extra_env=_pr_env(td, mock.url, event_name="push"),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(mock.requests, [])
+            self.assertEqual(parse_github_output(gh_out)["pr_comment"], "skipped")
+
+    def test_pr_comment_false_never_calls_api(self) -> None:
+        with _GitHubMock(comments=[]) as mock, tempfile.TemporaryDirectory() as td:
+            gh_out = Path(td) / "gh.txt"
+            proc = run_helper(
+                [
+                    "--case-dir",
+                    PASS_CASE,
+                    "--report",
+                    str(Path(td) / "r.json"),
+                    "--pr-comment",
+                    "false",
+                    "--github-output",
+                    str(gh_out),
+                ],
+                extra_env=_pr_env(td, mock.url),
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(mock.requests, [])
+            self.assertEqual(parse_github_output(gh_out)["pr_comment"], "skipped")
+
+    def test_pr_comment_body_escapes_hostile_case_name(self) -> None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ab_github_action", HELPER_PATH)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        report = {"case": "evil`name\n## injected", "summary": {"total": 1, "pass": 1}}
+        gate = {"case": "evil`name\n## injected", "gate": {"passed": True, "policy": "any-fail", "rule": "x"}}
+        body = mod.build_pr_comment(report, gate)
+        first = body.splitlines()[0]
+        self.assertEqual(first, "<!-- assertboard-gate:sticky -->")
+        self.assertNotIn("\n## injected", body)
+        self.assertIn("evil'name ## injected", body)
 
 
 if __name__ == "__main__":

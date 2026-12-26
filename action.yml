@@ -1,5 +1,5 @@
 name: "AssertBoard Gate"
-description: "断言式板级验收门禁：对嘉立创 EDA 工程运行 AssertBoard 验收，按策略阻断新增 FAIL/UNVERIFIABLE，输出 SARIF / JUnit 与 Job Summary（零第三方依赖，离线可跑）"
+description: "断言式板级验收门禁：对嘉立创 EDA 工程运行 AssertBoard 验收，按策略阻断新增 FAIL/UNVERIFIABLE，输出 SARIF / JUnit、Job Summary 与可选 sticky PR 评论（零第三方依赖，离线可跑）"
 author: "hyr106"
 branding:
   icon: "check-circle"
@@ -49,6 +49,10 @@ inputs:
     description: "是否把 Markdown 报告写入 GITHUB_STEP_SUMMARY（true / false）"
     required: false
     default: "true"
+  pr-comment:
+    description: "PR 评论策略：auto=仅 pull_request 事件尝试写入/更新 sticky 评论；true=尽力尝试；false=关闭。需 GITHUB_TOKEN 且有 pull-requests: write 权限，失败只告警不影响门禁"
+    required: false
+    default: "auto"
   python-version:
     description: "运行验收与门禁的 Python 版本（3.9+）"
     required: false
@@ -67,6 +71,9 @@ outputs:
   gate_exit_code:
     description: "门禁退出码：0 放行 / 1 阻断 / 2 输入或报告错误"
     value: ${{ steps.gate.outputs.gate_exit_code }}
+  pr_comment:
+    description: "PR 评论结果：created / updated / skipped / failed"
+    value: ${{ steps.gate.outputs.pr_comment }}
 
 runs:
   using: "composite"
@@ -91,6 +98,7 @@ runs:
         INPUT_SARIF: ${{ inputs.sarif }}
         INPUT_JUNIT: ${{ inputs.junit }}
         INPUT_GITHUB_SUMMARY: ${{ inputs.github-summary }}
+        INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
@@ -104,4 +112,5 @@ runs:
         if [ -n "$INPUT_SARIF" ]; then args+=(--sarif "$INPUT_SARIF"); fi
         if [ -n "$INPUT_JUNIT" ]; then args+=(--junit "$INPUT_JUNIT"); fi
         if [ "$INPUT_GITHUB_SUMMARY" = "true" ]; then args+=(--summary); fi
+        if [ -n "$INPUT_PR_COMMENT" ]; then args+=(--pr-comment "$INPUT_PR_COMMENT"); fi
         python "$ACTION_PATH/tools/github_action.py" "${args[@]}"

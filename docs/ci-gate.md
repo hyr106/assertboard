@@ -70,7 +70,7 @@ python -m assertboard watch inbox --assertions approved.json --out jobs --fail-o
 ### 5.1 复合 Action（推荐）
 
 仓库根目录的 [`action.yml`](../action.yml) 是可直接 `uses:` 的复合 Action（`AssertBoard Gate`）：
-一次调用完成「验收 → 门禁 → Job Summary → 步骤输出」，不需要自己拼接命令或捕获 `run` 的退出码。
+一次调用完成「验收 → 门禁 → Job Summary → 可选 sticky PR 评论 → 步骤输出」，不需要自己拼接命令或捕获 `run` 的退出码。
 
 ```yaml
 name: AssertBoard Gate
@@ -79,6 +79,7 @@ on: [pull_request]
 permissions:
   contents: read
   security-events: write   # 仅上传 SARIF 到 Code Scanning 时需要
+  pull-requests: write     # 仅 pr-comment 写 PR 评论时需要
 
 jobs:
   assertboard:
@@ -95,6 +96,7 @@ jobs:
           junit: artifacts/gate.junit.xml
           gate-json: artifacts/gate.json
           html: artifacts/report.html
+          pr-comment: auto   # pull_request 事件下创建/原地更新 sticky 评论；false 可关闭
       - name: Upload SARIF
         if: always()
         uses: github/codeql-action/upload-sarif@v3
@@ -111,7 +113,8 @@ jobs:
 行为要点：
 
 - **退出码只由门禁决定**：`assertboard run` 在有 FAIL/ERROR 时按设计返回 1，Action 只要求它产出报告，再由 `gate` 判定是否阻断。因此 `baseline-report` 增量模式下存量 FAIL 不会误伤 CI，只有新引入问题才阻断；Job Summary 无论放行或阻断都会写出。
-- **步骤输出**：`steps.gate.outputs.release_decision`（`PASS` / `CONDITIONAL` / `NO_GO`）、`gate_exit_code`（0/1/2）、`report`、`gate_json`；可在后续步骤作为发布/评审条件。
+- **sticky PR 评论**（`pr-comment`，默认 `auto`）：仅在 `pull_request` / `pull_request_target` 事件、事件里带 PR 编号且提供 `GITHUB_TOKEN` 时触发；用 `<!-- assertboard-gate:sticky -->` 标记定位同一评论并**原地 PATCH 更新**（不会每次推送刷出新评论），不存在则新建。正文给出案例、门禁结论与策略、投板结论、断言汇总、增量统计、阻断项与 UNVERIFIABLE 位号及本次运行链接。评论失败（如 fork PR 只读 token、缺 `pull-requests: write`）只打印警告，**不改变门禁结论与退出码**。
+- **步骤输出**：`steps.gate.outputs.release_decision`（`PASS` / `CONDITIONAL` / `NO_GO`）、`gate_exit_code`（0/1/2）、`report`、`gate_json`、`pr_comment`（`created` / `updated` / `skipped` / `failed`）；可在后续步骤作为发布/评审条件。
 - **零第三方依赖**：Action 只安装 Python（`python-version` 输入，默认 `3.12`）并调用仓库内 `tools/github_action.py`，验收引擎仍是标准库实现。
 - 需要 `lceda-pro` 现场取证的案例在云端 Runner 上应使用归档的 `runtime/evidence.json`（archived 模式）；Action 与本地 `run`/`gate` 的判定完全一致。
 
@@ -127,10 +130,11 @@ jobs:
 | `gate-json` | 空 | 门禁结论 JSON 路径；留空为 `<report>.gate.json` |
 | `sarif` / `junit` | `assertboard.sarif` / `assertboard.junit.xml` | 置空字符串可不生成 |
 | `github-summary` | `true` | 是否把 Markdown 报告写入 `GITHUB_STEP_SUMMARY` |
+| `pr-comment` | `auto` | PR 评论策略：`auto` 仅 PR 事件尝试 / `true` 尽力尝试 / `false` 关闭；失败只告警 |
 | `python-version` | `3.12` | 运行验收与门禁的 Python 版本（3.9+） |
 
 仓库自身的 [`.github/workflows/action-selftest.yml`](../.github/workflows/action-selftest.yml) 在每次改动
-`action.yml` / `tools/github_action.py` 时实跑三类场景：全 PASS 案例放行、含 FAIL 案例阻断、同案例以自身为基线增量放行。
+`action.yml` / `tools/github_action.py` / `tests/test_github_action.py` 时实跑三类核心场景（全 PASS 案例放行、含 FAIL 案例阻断、同案例以自身为基线增量放行），并在同仓 `pull_request` 上额外验证 sticky PR 评论的创建/更新。
 
 ### 5.2 不使用 Action 时的手动步骤
 
