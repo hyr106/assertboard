@@ -27,7 +27,7 @@ OUT_DIR = os.path.join(ROOT, "docs", "demo-video", "materials")
 
 # (编号, 镜头, 标题, argv, 期望退出码)
 COMMANDS: list[tuple[str, str, str, list[str], int]] = [
-    ("shot02-kinds", "2", "140 类断言", ["-m", "assertboard", "kinds"], 0),
+    ("shot02-kinds", "2", "144 类断言", ["-m", "assertboard", "kinds"], 0),
     (
         "shot02-case1",
         "2",

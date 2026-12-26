@@ -1,0 +1,178 @@
+"""SPICE 工作点离线快照的解析与校验（不运行仿真器）。
+
+为什么只做「离线快照」而不是在引擎里跑 ngspice
+----------------------------------------------
+AssertBoard 的定位是零依赖、离线、可复核的验收层：同一份证据必须能复现同一判定。
+仿真器是否安装、版本与模型库差异都会让判定漂移，因此引擎不直接调用 ngspice，
+而是读取**已导出的工作点结果**并核对设计窗口：
+
+1. JSON 快照（推荐，随案例归档）::
+
+       {
+         "schema": 1,
+         "simulator": "ngspice-42",
+         "netlist": "spice/rc-filter.cir",
+         "captured_at": "2026-12-26T20:00:00+08:00",
+         "nodes": {"vout": 3.312, "vin": 5.0},
+         "currents": {"v1": -0.003312}
+       }
+
+2. ngspice 批处理输出文本（`ngspice -b ...` 的 `Node  Voltage` /
+   `Source  Current` 表格），可由 `assertboard spice <file>` 解析后导出 JSON。
+
+纪律：节点/支路电压电流必须是有限数；缺失、畸形或非有限值一律视为快照无效，
+由求值器返回 UNVERIFIABLE，不得当作通过。
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from typing import Any
+
+
+class SpiceError(ValueError):
+    """SPICE 工作点快照不可读或格式无效（由求值器转成 UNVERIFIABLE）。"""
+
+
+_NODE_HEADER_RE = re.compile(r"^\s*Node\s+Voltage\s*$", re.I)
+_SOURCE_HEADER_RE = re.compile(r"^\s*Source\s+Current\s*$", re.I)
+_DASH_RE = re.compile(r"^[\s\-]+$")
+_NODE_LINE_RE = re.compile(
+    r"^\s*([A-Za-z_][\w.:\-\[\]#/$]*)\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
+)
+
+
+def _finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _validate_map(name: str, value: Any, *, required: bool) -> dict:
+    if value is None and not required:
+        return {}
+    if not isinstance(value, dict):
+        raise SpiceError(f"{name} 必须是对象（名称 → 数值），实际为 {type(value).__name__}")
+    out: dict = {}
+    for key, num in value.items():
+        if not isinstance(key, str) or not key.strip():
+            raise SpiceError(f"{name} 的名称键必须是非空字符串")
+        if not _finite_number(num):
+            raise SpiceError(f"{name}[{key}] 必须是有限数值（V 或 A），实际为 {num!r}")
+        out[key.strip()] = float(num)
+    if required and not out:
+        raise SpiceError(f"{name} 不能为空对象（没有任何可核对的工作点结果）")
+    return out
+
+
+def validate_operating_point(data: Any) -> dict:
+    """校验工作点 JSON 快照；合法返回归一化副本，非法抛 SpiceError。"""
+    if not isinstance(data, dict):
+        raise SpiceError(f"工作点快照顶层必须是 JSON 对象，实际为 {type(data).__name__}")
+    if data.get("schema") not in (None, 1):
+        raise SpiceError(f"不支持的快照 schema={data.get('schema')!r}（仅支持 1）")
+    for key in ("simulator", "netlist", "captured_at", "source"):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            raise SpiceError(f"快照字段 {key} 必须是字符串")
+    nodes = _validate_map("nodes", data.get("nodes"), required=True)
+    currents = _validate_map("currents", data.get("currents"), required=False)
+    return {
+        "schema": 1,
+        "simulator": data.get("simulator") or "",
+        "netlist": data.get("netlist") or "",
+        "captured_at": data.get("captured_at") or "",
+        "nodes": nodes,
+        "currents": currents,
+    }
+
+
+def parse_ngspice_text(text: str) -> dict:
+    """解析 ngspice 批处理输出的 `Node Voltage` / `Source Current` 表格为快照结构。
+
+    只要文本里找不到任何一张表就抛 SpiceError —— 不把「没解析到」伪装成空结果。
+    """
+    if not isinstance(text, str):
+        raise SpiceError(f"SPICE 输出必须是文本，实际为 {type(text).__name__}")
+    nodes: dict[str, float] = {}
+    currents: dict[str, float] = {}
+    mode = ""
+    saw_table = False
+    for raw_line in text.splitlines():
+        line = raw_line.rstrip()
+        if _NODE_HEADER_RE.match(line):
+            mode = "node"
+            saw_table = True
+            continue
+        if _SOURCE_HEADER_RE.match(line):
+            mode = "current"
+            saw_table = True
+            continue
+        if not mode or not line.strip() or _DASH_RE.match(line):
+            continue
+        m = _NODE_LINE_RE.match(line)
+        if not m:
+            # 遇到非表格行（例如后续操作点标题或日志）结束当前表
+            if line.strip() and not line[:1].isspace():
+                mode = ""
+            continue
+        name, num_text = m.group(1), m.group(2)
+        try:
+            value = float(num_text)
+        except (ValueError, OverflowError):
+            raise SpiceError(f"无法解析数值: {line.strip()}") from None
+        if not math.isfinite(value):
+            raise SpiceError(f"非有限数值: {line.strip()}")
+        if mode == "node":
+            nodes.setdefault(name, value)
+        else:
+            currents.setdefault(name, value)
+    if not saw_table or (not nodes and not currents):
+        raise SpiceError(
+            "文本里没有可解析的 ngspice 工作点表（需要 'Node  Voltage' 或 'Source  Current' 表头）"
+        )
+    return validate_operating_point(
+        {"schema": 1, "source": "ngspice-text", "nodes": nodes, "currents": currents}
+    )
+
+
+def load_operating_point(path: str) -> dict:
+    """读取 SPICE 工作点快照：按内容自动区分 JSON 与 ngspice 文本输出。"""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except FileNotFoundError:
+        raise SpiceError(f"快照文件不存在: {path}") from None
+    except OSError as exc:
+        raise SpiceError(f"快照文件不可读: {path}: {exc}") from None
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise SpiceError(f"快照文件不是 UTF-8 文本: {path}: {exc}") from None
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        try:
+            data = json.loads(text)
+        except (ValueError, RecursionError) as exc:
+            raise SpiceError(f"快照不是合法 JSON: {path}: {exc}") from None
+        return validate_operating_point(data)
+    if path.lower().endswith(".json"):
+        raise SpiceError(f"文件扩展名为 .json 但内容不是 JSON 对象: {path}")
+    return parse_ngspice_text(text)
+
+
+def lookup_signal(result: dict, kind: str, name: str) -> float | None:
+    """在工作点结果里按名称查节点电压或支路电流（大小写不敏感）。"""
+    key = "nodes" if kind == "node" else "currents"
+    mapping = result.get(key) if isinstance(result, dict) else None
+    if not isinstance(mapping, dict):
+        return None
+    want = str(name or "").strip().lower()
+    for nm, value in mapping.items():
+        if isinstance(nm, str) and nm.strip().lower() == want:
+            return float(value) if _finite_number(value) else None
+    return None

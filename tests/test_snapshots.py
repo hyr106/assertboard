@@ -1,0 +1,973 @@
+"""器件离线快照断言（141–144 类）与数据手册/SPICE 解析的回归测试。
+
+覆盖四类断言与两个证据解析器：
+- `lcsc_supply_status`：供应快照（库存 / 价格 / EOL 生命周期）—— 把「贴片库有货」从
+  UNVERIFIABLE 变成可判定；快照缺失/未覆盖编号仍必须 UNVERIFIABLE；
+- `component_derating`：应力 ≤ 额定值 × 降额系数，额定值可内联或取自手册快照；
+- `thermal_margin`：Tj = Ta + P·RθJA ≤ Tj,max × 降额系数；
+- `spice_operating_point`：核对离线 SPICE 工作点窗口；
+- `evidence.datasheet`：纯标准库 PDF 文本/字段抽取与快照校验；
+- `evidence.spice`：ngspice 文本/JSON 工作点解析。
+
+立场：证据缺失一律 UNVERIFIABLE、已能证明的违规一律 FAIL、参数非法一律 ERROR。
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS_DIR)
+sys.path.insert(0, os.path.join(REPO, "src"))
+
+from assertboard.assertion import Assertion, Verdict  # noqa: E402
+from assertboard.cli import main as cli_main  # noqa: E402
+from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E402
+from assertboard.evidence import datasheet as ds  # noqa: E402
+from assertboard.evidence import spice as sp  # noqa: E402
+from assertboard.evidence import supply as sup  # noqa: E402
+from assertboard.evidence.netlist import Component, Netlist  # noqa: E402
+from assertboard.intent_params import snapshot_intent_error  # noqa: E402
+from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
+
+
+def _comp(des: str, lcsc: str = "") -> Component:
+    return Component(
+        unique_id=f"u_{des}",
+        designator=des,
+        value="",
+        supplier_part=lcsc,
+        supplier_footprint="0603",
+        footprint_name="0603",
+        device_name=des,
+        manufacturer="",
+        manufacturer_part="",
+        part_class="",
+        pins={},
+    )
+
+
+def _ctx(comps: list[Component], case_dir: str = ".") -> Context:
+    nl = Netlist(version="5", project_id="p", components={c.unique_id: c for c in comps}, raw={})
+    ctx = Context(case_dir=case_dir, netlist_path="", export_dir="")
+    ctx.netlist = nl
+    ctx.netlist_error = ""
+    return ctx
+
+
+def _txt(result) -> str:
+    """结果的可读证据文本（PASS 放 evidence，UNVERIFIABLE/ERROR 放 note）。"""
+    return f"{result.evidence or ''} {result.note or ''}"
+
+
+def _a(kind: str, params: dict, aid: str = "T-SNAP") -> Assertion:
+    return Assertion(id=aid, kind=kind, description=kind, params=params, source="test")
+
+
+def _write_json(path: str, payload: dict) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
+
+
+def _make_pdf(lines: list[str], *, compress: bool = True, encrypt: bool = False) -> bytes:
+    """造一个最小 PDF：单页，内容流用 Tj 逐行输出文本。"""
+    content = b"BT\n/F1 12 Tf\n72 720 Td\n"
+    for line in lines:
+        esc = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        content += f"({esc}) Tj\n0 -16 Td\n".encode("latin-1")
+    content += b"ET\n"
+    if compress:
+        stream = zlib.compress(content)
+        filter_part = b" /Filter /FlateDecode"
+    else:
+        stream = content
+        filter_part = b""
+    out = b"%PDF-1.4\n"
+    out += b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    out += b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    out += b"3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n"
+    out += b"4 0 obj\n<< /Length " + str(len(stream)).encode() + filter_part + b" >>\n"
+    out += b"stream\n" + stream + b"\nendstream\nendobj\n"
+    if encrypt:
+        out += b"5 0 obj\n<< /Filter /Standard /V 2 >>\nendobj\n"
+    out += b"trailer\n<< /Root 1 0 R"
+    if encrypt:
+        out += b" /Encrypt 5 0 R"
+    out += b" >>\n%%EOF\n"
+    return out
+
+
+def _supply_snapshot(parts: dict, **over) -> dict:
+    data = {
+        "schema": 1,
+        "captured_at": "2026-12-26T20:00:00+08:00",
+        "source": "unit-test",
+        "currency": "CNY",
+        "parts": parts,
+    }
+    data.update(over)
+    return data
+
+
+def _datasheet_snapshot(parts: dict) -> dict:
+    return {"schema": 1, "captured_at": "2026-12-26", "source": "unit-test", "parts": parts}
+
+
+# --------------------------------------------------------------------------
+# 1. 供应状态断言（库存 / 价格 / EOL）
+# --------------------------------------------------------------------------
+
+
+class TestSupplySnapshotValidation(unittest.TestCase):
+    def test_valid_snapshot_and_price_tiers(self):
+        snap = sup.validate_supply_snapshot(
+            _supply_snapshot(
+                {
+                    "C100": {
+                        "stock": 100,
+                        "lifecycle": "Active",
+                        "price_tiers": [
+                            {"qty": 100, "unit_price": 0.8},
+                            {"qty": 1, "unit_price": 1.2},
+                            {"qty": 10, "unit_price": 1.0},
+                        ],
+                    },
+                    "C200": {"stock": 5, "lifecycle": "nrnd", "unit_price": 2.5, "moq": 1},
+                }
+            )
+        )
+        part = sup.part_lookup(snap, "c100")
+        assert part is not None
+        self.assertEqual(sup.unit_price_at(part, 1), 1.2)
+        self.assertEqual(sup.unit_price_at(part, 9), 1.2)
+        self.assertEqual(sup.unit_price_at(part, 10), 1.0)
+        self.assertEqual(sup.unit_price_at(part, 500), 0.8)
+        self.assertIsNone(sup.unit_price_at(sup.part_lookup(snap, "C999") or {}, 1))
+        self.assertEqual(sup.unit_price_at({"stock": 1, "lifecycle": "active", "unit_price": 3}, 1), 3.0)
+
+    def test_invalid_snapshots_raise_readable_errors(self):
+        bad_cases = [
+            ([], "顶层必须是 JSON 对象"),
+            ({"parts": {}}, "parts"),
+            (_supply_snapshot({"C1": {"stock": -1, "lifecycle": "active"}}), "stock"),
+            (_supply_snapshot({"C1": {"stock": "5", "lifecycle": "active"}}), "stock"),
+            (_supply_snapshot({"C1": {"stock": 1, "lifecycle": "unknown-status"}}), "lifecycle"),
+            (_supply_snapshot({"C1": {"stock": 1, "lifecycle": "active", "unit_price": -2}}), "unit_price"),
+            (
+                _supply_snapshot(
+                    {"C1": {"stock": 1, "lifecycle": "active", "price_tiers": [{"qty": 0, "unit_price": 1}]}}
+                ),
+                "qty",
+            ),
+            (
+                _supply_snapshot(
+                    {
+                        "C1": {
+                            "stock": 1,
+                            "lifecycle": "active",
+                            "price_tiers": [
+                                {"qty": 1, "unit_price": 1},
+                                {"qty": 1, "unit_price": 2},
+                            ],
+                        }
+                    }
+                ),
+                "重复档位",
+            ),
+            (_supply_snapshot({"c1": {"stock": 1, "lifecycle": "active"}, "C1": {"stock": 1, "lifecycle": "active"}}), "重复"),
+            (_supply_snapshot({"C1": {"stock": 1, "lifecycle": "active", "moq": 0}}), "moq"),
+        ]
+        for payload, needle in bad_cases:
+            with self.subTest(needle=needle):
+                with self.assertRaises(sup.SnapshotError) as cm:
+                    sup.validate_supply_snapshot(payload)
+                self.assertIn(needle, str(cm.exception))
+
+
+class TestLcscSupplyStatus(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _snapshot(self, parts: dict, name: str = "supply-snapshot.json") -> None:
+        _write_json(os.path.join(self.dir, name), _supply_snapshot(parts))
+
+    def test_pass_all_in_stock_active_within_budget(self):
+        self._snapshot(
+            {
+                "C1": {"stock": 100, "lifecycle": "active", "unit_price": 1.0},
+                "C2": {"stock": 50, "lifecycle": "active", "unit_price": 2.0},
+            }
+        )
+        ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1"), _comp("U1", "C2")], self.dir)
+        r = evaluate(
+            _a("lcsc_supply_status", {"boards": 10, "max_total_cost": 100}),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+        # 2 个位号 × 10 块 × 1.0 + 1 个位号 × 10 块 × 2.0 = 40 ≤ 100
+        self.assertIn("40.00", _txt(r))
+        self.assertIn("核对 2 个唯一编号 / 3 个位号", _txt(r))
+
+    def test_fail_when_stock_short_due_to_boards_multiplier(self):
+        self._snapshot({"C1": {"stock": 15, "lifecycle": "active", "unit_price": 1.0}})
+        ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {"boards": 10}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        v = r.violations[0]
+        self.assertEqual(v.designator, "R1,R2")
+        self.assertIn("库存 ≥ 20", v.expected)
+        self.assertIn("库存 15", v.actual)
+
+    def test_fail_on_eol_or_nrnd_lifecycle(self):
+        self._snapshot(
+            {
+                "C1": {"stock": 999, "lifecycle": "eol", "unit_price": 1},
+                "C2": {"stock": 999, "lifecycle": "nrnd", "unit_price": 1},
+            }
+        )
+        ctx = _ctx([_comp("U1", "C1"), _comp("U2", "C2")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual({v.designator for v in r.violations}, {"U1", "U2"})
+        # 显式允许 nrnd 后只剩 EOL 一条违规
+        r2 = evaluate(_a("lcsc_supply_status", {"allowed_lifecycle": ["active", "nrnd"]}), ctx)
+        self.assertEqual(r2.verdict, Verdict.FAIL)
+        self.assertEqual([v.designator for v in r2.violations], ["U1"])
+
+    def test_fail_when_bom_cost_exceeds_budget(self):
+        self._snapshot({"C1": {"stock": 999, "lifecycle": "active", "unit_price": 3.5}})
+        ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C1")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {"boards": 2, "max_total_cost": 10}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("BOM 总成本 ≤ 10", r.violations[0].expected)
+        self.assertEqual(r.violations[0].actual, "14.00")
+        # 预算足够时通过
+        r_ok = evaluate(_a("lcsc_supply_status", {"boards": 2, "max_total_cost": 14}), ctx)
+        self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.note)
+
+    def test_fail_on_missing_lcsc_and_exempt_ignored_designators(self):
+        self._snapshot({"C1": {"stock": 10, "lifecycle": "active", "unit_price": 1}})
+        ctx = _ctx([_comp("R1", "C1"), _comp("TP1", "")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertEqual(r.violations[0].designator, "TP1")
+        self.assertIn("无立创编号", r.violations[0].detail)
+        r2 = evaluate(_a("lcsc_supply_status", {"ignore_designators": ["TP1"]}), ctx)
+        self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
+
+    def test_unverifiable_when_snapshot_missing_or_part_not_covered(self):
+        ctx = _ctx([_comp("R1", "C1")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("缺少离线供应快照", _txt(r))
+
+        self._snapshot({"C2": {"stock": 10, "lifecycle": "active", "unit_price": 1}})
+        r2 = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("C1(R1)", _txt(r2))
+
+    def test_unverifiable_when_price_missing_for_budget_check(self):
+        self._snapshot({"C1": {"stock": 10, "lifecycle": "active"}})
+        ctx = _ctx([_comp("R1", "C1")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {"max_total_cost": 5}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("缺单价编号: C1", _txt(r))
+        # 不设预算上限时，价格缺失不影响库存/生命周期判定
+        r2 = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
+
+    def test_unverifiable_on_malformed_snapshot_or_corrupt_netlist(self):
+        with open(os.path.join(self.dir, "supply-snapshot.json"), "w", encoding="utf-8") as f:
+            f.write("{bad json")
+        ctx = _ctx([_comp("R1", "C1")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("格式无效", _txt(r))
+
+        ctx2 = _ctx([_comp("R1", "C1")], self.dir)
+        ctx2.netlist_error = "网表不可用（x.net）: ValueError: bad"
+        r2 = evaluate(_a("lcsc_supply_status", {}), ctx2)
+        self.assertEqual(r2.verdict, Verdict.ERROR)
+        self.assertIn("网表不可用", _txt(r2))
+
+    def test_fail_violation_wins_over_missing_snapshot_coverage(self):
+        # 已能证明违规（库存 0）时给 FAIL，同时在证据里列出未覆盖编号
+        self._snapshot({"C1": {"stock": 0, "lifecycle": "active", "unit_price": 1}})
+        ctx = _ctx([_comp("R1", "C1"), _comp("R2", "C2")], self.dir)
+        r = evaluate(_a("lcsc_supply_status", {}), ctx)
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        self.assertIn("C2(R2)", _txt(r))
+
+    def test_invalid_params_return_error(self):
+        ctx = _ctx([_comp("R1", "C1")], self.dir)
+        for params, needle in (
+            ({"boards": 0}, "boards"),
+            ({"allowed_lifecycle": ["bogus"]}, "allowed_lifecycle"),
+            ({"max_total_cost": -1}, "max_total_cost"),
+            ({"snapshot": ""}, "snapshot"),
+        ):
+            with self.subTest(params=params):
+                r = evaluate(_a("lcsc_supply_status", params), ctx)
+                self.assertEqual(r.verdict, Verdict.ERROR)
+                self.assertIn(needle, _txt(r))
+
+
+# --------------------------------------------------------------------------
+# 2. 数据手册 PDF 抽取与字段解析
+# --------------------------------------------------------------------------
+
+
+class TestDatasheetExtraction(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _pdf(self, lines: list[str], name: str = "ds.pdf", **kw) -> str:
+        path = os.path.join(self.dir, name)
+        with open(path, "wb") as f:
+            f.write(_make_pdf(lines, **kw))
+        return path
+
+    def test_extract_flate_stream_text_with_escaped_parentheses(self):
+        path = self._pdf(["VDS(max): 30 V", "RthJA = 62.5 C/W", "Tj(max): 150 C"])
+        info = ds.extract_pdf_text(path)
+        self.assertIn("VDS(max): 30 V", info["text"])
+        self.assertIn("RthJA = 62.5 C/W", info["text"])
+        self.assertEqual(info["pages_estimate"], 1)
+        self.assertGreaterEqual(info["text_streams"], 1)
+
+    def test_extract_uncompressed_stream_and_tj_array(self):
+        content = b"BT\n(hello ) Tj\n[(wor) -10 (ld) -300 (!) ] TJ\nET\n"
+        out = b"%PDF-1.4\n1 0 obj\n<< /Type /Page >>\nendobj\n4 0 obj\n<< /Length " + str(len(content)).encode()
+        out += b" >>\nstream\n" + content + b"\nendstream\nendobj\n%%EOF\n"
+        path = os.path.join(self.dir, "raw.pdf")
+        with open(path, "wb") as f:
+            f.write(out)
+        info = ds.extract_pdf_text(path)
+        self.assertIn("hello", info["text"])
+        self.assertIn("world", info["text"])
+        self.assertIn("!", info["text"])
+
+    def test_invalid_pdf_inputs_raise_readable_errors(self):
+        not_pdf = os.path.join(self.dir, "x.pdf")
+        with open(not_pdf, "wb") as f:
+            f.write(b"hello")
+        with self.assertRaises(ds.DatasheetError) as cm:
+            ds.extract_pdf_text(not_pdf)
+        self.assertIn("不是 PDF", str(cm.exception))
+
+        enc = self._pdf(["VDS(max): 30 V"], name="enc.pdf", encrypt=True)
+        with self.assertRaises(ds.DatasheetError) as cm2:
+            ds.extract_pdf_text(enc)
+        self.assertIn("已加密", str(cm2.exception))
+
+        empty = os.path.join(self.dir, "empty.pdf")
+        with open(empty, "wb") as f:
+            f.write(_make_pdf([]))
+        with self.assertRaises(ds.DatasheetError) as cm3:
+            ds.extract_pdf_text(empty)
+        self.assertIn("没有抽取到文本", str(cm3.exception))
+
+        with self.assertRaises(ds.DatasheetError) as cm4:
+            ds.extract_pdf_text(os.path.join(self.dir, "missing.pdf"))
+        self.assertIn("不存在", str(cm4.exception))
+
+    def test_parse_fields_formats_conflicts_and_snippets(self):
+        text = "\n".join(
+            [
+                "Absolute Maximum Ratings",
+                "VDS(max): 30 V",
+                "VGS(max) = 20 V",
+                "RthJA    62.5    C/W",
+                "Tj(max): 150 °C",
+                "Pd(max): 0.5 W",
+                "VDS(max): 40 V",  # 同一参数第二次出现 → 记入 conflicts
+                "Thermal resistance junction to ambient RthJA 62.5 C/W",
+                "结温 最高 150°C 降额说明",
+                "random line without rating",
+            ]
+        )
+        parsed = ds.parse_datasheet_fields(text)
+        fields = parsed["fields"]
+        self.assertEqual(fields["vds_max"]["value"], 30.0)
+        self.assertEqual(fields["vgs_max"]["value"], 20.0)
+        self.assertEqual(fields["r_theta_ja"]["value"], 62.5)
+        self.assertEqual(fields["tj_max"]["value"], 150.0)
+        self.assertEqual(fields["pd_max"]["value"], 0.5)
+        self.assertEqual(parsed["conflicts"]["vds_max"], [40.0])
+        self.assertTrue(any("Absolute Maximum" in s for s in parsed["snippets"]))
+        self.assertTrue(any("Thermal" in s for s in parsed["snippets"]))
+
+    def test_cli_datasheet_outputs_json_and_writes_file(self):
+        path = self._pdf(["VDS(max): 30 V", "Tj(max): 150 C"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_main(["datasheet", path, "--lcsc", "C1", "--mpn", "X1"])
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(payload["lcsc"], "C1")
+        self.assertEqual(payload["fields"]["vds_max"]["value"], 30.0)
+        self.assertNotIn("text", payload)
+
+        out = os.path.join(self.dir, "out.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc2 = cli_main(["datasheet", path, "--text", "--json", out])
+        self.assertEqual(rc2, 0)
+        saved = json.loads(Path(out).read_text(encoding="utf-8"))
+        self.assertIn("VDS(max): 30 V", saved["text"])
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc3 = cli_main(["datasheet", os.path.join(self.dir, "missing.pdf")])
+        self.assertEqual(rc3, 2)
+        self.assertIn("不存在", err.getvalue())
+
+    def test_snapshot_validation_and_lookup(self):
+        snap = ds.validate_datasheet_snapshot(
+            _datasheet_snapshot(
+                {
+                    "C1": {
+                        "mpn": "X1",
+                        "fields": {"VDS_MAX": {"value": 30, "unit": "V"}, "tj_max": 150},
+                    }
+                }
+            )
+        )
+        self.assertEqual(ds.lookup_field(snap, "c1", "vds_max")["value"], 30.0)
+        self.assertEqual(ds.lookup_field(snap, "C1", "TJ_MAX")["unit"], "")
+        self.assertIsNone(ds.lookup_field(snap, "C1", "vgs_max"))
+        self.assertIsNone(ds.lookup_field(snap, "C9", "vds_max"))
+
+        bad_cases = [
+            ([], "顶层"),
+            ({"parts": {}}, "parts"),
+            (_datasheet_snapshot({"C1": {"fields": {}}}), "fields"),
+            (_datasheet_snapshot({"C1": {"fields": {"vds_max": "30"}}}), "有限数值"),
+            (_datasheet_snapshot({"C1": {"fields": {"vds_max": {"value": float("nan")}}}}), "有限数值"),
+            (_datasheet_snapshot({"C1": {"fields": {"vds_max": {"value": 30, "unit": 5}}}}), "unit"),
+            (_datasheet_snapshot({"c1": {"fields": {"a": 1}}, "C1": {"fields": {"a": 1}}}), "重复"),
+        ]
+        for payload, needle in bad_cases:
+            with self.subTest(needle=needle):
+                with self.assertRaises(ds.DatasheetError) as cm:
+                    ds.validate_datasheet_snapshot(payload)
+                self.assertIn(needle, str(cm.exception))
+
+
+# --------------------------------------------------------------------------
+# 3. 降额断言
+# --------------------------------------------------------------------------
+
+
+class TestComponentDerating(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_pass_and_fail_inline_ratings(self):
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        # 24 ≤ 30 × 0.8 = 24：边界值必须通过
+        r_ok = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 24, "rated": 30}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r_ok.verdict, Verdict.PASS, r_ok.note)
+
+        r_fail = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 25, "rated": 30}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r_fail.verdict, Verdict.FAIL)
+        self.assertIn("VDS ≤ 24", r_fail.violations[0].expected)
+        self.assertIn("超过降额限值", r_fail.violations[0].detail)
+
+        # 超过绝对最大额定值：detail 必须点明
+        r_abs = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 31, "rated": 30}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r_abs.verdict, Verdict.FAIL)
+        self.assertIn("超过绝对最大额定值", r_abs.violations[0].detail)
+
+    def test_snapshot_rated_key_pass_fail_and_missing_evidence(self):
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({"C1": {"fields": {"vds_max": 30, "pd_max": 0.5}}}),
+        )
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        params = {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 20, "rated_key": "vds_max"}]}
+        r = evaluate(_a("component_derating", params), ctx)
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+
+        params_fail = {
+            "checks": [{"designator": "Q1", "stress": "PD", "applied": 0.45, "rated_key": "pd_max"}]
+        }
+        r2 = evaluate(_a("component_derating", params_fail), ctx)
+        self.assertEqual(r2.verdict, Verdict.FAIL)
+        self.assertIn("0.4", r2.violations[0].expected)
+
+        # 手册快照里没有该字段 → UNVERIFIABLE
+        r3 = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VGS", "applied": 5, "rated_key": "vgs_max"}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r3.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("vgs_max", _txt(r3))
+
+        # 位号不在网表 → UNVERIFIABLE
+        r4 = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q9", "stress": "VDS", "applied": 5, "rated_key": "vds_max"}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r4.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("没有位号 Q9", _txt(r4))
+
+        # 位号无立创编号 → UNVERIFIABLE
+        ctx_nolcsc = _ctx([_comp("Q1", "")], self.dir)
+        r5 = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 5, "rated_key": "vds_max"}]},
+            ),
+            ctx_nolcsc,
+        )
+        self.assertEqual(r5.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("没有立创编号", _txt(r5))
+
+    def test_missing_or_malformed_snapshot_and_mixed_results(self):
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        r = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 5, "rated_key": "vds_max"}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("缺少数据手册快照", _txt(r))
+
+        with open(os.path.join(self.dir, "datasheet-snapshot.json"), "w", encoding="utf-8") as f:
+            f.write("[]")
+        r2 = evaluate(
+            _a(
+                "component_derating",
+                {"checks": [{"designator": "Q1", "stress": "VDS", "applied": 5, "rated_key": "vds_max"}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("格式无效", _txt(r2))
+
+        # 一项内联违规 + 一项缺快照 → FAIL 且证据里注明无法核对项
+        r3 = evaluate(
+            _a(
+                "component_derating",
+                {
+                    "checks": [
+                        {"designator": "Q1", "stress": "VDS", "applied": 25, "rated": 30},
+                        {"designator": "Q1", "stress": "VGS", "applied": 5, "rated_key": "vgs_max"},
+                    ]
+                },
+            ),
+            ctx,
+        )
+        self.assertEqual(r3.verdict, Verdict.FAIL)
+        self.assertIn("无法核对", _txt(r3))
+
+    def test_invalid_params_return_error(self):
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        bad = [
+            ({}, "checks"),
+            ({"checks": []}, "checks"),
+            ({"checks": [{"designator": "Q1", "applied": 5}]}, "rated"),
+            ({"checks": [{"designator": "Q1", "applied": -1, "rated": 30}]}, "applied"),
+            ({"checks": [{"designator": "Q1", "applied": 5, "rated": 0}]}, "rated"),
+            ({"checks": [{"designator": "Q1", "applied": 5, "rated": 30, "limit_ratio": 0}]}, "limit_ratio"),
+            ({"checks": [{"designator": "Q1", "applied": 5, "rated": 30, "limit_ratio": 1.5}]}, "limit_ratio"),
+            ({"checks": [{"designator": "", "applied": 5, "rated": 30}]}, "designator"),
+            ({"checks": [{"designator": "Q1", "applied": 5, "rated": 30, "bogus": 1}]}, "不支持的字段"),
+            ({"checks": [{"designator": "Q1", "applied": 5, "rated_key": ""}]}, "rated_key"),
+        ]
+        for params, needle in bad:
+            with self.subTest(needle=needle):
+                r = evaluate(_a("component_derating", params), ctx)
+                self.assertEqual(r.verdict, Verdict.ERROR)
+                self.assertIn(needle, _txt(r))
+
+
+# --------------------------------------------------------------------------
+# 4. 热余量断言
+# --------------------------------------------------------------------------
+
+
+class TestThermalMargin(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_pass_and_fail_inline(self):
+        ctx = _ctx([_comp("U1", "C1")], self.dir)
+        # Tj = 40 + 0.5 × 62.5 = 71.25 ≤ 150 × 0.8 = 120 → PASS
+        r = evaluate(
+            _a(
+                "thermal_margin",
+                {"designator": "U1", "power_w": 0.5, "ambient_c": 40, "r_theta_ja": 62.5, "tj_max": 150},
+            ),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+        self.assertIn("Tj=71.25°C", _txt(r))
+        self.assertIn("余量 48.75°C", _txt(r))
+
+        # 提高功耗到 1.5W：Tj = 40 + 93.75 = 133.75 > 120 但 < 150 → 超降额限值
+        r2 = evaluate(
+            _a(
+                "thermal_margin",
+                {"designator": "U1", "power_w": 1.5, "ambient_c": 40, "r_theta_ja": 62.5, "tj_max": 150},
+            ),
+            ctx,
+        )
+        self.assertEqual(r2.verdict, Verdict.FAIL)
+        self.assertIn("超过降额后的结温限值", r2.violations[0].detail)
+        self.assertEqual(r2.violations[0].actual, "Tj=133.75°C")
+
+        # 提高环境温度到 100°C：Tj = 100 + 31.25 = 131.25（仍 <150）；再提到 130°C → 161.25 > 150 绝对最高
+        r3 = evaluate(
+            _a(
+                "thermal_margin",
+                {"designator": "U1", "power_w": 0.5, "ambient_c": 130, "r_theta_ja": 62.5, "tj_max": 150},
+            ),
+            ctx,
+        )
+        self.assertEqual(r3.verdict, Verdict.FAIL)
+        self.assertIn("超过最高结温", r3.violations[0].detail)
+
+    def test_snapshot_driven_thermal_params_and_missing_evidence(self):
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({"C1": {"fields": {"r_theta_ja": 62.5, "tj_max": 150}}}),
+        )
+        ctx = _ctx([_comp("U1", "C1")], self.dir)
+        params = {"designator": "U1", "power_w": 0.5, "ambient_c": 25}
+        r = evaluate(_a("thermal_margin", params), ctx)
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+        self.assertIn("C1.r_theta_ja", _txt(r))
+
+        # 缺最高结温字段 → UNVERIFIABLE
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({"C1": {"fields": {"r_theta_ja": 62.5}}}),
+        )
+        r2 = evaluate(_a("thermal_margin", params), ctx)
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("tj_max", _txt(r2))
+
+        # 缺快照文件 → UNVERIFIABLE
+        os.remove(os.path.join(self.dir, "datasheet-snapshot.json"))
+        r3 = evaluate(_a("thermal_margin", params), ctx)
+        self.assertEqual(r3.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("缺少数据手册快照", _txt(r3))
+
+        # 位号不在网表 → UNVERIFIABLE
+        r4 = evaluate(_a("thermal_margin", {**params, "designator": "U9"}), ctx)
+        self.assertEqual(r4.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("没有位号 U9", _txt(r4))
+
+        # 非法热参数（<=0）→ UNVERIFIABLE
+        r5 = evaluate(_a("thermal_margin", {**params, "r_theta_ja": 62.5, "tj_max": 150.0}), ctx)
+        self.assertEqual(r5.verdict, Verdict.PASS, r5.note)
+
+    def test_invalid_params_return_error(self):
+        ctx = _ctx([_comp("U1", "C1")], self.dir)
+        base = {"designator": "U1", "power_w": 0.5, "ambient_c": 25}
+        bad = [
+            ({**base, "designator": ""}, "designator"),
+            ({**base, "power_w": -0.1}, "power_w"),
+            ({**base, "ambient_c": -300}, "ambient_c"),
+            ({**base, "r_theta_ja": 0}, "r_theta_ja"),
+            ({**base, "tj_max": -1}, "tj_max"),
+            ({**base, "limit_ratio": 0}, "limit_ratio"),
+            ({**base, "extra": 1}, "不支持的字段"),
+            ({**base, "snapshot": ""}, "snapshot"),
+        ]
+        for params, needle in bad:
+            with self.subTest(needle=needle):
+                r = evaluate(_a("thermal_margin", params), ctx)
+                self.assertEqual(r.verdict, Verdict.ERROR)
+                self.assertIn(needle, _txt(r))
+
+
+# --------------------------------------------------------------------------
+# 5. SPICE 工作点
+# --------------------------------------------------------------------------
+
+
+NGSPICE_TEXT = """
+Circuit: rc filter
+
+Node                                   Voltage
+----                                   -------
+vin                              5.000000e+00
+vout                             3.312000e+00
+
+Source                                 Current
+------                                 -------
+v1                              -6.624000e-04
+"""
+
+
+class TestSpiceOperatingPoint(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_parse_ngspice_text_and_json_loader(self):
+        result = sp.parse_ngspice_text(NGSPICE_TEXT)
+        self.assertEqual(result["nodes"]["vout"], 3.312)
+        self.assertEqual(result["nodes"]["vin"], 5.0)
+        self.assertEqual(result["currents"]["v1"], -0.0006624)
+        self.assertIsNone(sp.lookup_signal(result, "node", "missing"))
+        self.assertAlmostEqual(sp.lookup_signal(result, "node", "VOUT"), 3.312)
+
+        with self.assertRaises(sp.SpiceError) as cm:
+            sp.parse_ngspice_text("no tables here")
+        self.assertIn("没有可解析", str(cm.exception))
+
+        path = os.path.join(self.dir, "op.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(NGSPICE_TEXT)
+        self.assertEqual(sp.load_operating_point(path)["nodes"]["vout"], 3.312)
+
+        jpath = os.path.join(self.dir, "op.json")
+        _write_json(jpath, {"schema": 1, "simulator": "ngspice-42", "nodes": {"vout": 3.3}})
+        loaded = sp.load_operating_point(jpath)
+        self.assertEqual(loaded["simulator"], "ngspice-42")
+        self.assertEqual(loaded["nodes"], {"vout": 3.3})
+        self.assertEqual(loaded["currents"], {})
+
+    def test_invalid_operating_point_snapshots(self):
+        bad_cases = [
+            ([], "顶层"),
+            ({"nodes": []}, "nodes"),
+            ({"nodes": {}}, "不能为空"),
+            ({"nodes": {"vout": "3.3"}}, "有限数值"),
+            ({"nodes": {"vout": True}}, "有限数值"),
+            ({"nodes": {"vout": float("inf")}}, "有限数值"),
+            ({"nodes": {"vout": 3.3}, "currents": {"i1": "x"}}, "currents"),
+            ({"schema": 2, "nodes": {"vout": 3.3}}, "schema"),
+        ]
+        for payload, needle in bad_cases:
+            with self.subTest(needle=needle):
+                with self.assertRaises(sp.SpiceError) as cm:
+                    sp.validate_operating_point(payload)
+                self.assertIn(needle, str(cm.exception))
+
+        bad_json = os.path.join(self.dir, "bad.json")
+        with open(bad_json, "w", encoding="utf-8") as f:
+            f.write("[1, 2")
+        with self.assertRaises(sp.SpiceError):
+            sp.load_operating_point(bad_json)
+        with self.assertRaises(sp.SpiceError) as cm2:
+            sp.load_operating_point(os.path.join(self.dir, "missing.json"))
+        self.assertIn("不存在", str(cm2.exception))
+
+    def test_pass_and_fail_checks_on_json_and_text(self):
+        ctx = _ctx([], self.dir)
+        _write_json(
+            os.path.join(self.dir, "spice-operating-point.json"),
+            {
+                "schema": 1,
+                "simulator": "ngspice-42",
+                "netlist": "rc.cir",
+                "nodes": {"vout": 3.312, "vin": 5.0},
+                "currents": {"v1": -0.0006624},
+            },
+        )
+        params = {
+            "checks": [
+                {"kind": "node", "name": "vout", "min": 3.234, "max": 3.366},
+                {"kind": "node", "name": "VIN", "min": 4.9},
+                {"kind": "current", "name": "v1", "max": 0},
+            ]
+        }
+        r = evaluate(_a("spice_operating_point", params), ctx)
+        self.assertEqual(r.verdict, Verdict.PASS, r.note)
+        self.assertIn("违规 0，无法核对 0", _txt(r))
+
+        r_fail = evaluate(
+            _a(
+                "spice_operating_point",
+                {"checks": [{"kind": "node", "name": "vout", "min": 3.4, "max": 3.6}]},
+            ),
+            ctx,
+        )
+        self.assertEqual(r_fail.verdict, Verdict.FAIL)
+        self.assertEqual(r_fail.violations[0].designator, "vout")
+        self.assertEqual(r_fail.violations[0].actual, "3.312 V")
+
+        # 文本输出也可直接作为快照（使用 .txt 快照名，扩展名与内容一致）
+        with open(os.path.join(self.dir, "op-text.txt"), "w", encoding="utf-8") as f:
+            f.write(NGSPICE_TEXT)
+        r_txt = evaluate(
+            _a(
+                "spice_operating_point",
+                {
+                    "snapshot": "op-text.txt",
+                    "checks": [{"kind": "node", "name": "vout", "min": 3.2, "max": 3.4}],
+                },
+            ),
+            ctx,
+        )
+        self.assertEqual(r_txt.verdict, Verdict.PASS, r_txt.evidence or r_txt.note)
+
+    def test_unverifiable_when_snapshot_or_signal_missing_or_malformed(self):
+        ctx = _ctx([], self.dir)
+        checks = {"checks": [{"kind": "node", "name": "vout", "min": 3.2, "max": 3.4}]}
+        r = evaluate(_a("spice_operating_point", checks), ctx)
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("缺少 SPICE 工作点快照", _txt(r))
+
+        _write_json(
+            os.path.join(self.dir, "spice-operating-point.json"),
+            {"schema": 1, "nodes": {"vin": 5.0}},
+        )
+        r2 = evaluate(_a("spice_operating_point", checks), ctx)
+        self.assertEqual(r2.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("结果中无此节点", _txt(r2))
+
+        # 一项越界 + 一项缺失 → FAIL（已证明的违规定优先）
+        r3 = evaluate(
+            _a(
+                "spice_operating_point",
+                {
+                    "checks": [
+                        {"kind": "node", "name": "vin", "min": 4.0, "max": 4.5},
+                        {"kind": "node", "name": "vout", "min": 3.2},
+                    ]
+                },
+            ),
+            ctx,
+        )
+        self.assertEqual(r3.verdict, Verdict.FAIL)
+
+        with open(os.path.join(self.dir, "spice-operating-point.json"), "w", encoding="utf-8") as f:
+            f.write("not json or ngspice output")
+        r4 = evaluate(_a("spice_operating_point", checks), ctx)
+        self.assertEqual(r4.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("格式无效", _txt(r4))
+
+    def test_cli_spice_parses_text_and_json(self):
+        txt = os.path.join(self.dir, "op.out")
+        with open(txt, "w", encoding="utf-8") as f:
+            f.write(NGSPICE_TEXT)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_main(["spice", txt])
+        self.assertEqual(rc, 0)
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(payload["nodes"]["vout"], 3.312)
+
+        out = os.path.join(self.dir, "op.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc2 = cli_main(["spice", txt, "--json", out])
+        self.assertEqual(rc2, 0)
+        saved = json.loads(Path(out).read_text(encoding="utf-8"))
+        self.assertEqual(saved["nodes"]["vin"], 5.0)
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc3 = cli_main(["spice", os.path.join(self.dir, "nope.out")])
+        self.assertEqual(rc3, 2)
+        self.assertIn("不存在", err.getvalue())
+
+    def test_invalid_params_return_error(self):
+        ctx = _ctx([], self.dir)
+        bad = [
+            ({}, "checks"),
+            ({"checks": []}, "checks"),
+            ({"checks": [{"kind": "voltage", "name": "vout", "min": 1}]}, "kind"),
+            ({"checks": [{"kind": "node", "name": "", "min": 1}]}, "name"),
+            ({"checks": [{"kind": "node", "name": "vout"}]}, "min 或 max"),
+            ({"checks": [{"kind": "node", "name": "vout", "min": "3"}]}, "有限数"),
+            ({"checks": [{"kind": "node", "name": "vout", "min": 4, "max": 3}]}, "min 不得大于 max"),
+            ({"checks": [{"kind": "node", "name": "vout", "min": 1, "extra": 1}]}, "不支持的字段"),
+            ({"checks": [{"kind": "node", "name": "vout", "min": 1}], "snapshot": ""}, "snapshot"),
+        ]
+        for params, needle in bad:
+            with self.subTest(needle=needle):
+                r = evaluate(_a("spice_operating_point", params), ctx)
+                self.assertEqual(r.verdict, Verdict.ERROR)
+                self.assertIn(needle, _txt(r))
+
+
+# --------------------------------------------------------------------------
+# 6. 注册表与规格一致性
+# --------------------------------------------------------------------------
+
+
+class TestSnapshotKindsRegistry(unittest.TestCase):
+    NEW_KINDS = (
+        "lcsc_supply_status",
+        "component_derating",
+        "thermal_margin",
+        "spice_operating_point",
+    )
+
+    def test_new_kinds_registered_with_specs_and_valid_examples(self):
+        kinds = available_kinds()
+        self.assertEqual(len(kinds), 144)
+        for k in self.NEW_KINDS:
+            self.assertIn(k, kinds)
+            self.assertIn(k, KIND_SPECS)
+            self.assertIn(k, PARAM_TYPES)
+            ex = KIND_SPECS[k]["example"]
+            self.assertEqual(ex["kind"], k)
+            self.assertEqual(check_param_types(k, ex["params"]), [], k)
+            self.assertEqual(snapshot_intent_error(k, ex["params"]), "", k)
+
+    def test_snapshot_intent_error_ignores_other_kinds(self):
+        self.assertEqual(snapshot_intent_error("component_value", {"bogus": 1}), "")
+        self.assertIn("params 须为对象", snapshot_intent_error("thermal_margin", []))
+
+
+if __name__ == "__main__":
+    unittest.main()

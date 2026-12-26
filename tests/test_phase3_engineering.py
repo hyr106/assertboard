@@ -153,7 +153,7 @@ class TestDoctorCommand(unittest.TestCase):
             text = render_doctor_text(diag)
             raw_json = json.dumps(diag, ensure_ascii=False)
         self.assertTrue(diag["ok"])
-        self.assertEqual(diag["assertion_kinds_count"], 140)
+        self.assertEqual(diag["assertion_kinds_count"], 144)
         self.assertIn("deepseek", diag["llm"]["configured_vendors"])
         self.assertGreaterEqual(diag["cases"]["count"], 8)
         self.assertNotIn(sentinel, text)
@@ -290,7 +290,7 @@ class TestDoctorCommand(unittest.TestCase):
         self.assertEqual(rc, 0)
         payload = json.loads(buf.getvalue())
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["assertion_kinds_count"], 140)
+        self.assertEqual(payload["assertion_kinds_count"], 144)
 
     def test_doctor_rejects_invalid_timeout_at_cli_and_library_level(self):
         import io

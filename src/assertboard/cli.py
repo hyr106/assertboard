@@ -439,6 +439,72 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     return 0 if payload["gate"]["passed"] else 1
 
 
+def _cmd_datasheet(args: argparse.Namespace) -> int:
+    """离线抽取数据手册 PDF 的文本与关键参数（降额/热参数的来源）。"""
+    import json
+
+    from .evidence.datasheet import DatasheetError, extract_pdf_text, parse_datasheet_fields
+
+    try:
+        info = extract_pdf_text(args.pdf)
+    except DatasheetError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    parsed = parse_datasheet_fields(info["text"])
+    payload = {
+        "pdf": str(args.pdf),
+        "pages_estimate": info["pages_estimate"],
+        "chars": info["chars"],
+        "fields": parsed["fields"],
+        "conflicts": parsed["conflicts"],
+        "snippets": parsed["snippets"],
+    }
+    if args.mpn:
+        payload["mpn"] = args.mpn
+    if args.lcsc:
+        payload["lcsc"] = args.lcsc
+    if args.text:
+        payload["text"] = info["text"]
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    if args.json:
+        try:
+            _preflight_output_target(args.json, "手册抽取结果")
+            _write_text_atomic(args.json, text)
+        except OSError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
+        print(f"已抽取手册字段 {len(parsed['fields'])} 个 → {args.json}")
+    else:
+        print(text, end="")
+    return 0
+
+
+def _cmd_spice(args: argparse.Namespace) -> int:
+    """解析 SPICE 工作点结果（JSON 或 ngspice 文本输出）并输出统一快照 JSON。"""
+    import json
+
+    from .evidence.spice import SpiceError, load_operating_point
+
+    try:
+        result = load_operating_point(args.file)
+    except SpiceError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+    payload = {"source": str(args.file), **result}
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    if args.json:
+        try:
+            _preflight_output_target(args.json, "工作点 JSON")
+            _write_text_atomic(args.json, text)
+        except OSError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
+        print(f"节点 {len(result['nodes'])} 个 / 支路 {len(result['currents'])} 个 → {args.json}")
+    else:
+        print(text, end="")
+    return 0
+
+
 def _cmd_format_check(args: argparse.Namespace) -> int:
     import json
 
@@ -2046,6 +2112,19 @@ def main(argv: list[str] | None = None) -> int:
     p_gate.add_argument("--junit", help="输出 JUnit XML 路径")
     p_gate.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_gate.set_defaults(func=_cmd_gate)
+
+    p_ds = sub.add_parser("datasheet", help="离线抽取数据手册 PDF 的文本与关键参数（降额/热参数来源）")
+    p_ds.add_argument("pdf", help="数据手册 PDF 路径")
+    p_ds.add_argument("--mpn", help="可选：器件型号（写入输出，便于归档）")
+    p_ds.add_argument("--lcsc", help="可选：立创编号（写入输出，便于归档）")
+    p_ds.add_argument("--text", action="store_true", help="在输出 JSON 中附带完整抽取文本")
+    p_ds.add_argument("--json", help="把抽取结果原子写入该 JSON 文件（缺省打印到标准输出）")
+    p_ds.set_defaults(func=_cmd_datasheet)
+
+    p_sp = sub.add_parser("spice", help="解析 SPICE 工作点结果（JSON 或 ngspice 文本输出）为统一快照 JSON")
+    p_sp.add_argument("file", help="工作点结果文件（.json 快照或 ngspice 批处理输出文本）")
+    p_sp.add_argument("--json", help="把归一化工作点 JSON 原子写入该文件（缺省打印到标准输出）")
+    p_sp.set_defaults(func=_cmd_spice)
 
     p_format = sub.add_parser("format-check", help="用嘉立创官方校验器预检 .eprj3 的源文件")
     p_format.add_argument("project", type=Path, help=".eprj3 文件或含单个 .eprj3 的工程目录")

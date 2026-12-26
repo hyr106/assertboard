@@ -13,13 +13,13 @@
 
 | 指标 | 数值 |
 |---|---|
-| 断言种类总数 | 140 |
+| 断言种类总数 | 144 |
 | 可盲审案例 | 16 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
 | 盲审记录文件（扫描 / 含有效盲审调用） | 35 / 14 |
 | covered（≥3 家） | 75 |
 | partial | 0 |
 | missing | 0 |
-| no_local_case（无法盲审的缺口） | 65 |
+| no_local_case（无法盲审的缺口） | 69 |
 
 ## covered 明细
 
@@ -111,6 +111,7 @@
 | `bom_quantity_matches_components` | official-6layer-esp32p4, prompt-badge-4layer |
 | `buck_boost_inductor_and_diode` | 仅单测（未进入任何案例） |
 | `can_rs485_termination_present` | 仅单测（未进入任何案例） |
+| `component_derating` | 仅单测（未进入任何案例） |
 | `component_mpn_allowlist` | 仅单测（未进入任何案例） |
 | `component_mpn_pcb_footprint_pair` | 仅单测（未进入任何案例） |
 | `component_value_range` | 仅单测（未进入任何案例） |
@@ -123,6 +124,7 @@
 | `i2c_pullup_bus_integrity` | 仅单测（未进入任何案例） |
 | `key_part_present` | official-6layer-esp32p4, prompt-badge-4layer |
 | `lcsc_coverage` | official-6layer-esp32p4, prompt-badge-4layer |
+| `lcsc_supply_status` | 仅单测（未进入任何案例） |
 | `ldo_buck_in_out_caps` | 仅单测（未进入任何案例） |
 | `led_matrix_connectivity` | prompt-badge-4layer |
 | `manufacture_files_nonempty` | official-6layer-esp32p4, prompt-badge-4layer |
@@ -167,6 +169,8 @@
 | `sch_erc_clean` | official-6layer-esp32p4, prompt-badge-4layer |
 | `sd_emmc_bus_pullups` | 仅单测（未进入任何案例） |
 | `spi_bus_integrity` | 仅单测（未进入任何案例） |
+| `spice_operating_point` | 仅单测（未进入任何案例） |
+| `thermal_margin` | 仅单测（未进入任何案例） |
 | `uart_tx_rx_crossover` | 仅单测（未进入任何案例） |
 | `usb_cc_and_vbus_protection` | 仅单测（未进入任何案例） |
 | `voltage_divider_ratio` | 仅单测（未进入任何案例） |

@@ -9,11 +9,11 @@ description: >-
   "网表核对", "BOM 一致性", "PCB 连通性", "设计意图是否符合", "验收报告".
 ---
 
-# AssertBoard — 断言式板级验收（140 类断言 · 18 个可运行案例）
+# AssertBoard — 断言式板级验收（144 类断言 · 18 个可运行案例）
 
 投板前的**独立验收层**：不生成设计，只审计工程文件。
 判定基准是用户给出的**设计意图**，不是工艺规则——这正是 ERC/DRC 查不出的部分。
-支持双层、四层、六层与八层高速板，覆盖**电路拓扑、端口/总线/调试防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、BOM 与运行时取证**六大域共 **140 类**确定性断言。
+支持双层、四层、六层与八层高速板，覆盖**电路拓扑、端口/总线/调试防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、BOM 与运行时取证**六大域共 **144 类**确定性断言。
 
 ## 定位与边界（先读这段）
 
@@ -28,7 +28,7 @@ description: >-
 
 | 资源 | 路径 | 何时查阅 / 调用 |
 |---|---|---|
-| 140 类断言全目录速查 | `references/assertion-catalog-140.md` | 编写或审阅断言集、核对精确 `kind` 名称与参数键时 |
+| 144 类断言全目录速查 | `references/assertion-catalog-144.md` | 编写或审阅断言集、核对精确 `kind` 名称与参数键时 |
 | 四大标准作业流程 | `references/workflows.md` | 执行上游交接 / 意图生成+盲审 / 6-8 层高速验收 / 分级修复回归时 |
 | `intent.md` 标准模板 | `references/intent-templates.md` | 帮用户从零整理双层 MCU、Type-C、多总线或 8 层高速设计意图时 |
 | 零依赖一键预检脚本 | `scripts/preflight.py` | 宿主 Agent 想用一条命令串联 `doctor` + B1–B10 盲区审计 + `run --html` 时 |
@@ -50,7 +50,7 @@ python skill/assertboard/scripts/repair_preview.py cases/breath-led --md out/rep
 cd "$REPO"
 export PYTHONPATH=src        # Windows PowerShell: $env:PYTHONPATH="src"
 python -m assertboard kinds
-# 写断言前先查单类规格（摘要 / 参数说明 / 参数类型 / 示例），或导出 140 类全量 JSON 规格
+# 写断言前先查单类规格（摘要 / 参数说明 / 参数类型 / 示例），或导出 144 类全量 JSON 规格
 python -m assertboard kinds --describe pin_floating
 python -m assertboard kinds --json
 ```
@@ -88,7 +88,7 @@ python -m assertboard crosscheck cases/breath-led \
     --blind --workers 5 --retries 2 --retry-delay 3 --max-calls 100 \
     --conflict-recheck --json out.json --md out.md --record record.json
 
-# 5. 用模型把设计意图转成断言集（自动启用：意图驱动 140 类 kind 路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）
+# 5. 用模型把设计意图转成断言集（自动启用：意图驱动 144 类 kind 路由 + B1–B10 盲区自审 + 零定义 ERROR dry-run 闭环）
 python -m assertboard generate cases/breath-led \
     --intent-file cases/breath-led/intent.md \
     --with-engineering-evidence \
@@ -115,7 +115,7 @@ python -m assertboard diff before.json after.json --md diff.md --sarif diff.sari
 python -m assertboard gate after.json --since before.json --fail-on new-fail --json gate.json
 python -m assertboard gate after.json --fail-on any-fail --sarif gate.sarif --junit gate.xml
 
-# 11. 一键环境与就绪度自检（Python / 140 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
+# 11. 一键环境与就绪度自检（Python / 144 类断言 / lceda-pro CLI / 模型配置 / 案例健康度）
 python -m assertboard doctor --no-eda
 
 # 12. 复核员 API 预检（正式多模型检验前逐个探测可用性/余额，每次每家仅 1 条极小请求、不重试）
@@ -153,7 +153,7 @@ python -m assertboard generate cases/breath-led --intent-file cases/breath-led/i
   - `OTHER`（其他）：人工复核。断言 `note` 内写有「建议验证方法：…」时，报告优先采用该针对性建议。
 - `suggest_templates`：会产出该 `kind` 候选断言的领域模板包列表（`{"module","name"}`）。目前内置 6 个只读模板包：`mcu_min`（MCU 最小系统）、`i2c`（I2C 总线）、`usb_c`（USB Type-C）、`power`（LDO/Buck 电源）、`charger`（锂电充电）、`can_rs485`（CAN/RS-485）。`assertboard suggest <case> [--modules ...] [--all] [--json out.json] [--md out.md]` 只读输出候选，`auto_write=false`；候选 `source` 均为待补占位，`inferred=false` 的候选还带 `needs_input`，必须补齐意图依据后才能合并进 `assertions.json`。
 
-完整的分域断言目录、默认严重度列、UNV 原因码表和模板包清单见 `references/assertion-catalog-140.md` 附表。
+完整的分域断言目录、默认严重度列、UNV 原因码表和模板包清单见 `references/assertion-catalog-144.md` 附表。
 
 ## 报告怎么读
 

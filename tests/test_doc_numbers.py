@@ -53,7 +53,7 @@ class TestDocNumbers(unittest.TestCase):
         computed, checks = self.mod.check_all(ROOT)
         failed = [(n, d) for n, ok, d in checks if not ok]
         self.assertEqual(failed, [], f"文档数字校验未通过: {failed}")
-        self.assertEqual(computed["kinds"], 140)
+        self.assertEqual(computed["kinds"], 144)
 
         # 批次 BS：README「案例 1 预期结果」示例块必须与现行 CLI 实跑输出一致（只忽略随运行时刻变化的「生成时间」行）
         from assertboard import cli

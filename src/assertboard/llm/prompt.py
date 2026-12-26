@@ -50,7 +50,7 @@ from ..intent_params import (
     via_annular_ring_intent_error, via_in_pad_check_intent_error, via_span_intent_error,
     via_stub_max_intent_error, via_to_via_clearance_intent_error,
     via_track_clearance_intent_error, voltage_divider_ratio_intent_error,
-    coverage_intent_error, production_intent_error,
+    coverage_intent_error, production_intent_error, snapshot_intent_error,
 )
 
 # kind -> 参数类型约束。用于生成阶段的类型校验。
@@ -410,6 +410,17 @@ PARAM_TYPES: dict[str, dict[str, str]] = {
     },
     "bom_supplier_part_present": {"exclude": "array"},
     "pcb_silkscreen_over_via": {"margin_mm": "number"},
+    "lcsc_supply_status": {
+        "snapshot": "str", "boards": "int", "allowed_lifecycle": "array",
+        "ignore_designators": "array", "max_total_cost": "number",
+    },
+    "component_derating": {"checks": "array", "snapshot": "str"},
+    "thermal_margin": {
+        "designator": "str", "power_w": "number", "ambient_c": "number",
+        "r_theta_ja": "number", "r_theta_key": "str", "tj_max": "number",
+        "tj_max_key": "str", "limit_ratio": "number", "snapshot": "str",
+    },
+    "spice_operating_point": {"snapshot": "str", "checks": "array"},
 }
 
 
@@ -443,6 +454,9 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
     coverage_error = coverage_intent_error(kind, params)
     if coverage_error:
         errors.append(coverage_error)
+    snapshot_error = snapshot_intent_error(kind, params)
+    if snapshot_error:
+        errors.append(snapshot_error)
     spec = PARAM_TYPES.get(kind, {})
 
     for key, expect in spec.items():
@@ -2749,6 +2763,106 @@ KIND_SPECS: dict[str, dict[str, Any]] = {
             "params": {"margin_mm": 0.05},
         },
     },
+    "lcsc_supply_status": {
+        "summary": (
+            "按离线供应快照（supply-snapshot.json）判定贴片器件的库存、EOL 生命周期与 BOM 成本"
+            "（快照缺失/未覆盖编号一律 UNVERIFIABLE；客户端 API 无库存字段，必须归档快照后才能判定）"
+        ),
+        "params": {
+            "snapshot": '选填。离线供应快照路径（相对案例目录），默认 "supply-snapshot.json"',
+            "boards": "选填。需求板数（正整数，默认 1）；库存需求 = 关联位号数 × boards",
+            "allowed_lifecycle": '选填。允许的生命周期数组，默认 ["active"]；可加 "nrnd"',
+            "ignore_designators": "选填。豁免位号数组（如不贴的测试点）",
+            "max_total_cost": "选填。整板 BOM 成本上限（快照货币单位，正数）；需快照给出单价",
+        },
+        "example": {
+            "id": "P-33",
+            "kind": "lcsc_supply_status",
+            "description": "全部贴片器件在供应快照中库存充足、生命周期为 active，10 块板 BOM 成本不超过 300 元",
+            "params": {
+                "snapshot": "supply-snapshot.json",
+                "boards": 10,
+                "allowed_lifecycle": ["active"],
+                "max_total_cost": 300,
+            },
+        },
+    },
+    "component_derating": {
+        "summary": (
+            "逐项核对器件工作应力 ≤ 额定值 × 降额系数：额定值可内联，也可按 rated_key 从数据手册快照"
+            "（datasheet-snapshot.json）取；证据缺失（快照/字段/位号）UNVERIFIABLE，超限 FAIL"
+        ),
+        "params": {
+            "checks": (
+                "必填。每项 {designator, stress?, applied, rated? | rated_key?, limit_ratio?}；"
+                "applied 为最坏工况应力（电压 V / 电流 A / 功率 W / 温度 °C），"
+                "limit_ratio 默认 0.8（0<r≤1），rated 与 rated_key 至少给一个"
+            ),
+            "snapshot": '选填。数据手册快照路径（相对案例目录），默认 "datasheet-snapshot.json"',
+        },
+        "example": {
+            "id": "P-34",
+            "kind": "component_derating",
+            "description": "Q1 的 VDS 在 24V 工作电压下不超过 30V 额定值的 80%",
+            "params": {
+                "checks": [
+                    {"designator": "Q1", "stress": "VDS", "applied": 24, "rated": 30, "limit_ratio": 0.8}
+                ]
+            },
+        },
+    },
+    "thermal_margin": {
+        "summary": (
+            "按 Tj = Ta + P × RθJA 估算结温并核对降额后的结温限值（Tj,max × limit_ratio）；"
+            "热阻/最高结温可内联或取自数据手册快照"
+        ),
+        "params": {
+            "designator": "必填。器件位号",
+            "power_w": "必填。器件耗散功率（W，≥ 0）",
+            "ambient_c": "必填。环境温度（°C）",
+            "r_theta_ja": "选填。结到环境热阻（°C/W，> 0）；缺省用 r_theta_key 从手册快照取",
+            "r_theta_key": '选填。手册快照字段名，默认 "r_theta_ja"',
+            "tj_max": "选填。最高结温（°C，> 0）；缺省用 tj_max_key 从手册快照取",
+            "tj_max_key": '选填。手册快照字段名，默认 "tj_max"',
+            "limit_ratio": "选填。结温降额系数（0<r≤1），默认 0.8",
+            "snapshot": '选填。数据手册快照路径（相对案例目录），默认 "datasheet-snapshot.json"',
+        },
+        "example": {
+            "id": "P-35",
+            "kind": "thermal_margin",
+            "description": "U2 在 0.5W 功耗、40°C 环境下结温不超过 150°C 的 80%",
+            "params": {
+                "designator": "U2",
+                "power_w": 0.5,
+                "ambient_c": 40,
+                "r_theta_ja": 62.5,
+                "tj_max": 150,
+                "limit_ratio": 0.8,
+            },
+        },
+    },
+    "spice_operating_point": {
+        "summary": (
+            "核对离线 SPICE 工作点快照（JSON 或 ngspice 文本输出）中指定节点电压/支路电流是否落在"
+            "设计窗口内；引擎不直接运行仿真器，缺失快照或信号一律 UNVERIFIABLE"
+        ),
+        "params": {
+            "snapshot": '选填。工作点快照路径（相对案例目录），默认 "spice-operating-point.json"',
+            "checks": (
+                "必填。每项 {kind: \"node\"|\"current\", name, min?, max?}；min/max 至少给一个，"
+                "节点单位 V、支路单位 A"
+            ),
+        },
+        "example": {
+            "id": "P-36",
+            "kind": "spice_operating_point",
+            "description": "RC 滤波输出节点 vout 在 3.234V–3.366V 之间",
+            "params": {
+                "snapshot": "spice-operating-point.json",
+                "checks": [{"kind": "node", "name": "vout", "min": 3.234, "max": 3.366}],
+            },
+        },
+    },
 }
 
 
@@ -2959,6 +3073,10 @@ _INTENT_KIND_ROUTES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     )),
     (("丝印压过孔", "丝印到过孔", "过孔上丝印"), ("pcb_silkscreen_over_via", "pcb_silkscreen_over_pad")),
     (("孤儿铜", "残留走线", "铜网络同步", "网络同步"), ("pcb_copper_net_sync", "pcb_net_sync")),
+    (("库存", "有货", "缺货", "贴片库", "生命周期", "eol", "nrnd", "停产", "bom 成本", "bom成本"), ("lcsc_supply_status",)),
+    (("降额", "derating", "额定值", "绝对最大", "耐压余量"), ("component_derating",)),
+    (("结温", "热阻", "温升", "热预算", "thermal", "rθja", "rthja"), ("thermal_margin", "pcb_thermal_via_array")),
+    (("spice", "仿真", "工作点", "静态工作点", "op 分析"), ("spice_operating_point",)),
 )
 
 

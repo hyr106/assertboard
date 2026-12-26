@@ -155,11 +155,11 @@ class TestDryRunDefinitionErrorGuard(unittest.TestCase):
 
 
 class TestModularSkillPackage(unittest.TestCase):
-    def test_skill_files_and_140_kind_catalog_parity(self) -> None:
+    def test_skill_files_and_144_kind_catalog_parity(self) -> None:
         skill_dir = REPO_ROOT / "skill" / "assertboard"
         skill_md = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
         for rel in (
-            "references/assertion-catalog-140.md",
+            "references/assertion-catalog-144.md",
             "references/workflows.md",
             "references/intent-templates.md",
             "scripts/preflight.py",
@@ -168,9 +168,9 @@ class TestModularSkillPackage(unittest.TestCase):
             self.assertIn(rel, skill_md, f"SKILL.md 缺少对 {rel} 的引用")
             self.assertTrue((skill_dir / rel).is_file(), f"缺少文件: {rel}")
 
-        catalog_text = (skill_dir / "references" / "assertion-catalog-140.md").read_text(encoding="utf-8")
+        catalog_text = (skill_dir / "references" / "assertion-catalog-144.md").read_text(encoding="utf-8")
         missing = [k for k in KIND_SPECS if f"`{k}`" not in catalog_text]
-        self.assertEqual(missing, [], f"140 类断言速查目录缺失 kind: {missing}")
+        self.assertEqual(missing, [], f"144 类断言速查目录缺失 kind: {missing}")
 
     def test_repair_preview_script_and_mcp_regression_flag(self) -> None:
         script = str(REPO_ROOT / "skill" / "assertboard" / "scripts" / "repair_preview.py")

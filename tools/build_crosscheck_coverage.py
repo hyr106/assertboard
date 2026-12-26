@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""构建 140 类断言的盲审覆盖矩阵（kind × 真实复核员）。
+"""构建 144 类断言的盲审覆盖矩阵（kind × 真实复核员）。
 
 口径
 ----
@@ -280,7 +280,7 @@ def render_markdown(summary: dict) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="构建/校验 140 类断言盲审覆盖矩阵")
+    ap = argparse.ArgumentParser(description="构建/校验 144 类断言盲审覆盖矩阵")
     ap.add_argument("--check", action="store_true", help="只校验台账是否最新且无缺口，不写文件")
     ap.add_argument("--outdir", default=str(DEFAULT_OUT), help="台账输出目录")
     args = ap.parse_args()

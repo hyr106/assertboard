@@ -1,6 +1,6 @@
-# AssertBoard 140 类断言全目录速查（按工程域分类）
+# AssertBoard 144 类断言全目录速查（按工程域分类）
 
-> 由 `src/assertboard/llm/prompt.py` 中的 `KIND_SPECS` 与 `src/assertboard/severity.py` 中的默认分级同步生成（共 140 类）。任何手写断言或 `assertboard generate` 均须严格使用下表精确 `kind` 名称与参数键，禁止杜撰未注册类型。逐条规格、默认严重度、UNVERIFIABLE 原因码与补齐建议、关联 `suggest` 模板包可用 `python -m assertboard kinds --describe <kind> --json` 查询全量字段。
+> 由 `src/assertboard/llm/prompt.py` 中的 `KIND_SPECS` 与 `src/assertboard/severity.py` 中的默认分级同步生成（共 144 类）。任何手写断言或 `assertboard generate` 均须严格使用下表精确 `kind` 名称与参数键，禁止杜撰未注册类型。逐条规格、默认严重度、UNVERIFIABLE 原因码与补齐建议、关联 `suggest` 模板包可用 `python -m assertboard kinds --describe <kind> --json` 查询全量字段。
 
 ## 一、电路拓扑、网络连通与器件属性（25 类）
 
@@ -176,6 +176,17 @@
 | `gerber_members_nonempty` | `blocker` | Gerber ZIP 内生产图层条目非空（>= min_bytes）且包含必需扩展名图层 | `file`, `min_bytes`, `extensions`, `required_extensions` |
 | `bom_supplier_part_present` | `major` | 非 DNP BOM 物料行须有有效立创编号（Supplier Part） | `exclude` |
 | `pcb_silkscreen_over_via` | `minor` | 同面丝印不得压覆接触对应外层的过孔铜环（可按 margin_mm 退让） | `margin_mm` |
+
+## 八、器件离线快照：供应 / 降额 / 热 / SPICE（4 类）
+
+> 这四类断言只读随案例归档的离线快照（`supply-snapshot.json`、`datasheet-snapshot.json`、`spice-operating-point.json`），不联网、不运行仿真器；快照或字段缺失一律 UNVERIFIABLE。手册字段可用 `python -m assertboard datasheet <pdf>` 抽取，工作点可用 `python -m assertboard spice <file>` 归一化。
+
+| `kind` | 默认严重度 | 判定能力 | 参数键 |
+|---|---|---|---|
+| `lcsc_supply_status` | `major` | 按离线供应快照判定贴片库存、EOL 生命周期与 BOM 成本（把「贴片库有货」从 UNVERIFIABLE 变为可判定） | `snapshot`, `boards`, `allowed_lifecycle`, `ignore_designators`, `max_total_cost` |
+| `component_derating` | `major` | 逐项核对工作应力 ≤ 额定值 × 降额系数；额定值可内联或按 `rated_key` 取自数据手册快照 | `checks`, `snapshot` |
+| `thermal_margin` | `major` | 按 Tj = Ta + P × RθJA 估算结温并核对降额后的结温限值 | `designator`, `power_w`, `ambient_c`, `r_theta_ja`, `r_theta_key`, `tj_max`, `tj_max_key`, `limit_ratio`, `snapshot` |
+| `spice_operating_point` | `major` | 核对离线 SPICE 工作点（JSON 或 ngspice 输出）中节点电压/支路电流是否落在设计窗口内 | `snapshot`, `checks` |
 
 ## 附一、默认严重度与投板结论
 

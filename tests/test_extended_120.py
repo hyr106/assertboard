@@ -378,9 +378,9 @@ class TestAdvancedPcbAndOrphanKinds111To120(unittest.TestCase):
 class TestRegistry140Kinds(unittest.TestCase):
     def test_exact_140_kinds_and_all_examples_valid(self):
         kinds = available_kinds()
-        self.assertEqual(len(kinds), 140)
-        self.assertEqual(len(KIND_SPECS), 140)
-        self.assertEqual(len(PARAM_TYPES), 140)
+        self.assertEqual(len(kinds), 144)
+        self.assertEqual(len(KIND_SPECS), 144)
+        self.assertEqual(len(PARAM_TYPES), 144)
         for k in kinds:
             ex = KIND_SPECS[k]["example"]
             self.assertEqual(ex["kind"], k)

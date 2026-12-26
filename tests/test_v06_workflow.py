@@ -64,7 +64,7 @@ def _report_result(rid: str, verdict: str, kind: str = "component_value", severi
 class TestSeverity(unittest.TestCase):
     def test_severity_sets_are_consistent(self):
         kinds = set(available_kinds())
-        self.assertEqual(len(kinds), 140)
+        self.assertEqual(len(kinds), 144)
         self.assertFalse(BLOCKER_KINDS & MINOR_KINDS, "blocker 与 minor 集合不得重叠")
         for kind in kinds:
             self.assertIn(resolve_severity(kind), SEVERITIES)

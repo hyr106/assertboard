@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""断言类型测试覆盖守护：确认 140 类断言在回归测试里每类都真正求值且 PASS/FAIL 双向覆盖。
+"""断言类型测试覆盖守护：确认 144 类断言在回归测试里每类都真正求值且 PASS/FAIL 双向覆盖。
 
 实现方式
 --------
@@ -11,7 +11,7 @@
 
 用法：
     PYTHONPATH=src python tools/check_kind_test_coverage.py
-退出码：0 = 测试全过且 140 类全部被求值并具备 PASS/FAIL 双向覆盖；1 = 有失败或覆盖缺口。
+退出码：0 = 测试全过且 144 类全部被求值并具备 PASS/FAIL 双向覆盖；1 = 有失败或覆盖缺口。
 """
 
 from __future__ import annotations

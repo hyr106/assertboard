@@ -519,7 +519,7 @@ class TestProductionAndSilkCoverage(unittest.TestCase):
 
     def test_all_140_kinds_registered_and_examples_valid(self):
         kinds = available_kinds()
-        self.assertEqual(len(kinds), 140)
+        self.assertEqual(len(kinds), 144)
         for kind in kinds:
             self.assertIn(kind, KIND_SPECS)
             self.assertIn(kind, PARAM_TYPES)

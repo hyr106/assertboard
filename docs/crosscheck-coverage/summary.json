@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "min_reviewers": 3,
-  "total_kinds": 140,
+  "total_kinds": 144,
   "blind_capable_cases": {
     "breath-led": 35068,
     "crystal-guard-min": 16839,
@@ -30,7 +30,7 @@
     "covered": 75,
     "partial": 0,
     "missing": 0,
-    "no_local_case": 65
+    "no_local_case": 69
   },
   "actionable_kinds": 75,
   "kinds": [
@@ -260,6 +260,18 @@
         "docs/crosscheck-runs/pass-all-5vendor/breath-led.record.json",
         "docs/crosscheck-runs/v6-5vendor/dfm-prod-min.record.json"
       ]
+    },
+    {
+      "kind": "component_derating",
+      "status": "no_local_case",
+      "reviewer_count": 0,
+      "reviewers": [],
+      "vendor_count": 0,
+      "case_count": 0,
+      "assertion_count": 0,
+      "local_cases": [],
+      "no_local_fact_cases": [],
+      "records": []
     },
     {
       "kind": "component_footprint",
@@ -654,6 +666,18 @@
         "docs/crosscheck-runs/v5-5vendor-detector-fp/breath-led.record.json",
         "docs/crosscheck-runs/v5-5vendor/breath-led.record.json"
       ]
+    },
+    {
+      "kind": "lcsc_supply_status",
+      "status": "no_local_case",
+      "reviewer_count": 0,
+      "reviewers": [],
+      "vendor_count": 0,
+      "case_count": 0,
+      "assertion_count": 0,
+      "local_cases": [],
+      "no_local_fact_cases": [],
+      "records": []
     },
     {
       "kind": "ldo_buck_in_out_caps",
@@ -2574,6 +2598,30 @@
     },
     {
       "kind": "spi_bus_integrity",
+      "status": "no_local_case",
+      "reviewer_count": 0,
+      "reviewers": [],
+      "vendor_count": 0,
+      "case_count": 0,
+      "assertion_count": 0,
+      "local_cases": [],
+      "no_local_fact_cases": [],
+      "records": []
+    },
+    {
+      "kind": "spice_operating_point",
+      "status": "no_local_case",
+      "reviewer_count": 0,
+      "reviewers": [],
+      "vendor_count": 0,
+      "case_count": 0,
+      "assertion_count": 0,
+      "local_cases": [],
+      "no_local_fact_cases": [],
+      "records": []
+    },
+    {
+      "kind": "thermal_margin",
       "status": "no_local_case",
       "reviewer_count": 0,
       "reviewers": [],

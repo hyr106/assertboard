@@ -32,7 +32,7 @@ class CoverageLedgerTest(unittest.TestCase):
         self.assertEqual(counts["partial"], 0)
         self.assertEqual(counts["missing"], 0)
         self.assertEqual(self.summary["min_reviewers"], 3)
-        self.assertEqual(self.summary["total_kinds"], 140)
+        self.assertEqual(self.summary["total_kinds"], 144)
         for row in self.summary["kinds"]:
             if row["status"] == "covered":
                 self.assertGreaterEqual(row["reviewer_count"], 3, row["kind"])

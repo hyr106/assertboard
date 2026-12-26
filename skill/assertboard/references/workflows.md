@@ -11,7 +11,7 @@
 ### CLI 形态
 ```bash
 export PYTHONPATH=src
-# 1. 一键环境自检（确认 Python / 140 类断言 / 本地 lceda-pro 就绪）
+# 1. 一键环境自检（确认 Python / 144 类断言 / 本地 lceda-pro 就绪）
 python -m assertboard doctor
 
 # 2. 无人值守交接（自动在副本打开 .eprj3、取证、判定、输出 gate.json + report.html + repair-proposals.json）
@@ -89,7 +89,7 @@ python -m assertboard run cases/eight-layer-hs \
 python -m assertboard inject cases/eight-layer-hs --json inject.json --md inject.md
 ```
 
-**高速板必查重点（参考 `4.5 过孔明细` 与 `assertion-catalog-140.md` 第三、四域）**：
+**高速板必查重点（参考 `4.5 过孔明细` 与 `assertion-catalog-144.md` 第三、四域）**：
 1. 叠层与参考邻接：`pcb_layer_count`、`pcb_stackup`、`pcb_stackup_thickness`、`pcb_signal_layer_reference_adjacent`。
 2. 差分与等长：`pcb_diff_pair_length_match`、`pcb_diff_pair_coupling_and_split`、`pcb_diff_pair_via_symmetry`、`pcb_bus_length_match`、`pcb_stub_trace_max_length`。
 3. 过孔残桩与回流：`pcb_via_stub_max`（配合 `via_ids`）、`pcb_return_via_proximity`（配合 `via_ids`）、`pcb_via_span`、`pcb_power_via_array`。

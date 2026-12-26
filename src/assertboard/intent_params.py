@@ -1530,3 +1530,163 @@ def production_intent_error(kind: str, params: dict) -> str:
         if "max_count" in params and not _non_negative_int(params["max_count"]):
             return "max_count 须为非负整数"
     return ""
+
+
+# --------------------------------------------------------------------------
+# 141–144 类：器件离线快照断言（供应状态 / 降额 / 热余量 / SPICE 工作点）
+# --------------------------------------------------------------------------
+
+SNAPSHOT_KINDS = frozenset({
+    "lcsc_supply_status",
+    "component_derating",
+    "thermal_margin",
+    "spice_operating_point",
+})
+
+
+def _positive_int(value: object) -> bool:
+    return type(value) is int and value >= 1
+
+
+def _snapshot_path_ok(params: dict) -> str:
+    if "snapshot" not in params:
+        return ""
+    val = params["snapshot"]
+    if not isinstance(val, str) or not val.strip():
+        return "snapshot 须为非空路径字符串"
+    return ""
+
+
+def snapshot_intent_error(kind: str, params: dict) -> str:
+    """校验 141–144 类快照断言的参数语义；合法返回空串。"""
+    if kind not in SNAPSHOT_KINDS:
+        return ""
+    if not isinstance(params, dict):
+        return "params 须为对象（dict）"
+
+    if kind == "lcsc_supply_status":
+        err = _snapshot_path_ok(params)
+        if err:
+            return err
+        if "boards" in params and not _positive_int(params["boards"]):
+            return "boards 须为正整数"
+        if "allowed_lifecycle" in params:
+            from .evidence.supply import LIFECYCLE_VALUES
+
+            allowed = params["allowed_lifecycle"]
+            if not _str_list_ok(allowed):
+                return "allowed_lifecycle 须为非空字符串数组"
+            bad = [x for x in allowed if x.strip().lower() not in LIFECYCLE_VALUES]
+            if bad:
+                return f"allowed_lifecycle 含不支持的生命周期 {bad}；仅支持 {list(LIFECYCLE_VALUES)}"
+        if "ignore_designators" in params:
+            if not _str_list_ok(params["ignore_designators"], allow_empty=True):
+                return "ignore_designators 须为字符串数组"
+        if "max_total_cost" in params:
+            cost = params["max_total_cost"]
+            if not _finite_number(cost) or cost <= 0:
+                return "max_total_cost 须为有限正数"
+        return ""
+
+    if kind == "component_derating":
+        err = _snapshot_path_ok(params)
+        if err:
+            return err
+        checks = params.get("checks")
+        if not isinstance(checks, list) or not checks:
+            return "checks 须为非空数组，每项包含 designator / applied 与 rated 或 rated_key"
+        allowed_keys = {"designator", "stress", "applied", "rated", "rated_key", "limit_ratio"}
+        for i, item in enumerate(checks):
+            if not isinstance(item, dict):
+                return f"checks[{i}] 须为对象"
+            unknown = sorted(set(item) - allowed_keys, key=str)
+            if unknown:
+                return f"checks[{i}] 含不支持的字段 {unknown}；仅支持 {sorted(allowed_keys)}"
+            des = item.get("designator")
+            if not isinstance(des, str) or not des.strip():
+                return f"checks[{i}].designator 须为非空位号"
+            applied = item.get("applied")
+            if not _finite_number(applied) or applied < 0:
+                return f"checks[{i}].applied 须为有限非负数"
+            if "stress" in item and (not isinstance(item["stress"], str) or not item["stress"].strip()):
+                return f"checks[{i}].stress 须为非空字符串"
+            has_rated = "rated" in item and item["rated"] is not None
+            has_key = "rated_key" in item and item["rated_key"] is not None
+            if not has_rated and not has_key:
+                return f"checks[{i}] 必须给出 rated（内联额定值）或 rated_key（手册快照字段名）"
+            if has_rated:
+                rated = item["rated"]
+                if not _finite_number(rated) or rated <= 0:
+                    return f"checks[{i}].rated 须为有限正数"
+            if has_key:
+                key = item["rated_key"]
+                if not isinstance(key, str) or not key.strip():
+                    return f"checks[{i}].rated_key 须为非空字符串"
+            if "limit_ratio" in item:
+                ratio = item["limit_ratio"]
+                if not _finite_number(ratio) or not (0 < ratio <= 1):
+                    return f"checks[{i}].limit_ratio 须为 (0, 1] 内的有限数"
+        return ""
+
+    if kind == "thermal_margin":
+        err = _snapshot_path_ok(params)
+        if err:
+            return err
+        allowed_keys = {
+            "designator", "power_w", "ambient_c", "r_theta_ja", "r_theta_key",
+            "tj_max", "tj_max_key", "limit_ratio", "snapshot",
+        }
+        unknown = sorted(set(params) - allowed_keys, key=str)
+        if unknown:
+            return f"thermal_margin 含不支持的字段 {unknown}；仅支持 {sorted(allowed_keys)}"
+        des = params.get("designator")
+        if not isinstance(des, str) or not des.strip():
+            return "designator 须为非空位号"
+        power = params.get("power_w")
+        if not _finite_number(power) or power < 0:
+            return "power_w 须为有限非负数"
+        ambient = params.get("ambient_c")
+        if not _finite_number(ambient) or ambient < -273.15 or ambient > 300:
+            return "ambient_c 须为 -273.15..300 之间的有限数"
+        for key in ("r_theta_ja", "tj_max"):
+            if key in params and (not _finite_number(params[key]) or params[key] <= 0):
+                return f"{key} 须为有限正数"
+        for key in ("r_theta_key", "tj_max_key"):
+            if key in params and (not isinstance(params[key], str) or not params[key].strip()):
+                return f"{key} 须为非空字符串"
+        if "limit_ratio" in params:
+            ratio = params["limit_ratio"]
+            if not _finite_number(ratio) or not (0 < ratio <= 1):
+                return "limit_ratio 须为 (0, 1] 内的有限数"
+        return ""
+
+    # spice_operating_point
+    err = _snapshot_path_ok(params)
+    if err:
+        return err
+    checks = params.get("checks")
+    if not isinstance(checks, list) or not checks:
+        return "checks 须为非空数组，每项包含 kind（node/current）、name 与 min 或 max"
+    allowed_keys = {"kind", "name", "min", "max"}
+    for i, item in enumerate(checks):
+        if not isinstance(item, dict):
+            return f"checks[{i}] 须为对象"
+        unknown = sorted(set(item) - allowed_keys, key=str)
+        if unknown:
+            return f"checks[{i}] 含不支持的字段 {unknown}；仅支持 {sorted(allowed_keys)}"
+        kind_v = item.get("kind")
+        if kind_v not in ("node", "current"):
+            return f'checks[{i}].kind 须为 "node" 或 "current"'
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            return f"checks[{i}].name 须为非空节点/支路名"
+        has_min = "min" in item and item["min"] is not None
+        has_max = "max" in item and item["max"] is not None
+        if not has_min and not has_max:
+            return f"checks[{i}] 至少给出 min 或 max 之一"
+        for key in ("min", "max"):
+            if key in item and item[key] is not None and not _finite_number(item[key]):
+                return f"checks[{i}].{key} 须为有限数"
+        if has_min and has_max and item["min"] > item["max"]:
+            return f"checks[{i}] 的 min 不得大于 max"
+    return ""

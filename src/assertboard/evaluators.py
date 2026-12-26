@@ -158,6 +158,10 @@ NETLIST_DEPENDENT_KINDS = frozenset(
         "uart_tx_rx_crossover",
         "usb_cc_and_vbus_protection",
         "voltage_divider_ratio",
+        # 141–144 类离线快照断言：需读网表把位号映射到立创编号
+        "lcsc_supply_status",
+        "component_derating",
+        "thermal_margin",
     }
 )
 
@@ -10396,3 +10400,4 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
 from . import evaluators_production  # noqa: E402,F401  (注册求值器)
 from . import evaluators_extended  # noqa: E402,F401  (注册 101-120 扩展求值器)
 from . import evaluators_coverage  # noqa: E402,F401  (注册 121-140 覆盖扩展求值器)
+from . import evaluators_snapshots  # noqa: E402,F401  (注册 141-144 离线快照求值器)
