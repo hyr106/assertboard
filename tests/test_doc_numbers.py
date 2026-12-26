@@ -10,7 +10,8 @@
 6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
 7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受，`python tools/*.py ...` 示例的选项均被对应脚本 `--help` 接受；
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
-9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖。
+9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖；
+10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档。
 """
 
 from __future__ import annotations
@@ -165,6 +166,15 @@ class TestDocNumbers(unittest.TestCase):
         with open(os.path.join(ROOT, "docs", "defect-injection-case4", "result.json"), encoding="utf-8") as f:
             case4 = json.load(f)
         self.assertEqual(case4.get("summary", {}).get("injected"), 26, "case4 应保留 F01–F26 原始归档")
+        with open(os.path.join(ROOT, "docs", "defect-injection-case4", "coverage.md"), encoding="utf-8") as f:
+            case4_coverage = f.read()
+        self.assertIn("历史归档，保留原样不重算", case4_coverage, "case4 覆盖分析缺少历史归档注记")
+        self.assertNotIn(
+            "--json docs/defect-injection-case4/result.json",
+            case4_coverage,
+            "case4 覆盖分析复现命令仍写回历史快照自身",
+        )
+        self.assertIn("--study-dir tmp/defect-injection-case4", case4_coverage, "case4 覆盖分析复现命令缺少 tmp study-dir")
         with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
             quality_report = f.read()
         self.assertIn("本报告不重跑、不改数，以免把快照伪装成现状", quality_report)
@@ -224,7 +234,7 @@ class TestDocNumbers(unittest.TestCase):
                 if not in_fence:
                     continue
                 if cur is None:
-                    if re.search(r"tools[/\\][a-zA-Z0-9_./\\-]+\.py(?:\s|$)", s) and not s.startswith("#"):
+                    if re.search(r"(?:tools|skill/assertboard/scripts)[/\\][a-zA-Z0-9_./\\-]+\.py(?:\s|$)", s) and not s.startswith("#"):
                         if s.endswith(("\\", "`")):
                             cur = [lineno, s[:-1].rstrip()]
                         else:
@@ -244,7 +254,7 @@ class TestDocNumbers(unittest.TestCase):
             key = (script, sub)
             if key not in help_cache:
                 env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH="src;tools")
-                argv = [sys.executable, "-X", "utf8", os.path.join(ROOT, "tools", *script.split("/"))]
+                argv = [sys.executable, "-X", "utf8", os.path.join(ROOT, *script.split("/"))]
                 if sub:
                     argv.append(sub)
                 argv.append("--help")
@@ -260,11 +270,11 @@ class TestDocNumbers(unittest.TestCase):
 
         ops = {"|", "||", "&&", ";", "&", ">", ">>", "2>", "2>>", "<"}
         # 无 argparse 的脚本（直接执行主体）不做 --help 探测，避免触发实验副作用
-        skip_scripts = {"exp_repair_with_bom_sync.py"}
+        skip_scripts = {"tools/exp_repair_with_bom_sync.py"}
         checked = 0
         bad = []
         for path, lineno, cmd in commands:
-            m = re.search(r"tools[/\\]([A-Za-z0-9_./\\-]+\.py)(?:\s+(.*))?$", cmd)
+            m = re.search(r"((?:tools|skill/assertboard/scripts)[/\\][A-Za-z0-9_./\\-]+\.py)(?:\s+(.*))?$", cmd)
             if not m:
                 continue
             script = m.group(1).replace("\\", "/")
@@ -286,7 +296,7 @@ class TestDocNumbers(unittest.TestCase):
                 continue
             rc, opts, subs = _help(script)
             if rc != 0 or not opts:
-                bad.append(f"{os.path.relpath(path, ROOT)}:{lineno} tools/{script} --help 不可用 rc={rc}")
+                bad.append(f"{os.path.relpath(path, ROOT)}:{lineno} {script} --help 不可用 rc={rc}")
                 continue
             sub = None
             unknown = []
@@ -303,10 +313,10 @@ class TestDocNumbers(unittest.TestCase):
             checked += 1
             if unknown:
                 bad.append(
-                    f"{os.path.relpath(path, ROOT)}:{lineno} tools/{script} 未识别选项 {unknown}: {cmd[:160]}"
+                    f"{os.path.relpath(path, ROOT)}:{lineno} {script} 未识别选项 {unknown}: {cmd[:160]}"
                 )
-        self.assertGreaterEqual(checked, 20, "扫描到的 tools/*.py 命令示例数量异常")
-        self.assertEqual(bad, [], "文档中的 tools/*.py 命令示例使用了脚本不接受的选项:\n" + "\n".join(bad))
+        self.assertGreaterEqual(checked, 20, "扫描到的 tools/*.py 与 skill 脚本命令示例数量异常（期望 >= 20）")
+        self.assertEqual(bad, [], "文档中的 tools/*.py 与 skill 脚本命令示例使用了脚本不接受的选项:\n" + "\n".join(bad))
 
     def _assert_documented_cli_examples_parse(self):
         import argparse

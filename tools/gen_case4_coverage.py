@@ -20,8 +20,10 @@ import argparse
 import io
 import json
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_STUDY = os.path.join("docs", "defect-injection-case4")
 
 # 首轮实验（F01–F12）跑完后发现 26 类断言中有 9 类从未被触发，
 # 因此补了第二批缺陷覆盖盲区；F26 补的是「网表损坏会让引擎崩溃」这一类缺口。
@@ -33,12 +35,27 @@ FIRST_ROUND_MISSING_KINDS = 9
 def main() -> int:
     ap = argparse.ArgumentParser(description="生成断言覆盖分析文档")
     ap.add_argument("--case", default="ldo-3v3-min")
-    ap.add_argument("--study-dir", default=os.path.join("docs", "defect-injection-case4"))
+    ap.add_argument("--study-dir", default=DEFAULT_STUDY)
     args = ap.parse_args()
 
     case_dir = os.path.join(ROOT, "cases", args.case)
     study_dir = os.path.join(ROOT, args.study_dir)
     out = os.path.join(study_dir, "coverage.md")
+
+    # 批次 CA：docs/defect-injection-case4/ 是 F01–F26 时点的历史归档，禁止被当前断言集混合口径覆盖
+    if os.path.normcase(os.path.abspath(study_dir)) == os.path.normcase(
+        os.path.abspath(os.path.join(ROOT, DEFAULT_STUDY))
+    ):
+        print(
+            "错误: docs/defect-injection-case4/ 是 F01–F26 时点的历史归档，拒绝覆盖；"
+            "当前 cases/ldo-3v3-min/assertions.json 已增至 54 条 / 27 类，从旧 result.json 重算会得到混合口径。\n"
+            "现行复跑请先执行：\n"
+            "  PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \\\n"
+            "      --json tmp/defect-injection-case4/result.json --md tmp/defect-injection-case4/report.md\n"
+            "  PYTHONPATH=src python tools/gen_case4_coverage.py --study-dir tmp/defect-injection-case4",
+            file=sys.stderr,
+        )
+        return 2
 
     with io.open(os.path.join(case_dir, "assertions.json"), encoding="utf-8") as f:
         assertions = json.load(f)["assertions"]
@@ -164,12 +181,13 @@ def main() -> int:
     lines.append("## 复现口径")
     lines.append("")
     lines.append("```bash")
+    display_dir = args.study_dir.replace(os.sep, "/")
     lines.append(f"PYTHONPATH=src python -m assertboard inject cases/{args.case} \\")
     lines.append(
-        f"    --json {args.study_dir.replace(os.sep, '/')}/result.json"
-        f" --md {args.study_dir.replace(os.sep, '/')}/report.md"
+        f"    --json {display_dir}/result.json"
+        f" --md {display_dir}/report.md"
     )
-    lines.append("PYTHONPATH=src python tools/gen_case4_coverage.py")
+    lines.append(f"PYTHONPATH=src python tools/gen_case4_coverage.py --study-dir {display_dir}")
     lines.append("```")
     lines.append("")
     lines.append('计算方式：遍历 `result.json` 中所有 `layer != "control"` 的变体，')

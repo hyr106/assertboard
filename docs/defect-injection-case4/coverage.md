@@ -4,6 +4,11 @@
 > `docs/defect-injection-case4/result.json` 与
 > `cases/ldo-3v3-min/assertions.json` 计算生成，数字未手工填写。
 > 复现口径见文末。
+>
+> **2026-12-26 注：本文件是 F01–F26 时点的历史归档，保留原样不重算。**
+> 当前 `cases/ldo-3v3-min/assertions.json` 已增至 54 条 / 27 类（新增 `D1-11`），直接用本目录旧 `result.json`
+> 重算会得到「26 种缺陷 + 27 类断言」的混合口径；`tools/gen_case4_coverage.py` 在不指定 `--study-dir` 时会拒绝覆盖本归档。
+> 现行复跑命令见文末，输出到 `tmp/defect-injection-case4/`：现行 27 种缺陷为类别触发 26 / 27、条目触发 33 / 54。
 
 ## 为什么要做覆盖分析
 
@@ -127,10 +132,12 @@
 
 ## 复现口径
 
+> 下列命令复跑现行口径（27 种缺陷），输出到 `tmp/`，不覆盖本历史归档。
+
 ```bash
 PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
-    --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
-PYTHONPATH=src python tools/gen_case4_coverage.py
+    --json tmp/defect-injection-case4/result.json --md tmp/defect-injection-case4/report.md
+PYTHONPATH=src python tools/gen_case4_coverage.py --study-dir tmp/defect-injection-case4
 ```
 
 计算方式：遍历 `result.json` 中所有 `layer != "control"` 的变体，
