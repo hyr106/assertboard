@@ -706,6 +706,83 @@ class TestProbeReviewers(unittest.TestCase):
             pr_dump = json.dumps(pr_ep, ensure_ascii=False)
             self.assertNotIn("pw-secret", pr_dump)
             self.assertNotIn("token=qwerty", pr_dump)
+            # 批次 BG：有效端点在 resolve_config / preflight / chat 三处完全一致；
+            # 非法端口/空主机名/含空白路径统一在 resolve_config 阶段报 LLMError；大小写厂商名正确识别专属 Key。
+            from assertboard.llm.provider import chat as _chat_bg, resolve_config as _rc_bg
+            from assertboard.llm.preflight import check_reviewer_configs as _crc_bg
+            from assertboard.llm.provider import LLMError as _LE_bg
+
+            env_bg_clean = {
+                k: v for k, v in os.environ.items()
+                if not k.startswith("ASSERTBOARD_LLM_") and not k.endswith("_API_KEY")
+            }
+            for dirty_bu in (
+                "https://user:pw@relay-gw.example.com/v1/chat/completions?token=sec",
+                "https://relay-gw.example.com/v1?token=sec",
+                "https://relay-gw.example.com/v1#frag",
+                "https://relay-gw.example.com/v1/chat/completions/?x=1#y",
+            ):
+                req_urls: list[str] = []
+
+                class _RespBg:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *a):
+                        return False
+
+                    def read(self, n=-1):
+                        return b'{"choices":[{"message":{"content":"OK"},"finish_reason":"stop"}],"model":"m","usage":{"total_tokens":5}}'
+
+                def _fake_open_bg(req, timeout=None, _bag=req_urls):
+                    _bag.append(req.full_url)
+                    return _RespBg()
+
+                env_bg = dict(
+                    env_bg_clean,
+                    MINIMAX_API_KEY="dummy-bg-key-123456",
+                    ASSERTBOARD_LLM_BASE_URL_MINIMAX=dirty_bu,
+                )
+                rv_mm = Reviewer("minimax", "MiniMax-M2")
+                with patch.dict(os.environ, env_bg, clear=True), patch(
+                    "urllib.request.urlopen", side_effect=_fake_open_bg
+                ):
+                    clean_exp = current_base_urls_by_reviewer([rv_mm])[rv_mm.name]
+                    _sp_bg, rc_base_bg, _m_bg, _k_bg = _rc_bg(provider=rv_mm.provider, model=rv_mm.model)
+                    pf_bg = probe_reviewers([rv_mm])
+                    _chat_bg(
+                        [{"role": "user", "content": "ping"}],
+                        provider=rv_mm.provider, model=rv_mm.model, transport_retries=0,
+                    )
+                self.assertEqual(rc_base_bg, clean_exp)
+                self.assertEqual(pf_bg["results"][0]["base_url"], clean_exp)
+                self.assertTrue(pf_bg["ok"])
+                self.assertEqual(req_urls[0], clean_exp + "/chat/completions")
+                self.assertEqual(req_urls[-1], clean_exp + "/chat/completions")
+
+            for bad_bu in (
+                "https://relay.example.com:99999/v1",
+                "https://relay.example.com:0/v1",
+                "https://relay.example.com:abc/v1",
+                "https://:8443/v1",
+                "http://:8080/v1",
+                "https://relay.example.com/v 1",
+            ):
+                env_bad_bg = dict(env_bg_clean, DEEPSEEK_API_KEY="dummy-bg-key-123456")
+                with patch.dict(os.environ, env_bad_bg, clear=True):
+                    with self.assertRaisesRegex(_LE_bg, "模型端点地址无效"):
+                        _rc_bg(provider="deepseek", model="deepseek-chat", base_url=bad_bu)
+                with patch.dict(
+                    os.environ,
+                    dict(env_bad_bg, ASSERTBOARD_LLM_BASE_URL_DEEPSEEK=bad_bu),
+                    clear=True,
+                ):
+                    self.assertFalse(_crc_bg([R1])["results"][0]["config_ok"])
+
+            with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "dummy-bg-key-123456"}, clear=True):
+                crc_case = _crc_bg([Reviewer("DeepSeek", "deepseek-chat")])["results"][0]
+                self.assertTrue(crc_case["config_ok"])
+                self.assertEqual(crc_case["key_env_used"], "DEEPSEEK_API_KEY")
             with self.assertRaises(ValueError):
                 current_base_urls_by_reviewer([])
             with self.assertRaises(ValueError):

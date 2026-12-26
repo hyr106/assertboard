@@ -466,7 +466,24 @@ def base_url_problem(base_url: str) -> str | None:
             f"模型端点地址无效：{shown!r}"
             "（需要以 http:// 或 https:// 开头并包含主机名）"
         )
-    if parsed.scheme.lower() == "http" and not _is_loopback_host(parsed.hostname or ""):
+    try:
+        host = parsed.hostname or ""
+        port = parsed.port
+    except ValueError:
+        return (
+            f"模型端点地址无效：端口或主机格式非法（端口须为 1-65535 整数，{shown!r}）"
+        )
+    if port is not None and (port < 1 or port > 65535):
+        return f"模型端点地址无效：端口超出范围（须为 1-65535，{shown!r}）"
+    if (
+        not host
+        or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in (parsed.netloc or ""))
+        or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in (parsed.path or ""))
+    ):
+        return (
+            f"模型端点地址无效：主机名为空或地址含空白/控制字符（{shown!r}）"
+        )
+    if parsed.scheme.lower() == "http" and not _is_loopback_host(host):
         allow_http = os.environ.get("ASSERTBOARD_LLM_ALLOW_INSECURE_HTTP", "").strip().lower() in (
             "1", "true", "yes",
         )
@@ -538,12 +555,17 @@ def resolve_config(
 
     prov_base_env = _clean_copied_text(os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", ""))
     explicit_base = _clean_copied_text(base_url) if base_url else ""
-    final_base = normalize_base_url(
+    raw_base = (
         explicit_base
         or prov_base_env
         or _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", ""))
         or spec.base_url
     )
+    # 有效端点与预检归档/doctor/端点漂移门禁统一走 sanitize_base_url 口径：
+    # 先剥离 query/fragment 与 userinfo 再规范化尾部 /chat/completions，
+    # 避免 chat() 拼出 'https://host/v1?token=.../chat/completions' 或携带 user:pass@ 请求地址，
+    # 保证预检记录的 base_url 就是实际请求的端点。非法端口等由下方 base_url_problem 拒绝。
+    final_base = sanitize_base_url(raw_base) or normalize_base_url(raw_base)
     explicit_model = _clean_copied_text(model) if model else ""
     final_model = (
         explicit_model
@@ -1177,7 +1199,28 @@ def chat(
             raise LLMError(redact_secrets(exc, key)) from exc
         return content, model_seen, finish_reason, usage, elapsed_ms
 
-    url = f"{final_base}/chat/completions"
+    # 外层 url 仅用于错误消息展示（真实请求 URL 在 _do_request 内用清洗后的 final_base 构造）：
+    # 保留原 netloc 交由下方 redact_secrets(url, key) 把内嵌口令标成 ***REDACTED***，
+    # 同时去掉 query/fragment 并把 /chat/completions 拼在干净路径末尾，既不泄露密码本体也不破坏路径。
+    raw_base_err = (
+        (_clean_copied_text(base_url) if base_url else "")
+        or _clean_copied_text(
+            os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{spec.name.upper()}", "")
+        )
+        or _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", ""))
+        or spec.base_url
+    )
+    try:
+        _pu = urlparse(raw_base_err)
+        if _pu.scheme and _pu.netloc:
+            err_base = urlunparse(
+                (_pu.scheme, _pu.netloc, normalize_base_url(_pu.path), "", "", "")
+            )
+        else:
+            err_base = normalize_base_url(raw_base_err)
+    except ValueError:
+        err_base = final_base
+    url = f"{err_base}/chat/completions"
     use_stream = use_stream_init
     stream_fallback_used = False
     attempt = 0

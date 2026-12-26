@@ -124,7 +124,7 @@ def check_reviewer_configs(reviewers: list[Reviewer]) -> dict[str, Any]:
     generic_base_set = bool(_clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", "")))
     results: list[dict[str, Any]] = []
     for rv in reviewers:
-        spec_known = PROVIDERS.get(rv.provider)
+        spec_known = PROVIDERS.get(str(rv.provider or "").strip().lower())
         key_env_name = str(getattr(spec_known, "key_env", "") or "")
         _, _, base_url_source = _resolve_endpoint_for_provider(rv.provider)
         if generic_key_set:
