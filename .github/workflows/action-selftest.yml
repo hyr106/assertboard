@@ -1,0 +1,122 @@
+name: AssertBoard Action self-test
+
+# 验证仓库根目录 action.yml（复合 Action）在真实 GitHub Runner 上可用：
+#   1. 全 PASS 案例 → 放行（exit 0，release PASS）；
+#   2. 含 FAIL 案例 → 阻断（exit 1，release NO_GO，但 Job Summary 仍写出）；
+#   3. 同案例以自身报告为基线走增量 → 放行（exit 0，证明 only-new-fail 语义在 Action 中生效）。
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "action.yml"
+      - "tools/github_action.py"
+      - ".github/workflows/action-selftest.yml"
+      - "src/assertboard/**"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "action.yml"
+      - "tools/github_action.py"
+      - ".github/workflows/action-selftest.yml"
+      - "src/assertboard/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pass-case:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run AssertBoard Action on a fully passing case
+        id: gate
+        uses: ./
+        with:
+          case-dir: cases/crystal-guard-min
+          report: artifacts/crystal/report.json
+          markdown: artifacts/crystal/report.md
+          html: artifacts/crystal/report.html
+          gate-json: artifacts/crystal/gate.json
+          sarif: artifacts/crystal/gate.sarif
+          junit: artifacts/crystal/gate.junit.xml
+      - name: Verify outputs
+        env:
+          DECISION: ${{ steps.gate.outputs.release_decision }}
+          EXIT_CODE: ${{ steps.gate.outputs.gate_exit_code }}
+        run: |
+          set -euo pipefail
+          test "$DECISION" = "PASS"
+          test "$EXIT_CODE" = "0"
+          test -s artifacts/crystal/report.json
+          test -s artifacts/crystal/report.md
+          test -s artifacts/crystal/report.html
+          test -s artifacts/crystal/gate.json
+          test -s artifacts/crystal/gate.sarif
+          test -s artifacts/crystal/gate.junit.xml
+
+  block-case:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run AssertBoard Action on a failing case (expected to be blocked)
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          case-dir: cases/breath-led
+          report: artifacts/breath/report.json
+          gate-json: artifacts/breath/gate.json
+          sarif: artifacts/breath/gate.sarif
+          junit: artifacts/breath/gate.junit.xml
+      - name: Verify the gate blocked and still produced a summary
+        env:
+          OUTCOME: ${{ steps.gate.outcome }}
+          DECISION: ${{ steps.gate.outputs.release_decision }}
+          EXIT_CODE: ${{ steps.gate.outputs.gate_exit_code }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = "failure"
+          test "$DECISION" = "NO_GO"
+          test "$EXIT_CODE" = "1"
+          test -s artifacts/breath/report.json
+          test -s artifacts/breath/gate.json
+          test -s artifacts/breath/gate.sarif
+          test -s artifacts/breath/gate.junit.xml
+
+  incremental-case:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce a baseline report (same failing case)
+        id: baseline
+        continue-on-error: true
+        uses: ./
+        with:
+          case-dir: cases/breath-led
+          report: artifacts/inc/baseline.json
+          sarif: ""
+          junit: ""
+          gate-json: artifacts/inc/baseline.gate.json
+          github-summary: "false"
+      - name: Re-run with the baseline report (only new failures block)
+        id: gate
+        uses: ./
+        with:
+          case-dir: cases/breath-led
+          report: artifacts/inc/current.json
+          baseline-report: artifacts/inc/baseline.json
+          fail-on: new-fail
+          sarif: artifacts/inc/gate.sarif
+          junit: artifacts/inc/gate.junit.xml
+          gate-json: artifacts/inc/gate.json
+      - name: Verify the incremental gate passed
+        env:
+          DECISION: ${{ steps.gate.outputs.release_decision }}
+          EXIT_CODE: ${{ steps.gate.outputs.gate_exit_code }}
+        run: |
+          set -euo pipefail
+          test "$EXIT_CODE" = "0"
+          test "$DECISION" = "NO_GO"
+          test -s artifacts/inc/current.json
+          test -s artifacts/inc/gate.json

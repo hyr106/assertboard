@@ -65,7 +65,74 @@ python -m assertboard watch inbox --assertions approved.json --out jobs --fail-o
 - **SARIF 2.1.0**：`diff --sarif` 只输出新引入 FAIL（level=error）与新变为 UNVERIFIABLE（level=warning）；`gate --sarif` 输出当前报告全部 FAIL/UNVERIFIABLE（有 `--since` 时仍按增量）。
 - **JUnit XML**：每个断言一个 `testcase`；FAIL/ERROR/新增 UNVERIFIABLE 记 `<failure>`，其余通过；门禁汇总（passed/blocked）写入成对的 `gate_incremental` / `gate_full` 测试用例。
 
-## 5. GitHub Actions 示例
+## 5. GitHub Actions 接入
+
+### 5.1 复合 Action（推荐）
+
+仓库根目录的 [`action.yml`](../action.yml) 是可直接 `uses:` 的复合 Action（`AssertBoard Gate`）：
+一次调用完成「验收 → 门禁 → Job Summary → 步骤输出」，不需要自己拼接命令或捕获 `run` 的退出码。
+
+```yaml
+name: AssertBoard Gate
+on: [pull_request]
+
+permissions:
+  contents: read
+  security-events: write   # 仅上传 SARIF 到 Code Scanning 时需要
+
+jobs:
+  assertboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hyr106/assertboard@main
+        id: gate
+        with:
+          case-dir: cases/your-case
+          baseline-report: baselines/your-case.json   # 留空则全量门禁（any-fail）
+          fail-on: new-fail
+          sarif: artifacts/gate.sarif
+          junit: artifacts/gate.junit.xml
+          gate-json: artifacts/gate.json
+          html: artifacts/report.html
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: artifacts/gate.sarif
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assertboard-results
+          path: artifacts/
+```
+
+行为要点：
+
+- **退出码只由门禁决定**：`assertboard run` 在有 FAIL/ERROR 时按设计返回 1，Action 只要求它产出报告，再由 `gate` 判定是否阻断。因此 `baseline-report` 增量模式下存量 FAIL 不会误伤 CI，只有新引入问题才阻断；Job Summary 无论放行或阻断都会写出。
+- **步骤输出**：`steps.gate.outputs.release_decision`（`PASS` / `CONDITIONAL` / `NO_GO`）、`gate_exit_code`（0/1/2）、`report`、`gate_json`；可在后续步骤作为发布/评审条件。
+- **零第三方依赖**：Action 只安装 Python（`python-version` 输入，默认 `3.12`）并调用仓库内 `tools/github_action.py`，验收引擎仍是标准库实现。
+- 需要 `lceda-pro` 现场取证的案例在云端 Runner 上应使用归档的 `runtime/evidence.json`（archived 模式）；Action 与本地 `run`/`gate` 的判定完全一致。
+
+| 输入 | 默认 | 说明 |
+|---|---|---|
+| `case-dir`（必填） | — | 案例目录（含 `assertions.json` 与工程证据） |
+| `assertions-file` | 空 | 自定义断言集路径；留空用案例目录内 `assertions.json` |
+| `report` | `assertboard-report.json` | 验收报告 JSON 输出路径 |
+| `markdown` | 空 | Markdown 报告路径；留空时用临时文件写 Job Summary |
+| `html` | 空 | 交互式 HTML 报告输出路径 |
+| `baseline-report` | 空 | 基线报告 JSON；填写后走 `gate --since` 增量门禁 |
+| `fail-on` | 空 | `new-fail` / `new-fail-or-unverifiable` / `any-fail`；留空时增量默认 `new-fail`、全量默认 `any-fail` |
+| `gate-json` | 空 | 门禁结论 JSON 路径；留空为 `<report>.gate.json` |
+| `sarif` / `junit` | `assertboard.sarif` / `assertboard.junit.xml` | 置空字符串可不生成 |
+| `github-summary` | `true` | 是否把 Markdown 报告写入 `GITHUB_STEP_SUMMARY` |
+| `python-version` | `3.12` | 运行验收与门禁的 Python 版本（3.9+） |
+
+仓库自身的 [`.github/workflows/action-selftest.yml`](../.github/workflows/action-selftest.yml) 在每次改动
+`action.yml` / `tools/github_action.py` 时实跑三类场景：全 PASS 案例放行、含 FAIL 案例阻断、同案例以自身为基线增量放行。
+
+### 5.2 不使用 Action 时的手动步骤
 
 本仓库的 `.github/workflows/ci.yml` 已包含一个离线门禁冒烟步骤（用 `docs/end-to-end-upstream/` 里的前后报告跑 `gate --since`，退出码必须为 0）。接入真实工程时可以这样写：
 
