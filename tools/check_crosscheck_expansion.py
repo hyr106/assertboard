@@ -187,6 +187,10 @@ def _run_case(case_dir: Path, assertions_path: Path, report_path: Path) -> dict[
     env = dict(os.environ)
     src = str(ROOT / "src")
     env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    # 批次 BL：Windows 未设 PYTHONUTF8 的 GBK 控制台下，子进程 python -m assertboard run 的 stdout 默认按 GBK 输出，
+    # 父进程按 utf-8 解码会在 subprocess 读线程抛 UnicodeDecodeError（--check 仍 rc=0，但 stderr 出现 Exception in thread 噪声）。
+    # 显式让子进程按 utf-8 输出，并对父侧解码加 errors="replace" 兜底。
+    env["PYTHONIOENCODING"] = "utf-8"
     proc = subprocess.run(
         [
             sys.executable,
@@ -205,6 +209,7 @@ def _run_case(case_dir: Path, assertions_path: Path, report_path: Path) -> dict[
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
     )
     if proc.returncode not in (0, 1):
         raise RuntimeError(

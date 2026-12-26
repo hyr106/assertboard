@@ -461,6 +461,23 @@ class TestCrosscheckExpansion(unittest.TestCase):
 
     def test_check_mode_passes_on_committed_archive(self):
         self.assertEqual(expansion.main(["--check"]), 0)
+        # 批次 BL：父进程以 utf-8 解码子进程输出，而 Windows 未设 PYTHONUTF8 时子进程默认 GBK 写 stdout，
+        # 曾在 subprocess 读线程抛 UnicodeDecodeError（--check 仍返回 0，但 stderr 有 Exception in thread 噪声）。
+        # 用剥离 PYTHONUTF8/PYTHONIOENCODING 的环境以子进程方式复现并断言无崩溃噪声。
+        import os
+        import subprocess
+
+        env = {k: v for k, v in os.environ.items() if k.upper() not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "check_crosscheck_expansion.py"), "--check"],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            timeout=180,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr[-400:])
+        self.assertNotIn(b"UnicodeDecodeError", proc.stderr)
+        self.assertNotIn(b"Exception in thread", proc.stderr)
 
 
     def test_validate_rejects_duplicate_target_case_and_bad_shapes(self):
