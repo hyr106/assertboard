@@ -52,6 +52,10 @@ def _safe_repr(value: Any) -> str:
 
 def _result_verdict_value(v: Any) -> str:
     raw = getattr(v, "value", v)
+    text = _safe_text(raw).strip()
+    upper = text.upper()
+    if upper in ("PASS", "FAIL", "UNVERIFIABLE", "ERROR"):
+        return upper
     return _safe_text(raw)
 
 
@@ -301,7 +305,7 @@ class Report:
         self.results.append(r)
 
     def count(self, v: Verdict) -> int:
-        target = v.value if isinstance(v, Verdict) else _safe_text(v)
+        target = _result_verdict_value(v)
         n = 0
         for r in self._rows():
             raw = r.get("verdict") if isinstance(r, dict) else getattr(r, "verdict", None)

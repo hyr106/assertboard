@@ -44,7 +44,7 @@ def _meta_path_text(value: object) -> str:
     """工程路径元信息只接受字符串；非字符串畸形值降级为空串。"""
     if not isinstance(value, str):
         return ""
-    return _safe_str(value)
+    return _safe_str(value).strip()
 
 
 def _try_str(value: object) -> str:
@@ -184,7 +184,7 @@ def build_context(
     # 「仅运行时证据」的案例：工程不随仓库分发（外部工程），仓库里没有网表与导出目录。
     # 这时不得抛 FileNotFoundError —— 该案例的断言全部依赖运行时取证，
     # 由求值器在证据缺失时如实降级为 UNVERIFIABLE。
-    runtime_only = bool(project.get("runtime_only"))
+    runtime_only = project.get("runtime_only") is True
 
     netlist_path = _resolve(base, _meta_path_text(project.get("netlist")))
     export_dir = _resolve(base, _meta_path_text(project.get("export_dir")))
@@ -220,7 +220,7 @@ def build_context(
         runtime_evidence=runtime_evidence,
     )
     # 外部工程：本地通常没有工程文件，归档证据仍可用但要写明来源。
-    ctx.runtime_external = bool(project.get("external_project"))
+    ctx.runtime_external = project.get("external_project") is True
     upstream_raw = project.get("upstream")
     # 畸形元信息只降级为空值，不能在取证上下文构造阶段崩溃。
     ctx.runtime_upstream = dict(upstream_raw) if isinstance(upstream_raw, dict) else {}

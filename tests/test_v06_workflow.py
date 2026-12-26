@@ -129,6 +129,46 @@ class TestSeverity(unittest.TestCase):
         self.assertEqual(r["blocking_ids"], ["X"])
         self.assertEqual(r["conditional_ids"], ["Y"])
 
+        # 批次 BD：release_summary 与 decidability_summary 一样兼容整份报告 dict
+        rep_in = {"case": "r", "results": items}
+        self.assertEqual(release_summary(rep_in), release_summary(items))
+        self.assertEqual(decidability_summary(rep_in)["unverifiable"], 1)
+
+        # 批次 BD：同一 Report 的 summary / release / decidability 对大小写与首尾空白 verdict 三方一致
+        from assertboard.assertion import Report
+
+        mixed_rep = Report(
+            case="mix",
+            results=[
+                {"id": "A", "kind": "component_count", "verdict": "pass"},
+                {"id": "B", "kind": "component_count", "verdict": " pass "},
+                {"id": "C", "kind": "component_count", "verdict": " FAIL\n"},
+            ],
+        )
+        d_mix = mixed_rep.to_dict()
+        self.assertEqual(d_mix["summary"], {"total": 3, "pass": 2, "fail": 1, "unverifiable": 0, "error": 0})
+        self.assertEqual(d_mix["decidability"]["pass"], 2)
+        self.assertEqual(d_mix["decidability"]["fail"], 1)
+        self.assertEqual(d_mix["release"]["decision"], "NO_GO")
+        self.assertEqual(d_mix["release"]["invalid_ids"], [])
+        self.assertEqual(Result("Q", "component_count", "", "pass").to_dict()["verdict"], "PASS")  # type: ignore[arg-type]
+        self.assertEqual(mixed_rep.count(Verdict.PASS), 2)
+        self.assertEqual(mixed_rep.count("pass"), 2)
+
+        # 畸形/未知判定值仍保持原有占位文本与 NO_GO 兜底，且 summary/release 不互相矛盾
+        unk = Report(case="u", results=[{"id": "Z", "kind": "component_count", "verdict": "MAYBE"}]).to_dict()
+        self.assertEqual(unk["results"][0]["verdict"], "MAYBE")
+        self.assertEqual(unk["summary"]["pass"], 0)
+        self.assertEqual(unk["release"]["decision"], "NO_GO")
+        self.assertEqual(unk["release"]["invalid_ids"], ["Z"])
+
+        # reason_code 首尾空白规范化（空白-only 在 UNV 上归 OTHER）
+        dec_ws = decidability_summary([
+            {"verdict": "UNVERIFIABLE", "reason_code": " MANUAL_JUDGMENT "},
+            {"verdict": "UNVERIFIABLE", "reason_code": "   "},
+        ])
+        self.assertEqual(dec_ws["unverifiable_by_reason"], {"MANUAL_JUDGMENT": 1, "OTHER": 1})
+
     def test_report_and_cli_release_fields(self):
         report = run_case(_case("ldo-3v3-min"))
         data = report.to_dict()
@@ -747,6 +787,56 @@ class TestDiffAndGate(unittest.TestCase):
             self.assertEqual(len(rep_big.results), 1)
             self.assertEqual(rep_big.results[0].verdict, Verdict.ERROR)
             render_markdown(rep_big).encode("utf-8")
+
+        # 批次 BD：runtime_only / external_project 仅布尔 True 生效，字符串 "false"/"true" 不被 bool() 误判
+        with tempfile.TemporaryDirectory() as td_flag:
+            case_f = os.path.join(td_flag, "case-flag")
+            os.makedirs(case_f)
+            a_file = os.path.join(case_f, "assertions.json")
+            doc_flag = {
+                "project": {
+                    "runtime_only": "false",
+                    "external_project": "false",
+                    "netlist": "missing.net",
+                    "export_dir": "missing_export",
+                },
+                "assertions": [{"id": "A", "kind": "component_count", "params": {"count": 1}}],
+            }
+            with open(a_file, "w", encoding="utf-8") as fh:
+                json.dump(doc_flag, fh)
+            with self.assertRaises(FileNotFoundError):
+                build_context(case_f)
+
+            # external_project 为字符串 "true" 不得误标外部工程；布尔 True 正常生效
+            doc_flag["project"] = {"runtime_only": True, "external_project": "false"}
+            with open(a_file, "w", encoding="utf-8") as fh:
+                json.dump(doc_flag, fh)
+            _m1, _a1, ctx_f1 = build_context(case_f)
+            self.assertIs(ctx_f1.runtime_external, False)
+            doc_flag["project"]["external_project"] = "true"
+            with open(a_file, "w", encoding="utf-8") as fh:
+                json.dump(doc_flag, fh)
+            _m2, _a2, ctx_f2 = build_context(case_f)
+            self.assertIs(ctx_f2.runtime_external, False)
+            doc_flag["project"]["external_project"] = True
+            with open(a_file, "w", encoding="utf-8") as fh:
+                json.dump(doc_flag, fh)
+            _m3, _a3, ctx_f3 = build_context(case_f)
+            self.assertIs(ctx_f3.runtime_external, True)
+
+            # 路径首尾空白自动剥离
+            os.makedirs(os.path.join(case_f, "export"))
+            with open(os.path.join(case_f, "net.net"), "w", encoding="utf-8") as fh:
+                fh.write("dummy")
+            doc_flag["project"] = {
+                "netlist": " net.net ",
+                "export_dir": " export/ ",
+            }
+            with open(a_file, "w", encoding="utf-8") as fh:
+                json.dump(doc_flag, fh)
+            _m4, _a4, ctx_f4 = build_context(case_f)
+            self.assertTrue(ctx_f4.netlist_path.endswith("net.net"))
+            self.assertEqual(os.path.basename(os.path.normpath(ctx_f4.export_dir)), "export")
 
     def test_assertion_file_rejects_empty_duplicate_and_bad_shapes(self):
         bad_cases = [

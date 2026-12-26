@@ -118,7 +118,7 @@ def decidability_summary(results: Iterable[Any]) -> dict[str, Any]:
             raw_c = getattr(r, "reason_code", "")
         v_val = getattr(raw_v, "value", raw_v)
         verdict = _safe_text(v_val).strip().upper()
-        code = _safe_text(raw_c)
+        code = _safe_text(raw_c).strip()
         if verdict == "PASS":
             pass_n += 1
         elif verdict == "FAIL":

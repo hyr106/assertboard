@@ -139,6 +139,8 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
     """
     if results is None:
         items: list[Any] = []
+    elif isinstance(results, dict) and isinstance(results.get("results"), list):
+        items = list(results["results"])
     else:
         try:
             items = list(results)
@@ -153,7 +155,7 @@ def release_summary(results: Iterable[Any]) -> dict[str, Any]:
 
     for item in items:
         raw_verdict = _field(item, "verdict", "")
-        verdict = _safe_str(getattr(raw_verdict, "value", raw_verdict) or "").upper()
+        verdict = _safe_str(getattr(raw_verdict, "value", raw_verdict) or "").strip().upper()
         kind = _safe_str(_field(item, "kind", "") or "")
         severity = resolve_severity(kind, _field(item, "severity", ""))
         rid = _safe_str(_field(item, "id", "") or _field(item, "assertion_id", "") or "?")
