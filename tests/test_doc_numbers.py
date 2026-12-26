@@ -12,7 +12,8 @@
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
 9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖；
 10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档（实跑 rc=2、哈希不变）；两个历史实验脚本（exp_runtime_evidence / gen_case4_coverage）的用法 docstring 也必须指向 `tmp/` 复跑输出；
-11. 现行单模型自查基线归档 `docs/baselines/single-model/{result.json,report.md}` 与当前 `--rescore` 离线重算输出逐字段/逐行一致（含 `control_defect_id` / 保守口径汇总字段），核心分值 10/13 与 12/13 不变。
+11. 现行单模型自查基线归档 `docs/baselines/single-model/{result.json,report.md}` 与当前 `--rescore` 离线重算输出逐字段/逐行一致（含 `control_defect_id` / 保守口径汇总字段），核心分值 10/13 与 12/13 不变；
+12. 现行官方四层板验收归档 `docs/official-4layer/{result.json,report.md}` 与当前 CLI 从归档证据重算的输出一致（除 `generated_at` 外逐字段、报告除生成时间行外逐行），判定保持 21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE、退出码 1，且含 `decidability` / `release` / `runtime_provenance` / `severity` 字段与「投板结论」「运行时取证来源」章节。
 """
 
 from __future__ import annotations
@@ -296,6 +297,95 @@ class TestDocNumbers(unittest.TestCase):
                 rescored_report.replace("\r\n", "\n"),
                 baseline_report.replace("\r\n", "\n"),
                 "docs/baselines/single-model/report.md 与当前 --rescore 输出不一致（需重算刷新）",
+            )
+
+        # 批次 CD：docs/official-4layer 是现行官方四层板验收归档，必须与当前 CLI 从归档证据重算的输出一致（generated_at 例外）
+        official_dir = os.path.join(ROOT, "docs", "official-4layer")
+        with open(os.path.join(official_dir, "result.json"), encoding="utf-8") as f:
+            official_archived = json.load(f)
+        official_summary = official_archived.get("summary", {})
+        self.assertEqual(
+            (
+                official_summary.get("total"),
+                official_summary.get("pass"),
+                official_summary.get("fail"),
+                official_summary.get("unverifiable"),
+                official_summary.get("error"),
+            ),
+            (21, 17, 2, 2, 0),
+            "official-4layer 归档判定汇总不符（应为 21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE / 0 ERROR）",
+        )
+        self.assertEqual(official_archived.get("decidability", {}).get("decidable"), 19, "official-4layer 归档缺少 decidability 字段")
+        self.assertEqual(official_archived.get("release", {}).get("decision"), "NO_GO", "official-4layer 归档缺少 release 投板结论")
+        self.assertEqual(official_archived.get("release", {}).get("blocking_ids"), ["PB-3", "PB-18"], "official-4layer 阻断项不符")
+        self.assertEqual(official_archived.get("release", {}).get("conditional_ids"), ["PB-20", "PB-21"], "official-4layer 待确认项不符")
+        self.assertEqual(
+            official_archived.get("runtime_provenance", {}).get("source"),
+            "archived",
+            "official-4layer 归档缺少 runtime_provenance 来源",
+        )
+        for row in official_archived.get("results", []):
+            self.assertIn("severity", row, f"official-4layer 归档结果 {row.get('id')} 缺少 severity 字段（需按现行 CLI 刷新）")
+        with open(os.path.join(official_dir, "report.md"), encoding="utf-8") as f:
+            official_report = f.read()
+        for marker in (
+            "## 投板结论",
+            "**不可投板（NO_GO）**",
+            "## 运行时取证来源",
+            "PB-20 [minor] [EVIDENCE_MISSING]",
+            "PB-21 [major] [EVIDENCE_MISSING]",
+        ):
+            self.assertIn(marker, official_report, f"official-4layer report.md 缺少现行报告内容: {marker}")
+        with tempfile.TemporaryDirectory() as td:
+            official_json = os.path.join(td, "result.json")
+            official_md = os.path.join(td, "report.md")
+            proc_official = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "assertboard",
+                    "run",
+                    "cases/prompt-badge-4layer",
+                    "--json",
+                    official_json,
+                    "--md",
+                    official_md,
+                    "--quiet",
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+            self.assertEqual(
+                proc_official.returncode,
+                1,
+                f"official-4layer 复算退出码应为 1（存在真实 FAIL），实际 {proc_official.returncode}：{(proc_official.stderr or proc_official.stdout or '')[-300:]}",
+            )
+            with open(official_json, encoding="utf-8") as f:
+                official_fresh = json.load(f)
+            official_archived_cmp = dict(official_archived)
+            official_archived_cmp.pop("generated_at", None)
+            official_fresh_cmp = dict(official_fresh)
+            official_fresh_cmp.pop("generated_at", None)
+            self.assertEqual(
+                official_fresh_cmp,
+                official_archived_cmp,
+                "docs/official-4layer/result.json 与当前 CLI 重算不一致（generated_at 除外；需按 README 运行命令刷新归档）",
+            )
+            with open(official_md, encoding="utf-8") as f:
+                official_fresh_md = f.read()
+
+            def _normalize_official(text):
+                text = text.replace("\r\n", "\n")
+                return re.sub(r"^生成时间：.*$", "生成时间：<generated_at>", text, count=1, flags=re.M)
+
+            self.assertEqual(
+                _normalize_official(official_fresh_md),
+                _normalize_official(official_report),
+                "docs/official-4layer/report.md 与当前 CLI 重算不一致（生成时间行除外；需刷新归档）",
             )
         with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
             quality_report = f.read()

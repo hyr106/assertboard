@@ -879,6 +879,8 @@ PYTHONPATH=src python -m assertboard run cases/prompt-badge-4layer \
 
 **实测结果**：21 条断言 = **17 PASS / 2 FAIL / 2 UNVERIFIABLE**（2026-12-16 起 `PB-21` 按「声明字段须两侧都比中」口径改判为 UNVERIFIABLE），退出码 `1`。
 
+> 2026-12-26 归档刷新：用现行 CLI 从归档证据重算重写 `docs/official-4layer/{result.json,report.md}`（**未重新采集运行时证据**），判定保持 **17 PASS / 2 FAIL / 2 UNVERIFIABLE**、退出码 `1`；补齐 `decidability`（可判定 19/21 = 90.5%）、`release`（投板结论 `NO_GO`：阻断项 PB-3 / PB-18，待确认项 PB-20 / PB-21）、`runtime_provenance`（`source=archived`）与逐条 `severity` / `[EVIDENCE_MISSING]` 字段，报告新增「投板结论」「运行时取证来源」两节并更新生成时间。
+
 | 项 | 实测事实 |
 |---|---|
 | 板尺寸 | 3800×1950 mil = **96.52×49.53 mm**（断言容差 ±0.05mm） |
@@ -900,9 +902,10 @@ PYTHONPATH=src python -m assertboard run cases/prompt-badge-4layer \
 | `PB-18` `lcsc_coverage`（PCB 侧） | 严格：每颗料必须有立创编号 | ❌ **FAIL**（`U6` 编号为空） |
 | `PB-19` `lcsc_coverage`（PCB 侧，豁免 `U6`） | 豁免二维码器件 | ✅ PASS |
 
-**1 条 UNVERIFIABLE 如实标注**：`PB-20`「18 个立创编号在嘉立创贴片库是否都有货」——
-`LIB_Device.getByLcscIds` 返回的 `otherProperty` **没有库存字段**，`doc api --search stock` 0 命中，
-**无 API 可取证**，因此只给人工确认项，不伪装成 PASS。
+**2 条 UNVERIFIABLE 如实标注**：
+
+- `PB-20`「18 个立创编号在嘉立创贴片库是否都有货」——`LIB_Device.getByLcscIds` 返回的 `otherProperty` **没有库存字段**，`doc api --search stock` 0 命中，**无 API 可取证**，因此只给人工确认项，不伪装成 PASS。
+- `PB-21`「换值或换封装后必须重新选型」——`Value` 只在 27/294 个器件两侧都比中，其余 **267 个器件两侧均无 `Value`**，按 2026-12-16 口径「声明字段须两侧都比中」判为未能比对（`EVIDENCE_MISSING`），不伪装成 PASS。
 
 **新增的 12 类断言（35 → 47）**：`runtime_board_size`、`runtime_component_count`、
 `netlist_source_consistency`、`led_matrix_connectivity`、`pcb_pour_net`、`manufacture_files_nonempty`、
