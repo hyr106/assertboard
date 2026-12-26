@@ -10,7 +10,7 @@
 6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
 7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受；
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
-9. 5 个现行缺陷注入归档保留 `unverifiable_expected` 字段且计数为零漏检零误报，历史快照目录不被 live 文档的复跑命令覆盖。
+9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录不被 live 文档的复跑命令覆盖。
 """
 
 from __future__ import annotations
@@ -136,6 +136,27 @@ class TestDocNumbers(unittest.TestCase):
                     row,
                     f"{rel} 归档缺少 inject 现行字段 unverifiable_expected（需按现行 CLI 刷新）",
                 )
+
+        # 批次 BX：现行规格质量对照归档必须与现行 quality 输出同行（含 baseline_errors），四套断言集计数与检出保持
+        with open(os.path.join(ROOT, "docs", "assertion-quality", "current", "result.json"), encoding="utf-8") as f:
+            current_quality = json.load(f)
+        expected_quality = {
+            "手写断言集": (53, 13),
+            "deepseek-flash": (32, 8),
+            "gpt-6.2-astra": (31, 8),
+            "gpt-6.2-sol": (30, 8),
+        }
+        qrows = current_quality.get("results", [])
+        self.assertEqual({q.get("name") for q in qrows}, set(expected_quality), "质量对照归档断言集名称不符")
+        for q in qrows:
+            count, detected = expected_quality[q["name"]]
+            self.assertEqual(q.get("assertion_count"), count, f"{q.get('name')} 断言数不符")
+            self.assertEqual(len(q.get("detected", [])), detected, f"{q.get('name')} 检出数不符")
+            self.assertIn(
+                "baseline_errors",
+                q,
+                "docs/assertion-quality/current/result.json 缺少 quality 现行字段 baseline_errors（需按 current/README.md 复跑刷新）",
+            )
 
         # 批次 BW：历史快照必须保留，且 README / SKILL.md 的复跑命令不得写回历史快照目录
         with open(os.path.join(ROOT, "docs", "defect-injection-case4", "result.json"), encoding="utf-8") as f:

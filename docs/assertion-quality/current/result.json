@@ -59,6 +59,7 @@
         "B1-10",
         "B1-26"
       ],
+      "baseline_errors": {},
       "detected": [
         "D01",
         "D02",
@@ -192,6 +193,7 @@
         "G-29",
         "G-30"
       ],
+      "baseline_errors": {},
       "detected": [
         "D01",
         "D02",
@@ -311,6 +313,7 @@
         "B1-10",
         "B1-26"
       ],
+      "baseline_errors": {},
       "detected": [
         "D01",
         "D02",
@@ -429,6 +432,7 @@
         "G-21",
         "G-27"
       ],
+      "baseline_errors": {},
       "detected": [
         "D01",
         "D02",
