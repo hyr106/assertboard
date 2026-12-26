@@ -3,7 +3,7 @@
 [![CI](https://github.com/hyr106/assertboard/actions/workflows/ci.yml/badge.svg)](https://github.com/hyr106/assertboard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/hyr106/assertboard)](https://github.com/hyr106/assertboard/releases)
 [![License](https://img.shields.io/github/license/hyr106/assertboard)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 
 [中文 README](README.md)
 
@@ -74,7 +74,7 @@ DRC/ERC only catch rule violations, not mismatches against intent: a missing I2C
 ## Quick start
 
 ```bash
-# Python 3.10+, zero third-party dependencies
+# Python 3.9+, zero third-party dependencies
 export PYTHONPATH=src
 python -m assertboard doctor
 python -m assertboard run cases/breath-led --md report.md --html report.html

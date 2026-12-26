@@ -3,7 +3,7 @@
 [![CI](https://github.com/hyr106/assertboard/actions/workflows/ci.yml/badge.svg)](https://github.com/hyr106/assertboard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/hyr106/assertboard)](https://github.com/hyr106/assertboard/releases)
 [![License](https://img.shields.io/github/license/hyr106/assertboard)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [English README](README.en.md)
 
 **不信任生成过程，只信任工程文件。** AssertBoard 是面向「AI 参与画原理图 / PCB 之后、投板之前」的独立验收关卡：把设计意图转成可判定的电气断言（140 类），从嘉立创 EDA 真实工程文件与运行时取证，输出可定位、可回归的 PASS / FAIL / UNVERIFIABLE 报告。它不画板，只审计画板结果——定位为画板 Agent 的下游关卡，可与任意生成工具串联。

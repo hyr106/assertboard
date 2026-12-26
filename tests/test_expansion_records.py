@@ -1365,44 +1365,66 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             manifest, errors2 = guard.verify_manifest(mpath)
             self.assertIsNone(manifest)
             self.assertIn("manifest 不可读或不是合法 JSON", "\n".join(errors2))
-            # 批次 AD：超大整数 JSON（普通 ValueError）与深层嵌套 JSON（RecursionError）均报告而非崩溃
+            # 批次 AD：超大整数 JSON（普通 ValueError）与深层嵌套 JSON（旧版 RecursionError）均报告而非崩溃
             import contextlib as _ctx_ad
             import io as _io_ad
             (tmp / "ad").mkdir(parents=True, exist_ok=True)
             mpath2, records2, _rec2 = self._make(tmp / "ad")
             big_int_payload = '{"schema": 1, "x": ' + "9" * 5000 + '}'
+            # 批次 BU：Python 3.15 起 json 解码器可迭代解析深嵌套（不再抛 RecursionError），深层
+            # payload 会成功解析为 dict 后被 schema/语义校验拒绝；只要求「不崩溃 + 被拒绝」，
+            # 不绑定某条具体错误文案（3.13 及更早仍是「不可读或不是合法 JSON」）。
             deep_payload = '{"a":' + "[" * 20000 + "]" * 20000 + '}'
-            for raw_bad in (big_int_payload, deep_payload):
-                mpath2.write_text(raw_bad, encoding="utf-8")
-                m_obj, m_errs = guard.verify_manifest(mpath2)
-                self.assertIsNone(m_obj)
-                self.assertIn("manifest 不可读或不是合法 JSON", "\n".join(m_errs))
-                pf_bad = tmp / "ad-pf.json"
-                pf_bad.write_text(raw_bad, encoding="utf-8")
-                pf_errs = guard.verify_preflight(pf_bad, REVIEWERS)
-                self.assertIn("预检文件不可读或不是合法 JSON", "\n".join(pf_errs))
-                with _ctx_ad.redirect_stdout(_io_ad.StringIO()), _ctx_ad.redirect_stderr(_io_ad.StringIO()):
-                    rc_ad = guard.main([
-                        "--manifest", str(mpath2), "--records-dir", str(records2),
-                    ])
-                self.assertEqual(rc_ad, 1)
-            # 记录文件超深/超大整数同样降级为记录不可读错误
+
+            mpath2.write_text(big_int_payload, encoding="utf-8")
+            m_obj, m_errs = guard.verify_manifest(mpath2)
+            self.assertIsNone(m_obj)
+            self.assertIn("manifest 不可读或不是合法 JSON", "\n".join(m_errs))
+            pf_bad = tmp / "ad-pf.json"
+            pf_bad.write_text(big_int_payload, encoding="utf-8")
+            pf_errs = guard.verify_preflight(pf_bad, REVIEWERS)
+            self.assertIn("预检文件不可读或不是合法 JSON", "\n".join(pf_errs))
+            with _ctx_ad.redirect_stdout(_io_ad.StringIO()), _ctx_ad.redirect_stderr(_io_ad.StringIO()):
+                rc_ad = guard.main([
+                    "--manifest", str(mpath2), "--records-dir", str(records2),
+                ])
+            self.assertEqual(rc_ad, 1)
+
+            mpath2.write_text(deep_payload, encoding="utf-8")
+            m_obj, m_errs = guard.verify_manifest(mpath2)
+            self.assertIsNone(m_obj)
+            self.assertTrue(m_errs, "深层嵌套 manifest 必须被拒绝")
+            pf_bad.write_text(deep_payload, encoding="utf-8")
+            self.assertTrue(guard.verify_preflight(pf_bad, REVIEWERS), "深层嵌套预检必须被拒绝")
+            with _ctx_ad.redirect_stdout(_io_ad.StringIO()), _ctx_ad.redirect_stderr(_io_ad.StringIO()):
+                rc_ad = guard.main([
+                    "--manifest", str(mpath2), "--records-dir", str(records2),
+                ])
+            self.assertEqual(rc_ad, 1)
+
+            # 记录文件超深/超大整数同样降级（不崩溃、all_complete=False、有错误）
             (tmp / "ad-rec").mkdir(parents=True, exist_ok=True)
             mpath2_clean, records2_clean, _ = self._make(tmp / "ad-rec")
-            for raw_bad_rec in (big_int_payload, deep_payload):
-                (records2_clean / "demo.record.json").write_text(raw_bad_rec, encoding="utf-8")
-                rep_ad, errs_ad = guard.verify_records(mpath2_clean, records2_clean)
-                self.assertFalse(rep_ad["summary"]["all_complete"])
-                self.assertIn("记录不可读或不是合法 JSON", "\n".join(errs_ad))
-            # source_candidates 为超深/超大整数 JSON 时 verify_manifest 不崩
+            (records2_clean / "demo.record.json").write_text(big_int_payload, encoding="utf-8")
+            rep_ad, errs_ad = guard.verify_records(mpath2_clean, records2_clean)
+            self.assertFalse(rep_ad["summary"]["all_complete"])
+            self.assertIn("记录不可读或不是合法 JSON", "\n".join(errs_ad))
+            (records2_clean / "demo.record.json").write_text(deep_payload, encoding="utf-8")
+            rep_ad, errs_ad = guard.verify_records(mpath2_clean, records2_clean)
+            self.assertFalse(rep_ad["summary"]["all_complete"])
+            self.assertTrue(errs_ad, "深层嵌套记录必须被拒绝")
+
+            # source_candidates 为超深/超大整数 JSON 时 verify_manifest 不崩且拒绝
             m_doc_c = json.loads(mpath2_clean.read_text(encoding="utf-8"))
             cand_ad = mpath2_clean.parent / "cand-ad.json"
             m_doc_c["source_candidates"] = cand_ad.name
             mpath2_clean.write_text(json.dumps(m_doc_c, ensure_ascii=False), encoding="utf-8")
-            for raw_bad_cand in (deep_payload, big_int_payload):
-                cand_ad.write_text(raw_bad_cand, encoding="utf-8")
-                _mo, errs_src = guard.verify_manifest(mpath2_clean)
-                self.assertTrue(any("候选档案不可读" in e for e in errs_src), errs_src)
+            cand_ad.write_text(big_int_payload, encoding="utf-8")
+            _mo, errs_src = guard.verify_manifest(mpath2_clean)
+            self.assertTrue(any("候选档案不可读" in e for e in errs_src), errs_src)
+            cand_ad.write_text(deep_payload, encoding="utf-8")
+            _mo, errs_src = guard.verify_manifest(mpath2_clean)
+            self.assertTrue(errs_src, "深层嵌套 source_candidates 必须被拒绝")
             # 批次 AD：预检 timeout 为超 int->float 范围大整数时返回错误列表而非 OverflowError
             pf_to = tmp / "ad-pf-to.json"
             pf_to.write_text('{"timeout": ' + "9" * 400 + ', "results": []}', encoding="utf-8")
