@@ -10,7 +10,7 @@
 6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
 7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受；
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
-9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录不被 live 文档的复跑命令覆盖。
+9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖。
 """
 
 from __future__ import annotations
@@ -165,13 +165,22 @@ class TestDocNumbers(unittest.TestCase):
         with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
             quality_report = f.read()
         self.assertIn("本报告不重跑、不改数，以免把快照伪装成现状", quality_report)
+        with open(os.path.join(ROOT, "docs", "runtime-evidence", "breath-led.md"), encoding="utf-8") as f:
+            runtime_report = f.read()
+        self.assertIn(
+            "**历史快照（2026-12-06 加注，未重跑）**",
+            runtime_report,
+            "runtime-evidence 历史快照声明丢失",
+        )
         live_docs = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "README.en.md")]
         for dp, _dn, fnames in os.walk(os.path.join(ROOT, "skill")):
             live_docs.extend(os.path.join(dp, fn) for fn in fnames if fn.endswith(".md"))
         for path in live_docs:
             with open(path, encoding="utf-8") as f:
                 text = f.read()
-            m = re.search(r"--(?:json|md)\s+docs/(defect-injection-case4|assertion-quality)/", text)
+            m = re.search(
+                r"--(?:json|md|out)\s+docs/(defect-injection-case4|assertion-quality|runtime-evidence)/", text
+            )
             self.assertIsNone(
                 m,
                 f"{os.path.relpath(path, ROOT)} 的复跑命令写入了历史快照目录 {m.group(0) if m else ''}，应改为输出到 tmp/",

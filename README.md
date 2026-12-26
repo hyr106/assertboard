@@ -429,9 +429,9 @@ PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
 # 运行测试套件（1660 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
-# 运行时取证（重新采集归档证据；需本机装有 lceda-pro CLI）
+# 运行时取证（重新采集；需本机装有 lceda-pro CLI；docs/runtime-evidence/ 是历史快照，复跑输出到 tmp/）
 PYTHONPATH=src python -m assertboard runtime cases/breath-led \
-    --out docs/runtime-evidence/breath-led.json
+    --out tmp/runtime-evidence/breath-led.json
 
 # 案例 5（外部工程）：从上游仓库按固定 commit 拉取并核对逐文件哈希
 python tools/fetch_official_4layer.py --dest /tmp/prompt-badge-4layer --verify-only
