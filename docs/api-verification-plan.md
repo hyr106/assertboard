@@ -88,7 +88,7 @@ python -m assertboard probe-reviewers \
   --reviewer minimax/minimax-m4 \
   --reviewer moonshot/kimi-k3 \
   --reviewer gemini/gemini-4-neon \
-  --timeout 60 --json .verify/crosscheck-preflight/preflight.json
+  --timeout 60 --max-tokens 8192 --json .verify/crosscheck-preflight/preflight.json
 ```
 
 > 环境说明（Windows PowerShell）：若未 `pip install -e .`，先执行 `$env:PYTHONPATH="src"` 再运行 `python -m assertboard ...`（Git Bash/Linux 写作 `PYTHONPATH=src python -m assertboard ...`，与 README 一致）；未开启 UTF-8 模式的 GBK 控制台下，CLI 输出中无法用 GBK 编码的字符（如 `⚠️`、`↔`）会显示为 `?` 而不是中断命令（`harden_stdio_encoding` 兜底）。
@@ -99,7 +99,8 @@ python -m assertboard probe-reviewers \
 - 阶段 1 离线准备或发请求前自检可加 `--check-config`（配 `--manifest` 或 `--reviewer`）：只做本地配置解析（校验 API Key 环境变量、base_url、模型名），**不发任何网络请求**，退出码 `0` 表示全部配置就绪、`1` 表示缺 Key 或配置无效（`--json` 只记录环境变量名与主机名，不落 Key 明文）；
 - 防误写输入保护（联网与 `--check-config` 均在发请求前检查，违规退出码 `2`）：`probe-reviewers` 的 `--json` 不得与 `--manifest` 同路径，也不得写入任何 `cases/` 目录内；`crosscheck` 的 `--json`/`--md`/`--record` 不得与 `--assertions`/`--responses` 输入文件同路径，也不得写入所验收案例目录内部（避免破坏案例指纹与 `--resume` 复用）；
 - 预检每条结果同时记录去敏规范化后的 `base_url` 与 `base_url_host`（经 `sanitize_base_url` 剥离 `user:pass@` 内嵌凭据、query token 与 fragment，并先去 query 再去尾部 `/chat/completions`，绝不落 URL 密码）；`verify_preflight` 若携带 `expected_base_urls` 参数则强制逐家核对 `base_url` 与之一致（缺省不传时只做环境无关的历史归档审计，不受事后换 shell 环境变量影响）；
-- 预检归档复制到 `docs/crosscheck-runs/preflight-2027-02-01.json`（或运行 `run_stage4_batches.py` 时用 `--preflight` 指向预检 JSON）；注意 `--check-config` 产出的离线报告 `probe_version` 不同，不能替代真实预检归档用于 `verify_preflight`；`verify_preflight` 同时拒绝 `ok=true` 却携带 `rate_limited`/`non_retryable`/`suspect_non_model_reply` 等异常标记或顶层列表非空的矛盾归档；
+- 预检归档复制到 `docs/crosscheck-runs/preflight-2027-02-01.json`（或运行 `run_stage4_batches.py` 时用 `--preflight` 指向预检 JSON）；注意 `--check-config` 产出的离线配置检查报告（`mode: offline_config_check`，不含 `probe_version`/`failed`/`results[*].ok` 等真实探测字段）不是真实预检，不能替代预检归档：`verify_preflight` 会按 `mode=offline_config_check` 直接拒绝并提示先不带 `--check-config` 运行 `probe-reviewers`；`verify_preflight` 同时拒绝 `ok=true` 却携带 `rate_limited`/`non_retryable`/`suspect_non_model_reply` 等异常标记或顶层列表非空的矛盾归档；
+- 上方预检命令带 `--max-tokens 8192`，与 `run_stage4_batches.py` 默认批量 `--max-tokens 8192` 对齐：预检报告顶层记录 `max_tokens`，若小于批量值，执行器给出非阻断 `[WARN]`（只证明较小 token 预算可通，模型硬上限低于批量 `max_tokens` 时批量阶段仍可能 HTTP 400 触发 `request_error_paused`）；
 - 预检失败不要直接开始候选复核。
 
 ### 3.3 分案例盲审（每条候选 × 5 厂商）

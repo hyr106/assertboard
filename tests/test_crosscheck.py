@@ -1455,6 +1455,41 @@ class TestBlindCrosscheck(unittest.TestCase):
             self.assertIn("夹具模式", gbk_text)
             self.assertNotIn("\u26a0", gbk_text)
 
+            # 批次 BK：实验脚本 tools/exp_decoupling_distance.py 的 main() 在 GBK 管道下
+            # 同样不得因 r['role'] 含「↔」(U+2194) 抛 UnicodeEncodeError（harden_stdio_encoding 兜底）。
+            import importlib.util as _ilu_bk
+            from pathlib import Path as _PathBk
+
+            _exp_path_bk = _PathBk(__file__).resolve().parents[1] / "tools" / "exp_decoupling_distance.py"
+            _spec_bk = _ilu_bk.spec_from_file_location("_exp_decoupling_distance_bk", _exp_path_bk)
+            _exp_mod_bk = _ilu_bk.module_from_spec(_spec_bk)
+            _spec_bk.loader.exec_module(_exp_mod_bk)
+            import tempfile as _tempfile_bk
+
+            with _tempfile_bk.TemporaryDirectory() as _td_bk:
+                _buf_bk = io.BytesIO()
+                _gbk_bk = io.TextIOWrapper(_buf_bk, encoding="gbk", errors="strict")
+                try:
+                    with mock.patch("sys.stdout", _gbk_bk), mock.patch("sys.stderr", _gbk_bk), \
+                            mock.patch.object(
+                                sys,
+                                "argv",
+                                [
+                                    "exp_decoupling_distance.py",
+                                    "--json",
+                                    os.path.join(_td_bk, "result.json"),
+                                    "--md",
+                                    os.path.join(_td_bk, "report.md"),
+                                ],
+                            ):
+                        _rc_bk = _exp_mod_bk.main()
+                finally:
+                    _gbk_bk.flush()
+                _txt_bk = _buf_bk.getvalue().decode("gbk")
+            self.assertEqual(_rc_bk, 0)
+            self.assertIn("结果已写入", _txt_bk)
+            self.assertNotIn("\u2194", _txt_bk)
+
 
 class TestReviewerRetries(unittest.TestCase):
     def test_review_one_retries_failed_reviewer_then_succeeds(self):

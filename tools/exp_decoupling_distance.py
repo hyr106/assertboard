@@ -43,6 +43,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
+from assertboard import harden_stdio_encoding  # noqa: E402
 from assertboard.assertion import Assertion  # noqa: E402
 from assertboard.evaluators import Context, evaluate  # noqa: E402
 from assertboard.evidence.pcb import load_pcb  # noqa: E402
@@ -361,6 +362,7 @@ def render_report(result: dict) -> str:
 
 
 def main() -> int:
+    harden_stdio_encoding()
     ap = argparse.ArgumentParser(description="去耦距离能力验证实验")
     ap.add_argument("--json", default=os.path.join(ROOT, "docs", "decoupling-distance", "result.json"))
     ap.add_argument("--md", default=os.path.join(ROOT, "docs", "decoupling-distance", "report.md"))

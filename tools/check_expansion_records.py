@@ -500,6 +500,11 @@ def _verify_preflight_unchecked(
         return [f"预检文件不可读或不是合法 JSON: {exc}"]
     if not isinstance(data, dict):
         return ["预检文件顶层必须是 JSON 对象"]
+    if data.get("mode") == "offline_config_check":
+        return [
+            "该文件是 --check-config 的离线配置检查报告（mode=offline_config_check，未发送任何真实请求），"
+            "不是真实预检归档；请先不带 --check-config 运行 probe-reviewers 生成预检 JSON"
+        ]
     errors: list[str] = []
     exp_rv_ok = (
         isinstance(expected_reviewers, list)

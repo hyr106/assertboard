@@ -603,6 +603,27 @@ class TestExpansionRecordsGuard(unittest.TestCase):
             _mp_bi.write_text(json.dumps(_m_doc_bi, ensure_ascii=False), encoding="utf-8")
             _, _m_errs_bi = guard.verify_manifest(_mp_bi)
             self.assertIn("规范化后重复", "\n".join(_m_errs_bi))
+
+            # 批次 BK：--check-config 的离线配置检查报告（mode=offline_config_check）不是真实预检，
+            # verify_preflight 给出单条清晰拒绝（而不是一串缺字段/版本不一致错误）
+            _cfg_bk = tmp / "pf-check-config-bk.json"
+            _cfg_bk.write_text(
+                json.dumps(
+                    {
+                        "mode": "offline_config_check",
+                        "ok": True,
+                        "checked": 2,
+                        "ready": 2,
+                        "results": [{"reviewer": rv, "config_ok": True} for rv in REVIEWERS],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            _errs_bk = guard.verify_preflight(_cfg_bk, REVIEWERS)
+            self.assertEqual(len(_errs_bk), 1)
+            self.assertIn("offline_config_check", _errs_bk[0])
+            self.assertIn("--check-config", _errs_bk[0])
         # 批次 AY：review_call_defect_reason 对非 dict 槽位记录返回可读缺陷说明而非 TypeError/AttributeError
         for _bad_c_ay in (None, "bad", 123, [1, 2]):
             self.assertIsNotNone(guard.review_call_defect_reason(_bad_c_ay))
