@@ -31,11 +31,20 @@ jobs:
         env:
           PYTHONPATH: src
         run: |
+          set +e
           python -c "import unittest, glob, os
           mods = sorted('tests.' + os.path.splitext(os.path.basename(p))[0] for p in glob.glob('tests/test_*.py') if os.path.basename(p) != 'test_format_crosscheck.py')
           suite = unittest.defaultTestLoader.loadTestsFromNames(mods)
           res = unittest.TextTestRunner(verbosity=1).run(suite)
-          raise SystemExit(0 if res.wasSuccessful() else 1)"
+          raise SystemExit(0 if res.wasSuccessful() else 1)" > test-output.txt 2>&1
+          status=$?
+          tail -80 test-output.txt
+          if [ "$status" -ne 0 ]; then
+            grep -E "^(FAIL|ERROR):" test-output.txt | head -40 | while IFS= read -r line; do
+              echo "::error title=offline-suite::$line"
+            done
+          fi
+          exit "$status"
 
       - name: "Submission checklist (static: files / hashtag / acceptance table / packaging)"
         run: |
