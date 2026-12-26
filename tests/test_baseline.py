@@ -74,6 +74,7 @@ class DigestTest(unittest.TestCase):
             text = build_digest(CASE1)
         self.assertIn("PCB 文件无法解析", text)
         self.assertIn("ValueError", text)
+        self.assertEqual(text.count("## 4. PCB（"), 1, "PCB 解析失败时章节标题也必须只出现一次")
         self.assertIn("## 5. 生产文件", text)
         self.assertIn("未提供的数据", text)
 
@@ -87,6 +88,8 @@ class DigestTest(unittest.TestCase):
         from assertboard import baseline as _bl_ao
         from assertboard.evidence.pcb import load_pcb as _real_lp_ao
         self.assertIn("\n## 4. PCB（", d)
+        # 批次 CF：PCB 解析成功分支曾多输出一遍章节标题（digest 里出现两个 "## 4. PCB（"）
+        self.assertEqual(d.count("## 4. PCB（"), 1, "digest 中 PCB 章节标题必须只出现一次")
         _sj_ao = _bl_ao._safe_json({1: "a", "b": {chr(0xD800), 2}, "big": 10**5000})
         self.assertTrue(_sj_ao)
         _ = _sj_ao.encode("utf-8")

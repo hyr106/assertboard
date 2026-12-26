@@ -134,13 +134,19 @@
 - `README.md`：评审须知（怎么填、填什么、几条纪律）。
 
 填写方式：把 `V??/findings.json` 填成
-`{"findings": [{"designator": "...", "issue": "...", "evidence": "..."}]}`，
+`{"findings": [{"designator": "...", "issue": "...", "evidence": "..."}]}`；
+确实没发现问题时写 `{"findings": [], "reviewed": true}`（或附上非空 `reviewer`），明确声明「这份我看过了」。
 然后用 `tools/manual_baseline_pack.py score` 打分（与模型基线同一套签名规则）。
 
-**未填完不许出分**：空白表单与「确实没发现问题」在文件里长得一样，
-所以只要还有空白表单，评分器直接拒绝生成结果文件并以退出码 2 结束
+**未填完不许出分**：空白模板同样是 `{"findings": []}`，所以只有 findings 非空、或显式 `"reviewed": true` / 非空 `reviewer` 才算已审阅；
+只要还有未审阅表单，评分器直接拒绝生成结果文件并以退出码 2 结束
 （调试可加 `--allow-incomplete`，结果里会带 `incomplete: true`）。
 这样可以避免有人提前跑一次，得到一份「0/13」的假结果。
+
+> 2026-12-26 盲评包模板刷新：用修复 `build_digest` 重复 PCB 章节标题后的现行 `manual_baseline_pack.py prepare` 重新生成
+> `docs/baselines/manual-pack/`（固定种子不变，`manual-pack-key.json` 映射与 14 份空白 `findings.json` 完全一致）；
+> 评审须知 `README.md` 同步为现行 `reviewed: true` 声明协议，各变体 `digest.md` 同步现行摘要格式（板上器件表增旋转列、新增 PCB 解析统计行），
+> `intent.md` 同步为现行版本。当前仍为 **0 份填写**，不涉及任何既有评分结果。
 
 **当前状态：0 份表单已填写 → 人工核对基线仍未完成。**
 
@@ -175,11 +181,11 @@ PYTHONPATH=src python tools/exp_baseline_single_model.py --rescore \
     --out docs/baselines/single-model \
     --signatures docs/baselines/signatures-breath-led.json
 
-# 人工核对盲评包
+# 人工核对盲评包（docs/baselines/manual-pack/ 是随仓库模板归档，非空目录 prepare 会拒绝覆盖，复跑输出到 tmp/）
 PYTHONPATH=src python tools/manual_baseline_pack.py prepare \
     --case cases/breath-led \
     --signatures docs/baselines/signatures-breath-led.json \
-    --out docs/baselines/manual-pack
+    --out tmp/manual-pack
 PYTHONPATH=src python tools/manual_baseline_pack.py score \
     --pack docs/baselines/manual-pack \
     --signatures docs/baselines/signatures-breath-led.json \

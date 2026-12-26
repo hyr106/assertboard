@@ -114,6 +114,7 @@
 - 板框: 40.005 × 29.997 mm（含弧段: 否）
 - 铜层: TOP, BOTTOM
 - 器件 20 个，焊盘 75 个，走线 197 段，过孔 11 个
+- PCB 解析统计: 总行 1579，坏头 0，坏体 0，空体 {"POLY": 2, "RULE_SELECTOR": 1}（坏头/坏体才是解析失败记录；空体为空体墓碑记录，不计入解析失败）
 - 设计规则（节选自 PCB 文件）:
   - AUTO_ROUTER:Common: {"ruleState": "DEFAULT", "ruleContext": {"routingCorner": "L45", "isKeep": 1, "viaQuantity": "LESS", "routingEffectPriority": "COMPLETION_FIRST", "layers": [1, 2, 12], "ignoreNets": []}}
   - BLIND:blindVia: {"ruleState": "DEFAULT", "ruleContext": {"blinds": {"content": []}}}
@@ -134,28 +135,28 @@
 
 ### 4.1 板上器件（坐标为 mm；板上封装取自 PCB 实际分配的封装）
 
-| 位号 | X | Y | 面 | 板上封装 |
-|---|---|---|---|---|
-| C1 | 32.080 | 1.778 | TOP | C0603 |
-| C2 | 16.840 | 6.985 | TOP | C0603 |
-| C3 | 20.650 | 17.399 | TOP | C0603 |
-| C4 | 28.270 | 1.778 | TOP | C0603 |
-| C5 | 24.460 | 17.399 | TOP | C0603 |
-| C6 | 13.030 | 9.271 | TOP | C0603 |
-| D1 | 24.511 | 21.463 | TOP | LED0603-R-RD |
-| J1 | 6.096 | 14.529 | TOP | USB-C_SMD-TYPE-C-31-M-12_1 |
-| J2 | 6.274 | 23.952 | TOP | CONN-SMD_2P-P2.50-WT |
-| R1 | 20.701 | 1.778 | TOP | R0603 |
-| R2 | 24.511 | 1.778 | TOP | R0603 |
-| R3 | 20.701 | 13.335 | TOP | R0603 |
-| R4 | 24.511 | 13.335 | TOP | R0603 |
-| R5 | 20.701 | 21.463 | TOP | R0603 |
-| R6 | 14.224 | 20.320 | TOP | R0402 |
-| R7 | 17.780 | 20.320 | TOP | R0402 |
-| R8 | 13.081 | 6.985 | TOP | R0603 |
-| U1 | 22.606 | 7.036 | TOP | SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL |
-| U2 | 31.496 | 7.036 | TOP | SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL |
-| U3 | 15.240 | 14.986 | TOP | ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP |
+| 位号 | X | Y | 面 | 旋转(°) | 板上封装 |
+|---|---|---|---|---|---|
+| C1 | 32.080 | 1.778 | TOP | 0 | C0603 |
+| C2 | 16.840 | 6.985 | TOP | 0 | C0603 |
+| C3 | 20.650 | 17.399 | TOP | 0 | C0603 |
+| C4 | 28.270 | 1.778 | TOP | 0 | C0603 |
+| C5 | 24.460 | 17.399 | TOP | 0 | C0603 |
+| C6 | 13.030 | 9.271 | TOP | 0 | C0603 |
+| D1 | 24.511 | 21.463 | TOP | 0 | LED0603-R-RD |
+| J1 | 6.096 | 14.529 | TOP | 0 | USB-C_SMD-TYPE-C-31-M-12_1 |
+| J2 | 6.274 | 23.952 | TOP | 0 | CONN-SMD_2P-P2.50-WT |
+| R1 | 20.701 | 1.778 | TOP | 0 | R0603 |
+| R2 | 24.511 | 1.778 | TOP | 0 | R0603 |
+| R3 | 20.701 | 13.335 | TOP | 0 | R0603 |
+| R4 | 24.511 | 13.335 | TOP | 0 | R0603 |
+| R5 | 20.701 | 21.463 | TOP | 0 | R0603 |
+| R6 | 14.224 | 20.320 | TOP | 0 | R0402 |
+| R7 | 17.780 | 20.320 | TOP | 0 | R0402 |
+| R8 | 13.081 | 6.985 | TOP | 0 | R0603 |
+| U1 | 22.606 | 7.036 | TOP | 0 | SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL |
+| U2 | 31.496 | 7.036 | TOP | 0 | SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL |
+| U3 | 15.240 | 14.986 | TOP | 0 | ESOP-8_L4.9-W3.9-P1.27-LS6.0-BL-EP |
 
 ### 4.2 板上焊盘网络（位号.引脚号=网络）
 
@@ -208,6 +209,23 @@
 | breath-led-gerber.zip | 39532 | ZIP 魔数正常 |
 
 Gerber 压缩包条目（15 个）: Drill_NPTH_Through.DRL, Drill_PTH_Through.DRL, Drill_PTH_Through_Via.DRL, FlyingProbeTesting.json, Gerber_BoardOutlineLayer.GKO, Gerber_BottomLayer.GBL, Gerber_BottomSilkscreenLayer.GBO, Gerber_BottomSolderMaskLayer.GBS, Gerber_DocumentLayer.GDL, Gerber_DrillDrawingLayer.GDD, Gerber_TopLayer.GTL, Gerber_TopPasteMaskLayer.GTP, Gerber_TopSilkscreenLayer.GTO, Gerber_TopSolderMaskLayer.GTS, PCB下单必读.txt
+
+Gerber 各条目字节数:
+- Drill_NPTH_Through.DRL: 238 字节
+- Drill_PTH_Through.DRL: 600 字节
+- Drill_PTH_Through_Via.DRL: 402 字节
+- FlyingProbeTesting.json: 7789 字节
+- Gerber_BoardOutlineLayer.GKO: 737 字节
+- Gerber_BottomLayer.GBL: 1758 字节
+- Gerber_BottomSilkscreenLayer.GBO: 631 字节
+- Gerber_BottomSolderMaskLayer.GBS: 802 字节
+- Gerber_DocumentLayer.GDL: 1638 字节
+- Gerber_DrillDrawingLayer.GDD: 83651 字节
+- Gerber_TopLayer.GTL: 9533 字节
+- Gerber_TopPasteMaskLayer.GTP: 20524 字节
+- Gerber_TopSilkscreenLayer.GTO: 22003 字节
+- Gerber_TopSolderMaskLayer.GTS: 4237 字节
+- PCB下单必读.txt: 94 字节
 
 ## 6. 本摘要未提供的数据（不得据此认为其不存在）
 

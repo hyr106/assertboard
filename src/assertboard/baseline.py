@@ -661,9 +661,6 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         out.append("")
         out.append("- PCB 文件无法解析，板上器件、焊盘、铜层与几何事实未提供")
     else:
-        out.append("")
-        out.append(f"## 4. PCB（{os.path.basename(pcb_path)}）")
-        out.append("")
         out.append(
             f"- 板框: {board.width_mm:.3f} × {board.height_mm:.3f} mm"
             f"（含弧段: {'是' if board.outline_has_arc else '否'}）"

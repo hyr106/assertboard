@@ -14,7 +14,8 @@
 10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档（实跑 rc=2、哈希不变）；两个历史实验脚本（exp_runtime_evidence / gen_case4_coverage）的用法 docstring 也必须指向 `tmp/` 复跑输出；
 11. 现行单模型自查基线归档 `docs/baselines/single-model/{result.json,report.md}` 与当前 `--rescore` 离线重算输出逐字段/逐行一致（含 `control_defect_id` / 保守口径汇总字段），核心分值 10/13 与 12/13 不变；
 12. 现行官方四层板验收归档 `docs/official-4layer/{result.json,report.md}` 与当前 CLI 从归档证据重算的输出一致（除 `generated_at` 外逐字段、报告除生成时间行外逐行），判定保持 21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE、退出码 1，且含 `decidability` / `release` / `runtime_provenance` / `severity` 字段与「投板结论」「运行时取证来源」章节；
-13. `docs/board-checks.md` 文末对官方四层板的转述必须区分 2026-12-09 时点（18/2/1）与 2026-12-16 改判后的现行基线（17/2/2），不得只留旧口径。
+13. `docs/board-checks.md` 文末对官方四层板的转述必须区分 2026-12-09 时点（18/2/1）与 2026-12-16 改判后的现行基线（17/2/2），不得只留旧口径；
+14. 盲评包模板 `docs/baselines/manual-pack/` 与当前 `manual_baseline_pack.py prepare` 输出逐文件一致（README 含 `reviewed: true` 协议、摘要为现行格式且 PCB 标题唯一，`manual-pack-key.json` 映射一致），仍为 0 份填写（空包 score 拒绝出分）。
 """
 
 from __future__ import annotations
@@ -299,6 +300,67 @@ class TestDocNumbers(unittest.TestCase):
                 baseline_report.replace("\r\n", "\n"),
                 "docs/baselines/single-model/report.md 与当前 --rescore 输出不一致（需重算刷新）",
             )
+
+        # 批次 CF：盲评包模板必须与当前 manual_baseline_pack.py prepare 输出逐文件一致（固定种子映射不变）
+        pack_archived = os.path.join(ROOT, "docs", "baselines", "manual-pack")
+        with open(os.path.join(pack_archived, "README.md"), encoding="utf-8") as f:
+            pack_readme = f.read()
+        self.assertIn(
+            '"reviewed": true',
+            pack_readme,
+            "manual-pack/README.md 仍是旧版空白表单说明，缺少 reviewed=true 声明协议（需重生成盲评包模板）",
+        )
+        with open(os.path.join(pack_archived, "V01", "digest.md"), encoding="utf-8") as f:
+            pack_digest = f.read()
+        self.assertIn("- PCB 解析统计: 总行 ", pack_digest, "manual-pack 摘要缺少现行 PCB 解析统计行")
+        self.assertEqual(pack_digest.count("## 4. PCB（"), 1, "manual-pack 摘要中 PCB 章节标题重复")
+
+        def _tree_bytes(root_dir):
+            tree = {}
+            for dp, _dn, fnames in os.walk(root_dir):
+                for fn in fnames:
+                    full = os.path.join(dp, fn)
+                    with open(full, "rb") as fh:
+                        raw = fh.read()
+                    tree[os.path.relpath(full, root_dir).replace(os.sep, "/")] = raw.replace(b"\r\n", b"\n")
+            return tree
+
+        with tempfile.TemporaryDirectory() as td:
+            fresh_pack = os.path.join(td, "pack")
+            proc_pack = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "manual_baseline_pack.py"),
+                    "prepare",
+                    "--case",
+                    "cases/breath-led",
+                    "--signatures",
+                    "docs/baselines/signatures-breath-led.json",
+                    "--out",
+                    fresh_pack,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+            self.assertEqual(
+                proc_pack.returncode,
+                0,
+                f"manual_baseline_pack.py prepare 复算失败: rc={proc_pack.returncode}，{(proc_pack.stderr or proc_pack.stdout or '')[-300:]}",
+            )
+            self.assertEqual(
+                _tree_bytes(fresh_pack),
+                _tree_bytes(pack_archived),
+                "docs/baselines/manual-pack 与当前 prepare 输出不一致（需按 docs/baselines/README.md 重生成模板）",
+            )
+            with open(os.path.join(td, "pack-key.json"), "rb") as fh:
+                fresh_key = fh.read().replace(b"\r\n", b"\n")
+            with open(os.path.join(ROOT, "docs", "baselines", "manual-pack-key.json"), "rb") as fh:
+                archived_key = fh.read().replace(b"\r\n", b"\n")
+            self.assertEqual(fresh_key, archived_key, "manual-pack-key.json 映射与当前 prepare 输出不一致")
 
         # 批次 CD：docs/official-4layer 是现行官方四层板验收归档，必须与当前 CLI 从归档证据重算的输出一致（generated_at 例外）
         official_dir = os.path.join(ROOT, "docs", "official-4layer")
