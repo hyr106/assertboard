@@ -426,12 +426,12 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（946 项，零依赖）
+# 运行测试套件（1660 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集归档证据；需本机装有 lceda-pro CLI）
 PYTHONPATH=src python -m assertboard runtime cases/breath-led \
-    --json docs/runtime-evidence/breath-led.json
+    --out docs/runtime-evidence/breath-led.json
 
 # 案例 5（外部工程）：从上游仓库按固定 commit 拉取并核对逐文件哈希
 python tools/fetch_official_4layer.py --dest /tmp/prompt-badge-4layer --verify-only
@@ -1508,27 +1508,27 @@ assertboard/
 ├── skill/assertboard/
 │   └── SKILL.md                  宿主 Agent 用的 Skill 包
 ├── tests/
-│   ├── test_llm_validation.py    模型输出校验链路测试（38 项）
-│   ├── test_pcb.py               PCB 取证与求值器测试（25 项，含反向用例）
-│   ├── test_injection.py         缺陷注入实验测试（15 项，含「变体上运行时断言仍可判定」）
+│   ├── test_llm_validation.py    模型输出校验链路测试（75 项）
+│   ├── test_pcb.py               PCB 取证与求值器测试（45 项，含反向用例）
+│   ├── test_injection.py         缺陷注入实验测试（20 项，含「变体上运行时断言仍可判定」）
 │   ├── test_evaluators.py        求值器不静默降级测试（7 项）
-│   ├── test_topology.py          拓扑断言测试（26 项，含代理指标可被绕过的对抗用例）
-│   ├── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（20 项，含变异检验）
+│   ├── test_topology.py          拓扑断言测试（32 项，含代理指标可被绕过的对抗用例）
+│   ├── test_pcb_integrity.py     解析完整性与未建模铜皮降级测试（22 项，含变异检验）
 │   ├── test_case_i2c.py          案例 3 真实数据测试（24 项，含底层焊盘层、墓碑记录、旋转镜像假设、降级路径）
-│   ├── test_location.py          违反项定位测试（20 项，含「定位不得改变判定」与坐标不混用）
-│   ├── test_bom_footprint.py     BOM 封装一致性断言测试（25 项，含证据粒度）
-│   ├── test_case3_injection.py   案例 3 缺陷注入测试（23 项，含注入生效回读校验）
+│   ├── test_location.py          违反项定位测试（26 项，含「定位不得改变判定」与坐标不混用）
+│   ├── test_bom_footprint.py     BOM 封装一致性断言测试（28 项，含证据粒度）
+│   ├── test_case3_injection.py   案例 3 缺陷注入测试（24 项，含注入生效回读校验）
 │   ├── test_case4_injection.py   案例 4 缺陷注入测试（29 项，含类别级覆盖与 F26 崩溃回归）
-│   ├── test_robustness.py        取证鲁棒性测试（12 项，含网表损坏不崩溃、零器件不真空通过）
-│   ├── test_format_crosscheck.py 官方 format validate 交叉验证测试（26 项，含真实 CLI 调用与降级路径）
-│   ├── test_crosscheck.py        多模型交叉验证测试（60 项，含三条硬规则的对抗用例）
-│   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（41 项，含否定语境与违反类语境不误报）
+│   ├── test_robustness.py        取证鲁棒性测试（264 项，含网表损坏不崩溃、零器件不真空通过）
+│   ├── test_format_crosscheck.py 官方 format validate 交叉验证测试（40 项，含真实 CLI 调用与降级路径）
+│   ├── test_crosscheck.py        多模型交叉验证测试（102 项，含三条硬规则的对抗用例）
+│   ├── test_crosscheck_guard.py    提示词版本 + 理由与结论矛盾标记测试（52 项，含否定语境与违反类语境不误报）
 │   ├── test_pcb_footprint.py       PCB 板上实际封装断言测试（20 项，含「不得用库属性顶替」）
-│   ├── test_repair.py            修复提案与回归验证测试（含「源案例只读」「半截修复必须被拦」「未重新选型必须被拦」）
-│   ├── test_runtime.py           运行时取证测试（56 项，含每条必须降级的边界 + 归档/新鲜度）
-│   ├── test_runtime_production.py 生产数据类断言测试（56 项，含证据缺失必须 UNVERIFIABLE 与叠层解析）
-│   ├── test_baseline.py          基线对照测试（26 项，含「摘要不得泄漏断言」与「打分豁免漏洞回归锁」）
-│   └── test_mcp.py               MCP server 测试（34 项，含子进程 stdio 冒烟与源案例哈希校验）
+│   ├── test_repair.py            修复提案与回归验证测试（37 项，含「源案例只读」「半截修复必须被拦」「未重新选型必须被拦」）
+│   ├── test_runtime.py           运行时取证测试（92 项，含每条必须降级的边界 + 归档/新鲜度）
+│   ├── test_runtime_production.py 生产数据类断言测试（75 项，含证据缺失必须 UNVERIFIABLE 与叠层解析）
+│   ├── test_baseline.py          基线对照测试（55 项，含「摘要不得泄漏断言」与「打分豁免漏洞回归锁」）
+│   └── test_mcp.py               MCP server 测试（55 项，含子进程 stdio 冒烟与源案例哈希校验）
 ├── tools/
 │   ├── gen_case4_coverage.py     断言覆盖分析生成器（coverage.md 的数字全部由脚本计算）
 │   ├── exp_decoupling_distance.py 去耦距离能力验证实验（pcb_pad_distance）
@@ -1595,6 +1595,8 @@ assertboard/
     ├── eight-layer-hs/           测试案例 7：八层高速圆弧蛇形/3W/禁布区/热过孔板（25/25 PASS + 10/10 缺陷注入）
     └── upstream-rc-filter/       测试案例 8：上游画板 Agent 无人值守交接 RC 低通滤波板（8 条断言）
 ```
+
+> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 63 个测试文件、1660 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
 
 ## 八、后续开发计划
 

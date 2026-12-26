@@ -6,7 +6,9 @@
    旧格式校验测试数）必须被检出失败，不能静默通过；
 3. README 基线块可被 sync 正确替换；
 4. 基线文件包含格式校验测试数与提交检查项数；
-5. README「案例 1 预期结果」示例块与现行 `run cases/breath-led` 实跑输出一致，不得过期。
+5. README「案例 1 预期结果」示例块与现行 `run cases/breath-led` 实跑输出一致，不得过期；
+6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
+7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受。
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import re
 import tempfile
 import unittest
 
@@ -60,6 +63,147 @@ class TestDocNumbers(unittest.TestCase):
         body_end = readme.index("```", body_start)
         documented = readme[body_start:body_end].rstrip("\n")
         self.assertEqual(documented, actual, "README 案例 1 预期结果代码块与现行 CLI 输出不一致")
+
+        # 批次 BT：README 测试树项数、quickstart 测试数与 tests/ 静态 def test_ 计数、基线一致
+        counts = {}
+        for fn in sorted(os.listdir(os.path.join(ROOT, "tests"))):
+            if fn.startswith("test_") and fn.endswith(".py"):
+                with open(os.path.join(ROOT, "tests", fn), encoding="utf-8") as f:
+                    counts[fn] = len(re.findall(r"^\s+def test_", f.read(), re.M))
+        self.assertEqual(
+            sum(counts.values()),
+            computed["tests"],
+            f"tests/ 静态 def test_ 总数 {sum(counts.values())} 与基线 {computed['tests']} 不一致",
+        )
+        tree_counts = {}
+        for line in readme.splitlines():
+            m = re.match(r"^[│├└─\s]*(test_[a-z0-9_]+\.py)\s", line)
+            if not m:
+                continue
+            nm = re.search(r"（(\d+)\s*项", line)
+            self.assertIsNotNone(nm, f"README 测试树条目缺少项数: {line.strip()}")
+            tree_counts[m.group(1)] = int(nm.group(1))
+        self.assertGreaterEqual(len(tree_counts), 21)
+        self.assertEqual(
+            tree_counts,
+            {k: counts[k] for k in tree_counts},
+            "README 测试树项数与 tests/ 实际 def test_ 计数不一致",
+        )
+        quick = re.search(r"# 运行测试套件（(\d+) 项，零依赖）", readme)
+        self.assertIsNotNone(quick, "README quickstart 缺少测试套件项数注释")
+        self.assertEqual(int(quick.group(1)), computed["tests"])
+
+        # 批次 BT：全仓 Markdown 的 assertboard CLI 示例必须能被现行 argparse 解析
+        self._assert_documented_cli_examples_parse()
+
+    def _assert_documented_cli_examples_parse(self):
+        import argparse
+        import shlex
+
+        from assertboard import cli
+
+        captured = {}
+        orig_parse = argparse.ArgumentParser.parse_args
+
+        def _capture(self, args=None, namespace=None):
+            captured["parser"] = self
+            raise SystemExit(0)
+
+        argparse.ArgumentParser.parse_args = _capture
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    cli.main(["--help"])
+                except SystemExit:
+                    pass
+        finally:
+            argparse.ArgumentParser.parse_args = orig_parse
+        parser = captured["parser"]
+        subcommands = {}
+        for action in parser._actions:
+            if getattr(action, "dest", "") == "command" and isinstance(getattr(action, "choices", None), dict):
+                subcommands = action.choices
+        self.assertIn("run", subcommands)
+
+        files = [
+            os.path.join(ROOT, "README.md"),
+            os.path.join(ROOT, "README.en.md"),
+            os.path.join(ROOT, "CHANGELOG.md"),
+        ]
+        for sub in ("docs", "cases", "skill"):
+            for dp, _dn, fnames in os.walk(os.path.join(ROOT, sub)):
+                for fn in fnames:
+                    if fn.endswith(".md"):
+                        files.append(os.path.join(dp, fn))
+
+        commands = []
+        for path in sorted(set(files)):
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            in_fence = False
+            cur = None
+            for lineno, line in enumerate(lines, 1):
+                s = line.strip()
+                if s.startswith("```"):
+                    if cur is not None:
+                        commands.append((path, cur[0], cur[1]))
+                        cur = None
+                    in_fence = not in_fence
+                    continue
+                if not in_fence:
+                    continue
+                if cur is None:
+                    if re.search(r"-m assertboard(?:\s|$)", s) and not s.startswith("#"):
+                        if s.endswith(("\\", "`")):
+                            cur = [lineno, s[:-1].rstrip()]
+                        else:
+                            commands.append((path, lineno, s))
+                elif s.endswith(("\\", "`")):
+                    cur[1] += " " + s[:-1].rstrip()
+                else:
+                    cur[1] += " " + s
+                    commands.append((path, cur[0], cur[1]))
+                    cur = None
+            if cur is not None:
+                commands.append((path, cur[0], cur[1]))
+        self.assertGreater(len(commands), 100, "扫描到的文档 CLI 示例数量异常")
+
+        ops = {"|", "||", "&&", ";", "&", ">", ">>", "2>", "2>>", "<"}
+        bad = []
+        for path, lineno, cmd in commands:
+            m = re.search(r"-m assertboard(?:\s+(.*))?$", cmd)
+            rest = (m.group(1) or "").strip() if m else ""
+            if not rest or rest.startswith(("--help", "-h", "--version", "help")):
+                continue
+            rest = re.split(r"\s+#\s", rest)[0].strip()
+            try:
+                tokens = shlex.split(rest)
+            except ValueError:
+                continue
+            argv = []
+            for t in tokens:
+                if re.fullmatch(r"<[^<>]+>", t):
+                    argv.append(t)
+                    continue
+                if t in ops or t.startswith("|") or re.match(r"^\d?>>?", t):
+                    break
+                argv.append(t)
+            if not argv or argv[0] in ("--help", "-h", "--version", "help"):
+                continue
+            if argv[0] not in subcommands:
+                bad.append(f"{os.path.relpath(path, ROOT)}:{lineno} 未知子命令 {argv[0]}")
+                continue
+            if any(re.search(r"[<>{}*$]|\.\.\.|…", a) for a in argv):
+                continue
+            err = io.StringIO()
+            try:
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    parser.parse_args(argv)
+            except SystemExit:
+                bad.append(f"{os.path.relpath(path, ROOT)}:{lineno} 参数无法解析: {cmd[:160]}")
+        self.assertEqual(bad, [], "文档中的 assertboard CLI 示例无法被现行解析器接受:\n" + "\n".join(bad))
 
     def _baseline(self, tests: int = 954) -> dict:
         return {
