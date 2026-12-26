@@ -8,7 +8,7 @@
 4. 基线文件包含格式校验测试数与提交检查项数；
 5. README「案例 1 预期结果」示例块与现行 `run cases/breath-led` 实跑输出一致，不得过期；
 6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
-7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受；
+7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受，`python tools/*.py ...` 示例的选项均被对应脚本 `--help` 接受；
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
 9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖。
 """
@@ -109,6 +109,9 @@ class TestDocNumbers(unittest.TestCase):
         # 批次 BW：现行缺陷注入归档字段与历史快照保护
         self._assert_historical_snapshots_preserved()
 
+        # 批次 BZ：全仓 Markdown 的 tools/*.py 命令示例选项必须被对应脚本接受
+        self._assert_documented_tool_examples_parse()
+
     def _assert_historical_snapshots_preserved(self):
         import json
 
@@ -185,6 +188,125 @@ class TestDocNumbers(unittest.TestCase):
                 m,
                 f"{os.path.relpath(path, ROOT)} 的复跑命令写入了历史快照目录 {m.group(0) if m else ''}，应改为输出到 tmp/",
             )
+
+    def _assert_documented_tool_examples_parse(self):
+        import shlex
+        import subprocess
+        import sys
+
+        files = [
+            os.path.join(ROOT, "README.md"),
+            os.path.join(ROOT, "README.en.md"),
+            os.path.join(ROOT, "CHANGELOG.md"),
+        ]
+        for sub in ("docs", "cases", "skill"):
+            for dp, _dn, fnames in os.walk(os.path.join(ROOT, sub)):
+                for fn in fnames:
+                    if fn.endswith(".md"):
+                        files.append(os.path.join(dp, fn))
+
+        commands = []
+        for path in sorted(set(files)):
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            in_fence = False
+            cur = None
+            for lineno, line in enumerate(lines, 1):
+                s = line.strip()
+                if s.startswith("```"):
+                    if cur is not None:
+                        commands.append((path, cur[0], cur[1]))
+                        cur = None
+                    in_fence = not in_fence
+                    continue
+                if not in_fence:
+                    continue
+                if cur is None:
+                    if re.search(r"tools[/\\][a-zA-Z0-9_./\\-]+\.py(?:\s|$)", s) and not s.startswith("#"):
+                        if s.endswith(("\\", "`")):
+                            cur = [lineno, s[:-1].rstrip()]
+                        else:
+                            commands.append((path, lineno, s))
+                elif s.endswith(("\\", "`")):
+                    cur[1] += " " + s[:-1].rstrip()
+                else:
+                    cur[1] += " " + s
+                    commands.append((path, cur[0], cur[1]))
+                    cur = None
+            if cur is not None:
+                commands.append((path, cur[0], cur[1]))
+
+        help_cache = {}
+
+        def _help(script, sub=None):
+            key = (script, sub)
+            if key not in help_cache:
+                env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH="src;tools")
+                argv = [sys.executable, "-X", "utf8", os.path.join(ROOT, "tools", *script.split("/"))]
+                if sub:
+                    argv.append(sub)
+                argv.append("--help")
+                r = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, timeout=30)
+                out = (r.stdout + r.stderr).decode("utf-8", "replace")
+                opts = set(re.findall(r"--[A-Za-z0-9][A-Za-z0-9-]*", out))
+                subs = set()
+                first = out.splitlines()[0] if out.splitlines() else ""
+                for m in re.findall(r"\{([^{}\s]+(?:,[^{}\s]+)+)\}", first):
+                    subs.update(m.split(","))
+                help_cache[key] = (r.returncode, opts, subs)
+            return help_cache[key]
+
+        ops = {"|", "||", "&&", ";", "&", ">", ">>", "2>", "2>>", "<"}
+        # 无 argparse 的脚本（直接执行主体）不做 --help 探测，避免触发实验副作用
+        skip_scripts = {"exp_repair_with_bom_sync.py"}
+        checked = 0
+        bad = []
+        for path, lineno, cmd in commands:
+            m = re.search(r"tools[/\\]([A-Za-z0-9_./\\-]+\.py)(?:\s+(.*))?$", cmd)
+            if not m:
+                continue
+            script = m.group(1).replace("\\", "/")
+            if script in skip_scripts:
+                continue
+            rest = re.split(r"\s+#\s", (m.group(2) or "").strip())[0].strip()
+            try:
+                tokens = shlex.split(rest)
+            except ValueError:
+                continue
+            argv = []
+            for t in tokens:
+                if t in ops or t.startswith("|") or re.match(r"^\d?>>?", t):
+                    break
+                if re.fullmatch(r"<[^<>]+>", t):
+                    break
+                argv.append(t)
+            if not argv or argv[0] in ("--help", "-h"):
+                continue
+            rc, opts, subs = _help(script)
+            if rc != 0 or not opts:
+                bad.append(f"{os.path.relpath(path, ROOT)}:{lineno} tools/{script} --help 不可用 rc={rc}")
+                continue
+            sub = None
+            unknown = []
+            for t in argv:
+                if t.startswith("-"):
+                    pool = opts
+                    if sub is not None:
+                        _src, sopts, _ss = _help(script, sub)
+                        pool = opts | sopts
+                    if t.split("=", 1)[0] not in pool:
+                        unknown.append(t.split("=", 1)[0])
+                elif sub is None and t in subs:
+                    sub = t
+            checked += 1
+            if unknown:
+                bad.append(
+                    f"{os.path.relpath(path, ROOT)}:{lineno} tools/{script} 未识别选项 {unknown}: {cmd[:160]}"
+                )
+        self.assertGreaterEqual(checked, 20, "扫描到的 tools/*.py 命令示例数量异常")
+        self.assertEqual(bad, [], "文档中的 tools/*.py 命令示例使用了脚本不接受的选项:\n" + "\n".join(bad))
 
     def _assert_documented_cli_examples_parse(self):
         import argparse
