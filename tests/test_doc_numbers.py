@@ -11,7 +11,8 @@
 7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受，`python tools/*.py ...` 示例的选项均被对应脚本 `--help` 接受；
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
 9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖；
-10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档（实跑 rc=2、哈希不变）；两个历史实验脚本（exp_runtime_evidence / gen_case4_coverage）的用法 docstring 也必须指向 `tmp/` 复跑输出。
+10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档（实跑 rc=2、哈希不变）；两个历史实验脚本（exp_runtime_evidence / gen_case4_coverage）的用法 docstring 也必须指向 `tmp/` 复跑输出；
+11. 现行单模型自查基线归档 `docs/baselines/single-model/{result.json,report.md}` 与当前 `--rescore` 离线重算输出逐字段/逐行一致（含 `control_defect_id` / 保守口径汇总字段），核心分值 10/13 与 12/13 不变。
 """
 
 from __future__ import annotations
@@ -219,6 +220,83 @@ class TestDocNumbers(unittest.TestCase):
         with open(cov_path, "rb") as f:
             after_hash = hashlib.sha256(f.read()).hexdigest()
         self.assertEqual(before_hash, after_hash, "gen_case4_coverage.py 默认调用改动了历史 coverage.md")
+
+        # 批次 CC：docs/baselines/single-model 是现行单模型自查基线归档，必须与当前 --rescore 离线重算输出一致
+        import shutil
+
+        baseline_dir = os.path.join(ROOT, "docs", "baselines", "single-model")
+        with open(os.path.join(baseline_dir, "result.json"), encoding="utf-8") as f:
+            baseline_archived = json.load(f)
+        self.assertIs(baseline_archived.get("rescored"), True, "single-model 归档应为 --rescore 重算结果")
+        self.assertEqual(baseline_archived.get("control_defect_id"), "D00", "single-model 归档缺少 control_defect_id")
+        baseline_summary = baseline_archived.get("summary", {})
+        self.assertEqual(baseline_summary.get("variant_errors"), [], "single-model 归档变体构建失败列表异常")
+        self.assertIn("保守口径", str(baseline_summary.get("detection_rate_policy", "")), "single-model 归档缺少保守口径说明")
+        expected_baseline = {
+            "deepseek/deepseek-chat": (10, ["D08", "D10", "D11"], 0, 3),
+            "zeoapi/gpt-6.2-astra": (12, ["D08"], 0, 5),
+        }
+        baseline_models = baseline_summary.get("per_model", {})
+        self.assertEqual(set(baseline_models), set(expected_baseline), "single-model 归档模型集合不符")
+        for name, (detected, missed, control_fp, control_recall) in expected_baseline.items():
+            slot = baseline_models[name]
+            self.assertEqual(len(slot.get("detected", [])), detected, f"{name} 检出数不符")
+            self.assertEqual(slot.get("missed"), missed, f"{name} 漏检列表不符")
+            self.assertEqual(slot.get("control_false_positives"), control_fp, f"{name} 对照组误报不符")
+            self.assertEqual(slot.get("control_known_real_recall"), control_recall, f"{name} 对照组命中不符")
+            self.assertEqual(slot.get("skipped"), [], f"{name} 归档缺少/异常 skipped 字段")
+            self.assertEqual(slot.get("not_evaluated"), [], f"{name} 归档缺少/异常 not_evaluated 字段")
+        with open(os.path.join(baseline_dir, "report.md"), encoding="utf-8") as f:
+            baseline_report = f.read()
+        self.assertIn(
+            "| 模型 | 检出 | 漏检 | 未成功评估 | 跳过 | 检出率（保守口径） | 对照组误报 | 对照组命中已知真实违反 | 失败调用 |",
+            baseline_report,
+            "single-model report.md 汇总表缺少保守口径列（需按当前 --rescore 输出刷新）",
+        )
+        self.assertIn("保守口径：检出率分母为签名声明的全部注入缺陷数", baseline_report, "single-model report.md 缺少保守口径脚注")
+        self.assertIn("`rescored=true`", baseline_report, "single-model report.md 缺少重算声明")
+        with tempfile.TemporaryDirectory() as td:
+            shutil.copyfile(
+                os.path.join(baseline_dir, "result.json"), os.path.join(td, "result.json")
+            )
+            proc_baseline = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "exp_baseline_single_model.py"),
+                    "--rescore",
+                    "--case",
+                    "cases/breath-led",
+                    "--signatures",
+                    "docs/baselines/signatures-breath-led.json",
+                    "--out",
+                    td,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
+            self.assertEqual(
+                proc_baseline.returncode,
+                0,
+                f"single-model --rescore 复算失败: rc={proc_baseline.returncode}，{(proc_baseline.stderr or proc_baseline.stdout or '')[-300:]}",
+            )
+            with open(os.path.join(td, "result.json"), encoding="utf-8") as f:
+                baseline_rescored = json.load(f)
+            self.assertEqual(
+                baseline_rescored,
+                baseline_archived,
+                "docs/baselines/single-model/result.json 与当前 --rescore 输出不一致（需按 docs/baselines/README.md 重算刷新）",
+            )
+            with open(os.path.join(td, "report.md"), encoding="utf-8") as f:
+                rescored_report = f.read()
+            self.assertEqual(
+                rescored_report.replace("\r\n", "\n"),
+                baseline_report.replace("\r\n", "\n"),
+                "docs/baselines/single-model/report.md 与当前 --rescore 输出不一致（需重算刷新）",
+            )
         with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
             quality_report = f.read()
         self.assertIn("本报告不重跑、不改数，以免把快照伪装成现状", quality_report)

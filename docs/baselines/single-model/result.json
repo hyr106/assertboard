@@ -2171,10 +2171,15 @@
           "D11"
         ],
         "errors": [],
+        "skipped": [],
         "control_false_positives": 0,
         "control_known_real_recall": 3,
         "control_findings": 3,
-        "detection_rate": 0.7692
+        "detection_rate": 0.7692,
+        "not_evaluated": [],
+        "not_evaluated_count": 0,
+        "accounted_total": 13,
+        "control_evaluated": true
       },
       "zeoapi/gpt-6.2-astra": {
         "detected": [
@@ -2195,12 +2200,20 @@
           "D08"
         ],
         "errors": [],
+        "skipped": [],
         "control_false_positives": 0,
         "control_known_real_recall": 5,
         "control_findings": 5,
-        "detection_rate": 0.9231
+        "detection_rate": 0.9231,
+        "not_evaluated": [],
+        "not_evaluated_count": 0,
+        "accounted_total": 13,
+        "control_evaluated": true
       }
-    }
+    },
+    "variant_errors": [],
+    "detection_rate_policy": "保守口径：检出率分母为签名声明的全部注入缺陷数；未成功评估项（调用/解析失败、预算或熔断跳过、变体构建失败）计入未检出分母，但不混入 missed 列表，逐一列于各模型 not_evaluated"
   },
-  "rescored": true
+  "rescored": true,
+  "control_defect_id": "D00"
 }

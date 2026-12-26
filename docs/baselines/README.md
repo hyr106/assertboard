@@ -50,6 +50,11 @@
 > 上表是**归档响应的历史结果，未重新调用模型**——`K6` 是运行时取证才能判的缺陷，
 > 而基线的数据摘要里**没有** ERC/DRC/画布几何，因此按现有协议模型基线**不可能**报出 `K6`。
 > 这一点如实记录：不重跑、不改数，也不把「协议覆盖不到」说成「模型漏检」。
+>
+> 2026-12-26 归档刷新：用现行 `--rescore` 离线重算重写 `single-model/result.json` 与 `single-model/report.md`
+> （**未调用模型**，核心分值不变：deepseek 10/13、gpt-6.2-astra 12/13，对照组误报均为 0）；仅补齐
+> `control_defect_id`、`detection_rate_policy`、`variant_errors` 与各模型 `skipped` / `not_evaluated` 字段，
+> 报告汇总表同步增加「未成功评估 / 跳过 / 检出率（保守口径）」列及脚注；原始响应 `single-model/raw/` 未改动。
 
 - 真实模型调用 **28 次，零失败**；每个变体每个模型**只跑一次**（temperature=0），不给出方差。
 - 逐缺陷明细、未覆盖报告全文、提示词指纹见 `single-model/report.md`；原始响应在 `single-model/raw/`。
