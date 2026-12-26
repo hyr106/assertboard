@@ -1,5 +1,7 @@
 """Parse passive component nominal values without guessing an electrical dimension."""
 
+from __future__ import annotations
+
 from decimal import Decimal
 import re
 

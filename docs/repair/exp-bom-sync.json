@@ -104,18 +104,19 @@
       "B1-27"
     ],
     "new_error": [],
+    "missing_after": [],
     "verdict_changed": [
       {
         "id": "B1-27",
-        "before": "PASS",
+        "before": "UNVERIFIABLE",
         "after": "FAIL"
       }
     ],
     "before_summary": {
       "total": 53,
-      "pass": 38,
+      "pass": 37,
       "fail": 9,
-      "unverifiable": 6,
+      "unverifiable": 7,
       "error": 0
     },
     "after_summary": {

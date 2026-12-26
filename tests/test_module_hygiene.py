@@ -55,6 +55,52 @@ class TestNoDuplicateTopLevelDefinitions(unittest.TestCase):
                     duplicates[os.path.relpath(path, SRC)] = repeated
         self.assertEqual(duplicates, {}, f"存在重名顶层函数定义: {duplicates}")
 
+        # 批次 BR：pyproject 声明 requires-python >= 3.9，而 CI 只跑 3.10/3.12。未启用
+        # `from __future__ import annotations` 的模块若在注解里写 `X | Y`（PEP 604），
+        # 3.9 导入即 TypeError（nominal.py 曾漏 future 导入，导入 assertboard 时整包崩溃）。
+        # 锁住：全部模块可按 3.9 语法解析，且无 future 导入的模块不得出现运行期联合类型写法。
+        compat_issues: list[str] = []
+        for root, _dirs, files in os.walk(package):
+            for name in files:
+                if not name.endswith(".py"):
+                    continue
+                path = os.path.join(root, name)
+                rel = os.path.relpath(path, SRC)
+                with open(path, encoding="utf-8") as f:
+                    source = f.read()
+                try:
+                    tree = ast.parse(source, filename=path, feature_version=(3, 9))
+                except SyntaxError as exc:
+                    compat_issues.append(f"{rel}: 不兼容 3.9 语法（第 {exc.lineno} 行）: {exc.msg}")
+                    continue
+                future_annotations = any(
+                    isinstance(node, ast.ImportFrom) and node.module == "__future__"
+                    and any(alias.name == "annotations" for alias in node.names)
+                    for node in tree.body
+                )
+                if future_annotations:
+                    continue
+                annotations: list[ast.expr] = []
+                for node in ast.walk(tree):
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        args = node.args
+                        for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+                            if arg.annotation is not None:
+                                annotations.append(arg.annotation)
+                        for arg in (args.vararg, args.kwarg):
+                            if arg is not None and arg.annotation is not None:
+                                annotations.append(arg.annotation)
+                        if node.returns is not None:
+                            annotations.append(node.returns)
+                    elif isinstance(node, ast.AnnAssign):
+                        annotations.append(node.annotation)
+                for ann in annotations:
+                    if any(isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.BitOr) for sub in ast.walk(ann)):
+                        compat_issues.append(
+                            f"{rel}: 无 future annotations 却在注解中使用 `|` 联合类型（{ast.unparse(ann)}）"
+                        )
+        self.assertEqual(compat_issues, [], f"存在 Python 3.9 兼容性问题: {compat_issues}")
+
         # 补丁窗口内首次惰性导入模块级 `from ... import ...` 消费者会把补丁 Mock
         # 永久绑进消费者模块命名空间（字母序全量跑因提前导入而掩盖，乱序子集必现）。
         # 在干净子进程中首跑已知边界用例，验证结束后无任何模块属性残留 Mock 或未停止补丁。
