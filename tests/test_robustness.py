@@ -3197,6 +3197,21 @@ class TestNanGeometryGuards(unittest.TestCase):
         self.assertEqual(r.verdict, Verdict.UNVERIFIABLE, r.note)
         self.assertNotIn("求值异常", r.note or "")
 
+        # 批次 BE：参数预检函数内部异常必须失败关闭（ERROR），不得静默放行判 PASS
+        from unittest import mock
+        with mock.patch("assertboard.llm.prompt.check_param_types", side_effect=RuntimeError("validator crash")):
+            r_fail_closed = E.evaluate(self._a("lcsc_reselection", {"fields": ["Value"]}), ctx)
+        self.assertEqual(r_fail_closed.verdict, Verdict.ERROR, r_fail_closed.note)
+        self.assertIn("断言参数校验失败", r_fail_closed.note)
+
+        # lcsc_reselection fields 夹 dict / 嵌套 list / 超位整数时中央参数校验直接判 ERROR
+        for bad_fields in ([{}], [[1]], [10**5000]):
+            r_bad_fields = E.evaluate(self._a("lcsc_reselection", {"fields": bad_fields}), ctx)
+            kind_of_first = type(bad_fields[0]).__name__
+            self.assertEqual(r_bad_fields.verdict, Verdict.ERROR, f"{kind_of_first}: {r_bad_fields.note}")
+            self.assertIn("断言参数", r_bad_fields.note)
+            self.assertNotIn("求值异常", r_bad_fields.note or "")
+
     def test_stackup_thickness_huge_int_is_unverifiable(self):
         from assertboard.evidence.runtime import RuntimeEvidence
 

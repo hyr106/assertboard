@@ -364,8 +364,10 @@ def testpoint_coverage_intent_error(params: dict) -> str:
             return "tp_prefixes 须为非空前缀字符串列表"
     if "allow_outer_pad_diameter_mm" in params and not positive_mm(params["allow_outer_pad_diameter_mm"]):
         return "allow_outer_pad_diameter_mm 须为有限正数"
-    if "required_side" in params and str(params["required_side"]).upper() not in ("TOP", "BOTTOM", "ANY"):
-        return "required_side 须为 TOP、BOTTOM 或 ANY"
+    if "required_side" in params:
+        rs = params["required_side"]
+        if not isinstance(rs, str) or rs.upper() not in ("TOP", "BOTTOM", "ANY"):
+            return "required_side 须为 TOP、BOTTOM 或 ANY"
     return ""
 
 
@@ -597,8 +599,8 @@ def polarized_component_orientation_intent_error(params: dict) -> str:
             return f"components[{idx}] 的 positive_pin 与 negative_pin 不能相同"
         if it["higher_net"].strip() == it["lower_net"].strip():
             return f"components[{idx}] 的 higher_net 与 lower_net 不能相同"
-        mode = str(it.get("mode", "forward")).lower()
-        if mode not in ("forward", "reverse_bias"):
+        raw_mode = it.get("mode", "forward")
+        if not isinstance(raw_mode, str) or raw_mode.lower() not in ("forward", "reverse_bias"):
             return f"components[{idx}].mode 仅限 forward 或 reverse_bias"
     return ""
 

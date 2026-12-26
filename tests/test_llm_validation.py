@@ -364,6 +364,33 @@ class GenerateRetryTest(unittest.TestCase):
         self.assertTrue(r.attempts[0].accepted)
         self.assertEqual(len(r.assertions["assertions"]), 2)
 
+        # 批次 BE：模型输出 fields 夹 dict（合法 JSON）时不得抛 TypeError，须回灌错误并在下一轮通过
+        bad_fields_round = json.dumps(
+            {"assertions": [{
+                "id": "BAD-F", "kind": "lcsc_reselection", "description": "改料核对",
+                "params": {"designators": ["R1"], "fields": [{"name": "Value"}]},
+            }]},
+            ensure_ascii=False,
+        )
+        res_be = self._run([bad_fields_round, GOOD])
+        self.assertEqual(len(res_be.attempts), 2)
+        self.assertFalse(res_be.attempts[0].accepted)
+        self.assertTrue(res_be.attempts[0].errors)
+        self.assertTrue(res_be.attempts[1].accepted)
+
+        # 干跑预检内部抛异常同样回灌重试，不直接打穿 generate_assertions
+        with mock.patch(
+            "assertboard.llm.generate._dry_run_definition_errors",
+            side_effect=[RuntimeError("dry crash"), []],
+        ):
+            res_dry = generate_assertions(
+                "测试意图", self.nl, case_dir="mock_case", log=lambda *a: None
+            )
+        self.assertEqual(len(res_dry.attempts), 2)
+        self.assertFalse(res_dry.attempts[0].accepted)
+        self.assertTrue(any("干跑校验执行异常" in e for e in res_dry.attempts[0].errors))
+        self.assertTrue(res_dry.attempts[1].accepted)
+
     def test_retries_after_hallucination(self):
         r = self._run([HALLUCINATED, GOOD])
         self.assertEqual(len(r.attempts), 2)
@@ -606,6 +633,38 @@ class TestParamTypes(unittest.TestCase):
         hops_kind = next(k for k, s in PARAM_TYPES.items() if "max_hops" in s)
         self.assertTrue(check_param_types(hops_kind, {"max_hops": 10**5000}))
         self.assertEqual(check_param_types("net_exists", {"min_members": 5}), [])
+
+        # 批次 BE：不可哈希/超位整数字段与非 dict 参数绝不抛异常，统一返回可序列化错误列表
+        for bad_fields in ([{}], [[1]], [{"name": "Value"}], [10**5000]):
+            for k in ("lcsc_reselection", "runtime_lcsc_reselection"):
+                errs_f = check_param_types(k, {"fields": bad_fields})
+                self.assertIsInstance(errs_f, list)
+                self.assertTrue(errs_f)
+                self.assertTrue(all(isinstance(e, str) for e in errs_f))
+                json.dumps(errs_f, ensure_ascii=False).encode("utf-8")
+        for bad_params in (None, ["net"], 123, True, "abc"):
+            errs_p = check_param_types("net_exists", bad_params)
+            self.assertTrue(errs_p, "非 dict params 必须返回非空错误列表")
+        for bad_kind in (None, [], {}):
+            self.assertTrue(check_param_types(bad_kind, {"net": "VCC"}))
+
+        # required_side 与 mode 遇超位整数不得 str() 抛 ValueError
+        import copy
+        from assertboard.llm.prompt import KIND_SPECS
+        pr = copy.deepcopy(KIND_SPECS["pcb_testpoint_coverage"]["example"]["params"])
+        pr["required_side"] = 10**5000
+        self.assertTrue(check_param_types("pcb_testpoint_coverage", pr))
+        ex_pol = copy.deepcopy(KIND_SPECS["polarized_component_orientation"]["example"]["params"])
+        ex_pol["components"][0]["mode"] = 10**5000
+        self.assertTrue(check_param_types("polarized_component_orientation", ex_pol))
+
+        # validate_assertions 内部校验器异常转成可回灌重试的错误字符串，绝不外抛
+        with mock.patch("assertboard.llm.generate.check_param_types", side_effect=RuntimeError("validator bug")):
+            errs_v = validate_assertions(
+                {"assertions": [{"id": "V-1", "kind": "net_exists", "description": "x", "params": {"net": "VCC"}}]},
+                nl,
+            )
+        self.assertTrue(any("参数校验执行异常" in e for e in errs_v), errs_v)
 
 
 class TestPathResolution(unittest.TestCase):

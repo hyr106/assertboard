@@ -436,6 +436,10 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
     只校验 PARAM_TYPES 中声明的键；未声明的键不限制（避免过度约束模型）。
     """
     errors = []
+    if not isinstance(kind, str):
+        return [f"kind 必须是字符串，实际为 {type(kind).__name__}"]
+    if not isinstance(params, dict):
+        return [f"params 必须是对象（dict），实际为 {type(params).__name__}"]
     coverage_error = coverage_intent_error(kind, params)
     if coverage_error:
         errors.append(coverage_error)
@@ -624,9 +628,12 @@ def check_param_types(kind: str, params: dict[str, Any]) -> list[str]:
         fields = params.get("fields")
         allowed_fields = {"Value", "Supplier Footprint", "Manufacturer Part"}
         if isinstance(fields, list):
-            bad_f = [f for f in fields if f not in allowed_fields]
+            bad_f = [f for f in fields if not isinstance(f, str) or f not in allowed_fields]
             if bad_f:
-                errors.append(f"params.fields 含不支持的字段 {bad_f}，仅支持 {sorted(allowed_fields)}（区分大小写）")
+                errors.append(
+                    f"params.fields 含不支持的字段 {_safe_param_repr(bad_f)}，"
+                    f"仅支持 {sorted(allowed_fields)}（区分大小写）"
+                )
     elif kind == "production_file":
         magic = params.get("magic")
         if isinstance(magic, str) and magic:

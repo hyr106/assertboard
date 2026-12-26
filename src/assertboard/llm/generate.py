@@ -438,11 +438,15 @@ def validate_assertions(data: dict[str, Any], nl: Netlist) -> list[str]:
             errs.append(f"{where} (id={aid}): params 必须是对象")
             continue
 
-        errs.extend(_check_required_params(kind, params, f"{where} (id={aid})"))
-        errs.extend(
-            f"{where} (id={aid}): {e}"
-            for e in check_param_types(kind, params)
-        )
+        try:
+            req_errs = _check_required_params(kind, params, f"{where} (id={aid})")
+            type_errs = check_param_types(kind, params)
+        except Exception as exc:
+            # 校验器内部异常转成可回灌模型重试的错误，绝不以裸异常打穿生成重试链
+            errs.append(f"{where} (id={aid}): 参数校验执行异常（{type(exc).__name__}），已按校验不通过处理")
+        else:
+            errs.extend(req_errs)
+            errs.extend(f"{where} (id={aid}): {_utf8_safe(e)}" for e in type_errs)
 
         # ---- 3. 语义：被测对象必须真实存在 ----
         if kind in ("net_connectivity", "pin_floating"):
@@ -1060,7 +1064,10 @@ def generate_assertions(
             probe_doc.setdefault("case", case_name)
             if project:
                 probe_doc["project"] = dict(project)
-            dry_errors.extend(_dry_run_definition_errors(probe_doc, case_dir))
+            try:
+                dry_errors.extend(_dry_run_definition_errors(probe_doc, case_dir))
+            except Exception as exc:
+                dry_errors.append(f"干跑校验执行异常（{type(exc).__name__}），请检查参数与工程配置后重试")
         if dry_errors:
             attempt.errors = dry_errors
             last_errors = dry_errors

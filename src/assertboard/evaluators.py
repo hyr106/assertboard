@@ -10342,8 +10342,9 @@ def evaluate(assertion: Assertion, ctx: Context) -> Result:
         from .llm.prompt import check_param_types
 
         param_errors = check_param_types(assertion.kind, assertion.params)
-    except Exception:
-        param_errors = []
+    except Exception as exc:
+        # 参数预检异常必须失败关闭（ERROR），绝不以 param_errors=[] 静默放行求值
+        param_errors = [f"参数校验内部异常：{type(exc).__name__}"]
     if param_errors:
         return Result(
             assertion.id,
