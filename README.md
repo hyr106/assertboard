@@ -474,52 +474,63 @@ Copy-Item -LiteralPath skill/assertboard -Destination .agents/skills -Recurse
 
 ### 案例 1 预期结果
 
-运行 `PYTHONPATH=src python -m assertboard run cases/breath-led` 应输出：
+运行 `PYTHONPATH=src python -m assertboard run cases/breath-led` 应输出（首行 `生成时间` 随运行时刻变化，下略）：
 
 ```
 案例: breath-led
 
 断言总数        53
-通过 PASS       38
+通过 PASS       37
 违反 FAIL       9
-需人工确认      6
+需人工确认      7
+投板结论        不可投板（NO_GO）— 8 项阻断/重大问题未通过或关键项无法验证
+可判定率        46/53 (86.8%)
+阻断项          B1-3, B1-4a, B1-4b, B1-4c, B1-4d, B1-19, B1-21, B1-26
 
 === 违反项 ===
-[FAIL] B1-3  R5（LED 限流）设计意图为 220Ω
+[FAIL][major] B1-3  R5（LED 限流）设计意图为 220Ω
        R5 | 图页 P1(1120,180) | PCB(20.701,21.463)mm | 期望 '220Ω' / 实际 '100Ω' | 立创编号 C22775 / 型号 0603WAF1000T5E
 
-[FAIL] B1-4a  R6（CC1 下拉）设计意图为 0603 封装
+[FAIL][major] B1-4a  R6（CC1 下拉）设计意图为 0603 封装
        R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
 
-[FAIL] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
+[FAIL][major] B1-4b  R7（CC2 下拉）设计意图为 0603 封装
        R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 '0402' | 立创编号 C25905 / 型号 0402WGF5101TCE
 
-[FAIL] B1-4c  R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）
+[FAIL][major] B1-4c  R6 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）
        R6 | 图页 P1(340,620) | PCB(14.224,20.32)mm | 期望 '0603' / 实际 'R0402' | 尺寸码 意图=['0603'] 板上=['0402']（PCB 实际封装与设计意图不符）
 
-[FAIL] B1-4d  R7 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）
+[FAIL][major] B1-4d  R7 在 PCB 上实际分配的封装应为 0603（板上封装，非器件库属性）
        R7 | 图页 P1(340,700) | PCB(17.78,20.32)mm | 期望 '0603' / 实际 'R0402' | 尺寸码 意图=['0603'] 板上=['0402']（PCB 实际封装与设计意图不符）
 
-[FAIL] B1-19  U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）
+[FAIL][major] B1-19  U2 定时节点 N2_TH 必须含定时电阻端（标准无稳态拓扑要求 pin7 与 pin6 之间有 RB）
        net=N2_TH | 期望 '>=4 个成员' / 实际 '3 个'
 
-[FAIL] B1-21  U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）
+[FAIL][blocker] B1-21  U2 的 DC(7脚) 与 TH(6脚) 之间必须经定时电阻 RB 相连（拓扑级精确判定，替代 B1-19 的成员数代理指标）
        net=N2_TH | 期望 "N2_DC 与 N2_TH 之间存在经 ['R'] 的通路" / 实际 '未找到通路' | 从 N2_DC 经 ['R'] 类器件可达 ['N2_DC']；N2_TH 上的器件为 C5(C), U2(U)；已排除网络 ['VCC', 'GND']
 
-[FAIL] B1-26  板内供电网络 VCC 必须有供电来源：可直接接电池 BAT / Type-C 的 VBUS，或经电阻/电感等无源二端器件、或经器件的电源输出引脚接到入口网络；仅经 IC 的非电源输出引脚（如 TP4056 的 CE 使能脚）相连不算来源
+[FAIL][blocker] B1-26  板内供电网络 VCC 必须有供电来源：可直接接电池 BAT / Type-C 的 VBUS，或经电阻/电感等无源二端器件、或经器件的电源输出引脚接到入口网络；仅经 IC 的非电源输出引脚（如 TP4056 的 CE 使能脚）相连不算来源
        net=VCC | 期望 "VCC 必须有供电来源（直接接入口网络 ['BAT', 'VBUS']，或经无源器件 / 电源输出脚接到入口网络）" / 实际 '未找到任何供电来源' | VCC 成员: R1.2, R4.2, U1.4, U1.8, U2.4, U2.8, U3.8；经 ['R', 'L'] 的无源通路不存在；唯一相连的多引脚器件经数据手册核对后都不是电源输出
-       U3.8 | net=VCC | 图页 P1(350,300) | PCB(13.335,17.8943)mm | 期望 '电源输出脚' / 实际 'TP4056 的 8 脚不是电源输出' | 数据手册声明：8=CE
+       U3.8 | net=VCC | 图页 P1(400,310) | PCB(13.335,17.8943)mm | 期望 '电源输出脚' / 实际 'TP4056 的 8 脚不是电源输出' | 数据手册声明：8=CE
 
-[FAIL] B1-10  原理图同一图页内的器件不得相互重叠：任一器件的画布包围盒都不得与另一器件相交
+[FAIL][minor] B1-10  原理图同一图页内的器件不得相互重叠：任一器件的画布包围盒都不得与另一器件相交
        U3 | 图页 P1(350,300) | PCB(15.24,14.986)mm | 期望 'U3 与 U1 的画布包围盒不得相交' / 实际 'U3 × U1 relation=partial；交集 x[359.5,390.5] y[272.5,327.5]；重叠 31×55，方向 right' | 图页 P1；本接口是画布轴对齐包围盒的视觉初筛，不等同于符号本体轮廓碰撞或 DRC 结论
 
 === 需人工确认 ===
-[UNVERIFIABLE] B2-1  LMC555 能正常起振
-[UNVERIFIABLE] B2-2  呼吸效果平滑（真 PWM 而非闪烁）
-[UNVERIFIABLE] B2-3  振荡频率 1.4Hz / 138Hz 是否符合意图
-[UNVERIFIABLE] B2-5  DFM 工艺问题
-[UNVERIFIABLE] B2-6  U2 缺 RB 导致 C5 无充电回路，LED 将常亮不呼吸。需在原理图中补一个 RB（设计意图为 47kΩ）跨接 N2_DC 与 N2_TH
-[UNVERIFIABLE] B3-8  电源网络（VBUS/VCC/GND）线宽 0.254mm 是否满足 TP4056 约 580mA 充电电流的载流与温升要求，需人工核算
+[UNVERIFIABLE][minor] [MANUAL_JUDGMENT] B2-1  LMC555 能正常起振
+       补齐建议: 上电实测 U1/U2 pin3 输出波形，或外部 SPICE 仿真
+[UNVERIFIABLE][minor] [MANUAL_JUDGMENT] B2-2  呼吸效果平滑（真 PWM 而非闪烁）
+       补齐建议: 示波器抓 U2 pin5（CV）波形，确认占空比平滑起伏
+[UNVERIFIABLE][minor] [MANUAL_JUDGMENT] B2-3  振荡频率 1.4Hz / 138Hz 是否符合意图
+       补齐建议: 按 f=1.44/((R1+2R2)C) 核算，与需求对比
+[UNVERIFIABLE][minor] [EVIDENCE_MISSING] B2-5  DFM 工艺问题
+       补齐建议: 私有化环境下可启用；个人版需人工检查或使用板厂 DFM 工具
+[UNVERIFIABLE][minor] [MANUAL_JUDGMENT] B2-6  U2 缺 RB 导致 C5 无充电回路，LED 将常亮不呼吸。需在原理图中补一个 RB（设计意图为 47kΩ）跨接 N2_DC 与 N2_TH
+       补齐建议: 在原理图中于 U2 pin7 与 pin6/pin2 之间补接定时电阻 RB，重新导出网表后 B1-19 应转为 PASS
+[UNVERIFIABLE][minor] [MANUAL_JUDGMENT] B3-8  电源网络（VBUS/VCC/GND）线宽 0.254mm 是否满足 TP4056 约 580mA 充电电流的载流与温升要求，需人工核算
+       补齐建议: 按 1oz 铜厚、外层走线、允许温升 10K 核算 0.254mm 线宽的载流能力，与 580mA 充电电流及板内供电峰值电流比较
+[UNVERIFIABLE][major] [EVIDENCE_MISSING] B1-27  换值或换封装后必须重新选型：器件的立创编号必须与它实际使用的值、封装自洽（工程属性与该立创编号在系统库中的属性一致）
+       补齐建议: 补齐缺失的导出文件、运行时证据或系统库属性后重新运行断言
 ```
 
 退出码为 `1`（存在违反项）。

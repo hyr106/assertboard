@@ -5,12 +5,15 @@
 2. 文档里残留过期数字（例如旧的「946 项全绿」、README 验收表的旧回归数、旧提交检查项数、
    旧格式校验测试数）必须被检出失败，不能静默通过；
 3. README 基线块可被 sync 正确替换；
-4. 基线文件包含格式校验测试数与提交检查项数。
+4. 基线文件包含格式校验测试数与提交检查项数；
+5. README「案例 1 预期结果」示例块与现行 `run cases/breath-led` 实跑输出一致，不得过期。
 """
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import os
 import tempfile
 import unittest
@@ -38,6 +41,25 @@ class TestDocNumbers(unittest.TestCase):
         failed = [(n, d) for n, ok, d in checks if not ok]
         self.assertEqual(failed, [], f"文档数字校验未通过: {failed}")
         self.assertEqual(computed["kinds"], 140)
+
+        # 批次 BS：README「案例 1 预期结果」示例块必须与现行 CLI 实跑输出一致（只忽略随运行时刻变化的「生成时间」行）
+        from assertboard import cli
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = cli.main(["run", os.path.join(ROOT, "cases", "breath-led")])
+        self.assertEqual(code, 1)
+        actual = "\n".join(
+            ln for ln in buf.getvalue().splitlines() if not ln.startswith("生成时间: ")
+        ).rstrip("\n")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        start = readme.index("### 案例 1 预期结果")
+        fence = readme.index("```", start)
+        body_start = readme.index("\n", fence) + 1
+        body_end = readme.index("```", body_start)
+        documented = readme[body_start:body_end].rstrip("\n")
+        self.assertEqual(documented, actual, "README 案例 1 预期结果代码块与现行 CLI 输出不一致")
 
     def _baseline(self, tests: int = 954) -> dict:
         return {
