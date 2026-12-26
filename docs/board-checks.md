@@ -209,4 +209,4 @@ python -m assertboard format-check cases/upstream-rc-filter/project --json tmp/r
 | 删除第一条文档头 | `DOCHEAD_NOT_FIRST` | `pcb/PCB1.epcb2` 第 1 行 |
 | 清单 JSON 不合法 | `MANIFEST_NOT_JSON` | `upstream-rc-filter.eprj3` 第 2 行 |
 
-六个案例在七份源工程上复采，工程哈希一致。四组既有电气缺陷全部检出，共 46/46，对照组无新增误报。官方四层板仍为 18 通过、2 违反、1 需人工确认。[本机复验入口](../tools/verify_local_cases.py) · [官方四层板验收报告](official-4layer/report.md)
+六个案例在七份源工程上复采，工程哈希一致。四组既有电气缺陷全部检出，共 46/46，对照组无新增误报。官方四层板在本页 2026-12-09 时点为 18 通过、2 违反、1 需人工确认；因 2026-12-16 起 `PB-21` 按「声明字段须两侧都比中」改判，**现行基线为 17 通过、2 违反、2 需人工确认**（2026-12-26 注记，见[官方四层板验收报告](official-4layer/report.md)）。[本机复验入口](../tools/verify_local_cases.py)

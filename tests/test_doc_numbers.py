@@ -13,7 +13,8 @@
 9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖；
 10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档（实跑 rc=2、哈希不变）；两个历史实验脚本（exp_runtime_evidence / gen_case4_coverage）的用法 docstring 也必须指向 `tmp/` 复跑输出；
 11. 现行单模型自查基线归档 `docs/baselines/single-model/{result.json,report.md}` 与当前 `--rescore` 离线重算输出逐字段/逐行一致（含 `control_defect_id` / 保守口径汇总字段），核心分值 10/13 与 12/13 不变；
-12. 现行官方四层板验收归档 `docs/official-4layer/{result.json,report.md}` 与当前 CLI 从归档证据重算的输出一致（除 `generated_at` 外逐字段、报告除生成时间行外逐行），判定保持 21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE、退出码 1，且含 `decidability` / `release` / `runtime_provenance` / `severity` 字段与「投板结论」「运行时取证来源」章节。
+12. 现行官方四层板验收归档 `docs/official-4layer/{result.json,report.md}` 与当前 CLI 从归档证据重算的输出一致（除 `generated_at` 外逐字段、报告除生成时间行外逐行），判定保持 21 = 17 PASS / 2 FAIL / 2 UNVERIFIABLE、退出码 1，且含 `decidability` / `release` / `runtime_provenance` / `severity` 字段与「投板结论」「运行时取证来源」章节；
+13. `docs/board-checks.md` 文末对官方四层板的转述必须区分 2026-12-09 时点（18/2/1）与 2026-12-16 改判后的现行基线（17/2/2），不得只留旧口径。
 """
 
 from __future__ import annotations
@@ -387,6 +388,20 @@ class TestDocNumbers(unittest.TestCase):
                 _normalize_official(official_report),
                 "docs/official-4layer/report.md 与当前 CLI 重算不一致（生成时间行除外；需刷新归档）",
             )
+
+        # 批次 CE：board-checks.md 对官方四层板的转述必须区分 2026-12-09 时点与现行 17/2/2 口径
+        with open(os.path.join(ROOT, "docs", "board-checks.md"), encoding="utf-8") as f:
+            board_checks_text = f.read()
+        self.assertIn(
+            "官方四层板在本页 2026-12-09 时点为 18 通过、2 违反、1 需人工确认",
+            board_checks_text,
+            "board-checks.md 缺少 2026-12-09 时点口径说明",
+        )
+        self.assertIn(
+            "现行基线为 17 通过、2 违反、2 需人工确认",
+            board_checks_text,
+            "board-checks.md 未标注 2026-12-16 改判后的现行 17/2/2 基线（仍只留旧口径）",
+        )
         with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
             quality_report = f.read()
         self.assertIn("本报告不重跑、不改数，以免把快照伪装成现状", quality_report)
