@@ -14,11 +14,11 @@
 
 全程不改动任何案例文件：取证在临时副本上进行，翻转验证改的是网表临时副本。
 
-用法：
+用法（`docs/runtime-evidence/` 是 2026-12-06 历史快照，复跑一律输出到 `tmp/`，不要覆盖归档）：
 
     PYTHONPATH=src python tools/exp_runtime_evidence.py cases/breath-led \
-        --json docs/runtime-evidence/breath-led.json \
-        --md   docs/runtime-evidence/breath-led.md
+        --json tmp/runtime-evidence/breath-led.json \
+        --md   tmp/runtime-evidence/breath-led.md
 """
 
 from __future__ import annotations

@@ -6,12 +6,14 @@
 如果所有缺陷都落在少数几类断言上，检出率再高也可能只是覆盖面很窄的巧合。
 覆盖分析必须由脚本从 result.json + assertions.json 计算，不能手写数字。
 
-用法（仓库根目录）：
+用法（仓库根目录，现行复跑输出到 tmp/）：
 
-    PYTHONPATH=src python tools/gen_case4_coverage.py
+    PYTHONPATH=src python tools/gen_case4_coverage.py --study-dir tmp/defect-injection-case4
 
-默认读取 docs/defect-injection-case4/result.json 与 cases/ldo-3v3-min/assertions.json，
-写出 docs/defect-injection-case4/coverage.md。
+docs/defect-injection-case4/ 是 F01–F26 时点的历史归档（26 种缺陷），而当前
+cases/ldo-3v3-min/assertions.json 已扩到 54 条 / 27 类，直接用旧 result.json 重算会得到混合口径。
+因此 --study-dir 指向 docs/defect-injection-case4（默认值）时脚本拒绝运行（rc=2）。
+复跑时先用现行 `assertboard inject` 把缺陷注入结果输出到 tmp/defect-injection-case4/，再用 --study-dir 指向该目录。
 """
 
 from __future__ import annotations

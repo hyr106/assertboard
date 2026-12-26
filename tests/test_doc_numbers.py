@@ -11,7 +11,7 @@
 7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受，`python tools/*.py ...` 示例的选项均被对应脚本 `--help` 接受；
 8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
 9. 5 个现行缺陷注入归档与 `docs/assertion-quality/current/result.json` 保留现行 CLI 字段（`unverifiable_expected` / `baseline_errors`）且计数一致，历史快照目录（defect-injection-case4 / assertion-quality / runtime-evidence）不被 live 文档的复跑命令覆盖；
-10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档。
+10. 历史归档 `docs/defect-injection-case4/coverage.md` 保留历史注记且复现命令输出到 `tmp/`（不写回自身），`tools/gen_case4_coverage.py` 默认拒绝覆盖该归档（实跑 rc=2、哈希不变）；两个历史实验脚本（exp_runtime_evidence / gen_case4_coverage）的用法 docstring 也必须指向 `tmp/` 复跑输出。
 """
 
 from __future__ import annotations
@@ -175,6 +175,50 @@ class TestDocNumbers(unittest.TestCase):
             "case4 覆盖分析复现命令仍写回历史快照自身",
         )
         self.assertIn("--study-dir tmp/defect-injection-case4", case4_coverage, "case4 覆盖分析复现命令缺少 tmp study-dir")
+
+        # 批次 CB：历史实验脚本的用法 docstring 不得再把复跑输出指向历史快照；gen_case4_coverage 默认必须拒绝覆盖
+        tool_doc_expectations = {
+            "tools/exp_runtime_evidence.py": (
+                "--json tmp/runtime-evidence/breath-led.json",
+                "--json docs/runtime-evidence/",
+            ),
+            "tools/gen_case4_coverage.py": (
+                "--study-dir tmp/defect-injection-case4",
+                "写出 docs/defect-injection-case4/coverage.md",
+            ),
+        }
+        import ast
+
+        for rel, (must, banned) in tool_doc_expectations.items():
+            with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+                tool_text = f.read()
+            tool_doc = ast.get_docstring(ast.parse(tool_text)) or ""
+            self.assertIn(must, tool_doc, f"{rel} 用法 docstring 未指向 tmp/ 复跑输出")
+            self.assertNotIn(banned, tool_doc, f"{rel} 用法 docstring 仍引导覆盖历史快照")
+
+        import hashlib
+        import subprocess
+        import sys
+
+        cov_path = os.path.join(ROOT, "docs", "defect-injection-case4", "coverage.md")
+        with open(cov_path, "rb") as f:
+            before_hash = hashlib.sha256(f.read()).hexdigest()
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.path.join(ROOT, "src") + os.pathsep + os.path.join(ROOT, "tools")
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "tools", "gen_case4_coverage.py")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 2, f"gen_case4_coverage.py 默认调用应拒绝覆盖历史归档（rc=2），实际 {proc.returncode}")
+        self.assertIn("历史归档", (proc.stdout or "") + (proc.stderr or ""), "gen_case4_coverage.py 默认拒绝时缺少历史归档说明")
+        with open(cov_path, "rb") as f:
+            after_hash = hashlib.sha256(f.read()).hexdigest()
+        self.assertEqual(before_hash, after_hash, "gen_case4_coverage.py 默认调用改动了历史 coverage.md")
         with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
             quality_report = f.read()
         self.assertIn("本报告不重跑、不改数，以免把快照伪装成现状", quality_report)
