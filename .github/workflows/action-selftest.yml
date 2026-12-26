@@ -12,6 +12,7 @@ on:
       - "tools/github_action.py"
       - "tests/test_github_action.py"
       - ".github/workflows/action-selftest.yml"
+      - ".github/workflows/reusable-gate.yml"
       - "src/assertboard/**"
   pull_request:
     branches: [ main ]
@@ -20,6 +21,7 @@ on:
       - "tools/github_action.py"
       - "tests/test_github_action.py"
       - ".github/workflows/action-selftest.yml"
+      - ".github/workflows/reusable-gate.yml"
       - "src/assertboard/**"
   workflow_dispatch:
 
@@ -147,3 +149,29 @@ jobs:
         run: |
           set -euo pipefail
           test "$STATUS" = "created" -o "$STATUS" = "updated"
+
+  reusable-workflow-case:
+    # 复用本仓库的可调用工作流（workflow_call），验证 checkout → 验收/门禁 → 产物上传 → outputs 回传
+    uses: ./.github/workflows/reusable-gate.yml
+    with:
+      case-dir: cases/crystal-guard-min
+      report-path: artifacts/reusable/report.json
+      gate-json: artifacts/reusable/gate.json
+      sarif: artifacts/reusable/gate.sarif
+      junit: artifacts/reusable/gate.junit.xml
+      artifact-name: assertboard-reusable-results
+
+  verify-reusable-outputs:
+    needs: reusable-workflow-case
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify reusable workflow outputs
+        env:
+          DECISION: ${{ needs.reusable-workflow-case.outputs.release_decision }}
+          EXIT_CODE: ${{ needs.reusable-workflow-case.outputs.gate_exit_code }}
+          PR_COMMENT: ${{ needs.reusable-workflow-case.outputs.pr_comment }}
+        run: |
+          set -euo pipefail
+          test "$DECISION" = "PASS"
+          test "$EXIT_CODE" = "0"
+          echo "pr_comment=$PR_COMMENT"

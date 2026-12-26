@@ -1,0 +1,19 @@
+# pre-commit 钩子清单：https://pre-commit.com/#creating-new-hooks
+#
+# 在目标仓库的 .pre-commit-config.yaml 中引用：
+#   - repo: https://github.com/hyr106/assertboard
+#     rev: v0.9.278
+#     hooks:
+#       - id: assertboard-gate
+#         args: [--case-dir, cases/your-case]          # 或只靠变更文件自动定位案例目录
+#
+# 说明：钩子只读，不修改工程；默认全量门禁（any-fail）。带存量 FAIL 的案例请加
+# `args: [--case-dir, cases/breath-led, --baseline, baselines/breath-led.json]` 走增量门禁。
+- id: assertboard-gate
+  name: AssertBoard gate (assertion-based board acceptance)
+  description: 对变更涉及的案例目录运行 AssertBoard 验收，按 any-fail / 增量策略阻断（只读）
+  entry: python tools/pre_commit_hook.py
+  language: system
+  files: ^cases/.*$
+  pass_filenames: true
+  require_serial: true

@@ -47,7 +47,7 @@ jobs:
           PYTHONPATH: src
         run: python tools/sync_doc_numbers.py --check
 
-      - name: "Assertion kind coverage guard (all 140 kinds actually evaluated by tests)"
+      - name: "Assertion kind coverage guard (all 144 kinds actually evaluated by tests)"
         env:
           PYTHONPATH: src
         run: python tools/check_kind_test_coverage.py

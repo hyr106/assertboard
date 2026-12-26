@@ -37,8 +37,8 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 from assertboard import __version__  # noqa: E402
-from assertboard.diff import compare_reports, validate_report  # noqa: E402
-from assertboard.engine import load_assertions, render_markdown, run_case  # noqa: E402
+from assertboard.diff import compare_reports, gate_report, load_report, validate_report  # noqa: E402
+from assertboard.engine import build_context, load_assertions, render_markdown, run_case  # noqa: E402
 from assertboard.evaluators import available_kinds  # noqa: E402
 from assertboard.handoff import run_handoff  # noqa: E402
 
@@ -484,6 +484,118 @@ def _tool_inspect_board_summary(args: dict[str, Any]) -> tuple[str, bool]:
     ), False
 
 
+def _load_report_arg(args: dict[str, Any], key: str, label: str) -> tuple[dict | None, tuple[str, bool] | None]:
+    """读取并校验报告路径参数；失败返回 (None, 错误结果)。"""
+    raw = args.get(key)
+    if not isinstance(raw, (str, os.PathLike)) or not str(raw).strip():
+        return None, (f"缺少有效路径参数 {key}", True)
+    path = os.path.abspath(os.fspath(raw))
+    if not os.path.isfile(path):
+        return None, (f"{label}不存在: {_safe_text(path)}", True)
+    try:
+        report = load_report(path)
+    except (OSError, ValueError, TypeError, RecursionError, OverflowError) as exc:
+        return None, (f"{label}读取或校验失败: {_safe_text(exc)}", True)
+    return report, None
+
+
+def _brief_report(report: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "case": report.get("case", ""),
+        "generated_at": report.get("generated_at", ""),
+        "release": report.get("release", {}),
+    }
+
+
+def _tool_diff_reports(args: dict[str, Any]) -> tuple[str, bool]:
+    old_report, err = _load_report_arg(args, "old_report", "旧版报告")
+    if err:
+        return err
+    new_report, err = _load_report_arg(args, "new_report", "新版报告")
+    if err:
+        return err
+    assert old_report is not None and new_report is not None
+    policy = str(args.get("fail_on") or "new-fail")
+    try:
+        diff = compare_reports(old_report, new_report, fail_on=policy)
+    except ValueError as exc:
+        return f"{_safe_text(exc)}（可选 new-fail / new-fail-or-unverifiable / any-fail）", True
+    payload = {
+        "old": _brief_report(old_report),
+        "new": _brief_report(new_report),
+        "summary": diff["summary"],
+        "gate": diff["gate"],
+        "buckets": diff["buckets"],
+        "gate_exit_code_would_be": 0 if diff["gate"]["passed"] else 1,
+        "note": "只读对比两份历史报告，不写任何文件、不调用模型。",
+    }
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
+
+
+def _tool_gate_report(args: dict[str, Any]) -> tuple[str, bool]:
+    report, err = _load_report_arg(args, "report", "待门禁报告")
+    if err:
+        return err
+    assert report is not None
+    since_raw = args.get("since_report")
+    policy_arg = args.get("fail_on")
+    try:
+        if since_raw is not None and str(since_raw).strip():
+            old_report, err = _load_report_arg(args, "since_report", "基线报告")
+            if err:
+                return err
+            assert old_report is not None
+            policy = str(policy_arg or "new-fail")
+            diff = compare_reports(old_report, report, fail_on=policy)
+            payload: dict[str, Any] = {
+                "schema": 1,
+                "case": report.get("case", ""),
+                "generated_at": report.get("generated_at", ""),
+                "release": diff["new"]["release"],
+                "gate": diff["gate"],
+                "diff_summary": diff["summary"],
+            }
+        else:
+            policy = str(policy_arg or "any-fail")
+            payload = gate_report(report, fail_on=policy)
+    except ValueError as exc:
+        return f"{_safe_text(exc)}（可选 new-fail / new-fail-or-unverifiable / any-fail）", True
+    payload = dict(payload)
+    payload["gate_exit_code_would_be"] = 0 if payload["gate"]["passed"] else 1
+    payload["note"] = "只读门禁结论：不写 SARIF/JUnit/JSON 文件、不调用模型，退出语义与 assertboard gate 一致。"
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
+
+
+def _tool_suggest_assertions(args: dict[str, Any]) -> tuple[str, bool]:
+    raw_case = args.get("case_dir")
+    if not isinstance(raw_case, (str, os.PathLike)) or not str(raw_case).strip():
+        return "缺少有效路径参数 case_dir", True
+    case_dir = os.path.abspath(os.fspath(raw_case))
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {_safe_text(case_dir)}", True
+    modules = args.get("modules")
+    if modules is not None:
+        if not isinstance(modules, list) or not all(isinstance(m, str) and m.strip() for m in modules):
+            return "参数 modules 必须是由非空字符串组成的数组（如 [\"i2c\", \"power\"]）", True
+        modules = [m.strip() for m in modules]
+    try:
+        from assertboard.templates import MODULE_NAMES, suggest_for_context
+
+        if modules:
+            bad = sorted(set(modules) - set(MODULE_NAMES))
+            if bad:
+                return f"未知模板包 {bad}；可选: {sorted(MODULE_NAMES)}", True
+        _, _, ctx = build_context(case_dir)
+        result = suggest_for_context(ctx, modules=modules, all_packs=bool(args.get("all", False)))
+    except ValueError as exc:
+        return f"生成候选失败: {_safe_text(exc)}", True
+    except Exception as exc:  # noqa: BLE001
+        return f"读取案例失败: {type(exc).__name__}: {_safe_text(exc)}", True
+    result = dict(result)
+    result["note"] = "只读候选建议：不写入断言集、不修改案例目录；确认意图依据后由人工合并。"
+    return _json_dumps(result, ensure_ascii=False, indent=2), False
+
+
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
@@ -643,6 +755,70 @@ TOOLS: dict[str, dict[str, Any]] = {
             "type": "object",
             "properties": {
                 "case_dir": {"type": "string", "description": "案例目录路径"},
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "diff_reports": {
+        "handler": _tool_diff_reports,
+        "description": (
+            "对比新旧两份验收报告（assertboard run --json 产物）：返回已修复 / 新引入 FAIL / "
+            "仍存在 / 新 UNVERIFIABLE / 可判定化 / 新增与移除断言，以及按策略判定的增量门禁结论。只读。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "old_report": {"type": "string", "description": "旧版验收报告 JSON 路径"},
+                "new_report": {"type": "string", "description": "新版验收报告 JSON 路径"},
+                "fail_on": {
+                    "type": "string",
+                    "enum": ["new-fail", "new-fail-or-unverifiable", "any-fail"],
+                    "description": "增量门禁策略，默认 new-fail（仅新增 FAIL/ERROR 阻断）",
+                },
+            },
+            "required": ["old_report", "new_report"],
+            "additionalProperties": False,
+        },
+    },
+    "gate_report": {
+        "handler": _tool_gate_report,
+        "description": (
+            "对单份验收报告给出 CI 门禁结论（不写任何文件）：提供 since_report 时走增量门禁"
+            "（默认 new-fail），否则走全量门禁（默认 any-fail）；返回 release / gate / "
+            "gate_exit_code_would_be 等字段。只读。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "report": {"type": "string", "description": "待门禁的验收报告 JSON 路径"},
+                "since_report": {"type": "string", "description": "可选：基线报告 JSON 路径；提供后只阻断新增问题"},
+                "fail_on": {
+                    "type": "string",
+                    "enum": ["new-fail", "new-fail-or-unverifiable", "any-fail"],
+                    "description": "阻断策略（无 since_report 默认 any-fail；有 since_report 默认 new-fail）",
+                },
+            },
+            "required": ["report"],
+            "additionalProperties": False,
+        },
+    },
+    "suggest_assertions": {
+        "handler": _tool_suggest_assertions,
+        "description": (
+            "按案例网表推荐领域断言模板候选（MCU 最小系统 / I2C / USB-C / 电源 / 充电 / CAN-RS485），"
+            "返回候选断言的 kind、参数与需人工确认项。只读，不写入断言集、不调用模型。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径"},
+                "modules": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "可选：只输出指定模板包（如 [\"i2c\", \"power\"]）；省略时按网表自动检测",
+                },
+                "all": {"type": "boolean", "description": "可选：输出全部 6 个模板包（默认 false）"},
             },
             "required": ["case_dir"],
             "additionalProperties": False,

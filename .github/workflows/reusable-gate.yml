@@ -1,0 +1,113 @@
+name: AssertBoard reusable gate
+
+# 可被其它仓库或本仓库工作流通过 `uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@vX` 复用：
+# 一次调用完成「检出 → AssertBoard 验收与门禁 → 产物上传」，并把投板结论/退出码/PR 评论状态作为 outputs 返回。
+# 调用方需要 `permissions: pull-requests: write` 才能让 sticky PR 评论成功（失败只告警，不影响门禁）。
+on:
+  workflow_call:
+    inputs:
+      case-dir:
+        description: "案例目录（含 assertions.json 与工程证据），如 cases/your-case"
+        required: true
+        type: string
+      assertions-file:
+        description: "自定义断言集路径；留空使用案例目录内 assertions.json"
+        required: false
+        type: string
+        default: ""
+      baseline-report:
+        description: "基线报告 JSON 路径；填写后走增量门禁（只阻断新引入问题）"
+        required: false
+        type: string
+        default: ""
+      fail-on:
+        description: "new-fail / new-fail-or-unverifiable / any-fail；留空时增量默认 new-fail、全量默认 any-fail"
+        required: false
+        type: string
+        default: ""
+      pr-comment:
+        description: "PR 评论策略：auto / true / false"
+        required: false
+        type: string
+        default: "auto"
+      report-path:
+        description: "验收报告 JSON 输出路径"
+        required: false
+        type: string
+        default: "artifacts/assertboard-report.json"
+      gate-json:
+        description: "门禁结论 JSON 输出路径"
+        required: false
+        type: string
+        default: "artifacts/assertboard-gate.json"
+      sarif:
+        description: "SARIF 2.1.0 输出路径"
+        required: false
+        type: string
+        default: "artifacts/assertboard.sarif"
+      junit:
+        description: "JUnit XML 输出路径"
+        required: false
+        type: string
+        default: "artifacts/assertboard.junit.xml"
+      artifact-name:
+        description: "上传的 Actions 产物名"
+        required: false
+        type: string
+        default: "assertboard-results"
+      python-version:
+        description: "运行验收与门禁的 Python 版本（3.9+）"
+        required: false
+        type: string
+        default: "3.12"
+    outputs:
+      release_decision:
+        description: "投板结论：PASS / CONDITIONAL / NO_GO"
+        value: ${{ jobs.gate.outputs.release_decision }}
+      gate_exit_code:
+        description: "门禁退出码：0 放行 / 1 阻断 / 2 输入或报告错误"
+        value: ${{ jobs.gate.outputs.gate_exit_code }}
+      pr_comment:
+        description: "PR 评论结果：created / updated / skipped / failed"
+        value: ${{ jobs.gate.outputs.pr_comment }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      release_decision: ${{ steps.gate.outputs.release_decision }}
+      gate_exit_code: ${{ steps.gate.outputs.gate_exit_code }}
+      pr_comment: ${{ steps.gate.outputs.pr_comment }}
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+
+      - name: Run AssertBoard Gate
+        id: gate
+        uses: hyr106/assertboard@v0.9.278
+        with:
+          case-dir: ${{ inputs.case-dir }}
+          assertions-file: ${{ inputs.assertions-file }}
+          baseline-report: ${{ inputs.baseline-report }}
+          fail-on: ${{ inputs.fail-on }}
+          pr-comment: ${{ inputs.pr-comment }}
+          report: ${{ inputs.report-path }}
+          gate-json: ${{ inputs.gate-json }}
+          sarif: ${{ inputs.sarif }}
+          junit: ${{ inputs.junit }}
+          python-version: ${{ inputs.python-version }}
+
+      - name: Upload AssertBoard reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: |
+            ${{ inputs.report-path }}
+            ${{ inputs.gate-json }}
+            ${{ inputs.sarif }}
+            ${{ inputs.junit }}
+          if-no-files-found: ignore

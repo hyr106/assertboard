@@ -130,6 +130,9 @@ class TestToolsList(unittest.TestCase):
                 "propose_repairs",
                 "audit_assertions",
                 "inspect_board_summary",
+                "diff_reports",
+                "gate_report",
+                "suggest_assertions",
             },
         )
 
@@ -153,6 +156,11 @@ class TestToolsList(unittest.TestCase):
         self.assertEqual(
             self.tools["run_defect_injection"]["inputSchema"]["required"], ["case_dir"]
         )
+        self.assertEqual(
+            self.tools["diff_reports"]["inputSchema"]["required"], ["old_report", "new_report"]
+        )
+        self.assertEqual(self.tools["gate_report"]["inputSchema"]["required"], ["report"])
+        self.assertEqual(self.tools["suggest_assertions"]["inputSchema"]["required"], ["case_dir"])
 
 
 class TestHandoffTool(unittest.TestCase):
@@ -172,11 +180,11 @@ class TestHandoffTool(unittest.TestCase):
 
 
 class TestListTools(unittest.TestCase):
-    def test_kinds_count_is_140(self):
+    def test_kinds_count_is_144(self):
         r = call_tool("list_assertion_kinds")
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["count"], 140)
+        self.assertEqual(data["count"], 144)
         self.assertIn("pcb_parse_integrity", data["kinds"])
         self.assertIn("topology_path", data["kinds"])
         self.assertIn("bom_footprint_match", data["kinds"])
@@ -671,7 +679,7 @@ class TestStdioSubprocess(unittest.TestCase):
         self.assertEqual([m["id"] for m in msgs], [1, 2, 3])
 
         self.assertEqual(msgs[0]["result"]["serverInfo"]["name"], "assertboard")
-        self.assertEqual(len(msgs[1]["result"]["tools"]), 8)
+        self.assertEqual(len(msgs[1]["result"]["tools"]), 11)
 
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
@@ -756,6 +764,162 @@ class TestNewReadOnlyTools(unittest.TestCase):
         self.assertIn("VCC", data["digest"])
         self.assertIn("R6", data["digest"])
         self.assertEqual(before, dir_digest(CASE1))
+
+
+class TestDiffGateSuggestTools(unittest.TestCase):
+    """新增 3 个只读工具：diff_reports / gate_report / suggest_assertions。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="assertboard-mcp-diff-")
+        root = cls.tmp.name
+        cls.pass_report = mcp.run_case(CASE3).to_dict()
+        cls.fail_report = mcp.run_case(CASE1).to_dict()
+        cls.pass_path = os.path.join(root, "pass.json")
+        cls.fail_path = os.path.join(root, "fail.json")
+        cls.regressed_path = os.path.join(root, "regressed.json")
+        with open(cls.pass_path, "w", encoding="utf-8") as f:
+            json.dump(cls.pass_report, f, ensure_ascii=False)
+        with open(cls.fail_path, "w", encoding="utf-8") as f:
+            json.dump(cls.fail_report, f, ensure_ascii=False)
+        # 以全 PASS 报告为基线，把一条断言改成 FAIL，模拟「新引入 FAIL」
+        regressed = json.loads(json.dumps(cls.pass_report))
+        regressed["results"][0]["verdict"] = "FAIL"
+        with open(cls.regressed_path, "w", encoding="utf-8") as f:
+            json.dump(regressed, f, ensure_ascii=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_diff_reports_identical_passes_and_detects_new_fail(self):
+        res = call_tool(
+            "diff_reports", {"old_report": self.pass_path, "new_report": self.pass_path}
+        )
+        self.assertFalse(res["isError"], tool_text(res))
+        data = json.loads(tool_text(res))
+        self.assertTrue(data["gate"]["passed"])
+        self.assertEqual(data["gate"]["policy"], "new-fail")
+        self.assertEqual(data["gate_exit_code_would_be"], 0)
+        self.assertEqual(data["summary"]["new_fail"], 0)
+        self.assertEqual(data["summary"]["fixed"], 0)
+
+        res2 = call_tool(
+            "diff_reports", {"old_report": self.pass_path, "new_report": self.regressed_path}
+        )
+        self.assertFalse(res2["isError"], tool_text(res2))
+        d2 = json.loads(tool_text(res2))
+        self.assertFalse(d2["gate"]["passed"])
+        self.assertEqual(d2["gate_exit_code_would_be"], 1)
+        self.assertEqual(d2["summary"]["new_fail"], 1)
+        self.assertEqual(d2["buckets"]["new_fail"][0]["new_verdict"], "FAIL")
+
+    def test_diff_reports_invalid_inputs_and_policy_are_readable(self):
+        res = call_tool(
+            "diff_reports",
+            {"old_report": os.path.join(self.tmp.name, "nope.json"), "new_report": self.pass_path},
+        )
+        self.assertTrue(res["isError"])
+        self.assertIn("旧版报告不存在", tool_text(res))
+
+        res2 = call_tool(
+            "diff_reports",
+            {"old_report": self.pass_path, "new_report": self.pass_path, "fail_on": "bogus"},
+        )
+        self.assertTrue(res2["isError"])
+        self.assertIn("必须是以下值之一", tool_text(res2))
+
+    def test_gate_report_single_and_incremental(self):
+        res = call_tool("gate_report", {"report": self.pass_path})
+        self.assertFalse(res["isError"], tool_text(res))
+        d = json.loads(tool_text(res))
+        self.assertTrue(d["gate"]["passed"])
+        self.assertEqual(d["gate"]["policy"], "any-fail")
+        self.assertEqual(d["gate_exit_code_would_be"], 0)
+        self.assertEqual(d["fail_ids"], [])
+
+        res_fail = call_tool("gate_report", {"report": self.fail_path})
+        self.assertFalse(res_fail["isError"])
+        df = json.loads(tool_text(res_fail))
+        self.assertFalse(df["gate"]["passed"])
+        self.assertEqual(df["gate_exit_code_would_be"], 1)
+        self.assertGreaterEqual(len(df["fail_ids"]), 1)
+
+        # 同一失败报告以自身为基线 → 增量放行
+        res_inc = call_tool(
+            "gate_report", {"report": self.fail_path, "since_report": self.fail_path}
+        )
+        self.assertFalse(res_inc["isError"])
+        di = json.loads(tool_text(res_inc))
+        self.assertTrue(di["gate"]["passed"])
+        self.assertEqual(di["gate"]["policy"], "new-fail")
+        self.assertEqual(di["gate_exit_code_would_be"], 0)
+
+        # 全 PASS 基线 → 新引入 FAIL 阻断
+        res_reg = call_tool(
+            "gate_report", {"report": self.regressed_path, "since_report": self.pass_path}
+        )
+        dr = json.loads(tool_text(res_reg))
+        self.assertFalse(dr["gate"]["passed"])
+        self.assertEqual(dr["gate_exit_code_would_be"], 1)
+        self.assertEqual(dr["diff_summary"]["new_fail"], 1)
+
+        bad = call_tool("gate_report", {"report": self.pass_path, "fail_on": "bogus"})
+        self.assertTrue(bad["isError"])
+        self.assertIn("必须是以下值之一", tool_text(bad))
+
+    def test_gate_report_missing_and_malformed_report_are_readable(self):
+        res = call_tool("gate_report", {"report": os.path.join(self.tmp.name, "missing.json")})
+        self.assertTrue(res["isError"])
+        self.assertIn("待门禁报告不存在", tool_text(res))
+        # 空结果报告：不是读取错误，而是被门禁拒绝放行（与 CLI gate 一致）
+        empty_path = os.path.join(self.tmp.name, "empty.json")
+        with open(empty_path, "w", encoding="utf-8") as f:
+            f.write('{"results": []}')
+        res_empty = call_tool("gate_report", {"report": empty_path})
+        self.assertFalse(res_empty["isError"])
+        d_empty = json.loads(tool_text(res_empty))
+        self.assertFalse(d_empty["gate"]["passed"])
+        self.assertEqual(d_empty["gate_exit_code_would_be"], 1)
+
+        # 畸形结果条目 → 可读的校验错误
+        bad_path = os.path.join(self.tmp.name, "bad.json")
+        with open(bad_path, "w", encoding="utf-8") as f:
+            f.write('{"results": [{"id": "x"}]}')
+        res2 = call_tool("gate_report", {"report": bad_path})
+        self.assertTrue(res2["isError"])
+        self.assertIn("verdict", tool_text(res2))
+
+    def test_suggest_assertions_read_only_and_validates_modules(self):
+        before = dir_digest(CASE3)
+        res = call_tool("suggest_assertions", {"case_dir": CASE3})
+        self.assertFalse(res["isError"], tool_text(res))
+        data = json.loads(tool_text(res))
+        self.assertGreaterEqual(len(data.get("candidates", [])), 1)
+        self.assertIn("note", data)
+        self.assertEqual(before, dir_digest(CASE3), "suggest_assertions 不得写入案例目录")
+
+        res_mod = call_tool(
+            "suggest_assertions", {"case_dir": CASE3, "modules": ["i2c"], "all": False}
+        )
+        self.assertFalse(res_mod["isError"], tool_text(res_mod))
+        d_mod = json.loads(tool_text(res_mod))
+        self.assertTrue(all(c["module"] == "i2c" for c in d_mod.get("candidates", [])))
+
+        res_all = call_tool("suggest_assertions", {"case_dir": CASE3, "all": True})
+        self.assertFalse(res_all["isError"], tool_text(res_all))
+        self.assertGreaterEqual(len(json.loads(tool_text(res_all)).get("candidates", [])), 1)
+
+    def test_suggest_assertions_invalid_inputs_are_readable(self):
+        res = call_tool("suggest_assertions", {"case_dir": os.path.join(self.tmp.name, "nope")})
+        self.assertTrue(res["isError"])
+        self.assertIn("案例目录不存在", tool_text(res))
+        res2 = call_tool("suggest_assertions", {"case_dir": CASE3, "modules": ["bogus"]})
+        self.assertTrue(res2["isError"])
+        self.assertIn("未知模板包", tool_text(res2))
+        res3 = call_tool("suggest_assertions", {"case_dir": CASE3, "modules": "i2c"})
+        self.assertTrue(res3["isError"])
+        self.assertIn("参数校验失败", tool_text(res3))
 
 
 class TestToolArgumentValidation(unittest.TestCase):
