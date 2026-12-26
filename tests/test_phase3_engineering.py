@@ -330,6 +330,56 @@ class TestDoctorCommand(unittest.TestCase):
                 self.assertIn("模型端点配置", text)
                 self.assertNotIn(sentinel, text + raw_json)
 
+        # 批次 BB：doctor 的端点展示剥离 userinfo/query/fragment；未知厂商与坏 Key 格式与 resolve_config 一致判 NOT_READY
+        good_key = "sk-" + "validkey1234567890abcdef"
+        secret_url = "https://alice:s3cr3tpassword99@proxy.example.test/v1?api_key=querysecretkey88888888#fragsecret77"
+        env_leak = {
+            "DEEPSEEK_API_KEY": good_key,
+            "ASSERTBOARD_LLM_BASE_URL_DEEPSEEK": secret_url,
+        }
+        with mock.patch.dict(os.environ, env_leak, clear=True):
+            d_url = run_doctor(check_eda=False)
+            blob_url = json.dumps(d_url, ensure_ascii=False)
+            t_url = render_doctor_text(d_url)
+        for secret_part in ("s3cr3tpassword99", "querysecretkey88888888", "fragsecret77"):
+            self.assertNotIn(secret_part, blob_url)
+            self.assertNotIn(secret_part, t_url)
+        row_ds = next(p for p in d_url["llm"]["providers"] if p["provider"] == "deepseek")
+        self.assertEqual(row_ds["effective_base_url"], "https://proxy.example.test/v1")
+        self.assertTrue(d_url["ok"])
+
+        with mock.patch.dict(os.environ, {
+            "DEEPSEEK_API_KEY": good_key,
+            "ASSERTBOARD_LLM_PROVIDER": "typo-vendor",
+        }, clear=True):
+            d_bad_prov = run_doctor(check_eda=False)
+            t_bad_prov = render_doctor_text(d_bad_prov)
+        self.assertFalse(d_bad_prov["ok"])
+        self.assertTrue(d_bad_prov["llm"]["env_provider_unknown"])
+        self.assertIn("未注册的厂商标识", t_bad_prov)
+        self.assertIn("DEGRADED", t_bad_prov)
+
+        with mock.patch.dict(os.environ, {
+            "DEEPSEEK_API_KEY": "Bearer " + good_key,
+        }, clear=True):
+            d_bad_key = run_doctor(check_eda=False)
+            t_bad_key = render_doctor_text(d_bad_key)
+            blob_bad_key = json.dumps(d_bad_key, ensure_ascii=False)
+        self.assertFalse(d_bad_key["ok"])
+        self.assertIn("deepseek", d_bad_key["llm"]["invalid_api_keys"])
+        self.assertIn("模型密钥格式", t_bad_key)
+        self.assertNotIn(good_key, blob_bad_key)
+        self.assertNotIn(good_key, t_bad_key)
+
+        # 环境变量外层引号与零宽字符按 _clean_copied_text 净化后不再误判 base_url 无效
+        with mock.patch.dict(os.environ, {
+            "DEEPSEEK_API_KEY": good_key,
+            "ASSERTBOARD_LLM_BASE_URL_DEEPSEEK": '"https://api.deepseek.com/v1"',
+        }, clear=True):
+            d_quoted_url = run_doctor(check_eda=False)
+        self.assertTrue(d_quoted_url["ok"])
+        self.assertNotIn("deepseek", d_quoted_url["llm"]["invalid_base_urls"])
+
 
 class TestHandoffHtmlAndProposals(unittest.TestCase):
     def test_handoff_generates_html_and_repair_proposals_on_failure(self):

@@ -48,6 +48,58 @@ class TestSubmissionChecklist(unittest.TestCase):
         hashtag = next(c for c in checks if "话题标签" in c[0])
         self.assertFalse(hashtag[1])
 
+        # 批次 BB：非 UTF-8 README 不抛 UnicodeDecodeError；sync_doc_numbers 导入失败归入 FAIL；YAML/回退两分支严格校验顶层与 jobs
+        from types import SimpleNamespace
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory(prefix="assertboard-edge-") as work:
+            with open(os.path.join(work, "README.md"), "wb") as f:
+                f.write(b"\xff\xfe\x80bad-utf8")
+            r_checks = self.mod.check_readme(work)
+            self.assertTrue(all(not ok for _n, ok, _d in r_checks))
+
+            os.makedirs(os.path.join(work, "tools"), exist_ok=True)
+            with open(os.path.join(work, "tools", "sync_doc_numbers.py"), "w", encoding="utf-8") as f:
+                f.write("this is not valid python syntax !!!\n")
+            dn_checks = self.mod.check_doc_numbers(work)
+            self.assertEqual(len(dn_checks), 1)
+            self.assertFalse(dn_checks[0][1])
+
+        # 模拟装有 PyYAML 的分支：顶层 list / jobs 非 dict / jobs 空 dict 都必须判 False 且不抛 AttributeError
+        for fake_doc, label in (
+            (["not-a-mapping"], "顶层 list"),
+            ("plain-string-doc", "顶层字符串"),
+            ({"jobs": 123}, "jobs 为整数"),
+            ({}, "缺失 jobs"),
+        ):
+            fake_yaml = SimpleNamespace(safe_load=lambda _text, _d=fake_doc: _d)
+            with tempfile.TemporaryDirectory(prefix="assertboard-wfy-") as work:
+                wf_dir = os.path.join(work, ".github", "workflows")
+                os.makedirs(wf_dir, exist_ok=True)
+                with open(os.path.join(wf_dir, "ci.yml"), "w", encoding="utf-8") as f:
+                    f.write("name: CI\njobs: {}\n")
+                with mock.patch.dict("sys.modules", {"yaml": fake_yaml}):
+                    y_checks = self.mod.check_workflows(work)
+            self.assertTrue(y_checks, label)
+            self.assertFalse(y_checks[0][1], f"{label} 必须判失败: {y_checks}")
+            self.assertNotIn("AttributeError", y_checks[0][2])
+
+        # 无 PyYAML 回退分支：空文件、缺 jobs、非 UTF-8 文件判 False；合法最小文件判 True
+        for body_bytes, expected_ok in (
+            (b"", False),
+            ("name: CI\non:\n  push:\n".encode("utf-8"), False),
+            (b"\xff\xfe\x80", False),
+            (b"name: CI\njobs:\n  verify:\n    runs-on: ubuntu-latest\n", True),
+        ):
+            with tempfile.TemporaryDirectory(prefix="assertboard-wfn-") as work:
+                wf_dir = os.path.join(work, ".github", "workflows")
+                os.makedirs(wf_dir, exist_ok=True)
+                with open(os.path.join(wf_dir, "ci.yml"), "wb") as f:
+                    f.write(body_bytes)
+                with mock.patch.dict("sys.modules", {"yaml": None}):
+                    f_checks = self.mod.check_workflows(work)
+            self.assertEqual(f_checks[0][1], expected_ok, f"body={body_bytes!r}: {f_checks}")
+
 class TestWorkflowYamlCheck(unittest.TestCase):
     """真实踩过的坑：步骤名里的 `: ` 让整份工作流解析失败，GitHub 报 No jobs were run。"""
 

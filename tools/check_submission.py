@@ -37,7 +37,7 @@ def _read(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as f:
             return f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return ""
 
 def check_layout(root: str) -> list[tuple[str, bool, str]]:
@@ -102,13 +102,28 @@ def check_workflows(root: str) -> list[tuple[str, bool, str]]:
         if yaml is not None:
             try:
                 doc = yaml.safe_load(text)
-                jobs = list((doc or {}).get("jobs") or {})
-                out.append((f"工作流可解析: {rel}", bool(jobs), f"jobs: {', '.join(jobs) or '无'}"))
+                if not isinstance(doc, dict):
+                    out.append((f"工作流可解析: {rel}", False, "工作流顶层必须是 YAML 映射（mapping）"))
+                    continue
+                raw_jobs = doc.get("jobs")
+                if raw_jobs is not None and not isinstance(raw_jobs, dict):
+                    out.append((f"工作流可解析: {rel}", False, "jobs 字段必须是 YAML 映射"))
+                    continue
+                jobs = list(raw_jobs or {})
+                out.append((
+                    f"工作流可解析: {rel}",
+                    bool(jobs),
+                    f"jobs: {', '.join(str(j) for j in jobs)}" if jobs else "jobs 为空（GitHub 会报 No jobs were run）",
+                ))
             except Exception as exc:
                 out.append((f"工作流可解析: {rel}", False, f"{type(exc).__name__}: {exc}"))
             continue
 
         bad = []
+        if not text.strip():
+            bad.append("工作流文件为空或不是合法 UTF-8 文本")
+        elif not re.search(r"(?m)^jobs\s*:", text):
+            bad.append("未找到顶格 jobs: 字段（无法在无 PyYAML 环境下确认包含任务）")
         for no, line in enumerate(text.splitlines(), 1):
             m = re.match(r"^\s*(?:-\s+)?name:\s*(.+)$", line)
             if not m:
@@ -237,8 +252,8 @@ def check_doc_numbers(root: str) -> list[tuple[str, bool, str]]:
     if spec is None or spec.loader is None:
         return [("文档数字与现行基线一致", False, "无法加载 sync_doc_numbers.py")]
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     try:
+        spec.loader.exec_module(module)
         checks = module.check_docs(root)
     except Exception as exc:  # 基线 JSON 损坏等
         return [("文档数字与现行基线一致", False, f"{type(exc).__name__}: {exc}")]

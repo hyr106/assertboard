@@ -22,7 +22,14 @@ from . import __version__
 from .engine import load_assertions
 from .evaluators import available_kinds
 from .evidence.runtime import cli_available, cli_path
-from .llm.provider import PROVIDERS, base_url_problem, normalize_base_url
+from .llm.provider import (
+    PROVIDERS,
+    _api_key_format_problem,
+    _clean_copied_text,
+    base_url_problem,
+    normalize_base_url,
+    sanitize_base_url,
+)
 
 
 def _safe_text(value: Any) -> str:
@@ -106,16 +113,28 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
 
 
 def _probe_llm_providers() -> list[dict[str, Any]]:
-    generic_key = bool(os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip())
-    env_provider = os.environ.get("ASSERTBOARD_LLM_PROVIDER", "").strip().lower()
-    generic_base = os.environ.get("ASSERTBOARD_LLM_BASE_URL", "").strip()
+    generic_key_clean = _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_API_KEY", ""))
+    generic_key = bool(generic_key_clean)
+    env_provider = _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_PROVIDER", "")).strip().lower()
+    generic_base = _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_BASE_URL", ""))
     rows: list[dict[str, Any]] = []
     for name in sorted(PROVIDERS):
         spec = PROVIDERS[name]
-        has_own = bool(os.environ.get(spec.key_env, "").strip())
-        prov_base = os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{name.upper()}", "").strip()
-        eff_base = normalize_base_url(prov_base or generic_base or spec.base_url)
+        own_key_clean = _clean_copied_text(os.environ.get(spec.key_env, ""))
+        has_own = bool(own_key_clean)
+        prov_base = _clean_copied_text(os.environ.get(f"ASSERTBOARD_LLM_BASE_URL_{name.upper()}", ""))
+        eff_base_raw = prov_base or generic_base or spec.base_url
+        eff_base = normalize_base_url(eff_base_raw)
         problem = base_url_problem(eff_base)
+        # 输出留档使用 sanitize_base_url（剥离 user:pass@、query 与 fragment），
+        # 对齐 run_doctor「绝不包含任何密钥值」的承诺与 redact/sanitize 口径。
+        eff_base_safe = _safe_text(sanitize_base_url(eff_base))
+        eff_key_for_check = generic_key_clean or own_key_clean
+        key_fmt_problem = (
+            _api_key_format_problem(eff_key_for_check)
+            if (spec.requires_api_key and eff_key_for_check)
+            else None
+        )
         rows.append(
             {
                 "provider": name,
@@ -125,9 +144,10 @@ def _probe_llm_providers() -> list[dict[str, Any]]:
                 "key_env": spec.key_env,
                 "requires_api_key": spec.requires_api_key,
                 "default_model": spec.default_model,
-                "effective_base_url": eff_base,
+                "effective_base_url": eff_base_safe,
                 "custom_base_url": bool(prov_base or generic_base),
                 "base_url_valid": problem is None,
+                "key_format_valid": key_fmt_problem is None,
             }
         )
     return rows
@@ -202,13 +222,19 @@ def run_doctor(
     eda = _probe_lceda_cli(check_eda=check_eda, timeout=timeout)
     providers = _probe_llm_providers()
     configured_vendors = [p["provider"] for p in providers if p["configured"]]
-    env_provider = os.environ.get("ASSERTBOARD_LLM_PROVIDER", "").strip().lower()
-    generic_key = bool(os.environ.get("ASSERTBOARD_LLM_API_KEY", "").strip())
+    env_provider = _clean_copied_text(os.environ.get("ASSERTBOARD_LLM_PROVIDER", "")).strip().lower()
+    generic_key = bool(_clean_copied_text(os.environ.get("ASSERTBOARD_LLM_API_KEY", "")))
     generic_key_unassigned = generic_key and env_provider not in PROVIDERS
+    env_provider_unknown = bool(env_provider and env_provider not in PROVIDERS)
     invalid_base_urls = [
         p["provider"]
         for p in providers
         if p["configured"] and not p["base_url_valid"]
+    ]
+    invalid_api_keys = [
+        p["provider"]
+        for p in providers
+        if p["configured"] and not p.get("key_format_valid", True)
     ]
 
     explicit_root = cases_root is not None
@@ -234,7 +260,7 @@ def run_doctor(
 
     return {
         "ok": py_ok and len(kinds) > 0 and not bad_cases and root_ok and not invalid_base_urls
-        and not generic_key_unassigned,
+        and not generic_key_unassigned and not env_provider_unknown and not invalid_api_keys,
         "assertboard_version": __version__,
         "python": {"version": py_ver, "ok": py_ok},
         "assertion_kinds_count": len(kinds),
@@ -246,6 +272,8 @@ def run_doctor(
             "generic_key_present": generic_key,
             "generic_key_unassigned": generic_key_unassigned,
             "invalid_base_urls": invalid_base_urls,
+            "invalid_api_keys": invalid_api_keys,
+            "env_provider_unknown": env_provider_unknown,
             "stream_enabled": os.environ.get("ASSERTBOARD_LLM_STREAM", "").strip() in ("1", "true", "yes"),
             "providers": providers,
         },
@@ -293,6 +321,17 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
             "  模型端点配置    地址无效: "
             + ", ".join(_safe_text(x) for x in llm["invalid_base_urls"])
             + "（需以 http:// 或 https:// 开头并包含主机名）"
+        )
+    if llm.get("env_provider_unknown"):
+        lines.append(
+            "  模型厂商选择    ASSERTBOARD_LLM_PROVIDER 指向未注册的厂商标识，"
+            "resolve_config 将报未知厂商；请改为有效厂商（如 deepseek）或清除该变量"
+        )
+    if llm.get("invalid_api_keys"):
+        lines.append(
+            "  模型密钥格式    格式异常: "
+            + ", ".join(_safe_text(x) for x in llm["invalid_api_keys"])
+            + "（含空白/非 ASCII 字符或多余 Bearer 前缀，请检查环境变量）"
         )
     if llm.get("generic_key_unassigned"):
         lines.append(
