@@ -9,7 +9,8 @@
 5. README「案例 1 预期结果」示例块与现行 `run cases/breath-led` 实跑输出一致，不得过期；
 6. README `tests/` 测试树项数与 `tests/` 实际 `def test_` 计数一致，且全仓 `def test_` 总数等于基线测试数；
 7. README / docs / cases / skill 里所有 `python -m assertboard ...` 命令示例都能被现行 argparse 解析器接受；
-8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致。
+8. `skill/assertboard/SKILL.md` 标题的断言类数与可运行案例数与基线一致；
+9. 5 个现行缺陷注入归档保留 `unverifiable_expected` 字段且计数为零漏检零误报，历史快照目录不被 live 文档的复跑命令覆盖。
 """
 
 from __future__ import annotations
@@ -104,6 +105,56 @@ class TestDocNumbers(unittest.TestCase):
 
         # 批次 BT：全仓 Markdown 的 assertboard CLI 示例必须能被现行 argparse 解析
         self._assert_documented_cli_examples_parse()
+
+        # 批次 BW：现行缺陷注入归档字段与历史快照保护
+        self._assert_historical_snapshots_preserved()
+
+    def _assert_historical_snapshots_preserved(self):
+        import json
+
+        # 批次 BW：5 个现行缺陷注入归档必须与现行 inject 输出同行（含 unverifiable_expected），计数为零漏检零误报
+        current = {
+            "docs/defect-injection/result.json": 13,
+            "docs/defect-injection-case3/result.json": 6,
+            "docs/defect-injection-6layer/result.json": 8,
+            "docs/defect-injection-8layer/result.json": 10,
+            "docs/defect-injection-i2c-address/result.json": 1,
+        }
+        for rel, injected in current.items():
+            with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+                data = json.load(f)
+            s = data.get("summary", {})
+            self.assertEqual(s.get("injected"), injected, f"{rel} 注入缺陷数与预期不符")
+            self.assertEqual(s.get("detected"), injected, f"{rel} 检出数异常")
+            self.assertEqual(s.get("expected_hit"), injected, f"{rel} 预期断言命中数异常")
+            self.assertEqual(s.get("undetected"), [], f"{rel} 存在未检出缺陷")
+            self.assertEqual(s.get("missed"), [], f"{rel} 存在未命中的预期断言")
+            self.assertEqual(s.get("false_alarm_in_control"), [], f"{rel} 对照组存在误报")
+            for row in data.get("results", []):
+                self.assertIn(
+                    "unverifiable_expected",
+                    row,
+                    f"{rel} 归档缺少 inject 现行字段 unverifiable_expected（需按现行 CLI 刷新）",
+                )
+
+        # 批次 BW：历史快照必须保留，且 README / SKILL.md 的复跑命令不得写回历史快照目录
+        with open(os.path.join(ROOT, "docs", "defect-injection-case4", "result.json"), encoding="utf-8") as f:
+            case4 = json.load(f)
+        self.assertEqual(case4.get("summary", {}).get("injected"), 26, "case4 应保留 F01–F26 原始归档")
+        with open(os.path.join(ROOT, "docs", "assertion-quality", "report.md"), encoding="utf-8") as f:
+            quality_report = f.read()
+        self.assertIn("本报告不重跑、不改数，以免把快照伪装成现状", quality_report)
+        live_docs = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "README.en.md")]
+        for dp, _dn, fnames in os.walk(os.path.join(ROOT, "skill")):
+            live_docs.extend(os.path.join(dp, fn) for fn in fnames if fn.endswith(".md"))
+        for path in live_docs:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            m = re.search(r"--(?:json|md)\s+docs/(defect-injection-case4|assertion-quality)/", text)
+            self.assertIsNone(
+                m,
+                f"{os.path.relpath(path, ROOT)} 的复跑命令写入了历史快照目录 {m.group(0) if m else ''}，应改为输出到 tmp/",
+            )
 
     def _assert_documented_cli_examples_parse(self):
         import argparse

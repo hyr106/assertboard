@@ -77,9 +77,9 @@ python -m assertboard run cases/ldo-3v3-min   # 案例 4：3.3V LDO 最小板
 python -m assertboard inject cases/breath-led \
     --json docs/defect-injection/result.json --md docs/defect-injection/report.md
 
-# 3. 断言集质量量化：同一批注入缺陷上比较多个断言集
+# 3. 断言集质量量化：同一批注入缺陷上比较多个断言集（docs/assertion-quality/ 是历史快照，复跑输出到 tmp/，勿覆盖归档）
 python -m assertboard quality cases/breath-led \
-    --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
+    --json tmp/assertion-quality/result.json --md tmp/assertion-quality/report.md
 
 # 4. 多模型交叉验证：分歧项自动升级为人工复核（可加 --blind 启用真盲审，默认多线程并发 --workers，会调用外部模型）
 python -m assertboard crosscheck cases/breath-led \

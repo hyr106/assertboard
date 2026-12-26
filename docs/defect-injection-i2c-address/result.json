@@ -25,7 +25,8 @@
       "collateral": [],
       "detected": false,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "I01",
@@ -48,7 +49,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     }
   ]
 }

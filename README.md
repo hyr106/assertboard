@@ -409,13 +409,13 @@ PYTHONPATH=src python -m assertboard inject cases/breath-led \
 PYTHONPATH=src python -m assertboard inject cases/i2c-pullup-min \
     --json docs/defect-injection-case3/result.json --md docs/defect-injection-case3/report.md
 
-# 缺陷注入对照实验（案例 4：3.3V LDO 最小板）
+# 缺陷注入对照实验（案例 4：3.3V LDO 最小板；docs/defect-injection-case4/ 保留 F01–F26 原始归档，复跑输出到 tmp/）
 PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
-    --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
+    --json tmp/defect-injection-case4/result.json --md tmp/defect-injection-case4/report.md
 
-# 断言集质量量化（同一批注入缺陷上比较手写与模型断言集）
+# 断言集质量量化（同一批注入缺陷上比较手写与模型断言集；docs/assertion-quality/ 是历史快照，复跑输出到 tmp/）
 PYTHONPATH=src python -m assertboard quality cases/breath-led \
-    --json docs/assertion-quality/result.json --md docs/assertion-quality/report.md
+    --json tmp/assertion-quality/result.json --md tmp/assertion-quality/report.md
 
 # 多模型交叉验证（分歧项升级为人工复核；需 API key）
 PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
@@ -800,8 +800,9 @@ PYTHONPATH=src python -m assertboard run cases/ldo-3v3-min
 #### 案例 4 的缺陷注入对照实验（已实现）
 
 ```bash
+# 复跑现行 27 种缺陷；docs/defect-injection-case4/ 保留 F01–F26 原始归档，勿把输出指回该目录
 PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
-    --json docs/defect-injection-case4/result.json --md docs/defect-injection-case4/report.md
+    --json tmp/defect-injection-case4/result.json --md tmp/defect-injection-case4/report.md
 ```
 
 | 指标 | 结果 |
@@ -820,7 +821,7 @@ PYTHONPATH=src python -m assertboard inject cases/ldo-3v3-min \
 v0.6.0 追加 `D1-11`（`led_current_limit_resistor`）时又补了 F27（LED 无限流电阻，命中 `D1-11`），
 案例 4 现为 **27 个非对照缺陷 27/27 检出**、类别级覆盖 26 / 27、条目级覆盖 33 / 54。
 现行结果归档于统一缺陷注入基准 [`docs/defect-injection-unified/`](docs/defect-injection-unified/README.md)；
-[`docs/defect-injection-case4/`](docs/defect-injection-case4/report.md) 保留 F01–F26 时点的原始归档（26 / 25 / 32 等为当时口径）。
+[`docs/defect-injection-case4/`](docs/defect-injection-case4/report.md) 保留 F01–F26 时点的原始归档（26 / 25 / 32 等为当时口径），复跑命令写到 `tmp/defect-injection-case4/`，不覆盖该归档。
 
 本板特有风险与对应缺陷：
 

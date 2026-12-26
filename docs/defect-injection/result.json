@@ -45,7 +45,8 @@
       "collateral": [],
       "detected": false,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D01",
@@ -81,7 +82,8 @@
       "collateral": [],
       "detected": true,
       "note": "B1-27（lcsc_reselection）同时命中：本缺陷只改了 Value 而没换立创编号，网表属性与系统库中 C22975（2kΩ 0603）自相矛盾——正是「换值必须重新选型」要抓的情形。",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D02",
@@ -117,7 +119,8 @@
       "collateral": [],
       "detected": true,
       "note": "**曾经是有意保留的盲区**：断言集只对 R6/R7 有封装断言，R8 无，而意图也没有规定 R8 的封装，因此长期检不出来。2026-12-05 设计方确认交付要求包含「BOM 中的封装必须与网表一致」后，案例 1 新增 B1-15c（bom_footprint_match，限定 18 个命名可比器件），本缺陷转为检出。检出依据是**跨来源矛盾**（网表 0402 vs BOM R0603），不需要知道 R8 的设计封装；pcb_component_footprint 仍不命中：它比对 PCB 板上实际封装，而本缺陷只改器件库属性。同一天设计方确认「换值/换封装后立创编号必须重新选型」也是交付要求，因此 B1-27（lcsc_reselection）也是本缺陷的预期命中：网表 Supplier Footprint=0402 与系统库 C22975 的 0603 不自洽。",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D03",
@@ -153,7 +156,8 @@
       ],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D04",
@@ -193,7 +197,8 @@
       ],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D05",
@@ -225,7 +230,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D06",
@@ -264,7 +270,8 @@
       ],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D07",
@@ -299,7 +306,8 @@
       ],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D08",
@@ -330,7 +338,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D09",
@@ -369,7 +378,8 @@
       ],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D10",
@@ -400,7 +410,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D11",
@@ -432,7 +443,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D12",
@@ -468,7 +480,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "D13",
@@ -500,7 +513,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     }
   ]
 }

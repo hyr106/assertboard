@@ -25,7 +25,8 @@
       "collateral": [],
       "detected": false,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E01",
@@ -48,7 +49,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E02",
@@ -71,7 +73,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E03",
@@ -94,7 +97,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E04",
@@ -117,7 +121,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E05",
@@ -140,7 +145,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E06",
@@ -163,7 +169,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E07",
@@ -186,7 +193,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E08",
@@ -209,7 +217,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E09",
@@ -236,7 +245,8 @@
       ],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     },
     {
       "defect_id": "E10",
@@ -259,7 +269,8 @@
       "collateral": [],
       "detected": true,
       "note": "",
-      "error": ""
+      "error": "",
+      "unverifiable_expected": {}
     }
   ]
 }
