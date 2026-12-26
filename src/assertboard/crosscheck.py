@@ -1774,7 +1774,7 @@ def review_one(
     assertion: Assertion | None,
     reviewers: list[Reviewer],
     *,
-    call: Callable[..., Any] = chat,
+    call: Callable[..., Any] | None = None,
     timeout: float = 120.0,
     max_tokens: int = 2048,
     fixture: dict[str, Any] | None = None,
@@ -1874,6 +1874,9 @@ def review_one(
             outcomes.append(_make_outcome(rv.name, parsed))
         return outcomes
 
+    # 延迟解析默认 chat（而非定义期绑定默认值），确保 mock.patch('assertboard.crosscheck.chat') 能真实拦截。
+    if call is None:
+        call = chat
     n_workers = max(1, min(int(workers or 1), len(reviewers)))
     if n_workers == 1:
         return [
@@ -2159,7 +2162,7 @@ def run_crosscheck(
     reviewers: list[Reviewer],
     scope: str = "non-pass",
     ids: list[str] | None = None,
-    call: Callable[..., Any] = chat,
+    call: Callable[..., Any] | None = None,
     timeout: float = 120.0,
     max_tokens: int = 2048,
     fixture: dict[str, Any] | None = None,
@@ -2405,6 +2408,9 @@ def run_crosscheck(
     items: list[dict[str, Any]] = []
     real_calls = 0
     eff_workers = 1 if fixture is not None else max(1, int(workers or 1))
+    # 延迟解析默认 chat，避免定义期默认参数绑定导致 monkeypatch 失效、测试误发真实请求。
+    if call is None:
+        call = chat
     health = ReviewerHealth()
     budget = CallBudget(max_calls)
 

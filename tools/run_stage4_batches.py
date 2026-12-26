@@ -300,7 +300,8 @@ def _select_case_resume_start(
 
     - ``rounds_done_total`` 不小于磁盘已有最大轮号与 state 记录轮数，绝不覆盖旧轮文件；
     - 扫描 ``<case>.round-NNNN.json`` 并用 ``evaluate_resume_candidate`` 预筛可安全装载的候选，
-      按「可复用健康槽位数 → 是否 state 指向轮 → 轮号」择优（兼容 state 丢失/损坏/落后场景）；
+      按「已彻底完成槽位数（reusable_slots）→ 可恢复总槽位数 → 轮号（新优先）→ 是否 state 指向轮」择优
+      （兼容 state 丢失/损坏/落后场景，避免欠复核轮次 score 打平回退到旧轮重复发请求）；
     - 最佳候选偏离 ``state["last_round_file"]`` 时返回 ``recovered_info``；无可用候选则从头跑。
     """
     if not isinstance(case, str) or not case:
@@ -378,7 +379,7 @@ def _select_case_resume_start(
     except (OSError, ValueError, CrosscheckError, RecursionError):
         return None, rounds_done_total, None
 
-    best_key: tuple[int, int, int] | None = None
+    best_key: tuple[int, int, int, int] | None = None
     best_meta: dict[str, int] | None = None
     best_path: Path | None = None
     for n, path in pool:
@@ -393,7 +394,15 @@ def _select_case_resume_start(
         )
         if info is None or info["score"] <= 0:
             continue
-        key = (int(info["score"]), 1 if path.name == state_last_name else 0, n)
+        # 欠复核轮次只补矛盾复核时，新旧两轮的 score（reusable + recheck_only）会打平；
+        # 若把 state_last 排在轮号前面，一旦 state.json 落后于最新轮文件（断电/写锁失败）
+        # 就会误选旧轮，把已解除矛盾的槽位再重发一次复核。优先看已彻底完成的 reusable_slots。
+        key = (
+            int(info.get("reusable_slots", 0)),
+            int(info["score"]),
+            n,
+            1 if path.name == state_last_name else 0,
+        )
         if best_key is None or key > best_key:
             best_key = key
             best_meta = info
@@ -724,6 +733,13 @@ def run_batches(
                 rounds_done_total += 1
                 round_name = f"{case}.round-{rounds_done_total:04d}.json"
                 round_path = work_dir / round_name
+            # 模型调用在 run_crosscheck 返回时已经真实发出并消耗配额；必须先记账，
+            # 再执行可能失败的落盘操作，避免 record/state 写盘失败抹掉已发生的预算支出。
+            n_new_raw = study.get("real_model_calls", 0)
+            n_new = n_new_raw if type(n_new_raw) is int and n_new_raw >= 0 else 0
+            case_new_calls += n_new
+            session_new_calls += n_new
+            slots = _slot_counts(study, candidate_ids, reviewer_names)
             try:
                 records_guard._write_json_atomic(round_path, study)
 
@@ -743,13 +759,6 @@ def run_batches(
                 status = "error"
                 err_msg = _safe_str(f"批次归档写入失败: {type(exc).__name__}: {_safe_str(exc)}")
                 break
-
-            n_new_raw = study.get("real_model_calls", 0)
-            n_new = n_new_raw if type(n_new_raw) is int and n_new_raw >= 0 else 0
-            case_new_calls += n_new
-            session_new_calls += n_new
-            slots = _slot_counts(study, candidate_ids, reviewer_names)
-
             if slots["ok"] == slots["expected"] and slots["expected"] > 0:
                 status = "complete"
                 break

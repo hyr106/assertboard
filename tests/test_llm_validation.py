@@ -379,7 +379,15 @@ class GenerateRetryTest(unittest.TestCase):
         self.assertTrue(res_be.attempts[1].accepted)
 
         # 干跑预检内部抛异常同样回灌重试，不直接打穿 generate_assertions
-        with mock.patch(
+        dry_queue = [GOOD, GOOD]
+
+        def _dry_fake_chat(messages, **kw):
+            return ChatResult(
+                content=dry_queue.pop(0), model="mock-model", provider="mock",
+                elapsed_ms=10, usage={"total_tokens": 100},
+            )
+
+        with mock.patch("assertboard.llm.generate.chat", side_effect=_dry_fake_chat), mock.patch(
             "assertboard.llm.generate._dry_run_definition_errors",
             side_effect=[RuntimeError("dry crash"), []],
         ):

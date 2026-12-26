@@ -1608,5 +1608,238 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 self.assertFalse((_rt_ay / "work-badw").exists())
 
 
+        # ── 批次 BF：归档写盘失败时已发生的模型调用必须立即计入会话/案例预算，续跑复用已落盘轮次 ──
+        from unittest import mock as _mock_bf
+
+        with tempfile.TemporaryDirectory() as _td_bf:
+            _t_bf = Path(_td_bf)
+            _stg_bf = _t_bf / "stage"
+            _mf_bf = expansion.stage_candidates(_stg_bf)
+            _mp_bf = _stg_bf / "manifest.json"
+            _rvs_bf = [Reviewer(*rv.split("/", 1)) for rv in _mf_bf["reviewers"]]
+            _pf_bf = probe_reviewers(
+                _rvs_bf,
+                call=lambda m, **kw: ChatResult(
+                    content="OK", model=kw.get("model"), provider=kw.get("provider"), elapsed_ms=1,
+                ),
+            )
+            self.assertTrue(_pf_bf["ok"])
+            _pf_p_bf = _t_bf / "pf.json"
+            _pf_p_bf.write_text(json.dumps(_pf_bf, ensure_ascii=False), encoding="utf-8")
+
+            _c1_bf = "i2c-pullup-min"       # 7 个候选 × 5 家 = 35 槽位
+            _c2_bf = "mounting-holes-m3"    # 1 个候选 × 5 家 = 5 槽位（两案例共 40 槽位）
+            _cnt1_bf = {"n": 0}
+
+            def _fake_call_bf(messages, **kw):
+                _cnt1_bf["n"] += 1
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "FAIL", "reason": "数值不满足要求", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=5,
+                )
+
+            _orig_w_bf = batch_runner.records_guard._write_json_atomic
+            _fail_once_bf = {"done": False}
+
+            def _flaky_w_bf(path, data, *a, **kw):
+                # 案例 1 首轮写完 round-0001.json 后，在写 record.json 时模拟一次文件锁冲突
+                if Path(path).name == f"{_c1_bf}.record.json" and not _fail_once_bf["done"]:
+                    _fail_once_bf["done"] = True
+                    raise PermissionError("simulated transient lock on record.json")
+                return _orig_w_bf(path, data, *a, **kw)
+
+            _rec_bf = _t_bf / "records"
+            _work_bf = _t_bf / "work"
+            with _mock_bf.patch.object(
+                batch_runner.records_guard, "_write_json_atomic", side_effect=_flaky_w_bf
+            ):
+                _s1_bf = batch_runner.run_batches(
+                    _mp_bf, _rec_bf, _work_bf,
+                    preflight_path=_pf_p_bf, repo_root=ROOT, cases=[_c1_bf, _c2_bf],
+                    batch_max_calls=4, global_max_calls=6, max_rounds=5, workers=1,
+                    verify_digest=True, call=_fake_call_bf, rate_limit_sleep_s=0,
+                )
+            # 案例 1 已真实发出 4 次请求：即使 record.json 写失败也必须记账并占用全局额度，
+            # 剩余 2 次全局额度留给案例 2，总实际请求次数严格等于 global_max_calls=6（绝不超支到 9）
+            self.assertEqual(_cnt1_bf["n"], 6)
+            self.assertEqual(_s1_bf["session_new_model_calls"], 6)
+            _cs1 = next(c for c in _s1_bf["cases"] if c["case"] == _c1_bf)
+            _cs2 = next(c for c in _s1_bf["cases"] if c["case"] == _c2_bf)
+            self.assertEqual(_cs1["status"], "error")
+            self.assertEqual(_cs1["new_model_calls"], 4)
+            self.assertEqual(_cs1["slots"]["ok"], 4)
+            self.assertEqual(_cs1["slots"]["expected"], 35)
+            self.assertIn("record.json", _cs1.get("error", ""))
+            self.assertEqual(_cs2["new_model_calls"], 2)
+            self.assertEqual(_cs2["status"], "global_budget_paused")
+            # 案例 1 虽然 record.json 没写成，但 round-0001.json 已成功落盘（含已付费的 4 个槽位）
+            self.assertTrue((_work_bf / f"{_c1_bf}.round-0001.json").is_file())
+            self.assertFalse((_work_bf / f"{_c1_bf}.state.json").exists())
+
+            # 续跑：案例 1 无 state.json 也能从磁盘 round-0001.json 兜底恢复，两案例已落盘的 6 槽位零重跑
+            _cnt2_bf = {"n": 0}
+
+            def _fake_call2_bf(messages, **kw):
+                _cnt2_bf["n"] += 1
+                return _fake_call_bf(messages, **kw)
+
+            _s2_bf = batch_runner.run_batches(
+                _mp_bf, _rec_bf, _work_bf,
+                preflight_path=_pf_p_bf, repo_root=ROOT, cases=[_c1_bf, _c2_bf],
+                batch_max_calls=50, global_max_calls=None, max_rounds=10, workers=1,
+                verify_digest=True, call=_fake_call2_bf, rate_limit_sleep_s=0,
+            )
+            self.assertTrue(_s2_bf["ok"], msg=json.dumps(_s2_bf, ensure_ascii=False)[:800])
+            self.assertEqual(_cnt2_bf["n"], 40 - 6)
+            self.assertEqual(_s2_bf["session_new_model_calls"], 34)
+            _vr_bf, _verrs_bf = batch_runner.records_guard.verify_records(
+                _mp_bf, _rec_bf, _pf_p_bf, verify_digest=True, repo_root=ROOT,
+            )
+            _t2rep = {t["case"]: t for t in _vr_bf.get("targets", []) if t.get("case") in {_c1_bf, _c2_bf}}
+            self.assertEqual(len(_t2rep), 2)
+            self.assertTrue(all(t.get("ok") is True for t in _t2rep.values()), msg=str(_t2rep)[:500])
+            # record.json 保留复核理由与置信度证据链，且 reason/confidence 门禁在归档上真实生效
+            from assertboard.crosscheck import CONFIDENCES as _CONF_BF
+            _c2_rec_path_bf = _rec_bf / f"{_c2_bf}.record.json"
+            _c2_rec_bytes_bf = _c2_rec_path_bf.read_bytes()
+            _c2_rec_obj_bf = json.loads(_c2_rec_bytes_bf.decode("utf-8"))
+            for _call_bf in _c2_rec_obj_bf["calls"]:
+                if _call_bf.get("ok") is True:
+                    self.assertIsInstance(_call_bf.get("reason"), str)
+                    self.assertTrue(_call_bf["reason"].strip())
+                    self.assertIn(_call_bf.get("confidence"), _CONF_BF)
+            _tampered_bf = json.loads(_c2_rec_bytes_bf.decode("utf-8"))
+            _tampered_bf["calls"][0]["confidence"] = "bogus"
+            try:
+                _c2_rec_path_bf.write_text(json.dumps(_tampered_bf, ensure_ascii=False), encoding="utf-8")
+                _vr_tam_bf, _ = batch_runner.records_guard.verify_records(
+                    _mp_bf, _rec_bf, _pf_p_bf, verify_digest=False, repo_root=ROOT,
+                )
+                _t2tam_bf = next(t for t in _vr_tam_bf.get("targets", []) if t.get("case") == _c2_bf)
+                self.assertFalse(_t2tam_bf["ok"])
+                self.assertTrue(any("confidence" in e for e in _t2tam_bf.get("errors", [])), msg=str(_t2tam_bf)[:400])
+            finally:
+                _c2_rec_path_bf.write_bytes(_c2_rec_bytes_bf)
+
+        # ── 批次 BF-2：欠矛盾复核轮次 state.json 落后于最新轮文件时，续跑必须选已解除矛盾最多的新轮 ──
+        with tempfile.TemporaryDirectory() as _td_bf2:
+            _t_bf2 = Path(_td_bf2)
+            _stg_bf2 = _t_bf2 / "stage"
+            _mf_bf2 = expansion.stage_candidates(_stg_bf2)
+            _mp_bf2 = _stg_bf2 / "manifest.json"
+            _rvs_bf2 = [Reviewer(*rv.split("/", 1)) for rv in _mf_bf2["reviewers"]]
+            _pf_bf2 = probe_reviewers(
+                _rvs_bf2,
+                call=lambda m, **kw: ChatResult(
+                    content="OK", model=kw.get("model"), provider=kw.get("provider"), elapsed_ms=1,
+                ),
+            )
+            self.assertTrue(_pf_bf2["ok"])
+            _pf_p_bf2 = _t_bf2 / "pf.json"
+            _pf_p_bf2.write_text(json.dumps(_pf_bf2, ensure_ascii=False), encoding="utf-8")
+
+            _case_bf2 = "mounting-holes-m3"   # 1 候选 × 5 家 = 5 槽位
+            _rec_bf2, _work_bf2 = _t_bf2 / "records", _t_bf2 / "work"
+
+            def _is_rc_bf2(messages):
+                return "请重新逐句核对理由与判定口径" in messages[-1]["content"]
+
+            # 第 1 轮：初始回复矛盾（PASS + 违规理由），矛盾复核全部 500 失败 → 5 槽位全部欠复核
+            def _call_r1_bf2(messages, **kw):
+                if _is_rc_bf2(messages):
+                    raise LLMError("HTTP 500 recheck transient failure")
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "PASS", "reason": "不满足要求，存在违规", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            _s_r1_bf2 = batch_runner.run_batches(
+                _mp_bf2, _rec_bf2, _work_bf2, preflight_path=_pf_p_bf2, repo_root=ROOT, cases=[_case_bf2],
+                batch_max_calls=50, global_max_calls=None, max_rounds=1, workers=1,
+                verify_digest=True, call=_call_r1_bf2, rate_limit_sleep_s=0,
+            )
+            self.assertEqual(_s_r1_bf2["session_new_model_calls"], 10)  # 5 初始 + 5 失败复核
+
+            # 第 2 轮：前 2 个复核解除矛盾成功，后 3 个仍 500；round-0002.json 落盘后模拟断电强杀
+            _rc_n2_bf2 = {"n": 0}
+
+            def _call_r2_bf2(messages, **kw):
+                if _is_rc_bf2(messages):
+                    _rc_n2_bf2["n"] += 1
+                    if _rc_n2_bf2["n"] <= 2:
+                        return ChatResult(
+                            content=json.dumps(
+                                {"verdict": "PASS", "reason": "核对后数值满足要求，符合规范", "confidence": "high"},
+                                ensure_ascii=False,
+                            ),
+                            model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                        )
+                    raise LLMError("HTTP 500 recheck still failing")
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "PASS", "reason": "核对后数值满足要求，符合规范", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            _orig_w_bf2 = batch_runner.records_guard._write_json_atomic
+            _crash_flag_bf2 = {"done": False}
+
+            def _crash_w_bf2(path, data, *a, **kw):
+                res = _orig_w_bf2(path, data, *a, **kw)
+                if Path(path).name == f"{_case_bf2}.round-0002.json" and not _crash_flag_bf2["done"]:
+                    _crash_flag_bf2["done"] = True
+                    raise KeyboardInterrupt("simulated power loss after round-0002 written")
+                return res
+
+            with self.assertRaises(KeyboardInterrupt):
+                with _mock_bf.patch.object(
+                    batch_runner.records_guard, "_write_json_atomic", side_effect=_crash_w_bf2
+                ):
+                    batch_runner.run_batches(
+                        _mp_bf2, _rec_bf2, _work_bf2, preflight_path=_pf_p_bf2, repo_root=ROOT, cases=[_case_bf2],
+                        batch_max_calls=50, global_max_calls=None, max_rounds=1, workers=1,
+                        verify_digest=True, call=_call_r2_bf2, rate_limit_sleep_s=0,
+                    )
+            # 前置确认：state.json 仍指向 round-0001（断电未及时更新），而 round-0002 已完整落盘
+            _st_bf2 = json.loads((_work_bf2 / f"{_case_bf2}.state.json").read_text(encoding="utf-8"))
+            self.assertEqual(_st_bf2["last_round_file"], f"{_case_bf2}.round-0001.json")
+            self.assertTrue((_work_bf2 / f"{_case_bf2}.round-0002.json").is_file())
+
+            # 第 3 轮重启：必须选 round-0002，只补剩余 3 次复核，绝不重发初始提示词或已澄清的 2 次复核
+            _log3_bf2 = {"init": 0, "recheck": 0}
+
+            def _call_r3_bf2(messages, **kw):
+                if _is_rc_bf2(messages):
+                    _log3_bf2["recheck"] += 1
+                else:
+                    _log3_bf2["init"] += 1
+                return ChatResult(
+                    content=json.dumps(
+                        {"verdict": "PASS", "reason": "核对后数值满足要求，符合规范", "confidence": "high"},
+                        ensure_ascii=False,
+                    ),
+                    model=kw["model"], provider=kw["provider"], elapsed_ms=3,
+                )
+
+            _s_r3_bf2 = batch_runner.run_batches(
+                _mp_bf2, _rec_bf2, _work_bf2, preflight_path=_pf_p_bf2, repo_root=ROOT, cases=[_case_bf2],
+                batch_max_calls=50, global_max_calls=None, max_rounds=5, workers=1,
+                verify_digest=True, call=_call_r3_bf2, rate_limit_sleep_s=0,
+            )
+            self.assertTrue(_s_r3_bf2["ok"], msg=json.dumps(_s_r3_bf2, ensure_ascii=False)[:800])
+            self.assertEqual(_log3_bf2["init"], 0)
+            self.assertEqual(_log3_bf2["recheck"], 3)
+            self.assertEqual(_s_r3_bf2["session_new_model_calls"], 3)
+            _c3_bf2 = _s_r3_bf2["cases"][0]
+            self.assertEqual(_c3_bf2.get("resume_recovered", {}).get("source_round"), f"{_case_bf2}.round-0002.json")
+
 if __name__ == "__main__":
     unittest.main()

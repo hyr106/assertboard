@@ -1331,6 +1331,9 @@ def study_to_record(study: dict) -> dict:
                 "reviewer": rv["reviewer"],
                 "ok": rv["ok"],
                 "verdict": rv.get("verdict", ""),
+                # 保留复核理由与置信度原值（存在才写、不强转）：既补齐 record.json 证据链，
+                # 也让 review_call_defect_reason 对 reason/confidence 的门禁校验在归档上真正生效。
+                **{k: rv[k] for k in ("reason", "confidence") if k in rv},
                 "reason_conflict": rv.get("reason_conflict", False),
                 "conflict_hint": rv.get("conflict_hint", ""),
                 "attempts": rv.get(

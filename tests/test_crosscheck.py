@@ -899,27 +899,31 @@ class TestCli(unittest.TestCase):
         return main(argv)
 
     def test_invalid_limits_exit_2_before_any_model_call(self):
-        for extra in (
-            ["--timeout", "nan"],
-            ["--timeout", "0"],
-            ["--max-tokens", "0"],
-            ["--max-tokens", "-5"],
-            ["--workers", "-1"],
-            ["--retries", "-1"],
-            ["--retry-delay", "nan"],
-            ["--max-calls", "-1"],
-        ):
-            with self.subTest(extra=extra):
-                code = self._run(
-                    [
-                        "crosscheck", CASE,
-                        "--reviewer", "deepseek/deepseek-chat",
-                        "--reviewer", "zeoapi/gpt-6.2-astra",
-                        "--quiet",
-                        *extra,
-                    ]
-                )
-                self.assertEqual(code, 2)
+        from unittest import mock as _mock_limits
+
+        with _mock_limits.patch("assertboard.crosscheck.chat") as chat_limits_mock:
+            for extra in (
+                ["--timeout", "nan"],
+                ["--timeout", "0"],
+                ["--max-tokens", "0"],
+                ["--max-tokens", "-5"],
+                ["--workers", "-1"],
+                ["--retries", "-1"],
+                ["--retry-delay", "nan"],
+                ["--max-calls", "-1"],
+            ):
+                with self.subTest(extra=extra):
+                    code = self._run(
+                        [
+                            "crosscheck", CASE,
+                            "--reviewer", "deepseek/deepseek-chat",
+                            "--reviewer", "zeoapi/gpt-6.2-astra",
+                            "--quiet",
+                            *extra,
+                        ]
+                    )
+                    self.assertEqual(code, 2)
+            chat_limits_mock.assert_not_called()
 
         # 输出路径互斥：--json/--md/--record 两两撞路径、--resume 撞 --record 都在调用前返回 2 且不覆盖原文件
         import tempfile
