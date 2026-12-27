@@ -122,14 +122,20 @@ python -m assertboard supply --html C6186.html --merge --json supply-snapshot.js
 
 ## 2. 数据手册抽取与快照 `datasheet-snapshot.json`
 
-### 2.1 从 PDF 抽取（纯标准库，离线）
+### 2.1 从 PDF 抽取并直写快照（纯标准库，离线）
 
-```powershell
-# 打印抽取结果（字段、冲突、片段；默认不带全文）
+```text
+# 打印抽取报告（字段、冲突、被封装专属值替换的通用值 superseded、候选封装列表）
 python -m assertboard datasheet <datasheet.pdf>
 
-# 写入 JSON 并附带完整文本，便于人工核对
-python -m assertboard datasheet <datasheet.pdf> --lcsc C3001172 --mpn CH32V203C8T6 --text --json tmp/datasheet.json
+# 写入详细抽取 JSON（可附完整文本供人工核对）
+python -m assertboard datasheet <datasheet.pdf> --lcsc C20917 --mpn AO3400A --package SOT-23 --text --json tmp/datasheet.json
+
+# 直接生成可供断言读取的 datasheet-snapshot.json（必须显式给 --lcsc）
+python -m assertboard datasheet <datasheet.pdf> --lcsc C20917 --mpn AO3400A --package SOT-23 --snapshot datasheet-snapshot.json
+
+# 追加合并第二个型号到同一快照（保留已有型号与未冲突字段；绝不隐式覆盖已有文件）
+python -m assertboard datasheet <resistor.pdf> --lcsc C25804 --package 0603 --snapshot datasheet-snapshot.json --merge
 ```
 
 抽取器为纯标准库实现（无第三方 PDF 依赖），支持：
@@ -141,62 +147,110 @@ python -m assertboard datasheet <datasheet.pdf> --lcsc C3001172 --mpn CH32V203C8
 
 识别行格式：
 
-- `键: 值 单位` / `键 = 值 单位`（如 `VDS(max): 30 V`、`RthJA = 62.5 °C/W`、`Tj(max): 150 °C`）
+- `键: 值 单位` / `键 = 值 单位`（如 `VDS(max): 30 V`、`Pd(max): 500 mW`、`RthJA = 62.5 °C/W`）
 - 坐标重建表格行（如 `Drain-Source Voltage\tVDS\t30\tV`、`Maximum Junction-to-Ambient ...\t70\t90\t°C/W`）
 - 描述性范围行（如 `Junction and Storage Temperature Range -55 to 150 °C` 取上限 150）
 
 可识别的规范字段（别名见 `src/assertboard/evidence/datasheet.py`）：
 
-| 字段 | 常见写法 | 单位 |
+| 字段 | 常见写法 | 规范单位 |
 |---|---|---|
 | `vds_max` / `vgs_max` | `VDS(max)` / `Drain-Source Voltage` 或表格列 `VDS` | V |
 | `pd_max` | `Pd(max)` / `Power Dissipation` / `Rated Power` | W |
 | `tj_max` / `ta_max` | `Tj(max)` / `Maximum Junction Temperature` | °C |
 | `r_theta_ja` / `r_theta_jc` | `RθJA` / `RthJA` / `Maximum Junction-to-Ambient` | °C/W |
 | `vin_max` / `vout` / `iout_max` | `VIN(max)` / `Maximum Input Voltage`、`Nominal Output Voltage`、`IOUT(max)` | V / V / A |
+| `voltage_rating` / `overload_voltage_max` | 电阻家族矩阵 `Working Voltage` / `Overload Voltage`（需 `--package`） | V |
 | `esd_hbm_v` | `ESD(HBM)` | V |
 
-**防错配原则（宁可漏报、不可错配）**：
+#### 单位安全（防 mW 当 W、防异量纲混用）
 
-- 不把测试条件或营销文案当成最大额定值：例如 `VIN = 4.75V`（最小工作电压测试条件）、
-  `VDS=30V,VGS=0V`（击穿电压条件）、`Output Current of 1A`（特性宣传句）均不会生成
-  `vin_max` / `vds_max` / `iout_max`。`vin` 等裸符号后带 `=` 或 `:` 时直接跳过。
-- `vds_max` 在 `Max` 列场景取末列上限；`tj_max` / `ta_max` 取多值中的最大值；`r_theta_ja` 取
-  Max 列（更大热阻更保守）。`pd_max` 若出现在 `TA=70°C` 条件行（如 0.9W 而 25°C 为 1.4W），
-  取到的是对应温度下的保守功率，**必须核对输出里的 `line` 原文与测试条件**后再写入快照。
-- 多封装家族选型表（例如同一份电阻手册按 0402/0603/0805 列多行功率/电压矩阵）无法仅凭 PDF
-  断定当前料号对应哪一行，抽取器**不猜**，需人工对照封装把额定值填入 `datasheet-snapshot.json`。
-- 真实手册实测（2026-12-27）：AOS AO3400A（C20917，5 页 PDF）抽出
-  `vds_max=30V / vgs_max=12V / pd_max=0.9W(TA=70°C) / tj_max=150°C / r_theta_ja=90°C/W`；
-  AMS1117（C6186）抽出 `tj_max=125°C` 且不再误报 `VIN=4.75V` 为最大输入电压；某 9 页贴片电阻
-  家族手册（C25804）因矩阵表对应关系不明保持 0 自动字段，交由人工复核填写。
+- 凡抽到带单位数值，一律换算到上表的**规范单位**后写入 `fields`（例如 `Pd(max): 500 mW` → `value=0.5, unit="W"`，
+  `VDS(max): 30000 mV` → `value=30, unit="V"`）；无论单位紧贴数值（`500mW`）还是空格分隔（`500 mW`）都会乘换算系数。
+- **量纲不符直接拒抽**：如 `Vgs(max): 12 mA`、标签行数值后跟异量纲独立单位（`Power Dissipation 100 mA`）、
+  或表外量纲（`MW` 兆瓦不当 `mW`）均不生成该字段，绝不静默回退默认单位。
+- 人工编写的快照若保留原始单位（如 `{"value": 500, "unit": "mW"}`），求值端读取时同样按目标单位换算后再判定。
+
+#### AMR 章节作用域与防错配（宁可漏报、不可错配）
+
+- `Input Voltage`、`Supply Voltage`、`Output Current`、`Junction Temperature` 等**裸标签只在
+  `Absolute Maximum Ratings`（绝对最大额定值）章节内**才映射为 `vin_max` / `iout_max` / `tj_max`；
+  遇到 `Electrical Characteristics`、`Recommended Operating Conditions` 等后续章节标题即退出该作用域。
+- 不把测试条件或营销文案当成最大额定值：`VIN = 4.75V`（最小工作电压测试条件）、`VDS=30V,VGS=0V`
+  （击穿电压条件）、`Output Current of 1A`（特性宣传句）均不生成上限字段；裸符号后带 `=` 或 `:` 时直接跳过。
+- `vds_max` 在 `Max` 列场景取末列上限；`tj_max` / `ta_max` 取多值中的最大值；`r_theta_ja` 取 Max 列（更大热阻更保守）。
+  `pd_max` 若出现在 `TA=70°C` 条件行，取到的是对应温度下的功率，**必须核对输出里的 `line` 原文与测试条件**后再写入快照。
+
+#### `--package` 封装感知抽取
+
+多封装家族手册里功率/电压/热阻随封装变化。指定 `--package <封装>`（如 `0603`、`SOT-223`、`TO-252`）后：
+
+- **封装热阻行**：如 `SOT-223 package ... = 90 °C/W` 优先写入 `r_theta_ja`；
+- **注记封装功耗**：如 `1.2 W for SOT-223`（含跨行拼接与 `and ...` 并列分句）优先写入 `pd_max`；
+- **家族矩阵按封装精确选行**：表头含 `Type`/`Package` 的 `Power Rating` 表与 `Working / Overload Voltage` 表
+  （含表头折行），只在首列封装归一化后与 `--package` 完全相等时抽取该行 `pd_max` / `voltage_rating` / `overload_voltage_max`；
+- **优先级与留痕**：封装专属值优先于通用抽取值，被替换的通用值记入输出 `superseded`；同一封装来源内部仍出现不同值时记入 `conflicts`；
+- **不给 `--package` 不猜矩阵行**：抽取器只把识别到的候选封装列表放进 `available_packages` 供人工选择。
+
+真实 LCSC 手册实测（2026-12-27）：
+
+- **AO3400A（C20917）**：`vds_max=30V`、`vgs_max=12V`、`pd_max=0.9W(TA=70°C)`、`tj_max=150°C`、`r_theta_ja=90°C/W`；
+- **AMS1117（C6186）**：AMR 段抽出 `vin_max=15V`（不再误抽 EC 段 `4.75V`），`tj_max=125°C`；加 `--package SOT-223`
+  额外抽出 `r_theta_ja=90°C/W`、`pd_max=1.2W`，加 `--package TO-252` 则为 `80°C/W`、`2.2W`；
+- **贴片电阻家族手册（C25804）**：不给 `--package` 时如实 0 字段并列出 `01005…2512` 候选；给 `--package 0603`
+  抽出 `pd_max=0.1W(1/10W)`、`voltage_rating=75V`、`overload_voltage_max=150V`，给 `--package 0402` 抽出 `0.0625W / 50V / 100V`。
 
 同名参数出现多次时**保留首次值**，其余取值写入 `conflicts`，提醒手册可能有多个测试条件。
 加密 PDF、非 PDF、解压后没有任何文本（扫描件）或超过大小上限时命令以退出码 2 报错，
 不会返回空结果冒充成功。
 
-### 2.2 手册快照
+### 2.2 手册快照格式、构建规则与合并保护
+
+`--snapshot` 生成的 `datasheet-snapshot.json` 结构如下（也可人工编写/复核修改）：
 
 ```json
 {
   "schema": 1,
-  "captured_at": "2026-12-26",
-  "source": "pdf-extract + manual-review",
+  "captured_at": "2026-12-27T12:00:00+08:00",
+  "source": "pdf-extract",
   "parts": {
-    "C3001172": {
-      "mpn": "CH32V203C8T6",
-      "pdf": "datasheets/ch32v203.pdf",
+    "C25804": {
+      "mpn": "",
+      "pdf": "datasheets/C25804.pdf",
+      "pdf_sha256": "…64 位十六进制…",
+      "package": "0603",
       "fields": {
-        "vds_max": {"value": 30, "unit": "V"},
-        "tj_max": {"value": 150, "unit": "°C"},
-        "r_theta_ja": {"value": 62.5, "unit": "°C/W"}
+        "pd_max": {"value": 0.1, "unit": "W", "line": "0603 1/10W …"},
+        "voltage_rating": {"value": 75.0, "unit": "V", "line": "0603 75V 150V …"},
+        "overload_voltage_max": {"value": 150.0, "unit": "V", "line": "0603 75V 150V …"}
       }
     }
   }
 }
 ```
 
-`fields` 的每个值可写 `{"value": 数值, "unit": "单位"}`，也可直接写数值；`value` 必须是有限数。
+`fields` 的每个值可写 `{"value": 数值, "unit": "单位", "line": "原文行"}`，也可直接写数值；`value` 必须是有限数，
+`line` 记录手册原文供复核追溯（手工快照无 `line` 时校验器补空串）。
+
+直写与合并的安全规则：
+
+- **冲突字段默认不入快照**：凡出现在 `conflicts`（同优先级多次取值不一致）中的字段默认排除，避免替工程师在
+  两个测试条件之间擅自拍板（相关断言对缺失字段如实报 `UNVERIFIABLE`）。CLI 会在 stderr 列出被排除字段；
+  人工核对确认采用首次值后可显式加 `--include-conflicted`。若过滤后一个字段都不剩，拒绝生成空快照。
+- **拒绝意外覆盖文件**：目标 `--snapshot` 已存在且未加 `--merge` 时退出码 2；`--merge` 要求目标文件已存在。
+- **`--merge` 合并语义**：其他型号原样保留；同一型号封装（归一化后）不同拒绝合并；同名字段若换算后数值一致，
+  保留原有已复核字段（含原 `line`）；若数值不同，默认拒绝合并并提示 `--overwrite-fields`，不静默覆盖人工复核值。
+- `--merge` / `--overwrite-fields` 非法组合（如 `--overwrite-fields` 不带 `--merge`）直接退出码 2；
+  所有输出目标先预检再原子写入，避免半文件落盘。
+
+#### 求值端的二次防护
+
+- **单位换算**：`component_derating`（读 `rated_key`）与 `thermal_margin`（读 `r_theta_key` / `tj_max_key`）
+  从快照取值时按规范单位换算（`mW→W` 等）；若快照字段单位与目标量纲不符（如把 `mA` 单位字段当电压用），
+  返回 `UNVERIFIABLE` 并说明量纲不兼容。
+- **封装一致性核对**：当快照条目声明了非空 `package` 时，求值器检查对应位号网表的 `supplier_footprint` /
+  `footprint_name`；能从中识别出封装型号且与快照 `package` 不一致（例如拿 TO-252 的 2.2W 给 0603 位号用）时，
+  拒绝混用并判 `UNVERIFIABLE`。因此建议按封装分开抽取不同封装的手册数据，同一封装/同料号共用对应快照条目。
 
 ---
 
@@ -320,10 +374,13 @@ JSON 快照格式：
   解析、生命周期保守映射、缺库存拒绝伪造、编号不符拒绝、混币种拒绝、CLI `--merge` 合并、默认
   不联网与 `--fetch` 显式联网 mock）、供应状态求值、PDF 抽取（Flate / ObjStm 压缩对象流 /
   坐标多列单元格 / TJ 内嵌空格 / BI 内嵌图像跳过 / 转义括号 / 加密 / 非 PDF / CLI）、防测试条件
-  错配回归、字段解析（冲突与片段）、降额与热余量、SPICE（JSON / ngspice 文本与 CLI）。
+  错配回归、AMR 章节作用域、单位换算与异量纲拒绝（含空格分隔 `mW` 回归）、`--package` 家族矩阵选行与封装热阻/注记功耗、
+  快照构建冲突排除与合并保护、CLI `--snapshot`/`--merge` 端到端与参数守卫、求值器单位换算与封装不一致防护、
+  `doctor` ngspice 探测、字段解析（冲突与片段）、降额与热余量、SPICE（JSON / ngspice 文本与 CLI）。
 - 新增 4 类断言均有 PASS 与 FAIL 双向求值覆盖（`tools/check_kind_test_coverage.py` 守护），
   未加入任何既有案例的断言集，因此既有案例的基线计数保持不变；盲审覆盖矩阵中它们
   如实列为 `no_local_case`（尚无真实模型盲审记录）。
 - 已知边界：`datasheet` 抽取器不是完整 PDF 渲染器（不支持非 FlateDecode 文本流滤波器、
-  扫描件 OCR、复杂跨页家族矩阵自动选行）；供应快照与手册数值的**真实性**由采集者与评审方
+  扫描件 OCR、跨页断裂且未识别表头的复杂家族矩阵自动选行——此类未覆盖布局仍需结合 `--text` 与 `line` 人工复核）；
+  供应快照与手册数值的**真实性**由采集者与评审方
   负责，引擎只负责「按快照机械判定 + 证据可复核」。

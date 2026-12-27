@@ -32,7 +32,16 @@ from .evaluators import (
     _unverifiable,
     evaluator,
 )
-from .evidence.datasheet import DatasheetError, load_datasheet_snapshot, lookup_field
+import re
+
+from .evidence.datasheet import (
+    DatasheetError,
+    default_unit_for_key,
+    field_value_as,
+    load_datasheet_snapshot,
+    lookup_field,
+    normalize_package_name,
+)
 from .evidence.spice import SpiceError, load_operating_point, lookup_signal
 from .evidence.supply import SnapshotError, load_supply_snapshot, part_lookup, unit_price_at
 from .intent_params import snapshot_intent_error
@@ -68,6 +77,41 @@ def _designator_lcsc(ctx: Context, designator: str):
         if comp.designator == designator:
             return True, str(getattr(comp, "supplier_part", "") or "").strip()
     return False, ""
+
+
+_FP_PKG_RE = re.compile(
+    r"SOT-?\d+[A-Z]*|TO-?\d+[A-Z]*|SOIC-?\d+|SO-?\d+|QFN-?\d+|DFN-?\d+|SOP-?\d+|(?<!\d)\d{4,5}(?!\d)",
+    re.I,
+)
+
+
+def _snapshot_package_problem(ctx: Context, designator: str, snapshot: dict, lcsc: str) -> str:
+    """当快照条目声明了 package 时，核对网表位号封装是否与之相符；不一致返回原因（防错封装额定值）。"""
+    parts = snapshot.get("parts") if isinstance(snapshot, dict) else {}
+    entry = parts.get(str(lcsc or "").strip().upper()) if isinstance(parts, dict) else None
+    snap_pkg = str((entry or {}).get("package") or "").strip()
+    if not snap_pkg:
+        return ""
+    comp = next((c for c in ctx.netlist.components.values() if c.designator == designator), None)
+    if comp is None:
+        return ""
+    sf = str(getattr(comp, "supplier_footprint", "") or "").strip()
+    fn = str(getattr(comp, "footprint_name", "") or "").strip()
+    found: set[str] = set()
+    for text in (sf, fn):
+        for m in _FP_PKG_RE.finditer(text):
+            tok_norm = normalize_package_name(m.group(0))
+            # 兼容 SOIC-8 / SO-8 同指 8 脚 SO 封装
+            found.add("SO8" if tok_norm in ("SO8", "SOIC8") else tok_norm)
+    target = normalize_package_name(snap_pkg)
+    if target in ("SO8", "SOIC8"):
+        target = "SO8"
+    if found and target not in found:
+        return (
+            f"快照 {lcsc} 参数对应封装 {snap_pkg}，但位号 {designator} 网表封装为 "
+            f"{sf or fn}，封装不一致拒绝混用额定值"
+        )
+    return ""
 
 
 def _netlist_ready(a: Assertion, ctx: Context):
@@ -296,13 +340,26 @@ def eval_component_derating(a: Assertion, ctx: Context) -> Result:
             if not lcsc:
                 unverified.append(f"{des}.{stress}: 位号 {des} 没有立创编号，无法从手册快照取额定值")
                 continue
+            pkg_problem = _snapshot_package_problem(ctx, des, snapshot, lcsc)
+            if pkg_problem:
+                unverified.append(f"{des}.{stress}: {pkg_problem}")
+                continue
             key = str(check.get("rated_key") or "").strip().lower()
             field = lookup_field(snapshot, lcsc, key)
             if field is None:
                 unverified.append(f"{des}.{stress}: 数据手册快照里没有 {lcsc} 的字段 {key}")
                 continue
-            rated = float(field["value"])
-            source = f"手册快照 {lcsc}.{key}"
+            exp_unit = default_unit_for_key(key) or str(field.get("unit") or "")
+            rated_val, unit_err = field_value_as(field, exp_unit)
+            if unit_err or rated_val is None:
+                unverified.append(f"{des}.{stress}: {lcsc}.{key} {unit_err or '数值无效'}")
+                continue
+            rated = rated_val
+            unit_note = (
+                f"（原单位 {field.get('unit')} 已换算为 {exp_unit}）"
+                if field.get("unit") and exp_unit and field.get("unit") != exp_unit else ""
+            )
+            source = f"手册快照 {lcsc}.{key}{unit_note}"
         limit = rated * ratio
         if applied > limit + 1e-9:
             over_abs = applied > rated + 1e-9
@@ -391,13 +448,20 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
             snapshot = load_datasheet_snapshot(snapshot_path)
         except DatasheetError as exc:
             return _unverifiable(a, f"数据手册快照 {snapshot_rel} 格式无效：{exc}")
+        pkg_problem = _snapshot_package_problem(ctx, des, snapshot, lcsc)
+        if pkg_problem:
+            return _unverifiable(a, pkg_problem)
         if r_theta is None:
             key = str(params.get("r_theta_key") or "r_theta_ja").strip().lower()
             field = lookup_field(snapshot, lcsc, key)
             if field is None:
                 return _unverifiable(a, f"数据手册快照里没有 {lcsc} 的热阻字段 {key}")
-            r_theta = float(field["value"])
-            source_bits.append(f"RθJA 取自 {lcsc}.{key}")
+            r_val, r_err = field_value_as(field, "°C/W")
+            if r_err or r_val is None:
+                return _unverifiable(a, f"数据手册快照 {lcsc}.{key} 不可用：{r_err or '数值无效'}")
+            r_theta = r_val
+            conv = f"（由 {field.get('unit')} 换算为 °C/W）" if field.get("unit") and field.get("unit") != "°C/W" else ""
+            source_bits.append(f"RθJA 取自 {lcsc}.{key}{conv}")
         else:
             r_theta = float(r_theta)
         if tj_max is None:
@@ -405,7 +469,10 @@ def eval_thermal_margin(a: Assertion, ctx: Context) -> Result:
             field = lookup_field(snapshot, lcsc, key)
             if field is None:
                 return _unverifiable(a, f"数据手册快照里没有 {lcsc} 的最高结温字段 {key}")
-            tj_max = float(field["value"])
+            t_val, t_err = field_value_as(field, "°C")
+            if t_err or t_val is None:
+                return _unverifiable(a, f"数据手册快照 {lcsc}.{key} 不可用：{t_err or '数值无效'}")
+            tj_max = t_val
             source_bits.append(f"Tj,max 取自 {lcsc}.{key}")
         else:
             tj_max = float(tj_max)

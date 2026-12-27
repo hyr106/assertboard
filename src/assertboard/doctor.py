@@ -13,6 +13,7 @@ import json
 import math
 import os
 import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -110,6 +111,20 @@ def _probe_lceda_cli(*, check_eda: bool = True, timeout: float = 15.0) -> dict[s
         info["doctor_error"] = f"{type(exc).__name__}: {_safe_text(exc)}"
 
     return info
+
+
+def _probe_simulation_tools() -> dict[str, Any]:
+    """探测可选的外部 SPICE 仿真器（ngspice）；AssertBoard 验收本身不调用它，仅用于提示能否自行产出 .op 日志。"""
+    path = shutil.which("ngspice") or ""
+    return {
+        "ngspice_available": bool(path),
+        "ngspice_path": _safe_text(path),
+        "note": (
+            "可用于外部批处理 ngspice -b -o op.out <netlist.cir> 后用 `assertboard spice` 归档工作点"
+            if path
+            else "未在 PATH 找到 ngspice（不影响 assertboard spice 解析既有日志或 JSON 快照）"
+        ),
+    }
 
 
 def _probe_llm_providers() -> list[dict[str, Any]]:
@@ -266,6 +281,7 @@ def run_doctor(
         "python": {"version": py_ver, "ok": py_ok},
         "assertion_kinds_count": len(kinds),
         "lceda_cli": eda,
+        "simulation": _probe_simulation_tools(),
         "llm": {
             "registered_count": len(providers),
             "configured_vendors": configured_vendors,
@@ -310,6 +326,12 @@ def render_doctor_text(diag: dict[str, Any]) -> str:
         doc_state = "OK" if eda.get("doctor_ok") else "未就绪（离线/归档模式仍可用）"
         ver = f" v{_safe_text(eda['version'])}" if eda.get("version") else ""
         lines.append(f"  嘉立创 CLI      已检测到{ver} | doctor={doc_state} | {_safe_text(eda.get('path'))}")
+
+    sim = diag.get("simulation") or {}
+    if sim.get("ngspice_available"):
+        lines.append(f"  SPICE 仿真器    ngspice 可用 | {_safe_text(sim.get('ngspice_path', ''))}")
+    else:
+        lines.append("  SPICE 仿真器    未检测到 ngspice（离线 spice 快照解析与核对不受影响）")
 
     llm = diag.get("llm") or {}
     vendors = [_safe_text(v) for v in (llm.get("configured_vendors") or [])]

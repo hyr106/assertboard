@@ -1233,5 +1233,270 @@ class TestSupplySnapshotProducer(unittest.TestCase):
         self.assertEqual(data["parts"]["C25804"]["mpn"], "0603WAF1002T5E")
 
 
+class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
+    """单位量纲安全、AMR 章节作用域、封装专属参数与快照直写/合并的回归测试。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _pdf_file(self, lines: list[str], name: str = "ds.pdf") -> str:
+        path = os.path.join(self.dir, name)
+        with open(path, "wb") as f:
+            f.write(_make_pdf(lines))
+        return path
+
+    def test_unit_conversion_canonical_and_factor(self):
+        self.assertEqual(ds.unit_factor("mW", "W"), 1e-3)
+        self.assertEqual(ds.unit_factor("mA", "A"), 1e-3)
+        self.assertEqual(ds.unit_factor("mV", "V"), 1e-3)
+        self.assertEqual(ds.unit_factor("uA", "A"), 1e-6)
+        self.assertEqual(ds.unit_factor("kV", "V"), 1e3)
+        self.assertEqual(ds.unit_factor("K/W", "°C/W"), 1.0)
+        self.assertIsNone(ds.unit_factor("mA", "W"))
+        self.assertIsNone(ds.unit_factor("V", "A"))
+        self.assertIsNone(ds.unit_factor("MW", "W"))  # 兆瓦不能误当毫瓦
+
+    def test_kv_and_label_mw_mv_converted_and_wrong_dimension_rejected(self):
+        text = "\n".join([
+            "Pd(max): 500 mW",
+            "VDS(max): 30000 mV",
+            "Gate Current: 250 uA",  # 未知别名不应抽
+            "Vgs(max): 12 mA",       # 量纲不符：拒绝
+        ])
+        r = ds.parse_datasheet_fields(text)
+        f = r["fields"]
+        self.assertAlmostEqual(f["pd_max"]["value"], 0.5, places=9)
+        self.assertEqual(f["pd_max"]["unit"], "W")
+        self.assertAlmostEqual(f["vds_max"]["value"], 30.0, places=9)
+        self.assertEqual(f["vds_max"]["unit"], "V")
+        self.assertNotIn("vgs_max", f)
+
+        r2 = ds.parse_datasheet_fields("Power Dissipation 780 mW\nDrain-Source Voltage 30000 mV")
+        self.assertAlmostEqual(r2["fields"]["pd_max"]["value"], 0.78, places=9)
+        self.assertAlmostEqual(r2["fields"]["vds_max"]["value"], 30.0, places=9)
+
+    def test_label_wrong_dimension_after_numbers_rejected(self):
+        # 标签行数值后带异量纲独立单位 token：宁可不抽，也不能拿 mA 当 W
+        r = ds.parse_datasheet_fields("Power Dissipation 100 mA\nVDS(max) 20 V")
+        self.assertNotIn("pd_max", r["fields"])
+        self.assertEqual(r["fields"]["vds_max"]["value"], 20.0)
+
+    def test_input_voltage_only_mapped_inside_amr_section(self):
+        text = "\n".join([
+            "Electrical Characteristics",
+            "Input Voltage 4.75V",          # EC 测试条件，不得映射为 vin_max
+            "Absolute Maximum Ratings",
+            "Input Voltage 15V",            # AMR 内裸标签允许
+            "Output Current 1.2A",
+            "Recommended Operating Conditions",
+            "Input Voltage 12V",            # 离开 AMR 后不再允许裸标签
+        ])
+        r = ds.parse_datasheet_fields(text)
+        self.assertAlmostEqual(r["fields"]["vin_max"]["value"], 15.0, places=9)
+        self.assertAlmostEqual(r["fields"]["iout_max"]["value"], 1.2, places=9)
+        # AMR 的 15V 与后文不应形成冲突（Recommended 段落的 12V 未被裸标签规则捕获）
+        self.assertEqual(r["conflicts"], {})
+
+    def test_family_matrix_requires_package_and_selects_right_row(self):
+        text = "\n".join([
+            "Type Power Rating",
+            "0603 1/10W 75V",
+            "0402 1/16W 50V",
+        ])
+        r_none = ds.parse_datasheet_fields(text)
+        self.assertNotIn("pd_max", r_none["fields"])
+        self.assertIn("0603", r_none["available_packages"])
+        r_0402 = ds.parse_datasheet_fields(text, package="0402")
+        self.assertAlmostEqual(r_0402["fields"]["pd_max"]["value"], 0.0625, places=9)
+        self.assertEqual(r_0402["conflicts"], {})
+
+    def test_package_specific_rtheta_and_note_power_override_general(self):
+        text = "\n".join([
+            "RthJA 100 °C/W",
+            "SOT-223 package θJA = 90 °C/W",
+            "Note: 1.2 W for SOT-223 and 2.2 W for TO-252.",
+        ])
+        r_gen = ds.parse_datasheet_fields(text)
+        self.assertEqual(r_gen["fields"]["r_theta_ja"]["value"], 100.0)
+        r_sot = ds.parse_datasheet_fields(text, package="SOT-223")
+        self.assertEqual(r_sot["fields"]["r_theta_ja"]["value"], 90.0)
+        self.assertAlmostEqual(r_sot["fields"]["pd_max"]["value"], 1.2, places=9)
+        self.assertEqual(r_sot["superseded"]["r_theta_ja"], [100.0])
+        r_to = ds.parse_datasheet_fields(text, package="TO-252")
+        self.assertEqual(r_to["fields"]["r_theta_ja"]["value"], 100.0)
+        self.assertAlmostEqual(r_to["fields"]["pd_max"]["value"], 2.2, places=9)
+
+    def test_field_value_as_and_lookup_field_convert_manual_mw(self):
+        # 手工编写的快照可能保留原始 mW：求值端同样必须换算
+        snap = _datasheet_snapshot({
+            "C9": {"fields": {"pd_max": {"value": 500, "unit": "mW"}, "vin_max": {"value": 3, "unit": "mA"}}}
+        })
+        val, err = ds.field_value_as(ds.lookup_field(snap, "C9", "pd_max"), "W")
+        self.assertEqual(err, "")
+        self.assertAlmostEqual(val, 0.5, places=9)
+        val2, err2 = ds.field_value_as(ds.lookup_field(snap, "C9", "vin_max"), "V")
+        self.assertIsNone(val2)
+        self.assertIn("量纲不兼容", err2)
+
+    def test_derating_and_thermal_evaluator_convert_manual_units(self):
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({
+                "C1": {
+                    "fields": {
+                        "pd_max": {"value": 500, "unit": "mW"},
+                        "r_theta_ja": {"value": 90000, "unit": "°C/W"},
+                        "tj_max": {"value": 150, "unit": "°C"},
+                    }
+                }
+            }),
+        )
+        ctx = _ctx([_comp("Q1", "C1")], self.dir)
+        # 0.45 W ≤ 500 mW(=0.5 W) × 0.8(=0.4)? 0.45 > 0.4 → FAIL；若未换算 0.45 ≤ 400 会误判 PASS
+        r = evaluate(
+            _a("component_derating", {"checks": [{"designator": "Q1", "stress": "PD", "applied": 0.45, "rated_key": "pd_max"}]}),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.FAIL)
+        r_pass = evaluate(
+            _a("component_derating", {"checks": [{"designator": "Q1", "stress": "PD", "applied": 0.35, "rated_key": "pd_max"}]}),
+            ctx,
+        )
+        self.assertEqual(r_pass.verdict, Verdict.PASS, r_pass.note)
+        # 单位错误的 vin_max 不能当热阻用（℃/W 量纲不符 -> UNVERIFIABLE）
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({
+                "C1": {"fields": {"r_theta_ja": {"value": 50, "unit": "V"}, "tj_max": {"value": 150, "unit": "°C"}}}
+            }),
+        )
+        r_th = evaluate(
+            _a("thermal_margin", {"designator": "Q1", "power_w": 0.5, "ambient_c": 25}),
+            ctx,
+        )
+        self.assertEqual(r_th.verdict, Verdict.UNVERIFIABLE)
+
+    def test_package_mismatch_between_snapshot_and_netlist_is_unverifiable(self):
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({
+                "C1": {
+                    "package": "TO-252",
+                    "fields": {"pd_max": {"value": 2.2, "unit": "W"}},
+                }
+            }),
+        )
+        comp = _comp("Q1", "C1")  # footprint 0603
+        ctx = _ctx([comp], self.dir)
+        r = evaluate(
+            _a("component_derating", {"checks": [{"designator": "Q1", "stress": "PD", "applied": 1.0, "rated_key": "pd_max"}]}),
+            ctx,
+        )
+        self.assertEqual(r.verdict, Verdict.UNVERIFIABLE)
+        self.assertIn("封装不一致", _txt(r))
+        # 封装一致（0603 vs 0603）时正常判定
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({"C1": {"package": "0603", "fields": {"pd_max": {"value": 0.5, "unit": "W"}}}}),
+        )
+        r2 = evaluate(
+            _a("component_derating", {"checks": [{"designator": "Q1", "stress": "PD", "applied": 0.3, "rated_key": "pd_max"}]}),
+            ctx,
+        )
+        self.assertEqual(r2.verdict, Verdict.PASS, r2.note)
+
+    def test_build_part_entry_excludes_conflicts_and_records_provenance(self):
+        pdf = self._pdf_file(["Pd(max): 0.5 W", "Pd(max): 0.6 W", "VDS(max): 30 V"])
+        info = ds.extract_pdf_text(pdf)
+        parsed = ds.parse_datasheet_fields(info["text"])
+        self.assertTrue(parsed["conflicts"]["pd_max"])
+        entry, skipped = ds.build_datasheet_part_entry(pdf, parsed, lcsc="c25804", mpn="X", package="SOT-23")
+        self.assertEqual(skipped, ["pd_max"])
+        self.assertNotIn("pd_max", entry["fields"])
+        self.assertIn("vds_max", entry["fields"])
+        self.assertEqual(len(entry["pdf_sha256"]), 64)
+        self.assertTrue(entry["fields"]["vds_max"]["line"])
+        # 全部字段冲突时不产出空快照
+        with self.assertRaises(ds.DatasheetError):
+            ds.build_datasheet_part_entry(pdf, {"fields": {"pd_max": parsed["fields"]["pd_max"]}, "conflicts": {"pd_max": [0.6]}}, lcsc="C1")
+
+    def test_merge_snapshot_preserves_other_parts_and_protects_reviewed_values(self):
+        e1 = {
+            "mpn": "A",
+            "pdf": "a.pdf",
+            "package": "0603",
+            "fields": {"pd_max": {"value": 0.1, "unit": "W", "line": "manual review"}},
+        }
+        base = ds.merge_datasheet_snapshot(None, "C1", e1, captured_at="2026-12-27T00:00:00+08:00")
+        e2 = {
+            "mpn": "B",
+            "pdf": "b.pdf",
+            "package": "SOT-223",
+            "fields": {"pd_max": {"value": 1200, "unit": "mW"}},  # 与 1.2W 等价 → 不冲突且保留原值来源
+        }
+        merged = ds.merge_datasheet_snapshot(base, "C2", e2)
+        self.assertEqual(set(merged["parts"]), {"C1", "C2"})
+        # 给 C1 合并一个等价 mW 值：保留原 line
+        e1_equiv = {"fields": {"pd_max": {"value": 100, "unit": "mW"}}}
+        merged_eq = ds.merge_datasheet_snapshot(merged, "C1", e1_equiv)
+        self.assertEqual(merged_eq["parts"]["C1"]["fields"]["pd_max"]["line"], "manual review")
+        # 同名不同值默认拒绝；overwrite_fields=True 才覆盖
+        e1_diff = {"fields": {"pd_max": {"value": 0.2, "unit": "W"}}}
+        with self.assertRaises(ds.DatasheetError):
+            ds.merge_datasheet_snapshot(merged_eq, "C1", e1_diff)
+        over = ds.merge_datasheet_snapshot(merged_eq, "C1", e1_diff, overwrite_fields=True)
+        self.assertEqual(over["parts"]["C1"]["fields"]["pd_max"]["value"], 0.2)
+        # 同编号不同封装拒绝混入
+        with self.assertRaises(ds.DatasheetError):
+            ds.merge_datasheet_snapshot(merged_eq, "C1", {"package": "0805", "fields": {"pd_max": {"value": 0.1, "unit": "W"}}})
+
+    def test_cli_snapshot_and_merge_end_to_end_and_guards(self):
+        p1 = self._pdf_file(["Power Dissipation 500 mW", "VDS(max): 30 V"], "mos.pdf")
+        p2 = self._pdf_file(["Drain-Source Voltage 60 V"], "mos2.pdf")
+        snap_path = os.path.join(self.dir, "out-ds.json")
+        rc = cli_main(["datasheet", p1, "--lcsc", "C100", "--snapshot", snap_path, "--package", "SOT-23"])
+        self.assertEqual(rc, 0)
+        snap = ds.load_datasheet_snapshot(snap_path)
+        self.assertAlmostEqual(snap["parts"]["C100"]["fields"]["pd_max"]["value"], 0.5, places=9)
+        # 目标已存在且未加 --merge：拒绝覆盖
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc_dup = cli_main(["datasheet", p2, "--lcsc", "C200", "--snapshot", snap_path])
+        self.assertEqual(rc_dup, 2)
+        # 合并新型号
+        rc_m = cli_main(["datasheet", p2, "--lcsc", "C200", "--snapshot", snap_path, "--merge"])
+        self.assertEqual(rc_m, 0)
+        snap2 = ds.load_datasheet_snapshot(snap_path)
+        self.assertEqual(set(snap2["parts"]), {"C100", "C200"})
+        # 参数守卫：缺 --lcsc / --merge 无 --snapshot / --overwrite-fields 无 --merge
+        for argv in (
+            ["datasheet", p1, "--snapshot", snap_path + ".x"],
+            ["datasheet", p1, "--lcsc", "C1", "--snapshot", snap_path + ".x", "--merge"],
+            ["datasheet", p1, "--lcsc", "C1", "--overwrite-fields"],
+            ["datasheet", p1, "--lcsc", "C1", "--package", "!!!"],
+        ):
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc_bad = cli_main(argv)
+            self.assertEqual(rc_bad, 2, argv)
+        self.assertFalse(os.path.exists(snap_path + ".x"))
+
+    def test_doctor_reports_ngspice_probe(self):
+        from unittest import mock
+
+        from assertboard import doctor
+
+        with mock.patch("shutil.which", return_value="/usr/bin/ngspice"):
+            d = doctor.run_doctor(check_eda=False)
+        self.assertTrue(d["simulation"]["ngspice_available"])
+        self.assertIn("ngspice 可用", doctor.render_doctor_text(d))
+        with mock.patch("shutil.which", return_value=None):
+            d2 = doctor.run_doctor(check_eda=False)
+        self.assertFalse(d2["simulation"]["ngspice_available"])
+        self.assertIn("未检测到 ngspice", doctor.render_doctor_text(d2))
+
+
 if __name__ == "__main__":
     unittest.main()

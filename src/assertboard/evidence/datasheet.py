@@ -30,9 +30,12 @@ AssertBoard 的承诺是「零第三方依赖、离线可复核」。数据手�
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import math
 import re
 import zlib
+from datetime import datetime
 from typing import Any
 
 
@@ -938,6 +941,7 @@ _FIELD_ALIASES: dict[str, tuple[tuple[str, ...], str]] = {
         "V",
     ),
     "rated_current": (("ratedcurrent", "maxratedcurrent", "额定电流"), "A"),
+    "overload_voltage_max": (("overloadvoltagemax", "maxoverloadvoltage"), "V"),
 }
 
 # 描述性标签的前缀短语（压缩后匹配；限长避免吞掉正文整句）
@@ -962,7 +966,31 @@ _LABEL_PHRASES: tuple[tuple[str, str], ...] = (
     ("maximumworkingvoltage", "voltage_rating"),
     ("maxworkingvoltage", "voltage_rating"),
     ("ratedcurrent", "rated_current"),
+    ("maxoverloadvoltage", "overload_voltage_max"),
+    ("overloadvoltagemax", "overload_voltage_max"),
     ("operatingtemperature", "ta_max"),  # 仅在工作温度短语前缀且同行含上限时取最大值
+)
+
+# 仅在 Absolute Maximum Ratings（绝对最大额定值）章节内才允许映射为上限的裸标签；
+# 在 Electrical Characteristics 等章节里 Input Voltage 常是测试条件（如 VIN=4.75V），绝不能全局当 vin_max。
+_AMR_ONLY_LABELS: tuple[tuple[str, str], ...] = (
+    ("inputvoltage", "vin_max"),
+    ("supplyvoltage", "vin_max"),
+    ("outputcurrent", "iout_max"),
+    ("junctiontemperature", "tj_max"),
+)
+
+_AMR_END_PHRASES = (
+    "electricalcharacteristics",
+    "recommendedoperating",
+    "operatingconditions",
+    "typicalcharacteristics",
+    "typicalapplication",
+    "pinconfiguration",
+    "packaginginformation",
+    "packageinformation",
+    "orderinginformation",
+    "thermalcharacteristics",
 )
 
 _ALIAS_INDEX: dict[str, tuple[str, str]] = {}
@@ -1001,12 +1029,54 @@ _TABLE_RE = re.compile(
 # 严格的整 token 数值（可带 ± 前缀，不含字母尾缀，故 10s / 10M 不会被误当数值）
 _NUM_TOKEN_RE = re.compile(r"^[±+\-]?\d+(?:\.\d+)?$")
 _NUM_WITH_UNIT_RE = re.compile(r"^[±+\-]?(\d+(?:\.\d+)?)\s*([A-Za-zµμΩ°%/·\-]{1,8})\.?$")
-_FRAC_WATT_RE = re.compile(r"^(\d+)\s*/\s*(\d+)\s*(W|WATT|WATTS)$", re.I)
+_FRAC_WATT_RE = re.compile(r"^(\d+)\s*/\s*(\d+)\s*(W|mW|WATT|WATTS)?\.?$", re.I)
 _UNIT_TOKEN_RE = re.compile(r"^[A-Za-zµμΩ°%/·\-]{1,10}$")
 
+# 规范单位换算表（注意 mW 与 MW 大小写敏感：mW=毫瓦，统一先规范化 μ/µ 与 ℃）
+_UNIT_FACTORS: dict[str, dict[str, float]] = {
+    "V": {"V": 1.0, "v": 1.0, "mV": 1e-3, "mv": 1e-3, "uV": 1e-6, "kV": 1e3, "kv": 1e3},
+    "A": {"A": 1.0, "a": 1.0, "mA": 1e-3, "ma": 1e-3, "uA": 1e-6},
+    "W": {"W": 1.0, "w": 1.0, "mW": 1e-3, "mw": 1e-3, "uW": 1e-6, "kW": 1e3, "kw": 1e3},
+    "°C": {"°C": 1.0, "°c": 1.0, "C": 1.0, "c": 1.0},
+    "°C/W": {"°C/W": 1.0, "°c/w": 1.0, "C/W": 1.0, "c/w": 1.0, "K/W": 1.0, "k/w": 1.0},
+}
+# 已知的量纲单位 token（出现这些 token 但与目标字段单位不兼容时，拒绝抽取而非回退默认单位）
+_KNOWN_UNIT_TOKENS = frozenset(
+    u for table in _UNIT_FACTORS.values() for u in table
+) | {
+    "°", "K", "ohm", "Ω", "Ω", "mΩ", "kΩ", "%", "pF", "nF", "uF", "Hz", "kHz", "MHz", "WATT", "WATTS",
+}
+_AMR_BARE_ALIASES = frozenset({"inputvoltage", "supplyvoltage", "outputcurrent", "junctiontemperature"})
 
-def _match_label_token(tok: str) -> tuple[str, str] | None:
-    """把候选标签片段匹配到规范字段；返回 (字段名, 默认单位)。"""
+
+def unit_factor(unit: str | None, expected_unit: str) -> float | None:
+    """返回把 ``unit`` 换算到规范单位 ``expected_unit`` 的倍率；量纲不兼容返回 ``None``。
+
+    空单位字符串视为调用方已按规范单位给出数值（倍率 1.0）；``expected_unit`` 为空表示未限定单位。
+    """
+    exp = re.sub(r"\s+", "", (expected_unit or "").strip().replace("℃", "°C").replace("μ", "u").replace("µ", "u"))
+    if not exp:
+        return 1.0
+    u = re.sub(r"\s+", "", (unit or "").strip().replace("℃", "°C").replace("μ", "u").replace("µ", "u")).rstrip(".")
+    if not u:
+        return 1.0
+    table = _UNIT_FACTORS.get(exp)
+    if table is None:
+        return 1.0 if u == exp else None
+    return table.get(u)
+
+
+def default_unit_for_key(key: str) -> str:
+    """规范字段对应的默认规范单位；未收录的自定义字段返回空串。"""
+    return _default_unit(str(key or "").strip().lower())
+
+
+def _clean_raw_unit(u: str) -> str:
+    return re.sub(r"\s+", "", u.strip().replace("℃", "°C").replace("μ", "u").replace("µ", "u")).rstrip(".")
+
+
+def _match_label_token(tok: str, in_amr: bool = False) -> tuple[str, str] | None:
+    """把候选标签片段匹配到规范字段；返回 (字段名, 默认单位)。``in_amr`` 时额外放行 AMR 专属标签。"""
     ck = _compact_key(tok)
     if not ck:
         return None
@@ -1016,6 +1086,10 @@ def _match_label_token(tok: str) -> tuple[str, str] | None:
     for phrase, canon in _LABEL_PHRASES:
         if ck.startswith(phrase) and len(ck) - len(phrase) <= 26:
             return canon, _default_unit(canon)
+    if in_amr:
+        for alias, canon in _AMR_ONLY_LABELS:
+            if ck == alias or (ck.startswith(alias) and len(ck) - len(alias) <= 16):
+                return canon, _default_unit(canon)
     return None
 
 
@@ -1025,32 +1099,48 @@ _BARE_SYMBOL_ALIASES = frozenset({
 })
 
 
-def _parse_numeric_token(tok: str, allow_fraction: bool) -> tuple[float, str | None] | None:
-    t = tok.rstrip(",;.")
-    if not t:
+def _parse_numeric_token(
+    tok: str, allow_fraction: bool, expected_unit: str = ""
+) -> tuple[float, str | None] | None:
+    """解析严格数值 token；带单位时按 ``expected_unit`` 换算并校验量纲（不兼容返回 None）。"""
+    t = tok.rstrip(",;")
+    if not t or t.startswith("=") or "," in t:
         return None
-    if t.startswith("=") or "," in t:
-        return None
+    if t.endswith(".") and not t.endswith(("W.", "w.")):
+        t = t[:-1]
     if _NUM_TOKEN_RE.match(t):
         val = float(t.lstrip("±"))
         return (val, None) if math.isfinite(val) else None
     mwu = _NUM_WITH_UNIT_RE.match(t)
     if mwu and "," not in t:
         val = float(mwu.group(1))
-        u = mwu.group(2)
-        if u.lower() in ("v", "kv", "mv", "a", "ma", "w", "mw", "kw", "c", "°c", "°c/w", "c/w", "ohm", "ω"):
-            return val, u
+        u = _clean_raw_unit(mwu.group(2))
+        factor = unit_factor(u, expected_unit) if expected_unit else None
+        if expected_unit and factor is not None:
+            out = val * factor
+            return (out, expected_unit) if math.isfinite(out) else None
+        if not expected_unit:
+            all_units = {x for table in _UNIT_FACTORS.values() for x in table}
+            if u in all_units:
+                return (val, u) if math.isfinite(val) else None
     if allow_fraction:
         mf = _FRAC_WATT_RE.match(t)
         if mf and int(mf.group(2)) != 0:
-            val = int(mf.group(1)) / int(mf.group(2))
-            return (val, mf.group(3)) if math.isfinite(val) else None
+            u = _clean_raw_unit(mf.group(3) or "W")
+            factor = unit_factor(u, "W")
+            if factor is None:
+                return None
+            val = int(mf.group(1)) / int(mf.group(2)) * factor
+            if expected_unit and expected_unit != "W":
+                return None
+            return (val, "W") if math.isfinite(val) else None
     return None
 
 
 def _numbers_after_label(rest: str, canon: str) -> tuple[float, str | None] | None:
-    """从标签之后的剩余文本里提取数值与单位（保守规则见模块文档）。"""
+    """从标签之后的剩余文本里提取数值并统一换算到规范单位（量纲不符或遇异量纲单位 token 拒绝）。"""
     toks = [t for t in re.split(r"[\s\t]+", rest.strip()) if t]
+    expected = _default_unit(canon)
     if not toks:
         return None
     allow_frac = canon == "pd_max"
@@ -1064,41 +1154,41 @@ def _numbers_after_label(rest: str, canon: str) -> tuple[float, str | None] | No
         if range_m:
             hi = max(float(range_m.group(1)), float(range_m.group(2)))
             return hi, "°C"
-    # 找到第一个数值 token，然后收集连续数值 token（Typ/Max 多列取末列）
     nums: list[float] = []
-    inline_unit: str | None = None
     started = False
-    unit_after = ""
+    tail_factor = 1.0
     for i, tok in enumerate(toks):
-        pu = _parse_numeric_token(tok, allow_frac)
+        pu = _parse_numeric_token(tok, allow_frac, expected)
         if pu is None:
             clean_tok = tok.rstrip(",;")
             if clean_tok != tok and clean_tok:
-                pu = _parse_numeric_token(clean_tok, allow_frac)
+                pu = _parse_numeric_token(clean_tok, allow_frac, expected)
         if pu is not None:
-            val = pu[0]
-            unit_u = pu[1]
-            nums.append(val)
+            nums.append(pu[0])
             started = True
-            if unit_u and inline_unit is None:
-                inline_unit = unit_u
             continue
         if started:
-            # 数值序列结束：检查后续 1–2 个 token 是否构成单位（如 ° 与 C 分开）
-            if _UNIT_TOKEN_RE.match(tok) and tok in ("°", "C", "V", "A", "W", "mA", "mW", "°C", "°C/W", "C/W", "Ω"):
-                if tok == "°" and i + 1 < len(toks) and toks[i + 1].rstrip(".,") in ("C", "C/W"):
-                    unit_after = "°" + toks[i + 1].rstrip(".,")
-                else:
-                    unit_after = tok
+            # 数值序列结束：检查紧随其后的独立单位 token（如 ° 与 C 分开、或空格分隔的 mW）
+            unit_str = ""
+            if tok == "°" and i + 1 < len(toks) and toks[i + 1].rstrip(".,") in ("C", "C/W"):
+                unit_str = "°" + toks[i + 1].rstrip(".,")
+            else:
+                clean_tok = tok.rstrip(",;")
+                if clean_tok in _KNOWN_UNIT_TOKENS or _clean_raw_unit(clean_tok) in _KNOWN_UNIT_TOKENS:
+                    unit_str = _clean_raw_unit(clean_tok)
+            if unit_str:
+                factor = unit_factor(unit_str, expected)
+                if factor is None:
+                    return None  # 例如功率字段后面跟的是 mA/V 等异量纲单位，不能当 W 用
+                tail_factor = factor
             break
     if not nums:
         return None
-    # 多列数值取末列（Typ/Max 中 Max 通常在右，且热阻取更大值更保守）；单列取自身
+    nums = [n * tail_factor for n in nums]
     val = max(nums) if canon in ("tj_max", "ta_max") else (sorted(nums)[len(nums) // 2] if canon == "vout" else nums[-1])
-    unit = inline_unit or unit_after or _default_unit(canon)
     if not math.isfinite(val):
         return None
-    return val, _norm_unit(unit, _default_unit(canon))
+    return val, expected
 
 
 _SNIPPET_KEYWORDS = (
@@ -1116,21 +1206,56 @@ _SNIPPET_KEYWORDS = (
 )
 
 
-def parse_datasheet_fields(text: str) -> dict:
+_PACKAGE_ALIASES = {"8LEADSOIC": "SO8", "SOIC8": "SO8"}
+_PKG_RTH_RE = re.compile(
+    r"([A-Za-z0-9][A-Za-z0-9\-]*)\s+package\b[^=\n]{0,30}=\s*(\d+(?:\.\d+)?)\s*(°?\s*C\s*/\s*W|K/W)", re.I
+)
+_PKG_PWR_FOR_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(mW|W|kW)\s+for\s+([A-Za-z0-9][A-Za-z0-9\-]*(?:\s+[A-Za-z0-9\-]+){0,2}?)(?=\s*(?:,|\.|;|and\b))"
+)
+_CHIP_SIZE_RE = re.compile(r"^\d{4,5}$")
+_VOLTAGE_WITH_UNIT_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?\s*([kKmMuUµμ]?V)$")
+
+
+def normalize_package_name(package: str) -> str:
+    """封装名归一化（去非字母数字并大写；少量明确等价写法收敛，如 8-Lead SOIC → SO8）。"""
+    if not isinstance(package, str):
+        raise DatasheetError("package 必须是字符串")
+    norm = re.sub(r"[^A-Z0-9]", "", package.upper())
+    return _PACKAGE_ALIASES.get(norm, norm)
+
+
+def _parse_voltage_with_unit_token(tok: str) -> float | None:
+    m = _VOLTAGE_WITH_UNIT_RE.match(tok.strip().rstrip(","))
+    if not m:
+        return None
+    factor = unit_factor(m.group(1), "V")
+    if factor is None:
+        return None
+    val = float(m.group(0)[: -len(m.group(1))].strip()) * factor
+    return val if math.isfinite(val) else None
+
+
+def parse_datasheet_fields(text: str, package: str | None = None) -> dict:
     """从数据手册纯文本里抽取关键参数与相关片段。
 
-    识别三类格式：
-    - ``键: 值 单位`` / ``键 = 值 单位``（如 ``VDS(max): 30 V``）；
-    - 表格行：键与值之间两个以上空格或制表符（如 ``RthJA    62.5    C/W``）；
-    - PDF 坐标重建后的表格行 / 描述性标签行（如 ``Drain-Source Voltage\\tVDS\\t30\\tV``、
-      ``Maximum Junction-to-Ambient ...\\t70\\t90\\t°C/W`` 取 Max 列 90、
-      ``Junction and Storage Temperature Range -55 to 150 °C`` 取上限 150）。
+    识别格式：
+    - ``键: 值 单位`` / ``键 = 值 单位``；带单位时换算到规范单位（如 ``100 mW`` → ``0.1 W``），
+      量纲不兼容（如电压字段配 ``mA``）直接拒绝；
+    - 坐标重建表格行 / 描述性标签行；``input voltage`` 等裸标签**只在** Absolute Maximum
+      Ratings 章节内映射为 ``vin_max`` 等上限字段，离开该章节不映射；
+    - 可选 ``package``：指定封装后额外抽取封装专属参数——封装行 ``<PKG> package ... = x °C/W``、
+      注记 ``1.2 W for SOT-223``，以及 ``Type / Power Rating``、``Type / Working / Overload``
+      家族矩阵中首列严格等于该封装的行。封装专属行优先于通用行（被替换的通用值记入 ``superseded``），
+      未给 ``package`` 时不猜矩阵行，只把检测到的 ``available_packages`` 报给调用方。
 
-    同名参数出现多次时**保留首次出现的值**并在 ``conflicts`` 里记录其余取值，
-    让人看到手册里可能存在多个测试条件，而不是静默覆盖。
+    同名同优先级参数出现多次时**保留首次出现的值**并在 ``conflicts`` 里记录其余取值。
     """
     fields: dict[str, dict] = {}
     conflicts: dict[str, list[float]] = {}
+    superseded: dict[str, list[float]] = {}
+    pkg_fields: set[str] = set()
+    available: set[str] = set()
 
     def _record(name: str, value: float, unit: str | None, line: str) -> None:
         u = _norm_unit(unit, _default_unit(name))
@@ -1141,15 +1266,57 @@ def parse_datasheet_fields(text: str) -> dict:
                 if value not in conflicts.setdefault(name, []):
                     conflicts[name].append(value)
             return
-        fields[name] = {"value": value, "unit": u, "line": line[:200]}
+        fields[name] = {"value": value, "unit": u, "line": line[:300]}
+
+    def _record_pkg(name: str, value: float, unit: str | None, line: str) -> None:
+        """封装专属参数：优先于通用抽取结果；同一封装来源内部重复且不同仍记冲突。"""
+        u = _norm_unit(unit, _default_unit(name))
+        if not math.isfinite(value):
+            return
+        if name in pkg_fields:
+            _record(name, value, u, line)
+            return
+        if name in fields and fields[name]["value"] != value:
+            superseded.setdefault(name, []).append(fields[name]["value"])
+        fields[name] = {"value": value, "unit": u, "line": line[:300]}
+        pkg_fields.add(name)
+
+    if package is not None and not isinstance(package, str):
+        raise DatasheetError("package 必须是字符串或 None")
+    pkg_label = (package or "").strip()
+    target_pkg = normalize_package_name(pkg_label) if pkg_label else ""
+    if pkg_label and (len(target_pkg) > 24 or not target_pkg):
+        raise DatasheetError(f"package 无效: {package!r}")
+
+    def _empty_result() -> dict:
+        return {
+            "fields": fields,
+            "conflicts": conflicts,
+            "snippets": [],
+            "package": pkg_label,
+            "available_packages": [],
+            "superseded": superseded,
+        }
 
     if not isinstance(text, str):
-        return {"fields": {}, "conflicts": {}, "snippets": []}
+        return _empty_result()
     norm_text = text.replace("\r\n", "\n").replace("\r", "\n")
     lines = norm_text.split("\n")
     handled_idx: set[int] = set()
 
-    # 1) 经典 KV / 多空格表格行
+    amr_flags: list[bool] = []
+    in_amr = False
+    for raw_line in lines:
+        ck_line = _compact_key(raw_line)
+        if ck_line.startswith("absolutemaximumrating") and len(raw_line.strip()) <= 100:
+            in_amr = True
+            amr_flags.append(True)
+            continue
+        if in_amr and any(p in ck_line for p in _AMR_END_PHRASES):
+            in_amr = False
+        amr_flags.append(in_amr)
+
+    # 1) 经典 KV / 多空格表格行（同步做单位量纲校验与换算）
     for idx, raw_line in enumerate(lines):
         line = raw_line.strip()
         if not line or len(line) > 240:
@@ -1162,14 +1329,18 @@ def parse_datasheet_fields(text: str) -> dict:
         if not canon_info:
             continue
         name = canon_info[0]
+        expected = _default_unit(name)
+        factor = unit_factor(unit, expected)
+        if factor is None:
+            continue
         try:
-            value = float(value_text)
+            value = float(value_text) * factor
         except (ValueError, OverflowError):
             continue
-        _record(name, value, unit, line)
+        _record(name, value, expected or unit, line)
         handled_idx.add(idx)
 
-    # 2) 标签在前的描述性/坐标重建表格行（词前缀最长匹配 + 严格数值 token）
+    # 2) 标签在前的描述性/坐标重建表格行（词前缀最短匹配 + 严格数值 token + AMR 章节作用域）
     for idx, raw_line in enumerate(lines):
         if idx in handled_idx:
             continue
@@ -1179,13 +1350,12 @@ def parse_datasheet_fields(text: str) -> dict:
         words = line.split()
         if len(words) < 2:
             continue
+        row_amr = amr_flags[idx]
         max_n = min(len(words) - 1, 8)
         best: tuple[int, str, re.Match] | None = None
-        # 采用“最短命中前缀即停”：一旦标签短语匹配成功，后续内容都属于数值/单位列，
-        # 避免前缀规则把数值单元格也吞进标签导致 rest 里没有数字。
         for n in range(1, max_n + 1):
             label_str = " ".join(words[:n])
-            info = _match_label_token(label_str)
+            info = _match_label_token(label_str, in_amr=row_amr)
             if info is None:
                 continue
             ck_label = _compact_key(label_str)
@@ -1196,9 +1366,8 @@ def parse_datasheet_fields(text: str) -> dict:
             rest_cand = raw_line.strip()[m.end():].lstrip()
             if info[0] == "vout" and "=" in rest_cand:
                 continue
-            if ck_label in _BARE_SYMBOL_ALIASES:
-                # 裸符号行只接受直接给数值（VDS  30 V）；带 = / 冒号的多半是测试条件，
-                # KV 赋值形式已由 Pass 1 处理，这里拒绝以免把 VDS=30V,VGS=0V 条件当额定值。
+            if ck_label in _BARE_SYMBOL_ALIASES or (row_amr and ck_label in _AMR_BARE_ALIASES):
+                # 裸标签后带 = / : 的多半是测试条件（如 VIN=4.75V），不当额定值
                 if "=" in rest_cand or ":" in rest_cand:
                     continue
                 first_tok = re.split(r"\s+", rest_cand.strip(), maxsplit=1)[0] if rest_cand.strip() else ""
@@ -1217,6 +1386,74 @@ def parse_datasheet_fields(text: str) -> dict:
         value, unit = parsed_nv
         _record(name, value, unit, stripped_line)
 
+    # 3) 封装相关模式扫描：收集可选封装提示；指定 package 时抽取封装专属行
+    for raw_line in lines:
+        line = raw_line.strip()
+        for m in _PKG_RTH_RE.finditer(line):
+            pkg_tok, num_s, unit_s = m.group(1), m.group(2), m.group(3)
+            norm_p = normalize_package_name(pkg_tok)
+            available.add(pkg_tok)
+            factor = unit_factor(_clean_raw_unit(unit_s), "°C/W")
+            if target_pkg and norm_p == target_pkg and factor is not None:
+                _record_pkg("r_theta_ja", float(num_s) * factor, "°C/W", line)
+
+    # 注记中的封装专属功耗（跨行拼接窗口搜索，匹配子句原文入 line）
+    for idx in range(len(lines)):
+        window = lines[idx] + (" " + lines[idx + 1] if idx + 1 < len(lines) else "")
+        for m in _PKG_PWR_FOR_RE.finditer(window):
+            val_s, unit_s, pkg_tok = m.group(1), m.group(2), m.group(3).strip()
+            norm_p = normalize_package_name(pkg_tok)
+            available.add(pkg_tok)
+            if not target_pkg or norm_p != target_pkg:
+                continue
+            factor = unit_factor(unit_s, "W")
+            if factor is None:
+                continue
+            _record_pkg("pd_max", float(val_s) * factor, "W", m.group(0))
+
+    # 家族矩阵表（首列为封装型号 Type/Package）
+    for i, raw_line in enumerate(lines):
+        line = raw_line.strip()
+        if len(line) > 220:
+            continue
+        ck1 = _compact_key(line)
+        ck2 = _compact_key(lines[i + 1].strip()) if i + 1 < len(lines) and len(lines[i + 1].strip()) < 140 else ""
+        is_power_hdr = ("powerrating" in ck1 or "ratedpower" in ck1) and (
+            "type" in ck1 or "package" in ck1 or "size" in ck1
+        )
+        wrapped_v = ck2.startswith("voltage")
+        is_ratings_hdr = (
+            ("working" in ck1 and "overload" in ck1 and (wrapped_v or "voltage" in ck1))
+            or ("workingvoltage" in ck1 and "type" in ck1)
+        )
+        if not is_power_hdr and not is_ratings_hdr:
+            continue
+        start = i + 2 if (is_ratings_hdr and wrapped_v) else i + 1
+        for j in range(start, min(len(lines), start + 30)):
+            row = lines[j].strip()
+            if re.match(r"^\d+\.\s+[A-Za-z\u4e00-\u9fff]", row):
+                break
+            toks = row.split()
+            if not toks or len(toks) < 2:
+                continue
+            first_norm = normalize_package_name(toks[0])
+            if _CHIP_SIZE_RE.match(toks[0]):
+                available.add(toks[0])
+            if not target_pkg or first_norm != target_pkg:
+                continue
+            if is_power_hdr:
+                pn = _parse_numeric_token(toks[1], True, "W")
+                if pn is not None:
+                    _record_pkg("pd_max", pn[0], "W", row)
+            else:
+                if len(toks) < 3:
+                    continue
+                v_work = _parse_voltage_with_unit_token(toks[1])
+                v_over = _parse_voltage_with_unit_token(toks[2])
+                if v_work is not None and v_over is not None:
+                    _record_pkg("voltage_rating", v_work, "V", row)
+                    _record_pkg("overload_voltage_max", v_over, "V", row)
+
     snippets: list[str] = []
     for raw_line in lines:
         line = raw_line.strip()
@@ -1230,7 +1467,14 @@ def parse_datasheet_fields(text: str) -> dict:
                 snippets.append(line)
             if len(snippets) >= 30:
                 break
-    return {"fields": fields, "conflicts": conflicts, "snippets": snippets}
+    return {
+        "fields": fields,
+        "conflicts": conflicts,
+        "snippets": snippets,
+        "package": pkg_label,
+        "available_packages": sorted(available),
+        "superseded": superseded,
+    }
 
 
 # --------------------------------------------------------------------------
@@ -1277,15 +1521,26 @@ def validate_datasheet_snapshot(data: Any) -> dict:
                 unit = fval.get("unit", "")
                 if not isinstance(unit, str):
                     raise DatasheetError(f"parts[{lcsc}].fields[{fname}].unit 必须是字符串")
-                norm_fields[fname.strip().lower()] = {"value": float(fval["value"]), "unit": unit}
+                line_txt = fval.get("line", "")
+                if line_txt is not None and not isinstance(line_txt, str):
+                    raise DatasheetError(f"parts[{lcsc}].fields[{fname}].line 必须是字符串")
+                norm_fields[fname.strip().lower()] = {
+                    "value": float(fval["value"]),
+                    "unit": unit,
+                    "line": (line_txt or "")[:300],
+                }
             else:
                 raise DatasheetError(
                     f"parts[{lcsc}].fields[{fname}] 必须是有限数值或含有限 value 的对象"
                 )
+        pkg_val = entry.get("package", "")
+        if pkg_val is not None and not isinstance(pkg_val, str):
+            raise DatasheetError(f"parts[{lcsc}].package 必须是字符串")
         normalized[upper] = {
             "mpn": str(entry.get("mpn") or ""),
             "pdf": str(entry.get("pdf") or ""),
             "pdf_sha256": str(entry.get("pdf_sha256") or ""),
+            "package": pkg_val or "",
             "fields": norm_fields,
         }
     return {
@@ -1325,3 +1580,156 @@ def lookup_field(snapshot: dict, lcsc: str, key: str) -> dict | None:
         return None
     val = fields.get(str(key or "").strip().lower())
     return val if isinstance(val, dict) and _finite(val.get("value")) else None
+
+
+def field_value_as(field: dict | None, expected_unit: str) -> tuple[float | None, str]:
+    """按目标单位读取快照字段：自动换算兼容单位（如 mW→W），量纲不符返回可读原因。
+
+    返回 ``(value, error)``；成功时 ``error == ""``，失败时 ``value is None``。
+    """
+    if not isinstance(field, dict) or not _finite(field.get("value")):
+        return None, "字段缺失或 value 非有限数值"
+    unit = field.get("unit", "")
+    factor = unit_factor(unit, expected_unit)
+    if factor is None:
+        return None, f"字段单位 {unit or '(空)'} 与期望单位 {expected_unit} 量纲不兼容"
+    val = float(field["value"]) * factor
+    if not math.isfinite(val):
+        return None, "换算后数值非有限值"
+    return val, ""
+
+
+def _sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+    except OSError as exc:
+        raise DatasheetError(f"无法读取 PDF 计算 sha256: {path}: {exc}") from None
+    return h.hexdigest()
+
+
+def build_datasheet_part_entry(
+    pdf_path: str,
+    parsed: dict,
+    *,
+    lcsc: str,
+    mpn: str = "",
+    package: str | None = None,
+    include_conflicted: bool = False,
+) -> tuple[dict, list[str]]:
+    """把 `parse_datasheet_fields` 的结果组装为快照 parts 条目。
+
+    默认**排除**出现在 `conflicts` 中的字段（多值冲突时不替工程师拍板，留作 UNVERIFIABLE 更安全）；
+    返回 ``(entry, skipped_conflicted_keys)``。若过滤后没有任何字段可写入则抛 `DatasheetError`。
+    """
+    if not isinstance(lcsc, str) or not lcsc.strip() or any(ch.isspace() for ch in lcsc.strip()):
+        raise DatasheetError(f"生成手册快照需要有效的立创编号（不含空白），实际 {lcsc!r}")
+    code = lcsc.strip().upper()
+    raw_fields = parsed.get("fields") if isinstance(parsed, dict) else None
+    raw_conflicts = parsed.get("conflicts") if isinstance(parsed, dict) else {}
+    if not isinstance(raw_fields, dict) or not isinstance(raw_conflicts, dict):
+        raise DatasheetError("parsed 缺少有效的 fields / conflicts 字典")
+    conflict_keys = {k for k, vals in raw_conflicts.items() if vals}
+    skipped = sorted(k for k in raw_fields if k in conflict_keys) if not include_conflicted else []
+    fields: dict[str, dict] = {}
+    for k, fobj in raw_fields.items():
+        if k in skipped or not isinstance(fobj, dict) or not _finite(fobj.get("value")):
+            continue
+        unit = fobj.get("unit", "")
+        line_txt = fobj.get("line", "")
+        fields[str(k).strip().lower()] = {
+            "value": float(fobj["value"]),
+            "unit": unit if isinstance(unit, str) else "",
+            "line": (line_txt if isinstance(line_txt, str) else "")[:300],
+        }
+    if not fields:
+        extra = f"（冲突已排除字段: {', '.join(skipped)}；如确认取首次值可显式加 --include-conflicted）" if skipped else ""
+        raise DatasheetError(f"PDF 未抽取出可写入快照的额定/热参数字段{extra}，拒绝生成空快照")
+    pkg_label = package if package is not None else str(parsed.get("package") or "")
+    entry = {
+        "mpn": str(mpn or ""),
+        "pdf": str(pdf_path),
+        "pdf_sha256": _sha256_file(pdf_path),
+        "package": str(pkg_label or ""),
+        "fields": fields,
+    }
+    norm_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
+    return norm_entry, skipped
+
+
+def merge_datasheet_snapshot(
+    base_snapshot: dict | None,
+    lcsc: str,
+    entry: dict,
+    *,
+    overwrite_fields: bool = False,
+    captured_at: str | None = None,
+    source: str = "pdf-extract",
+) -> dict:
+    """把单个型号的手册条目合并进 `datasheet-snapshot.json`（纯内存操作，调用方原子落盘）。
+
+    - 合并前对 `base_snapshot` 与 `entry` 做完整校验；失败抛 `DatasheetError`，调用方原文件不受影响；
+    - 同编号已存在且封装与本次非空封装不一致 → 拒绝；
+    - 同名字段已存在且换算后数值不同：默认拒绝并提示 `--overwrite-fields`，不静默覆盖人工复核值。
+    """
+    code = str(lcsc or "").strip().upper()
+    new_entry = validate_datasheet_snapshot({"parts": {code: entry}})["parts"][code]
+    now_iso = captured_at or datetime.now().astimezone().isoformat(timespec="seconds")
+
+    if base_snapshot is None:
+        result = {
+            "schema": 1,
+            "captured_at": now_iso,
+            "source": source,
+            "parts": {code: new_entry},
+        }
+        return validate_datasheet_snapshot(result)
+
+    base = validate_datasheet_snapshot(base_snapshot)
+    result = copy.deepcopy(base)
+    result["captured_at"] = now_iso
+    old_src = result.get("source") or ""
+    result["source"] = old_src if (not source or source in old_src) else (f"{old_src}; {source}" if old_src else source)
+    parts = result["parts"]
+    if code not in parts:
+        parts[code] = new_entry
+        return validate_datasheet_snapshot(result)
+
+    old_entry = parts[code]
+    old_pkg = str(old_entry.get("package") or "").strip()
+    new_pkg = str(new_entry.get("package") or "").strip()
+    if old_pkg and new_pkg and normalize_package_name(old_pkg) != normalize_package_name(new_pkg):
+        raise DatasheetError(
+            f"{code} 在既有快照中的封装为 {old_pkg}，与本次抽取封装 {new_pkg} 不一致，拒绝混入同一料号"
+        )
+    old_fields = old_entry["fields"]
+    for k, fv in new_entry["fields"].items():
+        if k not in old_fields:
+            old_fields[k] = fv
+            continue
+        ov = old_fields[k]
+        exp_u = default_unit_for_key(k)
+        ov_val, ov_err = field_value_as(ov, exp_u)
+        nv_val, nv_err = field_value_as(fv, exp_u)
+        same = (
+            ov_err == "" and nv_err == "" and ov_val is not None and nv_val is not None
+            and math.isclose(ov_val, nv_val, rel_tol=1e-9, abs_tol=1e-12)
+        )
+        if same:
+            continue  # 数值一致时保留原已审阅字段（含原出处说明）
+        if not overwrite_fields:
+            raise DatasheetError(
+                f"{code}.{k} 已有值 {ov.get('value')} {ov.get('unit', '')}，本次为 "
+                f"{fv.get('value')} {fv.get('unit', '')}；为避免静默覆盖已复核值已拒绝合并，"
+                f"确认更新请显式加 --overwrite-fields"
+            )
+        old_fields[k] = fv
+
+    if new_pkg:
+        old_entry["package"] = new_pkg
+    for key in ("mpn", "pdf", "pdf_sha256"):
+        if new_entry.get(key):
+            old_entry[key] = new_entry[key]
+    return validate_datasheet_snapshot(result)

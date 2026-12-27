@@ -440,23 +440,67 @@ def _cmd_gate(args: argparse.Namespace) -> int:
 
 
 def _cmd_datasheet(args: argparse.Namespace) -> int:
-    """离线抽取数据手册 PDF 的文本与关键参数（降额/热参数的来源）。"""
+    """离线抽取数据手册 PDF 的文本与关键参数，并可直接生成/合并 datasheet-snapshot.json。"""
     import json
 
-    from .evidence.datasheet import DatasheetError, extract_pdf_text, parse_datasheet_fields
+    from .evidence.datasheet import (
+        DatasheetError,
+        build_datasheet_part_entry,
+        extract_pdf_text,
+        load_datasheet_snapshot,
+        merge_datasheet_snapshot,
+        parse_datasheet_fields,
+    )
+
+    if args.merge and not args.snapshot:
+        print("错误: --merge 需要与 --snapshot 一起指定要合并的既有手册快照路径", file=sys.stderr)
+        return 2
+    if args.overwrite_fields and not args.merge:
+        print("错误: --overwrite-fields 仅在 --merge 合并已有快照时生效", file=sys.stderr)
+        return 2
+    if args.snapshot and not args.lcsc:
+        print("错误: 使用 --snapshot 生成手册快照必须提供 --lcsc（作为快照 parts 的立创编号键）", file=sys.stderr)
+        return 2
 
     try:
         info = extract_pdf_text(args.pdf)
+        parsed = parse_datasheet_fields(info["text"], package=args.package)
+        snap_payload = None
+        skipped: list[str] = []
+        if args.snapshot:
+            entry, skipped = build_datasheet_part_entry(
+                args.pdf,
+                parsed,
+                lcsc=args.lcsc,
+                mpn=args.mpn or "",
+                package=args.package,
+                include_conflicted=args.include_conflicted,
+            )
+            base_snap = None
+            if args.merge:
+                if not os.path.isfile(args.snapshot):
+                    raise DatasheetError(f"--merge 指定的既有快照不存在: {args.snapshot}")
+                base_snap = load_datasheet_snapshot(args.snapshot)
+            elif os.path.exists(args.snapshot):
+                raise DatasheetError(
+                    f"目标快照已存在: {args.snapshot}；如需合并到该文件请显式加 --merge（拒绝意外覆盖）"
+                )
+            snap_payload = merge_datasheet_snapshot(
+                base_snap, args.lcsc, entry, overwrite_fields=args.overwrite_fields
+            )
     except DatasheetError as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
-    parsed = parse_datasheet_fields(info["text"])
+
     payload = {
         "pdf": str(args.pdf),
         "pages_estimate": info["pages_estimate"],
         "chars": info["chars"],
+        "package": parsed.get("package", ""),
+        "available_packages": parsed.get("available_packages", []),
         "fields": parsed["fields"],
         "conflicts": parsed["conflicts"],
+        "superseded": parsed.get("superseded", {}),
         "snippets": parsed["snippets"],
     }
     if args.mpn:
@@ -466,16 +510,56 @@ def _cmd_datasheet(args: argparse.Namespace) -> int:
     if args.text:
         payload["text"] = info["text"]
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+    # 先预检全部输出目标，再原子写入，避免写到一半因路径问题失败
+    try:
+        if args.json:
+            _preflight_output_target(args.json, "手册抽取结果")
+        if args.snapshot and snap_payload is not None:
+            _preflight_output_target(args.snapshot, "数据手册快照")
+    except OSError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
     if args.json:
         try:
-            _preflight_output_target(args.json, "手册抽取结果")
             _write_text_atomic(args.json, text)
         except OSError as exc:
             print(f"错误: {exc}", file=sys.stderr)
             return 2
         print(f"已抽取手册字段 {len(parsed['fields'])} 个 → {args.json}")
-    else:
+    elif not args.snapshot:
         print(text, end="")
+
+    if args.snapshot and snap_payload is not None:
+        try:
+            _write_text_atomic(args.snapshot, json.dumps(snap_payload, ensure_ascii=False, indent=2) + "\n")
+        except OSError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
+        code = args.lcsc.strip().upper()
+        part_fields = snap_payload["parts"][code]["fields"]
+        print(
+            f"已生成数据手册快照（{len(snap_payload['parts'])} 个型号；{code} "
+            f"本次写入 {len(part_fields)} 个字段"
+            + (f"，封装 {args.package}" if args.package else "")
+            + f"）→ {args.snapshot}",
+            file=sys.stderr,
+        )
+        if skipped:
+            print(
+                "注意: 以下字段存在多个冲突取值，默认未写入快照（断言将如实报 UNVERIFIABLE）："
+                + ", ".join(f"{k}={parsed['conflicts'][k]}" for k in skipped)
+                + "；确认采用首次值可显式加 --include-conflicted",
+                file=sys.stderr,
+            )
+    if not args.package and payload["available_packages"]:
+        print(
+            "提示: 手册包含多封装/型号专属行（检测到 "
+            + ", ".join(payload["available_packages"][:12])
+            + "），可指定 --package <封装> 抽取对应封装的额定功率/电压/热阻",
+            file=sys.stderr,
+        )
     return 0
 
 
@@ -2183,12 +2267,17 @@ def main(argv: list[str] | None = None) -> int:
     p_gate.add_argument("--quiet", action="store_true", help="不打印控制台摘要")
     p_gate.set_defaults(func=_cmd_gate)
 
-    p_ds = sub.add_parser("datasheet", help="离线抽取数据手册 PDF 的文本与关键参数（降额/热参数来源）")
+    p_ds = sub.add_parser("datasheet", help="离线抽取数据手册 PDF 的文本与关键参数，可直接生成 datasheet-snapshot.json")
     p_ds.add_argument("pdf", help="数据手册 PDF 路径")
     p_ds.add_argument("--mpn", help="可选：器件型号（写入输出，便于归档）")
-    p_ds.add_argument("--lcsc", help="可选：立创编号（写入输出，便于归档）")
+    p_ds.add_argument("--lcsc", help="立创编号（--snapshot 模式必填，作为快照 parts 键）")
+    p_ds.add_argument("--package", help="可选：封装（如 0603 / SOT-223），开启封装专属矩阵行/热阻/注记功耗抽取")
     p_ds.add_argument("--text", action="store_true", help="在输出 JSON 中附带完整抽取文本")
-    p_ds.add_argument("--json", help="把抽取结果原子写入该 JSON 文件（缺省打印到标准输出）")
+    p_ds.add_argument("--json", help="把抽取报告原子写入该 JSON 文件（缺省打印到标准输出）")
+    p_ds.add_argument("--snapshot", help="直接生成可供断言读取的 datasheet-snapshot.json 路径（须配合 --lcsc）")
+    p_ds.add_argument("--merge", action="store_true", help="合并进 --snapshot 指定的已存在快照（保留其他型号与未冲突字段）")
+    p_ds.add_argument("--overwrite-fields", action="store_true", help="仅配合 --merge：允许覆盖同名的不同数值字段")
+    p_ds.add_argument("--include-conflicted", action="store_true", help="写入快照时包含存在多值冲突的字段（默认排除）")
     p_ds.set_defaults(func=_cmd_datasheet)
 
     p_su = sub.add_parser("supply", help="从 LCSC 商品页 HTML 生成 supply-snapshot.json（默认离线，--fetch 显式联网）")
