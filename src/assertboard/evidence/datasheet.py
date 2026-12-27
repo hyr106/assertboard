@@ -5,19 +5,27 @@
 AssertBoard 的承诺是「零第三方依赖、离线可复核」。数据手册核对（降额、热预算）
 需要的只是手册里的额定值与热阻，并不需要渲染排版；因此这里只做两件事：
 
-1. `extract_pdf_text(path)`：解析 PDF 内容流（支持 FlateDecode 压缩、ToUnicode
-   CMap 与 `Tj` / `TJ` / `'` / `"` 文本算子），抽出纯文本；
-2. `parse_datasheet_fields(text)`：从文本里抽取 ``键 = 值 单位`` 形式的关键参数
-   （如 ``VDS(max): 30 V``、``RθJA = 62.5 °C/W``、``Tj(max): 150 °C``）以及绝对最大
-   额定值/热阻/降额相关片段，供 `assertboard datasheet` 导出快照。
+1. `extract_pdf_text(path)`：解析 PDF 间接对象（含压缩对象流 `/ObjStm`）与内容流，
+   仅处理 FlateDecode（未声明 `/Filter` 的裸流按原文处理），并支持：
+   - 按字体分别解码 ToUnicode CMap（同一 PDF 混用 1 字节 TrueType 与 2 字节 Type0
+     字体时不会串码）；
+   - 只在 `BT ... ET` 文本对象内识别文本算子（避免把图像/矢量路径二进制数据里的
+     `Tj` 字节误当成文本）；
+   - 跟踪 `Tm` / `Td` / `TD` / `T*` / `cm` 位置，把同一表格行的不同单元格按 y 聚类、
+     按 x 排序，以制表符分隔重建成一行，供表格字段解析使用；
+2. `parse_datasheet_fields(text)`：抽取关键额定/热参数（如 ``VDS(max): 30 V``、
+   ``Drain-Source Voltage\\tVDS\\t30\\tV``、``RθJA = 62.5 °C/W``），记录冲突取值
+   与绝对最大额定值/热阻相关片段，供 `assertboard datasheet` 导出快照。
 
 边界与诚实
 ----------
 - 加密 PDF、非 PDF、解压后没有任何文本算子 → 抛 `DatasheetError`，由 CLI 以非 0
   退出码报错；不返回空结果冒充成功。
-- 只做 FlateDecode；其它压缩滤波器（LZW / JPEG 等）流跳过，不猜。
+- 非 FlateDecode 滤波器（LZW / DCT 等）、内嵌图像流、字体文件流跳过，不猜。
 - 解压与输出都有上限，防止畸形/压缩炸弹 PDF 拖垮进程。
-- 抽取出的字段是「手册原文的机械转录」，是否采信仍由工程师确认后写入快照。
+- 字段抽取坚持「宁可漏报、不可错配」：通用 ``Thermal Resistance`` 不会直接当成
+  RθJA（可能是结壳/结板热阻），同行多列（Typ/Max）取 Max 列末值并保留原始行文本
+  ``line``，是否采信仍由工程师确认后写入快照。
 """
 
 from __future__ import annotations
@@ -38,6 +46,8 @@ MAX_TOTAL_DECOMPRESSED = 64 * 1024 * 1024
 MAX_TEXT_CHARS = 1_000_000
 
 _STREAM_RE = re.compile(rb"stream(?:\r\n|\n|\r)(.*?)(?:\r\n|\n|\r)?endstream", re.S)
+_OBJ_HEAD_RE = re.compile(rb"(?:\r\n|\r|\n|^)\s*(\d+)\s+0\s+obj\b")
+_PAGE_TYPE_RE = re.compile(rb"/Type\s*/Page\b")
 
 # 内容流 token：字面字符串（允许一层嵌套括号）/ 十六进制字符串 / 数组 / 名字 / 数 / 算子
 _TOKEN_RE = re.compile(
@@ -52,6 +62,12 @@ _TOKEN_RE = re.compile(
     re.X,
 )
 _ESC_RE = re.compile(rb"\\([nrtbf()\\]|[0-7]{1,3}|\r?\n)")
+
+# 自定义单字节编码字体缺 ToUnicode 时常见的乱码特征字符（排除度数/±/µ 等正常符号）
+_MOJIBAKE_CHARS = frozenset(
+    "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ"
+    "‚ƒ„†‡ˆ‰Š‹ŒŽš›œžŸ"
+)
 
 
 def _decode_literal(raw: bytes) -> bytes:
@@ -107,7 +123,6 @@ def _build_cmap(text: str) -> dict[int, str]:
             except ValueError:
                 continue
     for block in re.findall(r"beginbfrange(.*?)endbfrange", text, re.S):
-        # 数组形式：<lo> <hi> [<d1> <d2> ...]
         for lo, hi, arr in re.findall(
             r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]*)\]", block
         ):
@@ -125,7 +140,6 @@ def _build_cmap(text: str) -> dict[int, str]:
                     cmap[start + i] = bytes.fromhex(dst).decode("utf-16-be", "replace")
                 except ValueError:
                     continue
-        # 连续区间：<lo> <hi> <dststart>
         for lo, hi, dst in re.findall(
             r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>(?!\s*\[)", block
         ):
@@ -140,100 +154,704 @@ def _build_cmap(text: str) -> dict[int, str]:
     return cmap
 
 
-def _decode_hex_string(raw: bytes, cmap: dict[int, str], code_bytes: int) -> str:
-    """解码 PDF 十六进制字符串；有 ToUnicode 映射时按码宽查表。"""
-    hex_text = re.sub(rb"\s+", b"", raw[1:-1])
-    if len(hex_text) % 2:
-        hex_text += b"0"
+def _clean_piece(s: str) -> str:
+    """去掉控制字符与替换符；过滤自定义编码乱码片段，保留正常文本/单位/符号。"""
+    cleaned = "".join(ch for ch in s if ord(ch) >= 32 and not (0x7F <= ord(ch) <= 0x9F))
+    if not cleaned:
+        return ""
+    nonspace = [c for c in cleaned if not c.isspace()]
+    if not nonspace:
+        return cleaned  # 保留纯空格片段：TJ 数组里单词之间的空格常是独立 "( )" 元素
+    if sum(1 for c in nonspace if c in _MOJIBAKE_CHARS) >= 2:
+        return ""
+    return cleaned
+
+
+def _parse_simple_widths(body: bytes) -> tuple[dict[int, float], float]:
+    """解析简单字体 /FirstChar + /Widths 数组（1000 单位字身空间 → 归一化系数）。"""
+    widths: dict[int, float] = {}
+    fm = re.search(rb"/FirstChar\s+(\d+)", body)
+    first = int(fm.group(1)) if fm else 0
+    wm = re.search(rb"/Widths\s*\[([^\]]*)\]", body, re.S)
+    if wm:
+        vals = re.findall(rb"[-+]?(?:\d+\.\d*|\.\d+|\d+)", wm.group(1))
+        for i, v in enumerate(vals[:65536]):
+            widths[first + i] = float(v) / 1000.0
+    return widths, 0.5
+
+
+def _parse_cid_widths(w_body: bytes, dw: float) -> tuple[dict[int, float], float]:
+    """解析 Type0 子字体 /W 数组：支持 start [w...] 与 start end w 两种形式。"""
+    widths: dict[int, float] = {}
+    i = 0
+    s = w_body
+    while i < len(s):
+        m = re.match(rb"\s*(\d+)\s*", s[i:])
+        if not m:
+            break
+        start = int(m.group(1))
+        i += m.end()
+        if i >= len(s):
+            break
+        if s[i:i + 1] == b"[":
+            close = s.find(b"]", i)
+            if close < 0:
+                break
+            vals = re.findall(rb"[-+]?(?:\d+\.\d*|\.\d+|\d+)", s[i + 1 : close])
+            for k, v in enumerate(vals[:65536]):
+                widths[start + k] = float(v) / 1000.0
+            i = close + 1
+        else:
+            m2 = re.match(rb"(\d+)\s+([-+]?(?:\d+\.\d*|\.\d+|\d+))", s[i:])
+            if not m2:
+                break
+            end = int(m2.group(1))
+            wval = float(m2.group(2)) / 1000.0
+            if start <= end and end - start <= 65536:
+                for code in range(start, end + 1):
+                    widths[code] = wval
+            i += m2.end()
+    return widths, dw
+
+
+# font_info 元组: (cmap, code_bytes, glyph_widths, default_width)
+_FontInfo = tuple[dict[int, str], int, dict[int, float], float]
+
+
+def _mat_mul(m: tuple[float, ...], ctm: tuple[float, ...]) -> tuple[float, ...]:
+    a1, b1, c1, d1, e1, f1 = m
+    a2, b2, c2, d2, e2, f2 = ctm
+    return (
+        a1 * a2 + b1 * c2,
+        a1 * b2 + b1 * d2,
+        c1 * a2 + d1 * c2,
+        c1 * b2 + d1 * d2,
+        e1 * a2 + f1 * c2 + e2,
+        e1 * b2 + f1 * d2 + f2,
+    )
+
+
+def _ctm_point(x: float, y: float, ctm: tuple[float, ...]) -> tuple[float, float]:
+    a, b, c, d, e, f = ctm
+    return x * a + y * c + e, x * b + y * d + f
+
+
+# --------------------------------------------------------------------------
+# PDF 对象 / 字体资源解析
+# --------------------------------------------------------------------------
+
+
+def _parse_indirect_objects(data: bytes) -> dict[int, bytes]:
+    objs: dict[int, bytes] = {}
+    heads = list(_OBJ_HEAD_RE.finditer(data))
+    for m in heads:
+        num = int(m.group(1))
+        end = data.find(b"endobj", m.end())
+        if end < 0:
+            continue
+        objs[num] = data[m.end() : end]
+    return objs
+
+
+def _extract_raw_stream(body: bytes) -> tuple[bytes, bytes] | None:
+    """从对象体拆出 (字典头, 原始流字节)；处理 /Length 与换行边界。"""
+    m = re.search(rb"stream(?:\r\n|\n|\r)", body)
+    if not m:
+        return None
+    head = body[: m.start()]
+    start = m.end()
+    lm = re.search(rb"/Length\s+(\d+)(?!\s+\d+\s+R)\b", head)
+    raw: bytes | None = None
+    if lm:
+        length = int(lm.group(1))
+        candidate = body[start : start + length]
+        if len(candidate) == length:
+            raw = candidate
+    if raw is None:
+        end = body.find(b"endstream", start)
+        if end < 0:
+            end = len(body)
+        raw = re.sub(rb"(?:\r\n|\n|\r)$", b"", body[start:end])
+    return head, raw
+
+
+_NON_CONTENT_HEAD_RE = re.compile(
+    rb"/Subtype\s*/Image|/FontFile2?\b|/Type\s*/ObjStm\b|/Type\s*/XRef\b|/Metadata\b"
+)
+
+
+def _decode_stream_body(body: bytes) -> tuple[bytes, bytes | None]:
+    """按滤波器解码流：无 /Filter 返回原文；仅支持 FlateDecode；其余/图像/字体流返回 None。"""
+    parsed = _extract_raw_stream(body)
+    if parsed is None:
+        return b"", None
+    head, raw = parsed
+    if _NON_CONTENT_HEAD_RE.search(head):
+        return head, None
+    fm = re.search(rb"/Filter\s*(/\w+|\[[^\]]*\])", head)
+    if not fm:
+        return head, raw
+    filters = re.findall(rb"/(\w+)", fm.group(1))
+    if filters not in ([b"FlateDecode"], [b"Fl"]):
+        return head, None
     try:
-        data = bytes.fromhex(hex_text.decode("ascii"))
-    except ValueError:
-        return ""
-    if not data:
-        return ""
-    if cmap and code_bytes in (1, 2) and len(data) % code_bytes == 0:
-        chars = []
-        for i in range(0, len(data), code_bytes):
-            code = int.from_bytes(data[i : i + code_bytes], "big")
-            if code in cmap:
-                chars.append(cmap[code])
-            else:
-                chars.append("\ufffd")
-        return "".join(chars)
-    if len(data) % 2 == 0 and (any(b >= 0x80 for b in data) or all(data[i] == 0 for i in range(0, len(data), 2))):
-        try:
-            return data.decode("utf-16-be")
-        except UnicodeDecodeError:
-            pass
-    return data.decode("latin-1", "replace")
+        dec = zlib.decompressobj()
+        out = dec.decompress(raw, MAX_STREAM_BYTES + 1)
+        if len(out) > MAX_STREAM_BYTES:
+            return head, None
+        return head, out
+    except zlib.error:
+        return head, None
 
 
-def _decode_string_token(tok: bytes, cmap: dict[int, str], code_bytes: int) -> str:
-    if tok.startswith(b"("):
-        return _decode_literal(tok).decode("latin-1", "replace")
-    if tok.startswith(b"<"):
-        return _decode_hex_string(tok, cmap, code_bytes)
-    return ""
-
-
-def _extract_from_content(stream: bytes, cmap: dict[int, str], code_bytes: int) -> str:
-    """从单个 PDF 内容流里按文本算子抽取文本。"""
-    if b"BT" not in stream or (b"Tj" not in stream and b"TJ" not in stream and b"'" not in stream):
-        return ""
-    pieces: list[str] = []
-    operands: list[tuple[str, Any]] = []
-
-    for m in _TOKEN_RE.finditer(stream):
-        kind = m.lastgroup
-        tok = m.group(0)
-        if kind in ("lit", "hex"):
-            operands.append(("str", _decode_string_token(tok, cmap, code_bytes)))
-            if len(operands) > 16:
-                operands = operands[-16:]
-        elif kind == "arr":
-            inner: list[tuple[str, Any]] = []
-            for im in _TOKEN_RE.finditer(tok[1:-1]):
-                if im.lastgroup in ("lit", "hex"):
-                    inner.append(("str", _decode_string_token(im.group(0), cmap, code_bytes)))
-                elif im.lastgroup == "num":
-                    try:
-                        inner.append(("num", float(im.group(0))))
-                    except ValueError:
-                        pass
-            operands.append(("arr", inner))
-            if len(operands) > 16:
-                operands = operands[-16:]
-        elif kind == "num":
+def _expand_object_streams(objs: dict[int, bytes]) -> None:
+    """就地展开 FlateDecode /ObjStm 压缩对象流，补充页/字体/资源字典对象。"""
+    for _num, body in list(objs.items()):
+        if b"ObjStm" not in body[:400]:
+            continue
+        # ObjStm 本身在 _NON_CONTENT_HEAD_RE 中被排除于普通内容流之外，这里单独解码其 Flate 载荷
+        raw_parsed = _extract_raw_stream(body)
+        if raw_parsed is None:
+            continue
+        head, raw = raw_parsed
+        if b"/Filter" not in head:
+            s = raw
+        else:
             try:
-                operands.append(("num", float(tok)))
+                dec = zlib.decompressobj()
+                s = dec.decompress(raw, MAX_STREAM_BYTES + 1)
+            except zlib.error:
+                continue
+            if len(s) > MAX_STREAM_BYTES:
+                continue
+        if not s:
+            continue
+        nm = re.search(rb"/N\s+(\d+)", head)
+        fm = re.search(rb"/First\s+(\d+)", head)
+        if not nm or not fm:
+            continue
+        n, first = int(nm.group(1)), int(fm.group(1))
+        if n > 100000 or first > len(s):
+            continue
+        hdr = s[:first].split()
+        if len(hdr) < 2 * n:
+            continue
+        try:
+            nums = [int(x) for x in hdr[: 2 * n]]
+        except ValueError:
+            continue
+        for i in range(n):
+            onum, off = nums[2 * i], nums[2 * i + 1]
+            if i + 1 < n:
+                end_off = nums[2 * i + 3]
+            else:
+                end_off = len(s) - first
+            bstart, bend = first + off, first + end_off
+            if 0 <= bstart < bend <= len(s):
+                objs.setdefault(onum, s[bstart:bend])
+
+
+def _balanced_dict_or_ref(text: bytes, start: int, objs: dict[int, bytes]) -> bytes:
+    rest = text[start:]
+    mr = re.match(rb"(\d+)\s+0\s+R", rest)
+    if mr:
+        return objs.get(int(mr.group(1)), b"")
+    if rest.startswith(b"<<"):
+        depth = 0
+        for i in range(len(rest) - 1):
+            two = rest[i : i + 2]
+            if two == b"<<":
+                depth += 1
+            elif two == b">>":
+                depth -= 1
+                if depth == 0:
+                    return rest[: i + 2]
+    return b""
+
+
+def _find_resources_dict(body: bytes, objs: dict[int, bytes], depth: int = 0) -> bytes:
+    m = re.search(rb"/Resources\s*", body)
+    if m:
+        d = _balanced_dict_or_ref(body, m.end(), objs)
+        if d:
+            return d
+    if depth < 3:
+        pm = re.search(rb"/Parent\s+(\d+)\s+0\s+R", body)
+        if pm:
+            return _find_resources_dict(objs.get(int(pm.group(1)), b""), objs, depth + 1)
+    return b""
+
+
+def _font_subdict(res_body: bytes, objs: dict[int, bytes]) -> bytes:
+    m = re.search(rb"/Font\s*", res_body)
+    if not m:
+        return b""
+    return _balanced_dict_or_ref(res_body, m.end(), objs)
+
+
+def _parse_font_refs(font_body: bytes) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for m in re.finditer(rb"/([A-Za-z0-9_.+\-#]+)\s+(\d+)\s+0\s+R", font_body):
+        out[m.group(1).decode("latin-1")] = int(m.group(2))
+    return out
+
+
+class _PdfTextExtractor:
+    """按文档页顺序与逐字体 CMap 抽取带坐标的文本片段并重建表格行。"""
+
+    def __init__(self, data: bytes) -> None:
+        self.objs = _parse_indirect_objects(data)
+        _expand_object_streams(self.objs)
+        self.obj_streams: dict[int, bytes] = {}
+        total_dec = 0
+        for num, body in self.objs.items():
+            if b"stream" not in body:
+                continue
+            _h, s = _decode_stream_body(body)
+            if s is None:
+                continue
+            total_dec += len(s)
+            if total_dec > MAX_TOTAL_DECOMPRESSED:
+                raise DatasheetError("PDF 解压后内容超过上限，拒绝继续解析（疑似压缩炸弹）")
+            self.obj_streams[num] = s
+
+        self.cmaps: dict[int, dict[int, str]] = {}
+        for num, s in self.obj_streams.items():
+            if b"beginbfchar" in s or b"beginbfrange" in s:
+                self.cmaps[num] = _build_cmap(s.decode("latin-1", "replace"))
+
+        self.font_info: dict[int, _FontInfo] = {}
+        for num, body in self.objs.items():
+            if b"stream" in body:
+                continue
+            if b"/Font" not in body and b"ToUnicode" not in body:
+                continue
+            m = re.search(rb"/ToUnicode\s+(\d+)\s+0\s+R", body)
+            cmap = self.cmaps.get(int(m.group(1)), {}) if m else {}
+            is_type0 = b"Type0" in body or b"Identity-H" in body or any(k > 0xFF for k in cmap)
+            if is_type0:
+                dw = 0.5
+                widths: dict[int, float] = {}
+                dm = re.search(rb"/DW\s+(\d+)", body)
+                if dm:
+                    dw = int(dm.group(1)) / 1000.0
+                dm2 = re.search(rb"/DescendantFonts\s*\[\s*(\d+)\s+0\s+R", body)
+                sub_body = self.objs.get(int(dm2.group(1)), body) if dm2 else body
+                dws = re.search(rb"/DW\s+(\d+)", sub_body)
+                if dws:
+                    dw = int(dws.group(1)) / 1000.0
+                wm = re.search(rb"/W\s*\[", sub_body)
+                if wm:
+                    # /W 里含多层 [...] 子数组，需配对括号
+                    depth = 1
+                    pos = wm.end() - 1
+                    while pos < len(sub_body):
+                        if sub_body[pos:pos+1] == b"[":
+                            depth += 1
+                        elif sub_body[pos:pos+1] == b"]":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        pos += 1
+                    if depth == 0:
+                        widths, dw = _parse_cid_widths(sub_body[wm.end() - 1 : pos + 1][1:-1], dw)
+                self.font_info[num] = (cmap, 2, widths, dw)
+            else:
+                widths, dw = _parse_simple_widths(body)
+                self.font_info[num] = (cmap, 1, widths, dw)
+
+        # 全局兜底：所有资源字典中出现的 字体资源名 → 字体信息
+        global_fmap: dict[str, _FontInfo] = {}
+        for body in self.objs.values():
+            if b"stream" in body:
+                continue
+            for rname, fobj in _parse_font_refs(body).items():
+                if fobj in self.font_info:
+                    global_fmap[rname] = self.font_info[fobj]
+        self.global_fmap = global_fmap
+
+        # 页顺序：优先按 /Pages 的 /Kids 顺序（含一层嵌套 Pages），否则按对象号
+        self.pages = [
+            num for num, body in self.objs.items()
+            if b"stream" not in body and _PAGE_TYPE_RE.search(body)
+        ]
+        self.pages.sort()
+        page_order = self._page_tree_order()
+        ordered_pages = page_order if page_order else self.pages
+
+        content_fmaps: dict[int, dict[str, _FontInfo]] = {}
+        for pnum in ordered_pages:
+            pbody = self.objs.get(pnum, b"")
+            cm = re.search(rb"/Contents\s*(\[[^\]]*\]|\d+\s+0\s+R)", pbody, re.S)
+            if not cm:
+                continue
+            res = _find_resources_dict(pbody, self.objs)
+            fmap = dict(global_fmap)
+            fmap.update({
+                k: self.font_info[v]
+                for k, v in _parse_font_refs(_font_subdict(res, self.objs)).items()
+                if v in self.font_info
+            })
+            for r in re.finditer(rb"(\d+)\s+0\s+R", cm.group(1)):
+                content_fmaps[int(r.group(1))] = fmap
+
+        ordered_stream_nums: list[int] = []
+        for pnum in ordered_pages:
+            cm = re.search(rb"/Contents\s*(\[[^\]]*\]|\d+\s+0\s+R)", self.objs.get(pnum, b""), re.S)
+            if cm:
+                for r in re.finditer(rb"(\d+)\s+0\s+R", cm.group(1)):
+                    snum = int(r.group(1))
+                    if snum in self.obj_streams and snum not in ordered_stream_nums:
+                        ordered_stream_nums.append(snum)
+        seen = set(ordered_stream_nums)
+        for snum, s in self.obj_streams.items():
+            if snum not in seen and b"BT" in s and (b"Tj" in s or b"TJ" in s or b"'" in s):
+                ordered_stream_nums.append(snum)
+                content_fmaps.setdefault(snum, global_fmap)
+        self.ordered_streams: list[tuple[bytes, dict[str, _FontInfo]]] = [
+            (self.obj_streams[snum], content_fmaps.get(snum, global_fmap))
+            for snum in ordered_stream_nums
+        ]
+
+    def _page_tree_order(self) -> list[int]:
+        out: list[int] = []
+        pages_roots = [
+            num for num, body in self.objs.items()
+            if b"stream" not in body and re.search(rb"/Type\s*/Pages\b", body)
+        ]
+        # 只从没有被别的 Pages 引用的根节点出发
+        referenced = set()
+        for r in pages_roots:
+            km = re.search(rb"/Kids\s*\[([^\]]*)\]", self.objs.get(r, b""), re.S)
+            if km:
+                referenced.update(int(m.group(1)) for m in re.finditer(rb"(\d+)\s+0\s+R", km.group(1)))
+        roots = [r for r in pages_roots if r not in referenced] or pages_roots
+
+        def walk(node: int, depth: int) -> None:
+            if depth > 32:
+                return
+            body = self.objs.get(node, b"")
+            if re.search(rb"/Type\s*/Pages\b", body):
+                km = re.search(rb"/Kids\s*\[([^\]]*)\]", body, re.S)
+                if km:
+                    for m in re.finditer(rb"(\d+)\s+0\s+R", km.group(1)):
+                        walk(int(m.group(1)), depth + 1)
+            elif _PAGE_TYPE_RE.search(body) and node not in out:
+                out.append(node)
+
+        for r in roots:
+            walk(r, 0)
+        for p in self.pages:
+            if p not in out:
+                out.append(p)
+        return out
+
+    @staticmethod
+    def _extract_fragments(
+        stream: bytes, fmap: dict[str, _FontInfo]
+    ) -> list[tuple[float, float, float, float, str]]:
+        """返回片段列表 (user_x, user_y, user_fs, advance_user_x, text)。"""
+        if b"BT" not in stream or (b"Tj" not in stream and b"TJ" not in stream and b"'" not in stream):
+            return []
+        frags: list[tuple[float, float, float, float, str]] = []
+        operands: list[tuple] = []
+        in_text = False
+        ctm: tuple[float, ...] = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        ctm_stack: list[tuple[float, ...]] = []
+        x, y, line_x, line_y = 0.0, 0.0, 0.0, 0.0
+        dir_x, dir_y = 1.0, 0.0
+        fs = 12.0
+        leading = 0.0
+        cs = 0.0
+        ws = 0.0
+        cur_font: _FontInfo = ({}, 1, {}, 0.5)
+
+        def _decode_with_width(tok_b: bytes) -> tuple[str, float]:
+            cmap, cb, widths, dw = cur_font
+            if tok_b.startswith(b"("):
+                raw = _decode_literal(tok_b)
+                if cmap:
+                    chars: list[str] = []
+                    wsum = 0.0
+                    step = 2 if cb == 2 else 1
+                    for idx in range(0, len(raw) - (len(raw) % step), step):
+                        code = int.from_bytes(raw[idx : idx + step], "big")
+                        if code in cmap:
+                            ch = cmap[code]
+                            chars.append(ch)
+                            wsum += (widths.get(code, dw) * fs + cs) * max(1, len(ch))
+                        if cb == 1 and code == 32:
+                            wsum += ws
+                    # 未命中 cmap 的字符不贡献宽度（多为私有区符号）
+                    return "".join(chars), wsum
+                s_txt = raw.decode("cp1252", "replace")
+                wsum = 0.0
+                for byte in raw:
+                    wsum += widths.get(byte, dw) * fs + cs
+                    if byte == 32:
+                        wsum += ws
+                return s_txt, wsum
+            # 十六进制字符串
+            hx = re.sub(rb"\s+", b"", tok_b[1:-1])
+            if len(hx) % 2:
+                hx += b"0"
+            try:
+                raw = bytes.fromhex(hx.decode("ascii"))
             except ValueError:
-                pass
-            if len(operands) > 16:
-                operands = operands[-16:]
-        elif kind == "name":
-            operands.append(("name", tok.decode("latin-1", "replace")))
-        elif kind == "op":
-            op = tok.decode("latin-1")
-            if op == "Tj":
-                if operands and operands[-1][0] == "str":
-                    pieces.append(operands[-1][1])
-            elif op == "TJ":
-                if operands and operands[-1][0] == "arr":
-                    buf: list[str] = []
-                    for k, v in operands[-1][1]:
-                        if k == "str":
-                            buf.append(v)
-                        elif k == "num" and v <= -180:
-                            buf.append(" ")
-                    pieces.append("".join(buf))
-            elif op in ("'", '"'):
-                if operands and operands[-1][0] == "str":
-                    pieces.append("\n" + operands[-1][1])
-            elif op in ("Td", "TD", "T*", "Tm", "ET", "BT"):
-                if pieces and not pieces[-1].endswith("\n"):
-                    pieces.append("\n")
-            operands.clear()
-    return "".join(pieces)
+                return "", 0.0
+            return _decode_hex_with_width(raw, cmap, cb, widths, dw)
+
+        def _decode_hex_with_width(raw: bytes, cmap: dict[int, str], cb: int, widths: dict[int, float], dw: float) -> tuple[str, float]:
+            chars: list[str] = []
+            wsum = 0.0
+            step = 2 if cb == 2 else 1
+            for idx in range(0, len(raw) - (len(raw) % step), step):
+                code = int.from_bytes(raw[idx : idx + step], "big")
+                if cmap:
+                    if code in cmap:
+                        ch = cmap[code]
+                        chars.append(ch)
+                        wsum += (widths.get(code, dw) * fs + cs) * max(1, len(ch))
+                else:
+                    if cb == 2:
+                        ch = chr(code) if code >= 32 and not (0xD800 <= code <= 0xDFFF) else ""
+                        chars.append(ch)
+                        wsum += widths.get(code, dw) * fs + cs
+                    else:
+                        ch = bytes([code]).decode("cp1252", "replace")
+                        chars.append(ch)
+                        wsum += widths.get(code, dw) * fs + cs
+                if cb == 1 and code == 32:
+                    wsum += ws
+            return "".join(chars), wsum
+
+        def _emit_text(s_raw: str, w: float) -> None:
+            nonlocal x, y
+            s = _clean_piece(s_raw)
+            if not s:
+                # 片段被过滤时仍推进 x，避免后续片段坐标重叠
+                x += w * dir_x
+                y += w * dir_y
+                return
+            ux, uy = _ctm_point(x, y, ctm)
+            sy_scale = math.hypot(ctm[2], ctm[3]) or 1.0
+            ux2, _uy2 = _ctm_point(x + w * dir_x, y + w * dir_y, ctm)
+            adv = ux2 - ux
+            frags.append((ux, uy, fs * sy_scale, adv, s))
+            x += w * dir_x
+            y += w * dir_y
+
+        pos = 0
+        while True:
+            m = _TOKEN_RE.search(stream, pos)
+            if m is None:
+                break
+            pos = m.end()
+            kind = m.lastgroup
+            tok = m.group(0)
+            if kind == "op" and tok == b"BI":
+                # 跳过内嵌图像 BI ... ID <data> EI，防止压缩像素数据被误解析为文本算子
+                im = re.compile(rb"(?:^|[\s])ID[\r\n\s]").search(stream, pos)
+                if im:
+                    dstart = im.end()
+                    head_bi = stream[max(0, m.start() - 64) : im.start()]
+                    skipped = False
+                    if b"Fl" in head_bi or b"Flate" in head_bi:
+                        try:
+                            dec = zlib.decompressobj()
+                            out_img = dec.decompress(stream[dstart:], MAX_STREAM_BYTES + 1)
+                            if dec.eof and len(out_img) <= MAX_STREAM_BYTES:
+                                used = len(stream) - dstart - len(dec.unused_data)
+                                tail_pos = dstart + used
+                                eim = re.compile(rb"[\s]EI(?=[\s])").search(stream, tail_pos, tail_pos + 64)
+                                if eim:
+                                    pos = eim.end()
+                                    skipped = True
+                        except zlib.error:
+                            skipped = False
+                    if not skipped:
+                        eim = re.compile(rb"[\s\r\n]EI[\s\r\n]").search(stream, dstart)
+                        if eim:
+                            pos = eim.end()
+                    operands.clear()
+                    continue
+            if kind in ("lit", "hex"):
+                if in_text:
+                    s_dec, w_dec = _decode_with_width(tok)
+                    operands.append(("str", s_dec, w_dec))
+            elif kind == "arr":
+                if in_text:
+                    inner: list[tuple] = []
+                    for im in _TOKEN_RE.finditer(tok[1:-1]):
+                        if im.lastgroup in ("lit", "hex"):
+                            s_dec, w_dec = _decode_with_width(im.group(0))
+                            inner.append(("s", s_dec, w_dec))
+                        elif im.lastgroup == "num":
+                            try:
+                                inner.append(("k", float(im.group(0))))
+                            except ValueError:
+                                pass
+                    operands.append(("arr", inner))
+            elif kind == "num":
+                try:
+                    operands.append(("num", float(tok)))
+                except ValueError:
+                    pass
+            elif kind == "name":
+                operands.append(("name", tok[1:].decode("latin-1", "replace")))
+            elif kind == "op":
+                op = tok.decode("latin-1")
+                nums = [o[1] for o in operands if o[0] == "num"]
+                names = [o[1] for o in operands if o[0] == "name"]
+                if op == "q":
+                    ctm_stack.append(ctm)
+                elif op == "Q":
+                    ctm = ctm_stack.pop() if ctm_stack else (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+                elif op == "cm" and len(nums) >= 6:
+                    ctm = _mat_mul(tuple(nums[-6:]), ctm)
+                elif op == "BT":
+                    in_text = True
+                    x = y = line_x = line_y = 0.0
+                    dir_x, dir_y = 1.0, 0.0
+                    operands.clear()
+                    continue
+                elif op == "ET":
+                    in_text = False
+                    operands.clear()
+                    continue
+
+                if in_text:
+                    if op == "Tf":
+                        if names:
+                            cur_font = fmap.get(names[-1], ({}, 1, {}, 0.5))
+                        if nums:
+                            fs = max(1.0, min(500.0, abs(nums[-1])))
+                    elif op == "Tc" and nums:
+                        cs = nums[-1]
+                    elif op == "Tw" and nums:
+                        ws = nums[-1]
+                    elif op == "TL" and nums:
+                        leading = nums[-1]
+                    elif op == "Tm" and len(nums) >= 6:
+                        a, b, c, d, e, f = nums[-6:]
+                        line_x, line_y = e, f
+                        x, y = line_x, line_y
+                        # 文本前进方向在 CTM 下的单位向量
+                        ux1, uy1 = _ctm_point(a, b, ctm)
+                        ux0, uy0 = _ctm_point(0.0, 0.0, ctm)
+                        vx, vy = ux1 - ux0, uy1 - uy0
+                        norm = math.hypot(vx, vy)
+                        if norm > 1e-9:
+                            dir_x, dir_y = vx / norm, vy / norm
+                    elif op in ("Td", "TD") and len(nums) >= 2:
+                        line_x += nums[-2]
+                        line_y += nums[-1]
+                        x, y = line_x, line_y
+                        if op == "TD":
+                            leading = -nums[-1]
+                    elif op == "T*":
+                        line_y -= leading or (fs * 1.2)
+                        x, y = line_x, line_y
+                    elif op in ("Tj", "'", '"'):
+                        strs = [(o[1], o[2]) for o in operands if o[0] == "str"]
+                        if strs:
+                            if op in ("'", '"'):
+                                line_y -= leading or (fs * 1.2)
+                                x, y = line_x, line_y
+                            _emit_text(strs[-1][0], strs[-1][1])
+                    elif op == "TJ":
+                        arrs = [o[1] for o in operands if o[0] == "arr"]
+                        if arrs:
+                            buf: list[str] = []
+                            total_w = 0.0
+                            for item in arrs[-1]:
+                                if item[0] == "s":
+                                    s_clean = _clean_piece(item[1])
+                                    if s_clean:
+                                        buf.append(s_clean)
+                                    total_w += item[2]
+                                elif item[0] == "k":
+                                    kval = item[1]
+                                    shift = -kval / 1000.0 * fs
+                                    if kval <= -150 and (not buf or not buf[-1].endswith(" ")):
+                                        buf.append(" ")
+                                    total_w += shift
+                            s_clean = _clean_piece("".join(buf))
+                            if s_clean:
+                                ux, uy = _ctm_point(x, y, ctm)
+                                sy_scale = math.hypot(ctm[2], ctm[3]) or 1.0
+                                ux2, _uy2 = _ctm_point(x + total_w * dir_x, y + total_w * dir_y, ctm)
+                                frags.append((ux, uy, fs * sy_scale, ux2 - ux, s_clean))
+                            x += total_w * dir_x
+                            y += total_w * dir_y
+                operands.clear()
+                if len(operands) > 32:
+                    operands = operands[-16:]
+        return frags
+
+    @staticmethod
+    def _lines_from_fragments(frags: list[tuple[float, float, float, float, str]]) -> list[str]:
+        """把片段按 y 聚成表格行、按 x 排序，以 Tab（大间距）或空格连接。"""
+        if not frags:
+            return []
+        items = sorted(frags, key=lambda t: (-t[1], t[0]))
+        clusters: list[list] = []  # [mean_y, min_fs, [items...]]
+        for it in items:
+            _x, y, fs, _adv, _txt = it
+            placed = False
+            for cl in clusters:
+                tol = max(1.8, 0.32 * min(cl[1], fs))
+                if abs(cl[0] - y) <= tol:
+                    cl[2].append(it)
+                    cl[0] = sum(t[1] for t in cl[2]) / len(cl[2])
+                    cl[1] = min(cl[1], fs)
+                    placed = True
+                    break
+            if not placed:
+                clusters.append([y, fs, [it]])
+        clusters.sort(key=lambda c: -c[0])
+        out_lines: list[str] = []
+        for _mean_y, _min_fs, row_items in clusters:
+            row_items.sort(key=lambda t: t[0])
+            buf: list[str] = []
+            prev_end: float | None = None
+            prev_fs = 12.0
+            for x, _y, fs, adv, txt in row_items:
+                end_x = x + max(0.0, adv)
+                if prev_end is not None:
+                    gap = x - prev_end
+                    if gap > max(8.0, 1.2 * min(fs, prev_fs)):
+                        if buf and not buf[-1].endswith(("\t", " ")):
+                            buf.append("\t")
+                    elif gap > 0.25 * min(fs, prev_fs) and not (
+                        buf and buf[-1].endswith((" ", "\t"))
+                    ) and not txt.startswith(" "):
+                        buf.append(" ")
+                buf.append(txt)
+                prev_end = max(prev_end, end_x) if prev_end is not None else end_x
+                prev_fs = fs
+            line = "".join(buf).strip()
+            if line:
+                out_lines.append(line)
+        return out_lines
+
+    def extract_text(self) -> tuple[str, int, int]:
+        """返回 (重建后的全文, 抽取到文本的流数, 候选内容流数)。"""
+        lines: list[str] = []
+        text_streams = 0
+        candidates = 0
+        for s, fmap in self.ordered_streams:
+            if b"BT" not in s or (b"Tj" not in s and b"TJ" not in s and b"'" not in s):
+                continue
+            candidates += 1
+            page_lines = self._lines_from_fragments(self._extract_fragments(s, fmap))
+            if page_lines:
+                text_streams += 1
+                lines.extend(page_lines)
+        text = "\n".join(lines)
+        if len(text) > MAX_TEXT_CHARS:
+            text = text[:MAX_TEXT_CHARS]
+        return text, text_streams, candidates
 
 
 def extract_pdf_text(path: str) -> dict:
@@ -256,57 +874,21 @@ def extract_pdf_text(path: str) -> dict:
     if b"/Encrypt" in data:
         raise DatasheetError(f"PDF 已加密，无法提取文本: {path}")
 
-    streams: list[bytes] = []
-    total = 0
-    for m in _STREAM_RE.finditer(data):
-        raw = m.group(1)
-        # 先尝试 FlateDecode（PDF 绝大多数内容流）；失败则按原文使用
-        out = None
-        try:
-            dec = zlib.decompressobj()
-            chunk = dec.decompress(raw, MAX_STREAM_BYTES + 1)
-            if len(chunk) > MAX_STREAM_BYTES:
-                continue
-            out = chunk
-        except zlib.error:
-            out = raw if b"BT" in raw and (b"Tj" in raw or b"TJ" in raw) else None
-        if out is None:
-            continue
-        total += len(out)
-        if total > MAX_TOTAL_DECOMPRESSED:
-            raise DatasheetError("PDF 解压后内容超过上限，拒绝继续解析（疑似压缩炸弹）")
-        streams.append(out)
-
-    # 1) 先收集全部 ToUnicode CMap
-    cmap: dict[int, str] = {}
-    for s in streams:
-        if b"beginbfchar" in s or b"beginbfrange" in s:
-            cmap.update(_build_cmap(s.decode("latin-1", "replace")))
-    code_bytes = 2 if any(k > 0xFF for k in cmap) else 1
-
-    # 2) 再抽取内容流文本
-    chunks: list[str] = []
-    text_streams = 0
-    for s in streams:
-        piece = _extract_from_content(s, cmap, code_bytes)
-        if piece:
-            text_streams += 1
-            chunks.append(piece)
-    text = "\n".join(chunks)
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"[ \t]+\n", "\n", text)
-    text = re.sub(r"\n{2,}", "\n", text)
-    text = text.strip()
-    if len(text) > MAX_TEXT_CHARS:
-        text = text[:MAX_TEXT_CHARS]
+    try:
+        doc = _PdfTextExtractor(data)
+    except DatasheetError:
+        raise
+    except Exception as exc:  # 防御：解析畸形对象结构时给出可读错误而非栈崩溃
+        raise DatasheetError(f"PDF 结构解析失败: {path}: {type(exc).__name__}: {exc}") from None
+    text, text_streams, candidates = doc.extract_text()
     if not text:
         raise DatasheetError(
             f"PDF 中没有抽取到文本（可能是扫描件/纯图片，或使用了未支持的压缩滤波器）: {path}"
         )
-    pages = len(re.findall(rb"/Type\s*/Page\b", data))
+    pages = len(doc.pages) or len(_PAGE_TYPE_RE.findall(data))
     return {
         "pages_estimate": pages,
-        "streams": len(streams),
+        "streams": len(doc.obj_streams) or candidates,
         "text_streams": text_streams,
         "chars": len(text),
         "text": text,
@@ -321,27 +903,72 @@ def extract_pdf_text(path: str) -> dict:
 _FIELD_ALIASES: dict[str, tuple[tuple[str, ...], str]] = {
     "vds_max": (("vdsmax", "vds", "vdss", "drainsourcevoltage"), "V"),
     "vgs_max": (("vgsmax", "vgs", "vgss", "gatesourcevoltage"), "V"),
-    "pd_max": (("pdmax", "pd", "powerdissipation", "最大功耗"), "W"),
-    "tj_max": (("tjmax", "tj", "junctiontemperaturemax", "maxjunctiontemperature", "最高结温"), "°C"),
+    "pd_max": (
+        ("pdmax", "pd", "powerdissipation", "powerrating", "ratedpower", "powerwatts", "最大功耗", "额定功率"),
+        "W",
+    ),
+    "tj_max": (
+        ("tjmax", "tj", "junctiontemperaturemax", "maxjunctiontemperature", "最高结温", "最高工作结温"),
+        "°C",
+    ),
     "ta_max": (("tamax", "maxambienttemperature", "最大环境温度"), "°C"),
     "r_theta_ja": (
-        ("rthetaja", "rthja", "thermalresistancejunctiontoambient", "结到环境热阻"),
+        (
+            "rthetaja", "rthja", "thermalresistancejunctiontoambient",
+            "junctiontoambient", "maximumjunctiontoambient", "结到环境热阻",
+        ),
         "°C/W",
     ),
     "r_theta_jc": (
-        ("rthetajc", "rthjc", "thermalresistancejunctiontocase", "结到外壳热阻"),
+        ("rthetajc", "rthjc", "thermalresistancejunctiontocase", "junctiontocase", "结到外壳热阻"),
         "°C/W",
     ),
-    "vin_max": (("vinmax", "vin", "inputvoltagemax"), "V"),
-    "vout": (("vout", "voutnom", "outputvoltage"), "V"),
-    "iout_max": (("ioutmax", "iout", "outputcurrentmax"), "A"),
+    # 只收明确带 max/上限语义的别名：裸 "VIN"/"Input Voltage" 在手册里常是测试条件或工作范围，
+    # 把 VIN=4.75V 当成最大耐压属于危险错配（宁可漏报、不可错配）。
+    "vin_max": (("vinmax", "inputvoltagemax", "maximuminputvoltage", "maxinputvoltage", "最大输入电压", "输入电压上限"), "V"),
+    "vout": (("voutnom", "nominaloutputvoltage", "标称输出电压"), "V"),
+    "iout_max": (("ioutmax", "outputcurrentmax", "maximumoutputcurrent", "maxoutputcurrent", "最大输出电流"), "A"),
     "esd_hbm_v": (("esdhbm", "esdhbmv"), "V"),
+    # 无源器件/通用额定值（供 component_derating 的 rated_key 使用）
+    "voltage_rating": (
+        (
+            "voltagerating", "ratedvoltage", "maxworkingvoltage", "maximumworkingvoltage",
+            "workingvoltage", "rateddcvoltage", "耐压", "额定电压", "最大工作电压",
+        ),
+        "V",
+    ),
+    "rated_current": (("ratedcurrent", "maxratedcurrent", "额定电流"), "A"),
 }
+
+# 描述性标签的前缀短语（压缩后匹配；限长避免吞掉正文整句）
+_LABEL_PHRASES: tuple[tuple[str, str], ...] = (
+    ("maximumjunctiontoambient", "r_theta_ja"),
+    ("junctiontoambient", "r_theta_ja"),
+    ("thermalresistancejunctiontoambient", "r_theta_ja"),
+    ("junctionandstoragetemperaturerange", "tj_max"),
+    ("maximumjunctiontemperature", "tj_max"),
+    ("operatingjunctiontemperature", "tj_max"),
+    ("drainsourcevoltage", "vds_max"),
+    ("gatesourcevoltage", "vgs_max"),
+    ("powerdissipation", "pd_max"),
+    ("powerrating", "pd_max"),
+    ("ratedpower", "pd_max"),
+    ("maximuminputvoltage", "vin_max"),
+    ("inputvoltagemax", "vin_max"),
+    ("maximumoutputcurrent", "iout_max"),
+    ("outputcurrentmax", "iout_max"),
+    ("voltagerating", "voltage_rating"),
+    ("ratedvoltage", "voltage_rating"),
+    ("maximumworkingvoltage", "voltage_rating"),
+    ("maxworkingvoltage", "voltage_rating"),
+    ("ratedcurrent", "rated_current"),
+    ("operatingtemperature", "ta_max"),  # 仅在工作温度短语前缀且同行含上限时取最大值
+)
 
 _ALIAS_INDEX: dict[str, tuple[str, str]] = {}
 for _canon, (_aliases, _unit) in _FIELD_ALIASES.items():
     for _a in _aliases:
-        _ALIAS_INDEX[_a] = (_canon, _unit)
+        _ALIAS_INDEX[re.sub(r"[^a-z0-9\u4e00-\u9fff]", "", _a)] = (_canon, _unit)
 
 
 def _compact_key(key: str) -> str:
@@ -350,10 +977,15 @@ def _compact_key(key: str) -> str:
     return re.sub(r"[^a-z0-9\u4e00-\u9fff]", "", text)
 
 
+def _default_unit(canon: str) -> str:
+    return _FIELD_ALIASES[canon][1] if canon in _FIELD_ALIASES else ""
+
+
 def _norm_unit(unit: str | None, default: str) -> str:
     if not unit:
         return default
-    u = unit.strip().replace("℃", "°C").replace("μ", "u").replace("µ", "u")
+    u = re.sub(r"\s+", "", unit.strip().replace("℃", "°C").replace("μ", "u").replace("µ", "u"))
+    u = u.rstrip(".")
     return u or default
 
 
@@ -365,6 +997,109 @@ _TABLE_RE = re.compile(
     r"^[ \t]*([A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fffθΘ()/·._\- ]{0,32}?)"
     r"[ \t]{2,}([-+]?\d+(?:\.\d+)?)[ \t]*([A-Za-zµμΩ°%/·\-]+)?[ \t]*$"
 )
+
+# 严格的整 token 数值（可带 ± 前缀，不含字母尾缀，故 10s / 10M 不会被误当数值）
+_NUM_TOKEN_RE = re.compile(r"^[±+\-]?\d+(?:\.\d+)?$")
+_NUM_WITH_UNIT_RE = re.compile(r"^[±+\-]?(\d+(?:\.\d+)?)\s*([A-Za-zµμΩ°%/·\-]{1,8})\.?$")
+_FRAC_WATT_RE = re.compile(r"^(\d+)\s*/\s*(\d+)\s*(W|WATT|WATTS)$", re.I)
+_UNIT_TOKEN_RE = re.compile(r"^[A-Za-zµμΩ°%/·\-]{1,10}$")
+
+
+def _match_label_token(tok: str) -> tuple[str, str] | None:
+    """把候选标签片段匹配到规范字段；返回 (字段名, 默认单位)。"""
+    ck = _compact_key(tok)
+    if not ck:
+        return None
+    hit = _ALIAS_INDEX.get(ck)
+    if hit:
+        return hit
+    for phrase, canon in _LABEL_PHRASES:
+        if ck.startswith(phrase) and len(ck) - len(phrase) <= 26:
+            return canon, _default_unit(canon)
+    return None
+
+
+_BARE_SYMBOL_ALIASES = frozenset({
+    "vdsmax", "vds", "vdss", "vgsmax", "vgs", "vgss", "pdmax", "pd", "tjmax", "tj",
+    "vinmax", "voutnom", "ioutmax",
+})
+
+
+def _parse_numeric_token(tok: str, allow_fraction: bool) -> tuple[float, str | None] | None:
+    t = tok.rstrip(",;.")
+    if not t:
+        return None
+    if t.startswith("=") or "," in t:
+        return None
+    if _NUM_TOKEN_RE.match(t):
+        val = float(t.lstrip("±"))
+        return (val, None) if math.isfinite(val) else None
+    mwu = _NUM_WITH_UNIT_RE.match(t)
+    if mwu and "," not in t:
+        val = float(mwu.group(1))
+        u = mwu.group(2)
+        if u.lower() in ("v", "kv", "mv", "a", "ma", "w", "mw", "kw", "c", "°c", "°c/w", "c/w", "ohm", "ω"):
+            return val, u
+    if allow_fraction:
+        mf = _FRAC_WATT_RE.match(t)
+        if mf and int(mf.group(2)) != 0:
+            val = int(mf.group(1)) / int(mf.group(2))
+            return (val, mf.group(3)) if math.isfinite(val) else None
+    return None
+
+
+def _numbers_after_label(rest: str, canon: str) -> tuple[float, str | None] | None:
+    """从标签之后的剩余文本里提取数值与单位（保守规则见模块文档）。"""
+    toks = [t for t in re.split(r"[\s\t]+", rest.strip()) if t]
+    if not toks:
+        return None
+    allow_frac = canon == "pd_max"
+    # 最高结温范围（-55 to 150 °C）：取范围内最大值
+    if canon in ("tj_max", "ta_max"):
+        range_m = re.search(
+            r"([-+]?\d+(?:\.\d+)?)\s*(?:to|~|～|-)\s*([-+]?\d+(?:\.\d+)?)\s*(°?\s*C)",
+            rest,
+            re.I,
+        )
+        if range_m:
+            hi = max(float(range_m.group(1)), float(range_m.group(2)))
+            return hi, "°C"
+    # 找到第一个数值 token，然后收集连续数值 token（Typ/Max 多列取末列）
+    nums: list[float] = []
+    inline_unit: str | None = None
+    started = False
+    unit_after = ""
+    for i, tok in enumerate(toks):
+        pu = _parse_numeric_token(tok, allow_frac)
+        if pu is None:
+            clean_tok = tok.rstrip(",;")
+            if clean_tok != tok and clean_tok:
+                pu = _parse_numeric_token(clean_tok, allow_frac)
+        if pu is not None:
+            val = pu[0]
+            unit_u = pu[1]
+            nums.append(val)
+            started = True
+            if unit_u and inline_unit is None:
+                inline_unit = unit_u
+            continue
+        if started:
+            # 数值序列结束：检查后续 1–2 个 token 是否构成单位（如 ° 与 C 分开）
+            if _UNIT_TOKEN_RE.match(tok) and tok in ("°", "C", "V", "A", "W", "mA", "mW", "°C", "°C/W", "C/W", "Ω"):
+                if tok == "°" and i + 1 < len(toks) and toks[i + 1].rstrip(".,") in ("C", "C/W"):
+                    unit_after = "°" + toks[i + 1].rstrip(".,")
+                else:
+                    unit_after = tok
+            break
+    if not nums:
+        return None
+    # 多列数值取末列（Typ/Max 中 Max 通常在右，且热阻取更大值更保守）；单列取自身
+    val = max(nums) if canon in ("tj_max", "ta_max") else (sorted(nums)[len(nums) // 2] if canon == "vout" else nums[-1])
+    unit = inline_unit or unit_after or _default_unit(canon)
+    if not math.isfinite(val):
+        return None
+    return val, _norm_unit(unit, _default_unit(canon))
+
 
 _SNIPPET_KEYWORDS = (
     "absolute maximum",
@@ -384,46 +1119,106 @@ _SNIPPET_KEYWORDS = (
 def parse_datasheet_fields(text: str) -> dict:
     """从数据手册纯文本里抽取关键参数与相关片段。
 
-    识别两种行格式：
-    - ``键: 值 单位`` / ``键 = 值 单位``（如 ``VDS(max): 30 V``、``RθJA = 62.5 °C/W``）
-    - 表格行：键与值之间至少两个空格或一个制表符（如 ``VDS(max)    30    V``）
+    识别三类格式：
+    - ``键: 值 单位`` / ``键 = 值 单位``（如 ``VDS(max): 30 V``）；
+    - 表格行：键与值之间两个以上空格或制表符（如 ``RthJA    62.5    C/W``）；
+    - PDF 坐标重建后的表格行 / 描述性标签行（如 ``Drain-Source Voltage\\tVDS\\t30\\tV``、
+      ``Maximum Junction-to-Ambient ...\\t70\\t90\\t°C/W`` 取 Max 列 90、
+      ``Junction and Storage Temperature Range -55 to 150 °C`` 取上限 150）。
 
     同名参数出现多次时**保留首次出现的值**并在 ``conflicts`` 里记录其余取值，
     让人看到手册里可能存在多个测试条件，而不是静默覆盖。
     """
     fields: dict[str, dict] = {}
     conflicts: dict[str, list[float]] = {}
+
+    def _record(name: str, value: float, unit: str | None, line: str) -> None:
+        u = _norm_unit(unit, _default_unit(name))
+        if not math.isfinite(value):
+            return
+        if name in fields:
+            if u == fields[name]["unit"] and value != fields[name]["value"]:
+                if value not in conflicts.setdefault(name, []):
+                    conflicts[name].append(value)
+            return
+        fields[name] = {"value": value, "unit": u, "line": line[:200]}
+
     if not isinstance(text, str):
         return {"fields": {}, "conflicts": {}, "snippets": []}
-    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    norm_text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = norm_text.split("\n")
+    handled_idx: set[int] = set()
+
+    # 1) 经典 KV / 多空格表格行
+    for idx, raw_line in enumerate(lines):
         line = raw_line.strip()
         if not line or len(line) > 240:
             continue
         m = _KV_RE.match(line) or _TABLE_RE.match(line)
         if not m:
             continue
-        key, value_text, unit = m.group(1), m.group(2), (m.group(3) if m.lastindex else None)
-        canon = _ALIAS_INDEX.get(_compact_key(key))
-        if not canon:
+        key, value_text, unit = m.group(1), m.group(2), m.group(3)
+        canon_info = _ALIAS_INDEX.get(_compact_key(key))
+        if not canon_info:
             continue
-        name, default_unit = canon
+        name = canon_info[0]
         try:
             value = float(value_text)
         except (ValueError, OverflowError):
             continue
-        if not math.isfinite(value):
+        _record(name, value, unit, line)
+        handled_idx.add(idx)
+
+    # 2) 标签在前的描述性/坐标重建表格行（词前缀最长匹配 + 严格数值 token）
+    for idx, raw_line in enumerate(lines):
+        if idx in handled_idx:
             continue
-        if name in fields:
-            if _norm_unit(unit, default_unit) == fields[name]["unit"] and value != fields[name]["value"]:
-                conflicts.setdefault(name, []).append(value)
+        line = raw_line.strip()
+        if not line or len(line) > 200:
             continue
-        fields[name] = {
-            "value": value,
-            "unit": _norm_unit(unit, default_unit),
-            "line": line[:200],
-        }
+        words = line.split()
+        if len(words) < 2:
+            continue
+        max_n = min(len(words) - 1, 8)
+        best: tuple[int, str, re.Match] | None = None
+        # 采用“最短命中前缀即停”：一旦标签短语匹配成功，后续内容都属于数值/单位列，
+        # 避免前缀规则把数值单元格也吞进标签导致 rest 里没有数字。
+        for n in range(1, max_n + 1):
+            label_str = " ".join(words[:n])
+            info = _match_label_token(label_str)
+            if info is None:
+                continue
+            ck_label = _compact_key(label_str)
+            pat = re.compile(r"^\s*" + r"\s+".join(re.escape(w) for w in words[:n]))
+            m = pat.match(raw_line.strip())
+            if not m:
+                continue
+            rest_cand = raw_line.strip()[m.end():].lstrip()
+            if info[0] == "vout" and "=" in rest_cand:
+                continue
+            if ck_label in _BARE_SYMBOL_ALIASES:
+                # 裸符号行只接受直接给数值（VDS  30 V）；带 = / 冒号的多半是测试条件，
+                # KV 赋值形式已由 Pass 1 处理，这里拒绝以免把 VDS=30V,VGS=0V 条件当额定值。
+                if "=" in rest_cand or ":" in rest_cand:
+                    continue
+                first_tok = re.split(r"\s+", rest_cand.strip(), maxsplit=1)[0] if rest_cand.strip() else ""
+                if not first_tok or _parse_numeric_token(first_tok, False) is None:
+                    continue
+            best = (n, info[0], m)
+            break
+        if best is None:
+            continue
+        _n_best, name, m_obj = best
+        stripped_line = raw_line.strip()
+        rest = stripped_line[m_obj.end() :]
+        parsed_nv = _numbers_after_label(rest, name)
+        if parsed_nv is None:
+            continue
+        value, unit = parsed_nv
+        _record(name, value, unit, stripped_line)
+
     snippets: list[str] = []
-    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    for raw_line in lines:
         line = raw_line.strip()
         if not line:
             continue

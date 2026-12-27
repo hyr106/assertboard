@@ -34,6 +34,7 @@ from assertboard.evaluators import Context, available_kinds, evaluate  # noqa: E
 from assertboard.evidence import datasheet as ds  # noqa: E402
 from assertboard.evidence import spice as sp  # noqa: E402
 from assertboard.evidence import supply as sup  # noqa: E402
+from assertboard.evidence import supply_fetch as sf  # noqa: E402
 from assertboard.evidence.netlist import Component, Netlist  # noqa: E402
 from assertboard.intent_params import snapshot_intent_error  # noqa: E402
 from assertboard.llm.prompt import KIND_SPECS, PARAM_TYPES, check_param_types  # noqa: E402
@@ -362,6 +363,88 @@ class TestDatasheetExtraction(unittest.TestCase):
         self.assertIn("hello", info["text"])
         self.assertIn("world", info["text"])
         self.assertIn("!", info["text"])
+
+    def test_positional_table_tj_spaces_and_inline_image(self):
+        """模拟真实手册：按 x/y 定位的多列单元格 + TJ 内嵌空格 + BI 内嵌图像干扰。"""
+        def row(y: float, cols: list[tuple[float, str]]) -> bytes:
+            parts = []
+            for cx, txt in cols:
+                esc = txt.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+                parts.append(f"1 0 0 1 {cx} {y} Tm [({esc})] TJ".encode("latin-1"))
+            return b"\n".join(parts) + b"\n"
+
+        content = (
+            b"BT /F1 10 Tf\n"
+            + row(720, [(50, "Absolute Maximum Ratings")])
+            + row(700, [(50, "Drain-Source"), (105, "Voltage"), (200, "VDS"), (260, "30"), (285, "V")])
+            + row(682, [(50, "Gate-Source Voltage"), (200, "VGS"), (260, "±12"), (285, "V")])
+            + b"ET\nBI /W 2 /H 2 /F /FlateDecode ID \x78\x9c(garbage Tj) \x00\x01\xff EI\n"
+        )
+        stream = zlib.compress(content)
+        out = (
+            b"%PDF-1.4\n"
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>\nendobj\n"
+            b"4 0 obj\n<< /Length " + str(len(stream)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+            + stream + b"\nendstream\nendobj\n"
+            b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+            b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+        )
+        path = os.path.join(self.dir, "table.pdf")
+        with open(path, "wb") as f:
+            f.write(out)
+        info = ds.extract_pdf_text(path)
+        self.assertNotIn("garbage", info["text"])
+        parsed = ds.parse_datasheet_fields(info["text"])
+        fields = parsed["fields"]
+        self.assertEqual(fields["vds_max"]["value"], 30.0)
+        self.assertEqual(fields["vgs_max"]["value"], 12.0)
+
+    def test_objstm_compressed_page_and_font_dicts(self):
+        """现代 PDF 把 Page/Resources/Font 字典压进 /ObjStm 时仍能按页抽取文本。"""
+        content = b"BT /F1 12 Tf 72 720 Td (VDS(max): 30 V) Tj ET\n"
+        compressed = zlib.compress(content)
+        # 两个内嵌对象：编号 3 偏移 0，编号 6 偏移 off1
+        first_obj = b"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 6 0 R >> >> /Contents 4 0 R >>"
+        second_obj = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+        off1 = len(first_obj) + 1
+        header = f"3 0 6 {off1} ".encode("ascii")
+        objstm_data = zlib.compress(header + first_obj + b" " + second_obj)
+        out = (
+            b"%PDF-1.5\n"
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            b"4 0 obj\n<< /Length " + str(len(compressed)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+            + compressed + b"\nendstream\nendobj\n"
+            b"10 0 obj\n<< /Type /ObjStm /N 2 /First " + str(len(header)).encode()
+            + b" /Length " + str(len(objstm_data)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+            + objstm_data + b"\nendstream\nendobj\n"
+            b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+        )
+        path = os.path.join(self.dir, "objstm.pdf")
+        with open(path, "wb") as f:
+            f.write(out)
+        info = ds.extract_pdf_text(path)
+        self.assertEqual(info["pages_estimate"], 1)
+        self.assertEqual(ds.parse_datasheet_fields(info["text"])["fields"]["vds_max"]["value"], 30.0)
+
+    def test_test_conditions_and_marketing_bullets_not_misread_as_max_ratings(self):
+        """防真实错配：VIN=4.75V 测试条件 / 营销特性行不得当作 vin_max / iout_max。"""
+        text = "\n".join([
+            "Output Voltage  AMS1117-1.5 VIN  = 3V 1.478 1.500 1.522 V",
+            "VIN  = 4.75V",
+            "···· Output Current of  1A ···· 5V to 3.3V Linear Regulator",
+            "Maximum junction temperature must not exceed 125 °C.",
+            "VDS=30V,VGS=0V 1",
+            "BV\tDSS\tDrain-Source Breakdown Voltage\tID=250 mA, V GS =0V\t30 V",
+        ])
+        fields = ds.parse_datasheet_fields(text)["fields"]
+        self.assertNotIn("vin_max", fields)
+        self.assertNotIn("iout_max", fields)
+        self.assertNotIn("vout", fields)
+        self.assertNotIn("vds_max", fields)
+        self.assertEqual(fields["tj_max"]["value"], 125.0)
 
     def test_invalid_pdf_inputs_raise_readable_errors(self):
         not_pdf = os.path.join(self.dir, "x.pdf")
@@ -772,6 +855,33 @@ class TestSpiceOperatingPoint(unittest.TestCase):
             sp.parse_ngspice_text("no tables here")
         self.assertIn("没有可解析", str(cm.exception))
 
+    def test_real_ngspice41_log_does_not_leak_model_parameter_tables(self):
+        """真实 ngspice-41 -b 输出：Source 表后紧跟 Resistor models / Vsource 参数表。"""
+        text = (
+            "******\n** ngspice-41 : Circuit level simulation program\n******\n"
+            "Circuit: * rc filter\nDoing analysis at TEMP = 27.000000 and TNOM = 27.000000\n"
+            "No. of Data Rows : 1\n"
+            "\tNode                                  Voltage\n"
+            "\t----                                  -------\n"
+            "\tvout                             2.500000e+00\n"
+            "\tvin                              5.000000e+00\n\n"
+            "\tSource\tCurrent\n\t------\t-------\n\n"
+            "\tv1#branch                        -2.50000e-03\n\n"
+            " Resistor models (Simple linear resistor)\n      model                     R\n\n"
+            "        rsh                     0\n     narrow                     0\n"
+            "       defw                 1e-05\n\n"
+            " Vsource: Independent voltage source\n     device                    v1\n"
+            "         dc                     5\n      acmag                     0\n"
+            "          i               -0.0025\n          p               -0.0125\n"
+        )
+        result = sp.parse_ngspice_text(text)
+        self.assertEqual(result["simulator"], "ngspice-41")
+        self.assertEqual(result["nodes"], {"vout": 2.5, "vin": 5.0})
+        self.assertEqual(result["currents"], {"v1#branch": -0.0025})
+        self.assertAlmostEqual(sp.lookup_signal(result, "current", "v1"), -0.0025)
+        self.assertAlmostEqual(sp.lookup_signal(result, "current", "V1#BRANCH"), -0.0025)
+        self.assertIsNone(sp.lookup_signal(result, "current", "rsh"))
+
         path = os.path.join(self.dir, "op.txt")
         with open(path, "w", encoding="utf-8") as f:
             f.write(NGSPICE_TEXT)
@@ -967,6 +1077,160 @@ class TestSnapshotKindsRegistry(unittest.TestCase):
     def test_snapshot_intent_error_ignores_other_kinds(self):
         self.assertEqual(snapshot_intent_error("component_value", {"bogus": 1}), "")
         self.assertIn("params 须为对象", snapshot_intent_error("thermal_margin", []))
+
+
+class TestSupplySnapshotProducer(unittest.TestCase):
+    """供应快照生产器：离线 HTML 解析、保守生命周期映射、显式联网与合并。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def _html(part_over: dict | None = None, extra_web: dict | None = None) -> str:
+        web = {
+            "productCode": "C25804",
+            "productModel": "0603WAF1002T5E",
+            "stockNumber": 12672300,
+            "stockSz": 12670000,
+            "productCycle": "normal",
+            "currencyType": "USD",
+            "currencySymbol": "$",
+            "minBuyNumber": 100,
+            "productUnit": "Piece",
+            "brandNameEn": "UNI-ROYAL",
+            "pdfUrl": "https://datasheet.lcsc.com/example.pdf",
+            "productPriceList": [
+                {"ladder": 1000, "productPrice": "0.0011", "currencyPrice": 0.0011},
+                {"ladder": 100, "productPrice": "0.0014", "currencyPrice": 0.0014},
+                {"ladder": 100, "productPrice": "0.0014", "currencyPrice": 0.0014},
+            ],
+        }
+        web.update(part_over or {})
+        web.update(extra_web or {})
+        page = {"props": {"pageProps": {"webData": web}}}
+        return (
+            "<html><head></head><body>"
+            '<script id="__NEXT_DATA__" type="application/json">'
+            + json.dumps(page, ensure_ascii=False)
+            + "</script></body></html>"
+        )
+
+    def _write_html(self, name: str, html: str) -> str:
+        p = os.path.join(self.dir, name)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(html)
+        return p
+
+    def test_lifecycle_conservative_mapping(self):
+        self.assertEqual(sf.map_lcsc_lifecycle("normal"), "active")
+        self.assertEqual(sf.map_lcsc_lifecycle(" NRND "), "nrnd")
+        self.assertEqual(sf.map_lcsc_lifecycle("EOL"), "eol")
+        self.assertEqual(sf.map_lcsc_lifecycle("end-of-life"), "eol")
+        for unknown in (None, "", "some-new-status", "discontinued??"):
+            val = sf.map_lcsc_lifecycle(unknown)
+            self.assertIn(val, sup.LIFECYCLE_VALUES)
+            self.assertNotEqual(val, "active", unknown)
+
+    def test_parse_html_to_valid_snapshot_with_tiers_and_moq(self):
+        item = sf.parse_lcsc_product_html(self._html(), expected_lcsc="c25804")
+        self.assertEqual(item["lcsc"], "C25804")
+        self.assertEqual(item["currency"], "USD")
+        snap = sf.build_supply_snapshot([item], captured_at="2026-12-27T12:00:00+08:00")
+        part = sup.part_lookup(snap, "C25804")
+        self.assertIsNotNone(part)
+        self.assertEqual(part["stock"], 12672300)
+        self.assertEqual(part["lifecycle"], "active")
+        self.assertEqual(part["moq"], 100)
+        self.assertEqual([t["qty"] for t in part["price_tiers"]], [100, 1000])
+        self.assertEqual(sup.unit_price_at(part, 50), 0.0014)
+        self.assertEqual(sup.unit_price_at(part, 1500), 0.0011)
+
+    def test_refuses_fabricated_stock_mismatch_and_mixed_currency(self):
+        with self.assertRaises(sup.SnapshotError):
+            sf.parse_lcsc_product_html(self._html({"stockNumber": None, "stockSz": None}))
+        with self.assertRaises(sup.SnapshotError):
+            sf.parse_lcsc_product_html(self._html(), expected_lcsc="C20917")
+        with self.assertRaises(sup.SnapshotError):
+            sf.parse_lcsc_product_html("<html><body>verify captcha</body></html>")
+        with self.assertRaises(sup.SnapshotError):
+            sf.normalize_lcsc_code("R1")
+        usd = sf.parse_lcsc_product_html(self._html())
+        cny = sf.parse_lcsc_product_html(
+            self._html({"productCode": "C100", "currencyType": "CNY", "currencySymbol": "¥"})
+        )
+        with self.assertRaises(sup.SnapshotError):
+            sf.build_supply_snapshot([usd, cny])
+
+    def test_cli_offline_html_merge_and_no_implicit_network(self):
+        from unittest import mock
+
+        p1 = self._write_html("p1.html", self._html())
+        p2 = self._write_html("p2.html", self._html({"productCode": "C20917", "stockNumber": 500, "stockSz": 500}))
+        out = os.path.join(self.dir, "supply-snapshot.json")
+
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("不应联网")) as u_open:
+            # 仅给 --lcsc 未加 --fetch：直接报错退出，绝不隐式联网
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc0 = cli_main(["supply", "--lcsc", "C25804"])
+            self.assertEqual(rc0, 2)
+            u_open.assert_not_called()
+
+            # --html 与 --lcsc 同时给且编号未在 HTML 中：报错而非联网补齐
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc_missing = cli_main(["supply", "--html", p1, "--lcsc", "C20917"])
+            self.assertEqual(rc_missing, 2)
+            u_open.assert_not_called()
+
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc1 = cli_main(["supply", "--html", p1, "--json", out])
+            self.assertEqual(rc1, 0)
+            # 已有 USD 快照合并 CNY 型号 → 拒绝混算币种
+            p_cny = self._write_html(
+                "p_cny.html",
+                self._html({"productCode": "C999", "currencyType": "CNY", "currencySymbol": "¥"}),
+            )
+            with contextlib.redirect_stderr(io.StringIO()):
+                rc_mix = cli_main(["supply", "--html", p_cny, "--merge", "--json", out])
+            self.assertEqual(rc_mix, 2)
+            u_open.assert_not_called()
+
+        # 正常合并同币种两份不同型号，并保留原有型号
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc2b = cli_main(["supply", "--html", p2, "--merge", "--json", out])
+        self.assertEqual(rc2b, 0)
+        snap = sup.load_supply_snapshot(out)
+        self.assertEqual(set(snap["parts"]), {"C25804", "C20917"})
+        self.assertEqual(snap["parts"]["C20917"]["stock"], 500)
+
+    def test_cli_explicit_fetch_calls_urlopen(self):
+        from unittest import mock
+
+        html_bytes = self._html().encode("utf-8")
+
+        class _Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, n=-1):
+                return html_bytes
+
+        with mock.patch("urllib.request.urlopen", return_value=_Resp()) as u_open:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                rc = cli_main(["supply", "--lcsc", "C25804", "--fetch"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(u_open.call_count, 1)
+            req = u_open.call_args[0][0]
+            self.assertIn("https://www.lcsc.com/product-detail/C25804.html", req.full_url)
+        data = json.loads(buf.getvalue())
+        self.assertEqual(data["parts"]["C25804"]["mpn"], "0603WAF1002T5E")
 
 
 if __name__ == "__main__":

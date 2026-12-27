@@ -39,6 +39,7 @@ class SpiceError(ValueError):
 _NODE_HEADER_RE = re.compile(r"^\s*Node\s+Voltage\s*$", re.I)
 _SOURCE_HEADER_RE = re.compile(r"^\s*Source\s+Current\s*$", re.I)
 _DASH_RE = re.compile(r"^[\s\-]+$")
+_SIM_RE = re.compile(r"^\*\*\s*(ngspice-[0-9A-Za-z_.+-]+)", re.I | re.M)
 _NODE_LINE_RE = re.compile(
     r"^\s*([A-Za-z_][\w.:\-\[\]#/$]*)\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
 )
@@ -101,23 +102,32 @@ def parse_ngspice_text(text: str) -> dict:
     nodes: dict[str, float] = {}
     currents: dict[str, float] = {}
     mode = ""
+    mode_rows = 0
     saw_table = False
     for raw_line in text.splitlines():
         line = raw_line.rstrip()
         if _NODE_HEADER_RE.match(line):
             mode = "node"
+            mode_rows = 0
             saw_table = True
             continue
         if _SOURCE_HEADER_RE.match(line):
             mode = "current"
+            mode_rows = 0
             saw_table = True
             continue
-        if not mode or not line.strip() or _DASH_RE.match(line):
+        if not line.strip():
+            # 表头与分隔线之间/之后可能有一个空行，故仅在已读到数据行后遇空行才结束表；
+            # 防止把表后的 Resistor models / Vsource 参数表误吞进 currents。
+            if mode_rows > 0:
+                mode = ""
+            continue
+        if not mode or _DASH_RE.match(line):
             continue
         m = _NODE_LINE_RE.match(line)
         if not m:
-            # 遇到非表格行（例如后续操作点标题或日志）结束当前表
-            if line.strip() and not line[:1].isspace():
+            # 遇到任何非「名称+数值」行都结束当前表，防止串入器件模型参数
+            if mode_rows > 0 or not line[:1].isspace():
                 mode = ""
             continue
         name, num_text = m.group(1), m.group(2)
@@ -131,12 +141,15 @@ def parse_ngspice_text(text: str) -> dict:
             nodes.setdefault(name, value)
         else:
             currents.setdefault(name, value)
+        mode_rows += 1
     if not saw_table or (not nodes and not currents):
         raise SpiceError(
             "文本里没有可解析的 ngspice 工作点表（需要 'Node  Voltage' 或 'Source  Current' 表头）"
         )
+    sim_m = _SIM_RE.search(text)
+    simulator = sim_m.group(1) if sim_m else ""
     return validate_operating_point(
-        {"schema": 1, "source": "ngspice-text", "nodes": nodes, "currents": currents}
+        {"schema": 1, "source": "ngspice-text", "simulator": simulator, "nodes": nodes, "currents": currents}
     )
 
 
@@ -173,6 +186,13 @@ def lookup_signal(result: dict, kind: str, name: str) -> float | None:
         return None
     want = str(name or "").strip().lower()
     for nm, value in mapping.items():
-        if isinstance(nm, str) and nm.strip().lower() == want:
+        if not isinstance(nm, str):
+            continue
+        nm_norm = nm.strip().lower()
+        if nm_norm == want:
             return float(value) if _finite_number(value) else None
+        # ngspice 批处理表把电压源支路写作 v1#branch，断言里常写 v1；两者等价互通
+        if kind == "current":
+            if nm_norm == want + "#branch" or (nm_norm.endswith("#branch") and nm_norm[:-8] == want):
+                return float(value) if _finite_number(value) else None
     return None

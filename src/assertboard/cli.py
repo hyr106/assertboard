@@ -479,6 +479,76 @@ def _cmd_datasheet(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_supply(args: argparse.Namespace) -> int:
+    """从 LCSC 商品页 HTML（离线文件或显式 --fetch 联网）生成 supply-snapshot.json。"""
+    import json
+
+    from .evidence.supply import SnapshotError
+    from .evidence.supply_fetch import (
+        build_supply_snapshot,
+        fetch_lcsc_html,
+        normalize_lcsc_code,
+        parse_lcsc_product_html,
+    )
+
+    if not args.lcsc and not args.html:
+        print("错误: 请至少提供 --lcsc 或 --html", file=sys.stderr)
+        return 2
+    if args.lcsc and not args.html and not args.fetch:
+        print(
+            "错误: 仅给 --lcsc 默认不联网；请显式加 --fetch 在线抓取，或用 --html 指定本地保存的商品页 HTML",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        items: list[dict] = []
+        for path in args.html or []:
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    html_text = f.read(16 * 1024 * 1024 + 1)
+            except OSError as exc:
+                raise SnapshotError(f"无法读取 HTML 文件 {path}: {exc}") from None
+            items.append(parse_lcsc_product_html(html_text, source_url=f"file:{os.path.abspath(path)}"))
+
+        seen_codes = {it["lcsc"] for it in items}
+        for code in args.lcsc or []:
+            norm = normalize_lcsc_code(code)
+            if args.fetch:
+                page_html = fetch_lcsc_html(norm, timeout=args.timeout)
+                items.append(parse_lcsc_product_html(page_html, expected_lcsc=norm))
+                seen_codes.add(norm)
+            elif norm not in seen_codes:
+                raise SnapshotError(f"--lcsc {norm} 未在任何 --html 文件中找到（且未指定 --fetch）")
+
+        merge_path = None
+        if args.merge:
+            if not args.json or not os.path.exists(args.json):
+                raise SnapshotError("--merge 需要 --json 指向一个已存在的供应快照文件")
+            merge_path = args.json
+
+        snapshot = build_supply_snapshot(items, merge_path=merge_path)
+    except SnapshotError as exc:
+        print(f"错误: {exc}", file=sys.stderr)
+        return 2
+
+    text = json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n"
+    if args.json:
+        try:
+            _preflight_output_target(args.json, "供应快照 JSON")
+            _write_text_atomic(args.json, text)
+        except OSError as exc:
+            print(f"错误: {exc}", file=sys.stderr)
+            return 2
+        print(
+            f"已生成供应快照（{len(snapshot['parts'])} 个型号，币种 {snapshot['currency']}）→ {args.json}",
+            file=sys.stderr,
+        )
+    else:
+        print(text, end="")
+    return 0
+
+
 def _cmd_spice(args: argparse.Namespace) -> int:
     """解析 SPICE 工作点结果（JSON 或 ngspice 文本输出）并输出统一快照 JSON。"""
     import json
@@ -2120,6 +2190,15 @@ def main(argv: list[str] | None = None) -> int:
     p_ds.add_argument("--text", action="store_true", help="在输出 JSON 中附带完整抽取文本")
     p_ds.add_argument("--json", help="把抽取结果原子写入该 JSON 文件（缺省打印到标准输出）")
     p_ds.set_defaults(func=_cmd_datasheet)
+
+    p_su = sub.add_parser("supply", help="从 LCSC 商品页 HTML 生成 supply-snapshot.json（默认离线，--fetch 显式联网）")
+    p_su.add_argument("--lcsc", action="append", help="立创编号（如 C25804），可重复多次；仅给编号时需显式加 --fetch")
+    p_su.add_argument("--html", action="append", help="本地保存的 LCSC 商品页 HTML 路径，可重复多次（离线解析）")
+    p_su.add_argument("--fetch", action="store_true", help="显式允许联网抓取 --lcsc 对应的 LCSC 商品页（超时受 --timeout 控制）")
+    p_su.add_argument("--timeout", type=float, default=20.0, help="联网抓取超时秒数（默认 20，须为正数）")
+    p_su.add_argument("--merge", action="store_true", help="与 --json 指定的已有快照合并，保留未在本次列表中的型号")
+    p_su.add_argument("--json", help="把生成的供应快照原子写入该 JSON 文件（缺省打印到标准输出）")
+    p_su.set_defaults(func=_cmd_supply)
 
     p_sp = sub.add_parser("spice", help="解析 SPICE 工作点结果（JSON 或 ngspice 文本输出）为统一快照 JSON")
     p_sp.add_argument("file", help="工作点结果文件（.json 快照或 ngspice 批处理输出文本）")

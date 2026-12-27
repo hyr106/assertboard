@@ -220,6 +220,20 @@ class ReusableWorkflowTest(unittest.TestCase):
             self.assertIn(ref, text, f"{rel} 未把 Action 引用固定到 {ref}")
             self.assertNotIn("hyr106/assertboard@main", text, f"{rel} 仍残留 @main 引用")
 
+    def test_release_workflow_builds_and_uploads_dist_for_version_tags(self):
+        rel = Path(REPO, ".github", "workflows", "release.yml")
+        text = rel.read_text(encoding="utf-8")
+        for needle in (
+            'tags:',
+            '"v*"',
+            "contents: write",
+            "python -m build",
+            "gh release upload",
+            "assertboard.__version__",
+            "/tmp/ab-venv/bin/assertboard",
+        ):
+            self.assertIn(needle, text, f"release.yml 缺少 {needle}")
+
     def test_all_workflows_pass_submission_yaml_check(self):
         sys.path.insert(0, os.path.join(REPO, "tools"))
         import check_submission

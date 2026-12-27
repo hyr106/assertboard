@@ -1,0 +1,68 @@
+name: Release
+
+# 推送 v* tag 时构建 sdist/wheel、在全新 venv 中脱离源码目录做安装冒烟，
+# 再把构建产物上传到对应 GitHub Release（无需公开发布到 PyPI 即可用 pip 从 Release URL 安装）。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-smoke-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(python -c 'import sys; sys.path.insert(0, "src"); import assertboard; print(assertboard.__version__)')"
+          echo "tag=$TAG_VERSION package=$PKG_VERSION"
+          test "$TAG_VERSION" = "$PKG_VERSION"
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip "build>=1.2"
+          python -m build
+          ls -la dist
+
+      - name: Smoke test wheel in a clean venv outside the repo
+        run: |
+          python -m venv /tmp/ab-venv
+          /tmp/ab-venv/bin/python -m pip install --no-deps dist/*.whl
+          cd /tmp
+          /tmp/ab-venv/bin/assertboard --help > /dev/null
+          /tmp/ab-venv/bin/python - <<'PY'
+          import assertboard
+          from assertboard import __version__
+          from assertboard.evidence.spice import parse_ngspice_text
+          assert "/tmp/ab-venv/" in assertboard.__file__, assertboard.__file__
+          r = parse_ngspice_text("Node  Voltage\n----  -----\nvin  5.0\n\n")
+          assert r["nodes"]["vin"] == 5.0
+          print("clean venv smoke ok:", __version__)
+          PY
+
+      - name: Upload artifacts on manual dispatch
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: assertboard-dist
+          path: dist/*
+
+      - name: Publish wheel and sdist to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz --clobber

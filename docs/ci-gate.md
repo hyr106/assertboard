@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hyr106/assertboard@v0.9.278
+      - uses: hyr106/assertboard@v0.9.279
         id: gate
         with:
           case-dir: cases/your-case
@@ -197,7 +197,7 @@ permissions:
 
 jobs:
   assertboard:
-    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.9.278
+    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.9.279
     with:
       case-dir: cases/your-case
       baseline-report: baselines/your-case.json
@@ -231,7 +231,7 @@ jobs:
 # 目标仓库的 .pre-commit-config.yaml
 repos:
   - repo: https://github.com/hyr106/assertboard
-    rev: v0.9.278
+    rev: v0.9.279
     hooks:
       - id: assertboard-gate
         # 只检查指定案例；带存量 FAIL 的案例用 baseline 走增量门禁
@@ -263,3 +263,20 @@ python tools/pre_commit_hook.py cases/breath-led/assertions.json
 
 返回体中 `gate_exit_code_would_be` 给出与 CLI 一致的退出语义（0 放行 / 1 阻断）；空结果报告按
 门禁规则拒绝放行（`passed=false`），畸形报告以 `isError` 返回可读原因。
+
+## 9. 从 GitHub Release 安装 wheel（无需 PyPI）
+
+每次推送 `v*` 标签，[`.github/workflows/release.yml`](../../.github/workflows/release.yml) 会自动构建
+`sdist`（`.tar.gz`）与 `wheel`（`.whl`），在全新 venv 且脱离仓库目录的环境安装冒烟通过后，作为附件
+上传到对应 GitHub Release。发布包零第三方运行期依赖，可直接用 `pip` 从 Release 下载地址安装：
+
+```bash
+# 无需 clone 仓库、无需从 PyPI 安装（把版本号替换为已发布标签）
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.279/assertboard-0.9.279-py3-none-any.whl
+assertboard --help
+assertboard supply --lcsc C25804 --fetch --json supply-snapshot.json
+```
+
+说明：`wheel` 包含完整的 `assertboard` Python 包与 `assertboard` 命令行入口（含 `datasheet` / `spice` /
+`supply` / `run` / `gate` 等全部子命令）。`mcp/` 与 `skill/` 仍建议从仓库检出目录使用；单独拷出其中的脚本时，
+只要当前 Python 环境已安装 `assertboard` 包，脚本会自动改用已安装的包，不再依赖旁边的 `src/` 目录。
