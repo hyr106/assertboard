@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.281] - 2026-12-27
+
+- 盲审摘要离线快照证据通道（新增 `src/assertboard/evidence/snapshot_digest.py`，接入 `baseline.build_digest` 与 `crosscheck.build_blind_digest` 回退分支）：当案例根目录存在默认离线快照（`supply-snapshot.json`、`datasheet-snapshot.json`、`spice-operating-point.json`）时，盲审摘要自动纳入库存/生命周期/阶梯价格/MOQ、数据手册额定与热参数（规范单位、`value`、原文行 `line`、`package` 与 `pdf_sha256`）以及 SPICE 节点电压与支路电流原始带符号值，并附阶梯单价/降额/热核算/符号约定口径说明；同步精确维护「未提供的数据」清单。无默认快照的既有案例盲审摘要逐字节不变；输出不含判定词、`assertions` 元数据、断言编号或本机绝对路径，损坏快照如实标注「无法解析、事实不可用」。
+- 修复 `spice` 解析器对 ngspice 数字开头网络名写法的截断缺陷：ngspice-41 对网络 `3v3` 输出 `V(3v3)`，原 `_NODE_LINE_RE` 不匹配且触发「读到数据后遇非匹配行即结束表」，导致 `V(3v3)` 及其后的 `vin` 整行漏掉。现支持 `V(...)` 包裹与数字开头裸名，节点键归一化为裸名，`lookup_signal` 对 `3v3` 与 `V(3v3)` 双向等价查找（实测真实 ngspice-41 日志三节点 `v_sense=1.65 / 3v3=3.3 / vin=5.0` 全部解析）。
+- 新增第 19 个可运行案例 `cases/power-snapshot-min/`：5V→3.3V LDO（AMS1117-3.3 `C6186`）+ AO3400A（`C20917`）低边开关纯网表工程，归档真实证据——4 份真实 LCSC 商品页 HTML 经 `assertboard supply` 解析的 `supply-snapshot.json`（USD 计价、`active`）、3 份真实 PDF 经 `assertboard datasheet --package ... --snapshot ... --merge` 抽取的 `datasheet-snapshot.json`（记录 `pdf_sha256` 与原文行，官方链接 `pdf_url` 可追溯）、真实 ngspice-41 `.op` 原始日志与 `.cir`（`spice/` 目录）及导出快照。11 条断言 = 10 PASS / 1 FAIL（`PSM-TH-U1-AMBIENT70` 在 70°C 密闭机箱工况下 `Tj=100.60°C > 100°C` 降额限值，余量 -0.60°C，为如实保留的工程临界超限）。选型与复核方法见 `selection.md`。
+- 4 类离线快照断言完成 **5 厂商真实 `--blind` 盲审**并归档至 `docs/crosscheck-runs/blind-5vendor-power-snapshot-min/`：复核员为 `deepseek/deepseek-v4-pro`、`moonshot/kimi-k3`、`minimax/minimax-m4`、`gemini/gemini-4-neon`、`zeoapi/gpt-6.2-astra`；55/55 复核位全部成功（共 58 次真实模型调用，含重试/澄清），每位复核员 11/11 成功、无失败或跳过记录。4 类快照 kind 均获 **5/5 家**有效盲审，覆盖矩阵 `covered` 由 75 → **79**、`no_local_case` 由 69 → **65**、`partial=0`、`missing=0`。11 条中 10 条模型与引擎一致；1 条 `PSM-DER-Q1-VGS` 出现真实分歧并如实归档：DeepSeek 认为栅极 3.3V 驱动电压未在 SPICE 工作点中实测而判 `UNVERIFIABLE`，其余 4 家按断言给定 `applied=3.3V` 判 `PASS` 与引擎一致，引擎判定维持 `PASS` 不变、该条自动标记升级人工复核（`升级人工复核 1`），实证盲审独立性与分歧升级链路。
+- 测试与文档：新增 `V(...)` 节点解析与 `lookup_signal` 互通、无快照摘要不变/含快照摘要完备与脱敏、主/回退路径、部分快照缺失项与损坏快照不可用提示等 5 项单元测试（测试基线 1749 → 1754）；更新 README/README.en/CHANGELOG/SKILL.md 与基线数字（19 个可运行案例），`docs/device-snapshots.md` 新增第 6 节说明盲审摘要快照契约与案例设计。
+
 ## [0.9.280] - 2026-12-27
 
 - 手册抽取单位与量纲安全（`src/assertboard/evidence/datasheet.py`）：KV 行与标签行的带单位数值统一换算到规范单位（`mW→W`、`mV→V`、`mA→A`、`uA→A`、`kV→V`、`K/W→°C/W`），修复标签后空格分隔单位（如 `Power Dissipation 780 mW`）漏乘换算系数的问题；单位与目标字段量纲不符（如 `Vgs(max): 12 mA`、`Power Dissipation 100 mA`、`MW`）直接拒抽，不回退默认单位。

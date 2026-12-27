@@ -1,0 +1,1487 @@
+{
+  "case": "power-snapshot-min",
+  "generated_at": "2026-12-27T21:29:56",
+  "mode": "live",
+  "blind": true,
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "f596bd635749da5e793e8f4e3e3b77053f0acca7ac1cac0d1b79cbb61fbb39e6",
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "real_model_calls": 58,
+  "reviewers": [
+    "deepseek/deepseek-v4-pro",
+    "moonshot/kimi-k3",
+    "minimax/minimax-m4",
+    "gemini/gemini-4-neon",
+    "zeoapi/gpt-6.2-astra"
+  ],
+  "scope": "all",
+  "engine_summary": {
+    "total": 11,
+    "pass": 10,
+    "fail": 1,
+    "unverifiable": 0,
+    "error": 0
+  },
+  "summary": {
+    "reviewed": 11,
+    "consensus": 10,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "items": [
+    {
+      "id": "PSM-COMP-COUNT",
+      "kind": "component_count",
+      "description": "网表器件总数应为 8（U1、Q1、R1–R4、C1–C2）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "原始工程数据摘要的网表明确列出 8 个器件：C1、C2、Q1、R1、R2、R3、R4、U1，与断言的器件总数及位号一致。",
+          "confidence": "high",
+          "elapsed_ms": 4047,
+          "usage": {
+            "prompt_tokens": 3401,
+            "completion_tokens": 192,
+            "total_tokens": 3593,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 128,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3401
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表摘要明确标注器件 8 个，且列出的位号恰为 U1（AMS1117-3.3）、Q1（AO3400A）、R1–R4（10k 0603）、C1、C2（10µF 0805），与断言要求的 8 个器件完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 8610,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 25,
+            "completion_tokens": 124,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 25,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.44,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3328,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3328,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3452
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表摘要明确写明“器件 8 个”，并逐一列出 U1、Q1、R1、R2、R3、R4、C1、C2 共 8 个器件，与断言要求完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 5655,
+          "usage": {
+            "completion_tokens": 93,
+            "completion_tokens_details": {
+              "reasoning_tokens": 34
+            },
+            "prompt_tokens": 3334,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3427
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表 power-snapshot-min-netlist.net 明确列出器件共 8 个，具体位号为 U1、Q1、R1、R2、R3、R4、C1、C2，与断言要求的器件总数 8 及位号集合完全一致。",
+          "confidence": "high",
+          "elapsed_ms": 36717,
+          "usage": {
+            "completion_tokens": 895,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 812,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3803,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 4698
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表列出的位号为 U1、Q1、R1、R2、R3、R4、C1、C2，共 8 个，与断言要求的位号和总数一致。",
+          "confidence": "high",
+          "elapsed_ms": 6280,
+          "usage": {
+            "prompt_tokens": 3476,
+            "completion_tokens": 63,
+            "total_tokens": 3539
+          }
+        }
+      ],
+      "intent_source": "intent.md「板子用途与电路结构」",
+      "spec_sha256": "30885aef9dc86259",
+      "messages_sha256": "f3a8313c7bcbaeaa6089ba2e99a2eb7d17c6f9ae132e2e55b73a65bbe55a8e44"
+    },
+    {
+      "id": "PSM-SUP-STOCK",
+      "kind": "lcsc_supply_status",
+      "description": "100 块投产规模下所有位号立创库存充足且生命周期均为 active",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中 8 个位号均有非空立创编号，且供应快照显示 C15850（C1/C2 需求 200）库存 1769800、C20917（Q1 需求 100）库存 533285、C25804（R1-R4 需求 400）库存 12672300、C6186（U1 需求 100）库存 337340，均满足 100 块板需求；四个编号生命周期均为 active，故断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 8046,
+          "usage": {
+            "prompt_tokens": 3075,
+            "completion_tokens": 479,
+            "total_tokens": 3554,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 350,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3075
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "所有 8 个位号均有非空立创编号，且快照中 C15850、C20917、C25804、C6186 生命周期均为 active；按 100 块板需求（C15850=200、C20917=100、C25804=400、C6186=100），各编号库存（1769800/533285/12672300/337340）均远大于需求件数。",
+          "confidence": "high",
+          "elapsed_ms": 11281,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 76,
+            "completion_tokens": 199,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 76,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.33,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3020,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3020,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3219
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表8个位号均具非空立创编号；按100块核算，C15850需200件、C20917需100件、C25804需400件、C6186需100件，供应快照库存分别为1769800、533285、12672300、337340，均充足且生命周期全部为active。",
+          "confidence": "high",
+          "elapsed_ms": 7875,
+          "usage": {
+            "completion_tokens": 183,
+            "completion_tokens_details": {
+              "reasoning_tokens": 99
+            },
+            "prompt_tokens": 3049,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3232
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表全部 8 个位号均有非空立创编号，按 100 块板需求核对：C15850（C1、C2）需 200 件、库存 1769800；C20917（Q1）需 100 件、库存 533285；C25804（R1–R4）需 400 件、库存 12672300；C6186（U1）需 100 件、库存 337340。四个编号库存均远大于需求件数，且在 supply-snapshot.json 中的生命周期均为 active，完全满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 18045,
+          "usage": {
+            "completion_tokens": 1651,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 1465,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3495,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 5146
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中全部 8 个位号均有立创编号，供应快照中对应的 4 个编号生命周期均为 active。按 100 块板汇总，各编号库存均满足需求（库存 ≥ 需求，单位：件）：C15850（C1、C2）1769800 ≥ 200；C20917（Q1）533285 ≥ 100；C25804（R1–R4）12672300 ≥ 400；C6186（U1）337340 ≥ 100。",
+          "confidence": "high",
+          "elapsed_ms": 5110,
+          "usage": {
+            "prompt_tokens": 3150,
+            "completion_tokens": 131,
+            "total_tokens": 3281
+          }
+        }
+      ],
+      "intent_source": "intent.md「供应与贴片库存要求」",
+      "spec_sha256": "63455447dbf34d36",
+      "messages_sha256": "0f7aa656e6d0555e7183dc4fd3da63a69040849b160f8856d0569b0080879b66"
+    },
+    {
+      "id": "PSM-SUP-BUDGET",
+      "kind": "lcsc_supply_status",
+      "description": "100 块板整板器件阶梯采购总成本不超过 30 USD",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按 100 块板核算：C15850×200 适用单价 0.0167，成本 3.34；C20917×100 适用 0.0622，成本 6.22；C25804×400 适用 0.0014，成本 0.56；C6186×100 适用 0.1566，成本 15.66，总成本 25.78 USD，低于 30 USD，且生命周期均为 active。",
+          "confidence": "high",
+          "elapsed_ms": 10984,
+          "usage": {
+            "prompt_tokens": 3085,
+            "completion_tokens": 779,
+            "total_tokens": 3864,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 661,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2701
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按口径核算：C15850需求200件取0.0167价档计3.34 USD；C20917需求100件取0.0622档计6.22 USD；C25804需求400件取0.0014档计0.56 USD；C6186需求100件取0.1566档计15.66 USD，总计25.78 USD，不超过30.0 USD上限，且四编号生命周期均为active、库存充足。",
+          "confidence": "high",
+          "elapsed_ms": 8703,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 159,
+            "completion_tokens": 286,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 159,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.61,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3030,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3030,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3316
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按100块核算：C15850需200件×0.0167 USD，C20917需100件×0.0622 USD，C25804需400件×0.0014 USD，C6186需100件×0.1566 USD，总成本为25.78 USD，不超过30.0 USD；上述器件生命周期也均为active。",
+          "confidence": "high",
+          "elapsed_ms": 46812,
+          "usage": {
+            "completion_tokens": 244,
+            "completion_tokens_details": {
+              "reasoning_tokens": 155
+            },
+            "prompt_tokens": 3059,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3303
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表全部 8 个器件均具立创编号，在 100 块板规模下生命周期均为 active 且库存充足：C15850（C1/C2，200 件，库存 1769800）按 200 档单价 0.0167 USD 计 3.34 USD；C20917（Q1，100 件，库存 533285）按 50 档单价 0.0622 USD 计 6.22 USD；C25804（R1-R4，400 件，库存 12672300）按 100 档单价 0.0014 USD 计 0.56 USD；C6186（U1，100 件，库存 337340）按 50 档单价 0.1566 USD 计 15.66 USD。100 块板整板器件阶梯采购总成本为 25.78 USD，不超过 30.0 USD 上限，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 107952,
+          "usage": {
+            "completion_tokens": 3090,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 2797,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3509,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 6599
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按 100 块板的需求量和快照阶梯单价核算：C1、C2（C15850）为 200×0.0167＝3.34 USD，Q1（C20917）为 100×0.0622＝6.22 USD，R1–R4（C25804）为 400×0.0014＝0.56 USD，U1（C6186）为 100×0.1566＝15.66 USD。整板器件采购总成本为 25.78 USD，低于 30.00 USD 上限。",
+          "confidence": "high",
+          "elapsed_ms": 5577,
+          "usage": {
+            "prompt_tokens": 3160,
+            "completion_tokens": 173,
+            "total_tokens": 3333,
+            "completion_tokens_details": {
+              "reasoning_tokens": 21
+            }
+          }
+        }
+      ],
+      "intent_source": "intent.md「供应与贴片库存要求」",
+      "spec_sha256": "6c82378f2b938990",
+      "messages_sha256": "ba89d6ac456e74be197dc038c50c9c46e1cd9342a640f39e41346ce8d9b0b690"
+    },
+    {
+      "id": "PSM-DER-Q1-VDS",
+      "kind": "component_derating",
+      "description": "Q1 关断 VDS 应力 5.0V 不超过 vds_max 的 0.8 倍",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "原始摘要中 Q1（AO3400A）的 vds_max 为 30 V，0.8 倍为 24 V；网表显示 Q1.2 接 GND、Q1.3 经 R4 上拉至 VIN，SPICE 工作点 VIN=5.0 V，因而 Q1 关断 VDS 按 5.0 V 核算，5.0 V ≤ 24 V，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 37765,
+          "usage": {
+            "prompt_tokens": 3198,
+            "completion_tokens": 2148,
+            "total_tokens": 5346,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2027,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2814
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Q1（AO3400A，C20917）的 vds_max=30.0V，0.8 倍降额为 24V；关断时 Q1.3 经 R4 上拉至 VIN=5.0V（SPICE 节点 vin=5.0V），VDS 应力 5.0V ≤ 24V，满足降额要求。",
+          "confidence": "high",
+          "elapsed_ms": 9032,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 34,
+            "completion_tokens": 147,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 34,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.25,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3147,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3147,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3294
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Q1（AO3400A）的数据手册快照给出 vds_max=30.0 V，0.8 倍降额上限为24.0 V；断言核算的关断 VDS 应力为5.0 V，且网表中 Q1.3 经 LOAD_SW/R4 上拉至 VIN、SPICE 工作点 VIN=5.0 V，因此5.0 V≤24.0 V。",
+          "confidence": "high",
+          "elapsed_ms": 5735,
+          "usage": {
+            "completion_tokens": 223,
+            "completion_tokens_details": {
+              "reasoning_tokens": 121
+            },
+            "prompt_tokens": 3165,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3388
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 Q1 为立创编号 C20917（型号 AO3400A、SOT-23 封装），其引脚 Q1.2 接 GND、Q1.3 经 10k 电阻 R4 接 VIN（SPICE 直流工作点 vin=5.0V）。数据手册快照中 C20917 的 vds_max 为 30.0V，按 0.8 倍降额上限为 24.0V，施加的 VDS 应力 5.0V 远低于 24.0V 上限，满足降额要求。",
+          "confidence": "high",
+          "elapsed_ms": 17484,
+          "usage": {
+            "completion_tokens": 1120,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 961,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3607,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 4727
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Q1（AO3400A，C20917）的手册快照给出 vds_max = 30.0 V，按 0.8 倍降额后的上限为 24.0 V。断言指定的关断 VDS 应力为 5.0 V，低于该上限。",
+          "confidence": "high",
+          "elapsed_ms": 6750,
+          "usage": {
+            "prompt_tokens": 3276,
+            "completion_tokens": 87,
+            "total_tokens": 3363
+          }
+        }
+      ],
+      "intent_source": "intent.md「器件降额要求」",
+      "spec_sha256": "5e0dd8389f13133a",
+      "messages_sha256": "07a8bd658aae9760fcc871d3e676986389e6888801be8bdf52b2d386fa924b6a"
+    },
+    {
+      "id": "PSM-DER-Q1-VGS",
+      "kind": "component_derating",
+      "description": "Q1 栅极驱动 VGS 应力 3.3V 不超过 vgs_max 的 0.8 倍",
+      "engine_verdict": "PASS",
+      "outcome": "disputed",
+      "escalated": true,
+      "disagreeing": [
+        "deepseek/deepseek-v4-pro"
+      ],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "UNVERIFIABLE",
+          "reason": "摘要中Q1(AO3400A)的vgs_max为12V，0.8倍限值为9.6V；但网表仅显示Q1.1与R3.1组成GATE_DRV网络并经R3下拉到地，SPICE工作点也未给出GATE_DRV电压或该网络连接至3.3V，无法证实实际VGS应力为3.3V。",
+          "confidence": "high",
+          "elapsed_ms": 21625,
+          "usage": {
+            "prompt_tokens": 3199,
+            "completion_tokens": 1317,
+            "total_tokens": 4516,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1209,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2815
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Q1（AO3400A，C20917）手册字段 vgs_max=12.0V，按 0.8 倍降额上限为 9.6V；网表显示 Q1.1 栅极接 GATE_DRV，断言按 3.3V 逻辑直驱核算，3.3V ≤ 9.6V，满足降额要求。",
+          "confidence": "high",
+          "elapsed_ms": 5530,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 31,
+            "completion_tokens": 144,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 31,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.24,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3148,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3148,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3292
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "Q1（AO3400A，C20917）的数据手册快照给出 vgs_max=12.0 V；按 limit_ratio=0.8，降额上限为 9.6 V，断言采用的 VGS 应力 3.3 V 不超过该上限。",
+          "confidence": "high",
+          "elapsed_ms": 19171,
+          "usage": {
+            "completion_tokens": 145,
+            "completion_tokens_details": {
+              "reasoning_tokens": 72
+            },
+            "prompt_tokens": 3167,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3312
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中位号 Q1 对应型号 AO3400A（封装 SOT-23，立创编号 C20917），数据手册快照 datasheet-snapshot.json 中其 vgs_max 额定值为 12.0 V（原文 Gate-Source Voltage ±12 V）。按降额核对口径 limit_ratio = 0.8 计算，允许上限为 12.0 V × 0.8 = 9.6 V，所施加的 VGS 应力 3.3 V 满足 3.3 V ≤ 9.6 V（应力比 27.5%），断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 13125,
+          "usage": {
+            "completion_tokens": 1063,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 898,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3608,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 4671
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表中 Q1 为 AO3400A（C20917），手册快照给出的 vgs_max 为 12.0 V（额定范围 ±12 V）。按 0.8 倍降额计算，VGS 幅值上限为 9.6 V，高于断言指定的 3.3 V 应力。",
+          "confidence": "high",
+          "elapsed_ms": 7484,
+          "usage": {
+            "prompt_tokens": 3278,
+            "completion_tokens": 93,
+            "total_tokens": 3371
+          }
+        }
+      ],
+      "intent_source": "intent.md「器件降额要求」",
+      "spec_sha256": "e4f8f847d7e40d6b",
+      "messages_sha256": "bbc79158bcaf6ee0dbf003fcfd290d1256fc56231f7d23455d91cc23d2387e93"
+    },
+    {
+      "id": "PSM-DER-U1-VIN",
+      "kind": "component_derating",
+      "description": "U1 输入电压应力 5.0V 不超过 vin_max 的 0.8 倍",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U1.3 连接至 VIN 网络，SPICE 直流工作点给出 vin=5.0V；数据手册快照中 C6186/AMS1117-3.3 的 vin_max=15.0V，5.0V ≤ 15.0V×0.8=12.0V，满足降额要求。",
+          "confidence": "high",
+          "elapsed_ms": 6014,
+          "usage": {
+            "prompt_tokens": 3193,
+            "completion_tokens": 391,
+            "total_tokens": 3584,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 291,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2809
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1 为 AMS1117-3.3（立创编号 C6186），datasheet-snapshot.json 中 vin_max=15.0V，降额限值 15.0×0.8=12.0V；SPICE 直流工作点中 VIN 节点为 5.0V，5.0 ≤ 12.0，满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 9233,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 43,
+            "completion_tokens": 153,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 43,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.27,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3142,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3142,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3295
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1（C6186，AMS1117-3.3）的数据手册快照给出 vin_max=15.0 V，SPICE 直流工作点显示 VIN=5.0 V；5.0 V ≤ 15.0 V × 0.8=12.0 V，满足降额要求。",
+          "confidence": "high",
+          "attempts": 2,
+          "previous_errors": [
+            "模型调用超时（120.0s）：https://a6api666.top/v1/chat/completions"
+          ],
+          "elapsed_ms": 15812,
+          "usage": {
+            "completion_tokens": 114,
+            "completion_tokens_details": {
+              "reasoning_tokens": 33
+            },
+            "prompt_tokens": 3159,
+            "prompt_tokens_details": {
+              "cached_tokens": 3072
+            },
+            "total_characters": 0,
+            "total_tokens": 3273
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示位号U1为立创编号C6186（型号AMS1117-3.3、封装SOT-223），其引脚U1.3接至VIN网络，且SPICE工作点中vin节点电压为5.0V，与断言输入电压应力5.0V一致。数据手册快照中C6186的vin_max额定值为15.0V，按0.8降额系数计算的允许上限为12.0V，实加应力5.0V小于等于12.0V，满足降额要求。",
+          "confidence": "high",
+          "elapsed_ms": 19312,
+          "usage": {
+            "completion_tokens": 1016,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 861,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3600,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 4616
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U1（AMS1117-3.3，C6186）的 3 脚接 VIN，SPICE 直流工作点给出 VIN 为 5.0 V。手册快照中 C6186 的 vin_max 为 15.0 V，降额上限为 15.0 V × 0.8 = 12.0 V，高于输入应力 5.0 V。",
+          "confidence": "high",
+          "elapsed_ms": 6954,
+          "usage": {
+            "prompt_tokens": 3271,
+            "completion_tokens": 110,
+            "total_tokens": 3381
+          }
+        }
+      ],
+      "intent_source": "intent.md「器件降额要求」",
+      "spec_sha256": "185039b539f8b52f",
+      "messages_sha256": "cd48a36ff4467cff151e8eb5b690cb7dca30bf7db147495aa55f266450761d7b"
+    },
+    {
+      "id": "PSM-DER-R1-V",
+      "kind": "component_derating",
+      "description": "R1 直流工作电压应力 3.3V 不超过 0603 封装 voltage_rating 的 0.8 倍",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "R1 使用立创编号 C25804，datasheet-snapshot 中 0603 封装的 voltage_rating 为 75V，其 0.8 倍为 60V；断言给定的 3.3V 工作电压应力不超过 60V，因此成立。",
+          "confidence": "high",
+          "elapsed_ms": 13828,
+          "usage": {
+            "prompt_tokens": 3201,
+            "completion_tokens": 799,
+            "total_tokens": 4000,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 714,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2817
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "R1 型号 0603WAF1002T5E（0603 封装），datasheet-snapshot 中 voltage_rating=75.0V，0.8×75=60V；R1.1 接 3V3 网络，SPICE 工作点 3v3=3.3V，应力 3.3V ≤ 60V，满足降额要求。",
+          "confidence": "high",
+          "elapsed_ms": 6905,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 39,
+            "completion_tokens": 153,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 39,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.27,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3148,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3148,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3301
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "R1（0603，型号0603WAF1002T5E）的 voltage_rating 为75.0 V，0.8倍限值为60.0 V；断言采用的工作电压应力3.3 V不大于60.0 V。",
+          "confidence": "high",
+          "elapsed_ms": 73438,
+          "usage": {
+            "completion_tokens": 178,
+            "completion_tokens_details": {
+              "reasoning_tokens": 112
+            },
+            "prompt_tokens": 3179,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "total_characters": 0,
+            "total_tokens": 3357
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 R1 为 0603 封装 10k 电阻（立创编号 C25804，型号 0603WAF1002T5E），连接于 3V3（SPICE 节点电压 3.3V）与 V_SENSE（1.65V）之间。数据手册快照中 C25804 的 voltage_rating 为 75.0V，按 0.8 倍降额计算的允许上限为 60.0V，工作电压应力 3.3V（占额定值的 4.4%）远小于 60.0V，满足降额要求。",
+          "confidence": "high",
+          "attempts": 2,
+          "previous_errors": [
+            "模型调用超时（120.0s）：https://a6api666.top/v1/chat/completions"
+          ],
+          "elapsed_ms": 14203,
+          "usage": {
+            "completion_tokens": 1462,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 1290,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3610,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 5072
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "R1（C25804，0603 封装）的手册快照给出 voltage_rating 为 75.0 V，按 0.8 倍降额后的上限为 60.0 V。断言指定的核算应力为 3.3 V，低于该上限。",
+          "confidence": "high",
+          "elapsed_ms": 6562,
+          "usage": {
+            "prompt_tokens": 3282,
+            "completion_tokens": 85,
+            "total_tokens": 3367
+          }
+        }
+      ],
+      "intent_source": "intent.md「器件降额要求」",
+      "spec_sha256": "d954f832352223bb",
+      "messages_sha256": "624dfae7d04c9cc1c1e16ab480ff25002582c579f8da3ac62f84c79b3ba22b81"
+    },
+    {
+      "id": "PSM-TH-U1-AMBIENT25",
+      "kind": "thermal_margin",
+      "description": "U1 在 25°C 室温、0.34W 耗散下结温不超过 Tj,max 的 0.8 倍",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "摘要中 U1 的立创编号 C6186 数据手册给出 r_theta_ja=90 °C/W、tj_max=125 °C；按给定功耗 0.34W 和环境温度 25°C 计算，Tj=25+0.34×90=55.6°C，小于 125×0.8=100°C，满足余量要求。",
+          "confidence": "high",
+          "elapsed_ms": 15280,
+          "usage": {
+            "prompt_tokens": 3258,
+            "completion_tokens": 708,
+            "total_tokens": 3966,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 602,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2874
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按摘要中 C6186（AMS1117-3.3，SOT-223）的 r_theta_ja=90°C/W 与 tj_max=125°C 核算：Tj=25+0.34×90=55.6°C，远低于上限 125×0.8=100°C，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 6577,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 42,
+            "completion_tokens": 143,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 42,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.27,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3198,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3198,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3341
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1（AMS1117-3.3，C6186）的 r_theta_ja 为 90.0°C/W、tj_max 为 125.0°C；按摘要口径计算 Tj=25+0.34×90=55.6°C，低于 125×0.8=100°C，因此断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 9172,
+          "usage": {
+            "completion_tokens": 130,
+            "completion_tokens_details": {
+              "reasoning_tokens": 48
+            },
+            "prompt_tokens": 3233,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3363
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "网表显示 U1 为 AMS1117-3.3（SOT-223 封装，立创编号 C6186），对应数据手册快照中 r_theta_ja = 90.0 °C/W、tj_max = 125.0 °C。按热核算口径在环境温度 25 °C、功耗 0.34 W 下计算得结温 Tj = 25 + 0.34 × 90.0 = 55.6 °C，显著低于允许上限 125.0 × 0.8 = 100.0 °C，断言成立。",
+          "confidence": "high",
+          "elapsed_ms": 18860,
+          "usage": {
+            "completion_tokens": 1399,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 1230,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3692,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 5091
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "U1（C6186，SOT-223）的手册快照给出 RθJA = 90 °C/W、Tj,max = 125 °C。在 25 °C、0.34 W 工况下，计算结温为 25 + 0.34 × 90 = 55.6 °C，低于降额上限 125 × 0.8 = 100 °C。",
+          "confidence": "high",
+          "elapsed_ms": 5906,
+          "usage": {
+            "prompt_tokens": 3326,
+            "completion_tokens": 108,
+            "total_tokens": 3434
+          }
+        }
+      ],
+      "intent_source": "intent.md「热设计余量要求」",
+      "spec_sha256": "5d84d2e3f23de201",
+      "messages_sha256": "214f18ab7654596f0ecca4e1ce2c9ed8c976d027408e20138e314511db794452"
+    },
+    {
+      "id": "PSM-TH-U1-AMBIENT70",
+      "kind": "thermal_margin",
+      "description": "U1 在 70°C 密闭机箱环境、0.34W 耗散下结温不超过 Tj,max 的 0.8 倍（高温降额裕量检验）",
+      "engine_verdict": "FAIL",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U1 的 C6186 数据手册快照给出 tj_max=125°C、r_theta_ja=90°C/W，按 70°C 环境与 0.34W 功耗计算 Tj=70+0.34×90=100.6°C，而允许上限为 125×0.8=100°C，100.6°C > 100°C，不满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 10125,
+          "usage": {
+            "prompt_tokens": 3269,
+            "completion_tokens": 570,
+            "total_tokens": 3839,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 456,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2885
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "按摘要口径核算：Tj = 70 + 0.34 × 90 = 100.6°C，超过允许上限 tj_max × 0.8 = 125 × 0.8 = 100°C，高温工况下降额裕量不足，断言被违反。",
+          "confidence": "high",
+          "elapsed_ms": 26530,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 29,
+            "completion_tokens": 120,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 29,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.21,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3208,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3208,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3328
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U1（AMS1117-3.3，C6186）的 r_theta_ja 为 90°C/W、tj_max 为 125°C；按 70°C 环境及 0.34W 计算，Tj=70+0.34×90=100.6°C，高于 125×0.8=100°C 的限值。",
+          "confidence": "high",
+          "elapsed_ms": 5812,
+          "usage": {
+            "completion_tokens": 134,
+            "completion_tokens_details": {
+              "reasoning_tokens": 45
+            },
+            "prompt_tokens": 3231,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_characters": 0,
+            "total_tokens": 3365
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "网表中 U1（AMS1117-3.3，封装 SOT-223，立创编号 C6186）在数据手册快照中的 r_theta_ja 为 90.0 °C/W、tj_max 为 125.0 °C。在 70 °C 环境温度与 0.34 W 功耗下，按热核算口径计算结温 Tj = 70 + 0.34 × 90.0 = 100.6 °C，超过允许上限 125.0 × 0.8 = 100.0 °C（超出 0.6 °C），因此断言不成立。",
+          "confidence": "high",
+          "elapsed_ms": 15250,
+          "usage": {
+            "completion_tokens": 1318,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 1140,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3704,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 5022
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "FAIL",
+          "reason": "U1（C6186，SOT-223）的手册热阻为 90 °C/W，按指定工况计算，结温为 70 °C + 0.34 W × 90 °C/W = 100.6 °C。降额上限为 125 °C × 0.8 = 100 °C，计算结温超出上限 0.6 °C。",
+          "confidence": "high",
+          "elapsed_ms": 8405,
+          "usage": {
+            "prompt_tokens": 3338,
+            "completion_tokens": 107,
+            "total_tokens": 3445
+          }
+        }
+      ],
+      "intent_source": "intent.md「热设计余量要求」",
+      "spec_sha256": "c6c0ec624b667f34",
+      "messages_sha256": "05e030e3569a021aac93fc6bc07b1cdb88f46030d94bb99f1795ad4821e6348d"
+    },
+    {
+      "id": "PSM-SP-NODES",
+      "kind": "spice_operating_point",
+      "description": "SPICE 工作点节点电压 vin / 3v3 / v_sense 落在设计窗口内",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SPICE 直流工作点快照显示 vin=5.0V 在 [4.9,5.1]V 内，3v3=3.3V 在 [3.2,3.4]V 内，v_sense=1.65V 在 [1.6,1.7]V 内，均满足断言窗口要求。",
+          "confidence": "high",
+          "elapsed_ms": 6578,
+          "usage": {
+            "prompt_tokens": 3289,
+            "completion_tokens": 412,
+            "total_tokens": 3701,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 315,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2905
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SPICE 工作点快照显示 vin=5.0V ∈ [4.9,5.1]、3v3=3.3V ∈ [3.2,3.4]、v_sense=1.65V ∈ [1.6,1.7]，三个节点电压均落在断言要求的设计窗口内。",
+          "confidence": "high",
+          "elapsed_ms": 10375,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 55,
+            "completion_tokens": 154,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 55,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.33,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3241,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3241,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3395
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SPICE 工作点摘要明确给出 vin=5.0 V、3v3=3.3 V、v_sense=1.65 V，分别落在断言窗口 [4.9,5.1] V、[3.2,3.4] V 和 [1.6,1.7] V 内。",
+          "confidence": "high",
+          "elapsed_ms": 13453,
+          "usage": {
+            "completion_tokens": 159,
+            "completion_tokens_details": {
+              "reasoning_tokens": 75
+            },
+            "prompt_tokens": 3260,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "total_characters": 0,
+            "total_tokens": 3419
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "根据 spice-operating-point.json 直流工作点结果，节点电压 vin 为 5.0 V（落在 [4.9, 5.1] V 窗口内）、3v3 为 3.3 V（落在 [3.2, 3.4] V 窗口内）、v_sense 为 1.65 V（落在 [1.6, 1.7] V 窗口内），三项节点电压均满足断言要求。",
+          "confidence": "high",
+          "attempts": 2,
+          "previous_errors": [
+            "模型调用超时（120.0s）：https://a6api666.top/v1/chat/completions"
+          ],
+          "elapsed_ms": 35328,
+          "usage": {
+            "completion_tokens": 578,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 458,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3705,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 4283
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SPICE 工作点快照显示：vin 为 5.0 V，位于 [4.9, 5.1] V；3v3 为 3.3 V，位于 [3.2, 3.4] V；v_sense 为 1.65 V，位于 [1.6, 1.7] V。三个节点电压均在各自的设计窗口内。",
+          "confidence": "high",
+          "elapsed_ms": 6969,
+          "usage": {
+            "prompt_tokens": 3367,
+            "completion_tokens": 108,
+            "total_tokens": 3475
+          }
+        }
+      ],
+      "intent_source": "intent.md「SPICE 工作点窗口要求」",
+      "spec_sha256": "c79889d78ac799e3",
+      "messages_sha256": "e5fe43e2d6a28bc4ec03c298909ecfa281ca091bce81963eb4c97e435ba99277"
+    },
+    {
+      "id": "PSM-SP-CURRENTS",
+      "kind": "spice_operating_point",
+      "description": "SPICE 工作点支路电流 v_in / v_ldo 落在设计窗口内（ngspice 符号约定）",
+      "engine_verdict": "PASS",
+      "outcome": "consensus",
+      "escalated": false,
+      "disagreeing": [],
+      "suspect_reviewers": [],
+      "failed_reviewers": [],
+      "reviews": [
+        {
+          "reviewer": "deepseek/deepseek-v4-pro",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SPICE 工作点快照中 v_in#branch 为 -0.205 A，落在 [-0.22, -0.19] A 窗口内；v_ldo#branch 为 -0.200165 A，落在 [-0.21, -0.19] A 窗口内，符合断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 5265,
+          "usage": {
+            "prompt_tokens": 3259,
+            "completion_tokens": 344,
+            "total_tokens": 3603,
+            "prompt_tokens_details": {
+              "cached_tokens": 384
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 258,
+              "safety_tokens": 0
+            },
+            "prompt_cache_hit_tokens": 384,
+            "prompt_cache_miss_tokens": 2875
+          }
+        },
+        {
+          "reviewer": "moonshot/kimi-k3",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "快照中 v_in#branch = -0.205 A 落在 [-0.22, -0.19] 窗口内，v_ldo#branch = -0.200165 A 落在 [-0.21, -0.19] 窗口内，两项支路电流均满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 7828,
+          "usage": {
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cached_tokens": 0,
+            "completion_thinking_tokens": 47,
+            "completion_tokens": 139,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 47,
+              "rejected_prediction_tokens": 0
+            },
+            "credit": 2.27,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 3210,
+            "prompt_cache_write_tokens": 0,
+            "prompt_tokens": 3210,
+            "prompt_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "cached_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "total_tokens": 3349
+          }
+        },
+        {
+          "reviewer": "minimax/minimax-m4",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "SPICE 工作点原始值显示 v_in#branch = -0.205 A，位于 [-0.22, -0.19] A；v_ldo#branch = -0.200165 A，位于 [-0.21, -0.19] A，均满足断言窗口。",
+          "confidence": "high",
+          "elapsed_ms": 7171,
+          "usage": {
+            "completion_tokens": 119,
+            "completion_tokens_details": {
+              "reasoning_tokens": 44
+            },
+            "prompt_tokens": 3229,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "total_characters": 0,
+            "total_tokens": 3348
+          }
+        },
+        {
+          "reviewer": "gemini/gemini-4-neon",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "根据 spice-operating-point.json 的 SPICE 直流工作点结果，v_in#branch（对应 v_in）支路电流为 -0.205 A，落在 [-0.22, -0.19] A 窗口内；v_ldo#branch（对应 v_ldo）支路电流为 -0.200165 A，落在 [-0.21, -0.19] A 窗口内。两项支路电流均满足断言要求。",
+          "confidence": "high",
+          "elapsed_ms": 40360,
+          "usage": {
+            "completion_tokens": 1021,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 889,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3676,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 4697
+          }
+        },
+        {
+          "reviewer": "zeoapi/gpt-6.2-astra",
+          "ok": true,
+          "verdict": "PASS",
+          "reason": "按 ngspice 的带符号电流约定，工作点快照中的 v_in#branch 为 -0.205 A，落在 [-0.22, -0.19] A 内；v_ldo#branch 为 -0.200165 A，落在 [-0.21, -0.19] A 内。",
+          "confidence": "high",
+          "elapsed_ms": 83734,
+          "usage": {
+            "prompt_tokens": 3340,
+            "completion_tokens": 89,
+            "total_tokens": 3429
+          }
+        }
+      ],
+      "intent_source": "intent.md「SPICE 工作点窗口要求」",
+      "spec_sha256": "6c4443f01cfc9ee4",
+      "messages_sha256": "6f57f89beec7be3ea72f5fdc4160ffe8d9d5655e9ddd69d97d0ea85fe47ee23f"
+    }
+  ],
+  "digest_sha256": "ad1b4e7c7329b742",
+  "retry_policy": {
+    "retries": 1,
+    "retry_delay_s": 2.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  }
+}

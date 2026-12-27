@@ -2,13 +2,13 @@
   "schema": 1,
   "kinds": 144,
   "pcb_kinds": 69,
-  "tests": 1749,
+  "tests": 1754,
   "format_tests": 40,
   "location_tests": 26,
   "crosscheck_tests": 102,
   "crosscheck_guard_tests": 52,
   "submission_static": 25,
-  "submission_full": 43,
+  "submission_full": 44,
   "cases": [
     {
       "name": "breath-led",
@@ -115,6 +115,15 @@
       "pass": 12,
       "fail": 1,
       "unverifiable": 2,
+      "error": 0,
+      "exit_code": 1
+    },
+    {
+      "name": "power-snapshot-min",
+      "total": 11,
+      "pass": 10,
+      "fail": 1,
+      "unverifiable": 0,
       "error": 0,
       "exit_code": 1
     },

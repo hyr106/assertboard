@@ -1,0 +1,135 @@
+{
+  "case": "power-snapshot-min",
+  "description": "5V→3.3V LDO + AO3400A 负载开关纯网表案例：以真实 LCSC 供应快照、数据手册快照与 ngspice-41 工作点快照验收供应、降额、热余量与 SPICE 工作点",
+  "project": {
+    "netlist": "cases/power-snapshot-min/export/power-snapshot-min-netlist.net",
+    "export_dir": "cases/power-snapshot-min/export"
+  },
+  "assertions": [
+    {
+      "id": "PSM-COMP-COUNT",
+      "kind": "component_count",
+      "description": "网表器件总数应为 8（U1、Q1、R1–R4、C1–C2）",
+      "source": "intent.md「板子用途与电路结构」",
+      "params": {"count": 8}
+    },
+    {
+      "id": "PSM-SUP-STOCK",
+      "kind": "lcsc_supply_status",
+      "description": "100 块投产规模下所有位号立创库存充足且生命周期均为 active",
+      "source": "intent.md「供应与贴片库存要求」",
+      "params": {
+        "boards": 100,
+        "allowed_lifecycle": ["active"]
+      }
+    },
+    {
+      "id": "PSM-SUP-BUDGET",
+      "kind": "lcsc_supply_status",
+      "description": "100 块板整板器件阶梯采购总成本不超过 30 USD",
+      "source": "intent.md「供应与贴片库存要求」",
+      "params": {
+        "boards": 100,
+        "allowed_lifecycle": ["active"],
+        "max_total_cost": 30.0
+      }
+    },
+    {
+      "id": "PSM-DER-Q1-VDS",
+      "kind": "component_derating",
+      "description": "Q1 关断 VDS 应力 5.0V 不超过 vds_max 的 0.8 倍",
+      "source": "intent.md「器件降额要求」",
+      "params": {
+        "checks": [
+          {"designator": "Q1", "stress": "VDS", "applied": 5.0, "rated_key": "vds_max", "limit_ratio": 0.8}
+        ]
+      }
+    },
+    {
+      "id": "PSM-DER-Q1-VGS",
+      "kind": "component_derating",
+      "description": "Q1 栅极驱动 VGS 应力 3.3V 不超过 vgs_max 的 0.8 倍",
+      "source": "intent.md「器件降额要求」",
+      "params": {
+        "checks": [
+          {"designator": "Q1", "stress": "VGS", "applied": 3.3, "rated_key": "vgs_max", "limit_ratio": 0.8}
+        ]
+      }
+    },
+    {
+      "id": "PSM-DER-U1-VIN",
+      "kind": "component_derating",
+      "description": "U1 输入电压应力 5.0V 不超过 vin_max 的 0.8 倍",
+      "source": "intent.md「器件降额要求」",
+      "params": {
+        "checks": [
+          {"designator": "U1", "stress": "VIN", "applied": 5.0, "rated_key": "vin_max", "limit_ratio": 0.8}
+        ]
+      }
+    },
+    {
+      "id": "PSM-DER-R1-V",
+      "kind": "component_derating",
+      "description": "R1 直流工作电压应力 3.3V 不超过 0603 封装 voltage_rating 的 0.8 倍",
+      "source": "intent.md「器件降额要求」",
+      "params": {
+        "checks": [
+          {"designator": "R1", "stress": "工作电压", "applied": 3.3, "rated_key": "voltage_rating", "limit_ratio": 0.8}
+        ]
+      }
+    },
+    {
+      "id": "PSM-TH-U1-AMBIENT25",
+      "kind": "thermal_margin",
+      "description": "U1 在 25°C 室温、0.34W 耗散下结温不超过 Tj,max 的 0.8 倍",
+      "source": "intent.md「热设计余量要求」",
+      "params": {
+        "designator": "U1",
+        "power_w": 0.34,
+        "ambient_c": 25,
+        "r_theta_key": "r_theta_ja",
+        "tj_max_key": "tj_max",
+        "limit_ratio": 0.8
+      }
+    },
+    {
+      "id": "PSM-TH-U1-AMBIENT70",
+      "kind": "thermal_margin",
+      "description": "U1 在 70°C 密闭机箱环境、0.34W 耗散下结温不超过 Tj,max 的 0.8 倍（高温降额裕量检验）",
+      "source": "intent.md「热设计余量要求」",
+      "params": {
+        "designator": "U1",
+        "power_w": 0.34,
+        "ambient_c": 70,
+        "r_theta_key": "r_theta_ja",
+        "tj_max_key": "tj_max",
+        "limit_ratio": 0.8
+      }
+    },
+    {
+      "id": "PSM-SP-NODES",
+      "kind": "spice_operating_point",
+      "description": "SPICE 工作点节点电压 vin / 3v3 / v_sense 落在设计窗口内",
+      "source": "intent.md「SPICE 工作点窗口要求」",
+      "params": {
+        "checks": [
+          {"kind": "node", "name": "vin", "min": 4.9, "max": 5.1},
+          {"kind": "node", "name": "3v3", "min": 3.2, "max": 3.4},
+          {"kind": "node", "name": "v_sense", "min": 1.6, "max": 1.7}
+        ]
+      }
+    },
+    {
+      "id": "PSM-SP-CURRENTS",
+      "kind": "spice_operating_point",
+      "description": "SPICE 工作点支路电流 v_in / v_ldo 落在设计窗口内（ngspice 符号约定）",
+      "source": "intent.md「SPICE 工作点窗口要求」",
+      "params": {
+        "checks": [
+          {"kind": "current", "name": "v_in", "min": -0.22, "max": -0.19},
+          {"kind": "current", "name": "v_ldo", "min": -0.21, "max": -0.19}
+        ]
+      }
+    }
+  ]
+}

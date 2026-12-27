@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "captured_at": "2026-12-27T21:22:31+08:00",
+  "source": "pdf-extract",
+  "parts": {
+    "C20917": {
+      "mpn": "AO3400A",
+      "pdf": "C20917.pdf",
+      "pdf_sha256": "e5bfeef6cd3aa209f2e191ba42d5616259e8e7143ff01ed6c532b8ec3b13ab73",
+      "package": "SOT-23",
+      "fields": {
+        "vds_max": {
+          "value": 30.0,
+          "unit": "V",
+          "line": "Drain-Source Voltage\tV DS\t30\tV"
+        },
+        "vgs_max": {
+          "value": 12.0,
+          "unit": "V",
+          "line": "Gate-Source Voltage\t±12\tV"
+        },
+        "pd_max": {
+          "value": 0.9,
+          "unit": "W",
+          "line": "Power Dissipation TA=70°C\t0.9"
+        },
+        "tj_max": {
+          "value": 150.0,
+          "unit": "°C",
+          "line": "Junction and Storage Temperature Range -55 to 150 °C"
+        },
+        "r_theta_ja": {
+          "value": 90.0,
+          "unit": "°C/W",
+          "line": "Maximum Junction-to-Ambient 70\t90\t°C/W"
+        }
+      }
+    },
+    "C6186": {
+      "mpn": "AMS1117-3.3",
+      "pdf": "C6186.pdf",
+      "pdf_sha256": "189a2651878a87d590b768eaa9b44217a3fdf460352ce6ecaff127221282a3f0",
+      "package": "SOT-223",
+      "fields": {
+        "vin_max": {
+          "value": 15.0,
+          "unit": "V",
+          "line": "Input Voltage               15V      Lead Temperature (25 sec)                   265°C"
+        },
+        "tj_max": {
+          "value": 125.0,
+          "unit": "°C",
+          "line": "Maximum junction temperature must not exceed 125 °C."
+        },
+        "r_theta_ja": {
+          "value": 90.0,
+          "unit": "°C/W",
+          "line": "Storage temperature - 65 °C to  +150 °C      SOT-223 package j JA = 90 °C/W*"
+        },
+        "pd_max": {
+          "value": 1.2,
+          "unit": "W",
+          "line": "1.2 W for SOT-223"
+        }
+      }
+    },
+    "C25804": {
+      "mpn": "0603WAF1002T5E",
+      "pdf": "C25804.pdf",
+      "pdf_sha256": "11cd644d5d8a34a6d12775afb80bf58d8fc11f0c3b700dbd0f7a59942ceaa5ef",
+      "package": "0603",
+      "fields": {
+        "pd_max": {
+          "value": 0.1,
+          "unit": "W",
+          "line": "0603 1/10W 1Ω-10MΩ 0.01Ω-10MΩ 0.01Ω-10MΩ 0.01Ω-10MΩ"
+        },
+        "voltage_rating": {
+          "value": 75.0,
+          "unit": "V",
+          "line": "0603 75V 150V 300V <50mΩ 1A 2A -55℃~155℃"
+        },
+        "overload_voltage_max": {
+          "value": 150.0,
+          "unit": "V",
+          "line": "0603 75V 150V 300V <50mΩ 1A 2A -55℃~155℃"
+        }
+      }
+    }
+  }
+}

@@ -547,12 +547,25 @@ def build_blind_digest(
     else:
         missing.append("PCB 文件（.epcb2）")
 
+    from .evidence.snapshot_digest import render_offline_snapshots_facts
+
+    snap_text, has_supply, has_datasheet, _has_spice = render_offline_snapshots_facts(case_dir)
+    if snap_text:
+        out.append("")
+        out.append(snap_text.rstrip())
+
     missing.extend([
         "BOM / 贴片坐标 / Gerber 生产文件（当前摘要未包含）",
         "原理图图页与图页坐标",
         "ERC / DRC 运行时检查报告",
-        "器件数据手册与立创贴片库库存",
     ])
+    # 未提供任何快照时保留原有完整文案（既有案例摘要逐字节不变）；部分提供时精确列出剩余缺口
+    if not has_datasheet and not has_supply:
+        missing.append("器件数据手册与立创贴片库库存")
+    elif not has_supply:
+        missing.append("立创贴片库库存与价格快照")
+    elif not has_datasheet:
+        missing.append("器件数据手册额定值快照")
 
     if not has_any_fact:
         raise CrosscheckError(

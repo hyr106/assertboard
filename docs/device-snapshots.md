@@ -361,6 +361,8 @@ JSON 快照格式：
 ```
 
 - 节点/支路名大小写不敏感；`min` / `max` 至少给一个，同时给出时 `min ≤ max`；
+- ngspice-41 对数字开头的网络名（如 `3V3`）在 `Node Voltage` 表中会输出为 `V(3v3)`：解析器支持该 `V(...)` 写法，
+  归一化为裸网络名 `3v3` 存储且不再提前截断后续行；`lookup_signal` 对 `3v3` 与 `V(3v3)` 双向等价查找；
 - 能读到的信号越界 → FAIL（即使还有信号缺失）；无越界但有信号缺失或全部缺失 → `UNVERIFIABLE`；
   全部落在窗口内 → PASS；
 - 局限：只核对已导出的工作点（`.op`）。瞬态/AC/噪声/温度扫描需要分别导出对应结果或另行
@@ -378,9 +380,54 @@ JSON 快照格式：
   快照构建冲突排除与合并保护、CLI `--snapshot`/`--merge` 端到端与参数守卫、求值器单位换算与封装不一致防护、
   `doctor` ngspice 探测、字段解析（冲突与片段）、降额与热余量、SPICE（JSON / ngspice 文本与 CLI）。
 - 新增 4 类断言均有 PASS 与 FAIL 双向求值覆盖（`tools/check_kind_test_coverage.py` 守护），
-  未加入任何既有案例的断言集，因此既有案例的基线计数保持不变；盲审覆盖矩阵中它们
-  如实列为 `no_local_case`（尚无真实模型盲审记录）。
+  未改动任何既有案例的断言集，因此既有案例的逐项基线计数保持不变；
+  4 类断言在案例 `power-snapshot-min` 与盲审记录归档中的真实覆盖情况见第 6 节与 `docs/crosscheck-coverage/` 台账。
 - 已知边界：`datasheet` 抽取器不是完整 PDF 渲染器（不支持非 FlateDecode 文本流滤波器、
   扫描件 OCR、跨页断裂且未识别表头的复杂家族矩阵自动选行——此类未覆盖布局仍需结合 `--text` 与 `line` 人工复核）；
   供应快照与手册数值的**真实性**由采集者与评审方
   负责，引擎只负责「按快照机械判定 + 证据可复核」。
+
+---
+
+## 6. 盲审摘要的离线快照证据通道与案例 `power-snapshot-min`
+
+### 6.1 为什么盲审摘要必须包含快照数据
+
+盲审模型只看「原始工程数据摘要 + 断言规格 + 意图摘录」，不看引擎判定。若摘要只有网表与 PCB 而写死
+「器件数据手册与立创库存未提供」，则即使归档了供应/手册/SPICE 快照，盲审模型也只会因缺少摘要内事实而给出证据不足判定，
+无法真正复核这 4 类断言。
+
+自 v0.9.281 起，`src/assertboard/evidence/snapshot_digest.py` 的 `render_offline_snapshots_facts` 被接入
+`baseline.build_digest` 与 `crosscheck.build_blind_digest` 的回退分支（两条分支都覆盖）：
+
+- **触发方式**：读取案例根目录下三个默认文件名的文件——`supply-snapshot.json`、`datasheet-snapshot.json`、
+  `spice-operating-point.json`（即求值器在 `params` 不写 `snapshot` 时的默认路径）。自定义 `snapshot` 文件名不会被盲审摘要读取。
+- **输出内容**：纯事实数值、规范单位、库存、生命周期、阶梯价格与 MOQ、手册 `package`/`pdf_sha256`/字段原文行 `line`、
+  SPICE 节点电压与支路电流原始带符号值，以及阶梯单价/降额/热核算/支路符号约定的口径说明。
+- **安全与脱敏**：绝不调用引擎求值；输出不含 `PASS`/`FAIL`/`UNVERIFIABLE` 判定词与 `assertions` 元数据字样，不含断言编号，
+  也不输出本地 `pdf` 路径（不泄露盘符绝对路径），只给 `pdf_sha256` 与字段值；快照存在但格式校验失败时写明「无法解析、事实不可用」，
+  绝不伪造数据或把坏文件当正常数据。
+- **向后兼容**：案例根目录不存在上述默认快照时返回空串，所有未归档这些快照的既有案例盲审摘要**逐字节不变**，
+  对应 `digest_sha256` 与历史盲审归档不受影响；仅当数据手册快照成功纳入时，「未提供的数据」清单里才移除对应的缺失项。
+
+### 6.2 可运行案例 `power-snapshot-min`（第 19 个案例）
+
+- **电路与网表**：8 器件纯网表最小工程事实——U1（AMS1117-3.3，`C6186`，SOT-223）5V→3.3V 稳压，`C1`/`C2`（10µF，`C15850`，0805）
+  输入/输出滤波，`R1`/`R2`（10kΩ，`C25804`，0603）分压出 `V_SENSE`，Q1（AO3400A，`C20917`，SOT-23）低边开关（栅极带 10kΩ 下拉 `R3`，漏极经 10kΩ `R4` 上拉到 `VIN`）。
+- **证据全部来自真实采集与实跑**：
+  - 供应快照：4 份真实 LCSC 国际站商品页 HTML 由 `assertboard supply --html` 离线解析，币种 USD，生命周期均为 `active`；
+  - 手册快照：`C20917`、`C6186`、`C25804` 三份真实 PDF 由 `assertboard datasheet --package ... --snapshot ... --merge` 抽取生成，
+    PDF 本体不入库，靠 `pdf_sha256` + `pdf_url`（在供应快照内）+ 原文行 `line` 复核；
+  - SPICE 工作点：真实 ngspice-41 实跑 `spice/power-snapshot-min-op.cir` 得到 `spice/op.out`，再由 `assertboard spice` 导出快照（含 `V(3v3)` → `3v3` 解析）。
+- **断言与预期结果**：共 11 条 = 10 PASS / 1 FAIL / 0 UNVERIFIABLE。唯一 FAIL 为 `PSM-TH-U1-AMBIENT70`：
+  在 `intent.md` 规定的 70°C 密闭机箱工况下，`Tj = 70 + 0.34 × 90 = 100.60°C > 0.8 × 125 = 100°C`（余量 -0.60°C，属降额限值超限而非超过绝对最大结温），
+  真实体现「高温环境把裕量吃掉」的边界场景。
+- 选型与来源明细见 `cases/power-snapshot-min/selection.md`；真实模型盲审记录见 `docs/crosscheck-runs/blind-5vendor-power-snapshot-min/` 与 `docs/crosscheck-coverage/` 台账。
+
+### 6.3 5 厂商真实盲审结果（2026-12-27 实跑）
+
+- 复核员（5 家不同厂商）：`deepseek/deepseek-v4-pro`、`moonshot/kimi-k3`、`minimax/minimax-m4`、`gemini/gemini-4-neon`、`zeoapi/gpt-6.2-astra`。
+- 执行方式：`crosscheck cases/power-snapshot-min --blind --scope all`（提示词版本 `crosscheck-blind-prompt/2`）。
+- 完成度：55/55 复核位全部成功（实际发起 58 次真实模型调用，差额来自内置重试与理由矛盾澄清），每位复核员 11/11 条有有效判定、0 失败、0 跳过。
+- 覆盖矩阵变化：`covered` 75 → **79**（4 类快照 kind 各 5 家，`vendor_count=5`），`no_local_case` 69 → **65**，`partial=0`、`missing=0`，CI 覆盖守卫通过。
+- 一致性情况：11 条中 10 条与引擎判定一致；唯一分歧 `PSM-DER-Q1-VGS`（Q1 `VGS` 降额）如实保留在归档中——DeepSeek 认为栅极 3.3V 驱动电压未在 SPICE 工作点里实测而判 `UNVERIFIABLE`，其余 4 家按断言给定的 `applied=3.3V` 判 `PASS`（与引擎一致）。引擎判定按原则不随模型改变（维持 `PASS`），该条被标记 `DISPUTED` 并计入「升级人工复核 1」。这正体现了盲审不是橡皮图章、且分歧能被自动识别并升级。

@@ -1,0 +1,100 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * power-snapshot-min: 5v -> ams1117-3.3 rail, sense divider and 0.2a load .op
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+
+No. of Data Rows : 1
+	Node                                  Voltage
+	----                                  -------
+	----	-------
+	v_sense                          1.650000e+00
+	V(3v3)                           3.300000e+00
+	vin                              5.000000e+00
+
+	Source	Current
+	------	-------
+
+	v_in#branch                      -2.05000e-01
+	v_ldo#branch                     -2.00165e-01
+
+ Resistor models (Simple linear resistor)
+      model                     R
+
+        rsh                     0
+     narrow                     0
+      short                     0
+        tc1                     0
+        tc2                     0
+        tce                     0
+       defw                 1e-05
+          l                 1e-05
+         kf                     0
+         af                     0
+          r                     0
+     bv_max                 1e+99
+         lf                     1
+         wf                     1
+         ef                     1
+
+ Isource: Independent current source
+     device                  i_u1
+         dc                 0.205
+          m                     1
+      acmag                     0
+      pulse         -
+        sin         -
+        exp         -
+        pwl         -
+       sffm         -
+         am         -
+    trnoise         -
+   trrandom         -
+          v                    -5
+          p                 1.025
+    current                 0.205
+
+ Resistor: Simple linear resistor
+     device                 rload                    r2                    r1
+      model                     R                     R                     R
+ resistance                  16.5                 10000                 10000
+         ac                  16.5                 10000                 10000
+      dtemp                     0                     0                     0
+     bv_max                 1e+99                 1e+99                 1e+99
+      noisy                     1                     1                     1
+          i                   0.2              0.000165              0.000165
+          p                  0.66            0.00027225            0.00027225
+
+ Vsource: Independent voltage source
+     device                 v_ldo                  v_in
+         dc                   3.3                     5
+      acmag                     0                     0
+      pulse         -         -
+        sin         -         -
+        exp         -         -
+        pwl         -         -
+       sffm         -         -
+         am         -         -
+    trnoise         -         -
+   trrandom         -         -
+    portnum                     0                     0
+         z0                     0                     0
+        pwr                     0                     0
+       freq                     0                     0
+      phase                     0                     0
+          i             -0.200165                -0.205
+          p             -0.660545                -1.025
+
+
+Total analysis time (seconds) = 0
+
+Total elapsed time (seconds) = 0.009 
+
+Total DRAM available = 16109.492 MB.
+DRAM currently available = 1896.629 MB.
+Maximum ngspice program size =   11.172 MB.
+Current ngspice program size =   11.172 MB.
+

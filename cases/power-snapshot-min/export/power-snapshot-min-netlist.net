@@ -1,0 +1,200 @@
+{
+  "version": "5",
+  "projectId": "power-snapshot-min-fixture",
+  "components": {
+    "c_u1": {
+      "props": {
+        "Designator": "U1",
+        "Value": "AMS1117-3.3",
+        "Supplier Footprint": "SOT-223",
+        "Supplier Part": "C6186",
+        "DeviceName": "AMS1117-3.3",
+        "Manufacturer Part": "AMS1117-3.3",
+        "Manufacturer": "Advanced Monolithic Systems"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "GND"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "3V3"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "VIN"
+        }
+      }
+    },
+    "c_q1": {
+      "props": {
+        "Designator": "Q1",
+        "Value": "AO3400A",
+        "Supplier Footprint": "SOT-23",
+        "Supplier Part": "C20917",
+        "DeviceName": "AO3400A",
+        "Manufacturer Part": "AO3400A",
+        "Manufacturer": "AOS"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "GATE_DRV"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        },
+        "3": {
+          "name": "",
+          "number": "3",
+          "net": "LOAD_SW"
+        }
+      }
+    },
+    "c_r1": {
+      "props": {
+        "Designator": "R1",
+        "Value": "10k",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C25804",
+        "DeviceName": "0603WAF1002T5E",
+        "Manufacturer Part": "0603WAF1002T5E",
+        "Manufacturer": "UNI-ROYAL"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "3V3"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "V_SENSE"
+        }
+      }
+    },
+    "c_r2": {
+      "props": {
+        "Designator": "R2",
+        "Value": "10k",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C25804",
+        "DeviceName": "0603WAF1002T5E",
+        "Manufacturer Part": "0603WAF1002T5E",
+        "Manufacturer": "UNI-ROYAL"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "V_SENSE"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c_r3": {
+      "props": {
+        "Designator": "R3",
+        "Value": "10k",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C25804",
+        "DeviceName": "0603WAF1002T5E",
+        "Manufacturer Part": "0603WAF1002T5E",
+        "Manufacturer": "UNI-ROYAL"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "GATE_DRV"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c_r4": {
+      "props": {
+        "Designator": "R4",
+        "Value": "10k",
+        "Supplier Footprint": "0603",
+        "Supplier Part": "C25804",
+        "DeviceName": "0603WAF1002T5E",
+        "Manufacturer Part": "0603WAF1002T5E",
+        "Manufacturer": "UNI-ROYAL"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VIN"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "LOAD_SW"
+        }
+      }
+    },
+    "c_c1": {
+      "props": {
+        "Designator": "C1",
+        "Value": "10uF",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C15850",
+        "DeviceName": "CL21A106KAYNNNE",
+        "Manufacturer Part": "CL21A106KAYNNNE",
+        "Manufacturer": "Samsung Electro-Mechanics"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "VIN"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "c_c2": {
+      "props": {
+        "Designator": "C2",
+        "Value": "10uF",
+        "Supplier Footprint": "0805",
+        "Supplier Part": "C15850",
+        "DeviceName": "CL21A106KAYNNNE",
+        "Manufacturer Part": "CL21A106KAYNNNE",
+        "Manufacturer": "Samsung Electro-Mechanics"
+      },
+      "pinInfoMap": {
+        "1": {
+          "name": "",
+          "number": "1",
+          "net": "3V3"
+        },
+        "2": {
+          "name": "",
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    }
+  }
+}

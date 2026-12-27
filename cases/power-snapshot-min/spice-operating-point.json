@@ -1,0 +1,16 @@
+{
+  "source": "spice/op.out",
+  "schema": 1,
+  "simulator": "",
+  "netlist": "",
+  "captured_at": "",
+  "nodes": {
+    "v_sense": 1.65,
+    "3v3": 3.3,
+    "vin": 5.0
+  },
+  "currents": {
+    "v_in#branch": -0.205,
+    "v_ldo#branch": -0.200165
+  }
+}

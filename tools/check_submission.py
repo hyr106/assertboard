@@ -7,7 +7,7 @@
 **提交时才发现**：README 少了话题标签、案例跑不起来、验收表没跟着改。
 本脚本只做确定性检查，不联网、不调用模型、不修改任何文件：
 
-    python tools/check_submission.py            # 全量（含 8 个案例实跑）
+    python tools/check_submission.py            # 全量（含全部可运行案例实跑）
     python tools/check_submission.py --skip-run # 只做静态检查（CI 用）
 
 退出码：0 = 全部通过；1 = 存在未通过项。

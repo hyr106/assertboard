@@ -8,11 +8,11 @@
 ## 一、一键自检
 
 ```bash
-python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 18 个案例实跑
+python tools/check_submission.py            # 全量：文件/README/验收表/pyproject + 19 个案例实跑
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-18 本机复核：静态 **22/22**、全量 **40/40** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1749 项全绿）。其中案例实跑输出：
+2026-12-18 本机复核：静态 **22/22**、全量 **40/40** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1754 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
@@ -28,6 +28,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | led-matrix-min | 1 | 1 | 0 | 0 |
 | mounting-holes-m3 | 2 | 2 | 0 | 0 |
 | official-6layer-esp32p4 | 15 | 12 | 1 | 2 |
+| power-snapshot-min | 11 | 10 | 1 | 0 |
 | prompt-badge-4layer | 21 | 17 | 2 | 2 |
 | qfn-fanout-min | 1 | 1 | 0 | 0 |
 | schematic-blocks-min | 1 | 1 | 0 | 0 |
@@ -99,4 +100,4 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | 缺陷注入标尺 | 7 组统一基准 **102/102 非对照缺陷检出、预期断言 122/122 命中、0 次 UNVERIFIABLE、0 误报**（双层/六层/八层/最小板/DFM/I2C/共享地址）；`DEFECT_BENCHMARK_GUARD: PASS` |
 | 判定不臆造 | 证据缺失一律 `UNVERIFIABLE`；网表损坏时依赖网表的断言降级 `ERROR`，不误报成板子缺陷 |
 | 现场取证 | `lceda-pro 4.1.128` 下 8 步原始 CLI JSON 逐条落盘，`gate.json` 双向索引 |
-| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 18 个案例 |
+| 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 19 个案例 |

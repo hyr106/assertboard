@@ -40,9 +40,17 @@ _NODE_HEADER_RE = re.compile(r"^\s*Node\s+Voltage\s*$", re.I)
 _SOURCE_HEADER_RE = re.compile(r"^\s*Source\s+Current\s*$", re.I)
 _DASH_RE = re.compile(r"^[\s\-]+$")
 _SIM_RE = re.compile(r"^\*\*\s*(ngspice-[0-9A-Za-z_.+-]+)", re.I | re.M)
+# ngspice 对数字开头的网络名（如 3V3）会输出 V(3v3)，普通网络名输出裸名（如 vin）
 _NODE_LINE_RE = re.compile(
-    r"^\s*([A-Za-z_][\w.:\-\[\]#/$]*)\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
+    r"^\s*((?:[Vv]\([^()\s]+\))|(?:[A-Za-z0-9_][\w.:\-\[\]#/$]*))\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*$"
 )
+_V_WRAP_RE = re.compile(r"^[Vv]\(([^()\s]+)\)$")
+
+
+def _norm_node_name(name: str) -> str:
+    """把 ngspice 的 V(3v3) 节点写法归一为裸网络名 3v3。"""
+    m = _V_WRAP_RE.match(str(name or "").strip())
+    return m.group(1) if m else str(name or "").strip()
 
 
 def _finite_number(value: Any) -> bool:
@@ -138,7 +146,7 @@ def parse_ngspice_text(text: str) -> dict:
         if not math.isfinite(value):
             raise SpiceError(f"非有限数值: {line.strip()}")
         if mode == "node":
-            nodes.setdefault(name, value)
+            nodes.setdefault(_norm_node_name(name), value)
         else:
             currents.setdefault(name, value)
         mode_rows += 1
@@ -185,10 +193,12 @@ def lookup_signal(result: dict, kind: str, name: str) -> float | None:
     if not isinstance(mapping, dict):
         return None
     want = str(name or "").strip().lower()
+    if kind == "node":
+        want = _norm_node_name(want).lower()
     for nm, value in mapping.items():
         if not isinstance(nm, str):
             continue
-        nm_norm = nm.strip().lower()
+        nm_norm = _norm_node_name(nm).lower() if kind == "node" else nm.strip().lower()
         if nm_norm == want:
             return float(value) if _finite_number(value) else None
         # ngspice 批处理表把电压源支路写作 v1#branch，断言里常写 v1；两者等价互通

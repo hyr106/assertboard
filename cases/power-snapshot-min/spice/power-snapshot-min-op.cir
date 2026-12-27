@@ -1,0 +1,9 @@
+* power-snapshot-min: 5V -> AMS1117-3.3 rail, sense divider and 0.2A load .op
+V_IN VIN 0 5.0
+V_LDO 3V3 0 3.3
+R1 3V3 V_SENSE 10k
+R2 V_SENSE 0 10k
+RLOAD 3V3 0 16.5
+I_U1 VIN 0 0.205
+.op
+.end

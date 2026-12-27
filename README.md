@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 144 类 | 1749 项 | 18 个 |
+| 144 类 | 1754 项 | 19 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -41,6 +41,7 @@
 | `led-matrix-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `mounting-holes-m3` | 2 | 2 | 0 | 0 | 0 | 0 |
 | `official-6layer-esp32p4` | 15 | 12 | 1 | 2 | 0 | 1 |
+| `power-snapshot-min` | 11 | 10 | 1 | 0 | 0 | 1 |
 | `prompt-badge-4layer` | 21 | 17 | 2 | 2 | 0 | 1 |
 | `qfn-fanout-min` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `schematic-blocks-min` | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -52,6 +53,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 144 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.9.281 离线快照盲审证据链与首个快照验收案例、5 厂商真实盲审覆盖（2026-12-27）**：盲审摘要（`build_blind_digest` 主路径与回退路径）在案例根目录存在默认离线快照（`supply-snapshot.json` / `datasheet-snapshot.json` / `spice-operating-point.json`）时自动纳入库存/阶梯单价/生命周期、手册额定与热参数（含规范单位、原文行、`pdf_sha256`）和 SPICE 节点/支路电流事实，并同步更新「未提供的数据」清单（无快照的既有案例摘要逐字节不变、不含判定词与本地路径）；修复 ngspice-41 把数字开头网络名输出为 `V(3v3)` 时节点表被截断漏读的问题（`lookup_signal` 支持 `3v3` 与 `V(3v3)` 互通）。新增第 19 个可运行案例 `power-snapshot-min`（真实 C20917/C6186/C25804 手册 PDF 抽取快照 + 4 份真实 LCSC 商品页供应快照 + 真实 ngspice-41 `.op` 归档），4 类离线快照断言全部通过 5 厂商真实模型 `--blind` 盲审达到 ≥3 家覆盖（`covered` 75 → 79，`no_local_case` 69 → 65），盲审记录归档于 `docs/crosscheck-runs/blind-5vendor-power-snapshot-min/`。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.280 手册抽取单位安全与封装感知、快照直写闭环（2026-12-27）**：`assertboard datasheet` 新增 `--package`（家族矩阵按封装精确选行，封装专属热阻/注记功耗优先于通用值）、`--snapshot`（直接产出可供断言读取的 `datasheet-snapshot.json`）与 `--merge`（保留其他型号、默认拒绝覆盖已复核的不同数值与冲突字段，冲突字段默认排除）；所有带单位数值统一换算到规范单位（mW→W、mV→V、mA→A），异量纲直接拒抽；`Input Voltage` 等裸标签仅在 Absolute Maximum Ratings 章节内映射为上限；求值端同样做单位换算并校验快照封装与位号网表封装一致（不一致报 UNVERIFIABLE 而非错用额定值）；`doctor` 新增 ngspice 可用性探测。实测 C25804 0603/0402 分别抽出 0.1W/75V 与 0.0625W/50V，C6186 SOT-223 抽出 AMR 15V、90°C/W、1.2W。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.279 快照生产工具与真实解析器加固（2026-12-27）**：新增 `assertboard supply`（默认离线解析 LCSC 商品页 `__NEXT_DATA__` 生成 `supply-snapshot.json`，联网须显式 `--fetch`，生命周期保守映射、拒绝混算币种与伪造库存、支持 `--merge`）；PDF 抽取器支持 `/ObjStm` 压缩对象流与逐字体 `/Widths`、跳过内嵌图像、拒绝把 `VIN=4.75V` 等测试条件误当最大额定值；修复 ngspice-41 工作点解析把模型参数表误吞进电流表的问题并支持 `v1`↔`v1#branch` 互通；新增 `release.yml` 自动构建 wheel/sdist 并附到 GitHub Release（可直接 `pip` 安装 Release wheel，无需 PyPI）。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md)、[`docs/ci-gate.md`](docs/ci-gate.md) 第 9 节与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.278 器件离线快照、GitHub 生态与 MCP 补全（2026-12-26）**：新增 4 类离线快照断言——`lcsc_supply_status`（按 `supply-snapshot.json` 判定贴片库存/价格/EOL 生命周期，把「贴片库有货」从 UNVERIFIABLE 变为可判定）、`component_derating`、`thermal_margin`、`spice_operating_point`；新增 `assertboard datasheet <pdf>` 与 `assertboard spice <file>` 离线解析；MCP 增加 `diff_reports` / `gate_report` / `suggest_assertions`（共 11 个只读工具）；新增可复用工作流 [`.github/workflows/reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)；GitHub Action 支持 sticky PR 评论并随 `v0.9.278` 发布（文档引用固定到该 tag）。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md) 与 [CHANGELOG.md](CHANGELOG.md)。
@@ -250,7 +252,7 @@
 
 0.3.0 已在本机复跑全部案例与四组缺陷注入，并验证了干净环境安装、现场验收与 Codex 项目 Skill 发现。[本机验收记录](docs/local-verification.md)
 
-**阶段：断言引擎（144 类断言）、18 个可运行案例、PCB 与运行时取证、违反项定位、多模型交叉验证（含 5 厂商盲审记录）、CLI + Skill + MCP 交付均已实现；盲审扩面 75 条候选已完成离线预演，统一 API 检验窗口安排在 2027-02-01 ~ 02-05。**
+**阶段：断言引擎（144 类断言）、19 个可运行案例、PCB 与运行时取证、违反项定位、多模型交叉验证（含 5 厂商盲审记录）、CLI + Skill + MCP 交付均已实现；盲审扩面 75 条候选已完成离线预演，统一 API 检验窗口安排在 2027-02-01 ~ 02-05。**
 
 | 赛事要求项 | 状态 | 说明 |
 |---|---|---|
@@ -261,19 +263,19 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 144 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **18/18** | **18 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`）；全仓回归 **1749 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1754 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（26 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
 | 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 154 项测试（102 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
-| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.9.280`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 11 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe`；新增 `diff_reports` / `gate_report` / `suggest_assertions`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)） |
+| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.9.281`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 11 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe`；新增 `diff_reports` / `gate_report` / `suggest_assertions`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
 
-**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 18 个案例），`--skip-run` 静态 24/24、全量 42/42 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
+**提交前自检**：`python tools/check_submission.py`（静态：文件/话题标签/验收表/**CI 工作流 YAML 合法性**/pyproject/**文档数字与现行基线一致**；全量：额外实跑 19 个案例），`--skip-run` 静态 25/25、全量 44/44 均通过。逐条赛事规则对照与提交清单见 [赛事合规对照](docs/contest-compliance.md)。
 
 ### ⚠️ 案例 1 存在真实设计缺陷，不可直接投板
 
@@ -429,7 +431,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（1749 项，零依赖）
+# 运行测试套件（1754 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集；需本机装有 lceda-pro CLI；docs/runtime-evidence/ 是历史快照，复跑输出到 tmp/）
@@ -447,7 +449,7 @@ PYTHONPATH=src python -m assertboard runtime cases/prompt-badge-4layer \
 
 ```bash
 # 方式一：直接从 GitHub Release 安装构建好的 wheel（无需 clone、不依赖 PyPI，版本号随已发布标签）
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.280/assertboard-0.9.280-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.281/assertboard-0.9.281-py3-none-any.whl
 
 # 方式二：在仓库内安装
 pip install -e .          # 零运行期依赖；之后可直接用 assertboard 命令
@@ -1628,7 +1630,7 @@ assertboard/
     └── upstream-rc-filter/       测试案例 8：上游画板 Agent 无人值守交接 RC 低通滤波板（8 条断言）
 ```
 
-> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 66 个测试文件、1749 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
+> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 66 个测试文件、1754 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
 
 ## 八、后续开发计划
 

@@ -884,6 +884,14 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         out.append("")
         out.append("Gerber 压缩包: 本工程未导出")
 
+    # ---------------- 离线器件快照（存在时才输出，保证无快照案例摘要逐字节不变） ----------------
+    from .evidence.snapshot_digest import render_offline_snapshots_facts
+
+    snap_text, _has_supply, has_datasheet, _has_spice = render_offline_snapshots_facts(case_dir)
+    if snap_text:
+        out.append("")
+        out.append(snap_text.rstrip())
+
     # ---------------- 未提供的数据 ----------------
     out.append("")
     out.append("## 6. 本摘要未提供的数据（不得据此认为其不存在）")
@@ -891,7 +899,8 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("- 原理图图页与图页坐标")
     out.append("- ERC / DRC 检查报告")
     out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框）")
-    out.append("- 器件数据手册内容")
+    if not has_datasheet:
+        out.append("- 器件数据手册内容")
 
     return _safe_str("\n".join(out) + "\n")
 

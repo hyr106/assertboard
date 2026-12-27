@@ -14,12 +14,12 @@
 | 指标 | 数值 |
 |---|---|
 | 断言种类总数 | 144 |
-| 可盲审案例 | 16 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
-| 盲审记录文件（扫描 / 含有效盲审调用） | 35 / 14 |
-| covered（≥3 家） | 75 |
+| 可盲审案例 | 17 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `power-snapshot-min`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
+| 盲审记录文件（扫描 / 含有效盲审调用） | 36 / 15 |
+| covered（≥3 家） | 79 |
 | partial | 0 |
 | missing | 0 |
-| no_local_case（无法盲审的缺口） | 69 |
+| no_local_case（无法盲审的缺口） | 65 |
 
 ## covered 明细
 
@@ -30,7 +30,8 @@
 | `bom_netlist_match` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `bom_supplier_part_present` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
 | `component_attribute_present` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
-| `component_count` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min, schematic-blocks-min, six-layer-hs |
+| `component_count` | 6 | 5 | deepseek/deepseek-chat, deepseek/deepseek-v4-pro, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, eight-layer-hs, i2c-pullup-min, ldo-3v3-min, power-snapshot-min, schematic-blocks-min, six-layer-hs |
+| `component_derating` | 5 | 5 | deepseek/deepseek-v4-pro, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | power-snapshot-min |
 | `component_footprint` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `component_lcsc` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `component_value` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min, six-layer-hs, upstream-rc-filter |
@@ -41,6 +42,7 @@
 | `gerber_members_nonempty` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
 | `i2c_address_unique` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | i2c-address-shared |
 | `lcsc_reselection` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led |
+| `lcsc_supply_status` | 5 | 5 | deepseek/deepseek-v4-pro, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | power-snapshot-min |
 | `led_current_limit_resistor` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | ldo-3v3-min |
 | `manual_confirm` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `net_connectivity` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min, upstream-rc-filter |
@@ -98,6 +100,8 @@
 | `runtime_board_size` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | upstream-rc-filter |
 | `same_name_pins` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, ldo-3v3-min |
 | `sch_component_no_overlap` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led |
+| `spice_operating_point` | 5 | 5 | deepseek/deepseek-v4-pro, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | power-snapshot-min |
+| `thermal_margin` | 5 | 5 | deepseek/deepseek-v4-pro, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | power-snapshot-min |
 | `topology_isolated` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min |
 | `topology_path` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | breath-led, dfm-prod-min, i2c-pullup-min, ldo-3v3-min, six-layer-hs |
 
@@ -111,7 +115,6 @@
 | `bom_quantity_matches_components` | official-6layer-esp32p4, prompt-badge-4layer |
 | `buck_boost_inductor_and_diode` | 仅单测（未进入任何案例） |
 | `can_rs485_termination_present` | 仅单测（未进入任何案例） |
-| `component_derating` | 仅单测（未进入任何案例） |
 | `component_mpn_allowlist` | 仅单测（未进入任何案例） |
 | `component_mpn_pcb_footprint_pair` | 仅单测（未进入任何案例） |
 | `component_value_range` | 仅单测（未进入任何案例） |
@@ -124,7 +127,6 @@
 | `i2c_pullup_bus_integrity` | 仅单测（未进入任何案例） |
 | `key_part_present` | official-6layer-esp32p4, prompt-badge-4layer |
 | `lcsc_coverage` | official-6layer-esp32p4, prompt-badge-4layer |
-| `lcsc_supply_status` | 仅单测（未进入任何案例） |
 | `ldo_buck_in_out_caps` | 仅单测（未进入任何案例） |
 | `led_matrix_connectivity` | prompt-badge-4layer |
 | `manufacture_files_nonempty` | official-6layer-esp32p4, prompt-badge-4layer |
@@ -169,8 +171,6 @@
 | `sch_erc_clean` | official-6layer-esp32p4, prompt-badge-4layer |
 | `sd_emmc_bus_pullups` | 仅单测（未进入任何案例） |
 | `spi_bus_integrity` | 仅单测（未进入任何案例） |
-| `spice_operating_point` | 仅单测（未进入任何案例） |
-| `thermal_margin` | 仅单测（未进入任何案例） |
 | `uart_tx_rx_crossover` | 仅单测（未进入任何案例） |
 | `usb_cc_and_vbus_protection` | 仅单测（未进入任何案例） |
 | `voltage_divider_ratio` | 仅单测（未进入任何案例） |

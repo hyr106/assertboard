@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "captured_at": "2026-12-27T21:22:32+08:00",
+  "source": "lcsc-product-page (multiple)",
+  "currency": "USD",
+  "parts": {
+    "C15850": {
+      "mpn": "CL21A106KAYNNNE",
+      "stock": 1769800,
+      "lifecycle": "active",
+      "price_tiers": [
+        {
+          "qty": 20,
+          "unit_price": 0.0222
+        },
+        {
+          "qty": 200,
+          "unit_price": 0.0167
+        },
+        {
+          "qty": 600,
+          "unit_price": 0.0143
+        },
+        {
+          "qty": 2000,
+          "unit_price": 0.0125
+        },
+        {
+          "qty": 10000,
+          "unit_price": 0.0117
+        },
+        {
+          "qty": 20000,
+          "unit_price": 0.0112
+        }
+      ],
+      "unit_price": 0.0222,
+      "moq": 20,
+      "stock_sz": 1769800,
+      "brand": "Samsung Electro-Mechanics",
+      "product_unit": "Piece",
+      "min_packet_unit": "Reel",
+      "pdf_url": "https://datasheet.lcsc.com/datasheet/pdf/02336ea48ea44ca18c72517dd3cb7b47.pdf?productCode=C15850",
+      "lifecycle_raw": "normal"
+    },
+    "C20917": {
+      "mpn": "AO3400A",
+      "stock": 533285,
+      "lifecycle": "active",
+      "price_tiers": [
+        {
+          "qty": 5,
+          "unit_price": 0.0788
+        },
+        {
+          "qty": 50,
+          "unit_price": 0.0622
+        },
+        {
+          "qty": 150,
+          "unit_price": 0.0537
+        },
+        {
+          "qty": 500,
+          "unit_price": 0.0467
+        },
+        {
+          "qty": 3000,
+          "unit_price": 0.0442
+        },
+        {
+          "qty": 6000,
+          "unit_price": 0.0426
+        }
+      ],
+      "unit_price": 0.0788,
+      "moq": 5,
+      "stock_sz": 533285,
+      "brand": "AOS",
+      "product_unit": "Piece",
+      "min_packet_unit": "Reel",
+      "pdf_url": "https://datasheet.lcsc.com/datasheet/pdf/130876b936da464599428c58fd8de8f6.pdf?productCode=C20917",
+      "lifecycle_raw": "normal"
+    },
+    "C25804": {
+      "mpn": "0603WAF1002T5E",
+      "stock": 12672300,
+      "lifecycle": "active",
+      "price_tiers": [
+        {
+          "qty": 100,
+          "unit_price": 0.0014
+        },
+        {
+          "qty": 1000,
+          "unit_price": 0.0011
+        },
+        {
+          "qty": 5000,
+          "unit_price": 0.0009
+        },
+        {
+          "qty": 10000,
+          "unit_price": 0.0008
+        }
+      ],
+      "unit_price": 0.0014,
+      "moq": 100,
+      "stock_sz": 12672300,
+      "brand": "UNI-ROYAL",
+      "product_unit": "Piece",
+      "min_packet_unit": "Reel",
+      "pdf_url": "https://datasheet.lcsc.com/datasheet/pdf/0a975aaa49b7c97f38a963127be4a823.pdf?productCode=C25804",
+      "lifecycle_raw": "normal"
+    },
+    "C6186": {
+      "mpn": "AMS1117-3.3",
+      "stock": 337340,
+      "lifecycle": "active",
+      "price_tiers": [
+        {
+          "qty": 5,
+          "unit_price": 0.2022
+        },
+        {
+          "qty": 50,
+          "unit_price": 0.1566
+        },
+        {
+          "qty": 150,
+          "unit_price": 0.1343
+        },
+        {
+          "qty": 500,
+          "unit_price": 0.1144
+        },
+        {
+          "qty": 2500,
+          "unit_price": 0.1089
+        },
+        {
+          "qty": 5000,
+          "unit_price": 0.1057
+        }
+      ],
+      "unit_price": 0.2022,
+      "moq": 5,
+      "stock_sz": 337340,
+      "brand": "Advanced Monolithic Systems",
+      "product_unit": "Piece",
+      "min_packet_unit": "Reel",
+      "pdf_url": "https://datasheet.lcsc.com/datasheet/pdf/e6935943fc6b1bbf350a1a0f3e90dc4a.pdf?productCode=C6186",
+      "lifecycle_raw": "normal"
+    }
+  }
+}

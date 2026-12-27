@@ -1498,5 +1498,148 @@ class TestDatasheetUnitAndPackageSafety(unittest.TestCase):
         self.assertIn("未检测到 ngspice", doctor.render_doctor_text(d2))
 
 
+class TestSpiceWrappedNodeAndSnapshotDigest(unittest.TestCase):
+    """ngspice V(3v3) 节点写法解析 + 盲审摘要离线快照事实通道回归测试。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write_case_files(self, with_snapshots: bool = True) -> None:
+        os.makedirs(os.path.join(self.dir, "export"), exist_ok=True)
+        nl = {
+            "version": "5",
+            "projectId": "p",
+            "components": {
+                "c1": {
+                    "props": {"Designator": "U1", "Value": "AMS1117", "Supplier Footprint": "SOT-223", "Supplier Part": "C6186", "DeviceName": "AMS1117"},
+                    "pinInfoMap": {"1": {"name": "", "number": "1", "net": "GND"}, "2": {"name": "", "number": "2", "net": "3V3"}},
+                }
+            },
+        }
+        with open(os.path.join(self.dir, "export", "demo-netlist.net"), "w", encoding="utf-8") as f:
+            json.dump(nl, f)
+        with open(os.path.join(self.dir, "intent.md"), "w", encoding="utf-8") as f:
+            f.write("# 测试\n\n## 热要求\n\nU1 结温不得超限。\n")
+        if not with_snapshots:
+            return
+        _write_json(
+            os.path.join(self.dir, "supply-snapshot.json"),
+            _supply_snapshot({"C6186": {"stock": 12345, "lifecycle": "active", "unit_price": 0.2, "moq": 5}}),
+        )
+        _write_json(
+            os.path.join(self.dir, "datasheet-snapshot.json"),
+            _datasheet_snapshot({
+                "C6186": {
+                    "mpn": "AMS1117-3.3",
+                    "pdf": "C6186.pdf",
+                    "pdf_sha256": "a" * 64,
+                    "package": "SOT-223",
+                    "fields": {"tj_max": {"value": 125, "unit": "°C", "line": "Maximum junction temperature 125 C"}},
+                }
+            }),
+        )
+        _write_json(
+            os.path.join(self.dir, "spice-operating-point.json"),
+            {"schema": 1, "simulator": "ngspice-41", "nodes": {"3v3": 3.3, "vin": 5.0}, "currents": {"v_in#branch": -0.2}},
+        )
+
+    def test_v_wrapped_node_parsed_and_not_truncating_table(self):
+        text = "\n".join([
+            "\tNode\t\t\tVoltage",
+            "\t----\t\t\t-------",
+            "\tv_sense\t\t\t1.650000e+00",
+            "\tV(3v3)\t\t\t3.300000e+00",
+            "\tvin\t\t\t5.000000e+00",
+            "",
+            "\tSource\t\tCurrent",
+            "\t------\t\t-------",
+            "\tv_in#branch\t\t-2.05e-01",
+        ])
+        r = sp.parse_ngspice_text(text)
+        self.assertEqual(r["nodes"], {"v_sense": 1.65, "3v3": 3.3, "vin": 5.0})
+        self.assertEqual(r["currents"]["v_in#branch"], -0.205)
+        self.assertEqual(sp.lookup_signal(r, "node", "3v3"), 3.3)
+        self.assertEqual(sp.lookup_signal(r, "node", "V(3v3)"), 3.3)
+        self.assertEqual(sp.lookup_signal(r, "node", "V(vin)"), 5.0)
+        # 非电流支路仍保持 v1 <-> v1#branch 映射，不受节点归一化影响
+        self.assertEqual(sp.lookup_signal(r, "current", "v_in"), -0.205)
+
+    def test_blind_digest_unchanged_without_snapshots_and_complete_with_snapshots(self):
+        from assertboard.crosscheck import build_blind_digest
+
+        self._write_case_files(with_snapshots=False)
+        d_plain = build_blind_digest(self.dir, {})
+        self.assertNotIn("离线器件快照证据", d_plain)
+        self.assertIn("器件数据手册与立创贴片库库存", d_plain)
+
+        self._write_case_files(with_snapshots=True)
+        d_snap = build_blind_digest(self.dir, {})
+        self.assertIn("离线器件快照证据", d_snap)
+        self.assertIn("12345", d_snap)  # 库存
+        self.assertIn("0.2", d_snap)    # 价格
+        self.assertIn("125", d_snap)    # Tj,max
+        self.assertIn("SOT-223", d_snap)
+        self.assertIn("3v3", d_snap)
+        self.assertIn("-0.2", d_snap)
+        self.assertIn("a" * 64, d_snap)  # pdf_sha256
+        # 已提供的数据不再列为「未提供」
+        self.assertNotIn("器件数据手册与立创贴片库库存", d_snap)
+        self.assertNotIn("- 立创贴片库库存与价格快照", d_snap)
+        for bad in ("PASS", "FAIL", "UNVERIFIABLE", "assertions"):
+            self.assertNotIn(bad, d_snap)
+        self.assertIsNone(sp_re_abs(d_snap))
+
+    def test_build_digest_primary_path_includes_snapshot_facts(self):
+        from unittest import mock
+
+        from assertboard.baseline import build_digest
+
+        self._write_case_files(with_snapshots=True)
+        with mock.patch("assertboard.baseline._pcb_path", return_value=os.path.join(self.dir, "no-pcb.epcb2")):
+            d = build_digest(self.dir, include_track_rule_scope=True)
+        self.assertIn("离线器件快照证据", d)
+        self.assertIn("12345", d)
+        self.assertNotIn("- 器件数据手册内容\n", d)
+        for bad in ("PASS", "FAIL", "UNVERIFIABLE"):
+            self.assertNotIn(bad, d)
+
+    def test_partial_snapshots_only_list_remaining_missing_items(self):
+        from assertboard.crosscheck import build_blind_digest
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
+        self._write_case_files(with_snapshots=True)
+        os.remove(os.path.join(self.dir, "supply-snapshot.json"))
+        d = build_blind_digest(self.dir, {})
+        self.assertIn("立创贴片库库存与价格快照", d)
+        self.assertNotIn("器件数据手册与立创贴片库库存", d)
+        # 数据手册仍在，不输出「器件数据手册内容」缺失项
+        text, has_supply, has_ds, has_sp = render_offline_snapshots_facts(self.dir)
+        self.assertFalse(has_supply)
+        self.assertTrue(has_ds and has_sp)
+        self.assertTrue(text)
+
+    def test_invalid_snapshot_file_reported_unusable_not_fabricated(self):
+        from assertboard.evidence.snapshot_digest import render_offline_snapshots_facts
+
+        self._write_case_files(with_snapshots=True)
+        with open(os.path.join(self.dir, "datasheet-snapshot.json"), "w", encoding="utf-8") as f:
+            f.write('{"parts": {}}')  # 空 parts 违反校验
+        text, has_supply, has_ds, has_sp = render_offline_snapshots_facts(self.dir)
+        self.assertFalse(has_ds)
+        self.assertTrue(has_supply and has_sp)
+        self.assertIn("无法解析", text)
+        self.assertIn("不可用", text)  # 不可读提示而非静默忽略后当作正常数据
+
+
+def sp_re_abs(text: str):
+    import re
+
+    return re.search(r"[A-Za-z]:[\\/]|/Users/|/home/", text)
+
+
 if __name__ == "__main__":
     unittest.main()
