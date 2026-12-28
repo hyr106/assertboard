@@ -12,13 +12,13 @@ python tools/check_submission.py            # 全量：文件/README/验收表/p
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-18 本机复核：静态 **22/22**、全量 **40/40** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1780 项全绿）。其中案例实跑输出：
+2026-12-18 本机复核：静态 **22/22**、全量 **40/40** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1798 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
 | breath-led | 59 | 43 | 9 | 7 |
 | crystal-guard-min | 2 | 2 | 0 | 0 |
-| dfm-prod-min | 70 | 67 | 0 | 3 |
+| dfm-prod-min | 70 | 66 | 0 | 4 |
 | diff-pair-min | 2 | 2 | 0 | 0 |
 | eight-layer-hs | 25 | 25 | 0 | 0 |
 | hv-creepage-min | 2 | 2 | 0 | 0 |

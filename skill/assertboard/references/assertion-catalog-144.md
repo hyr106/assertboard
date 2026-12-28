@@ -111,13 +111,13 @@
 | `pcb_via_in_pad_check` | `major` | 检查贴片 SMD 焊盘内是否违规存在盘中孔（Via-in-Pad，防止回流焊漏锡/立碑） | `min_edge_clearance_mm`, `allow_designators`, `allow_nets` |
 | `pcb_mounting_hole_clearance` | `major` | 检查安装孔螺帽净空半径内是否存在违规器件/走线/过孔，并可选校验距板边最小距离 | `designators`, `min_hole_mm`, `keepout_radius_mm`, `min_board_edge_mm`, `exempt_nets` |
 | `pcb_acid_trap_acute_angle` | `major` | 检查同网同层走线交汇内夹角，拦截低于 min_angle_deg（默认 85°）的锐角酸陷阱 | `min_angle_deg`, `nets`, `layer_ids` |
-| `pcb_creepage_hv_clearance` | `blocker` | 检查高压网络与低压/安全网络之间任意铜图元（走线/圆弧/焊盘/过孔）的最小安规铜边净距 | `hv_nets`, `lv_nets`, `min_clearance_mm`, `layer_ids` |
+| `pcb_creepage_hv_clearance` | `blocker` | 检查高压网络与低压/安全网络之间任意铜图元（走线/圆弧/焊盘/过孔/POURED 铺铜实际铜皮）的最小安规铜边净距 | `hv_nets`, `lv_nets`, `min_clearance_mm`, `layer_ids` |
 | `pcb_tombstone_pad_symmetry` | `minor` | 检查小封装二端贴片阻容两焊盘相连走线宽度的热对称比值，预防回流焊立碑（Tombstoning） | `designators`, `prefixes`, `max_width_ratio`, `small_pad_max_mm` |
 | `pcb_fiducial_markers_present` | `minor` | 检查 SMT 光学定位 Mark 点数量、距板边净距、两两间距与非共线性 | `min_count`, `prefixes`, `designators`, `min_edge_mm`, `min_spacing_mm`, `require_non_collinear` |
 | `pcb_silkscreen_over_pad` | `minor` | 检查同面丝印图元（顶层丝印 3 / 底层丝印 4）是否压覆贴片焊盘裸铜区（防 SMT 虚焊） | `margin_mm`, `exempt_designators`, `include_through_hole` |
 | `pcb_solder_mask_bridge_check` | `major` | 检查密脚 IC 相邻异网贴片焊盘铜边净距是否满足阻焊桥工艺下限（防无绿油桥连锡） | `min_pad_gap_mm`, `designators`, `min_pin_count` |
 | `pcb_bga_escape_via_pitch` | `major` | 检查 BGA/QFN 器件区域扇出过孔最小中心距、最大孔径与最大外径 | `designator`, `min_via_pitch_mm`, `max_hole_mm`, `max_diameter_mm`, `margin_mm` |
-| `pcb_slot_and_board_cutout_clearance` | `major` | 检查板内开槽/异形铣槽区距周边所有铜皮（焊盘/过孔/走线）的最小安全铣槽净距 | `cutouts`, `min_clearance_mm` |
+| `pcb_slot_and_board_cutout_clearance` | `major` | 检查板内开槽/异形铣槽区距周边铜图元（焊盘/过孔/走线/铜圆弧）的最小安全铣槽净距 | `cutouts`, `min_clearance_mm` |
 | `pcb_component_height_zone` | `minor` | 结合器件高度表检查结构限高区内器件是否超限（防外壳/屏幕机械干涉） | `zones`, `heights_mm` |
 | `pcb_pad_to_pad_clearance` | `major` | 检查同面贴片焊盘两两最小铜边净距（通用防连锡/爬电校验） | `min_clearance_mm`, `designators`, `nets`, `same_net_exempt` |
 | `pcb_component_rotation_alignment` | `minor` | 检查贴片器件旋转角度是否符合允许的离散对齐角度（如 0/90/180/270°） | `allowed_angles_deg`, `tolerance_deg`, `designators`, `prefixes` |

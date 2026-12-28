@@ -68,6 +68,7 @@ class SchComponent:
     part_id: str = ""
     symbol_uuid: str = ""
     pins: dict[str, tuple[float, float]] = field(default_factory=dict)  # pin_number -> (sheet_x, sheet_y)
+    pin_names: dict[str, str] = field(default_factory=dict)  # pin_number -> 符号 Pin Name
 
     def to_dict(self) -> dict:
         out = {
@@ -85,6 +86,10 @@ class SchComponent:
                 _safe_text(pin): [xy[0], xy[1]]
                 for pin, xy in sorted(self.pins.items(), key=lambda kv: _safe_text(kv[0]))
                 if isinstance(xy, (tuple, list)) and len(xy) >= 2
+            }
+        if self.pin_names and isinstance(self.pin_names, dict):
+            out["pin_names"] = {
+                _safe_text(k): _safe_text(v) for k, v in self.pin_names.items()
             }
         return out
 
@@ -265,6 +270,58 @@ def _extract_symbol_pins(docs: list[list[tuple[dict, dict]]]) -> dict[str, list[
     return symbols
 
 
+def _extract_symbol_pin_names(docs: list[list[tuple[dict, dict]]]) -> dict[str, dict[tuple[str, str], str]]:
+    """从前置 SYMBOL 文档块提取符号引脚名：symbol_uuid -> {(part_id, pin_number): pin_name}。"""
+    result: dict[str, dict[tuple[str, str], str]] = {}
+    for doc in docs:
+        if not doc:
+            continue
+        dh = doc[0][1]
+        if dh.get("docType") != "SYMBOL":
+            continue
+        uid = _safe_text(dh.get("uuid") or "")
+        if not uid:
+            continue
+        raw_pins: dict[str, str] = {}
+        pin_attrs: dict[str, dict[str, object]] = {}
+        pin_attr_locs: dict[str, tuple[str, str]] = {}
+        for head, body in doc:
+            t = head.get("type")
+            hid = _safe_text(head.get("id") or "")
+            if t == "PIN":
+                if hid:
+                    if body:
+                        raw_pins[hid] = _safe_text(body.get("partId") or "")
+                    else:
+                        raw_pins.pop(hid, None)
+            elif t == "ATTR":
+                if not body:
+                    if hid and hid in pin_attr_locs:
+                        _par, _k = pin_attr_locs.pop(hid)
+                        pin_attrs.get(_par, {}).pop(_k, None)
+                else:
+                    parent = _safe_text(body.get("parentId") or "")
+                    key = body.get("key")
+                    if parent and key:
+                        k_str = _safe_text(key)
+                        if hid and hid in pin_attr_locs:
+                            _opar, _ok = pin_attr_locs.pop(hid)
+                            pin_attrs.get(_opar, {}).pop(_ok, None)
+                        pin_attrs.setdefault(parent, {})[k_str] = body.get("value")
+                        if hid:
+                            pin_attr_locs[hid] = (parent, k_str)
+        mapping: dict[tuple[str, str], str] = {}
+        for pid, part_id in raw_pins.items():
+            attrs = pin_attrs.get(pid, {})
+            pnum = _safe_text(attrs.get("Pin Number")).strip()
+            pname = _safe_text(attrs.get("Pin Name")).strip()
+            if pnum and pname:
+                mapping[(part_id, pnum)] = pname
+        if mapping:
+            result.setdefault(uid, {}).update(mapping)
+    return result
+
+
 def parse_schematic(path: str) -> Schematic:
     """解析单个 `.esch2` 图页文件。"""
     recs, stats = _read_records(path)
@@ -285,6 +342,7 @@ def parse_schematic(path: str) -> Schematic:
         raise SchematicParseError(f"原理图文件缺少 DOCHEAD: {_safe_text(path_s)}")
 
     symbol_pins = _extract_symbol_pins(docs[:-1])
+    symbol_pin_names = _extract_symbol_pin_names(docs[:-1])
     page_recs = docs[-1]
 
     page_name = ""
@@ -344,13 +402,18 @@ def parse_schematic(path: str) -> Schematic:
         part_id = _safe_text(body.get("partId") or "")
         sym_uuid = _safe_text(a.get("Symbol") or "")
         resolved_pins: dict[str, tuple[float, float]] = {}
+        resolved_names: dict[str, str] = {}
         raw_entries = symbol_pins.get(sym_uuid) or []
         if raw_entries:
             matched = [e for e in raw_entries if part_id and e[3] == part_id] or raw_entries
             seen_counts: dict[str, int] = {}
             for pnum, _, _, _ in matched:
                 seen_counts[pnum] = seen_counts.get(pnum, 0) + 1
-            for pnum, dx, dy, _ in matched:
+            name_map = symbol_pin_names.get(sym_uuid) or {}
+            for pnum, dx, dy, p_part_id in matched:
+                pname = name_map.get((p_part_id or part_id, pnum), "").strip()
+                if pname and seen_counts[pnum] == 1:
+                    resolved_names[pnum] = pname
                 if seen_counts[pnum] != 1:
                     continue
                 try:
@@ -371,6 +434,7 @@ def parse_schematic(path: str) -> Schematic:
             part_id=part_id,
             symbol_uuid=sym_uuid,
             pins=resolved_pins,
+            pin_names=resolved_names,
         )
 
     return Schematic(pages=[page], stats=stats)

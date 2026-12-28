@@ -573,3 +573,270 @@ def pour_copper_bbox_mil(paths: list) -> tuple[float, float, float, float]:
     if not xs or not ys:
         raise ValueError("覆铜包络为空")
     return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _angle_on_arc(ang: float, a0: float, sweep: float) -> bool:
+    if sweep >= 0:
+        return (ang - a0) % math.tau <= sweep + 1e-7
+    return (a0 - ang) % math.tau <= (-sweep) + 1e-7
+
+
+def _segment_hits_arc(x1: float, y1: float, x2: float, y2: float, prim: tuple) -> bool:
+    """精确判断线段与圆/圆弧是否相交（解二次方程并筛选扫角区间，不靠采样）。"""
+    _, cx, cy, r = prim[:4]
+    dx, dy = x2 - x1, y2 - y1
+    fx, fy = x1 - cx, y1 - cy
+    qa = dx * dx + dy * dy
+    if qa <= 1e-24:
+        if abs(math.hypot(fx, fy) - r) <= 1e-7:
+            if prim[0] == "C" or _angle_on_arc(math.atan2(fy, fx), prim[4], prim[5]):
+                return True
+        return False
+    qb = 2.0 * (fx * dx + fy * dy)
+    qc = fx * fx + fy * fy - r * r
+    disc = qb * qb - 4.0 * qa * qc
+    if disc < -1e-9:
+        return False
+    disc = max(0.0, disc)
+    sq = math.sqrt(disc)
+    for t in ((-qb - sq) / (2.0 * qa), (-qb + sq) / (2.0 * qa)):
+        if -1e-9 <= t <= 1.0 + 1e-9:
+            qx, qy = x1 + t * dx - cx, y1 + t * dy - cy
+            if prim[0] == "C" or _angle_on_arc(math.atan2(qy, qx), prim[4], prim[5]):
+                return True
+    return False
+
+
+def _segment_to_primitive_distance_mil(x1: float, y1: float, x2: float, y2: float, prim: tuple) -> float:
+    """线段中心线到边界基元（L/A/C）的精确最短距离（mil，解析解非弦离散）。"""
+    from .connectivity import point_to_segment, segment_to_segment
+
+    if prim[0] == "L":
+        return float(segment_to_segment(x1, y1, x2, y2, prim[1], prim[2], prim[3], prim[4]))
+    if _segment_hits_arc(x1, y1, x2, y2, prim):
+        return 0.0
+    dx, dy = x2 - x1, y2 - y1
+    l2 = dx * dx + dy * dy
+    cands = [
+        _point_to_primitive_distance(x1, y1, prim),
+        _point_to_primitive_distance(x2, y2, prim),
+    ]
+    _, cx, cy, r = prim[:4]
+    if prim[0] == "A":
+        a0, sweep = prim[4], prim[5]
+        for ang in (a0, a0 + sweep):
+            qx, qy = cx + r * math.cos(ang), cy + r * math.sin(ang)
+            cands.append(float(point_to_segment(qx, qy, x1, y1, x2, y2)))
+    if l2 > 1e-24:
+        ln = math.sqrt(l2)
+        nx, ny = -dy / ln, dx / ln
+        for sign in (1.0, -1.0):
+            qx, qy = cx + sign * r * nx, cy + sign * r * ny
+            t = ((qx - x1) * dx + (qy - y1) * dy) / l2
+            if 0.0 <= t <= 1.0 and (prim[0] == "C" or _angle_on_arc(math.atan2(qy - cy, qx - cx), a0, sweep)):
+                cands.append(math.hypot(qx - (x1 + t * dx), qy - (y1 + t * dy)))
+    best = min(cands)
+    if not math.isfinite(best):
+        raise ValueError("线段到覆铜边界距离非有限")
+    return best
+
+
+def segment_to_pour_copper_distance_mil(x1_mil: float, y1_mil: float, x2_mil: float, y2_mil: float, path: list) -> float:
+    """线段中心线到单个 POURED 铜皮孤岛的精确最短距离（mil）。
+
+    线段任一点落在铜皮内（含穿过铜皮或接触边界）返回 ``0.0``；落在内孔挖空区或铜皮外侧时
+    返回线段到该孤岛外环/孔环边界的解析最小距离。配合胶囊半径 r（线宽/2），
+    线宽为 ``2r`` 的走线铜边与该孤岛重叠当且仅当返回值 ``<= r``。
+    """
+    vals = [_number(v) for v in (x1_mil, y1_mil, x2_mil, y2_mil)]
+    if not all(math.isfinite(v) for v in vals):
+        raise ValueError("参考线段坐标无效")
+    if point_in_pour_island(vals[0], vals[1], path) or point_in_pour_island(vals[2], vals[3], path):
+        return 0.0
+    best = math.inf
+    for ring in path:
+        for prim in _ring_boundary_primitives(ring):
+            d = _segment_to_primitive_distance_mil(vals[0], vals[1], vals[2], vals[3], prim)
+            if d <= 1e-7:
+                return 0.0
+            if d < best:
+                best = d
+    if not math.isfinite(best):
+        raise ValueError("覆铜轮廓无有效边界距离")
+    return best
+
+
+def _rotated_rect_corners(cx: float, cy: float, w: float, h: float, angle_deg: float) -> list[tuple[float, float]]:
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    pts: list[tuple[float, float]] = []
+    for sx, sy in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)):
+        lx, ly = sx * w / 2.0, sy * h / 2.0
+        pts.append((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca))
+    return pts
+
+
+def rotated_rect_to_pour_copper_distance_mil(
+    cx_mil: float, cy_mil: float, w_mil: float, h_mil: float, angle_deg: float, path: list
+) -> float:
+    """旋转矩形（焊盘/铜块）到单个 POURED 铜皮孤岛的最短铜边净距（mil，重叠为 0）。"""
+    from .geometry import point_rect_distance
+
+    cx, cy, w, h, ang = [_number(v) for v in (cx_mil, cy_mil, w_mil, h_mil, angle_deg)]
+    if w < 0 or h < 0:
+        raise ValueError("旋转矩形宽高不能为负")
+    corners = _rotated_rect_corners(cx, cy, w, h, ang)
+    edges = [(*corners[i], *corners[(i + 1) % 4]) for i in range(4)]
+    best = min(segment_to_pour_copper_distance_mil(*e, path) for e in edges)
+    if best <= 1e-7 or point_in_pour_island(cx, cy, path):
+        return 0.0
+    # 若某个铺铜孤岛整体落在矩形内部而矩形四边未接触铜边，外环起点会落在矩形内
+    for prim in _ring_boundary_primitives(path[0]):
+        if prim[0] == "L":
+            px, py = prim[1], prim[2]
+        elif prim[0] == "C":
+            px, py = prim[1] + prim[3], prim[2]
+        else:
+            px, py = prim[1] + prim[3] * math.cos(prim[4]), prim[2] + prim[3] * math.sin(prim[4])
+        if point_rect_distance(px, py, cx, cy, w, h, ang) <= 1e-6 and point_in_pour_island(px, py, path):
+            return 0.0
+    return best
+
+
+def _circle_arc_intersections(cx1: float, cy1: float, r1: float, cx2: float, cy2: float, r2: float) -> list[tuple[float, float]]:
+    dx, dy = cx2 - cx1, cy2 - cy1
+    d = math.hypot(dx, dy)
+    if d <= 1e-12 or d > r1 + r2 + 1e-7 or d < abs(r1 - r2) - 1e-7:
+        return []
+    a = (r1 * r1 - r2 * r2 + d * d) / (2.0 * d)
+    h2 = r1 * r1 - a * a
+    h = math.sqrt(max(0.0, h2))
+    mx, my = cx1 + a * dx / d, cy1 + a * dy / d
+    ox, oy = -dy / d * h, dx / d * h
+    pts = [(mx + ox, my + oy), (mx - ox, my - oy)]
+    return pts if h > 1e-12 else [(mx, my)]
+
+
+def _primitive_endpoints(prim: tuple) -> list[tuple[float, float]]:
+    if prim[0] == "L":
+        return [(prim[1], prim[2]), (prim[3], prim[4])]
+    if prim[0] == "C":
+        return []
+    _, cx, cy, r, a0, sweep = prim
+    return [
+        (cx + r * math.cos(a0), cy + r * math.sin(a0)),
+        (cx + r * math.cos(a0 + sweep), cy + r * math.sin(a0 + sweep)),
+    ]
+
+
+def _primitive_to_primitive_distance_mil(p1: tuple, p2: tuple) -> float:
+    """两个边界基元（L/A/C）之间的精确最短距离（mil）。"""
+    if p1[0] == "L":
+        return _segment_to_primitive_distance_mil(p1[1], p1[2], p1[3], p1[4], p2)
+    if p2[0] == "L":
+        return _segment_to_primitive_distance_mil(p2[1], p2[2], p2[3], p2[4], p1)
+    # 两边均为圆或圆弧
+    _, cx1, cy1, r1 = p1[:4]
+    _, cx2, cy2, r2 = p2[:4]
+    for qx, qy in _circle_arc_intersections(cx1, cy1, r1, cx2, cy2, r2):
+        if (p1[0] == "C" or _angle_on_arc(math.atan2(qy - cy1, qx - cx1), p1[4], p1[5])) and (
+            p2[0] == "C" or _angle_on_arc(math.atan2(qy - cy2, qx - cx2), p2[4], p2[5])
+        ):
+            return 0.0
+    cands = [
+        _point_to_primitive_distance(qx, qy, p2) for qx, qy in _primitive_endpoints(p1)
+    ] + [
+        _point_to_primitive_distance(qx, qy, p1) for qx, qy in _primitive_endpoints(p2)
+    ]
+    d_center = math.hypot(cx2 - cx1, cy2 - cy1)
+    if d_center > 1e-12:
+        ux, uy = (cx2 - cx1) / d_center, (cy2 - cy1) / d_center
+        for s1 in (1.0, -1.0):
+            for s2 in (1.0, -1.0):
+                q1x, q1y = cx1 + s1 * r1 * ux, cy1 + s1 * r1 * uy
+                q2x, q2y = cx2 + s2 * r2 * ux, cy2 + s2 * r2 * uy
+                ok1 = p1[0] == "C" or _angle_on_arc(math.atan2(q1y - cy1, q1x - cx1), p1[4], p1[5])
+                ok2 = p2[0] == "C" or _angle_on_arc(math.atan2(q2y - cy2, q2x - cx2), p2[4], p2[5])
+                if ok1 and ok2:
+                    cands.append(math.hypot(q1x - q2x, q1y - q2y))
+    # 同心圆/弧角度区间若相交必有一方端点落在另一方区间内，已由端点到基元距离覆盖
+    best = min(cands) if cands else math.inf
+    if not math.isfinite(best):
+        raise ValueError("基元间距离非有限")
+    return best
+
+
+def pour_paths_pair_distance_mil(paths1: list, paths2: list) -> float:
+    """两组铺铜实际铜皮之间的精确最小铜边净距（mil，重叠为 0；异常抛 ValueError）。"""
+    if not isinstance(paths1, list) or not paths1 or not isinstance(paths2, list) or not paths2:
+        raise ValueError("铺铜正铜孤岛列表为空")
+    prims1: list[tuple] = []
+    for p in paths1:
+        if not isinstance(p, list) or not p:
+            raise ValueError("覆铜填充缺少外轮廓")
+        for ring in p:
+            prims1.extend(_ring_boundary_primitives(ring))
+    prims2: list[tuple] = []
+    for p in paths2:
+        if not isinstance(p, list) or not p:
+            raise ValueError("覆铜填充缺少外轮廓")
+        for ring in p:
+            prims2.extend(_ring_boundary_primitives(ring))
+    # 包含关系（无边界相交但一个区域整体在另一个内部）检查：外环起点是否落在对方铜皮内
+    for path_src, paths_dst in ((paths1, paths2), (paths2, paths1)):
+        for path in path_src:
+            for prim in _ring_boundary_primitives(path[0]):
+                pts = _primitive_endpoints(prim) or [(prim[1] + prim[3], prim[2])]
+                for px, py in pts[:1]:
+                    if any(point_in_pour_island(px, py, dst) for dst in paths_dst):
+                        return 0.0
+    best = math.inf
+    for p1 in prims1:
+        for p2 in prims2:
+            d = _primitive_to_primitive_distance_mil(p1, p2)
+            if d <= 1e-7:
+                return 0.0
+            if d < best:
+                best = d
+    if not math.isfinite(best):
+        raise ValueError("铺铜间距离非有限")
+    return best
+
+
+def point_to_pour_paths_distance_mil(paths: list, x_mil: float, y_mil: float) -> float:
+    """点到一组铺铜孤岛的实际铜皮最短距离；任一孤岛结构异常即抛 ValueError（不静默跳过）。"""
+    if not isinstance(paths, list) or not paths:
+        raise ValueError("铺铜正铜孤岛列表为空")
+    best = min(point_to_pour_copper_distance_mil(x_mil, y_mil, p) for p in paths)
+    if not math.isfinite(best):
+        raise ValueError("铺铜距离非有限")
+    return best
+
+
+def segment_to_pour_paths_distance_mil(
+    paths: list, x1_mil: float, y1_mil: float, x2_mil: float, y2_mil: float
+) -> float:
+    """线段中心线到一组铺铜孤岛实际铜皮的最短距离；孤岛异常抛 ValueError。"""
+    if not isinstance(paths, list) or not paths:
+        raise ValueError("铺铜正铜孤岛列表为空")
+    best = min(
+        segment_to_pour_copper_distance_mil(x1_mil, y1_mil, x2_mil, y2_mil, p) for p in paths
+    )
+    if not math.isfinite(best):
+        raise ValueError("铺铜距离非有限")
+    return best
+
+
+def rotated_rect_to_pour_paths_distance_mil(
+    paths: list, cx_mil: float, cy_mil: float, w_mil: float, h_mil: float, angle_deg: float
+) -> float:
+    """旋转矩形到一组铺铜孤岛实际铜皮的最短净距；孤岛异常抛 ValueError。"""
+    if not isinstance(paths, list) or not paths:
+        raise ValueError("铺铜正铜孤岛列表为空")
+    best = min(
+        rotated_rect_to_pour_copper_distance_mil(cx_mil, cy_mil, w_mil, h_mil, angle_deg, p)
+        for p in paths
+    )
+    if not math.isfinite(best):
+        raise ValueError("铺铜距离非有限")
+    return best

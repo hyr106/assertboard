@@ -32,10 +32,13 @@ class TestDfmCase(unittest.TestCase):
     def test_dfm_case_baseline(self):
         report = run_case(DFM)
         s = report.summary
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (70, 67, 0, 3, 0))
+        # v0.9.285：立碑检查不再静默跳过无直连走线的 C1 焊盘，X-DFM-6 由假 PASS 改为诚实 UNVERIFIABLE
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (70, 66, 0, 4, 0))
         self.assertEqual(report.release["decision"], "CONDITIONAL")
-        self.assertEqual(sorted(report.release["conditional_ids"]), ["C2-3", "C3-0", "C3-1"])
+        self.assertEqual(sorted(report.release["conditional_ids"]), ["C2-3", "C3-0", "C3-1", "X-DFM-6"])
         by_id = {r.assertion_id: r for r in report.results}
+        self.assertEqual(by_id["X-DFM-6"].verdict.value, "UNVERIFIABLE")
+        self.assertIn("C1.2", by_id["X-DFM-6"].note)
         for i in range(1, 20):
             rid = f"DFM-{i:02d}"
             self.assertIn(rid, by_id)

@@ -1,0 +1,160 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "e9754017169848a9",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "a2bb3bd717f91d6978719f865969610f1537fe439640f9e931114ed0c35ac678",
+  "reviewed_ids": [
+    "X-MH-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-MH-1": "78c2fc1beb2bcfb3"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "mounting-holes-m3",
+  "generated_at": "2026-12-28T12:29:08",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H1 孔心 (4.064,15.875) 距板框左/上边仅 4.064/4.115 mm，H2 孔心 (25.933,15.875) 距右边 29.997−25.933=4.064 mm，均满足 >=3.0 mm；但 4.4 显示 H1.1、H2.1 孔心到 GND_BOTTOM 铺铜实际铜皮边界距离均为 0.0000 mm（孔心落在铜皮上），即半径 2.5 mm 净空圆内存在铜皮，且 H1/H2 焊盘为 6.000×6.000 mm 无网络焊盘，净空区内并非无铜。",
+      "confidence": "unknown",
+      "reason_conflict": true,
+      "conflict_hint": "满足",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1235,
+      "usage": {
+        "prompt_tokens": 18223,
+        "completion_tokens": 176,
+        "total_tokens": 18399,
+        "prompt_tokens_details": {
+          "cached_tokens": 4224
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4224,
+        "prompt_cache_miss_tokens": 13999
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H1.1 与 H2.1 均为空网络、6.000×6.000 mm 的多层铜焊盘，钻孔仅 3.200 mm，因此孔心半径 2.5 mm 范围内存在非 GND 铜环，而豁免网络仅含 GND。板边条件虽满足（H1 最小边距 4.064 mm，H2 最小边距 4.064 mm），但净空条件已被违反。",
+      "confidence": "high",
+      "reason_conflict": true,
+      "conflict_hint": "满足",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 24077,
+      "usage": {
+        "completion_tokens": 1576,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1461
+        },
+        "prompt_tokens": 18217,
+        "prompt_tokens_details": {
+          "cached_tokens": 4096
+        },
+        "total_characters": 0,
+        "total_tokens": 19793
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "板边距离：H1(4.064,15.875) 距左板边 4.064 mm、距上板边 4.115 mm，H2(25.933,15.875) 距右板边 4.064 mm、距上板边 4.115 mm，均 >= 3.0 mm。半径 2.5 mm 净空区（H1 约 X1.564..6.564/Y13.375..18.375，H2 约 X23.433..28.433/Y13.375..18.375）内无 SCL/SDA/VCC 走线段、过孔或焊盘：最近异网铜为 J1.3(SCL) 焊盘距 H1 约 5.7 mm、C1 焊盘距 H2 约 5.3 mm，过孔均在 X>=10.85 以外；H1/H2 孔心虽落在 GND_BOTTOM 铺铜上（距离 0.0000），但 GND 属豁免网络；其他器件包络（J1、C1、U1 等）中心距也均大于 2.5 mm。除 H1/H2 自身的空网络安装孔焊盘外，净空区内无非 GND 铜皮与其他器件。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10719,
+      "usage": {
+        "prompt_tokens": 21837,
+        "completion_tokens": 1899,
+        "total_tokens": 23736
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "板框为 0.000..29.997×0.000..19.990 mm 矩形（无圆弧），安装孔 H1(4.064, 15.875) 与 H2(25.933, 15.875)（封装 M3_MOUNTING_HOLE，孔径 3.200 mm）均位于板内且距板边最小距离均为 4.064 mm（距上边 4.115 mm），满足 >= 3.0 mm 要求。全板唯一覆铜 GND_BOTTOM 属豁免网络 GND，且其余器件（C1/J1/R1/R2/U1，最近为 J1 距 H1 中心 4.865 mm、C1 距 H2 中心 >4.8 mm）、全部 36 段非 GND 走线（SCL/SDA/VCC，最近为 SDA 段距 H1 中心约 5.64 mm）及非 GND 过孔（SCL 过孔位于 10.854, 6.039）均位于 H1/H2 半径 2.5 mm 净空区之外，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 43328,
+      "usage": {
+        "prompt_tokens": 22976,
+        "completion_tokens": 360,
+        "total_tokens": 23336
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

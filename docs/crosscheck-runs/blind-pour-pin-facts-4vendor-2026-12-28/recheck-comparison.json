@@ -1,0 +1,416 @@
+{
+  "schema": 1,
+  "base_archive": "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28",
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "selection_rule": "上一轮复测（blind-geom-facts-4vendor-2026-12-28）中未获 4/4 全票 PASS 的全部 11 条候选（5 案例 × 11 条 × 4 厂商 = 44 槽位）",
+  "before_totals": {
+    "PASS": 26,
+    "UNVERIFIABLE": 11,
+    "FAIL": 7,
+    "ok_calls": 44,
+    "unanimous_4of4_pass": 0
+  },
+  "after_totals": {
+    "PASS": 32,
+    "UNVERIFIABLE": 5,
+    "FAIL": 7,
+    "ok_calls": 44,
+    "unanimous_4of4_pass": 5
+  },
+  "independent_hash_checks": [
+    {
+      "case": "dfm-prod-min",
+      "digest_sha256": "4b8a1a978fe0dd15",
+      "assertions_sha256": "f62fb57c0c7d9086641c96137c85c80545f34740c88084b9b4b29b3546a08c48",
+      "ok_calls": 28,
+      "digest_chars": 32766
+    },
+    {
+      "case": "hv-creepage-min",
+      "digest_sha256": "1bcd62c2f6e5915d",
+      "assertions_sha256": "1896604a6b248086ea50f63d4736899f53034a1e8a9c2ac0ce76e6fa7abf4add",
+      "ok_calls": 4,
+      "digest_chars": 28453
+    },
+    {
+      "case": "ldo-3v3-min",
+      "digest_sha256": "c9380dc993ab0ff9",
+      "assertions_sha256": "1ba2e5f7382271c1ce5f6b004960cc59b3b0727cb0d7b4dfb81c2138793cd267",
+      "ok_calls": 4,
+      "digest_chars": 32233
+    },
+    {
+      "case": "mounting-holes-m3",
+      "digest_sha256": "e9754017169848a9",
+      "assertions_sha256": "a2bb3bd717f91d6978719f865969610f1537fe439640f9e931114ed0c35ac678",
+      "ok_calls": 4,
+      "digest_chars": 31465
+    },
+    {
+      "case": "schematic-blocks-min",
+      "digest_sha256": "4be6b4f7b0a651e9",
+      "assertions_sha256": "1ff360817b92de703c2933a6f3b5139356a3f93f7e8e80a46c61e0c1a347618a",
+      "ok_calls": 4,
+      "digest_chars": 5319
+    }
+  ],
+  "items": [
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-3",
+      "kind": "pcb_silkscreen_over_pad",
+      "description": "同面丝印图元不得压覆贴片焊盘裸铜区",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "UNVERIFIABLE"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "摘要4.18对全部52条丝印图元与同面贴片焊盘做了油墨边净距精算，最小值为0.1035 mm（如L3 e10 owner=U1 到 U1.1(GND)），全部为正值，无任何丝印压覆贴片焊盘裸铜区，满足 margin 0 mm 要求。",
+        "minimax/minimax-m4": "摘要4.18对全部52条丝印图元与同面贴片焊盘进行了比较，最小油墨边到焊盘铜边净距为0.1035 mm，最近处为顶层U1丝印与U1.1等焊盘；该值为正，因此不存在同面丝印压覆贴片焊盘裸铜区。",
+        "moonshot/kimi-k3": "摘要 4.18 节对全部 52 条丝印图元与同面贴片焊盘做了精确油墨边净距计算，最小值为 0.1035 mm（L3 e10，owner=U1 距焊盘 U1.1(GND)），大于断言要求的 margin 0 mm，即无任何同面丝印压覆贴片焊盘裸铜区；底层 C1 丝印到 C1.1/C1.2 最小 0.1285 mm 同样为正。",
+        "gemini/gemini-4-neon": "摘要 4.10 与 4.18 显示全板共 52 条丝印图元且全部完成计算，同面丝印油墨边（已计入 width/2）到同面贴片焊盘铜边的全板最小净距为 0.1035 mm，严格大于断言要求的 margin_mm=0.0 mm。其中顶层（L3）最小值位于 U1 的丝印图元（如 e10、e16、e6、e7，width=0.150 mm）与贴片焊盘 U1.1(GND)–U1.8(VCC) 之间（0.1035 mm），底层（L4）最小值位于 C1 的丝印图元 e12（width=0.254 mm）与贴片焊盘 C1.1(VCC) 之间（0.1285 mm），不存在同面丝印压覆贴片焊盘裸铜区的情况，断言成立。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": true
+    },
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-5",
+      "kind": "pcb_component_courtyard_clearance",
+      "description": "同面器件焊盘外包络最小间距不小于 0.10 mm",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "UNVERIFIABLE",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "UNVERIFIABLE"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "摘要4.16给出同面器件焊盘外包络AABB两两净距，共6对，最小为R1(TOP)↔U1(TOP)与R2(TOP)↔U1(TOP)的1.6561 mm，其余J1↔U1为4.6309 mm、J1↔R1为5.3252 mm等，均远大于0.10 mm阈值；C1位于BOTTOM面，与TOP面器件不同面，不构成同面组合。",
+        "minimax/minimax-m4": "摘要4.16已给出全部同面器件焊盘外包络AABB及两两净距，共6对，最小值为R1(TOP)与U1(TOP)、R2(TOP)与U1(TOP)的1.6561 mm，均不小于0.10 mm。",
+        "moonshot/kimi-k3": "摘要 4.16 节给出同面器件焊盘外包络（AABB）两两净距实测：同面共 6 对组合，最小包络净距为 R1(TOP)↔U1(TOP) 与 R2(TOP)↔U1(TOP) 的 1.6561 mm，远大于断言要求的 0.10 mm，故同面器件焊盘外包络最小间距不小于 0.10 mm 成立。",
+        "gemini/gemini-4-neon": "根据 4.1 与 4.16 节，板上 5 个器件中 C1 单独位于 BOTTOM 面，J1、R1、R2、U1 位于 TOP 面，共构成 6 对同面器件焊盘外包络（AABB）组合。全部 6 对同面组合中，最小包络净距出现在 R1(TOP)↔U1(TOP) 与 R2(TOP)↔U1(TOP)，实测均为 1.6561 mm（其余 J1↔U1 为 4.6309 mm、J1↔R1 为 5.3252 mm、J1↔R2 为 5.3254 mm、R1↔R2 为 10.3120 mm），均远大于断言要求的最小间距 0.10 mm，因此断言成立。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": true
+    },
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-6",
+      "kind": "pcb_tombstone_pad_symmetry",
+      "description": "小封装贴片阻容两焊盘连接走线宽度比不超过 2.5",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "UNVERIFIABLE",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "小封装贴片阻容为 C1、R1、R2（0603，焊盘最大尺寸 0.9 mm ≤ 1.3 mm）；摘要 4.3 显示 SCL/SDA/VCC 各网络走线线宽均为 10 mil（0.254 mm），4.8 中全部 36 段走线宽度亦均为 0.254 mm，故 C1（VCC/GND）、R1（SDA/VCC）、R2（SCL/VCC）两焊盘连接走线宽度比均为 1.0，不超过 2.5。",
+        "minimax/minimax-m4": "R1、R2 两焊盘所接 SDA/SCL 与 VCC 走线均为 0.254 mm，宽度比可算为 1；但 C1.1(VCC) 接 0.254 mm 走线，而 C1.2(GND) 无独立走线，仅存在 GND_BOTTOM 覆铜，摘要未定义或提供覆铜作为“连接走线”的有效宽度，因此无法确定 C1 两焊盘宽度比是否不超过 2.5。",
+        "moonshot/kimi-k3": "适用对象为 0603 小封装阻容 C1/R1/R2（焊盘最大边 0.864–0.9 mm ≤ 1.3 mm）。摘要 4.3 与 4.8 显示全板 36 段走线线宽统一为 0.254 mm（10 mil），R1（SDA/VCC 两焊盘）与 R2（SCL/VCC 两焊盘）连接走线宽度比均为 1.0；C1 的 VCC 焊盘（24.130,9.460）接 0.254 mm 走线，GND 焊盘接底层 GND 覆铜，且覆铜焊盘连接规则为 DIVERGENCE 热隔离、辐条宽 spoWidth=10 mil（≈0.254 mm），等效比值约 1.0，均不超过 2.5。",
+        "gemini/gemini-4-neon": "全板符合小封装贴片阻容条件（焊盘最大尺寸 <= 1.3 mm）的器件为 R1（R0603，焊盘 0.806×0.864 mm）、R2（R0603，焊盘 0.806×0.864 mm）和 C1（C0603，焊盘 0.800×0.900 mm）。根据 4.8 走线几何，R1.1(SDA)/R1.2(VCC) 与 R2.1(SCL)/R2.2(VCC) 两端连接走线宽度均为 0.254 mm（10 mil），宽度比均为 1.0；C1.1(VCC) 连接走线宽 0.254 mm，C1.2(GND) 无走线（GND 走线 0 段，经 L2 铺铜 GND_BOTTOM 连接且覆铜规则为 DIVERGENCE 热焊盘、spoWidth=10 mil），均未超过 2.5 的宽度比上限。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": false
+    },
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-7",
+      "kind": "pcb_acid_trap_acute_angle",
+      "description": "同网同层走线交汇不得出现小于 85° 的锐角酸陷阱",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "UNVERIFIABLE",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "FAIL"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "摘要 4.17 对同网同层直线走线端点交汇共解析 34 对，出射内夹角最小值为 90.00°（如 VCC L1 于 18.621,11.473、SCL L1 于 12.130,6.039、SDA L1 于 13.217,14.424 均为 90.00°，其余为 135°/180°），全部不低于 85° 下限，未出现锐角酸陷阱。",
+        "minimax/minimax-m4": "摘要4.17给出全部34对同网同层直线走线端点交汇的出射内夹角，最小值为90.00°，出现在VCC网络L1（18.621,11.473 mm）、SCL网络L1（12.130,6.039 mm）及SDA网络L1（13.217,14.424 mm）；其余为135.00°或180.00°，均不低于85°。",
+        "moonshot/kimi-k3": "摘要 4.17 节解析出全部 34 对同网同层走线端点交汇，出射内夹角最小值为 90.00°（如 VCC L1 在 18.621,11.473、SCL L1 在 12.130,6.039、SDA L1 在 13.217,14.424 处的直角交汇），其余均为 135° 或 180°，全部不小于断言要求的 85°，无锐角酸陷阱。",
+        "gemini/gemini-4-neon": "依据摘要 4.11 与 4.17，全板走线仅涉及 SCL、SDA、VCC 三个网络且无圆弧走线，共解析出 34 对同网同层直线走线端点交汇；其出射内夹角最小值为 90.00°（分别位于 VCC L1 的 (18.621,11.473)、SCL L1 的 (12.130,6.039) 及 SDA L1 的 (13.217,14.424) 处），其余交汇角均为 135.00° 或 180.00°，全部满足 >= 85.0° 的要求，未出现锐角酸陷阱。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": true
+    },
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-12",
+      "kind": "pcb_pad_distance",
+      "description": "去耦电容 C1 任一焊盘到 U1 的 VCC 引脚（pin 8）焊盘中心距不超过 10.0 mm",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "FAIL",
+        "minimax/minimax-m4": "FAIL",
+        "moonshot/kimi-k3": "FAIL",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "FAIL",
+        "minimax/minimax-m4": "FAIL",
+        "moonshot/kimi-k3": "FAIL",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "C1 焊盘中心为 (24.130, 9.460) 与 (24.130, 10.860)，U1 pin8 焊盘中心为 (14.605, 12.760)，最近距离约 9.85 mm（C1.1 到 U1.8），但 C1.2 到 U1.8 约 9.79 mm，均不超过 10.0 mm，断言成立。",
+        "minimax/minimax-m4": "焊盘中心坐标显示 C1.1(24.130,9.460) 到 U1.8(14.605,12.760) 的距离约为 10.080 mm，超过 10.0 mm；C1.2 的距离约为 9.713 mm。因此“C1 任一焊盘”均不超过 10.0 mm的断言不成立。",
+        "moonshot/kimi-k3": "按摘要 4.7 焊盘坐标：C1.1(VCC) 焊盘中心 (24.130, 9.460) 到 U1.8(VCC) 焊盘中心 (14.605, 12.760) 的中心距 = √(9.525²+3.300²) ≈ 10.08 mm，超过 10.0 mm 限值；「任一焊盘均不超过」的要求未满足（另一焊盘 C1.2 到 U1.8 约 9.71 mm）。",
+        "gemini/gemini-4-neon": "根据 4.7 焊盘几何数据，U1.8（VCC，层 1）焊盘中心坐标为 (14.605, 12.760) mm，C1.2（GND，层 2）坐标为 (24.130, 10.860) mm，C1.1（VCC，层 2）坐标为 (24.130, 9.460) mm。计算可得 C1.2 到 U1.8 的焊盘中心距为 9.713 mm（C1.1 到 U1.8 为 10.080 mm），最小中心距 9.713 mm 不超过 10.0 mm，满足去耦电容 C1 任一焊盘到 U1 pin 8 焊盘中心距 <= 10.0 mm 的要求。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": true,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": false
+    },
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-13",
+      "kind": "pcb_component_height_zone",
+      "description": "TOP 面 x=8–30 mm、y=0–20 mm 限高区内 C1/R1/R2/U1 高度不得超过 2.0 mm（J1 在区外）",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "FAIL",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "FAIL",
+        "moonshot/kimi-k3": "UNVERIFIABLE",
+        "gemini/gemini-4-neon": "FAIL"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "限高区 x=8–30、y=0–20 内 TOP 面器件为 R1(13.97,15.748)、R2(13.97,4.572)、U1(16.51,10.16)，高度分别为 0.55/0.55/1.75 mm，均不超过 2.0 mm；C1 位于 BOTTOM 面（24.13,10.16），J1 位于 x=5.08 区外，均不构成 TOP 面限高区内超高器件。",
+        "minimax/minimax-m4": "摘要明确显示 C1 位于 BOTTOM 面而非 TOP 面；且 J1 的焊盘包络为 X=0.480..9.680 mm，并有 J1.1 焊盘位于 X=8.830 mm，均进入 x=8–30 mm 限高区，因此“J1 在区外”不成立。",
+        "moonshot/kimi-k3": "摘要可确认限高区归属：R1(13.97,15.748)、R2(13.97,4.572)、U1(16.51,10.16) 位于 TOP 面限高区 x=8–30/y=0–20 内，J1(5.08,10.16) 在区外，C1 在 BOTTOM 面；但摘要仅提供封装名（0603、SOIC-8），未提供任何器件实测高度或 3D/数据手册数据，高度表 0.55/1.75 mm 只出现在 intent_excerpt 中，按口径不能替代工程事实，故无法从摘要确认区内器件高度 ≤2.0 mm。",
+        "gemini/gemini-4-neon": "TOP 面限高区 TOP-MAIN（x=8.0–30.0 mm，y=0–20.0 mm，限高 2.0 mm）内，R1（0.55 mm）、R2（0.55 mm）与 U1（1.75 mm）高度均未超限，C1（0.55 mm）位于 BOTTOM 面不在该区。但位于 TOP 面、高度为 7.0 mm 的连接器 J1（CONN-TH_4P-P2.50-XH2.54-4P）虽中心在 (5.080, 10.160) mm，其焊盘 J1.1 位于 X=8.830 mm、焊盘外包络 AABB 为 X=0.480..9.680 mm（Y=9.310..11.010 mm），顶层丝印外框更延伸至 X=11.330 mm（Y=6.735..12.535 mm），已明显侵入 TOP-MAIN 限高区并违反 2.0 mm 限高要求。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": false
+    },
+    {
+      "case": "dfm-prod-min",
+      "id": "X-DFM-14",
+      "kind": "pcb_slot_and_board_cutout_clearance",
+      "description": "板内右上铣槽区 x=22–25 mm、y=15–17 mm 周边铜边净距 >= 1.0 mm",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "FAIL",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "UNVERIFIABLE",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "铣槽区 x=22–25、y=15–17 mm 内及周边 1.0 mm 范围内无任何焊盘、过孔或走线：最靠右的铜图元为 C1（焊盘 X 23.68–24.58、Y 9.06–11.26）与 VCC 走线（最远至 24.130,9.460），其 Y 方向距槽下边界 15.0 mm 仍有约 3.7 mm 净距；GND 底层铺铜虽包络覆盖该区，但摘要明确包络不能推断实心铜覆盖，且槽区无离散铜图元，故周边铜边净距满足 >= 1.0 mm。",
+        "minimax/minimax-m4": "焊盘、36 段走线及 6 个过孔的坐标显示离散铜图元均未进入 x=22–25 mm、y=15–17 mm 及其 1.0 mm 外扩区，但 GND_BOTTOM 铺铜总包络覆盖该区域，且摘要明确说明包络不能证明内部实心覆铜，并缺少实际铜皮完整逐顶点坐标。因此无法确定铺铜铜边到铣槽边界的最小净距是否达到 1.0 mm。",
+        "moonshot/kimi-k3": "离散铜图元（焊盘、走线、过孔）坐标最远仅到走线端点 (24.130, 9.460) 与 C1 焊盘 y≤11.26，距铣槽区 x22–25/y15–17 均远超 1.0 mm；但底层 GND 覆铜 GND_BOTTOM 的 POURED 总包络 X 0.358–29.639、Y 0.358–19.632 完全覆盖该铣槽矩形，摘要明确未提供覆铜实际铜皮的逐顶点坐标与到该区域边界的净距（第 6 节），无法判定覆铜铜边在铣槽边界处是否满足 >= 1.0 mm。",
+        "gemini/gemini-4-neon": "依据摘要 4.7–4.9 与设计意图口径（核算所有焊盘、过孔与走线铜边距开槽边界 x=22.0–25.0 mm、y=15.0–17.0 mm 的安全净距），全板 18 个焊盘中最近的 U1.5（SDA，L1）与 C1.2（GND，L2）距槽边分别约 3.55 mm 和 3.74 mm，6 个过孔（外径 0.610 mm）距槽边均大于 6.2 mm；36 段走线（线宽 0.254 mm）中最近的 VCC 顶层走线 (17.126,15.748)→(19.041,13.833) 铜边到槽角 (22.0,15.0) 净距约 3.05 mm，全部满足 >= 1.0 mm 要求。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": false
+    },
+    {
+      "case": "hv-creepage-min",
+      "id": "X-HV-1",
+      "kind": "pcb_creepage_hv_clearance",
+      "description": "高压网络 HV_DC 与其余低压网络安全铜边净距 >= 2.0 mm",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "摘要4.15按网络对汇总显示 HV_DC 与 VCC 最小铜边净距 7.2045 mm、与 SDA 7.7043 mm、与 SCL 8.8933 mm、与 GND 10.1020 mm，均远大于 2.0 mm；HV_DC 仅存在于 U2.1/U2.2 顶层焊盘，无走线与铺铜，且 GND 铺铜在底层，与 HV_DC 不同层，故各网络对净距均满足 >= 2.0 mm 要求。",
+        "minimax/minimax-m4": "HV_DC 仅有顶层 U2.1/U2.2 焊盘；摘要列出的异网最小铜边净距分别为 HV_DC↔VCC 7.2045 mm、HV_DC↔SDA 7.7043 mm、HV_DC↔SCL 8.8933 mm、HV_DC↔GND 10.1020 mm，均大于 2.0 mm。GND 铺铜仅在底层，而 HV_DC 铜图元仅在顶层，不存在同层铺铜间距更小的情形。",
+        "moonshot/kimi-k3": "摘要 4.15 给出 HV_DC 与全部低压网络的最小铜边净距：HV_DC↔VCC 7.2045mm、HV_DC↔SDA 7.7043mm、HV_DC↔SCL 8.8933mm、GND↔HV_DC 10.1020mm，均远大于 2.0mm；且 4.19 显示 HV_DC 铜仅分布于顶层（L1），唯一的 GND 铺铜在底层（L2），不构成同层配对，铺铜未纳入 4.15 不影响结论。",
+        "gemini/gemini-4-neon": "由4.2、4.7、4.11与4.19节可知，高压网络HV_DC仅包含位于顶层（L1）的贴片焊盘U2.1与U2.2，无走线、圆弧、过孔或铺铜，且全板唯一铺铜GND_BOTTOM位于底层（L2），与HV_DC不共层。4.15节实测HV_DC与其余低压网络的同层异网最小铜边净距分别为HV_DC↔VCC 7.2045 mm、HV_DC↔SDA 7.7043 mm、HV_DC↔SCL 8.8933 mm、GND↔HV_DC 10.1020 mm，且4.9节全部6个GND/SCL过孔距U2焊盘均超过10 mm。所有同层异网铜图元净距均远大于2.0 mm要求，断言成立。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": true
+    },
+    {
+      "case": "ldo-3v3-min",
+      "id": "X-LDO-9",
+      "kind": "polarized_component_orientation",
+      "description": "电源指示 LED D1 阳极(pin2) 经 R1 接 3V3、阴极(pin1) 接 GND，正向导通",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "网表与 PCB 焊盘网络均显示 D1 引脚2（符号 Pin Name 为“+”，即阳极）接 LED_A，引脚1（“-”，阴极）接 GND；LED_A 仅连接 D1.2 与 R1.2，R1.1 接 3V3，构成 3V3→R1(1kΩ)→D1 阳极→阴极→GND 的正向导通路径，与断言一致。",
+        "minimax/minimax-m4": "网表与 PCB 均显示 D1.2（符号 Pin Name 为“+”）接 LED_A、D1.1（“-”）接 GND；LED_A 同时连接 R1.2，且 R1 为 1kΩ、R1.1 接 3V3，因此 D1 阳极经 R1 接 3V3、阴极接 GND，连接关系符合正向偏置。",
+        "moonshot/kimi-k3": "网表与板上焊盘网络一致显示：D1.2（符号引脚名「+」，阳极）接 LED_A，R1.2 接 LED_A、R1.1 接 3V3，D1.1（符号引脚名「−」，阴极）接 GND，即 3V3→R1→D1 阳极、阴极到 GND，正向导通连接成立；LED_A 网络有 3 段走线连通 D1.2 与 R1.2，与断言参数 positive_pin=2/negative_pin=1、higher_net=LED_A、lower_net=GND 完全吻合。",
+        "gemini/gemini-4-neon": "网表1.2、符号引脚表1.4及PCB焊盘网络4.2均显示，D1（型号NCD0805R1、封装LED0805-RD）的pin2（符号引脚名+）接LED_A网络，pin1（符号引脚名-）接GND网络。同时R1（1kΩ、封装R0603）的pin1接3V3、pin2接LED_A，使D1阳极经R1接3V3、阴极接GND，满足正向导通要求。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": true
+    },
+    {
+      "case": "mounting-holes-m3",
+      "id": "X-MH-1",
+      "kind": "pcb_mounting_hole_clearance",
+      "description": "M3 安装孔 H1/H2 半径 2.5 mm 净空区内无非 GND 铜皮/其他器件，且距板边 >= 3.0 mm",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "FAIL",
+        "minimax/minimax-m4": "PASS",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "FAIL",
+        "minimax/minimax-m4": "FAIL",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "H1 孔心 (4.064,15.875) 距板框左/上边仅 4.064/4.115 mm，H2 孔心 (25.933,15.875) 距右边 29.997−25.933=4.064 mm，均满足 >=3.0 mm；但 4.4 显示 H1.1、H2.1 孔心到 GND_BOTTOM 铺铜实际铜皮边界距离均为 0.0000 mm（孔心落在铜皮上），即半径 2.5 mm 净空圆内存在铜皮，且 H1/H2 焊盘为 6.000×6.000 mm 无网络焊盘，净空区内并非无铜。",
+        "minimax/minimax-m4": "H1.1 与 H2.1 均为空网络、6.000×6.000 mm 的多层铜焊盘，钻孔仅 3.200 mm，因此孔心半径 2.5 mm 范围内存在非 GND 铜环，而豁免网络仅含 GND。板边条件虽满足（H1 最小边距 4.064 mm，H2 最小边距 4.064 mm），但净空条件已被违反。",
+        "moonshot/kimi-k3": "板边距离：H1(4.064,15.875) 距左板边 4.064 mm、距上板边 4.115 mm，H2(25.933,15.875) 距右板边 4.064 mm、距上板边 4.115 mm，均 >= 3.0 mm。半径 2.5 mm 净空区（H1 约 X1.564..6.564/Y13.375..18.375，H2 约 X23.433..28.433/Y13.375..18.375）内无 SCL/SDA/VCC 走线段、过孔或焊盘：最近异网铜为 J1.3(SCL) 焊盘距 H1 约 5.7 mm、C1 焊盘距 H2 约 5.3 mm，过孔均在 X>=10.85 以外；H1/H2 孔心虽落在 GND_BOTTOM 铺铜上（距离 0.0000），但 GND 属豁免网络；其他器件包络（J1、C1、U1 等）中心距也均大于 2.5 mm。除 H1/H2 自身的空网络安装孔焊盘外，净空区内无非 GND 铜皮与其他器件。",
+        "gemini/gemini-4-neon": "板框为 0.000..29.997×0.000..19.990 mm 矩形（无圆弧），安装孔 H1(4.064, 15.875) 与 H2(25.933, 15.875)（封装 M3_MOUNTING_HOLE，孔径 3.200 mm）均位于板内且距板边最小距离均为 4.064 mm（距上边 4.115 mm），满足 >= 3.0 mm 要求。全板唯一覆铜 GND_BOTTOM 属豁免网络 GND，且其余器件（C1/J1/R1/R2/U1，最近为 J1 距 H1 中心 4.865 mm、C1 距 H2 中心 >4.8 mm）、全部 36 段非 GND 走线（SCL/SDA/VCC，最近为 SDA 段距 H1 中心约 5.64 mm）及非 GND 过孔（SCL 过孔位于 10.854, 6.039）均位于 H1/H2 半径 2.5 mm 净空区之外，断言成立。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": true,
+        "minimax/minimax-m4": true,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": false
+    },
+    {
+      "case": "schematic-blocks-min",
+      "id": "X-SCH-5",
+      "kind": "pin_voltage_window",
+      "description": "U1.3 接 VOUT_3V3，声明电压 3.135–3.465 V 落在引脚允许 3.0–3.6 V 内",
+      "before_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_verdicts": {
+        "deepseek/deepseek-chat": "PASS",
+        "minimax/minimax-m4": "UNVERIFIABLE",
+        "moonshot/kimi-k3": "PASS",
+        "gemini/gemini-4-neon": "PASS"
+      },
+      "after_reasons": {
+        "deepseek/deepseek-chat": "网表显示 VOUT_3V3 网络成员包含 U1.3，即 U1 pin3 确实接 VOUT_3V3；该轨声明区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 内，断言成立。",
+        "minimax/minimax-m4": "网表摘要确认 U1.3 属于 VOUT_3V3 网络，但未提供 VOUT_3V3 的声明电压区间或 U1 pin3 的允许电压范围；摘要明确缺少器件数据手册，不能据此验证 3.135–3.465 V 是否落在 3.0–3.6 V 内。",
+        "moonshot/kimi-k3": "网表确认 VOUT_3V3 网络包含 U1.3（成员列表：…R4.1, R6.2, U1.3, U5.3…），连接关系成立；数值上声明电源轨区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 之内（3.135≥3.0 且 3.465≤3.6）。",
+        "gemini/gemini-4-neon": "网表（schematic-blocks-min-netlist.net）显示器件 U1（STM32F103，封装 LQFP-48）的引脚 U1.3 唯一连接至网络 VOUT_3V3，且无悬空引脚。按断言给定的电源轨声明电压区间 VOUT_3V3 为 3.135–3.465 V，完整落在 U1.3 允许的 3.0–3.6 V 电压窗口内（3.0 ≤ 3.135 且 3.465 ≤ 3.6），断言成立。"
+      },
+      "after_reason_conflict": {
+        "deepseek/deepseek-chat": false,
+        "minimax/minimax-m4": false,
+        "moonshot/kimi-k3": false,
+        "gemini/gemini-4-neon": false
+      },
+      "before_all_pass": false,
+      "after_all_pass": false
+    }
+  ]
+}

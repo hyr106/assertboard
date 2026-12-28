@@ -2,7 +2,7 @@
   "schema": 1,
   "kinds": 144,
   "pcb_kinds": 69,
-  "tests": 1780,
+  "tests": 1798,
   "format_tests": 40,
   "location_tests": 26,
   "crosscheck_tests": 102,
@@ -31,9 +31,9 @@
     {
       "name": "dfm-prod-min",
       "total": 70,
-      "pass": 67,
+      "pass": 66,
       "fail": 0,
-      "unverifiable": 3,
+      "unverifiable": 4,
       "error": 0,
       "exit_code": 0
     },

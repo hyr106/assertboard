@@ -48,9 +48,16 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertEqual(len(result["summary"]["open_gap_kinds"]), 0)
         archived = expansion._load_json(expansion.DEFAULT_OUT)
         self.assertEqual(archived, result)
+        unver_all = set()
         for target in result["targets"]:
             self.assertTrue(target["existing_unchanged"])
-            self.assertTrue(target["all_decidable"])
+            if target["all_decidable"]:
+                self.assertEqual(target["unverifiable_candidate_ids"], [])
+            else:
+                # v0.9.285 修复立碑评估器无直连走线焊盘静默跳过假 PASS，X-DFM-6 诚实转 UNVERIFIABLE
+                self.assertEqual(target["case"], "dfm-prod-min")
+                self.assertEqual(target["unverifiable_candidate_ids"], ["X-DFM-6"])
+            unver_all.update(target["unverifiable_candidate_ids"])
             self.assertTrue(target["all_evidence_substantive"])
             self.assertEqual(target["merged_total"] - target["base_total"], 0)
 
@@ -203,11 +210,21 @@ class TestCrosscheckExpansion(unittest.TestCase):
                 ids = target["candidate_ids"]
                 total_candidates += len(ids)
                 assertion_path = out / target["assertions_file"]
+                # 夹具复核结论对齐引擎当前判定：X-DFM-6 在 v0.9.285 修复假 PASS 后为 UNVERIFIABLE，
+                # 其余候选仍为 PASS，从而完整检验盲审通路的一致/共识流程。
+                from assertboard.engine import run_case as _rc
+
+                _rep = _rc(str(ROOT / "cases" / case), assertion_file=str(assertion_path))
+                _engine_verdicts = {r.assertion_id: r.verdict.value for r in _rep.results}
+                self.assertEqual(
+                    {aid: _engine_verdicts.get(aid) for aid in ids if _engine_verdicts.get(aid) != "PASS"},
+                    {"X-DFM-6": "UNVERIFIABLE"} if case == "dfm-prod-min" else {},
+                )
                 fixture = {
                     aid: {
                         rv.name: json.dumps(
                             {
-                                "verdict": "PASS",
+                                "verdict": _engine_verdicts.get(aid, "PASS"),
                                 "reason": "离线演练：证据与结论一致",
                                 "confidence": "high",
                             },

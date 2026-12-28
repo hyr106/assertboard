@@ -23,7 +23,7 @@ class DigestGeometryTest(unittest.TestCase):
 
     def test_blind_digest_includes_pcb_geometry_sections(self):
         d = self._blind()
-        for heading in ("4.6 板框", "4.7 焊盘几何", "4.8 走线几何", "4.9 过孔", "4.10 丝印", "4.11 铜图元", "4.12 同层异网走线/圆弧-焊盘最小净距实测", "4.13 同层异网走线交叉与最小线间距", "4.14 异网焊盘-焊盘", "4.15 异网铜净距按网络对"):
+        for heading in ("4.6 板框", "4.7 焊盘几何", "4.8 走线几何", "4.9 过孔", "4.10 丝印", "4.11 铜图元", "4.12 同层异网走线/圆弧-焊盘最小净距实测", "4.13 同层异网走线交叉与最小线间距", "4.14 异网焊盘-焊盘", "4.15 异网铜净距按网络对", "4.16 器件焊盘外包络", "4.17 同网同层直线走线端点交汇", "4.18 丝印油墨边", "4.19 铺铜 POURED 实际铜皮"):
             self.assertIn(heading, d)
         self.assertIn("焊盘按旋转后矩形精确计算", d)
         self.assertIn("不含覆铜实际铜皮", d)
@@ -45,6 +45,9 @@ class DigestGeometryTest(unittest.TestCase):
         rich = build_digest(DFM, include_track_rule_scope=True)
         self.assertNotIn("### 4.7 焊盘几何", plain)
         self.assertIn("### 4.7 焊盘几何", rich)
+        self.assertNotIn("### 1.4 符号引脚号", plain)
+        self.assertIn("### 1.4 符号引脚号", rich)
+        self.assertIn("### 4.19 铺铜 POURED 实际铜皮", rich)
         self.assertIn("DNP 标记", rich)
         self.assertIn("旋转(°)", rich)
 

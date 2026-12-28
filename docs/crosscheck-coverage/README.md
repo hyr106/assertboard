@@ -15,7 +15,7 @@
 |---|---|
 | 断言种类总数 | 144 |
 | 可盲审案例 | 17 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `power-snapshot-min`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
-| 盲审记录文件（扫描 / 含有效盲审调用） | 64 / 43 |
+| 盲审记录文件（扫描 / 含有效盲审调用） | 69 / 48 |
 | covered（≥3 家） | 144 |
 | partial | 0 |
 | missing | 0 |

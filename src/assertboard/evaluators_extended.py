@@ -21,6 +21,7 @@ from .evaluators import (
     _matches_prefixes,
     _need_pcb,
     _ok,
+    _pad_angle_deg,
     _two_pin_nets,
     _unverifiable,
     evaluator,
@@ -994,7 +995,7 @@ def _point_to_rect_mm(x_mm: float, y_mm: float, x0: float, y0: float, x1: float,
 
 @evaluator("pcb_slot_and_board_cutout_clearance")
 def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Result:
-    """检查板内开槽/异形铣槽区距周边所有铜皮（焊盘/过孔/走线）的最小安全铣槽净距。"""
+    """检查板内开槽/异形铣槽区距周边铜图元（焊盘/过孔/走线/铜圆弧）的最小安全铣槽净距。"""
     err = slot_and_board_cutout_clearance_intent_error(a.params)
     if err:
         return _error(a, err)
@@ -1014,22 +1015,30 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
         x0, y0 = float(c["x_min_mm"]), float(c["y_min_mm"])
         x1, y1 = float(c["x_max_mm"]), float(c["y_max_mm"])
 
+        cut_cx_mil = (x0 + x1) / 2.0 / MIL_TO_MM
+        cut_cy_mil = (y0 + y1) / 2.0 / MIL_TO_MM
+        cut_w_mil = (x1 - x0) / MIL_TO_MM
+        cut_h_mil = (y1 - y0) / MIL_TO_MM
         for pad in board.pads:
-            if not (
-                _finite_nums(pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil)
+            p_ang = _pad_angle_deg(pad)
+            if p_ang is None or not (
+                _finite_nums(pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang)
                 and pad.width_mil >= 0
                 and pad.height_mil >= 0
             ):
                 unknown = True
                 continue
             px, py = mil_to_mm(pad.x_mil), mil_to_mm(pad.y_mil)
-            r_mm = mil_to_mm(max(pad.width_mil, pad.height_mil) / 2.0)
-            raw_gap = _point_to_rect_mm(px, py, x0, y0, x1, y1) - r_mm
-            if not (math.isfinite(raw_gap) and math.isfinite(r_mm)):
+            # 旋转焊盘矩形与开槽矩形的精确铜边距离，避免外接圆近似把细长/斜放焊盘距离低估成假违规
+            d_mil = rect_rect_distance(
+                pad.x_mil, pad.y_mil, pad.width_mil, pad.height_mil, p_ang,
+                cut_cx_mil, cut_cy_mil, cut_w_mil, cut_h_mil, 0.0,
+            )
+            gap = max(0.0, mil_to_mm(d_mil))
+            if not (math.isfinite(gap) and math.isfinite(d_mil)):
                 unknown = True
                 continue
             checked_entities += 1
-            gap = max(0.0, raw_gap)
             worst_mm = min(worst_mm, gap)
             if gap + 1e-6 < min_clr:
                 violations.append(
@@ -1120,6 +1129,51 @@ def eval_pcb_slot_and_board_cutout_clearance(a: Assertion, ctx: Context) -> Resu
                         actual=f"{gap:.4f} mm ({tr.record_id or '?'})",
                         pcb_x_mm=f"{mil_to_mm(tr.x1 / 2.0 + tr.x2 / 2.0):.4f}",
                         pcb_y_mm=f"{mil_to_mm(tr.y1 / 2.0 + tr.y2 / 2.0):.4f}",
+                    )
+                )
+
+        for arc in getattr(board, "arcs", []) or []:
+            if not getattr(arc, "source_geometry_known", True) or not _finite_nums(
+                arc.x1, arc.y1, arc.x2, arc.y2, arc.angle_deg, arc.width_mil
+            ) or arc.width_mil <= 0:
+                unknown = True
+                continue
+            segs = list(sample_arc_segments(arc))
+            if not segs or any(not _finite_nums(sx1, sy1, sx2, sy2) for sx1, sy1, sx2, sy2 in segs):
+                unknown = True
+                continue
+            arc_gap = math.inf
+            for sx1, sy1, sx2, sy2 in segs:
+                s_inside = (
+                    x0 <= mil_to_mm(sx1) <= x1 and y0 <= mil_to_mm(sy1) <= y1
+                ) or (
+                    x0 <= mil_to_mm(sx2) <= x1 and y0 <= mil_to_mm(sy2) <= y1
+                )
+                if s_inside:
+                    arc_gap = 0.0
+                    break
+                if not rect_edges_ok:
+                    arc_gap = math.nan
+                    break
+                d_seg = min(segment_to_segment(sx1, sy1, sx2, sy2, *e) for e in rect_edges)
+                raw_g = mil_to_mm(d_seg - arc.width_mil / 2.0) if math.isfinite(d_seg) else math.nan
+                if not math.isfinite(raw_g):
+                    arc_gap = math.nan
+                    break
+                arc_gap = min(arc_gap, max(0.0, raw_g))
+            if not math.isfinite(arc_gap):
+                unknown = True
+                continue
+            checked_entities += 1
+            worst_mm = min(worst_mm, arc_gap)
+            if arc_gap + 1e-6 < min_clr:
+                violations.append(
+                    Violation(
+                        net=arc.net,
+                        expected=f"铜圆弧距开槽 {cname} >= {min_clr:g} mm",
+                        actual=f"{arc_gap:.4f} mm ({arc.record_id or '?'})",
+                        pcb_x_mm=f"{mil_to_mm(arc.x1):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(arc.y1):.4f}",
                     )
                 )
 

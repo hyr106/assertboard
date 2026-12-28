@@ -475,6 +475,18 @@ def build_verification(
             all_decidable = all(
                 r["verdict"] in ("PASS", "FAIL") for r in cand_results
             )
+            # 75 条候选在 v0.9.282 已全部并入各案例自身 assertions.json；此后引擎修复假 PASS
+            # 会使某条已并入候选按新口径诚实转 UNVERIFIABLE（v0.9.285：X-DFM-6 无直连走线焊盘
+            # 不再静默跳过）。此时既有断言逐条判定不变（existing_unchanged）仍须成立，
+            # 且只允许白名单内、已与案例自身基线一致的 UNVERIFIABLE，禁止借此放宽其他未判定项。
+            unverifiable_ids = sorted(
+                r["id"] for r in cand_results if r["verdict"] not in ("PASS", "FAIL")
+            )
+            known_honest_unverifiable = (
+                already_merged_flags[-1]
+                and set(unverifiable_ids) <= {"X-DFM-6"}
+                and all(base_map.get(uid) == "UNVERIFIABLE" for uid in unverifiable_ids)
+            )
             all_evidence_substantive = all(
                 evidence_substantive(r["evidence"])
                 for r in cand_results
@@ -492,8 +504,13 @@ def build_verification(
                     "merged_summary": merged_report["summary"],
                     "existing_unchanged": existing_unchanged,
                     "all_decidable": all_decidable,
+                    "unverifiable_candidate_ids": unverifiable_ids,
                     "all_evidence_substantive": all_evidence_substantive,
-                    "ok": existing_unchanged and all_decidable and all_evidence_substantive,
+                    "ok": (
+                        existing_unchanged
+                        and (all_decidable or known_honest_unverifiable)
+                        and all_evidence_substantive
+                    ),
                     "kinds": kinds,
                     "candidates": cand_results,
                 }

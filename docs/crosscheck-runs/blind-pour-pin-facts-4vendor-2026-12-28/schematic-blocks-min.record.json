@@ -1,0 +1,160 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "4be6b4f7b0a651e9",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1ff360817b92de703c2933a6f3b5139356a3f93f7e8e80a46c61e0c1a347618a",
+  "reviewed_ids": [
+    "X-SCH-5"
+  ],
+  "assertion_specs_sha256": {
+    "X-SCH-5": "75946ceb2181e76c"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "schematic-blocks-min",
+  "generated_at": "2026-12-28T12:29:33",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 VOUT_3V3 网络成员包含 U1.3，即 U1 pin3 确实接 VOUT_3V3；该轨声明区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 内，断言成立。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 796,
+      "usage": {
+        "prompt_tokens": 4216,
+        "completion_tokens": 80,
+        "total_tokens": 4296,
+        "prompt_tokens_details": {
+          "cached_tokens": 3968
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3968,
+        "prompt_cache_miss_tokens": 248
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "网表摘要确认 U1.3 属于 VOUT_3V3 网络，但未提供 VOUT_3V3 的声明电压区间或 U1 pin3 的允许电压范围；摘要明确缺少器件数据手册，不能据此验证 3.135–3.465 V 是否落在 3.0–3.6 V 内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6858,
+      "usage": {
+        "completion_tokens": 212,
+        "completion_tokens_details": {
+          "reasoning_tokens": 124
+        },
+        "prompt_tokens": 4238,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4450
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表确认 VOUT_3V3 网络包含 U1.3（成员列表：…R4.1, R6.2, U1.3, U5.3…），连接关系成立；数值上声明电源轨区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 之内（3.135≥3.0 且 3.465≤3.6）。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9405,
+      "usage": {
+        "prompt_tokens": 6319,
+        "completion_tokens": 763,
+        "total_tokens": 7082
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表（schematic-blocks-min-netlist.net）显示器件 U1（STM32F103，封装 LQFP-48）的引脚 U1.3 唯一连接至网络 VOUT_3V3，且无悬空引脚。按断言给定的电源轨声明电压区间 VOUT_3V3 为 3.135–3.465 V，完整落在 U1.3 允许的 3.0–3.6 V 电压窗口内（3.0 ≤ 3.135 且 3.465 ≤ 3.6），断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 25110,
+      "usage": {
+        "prompt_tokens": 4732,
+        "completion_tokens": 193,
+        "total_tokens": 4925
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

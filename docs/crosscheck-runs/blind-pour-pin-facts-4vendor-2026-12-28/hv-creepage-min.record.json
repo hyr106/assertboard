@@ -1,0 +1,160 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "1bcd62c2f6e5915d",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1896604a6b248086ea50f63d4736899f53034a1e8a9c2ac0ce76e6fa7abf4add",
+  "reviewed_ids": [
+    "X-HV-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-HV-1": "fd595a39e332f263"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "hv-creepage-min",
+  "generated_at": "2026-12-28T12:28:03",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.15按网络对汇总显示 HV_DC 与 VCC 最小铜边净距 7.2045 mm、与 SDA 7.7043 mm、与 SCL 8.8933 mm、与 GND 10.1020 mm，均远大于 2.0 mm；HV_DC 仅存在于 U2.1/U2.2 顶层焊盘，无走线与铺铜，且 GND 铺铜在底层，与 HV_DC 不同层，故各网络对净距均满足 >= 2.0 mm 要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1125,
+      "usage": {
+        "prompt_tokens": 16567,
+        "completion_tokens": 145,
+        "total_tokens": 16712,
+        "prompt_tokens_details": {
+          "cached_tokens": 4096
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4096,
+        "prompt_cache_miss_tokens": 12471
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HV_DC 仅有顶层 U2.1/U2.2 焊盘；摘要列出的异网最小铜边净距分别为 HV_DC↔VCC 7.2045 mm、HV_DC↔SDA 7.7043 mm、HV_DC↔SCL 8.8933 mm、HV_DC↔GND 10.1020 mm，均大于 2.0 mm。GND 铺铜仅在底层，而 HV_DC 铜图元仅在顶层，不存在同层铺铜间距更小的情形。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10202,
+      "usage": {
+        "completion_tokens": 402,
+        "completion_tokens_details": {
+          "reasoning_tokens": 264
+        },
+        "prompt_tokens": 16588,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "total_characters": 0,
+        "total_tokens": 16990
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要 4.15 给出 HV_DC 与全部低压网络的最小铜边净距：HV_DC↔VCC 7.2045mm、HV_DC↔SDA 7.7043mm、HV_DC↔SCL 8.8933mm、GND↔HV_DC 10.1020mm，均远大于 2.0mm；且 4.19 显示 HV_DC 铜仅分布于顶层（L1），唯一的 GND 铺铜在底层（L2），不构成同层配对，铺铜未纳入 4.15 不影响结论。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7797,
+      "usage": {
+        "prompt_tokens": 19123,
+        "completion_tokens": 1369,
+        "total_tokens": 20492
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "由4.2、4.7、4.11与4.19节可知，高压网络HV_DC仅包含位于顶层（L1）的贴片焊盘U2.1与U2.2，无走线、圆弧、过孔或铺铜，且全板唯一铺铜GND_BOTTOM位于底层（L2），与HV_DC不共层。4.15节实测HV_DC与其余低压网络的同层异网最小铜边净距分别为HV_DC↔VCC 7.2045 mm、HV_DC↔SDA 7.7043 mm、HV_DC↔SCL 8.8933 mm、GND↔HV_DC 10.1020 mm，且4.9节全部6个GND/SCL过孔距U2焊盘均超过10 mm。所有同层异网铜图元净距均远大于2.0 mm要求，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 32656,
+      "usage": {
+        "prompt_tokens": 20792,
+        "completion_tokens": 292,
+        "total_tokens": 21084
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

@@ -611,6 +611,404 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     else:
         out.append("- 无可按网络对汇总的异网铜对")
 
+    _append_blind_geometry_facts(out, board)
+
+
+def _digest_cell(value: Any) -> str:
+    return _safe_str(value).replace("|", "/").replace("\n", " ").strip()
+
+
+def _bbox_gap(ax0: float, ay0: float, ax1: float, ay1: float, bx0: float, by0: float, bx1: float, by1: float) -> float:
+    return math.hypot(max(0.0, bx0 - ax1, ax0 - bx1), max(0.0, by0 - ay1, ay0 - by1))
+
+
+def _append_symbol_pin_names_section(out: list[str], case_dir: str, nl: Any) -> None:
+    """1.4 符号引脚号与 Pin Name 对照（纯 .esch2 符号定义 + 网表网络事实）。"""
+    sch_root = os.path.join(case_dir, "sch")
+    files: list[str] = []
+    if os.path.isdir(sch_root):
+        for root, dirs, names in os.walk(sch_root):
+            dirs.sort()
+            for name in sorted(names):
+                if name.endswith(".esch2"):
+                    files.append(os.path.join(root, name))
+    files.sort()
+    if not files:
+        return
+    from .evidence.schematic import parse_schematic
+
+    by_des: dict[str, dict[str, str]] = {}
+    for path in files[:16]:
+        try:
+            sch = parse_schematic(path)
+        except Exception:
+            continue
+        for comp in sch.all_components():
+            pn = getattr(comp, "pin_names", None)
+            if isinstance(pn, dict) and pn and comp.designator not in by_des:
+                by_des[comp.designator] = dict(pn)
+    if not by_des:
+        return
+    nl_by_des = {str(c.designator): c for c in nl.components.values()}
+
+    def _pin_sort_key(pin: str) -> tuple[int, int, str]:
+        s = str(pin)
+        return (0, int(s), s) if s.isdigit() else (1, 0, s)
+
+    rows: list[str] = []
+    for des in sorted(by_des):
+        comp_nl = nl_by_des.get(des)
+        for pin in sorted(by_des[des], key=_pin_sort_key):
+            pname = _digest_cell(by_des[des][pin]) or "(空)"
+            net = ""
+            if comp_nl is not None and isinstance(getattr(comp_nl, "pins", None), dict):
+                pobj = comp_nl.pins.get(str(pin))
+                net = _digest_cell(getattr(pobj, "net", "") or "")
+            rows.append(f"| {_digest_cell(des)} | {pin and _digest_cell(pin)} | {pname} | {_digest_cell(net) or '(空/未在网表)'} |")
+    out.append("")
+    out.append("### 1.4 符号引脚号与符号引脚名对照（来自 .esch2 符号库 Pin Number / Pin Name 与网表网络）")
+    out.append("")
+    out.append("> Pin Name 为原理图符号库定义的引脚名称原始字符串（如 `+`、`-`、`GND`、`VOUT`），仅作符号引脚标识事实，不附带极性或功能判定结论。")
+    out.append("")
+    out.append("| 位号 | 引脚号 | 符号引脚名 Pin Name | 所属网络 |")
+    out.append("|---|---|---|---|")
+    out.extend(rows[:180])
+    if len(rows) > 180:
+        out.append(f"（符号引脚共 {len(rows)} 行，仅展示前 180 行，其余未逐行列出）")
+
+
+def _append_blind_geometry_facts(out: list[str], board: Any) -> None:
+    """4.16–4.19 纯几何实测表：不读断言参数、不引用阈值、不输出判定结论。"""
+    from .evidence.geometry import point_rect_distance, rect_rect_distance, segment_rect_distance
+    from .evidence.reference_plane import (
+        extract_pour_copper_paths,
+        point_to_pour_paths_distance_mil,
+        pour_copper_bbox_mil,
+        rotated_rect_to_pour_paths_distance_mil,
+        segment_to_pour_paths_distance_mil,
+    )
+
+    # ---------------- 4.16 同面器件焊盘外包络 AABB 与包络净距 ----------------
+    pad_env_groups: dict[str, list[tuple[float, float, float, float]]] = {}
+    comp_side: dict[str, str] = {}
+    for des, comp in sorted(getattr(board, "components", {}).items()):
+        comp_side[str(des)] = str(getattr(comp, "side", "") or "")
+    for p in getattr(board, "pads", []) or []:
+        vals = [_finite_num(v) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil)]
+        if vals[0] is None or vals[1] is None or not vals[2] or not vals[3] or vals[2] <= 0 or vals[3] <= 0:
+            continue
+        ang = math.radians(_finite_num(getattr(p, "angle_deg", 0.0)) or 0.0)
+        ca, sa = abs(math.cos(ang)), abs(math.sin(ang))
+        hx = (p.width_mil * ca + p.height_mil * sa) / 2.0
+        hy = (p.width_mil * sa + p.height_mil * ca) / 2.0
+        des = str(p.designator or "")
+        if not des:
+            continue
+        pad_env_groups.setdefault(des, []).append((p.x_mil - hx, p.y_mil - hy, p.x_mil + hx, p.y_mil + hy))
+    env_boxes: list[tuple[str, str, float, float, float, float]] = []
+    for des, rects in sorted(pad_env_groups.items()):
+        box = (min(r[0] for r in rects), min(r[1] for r in rects), max(r[2] for r in rects), max(r[3] for r in rects))
+        env_boxes.append((des, comp_side.get(des, ""), *box))
+    out.append("")
+    out.append("### 4.16 器件焊盘外包络 AABB 与同面两两包络净距（mm；未加任何外扩余量）")
+    out.append("")
+    if env_boxes:
+        out.append("> 每个器件的外包络为其全部有效焊盘（旋转后外接矩形）的轴对齐包围盒 AABB，未加 margin；净距为两 AABB 边界最小距离，重叠记 0.0000。")
+        out.append("")
+        out.append("| 位号 | 面 | X 范围(mm) | Y 范围(mm) |")
+        out.append("|---|---|---|---|")
+        for des, side, x0, y0, x1, y1 in env_boxes[:40]:
+            out.append(f"| {_digest_cell(des)} | {_digest_cell(side)} | {mil_to_mm(x0):.3f}..{mil_to_mm(x1):.3f} | {mil_to_mm(y0):.3f}..{mil_to_mm(y1):.3f} |")
+        pair_gaps: list[tuple[float, str]] = []
+        for i in range(len(env_boxes)):
+            d1, s1, ax0, ay0, ax1, ay1 = env_boxes[i]
+            for j in range(i + 1, len(env_boxes)):
+                d2, s2, bx0, by0, bx1, by1 = env_boxes[j]
+                if s1 != s2:
+                    continue
+                g_mm = mil_to_mm(max(0.0, rect_rect_distance(
+                    (ax0 + ax1) / 2.0, (ay0 + ay1) / 2.0, ax1 - ax0, ay1 - ay0, 0.0,
+                    (bx0 + bx1) / 2.0, (by0 + by1) / 2.0, bx1 - bx0, by1 - by0, 0.0,
+                )))
+                pair_gaps.append((g_mm, f"{d1}({s1}) ↔ {d2}({s2})"))
+        pair_gaps.sort(key=lambda x: (x[0], x[1]))
+        if pair_gaps:
+            out.append(f"- 同面包络组合共 {len(pair_gaps)} 对，最小包络净距 {pair_gaps[0][0]:.4f} mm；按净距升序前 {min(30, len(pair_gaps))} 对：")
+            out.append("")
+            out.append("| 器件对（面） | 包络最小净距(mm) |")
+            out.append("|---|---|")
+            for g_mm, label in pair_gaps[:30]:
+                out.append(f"| {_digest_cell(label)} | {g_mm:.4f} |")
+    else:
+        out.append("- 无可计算外包络的器件焊盘")
+
+    # ---------------- 4.17 同网同层走线端点交汇出射内夹角 ----------------
+    groups: dict[tuple[str, int], list[tuple[float, float, float, float, str]]] = {}
+    for t in getattr(board, "tracks", []) or []:
+        vals = [_finite_num(v) for v in (t.x1, t.y1, t.x2, t.y2)]
+        if not getattr(t, "source_geometry_known", True) or any(v is None for v in vals):
+            continue
+        net = str(t.net or "").strip()
+        if not net or type(t.layer_id) is not int:
+            continue
+        math_hyp = math.hypot(vals[2] - vals[0], vals[3] - vals[1])
+        if math_hyp <= 1e-4:
+            continue
+        groups.setdefault((net, t.layer_id), []).append((vals[0], vals[1], vals[2], vals[3], str(t.record_id or "?")))
+    junctions: list[tuple[float, str, int, float, float, str]] = []
+    tol_mil = 0.1
+    for (net, lid), items in sorted(groups.items()):
+        buckets: dict[tuple[int, int], list[tuple[float, float]]] = {}
+        clusters: dict[tuple[float, float], list[tuple[int, float, float, str]]] = {}
+        for t_idx, (x1, y1, x2, y2, rid) in enumerate(items):
+            for (px, py), (rx, ry) in (((x1, y1), (x2 - x1, y2 - y1)), ((x2, y2), (x1 - x2, y1 - y2))):
+                cx_cell, cy_cell = int(math.floor(px / 1.0)), int(math.floor(py / 1.0))
+                found: tuple[float, float] | None = None
+                for ox in (-1, 0, 1):
+                    for oy in (-1, 0, 1):
+                        for qx, qy in buckets.get((cx_cell + ox, cy_cell + oy), []):
+                            if math.hypot(px - qx, py - qy) <= tol_mil:
+                                found = (qx, qy)
+                                break
+                        if found is not None:
+                            break
+                    if found is not None:
+                        break
+                key = found if found is not None else (px, py)
+                if found is None:
+                    buckets.setdefault((cx_cell, cy_cell), []).append(key)
+                clusters.setdefault(key, []).append((t_idx, rx, ry, rid))
+        for (jx, jy), rays in sorted(clusters.items()):
+            uniq: dict[int, tuple[float, float, str]] = {}
+            for t_idx, rx, ry, rid in rays:
+                uniq.setdefault(t_idx, (rx, ry, rid))
+            ulist = list(uniq.values())
+            for i in range(len(ulist)):
+                for j in range(i + 1, len(ulist)):
+                    ax, ay, r1 = ulist[i]
+                    bx, by, r2 = ulist[j]
+                    na, nb = math.hypot(ax, ay), math.hypot(bx, by)
+                    if na <= 1e-9 or nb <= 1e-9:
+                        continue
+                    cos_v = max(-1.0, min(1.0, (ax * bx + ay * by) / (na * nb)))
+                    ang = math.degrees(math.acos(cos_v))
+                    junctions.append((ang, net, lid, jx, jy, f"{r1} / {r2}"))
+    junctions.sort(key=lambda item: (item[0], item[1], item[5]))
+    out.append("")
+    out.append("### 4.17 同网同层直线走线端点交汇的出射内夹角（°；端点重合容差 0.1 mil）")
+    out.append("")
+    out.append(
+        "> 内夹角定义：从交汇点出发指向两条线段各自另一端点的**两条出射射线**之间的夹角（0°–180°）。"
+        "直行贯通为 180°；45° 布线拐角的行进转向角虽是 45°，但内夹角为 135°；垂直折角为 90°；180° 折返发夹为 0°。"
+    )
+    out.append("")
+    if junctions:
+        out.append(f"- 共解析出 {len(junctions)} 对端点交汇，出射内夹角最小值为 {junctions[0][0]:.2f}°（纯几何角度事实）；按角度升序展示前 {min(60, len(junctions))} 对：")
+        out.append("")
+        out.append("| 交汇点 X,Y(mm) | 网络 | 铜层 | 走线记录对 | 出射内夹角(°) |")
+        out.append("|---|---|---|---|---|")
+        for ang, net, lid, jx, jy, pair_txt in junctions[:60]:
+            out.append(f"| {mil_to_mm(jx):.3f},{mil_to_mm(jy):.3f} | {_digest_cell(net)} | L{lid} | {_digest_cell(pair_txt)} | {ang:.2f} |")
+    else:
+        out.append("- 未找到端点重合的同网同层走线交汇")
+
+    # ---------------- 4.18 丝印油墨边到同面贴片焊盘铜边最小净距 ----------------
+    smd_by_side: dict[int, list[tuple]] = {1: [], 2: []}
+    for p in getattr(board, "pads", []) or []:
+        vals = [_finite_num(v) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil)]
+        hm = _finite_num(getattr(p, "hole_mil", 0.0))
+        if p.layer_id not in (1, 2) or hm is None or hm > 0:
+            continue
+        if any(v is None for v in vals) or vals[2] <= 0 or vals[3] <= 0:
+            continue
+        ang = _finite_num(getattr(p, "angle_deg", 0.0)) or 0.0
+        hw, hh = p.width_mil / 2.0, p.height_mil / 2.0
+        ext = math.hypot(hw, hh)
+        smd_by_side[p.layer_id].append((p, ang, (p.x_mil - ext, p.y_mil - ext, p.x_mil + ext, p.y_mil + ext)))
+    silk_rows: list[tuple[float | None, str]] = []
+    for mk in sorted(getattr(board, "silk_marks", []) or [], key=lambda m: (str(m.layer_id), str(m.record_id or ""))):
+        side = {3: 1, 4: 2}.get(mk.layer_id)
+        if side is None:
+            continue
+        wv = _finite_num(getattr(mk, "width_mil", None))
+        label_base = f"L{mk.layer_id} {mk.record_id or '-'} {mk.kind} owner={mk.owner_designator or '-'}"
+        pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
+        if wv is None or wv < 0 or not pts or any(not isinstance(pt, (tuple, list)) or len(pt) != 2 or _finite_num(pt[0]) is None or _finite_num(pt[1]) is None for pt in pts):
+            silk_rows.append((None, f"| {label_base} | 线宽未知或几何非法 | - | - | - |"))
+            continue
+        half_s = wv / 2.0
+        mx0 = min(pt[0] for pt in pts) - half_s
+        my0 = min(pt[1] for pt in pts) - half_s
+        mx1 = max(pt[0] for pt in pts) + half_s
+        my1 = max(pt[1] for pt in pts) + half_s
+        pads_side = smd_by_side[side]
+        # 先按中心距离排序再用包围盒下界剪枝，结果与全量精确最小值完全一致
+        cand_sorted = sorted(pads_side, key=lambda item: math.hypot(item[0].x_mil - (mx0 + mx1) / 2.0, item[0].y_mil - (my0 + my1) / 2.0))
+        best_mm: float | None = None
+        best_pad = "-"
+        computed_pairs = 0
+        for p, p_ang, pbox in cand_sorted:
+            if best_mm is not None and mil_to_mm(_bbox_gap(mx0, my0, mx1, my1, *pbox)) - mil_to_mm(wv) > best_mm + 1e-9:
+                continue
+            try:
+                d_min = min(point_rect_distance(px, py, p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang) for px, py in pts)
+                for i in range(len(pts) - 1):
+                    d_seg = segment_rect_distance(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], p.x_mil, p.y_mil, p.width_mil, p.height_mil, p_ang)
+                    if d_seg < d_min:
+                        d_min = d_seg
+                ink_mm = mil_to_mm(d_min - half_s)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(ink_mm):
+                continue
+            computed_pairs += 1
+            if best_mm is None or ink_mm < best_mm:
+                best_mm = ink_mm
+                best_pad = f"{p.designator}.{p.pin}({p.net or '空'})"
+        best_txt = f"{best_mm:.4f}" if best_mm is not None else "无可比焊盘"
+        silk_rows.append((best_mm, f"| {label_base} | {mil_to_mm(wv):.3f} | {_digest_cell(best_pad)} | {best_txt} | {computed_pairs}/{len(pads_side)} |"))
+    silk_rows.sort(key=lambda r: (r[0] is None, r[0] if r[0] is not None else 0.0, r[1]))
+    out.append("")
+    out.append("### 4.18 丝印油墨边到同面贴片焊盘铜边最小净距（mm；默认不含通孔焊盘，不引用任何 margin 阈值）")
+    out.append("")
+    valid_silk = [g for g, _ in silk_rows if g is not None]
+    if silk_rows:
+        out.append("> 油墨边净距 = 丝印折线（含闭合边与弧段弦段）中心线到同面旋转贴片焊盘矩形的最短距离 − 实际线宽 width/2。正值为油墨边尚有净距，0 或负值表示接触/侵入焊盘铜面。按包围盒下界剪枝跳过远端不可能取最小值的焊盘，结果与该丝印同面全部候选焊盘全量比较一致；表中「精算焊盘数」为未经剪枝实际逐点计算数。下表按净距升序（无法计算者列后）。")
+        out.append("")
+        if valid_silk:
+            out.append(f"- 可计算丝印图元 {len(valid_silk)} 条，全部同面贴片焊盘比较后最小油墨边净距为 {min(valid_silk):.4f} mm。")
+        out.append("")
+        out.append("| 丝印图元 | width(mm) | 最近焊盘 | 最小油墨边净距(mm) | 实际精算焊盘数/该面候选总数 |")
+        out.append("|---|---|---|---|---|")
+        out.extend(r for _, r in silk_rows[:80])
+        if len(silk_rows) > 80:
+            out.append(f"（丝印共 {len(silk_rows)} 行，仅展示前 80 行）")
+    else:
+        out.append("- 未解析到 3/4 层丝印图元")
+
+    # ---------------- 4.19 铺铜实际铜皮与同层异网离散铜图元最小净距 ----------------
+    all_copper_layers = set(getattr(board, "copper_layer_ids", None) or {1, 2})
+    discrete: list[tuple] = []  # ("pt", net, layers, x, y, r, label) / ("seg", net, layers, x1,y1,x2,y2,half_w,label) / ("rect", net, layers, cx,cy,w,h,ang,label)
+    for p in getattr(board, "pads", []) or []:
+        vals = [_finite_num(v) for v in (p.x_mil, p.y_mil, p.width_mil, p.height_mil)]
+        if any(v is None for v in vals) or vals[2] <= 0 or vals[3] <= 0:
+            continue
+        net = str(p.net or "").strip()
+        if not net:
+            continue
+        hm = _finite_num(p.hole_mil) or 0.0
+        layers = all_copper_layers if (p.layer_id == 12 or hm > 0) else {p.layer_id}
+        ang = _finite_num(getattr(p, "angle_deg", 0.0)) or 0.0
+        label = f"焊盘 {p.designator}.{p.pin}({net})"
+        pr = ("rect", net, layers, p.x_mil, p.y_mil, p.width_mil, p.height_mil, ang, label)
+        discrete.append(pr)
+    for t in getattr(board, "tracks", []) or []:
+        vals = [_finite_num(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)]
+        net = str(t.net or "").strip()
+        if not net or any(v is None for v in vals) or vals[4] <= 0 or not getattr(t, "source_geometry_known", True):
+            continue
+        label = f"走线 {t.record_id or '?'}({net} L{t.layer_id})"
+        discrete.append(("seg", net, {t.layer_id}, vals[0], vals[1], vals[2], vals[3], vals[4] / 2.0, label))
+    for arc in getattr(board, "arcs", []) or []:
+        vals = [_finite_num(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)]
+        net = str(arc.net or "").strip()
+        if not net or any(v is None for v in vals) or vals[4] <= 0:
+            continue
+        from .evidence.connectivity import sample_arc_segments
+
+        segs = list(sample_arc_segments(arc))
+        label = f"铜圆弧 {arc.record_id or '?'}({net} L{arc.layer_id})"
+        for sx1, sy1, sx2, sy2 in segs:
+            discrete.append(("seg", net, {arc.layer_id}, sx1, sy1, sx2, sy2, vals[4] / 2.0, label))
+
+    # 每个离散图元缓存一个外接盒用于精确下界剪枝
+    def _prim_bbox(q: tuple) -> tuple[float, float, float, float]:
+        if q[0] == "pt":
+            x, y, r = q[3], q[4], q[5]
+            return (x - r, y - r, x + r, y + r)
+        if q[0] == "seg":
+            return (
+                min(q[3], q[5]) - q[7], min(q[4], q[6]) - q[7],
+                max(q[3], q[5]) + q[7], max(q[4], q[6]) + q[7],
+            )
+        _, _, _, cx, cy, w, h, ang, _ = q
+        a = math.radians(ang)
+        hx = (abs(w * math.cos(a)) + abs(h * math.sin(a))) / 2.0
+        hy = (abs(w * math.sin(a)) + abs(h * math.cos(a))) / 2.0
+        return (cx - hx, cy - hy, cx + hx, cy + hy)
+
+    prim_boxes = [_prim_bbox(q) for q in discrete]
+    net_layers_txt: dict[str, set[int]] = {}
+    for q in discrete:
+        for lid in q[2]:
+            net_layers_txt.setdefault(q[1], set()).add(lid)
+    layer_dist_txt = "；".join(f"{_digest_cell(k)}→{sorted(v)}" for k, v in sorted(net_layers_txt.items())) or "(无离散铜图元)"
+
+    fp_map = getattr(board, "filled_pours", None)
+    fp_map = fp_map if isinstance(fp_map, dict) else {}
+    pour_rows: list[tuple[float | None, str]] = []
+    for pour in getattr(board, "pours", []) or []:
+        p_net = str(pour.net or "").strip()
+        lid = getattr(pour, "layer_id", None)
+        pname = _digest_cell(f"{pour.name or pour.record_id or '?'}({p_net or '空'} L{lid})")
+        fills = fp_map.get(pour.record_id) if pour.record_id else None
+        paths = extract_pour_copper_paths(fills) if fills else None
+        if not paths:
+            pour_rows.append((None, f"| {pname} | - | - | 无有效 POURED 填充 | - |"))
+            continue
+        try:
+            bx0, by0, bx1, by1 = pour_copper_bbox_mil(paths)
+        except (TypeError, ValueError, OverflowError):
+            pour_rows.append((None, f"| {pname} | - | - | 包络解析异常 | - |"))
+            continue
+        nets_here = sorted({q[1] for idx, q in enumerate(discrete) if q[1] != p_net and lid in q[2]})
+        for n in nets_here:
+            idxs = [i for i, q in enumerate(discrete) if q[1] == n and lid in q[2]]
+            # 排序后下界剪枝，精确保留最小净距
+            idxs.sort(key=lambda i: _bbox_gap(bx0, by0, bx1, by1, *prim_boxes[i]))
+            best_mm: float | None = None
+            best_label = "-"
+            full_cnt = len(idxs)
+            evaluated = 0
+            for i in idxs:
+                q = discrete[i]
+                qb = prim_boxes[i]
+                deduct = q[5] if q[0] == "pt" else (q[7] if q[0] == "seg" else 0.0)
+                if best_mm is not None and mil_to_mm(max(0.0, _bbox_gap(bx0, by0, bx1, by1, *qb) - deduct)) > best_mm + 1e-9:
+                    continue
+                try:
+                    if q[0] == "pt":
+                        c = point_to_pour_paths_distance_mil(paths, q[3], q[4]) - q[5]
+                    elif q[0] == "seg":
+                        c = segment_to_pour_paths_distance_mil(paths, q[3], q[4], q[5], q[6]) - q[7]
+                    else:
+                        c = rotated_rect_to_pour_paths_distance_mil(paths, q[3], q[4], q[5], q[6], q[7])
+                    g_mm = max(0.0, mil_to_mm(c))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                evaluated += 1
+                if best_mm is None or g_mm < best_mm:
+                    best_mm = g_mm
+                    best_label = q[-1]
+            g_txt = f"{best_mm:.4f}" if best_mm is not None else "未知"
+            pour_rows.append((best_mm, f"| {pname} | {_digest_cell(n)} | {evaluated}（精算最小值；同层该网络总候选 {full_cnt}） | {g_txt} | {_digest_cell(best_label)} |"))
+    pour_rows.sort(key=lambda r: (r[0] is None, r[0] if r[0] is not None else 0.0, r[1]))
+    out.append("")
+    out.append("### 4.19 铺铜 POURED 实际铜皮与同层异网离散铜图元最小净距（mm；按共享铜层配对）")
+    out.append("")
+    out.append("> 仅统计与铺铜位于同一铜层的离散铜图元（贴片焊盘按所属层；插件/通孔焊盘按全部铜层；走线/铜圆弧按所在层；不计过孔与无网络铜图元）。剪枝基于包围盒距离下界，精算出的最小值即为所列候选集合的真实最小值，未引用任何安规阈值。")
+    out.append("")
+    out.append(f"- 各网络离散铜图元所在铜层分布（判断同层接触用）：{layer_dist_txt}")
+    out.append("")
+    if pour_rows:
+        out.append("| 铺铜(网络 层) | 同层异网 | 精算图元数（最小值口径） | 最小铜边净距(mm) | 取得最小值的图元 |")
+        out.append("|---|---|---|---|---|")
+        out.extend(r for _, r in pour_rows[:80])
+        if len(pour_rows) > 80:
+            out.append(f"（铺铜-网络组合共 {len(pour_rows)} 行，仅展示前 80 行）")
+    else:
+        out.append("- 无铺铜与同层异网离散铜图元的组合（或铺铜均无有效 POURED 填充）")
+
 
 def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> str:
     """把案例目录整理成评审员可读的数据摘要。
@@ -664,6 +1062,8 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                 out.append(f"- {d}.{p}（引脚名 {name or '无'}）")
         else:
             out.append("- 无")
+        if include_track_rule_scope:
+            _append_symbol_pin_names_section(out, case_dir, nl)
 
     # ---------------- BOM ----------------
     bom_path: str | None = None
@@ -903,6 +1303,10 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                     f"总包络 X {mil_to_mm(bx0):.3f}..{mil_to_mm(bx1):.3f} mm、"
                     f"Y {mil_to_mm(by0):.3f}..{mil_to_mm(by1):.3f} mm（非仅边框）"
                 )
+                out.append(
+                    "  - 包络说明：总包络只是外接矩形范围，内部含避让挖空与孔环时可能出现大片无铜区，"
+                    "不能按「包络覆盖某区域」推断该区域被实心铜皮覆盖。"
+                )
 
             # 大钻孔（孔径 >=60 mil≈1.524 mm，覆盖 M2/M2.5/M3 等机械安装孔）孔心到各铺铜实际铜边的解析净距
             big_holes = []
@@ -1100,7 +1504,7 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                     pass
         pour_copper_partial = ok_cnt == len(board.pours)
     if pour_copper_partial:
-        out.append("- 覆铜实际铜皮的完整逐顶点坐标与自由铜皮间距全矩阵（4.4 已给出各铺铜孤岛数、总包络及大钻孔孔心到实际铜边的净距）")
+        out.append("- 覆铜实际铜皮的完整逐顶点坐标与自由铜皮间距全矩阵（4.4 已给出孤岛数、总包络及大钻孔孔心铜边距离；4.19 另给铺铜与同层异网离散铜图元最小净距）")
     else:
         out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框或仅部分铺铜可解析，详见 4.4）")
     if not has_datasheet:

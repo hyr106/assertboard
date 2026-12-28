@@ -1,0 +1,160 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "c9380dc993ab0ff9",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1ba2e5f7382271c1ce5f6b004960cc59b3b0727cb0d7b4dfb81c2138793cd267",
+  "reviewed_ids": [
+    "X-LDO-9"
+  ],
+  "assertion_specs_sha256": {
+    "X-LDO-9": "8d0f35a8d238b0d2"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "ldo-3v3-min",
+  "generated_at": "2026-12-28T12:28:25",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络均显示 D1 引脚2（符号 Pin Name 为“+”，即阳极）接 LED_A，引脚1（“-”，阴极）接 GND；LED_A 仅连接 D1.2 与 R1.2，R1.1 接 3V3，构成 3V3→R1(1kΩ)→D1 阳极→阴极→GND 的正向导通路径，与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1406,
+      "usage": {
+        "prompt_tokens": 20008,
+        "completion_tokens": 121,
+        "total_tokens": 20129,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 19624
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 均显示 D1.2（符号 Pin Name 为“+”）接 LED_A、D1.1（“-”）接 GND；LED_A 同时连接 R1.2，且 R1 为 1kΩ、R1.1 接 3V3，因此 D1 阳极经 R1 接 3V3、阴极接 GND，连接关系符合正向偏置。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8750,
+      "usage": {
+        "completion_tokens": 318,
+        "completion_tokens_details": {
+          "reasoning_tokens": 218
+        },
+        "prompt_tokens": 20002,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "total_characters": 0,
+        "total_tokens": 20320
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与板上焊盘网络一致显示：D1.2（符号引脚名「+」，阳极）接 LED_A，R1.2 接 LED_A、R1.1 接 3V3，D1.1（符号引脚名「−」，阴极）接 GND，即 3V3→R1→D1 阳极、阴极到 GND，正向导通连接成立；LED_A 网络有 3 段走线连通 D1.2 与 R1.2，与断言参数 positive_pin=2/negative_pin=1、higher_net=LED_A、lower_net=GND 完全吻合。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5655,
+      "usage": {
+        "prompt_tokens": 21593,
+        "completion_tokens": 247,
+        "total_tokens": 21840
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表1.2、符号引脚表1.4及PCB焊盘网络4.2均显示，D1（型号NCD0805R1、封装LED0805-RD）的pin2（符号引脚名+）接LED_A网络，pin1（符号引脚名-）接GND网络。同时R1（1kΩ、封装R0603）的pin1接3V3、pin2接LED_A，使D1阳极经R1接3V3、阴极接GND，满足正向导通要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 21515,
+      "usage": {
+        "prompt_tokens": 25036,
+        "completion_tokens": 179,
+        "total_tokens": 25215
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

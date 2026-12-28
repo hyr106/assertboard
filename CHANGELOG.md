@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.285] - 2026-12-28
+
+- **高压爬电补查 `POURED` 铺铜实际铜皮**：`reference_plane.py` 新增解析基元级线段到铜皮距离（线段与圆/圆弧用二次方程显式求交并按扫角筛选，不漏非相切横穿点）、旋转矩形到铜皮距离、铺铜孤岛间距离与多孤岛包装函数（任一孤岛畸形抛 `ValueError`）；`eval_pcb_creepage_hv_clearance` 纳入同层高压铺铜×低压离散、低压铺铜×高压离散、高压铺铜×低压铺铜配对，内孔挖空区精确处理，缺填充或解析异常判 UNVERIFIABLE，不再静默略过铺铜通道。
+- **立碑热对称消除无走线静默跳过假 PASS**：`eval_pcb_tombstone_pad_symmetry` 对连接走线宽为 0（如仅靠铺铜连接的 `C1.2`）的候选焊盘不再 `continue` 略过，记入未核对清单；有其余器件超比例违规仍优先 FAIL，无违规则诚实判 UNVERIFIABLE。`dfm-prod-min` 的 `X-DFM-6` 由假 PASS 转 UNVERIFIABLE，案例基线更新为 `70 = 66 PASS / 0 FAIL / 4 UNVERIFIABLE`（`CONDITIONAL`），37/37 缺陷注入与统一缺陷基准（105/105 注入、126/126 预期断言、对照误报 0）保持通过。
+- **开槽净距精确旋转矩形与铜圆弧补查**：`eval_pcb_slot_and_board_cutout_clearance` 焊盘由外接圆近似改为 `rect_rect_distance` 精确旋转矩形距离，消除细长/斜放焊盘假违规；新增 `board.arcs` 铜圆弧段净距核对。按 `intent.md` §9 明确验收对象限定为「焊盘、过孔与走线」，不强加铺铜项。
+- **意图摘录支持节号与多 Markdown 文件**：`extract_intent_excerpt` 支持 `§x.y` / `第 N 节` 引用与自动包含下级子章节，支持 `source` 中显式点名的纯文件名 `.md`（如 `selection.md`）分段抽取，白名单拒绝路径穿越与含 `assertion` 文件名、非 UTF-8 安全跳过，剔除含判定词行；每个文件独立预算。此前 241 条含 `intent.md` 来源中 77 条空摘录（如 `intent.md §7`）现已正常返回原文。
+- **符号引脚名与盲审纯几何事实补齐**：`SchComponent` 新增 `pin_names`（从 `.esch2` 符号库 `Pin Number`/`Pin Name` 属性解析，处理墓碑与撤销属性），摘要新增 1.4 符号引脚号与 Pin Name 对照；盲审摘要新增 4.16 同面器件焊盘外包络 AABB 净距、4.17 同网同层走线端点交汇出射内夹角、4.18 丝印油墨边到同面贴片焊盘铜边最小净距、4.19 铺铜 POURED 实际铜皮与同层异网离散铜图元最小净距及网络铜层分布，4.4 显式说明包络非处处有铜。全部 17 个可构建盲审摘要 <120,000 字符且无判定词/断言 ID/本机绝对路径。
+- **4 厂商真盲审复测（11 条上轮未全票 PASS 候选）**：44/44 槽位 `ok=true`，模型 PASS 26→32、`UNVERIFIABLE` 11→5（−54.55%）、`FAIL` 7→7（`X-DFM-14` 的模型 FAIL 由 1 降为 0），4/4 全票 PASS 候选 0→5（`X-DFM-3`、`X-DFM-5`、`X-DFM-7`、`X-HV-1`、`X-LDO-9`）；模型结论原样保留，逐条归因归档于 `docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/`，覆盖矩阵保持 144/144 `covered`。同步刷新 `manual-pack` 与 `docs/crosscheck-expansion/verification.json`（对已并入候选 `X-DFM-6` 的基线内 UNVERIFIABLE 显式白名单化并钉死在测试中）。
+- **测试基线**：新增 `tests/test_copper_pour_and_facts.py`（18 项测试），全仓回归 1780 → **1798** 项（68 → 69 个测试文件）。
+
 ## [0.9.284] - 2026-12-28
 
 - **丝印油墨线宽、圆弧与闭合轮廓真实建模**：`PcbSilkMark` 解析并携带 `width_mil`（`POLY`/`LINE`/`ARC` 的 `width` 与 `STRING` 的 `strokeWidth`，缺失/非法记 `NaN` 触发不可判定）；`POLY` 支持显式闭合首尾重复判定（开放折线与单段圆弧拐角绝不补假闭合弦）、`R` 旋转矩形与 `CIRCLE` 完整圆环、`ARC` 弧中段采样；`silkscreen_over_pad` 与 `silkscreen_over_via` 从中心线口径改为油墨边口径（计入 `width/2` 半宽，线宽缺失判 UNVERIFIABLE）。

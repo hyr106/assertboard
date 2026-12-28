@@ -48,7 +48,12 @@ from .evidence.reference_plane import (
     extract_pour_copper_paths,
     merge_connected_gaps,
     point_to_pour_copper_distance_mil,
+    point_to_pour_paths_distance_mil,
+    pour_copper_bbox_mil,
+    pour_paths_pair_distance_mil,
     reference_gaps,
+    rotated_rect_to_pour_paths_distance_mil,
+    segment_to_pour_paths_distance_mil,
 )
 from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
@@ -9503,7 +9508,7 @@ def eval_ldo_buck_in_out_caps(a: Assertion, ctx: Context) -> Result:
 
 @evaluator("pcb_creepage_hv_clearance")
 def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
-    """检查高压网络与低压/安全网络之间任意铜图元（走线/圆弧/焊盘/过孔）的最小安规铜边净距。"""
+    """检查高压网络与低压/安全网络之间任意铜图元（走线/圆弧/焊盘/过孔/POURED 铺铜实际铜皮）的最小安规铜边净距。"""
     error = creepage_hv_clearance_intent_error(a.params)
     if error:
         return _error(a, error)
@@ -9616,11 +9621,44 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
         elif _is_lv(via.net):
             _add(lv_prims, item)
 
-    if not hv_prims or not lv_prims:
+    # 收集 POURED 实际铺铜铜皮（正铜 fill=true 孤岛），按铺铜所在铜层参与同层爬电核对。
+    # 内孔挖空区不属于铜皮，由解析距离函数精确处理；缺填充/轮廓异常记 uncertain 判 UNV，不静默略过。
+    fp_map = getattr(board, "filled_pours", None)
+    fp_map = fp_map if isinstance(fp_map, dict) else {}
+    hv_pours: list[tuple] = []  # (net, layer_id, paths, label)
+    lv_pours: list[tuple] = []
+    for pour in getattr(board, "pours", []) or []:
+        p_net = str(getattr(pour, "net", "") or "").strip()
+        is_hv = p_net in hv_nets
+        is_lv = _is_lv(p_net)
+        if not (is_hv or is_lv):
+            continue
+        layer_id = getattr(pour, "layer_id", None)
+        if layer_filter and layer_id not in layer_filter:
+            continue
+        label = f"铺铜 {getattr(pour, 'name', '') or getattr(pour, 'record_id', '') or '?'}({p_net or '空'} L{layer_id})"
+        fills = fp_map.get(getattr(pour, "record_id", ""))
+        paths = extract_pour_copper_paths(fills) if fills else None
+        if not paths or not isinstance(layer_id, int):
+            uncertain_geom.append(f"{label} 缺少有效 POURED 正铜填充或铜层 ID")
+            continue
+        try:
+            pour_copper_bbox_mil(paths)
+        except (TypeError, ValueError, OverflowError):
+            uncertain_geom.append(f"{label} 正铜轮廓解析失败，无法计算铜边净距")
+            continue
+        item = (p_net, layer_id, paths, label)
+        if is_hv:
+            hv_pours.append(item)
+        elif is_lv:
+            lv_pours.append(item)
+
+    if (not hv_prims and not hv_pours) or (not lv_prims and not lv_pours):
         extra = "；" + "；".join(uncertain_geom[:6]) if uncertain_geom else ""
         return _unverifiable(
             a,
-            f"高压安规净距无法核对：高压图元 {len(hv_prims)} 个，低压/异网图元 {len(lv_prims)} 个{extra}",
+            f"高压安规净距无法核对：高压图元 {len(hv_prims)} 个/铺铜 {len(hv_pours)} 个，"
+            f"低压/异网图元 {len(lv_prims)} 个/铺铜 {len(lv_pours)} 个{extra}",
         )
 
     def _gap_mm(c: float, deduct: float) -> float:
@@ -9704,9 +9742,85 @@ def eval_pcb_creepage_hv_clearance(a: Assertion, ctx: Context) -> Result:
                     )
                 )
 
+    def _pour_prim_gap_mm(pour_item: tuple, q: tuple) -> tuple[float, float, float, str]:
+        """计算铺铜实际铜皮与离散铜图元（同层）的铜边净距；抛异常由调用方记 uncertain。"""
+        paths, layer_id = pour_item[2], pour_item[1]
+        kind = q[0]
+        if kind == "pt":
+            c = point_to_pour_paths_distance_mil(paths, q[3], q[4])
+            gap_mm = _gap_mm(c, q[5])
+        elif kind == "seg":
+            c = segment_to_pour_paths_distance_mil(paths, q[3], q[4], q[5], q[6])
+            gap_mm = _gap_mm(c, q[7])
+        elif kind == "rect":
+            c = rotated_rect_to_pour_paths_distance_mil(paths, q[3], q[4], q[5], q[6], q[7])
+            gap_mm = _gap_mm(c, 0.0)
+        else:
+            raise ValueError(f"未知铜图元类型 {kind}")
+        return gap_mm, q[3], q[4], f"铜层 L{layer_id}"
+
+    def _record_pair(gap_mm: float, mx: float, my: float, layer_txt: str, net1: str, net2: str, l1: str, l2: str) -> None:
+        nonlocal worst_mm
+        if not (math.isfinite(gap_mm) and math.isfinite(mx) and math.isfinite(my)):
+            uncertain_geom.append(f"{l1} 与 {l2} 间距无法计算")
+            return
+        if gap_mm < worst_mm:
+            worst_mm = gap_mm
+        if gap_mm + 1e-6 < min_mm:
+            key = (l1, l2)
+            if key in seen_pairs:
+                return
+            seen_pairs.add(key)
+            violations.append(
+                Violation(
+                    net=f"{net1} ↔ {net2}",
+                    expected=f"高压网络与低压/安全网络最小铜边净距 >= {min_mm:g} mm",
+                    actual=f"{gap_mm:.4f} mm",
+                    detail=f"{layer_txt}：{l1} 与 {l2} 间距不足",
+                    pcb_x_mm=f"{mil_to_mm(mx):.4f}",
+                    pcb_y_mm=f"{mil_to_mm(my):.4f}",
+                )
+            )
+
+    # 含铺铜的跨组配对：高压铺铜×低压离散、高压离散×低压铺铜、高压铺铜×低压铺铜（均限同层接触）
+    for p_item in hv_pours:
+        for q in lv_prims:
+            if p_item[1] not in q[2]:
+                continue
+            try:
+                gap_mm, mx, my, layer_txt = _pour_prim_gap_mm(p_item, q)
+            except (TypeError, ValueError, OverflowError):
+                uncertain_geom.append(f"{p_item[3]} 与 {q[-1]} 铺铜间距无法计算")
+                continue
+            _record_pair(gap_mm, mx, my, layer_txt, p_item[0], q[1], p_item[3], q[-1])
+
+    for p_item in lv_pours:
+        for q in hv_prims:
+            if p_item[1] not in q[2]:
+                continue
+            try:
+                gap_mm, mx, my, layer_txt = _pour_prim_gap_mm(p_item, q)
+            except (TypeError, ValueError, OverflowError):
+                uncertain_geom.append(f"{q[-1]} 与 {p_item[3]} 铺铜间距无法计算")
+                continue
+            _record_pair(gap_mm, mx, my, layer_txt, q[1], p_item[0], q[-1], p_item[3])
+
+    for hp_item in hv_pours:
+        for lp_item in lv_pours:
+            if hp_item[1] != lp_item[1]:
+                continue
+            try:
+                c = pour_paths_pair_distance_mil(hp_item[2], lp_item[2])
+                gap_mm = _gap_mm(c, 0.0)
+            except (TypeError, ValueError, OverflowError):
+                uncertain_geom.append(f"{hp_item[3]} 与 {lp_item[3]} 铺铜间距无法计算")
+                continue
+            _record_pair(gap_mm, 0.0, 0.0, f"铜层 L{hp_item[1]}", hp_item[0], lp_item[0], hp_item[3], lp_item[3])
+
     worst_s = f"{worst_mm:.4f} mm" if math.isfinite(worst_mm) else "无同层邻近"
     evidence = (
-        f"高压安规净距检查（高压 {sorted(hv_nets)}，图元 {len(hv_prims)}×{len(lv_prims)}）："
+        f"高压安规净距检查（高压 {sorted(hv_nets)}，离散图元 {len(hv_prims)}×{len(lv_prims)}、"
+        f"铺铜 {len(hv_pours)}×{len(lv_pours)}，含铺铜实际铜皮）："
         f"实测最小净距 {worst_s}，要求 >= {min_mm:g} mm"
     )
     if violations:
@@ -9733,6 +9847,7 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
 
     violations: list[Violation] = []
     uncertain_geom: list[str] = []
+    unwired_pads: list[str] = []
     checked = 0
     for des, comp in sorted(board.components.items()):
         if des_filter is not None:
@@ -9794,6 +9909,13 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
             continue
 
         if pad_widths[0] <= 0 or pad_widths[1] <= 0:
+            # 候选小阻容某一焊盘无同层直连走线（可能经铺铜连接或悬空）时，连接走线宽度比无定义，
+            # 不能静默跳过再拿其余阻容凑出 PASS。
+            missing_pins = [
+                f"{p.designator}.{p.pin}({p.net or '空'})"
+                for p, w in zip(pads, pad_widths) if w <= 0
+            ]
+            unwired_pads.append(f"器件 {des} 焊盘 {'、'.join(missing_pins)} 无同层直连走线，连接走线宽度比不可计算")
             continue
         checked += 1
         w_min = min(pad_widths[0], pad_widths[1])
@@ -9812,14 +9934,16 @@ def eval_pcb_tombstone_pad_symmetry(a: Assertion, ctx: Context) -> Result:
             )
 
     if checked == 0:
-        if uncertain_geom:
-            return _unverifiable(a, "；".join(uncertain_geom[:6]))
+        if uncertain_geom or unwired_pads:
+            return _unverifiable(a, "；".join((uncertain_geom + unwired_pads)[:6]))
         return _unverifiable(a, "未找到符合条件且两焊盘均有连接走线的小封装二端贴片阻容")
     evidence = f"贴片阻容立碑热对称检查：核对 {checked} 颗器件，最大线宽比上限 {max_ratio:g}x，违反 {len(violations)} 颗"
+    if unwired_pads:
+        evidence += f"；另有 {len(unwired_pads)} 颗候选器件含无直连走线焊盘未纳入宽度比核对"
     if violations:
         return _fail(a, violations, evidence)
-    if uncertain_geom:
-        return _unverifiable(a, evidence + "；" + "；".join(uncertain_geom[:6]))
+    if uncertain_geom or unwired_pads:
+        return _unverifiable(a, evidence + "；" + "；".join((uncertain_geom + unwired_pads)[:6]))
     return _ok(a, evidence)
 
 

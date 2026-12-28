@@ -30,6 +30,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -104,6 +105,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -211,6 +213,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -266,20 +269,23 @@
       "merged_total": 70,
       "base_summary": {
         "total": 70,
-        "pass": 67,
+        "pass": 66,
         "fail": 0,
-        "unverifiable": 3,
+        "unverifiable": 4,
         "error": 0
       },
       "merged_summary": {
         "total": 70,
-        "pass": 67,
+        "pass": 66,
         "fail": 0,
-        "unverifiable": 3,
+        "unverifiable": 4,
         "error": 0
       },
       "existing_unchanged": true,
-      "all_decidable": true,
+      "all_decidable": false,
+      "unverifiable_candidate_ids": [
+        "X-DFM-6"
+      ],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -334,8 +340,8 @@
         {
           "id": "X-DFM-6",
           "kind": "pcb_tombstone_pad_symmetry",
-          "verdict": "PASS",
-          "evidence": "贴片阻容立碑热对称检查：核对 2 颗器件，最大线宽比上限 2.5x，违反 0 颗"
+          "verdict": "UNVERIFIABLE",
+          "evidence": ""
         },
         {
           "id": "X-DFM-7",
@@ -419,6 +425,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -572,6 +579,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -613,6 +621,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -647,6 +656,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -722,6 +732,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -756,6 +767,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -790,6 +802,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -824,6 +837,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -834,7 +848,7 @@
           "id": "X-HV-1",
           "kind": "pcb_creepage_hv_clearance",
           "verdict": "PASS",
-          "evidence": "高压安规净距检查（高压 ['HV_DC']，图元 2×60）：实测最小净距 7.2045 mm，要求 >= 2 mm"
+          "evidence": "高压安规净距检查（高压 ['HV_DC']，离散图元 2×60、铺铜 0×1，含铺铜实际铜皮）：实测最小净距 7.2045 mm，要求 >= 2 mm"
         }
       ]
     },
@@ -858,6 +872,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [
@@ -892,6 +907,7 @@
       },
       "existing_unchanged": true,
       "all_decidable": true,
+      "unverifiable_candidate_ids": [],
       "all_evidence_substantive": true,
       "ok": true,
       "kinds": [

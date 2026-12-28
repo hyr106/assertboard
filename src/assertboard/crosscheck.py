@@ -618,12 +618,32 @@ def _iter_markdown_sections(text: str) -> list[tuple[int, str, list[str]]]:
     return sections
 
 
-def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> str:
-    """从案例 intent.md 中抽取与断言来源相关的需求原文摘录。
+_INTENT_MD_FILE_RE = re.compile(r"(?<![\w./\\-])([A-Za-z0-9][A-Za-z0-9_.-]*\.md)")
+_INTENT_SEC_REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)|第\s*(\d+(?:\.\d+)*)\s*节")
+_HEADING_NUM_RE = re.compile(r"^(\d+(?:\.\d+)*)(?=$|[.\s、：:）)])")
 
-    只抽取 ``source`` 中「...」点名的章节/表格行，并剔除含判定词
-    （PASS/FAIL/UNVERIFIABLE/ERROR）的行，避免把历史判定结论带进盲审。
-    找不到匹配或没有 intent.md 时返回空串。
+
+def _excerpt_file_section_refs(segment: str) -> list[str]:
+    out: list[str] = []
+    for m in _INTENT_SEC_REF_RE.finditer(segment):
+        num = m.group(1) or m.group(2)
+        if num and num not in out:
+            out.append(num)
+    return out
+
+
+def _excerpt_heading_num(title: str) -> str | None:
+    m = _HEADING_NUM_RE.match(title.strip())
+    return m.group(1) if m else None
+
+
+def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> str:
+    """从案例本地需求文档抽取与断言来源相关的原文摘录。
+
+    支持 ``「章节/关键词」``、``§7`` / ``§2.1``、``第 1 节`` 引用，以及 source 中点名的
+    ``selection.md`` 等纯 Markdown 文件名（按文件名切分各自引用片段，避免张冠李戴）；
+    未点名文件时默认 ``intent.md``。自动包含匹配章节的下级子章节，并剔除含判定词
+    （PASS/FAIL/UNVERIFIABLE/ERROR）的行。找不到匹配、无章节引用或文件不可读时返回空串。
     """
     if (
         not isinstance(case_dir, (str, os.PathLike))
@@ -633,56 +653,107 @@ def extract_intent_excerpt(case_dir: str, source: str, *, limit: int = 1400) -> 
         return ""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit.bit_length() > 63:
         limit = 1400
-    path = os.path.join(case_dir, "intent.md")
-    if not os.path.isfile(path):
-        return ""
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            text = f.read()
-    except (OSError, UnicodeDecodeError):
-        return ""
-    tokens = [t.strip() for t in _INTENT_QUOTE_RE.findall(source) if t.strip()]
-    if not tokens:
-        return ""
-    sections = _iter_markdown_sections(text)
-    collected: list[str] = []
-    seen: set[str] = set()
 
-    def _add_line(raw: str) -> None:
-        line = raw.rstrip()
-        if not line.strip() or _INTENT_VERDICT_RE.search(line):
-            return
-        if line not in seen:
-            seen.add(line)
-            collected.append(line)
+    matches = list(_INTENT_MD_FILE_RE.finditer(source))
+    file_spans: list[tuple[str, str]] = []
+    if not matches:
+        file_spans.append(("intent.md", source))
+    else:
+        for i, m in enumerate(matches):
+            fn = m.group(1)
+            end = matches[i + 1].start() if i + 1 < len(matches) else len(source)
+            file_spans.append((fn, source[m.start():end]))
+        # 同一文件被多次点名时合并其引用片段
+        merged: dict[str, str] = {}
+        for fn, seg in file_spans:
+            merged[fn] = (merged[fn] + "\n" + seg) if fn in merged else seg
+        file_spans = list(merged.items())
 
-    lines_all = text.splitlines()
-    for token in tokens:
-        matched_section = False
-        for _level, title, body in sections:
-            if token in title:
-                _add_line(f"## {title}")
-                for ln in body:
-                    _add_line(ln)
-                matched_section = True
-        if matched_section:
+    parts: list[str] = []
+    for fn, segment in file_spans:
+        collected: list[str] = []
+        seen: set[str] = set()
+        # 安全白名单：只取案例目录下的纯文件名 Markdown，绝不读断言/结果文件或路径穿越
+        if (
+            fn != os.path.basename(fn)
+            or fn in (".", "..")
+            or "assertion" in fn.lower()
+            or not fn.lower().endswith(".md")
+        ):
             continue
-        # 表格行 / 列表项中的关键词：补上所在表格的表头，保持上下文可读
-        for idx, raw in enumerate(lines_all):
-            if token not in raw:
+        path = os.path.join(os.fspath(case_dir), fn)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        tokens = [t.strip() for t in _INTENT_QUOTE_RE.findall(segment) if t.strip()]
+        sec_refs = _excerpt_file_section_refs(segment)
+        if not tokens and not sec_refs:
+            continue
+        sections = _iter_markdown_sections(text)
+
+        def _add_line(raw: str, _collected: list[str] = collected, _seen: set[str] = seen) -> None:
+            line = raw.rstrip()
+            if not line.strip() or _INTENT_VERDICT_RE.search(line):
+                return
+            if line not in _seen:
+                _seen.add(line)
+                _collected.append(line)
+
+        def _add_section_block(
+            idx: int, _sections: list = sections, _add: Any = _add_line
+        ) -> None:
+            level, title, body = _sections[idx]
+            _add(f"{'#' * max(1, level)} {title}" if level > 0 else title)
+            for ln in body:
+                _add(ln)
+            # 顺带纳入紧随其后的下级子章节，直到同级或更高级标题
+            for j in range(idx + 1, len(_sections)):
+                sub_level, sub_title, sub_body = _sections[j]
+                if sub_level == 0 or sub_level <= level:
+                    break
+                _add(f"{'#' * sub_level} {sub_title}")
+                for ln in sub_body:
+                    _add(ln)
+
+        lines_all = text.splitlines()
+        for sec_no in sec_refs:
+            for idx, (_level, title, _body) in enumerate(sections):
+                if _excerpt_heading_num(title) == sec_no:
+                    _add_section_block(idx)
+        for token in tokens:
+            matched_section = False
+            for idx, (_level, title, _body) in enumerate(sections):
+                if token in title:
+                    _add_section_block(idx)
+                    matched_section = True
+            if matched_section:
                 continue
-            if raw.strip().startswith("|") and idx >= 2:
-                header = lines_all[idx - 2] if lines_all[idx - 2].strip().startswith("|") else ""
-                sep = lines_all[idx - 1] if lines_all[idx - 1].strip().startswith("|") else ""
-                if header and sep and "---" in sep:
-                    _add_line(header)
-                    _add_line(sep)
-            _add_line(raw)
-    if not collected:
+            # 表格行 / 列表项中的关键词：补上所在表格的表头，保持上下文可读
+            for idx, raw in enumerate(lines_all):
+                if token not in raw:
+                    continue
+                if raw.strip().startswith("|") and idx >= 2:
+                    header = lines_all[idx - 2] if lines_all[idx - 2].strip().startswith("|") else ""
+                    sep = lines_all[idx - 1] if lines_all[idx - 1].strip().startswith("|") else ""
+                    if header and sep and "---" in sep:
+                        _add_line(header)
+                        _add_line(sep)
+                _add_line(raw)
+        if collected:
+            part = "\n".join(collected)
+            if len(part) > limit:
+                part = part[:limit].rstrip() + "\n…（意图摘录已截断）"
+            parts.append(part)
+    if not parts:
         return ""
-    excerpt = "\n".join(collected)
-    if len(excerpt) > limit:
-        excerpt = excerpt[:limit].rstrip() + "\n…（意图摘录已截断）"
+    excerpt = "\n\n".join(parts)
+    total_limit = limit * min(3, max(1, len(file_spans)))
+    if len(excerpt) > total_limit:
+        excerpt = excerpt[:total_limit].rstrip() + "\n…（意图摘录已截断）"
     return _safe_str(excerpt)
 
 
