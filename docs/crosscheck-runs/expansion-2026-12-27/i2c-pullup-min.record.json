@@ -1,0 +1,1403 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "865d65eeb54ba746",
+  "assertion_file": "i2c-pullup-min.assertions.json",
+  "assertions_sha256": "a265836f459e1c7fff45867dfbba723fd05d5c99c5d5f4ac37d52c1baa7d642e",
+  "reviewed_ids": [
+    "X-I2C-1",
+    "X-I2C-2",
+    "X-I2C-3",
+    "X-I2C-4",
+    "X-I2C-5",
+    "X-I2C-6",
+    "X-I2C-7"
+  ],
+  "assertion_specs_sha256": {
+    "X-I2C-1": "b53f87433bb9244b",
+    "X-I2C-2": "92e87dc966b10f78",
+    "X-I2C-3": "79de5b1800dc04e5",
+    "X-I2C-4": "1379fe1b4abdac5e",
+    "X-I2C-5": "39185585881b801f",
+    "X-I2C-6": "e344f7cccfc506aa",
+    "X-I2C-7": "b20e9579622945e1"
+  },
+  "real_model_calls": 2,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "i2c-pullup-min",
+  "generated_at": "2026-12-27T22:31:08",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 7,
+    "consensus": 7,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-I2C-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 BOM 显示 R1、R2 均为 4.7kΩ（0603WAF4701T5E），且 R1.1 接 SDA、R1.2 接 VCC，R2.1 接 SCL、R2.2 接 VCC，SDA/SCL 各经一只 4.7kΩ 电阻对称上拉至 VCC，与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1437,
+      "usage": {
+        "prompt_tokens": 10268,
+        "completion_tokens": 115,
+        "total_tokens": 10383,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 10012
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络均显示：R1.1 接 SDA，R2.1 接 SCL，R1.2 和 R2.2 均接 VCC。BOM 中 R1、R2 的标称阻值均为 4.7 kΩ，且均未标记 DNP，符合两路等阻值上拉要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15781,
+      "usage": {
+        "prompt_tokens": 10511,
+        "completion_tokens": 98,
+        "total_tokens": 10609
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络均表明 R1.1 连接 SDA、R1.2 连接 VCC，R2.1 连接 SCL、R2.2 连接 VCC；R1、R2 的值均为 4.7kΩ，且 BOM 中均未标记 DNP，因此两只上拉电阻阻值对称并分别上拉至 VCC。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7155,
+      "usage": {
+        "completion_tokens": 174,
+        "completion_tokens_details": {
+          "reasoning_tokens": 81
+        },
+        "prompt_tokens": 10269,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10443
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与板上焊盘网络均显示：R1（4.7kΩ，C23162）两端为 R1.1=SDA、R1.2=VCC，R2（4.7kΩ，同型号）两端为 R2.1=SCL、R2.2=VCC，即 SDA 与 SCL 各经一只 4.7kΩ 电阻对称上拉至 VCC，与断言及设计意图一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15641,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 30,
+        "completion_tokens": 158,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 30,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.64,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10207,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10207,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10365
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "R1 的值为4.7kΩ，且R1.1连接SDA、R1.2连接VCC；R2 的值为4.7kΩ，且R2.1连接SCL、R2.2连接VCC。两条总线均通过独立且阻值对称的4.7kΩ电阻上拉至VCC。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8485,
+      "usage": {
+        "prompt_tokens": 14112,
+        "completion_tokens": 100,
+        "total_tokens": 14212,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12781,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 100,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14112,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-2",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 BOM 显示 R1、R2 均为 4.7kΩ（0603WAF4701T5E，非 DNP），且 R1.1=SDA、R1.2=VCC，R2.1=SCL、R2.2=VCC，PCB 焊盘网络与之一致，即 SDA 与 SCL 各经一只 4.7kΩ 电阻上拉至 VCC。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1656,
+      "usage": {
+        "prompt_tokens": 10222,
+        "completion_tokens": 112,
+        "total_tokens": 10334,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9966
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-2",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络均显示：R1.1 接 SDA，R2.1 接 SCL，R1.2 和 R2.2 均接 VCC。BOM 将 R1、R2 均列为 4.7 kΩ，且 DNP 均为“否”，因此两条信号线各经一只 4.7 kΩ 电阻上拉至 VCC。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9670,
+      "usage": {
+        "prompt_tokens": 10468,
+        "completion_tokens": 110,
+        "total_tokens": 10578
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-2",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络均显示 R1.1=SDA、R1.2=VCC，且 R2.1=SCL、R2.2=VCC；R1、R2 的值均为 4.7kΩ，BOM 中 DNP 均为否，因此 SDA 与 SCL 各有一只 4.7kΩ 电阻上拉至 VCC。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9562,
+      "usage": {
+        "completion_tokens": 144,
+        "completion_tokens_details": {
+          "reasoning_tokens": 50
+        },
+        "prompt_tokens": 10242,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10386
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-2",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与焊盘网络显示 R1（4.7kΩ）1脚接SDA、2脚接VCC，R2（4.7kΩ）1脚接SCL、2脚接VCC，SDA与SCL各经一只4.7kΩ电阻上拉至VCC，BOM中R1/R2值均为4.7kΩ且无DNP，与断言参数4700Ω完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 16311,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 31,
+        "completion_tokens": 153,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 31,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.6,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10166,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10166,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10319
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-2",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R1=4.7kΩ 且连接 SDA 与 VCC，R2=4.7kΩ 且连接 SCL 与 VCC；BOM 也确认 R1、R2 均为 4.7kΩ、DNP 标记为否。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13218,
+      "usage": {
+        "prompt_tokens": 14069,
+        "completion_tokens": 80,
+        "total_tokens": 14149,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12738,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 80,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14069,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与PCB焊盘网络均显示 U1.8 接 VCC，C1 为 100nF（CC0603KRX7R9BB104），其 C1.1 接 VCC、C1.2 接 GND，构成 VCC 与 GND 之间的 100nF 去耦电容，满足断言要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1250,
+      "usage": {
+        "prompt_tokens": 10219,
+        "completion_tokens": 98,
+        "total_tokens": 10317,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9963
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-3",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表和 PCB 焊盘网络均显示，C1.1 与 U1.8 同属 VCC，C1.2 接 GND。BOM 列明 C1 为 100 nF、数量 1、DNP 标记为“否”，满足对地去耦电容要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5734,
+      "usage": {
+        "prompt_tokens": 10463,
+        "completion_tokens": 85,
+        "total_tokens": 10548
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-3",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与PCB焊盘网络均显示U1.8连接VCC，且C1.1连接VCC、C1.2连接GND；C1属性及BOM值均为100nF并非DNP，满足至少1个100nF对地去耦电容。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4750,
+      "usage": {
+        "completion_tokens": 132,
+        "completion_tokens_details": {
+          "reasoning_tokens": 58
+        },
+        "prompt_tokens": 10222,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10354
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-3",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "C1 为 100nF 0603 电容，焊盘网络 C1.1=VCC、C1.2=GND，且 VCC 网络成员含 U1.8，构成 VCC-GND 间去耦，满足 100nF 对地电容要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10640,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 41,
+        "completion_tokens": 132,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 41,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.53,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10161,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10161,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10293
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-3",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "C1 的值为 100nF，且网表与 PCB 焊盘网络均显示 C1.1 接 VCC、C1.2 接 GND；U1.8 也连接 VCC，满足配备一颗 VCC 对地去耦电容的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 18530,
+      "usage": {
+        "prompt_tokens": 14064,
+        "completion_tokens": 81,
+        "total_tokens": 14145,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 14064,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 81,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14064,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-4",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性与 BOM 均显示 R1 的 Value=4.7kΩ（型号 0603WAF4701T5E，封装 0603），且 R1.1 接 SDA、R1.2 接 VCC，符合 4.7kΩ 上拉电阻的标称值要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3375,
+      "usage": {
+        "prompt_tokens": 10211,
+        "completion_tokens": 94,
+        "total_tokens": 10305,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9955
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-4",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性和 BOM 均将 R1 的标称阻值列为 4.7 kΩ，即断言要求的 4700 Ω。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4625,
+      "usage": {
+        "prompt_tokens": 10455,
+        "completion_tokens": 52,
+        "total_tokens": 10507
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-4",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性明确记载 R1 的 Value=4.7kΩ，BOM 中 R1,R2 的值同为 4.7kΩ，且 R1 型号为 0603WAF4701T5E；该标称值与断言规定的 4700 Ω 一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4547,
+      "usage": {
+        "completion_tokens": 119,
+        "completion_tokens_details": {
+          "reasoning_tokens": 40
+        },
+        "prompt_tokens": 10217,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10336
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-4",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要网表 1.1 中 R1 Value=4.7kΩ（型号 0603WAF4701T5E），BOM 中 R1,R2 均为 4.7kΩ，与断言要求的 4700Ω 标称值一致，且 R1 焊盘 1=SDA、2=VCC，符合上拉连接。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11609,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 33,
+        "completion_tokens": 142,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 33,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.56,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10153,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10153,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10295
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-4",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与BOM均明确记录 R1 的 Value=4.7kΩ，数值为4700Ω，满足断言要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6389,
+      "usage": {
+        "prompt_tokens": 14056,
+        "completion_tokens": 76,
+        "total_tokens": 14132,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12622,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1434,
+            "output_tokens": 76,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1434,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14056,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性中 R2 的 Value=4.7kΩ（型号 0603WAF4701T5E），BOM 中 R1,R2 值亦为 4.7kΩ，与断言要求的 4700Ω 标称值一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3858,
+      "usage": {
+        "prompt_tokens": 10211,
+        "completion_tokens": 80,
+        "total_tokens": 10291,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9955
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-5",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表和 BOM 均将 R2 的标称阻值列为 4.7 kΩ，即断言要求的 4700 Ω。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3625,
+      "usage": {
+        "prompt_tokens": 10455,
+        "completion_tokens": 49,
+        "total_tokens": 10504
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表明确给出 R2 的 Value=4.7kΩ，BOM 也将 R2 列为 4.7kΩ；其型号 0603WAF4701T5E 与该标称值一致，因此满足 4700Ω 的精确范围。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13390,
+      "usage": {
+        "completion_tokens": 141,
+        "completion_tokens_details": {
+          "reasoning_tokens": 70
+        },
+        "prompt_tokens": 10230,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10371
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表 1.1 中 R2 Value=4.7kΩ，BOM 中 R1,R2 值为 4.7kΩ（型号 0603WAF4701T5E，即 4.7kΩ），与断言要求 min_si=max_si=4700Ω 一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8063,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 16,
+        "completion_tokens": 112,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 16,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.47,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10153,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10153,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10265
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性明确记录 R2: Value=4.7kΩ，BOM 中 R1、R2 的值也均为 4.7kΩ，等于 4700Ω。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8047,
+      "usage": {
+        "prompt_tokens": 14056,
+        "completion_tokens": 90,
+        "total_tokens": 14146,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12622,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1434,
+            "output_tokens": 90,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1434,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14056,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性与 BOM 均显示 C1 的 Value=100nF（型号 CC0603KRX7R9BB104，0603 封装），且 C1.1 接 VCC、C1.2 接 GND，符合 100nF 标称值要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1438,
+      "usage": {
+        "prompt_tokens": 10167,
+        "completion_tokens": 86,
+        "total_tokens": 10253,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9911
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-6",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性和 BOM 均将 C1 的标称值列为 100 nF，即 1×10⁻⁷ F，与断言规定的上下限相等。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13655,
+      "usage": {
+        "prompt_tokens": 10410,
+        "completion_tokens": 59,
+        "total_tokens": 10469
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性明确给出 C1 的 Value=100nF，BOM 中 C1 的值也为 100nF；100nF 即 1e-7 F，与断言范围一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6422,
+      "usage": {
+        "completion_tokens": 97,
+        "completion_tokens_details": {
+          "reasoning_tokens": 39
+        },
+        "prompt_tokens": 10175,
+        "prompt_tokens_details": {
+          "cached_tokens": 9728
+        },
+        "total_characters": 0,
+        "total_tokens": 10272
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性中 C1 的 Value=100nF（型号 CC0603KRX7R9BB104，104 即 100nF），BOM 中 C1 值同样为 100nF，与断言要求的 1e-07 F 一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5031,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 15,
+        "completion_tokens": 107,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 15,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.42,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10111,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10111,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10218
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与BOM均明确记录C1的Value为100nF，等于断言要求的100nF（1e-7 F）。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8250,
+      "usage": {
+        "prompt_tokens": 14011,
+        "completion_tokens": 50,
+        "total_tokens": 14061,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12577,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1434,
+            "output_tokens": 50,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1434,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14011,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-7",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性与 BOM 均显示 U1 型号为 24C02CT-I/SN（立创编号 C2061172，SOIC-8 封装），与断言允许的型号完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1828,
+      "usage": {
+        "prompt_tokens": 10139,
+        "completion_tokens": 66,
+        "total_tokens": 10205,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9883
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-7",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表第 1.1 节与 BOM 第 2 节均将 U1 的型号列为 24C02CT-I/SN，与断言中唯一允许的型号完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5077,
+      "usage": {
+        "prompt_tokens": 10381,
+        "completion_tokens": 60,
+        "total_tokens": 10441
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-7",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性明确记载 U1 型号为“24C02CT-I/SN”，BOM 中 U1 的型号同样为“24C02CT-I/SN”，与唯一允许型号完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7609,
+      "usage": {
+        "completion_tokens": 100,
+        "completion_tokens_details": {
+          "reasoning_tokens": 39
+        },
+        "prompt_tokens": 10149,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10249
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-7",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要中网表器件属性与 BOM 均显示 U1 型号为 24C02CT-I/SN（立创编号 C2061172，SOIC-8 封装），与断言要求的允许 MPN 完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7530,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 25,
+        "completion_tokens": 100,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 25,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.38,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10081,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10081,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10181
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-I2C-7",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件属性明确显示 U1 的型号为 24C02CT-I/SN，BOM 中 U1 型号同样为 24C02CT-I/SN，符合唯一允许型号要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7014,
+      "usage": {
+        "prompt_tokens": 13982,
+        "completion_tokens": 63,
+        "total_tokens": 14045,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12651,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 63,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 13982,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 70,
+    "used": 2,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  },
+  "resume": {
+    "source": "i2c-pullup-min.round-0001.json",
+    "prior_generated_at": "2026-12-27T22:30:52",
+    "reused": 33,
+    "recheck_only": 0,
+    "new_model_calls": 2,
+    "prior_real_model_calls": 35,
+    "stale_spec_skipped": 0,
+    "stale_context_skipped": 0
+  }
+}

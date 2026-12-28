@@ -29,29 +29,30 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertEqual(errors, [])
         data = expansion._load_json(expansion.DEFAULT_CANDIDATES)
         gaps = expansion._open_gap_kinds()
+        covered = expansion._covered_kinds()
         kinds = {
             a["kind"] for t in data["targets"] for a in t["assertions"]
         }
-        self.assertEqual(kinds - gaps, set())
+        # 阶段 4 已并入归档态：开放缺口清零，75 条候选对应的全部 kind 均已 covered
+        self.assertEqual(gaps, set())
+        self.assertEqual(kinds - covered, set())
         self.assertGreaterEqual(len(kinds), 65)
         self.assertEqual(sum(len(t["assertions"]) for t in data["targets"]), 75)
 
     def test_verification_archive_matches_current_runs(self):
         result = expansion.build_verification()
         self.assertTrue(result["summary"]["all_ok"])
-        self.assertEqual(result["coverage_status"], "staged_not_merged")
+        self.assertEqual(result["coverage_status"], "merged")
         self.assertEqual(result["summary"]["cases"], 14)
         self.assertEqual(result["summary"]["assertions"], 75)
-        self.assertEqual(len(result["summary"]["open_gap_kinds"]), 65)
+        self.assertEqual(len(result["summary"]["open_gap_kinds"]), 0)
         archived = expansion._load_json(expansion.DEFAULT_OUT)
         self.assertEqual(archived, result)
         for target in result["targets"]:
             self.assertTrue(target["existing_unchanged"])
             self.assertTrue(target["all_decidable"])
             self.assertTrue(target["all_evidence_substantive"])
-            self.assertEqual(
-                target["merged_total"] - target["base_total"], len(target["candidates"])
-            )
+            self.assertEqual(target["merged_total"] - target["base_total"], 0)
 
     def test_evidence_substantive_requires_quantified_evidence(self):
         self.assertFalse(expansion.evidence_substantive(""))
@@ -64,6 +65,8 @@ class TestCrosscheckExpansion(unittest.TestCase):
     def test_validate_rejects_bad_kind_duplicate_and_missing_source(self):
         bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))
         first = bad["targets"][0]["assertions"][0]
+        # 使用未并入的新 ID 验证开放缺口约束仍然严格生效（已并入同 ID 走定义一致性守卫）
+        first["id"] = "X-TEST-UNMERGED-1"
         first["kind"] = "pcb_track_width"  # 已覆盖，不是开放缺口
         first["source"] = "随手写的"
         bad["targets"][0]["assertions"][1]["id"] = first["id"]
@@ -76,6 +79,30 @@ class TestCrosscheckExpansion(unittest.TestCase):
         self.assertIn("不是当前 no_local_case 缺口", text)
         self.assertIn("source 未追溯到", text)
         self.assertIn("候选 ID 冲突", text)
+
+    def test_merged_candidates_reject_definition_drift_and_uncovered_kind(self):
+        from unittest import mock
+
+        bad = copy.deepcopy(expansion._load_json(expansion.DEFAULT_CANDIDATES))
+        first = bad["targets"][0]["assertions"][0]
+        first["description"] = first["description"] + "（篡改）"
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "drift.json"
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(bad, f, ensure_ascii=False)
+            with mock.patch.object(expansion, "_covered_kinds", return_value=set()):
+                errors = expansion.validate_candidates(p)
+            clean_p = Path(tmp) / "clean.json"
+            clean_p.write_text(
+                json.dumps(expansion._load_json(expansion.DEFAULT_CANDIDATES), ensure_ascii=False),
+                encoding="utf-8",
+            )
+            errs_cov = expansion.validate_candidates(clean_p)
+        text = "\n".join(errors)
+        self.assertIn("已并入断言与候选定义不一致", text)
+        self.assertIn("尚未达到 covered 盲审覆盖", text)
+        self.assertEqual(errs_cov, [], errs_cov)
+
 
     def test_stage_candidates_writes_merged_assertions_and_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:

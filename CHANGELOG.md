@@ -1,5 +1,16 @@
 # Changelog
 
+
+## [0.9.282] - 2026-12-27
+
+- **阶段 4 真实盲审扩面完成，144/144 类断言全部达到盲审 `covered`**：将 `docs/crosscheck-expansion/candidates.json` 暂存的 75 条可追溯候选断言（覆盖此前剩余 65 个 `no_local_case` kind）正式并入 14 个 `cases/*/assertions.json`（可运行案例仍为 19 个）。并入后 75 条候选引擎复跑全部 PASS（合计全 PASS），既有断言判定零漂移；覆盖矩阵 `covered` 由 79 → **144**（`no_local_case` 65 → **0**，`partial=0`、`missing=0`），其中 94 类获 5 厂商覆盖、24 类获 4 厂商、26 类获 3 厂商。
+- **真实 5 厂商盲审与诚实额度留痕**：5 家预检（`--timeout 120 --max-tokens 8192`）全部 READY，归档于 `docs/crosscheck-runs/preflight-2026-12-27.json`；盲审记录（`mode=live`、`blind=true`）归档于 `docs/crosscheck-runs/expansion-2026-12-27/`。共 `ok_calls=351/375`：`deepseek/deepseek-chat`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon` 四家各 **75/75** 成功，`zeoapi/gpt-6.2-astra` 完成 **51/75** 后因账户预扣余额不足返回 HTTP 403 `insufficient_user_quota`（24 个失败槽位与上游原始报错原样保留，未删改、未伪造成功）。75 条候选中模型与引擎一致 31 条、分歧 25 条、槽位不完整 19 条（共 44 条自动升级人工复核，引擎 PASS 判定不被模型投票翻转）。执行中途曾遇本地代理约 2 分钟全链路 SSL EOF/Tunnel 502 瞬断，恢复后通过 `--resume` 仅补未完成槽位跑齐其余 4 家。
+- **新增可选法定人数参数 `--min-reviewers`**（`tools/check_expansion_records.py` 与 `tools/merge_expansion_candidates.py`）：**缺省不传时严格全员模式完全不变**（要求 manifest 全员 `ok=true`，全部既有测试原样通过）。显式传入 `3..N_reviewers` 整数时按每候选最少有效复核员数放行，但 `summary.all_complete` 仍保持严格全员完成口径（未全员 ok 即为 `False`），另给出 `quorum_satisfied` 与逐目标 `non_quorum_slots` 失败明细；哈希、规格指纹、`--verify-digest`、去重与 `real_model_calls` 自洽检查一概不豁免。本轮并入使用显式 `--min-reviewers 4` 与 `--verify-digest`（14 案例摘要指纹重算全过）。
+- **阶段 2 守卫支持已并入归档生命周期**：`validate_candidates` 对已在案例中的候选要求与案例内定义逐字段完全一致且对应 kind 已达 `covered`（防归档后漂移）；对未并入的新 ID 候选仍严格要求属于当前 `no_local_case` 开放缺口；`_merged_assertions_doc` 幂等去重，`build_verification` 按是否已全部并入输出 `coverage_status="merged"`，`verification.json` 已同步重建。`candidates.json` 原始字节保持不变。新增结构化执行摘要 `docs/crosscheck-expansion/stage4-execution.json`。
+- 测试与文档：新增 4 项单元测试（已并入候选定义篡改/未覆盖拒绝 1 项，`min_reviewers` 放行留痕、低阈值与非法参数拒绝、合并器法定人数门禁 3 项），测试基线 1754 → **1758**；更新 README/README.en/CHANGELOG/`docs/api-verification-plan.md`/`docs/crosscheck-expansion/README.md`/`docs/optimization-plan-2027-02-10.md` 与 `docs/baselines/current.json`；修正 `README.en.md` 遗留的 18 runnable cases 旧表述。
+
+- **案例 4 缺陷注入补盲（F28–F30）与现行归档同步**：并入 12 条候选后，`ldo-3v3-min` 新增 4 个此前未被注入触发的类别（`component_mpn_allowlist`、`component_mpn_pcb_footprint_pair`、`net_no_short_between_rails`、`net_forbidden_members`）。未削弱类别级覆盖守卫，而是新增 F28（稳压器 MPN 错料）、F29（VIN/3V3 经 0Ω 电阻短接）、F30（输出电容错挂 VIN）三个真实网表缺陷；案例 4 注入由 27/27 提升至 **30/30 检出、0 误报、除 `manual_confirm` 外全部类别均被触发**，7 组统一缺陷基准由 102/102（预期 122/122）提升至 **105/105（预期 126/126）**，`docs/defect-injection-unified/` 已重算刷新。`docs/repair/` 现行确定性归档（`result.json`、`report.md`、`exp-bom-sync.json`）与各案例基线测试同步到并入后口径（如 `breath-led` 59=43/9/7、`six-layer-hs` 26/26、`dfm-prod-min` 70=67/0/3、`ldo-3v3-min` 66=61/0/5）；阶段 4 合并演练测试改为先在临时副本剔除候选重建并入前基线。
+
 ## [0.9.281] - 2026-12-27
 
 - 盲审摘要离线快照证据通道（新增 `src/assertboard/evidence/snapshot_digest.py`，接入 `baseline.build_digest` 与 `crosscheck.build_blind_digest` 回退分支）：当案例根目录存在默认离线快照（`supply-snapshot.json`、`datasheet-snapshot.json`、`spice-operating-point.json`）时，盲审摘要自动纳入库存/生命周期/阶梯价格/MOQ、数据手册额定与热参数（规范单位、`value`、原文行 `line`、`package` 与 `pdf_sha256`）以及 SPICE 节点电压与支路电流原始带符号值，并附阶梯单价/降额/热核算/符号约定口径说明；同步精确维护「未提供的数据」清单。无默认快照的既有案例盲审摘要逐字节不变；输出不含判定词、`assertions` 元数据、断言编号或本机绝对路径，损坏快照如实标注「无法解析、事实不可用」。

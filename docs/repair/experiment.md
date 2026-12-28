@@ -22,7 +22,7 @@
 
 | 项 | 修复前 | 修复后 |
 |---|---|---|
-| PASS | 37 | 39 |
+| PASS | 43 | 45 |
 | FAIL | 9 | 8 |
 | UNVERIFIABLE | 7 | 6 |
 
@@ -34,6 +34,8 @@
 | 修复后无法验证 | 无（补丁只改导出网表，工程源文件清单哈希不变，归档证据仍有效） |
 
 > **2026-12-26 复跑刷新**：`B1-27` 自 2026-12-16 起由 PASS 改判 UNVERIFIABLE（6 个器件两侧均无 `Value`），所以修复前基线由 38 PASS / 9 FAIL / 6 UNVERIFIABLE 变为 **37 PASS / 9 FAIL / 7 UNVERIFIABLE**；修复后结果不变（39 / 8 / 6），新增违反仍为 `B1-15c` 与 `B1-27`（`B1-27` 由 UNVERIFIABLE 转为 FAIL），回归结论仍为未通过。本目录 `result.json` / `report.md` / `exp-bom-sync.json` 已按现行代码与基线重新生成。
+>
+> **2026-12-27 阶段 4 并入后刷新（v0.9.282）**：`breath-led` 并入 6 条盲审候选断言（全部 PASS），总断言数 53 → **59**，修复前基线变为 **43 PASS / 9 FAIL / 7 UNVERIFIABLE**，修复后为 **45 PASS / 8 FAIL / 6 UNVERIFIABLE**；新增违反仍为 `B1-15c` 与 `B1-27`，回归结论仍为未通过。上方现行表格与本目录 `result.json` / `report.md` / `exp-bom-sync.json` 均已按并入后实算重新生成。
 
 > 提案共 9 条 = 3 条 `mechanical` + 6 条 `needs_design`。同一断言的多条 `needs_design` 提案会合并成一条
 > （`B1-26` 有网络级与 `U3.8` 引脚级两条违反项，引擎不给具体改法，合并后保留全部定位信息）；
@@ -71,7 +73,7 @@
 - 设计方确认「换值/换封装后立创编号必须重新选型」是交付要求后，
   案例 1 补了意图依据并新增 `B1-27`（`lcsc_reselection`）。盲区被堵上，
   于是同步 BOM 之后回归**不再通过**：新增违反由 `B1-15c` 变成 `B1-27`。
-  （2026-12-26 复跑：`exp-bom-sync.json` 按现行基线重新生成，修复前为 37 PASS / 9 FAIL / 7 UNVERIFIABLE，`B1-27` 的 before 记为 UNVERIFIABLE → after FAIL；结论不变：回归未通过、新增违反 `B1-27`。）
+  （2026-12-26 复跑：`exp-bom-sync.json` 按当时基线重新生成，修复前为 37 PASS / 9 FAIL / 7 UNVERIFIABLE，`B1-27` 的 before 记为 UNVERIFIABLE → after FAIL；2026-12-27 阶段 4 并入后已按 59 条基线再次刷新为修复前 43 PASS / 9 FAIL / 7 UNVERIFIABLE；结论不变：回归未通过、新增违反 `B1-27`。）
 - 这不是引擎变严了，而是**原来漏检的缺陷现在被检出了**。
   修复要真正通过，必须由人重新选型（换立创编号），而选型不是机械动作——
   引擎只把它列为连带影响，不猜编号。

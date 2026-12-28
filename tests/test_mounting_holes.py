@@ -51,7 +51,7 @@ class TestMountingHolesCase(unittest.TestCase):
     def test_positive_case_uses_real_h1_h2_m3_holes(self):
         report = run_case(MH_CASE)
         s = report.summary
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (2, 2, 0, 0, 0))
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (3, 3, 0, 0, 0))
         self.assertEqual(report.release["decision"], "PASS")
         by_id = _by_id(report)
         self.assertIn("H1.1(3.20mm)", by_id["MH-1"].evidence)

@@ -32,7 +32,7 @@ class TestDfmCase(unittest.TestCase):
     def test_dfm_case_baseline(self):
         report = run_case(DFM)
         s = report.summary
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (54, 51, 0, 3, 0))
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (70, 67, 0, 3, 0))
         self.assertEqual(report.release["decision"], "CONDITIONAL")
         self.assertEqual(sorted(report.release["conditional_ids"]), ["C2-3", "C3-0", "C3-1"])
         by_id = {r.assertion_id: r for r in report.results}
@@ -54,10 +54,10 @@ class TestDfmCase(unittest.TestCase):
         self.assertIn("led_current_limit_resistor", ldo_kinds)
         self.assertTrue(any(a["id"] == "D1-11" and a["kind"] == "led_current_limit_resistor" for a in ldo_assertions))
 
-    def test_ldo_baseline_now_54(self):
+    def test_ldo_baseline_now_66(self):
         report = run_case(LDO)
         s = report.summary
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (54, 49, 0, 5, 0))
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"], s["error"]), (66, 61, 0, 5, 0))
         by_id = {r.assertion_id: r for r in report.results}
         self.assertEqual(by_id["D1-11"].verdict.value, "PASS")
 
@@ -122,10 +122,10 @@ class TestB120Wording(unittest.TestCase):
         self.assertNotIn("必须接到 RB", b20["description"])
         self.assertNotIn("必须接到RB", b20["description"])
 
-    def test_breath_led_baseline_unchanged(self):
+    def test_breath_led_baseline_after_expansion(self):
         report = run_case(BREATH)
         s = report.summary
-        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"]), (53, 37, 9, 7))
+        self.assertEqual((s["total"], s["pass"], s["fail"], s["unverifiable"]), (59, 43, 9, 7))
 
 
 class TestEndToEndArchive(unittest.TestCase):

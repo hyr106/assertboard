@@ -1,0 +1,1403 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "428e659cdb46b101",
+  "assertion_file": "upstream-rc-filter.assertions.json",
+  "assertions_sha256": "f46a2fe856f9c96af2cbc7a9dbe427cc13b44e0366539a49d91c767ff31b4640",
+  "reviewed_ids": [
+    "X-UP-1",
+    "X-UP-2",
+    "X-UP-3",
+    "X-UP-4",
+    "X-UP-5",
+    "X-UP-6",
+    "X-UP-7"
+  ],
+  "assertion_specs_sha256": {
+    "X-UP-1": "2bf9bc75f7eeca72",
+    "X-UP-2": "7c80db430c713ef2",
+    "X-UP-3": "7ae1317a3f83623c",
+    "X-UP-4": "6e366252f1940d0c",
+    "X-UP-5": "65bf5c6d3ea236fc",
+    "X-UP-6": "fc20e45cdbbf8883",
+    "X-UP-7": "9b06f379686ac975"
+  },
+  "real_model_calls": 2,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "upstream-rc-filter",
+  "generated_at": "2026-12-27T22:36:44",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 7,
+    "consensus": 2,
+    "disputed": 5,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 5
+  },
+  "calls": [
+    {
+      "assertion_id": "X-UP-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要第1节明确记载 schematic-netlist.net 器件 3 个，且器件属性列出 C1(CAP)、J1(RC_HEADER)、R1(RES)，与断言要求的 J1/R1/C1 共 3 个器件一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 859,
+      "usage": {
+        "prompt_tokens": 5856,
+        "completion_tokens": 76,
+        "total_tokens": 5932,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5600
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "原理图网表 schematic-netlist.net 列出 J1、R1、C1 共 3 个器件，数量和位号均与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4875,
+      "usage": {
+        "prompt_tokens": 6017,
+        "completion_tokens": 54,
+        "total_tokens": 6071
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "原理图网表明确统计器件3个，并列出C1、J1、R1三个器件属性，位号集合与断言要求一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6514,
+      "usage": {
+        "completion_tokens": 92,
+        "completion_tokens_details": {
+          "reasoning_tokens": 47
+        },
+        "prompt_tokens": 5889,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 5981
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要第 1 节明确记载原理图网表器件 3 个，且 1.1 节列出器件为 C1（CAP）、J1（RC_HEADER）、R1（RES），与断言要求的 3 个器件（J1/R1/C1）完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8014,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 21,
+        "completion_tokens": 110,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 21,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.8,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5840,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5840,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 5950
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "原理图网表明确记录器件 3 个，且位号为 C1、J1、R1，与断言要求的 J1/R1/C1 一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6000,
+      "usage": {
+        "prompt_tokens": 9618,
+        "completion_tokens": 81,
+        "total_tokens": 9699,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8287,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 81,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9618,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-2",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "断言要求原理图 ERC 无 error/fatalError，但摘要第 6 节明确标注未提供 ERC/DRC 检查报告，也无原理图图页数据，无法确认 ERC 结果。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 983,
+      "usage": {
+        "prompt_tokens": 5840,
+        "completion_tokens": 68,
+        "total_tokens": 5908,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5584
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-2",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要第 6 节明确未提供原理图 ERC 检查报告。网表虽显示 J1、R1、C1 均无悬空引脚，但不能据此确定 ERC 是否报出 error 或 fatalError。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5844,
+      "usage": {
+        "prompt_tokens": 5999,
+        "completion_tokens": 72,
+        "total_tokens": 6071
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-2",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要明确注明未提供 ERC / DRC 检查报告；虽然网表显示 C1、J1、R1 共 3 个器件且无悬空引脚，但这不足以证明原理图 ERC 不存在 error 或 fatalError。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 39625,
+      "usage": {
+        "completion_tokens": 104,
+        "completion_tokens_details": {
+          "reasoning_tokens": 40
+        },
+        "prompt_tokens": 5872,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 5976
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-2",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要第6节明确标注未提供 ERC/DRC 检查报告，无法确认原理图 ERC 是否存在 error/fatalError；网表与器件清单本身不能替代 ERC 结果。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11812,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 13,
+        "completion_tokens": 82,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 13,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.7,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5823,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5823,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 5905
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-2",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要明确未提供 ERC 检查报告；网表虽显示 C1、J1、R1 的连接且无悬空引脚，但无法据此确定 ERC 是否存在 error 或 fatalError。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6952,
+      "usage": {
+        "prompt_tokens": 9600,
+        "completion_tokens": 64,
+        "total_tokens": 9664,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8269,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 64,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9600,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要仅给出板框尺寸 24.994×19.990 mm、铜层 TOP/BOTTOM 及走线/焊盘几何，未提供任何叠层结构或板厚（总厚）参数，无法判断叠层总厚是否落在 1.5–1.7 mm 区间。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2672,
+      "usage": {
+        "prompt_tokens": 5854,
+        "completion_tokens": 87,
+        "total_tokens": 5941,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5598
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-3",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "PCB1.epcb2 的摘要列出了 TOP 和 BOTTOM 两个铜层（ID 1、2），但未给出编辑器叠层总厚或可用于求和的各层厚度，因此无法判断总厚是否落在 1.5–1.7 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6952,
+      "usage": {
+        "prompt_tokens": 6020,
+        "completion_tokens": 83,
+        "total_tokens": 6103
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-3",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要仅给出 PCB 铜层为 TOP、BOTTOM，未提供编辑器叠层的介质/铜层厚度或总厚度数据，因此无法判断是否落在 1.5–1.7 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12452,
+      "usage": {
+        "completion_tokens": 107,
+        "completion_tokens_details": {
+          "reasoning_tokens": 48
+        },
+        "prompt_tokens": 5892,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 5999
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-3",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要中未提供任何叠层（stackup）结构或板厚数据，PCB 解析仅给出板框尺寸、铜层 TOP/BOTTOM 及设计规则，无任何介质厚度或总厚度字段，无法判断总厚是否落在 1.5–1.7 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10500,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 16,
+        "completion_tokens": 107,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 16,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.79,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5841,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5841,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 5948
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-3",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要仅给出铜层 TOP、BOTTOM 及 PCB 几何尺寸，未提供编辑器叠层总厚或介质层厚度数据，无法确认总厚是否在 1.5–1.7 mm 范围内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9969,
+      "usage": {
+        "prompt_tokens": 9621,
+        "completion_tokens": 74,
+        "total_tokens": 9695,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8290,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 74,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9621,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-4",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要第2节明确标注「本工程未导出 BOM 文件」，因此无法获得 schBom 的数量合计，也就无法与网表器件数 3（C1、J1、R1）比对；缺少该数据不能判定成立或违反。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1781,
+      "usage": {
+        "prompt_tokens": 5861,
+        "completion_tokens": 77,
+        "total_tokens": 5938,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5605
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-4",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "原理图网表列出 C1、J1、R1 共 3 个器件，但工程未导出 BOM 文件，无法核实 schBom 的数量合计是否为 3。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5202,
+      "usage": {
+        "prompt_tokens": 6021,
+        "completion_tokens": 63,
+        "total_tokens": 6084
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-4",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "原理图网表明确包含 C1、J1、R1 共 3 个器件，但摘要明确标注“本工程未导出 BOM 文件”，因此无法核实 schBom 的数量合计是否等于 3。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10969,
+      "usage": {
+        "completion_tokens": 110,
+        "completion_tokens_details": {
+          "reasoning_tokens": 49
+        },
+        "prompt_tokens": 5892,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 6002
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-4",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要第2节明确标注「本工程未导出 BOM 文件」，没有 schBom 数量数据可与原理图网表的 3 个器件（C1、J1、R1）核对，无法判断数量是否一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 29688,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 17,
+        "completion_tokens": 97,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 17,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.76,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5842,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5842,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 5939
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-4",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "网表明确包含 3 个器件（C1、J1、R1），但摘要注明本工程未导出 BOM 文件，缺少 schBom 数量合计，无法核对是否等于 3。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6735,
+      "usage": {
+        "prompt_tokens": 9622,
+        "completion_tokens": 102,
+        "total_tokens": 9724,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8291,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 102,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9622,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "断言要求 pcbBom 数量合计等于 PCB 网表器件数 3，但摘要第 2 节明确标注「本工程未导出 BOM 文件」，缺少 pcbBom 的实际条目与数量，无法核对合计是否等于 3；PCB 器件数 3（C1、J1、R1）虽已给出，但不足以判定 BOM 数量一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1172,
+      "usage": {
+        "prompt_tokens": 5862,
+        "completion_tokens": 107,
+        "total_tokens": 5969,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5606
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-5",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "PCB 上有 C1、J1、R1 共 3 个器件，但本工程未导出 BOM 文件，无法核对 pcbBom 的数量合计是否为 3。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13625,
+      "usage": {
+        "prompt_tokens": 6018,
+        "completion_tokens": 60,
+        "total_tokens": 6078
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要明确注明“本工程未导出 BOM 文件”，因此没有 pcbBom 的数量合计可供核对；虽然 PCB 文件列出 C1、J1、R1 共 3 个器件，但无法据此证明 pcbBom 数量合计等于 3。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9640,
+      "usage": {
+        "completion_tokens": 126,
+        "completion_tokens_details": {
+          "reasoning_tokens": 56
+        },
+        "prompt_tokens": 5893,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 6019
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要第2节明确标注“本工程未导出 BOM 文件”，无法取得 pcbBom 的数量合计与 PCB 网表器件数（3 个：C1、J1、R1）进行比对，缺少必要事实，不能判定成立或违反。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10343,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 13,
+        "completion_tokens": 100,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 13,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.77,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5841,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5841,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 5941
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要明确显示本工程未导出 pcbBom 文件，因此无法获得 BOM 数量合计；虽网表器件数明确为 3 个，但缺少 BOM 实测数量，无法判断两者是否相等。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7671,
+      "usage": {
+        "prompt_tokens": 9619,
+        "completion_tokens": 67,
+        "total_tokens": 9686,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8288,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 67,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9619,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "摘要第5节显示生产文件仅有 schematic-netlist.net，Gerber 压缩包明确标注“本工程未导出”，第2、3节也分别注明未导出 BOM 文件与贴片坐标文件，因此 gerber、pcbBom、pnp 三项均不存在，断言被违反。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2234,
+      "usage": {
+        "prompt_tokens": 5871,
+        "completion_tokens": 84,
+        "total_tokens": 5955,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5615
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-6",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "摘要第 2、3、5 节分别明确记载 BOM 文件（pcbBom）、贴片坐标文件（pnp）和 Gerber 压缩包（gerber）均未导出，因此三项必需文件均不满足存在且至少为 1 字节的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4578,
+      "usage": {
+        "prompt_tokens": 6028,
+        "completion_tokens": 81,
+        "total_tokens": 6109
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "摘要明确显示“本工程未导出 BOM 文件”“本工程未导出贴片坐标文件”，且生产文件部分注明“Gerber 压缩包: 本工程未导出”；因此 gerber、pcbBom、pnp 并非全部存在且非空。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6296,
+      "usage": {
+        "completion_tokens": 114,
+        "completion_tokens_details": {
+          "reasoning_tokens": 43
+        },
+        "prompt_tokens": 5903,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 6017
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "摘要第5节明确记载：Gerber 压缩包『本工程未导出』，第2节『本工程未导出 BOM 文件』（pcbBom 缺失），第3节『本工程未导出贴片坐标文件』（pnp 缺失），三项必需生产文件均不存在，断言被明确违反。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7796,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 36,
+        "completion_tokens": 129,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 36,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.87,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5853,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5853,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 5982
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "摘要明确记载“Gerber 压缩包：本工程未导出”、BOM“本工程未导出 BOM 文件”，且贴片坐标文件“本工程未导出”；因此 gerber、pcbBom、pnp 未能全部存在且非空。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15407,
+      "usage": {
+        "prompt_tokens": 9629,
+        "completion_tokens": 378,
+        "total_tokens": 10007,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8298,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 378,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9629,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-7",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表器件清单明确列出 C1（型号 CAP）、J1（型号 RC_HEADER）、R1（型号 RES）共 3 个器件，且三者均出现在网络成员中（如 J1.1=IN、R1.1=IN、C1.1=OUT），故 J1、R1、C1 均存在于原理图网表。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1094,
+      "usage": {
+        "prompt_tokens": 5896,
+        "completion_tokens": 100,
+        "total_tokens": 5996,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 5640
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-7",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "原理图网表 schematic-netlist.net 的器件属性清单明确列出 J1（RC_HEADER）、R1（RES）和 C1（CAP），三个指定器件均存在。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9562,
+      "usage": {
+        "prompt_tokens": 6061,
+        "completion_tokens": 59,
+        "total_tokens": 6120
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-7",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "原理图网表明确列出3个器件：J1、R1和C1，且网络成员中均有对应引脚连接（J1.1–J1.3、R1.1–R1.2、C1.1–C1.2）。因此断言要求的三个关键器件均存在于原理图网表。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7281,
+      "usage": {
+        "completion_tokens": 143,
+        "completion_tokens_details": {
+          "reasoning_tokens": 60
+        },
+        "prompt_tokens": 5925,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 6068
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-7",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表（schematic-netlist.net）1.1 节明确列出器件共 3 个，包含 C1（型号 CAP）、J1（型号 RC_HEADER）、R1（型号 RES），且 1.2 节网络成员中 J1 有 3 个引脚（J1.1/J1.2/J1.3），三个关键位号均存在于原理图网表。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5813,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 10,
+        "completion_tokens": 128,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 10,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.88,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 5880,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 5880,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 6008
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-UP-7",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "原理图网表明确列出器件 C1、J1、R1，共 3 个器件；网络成员中也分别包含 C1、J1、R1。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6313,
+      "usage": {
+        "prompt_tokens": 9662,
+        "completion_tokens": 87,
+        "total_tokens": 9749,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8331,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 87,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 9662,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 70,
+    "used": 2,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  },
+  "resume": {
+    "source": "upstream-rc-filter.round-0001.json",
+    "prior_generated_at": "2026-12-27T22:36:28",
+    "reused": 33,
+    "recheck_only": 0,
+    "new_model_calls": 2,
+    "prior_real_model_calls": 35,
+    "stale_spec_skipped": 0,
+    "stale_context_skipped": 0
+  }
+}

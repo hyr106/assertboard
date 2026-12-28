@@ -250,3 +250,30 @@ python tools/merge_expansion_candidates.py \
   - `generate.extract_json`（意图转断言生成）：先剥离思维链再扫描 Markdown 围栏与 JSON 对象，防止命中思维链内的 schema 示例对象。
   - `preflight.probe_reviewers`（API 连通性预检）：`reply_matches_probe` 改为在剥离思维链后的可见正文上做词边界匹配（独立单词 `ok`，不再因含 `token`/`broken` 子串而误报 `True`）；普通非 OK 可见文本仍保持 `ok=True` 连通通过契约，但仅含 `<think>` 思维链（或未闭合思维链截断）而无可见正文时判预检失败。
 - `crosscheck.py` 与 `baseline.py` 的 `_strip_fence` 同步加固：支持 `结论：```json` 这类散文与起始代码围栏同行写法，避免漏识别开栏而把末尾闭合围栏误当开栏返回空串。
+
+## 5. 法定人数参数 `--min-reviewers` 与首次正式执行记录（2026-12-27）
+
+### 5.1 `--min-reviewers` 语义（默认严格模式不变）
+
+- `tools/check_expansion_records.py` 与 `tools/merge_expansion_candidates.py` 新增可选参数 `--min-reviewers N`（函数参数 `min_reviewers: int | None = None`）。
+- **不传该参数（默认）**：行为与此前完全一致，要求 manifest 全部复核员对每条候选均 `ok=true` 且无欠账矛盾复核；报告 `all_complete` 为严格全员完成口径。
+- **显式传入 `N`（须满足 `3 <= N <= len(manifest.reviewers)`，拒绝布尔/字符串/非整数）**：每条候选至少 `N` 位复核员通过全部槽位体检（含 `review_call_defect_reason`、矛盾复核已结清）。仍未达标时照常报全部失败槽位错误；达标时目标 `ok=true`，但：
+  - `summary.all_complete` **仍只表示严格全员完成**（未全员 ok 时保持 `False`，绝不因法定人数通过而伪报全齐）；
+  - 新增 `summary.quorum_satisfied`（法定人数是否整体满足）与 `summary.min_reviewers`；
+  - 每个目标新增 `non_quorum_slots` 数组，逐条列出未计入法定人数的失败/缺失槽位及原始报错，不静默丢弃失败证据。
+- 所有哈希、规格指纹、`reviewed_ids`、`assertion_file`、摘要指纹（`--verify-digest`）、`summary` 计数自洽、`attempts`/`reused` 与 `real_model_calls` 一致性检查在两种模式下完全一致，不因法定人数而豁免。
+
+### 5.2 2026-12-27 首次正式执行结果（已并入并覆盖 144/144）
+
+- 预检：5 厂商首次 `--max-tokens 8192 --timeout 60` 预检有 2 家网关超时，按手册批量量级 `--timeout 120` 复测 **5/5 READY**，原样归档于 `docs/crosscheck-runs/preflight-2026-12-27.json`。
+- 分批执行：`run_stage4_batches.py` 默认开启矛盾复核。执行中 22:39–22:41 本地代理出现全链路 SSL EOF / Tunnel 502 瞬断，部分批次触发多轮自动重试；网络恢复后以 `--resume` 仅补未完成槽位完成（历史轮文件保留在 `.verify/`）。随后 `zeoapi/gpt-6.2-astra` 因账户预扣余额不足返回 HTTP 403 `insufficient_user_quota`（剩余约 ¥0.092，4096 `max_tokens` 预扣仍需约 ¥0.123），未继续无效刷请求。
+- 最终结果（`docs/crosscheck-runs/expansion-2026-12-27/`，共 14 份 `.record.json`）：`ok_calls=351/375`。其中 `deepseek/deepseek-chat`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon` 各 **75/75** 成功；`zeoapi/gpt-6.2-astra` **51/75** 成功、24 槽位如实记失败。严格全员模式审计返回 `exit=1`（24 条错误全部指向 zeoapi 未完成槽位）。
+- 审计与并入（显式法定人数 4 家，且 `--verify-digest` 全过）：以下两条命令中的 `.verify/crosscheck-stage` 为执行当机的本地暂存目录（未入库；staged 断言文件内的 `project` 为本机绝对路径，`assertions_sha256` 与该序列化字节绑定）。在本机执行现场可直接复跑；在新克隆仓库或其他机器上核验归档盲审覆盖请运行跨机器只读门禁 `python tools/build_crosscheck_coverage.py --check` 与 `python tools/check_crosscheck_expansion.py --check`（均已通过）。
+
+```bash
+python tools/check_expansion_records.py   --manifest .verify/crosscheck-stage/manifest.json   --records-dir docs/crosscheck-runs/expansion-2026-12-27   --preflight docs/crosscheck-runs/preflight-2026-12-27.json   --verify-digest --min-reviewers 4   --json .verify/expansion-quorum4-report.json
+
+python tools/merge_expansion_candidates.py   --manifest .verify/crosscheck-stage/manifest.json   --records-dir docs/crosscheck-runs/expansion-2026-12-27   --preflight docs/crosscheck-runs/preflight-2026-12-27.json   --verify-digest --min-reviewers 4 --dry-run
+```
+
+- 并入结果：75 条候选全部并入 14 个案例的 `assertions.json`（引擎复跑全部 PASS，既有断言零漂移）；覆盖矩阵 `covered` 达 **144/144**（94 类 5 厂商、24 类 4 厂商、26 类 3 厂商），`partial=missing=no_local_case=0`。若日后补足 zeoapi 余额，可对同一 staged 目录原命令重跑 `run_stage4_batches.py`（不传 `--min-reviewers`）并 `--resume` 补齐剩余槽位后再做严格 5/5 复核。

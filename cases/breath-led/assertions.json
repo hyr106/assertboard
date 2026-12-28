@@ -803,6 +803,72 @@
       "description": "换值或换封装后必须重新选型：器件的立创编号必须与它实际使用的值、封装自洽（工程属性与该立创编号在系统库中的属性一致）",
       "source": "intent.md「交付要求」2026-12-05 由设计方确认补充的一条（换值/换封装后必须重新选型）；工程属性与编号同源，文件解析无法自证不一致，因此依据运行时器件库查询 eda.lib_Device.getByLcscIds",
       "params": {}
+    },
+    {
+      "id": "X-BREATH-1",
+      "kind": "usb_cc_and_vbus_protection",
+      "description": "Type-C 母座 J1 的 CC1 与 CC2 各经 5.1kΩ 下拉电阻接 GND",
+      "source": "intent.md「供电与充电」：Type-C 的 CC1 与 CC2 必须各自接一个 5.1kΩ 下拉电阻到 GND",
+      "params": {
+        "connector": "J1",
+        "cc1_pin": "A5",
+        "cc2_pin": "B5",
+        "gnd_net": "GND",
+        "cc_resistor_range_ohm": [
+          4590,
+          5610
+        ]
+      }
+    },
+    {
+      "id": "X-BREATH-2",
+      "kind": "net_single_pin_orphan_check",
+      "description": "除意图列明的悬空引脚外，网表不得出现单引脚孤立命名网络",
+      "source": "intent.md「已知且可接受的悬空引脚」：除所列引脚外不应有悬空引脚",
+      "params": {}
+    },
+    {
+      "id": "X-BREATH-3",
+      "kind": "pcb_drc_gate",
+      "description": "PCB1 的 DRC 门禁必须通过（pcb_Drc.check 返回 true）",
+      "source": "intent.md「已知遗留」旁注：当前设计 ERC 0 error、DRC 0 项错误",
+      "params": {
+        "pcb_name": "PCB1"
+      }
+    },
+    {
+      "id": "X-BREATH-4",
+      "kind": "pcb_drc_groups",
+      "description": "PCB1 的 DRC 各分组违规数均为 0，不豁免任何分组",
+      "source": "intent.md「已知遗留」旁注：当前设计 ERC 0 error、DRC 0 项错误",
+      "params": {
+        "pcb_name": "PCB1",
+        "ignore_groups": [],
+        "max_count": 0
+      }
+    },
+    {
+      "id": "X-BREATH-5",
+      "kind": "lcsc_coverage",
+      "description": "原理图侧全部 20 颗器件都有立创编号且 12 个唯一编号全部命中系统库",
+      "source": "intent.md「设计约束」：全部器件必须有立创编号（LCSC），便于采购与贴片",
+      "params": {
+        "side": "schematic",
+        "require_all": true,
+        "require_in_library": true
+      }
+    },
+    {
+      "id": "X-BREATH-6",
+      "kind": "runtime_lcsc_reselection",
+      "description": "运行时器件属性表与系统库按 Supplier Footprint / Manufacturer Part 全量自洽（Value 字段在连接器/IC 两侧均无，按规格限定可比对字段）",
+      "source": "intent.md「设计约束」与 2026-12-05 补充三：换值或换封装后必须重新选型，立创编号须与值/封装/型号自洽",
+      "params": {
+        "fields": [
+          "Supplier Footprint",
+          "Manufacturer Part"
+        ]
+      }
     }
   ]
 }

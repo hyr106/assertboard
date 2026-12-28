@@ -20,6 +20,21 @@
         "height_mm": 30,
         "tolerance_mm": 0.1
       }
+    },
+    {
+      "id": "X-LED-1",
+      "kind": "led_matrix_connectivity",
+      "description": "256 颗 LED 必须组成 8×32 矩阵，每颗两脚分别接行网络 ROW0–ROW7 与列网络 COL0–COL31，且 (行,列) 无缺无重",
+      "source": "intent.md「LED 矩阵连通要求」：256 颗 LED 每颗一脚接行网络、一脚接列网络，8×32 个交点全部存在且唯一",
+      "params": {
+        "prefix": "LED",
+        "count": 256,
+        "pins_per_led": 2,
+        "row_net_regex": "^(?:L|R)?ROW(\\d+)$",
+        "col_net_regex": "^COL(\\d+)$",
+        "rows": 8,
+        "cols": 32
+      }
     }
   ]
 }

@@ -1216,6 +1216,35 @@ def _f27(case: str) -> None:
     _edit_netlist(_netlist_path(case), fn)
 
 
+def _f28(case: str) -> None:
+    """稳压器错料号：U1 的 Manufacturer Part 由 AMS1117-3.3 改为 AMS1117-5.0（封装不变）。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "U1")["props"]["Manufacturer Part"] = "AMS1117-5.0"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f29(case: str) -> None:
+    """输入输出电源轨 0Ω 短接：R1 改为 0Ω 且 pin2 由 LED_A 改接 VIN，跨接 3V3 与 VIN。"""
+
+    def fn(data: dict) -> None:
+        c = _comp(data, "R1")
+        c["props"]["Value"] = "0Ω"
+        c["pinInfoMap"]["2"]["net"] = "VIN"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
+def _f30(case: str) -> None:
+    """输出电容错挂输入轨：C2 的 pin1 由 3V3 改接 VIN，C2.1 混入 VIN 禁止成员。"""
+
+    def fn(data: dict) -> None:
+        _comp(data, "C2")["pinInfoMap"]["1"]["net"] = "VIN"
+
+    _edit_netlist(_netlist_path(case), fn)
+
+
 LDO_DEFECTS_B2: list[Defect] = [
     Defect("F13", "器件值错误", "netlist",
            "R1 的 Value 由 1kΩ 改为 10kΩ（LED 限流电阻偏大 10 倍）", _f13,
@@ -1301,6 +1330,28 @@ LDO_DEFECTS_B2: list[Defect] = [
            note="验证 led_current_limit_resistor（D1-11）能抓出 LED 不经电阻直接跨电源的缺陷；"
                 "只改 D1 一侧后 R1 仍有一端挂 3V3，收紧后的判定要求电阻另一端接到非孤立网络，因此仍能命中",
            verify=lambda c: _verify_netlist_pin(c, "D1", "2", "3V3"),
+           case=LDO_CASE),
+    Defect("F28", "稳压器错料号（封装未变）", "netlist",
+           "U1 的 Manufacturer Part 由 AMS1117-3.3 改为 AMS1117-5.0（输出电压版本错料）", _f28,
+           ["X-LDO-6", "X-LDO-8"],
+           note="封装与 BOM 外观不变时仅靠封装断言抓不到错料；由 MPN 白名单（component_mpn_allowlist）"
+                "与 MPN+PCB 封装成对（component_mpn_pcb_footprint_pair）断言联合检出",
+           verify=lambda c: _verify_netlist_prop(c, "U1", "Manufacturer Part", "AMS1117-5.0"),
+           case=LDO_CASE),
+    Defect("F29", "输入输出电源轨 0Ω 短接", "netlist",
+           "R1 的 Value 改为 0Ω 且 pin2 由 LED_A 改接 VIN，使 R1 跨接在 VIN 与 3V3 之间", _f29,
+           ["X-LDO-10"],
+           note="验证 net_no_short_between_rails（X-LDO-10）能识别未授权零欧电阻跨接两路电源域",
+           verify=lambda c: (
+               _verify_netlist_prop(c, "R1", "Value", "0Ω")
+               and _verify_netlist_pin(c, "R1", "2", "VIN")
+           ),
+           case=LDO_CASE),
+    Defect("F30", "输出电容错挂输入轨", "netlist",
+           "C2 的 pin1 由 3V3 改接 VIN，输出电容 C2.1 混入 VIN 网络（同时导致 3V3 失去输出电容）", _f30,
+           ["X-LDO-11"],
+           note="验证 net_forbidden_members（X-LDO-11）对 VIN 禁止混入输出侧引脚 C2.1 的约束",
+           verify=lambda c: _verify_netlist_pin(c, "C2", "1", "VIN"),
            case=LDO_CASE),
 ]
 

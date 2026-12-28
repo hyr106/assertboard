@@ -1,0 +1,241 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "476651fe1708f3ca",
+  "assertion_file": "mounting-holes-m3.assertions.json",
+  "assertions_sha256": "70038bcdb4eadec4c771a848e3dd82d1a91e1bedbc41de149348c0e87c2802fa",
+  "reviewed_ids": [
+    "X-MH-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-MH-1": "78c2fc1beb2bcfb3"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "mounting-holes-m3",
+  "generated_at": "2026-12-27T22:24:47",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H2 中心位于 (91.440, 5.080)，而板框 X 范围仅 0.000..29.997 mm，H2 完全落在板外，距板边为负值，不满足 >= 3.0 mm；同时 H1 处 SCL 走线（L2，10.854,6.039→7.951,6.039）与 H1.1 焊盘净距实测为 0.0000 mm，非 GND 铜已侵入 H1 的 2.5 mm 净空区。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3047,
+      "usage": {
+        "prompt_tokens": 10398,
+        "completion_tokens": 138,
+        "total_tokens": 10536,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10398
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H2 孔中心位于 (91.440, 5.080) mm，超出板框右边界 X=29.997 mm 达 61.443 mm。该孔位于板外，不满足安装孔中心须在板内距板边至少 3.0 mm 的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9812,
+      "usage": {
+        "prompt_tokens": 10666,
+        "completion_tokens": 83,
+        "total_tokens": 10749
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "板框 X 范围为 0.000..29.997 mm，而 H2 中心坐标为 (91.440, 5.080) mm，已明显超出板框，无法满足安装孔中心距板边至少 3.0 mm 的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13000,
+      "usage": {
+        "completion_tokens": 680,
+        "completion_tokens_details": {
+          "reasoning_tokens": 609
+        },
+        "prompt_tokens": 10440,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 11120
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "两处明确违反：一是 4.12 实测显示底层 SCL 走线（record=168d184759233df8、f046c405745ef54e）到 H1.1 焊盘的净距为 0.000 mm，即有非 GND 铜皮侵入 H1 半径 2.5 mm 净空区；二是 H2 位于 (91.440,5.080)，而板框 X 范围仅 0..29.997 mm，H2 远在板框之外，无法满足距板边 >= 3.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9969,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 160,
+        "completion_tokens": 310,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 160,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 7.34,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10341,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10341,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10651
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H1 周边存在非 GND 的 SCL 走线，摘要记录其与 H1.1 的最小净距为 0.0000 mm，违反半径 2.5 mm 净空要求。H2 中心坐标为 (91.440,5.080) mm，而板框 X 范围仅为 0.000..29.997 mm，无法满足距板边至少 3.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 29719,
+      "usage": {
+        "prompt_tokens": 14267,
+        "completion_tokens": 240,
+        "total_tokens": 14507,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12936,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 240,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14267,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 5,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

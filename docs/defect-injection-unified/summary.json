@@ -11,12 +11,12 @@
   ],
   "summary": {
     "case_count": 7,
-    "variants_total": 109,
-    "injected_defects": 102,
-    "detected": 102,
+    "variants_total": 112,
+    "injected_defects": 105,
+    "detected": 105,
     "detection_rate": 1.0,
-    "expected_checks": 122,
-    "expected_hits": 122,
+    "expected_checks": 126,
+    "expected_hits": 126,
     "expected_hit_rate": 1.0,
     "unverifiable_expected_checks": 0,
     "missed_defects": [],
@@ -81,10 +81,10 @@
     },
     {
       "case": "ldo-3v3-min",
-      "defects_total": 27,
-      "detected": 27,
+      "defects_total": 30,
+      "detected": 30,
       "detection_rate": 1.0,
-      "expected_hit_defects": 27,
+      "expected_hit_defects": 30,
       "missed": [],
       "undetected": [],
       "false_alarm_in_control": [],
@@ -509,9 +509,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-01"
+            "DFM-01",
+            "X-DFM-3"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-3"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -670,9 +673,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-07"
+            "DFM-07",
+            "X-DFM-14"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-14"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -811,9 +817,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-13"
+            "DFM-13",
+            "X-DFM-2"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-2"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -857,9 +866,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-15"
+            "DFM-15",
+            "X-DFM-14"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-14"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -949,9 +961,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-19"
+            "DFM-19",
+            "X-DFM-14"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-14"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -1112,9 +1127,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-07"
+            "DFM-07",
+            "X-DFM-14"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-14"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -1261,9 +1279,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-13"
+            "DFM-13",
+            "X-DFM-2"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-2"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -1307,9 +1328,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-15"
+            "DFM-15",
+            "X-DFM-14"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-14"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -1399,9 +1423,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "DFM-19"
+            "DFM-19",
+            "X-DFM-14"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-DFM-14"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -1720,10 +1747,14 @@
             "C1-1",
             "C1-2",
             "C1-7a",
-            "C2-2"
+            "C2-2",
+            "X-I2C-1",
+            "X-I2C-2"
           ],
           "collateral": [
-            "C2-2"
+            "C2-2",
+            "X-I2C-1",
+            "X-I2C-2"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -1906,10 +1937,10 @@
     },
     {
       "case": "ldo-3v3-min",
-      "defects_total": 27,
-      "detected": 27,
+      "defects_total": 30,
+      "detected": 30,
       "detection_rate": 1.0,
-      "expected_hit_defects": 27,
+      "expected_hit_defects": 30,
       "missed": [],
       "undetected": [],
       "false_alarm_in_control": [],
@@ -1956,11 +1987,15 @@
             "D1-2",
             "D1-7a",
             "D1-8a",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-2"
           ],
           "collateral": [
             "D1-2",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-2"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2019,10 +2054,12 @@
           "missed": [],
           "new_fail_ids": [
             "D1-1",
-            "D2-2"
+            "D2-2",
+            "X-LDO-9"
           ],
           "collateral": [
-            "D2-2"
+            "D2-2",
+            "X-LDO-9"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2265,9 +2302,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "D1-4a"
+            "D1-4a",
+            "X-LDO-5"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-LDO-5"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -2348,7 +2388,8 @@
             "D1-8b",
             "D1-9a",
             "D1-9b",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1"
           ],
           "collateral": [
             "D1-1",
@@ -2357,7 +2398,8 @@
             "D1-8b",
             "D1-9a",
             "D1-9b",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2436,7 +2478,10 @@
             "D1-7d",
             "D1-9a",
             "D1-9b",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-2",
+            "X-LDO-9"
           ],
           "collateral": [
             "D1-0",
@@ -2449,7 +2494,10 @@
             "D1-7d",
             "D1-9a",
             "D1-9b",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-2",
+            "X-LDO-9"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2478,12 +2526,14 @@
             "D1-2",
             "D1-7c",
             "D1-8b",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1"
           ],
           "collateral": [
             "D1-1",
             "D1-2",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2547,11 +2597,15 @@
             "D1-1",
             "D1-7b",
             "D1-8e",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-2"
           ],
           "collateral": [
             "D1-1",
-            "D2-2"
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-2"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2668,12 +2722,115 @@
             "D1-1",
             "D1-11",
             "D1-7d",
-            "D2-2"
+            "D2-2",
+            "X-LDO-9"
           ],
           "collateral": [
             "D1-1",
             "D1-7d",
-            "D2-2"
+            "D2-2",
+            "X-LDO-9"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F28",
+          "name": "稳压器错料号（封装未变）",
+          "layer": "netlist",
+          "expected": [
+            "X-LDO-6",
+            "X-LDO-8"
+          ],
+          "expected_kinds": [
+            "component_mpn_allowlist",
+            "component_mpn_pcb_footprint_pair"
+          ],
+          "hit": [
+            "X-LDO-6",
+            "X-LDO-8"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-LDO-6",
+            "X-LDO-8"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F29",
+          "name": "输入输出电源轨 0Ω 短接",
+          "layer": "netlist",
+          "expected": [
+            "X-LDO-10"
+          ],
+          "expected_kinds": [
+            "net_no_short_between_rails"
+          ],
+          "hit": [
+            "X-LDO-10"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-11",
+            "D1-4a",
+            "D1-7d",
+            "D1-8c",
+            "D1-8e",
+            "D2-2",
+            "X-LDO-10",
+            "X-LDO-5"
+          ],
+          "collateral": [
+            "D1-1",
+            "D1-11",
+            "D1-4a",
+            "D1-7d",
+            "D1-8c",
+            "D1-8e",
+            "D2-2",
+            "X-LDO-5"
+          ],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "ldo-3v3-min",
+          "defect_id": "F30",
+          "name": "输出电容错挂输入轨",
+          "layer": "netlist",
+          "expected": [
+            "X-LDO-11"
+          ],
+          "expected_kinds": [
+            "net_forbidden_members"
+          ],
+          "hit": [
+            "X-LDO-11"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "D1-1",
+            "D1-7c",
+            "D1-8b",
+            "D2-2",
+            "X-LDO-1",
+            "X-LDO-11"
+          ],
+          "collateral": [
+            "D1-1",
+            "D1-7c",
+            "D1-8b",
+            "D2-2",
+            "X-LDO-1"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2774,10 +2931,12 @@
           "missed": [],
           "new_fail_ids": [
             "SL-16",
-            "SL-8"
+            "SL-8",
+            "X-6L-1"
           ],
           "collateral": [
-            "SL-8"
+            "SL-8",
+            "X-6L-1"
           ],
           "detected": true,
           "unverifiable_expected": {},
@@ -2799,9 +2958,12 @@
           ],
           "missed": [],
           "new_fail_ids": [
-            "SL-15"
+            "SL-15",
+            "X-6L-1"
           ],
-          "collateral": [],
+          "collateral": [
+            "X-6L-1"
+          ],
           "detected": true,
           "unverifiable_expected": {},
           "error": ""
@@ -3001,6 +3163,28 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "component_mpn_allowlist",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F28"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "component_mpn_pcb_footprint_pair",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F28"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "component_value",
       "expected_checks": 2,
       "hit": 2,
@@ -3135,6 +3319,28 @@
         "F20",
         "F21",
         "F22"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "net_forbidden_members",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F30"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "net_no_short_between_rails",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "F29"
       ],
       "hit_rate": 1.0
     },

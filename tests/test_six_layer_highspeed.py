@@ -322,11 +322,11 @@ class TestSixLayerCaseEndToEnd(unittest.TestCase):
         from assertboard.engine import run_case
 
         rep_archived = run_case(self.CASE)
-        self.assertEqual(rep_archived.summary, {"total": 24, "pass": 24, "fail": 0, "unverifiable": 0, "error": 0})
+        self.assertEqual(rep_archived.summary, {"total": 26, "pass": 26, "fail": 0, "unverifiable": 0, "error": 0})
 
         rt_off = RuntimeEvidence(available=False, reason="offline test")
         rep_offline = run_case(self.CASE, runtime_evidence=rt_off)
-        self.assertEqual(rep_offline.summary, {"total": 24, "pass": 22, "fail": 0, "unverifiable": 2, "error": 0})
+        self.assertEqual(rep_offline.summary, {"total": 26, "pass": 24, "fail": 0, "unverifiable": 2, "error": 0})
 
     def test_case_six_layer_defect_injection_8_of_8_zero_false_alarm(self):
         import tempfile

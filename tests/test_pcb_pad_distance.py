@@ -303,11 +303,15 @@ class TestSpecAndDiscipline(unittest.TestCase):
         self.assertIn("意图", text)
         self.assertIn("过度规定", text)
 
-    def test_not_used_by_any_case(self):
-        """三个案例的意图都没有规定距离阈值，因此任何案例都不得使用这条断言。
+    def test_used_only_where_intent_specifies_threshold(self):
+        """仅当案例 intent.md 明文规定了距离阈值时才允许使用这条断言（防过度规定）。
 
         若将来某个案例的 intent.md 补上了距离要求，应同时更新本测试与该案例的断言集。
+        2026-12-27（v0.9.282）：`dfm-prod-min/intent.md` §7 已明文规定
+        「去耦电容 C1 任一焊盘到 U1 的 VCC 引脚（pin 8）焊盘中心距 <= 10.0 mm」，
+        因此允许 `dfm-prod-min:X-DFM-12`；其余案例仍一律禁用。
         """
+        allowed = {"dfm-prod-min:X-DFM-12"}
         used = []
         for name in sorted(os.listdir(ROOT)):
             path = os.path.join(ROOT, name, "assertions.json")
@@ -316,9 +320,18 @@ class TestSpecAndDiscipline(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 doc = json.load(f)
             for item in doc.get("assertions", []):
-                if item.get("kind") == "pcb_pad_distance":
-                    used.append(f"{name}:{item.get('id')}")
-        self.assertEqual(used, [], f"pcb_pad_distance 出现在案例断言集中: {used}")
+                if item.get("kind") != "pcb_pad_distance":
+                    continue
+                tag = f"{name}:{item.get('id')}"
+                used.append(tag)
+                self.assertIn(tag, allowed, f"未经意图授权的 pcb_pad_distance 断言: {tag}")
+                with open(os.path.join(ROOT, name, "intent.md"), encoding="utf-8") as f:
+                    intent_text = f.read()
+                max_mm = (item.get("params") or {}).get("max_mm")
+                self.assertIsNotNone(max_mm, f"{tag} 缺少 max_mm 参数")
+                self.assertIn(str(max_mm), intent_text, f"{tag} 阈值 {max_mm} 未在 intent.md 中明文规定")
+                self.assertIn("intent.md", str(item.get("source", "")), f"{tag} source 未追溯到 intent.md")
+        self.assertEqual(sorted(used), sorted(allowed), f"pcb_pad_distance 使用清单与意图授权不一致: {used}")
 
 
 class TestExperimentScript(unittest.TestCase):

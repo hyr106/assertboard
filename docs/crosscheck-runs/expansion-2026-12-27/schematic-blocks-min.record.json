@@ -1,0 +1,3413 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "4be6b4f7b0a651e9",
+  "assertion_file": "schematic-blocks-min.assertions.json",
+  "assertions_sha256": "1b99e4a329f3ae22c5576fd8bfc0607493431c7a91bd30f50b5be5bd73a67416",
+  "reviewed_ids": [
+    "X-SCH-1",
+    "X-SCH-2",
+    "X-SCH-3",
+    "X-SCH-4",
+    "X-SCH-5",
+    "X-SCH-6",
+    "X-SCH-7",
+    "X-SCH-8",
+    "X-SCH-9",
+    "X-SCH-10",
+    "X-SCH-11",
+    "X-SCH-12",
+    "X-SCH-13",
+    "X-SCH-14",
+    "X-SCH-15",
+    "X-SCH-16",
+    "X-SCH-17",
+    "X-SCH-18"
+  ],
+  "assertion_specs_sha256": {
+    "X-SCH-1": "7a3b9044767858c8",
+    "X-SCH-2": "888a437c82f7e6b6",
+    "X-SCH-3": "ff33b32912dac516",
+    "X-SCH-4": "a15927ad3be20495",
+    "X-SCH-5": "75946ceb2181e76c",
+    "X-SCH-6": "a348024f93a32354",
+    "X-SCH-7": "3c1fdbb3404baded",
+    "X-SCH-8": "2c3c8773e90a5b01",
+    "X-SCH-9": "5937cb77c03bcddc",
+    "X-SCH-10": "38f0096d845fee46",
+    "X-SCH-11": "188b6e42ddec3f94",
+    "X-SCH-12": "8d66afcffccab225",
+    "X-SCH-13": "d49a060ef358aaf4",
+    "X-SCH-14": "76ace66dbc5a7565",
+    "X-SCH-15": "92d6e634894c13f8",
+    "X-SCH-16": "81c03a0c597958ae",
+    "X-SCH-17": "c8e89a838ef9c535",
+    "X-SCH-18": "631c2b4f6cf45ea6"
+  },
+  "real_model_calls": 6,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "schematic-blocks-min",
+  "generated_at": "2026-12-27T22:51:50",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 18,
+    "consensus": 1,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 16,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 17
+  },
+  "calls": [
+    {
+      "assertion_id": "X-SCH-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 VBUS 网络含 C1.1 与 U3.4/U3.8，C1.2 接 GND，C1=10uF；BAT 网络含 C2.1 与 U3.5，C2.2 接 GND，C2=10uF；U3.1 在 GND 网络（TEMP 接地）；PROG 网络含 U3.2 与 R1.1，R1.2 接 GND 且 R1=2kΩ，与断言各项参数一致。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1030,
+      "usage": {
+        "prompt_tokens": 4412,
+        "completion_tokens": 139,
+        "total_tokens": 4551,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4156
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": "模型调用失败 HTTP 403（zeoapi / gpt-6.2-astra）：无权访问该模型\n响应: {\"error\":{\"message\":\"预扣费额度失败, 用户剩余额度: ¥0.092162, 需要预扣费额度: ¥0.122746 (request id: 20261227145143887166601qUCeyB7a)\",\"type\":\"new_api_error\",\"param\":\"\",\"code\":\"insufficient_user_quota\"}}"
+    },
+    {
+      "assertion_id": "X-SCH-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 C1=10uF 连接 VBUS 与 GND，C2=10uF 连接 BAT 与 GND；U3 pin2(PROG) 连接 R1.1，R1=2kΩ 且 R1.2 接 GND；U3 pin1(TEMP) 直接属于 GND 网络。上述连接与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6109,
+      "usage": {
+        "completion_tokens": 185,
+        "completion_tokens_details": {
+          "reasoning_tokens": 95
+        },
+        "prompt_tokens": 4393,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4578
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 C1(10µF) 跨接 VBUS 与 GND（C1.1 在 VBUS、C1.2 在 GND），C2(10µF) 跨接 BAT 与 GND（C2.1 在 BAT、C2.2 在 GND）；U3 pin1(TEMP) 成员在 GND 网络中，PROG 网络含 U3.2 与 R1.1，R1=2kΩ 且 R1.2 接 GND，均与设计意图一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7843,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 75,
+        "completion_tokens": 227,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 75,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.29,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4427,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4427,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4654
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要显示 C1=10uF 跨接 VBUS 与 GND，C2=10uF 跨接 BAT 与 GND。U3.1 位于 GND 网络，U3.2 位于 PROG 网络并经 R1=2kΩ 接至 GND。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6812,
+      "usage": {
+        "prompt_tokens": 8057,
+        "completion_tokens": 168,
+        "total_tokens": 8225,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6726,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 168,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 8057,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-2",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 SW 网络含 U2.1、L1.1、C3.2、D1.1，L1 值为 4.7uH 且 L1.2 接 VOUT_3V3；BST 网络含 C3.1 与 U2.2，C3 为 100nF；D1（SS14）的 D1.1 接 SW、D1.2 接 GND，与断言描述完全一致。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 922,
+      "usage": {
+        "prompt_tokens": 4427,
+        "completion_tokens": 119,
+        "total_tokens": 4546,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4171
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-2",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": "模型调用失败 HTTP 403（zeoapi / gpt-6.2-astra）：无权访问该模型\n响应: {\"error\":{\"message\":\"预扣费额度失败, 用户剩余额度: ¥0.092162, 需要预扣费额度: ¥0.122846 (request id: 20261227145143874983630xIlitZ6R)\",\"type\":\"new_api_error\",\"param\":\"\",\"code\":\"insufficient_user_quota\"}}"
+    },
+    {
+      "assertion_id": "X-SCH-2",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 U2.1、SW、L1.1 相连，L1.2 接入 VOUT_3V3，且 L1=4.7uH；C3=100nF 的两端分别连接 U2.2/BST 与 SW。D1.1 接 SW、D1.2 接 GND，满足摘要所述续流二极管连接。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7811,
+      "usage": {
+        "completion_tokens": 352,
+        "completion_tokens_details": {
+          "reasoning_tokens": 259
+        },
+        "prompt_tokens": 4413,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4765
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-2",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要显示 L1=4.7µH 一端 L1.1 在 SW 网络、L1.2 在 VOUT_3V3；C3=100nF 跨接于 SW（C3.2）与 BST（C3.1，连 U2.2）之间；D1（SS14）的 D1.1 在 SW、D1.2 在 GND，构成续流二极管，与断言全部一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7030,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 86,
+        "completion_tokens": 216,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 86,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.27,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4454,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4454,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4670
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-2",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 L1=4.7uH 连接 SW 与 VOUT_3V3；C3=100nF 连接 BST 与 SW；D1=SS14 的 D1.1 接 SW、D1.2 接 GND，满足断言要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6250,
+      "usage": {
+        "prompt_tokens": 8076,
+        "completion_tokens": 128,
+        "total_tokens": 8204,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6745,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 128,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 8076,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 EN_5V 网络含 R2.1 与 U2.5，EN_1V8 网络含 R3.1 与 U4.3，且 R2、R3 均为 100kΩ，其另一端 R2.2、R3.2 均接在 VIN_5V 网络上，两使能脚均经 100kΩ 上拉到 VIN_5V 且无悬空引脚。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 750,
+      "usage": {
+        "prompt_tokens": 4413,
+        "completion_tokens": 114,
+        "total_tokens": 4527,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4157
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-3",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示，U2.5 与 R2.1 同属 EN_5V，U4.3 与 R3.1 同属 EN_1V8；R2.2、R3.2 均接 VIN_5V。R2、R3 的阻值均为 100kΩ，因此两个使能脚各有一条到 VIN_5V 的上拉路径，均不悬空。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5811,
+      "usage": {
+        "prompt_tokens": 4456,
+        "completion_tokens": 110,
+        "total_tokens": 4566
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-3",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 U2.5 与 R2.1 同属 EN_5V，R2.2 接 VIN_5V，且 R2=100kΩ；U4.3 与 R3.1 同属 EN_1V8，R3.2 接 VIN_5V，且 R3=100kΩ。摘要同时明确无悬空引脚，因此两路使能脚均经100kΩ上拉至VIN_5V。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5844,
+      "usage": {
+        "completion_tokens": 166,
+        "completion_tokens_details": {
+          "reasoning_tokens": 53
+        },
+        "prompt_tokens": 4394,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4560
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-3",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网络 EN_5V 仅含 R2.1 与 U2.5，R2.2 接 VIN_5V，即 U2.5 经 R2=100kΩ 上拉到 VIN_5V；网络 EN_1V8 仅含 R3.1 与 U4.3，R3.2 接 VIN_5V，即 U4.3 经 R3=100kΩ 上拉到 VIN_5V，两使能脚均不悬空，与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6860,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 49,
+        "completion_tokens": 195,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 49,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.2,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4437,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4437,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4632
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-3",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "R2=100kΩ连接在U2.5所在的EN_5V网络与VIN_5V之间，R3=100kΩ连接在U4.3所在的EN_1V8网络与VIN_5V之间。摘要同时标明无悬空引脚，因此两使能脚均经100kΩ上拉至VIN_5V。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12265,
+      "usage": {
+        "prompt_tokens": 8057,
+        "completion_tokens": 135,
+        "total_tokens": 8192,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 8057,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 135,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 8057,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-4",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 VOUT_3V3 接 R4.1，FB_1V65 接 R4.2 与 R5.1，R5.2 接 GND，且 R4、R5 均为 10kΩ，故分压比 R5/(R4+R5)=0.500，落在 [0.49,0.51] 内。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1125,
+      "usage": {
+        "prompt_tokens": 4195,
+        "completion_tokens": 98,
+        "total_tokens": 4293,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 3939
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-4",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": "模型调用失败 HTTP 403（zeoapi / gpt-6.2-astra）：无权访问该模型\n响应: {\"error\":{\"message\":\"预扣费额度失败, 用户剩余额度: ¥0.092162, 需要预扣费额度: ¥0.121738 (request id: 20261227145143883339980lxfVsg6E)\",\"type\":\"new_api_error\",\"param\":\"\",\"code\":\"insufficient_user_quota\"}}"
+    },
+    {
+      "assertion_id": "X-SCH-4",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R4=10kΩ，连接 VOUT_3V3（R4.1）至 FB_1V65（R4.2）；R5=10kΩ，连接 FB_1V65（R5.1）至 GND（R5.2）。按 R5/(R4+R5) 计算分压比为 10kΩ/(10kΩ+10kΩ)=0.500，位于 [0.49, 0.51] 内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8359,
+      "usage": {
+        "completion_tokens": 191,
+        "completion_tokens_details": {
+          "reasoning_tokens": 74
+        },
+        "prompt_tokens": 4193,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4384
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-4",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要显示 R4=10kΩ、R5=10kΩ，R4.1 接 VOUT_3V3、R4.2 与 R5.1 共接中点 FB_1V65、R5.2 接 GND，分压比 R5/(R4+R5)=0.500，落在 [0.49, 0.51] 区间内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8750,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 73,
+        "completion_tokens": 188,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 73,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.05,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4228,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4228,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4416
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-4",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R4=10kΩ，R4.1 接 VOUT_3V3；R5=10kΩ，R5.2 接 GND，且 R4.2 与 R5.1 共同接 FB_1V65。分压比为 10kΩ/(10kΩ+10kΩ)=0.500，落在 [0.49,0.51] 内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9890,
+      "usage": {
+        "prompt_tokens": 7845,
+        "completion_tokens": 149,
+        "total_tokens": 7994,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6514,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 149,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7845,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 VOUT_3V3 网络成员包含 U1.3，即 U1 pin3 确实接在 VOUT_3V3 上；该轨声明区间 3.135–3.465 V 完全落在引脚允许的 3.0–3.6 V 之内，断言成立。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 703,
+      "usage": {
+        "prompt_tokens": 4216,
+        "completion_tokens": 83,
+        "total_tokens": 4299,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 3960
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": "模型调用失败 HTTP 403（zeoapi / gpt-6.2-astra）：无权访问该模型\n响应: {\"error\":{\"message\":\"预扣费额度失败, 用户剩余额度: ¥0.092162, 需要预扣费额度: ¥0.121906 (request id: 20261227145143881559615fCwCkP7X)\",\"type\":\"new_api_error\",\"param\":\"\",\"code\":\"insufficient_user_quota\"}}"
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "网表摘要明确显示 U1.3 属于 VOUT_3V3 网络，连接关系可确认；但摘要未提供 VOUT_3V3 的实测或工程声明电压区间，也未提供 STM32F103 的数据手册以确认 U1.3 允许电压为 3.0–3.6 V，因此无法仅凭原始工程事实验证该电压窗口。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7594,
+      "usage": {
+        "completion_tokens": 213,
+        "completion_tokens_details": {
+          "reasoning_tokens": 115
+        },
+        "prompt_tokens": 4238,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4451
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表确认 U1.3 属于网络 VOUT_3V3（成员含 U1.3、L1.2、R4.1 等），与断言一致；声明的电源轨区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 之内（3.135>3.0 且 3.465<3.6），断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7485,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 52,
+        "completion_tokens": 175,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 52,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.02,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4256,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4256,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4431
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要仅能证明 U1.3 属于 VOUT_3V3 网络；未提供该电源轨的实测或原始电压范围，也未提供 U1 pin3 的允许电压参数，无法据此确认 3.135–3.465 V 落在 3.0–3.6 V 内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8937,
+      "usage": {
+        "prompt_tokens": 7873,
+        "completion_tokens": 229,
+        "total_tokens": 8102,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6542,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 229,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7873,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 NRST 网络含 U1.1、R6.1、C4.1，R6 为 10kΩ 且 R6.2 接 VOUT_3V3，C4 为 100nF 且 C4.2 接 GND，构成 10kΩ 上拉与 100nF 对地电容；BOOT0 网络含 U1.2 与 R7.1，R7 为 10kΩ 且 R7.2 接 GND，即经电阻下拉而非直接短接。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 780,
+      "usage": {
+        "prompt_tokens": 4312,
+        "completion_tokens": 141,
+        "total_tokens": 4453,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4056
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-6",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": "模型调用失败 HTTP 403（zeoapi / gpt-6.2-astra）：无权访问该模型\n响应: {\"error\":{\"message\":\"预扣费额度失败, 用户剩余额度: ¥0.092162, 需要预扣费额度: ¥0.122266 (request id: 20261227145144738228928reOMxbxB)\",\"type\":\"new_api_error\",\"param\":\"\",\"code\":\"insufficient_user_quota\"}}"
+    },
+    {
+      "assertion_id": "X-SCH-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 U1.1 与 R6.1、C4.1 同属 NRST；R6=10kΩ 且 R6.2 接 VOUT_3V3，C4=100nF 且 C4.2 接 GND。U1.2 与 R7.1 同属 BOOT0，R7=10kΩ 且 R7.2 接 GND，完整符合断言。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6313,
+      "usage": {
+        "completion_tokens": 204,
+        "completion_tokens_details": {
+          "reasoning_tokens": 100
+        },
+        "prompt_tokens": 4308,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4512
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "NRST 网络含 R6.1 与 C4.1，R6=10kΩ 另一端 R6.2 在 VOUT_3V3，C4=100nF 另一端 C4.2 在 GND，构成 10kΩ 上拉+100nF 对地电容；BOOT0 网络含 U1.2 与 R7.1，R7=10kΩ 另一端 R7.2 在 GND，BOOT0 经电阻下拉未直连 GND，全部与断言参数一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8514,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 90,
+        "completion_tokens": 238,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 90,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.26,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4332,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4332,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4570
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要显示 U1.1 的 NRST 网络连接 C4.1、R6.1，C4=100nF 且 C4.2 接 GND，R6=10kΩ 且 R6.2 接 VOUT_3V3。BOOT0 网络由 U1.2 与 R7.1 连接，R7=10kΩ 且 R7.2 接 GND。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6219,
+      "usage": {
+        "prompt_tokens": 7964,
+        "completion_tokens": 176,
+        "total_tokens": 8140,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 7964,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 176,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7964,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-7",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 OSC_IN 网络含 Y1.1、U1.5、C5.1，OSC_OUT 网络含 Y1.2、U1.6、C6.1，C5.2 与 C6.2 均接 GND；C5、C6 的 Value 均为 22pF，容值一致且偏差为 0%，满足断言要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 905,
+      "usage": {
+        "prompt_tokens": 4257,
+        "completion_tokens": 101,
+        "total_tokens": 4358,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4001
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-7",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-7",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "Y1.1与U1.5、C5.1同属OSC_IN，Y1.2与U1.6、C6.1同属OSC_OUT；C5.2和C6.2均接GND。C5、C6标称值均为22pF，容值偏差为0%，满足不超过5%的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4953,
+      "usage": {
+        "completion_tokens": 134,
+        "completion_tokens_details": {
+          "reasoning_tokens": 43
+        },
+        "prompt_tokens": 4260,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4394
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-7",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要显示 C5=22pF，C5.1 接 OSC_IN、C5.2 接 GND；C6=22pF，C6.1 接 OSC_OUT、C6.2 接 GND；OSC_IN/OSC_OUT 网络分别含 Y1.1/U1.5 与 Y1.2/U1.6，且 C5 与 C6 容值一致（偏差 0%，满足 ≤5%），完全符合断言。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8296,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 59,
+        "completion_tokens": 190,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 59,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.08,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4277,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4277,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4467
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-7",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 Y1.1 与 U1.5、C5.1 同在 OSC_IN，Y1.2 与 U1.6、C6.1 同在 OSC_OUT；C5.2 和 C6.2 均接 GND，且 C5=C6=22pF，容值一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5219,
+      "usage": {
+        "prompt_tokens": 7912,
+        "completion_tokens": 136,
+        "total_tokens": 8048,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 7912,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 136,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7912,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-8",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 J1（SWD-4P，HDR-1x4）的 pin1 接 SWDIO 网络（与 U1.7 同网）、pin2 接 SWCLK 网络（与 U1.8 同网）、pin3 接 GND 网络，三个必需网络均已完整引出，且无悬空引脚。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 875,
+      "usage": {
+        "prompt_tokens": 4295,
+        "completion_tokens": 99,
+        "total_tokens": 4394,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4039
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-8",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-8",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表明确显示 J1.1 属于 SWDIO、J1.2 属于 SWCLK、J1.3 属于 GND，且 SWDIO 与 SWCLK 分别连接至 U1.7、U1.8；因此 J1 已完整引出断言要求的三个网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5547,
+      "usage": {
+        "completion_tokens": 152,
+        "completion_tokens_details": {
+          "reasoning_tokens": 77
+        },
+        "prompt_tokens": 4297,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4449
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-8",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 J1（SWD-4P, HDR-1x4）的 pin1 接 SWDIO（J1.1）、pin2 接 SWCLK（J1.2）、pin3 接 GND（J1.3），三条必需网络均完整引出，且 SWDIO/SWCLK 分别连至 U1.7/U1.8，与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6610,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 32,
+        "completion_tokens": 146,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 32,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.96,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4299,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4299,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4445
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-8",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 J1 为 SWD-4P、HDR-1x4，且 J1.1 接 SWDIO、J1.2 接 SWCLK、J1.3 接 GND，完整引出断言要求的三条网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8718,
+      "usage": {
+        "prompt_tokens": 7928,
+        "completion_tokens": 72,
+        "total_tokens": 8000,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6597,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 72,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7928,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-9",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 UART_TX 网络成员为 U1.9、J2.1、D2.1，UART_RX 网络成员为 U1.10、J2.2、D3.1，即 J2 pin1 接 U1 pin9(TX)、J2 pin2 接 U1 pin10(RX)，TX/RX 正确交叉且无串联电阻，符合断言要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 750,
+      "usage": {
+        "prompt_tokens": 4331,
+        "completion_tokens": 110,
+        "total_tokens": 4441,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4075
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-9",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-9",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 UART_TX 网络包含 U1.9 与 J2.1，UART_RX 网络包含 U1.10 与 J2.2，正好实现 U1 TX→J2 RX、U1 RX→J2 TX 的交叉互连；两网络分别还连接 D2.1、D3.1，不影响该断言。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4921,
+      "usage": {
+        "completion_tokens": 144,
+        "completion_tokens_details": {
+          "reasoning_tokens": 57
+        },
+        "prompt_tokens": 4311,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4455
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-9",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 UART_TX 网络成员为 J2.1、U1.9（及 D2.1），UART_RX 网络成员为 J2.2、U1.10（及 D3.1），即 J2 pin1 接 U1 pin9(TX)、J2 pin2 接 U1 pin10(RX)，与断言要求的交叉互连完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6469,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 33,
+        "completion_tokens": 142,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 33,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.97,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4337,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4337,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4479
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-9",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表明确显示U1 pin9位于UART_TX网络，J2 pin1也位于UART_TX网络；U1 pin10位于UART_RX网络，J2 pin2也位于UART_RX网络，符合所述交叉互连关系。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7656,
+      "usage": {
+        "prompt_tokens": 7959,
+        "completion_tokens": 72,
+        "total_tokens": 8031,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6628,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 72,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7959,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-10",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表中 UART_TX 网络成员为 D2.1、J2.1、U1.9，UART_RX 网络成员为 D3.1、J2.2、U1.10，且 D2.2 与 D3.2 均属 GND 网络，D2/D3 型号为 TVS，符合 D2 跨接 UART_TX–GND、D3 跨接 UART_RX–GND 的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 764,
+      "usage": {
+        "prompt_tokens": 4309,
+        "completion_tokens": 125,
+        "total_tokens": 4434,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4053
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-10",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-10",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 D2、D3 均为 TVS（封装 SOD-523）；D2.1 接 UART_TX、D2.2 接 GND，D3.1 接 UART_RX、D3.2 接 GND，分别实现对地连接。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3889,
+      "usage": {
+        "completion_tokens": 134,
+        "completion_tokens_details": {
+          "reasoning_tokens": 67
+        },
+        "prompt_tokens": 4286,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4420
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-10",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 UART_TX 网络含 D2.1，UART_RX 网络含 D3.1，且 D2.2 与 D3.2 均在 GND 网络中，D2/D3 型号均为 TVS（SOD-523），满足 D2 跨接 UART_TX–GND、D3 跨接 UART_RX–GND 的断言。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5844,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 37,
+        "completion_tokens": 145,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 37,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.96,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4304,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4304,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4449
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-10",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表明确显示 D2 为 TVS，D2.1 接 UART_TX、D2.2 接 GND；D3 为 TVS，D3.1 接 UART_RX、D3.2 接 GND，满足两条串口网络各接一只对地 TVS 的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8014,
+      "usage": {
+        "prompt_tokens": 7931,
+        "completion_tokens": 82,
+        "total_tokens": 8013,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 7931,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 82,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7931,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-11",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表中 USB_DP_CON 由 J3.3 经 R8（22Ω）接 USB_DP_MCU（U1.11），USB_DN_CON 由 J3.2 经 R9（22Ω）接 USB_DN_MCU（U1.12），两侧串联电阻均为 22Ω 且阻值对称，符合断言要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 750,
+      "usage": {
+        "prompt_tokens": 4339,
+        "completion_tokens": 92,
+        "total_tokens": 4431,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4083
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-11",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-11",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 USB_DP_CON 由 J3.3 接 R8.1，USB_DP_MCU 由 R8.2 接 U1.11；USB_DN_CON 由 J3.2 接 R9.1，USB_DN_MCU 由 R9.2 接 U1.12。R8、R9 阻值均为 22Ω，满足两侧串联匹配及阻值对称要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4703,
+      "usage": {
+        "completion_tokens": 133,
+        "completion_tokens_details": {
+          "reasoning_tokens": 33
+        },
+        "prompt_tokens": 4322,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4455
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-11",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网络 USB_DP_CON（J3.3–R8.1）经 R8=22Ω 接 USB_DP_MCU（R8.2–U1.11），USB_DN_CON（J3.2–R9.1）经 R9=22Ω 接 USB_DN_MCU（R9.2–U1.12），R8=R9=22Ω 正负对称，与断言完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7297,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 50,
+        "completion_tokens": 167,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 50,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.05,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4345,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4345,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4512
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-11",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表明确显示 J3.3（USB_DP_CON）经 R8=22Ω 连接至 U1.11（USB_DP_MCU），J3.2（USB_DN_CON）经 R9=22Ω 连接至 U1.12（USB_DN_MCU）；R8 与 R9 阻值相同且均为 22Ω。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5593,
+      "usage": {
+        "prompt_tokens": 7976,
+        "completion_tokens": 96,
+        "total_tokens": 8072,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6645,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 96,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7976,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-12",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表中 CANH 网络成员为 J4.1、R10.1、U5.1，CANL 网络成员为 J4.2、R10.2、U5.2，R10 两端分别跨接 CANH 与 CANL，且 R10 阻值为 120Ω，落在 108–132Ω 范围内，符合断言要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 670,
+      "usage": {
+        "prompt_tokens": 4247,
+        "completion_tokens": 94,
+        "total_tokens": 4341,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 3991
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-12",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-12",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R10 阻值为 120Ω，且 R10.1 属于 CANH、R10.2 属于 CANL，直接跨接两端网络；120Ω 位于断言允许的 108Ω–132Ω 范围内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5500,
+      "usage": {
+        "completion_tokens": 99,
+        "completion_tokens_details": {
+          "reasoning_tokens": 33
+        },
+        "prompt_tokens": 4255,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4354
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-12",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R10 阻值 120Ω（在 108–132Ω 容差范围内），其 R10.1 挂在 CANH 网络（与 J4.1、U5.1 同网）、R10.2 挂在 CANL 网络（与 J4.2、U5.2 同网），即在 CANH 与 CANL 之间跨接了 120Ω 终端电阻，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6077,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 28,
+        "completion_tokens": 150,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 28,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.96,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4284,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4284,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4434
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-12",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R10 的值为 120Ω，且 R10.1 接入 CANH、R10.2 接入 CANL，满足 CANH 与 CANL 之间跨接终端匹配电阻的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9438,
+      "usage": {
+        "prompt_tokens": 7916,
+        "completion_tokens": 85,
+        "total_tokens": 8001,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6585,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 85,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 7916,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-13",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 AUDIO_OUT 网络成员为 C7.1 与 U6.1，CODEC_IN 网络成员为 C7.2 与 U7.1，即 U6 pin1 经 C7 串联至 U7 pin1；且 C7 的 Value=1uF，与断言要求的 1µF 隔直电容一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 687,
+      "usage": {
+        "prompt_tokens": 4242,
+        "completion_tokens": 99,
+        "total_tokens": 4341,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 3986
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-13",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-13",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "C7 标称值为 1µF，且 C7.1 与 U6.1 同属 AUDIO_OUT、C7.2 与 U7.1 同属 CODEC_IN，完整证明该电容串联在两网络之间。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4842,
+      "usage": {
+        "completion_tokens": 93,
+        "completion_tokens_details": {
+          "reasoning_tokens": 27
+        },
+        "prompt_tokens": 4253,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4346
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-13",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 C7 为 1uF，且 AUDIO_OUT 网络含 C7.1 与 U6.1，CODEC_IN 网络含 C7.2 与 U7.1，即 C7 串联在 U6 AUDIO_OUT 与 U7 CODEC_IN 之间，符合断言要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8500,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 40,
+        "completion_tokens": 137,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 40,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.92,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4277,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4277,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4414
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-13",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 C7 的 Value=1uF，C7.1 与 U6.1 同属 AUDIO_OUT，C7.2 与 U7.1 同属 CODEC_IN，支持 AUDIO_OUT 经 1µF 电容串联耦合至 CODEC_IN。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9156,
+      "usage": {
+        "prompt_tokens": 4452,
+        "completion_tokens": 135,
+        "total_tokens": 4587,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4452,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 135,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4452,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-14",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表中 R11 阻值为 10mΩ，其 pin1 与 pin2 分别位于 ISENSE_P 与 ISENSE_N 网络；ISENSE_P 含 U8.1、ISENSE_N 含 U8.2，即 U8 差分输入 pin1/pin2 分别接检流电阻两端，符合断言要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 797,
+      "usage": {
+        "prompt_tokens": 4283,
+        "completion_tokens": 89,
+        "total_tokens": 4372,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4027
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-14",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-14",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "R11 的阻值为 10mΩ，且 R11.1 与 U8.1 同属 ISENSE_P，R11.2 与 U8.2 同属 ISENSE_N；因此 R11 两端分别连接 U8 的差分采样输入引脚 1 和 2。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6453,
+      "usage": {
+        "completion_tokens": 190,
+        "completion_tokens_details": {
+          "reasoning_tokens": 112
+        },
+        "prompt_tokens": 4291,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4481
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-14",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要显示 R11 Value=10mΩ，网络 ISENSE_P 含 R11.1 与 U8.1，网络 ISENSE_N 含 R11.2 与 U8.2，即 U8 pin1(IN+) 接 ISENSE_P、pin2(IN-) 接 ISENSE_N，与断言及 intent 完全一致；J5.1/J5.2 也分别引出 ISENSE_P/ISENSE_N。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8219,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 42,
+        "completion_tokens": 163,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 42,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.03,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4320,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4320,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4483
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-14",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R11=10mΩ，R11.1 与 U8.1 同接 ISENSE_P，R11.2 与 U8.2 同接 ISENSE_N，证明电阻两端分别连接 U8 的两个采样引脚。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6875,
+      "usage": {
+        "prompt_tokens": 4490,
+        "completion_tokens": 203,
+        "total_tokens": 4693,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4490,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 203,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4490,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-15",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 OP_INM 网络仅含 R12.1 与 U9.2，OP_OUT 网络仅含 R12.2 与 U9.3，且 R12 阻值为 10kΩ，即 U9 的 pin2(IN-) 与 pin3(OUT) 之间通过 10kΩ 电阻构成负反馈，既非开环也非直接短接。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 734,
+      "usage": {
+        "prompt_tokens": 4245,
+        "completion_tokens": 102,
+        "total_tokens": 4347,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 3989
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-15",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-15",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R12 的阻值为 10kΩ，且 R12.1 与 U9.2 同属 OP_INM、R12.2 与 U9.3 同属 OP_OUT，因此 R12 跨接在 U9 pin2 与 pin3 之间。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 19984,
+      "usage": {
+        "completion_tokens": 1072,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1000
+        },
+        "prompt_tokens": 4252,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 5324
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-15",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要中 R12（Value=10kΩ）的 R12.1 位于网络 OP_INM（含 U9.2，即 IN-），R12.2 位于网络 OP_OUT（含 U9.3，即 OUT），即 U9 反相输入端与输出端之间通过 R12=10kΩ 构成负反馈，与断言及意图一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 25875,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 36,
+        "completion_tokens": 145,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 36,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.95,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4280,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4280,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4425
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-15",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 U9.2 接 OP_INM、U9.3 接 OP_OUT，R12=10kΩ 的两端分别接在这两个网络上，因此 U9 反相输入端与输出端之间接有 10kΩ 负反馈电阻。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6437,
+      "usage": {
+        "prompt_tokens": 4451,
+        "completion_tokens": 138,
+        "total_tokens": 4589,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4451,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 138,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4451,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-16",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 PWM_DRV 网络连接 U1.22 与 R13.1，R13（100Ω）另一端 R13.2 与 Q1.1、R14.1 同属 Q1_GATE 网络，R14（10kΩ）另一端 R14.2 接 GND，Q1.2 亦接 GND，构成 100Ω 串联栅极驱动与 10kΩ 栅-源泄放，与断言参数一致。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 875,
+      "usage": {
+        "prompt_tokens": 4513,
+        "completion_tokens": 119,
+        "total_tokens": 4632,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4257
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-16",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-16",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 U1.22 与 R13.1 同属 PWM_DRV，R13=100Ω 且 R13.2、Q1.1、R14.1 同属 Q1_GATE，构成串联栅极驱动；R14=10kΩ 的 R14.2 与 Q1.2 均接 GND，构成 Q1 栅极至源极的泄放网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6984,
+      "usage": {
+        "completion_tokens": 201,
+        "completion_tokens_details": {
+          "reasoning_tokens": 102
+        },
+        "prompt_tokens": 4491,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4692
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-16",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 Q1_GATE 网络含 Q1.1、R13.2、R14.1，R13=100Ω 另一端 R13.1 经 PWM_DRV 接 U1.22（PWM），构成串联栅极驱动；R14=10kΩ 另一端 R14.2 接 GND，且 Q1.2（源极）也在 GND 网络，构成栅-源泄放，阻值均在要求范围内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7170,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 97,
+        "completion_tokens": 223,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 97,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.34,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4524,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4524,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4747
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-16",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R13=100Ω 串接于 U1.22（PWM_DRV）与 Q1_GATE，且 Q1.1、R13.2、R14.1 同属 Q1_GATE。R14=10kΩ 的另一端 R14.2 接 GND，Q1.2（SOURCE）也接 GND，因此构成栅-源泄放。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4358,
+      "usage": {
+        "prompt_tokens": 4705,
+        "completion_tokens": 193,
+        "total_tokens": 4898,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4705,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 193,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4705,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-17",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 SPI_SCK 连接 U1.13、U10.1、U11.1，SPI_MOSI 连接 U1.14、U10.2、U11.2，SPI_MISO 连接 U1.15、U10.3、U11.3，三线均连通；SPI_CS0 仅连接 U1.16 与 U10.4，SPI_CS1 仅连接 U1.17 与 U11.4，两片选网络互相独立且各有两成员不悬空，摘要亦标注无悬空引脚。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 952,
+      "usage": {
+        "prompt_tokens": 4601,
+        "completion_tokens": 144,
+        "total_tokens": 4745,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4345
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-17",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-17",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 SPI_SCK 含 U1.13、U10.1、U11.1，SPI_MOSI 含 U1.14、U10.2、U11.2，SPI_MISO 含 U1.15、U10.3、U11.3，三组总线均连通。SPI_CS0 仅含 U1.16 与 U10.4，SPI_CS1 仅含 U1.17 与 U11.4，两个片选网络彼此独立且摘要明确列出无悬空引脚。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5547,
+      "usage": {
+        "completion_tokens": 179,
+        "completion_tokens_details": {
+          "reasoning_tokens": 52
+        },
+        "prompt_tokens": 4560,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4739
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-17",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要网表显示 SPI_SCK（U1.13、U10.1、U11.1）、SPI_MOSI（U1.14、U10.2、U11.2）、SPI_MISO（U1.15、U10.3、U11.3）均连通主机与两从机对应引脚；SPI_CS0 仅含 U1.16 与 U10.4、SPI_CS1 仅含 U1.17 与 U11.4，两片选相互独立，且摘要标注悬空引脚为无。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7235,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 83,
+        "completion_tokens": 231,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 83,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.4,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4595,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4595,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4826
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-17",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 SPI_SCK、SPI_MOSI、SPI_MISO 分别连接 U1.13/U1.14/U1.15 与 U10、U11 对应引脚。SPI_CS0 仅连接 U1.16 与 U10.4，SPI_CS1 仅连接 U1.17 与 U11.4，两个片选网络独立且均有连接。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4406,
+      "usage": {
+        "prompt_tokens": 4778,
+        "completion_tokens": 167,
+        "total_tokens": 4945,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4778,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 167,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4778,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-18",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表中 SD_CMD 含 J6.1、R16.1、U1.18，SD_D0 含 J6.3、R17.1、U1.20，SD_D1 含 J6.4、R18.1、U1.21，且 R16/R17/R18 均为 10kΩ 且另一端接 VOUT_3V3；SD_CLK 仅含 J6.2 与 U1.19，无上拉电阻，符合断言。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 812,
+      "usage": {
+        "prompt_tokens": 4537,
+        "completion_tokens": 124,
+        "total_tokens": 4661,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 4281
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-18",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": false,
+      "verdict": "",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 0,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 0,
+      "usage": {},
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "call_budget",
+      "error": "已达到模型调用上限（--max-calls），未发起该次调用"
+    },
+    {
+      "assertion_id": "X-SCH-18",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R16、R17、R18 均为 10kΩ，其一端分别连接 SD_CMD、SD_D0、SD_D1，另一端均连接 VOUT_3V3。SD_CLK 网络仅包含 J6.2 与 U1.19，未连接任何上拉电阻。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 4937,
+      "usage": {
+        "completion_tokens": 138,
+        "completion_tokens_details": {
+          "reasoning_tokens": 60
+        },
+        "prompt_tokens": 4504,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4642
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-18",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "R16/R17/R18 均为 10kΩ，其第 1 脚分别接 SD_CMD、SD_D0、SD_D1，第 2 脚均接 VOUT_3V3（见各网络成员），与断言一致；SD_CLK 网络仅含 J6.2 与 U1.19 两个成员，无任何上拉电阻，满足 forbid_clk_pullup。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7000,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 56,
+        "completion_tokens": 169,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 56,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 3.18,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 4538,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 4538,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 4707
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-18",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 R16、R17、R18 均为 10kΩ，分别连接 SD_CMD、SD_D0、SD_D1 与 VOUT_3V3。SD_CLK 网络仅包含 J6.2 和 U1.19，未见上拉电阻连接。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6889,
+      "usage": {
+        "prompt_tokens": 8172,
+        "completion_tokens": 79,
+        "total_tokens": 8251,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 6841,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 79,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 8172,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 6,
+    "used": 6,
+    "blocked": 12,
+    "exhausted": true,
+    "mode": "live"
+  },
+  "resume": {
+    "source": "schematic-blocks-min.round-0008.json",
+    "prior_generated_at": "2026-12-27T22:50:56",
+    "reused": 72,
+    "recheck_only": 0,
+    "new_model_calls": 6,
+    "prior_real_model_calls": 18,
+    "stale_spec_skipped": 0,
+    "stale_context_skipped": 0
+  }
+}

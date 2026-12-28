@@ -108,3 +108,5 @@
 ## 截止日（2027-02-10）
 
 - 仅做提交确认与必要回滚，不再引入新功能。
+
+- **阶段 4 正式执行与候选并入完成（2026-12-27，v0.9.282）**：5 厂商真实盲审 `candidates.json` 全部 75 条候选（14 案例、65 个原 `no_local_case` kind），其中 4 家（DeepSeek/MiniMax/Moonshot/Gemini）各 75/75 成功，zeoapi 因账户预扣余额不足完成 51/75（HTTP 403 `insufficient_user_quota` 原样归档于 `docs/crosscheck-runs/expansion-2026-12-27/`）；记录审计器与合并器新增可选 `--min-reviewers`（默认仍严格全员），在显式 `--min-reviewers 4` 与 `--verify-digest` 门禁通过后并入 75 条候选，覆盖矩阵达到 **144/144 `covered`、`no_local_case=0`**。`candidates.json` 保留原始字节作已并入档案，`check_crosscheck_expansion.py` 支持已并入定义一致性校验（详见 `docs/crosscheck-expansion/README.md`）。

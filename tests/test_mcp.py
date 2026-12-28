@@ -220,8 +220,8 @@ class TestListTools(unittest.TestCase):
         r = call_tool("list_cases")
         data = json.loads(tool_text(r))
         by_name = {c["case"]: c for c in data["cases"]}
-        self.assertEqual(by_name["breath-led"]["assertion_count"], 53)
-        self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 35)
+        self.assertEqual(by_name["breath-led"]["assertion_count"], 59)
+        self.assertEqual(by_name["i2c-pullup-min"]["assertion_count"], 42)
 
     def test_list_cases_bad_root_is_error(self):
         r = call_tool("list_cases", {"cases_root": os.path.join(REPO, "no-such-dir")})
@@ -261,16 +261,16 @@ class TestRunAcceptance(unittest.TestCase):
         r = call_tool("run_acceptance", {"case_dir": CASE1})
         self.assertFalse(r["isError"])
         data = json.loads(tool_text(r))
-        self.assertEqual(data["summary"]["total"], 53)
-        self.assertEqual(data["summary"]["pass"], 37)
+        self.assertEqual(data["summary"]["total"], 59)
+        self.assertEqual(data["summary"]["pass"], 43)
         self.assertEqual(data["summary"]["fail"], 9)
         self.assertEqual(data["summary"]["unverifiable"], 7)
         self.assertEqual(data["exit_code_would_be"], 1)
         self.assertEqual(data["release"]["decision"], "NO_GO")
         self.assertIn("B1-3", data["release"]["blocking_ids"])
         self.assertEqual(data["release"]["label"], "不可投板")
-        self.assertEqual(data["decidability"]["total"], 53)
-        self.assertEqual(data["decidability"]["decidable_rate"], 0.8679)
+        self.assertEqual(data["decidability"]["total"], 59)
+        self.assertEqual(data["decidability"]["decidable_rate"], 0.8814)
         self.assertIn("MANUAL_JUDGMENT", data["decidability"]["unverifiable_by_reason"])
 
     def test_case1_failures_have_locator_fields(self):
@@ -360,8 +360,8 @@ class TestRunAcceptanceBaseline(unittest.TestCase):
         self.assertEqual(data["gate_exit_code_would_be"], 0)
         self.assertEqual(bc["summary"]["new_fail"], 0)
         self.assertEqual(bc["summary"]["new_unverifiable"], 0)
-        self.assertEqual(bc["summary"]["old_total"], 53)
-        self.assertEqual(bc["summary"]["new_total"], 53)
+        self.assertEqual(bc["summary"]["old_total"], 59)
+        self.assertEqual(bc["summary"]["new_total"], 59)
 
     def test_regression_against_clean_baseline_blocks(self):
         old = mcp.run_case(CASE1).to_dict()
@@ -684,7 +684,7 @@ class TestStdioSubprocess(unittest.TestCase):
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
         data = json.loads(result["content"][0]["text"])
-        self.assertEqual(data["summary"]["total"], 35)
+        self.assertEqual(data["summary"]["total"], 42)
         self.assertEqual(data["summary"]["fail"], 0)
 
 

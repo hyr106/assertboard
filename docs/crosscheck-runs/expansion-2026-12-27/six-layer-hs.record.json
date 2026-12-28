@@ -1,0 +1,433 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "bfde36a5dc305e28",
+  "assertion_file": "six-layer-hs.assertions.json",
+  "assertions_sha256": "a7e1708a44d5233c960de0a88ff2a3e4f0d4a9b852fdef25c3bc8db9a9a24cf0",
+  "reviewed_ids": [
+    "X-6L-1",
+    "X-6L-2"
+  ],
+  "assertion_specs_sha256": {
+    "X-6L-1": "60d45708dca124f9",
+    "X-6L-2": "4ebc792226bdfb91"
+  },
+  "real_model_calls": 10,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "six-layer-hs",
+  "generated_at": "2026-12-27T22:31:30",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 2,
+    "consensus": 2,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-6L-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.8列出HS_P/HS_N各5段走线，全部首尾相接于J1/J2焊盘与via_hsp_1~3、via_hsn_1~3，形成单一连续路径，无任何未端接的悬空分叉残桩，故残桩长度可视为0 mm，不超过0.50 mm。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1781,
+      "usage": {
+        "prompt_tokens": 7316,
+        "completion_tokens": 96,
+        "total_tokens": 7412,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 7060
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HS_P 的全部 5 段走线经 3 个过孔连续连接 J1.1、R1.1 和 J2.1；HS_N 的全部 5 段走线同样经 3 个过孔连续连接 J1.2、R1.2 和 J2.2。两网均无通向悬空端点的分叉走线，因此不存在超过 0.50 mm 的悬空残桩。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8172,
+      "usage": {
+        "prompt_tokens": 7460,
+        "completion_tokens": 119,
+        "total_tokens": 7579
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HS_P 与 HS_N 各有 5 段走线，均依次连接 J1、对应过孔、R1 对应焊盘及 J2；几何清单中不存在从该主路径分出且末端悬空的走线分叉，因此悬空残桩长度为 0 mm，不超过 0.50 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 18500,
+      "usage": {
+        "completion_tokens": 1002,
+        "completion_tokens_details": {
+          "reasoning_tokens": 919
+        },
+        "prompt_tokens": 7328,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 8330
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HS_P/HS_N 的走线构成连续链路：J1→via_hsp_1/hsn_1→L16/L17→via_hsp_3/hsn_3→R1→J2，每段走线两端均落在焊盘或过孔上（如 HS_P 段 (10.160,5.080)→(11.049,7.620) 连接 J1.1 与 via_hsp_1），摘要中无任何悬空未端接的分叉线段，故不存在超过 0.50 mm 的悬空残桩。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15844,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 125,
+        "completion_tokens": 276,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 125,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 5.19,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 7265,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 7265,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 7541
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HS_P 与 HS_N 的走线均由 J1 经 3 个过孔连续连接至 R1 和 J2，所列 5 段走线均在焊盘或过孔处闭合，没有悬空分叉残桩；R1.1/R1.2 分别接入 HS_P/HS_N。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10031,
+      "usage": {
+        "prompt_tokens": 11061,
+        "completion_tokens": 336,
+        "total_tokens": 11397,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 9730,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 336,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 11061,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-2",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.7列出全部8个焊盘（J1.1~J1.3、J2.1~J2.3、R1.1、R1.2）钻孔均为0.000、孔类型为“-”，即均为非钻孔贴片焊盘；4.9的14个过孔坐标（如via_hsn_1 11.811,7.620、via_hsp_3 11.049,21.844、via_gnd_th1 15.240,6.604）与任一焊盘中心均不重合，且过孔外径0.508mm远小于焊盘间距，无过孔落入焊盘内，符合禁止盘中孔的要求。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1890,
+      "usage": {
+        "prompt_tokens": 7265,
+        "completion_tokens": 172,
+        "total_tokens": 7437,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 7009
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-2",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "J1、J2、R1 的 8 个贴片焊盘均位于顶层；14 个过孔中仅 6 个接触顶层，其外缘均未与焊盘外接矩形相交。最小净距为 0.330 mm，分别出现在 via_hsp_3 与 R1.1、via_hsn_3 与 R1.2 之间，因此无盘中孔。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6094,
+      "usage": {
+        "prompt_tokens": 7411,
+        "completion_tokens": 112,
+        "total_tokens": 7523
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-2",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "8 个贴片焊盘均为顶层非钻孔焊盘；14 个过孔的坐标及 0.508 mm 外径均已给出，逐项比较未见孔或焊环落入焊盘矩形。最近的 via_hsp_3、via_hsn_3 距 R1.1/R1.2 焊盘边缘仍约 0.330 mm，via_gnd_th1/2 距 J1.3/J2.3 约 0.508 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11921,
+      "usage": {
+        "completion_tokens": 641,
+        "completion_tokens_details": {
+          "reasoning_tokens": 521
+        },
+        "prompt_tokens": 7279,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 7920
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-2",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "比对 4.5 过孔明细与 4.7 焊盘几何：最近的过孔 via_hsn_3(11.811,21.844)、via_hsp_3(11.049,21.844) 距 R1 两个焊盘（R1.1 10.677,22.860 / R1.2 12.183,22.860）中心约 1.08mm，远大于焊盘半宽 0.43mm 与过孔半径 0.254mm 之和；J1/J2 焊盘距各过孔更远，所有 14 个过孔均不落在任何贴片焊盘范围内，无盘中孔。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10780,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 145,
+        "completion_tokens": 324,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 145,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 5.31,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 7217,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 7217,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 7541
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-6L-2",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "8个焊盘中，J1、J2及R1的所有焊盘钻孔均为0.000 mm，孔类型均为“-”，且所有焊盘均位于顶层，摘要未显示任何焊盘内存在过孔。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12577,
+      "usage": {
+        "prompt_tokens": 11012,
+        "completion_tokens": 75,
+        "total_tokens": 11087,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 9681,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 75,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 11012,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 20,
+    "used": 10,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

@@ -669,6 +669,204 @@
         ],
         "max_vias": 5
       }
+    },
+    {
+      "id": "X-DFM-1",
+      "kind": "bom_dnp_and_value_sanity",
+      "description": "BOM 行位号唯一、无占位位号，非 DNP 行的 Value/MPN 不得为空或占位符",
+      "source": "intent.md §6「BOM / CPL」「位号」「属性」：位号唯一、非 DNP 行有效、Value/MPN 至少一项有效",
+      "params": {
+        "require_value": true,
+        "require_footprint": false
+      }
+    },
+    {
+      "id": "X-DFM-2",
+      "kind": "pcb_via_to_via_clearance",
+      "description": "任意两过孔孔壁到孔壁净距 >= 0.90mm",
+      "source": "intent.md §6「间距」：孔-孔 >= 0.90 mm",
+      "params": {
+        "min_hole_wall_mm": 0.9
+      }
+    },
+    {
+      "id": "X-DFM-3",
+      "kind": "pcb_silkscreen_over_pad",
+      "description": "同面丝印图元不得压覆贴片焊盘裸铜区",
+      "source": "intent.md §6「丝印」与 §7 通用 DFM 工艺验收基线：同面丝印不得压覆贴片焊盘（margin 0 mm）",
+      "params": {
+        "margin_mm": 0.0
+      }
+    },
+    {
+      "id": "X-DFM-4",
+      "kind": "pcb_component_rotation_alignment",
+      "description": "全部贴片器件仅允许 0/90/180/270° 正交贴装",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：贴片器件旋转角只允许 0/90/180/270°",
+      "params": {
+        "allowed_angles_deg": [
+          0,
+          90,
+          180,
+          270
+        ],
+        "tolerance_deg": 0.5
+      }
+    },
+    {
+      "id": "X-DFM-5",
+      "kind": "pcb_component_courtyard_clearance",
+      "description": "同面器件焊盘外包络最小间距不小于 0.10 mm",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：同面器件焊盘外包络（Courtyard）最小间距 >= 0.10 mm",
+      "params": {
+        "min_clearance_mm": 0.1
+      }
+    },
+    {
+      "id": "X-DFM-6",
+      "kind": "pcb_tombstone_pad_symmetry",
+      "description": "小封装贴片阻容两焊盘连接走线宽度比不超过 2.5",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：小封装贴片阻容两焊盘连接走线宽度比 <= 2.5",
+      "params": {
+        "max_width_ratio": 2.5
+      }
+    },
+    {
+      "id": "X-DFM-7",
+      "kind": "pcb_acid_trap_acute_angle",
+      "description": "同网同层走线交汇不得出现小于 85° 的锐角酸陷阱",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：同网同层走线交汇内夹角 >= 85°",
+      "params": {
+        "min_angle_deg": 85.0
+      }
+    },
+    {
+      "id": "X-DFM-8",
+      "kind": "pcb_solder_mask_bridge_check",
+      "description": "密脚 IC 相邻异网焊盘铜边净距不小于 0.15 mm 以保证阻焊桥",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：密脚 IC（>=6 贴片焊盘）相邻异网焊盘铜边净距 >= 0.15 mm",
+      "params": {
+        "min_pad_gap_mm": 0.15,
+        "min_pin_count": 6
+      }
+    },
+    {
+      "id": "X-DFM-9",
+      "kind": "pcb_pad_to_pad_clearance",
+      "description": "同面异网贴片焊盘最小铜边净距不小于 0.10 mm",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：同面异网贴片焊盘铜边净距 >= 0.10 mm",
+      "params": {
+        "min_clearance_mm": 0.1
+      }
+    },
+    {
+      "id": "X-DFM-10",
+      "kind": "pcb_layer_copper_usage_balance",
+      "description": "对称外层 Top/Bottom 走线总长之比不超过 3.0",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：对称外层 Top(1)/Bottom(2) 走线总长之比 <= 3.0",
+      "params": {
+        "layer_pairs": [
+          [
+            1,
+            2
+          ]
+        ],
+        "max_length_ratio": 3.0,
+        "min_total_length_mm": 5.0
+      }
+    },
+    {
+      "id": "X-DFM-11",
+      "kind": "pcb_trace_current_capacity",
+      "description": "VCC 网络走线满足 0.1 A / 1 oz / ΔT=10℃ 的 IPC-2221 载流线宽",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：VCC 网络走线按 0.1 A / 1 oz / ΔT=10℃ 满足 IPC-2221 载流线宽",
+      "params": {
+        "net": "VCC",
+        "current_a": 0.1,
+        "copper_oz": 1.0,
+        "temp_rise_c": 10.0
+      }
+    },
+    {
+      "id": "X-DFM-12",
+      "kind": "pcb_pad_distance",
+      "description": "去耦电容 C1 任一焊盘到 U1 的 VCC 引脚（pin 8）焊盘中心距不超过 10.0 mm",
+      "source": "intent.md §7 通用 DFM 工艺验收基线：C1 任一焊盘到 U1 pin8 焊盘中心距 <= 10.0 mm",
+      "params": {
+        "from": {
+          "designator": "C1"
+        },
+        "to": {
+          "designator": "U1",
+          "pin": "8"
+        },
+        "max_mm": 10.0
+      }
+    },
+    {
+      "id": "X-DFM-13",
+      "kind": "pcb_component_height_zone",
+      "description": "TOP 面 x=8–30 mm、y=0–20 mm 限高区内 C1/R1/R2/U1 高度不得超过 2.0 mm（J1 在区外）",
+      "source": "intent.md §8「结构限高验收口径」：TOP 面除连接器 J1 外主板区域限高 <=2.0 mm，器件高度表 C1/R1/R2=0.55 mm、U1=1.75 mm、J1=7.00 mm",
+      "params": {
+        "zones": [
+          {
+            "name": "TOP-MAIN",
+            "x_min_mm": 8.0,
+            "y_min_mm": 0.0,
+            "x_max_mm": 30.0,
+            "y_max_mm": 20.0,
+            "max_height_mm": 2.0,
+            "side": "TOP"
+          }
+        ],
+        "heights_mm": {
+          "C1": 0.55,
+          "R1": 0.55,
+          "R2": 0.55,
+          "U1": 1.75,
+          "J1": 7.0
+        }
+      }
+    },
+    {
+      "id": "X-DFM-14",
+      "kind": "pcb_slot_and_board_cutout_clearance",
+      "description": "板内右上铣槽区 x=22–25 mm、y=15–17 mm 周边铜边净距 >= 1.0 mm",
+      "source": "intent.md §9「板内开槽铣槽净空验收口径」：铣槽区 x=22.0–25.0 mm、y=15.0–17.0 mm，铜边净距 >= 1.0 mm",
+      "params": {
+        "cutouts": [
+          {
+            "name": "右上铣槽",
+            "x_min_mm": 22.0,
+            "y_min_mm": 15.0,
+            "x_max_mm": 25.0,
+            "y_max_mm": 17.0
+          }
+        ],
+        "min_clearance_mm": 1.0
+      }
+    },
+    {
+      "id": "X-DFM-15",
+      "kind": "pcb_pour_net",
+      "description": "Bottom Layer 底层覆铜网络必须为 GND",
+      "source": "intent.md §1「设计要点」：GND 只靠底层铺铜连通，不走线",
+      "params": {
+        "expect": [
+          {
+            "layer": "Bottom Layer",
+            "net": "GND"
+          }
+        ]
+      }
+    },
+    {
+      "id": "X-DFM-16",
+      "kind": "pcb_format_crosscheck",
+      "description": "官方 format validate 与本解析器的文件记录数/文档数/PCB 文档记录数三项结构性计数一致",
+      "source": "intent.md §10「解析器结构性计数验收口径」：以 lceda-pro format validate 独立实现为基准核对三项结构计数；PCB sha256 一致的归档官方结果优先使用，无归档时才现场调用 CLI",
+      "params": {}
     }
   ]
 }

@@ -1,0 +1,248 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "7f007649883688a0",
+  "assertion_file": "diff-pair-min.assertions.json",
+  "assertions_sha256": "5a96ef8d17d5f6346caf41c6094ea72659299a0f538e37aeb835ff03d46f1a16",
+  "reviewed_ids": [
+    "X-DIFF-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-DIFF-1": "ee33ef03fb5f6c3b"
+  },
+  "real_model_calls": 6,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "diff-pair-min",
+  "generated_at": "2026-12-27T22:43:40",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-DIFF-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "按摘要4.8走线几何，SDA（J1:2→U1:5）最短路径为 6.030+2.623+1.324+4.727+0.667+1.192≈16.56 mm，SCL（J1:3→U1:6）最短路径为 5.827+2.903+1.536+0.514+1.536+5.556+1.192≈19.06 mm，两者长度差约 2.5 mm，未超过 4.0 mm 限值，断言成立。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": {
+        "verdict": "FAIL",
+        "reason": "按摘要4.8走线几何，SDA（J1:2→U1:5）最短路径为 6.030+2.623+1.324+4.727+0.667+1.192≈16.56 mm，SCL（J1:3→U1:6）最短路径为 5.827+2.903+1.536+0.514+1.536+5.556+1.192≈19.06 mm，两者长度差约 2.5 mm，未超过 4.0 mm 限值，断言成立。",
+        "conflict_hint": "成立"
+      },
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2172,
+      "usage": {
+        "prompt_tokens": 20827,
+        "completion_tokens": 289,
+        "total_tokens": 21116,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 10624,
+        "prompt_cache_miss_tokens": 10203
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DIFF-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "排除 R1、R2 支路后，按走线中心线累加，SDA（J1:2→U1:5）约为 15.239 mm，SCL（J1:3→U1:6）约为 18.804 mm，平面走线长度差约为 3.565 mm。SCL 经一个过孔换层，摘要未提供指定接口 getPadPairGroupMinWireLength 对 DIFF_SDA_SCL 的运行时量测结果，也未说明该接口如何计入换层，因此不能确认其量测差值是否 ≤ 4.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6688,
+      "usage": {
+        "prompt_tokens": 10537,
+        "completion_tokens": 208,
+        "total_tokens": 10745,
+        "completion_tokens_details": {
+          "reasoning_tokens": 51
+        }
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DIFF-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "按摘要中的走线几何逐段求和，SDA 的 J1:2→U1:5 最短路径为 15.239 mm，SCL 的 J1:3→U1:6 最短路径为 18.804 mm（含 SCL 过孔换层，不计过孔纵向长度），长度差为 3.565 mm。该差值小于断言上限 4.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 18938,
+      "usage": {
+        "completion_tokens": 1292,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1190
+        },
+        "prompt_tokens": 10308,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 11600
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DIFF-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "按4.8走线几何累加：正线SDA（J1.2→U1.5）最短路径为6.030+2.623+4.727+0.667+1.192=15.239mm；负线SCL（J1.3→U1.6）为5.827+2.903+1.276+1.536+0.514+5.556+1.192=18.804mm（含L1/L2段经过孔61a6f098换层）。长度差约3.565mm，小于等于4.0mm，满足等长要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 14968,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 440,
+        "completion_tokens": 605,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 440,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 8.18,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10240,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10240,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10845
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DIFF-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要中的 SDA 走线由 J1:2 至 U1:5 连续长度约 16.56 mm，SCL 走线由 J1:3 至 U1:6 连续长度约 18.80 mm，长度差约 2.24 mm，小于 4.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 18577,
+      "usage": {
+        "prompt_tokens": 14138,
+        "completion_tokens": 459,
+        "total_tokens": 14597,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 14138,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 459,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14138,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 6,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

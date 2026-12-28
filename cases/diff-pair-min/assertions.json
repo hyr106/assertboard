@@ -17,6 +17,24 @@
         "height_mm": 20,
         "tolerance_mm": 0.1
       }
+    },
+    {
+      "id": "X-DIFF-1",
+      "kind": "pcb_diff_pair_skew",
+      "description": "焊盘对组 DIFF_SDA_SCL 正线 J1:2→U1:5 与负线 J1:3→U1:6 最短导线长度差 <= 4.0 mm",
+      "source": "intent.md「等长要求」：正线 J1:2→U1:5 与负线 J1:3→U1:6 最短导线长度差须 <= 4.0 mm",
+      "params": {
+        "pad_pair_group": "DIFF_SDA_SCL",
+        "positive_pads": [
+          "J1:2",
+          "U1:5"
+        ],
+        "negative_pads": [
+          "J1:3",
+          "U1:6"
+        ],
+        "max_skew_mm": 4.0
+      }
     }
   ]
 }

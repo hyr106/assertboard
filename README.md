@@ -25,34 +25,35 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 144 类 | 1754 项 | 19 个 |
+| 144 类 | 1758 项 | 19 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
-| `breath-led` | 53 | 37 | 9 | 7 | 0 | 1 |
-| `crystal-guard-min` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `dfm-prod-min` | 54 | 51 | 0 | 3 | 0 | 0 |
-| `diff-pair-min` | 1 | 1 | 0 | 0 | 0 | 0 |
+| `breath-led` | 59 | 43 | 9 | 7 | 0 | 1 |
+| `crystal-guard-min` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `dfm-prod-min` | 70 | 67 | 0 | 3 | 0 | 0 |
+| `diff-pair-min` | 2 | 2 | 0 | 0 | 0 | 0 |
 | `eight-layer-hs` | 25 | 25 | 0 | 0 | 0 | 0 |
-| `hv-creepage-min` | 1 | 1 | 0 | 0 | 0 | 0 |
+| `hv-creepage-min` | 2 | 2 | 0 | 0 | 0 | 0 |
 | `i2c-address-shared` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `i2c-pullup-min` | 35 | 32 | 0 | 3 | 0 | 0 |
-| `ldo-3v3-min` | 54 | 49 | 0 | 5 | 0 | 0 |
-| `led-matrix-min` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `mounting-holes-m3` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `i2c-pullup-min` | 42 | 39 | 0 | 3 | 0 | 0 |
+| `ldo-3v3-min` | 66 | 61 | 0 | 5 | 0 | 0 |
+| `led-matrix-min` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `mounting-holes-m3` | 3 | 3 | 0 | 0 | 0 | 0 |
 | `official-6layer-esp32p4` | 15 | 12 | 1 | 2 | 0 | 1 |
 | `power-snapshot-min` | 11 | 10 | 1 | 0 | 0 | 1 |
 | `prompt-badge-4layer` | 21 | 17 | 2 | 2 | 0 | 1 |
-| `qfn-fanout-min` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `schematic-blocks-min` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `six-layer-hs` | 24 | 24 | 0 | 0 | 0 | 0 |
-| `smt-fiducial-min` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `upstream-rc-filter` | 8 | 5 | 3 | 0 | 0 | 1 |
+| `qfn-fanout-min` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `schematic-blocks-min` | 19 | 19 | 0 | 0 | 0 | 0 |
+| `six-layer-hs` | 26 | 26 | 0 | 0 | 0 | 0 |
+| `smt-fiducial-min` | 2 | 2 | 0 | 0 | 0 | 0 |
+| `upstream-rc-filter` | 15 | 12 | 3 | 0 | 0 | 1 |
 <!-- ASSERTBOARD:BASELINE:END -->
 
 ## 一、当前完成度（据实说明）
 
 现行共 144 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.9.282 阶段 4 真实盲审扩面并入：144/144 类断言全部达到盲审 `covered`（2026-12-27）**：执行既定阶段 4 统一 API 检验（[`docs/api-verification-plan.md`](docs/api-verification-plan.md)），将 `candidates.json` 暂存的 **75 条可追溯候选断言**（覆盖此前全部 65 个 `no_local_case` kind，逐条追溯到各案例 `intent.md`/`selection.md`）正式并入 14 个案例的 `assertions.json`，案例总数仍为 **19**、全仓回归测试 1754 → **1758**。真实盲审 5 厂商共 351/375 槽位 `ok=true`：DeepSeek、MiniMax、Moonshot、Gemini 四家各 **75/75** 全成功，`zeoapi/gpt-6.2-astra` 完成 **51/75** 后账户预扣余额耗尽（真实 HTTP 403 `insufficient_user_quota` 原样留痕）；记录审计器与合并器新增可选 `--min-reviewers` 法定人数参数（**默认严格全员模式完全不变**），在显式 `--min-reviewers 4` 法定人数门禁与 `--verify-digest` 摘要重算全过后并入，24 个未完成槽位与 `strict all_complete=False` 如实保留。重建覆盖矩阵后 **144/144 类 `covered`（`partial=0`、`missing=0`、`no_local_case=0`）**，其中 94 类达 5 厂商、24 类达 4 厂商、26 类达 3 厂商。75 条候选在引擎端全部 PASS（既有断言判定零漂移），模型盲审一致 31 条、分歧 25 条、槽位不完整 19 条（44 条自动升级人工复核，引擎判定不被模型投票翻转），盲审记录归档于 `docs/crosscheck-runs/expansion-2026-12-27/`，预检归档于 `docs/crosscheck-runs/preflight-2026-12-27.json`。同时针对案例 4 并入后新增类别补齐 `F28–F30` 三个真实注入缺陷（未削弱类别级覆盖守卫），案例 4 注入 27/27 → **30/30** 检出、7 组统一缺陷基准 102/102 → **105/105**（预期断言 122/122 → **126/126**），现行 repair 与统一基准归档同步重算。详见 [`docs/crosscheck-expansion/README.md`](docs/crosscheck-expansion/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.281 离线快照盲审证据链与首个快照验收案例、5 厂商真实盲审覆盖（2026-12-27）**：盲审摘要（`build_blind_digest` 主路径与回退路径）在案例根目录存在默认离线快照（`supply-snapshot.json` / `datasheet-snapshot.json` / `spice-operating-point.json`）时自动纳入库存/阶梯单价/生命周期、手册额定与热参数（含规范单位、原文行、`pdf_sha256`）和 SPICE 节点/支路电流事实，并同步更新「未提供的数据」清单（无快照的既有案例摘要逐字节不变、不含判定词与本地路径）；修复 ngspice-41 把数字开头网络名输出为 `V(3v3)` 时节点表被截断漏读的问题（`lookup_signal` 支持 `3v3` 与 `V(3v3)` 互通）。新增第 19 个可运行案例 `power-snapshot-min`（真实 C20917/C6186/C25804 手册 PDF 抽取快照 + 4 份真实 LCSC 商品页供应快照 + 真实 ngspice-41 `.op` 归档），4 类离线快照断言全部通过 5 厂商真实模型 `--blind` 盲审达到 ≥3 家覆盖（`covered` 75 → 79，`no_local_case` 69 → 65），盲审记录归档于 `docs/crosscheck-runs/blind-5vendor-power-snapshot-min/`。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.280 手册抽取单位安全与封装感知、快照直写闭环（2026-12-27）**：`assertboard datasheet` 新增 `--package`（家族矩阵按封装精确选行，封装专属热阻/注记功耗优先于通用值）、`--snapshot`（直接产出可供断言读取的 `datasheet-snapshot.json`）与 `--merge`（保留其他型号、默认拒绝覆盖已复核的不同数值与冲突字段，冲突字段默认排除）；所有带单位数值统一换算到规范单位（mW→W、mV→V、mA→A），异量纲直接拒抽；`Input Voltage` 等裸标签仅在 Absolute Maximum Ratings 章节内映射为上限；求值端同样做单位换算并校验快照封装与位号网表封装一致（不一致报 UNVERIFIABLE 而非错用额定值）；`doctor` 新增 ngspice 可用性探测。实测 C25804 0603/0402 分别抽出 0.1W/75V 与 0.0625W/50V，C6186 SOT-223 抽出 AMR 15V、90°C/W、1.2W。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.279 快照生产工具与真实解析器加固（2026-12-27）**：新增 `assertboard supply`（默认离线解析 LCSC 商品页 `__NEXT_DATA__` 生成 `supply-snapshot.json`，联网须显式 `--fetch`，生命周期保守映射、拒绝混算币种与伪造库存、支持 `--merge`）；PDF 抽取器支持 `/ObjStm` 压缩对象流与逐字体 `/Widths`、跳过内嵌图像、拒绝把 `VIN=4.75V` 等测试条件误当最大额定值；修复 ngspice-41 工作点解析把模型参数表误吞进电流表的问题并支持 `v1`↔`v1#branch` 互通；新增 `release.yml` 自动构建 wheel/sdist 并附到 GitHub Release（可直接 `pip` 安装 Release wheel，无需 PyPI）。详见 [`docs/device-snapshots.md`](docs/device-snapshots.md)、[`docs/ci-gate.md`](docs/ci-gate.md) 第 9 节与 [CHANGELOG.md](CHANGELOG.md)。
@@ -216,7 +217,7 @@
   - 同步升级 `connectivity.py` 支持 `POURED.pourFill` 实心铜皮孤岛连通性（`pcb_net_routed` 可选 `include_filled_pours: true`，默认保持保守降级）并新增 GitHub Actions 自动化 CI（[ci.yml](.github/workflows/ci.yml)）。
   - 升级 `pcb_reference_plane_gap` 支持跨共享端点连续缺口合并，升级原理图定位至**引脚级图页坐标**（67/67 非悬空引脚与官方四层板旋转器件实测校准），并修复多层板 `L1..L<N>` 叠层别名与 `pcb.py` 官方 `["R", ...]`/`TPcbArc`/`TPcbRegion`/`TPcbString` 解析。[板级断言用法与实测](docs/board-checks.md)
 - **六层与八层高速板独立可运行案例（`cases/six-layer-hs`、`cases/eight-layer-hs`）**：均基于嘉立创官方 `.epcb2` 协议结构与标准 1.6 mm 多层物理叠层构建，先后通过本机 `lceda-pro 4.1.126` 与最新 **`4.1.128.eafc08c8`** `format validate --lenient true` 校验（均为 `error_count=0`），并已用最新 **`4.1.128`** 桌面端现场采集真实运行时证据 `runtime/evidence.json` 与 8 步原始 CLI JSON（`runtime/steps/*.json`）：
-  - `cases/six-layer-hs`（6 铜层 + 盲埋孔差分换层）：**24/24 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](docs/defect-injection-6layer/report.md)）；
+  - `cases/six-layer-hs`（6 铜层 + 盲埋孔差分换层）：**26/26 条断言全部 PASS**，8 种六层缺陷注入 **8/8（100%）检出、对照组 0 误报**（[六层板缺陷注入报告](docs/defect-injection-6layer/report.md)）；
   - `cases/eight-layer-hs`（8 铜层 + 圆弧蛇形等长 + 3W 串扰 + 电源/散热过孔阵列 + 丝印 1 脚 + 测试点 + 天线禁布区 Keepout）：**25/25 条断言全部 PASS**，10 种八层与工程缺陷注入 **10/10（100%）检出、对照组 0 误报**（[八层板缺陷注入报告](docs/defect-injection-8layer/report.md)）；全仓缺陷注入统一基准 7 组 **102/102 非对照缺陷检出、0 误报**（v0.7.3 详见 [`docs/defect-injection-unified/`](docs/defect-injection-unified/README.md)）。
 - **For AI 每步原始 JSON 留证**：`evidence/runtime.py`、`handoff` 与 `runtime` 命令已将每一步 `lceda-pro` CLI 返回的原始 JSON 按序号落盘至 `runtime/steps/*.json`（重试自动加 `attempt2-` 前缀，不覆盖首次记录），`gate.json` 与 `RuntimeStep.audit_file` 双向索引。
 - **真盲审多模型并发交叉验证（`crosscheck --blind --workers --retries`）**：复核员不接触引擎判定、违反清单或引擎证据文本，仅凭断言规格与原始工程事实摘要独立判定，引擎判定仍零翻转；升级零依赖线程池并发（`--workers`）、失败/非法响应自动重试（`--retries` / `--retry-delay`，累计 `attempts` 与真实调用次数）、网络瞬断自动退避重试（`WinError 10054` / `RemoteDisconnected` / 502–524）、余额/配额不足明确提醒（HTTP 402/429/`insufficient_quota`）与中文理由未转义引号恢复解析；盲审摘要在 v0.7.1 几何明细基础上补充铜层 ID、焊盘外接矩形、走线中心线与丝印口径注记（v0.7.2，`dfm-prod-min` 摘要指纹 `5d5bb709bf5d9df3`）。在 `cases/breath-led` 实跑 **5 家厂商 5 个模型**（`deepseek/deepseek-chat`、`zeoapi/gpt-6.2-astra`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon`），耗时由顺序 5 分 34 秒压至 **42 秒（提速 8.0×）**，**25/25 真实调用零失败、零不完整、零引擎翻转**：`B1-3` / `B1-4c` / `B1-26` **5/5 独立一致判 FAIL**；`B1-21`（U2 缺 RB）**4/5 独立判 FAIL**、1 家误判 PASS 自动升级人工复核；`B1-10`（原理图重叠，摘要有意不含原理图坐标）**5/5 全部如实返回 `UNVERIFIABLE`** 无一编造。[5 厂商并发盲审报告](docs/crosscheck-runs/blind-5vendor-breath-led/crosscheck.md) · [4 厂商零失败盲审报告](docs/crosscheck-runs/blind-4vendor-breath-led/crosscheck.md) · [2 厂商初版盲审报告](docs/crosscheck-runs/blind-breath-led/crosscheck.md)
@@ -263,14 +264,14 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 144 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1754 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1758 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（26 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
 | 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 154 项测试（102 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
-| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.9.281`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 11 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe`；新增 `diff_reports` / `gate_report` / `suggest_assertions`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)） |
+| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.9.282`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 11 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe`；新增 `diff_reports` / `gate_report` / `suggest_assertions`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -431,7 +432,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（1754 项，零依赖）
+# 运行测试套件（1758 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集；需本机装有 lceda-pro CLI；docs/runtime-evidence/ 是历史快照，复跑输出到 tmp/）
@@ -449,7 +450,7 @@ PYTHONPATH=src python -m assertboard runtime cases/prompt-badge-4layer \
 
 ```bash
 # 方式一：直接从 GitHub Release 安装构建好的 wheel（无需 clone、不依赖 PyPI，版本号随已发布标签）
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.281/assertboard-0.9.281-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.282/assertboard-0.9.282-py3-none-any.whl
 
 # 方式二：在仓库内安装
 pip install -e .          # 零运行期依赖；之后可直接用 assertboard 命令
@@ -488,12 +489,12 @@ Copy-Item -LiteralPath skill/assertboard -Destination .agents/skills -Recurse
 ```
 案例: breath-led
 
-断言总数        53
-通过 PASS       37
+断言总数        59
+通过 PASS       43
 违反 FAIL       9
 需人工确认      7
 投板结论        不可投板（NO_GO）— 8 项阻断/重大问题未通过或关键项无法验证
-可判定率        46/53 (86.8%)
+可判定率        52/59 (88.1%)
 阻断项          B1-3, B1-4a, B1-4b, B1-4c, B1-4d, B1-19, B1-21, B1-26
 
 === 违反项 ===
@@ -1625,12 +1626,12 @@ assertboard/
     │   ├── intent.md             验收意图（官方清单原文要点 + 追加交付要求 + 已知口径差）
     │   └── runtime/evidence.json 现场取证归档证据（真实 CLI 采集；含 production / 逐文件 SHA-256 / 上游来源）
     │                              —— 工程文件本身不归档（上游无 LICENSE），用 tools/fetch_official_4layer.py 复现
-    ├── six-layer-hs/             测试案例 6：六层高速盲埋孔板（24/24 PASS + 8/8 缺陷注入）
+    ├── six-layer-hs/             测试案例 6：六层高速盲埋孔板（26/26 PASS + 8/8 缺陷注入）
     ├── eight-layer-hs/           测试案例 7：八层高速圆弧蛇形/3W/禁布区/热过孔板（25/25 PASS + 10/10 缺陷注入）
     └── upstream-rc-filter/       测试案例 8：上游画板 Agent 无人值守交接 RC 低通滤波板（8 条断言）
 ```
 
-> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 66 个测试文件、1754 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
+> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 66 个测试文件、1758 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
 
 ## 八、后续开发计划
 

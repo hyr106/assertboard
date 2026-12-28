@@ -502,12 +502,12 @@ class TestDocNumbers(unittest.TestCase):
         self.assertEqual(repair_reg.get("new_violation"), ["B1-15c", "B1-27"], "repair 归档新增违反不符")
         self.assertEqual(
             repair_reg.get("before_summary"),
-            {"total": 53, "pass": 37, "fail": 9, "unverifiable": 7, "error": 0},
+            {"total": 59, "pass": 43, "fail": 9, "unverifiable": 7, "error": 0},
             "repair 归档修复前汇总不符",
         )
         self.assertEqual(
             repair_reg.get("after_summary"),
-            {"total": 53, "pass": 39, "fail": 8, "unverifiable": 6, "error": 0},
+            {"total": 59, "pass": 45, "fail": 8, "unverifiable": 6, "error": 0},
             "repair 归档修复后汇总不符",
         )
         with open(os.path.join(repair_dir, "report.md"), encoding="utf-8") as f:

@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hyr106/assertboard@v0.9.281
+      - uses: hyr106/assertboard@v0.9.282
         id: gate
         with:
           case-dir: cases/your-case
@@ -197,7 +197,7 @@ permissions:
 
 jobs:
   assertboard:
-    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.9.281
+    uses: hyr106/assertboard/.github/workflows/reusable-gate.yml@v0.9.282
     with:
       case-dir: cases/your-case
       baseline-report: baselines/your-case.json
@@ -231,7 +231,7 @@ jobs:
 # 目标仓库的 .pre-commit-config.yaml
 repos:
   - repo: https://github.com/hyr106/assertboard
-    rev: v0.9.281
+    rev: v0.9.282
     hooks:
       - id: assertboard-gate
         # 只检查指定案例；带存量 FAIL 的案例用 baseline 走增量门禁
@@ -272,7 +272,7 @@ python tools/pre_commit_hook.py cases/breath-led/assertions.json
 
 ```bash
 # 无需 clone 仓库、无需从 PyPI 安装（把版本号替换为已发布标签）
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.281/assertboard-0.9.281-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.282/assertboard-0.9.282-py3-none-any.whl
 assertboard --help
 assertboard supply --lcsc C25804 --fetch --json supply-snapshot.json
 ```

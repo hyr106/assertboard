@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "executed_at": "2026-12-27",
+  "preflight": "docs/crosscheck-runs/preflight-2026-12-27.json",
+  "records_dir": "docs/crosscheck-runs/expansion-2026-12-27",
+  "candidates_file": "docs/crosscheck-expansion/candidates.json",
+  "cases_merged": 14,
+  "candidates_merged": 75,
+  "manifest_reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "min_reviewers_applied": 4,
+  "strict_all_complete": false,
+  "quorum_satisfied": true,
+  "expected_calls": 375,
+  "ok_calls": 351,
+  "failed_calls": 24,
+  "non_quorum_slots_count": 24,
+  "per_reviewer_ok_calls": {
+    "deepseek/deepseek-chat": 75,
+    "minimax/minimax-m4": 75,
+    "moonshot/kimi-k3": 75,
+    "gemini/gemini-4-neon": 75,
+    "zeoapi/gpt-6.2-astra": 51
+  },
+  "zeoapi_shortfall_reason": "HTTP 403 insufficient_user_quota: account remaining pre-charge balance dropped below max_tokens pre-charge requirement (remaining approx CNY 0.092, 4096 max_tokens pre-charge approx CNY 0.123); raw upstream errors kept verbatim in record calls.",
+  "candidate_engine_summary_after_merge": {
+    "pass": 75,
+    "fail": 0,
+    "unverifiable": 0,
+    "existing_assertions_unchanged": true
+  },
+  "blind_summary_sum": {
+    "reviewed": 75,
+    "consensus": 31,
+    "disputed": 25,
+    "incomplete": 19,
+    "escalated": 44
+  },
+  "coverage_counts_after_merge": {
+    "covered": 144,
+    "partial": 0,
+    "missing": 0,
+    "no_local_case": 0
+  }
+}

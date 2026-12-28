@@ -1,0 +1,241 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "a4ab887d6d4dd696",
+  "assertion_file": "smt-fiducial-min.assertions.json",
+  "assertions_sha256": "bed74a03f4bbabd16b05eca445395a440a67d251c14fbf13d82a8f52c4f1cbef",
+  "reviewed_ids": [
+    "X-FID-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-FID-1": "0e60ecf4f03ec241"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "smt-fiducial-min",
+  "generated_at": "2026-12-27T22:24:59",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-FID-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 上存在 FID1(3.500,3.500)、FID2(26.500,3.500)、FID3(15.000,16.500) 三颗 FIDUCIAL_1MM 单焊盘、无钻孔、网络为空的 Mark 点；板框 29.997×19.990 mm，三点距板边最小 3.5 mm（>=3.0），两两间距约 23.0/23.0/17.0 mm（>=10.0），且三点不共线（三角形面积约 149.5 mm² >= 1.0 mm²）。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2985,
+      "usage": {
+        "prompt_tokens": 10675,
+        "completion_tokens": 152,
+        "total_tokens": 10827,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 10419
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-FID-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 顶层有 FID1、FID2、FID3 三颗定位点，均采用 FIDUCIAL_1MM 封装，各有一个无钻孔、无网络的焊盘。按焊盘中心坐标和矩形板框计算，三点到最近板边的距离依次为 3.500、3.497、3.490 mm，均大于 3.0 mm。最小两点中心距约为 17.36 mm，大于 10.0 mm；三点围成的三角形面积为 149.5 mm²，故不共线。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5797,
+      "usage": {
+        "prompt_tokens": 10930,
+        "completion_tokens": 153,
+        "total_tokens": 11083
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-FID-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 中存在 TOP 面的 FID1、FID2、FID3，均采用 FIDUCIAL_1MM，各有 1.000×1.000 mm、钻孔 0.000 mm 的空网络焊盘。三点中心距板框最近边分别为 3.500、3.497、3.490 mm；两两中心距为 23.000 mm 及两次约 17.44 mm，且坐标构成非共线三角形，满足全部要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6235,
+      "usage": {
+        "completion_tokens": 254,
+        "completion_tokens_details": {
+          "reasoning_tokens": 140
+        },
+        "prompt_tokens": 10713,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10967
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-FID-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 中 FID1(3.5,3.5)、FID2(26.5,3.5)、FID3(15.0,16.5) 三颗 Mark 点均存在，封装 FIDUCIAL_1MM、焊盘 1.000×1.000mm 无钻孔且不接网络；各点到板边（板框 0..29.997 × 0..19.990）最小距离分别为 3.5、3.497、3.49mm 均 >=3.0mm；两两中心距 23.0/17.36/17.36mm 均 >=10.0mm；三点构成三角形（面积≈74.75mm²）不共线，全部满足要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11297,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 153,
+        "completion_tokens": 345,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 153,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 7.47,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10620,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10620,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10965
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-FID-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 中明确存在 FID1、FID2、FID3，三者均为 TOP 层 FIDUCIAL_1MM、1.000×1.000 mm 无钻孔空网络焊盘。坐标显示其距板边最小约 3.49 mm，任意两点间距均大于 10.0 mm，且三点不共线。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9204,
+      "usage": {
+        "prompt_tokens": 14531,
+        "completion_tokens": 265,
+        "total_tokens": 14796,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 13097,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1434,
+            "output_tokens": 265,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1434,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14531,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 5,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

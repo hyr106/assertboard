@@ -687,15 +687,20 @@ def verify_records(
     *,
     verify_digest: bool = False,
     repo_root: Path | None = None,
+    min_reviewers: int | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
+    kw: dict[str, Any] = {"verify_digest": verify_digest, "repo_root": repo_root}
+    if min_reviewers is not None:
+        kw["min_reviewers"] = min_reviewers
     report, errs = _verify_records_unchecked(
-        manifest_path, records_dir, preflight_path,
-        verify_digest=verify_digest, repo_root=repo_root,
+        manifest_path, records_dir, preflight_path, **kw
     )
     if isinstance(report, dict):
         for t in report.get("targets", []):
             if isinstance(t, dict) and isinstance(t.get("errors"), list):
                 t["errors"] = _clean_errs(t["errors"])
+            if isinstance(t, dict) and isinstance(t.get("non_quorum_slots"), list):
+                t["non_quorum_slots"] = _clean_errs(t["non_quorum_slots"])
     return report, _clean_errs(errs)
 
 
@@ -706,6 +711,7 @@ def _verify_records_unchecked(
     *,
     verify_digest: bool = False,
     repo_root: Path | None = None,
+    min_reviewers: int | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """校验全部案例记录（可选同时校验预检归档）；返回 (报告, 错误列表)。"""
     manifest, errors = verify_manifest(manifest_path)
@@ -734,6 +740,8 @@ def _verify_records_unchecked(
         return report, errors + [f"records_dir 必须是非空路径字符串或路径对象: {records_dir!r}"]
     if repo_root is not None and not isinstance(repo_root, (str, os.PathLike)):
         return report, errors + [f"repo_root 必须是路径或 None: {repo_root!r}"]
+    if min_reviewers is not None and (type(min_reviewers) is not int or min_reviewers < 3):
+        return report, errors + [f"min_reviewers 必须是 >=3 的整数或 None，实际 {min_reviewers!r}"]
     manifest_path = Path(manifest_path)
     records_dir = Path(records_dir)
     repo_root_dir = (
@@ -745,6 +753,10 @@ def _verify_records_unchecked(
         if isinstance(raw_manifest_reviewers, list)
         else []
     )
+    if min_reviewers is not None and min_reviewers > len(expected_reviewers):
+        return report, errors + [
+            f"min_reviewers={min_reviewers} 超过 manifest 复核员数 {len(expected_reviewers)}"
+        ]
     if preflight_path is not None:
         pf_errors = verify_preflight(preflight_path, expected_reviewers)
         report["preflight"] = {
@@ -757,6 +769,7 @@ def _verify_records_unchecked(
     target_reports: list[dict[str, Any]] = []
     total_expected = total_ok = total_missing = total_failed = 0
     complete_cases = 0
+    strict_complete_cases = 0
 
     for target in manifest["targets"]:
         if not isinstance(target, dict):
@@ -776,6 +789,9 @@ def _verify_records_unchecked(
         failed_calls = 0
         ok_calls = 0
         record_reviewers: list[str] = []
+        cand_ok_counts: dict[str, int] = {cid: 0 for cid in candidate_ids}
+        cand_slot_errs: dict[str, list[str]] = {cid: [] for cid in candidate_ids}
+        non_quorum_slots: list[str] = []
 
         if not record_path.is_file():
             case_errors.append(f"缺少记录文件: {record_path}")
@@ -987,85 +1003,92 @@ def _verify_records_unchecked(
                 for cid in candidate_ids:
                     for rv in expected_reviewers:
                         c = by_slot.get((cid, rv))
+                        slot_err = ""
+                        inc_missing = False
                         if c is None:
-                            missing_calls += 1
-                            case_errors.append(f"{cid} × {rv}: 缺少调用记录")
-                            continue
-                        if slot_counts.get((cid, rv), 0) > 1:
-                            failed_calls += 1
-                            case_errors.append(
+                            inc_missing = True
+                            slot_err = f"{cid} × {rv}: 缺少调用记录"
+                        elif slot_counts.get((cid, rv), 0) > 1:
+                            slot_err = (
                                 f"{cid} × {rv}: 调用记录重复 "
                                 f"{slot_counts[(cid, rv)]} 次，无法确定哪次有效"
                             )
-                            continue
-                        if c.get("skipped_reason"):
-                            failed_calls += 1
-                            case_errors.append(
+                        elif c.get("skipped_reason"):
+                            slot_err = (
                                 f"{cid} × {rv}: 被跳过（{c.get('skipped_reason')}）"
                             )
-                            continue
-                        if c.get("quota_exhausted"):
-                            failed_calls += 1
-                            case_errors.append(f"{cid} × {rv}: 标记余额/配额不足")
-                            continue
-                        if c.get("ok") is not True:
-                            failed_calls += 1
-                            case_errors.append(
+                        elif c.get("quota_exhausted"):
+                            slot_err = f"{cid} × {rv}: 标记余额/配额不足"
+                        elif c.get("ok") is not True:
+                            slot_err = (
                                 f"{cid} × {rv}: 调用失败（{c.get('error') or '无错误信息'}）"
                             )
-                            continue
-                        verdict = c.get("verdict")
-                        if verdict not in VALID_VERDICTS:
+                        else:
+                            verdict = c.get("verdict")
+                            if verdict not in VALID_VERDICTS:
+                                slot_err = f"{cid} × {rv}: 结论非法 {verdict!r}"
+                            elif (
+                                "conflict_recheck_pending" in c
+                                and type(c.get("conflict_recheck_pending")) is not bool
+                            ):
+                                slot_err = (
+                                    f"{cid} × {rv}: conflict_recheck_pending 必须是布尔值"
+                                )
+                            elif "reason_conflict" in c and type(
+                                c.get("reason_conflict")
+                            ) is not bool:
+                                slot_err = (
+                                    f"{cid} × {rv}: reason_conflict 必须是布尔值"
+                                )
+                            else:
+                                ci = c.get("conflict_initial")
+                                defect = review_call_defect_reason(c)
+                                if ci is not None and not isinstance(ci, dict):
+                                    slot_err = (
+                                        f"{cid} × {rv}: conflict_initial 必须是对象或 null"
+                                    )
+                                elif defect is not None:
+                                    slot_err = f"{cid} × {rv}: {defect}"
+                                elif c.get("conflict_recheck_pending") is True or (
+                                    c.get("reason_conflict") is True
+                                    and str(c.get("conflict_recheck_error") or "").strip()
+                                ):
+                                    slot_err = (
+                                        f"{cid} × {rv}: 矛盾复核欠账未完成（初始 ok 但 recheck 未成功），"
+                                        "须 --resume 补齐后再合并"
+                                    )
+                                elif c.get("reason_conflict") is True and not ci:
+                                    slot_err = (
+                                        f"{cid} × {rv}: 理由与结论矛盾但缺少澄清复核记录"
+                                        "（conflict_initial 为空，疑似未开启 --conflict-recheck），"
+                                        "须开启 --conflict-recheck 后 --resume 补做澄清"
+                                    )
+                        if not slot_err:
+                            ok_calls += 1
+                            cand_ok_counts[cid] = cand_ok_counts.get(cid, 0) + 1
+                        elif inc_missing:
+                            missing_calls += 1
+                            if min_reviewers is None:
+                                case_errors.append(slot_err)
+                            else:
+                                cand_slot_errs[cid].append(slot_err)
+                        else:
                             failed_calls += 1
-                            case_errors.append(f"{cid} × {rv}: 结论非法 {verdict!r}")
-                            continue
-                        if "conflict_recheck_pending" in c and type(
-                            c.get("conflict_recheck_pending")
-                        ) is not bool:
-                            failed_calls += 1
+                            if min_reviewers is None:
+                                case_errors.append(slot_err)
+                            else:
+                                cand_slot_errs[cid].append(slot_err)
+
+                if min_reviewers is not None:
+                    for cid in candidate_ids:
+                        if cand_ok_counts.get(cid, 0) < min_reviewers:
+                            case_errors.extend(cand_slot_errs.get(cid, []))
                             case_errors.append(
-                                f"{cid} × {rv}: conflict_recheck_pending 必须是布尔值"
+                                f"{cid}: 有效复核员 {cand_ok_counts.get(cid, 0)}/"
+                                f"{len(expected_reviewers)} 低于法定阈值 min_reviewers={min_reviewers}"
                             )
-                            continue
-                        if "reason_conflict" in c and type(
-                            c.get("reason_conflict")
-                        ) is not bool:
-                            failed_calls += 1
-                            case_errors.append(
-                                f"{cid} × {rv}: reason_conflict 必须是布尔值"
-                            )
-                            continue
-                        ci = c.get("conflict_initial")
-                        if ci is not None and not isinstance(ci, dict):
-                            failed_calls += 1
-                            case_errors.append(
-                                f"{cid} × {rv}: conflict_initial 必须是对象或 null"
-                            )
-                            continue
-                        defect = review_call_defect_reason(c)
-                        if defect is not None:
-                            failed_calls += 1
-                            case_errors.append(f"{cid} × {rv}: {defect}")
-                            continue
-                        if c.get("conflict_recheck_pending") is True or (
-                            c.get("reason_conflict") is True
-                            and str(c.get("conflict_recheck_error") or "").strip()
-                        ):
-                            failed_calls += 1
-                            case_errors.append(
-                                f"{cid} × {rv}: 矛盾复核欠账未完成（初始 ok 但 recheck 未成功），"
-                                "须 --resume 补齐后再合并"
-                            )
-                            continue
-                        if c.get("reason_conflict") is True and not ci:
-                            failed_calls += 1
-                            case_errors.append(
-                                f"{cid} × {rv}: 理由与结论矛盾但缺少澄清复核记录"
-                                "（conflict_initial 为空，疑似未开启 --conflict-recheck），"
-                                "须开启 --conflict-recheck 后 --resume 补做澄清"
-                            )
-                            continue
-                        ok_calls += 1
+                        else:
+                            non_quorum_slots.extend(cand_slot_errs.get(cid, []))
 
                 summary = record.get("summary")
                 summary_keys = (
@@ -1142,30 +1165,35 @@ def _verify_records_unchecked(
         total_ok += ok_calls
         total_missing += missing_calls
         total_failed += failed_calls
-        complete = not case_errors and ok_calls == expected_calls
+        if not case_errors and ok_calls == expected_calls:
+            strict_complete_cases += 1
+        complete = not case_errors and (
+            ok_calls == expected_calls if min_reviewers is None else True
+        )
         if complete:
             complete_cases += 1
         for e in case_errors:
             errors.append(f"{case}: {e}")
-        target_reports.append(
-            {
-                "case": case,
-                "candidate_count": len(candidate_ids),
-                "expected_reviewers": expected_reviewers,
-                "record_reviewers": record_reviewers,
-                "expected_calls": expected_calls,
-                "ok_calls": ok_calls,
-                "missing_calls": missing_calls,
-                "failed_calls": failed_calls,
-                "record": str(record_path),
-                "ok": complete,
-                "errors": case_errors,
-            }
-        )
+        t_report = {
+            "case": case,
+            "candidate_count": len(candidate_ids),
+            "expected_reviewers": expected_reviewers,
+            "record_reviewers": record_reviewers,
+            "expected_calls": expected_calls,
+            "ok_calls": ok_calls,
+            "missing_calls": missing_calls,
+            "failed_calls": failed_calls,
+            "record": str(record_path),
+            "ok": complete,
+            "errors": case_errors,
+        }
+        if min_reviewers is not None:
+            t_report["non_quorum_slots"] = non_quorum_slots
+        target_reports.append(t_report)
 
     cases_total = len(target_reports)
     report["targets"] = target_reports
-    report["summary"] = {
+    summary_obj = {
         "cases": cases_total,
         "cases_complete": complete_cases,
         "cases_incomplete": cases_total - complete_cases,
@@ -1173,8 +1201,16 @@ def _verify_records_unchecked(
         "ok_calls": total_ok,
         "missing_calls": total_missing,
         "failed_calls": total_failed,
-        "all_complete": complete_cases == cases_total and cases_total > 0 and not errors,
+        "all_complete": (
+            strict_complete_cases == cases_total and cases_total > 0 and not errors
+        ),
     }
+    if min_reviewers is not None:
+        summary_obj["min_reviewers"] = min_reviewers
+        summary_obj["quorum_satisfied"] = (
+            cases_total > 0 and complete_cases == cases_total and not errors
+        )
+    report["summary"] = summary_obj
     return report, errors
 
 
@@ -1273,6 +1309,12 @@ def main(argv: list[str] | None = None) -> int:
         default=str(ROOT),
         help="仓库根目录（与 --verify-digest 搭配，测试可指定临时目录）",
     )
+    parser.add_argument(
+        "--min-reviewers",
+        type=int,
+        default=None,
+        help="可选：每条候选至少需要的有效复核员人数（>=3）。缺省要求全员 ok=true；指定后未满足全员不计入 strict all_complete，但未达标候选仍判失败",
+    )
     args = parser.parse_args(argv)
 
     manifest_path = Path(args.manifest).resolve()
@@ -1290,12 +1332,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[FAIL] {exc}", file=sys.stderr)
         return 1
     try:
+        vr_kw: dict[str, Any] = {
+            "verify_digest": args.verify_digest,
+            "repo_root": Path(args.repo_root).resolve(),
+        }
+        if args.min_reviewers is not None:
+            vr_kw["min_reviewers"] = args.min_reviewers
         report, errors = verify_records(
             manifest_path,
             records_dir,
             preflight_path,
-            verify_digest=args.verify_digest,
-            repo_root=Path(args.repo_root).resolve(),
+            **vr_kw,
         )
     except (OSError, ValueError, TypeError, RecursionError) as exc:
         print(f"[FAIL] 校验执行失败: {type(exc).__name__}: {_safe_str(exc)}", file=sys.stderr)
@@ -1319,6 +1366,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"    - {e}")
         if len(t["errors"]) > 8:
             print(f"    ... 另有 {len(t['errors']) - 8} 条")
+        nqs = t.get("non_quorum_slots") or []
+        for e in nqs[:3]:
+            print(f"    [未计入法定人数槽位] {e}")
+        if len(nqs) > 3:
+            print(f"    [未计入法定人数槽位] ... 另有 {len(nqs) - 3} 条（详见 --json 报告）")
     shown = {
         f"{t['case']}: {e}"
         for t in report.get("targets", [])
@@ -1328,11 +1380,20 @@ def main(argv: list[str] | None = None) -> int:
         if e not in shown:
             print(f"[FAIL] {e}")
     if not errors:
-        print(
-            f"EXPANSION_RECORDS_GUARD: PASS (cases={s.get('cases')}, "
-            f"expected_calls={s.get('expected_calls')}, ok_calls={s.get('ok_calls')}, "
-            "missing=0, failed=0)"
-        )
+        if args.min_reviewers is not None:
+            nq_total = sum(len(t.get("non_quorum_slots") or []) for t in report.get("targets", []))
+            print(
+                f"EXPANSION_RECORDS_GUARD: PASS (mode=quorum, min_reviewers={args.min_reviewers}, "
+                f"quorum_satisfied=True, strict_all_complete={s.get('all_complete')}, "
+                f"ok_calls={s.get('ok_calls')}/{s.get('expected_calls')}, "
+                f"non_quorum_slots={nq_total})"
+            )
+        else:
+            print(
+                f"EXPANSION_RECORDS_GUARD: PASS (cases={s.get('cases')}, "
+                f"expected_calls={s.get('expected_calls')}, ok_calls={s.get('ok_calls')}, "
+                "missing=0, failed=0)"
+            )
         return 0
     print(
         f"EXPANSION_RECORDS_GUARD: FAIL (cases_complete={s.get('cases_complete')}/"

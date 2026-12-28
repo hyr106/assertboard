@@ -1,0 +1,241 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "0c9ded5b7c2ff64b",
+  "assertion_file": "led-matrix-min.assertions.json",
+  "assertions_sha256": "26a04932803d4ee536597939be723c813888be446804492ff71ef596f72d72f5",
+  "reviewed_ids": [
+    "X-LED-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-LED-1": "97f19fdb00a37ef3"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "led-matrix-min",
+  "generated_at": "2026-12-27T22:44:06",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 BOM 显示 LED1–LED256 共 256 颗、每颗 2 脚；ROW0–ROW7 各含 32 个 LED 引脚 1，COL0–COL31 各含 8 个 LED 引脚 2，共 256 个 (行,列) 组合且无重复，满足 8×32 矩阵连通要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 936,
+      "usage": {
+        "prompt_tokens": 33133,
+        "completion_tokens": 101,
+        "total_tokens": 33234,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 32877
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "BOM 列出 LED1–LED256 共 256 颗，网表中每颗仅有 1、2 两脚。按网表成员核对，ROW0–ROW7 中的每一行均连接 32 颗灯的 1 脚，同一行内这 32 颗灯的 2 脚分别接至 COL0–COL31，每列恰好一次，因此 256 个行列交点无缺无重。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7327,
+      "usage": {
+        "prompt_tokens": 33646,
+        "completion_tokens": 120,
+        "total_tokens": 33766
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "虽然网表中 LED1–LED256 的引脚分别归属 ROW0–ROW7 与 COL0–COL31，但 PCB 实际仅有 20 个器件且板上器件清单不含任何 LED1–LED256，铜图元网络清单也不含 ROW0–ROW7、COL0–COL31，故实际板级未实现所断言的 256 颗 LED 矩阵。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 25046,
+      "usage": {
+        "completion_tokens": 1297,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1201
+        },
+        "prompt_tokens": 32824,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 34121
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表列有 LED1–LED256 共 256 颗；每颗引脚 1 分别接入 ROW0–ROW7（每行 32 个成员，如 ROW0 含 LED1–LED32，ROW7 含 LED225–LED256），引脚 2 分别接入 COL0–COL31（每列 8 个成员），LED 编号连续映射行=(n-1)/32、列=(n-1)%32，故 8×32=256 个(行,列)组合无缺无重，与断言要求一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10109,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 90,
+        "completion_tokens": 243,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 90,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 20.9,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 32901,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 32901,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 33144
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与BOM均明确列出LED1–LED256共256颗，且每颗为LED0603双引脚器件。网表显示LED1–LED256的1脚分别接ROW0–ROW7、2脚分别接COL0–COL31；每个ROW网络含32颗、每个COL网络含8颗，成员组合覆盖8×32矩阵且无重复。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8905,
+      "usage": {
+        "prompt_tokens": 37247,
+        "completion_tokens": 228,
+        "total_tokens": 37475,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 35916,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 228,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 37247,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 5,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

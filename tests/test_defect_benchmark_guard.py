@@ -29,8 +29,8 @@ class DefectBenchmarkGuardTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("DEFECT_BENCHMARK_GUARD: PASS", proc.stdout)
-        self.assertIn("injected=102", proc.stdout)
-        self.assertIn("expected=122/122", proc.stdout)
+        self.assertIn("injected=105", proc.stdout)
+        self.assertIn("expected=126/126", proc.stdout)
 
 
     def test_guard_rejects_missing_detail_duplicates_and_bad_results_shape(self):

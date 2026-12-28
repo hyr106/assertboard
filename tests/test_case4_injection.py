@@ -4,7 +4,7 @@
 ----------------------------------------
 案例 4 由**同一个 Agent** 用 EDA CLI 现场绘制，并由同一 Agent 自行验收。
 「自产自验」天然缺乏独立性，因此缺陷注入是这块板唯一能给出独立性证据的手段：
-如果引擎对 25 种人造缺陷都能检出、且对照组零误报，
+如果引擎对 30 种人造缺陷都能检出、且对照组零误报，
 那么「基线 0 FAIL」才不是「引擎对这个 Agent 画的板子恰好宽松」。
 
 测试立场
@@ -165,7 +165,7 @@ class TestCase4Detection(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def test_baseline_has_no_fail(self):
-        """案例 4 基线 0 FAIL（54 = 49 PASS / 0 FAIL / 5 UNVERIFIABLE）。"""
+        """案例 4 基线 0 FAIL（66 = 61 PASS / 0 FAIL / 5 UNVERIFIABLE）。"""
         self.assertEqual(self.study["summary"]["baseline_fail_ids"], [])
 
     def test_control_has_no_false_alarm(self):
@@ -173,8 +173,8 @@ class TestCase4Detection(unittest.TestCase):
 
     def test_all_defects_detected(self):
         s = self.study["summary"]
-        self.assertEqual(s["injected"], 27)
-        self.assertEqual(s["detected"], 27)
+        self.assertEqual(s["injected"], 30)
+        self.assertEqual(s["detected"], 30)
         self.assertEqual(s["undetected"], [])
         self.assertEqual(s["missed"], [], "存在「有预期但未命中」的缺陷")
 

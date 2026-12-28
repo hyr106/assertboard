@@ -1,0 +1,241 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "a6bfe4346d4ec943",
+  "assertion_file": "qfn-fanout-min.assertions.json",
+  "assertions_sha256": "783ba2d39fac2963d3745652301e000a4e01dd12c36f13007f29bbc5f1454c7d",
+  "reviewed_ids": [
+    "X-QFN-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-QFN-1": "5b99db5725612495"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "qfn-fanout-min",
+  "generated_at": "2026-12-27T22:25:35",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-QFN-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.9节列出U2扇出区域两个过孔位于(25.500,15.000)与(26.800,15.000)，中心距1.300 mm≥1.0 mm，孔径0.305 mm≤0.40 mm，外径0.610 mm≤0.80 mm，三项均满足断言要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1329,
+      "usage": {
+        "prompt_tokens": 10534,
+        "completion_tokens": 88,
+        "total_tokens": 10622,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 10278
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-QFN-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 摘要 4.9 显示，U2 扇出区域内仅有两个过孔，中心分别为 (25.500, 15.000) mm 和 (26.800, 15.000) mm，中心距为 1.300 mm，满足 ≥1.0 mm 的要求。两孔的钻孔均为 0.305 mm，外径均为 0.610 mm，分别低于 0.40 mm 和 0.80 mm 的上限。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6032,
+      "usage": {
+        "prompt_tokens": 10775,
+        "completion_tokens": 128,
+        "total_tokens": 10903
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-QFN-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "U2 位于 (26.000,15.000) mm，其附近两个空网络过孔位于 (25.500,15.000) 与 (26.800,15.000) mm，中心距为 1.300 mm；两者孔径均为 0.305 mm、外径均为 0.610 mm，分别满足 >=1.0 mm、<=0.40 mm 和 <=0.80 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15437,
+      "usage": {
+        "completion_tokens": 412,
+        "completion_tokens_details": {
+          "reasoning_tokens": 307
+        },
+        "prompt_tokens": 10577,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10989
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-QFN-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "U2（位于 26.000,15.000）附近 2.0mm 范围内有 2 个过孔：(25.500,15.000) 与 (26.800,15.000)，中心距 1.300mm ≥1.0mm；两者孔径均为 0.305mm ≤0.40mm，外径 0.610mm ≤0.80mm，全部满足断言阈值。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12983,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 69,
+        "completion_tokens": 192,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 69,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.91,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10467,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 10467,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10659
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-QFN-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 过孔摘要显示 U2 扇出区域有 2 个过孔，中心为 (25.500,15.000) mm 和 (26.800,15.000) mm，中心距 1.300 mm；两孔孔径均为 0.305 mm、外径均为 0.610 mm，满足 1.0 mm、0.40 mm 和 0.80 mm 的限值。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8296,
+      "usage": {
+        "prompt_tokens": 14376,
+        "completion_tokens": 154,
+        "total_tokens": 14530,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 13045,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 154,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 14376,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 5,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

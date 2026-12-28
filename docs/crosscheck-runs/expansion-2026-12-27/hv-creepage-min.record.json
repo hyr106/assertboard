@@ -1,0 +1,241 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "fb3a28d8a2f7dd04",
+  "assertion_file": "hv-creepage-min.assertions.json",
+  "assertions_sha256": "3e993dc7760ed55d63657158cd690cd0ed47f07a8b9d1f0a7c9775a54b4580f7",
+  "reviewed_ids": [
+    "X-HV-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-HV-1": "fd595a39e332f263"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "hv-creepage-min",
+  "generated_at": "2026-12-27T22:25:52",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HV_DC 仅出现在 U2.1/U2.2 焊盘（X≈26.247/27.753, Y=17.000，顶层），无走线、过孔或覆铜；其余网络铜图元最靠右为 C1 焊盘（X≈24.130，底层）与 VCC 走线（最右 X≈24.130），与 HV_DC 焊盘边缘的净距约 1.7 mm 以上（U2.2 左边缘 25.844 与 C1 右边缘 24.530 相距约 1.31 mm，且分属顶层/底层不同铜层），同层异网最小净距实测 0.0361 mm 均发生在 VCC/SCL/SDA/GND 之间，未涉及 HV_DC，故 HV_DC 与低压网络铜边净距满足 >= 2.0 mm。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2796,
+      "usage": {
+        "prompt_tokens": 9700,
+        "completion_tokens": 219,
+        "total_tokens": 9919,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9444
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HV_DC 仅位于顶层焊盘 U2.1、U2.2，其最左铜边位于 X=25.844 mm；所有位于或贯穿顶层的低压焊盘、走线和过孔，其最右铜边不超过 X=19.180 mm（VCC 走线中心 X=19.053 mm，线宽 0.254 mm）。因此仅沿 X 方向的铜边间距就至少为 6.664 mm，大于 2.0 mm；GND_BOTTOM 覆铜仅在底层，不影响该同层净距。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8719,
+      "usage": {
+        "prompt_tokens": 9939,
+        "completion_tokens": 151,
+        "total_tokens": 10090
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "HV_DC 仅有 U2.1/U2.2 两个顶层焊盘，摘要未给出其与低压铜图元的完整最小净距实测；同时 GND 底层铺铜仅提供边框，未提供裁剪后的实际铜皮几何，且无 ERC/DRC 报告，因此无法确认所有 HV_DC—低压网络铜边净距均 >= 2.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11077,
+      "usage": {
+        "completion_tokens": 486,
+        "completion_tokens_details": {
+          "reasoning_tokens": 386
+        },
+        "prompt_tokens": 9748,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10234
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HV_DC 仅存在于 U2.1(27.753,17.000) 与 U2.2(26.247,17.000) 两个顶层焊盘，无 HV_DC 走线；按 4.7/4.8 几何计算，最近的异网铜（如 VCC 走线段 (17.126,15.748)→(19.041,13.833)、SDA/VCC 各段及 GND 过孔）与 U2 焊盘边缘的距离均大于 7 mm，远超 2.0 mm 要求，底层 GND 覆铜仅给出边框且与顶层 HV 焊盘不同层，实测几何足以支持净距满足。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 17109,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 610,
+        "completion_tokens": 791,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 610,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 8.25,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 9642,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 9642,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10433
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "HV_DC 仅列出 U2.1/U2.2 焊盘，走线清单中未见 HV_DC 走线；但 GND 覆铜仅提供边框，未提供裁剪后的实际铜皮几何，无法精确计算其与 HV_DC 焊盘的最小铜边净距。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12186,
+      "usage": {
+        "prompt_tokens": 13540,
+        "completion_tokens": 377,
+        "total_tokens": 13917,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12209,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 377,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 13540,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 5,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

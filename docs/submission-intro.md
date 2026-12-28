@@ -16,9 +16,9 @@ ERC/DRC 只能查规则违反，查不出「与设计意图不符」：阻值/�
 
 ## 【真实工程与量化验证】
 
-- **19 个可运行案例**：含离线快照证据案例 `power-snapshot-min`（5V→3.3V LDO + AO3400A 负载开关纯网表，归档真实 LCSC 商品页解析供应快照、真实 PDF 抽取手册快照与 ngspice-41 `.op` 工作点，11 条断言 = 10 PASS / 1 FAIL / 0 UNVERIFIABLE，验证供应、降额、热余量与 SPICE 工作点并接入多模型盲审）、官方教程四层徽章板（96.5 × 49.5 mm / 294 器件 / 256 颗 LED 8×32 矩阵）、**官方六层 AI 设计示例 pix-esp32-p4**（作者自述「首板一把过」，本工具独立复核出 DRC 网表不一致：12 PASS / 1 FAIL / 2 需人工确认）、I2C 地址冲突、上游画板 Agent 交接、自建 **6 层高速板（24/24 PASS）** 与 **8 层高速板（25/25 PASS）**，以及 DFM/生产文件案例 `dfm-prod-min`（54 = 51 PASS / 0 FAIL / 3 UNVERIFIABLE）、真实 M3 安装孔案例 `mounting-holes-m3`（2/2 PASS）、纯网表原理图覆盖夹具 `schematic-blocks-min`（57 器件，覆盖 18 类原理图断言场景）与 SMT Mark 点 / 晶振净空 / QFN 扇出过孔 / 高压安规净距 / 差分等长 / 8×32 LED 矩阵六个确定性夹具；
-- **7 组缺陷注入统一基准 100+：102 / 102（100%）非对照缺陷检出，预期断言 122 / 122 命中、0 次 UNVERIFIABLE，对照组 0 误报**（覆盖网表、BOM、CPL、Gerber、PCB 几何、旋转焊盘/圆弧精确净距与多层盲埋孔）；
-- **全量回归：1754 项全绿**（2026-12-19 本机复核；本机 PATH 有 `lceda-pro` 时含 3 项官方格式交叉验证，无客户端环境该 3 项自动跳过）；
+- **19 个可运行案例**：含离线快照证据案例 `power-snapshot-min`（5V→3.3V LDO + AO3400A 负载开关纯网表，归档真实 LCSC 商品页解析供应快照、真实 PDF 抽取手册快照与 ngspice-41 `.op` 工作点，11 条断言 = 10 PASS / 1 FAIL / 0 UNVERIFIABLE，验证供应、降额、热余量与 SPICE 工作点并接入多模型盲审）、官方教程四层徽章板（96.5 × 49.5 mm / 294 器件 / 256 颗 LED 8×32 矩阵）、**官方六层 AI 设计示例 pix-esp32-p4**（作者自述「首板一把过」，本工具独立复核出 DRC 网表不一致：12 PASS / 1 FAIL / 2 需人工确认）、I2C 地址冲突、上游画板 Agent 交接、自建 **6 层高速板（26/26 PASS）** 与 **8 层高速板（25/25 PASS）**，以及 DFM/生产文件案例 `dfm-prod-min`（70 = 67 PASS / 0 FAIL / 3 UNVERIFIABLE）、真实 M3 安装孔案例 `mounting-holes-m3`（3/3 PASS）、纯网表原理图覆盖夹具 `schematic-blocks-min`（57 器件，覆盖 18 类原理图断言场景）与 SMT Mark 点 / 晶振净空 / QFN 扇出过孔 / 高压安规净距 / 差分等长 / 8×32 LED 矩阵六个确定性夹具；
+- **7 组缺陷注入统一基准 100+：105 / 105（100%）非对照缺陷检出，预期断言 126 / 126 命中、0 次 UNVERIFIABLE，对照组 0 误报**（覆盖网表、BOM、CPL、Gerber、PCB 几何、旋转焊盘/圆弧精确净距与多层盲埋孔）；
+- **全量回归：1758 项全绿**（2026-12-19 本机复核；本机 PATH 有 `lceda-pro` 时含 3 项官方格式交叉验证，无客户端环境该 3 项自动跳过）；
 - 模型侧：已真机实测 **5 家厂商 7 个模型**；跨双层/六层/八层板 **8 次真实生成全部 0 参数定义 `ERROR`**，三板型 31 种注入缺陷累计检出 30–31 / 31，运行记录、命令与预期结果全部归档。
 
 ## 【三行零依赖复现】
@@ -26,7 +26,7 @@ ERC/DRC 只能查规则违反，查不出「与设计意图不符」：阻值/�
 ```bash
 git clone https://github.com/hyr106/assertboard.git && cd assertboard
 PYTHONPATH=src python -m assertboard kinds
-PYTHONPATH=src python -m assertboard run cases/six-layer-hs --quiet   # 退出码 0：6 层板 24/24 PASS
+PYTHONPATH=src python -m assertboard run cases/six-layer-hs --quiet   # 退出码 0：6 层板 26/26 PASS
 ```
 
 > 想看不通过的案例：`PYTHONPATH=src python -m assertboard run cases/breath-led` —— 退出码 **1** 表示检出了 9 处真实设计缺陷（这是预期行为，不是工具故障）。

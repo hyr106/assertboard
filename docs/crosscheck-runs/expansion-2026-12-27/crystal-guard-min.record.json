@@ -1,0 +1,241 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "d2a40f338bcd69b3",
+  "assertion_file": "crystal-guard-min.assertions.json",
+  "assertions_sha256": "5de219dca88bdc7a2e1eb067df8656122c6578a66ce3e0023efab2bbdfda7bfc",
+  "reviewed_ids": [
+    "X-CRY-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-CRY-1": "6383843d1b4e250d"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "zeoapi/gpt-6.2-astra",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "crystal-guard-min",
+  "generated_at": "2026-12-27T22:25:19",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-CRY-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "Y1 两焊盘位于 (4.000,17.000) 与 (6.000,17.000)，外接矩形约 X 3.6–6.4、Y 16.5–17.5，外扩 0.5 mm 后净空区约 X 3.1–6.9、Y 16.0–18.0；摘要 4.8 中全部 36 段走线（SCL/SDA/VCC）坐标均在该区域之外（最靠上的为 SDA 段 Y=14.424、VCC 段 Y=15.748），且 GND 无走线，故净空区内无非 GND 走线穿越。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1391,
+      "usage": {
+        "prompt_tokens": 9807,
+        "completion_tokens": 175,
+        "total_tokens": 9982,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 9551
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-CRY-1",
+      "reviewer": "zeoapi/gpt-6.2-astra",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "Y1 两个焊盘的外包络外扩 0.5 mm 后，净空区为 X=3.100～6.900 mm、Y=16.000～18.000 mm。顶层和底层的 SCL、SDA、VCC 共 36 段走线，中心线的最大 Y 为 15.748 mm；计入半线宽 0.127 mm 后，铜边缘的 Y 仍不超过 15.875 mm，未进入净空区。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8343,
+      "usage": {
+        "prompt_tokens": 10067,
+        "completion_tokens": 131,
+        "total_tokens": 10198
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-CRY-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "Y1 两焊盘几何为 X=3.600..6.400 mm、Y=16.500..17.500 mm，外扩 0.5 mm 后净空区为 X=3.100..6.900 mm、Y=16.000..18.000 mm。摘要完整列出的 36 段 SCL、SDA、VCC 走线均未进入该区域，附近也无非 GND 过孔；GND 铺铜属于豁免网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10500,
+      "usage": {
+        "completion_tokens": 343,
+        "completion_tokens_details": {
+          "reasoning_tokens": 224
+        },
+        "prompt_tokens": 9855,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10198
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-CRY-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "Y1 焊盘位于 (4.0,17.0)/(6.0,17.0)，外包络外扩 0.5 mm 约为 x 3.1–6.9、y 16.0–18.0 mm；摘要 4.8 中所有非 GND 走线（SCL/SDA/VCC，最接近的 SDA 段终点为 (6.330,10.160)）均远在该区域之外，且 GND 铺铜与过孔豁免，故净空区内无非 GND 走线穿越。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9140,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 142,
+        "completion_tokens": 293,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 142,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 6.77,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 9745,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 9745,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 10038
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-CRY-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "Y1 两焊盘外包络为 X=3.6..6.4 mm、Y=16.5..17.5 mm，外扩 0.5 mm 后净空区为 X=3.1..6.9 mm、Y=16.0..18.0 mm。摘要列出的 SCL、SDA、VCC 走线均未穿越该区域，GND 也属于豁免网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 20280,
+      "usage": {
+        "prompt_tokens": 13668,
+        "completion_tokens": 301,
+        "total_tokens": 13969,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 12337,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1331,
+            "output_tokens": 301,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 1331,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 13668,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 10,
+    "used": 5,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

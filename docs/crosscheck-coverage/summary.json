@@ -25,15 +25,15 @@
     "official-6layer-esp32p4",
     "prompt-badge-4layer"
   ],
-  "scanned_records": 36,
-  "records_with_blind_calls": 15,
+  "scanned_records": 50,
+  "records_with_blind_calls": 29,
   "counts": {
-    "covered": 79,
+    "covered": 144,
     "partial": 0,
     "missing": 0,
-    "no_local_case": 65
+    "no_local_case": 0
   },
-  "actionable_kinds": 79,
+  "actionable_kinds": 144,
   "kinds": [
     {
       "kind": "all_components_lcsc",
@@ -64,39 +64,67 @@
     },
     {
       "kind": "audio_rf_ac_coupling_cap",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "battery_charger_safety_network",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "bom_dnp_and_value_sanity",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "bom_footprint_match",
@@ -152,18 +180,28 @@
     },
     {
       "kind": "bom_quantity_matches_components",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 4,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 6,
+      "local_cases": [
+        "upstream-rc-filter"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
+      ]
     },
     {
       "kind": "bom_supplier_part_present",
@@ -189,27 +227,45 @@
     },
     {
       "kind": "buck_boost_inductor_and_diode",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "can_rs485_termination_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "component_attribute_present",
@@ -342,27 +398,49 @@
     },
     {
       "kind": "component_mpn_allowlist",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 2,
+      "assertion_count": 3,
+      "local_cases": [
+        "i2c-pullup-min",
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/i2c-pullup-min.record.json",
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "component_mpn_pcb_footprint_pair",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "component_value",
@@ -418,15 +496,27 @@
     },
     {
       "kind": "component_value_range",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 2,
+      "assertion_count": 6,
+      "local_cases": [
+        "i2c-pullup-min",
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/i2c-pullup-min.record.json",
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "cpl_designator_unique",
@@ -500,75 +590,132 @@
     },
     {
       "kind": "crystal_load_network",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "current_sense_kelvin_and_shunt",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "debug_swd_jtag_header_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "decoupling_cap_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 2,
+      "assertion_count": 2,
+      "local_cases": [
+        "i2c-pullup-min",
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/i2c-pullup-min.record.json",
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "esd_tvs_protection_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "ethernet_usb_differential_termination",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "gerber_members_nonempty",
@@ -618,45 +765,75 @@
     },
     {
       "kind": "i2c_pullup_bus_integrity",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "i2c-pullup-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/i2c-pullup-min.record.json"
+      ]
     },
     {
       "kind": "key_part_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 2,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 3,
+      "local_cases": [
+        "upstream-rc-filter"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
+      ]
     },
     {
       "kind": "lcsc_coverage",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 5,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 6,
+      "local_cases": [
+        "breath-led"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
+      ]
     },
     {
       "kind": "lcsc_reselection",
@@ -705,15 +882,25 @@
     },
     {
       "kind": "ldo_buck_in_out_caps",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "led_current_limit_resistor",
@@ -739,17 +926,27 @@
     },
     {
       "kind": "led_matrix_connectivity",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 1,
-      "assertion_count": 1,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 2,
+      "assertion_count": 2,
+      "local_cases": [
+        "led-matrix-min"
+      ],
       "no_local_fact_cases": [
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/led-matrix-min.record.json"
+      ]
     },
     {
       "kind": "manual_confirm",
@@ -786,30 +983,49 @@
     },
     {
       "kind": "manufacture_files_nonempty",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 2,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 3,
+      "local_cases": [
+        "upstream-rc-filter"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
+      ]
     },
     {
       "kind": "mosfet_gate_drive_network",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "net_connectivity",
@@ -872,39 +1088,69 @@
     },
     {
       "kind": "net_forbidden_members",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 2,
+      "local_cases": [
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "net_no_short_between_rails",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "net_single_pin_orphan_check",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "breath-led"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
+      ]
     },
     {
       "kind": "netlist_designators_valid",
@@ -976,51 +1222,90 @@
     },
     {
       "kind": "opamp_feedback_stability",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "pcb_acid_trap_acute_angle",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_antenna_and_crystal_guard",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "crystal-guard-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/crystal-guard-min.record.json"
+      ]
     },
     {
       "kind": "pcb_bga_escape_via_pitch",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "qfn-fanout-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/qfn-fanout-min.record.json"
+      ]
     },
     {
       "kind": "pcb_board_outline_valid",
@@ -1084,15 +1369,25 @@
     },
     {
       "kind": "pcb_component_courtyard_clearance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_component_footprint",
@@ -1123,15 +1418,24 @@
     },
     {
       "kind": "pcb_component_height_zone",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_component_inside_board",
@@ -1166,15 +1470,25 @@
     },
     {
       "kind": "pcb_component_rotation_alignment",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_copper_edge_clearance",
@@ -1254,15 +1568,25 @@
     },
     {
       "kind": "pcb_creepage_hv_clearance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "hv-creepage-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/hv-creepage-min.record.json"
+      ]
     },
     {
       "kind": "pcb_diff_pair_coupling_and_split",
@@ -1308,15 +1632,25 @@
     },
     {
       "kind": "pcb_diff_pair_skew",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "diff-pair-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/diff-pair-min.record.json"
+      ]
     },
     {
       "kind": "pcb_diff_pair_via_symmetry",
@@ -1365,54 +1699,93 @@
     },
     {
       "kind": "pcb_drc_gate",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "breath-led"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
+      ]
     },
     {
       "kind": "pcb_drc_groups",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 2,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 3,
+      "local_cases": [
+        "breath-led"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
+      ]
     },
     {
       "kind": "pcb_fiducial_markers_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "smt-fiducial-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/smt-fiducial-min.record.json"
+      ]
     },
     {
       "kind": "pcb_format_crosscheck",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_hole_to_hole_clearance",
@@ -1462,15 +1835,24 @@
     },
     {
       "kind": "pcb_layer_copper_usage_balance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_layer_count",
@@ -1502,15 +1884,25 @@
     },
     {
       "kind": "pcb_mounting_hole_clearance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "mounting-holes-m3"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/mounting-holes-m3.record.json"
+      ]
     },
     {
       "kind": "pcb_mounting_holes_present",
@@ -1713,27 +2105,46 @@
     },
     {
       "kind": "pcb_pad_distance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_pad_to_pad_clearance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_parallel_crosstalk_3w",
@@ -1788,17 +2199,26 @@
     },
     {
       "kind": "pcb_pour_net",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 1,
-      "assertion_count": 1,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 2,
+      "assertion_count": 2,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_power_via_array",
@@ -1886,15 +2306,25 @@
     },
     {
       "kind": "pcb_silkscreen_over_pad",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_silkscreen_over_via",
@@ -1943,27 +2373,46 @@
     },
     {
       "kind": "pcb_slot_and_board_cutout_clearance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_solder_mask_bridge_check",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_stackup",
@@ -1992,27 +2441,47 @@
     },
     {
       "kind": "pcb_stackup_thickness",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "upstream-rc-filter"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
+      ]
     },
     {
       "kind": "pcb_stub_trace_max_length",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "six-layer-hs"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/six-layer-hs.record.json"
+      ]
     },
     {
       "kind": "pcb_testpoint_coverage",
@@ -2056,27 +2525,46 @@
     },
     {
       "kind": "pcb_tombstone_pad_symmetry",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_trace_current_capacity",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_track_pad_clearance",
@@ -2197,15 +2685,25 @@
     },
     {
       "kind": "pcb_via_in_pad_check",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "six-layer-hs"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/six-layer-hs.record.json"
+      ]
     },
     {
       "kind": "pcb_via_pad_clearance",
@@ -2306,15 +2804,25 @@
     },
     {
       "kind": "pcb_via_to_via_clearance",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "dfm-prod-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
+      ]
     },
     {
       "kind": "pcb_via_track_clearance",
@@ -2364,15 +2872,24 @@
     },
     {
       "kind": "pin_voltage_window",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "pins_common_net",
@@ -2398,15 +2915,25 @@
     },
     {
       "kind": "polarized_component_orientation",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "ldo-3v3-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
+      ]
     },
     {
       "kind": "power_net_supply_source",
@@ -2433,15 +2960,25 @@
     },
     {
       "kind": "power_sequencing_enable_pull",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "production_file",
@@ -2471,27 +3008,46 @@
     },
     {
       "kind": "pull_resistor_present",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "i2c-pullup-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/i2c-pullup-min.record.json"
+      ]
     },
     {
       "kind": "reset_rc_and_boot_strap",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "runtime_board_size",
@@ -2517,32 +3073,52 @@
     },
     {
       "kind": "runtime_component_count",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 1,
-      "assertion_count": 2,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 2,
+      "assertion_count": 3,
+      "local_cases": [
+        "upstream-rc-filter"
+      ],
       "no_local_fact_cases": [
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
+      ]
     },
     {
       "kind": "runtime_lcsc_reselection",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 2,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 3,
+      "local_cases": [
+        "breath-led"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
+      ]
     },
     {
       "kind": "same_name_pins",
@@ -2595,42 +3171,70 @@
     },
     {
       "kind": "sch_erc_clean",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 2,
-      "assertion_count": 2,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 3,
+      "assertion_count": 3,
+      "local_cases": [
+        "upstream-rc-filter"
+      ],
       "no_local_fact_cases": [
         "official-6layer-esp32p4",
         "prompt-badge-4layer"
       ],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
+      ]
     },
     {
       "kind": "sd_emmc_bus_pullups",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "spi_bus_integrity",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "spice_operating_point",
@@ -2733,39 +3337,67 @@
     },
     {
       "kind": "uart_tx_rx_crossover",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     },
     {
       "kind": "usb_cc_and_vbus_protection",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 5,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3",
+        "zeoapi/gpt-6.2-astra"
+      ],
+      "vendor_count": 5,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "breath-led"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
+      ]
     },
     {
       "kind": "voltage_divider_ratio",
-      "status": "no_local_case",
-      "reviewer_count": 0,
-      "reviewers": [],
-      "vendor_count": 0,
-      "case_count": 0,
-      "assertion_count": 0,
-      "local_cases": [],
+      "status": "covered",
+      "reviewer_count": 4,
+      "reviewers": [
+        "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
+        "minimax/minimax-m4",
+        "moonshot/kimi-k3"
+      ],
+      "vendor_count": 4,
+      "case_count": 1,
+      "assertion_count": 1,
+      "local_cases": [
+        "schematic-blocks-min"
+      ],
       "no_local_fact_cases": [],
-      "records": []
+      "records": [
+        "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
+      ]
     }
   ]
 }

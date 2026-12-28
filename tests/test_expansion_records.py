@@ -1447,5 +1447,106 @@ class TestExpansionRecordsGuard(unittest.TestCase):
                 )
 
 
+class TestExpansionRecordsQuorum(unittest.TestCase):
+    def _four_setup(self, tmp: Path, *, fail_one: bool = True):
+        mpath, records, record = TestExpansionRecordsGuard()._make(tmp)
+        revs = [
+            "deepseek/deepseek-chat",
+            "minimax/minimax-m4",
+            "moonshot/kimi-k3",
+            "gemini/gemini-4-neon",
+        ]
+        mdoc = json.loads(mpath.read_text(encoding="utf-8"))
+        mdoc["reviewers"] = revs
+        mpath.write_text(json.dumps(mdoc, ensure_ascii=False, indent=2), encoding="utf-8")
+        calls = [
+            {
+                "assertion_id": aid,
+                "reviewer": rv,
+                "ok": True,
+                "verdict": "PASS",
+                "skipped_reason": "",
+                "error": "",
+                "attempts": 1,
+                "reused": False,
+            }
+            for aid in ("X-1", "X-2")
+            for rv in revs
+        ]
+        summary = dict(record["summary"])
+        if fail_one:
+            for c in calls:
+                if c["assertion_id"] == "X-1" and c["reviewer"] == revs[-1]:
+                    c["ok"] = False
+                    c["error"] = "HTTP 403 insufficient_user_quota (simulated)"
+            summary["consensus"] = 1
+            summary["incomplete"] = 1
+        record = dict(record, reviewers=list(revs), calls=calls, real_model_calls=8, summary=summary)
+        (records / "demo.record.json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        return mpath, records, record
+
+    def test_quorum_allows_partial_slot_and_preserves_strict_flags(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        with tempfile.TemporaryDirectory() as td:
+            mpath, records, _rec = self._four_setup(Path(td), fail_one=True)
+            rep_def, errs_def = guard.verify_records(mpath, records)
+            self.assertNotEqual(errs_def, [])
+            self.assertFalse(rep_def["summary"]["all_complete"])
+            self.assertNotIn("min_reviewers", rep_def["summary"])
+
+            rep_q, errs_q = guard.verify_records(mpath, records, min_reviewers=3)
+            self.assertEqual(errs_q, [], errs_q)
+            self.assertTrue(rep_q["summary"]["quorum_satisfied"])
+            self.assertFalse(rep_q["summary"]["all_complete"])
+            self.assertEqual(rep_q["summary"]["ok_calls"], 7)
+            self.assertEqual(len(rep_q["targets"][0]["non_quorum_slots"]), 1)
+            self.assertTrue(rep_q["targets"][0]["ok"])
+
+            with redirect_stdout(StringIO()):
+                rc_q = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records), "--min-reviewers", "3",
+                ])
+                rc_default = guard.main([
+                    "--manifest", str(mpath), "--records-dir", str(records),
+                ])
+            self.assertEqual((rc_q, rc_default), (0, 1))
+
+    def test_quorum_rejects_below_threshold_and_invalid_params(self):
+        with tempfile.TemporaryDirectory() as td:
+            mpath, records, _rec = self._four_setup(Path(td), fail_one=True)
+            rep_q4, errs_q4 = guard.verify_records(mpath, records, min_reviewers=4)
+            self.assertNotEqual(errs_q4, [])
+            self.assertFalse(rep_q4["summary"]["quorum_satisfied"])
+            for bad_val in (True, 2, 0, "3", 5, -1):
+                with self.subTest(bad_val=bad_val):
+                    _r, errs_bad = guard.verify_records(mpath, records, min_reviewers=bad_val)
+                    self.assertTrue(errs_bad)
+
+    def test_merge_candidates_respects_quorum_gate(self):
+        import merge_expansion_candidates as merger
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            case_dir = root / "cases" / "demo"
+            case_dir.mkdir(parents=True)
+            (case_dir / "assertions.json").write_text(
+                json.dumps({"case": "demo", "assertions": []}), encoding="utf-8"
+            )
+            mpath, records, _rec = self._four_setup(root, fail_one=True)
+            with self.assertRaises(ValueError):
+                merger.merge_candidates(mpath, records, root=root, dry_run=True)
+            plan = merger.merge_candidates(
+                mpath, records, root=root, dry_run=True, min_reviewers=3
+            )
+            self.assertEqual(plan["summary"]["would_add"], 2)
+            self.assertEqual(plan["review_quorum"]["min_reviewers"], 3)
+            self.assertFalse(plan["review_quorum"]["strict_all_complete"])
+            self.assertTrue(plan["review_quorum"]["quorum_satisfied"])
+
+
 if __name__ == "__main__":
     unittest.main()

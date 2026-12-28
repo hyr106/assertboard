@@ -83,6 +83,18 @@ def _open_gap_kinds() -> set[str]:
     }
 
 
+def _covered_kinds() -> set[str]:
+    """当前覆盖矩阵中已达到 covered 状态的断言种类（用于已并入候选归档态校验）。"""
+    data = _load_json(COVERAGE_SUMMARY)
+    if not isinstance(data, dict) or not isinstance(data.get("kinds"), list):
+        raise ValueError("覆盖矩阵 summary.json 顶层缺少 kinds 数组")
+    return {
+        r["kind"]
+        for r in data["kinds"]
+        if isinstance(r, dict) and r.get("status") == "covered" and isinstance(r.get("kind"), str)
+    }
+
+
 def evidence_substantive(evidence: str) -> bool:
     """PASS 证据必须带实测量化信息（至少一个数字），不能只有空泛结论。"""
     return isinstance(evidence, str) and bool(re.search(r"\d", evidence))
@@ -153,6 +165,11 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
             for a in base_assertions
             if isinstance(a, dict) and isinstance(a.get("id"), str)
         }
+        base_by_id = {
+            a.get("id"): a
+            for a in base_assertions
+            if isinstance(a, dict) and isinstance(a.get("id"), str)
+        }
         assertions = target.get("assertions")
         if not isinstance(assertions, list) or not assertions:
             errors.append(f"{case}: 候选断言为空")
@@ -171,8 +188,12 @@ def validate_candidates(candidates_path: Path = DEFAULT_CANDIDATES) -> list[str]
                 errors.append(f"候选 ID 冲突: {aid}（{seen_ids[aid]} / {case}）")
             seen_ids[aid] = case
             if aid in base_ids:
-                errors.append(f"{case}: 候选 ID 与既有断言冲突: {aid}")
-            if not isinstance(kind, str) or kind not in gaps:
+                # 阶段 4 已并入归档态：必须与案例内定义逐字段一致且 kind 已达 covered，杜绝借归档夹带漂移
+                if base_by_id.get(aid) != a:
+                    errors.append(f"{case}/{aid}: 已并入断言与候选定义不一致，拒绝漂移")
+                if not isinstance(kind, str) or kind not in _covered_kinds():
+                    errors.append(f"{case}/{aid}: 已并入 kind {kind!r} 尚未达到 covered 盲审覆盖")
+            elif not isinstance(kind, str) or kind not in gaps:
                 errors.append(f"{case}/{aid}: kind {kind!r} 不是当前 no_local_case 缺口")
             if not isinstance(source, str) or (
                 "intent.md" not in source and "selection.md" not in source
@@ -233,7 +254,12 @@ def _merged_assertions_doc(case_dir: Path, base_doc: dict, target: dict) -> dict
                     proj_obj[key] = str(case_candidate.resolve())
                 else:
                     proj_obj[key] = str(root_candidate.resolve())
-    merged["assertions"].extend(copy.deepcopy(target["assertions"]))
+    existing_ids = {
+        a.get("id") for a in merged["assertions"] if isinstance(a, dict)
+    }
+    for cand in target["assertions"]:
+        if isinstance(cand, dict) and cand.get("id") not in existing_ids:
+            merged["assertions"].append(copy.deepcopy(cand))
     return merged
 
 
@@ -405,6 +431,7 @@ def build_verification(
     targets_out: list[dict[str, Any]] = []
     all_kinds: set[str] = set()
     total_candidates = 0
+    already_merged_flags: list[bool] = []
 
     with tempfile.TemporaryDirectory(prefix="assertboard-expansion-") as td:
         tmp = Path(td)
@@ -413,6 +440,12 @@ def build_verification(
             case_dir = ROOT / "cases" / case
             base_path = case_dir / "assertions.json"
             base_doc = copy.deepcopy(_load_json(base_path))
+            base_id_set = {
+                a.get("id") for a in (base_doc.get("assertions") or []) if isinstance(a, dict)
+            }
+            already_merged_flags.append(
+                all(a["id"] in base_id_set for a in target["assertions"])
+            )
             base_report = _run_case(case_dir, base_path, tmp / f"{case}-base.json")
 
             merged = _merged_assertions_doc(case_dir, base_doc, target)
@@ -469,7 +502,9 @@ def build_verification(
     return {
         "schema": 1,
         "candidates": "docs/crosscheck-expansion/candidates.json",
-        "coverage_status": "staged_not_merged",
+        "coverage_status": (
+            "merged" if already_merged_flags and all(already_merged_flags) else "staged_not_merged"
+        ),
         "summary": {
             "cases": len(targets_out),
             "assertions": total_candidates,

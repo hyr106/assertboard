@@ -149,6 +149,7 @@ def merge_candidates(
     root: Path = ROOT,
     dry_run: bool = False,
     verify_digest: bool = False,
+    min_reviewers: int | None = None,
 ) -> dict[str, Any]:
     """校验记录后合并候选；返回合并报告。记录不完整/冲突时抛 ValueError。"""
     for pname, pval in (
@@ -177,6 +178,7 @@ def merge_candidates(
         preflight_path,
         verify_digest=verify_digest,
         repo_root=root,
+        **({"min_reviewers": min_reviewers} if min_reviewers is not None else {}),
     )
     if errors:
         raise ValueError(
@@ -391,7 +393,7 @@ def merge_candidates(
                     # 临时文件清理失败不掩盖主异常，也不把已成功的合并变成报错
                     pass
 
-    return {
+    merge_report = {
         "schema": 1,
         "dry_run": bool(dry_run),
         "manifest": str(manifest_path),
@@ -405,6 +407,13 @@ def merge_candidates(
         },
         "targets": targets_out,
     }
+    if min_reviewers is not None:
+        merge_report["review_quorum"] = {
+            "min_reviewers": min_reviewers,
+            "strict_all_complete": report.get("summary", {}).get("all_complete"),
+            "quorum_satisfied": report.get("summary", {}).get("quorum_satisfied"),
+        }
+    return merge_report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -425,6 +434,12 @@ def main(argv: list[str] | None = None) -> int:
         help="并入前按当前 cases/<case> 工程重算盲审摘要指纹并与记录比对",
     )
     parser.add_argument("--json", help="把合并报告写入该路径")
+    parser.add_argument(
+        "--min-reviewers",
+        type=int,
+        default=None,
+        help="可选：每条候选至少需要的有效复核员人数（>=3，透传给记录审计器；缺省要求全员通过）",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -464,6 +479,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
+        mc_kw: dict = {}
+        if args.min_reviewers is not None:
+            mc_kw["min_reviewers"] = args.min_reviewers
         report = merge_candidates(
             Path(args.manifest).resolve(),
             Path(args.records_dir).resolve(),
@@ -471,6 +489,7 @@ def main(argv: list[str] | None = None) -> int:
             root=Path(args.root).resolve(),
             dry_run=args.dry_run,
             verify_digest=args.verify_digest,
+            **mc_kw,
         )
     except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
         print(f"错误: {exc}", file=sys.stderr)

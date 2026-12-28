@@ -1,24 +1,27 @@
-# 盲审扩面候选断言（阶段 2 暂存区）
+# 盲审扩面候选断言（已完成阶段 4 并入的候选档案）
 
-> 校验命令：`python tools/check_crosscheck_expansion.py --check`
-> 数据文件：[`candidates.json`](candidates.json) · 离线预演归档：[`verification.json`](verification.json)
+> 校验命令：`python tools/check_crosscheck_expansion.py --check`（校验归档与当前「已并入」状态一致）
+> 数据文件：[`candidates.json`](candidates.json)（保留原始字节不改） · 离线预演归档：[`verification.json`](verification.json)（`coverage_status="merged"`）
 
-## 为什么先暂存、不直接并入 `cases/*/assertions.json`
+## 当前状态（2026-12-27 阶段 4 已执行并入）
 
-盲审覆盖矩阵门禁（`tools/build_crosscheck_coverage.py --check`）规定：只要某个
-`no_local_case` 种类出现在可盲审案例的断言集里、却还没有 ≥3 家真实复核员的盲审
-记录，就会变成 `missing` 并阻断 CI。当前仍处于「统一 API 检验前不调用真实模型」
-阶段，因此候选断言先集中保存在本目录：
+这 75 条候选已在 2026-12-27 完成真实盲审并经 `tools/merge_expansion_candidates.py` 正式并入 14 个案例的
+`assertions.json`（不是只存在暂存区）。合并后：
 
-- 逐条追溯到 `intent.md` / `selection.md`，不新增无意图依据的断言；
-- 离线并入对应案例跑完整引擎，确认候选为 **PASS/FAIL 可判定** 且**既有断言判定不变**，
-  且 PASS 候选证据必须带实测量化信息（至少一个数字，防止空泛证据真空通过）；
-- 到 2027-02-01 ~ 02-05 统一 API 检验窗口，再并入案例、补 5 厂商盲审记录并刷新覆盖矩阵，
-  把对应 `kind` 从 `no_local_case` 转为 `covered`。
+- 覆盖矩阵 `covered` 达 **144/144**，`partial=0`、`missing=0`、`no_local_case=0`；
+- `candidates.json` 作为已并入候选的原始档案保留，`validate_candidates` 对已并入条目要求**与案例内定义逐字段完全一致且对应 kind 已 `covered`**；若未来追加新候选（ID 不在案例内），仍严格要求其 kind 属于当时 `no_local_case` 缺口；
+- `--stage-dir` 对已在案例中的候选做幂等去重（不重复追加），暂存输出的 `candidate_ids` 仍完整列出 75 条候选供复核引用。
 
-## 当前批次（75 条候选 / 14 个案例 / 65 个缺口 kind）
+### 真实盲审与法定人数口径（诚实留痕）
 
-| 案例 | 既有断言 | 并入候选后 | 候选数 | 覆盖的 `no_local_case` kind |
+- 预检归档：[`docs/crosscheck-runs/preflight-2026-12-27.json`](../crosscheck-runs/preflight-2026-12-27.json)（`reviewer-probe/1`，5 家全部 `ok=true`）。
+- 5 厂商盲审记录目录：[`docs/crosscheck-runs/expansion-2026-12-27/`](../crosscheck-runs/expansion-2026-12-27/)（14 份 `*.record.json`，全部 `mode=live`、`blind=true`）。
+- 有效调用 `ok_calls=351/375`：`deepseek/deepseek-chat`、`minimax/minimax-m4`、`moonshot/kimi-k3`、`gemini/gemini-4-neon` 四家各 **75/75** 成功；`zeoapi/gpt-6.2-astra` 完成 **51/75** 后账户预扣余额不足（HTTP 403 `insufficient_user_quota` 原文完整保存在失败槽位中，未删改）。
+- 因此并入使用显式法定人数 `--min-reviewers 4`（默认不带该参数时审计器与合并器仍要求全员 5/5 成功）：75 条候选每条均有 4 家独立厂商有效结论（满足覆盖矩阵 ≥3 家 `covered` 定义），审计报告保留 `all_complete=False`（严格 5/5 口径）与 24 个未计入槽位明细。
+
+## 历史暂存批次（75 条候选 / 14 个案例 / 65 个原缺口 kind）
+
+| 案例 | 并入前基础断言 | 并入候选后 | 候选数 | 原 `no_local_case` kind |
 |---|---:|---:|---:|---|
 | `i2c-pullup-min` | 35 | 42 | 7 | `i2c_pullup_bus_integrity`、`pull_resistor_present`、`decoupling_cap_present`、`component_value_range`、`component_mpn_allowlist` |
 | `ldo-3v3-min` | 54 | 66 | 12 | `ldo_buck_in_out_caps`、`decoupling_cap_present`、`component_value_range`、`component_mpn_allowlist`、`component_mpn_pcb_footprint_pair`、`polarized_component_orientation`、`net_no_short_between_rails`、`net_forbidden_members` |
@@ -35,7 +38,7 @@
 | `diff-pair-min` | 1 | 2 | 1 | `pcb_diff_pair_skew` |
 | `led-matrix-min` | 1 | 2 | 1 | `led_matrix_connectivity` |
 
-去重后共 65 个当前覆盖矩阵中的 `no_local_case` 缺口（65 → 0 个待补），
+去重后共 65 个原覆盖矩阵中的 `no_local_case` 缺口（现已全部转为 `covered`），
 75 条候选全部离线判定为 `PASS` 且 PASS 证据均含量化数字（`all_evidence_substantive=true`），并入前后既有断言逐条判定一致。
 
 ## 逐条来源

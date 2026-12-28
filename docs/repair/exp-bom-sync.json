@@ -113,15 +113,15 @@
       }
     ],
     "before_summary": {
-      "total": 53,
-      "pass": 37,
+      "total": 59,
+      "pass": 43,
       "fail": 9,
       "unverifiable": 7,
       "error": 0
     },
     "after_summary": {
-      "total": 53,
-      "pass": 40,
+      "total": 59,
+      "pass": 46,
       "fail": 7,
       "unverifiable": 6,
       "error": 0

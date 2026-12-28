@@ -50,6 +50,17 @@ class TestStage4PipelineRehearsal(unittest.TestCase):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
                 base_doc = json.loads(dst.read_text(encoding="utf-8"))
+                # 候选已正式并入主仓案例；演练需先剔除候选重建「并入前基线」，
+                # 才能验证首次并入 added=75 与二次幂等 skipped_existing=75。
+                cand_id_set = set(target["candidate_ids"])
+                base_doc["assertions"] = [
+                    a for a in base_doc.get("assertions", [])
+                    if a.get("id") not in cand_id_set
+                ]
+                dst.write_text(
+                    json.dumps(base_doc, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
                 base_by_case[case] = list(base_doc["assertions"])
 
                 afile = stage / target["assertions_file"]

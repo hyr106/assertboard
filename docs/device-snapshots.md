@@ -429,5 +429,5 @@ JSON 快照格式：
 - 复核员（5 家不同厂商）：`deepseek/deepseek-v4-pro`、`moonshot/kimi-k3`、`minimax/minimax-m4`、`gemini/gemini-4-neon`、`zeoapi/gpt-6.2-astra`。
 - 执行方式：`crosscheck cases/power-snapshot-min --blind --scope all`（提示词版本 `crosscheck-blind-prompt/2`）。
 - 完成度：55/55 复核位全部成功（实际发起 58 次真实模型调用，差额来自内置重试与理由矛盾澄清），每位复核员 11/11 条有有效判定、0 失败、0 跳过。
-- 覆盖矩阵变化：`covered` 75 → **79**（4 类快照 kind 各 5 家，`vendor_count=5`），`no_local_case` 69 → **65**，`partial=0`、`missing=0`，CI 覆盖守卫通过。
+- 覆盖矩阵变化：`covered` 75 → **79**（4 类快照 kind 各 5 家，`vendor_count=5`），`no_local_case` 69 → **65**，`partial=0`、`missing=0`，CI 覆盖守卫通过（注：此为 v0.9.281 时点快照；v0.9.282 阶段 4 并入后已达 **144/144 `covered`、`no_local_case=0`**）。
 - 一致性情况：11 条中 10 条与引擎判定一致；唯一分歧 `PSM-DER-Q1-VGS`（Q1 `VGS` 降额）如实保留在归档中——DeepSeek 认为栅极 3.3V 驱动电压未在 SPICE 工作点里实测而判 `UNVERIFIABLE`，其余 4 家按断言给定的 `applied=3.3V` 判 `PASS`（与引擎一致）。引擎判定按原则不随模型改变（维持 `PASS`），该条被标记 `DISPUTED` 并计入「升级人工复核 1」。这正体现了盲审不是橡皮图章、且分歧能被自动识别并升级。

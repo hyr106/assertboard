@@ -17,6 +17,18 @@
         "height_mm": 20,
         "tolerance_mm": 0.1
       }
+    },
+    {
+      "id": "X-HV-1",
+      "kind": "pcb_creepage_hv_clearance",
+      "description": "高压网络 HV_DC 与其余低压网络安全铜边净距 >= 2.0 mm",
+      "source": "intent.md「高压安规净距要求」：HV_DC 与其余网络铜图元最小铜边净距 >= 2.0 mm",
+      "params": {
+        "hv_nets": [
+          "HV_DC"
+        ],
+        "min_clearance_mm": 2.0
+      }
     }
   ]
 }

@@ -16,7 +16,10 @@
         "min_count": 2,
         "min_hole_mm": 3.0,
         "max_hole_mm": 3.4,
-        "designators": ["H1", "H2"]
+        "designators": [
+          "H1",
+          "H2"
+        ]
       }
     },
     {
@@ -28,6 +31,23 @@
         "min_count": 2,
         "min_hole_mm": 3.0,
         "max_hole_mm": 3.4
+      }
+    },
+    {
+      "id": "X-MH-1",
+      "kind": "pcb_mounting_hole_clearance",
+      "description": "M3 安装孔 H1/H2 半径 2.5 mm 净空区内无非 GND 铜皮/其他器件，且距板边 >= 3.0 mm",
+      "source": "intent.md「螺帽净空检查口径」：按半径 2.5 mm 检查 H1/H2，距板边 >= 3.0 mm",
+      "params": {
+        "designators": [
+          "H1",
+          "H2"
+        ],
+        "keepout_radius_mm": 2.5,
+        "min_board_edge_mm": 3.0,
+        "exempt_nets": [
+          "GND"
+        ]
       }
     }
   ]
