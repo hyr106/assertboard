@@ -410,3 +410,166 @@ def merge_connected_gaps(track_gaps: list[tuple[PcbTrack, list[Interval]]]) -> l
             midpoint_mil=_chain_midpoint(best_chain),
         ))
     return merged
+
+
+def _ring_boundary_primitives(ring: list) -> list[tuple]:
+    """把单个 POURED 轮廓环解析为**解析边界基元**（坐标单位 mil）。
+
+    返回元素形式：
+    - ``("L", x1, y1, x2, y2)`` 直线段；
+    - ``("A", cx, cy, r, a0_rad, sweep_rad)`` 圆弧（圆心、半径、起始角与有符号扫角）；
+    - ``("C", cx, cy, r)`` 整圆。
+
+    圆弧圆心与角度口径与 `_ring_intervals` / `_arc_crossings` 完全一致，不做多边形弦逼近，
+    因此点到边界的距离是解析精确值而非采样近似值。结构非法或含非有限数值时抛 `ValueError`。
+    """
+    if not isinstance(ring, list) or len(ring) < 4:
+        raise ValueError("覆铜轮廓不完整")
+    scale = POURED_TO_MIL
+    if ring[0] == "CIRCLE":
+        if len(ring) not in (4, 5):
+            raise ValueError("覆铜圆格式无效")
+        cx, cy, radius = _number(ring[1]) * scale, _number(ring[2]) * scale, _number(ring[3]) * scale
+        if not all(math.isfinite(v) for v in (cx, cy, radius)) or radius <= 0:
+            raise ValueError("覆铜圆的半径或圆心无效")
+        return [("C", cx, cy, radius)]
+
+    first = point = (_number(ring[0]) * scale, _number(ring[1]) * scale)
+    if not all(math.isfinite(v) for v in point):
+        raise ValueError("覆铜轮廓起点坐标无效")
+    prims: list[tuple] = []
+    index = 2
+    n = len(ring)
+    while index < n:
+        angle = None
+        if ring[index] == "L":
+            index += 1
+        elif ring[index] == "ARC" and index + 3 < n:
+            angle = _number(ring[index + 1])
+            index += 2
+        if index + 1 >= n:
+            raise ValueError("覆铜轮廓缺少端点")
+        nxt = (_number(ring[index]) * scale, _number(ring[index + 1]) * scale)
+        if not all(math.isfinite(v) for v in nxt):
+            raise ValueError("覆铜轮廓端点坐标无效")
+        chord = math.hypot(nxt[0] - point[0], nxt[1] - point[1])
+        if angle is None or abs(angle) < EPS:
+            if chord > EPS:
+                prims.append(("L", point[0], point[1], nxt[0], nxt[1]))
+        else:
+            if abs(angle) >= 360.0 or chord <= EPS:
+                raise ValueError("覆铜圆弧的起止点或扫角无效")
+            sweep = math.radians(angle)
+            offset = 0.5 / math.tan(sweep / 2.0)
+            cx = (point[0] + nxt[0]) / 2.0 - (nxt[1] - point[1]) * offset
+            cy = (point[1] + nxt[1]) / 2.0 + (nxt[0] - point[0]) * offset
+            radius = math.hypot(point[0] - cx, point[1] - cy)
+            if not (math.isfinite(radius) and radius > 0):
+                raise ValueError("覆铜圆弧半径无效")
+            a0 = math.atan2(point[1] - cy, point[0] - cx)
+            prims.append(("A", cx, cy, radius, a0, sweep))
+        point = nxt
+        index += 2
+    if math.hypot(point[0] - first[0], point[1] - first[1]) > EPS:
+        prims.append(("L", point[0], point[1], first[0], first[1]))
+    return prims
+
+
+def _point_to_primitive_distance(px: float, py: float, prim: tuple) -> float:
+    kind = prim[0]
+    if kind == "L":
+        _, x1, y1, x2, y2 = prim
+        dx, dy = x2 - x1, y2 - y1
+        l2 = dx * dx + dy * dy
+        t = 0.0 if l2 <= 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / l2))
+        d = math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+    elif kind == "C":
+        _, cx, cy, r = prim
+        return abs(math.hypot(px - cx, py - cy) - r)
+    else:
+        _, cx, cy, r, a0, sweep = prim
+        dx, dy = px - cx, py - cy
+        d_center = math.hypot(dx, dy)
+        if d_center <= 0:
+            return r
+        ang = math.atan2(dy, dx)
+        if sweep >= 0:
+            rel = (ang - a0) % math.tau
+            on_arc = rel <= sweep + 1e-7
+        else:
+            rel = (a0 - ang) % math.tau
+            on_arc = rel <= (-sweep) + 1e-7
+        if on_arc:
+            return abs(d_center - r)
+        p_s = (cx + r * math.cos(a0), cy + r * math.sin(a0))
+        p_e = (cx + r * math.cos(a0 + sweep), cy + r * math.sin(a0 + sweep))
+        return min(math.hypot(px - p_s[0], py - p_s[1]), math.hypot(px - p_e[0], py - p_e[1]))
+    return d if math.isfinite(d) else math.inf
+
+
+def point_to_pour_copper_distance_mil(x_mil: float, y_mil: float, path: list) -> float:
+    """点到单个 POURED 铜皮孤岛 ``path=[外环, *孔环]`` 铜边的最短距离（mil，解析精确）。
+
+    - 点落在铜皮内（在外环内且不在孔环内）返回 ``0.0``（与 `point_in_pour_island` 同口径）；
+    - 点落在铜皮外（含落在内孔挖空区）返回点到所有外环/孔环边界的最短距离。
+    因此半径为 R 的圆与该铜皮重叠当且仅当「圆心到铜边距离 <= R」（R>=0）。
+    结构非法或坐标非有限时抛 `ValueError`。
+    """
+    px, py = _number(x_mil), _number(y_mil)
+    if not (math.isfinite(px) and math.isfinite(py)):
+        raise ValueError("参考点坐标无效")
+    if not isinstance(path, list) or not path:
+        raise ValueError("覆铜填充缺少外轮廓")
+    if point_in_pour_island(px, py, path):
+        return 0.0
+    best = math.inf
+    for ring in path:
+        for prim in _ring_boundary_primitives(ring):
+            d = _point_to_primitive_distance(px, py, prim)
+            if d < best:
+                best = d
+    if not math.isfinite(best):
+        raise ValueError("覆铜轮廓无有效边界距离")
+    return best
+
+
+def pour_copper_bbox_mil(paths: list) -> tuple[float, float, float, float]:
+    """计算一组 POURED 孤岛 ``path`` 列表的精确总包络 ``(xmin, ymin, xmax, ymax)``（mil）。
+
+    圆弧极值按圆心角所在区间内的象限点精确求得，不做多边形近似；结构非法抛 `ValueError`。
+    """
+    if not isinstance(paths, list) or not paths:
+        raise ValueError("POURED 路径列表为空")
+    xs: list[float] = []
+    ys: list[float] = []
+    for path in paths:
+        if not isinstance(path, list) or not path:
+            raise ValueError("覆铜填充缺少外轮廓")
+        for ring in path:
+            for prim in _ring_boundary_primitives(ring):
+                kind = prim[0]
+                if kind == "L":
+                    _, x1, y1, x2, y2 = prim
+                    pts = [(x1, y1), (x2, y2)]
+                elif kind == "C":
+                    _, cx, cy, r = prim
+                    pts = [(cx - r, cy - r), (cx + r, cy + r)]
+                else:
+                    _, cx, cy, r, a0, sweep = prim
+                    cands = [a0, a0 + sweep]
+                    for k in range(4):
+                        qa = k * math.pi / 2.0
+                        if sweep >= 0:
+                            if (qa - a0) % math.tau <= sweep + 1e-9:
+                                cands.append(qa)
+                        elif (a0 - qa) % math.tau <= (-sweep) + 1e-9:
+                            cands.append(qa)
+                    pts = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in cands]
+                for px, py in pts:
+                    if not (math.isfinite(px) and math.isfinite(py)):
+                        raise ValueError("覆铜包络点坐标非有限")
+                    xs.append(px)
+                    ys.append(py)
+    if not xs or not ys:
+        raise ValueError("覆铜包络为空")
+    return (min(xs), min(ys), max(xs), max(ys))

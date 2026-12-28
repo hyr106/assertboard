@@ -23,7 +23,7 @@ class DigestGeometryTest(unittest.TestCase):
 
     def test_blind_digest_includes_pcb_geometry_sections(self):
         d = self._blind()
-        for heading in ("4.6 板框", "4.7 焊盘几何", "4.8 走线几何", "4.9 过孔", "4.10 丝印", "4.11 铜图元", "4.12 同层异网走线/圆弧-焊盘最小净距实测", "4.13 同层异网走线交叉与最小线间距"):
+        for heading in ("4.6 板框", "4.7 焊盘几何", "4.8 走线几何", "4.9 过孔", "4.10 丝印", "4.11 铜图元", "4.12 同层异网走线/圆弧-焊盘最小净距实测", "4.13 同层异网走线交叉与最小线间距", "4.14 异网焊盘-焊盘", "4.15 异网铜净距按网络对"):
             self.assertIn(heading, d)
         self.assertIn("焊盘按旋转后矩形精确计算", d)
         self.assertIn("不含覆铜实际铜皮", d)
@@ -54,8 +54,10 @@ class DigestGeometryTest(unittest.TestCase):
         self.assertIn("焊盘宽×高为外接矩形尺寸", d)
         self.assertIn("钻孔 0.000 表示非钻孔焊盘", d)
         self.assertIn("每段 length 为走线中心线长度", d)
-        self.assertIn("PCB 文件未提供丝印线宽", d)
-        self.assertIn("丝印压覆核对以中心线到铜环边缘的距离为准", d)
+        self.assertNotIn("PCB 文件未提供丝印线宽", d)
+        self.assertIn("实际油墨线宽 width（mm）", d)
+        self.assertIn("width=", d)
+        self.assertIn("计入油墨半径（width/2）", d)
         self.assertIn("空体为空体墓碑记录，不计入解析失败", d)
 
     def test_large_board_geometry_is_bounded_with_explicit_note(self):

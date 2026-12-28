@@ -227,6 +227,39 @@ def render_runtime_facts(case_dir: str) -> tuple[str, bool, bool, bool]:
                                 f"  - 运行时统计到的唯一立创编号（{len(uniq)} 个）：{', '.join(uniq[:_MAX_LIST_ITEMS])}"
                             )
 
+            # 原理图器件属性表（引擎 runtime_lcsc_reselection 的直接输入之一，纯归档字段）
+            sch_node = prod.get("sch")
+            table = sch_node.get("table") if isinstance(sch_node, dict) else None
+            if isinstance(table, dict) and table:
+                des_keys = sorted(k for k in table if isinstance(k, str))
+                t_rows = []
+                for des in des_keys[:60]:
+                    ent = table.get(des)
+                    if not isinstance(ent, dict):
+                        continue
+                    lcsc_c = _clean(ent.get("lcsc"), 30) or "-"
+                    mpn_c = _clean(ent.get("mpn") or ent.get("device"), 60) or "-"
+                    fp_c = _clean(ent.get("footprint"), 60) or "-"
+                    val_raw = ent.get("value")
+                    val_c = _clean(val_raw, 40) if val_raw is not None else ""
+                    val_show = val_c or ("(空)" if not val_raw else "(已过滤)")
+                    t_rows.append(f"| {des} | {lcsc_c} | {mpn_c} | {fp_c} | {val_show} |")
+                if t_rows:
+                    has_any = True
+                    lines.append("### 运行时原理图器件属性表（`production.sch.table`）")
+                    lines.append("")
+                    lines.append(
+                        "> 取自采集时刻编辑器器件属性表的 `lcsc`/`mpn`/`footprint`/`value` 原值；"
+                        "可与下节系统库 `otherProperty` 同名字段逐字段对照（空表示该侧该字段为空）。"
+                    )
+                    lines.append("")
+                    lines.append("| 位号 | 立创编号 lcsc | MPN (mpn) | Supplier Footprint (footprint) | Value (value) |")
+                    lines.append("|---|---|---|---|---|")
+                    lines.extend(t_rows)
+                    if len(des_keys) > 60:
+                        lines.append(f"（器件属性表共 {len(des_keys)} 个位号，仅展示前 60 个）")
+                    lines.append("")
+
         # 2) 系统库器件检索结果
         lib = ev.get("library")
         if isinstance(lib, dict):
@@ -251,6 +284,29 @@ def render_runtime_facts(case_dir: str) -> tuple[str, bool, bool, bool]:
                                 mpns.append(f"{code}→{mpn}")
                         if mpns:
                             lines.append("- 编号对应型号名（部分示例）：" + "，".join(mpns))
+                    # otherProperty 原始字段表（Supplier Footprint / Manufacturer Part / Value）
+                    prop_rows = []
+                    for code in lib_codes[:60]:
+                        ent = devices.get(code)
+                        op = ent.get("otherProperty") if isinstance(ent, dict) and isinstance(ent.get("otherProperty"), dict) else {}
+                        name_c = _clean(ent.get("name"), 50) if isinstance(ent, dict) else ""
+                        mpn_op = _clean(op.get("Manufacturer Part"), 60)
+                        sf_op = _clean(op.get("Supplier Footprint"), 60)
+                        val_raw = op.get("Value")
+                        val_c = _clean(val_raw, 40) if val_raw is not None else ""
+                        val_show = val_c or ("(空)" if val_raw is None or val_raw == "" else "(已过滤)")
+                        prop_rows.append(
+                            f"| {code} | {name_c or '-'} | {mpn_op or '-'} | {sf_op or '-'} | {val_show} |"
+                        )
+                    if prop_rows:
+                        lines.append("")
+                        lines.append("系统库 `otherProperty` 字段明细：")
+                        lines.append("")
+                        lines.append("| 立创编号 | name | Manufacturer Part | Supplier Footprint | Value |")
+                        lines.append("|---|---|---|---|---|")
+                        lines.extend(prop_rows)
+                        if len(lib_codes) > 60:
+                            lines.append(f"（系统库共 {len(lib_codes)} 条，字段表仅展示前 60 条）")
                     lines.append("")
 
         # 3) 原理图 ERC 图页明细

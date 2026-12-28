@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.284] - 2026-12-28
+
+- **丝印油墨线宽、圆弧与闭合轮廓真实建模**：`PcbSilkMark` 解析并携带 `width_mil`（`POLY`/`LINE`/`ARC` 的 `width` 与 `STRING` 的 `strokeWidth`，缺失/非法记 `NaN` 触发不可判定）；`POLY` 支持显式闭合首尾重复判定（开放折线与单段圆弧拐角绝不补假闭合弦）、`R` 旋转矩形与 `CIRCLE` 完整圆环、`ARC` 弧中段采样；`silkscreen_over_pad` 与 `silkscreen_over_via` 从中心线口径改为油墨边口径（计入 `width/2` 半宽，线宽缺失判 UNVERIFIABLE）。
+- **安装孔非豁免铺铜实际铜皮净空闭环**：新增 `point_to_pour_copper_distance_mil` 与 `pour_copper_bbox_mil`（按 `POURED` 裁剪后铜皮的 L/A/C 解析基元精确求点到铜皮距离，内孔挖空区正确返回正距离，`0.1 mil` 单位换算为 mil）；`pcb_mounting_hole_clearance` 在器件/走线/过孔之外补查外层非豁免铺铜实际铜皮，缺填充记录或解析异常判 UNVERIFIABLE，不伪装 PASS。
+- **盲审摘要几何与库字段事实补齐**：4.1 新增 `footprint_uuid` 到封装文档名/位号对照；4.4 输出覆铜孤岛数、精确包络及大钻孔孔心到各铺铜实际铜边的最近距离；4.10 输出真实丝印 `width` 替代「未提供线宽」错误说明；新增 4.14 异网焊盘-焊盘最小铜边净距与 4.15 按无序网络对汇总最小铜净距；运行时摘要新增 `production.sch.table` 器件属性表与系统库 `otherProperty`（`Supplier Footprint`/`Manufacturer Part`/`Value`）明细表。新增 `tests/test_silk_pour_geometry.py`（13 项测试），全仓回归 1767 → 1780。
+
 ## [0.9.283] - 2026-12-28
 
 - **修复 `pcb_mounting_hole_clearance` 板外假 PASS 漏洞（5 厂商真盲审抓出）**：旧实现只算孔心到板框线段距离，孔心落在板框外越远，距离反而越大，导致 `mounting-holes-m3` 的 H2（位于板外 61 mm）「距板边 >= 3.0 mm」判 PASS。现用 `_point_in_polygon` 判定孔心必须在板框轮廓内部，中心在板外时净距记负并判 FAIL（附 Violation 说明）。

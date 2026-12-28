@@ -1,0 +1,187 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "4be6b4f7b0a651e9",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1ff360817b92de703c2933a6f3b5139356a3f93f7e8e80a46c61e0c1a347618a",
+  "reviewed_ids": [
+    "X-SCH-5"
+  ],
+  "assertion_specs_sha256": {
+    "X-SCH-5": "75946ceb2181e76c"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "schematic-blocks-min",
+  "generated_at": "2026-12-28T11:00:09",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 VOUT_3V3 网络成员包含 U1.3，即 U1 pin3 确实接在 VOUT_3V3 上；该轨声明区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 之内，断言成立。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1313,
+      "usage": {
+        "prompt_tokens": 4216,
+        "completion_tokens": 83,
+        "total_tokens": 4299,
+        "prompt_tokens_details": {
+          "cached_tokens": 3968
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3968,
+        "prompt_cache_miss_tokens": 248
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "网表显示 U1.3 属于 VOUT_3V3，可确认连接关系；但原始工程数据摘要未提供该电源轨的实测/声明电压区间，也未提供 STM32F103 引脚允许电压范围或数据手册，无法验证 3.135–3.465 V 是否落在 3.0–3.6 V 内。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11266,
+      "usage": {
+        "completion_tokens": 191,
+        "completion_tokens_details": {
+          "reasoning_tokens": 100
+        },
+        "prompt_tokens": 4238,
+        "prompt_tokens_details": {
+          "cached_tokens": 4224
+        },
+        "total_characters": 0,
+        "total_tokens": 4429
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要网络表中 VOUT_3V3 的 13 个成员包含 U1.3，证实 U1 pin3 接至 VOUT_3V3 电源轨；断言声明的轨道电压区间 3.135–3.465 V 与引脚允许区间 3.0–3.6 V 做包含判断，3.135≥3.0 且 3.465≤3.6，完全落在允许范围内，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9157,
+      "usage": {
+        "prompt_tokens": 7418,
+        "completion_tokens": 2165,
+        "total_tokens": 9583
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表数据显示 U1.3 确实连接在网络 VOUT_3V3 上。断言中声明的电压区间 [3.135, 3.465] V 完全落在引脚允许区间 [3.0, 3.6] V 内，逻辑成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8219,
+      "usage": {
+        "prompt_tokens": 4879,
+        "completion_tokens": 92,
+        "total_tokens": 4971,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4879,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 92,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4879,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 1,
+    "retry_delay_s": 2.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

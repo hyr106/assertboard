@@ -371,10 +371,14 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
         "丝印层 ID 3=顶层、4=底层）"
     )
     out.append("")
-    out.append(
-        "> 丝印图元按采样点/折线中心线表示；PCB 文件未提供丝印线宽，"
-        "丝印压覆核对以中心线到铜环边缘的距离为准。"
+    unknown_w = sum(1 for m in marks if (w := _finite_num(getattr(m, "width_mil", None))) is None or w < 0)
+    silk_note = (
+        "> 丝印图元给出中心线折线点列与实际油墨线宽 width（mm）；核对丝印压覆须计入油墨半径（width/2），"
+        "闭合轮廓（首尾点重复或 R/CIRCLE）含闭合边，开放折线仅按实际相邻点连线；ARC/CIRCLE 已离散为弦段。"
     )
+    if unknown_w:
+        silk_note += f" 其中 {unknown_w} 条图元线宽未解析到（标 `未知`），此类图元油墨外沿无法精确核对。"
+    out.append(silk_note)
     out.append("")
     if shown_marks:
         for mk in shown_marks:
@@ -388,9 +392,11 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
             pts_txt = "→".join(pt_txt)
             if len(raw_pts) > 8:
                 pts_txt += f"…（另 {len(raw_pts) - 8} 点）"
+            wv = _finite_num(getattr(mk, "width_mil", None))
+            w_txt = f"{mm(wv)}mm" if wv is not None and wv >= 0 else "未知"
             out.append(
                 f"- L{mk.layer_id} {mk.record_id or '-'} {mk.kind} "
-                f"owner={mk.owner_designator or '-'} text={mk.text or '-'}: {pts_txt}"
+                f"width={w_txt} owner={mk.owner_designator or '-'} text={mk.text or '-'}: {pts_txt}"
             )
         if len(marks) > silk_limit:
             out.append(f"（丝印仅展示前 {silk_limit} 条；剩余 {len(marks) - silk_limit} 条未展示，不代表不存在）")
@@ -419,7 +425,7 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
         if _finite_num(p.x_mil) is not None and _finite_num(p.y_mil) is not None
         and (_finite_num(p.width_mil) or 0.0) > 0 and (_finite_num(p.height_mil) or 0.0) > 0
     ]
-    copper_pairs: list[tuple[float, str]] = []
+    copper_pairs: list[tuple[float, str, str, str, str]] = []
     for t in board.tracks:
         t_vals = [_finite_num(v) for v in (t.x1, t.y1, t.x2, t.y2, t.width_mil)]
         if not getattr(t, "source_geometry_known", True) or any(v is None for v in t_vals):
@@ -445,6 +451,7 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
                     mil_to_mm(gap),
                     f"直线 {t.net or '(空)'} record={t.record_id or '-'} L{t.layer_id} → "
                     f"焊盘 {p.designator}.{p.pin}({p.net or '空'})",
+                    t_net, p_net, "走线/圆弧-焊盘",
                 ))
     for arc in getattr(board, "arcs", []) or []:
         a_vals = [_finite_num(v) for v in (arc.x1, arc.y1, arc.x2, arc.y2, arc.width_mil, arc.angle_deg)]
@@ -472,6 +479,7 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
                     mil_to_mm(gap),
                     f"圆弧 {arc.net or '(空)'} record={arc.record_id or '-'} L{arc.layer_id} → "
                     f"焊盘 {p.designator}.{p.pin}({p.net or '空'})",
+                    a_net, p_net, "走线/圆弧-焊盘",
                 ))
     copper_pairs.sort(key=lambda item: (item[0], item[1]))
     out.append("")
@@ -482,14 +490,14 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
         out.append("")
         out.append("| 排名 | 最小净距(mm) | 走线/圆弧 → 焊盘 |")
         out.append("|---|---|---|")
-        for rank, (gap, label) in enumerate(copper_pairs[:8], 1):
+        for rank, (gap, label, *_rest) in enumerate(copper_pairs[:8], 1):
             out.append(f"| {rank} | {gap:.4f} | {label} |")
         out.append(f"- 共计算 {len(copper_pairs)} 对；全板最小净距 {copper_pairs[0][0]:.4f} mm（仅覆盖走线/圆弧与焊盘，不含覆铜实际铜皮）。")
     else:
         out.append("- 未找到可计算的同层异网走线-焊盘对")
 
     # 4.13 同层异网走线交叉与最小线间距（直线段精确计算）
-    line_pairs: list[tuple[float, str]] = []
+    line_pairs: list[tuple[float, str, str, str, str]] = []
     crossing: list[str] = []
     tracks_geom = [
         t for t in board.tracks
@@ -510,7 +518,7 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
             )
             if d <= 1e-6:
                 crossing.append(label)
-            line_pairs.append((mil_to_mm(gap), label))
+            line_pairs.append((mil_to_mm(gap), label, str(a.net), str(b.net), "走线-走线"))
     line_pairs.sort(key=lambda item: (item[0], item[1]))
     out.append("")
     out.append("### 4.13 同层异网走线交叉与最小线间距（mm；直线段精确计算）")
@@ -521,8 +529,87 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     if line_pairs:
         out.append("| 排名 | 线边缘最小间距(mm) | 走线对 |")
         out.append("|---|---|---|")
-        for rank, (gap, label) in enumerate(line_pairs[:5], 1):
+        for rank, (gap, label, *_rest) in enumerate(line_pairs[:5], 1):
             out.append(f"| {rank} | {gap:.4f} | {label} |")
+
+    # 4.14 同层/跨层可接触异网焊盘两两铜边净距（旋转矩形精确计算）
+    from .evidence.geometry import rect_rect_distance
+
+    pp_pairs: list[tuple[float, str, str, str, str]] = []
+    for i in range(len(pad_items)):
+        for j in range(i + 1, len(pad_items)):
+            p1, p2 = pad_items[i], pad_items[j]
+            try:
+                h1 = float(p1.hole_mil or 0.0)
+                h2 = float(p2.hole_mil or 0.0)
+            except (TypeError, ValueError):
+                continue
+            span1 = p1.layer_id == 12 or h1 > 0
+            span2 = p2.layer_id == 12 or h2 > 0
+            if not span1 and not span2 and p1.layer_id != p2.layer_id:
+                continue
+            p1_net, p2_net = str(p1.net or "").strip(), str(p2.net or "").strip()
+            if p1_net and p1_net == p2_net:
+                continue
+            a1 = _finite_num(getattr(p1, "angle_deg", 0.0)) or 0.0
+            a2 = _finite_num(getattr(p2, "angle_deg", 0.0)) or 0.0
+            try:
+                dist_mm = mil_to_mm(rect_rect_distance(
+                    p1.x_mil, p1.y_mil, p1.width_mil, p1.height_mil, a1,
+                    p2.x_mil, p2.y_mil, p2.width_mil, p2.height_mil, a2,
+                ))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(dist_mm):
+                continue
+            layer_txt = f"L{p1.layer_id}" if p1.layer_id == p2.layer_id else f"跨层L{p1.layer_id}/L{p2.layer_id}"
+            label = (
+                f"焊盘 {p1.designator}.{p1.pin}({p1_net or '空'}) ↔ "
+                f"{p2.designator}.{p2.pin}({p2_net or '空'}) {layer_txt}"
+            )
+            pp_pairs.append((dist_mm, label, p1_net, p2_net, "焊盘-焊盘"))
+    pp_pairs.sort(key=lambda item: (item[0], item[1]))
+    out.append("")
+    out.append("### 4.14 异网焊盘-焊盘最小铜边净距（mm；旋转矩形精确边缘距离，不含铺铜）")
+    out.append("")
+    if pp_pairs:
+        out.append("> 统计同层异网（含跨层通孔焊盘可接触组合）焊盘对铜边距离，排除同网络且非空网络焊盘对；不引用任何判定阈值。")
+        out.append("")
+        out.append("| 排名 | 铜边最小净距(mm) | 焊盘对 |")
+        out.append("|---|---|---|")
+        for rank, (gap, label, *_rest) in enumerate(pp_pairs[:6], 1):
+            out.append(f"| {rank} | {gap:.4f} | {label} |")
+        out.append(f"- 共计算 {len(pp_pairs)} 对焊盘组合；最小焊盘对净距 {pp_pairs[0][0]:.4f} mm。")
+    else:
+        out.append("- 未找到可计算的异网焊盘组合")
+
+    # 4.15 按网络对汇总最小铜净距（避免全板 Top-N 掩盖特定高压/异网对的净距）
+    netpair_best: dict[tuple[str, str], tuple[float, str, str]] = {}
+    for gap, label, n1, n2, kind in list(copper_pairs) + list(line_pairs) + list(pp_pairs):
+        if not n1 or not n2 or n1 == n2:
+            continue
+        key = (n1, n2) if n1 <= n2 else (n2, n1)
+        cur = netpair_best.get(key)
+        if cur is None or (gap, label) < (cur[0], cur[1]):
+            netpair_best[key] = (gap, label, kind)
+    np_rows = sorted(
+        [(g, f"{k[0]} ↔ {k[1]}", kind, label) for k, (g, label, kind) in netpair_best.items()],
+        key=lambda r: (r[0], r[1]),
+    )
+    out.append("")
+    out.append("### 4.15 异网铜净距按网络对最小值汇总（mm；走线/圆弧-焊盘、走线-走线、焊盘-焊盘，不含铺铜实际铜皮）")
+    out.append("")
+    if np_rows:
+        out.append(f"- 共统计 {len(np_rows)} 个有明确网络名的异网网络对，下表展示前 {min(len(np_rows), 50)} 个（按最小净距升序）：")
+        out.append("")
+        out.append("| 网络对 | 最小铜边净距(mm) | 取得最小值的图元对 | 类型 |")
+        out.append("|---|---|---|---|")
+        for gap, pair_name, kind, label in np_rows[:50]:
+            out.append(f"| {pair_name} | {gap:.4f} | {label} | {kind} |")
+        if len(np_rows) > 50:
+            out.append(f"（另有 {len(np_rows) - 50} 个净距更大的网络对未逐行列出）")
+    else:
+        out.append("- 无可按网络对汇总的异网铜对")
 
 
 def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> str:
@@ -746,6 +833,18 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
                 f"| {d} | {comp.x_mm:.3f} | {comp.y_mm:.3f} | {comp.side} "
                 f"| {ang_txt} | {fp} |"
             )
+        # 封装 UUID 原始映射（供核对 MPN 与封装 UUID 成对要求，纯文件字段）
+        fp_groups: dict[str, list[str]] = {}
+        for d in sorted(board.components, key=str):
+            comp = board.components[d]
+            fp_groups.setdefault(str(comp.footprint_uuid or ""), []).append(str(d))
+        if fp_groups:
+            out.append("- 封装文档 UUID 对照（`footprint_uuid` → 板上封装文档名；使用位号）：")
+            for fuuid in sorted(fp_groups):
+                sample_des = fp_groups[fuuid]
+                des_txt = ", ".join(sample_des[:16]) + (f" 等共 {len(sample_des)} 个" if len(sample_des) > 16 else "")
+                fp_name = board.footprint_names.get(fuuid, "(未取到)")
+                out.append(f"  - `{fuuid or '(空)'}` → {fp_name}；位号：{des_txt}")
         out.append("")
         out.append("### 4.2 板上焊盘网络（位号.引脚号=网络）")
         out.append("")
@@ -773,16 +872,93 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
 
         if board.pours:
             out.append("")
-            out.append("### 4.4 覆铜边框（仅边框，未含裁剪后的实际铜皮）")
+            out.append("### 4.4 覆铜（边框清单 + POURED 裁剪后实际铜皮摘要）")
             out.append("")
+            from .evidence.reference_plane import (
+                extract_pour_copper_paths,
+                point_to_pour_copper_distance_mil,
+                pour_copper_bbox_mil,
+            )
+
+            fp_map = board.filled_pours if isinstance(getattr(board, "filled_pours", None), dict) else {}
+            pour_valid_paths: dict[str, list] = {}
+            pour_order: list[str] = []
             for p in board.pours:
+                key = f"{p.record_id or ''}|{p.name or ''}|{p.layer_id}"
+                pour_order.append(key)
                 out.append(f"- 网络 {p.net or '(空)'}，层 {p.layer_id}，名称 {p.name or '(无)'}")
+                fills = fp_map.get(p.record_id) if p.record_id else None
+                paths = extract_pour_copper_paths(fills) if fills else None
+                if paths is None or not paths:
+                    out.append("  - POURED 实际铜皮：未取到有效填充记录（仅知覆铜边框，不能据此推断实际铜皮不存在）")
+                    continue
+                try:
+                    bx0, by0, bx1, by1 = pour_copper_bbox_mil(paths)
+                except (TypeError, ValueError, OverflowError):
+                    out.append("  - POURED 实际铜皮：填充记录解析受限，包络无法计算")
+                    continue
+                pour_valid_paths[key] = paths
+                out.append(
+                    f"  - POURED 实际铜皮（正铜 `fill=true`）：{len(paths)} 个铜皮孤岛，"
+                    f"总包络 X {mil_to_mm(bx0):.3f}..{mil_to_mm(bx1):.3f} mm、"
+                    f"Y {mil_to_mm(by0):.3f}..{mil_to_mm(by1):.3f} mm（非仅边框）"
+                )
+
+            # 大钻孔（孔径 >=60 mil≈1.524 mm，覆盖 M2/M2.5/M3 等机械安装孔）孔心到各铺铜实际铜边的解析净距
+            big_holes = []
+            seen_hole_xy: set[tuple[float, float]] = set()
+            for pad in sorted(board.pads, key=lambda x: (str(x.designator or ""), str(x.pin or ""))):
+                hm = _finite_num(getattr(pad, "hole_mil", None))
+                px, py = _finite_num(pad.x_mil), _finite_num(pad.y_mil)
+                if hm is None or hm < 60.0 or px is None or py is None:
+                    continue
+                if (px, py) in seen_hole_xy:
+                    continue
+                seen_hole_xy.add((px, py))
+                big_holes.append((pad, hm, px, py))
+            if big_holes and pour_order:
+                out.append("")
+                out.append("钻孔孔心到各铺铜 POURED 实际铜皮边界的最近距离（纯几何解析距离，不含判定阈值）：")
+                out.append("")
+                out.append("> 孔心落在铺铜铜皮上（不含内孔挖空区）记 `0.0000 mm`；半径 R 的净空圆与某铺铜实际铜皮重叠，当且仅当该表距离 `<= R`。"
+                           "位于内孔挖空（无铜区）内的孔心，其距离为该点到内孔铜边的正距离。")
+                out.append("")
+                hdr_keys = pour_order[:6]
+                out.append("| 钻孔（位号.引脚） | 孔心 X,Y (mm) | 孔径(mm) | " + " | ".join(
+                    f"{k.split('|')[1] or k.split('|')[0]}(L{k.split('|')[2]}) 铜边距离" for k in hdr_keys
+                ) + " |")
+                out.append("|---|---|---|" + "---|" * len(hdr_keys))
+                for pad, hm, px, py in big_holes[:12]:
+                    cells = []
+                    for k in hdr_keys:
+                        paths = pour_valid_paths.get(k)
+                        if paths is None:
+                            cells.append("未知")
+                            continue
+                        best_d = None
+                        for p_path in paths:
+                            try:
+                                d_m = point_to_pour_copper_distance_mil(px, py, p_path)
+                            except (TypeError, ValueError, OverflowError):
+                                best_d = None
+                                break
+                            if best_d is None or d_m < best_d:
+                                best_d = d_m
+                        cells.append(f"{mil_to_mm(best_d):.4f}" if best_d is not None else "未知")
+                    out.append(
+                        f"| {pad.designator}.{pad.pin} | {mil_to_mm(px):.3f},{mil_to_mm(py):.3f} "
+                        f"| {mil_to_mm(hm):.3f} | " + " | ".join(cells) + " |"
+                    )
+            out.append("")
+            out.append(
+                f"- 铺铜实际铜皮摘要覆盖情况：{len(pour_valid_paths)}/{len(board.pours)} 个铺铜已解析出正铜填充；"
+                f"未建模铜图元记录 {len(getattr(board, 'unmodeled_copper', []) or [])} 条。"
+            )
 
         if include_track_rule_scope and board.vias and (
             len(board.copper_layers) > 2
             or any((v.rule_name or "").strip() for v in board.vias)
         ):
-            from .evidence.pcb import mil_to_mm
             from .evidence.via_layers import load_via_layers
 
             try:
@@ -907,7 +1083,26 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
     out.append("- 原理图图页与图页坐标")
     if not (has_drc_rt and has_erc_rt):
         out.append("- ERC / DRC 检查报告")
-    out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框）")
+    pour_copper_partial = False
+    if board is not None and getattr(board, "pours", None):
+        from .evidence.reference_plane import extract_pour_copper_paths, pour_copper_bbox_mil
+
+        fp_map = board.filled_pours if isinstance(getattr(board, "filled_pours", None), dict) else {}
+        ok_cnt = 0
+        for p in board.pours:
+            fills = fp_map.get(p.record_id) if p.record_id else None
+            paths = extract_pour_copper_paths(fills) if fills else None
+            if paths:
+                try:
+                    pour_copper_bbox_mil(paths)
+                    ok_cnt += 1
+                except (TypeError, ValueError, OverflowError):
+                    pass
+        pour_copper_partial = ok_cnt == len(board.pours)
+    if pour_copper_partial:
+        out.append("- 覆铜实际铜皮的完整逐顶点坐标与自由铜皮间距全矩阵（4.4 已给出各铺铜孤岛数、总包络及大钻孔孔心到实际铜边的净距）")
+    else:
+        out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框或仅部分铺铜可解析，详见 4.4）")
     if not has_datasheet:
         out.append("- 器件数据手册内容")
 

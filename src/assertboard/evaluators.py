@@ -44,7 +44,12 @@ from .evidence.geometry import (
     segment_rect_distance,
 )
 from .evidence.pcb import MIL_TO_MM, PcbTrack, mil_to_mm
-from .evidence.reference_plane import extract_pour_copper_paths, merge_connected_gaps, reference_gaps
+from .evidence.reference_plane import (
+    extract_pour_copper_paths,
+    merge_connected_gaps,
+    point_to_pour_copper_distance_mil,
+    reference_gaps,
+)
 from .evidence.track_rules import project_track_minima
 from .evidence.via_layers import OUTER_LAYERS, load_via_layers
 from .evidence.nominal import nominal_si
@@ -7002,6 +7007,60 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
                         pcb_y_mm=f"{mil_to_mm(via.y_mil):.4f}",
                     )
                 )
+        # 非豁免铺铜（POURED 裁剪后实际铜皮）：螺母/螺丝可刮伤外层铜皮，仅豁免 exempt_nets。
+        # 半径 R 圆与铜皮孤岛重叠 <=> 圆心到铜皮边界距离 <= R（圆心在铜皮内距离记 0）。
+        for pour in getattr(board, "pours", []) or []:
+            if pour.layer_id not in (1, 2):
+                continue
+            p_net = str(pour.net or "").strip()
+            if p_net in exempt_nets:
+                continue
+            label = pour.name or pour.record_id or "?"
+            fp_map = board.filled_pours if isinstance(getattr(board, "filled_pours", None), dict) else {}
+            fills = fp_map.get(pour.record_id) if pour.record_id else None
+            if not getattr(pour, "has_fill_record", False) or not fills:
+                uncertain.append(
+                    f"非豁免铺铜 {label}（层 {pour.layer_id}，网络 {p_net or '(空)'}）缺少 POURED 实际铜皮记录，"
+                    f"无法核对安装孔 {hlabel} 净空"
+                )
+                continue
+            paths = extract_pour_copper_paths(fills)
+            if paths is None or not paths:
+                uncertain.append(
+                    f"非豁免铺铜 {label}（层 {pour.layer_id}）实际铜皮路径为空或解析失败，"
+                    f"无法核对安装孔 {hlabel} 净空"
+                )
+                continue
+            pour_min_d: float | None = None
+            pour_bad = False
+            for p_path in paths:
+                try:
+                    d_isl = point_to_pour_copper_distance_mil(hx, hy, p_path)
+                except (TypeError, ValueError, OverflowError):
+                    pour_bad = True
+                    break
+                if not math.isfinite(d_isl):
+                    pour_bad = True
+                    break
+                if pour_min_d is None or d_isl < pour_min_d:
+                    pour_min_d = d_isl
+            if pour_bad or pour_min_d is None:
+                uncertain.append(f"非豁免铺铜 {label} 铜皮几何距离计算失败，无法核对安装孔 {hlabel} 净空")
+                continue
+            if pour_min_d + 1e-6 < keepout_r_mil:
+                violations.append(
+                    Violation(
+                        net=p_net,
+                        expected=f"安装孔 {hlabel} 半径 {keepout_r_mm:g} mm 内禁止非豁免铺铜铜皮",
+                        actual=(
+                            f"层 {pour.layer_id} 铺铜 {label}（网络 {p_net or '(空)'}）实际铜皮"
+                            f"距孔心 {mil_to_mm(max(0.0, pour_min_d)):.4f} mm（0 表示孔心在铜皮内）"
+                        ),
+                        detail="非豁免铺铜实际铜皮侵入安装孔螺帽/铜柱净空区（按 POURED 解析边界精确计算）",
+                        pcb_x_mm=f"{mil_to_mm(hx):.4f}",
+                        pcb_y_mm=f"{mil_to_mm(hy):.4f}",
+                    )
+                )
 
     evidence = f"PCB 安装孔净空检查：核对 {len(holes)} 个安装孔（净空半径 {keepout_r_mm:g} mm），发现 {len(violations)} 处侵入"
     if uncertain:
@@ -10048,7 +10107,12 @@ def _int_field(mapping: dict, key: str, default: int = 0):
 
 @evaluator("pcb_silkscreen_over_pad")
 def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
-    """检查同面丝印图元（顶层丝印 3 / 底层丝印 4）是否压覆贴片焊盘裸铜区（防 SMT 虚焊）。"""
+    """检查同面丝印图元（顶层丝印 3 / 底层丝印 4）是否压覆贴片焊盘裸铜区（防 SMT 虚焊）。
+
+    几何口径：中心线折线（含闭合边、圆弧弦段）到旋转焊盘矩形的距离，须大于「线宽/2 + margin_mm」；
+    仅中心线不压焊盘但油墨边缘压铜同样判 FAIL。真实文件丝印缺线宽（NaN）时判 UNVERIFIABLE；
+    手工构造 `PcbSilkMark` 未传 `width_mil`（None）时按中心线兼容旧夹具。
+    """
     error = silkscreen_over_pad_intent_error(a.params)
     if error:
         return _error(a, error)
@@ -10106,6 +10170,15 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
         side = silk_to_copper.get(mk.layer_id)
         if side is None:
             continue
+        # 实际油墨线宽半径：中心线到焊盘距离须 > width/2 + margin 才不压覆。
+        raw_sw = getattr(mk, "width_mil", None)
+        if raw_sw is None:
+            half_silk_mil = 0.0
+        elif not _finite_nums(raw_sw) or raw_sw < 0:
+            uncertain = True
+            continue
+        else:
+            half_silk_mil = float(raw_sw) / 2.0
         sample_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
         if not all(
             isinstance(pt, (tuple, list)) and len(pt) == 2 and _finite_nums(pt[0], pt[1])
@@ -10132,7 +10205,7 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
                     uncertain = True
                     pair_uncertain = True
                     break
-                if d_pt <= 1e-6:
+                if d_pt - half_silk_mil <= 1e-6:
                     hit = True
                     break
             if pair_uncertain:
@@ -10151,7 +10224,7 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
                         uncertain = True
                         pair_uncertain = True
                         break
-                    if d <= 1e-6:
+                    if d - half_silk_mil <= 1e-6:
                         hit = True
                         break
             if pair_uncertain:
@@ -10166,8 +10239,11 @@ def eval_pcb_silkscreen_over_pad(a: Assertion, ctx: Context) -> Result:
                         designator=pad.designator,
                         pin=pad.pin,
                         net=pad.net,
-                        expected=f"同面丝印不得压覆焊盘 {pad.designator}.{pad.pin}（退让 >= {mil_to_mm(margin_mil):g} mm）",
-                        actual=f"丝印图元 {mk.text or mk.kind}({mk.record_id or '?'}) 落入焊盘裸铜区",
+                        expected=f"同面丝印（含油墨线宽半径）不得压覆焊盘 {pad.designator}.{pad.pin}（退让 >= {mil_to_mm(margin_mil):g} mm）",
+                        actual=(
+                            f"丝印图元 {mk.text or mk.kind}({mk.record_id or '?'})（线宽 "
+                            f"{mil_to_mm(2 * half_silk_mil):.4f} mm）油墨边侵入焊盘裸铜区"
+                        ),
                         detail="丝印油墨覆盖焊盘易引起 SMT 贴片虚焊/锡珠",
                         pcb_x_mm=f"{mil_to_mm(pad.x_mil):.4f}",
                         pcb_y_mm=f"{mil_to_mm(pad.y_mil):.4f}",

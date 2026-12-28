@@ -1,0 +1,252 @@
+{
+  "selection_rule": "All 14 candidates that were not 4/4 PASS among the 4 available vendors in blind-rt-digest-4vendor-2026-12-28",
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "zeoapi_excluded_reason": "zeoapi/gpt-6.2-astra quota exhausted (pre-charge exceeds balance); no doomed 403 calls",
+  "cases": {
+    "breath-led": [
+      {
+        "assertion_id": "X-BREATH-6",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "UNVERIFIABLE",
+          "PASS"
+        ],
+        "after": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS"
+        ]
+      }
+    ],
+    "dfm-prod-min": [
+      {
+        "assertion_id": "X-DFM-12",
+        "before": [
+          "PASS",
+          "FAIL",
+          "FAIL",
+          "PASS"
+        ],
+        "after": [
+          "FAIL",
+          "FAIL",
+          "FAIL",
+          "PASS"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-13",
+        "before": [
+          "PASS",
+          "FAIL",
+          "PASS",
+          "FAIL"
+        ],
+        "after": [
+          "PASS",
+          "FAIL",
+          "PASS",
+          "PASS"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-14",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "FAIL",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-3",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "UNVERIFIABLE"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-5",
+        "before": [
+          "UNVERIFIABLE",
+          "UNVERIFIABLE",
+          "PASS",
+          "UNVERIFIABLE"
+        ],
+        "after": [
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS",
+          "UNVERIFIABLE"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-6",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "PASS",
+          "UNVERIFIABLE",
+          "UNVERIFIABLE",
+          "PASS"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-7",
+        "before": [
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS",
+          "FAIL"
+        ]
+      },
+      {
+        "assertion_id": "X-DFM-9",
+        "before": [
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS",
+          "UNVERIFIABLE"
+        ],
+        "after": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS"
+        ]
+      }
+    ],
+    "hv-creepage-min": [
+      {
+        "assertion_id": "X-HV-1",
+        "before": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "UNVERIFIABLE"
+        ],
+        "after": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ]
+      }
+    ],
+    "ldo-3v3-min": [
+      {
+        "assertion_id": "X-LDO-8",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS"
+        ]
+      },
+      {
+        "assertion_id": "X-LDO-9",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ]
+      }
+    ],
+    "mounting-holes-m3": [
+      {
+        "assertion_id": "X-MH-1",
+        "before": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "UNVERIFIABLE"
+        ],
+        "after": [
+          "FAIL",
+          "PASS",
+          "PASS",
+          "PASS"
+        ]
+      }
+    ],
+    "schematic-blocks-min": [
+      {
+        "assertion_id": "X-SCH-5",
+        "before": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ],
+        "after": [
+          "PASS",
+          "UNVERIFIABLE",
+          "PASS",
+          "PASS"
+        ]
+      }
+    ]
+  },
+  "totals": {
+    "candidates": 14,
+    "slots": 56,
+    "ok_before": 56,
+    "ok_after": 56,
+    "verdicts_before": {
+      "PASS": 36,
+      "UNVERIFIABLE": 16,
+      "FAIL": 4
+    },
+    "verdicts_after": {
+      "PASS": 38,
+      "UNVERIFIABLE": 11,
+      "FAIL": 7
+    },
+    "unanimous_pass_before": 0,
+    "unanimous_pass_after": 3
+  }
+}

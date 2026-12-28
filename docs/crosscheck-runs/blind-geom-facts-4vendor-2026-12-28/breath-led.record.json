@@ -1,0 +1,187 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "fd843a0efb878a06",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "6af1e6ddc9083276683c6381aedd0aaa93430038fa1ecd90325d908c732c49d2",
+  "reviewed_ids": [
+    "X-BREATH-6"
+  ],
+  "assertion_specs_sha256": {
+    "X-BREATH-6": "75220f19dd9de55f"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "breath-led",
+  "generated_at": "2026-12-28T10:56:20",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时原理图器件属性表中 20 个器件的 Supplier Footprint 与 MPN 逐项与系统库 otherProperty 同名字段一致（如 C1/C2/C3 为 0603 与 CL10A106KP8NNNC、J1 为 SMD 与 TYPE-C-31-M-12、J2 为 XH2.54-2PSMD 与 XH2.54-2P、U3 为 ESOP-8 与 TP4056），且连接器/IC 的 Value 两侧均为空，符合断言限定的可比对字段范围。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2109,
+      "usage": {
+        "prompt_tokens": 27511,
+        "completion_tokens": 150,
+        "total_tokens": 27661,
+        "prompt_tokens_details": {
+          "cached_tokens": 27264
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 27264,
+        "prompt_cache_miss_tokens": 247
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时器件属性表中20个器件均按立创编号映射到系统库12个条目，Supplier Footprint 与 Manufacturer Part 全部一致；例如 J1/C165948 均为 SMD、TYPE-C-31-M-12，U3/C9900002169 均为 ESOP-8、TP4056，其余条目亦逐项相符。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8390,
+      "usage": {
+        "completion_tokens": 184,
+        "completion_tokens_details": {
+          "reasoning_tokens": 95
+        },
+        "prompt_tokens": 27649,
+        "prompt_tokens_details": {
+          "cached_tokens": 3377
+        },
+        "total_characters": 0,
+        "total_tokens": 27833
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时原理图器件属性表与系统库 otherProperty 在 Supplier Footprint、Manufacturer Part 两字段逐项一致：如 C19702 均为 0603/CL10A106KP8NNNC、C90760 均为 SOIC-8/LMC555CMX/NOPB、C9900002169 均为 ESOP-8/TP4056、C165948 均为 SMD/TYPE-C-31-M-12、C9900004348 均为 XH2.54-2PSMD/XH2.54-2P，12 个立创编号两侧清单一一对应无差异。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7202,
+      "usage": {
+        "prompt_tokens": 28980,
+        "completion_tokens": 325,
+        "total_tokens": 29305
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "对比「运行时原理图器件属性表」与「立创系统库器件查询记录」，所有20个器件（如C1-C6, R1-R8, U1-U3等）的 Supplier Footprint 和 Manufacturer Part 字段在两侧完全一致。Value 字段在连接器/IC 侧均为空，符合断言中关于可比对字段的限定条件，数据自洽。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5938,
+      "usage": {
+        "prompt_tokens": 35073,
+        "completion_tokens": 113,
+        "total_tokens": 35186,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 21761,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 13312,
+            "output_tokens": 113,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 13312,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 35073,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 1,
+    "retry_delay_s": 2.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

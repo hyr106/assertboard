@@ -1,0 +1,189 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "c1e678eb1ce8f974",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "a2bb3bd717f91d6978719f865969610f1537fe439640f9e931114ed0c35ac678",
+  "reviewed_ids": [
+    "X-MH-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-MH-1": "78c2fc1beb2bcfb3"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "mounting-holes-m3",
+  "generated_at": "2026-12-28T10:59:58",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H1(4.064,15.875) 与 H2(25.933,15.875) 的孔心到 GND_BOTTOM(L2) 铺铜实际铜边距离均为 0.0000 mm，即孔心落在铺铜铜皮上，半径 2.5 mm 净空圆与铜皮重叠，违反净空区内无非 GND 铜皮的要求（该铺铜为 GND 网络，但断言要求净空区内不得有铜皮/器件，且孔心距板边 H1 为 4.064 mm、H2 为 4.064 mm 满足 3.0 mm，但净空条件不成立）。",
+      "confidence": "unknown",
+      "reason_conflict": true,
+      "conflict_hint": "满足",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1985,
+      "usage": {
+        "prompt_tokens": 12547,
+        "completion_tokens": 163,
+        "total_tokens": 12710,
+        "prompt_tokens_details": {
+          "cached_tokens": 3584
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3584,
+        "prompt_cache_miss_tokens": 8963
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "H1(4.064,15.875)与H2(25.933,15.875)距最近板边分别为4.064 mm和4.115 mm，均满足≥3.0 mm；所列非GND走线、过孔、焊盘及其他器件图元均未进入两孔中心半径2.5 mm范围，孔附近铺铜为GND_BOTTOM，属于豁免网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [
+        "模型输出被 max_tokens=2048 截断（finish_reason='length'）。已生成 2048 tokens，其中 reasoning_tokens=2047。\n推理模型的 reasoning_tokens 计入该预算，请调大 max_tokens 后重试。"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 24530,
+      "usage": {
+        "completion_tokens": 1481,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1378
+        },
+        "prompt_tokens": 12613,
+        "prompt_tokens_details": {
+          "cached_tokens": 12288
+        },
+        "total_characters": 0,
+        "total_tokens": 14094
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "H1(4.064,15.875)、H2(25.933,15.875)孔心均位于板框(0..29.997 × 0..19.990)内部，距最近板边均为4.064mm（左/右边）和4.115mm（顶边），满足>=3.0mm。半径2.5mm净空区内仅触及豁免的GND底层覆铜（4.4节两孔孔心距GND_BOTTOM铜边0.0000mm）及孔自身的空网络焊盘；最近的非GND对象（C1.2焊盘约5.33mm、SDA/VCC走线约5.6mm以上、J1各引脚>5.7mm、过孔>9mm）均远在净空区外，无非GND铜皮、过孔或其他器件侵入。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10265,
+      "usage": {
+        "prompt_tokens": 16204,
+        "completion_tokens": 1950,
+        "total_tokens": 18154
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "1. 距板边检查：H1(4.064, 15.875)与H2(25.933, 15.875)位于板框(0..29.997, 0..19.990)内部，且中心到最近板边的距离分别为4.064mm和4.115mm，均大于3.0mm。2. 净空区检查：H1/H2半径2.5mm范围内（X:1.564~6.564/23.433~28.433, Y:13.375~18.375）无其他器件焊盘或走线；虽然底层有GND铺铜覆盖孔心（距离0.0000mm），但断言明确豁免GND网络，故无非GND铜皮违规。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5327,
+      "usage": {
+        "prompt_tokens": 15866,
+        "completion_tokens": 234,
+        "total_tokens": 16100,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 15866,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 234,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 15866,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 1,
+    "retry_delay_s": 2.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

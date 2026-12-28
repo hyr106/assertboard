@@ -231,6 +231,10 @@ class PcbSilkMark:
     owner_designator: str = ""
     record_id: str = ""
     points: tuple[tuple[float, float], ...] = ()
+    # 实际油墨线宽（mil，来自 POLY/LINE/ARC 的 width 或 STRING 的 strokeWidth）。
+    # 真实文件解析时宽度字段缺失/非法记为 NaN（求值端按证据不足降级 UNVERIFIABLE）；
+    # 手工构造的测试夹具若未传该字段（None），求值端按历史中心线口径处理。
+    width_mil: float | None = None
 
 
 @dataclass
@@ -574,6 +578,80 @@ def _parse_path(path: list) -> tuple[list[tuple[float, float]], bool]:
             continue
         i += 1
     return pts, has_arc
+
+
+def _parse_silk_polyline(path: object) -> tuple[list[tuple[float, float]], bool]:
+    """解析丝印 `POLY.path` 为连续中心线折线，返回 ``(点集, 是否闭合图形)``。
+
+    与通用 `_parse_path` 的区别：
+    - `ARC angle endX endY` 按有符号圆心角离散成弦段（步长 ≤5°，与 TPcbArc DOT 同角度口径），
+      不再只丢一个终点导致弧线中段漏检；
+    - `CIRCLE cx cy r` 离散为闭合圆环（48 等分），不再只取外接正方形两个对角点；
+    - 闭合轮廓（`path` 首尾点重复或 `R`/`CIRCLE` 图元）返回 `closed=True`；开放折线/单段 ARC 返回 `False`。
+    """
+    from .geometry import arc_points
+
+    if not isinstance(path, list) or not path:
+        return [], False
+    first = path[0]
+    if isinstance(first, str):
+        tag = first.upper()
+        if tag == "R" and len(path) >= 5 and all(_finite_number(v) for v in path[1:5]):
+            x, y, w, h = (float(v) for v in path[1:5])
+            rot = float(path[5]) if len(path) >= 6 and _finite_number(path[5]) else 0.0
+            pts = [(x, y), (x + w, y), (x + w, y - h), (x, y - h)]
+            if rot != 0.0:
+                cx, cy = x + w / 2.0, y - h / 2.0
+                pts = [(cx + (px - cx) * math.cos(math.radians(rot)) - (py - cy) * math.sin(math.radians(rot)),
+                        cy + (px - cx) * math.sin(math.radians(rot)) + (py - cy) * math.cos(math.radians(rot)))
+                       for px, py in pts]
+            return pts, True
+        if tag == "CIRCLE" and len(path) >= 4:
+            if not all(_finite_number(v) for v in path[1:4]):
+                return [], True
+            cx, cy, r = float(path[1]), float(path[2]), abs(float(path[3]))
+            if r <= 0:
+                return [], True
+            return [(cx + r * math.cos(2.0 * math.pi * k / 48),
+                     cy + r * math.sin(2.0 * math.pi * k / 48)) for k in range(49)], True
+
+    pts: list[tuple[float, float]] = []
+    i = 0
+    n = len(path)
+    while i < n:
+        item = path[i]
+        if isinstance(item, str):
+            cmd = item.upper()
+            if cmd == "L":
+                if i + 2 < n and _finite_number(path[i + 1]) and _finite_number(path[i + 2]):
+                    pts.append((float(path[i + 1]), float(path[i + 2])))
+                    i += 3
+                    continue
+                i += 1
+                continue
+            if cmd in {"ARC", "CARC", "A"}:
+                if i + 3 < n and all(_finite_number(path[k]) for k in (i + 1, i + 2, i + 3)):
+                    ang, ex, ey = float(path[i + 1]), float(path[i + 2]), float(path[i + 3])
+                    if not pts:
+                        pts.append((ex, ey))
+                    else:
+                        steps = max(4, min(96, int(math.ceil(abs(ang) / 5.0))))
+                        seg = arc_points(pts[-1][0], pts[-1][1], ex, ey, ang, "DOT", steps=steps)
+                        pts.extend(seg[1:] if len(seg) > 1 else [(ex, ey)])
+                    i += 4
+                    continue
+                i += 1
+                continue
+            i += 1
+            continue
+        if _finite_number(item) and i + 1 < n and _finite_number(path[i + 1]):
+            pts.append((float(item), float(path[i + 1])))
+            i += 2
+            continue
+        i += 1
+    # 实测 .epcb2 约定：闭合轮廓 path 首尾点显式重复；开放折线/单段 ARC 拐角首尾点不同，不补假闭合弦。
+    closed = len(pts) >= 2 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= 1e-6
+    return pts, closed
 
 
 def _parse_polygons(path) -> tuple[list[list[tuple[float, float]]], bool]:
@@ -1042,6 +1120,9 @@ def load_pcb(path: str) -> PcbBoard:
             rx, ry = _rotate(px, py, comp.angle)
             return (comp.x_mil + rx, comp.y_mil + ry)
 
+        raw_w = rec_b.get("strokeWidth") if rt == "STRING" else rec_b.get("width")
+        w_mil = float(raw_w) if _finite_number(raw_w) and float(raw_w) >= 0 else float("nan")
+
         if rt == "STRING":
             xv, yv = rec_b.get("x"), rec_b.get("y")
             if _finite_number(xv) and _finite_number(yv):
@@ -1056,27 +1137,41 @@ def load_pcb(path: str) -> PcbBoard:
                         owner_designator=owner,
                         record_id=rid,
                         points=((bx, by),),
+                        width_mil=w_mil,
                     )
                 )
         elif rt in ("LINE", "ARC"):
             if all(_finite_number(rec_b.get(k)) for k in ("startX", "startY", "endX", "endY")):
-                p1 = _xform(float(rec_b["startX"]), float(rec_b["startY"]))
-                p2 = _xform(float(rec_b["endX"]), float(rec_b["endY"]))
+                sx, sy = float(rec_b["startX"]), float(rec_b["startY"])
+                ex, ey = float(rec_b["endX"]), float(rec_b["endY"])
+                local_pts = [(sx, sy), (ex, ey)]
+                if rt == "ARC" and _finite_number(rec_b.get("angle")) and float(rec_b["angle"]) != 0.0:
+                    from .geometry import arc_points
+
+                    ang = float(rec_b["angle"])
+                    steps = max(4, min(96, int(math.ceil(abs(ang) / 5.0))))
+                    sampled = arc_points(sx, sy, ex, ey, ang, "DOT", steps=steps)
+                    if sampled:
+                        local_pts = sampled
+                xpts_arc = tuple(_xform(px, py) for px, py in local_pts)
                 board.silk_marks.append(
                     PcbSilkMark(
                         layer_id=eff_layer,
                         kind=rt.lower(),
-                        x_mil=(p1[0] + p2[0]) / 2.0,
-                        y_mil=(p1[1] + p2[1]) / 2.0,
+                        x_mil=(xpts_arc[0][0] + xpts_arc[-1][0]) / 2.0,
+                        y_mil=(xpts_arc[0][1] + xpts_arc[-1][1]) / 2.0,
                         owner_designator=owner,
                         record_id=rid,
-                        points=(p1, p2),
+                        points=xpts_arc,
+                        width_mil=w_mil,
                     )
                 )
         elif rt == "POLY":
-            pts, _ = _parse_path(rec_b.get("path") or [])
+            pts, closed = _parse_silk_polyline(rec_b.get("path") or [])
             if pts:
-                xpts = tuple(_xform(px, py) for px, py in pts)
+                xpts = [_xform(px, py) for px, py in pts]
+                if closed and len(xpts) >= 2 and xpts[-1] != xpts[0]:
+                    xpts.append(xpts[0])
                 cx = sum(p[0] for p in xpts) / len(xpts)
                 cy = sum(p[1] for p in xpts) / len(xpts)
                 board.silk_marks.append(
@@ -1087,7 +1182,8 @@ def load_pcb(path: str) -> PcbBoard:
                         y_mil=cy,
                         owner_designator=owner,
                         record_id=rid,
-                        points=xpts,
+                        points=tuple(xpts),
+                        width_mil=w_mil,
                     )
                 )
 

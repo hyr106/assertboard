@@ -1758,6 +1758,16 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
         side = silk_to_copper.get(mk.layer_id)
         if side is None:
             continue
+        # 计入实际丝印线宽半径（width_mil=None 为手工构造夹具未指定线宽，按中心线兼容；
+        # 真实文件解析缺宽记 NaN，走下方非有限分支判 UNVERIFIABLE）。
+        raw_sw = getattr(mk, "width_mil", None)
+        if raw_sw is None:
+            half_silk_mil = 0.0
+        elif not _finite(raw_sw) or raw_sw < 0:
+            uncertain = True
+            continue
+        else:
+            half_silk_mil = float(raw_sw) / 2.0
         sample_pts = list(mk.points) if mk.points else [(mk.x_mil, mk.y_mil)]
         if not all(
             isinstance(pt, (tuple, list)) and len(pt) == 2 and _finite(pt[0], pt[1])
@@ -1766,7 +1776,7 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
             uncertain = True
             continue
         for v in vias_by_side[side]:
-            r = v.diameter_mil / 2.0 + margin_mil
+            r = v.diameter_mil / 2.0 + margin_mil + half_silk_mil
             if not math.isfinite(r):
                 uncertain = True
                 continue
@@ -1809,8 +1819,11 @@ def eval_pcb_silkscreen_over_via(a: Assertion, ctx: Context) -> Result:
                 violations.append(
                     Violation(
                         net=v.net,
-                        expected=f"同面丝印不得压覆过孔（退让 >= {a.params.get('margin_mm', 0.0):g} mm）",
-                        actual=f"丝印 {mk.text or mk.kind}({mk.record_id or '?'}) 落入过孔（{v.net or '无网络'}）铜环区",
+                        expected=f"同面丝印（含线宽半径）不得压覆过孔（退让 >= {a.params.get('margin_mm', 0.0):g} mm）",
+                        actual=(
+                            f"丝印 {mk.text or mk.kind}({mk.record_id or '?'})（线宽 "
+                            f"{mil_to_mm(2 * half_silk_mil):.4f} mm）侵入过孔（{v.net or '无网络'}）铜环区"
+                        ),
                         detail="丝印油墨上过孔焊盘/入孔易导致焊接不良或阻焊开窗不一致",
                         pcb_x_mm=f"{mil_to_mm(v.x_mil):.4f}",
                         pcb_y_mm=f"{mil_to_mm(v.y_mil):.4f}",
