@@ -1,0 +1,210 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "4382aae454abf67b",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "a2bb3bd717f91d6978719f865969610f1537fe439640f9e931114ed0c35ac678",
+  "reviewed_ids": [
+    "X-MH-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-MH-1": "78c2fc1beb2bcfb3"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "mounting-holes-m3",
+  "generated_at": "2026-12-28T15:04:45",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H1 孔心 (4.064,15.875) 距板边 X=0 仅 4.064 mm、距上边 Y=19.990 仅 4.115 mm，H2 孔心 (25.933,15.875) 距右边 X=29.997 仅 4.064 mm，均满足 >=3.0 mm；但 4.4 节显示 H1.1、H2.1 孔心到 GND_BOTTOM(L2) 铺铜实际铜皮边界距离为 0.0000 mm，即孔心落在铺铜铜皮上，半径 2.5 mm 净空圆内存在铜皮，不满足净空要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2890,
+      "usage": {
+        "prompt_tokens": 18650,
+        "completion_tokens": 168,
+        "total_tokens": 18818,
+        "prompt_tokens_details": {
+          "cached_tokens": 3328
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3328,
+        "prompt_cache_miss_tokens": 15322
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "H1.1、H2.1 均为空网络而非 GND，其 6.000×6.000 mm 多层焊盘以孔心为中心，扣除 3.200 mm 孔后仍有铜进入半径 2.5 mm 的净空区。虽然两孔中心距最近板边均约 4.064 mm，满足 ≥3.0 mm，但净空条件已被违反。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 52203,
+      "usage": {
+        "completion_tokens": 2951,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2851
+        },
+        "prompt_tokens": 18623,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 21574
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "板边距离：H1(4.064,15.875) 与 H2(25.933,15.875) 中心均在板框内，H1 最近板边为左侧 4.064 mm、H2 最近为右侧 4.064 mm，均 >= 3.0 mm。净空检查：以孔心为圆心、半径 2.5 mm 的净空区内，4.8 走线表中最近的非 GND 走线（SDA/SCL 段）距 H1/H2 中心均 >5.7 mm，4.9 过孔中最近者（SCL 过孔 10.854,6.039）距 H1 约 12 mm，4.7 焊盘中最近的非空网络焊盘（J1.3 SCL，3.830,10.160）距 H1 约 5.72 mm，均不侵入净空区；4.4 显示 H1/H2 孔心落在 GND_BOTTOM 铺铜上（距离 0.0000 mm），但 GND 属 exempt_nets 豁免网络，不构成违规。净空区内无非 GND 走线、过孔、焊盘或其他器件。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [
+        "verdict 取值非法: ''"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 47264,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 812,
+        "completion_tokens": 1755,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 411,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 17.9,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 37298,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 37298,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 39053
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "板框为 29.997×19.990 mm 矩形，H1(4.064, 15.875) 与 H2(25.933, 15.875) 均位于板框内，距最近板边距离均为 4.064 mm（距上板边 4.115 mm），满足 >= 3.0 mm 要求。全板唯一铺铜为底层 GND_BOTTOM（网络 GND，属于豁免网络），未建模铜图元为 0；其余全部器件焊盘（最近为 J1 焊盘边缘距 H1 中心 4.865 mm、C1 焊盘边缘距 H2 中心 >4.6 mm）、36 段非 GND 走线（SCL/SDA/VCC）及非 GND 过孔（SCL 位于 10.854, 6.039）均在 H1/H2 半径 2.5 mm 净空区之外。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 41875,
+      "usage": {
+        "prompt_tokens": 19176,
+        "completion_tokens": 309,
+        "total_tokens": 19485,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 19176,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 239,
+            "totalTokenCount": 19485,
+            "thoughtsTokenCount": 70,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 19176,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 70
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

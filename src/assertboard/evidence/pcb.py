@@ -235,6 +235,12 @@ class PcbSilkMark:
     # 真实文件解析时宽度字段缺失/非法记为 NaN（求值端按证据不足降级 UNVERIFIABLE）；
     # 手工构造的测试夹具若未传该字段（None），求值端按历史中心线口径处理。
     width_mil: float | None = None
+    # 是否为器件位号 Designator 的可见 ATTR 文字（layerId 为 3/4 的真实丝印文字）。
+    # 位号文字参与丝印图元清单与丝印油墨检查，但不作为 1 脚/极性标记候选。
+    is_designator: bool = False
+    font_size_mil: float | None = None
+    origin: str = ""
+    angle_deg: float = 0.0
 
 
 @dataclass
@@ -1197,5 +1203,50 @@ def load_pcb(path: str) -> PcbBoard:
         for h, b in fp_d:
             if h.get("type") in ("STRING", "LINE", "ARC", "POLY"):
                 _add_silk(h, b, comp)
+
+    # 器件位号 Designator 的可见 ATTR 文字也是绘制在丝印层上的真实文字油墨。
+    # 与封装内 STRING 不同，board_doc 的 Designator ATTR 的 x/y 已是板坐标绝对值，
+    # layerId 已是最终丝印层（顶器件=3、底器件=4），不能再走 _xform 二次旋转/换层。
+    for h, b in board_doc:
+        if h.get("type") != "ATTR" or not b:
+            continue
+        if _s(b.get("key")) != "Designator" or not bool(b.get("valueVisible", True)):
+            continue
+        lid = b.get("layerId")
+        if type(lid) is not int or lid not in (3, 4):
+            continue
+        comp = comp_by_cid.get(_s(b.get("parentId")))
+        if comp is None or comp.designator not in board.components:
+            continue
+        xv, yv = b.get("x"), b.get("y")
+        if not (_finite_number(xv) and _finite_number(yv)):
+            continue
+        text_val = _s(b.get("value"))
+        if not text_val:
+            continue
+        bx, by = float(xv), float(yv)
+        raw_sw = b.get("strokeWidth")
+        w_mil = float(raw_sw) if _finite_number(raw_sw) and float(raw_sw) >= 0 else float("nan")
+        raw_fs = b.get("fontSize")
+        fs_mil = float(raw_fs) if _finite_number(raw_fs) and float(raw_fs) > 0 else None
+        raw_ang = b.get("angle")
+        ang = float(raw_ang) if _finite_number(raw_ang) else 0.0
+        board.silk_marks.append(
+            PcbSilkMark(
+                layer_id=lid,
+                kind="string",
+                x_mil=bx,
+                y_mil=by,
+                text=text_val,
+                owner_designator=comp.designator,
+                record_id=str(h.get("id") or ""),
+                points=((bx, by),),
+                width_mil=w_mil,
+                is_designator=True,
+                font_size_mil=fs_mil,
+                origin=_s(b.get("origin")),
+                angle_deg=ang,
+            )
+        )
 
     return board

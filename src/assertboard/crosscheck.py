@@ -1139,6 +1139,40 @@ def _agrees_with_violation(text: str, idx: int) -> bool:
     return any(w in seg for w in _VIOLATION_CONTEXT)
 
 
+#: FAIL 侧「局部条件满足 / 全称被否定，但整体违反」句式中，紧跟转折后的明确违反结论词。
+#: 2026-12-28 真盲审实测误报：X-DFM-12 / X-MH-1 多条 FAIL 理由写
+#: 「并非...均满足」「板边条件虽满足，但净空条件已被违反」「满足 3.0 mm，但净空条件不成立」，
+#: 被「满足」误标 reason_conflict=True，而模型结论与理由本自洽。
+_CONTRAST_FAIL_WORDS = ("违反", "违规", "不满足", "未满足", "不符合", "不成立", "并非", "超限")
+_UNIVERSAL_NEGATORS = ("并非", "并不是", "绝不是")
+_FULL_STOP_CHARS = "。！!？?\n"
+
+
+def _is_satisfaction_negated_or_refuted(text: str, pos: int, length: int) -> bool:
+    """FAIL 侧判定「满足 / 符合」是否处于被否定的全称命题或让步后整体违反的局部子句。"""
+    # ① 同一分句内前文的「并非 / 并不是 / 绝不是」否定「均满足」（如「并非 C1 任一焊盘均满足上限」）
+    head_start = max(pos - 40, max(text.rfind(ch, 0, pos) for ch in _CLAUSE_BOUNDARIES) + 1)
+    head_seg = text[head_start:pos]
+    if any(w in head_seg for w in _UNIVERSAL_NEGATORS):
+        return True
+
+    # ② 让步/转折句式：后文（可跨逗号/分号，不跨句号）出现转折词，且转折后给出明确违反结论
+    tail = text[pos + length : pos + length + 240]
+    for stop in _FULL_STOP_CHARS:
+        s_idx = tail.find(stop)
+        if s_idx != -1:
+            tail = tail[:s_idx]
+    but_positions = [
+        b for word in ("但", "然而", "不过") if (b := tail.find(word)) != -1
+    ]
+    if not but_positions:
+        return False
+    after_but = tail[min(but_positions) :]
+    # 排除「并非不满足」之类双重否定紧邻在关键词上的情况（已由 _is_negated 处理）之外无需特判：
+    # 只要转折后明确说「违反/不满足/不成立/并非」，整体 FAIL 与理由就是一致的。
+    return any(w in after_but for w in _CONTRAST_FAIL_WORDS)
+
+
 def _is_negated_by_verb(text: str, idx: int) -> bool:
     """关键词前是否有**否定动词短语**管辖它（且中间不跨分句边界）。
 
@@ -1220,6 +1254,7 @@ def detect_reason_conflict(verdict: str, reason: str) -> str:
                     _agrees_with_violation(r, pos)
                     or _is_consistent_adverb(r, pos, len(phrase))
                     or (phrase == "符合" and _is_purpose_fit(r, pos, len(phrase)))
+                    or (phrase in ("满足", "符合") and _is_satisfaction_negated_or_refuted(r, pos, len(phrase)))
                 )
             if not exempted and v == "FAIL" and phrase == "成立":
                 exempted = _is_violation_holds(r, pos)

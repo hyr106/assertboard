@@ -1,0 +1,210 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "d86ab2e8e53fdede",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "2bd5a853c7e291a55525f2d646b8815ecfdb580f69f43641081d9f12763054e8",
+  "reviewed_ids": [
+    "EL-18"
+  ],
+  "assertion_specs_sha256": {
+    "EL-18": "2a244981e8d1b179"
+  },
+  "real_model_calls": 5,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "eight-layer-hs",
+  "generated_at": "2026-12-28T15:02:23",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "EL-18",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "4.10 丝印图元显示 J1/J2/U1/U2 均有顶层位号丝印（comp_j1_des、comp_j2_des、comp_u1_des、comp_u2_des，L3 层），且各有 1 脚标识 silk_p1_j1/j2/u1/u2（锚点分别距 J1.1(5.080,5.080)、J2.1(5.080,33.020)、U1.1(22.860,10.160)、U2.1(22.860,27.940) 约 1.0 mm，均 <= 2.0 mm），4.18 亦显示这些标识油墨边与 1 脚焊盘净距 0.0635 mm 未侵入焊盘。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3936,
+      "usage": {
+        "prompt_tokens": 18165,
+        "completion_tokens": 190,
+        "total_tokens": 18355,
+        "prompt_tokens_details": {
+          "cached_tokens": 256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 256,
+        "prompt_cache_miss_tokens": 17909
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "EL-18",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "J1、J2、U1、U2 均在顶层 L3 有 valueVisible=true 的实际位号文字 J1/J2/U1/U2。四个顶层“1”标识锚点分别距对应 1 脚焊盘中心 (5.080,5.080)、(5.080,33.020)、(22.860,10.160)、(22.860,27.940) 约 1.093 mm，均不大于 2.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 13656,
+      "usage": {
+        "completion_tokens": 605,
+        "completion_tokens_details": {
+          "reasoning_tokens": 486
+        },
+        "prompt_tokens": 18058,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 18663
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "EL-18",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "J1/J2/U1/U2 均有顶层丝印层(L3)可见位号（comp_j1_des/comp_j2_des/comp_u1_des/comp_u2_des）；且每个器件 1 脚附近均有顶层丝印文字 '1'（silk_p1_j1/j2/u1/u2），锚点到 1 脚焊盘中心距离均为 sqrt(0.889²+0.635²)≈1.092 mm，小于 2.0 mm 上限。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [
+        "verdict 取值非法: ''"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 28890,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 404,
+        "completion_tokens": 1058,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 171,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 15.299999999999999,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 36110,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 36110,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 37168
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "EL-18",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "根据 4.10 丝印图元几何，J1、J2、U1、U2 均具有可见的顶层（L3）位号丝印（comp_j1_des、comp_j2_des、comp_u1_des、comp_u2_des，均为 string[位号]）。同时，4 个器件的 1 脚焊盘（J1.1/J2.1/U1.1/U2.1）附近均有顶层（L3）文本为 1 的丝印标识（silk_p1_j1、silk_p1_j2、silk_p1_u1、silk_p1_u2），锚点与各自 1 脚焊盘中心的距离均为约 1.093 mm（ΔX=0.889 mm，ΔY=0.635 mm），满足 <= 2.0 mm 的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 23500,
+      "usage": {
+        "prompt_tokens": 18587,
+        "completion_tokens": 246,
+        "total_tokens": 18833,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 18587,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 219,
+            "totalTokenCount": 18833,
+            "thoughtsTokenCount": 27,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 18587,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 27
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

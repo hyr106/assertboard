@@ -1,0 +1,220 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "c1360d9c94f62f59",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1896604a6b248086ea50f63d4736899f53034a1e8a9c2ac0ce76e6fa7abf4add",
+  "reviewed_ids": [
+    "X-HV-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-HV-1": "fd595a39e332f263"
+  },
+  "real_model_calls": 2,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "hv-creepage-min",
+  "generated_at": "2026-12-28T15:08:21",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.15按网络对汇总的异网铜净距显示，HV_DC 与 VCC 最小 7.2045 mm、与 SDA 7.7043 mm、与 SCL 8.8933 mm、与 GND 10.1020 mm，均远大于 2.0 mm；HV_DC 仅存在于 U2.1/U2.2 顶层焊盘，无走线与铺铜，故该网络对最小值即为全板最小值，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3531,
+      "usage": {
+        "prompt_tokens": 17177,
+        "completion_tokens": 128,
+        "total_tokens": 17305,
+        "prompt_tokens_details": {
+          "cached_tokens": 3328
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3328,
+        "prompt_cache_miss_tokens": 13849
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HV_DC 仅有 U2.1/U2.2 顶层焊盘；摘要给出的同层异网铜边净距最小值分别为 HV_DC↔VCC 7.2045 mm、HV_DC↔SDA 7.7043 mm、HV_DC↔SCL 8.8933 mm、HV_DC↔GND 10.1020 mm，均不小于 2.0 mm。GND 覆铜位于底层，而 HV_DC 铜图元位于顶层，不构成同层铜边净距。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9515,
+      "usage": {
+        "completion_tokens": 328,
+        "completion_tokens_details": {
+          "reasoning_tokens": 191
+        },
+        "prompt_tokens": 17183,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 17511
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "HV_DC 铜仅存在于 U2 的两个贴片焊盘（顶层 L1）。4.15 按网络对汇总的最小铜边净距：HV_DC↔VCC 7.2045 mm、HV_DC↔SDA 7.7043 mm、HV_DC↔SCL 8.8933 mm、HV_DC↔GND 10.1020 mm，全部远大于 2.0 mm。唯一的覆铜 GND_BOTTOM 位于 L2，与 HV_DC（仅 L1）不同层，不构成同层净距问题。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [
+        "缺少 reason（必须给出判定理由）"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 19827,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 197,
+        "completion_tokens": 745,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 106,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 4.43,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 34328,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 34328,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 35073
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-HV-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB中高压网络HV_DC仅包含顶层（L1）器件U2（封装R0603_HV_FIXTURE）的贴片焊盘U2.1与U2.2，无走线、圆弧、过孔及铺铜。实测HV_DC与同层其余低压网络的最小铜边净距分别为：对VCC 7.2045 mm（走线420d0759e6e6d477至U2.2）、对SDA 7.7043 mm（U1.5至U2.2）、对SCL 8.8933 mm（U1.6至U2.2）、对GND 10.1020 mm（U1.7至U2.2），且全部6个过孔（GND与SCL）距U2均超过10 mm。全板唯一铺铜GND_BOTTOM位于底层（L2），与仅分布于顶层的HV_DC不共层，因此HV_DC与其余低压网络的最小铜边净距满足>= 2.0 mm要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 33515,
+      "usage": {
+        "prompt_tokens": 17649,
+        "completion_tokens": 321,
+        "total_tokens": 17970,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 17649,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 261,
+            "totalTokenCount": 17970,
+            "thoughtsTokenCount": 60,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 17649,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 60
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 4.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "resume": {
+    "source": "hv-creepage-min.study.json",
+    "prior_generated_at": "2026-12-28T15:03:09",
+    "reused": 3,
+    "recheck_only": 0,
+    "new_model_calls": 2,
+    "prior_real_model_calls": 6,
+    "stale_spec_skipped": 0,
+    "stale_context_skipped": 0
+  }
+}

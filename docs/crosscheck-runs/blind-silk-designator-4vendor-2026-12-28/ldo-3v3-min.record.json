@@ -1,0 +1,211 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "103e285e96d648a0",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1ba2e5f7382271c1ce5f6b004960cc59b3b0727cb0d7b4dfb81c2138793cd267",
+  "reviewed_ids": [
+    "X-LDO-9"
+  ],
+  "assertion_specs_sha256": {
+    "X-LDO-9": "8d0f35a8d238b0d2"
+  },
+  "real_model_calls": 6,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "ldo-3v3-min",
+  "generated_at": "2026-12-28T15:03:53",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络均显示 D1 引脚2（符号名 +，阳极）接 LED_A，引脚1（符号名 -，阴极）接 GND；LED_A 仅连接 R1.2 与 D1.2，R1.1 接 3V3，构成 3V3→R1(1kΩ)→D1 阳极→阴极→GND 的正向导通路径，与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1687,
+      "usage": {
+        "prompt_tokens": 20826,
+        "completion_tokens": 117,
+        "total_tokens": 20943,
+        "prompt_tokens_details": {
+          "cached_tokens": 5632
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 5632,
+        "prompt_cache_miss_tokens": 15194
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与PCB焊盘网络均显示D1.2（符号引脚名“+”）接LED_A、D1.1（“-”）接GND；LED_A经R1.2连接R1.1与3V3，且R1为1kΩ，形成3V3→R1→D1阳极→D1阴极→GND的正向指示支路。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 16188,
+      "usage": {
+        "completion_tokens": 440,
+        "completion_tokens_details": {
+          "reasoning_tokens": 339
+        },
+        "prompt_tokens": 20790,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 21230
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 PCB 焊盘网络一致：D1 pin2（符号引脚名「+」，阳极）属 LED_A，LED_A 经 R1（R1.2=LED_A、R1.1=3V3）接至 3V3；D1 pin1（符号引脚名「−」，阴极）属 GND。阳极处于高电位、阴极接地，forward 模式成立。引脚事实（NCD0805R1 pin2=阳极、pin1=阴极）与 selection.md 一致，且 LED_A 网络有 3 段走线连通 R1.2 与 D1.2。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "reused": false,
+      "previous_errors": [
+        "缺少 reason（必须给出判定理由）",
+        "缺少 reason（必须给出判定理由）"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 37202,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 207,
+        "completion_tokens": 1031,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 32,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 18.46,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 62550,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 62550,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 63581
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表（1.2、1.4）与 PCB 焊盘网络（4.2）一致显示：D1（型号 NCD0805R1，封装 LED0805-RD）的 pin 2（符号引脚名 +）连接网络 LED_A，pin 1（符号引脚名 -）连接网络 GND；同时 R1（1kΩ）的 pin 1 接 3V3、pin 2 接 LED_A，且 PCB 走线（4.8）已将对应焊盘连通。上述实测工程数据完全符合断言中 D1 正向导通（positive_pin=2 接 higher_net=LED_A、negative_pin=1 接 lower_net=GND 且经 R1 接 3V3）的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 28562,
+      "usage": {
+        "prompt_tokens": 21441,
+        "completion_tokens": 220,
+        "total_tokens": 21661,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 21441,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 188,
+            "totalTokenCount": 21661,
+            "thoughtsTokenCount": 32,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 21441,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 32
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 3.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  }
+}

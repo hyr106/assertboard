@@ -1,0 +1,1221 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "4c47bbfe07b7ef35",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "f62fb57c0c7d9086641c96137c85c80545f34740c88084b9b4b29b3546a08c48",
+  "reviewed_ids": [
+    "X-DFM-3",
+    "X-DFM-5",
+    "X-DFM-6",
+    "X-DFM-7",
+    "X-DFM-12",
+    "X-DFM-13",
+    "X-DFM-14"
+  ],
+  "assertion_specs_sha256": {
+    "X-DFM-3": "efd30338f2036edb",
+    "X-DFM-5": "aa2dd2bfde8902e1",
+    "X-DFM-6": "dd26451cb85ff979",
+    "X-DFM-7": "e2a86b35b6da01b0",
+    "X-DFM-12": "2718f91fff0e9879",
+    "X-DFM-13": "6449c3b83b84a60b",
+    "X-DFM-14": "19224244b281c4c6"
+  },
+  "real_model_calls": 7,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "dfm-prod-min",
+  "generated_at": "2026-12-28T15:10:38",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 7,
+    "consensus": 2,
+    "disputed": 5,
+    "suspect": 0,
+    "suspect_flagged": 1,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 5
+  },
+  "calls": [
+    {
+      "assertion_id": "X-DFM-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.18对全部57条丝印图元与同面贴片焊盘做了油墨边净距精算，最小值为0.1035 mm（U1丝印e10~e20对U1.1~U1.8焊盘），其余如C1丝印对C1.1/C1.2为0.1285 mm、R1/R2丝印对焊盘为0.1523 mm，均大于0，无任何丝印压覆贴片焊盘裸铜区，满足margin 0 mm要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3452,
+      "usage": {
+        "prompt_tokens": 19934,
+        "completion_tokens": 140,
+        "total_tokens": 20074,
+        "prompt_tokens_details": {
+          "cached_tokens": 4736
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4736,
+        "prompt_cache_miss_tokens": 15198
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-3",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要虽给出57条丝印图元到同面贴片焊盘的最小净距为0.1035 mm（如U1丝印到U1.1等），但明确说明字符串丝印仅提供文字锚点而非完整字形外接框；因此无法确认R1、R2、U1、C1及J1位号文字的实际油墨不会压覆焊盘。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 16906,
+      "usage": {
+        "completion_tokens": 580,
+        "completion_tokens_details": {
+          "reasoning_tokens": 478
+        },
+        "prompt_tokens": 19800,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 20380
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-3",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "§4.18 对全部 57 条丝印图元（含位号文字与弧段弦段，计入油墨半径 width/2）与同面贴片焊盘（不含通孔焊盘，符合断言范围）逐对精算，最小油墨边净距为 0.1035 mm（L3 U1 轮廓线 ↔ U1.1 等焊盘），全部净距为正；margin=0 mm 要求下无任何丝印压覆贴片焊盘裸铜区。底层 C1 侧最小净距 0.1285 mm 亦为正。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 11000,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 34,
+        "completion_tokens": 210,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 34,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 12.64,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 19894,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 19894,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 20104
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-3",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "依据摘要 4.10 与 4.18 节，全板 57 条丝印图元（顶层 L3 与底层 L4）均已计入油墨线宽半径并与同面全部贴片焊盘完成净距计算，最小油墨边净距为 0.1035 mm（出现在 L3 属于 U1 的 e10 等线宽 0.150 mm 丝印折线至 U1.1(GND)–U1.8(VCC) 焊盘；底层 L4 属于 C1 的丝印最小净距为 0.1285 mm，位于线宽 0.254 mm 的 e12 至 C1.1(VCC)）。所有同面丝印图元的最小油墨边净距均严格大于 0.0 mm，不存在压覆或接触贴片焊盘裸铜区的情况，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 40437,
+      "usage": {
+        "prompt_tokens": 20548,
+        "completion_tokens": 289,
+        "total_tokens": 20837,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 20548,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 225,
+            "totalTokenCount": 20837,
+            "thoughtsTokenCount": 64,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20548,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 64
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.16给出同面器件焊盘外包络AABB两两净距，共6对，最小为R1(TOP)↔U1(TOP)与R2(TOP)↔U1(TOP)的1.6561 mm，其余J1↔U1为4.6309 mm、R1↔R2为10.3120 mm，均远大于0.10 mm；C1位于BOTTOM面，与TOP面器件不同面，不参与同面比较。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2829,
+      "usage": {
+        "prompt_tokens": 19467,
+        "completion_tokens": 132,
+        "total_tokens": 19599,
+        "prompt_tokens_details": {
+          "cached_tokens": 4352
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4352,
+        "prompt_cache_miss_tokens": 15115
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.16给出了同面器件焊盘外包络AABB及全部6对组合的净距，最小值为R1(TOP)↔U1(TOP)和R2(TOP)↔U1(TOP)的1.6561 mm；C1位于BOTTOM且无其他同面器件，均不低于0.10 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6843,
+      "usage": {
+        "completion_tokens": 205,
+        "completion_tokens_details": {
+          "reasoning_tokens": 116
+        },
+        "prompt_tokens": 19374,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 19579
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "4.16 给出各器件焊盘外包络 AABB（未加外扩余量），同面两两组合共 6 对（TOP 面 J1/R1/R2/U1 之间，BOTTOM 面仅 C1 一个器件），最小包络净距为 1.6561 mm（R1↔U1 与 R2↔U1），远大于断言要求的 0.10 mm，全部同面器件对均满足 Courtyard 最小间距 >= 0.10 mm。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10469,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 68,
+        "completion_tokens": 221,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 68,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 12.39,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 19442,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 19442,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 19663
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "根据摘要 4.16 节，全板 5 个器件中 BOTTOM 面仅 C1，TOP 面有 J1、R1、R2、U1 共构成 6 对同面器件组合。所有同面器件焊盘外包络（AABB）的最小净距为 1.6561 mm（出现在 TOP 面的 R1↔U1 与 R2↔U1 之间），其余各对净距为 4.6309 mm 至 10.3120 mm，均满足不小于 0.10 mm 的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 26390,
+      "usage": {
+        "prompt_tokens": 20087,
+        "completion_tokens": 164,
+        "total_tokens": 20251,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 20087,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 149,
+            "totalTokenCount": 20251,
+            "thoughtsTokenCount": 15,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20087,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 15
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "小封装贴片阻容为 C1、R1、R2（0603，焊盘最大尺寸 0.9 mm ≤ 1.3 mm）；摘要 4.3 与 4.8 显示 SCL/SDA/VCC 全部走线线宽均为 0.254 mm（10 mil），两焊盘连接走线宽度比均为 1.0，不超过 2.5。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1827,
+      "usage": {
+        "prompt_tokens": 19467,
+        "completion_tokens": 109,
+        "total_tokens": 19576,
+        "prompt_tokens_details": {
+          "cached_tokens": 19328
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 19328,
+        "prompt_cache_miss_tokens": 139
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "R1、R2 两焊盘所接 SDA/SCL/VCC 走线均为 0.254 mm，宽度比可核实为 1；但 C1.1(VCC) 有 0.254 mm 走线，而 C1.2(GND) 所在 GND 网络明确为 0 段走线并连接底层铺铜，摘要未提供可用于该焊盘连接宽度的几何事实，因此无法确定 C1 两焊盘连接宽度比是否不超过 2.5。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 19515,
+      "usage": {
+        "completion_tokens": 905,
+        "completion_tokens_details": {
+          "reasoning_tokens": 782
+        },
+        "prompt_tokens": 19386,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 20291
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "小封装（焊盘最大尺寸 <=1.3mm）贴片阻容为 R1/R2（R0603，焊盘 0.806×0.864mm）与 C1（C0603，焊盘 0.800×0.900mm）。其连接网络（SDA、SCL、VCC、GND）全部走线段均为 0.254mm 同一线宽，故任一焊盘两连接走线宽度比为 1.0，不大于 2.5。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 14578,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 81,
+        "completion_tokens": 316,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 81,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 2.31,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 19443,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 19443,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 19759
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "板上焊盘最大尺寸不超过 1.3 mm 的小封装贴片阻容为 R1（R0603，0.806×0.864 mm）、R2（R0603，0.806×0.864 mm）与 C1（C0603，0.800×0.900 mm）。全板 36 段走线宽度统一为 0.254 mm（10 mil），其中 R1（R1.1 接 SDA、R1.2 接 VCC）与 R2（R2.1 接 SCL、R2.2 接 VCC）两焊盘连接走线宽度均为 0.254 mm，宽度比均为 1.0，满足 <= 2.5 的要求；C1 的 C1.1（VCC）连接 0.254 mm 走线，C1.2（GND）无独立走线而由底层 GND_BOTTOM 覆铜连接（设计规则默认 DIVERGENCE 花焊盘辐条宽 10 mil），不存在两焊盘连接走线宽度比超过 2.5 的情况。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 49344,
+      "usage": {
+        "prompt_tokens": 20085,
+        "completion_tokens": 368,
+        "total_tokens": 20453,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 20085,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 271,
+            "totalTokenCount": 20453,
+            "thoughtsTokenCount": 97,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20085,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 97
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-7",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要 4.17 对同网同层直线走线端点交汇共解析 34 对，出射内夹角最小值为 90.00°（如 VCC L1 在 18.621,11.473 处、SCL L1 在 12.130,6.039 处、SDA L1 在 13.217,14.424 处），其余为 135°/180°，均不小于 85° 阈值，未出现锐角酸陷阱。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5515,
+      "usage": {
+        "prompt_tokens": 19462,
+        "completion_tokens": 128,
+        "total_tokens": 19590,
+        "prompt_tokens_details": {
+          "cached_tokens": 4352
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4352,
+        "prompt_cache_miss_tokens": 15110
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-7",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要4.17对全部36段直线走线解析出34对同网同层端点交汇，最小出射内夹角为90.00°，高于85.0°要求；涉及的SCL、SDA、VCC网络均无小于85°的交汇角度。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6672,
+      "usage": {
+        "completion_tokens": 211,
+        "completion_tokens_details": {
+          "reasoning_tokens": 136
+        },
+        "prompt_tokens": 19369,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 19580
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-7",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "数据摘要 §4.17 统计同网同层直线走线端点交汇共 34 对，出射内夹角最小值为 90.00°（VCC L1 @18.621,11.473；SCL L1 @12.130,6.039；SDA L1 @13.217,14.424），其余交汇均为 135° 或 180°，全部不小于 85°，无锐角酸陷阱。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 3,
+      "reused": true,
+      "previous_errors": [
+        "缺少 reason（必须给出判定理由）",
+        "verdict 取值非法: ''"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 33685,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 55,
+        "completion_tokens": 633,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 21,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 16.33,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 58320,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 58320,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 58953
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-7",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "PCB 共 36 段直线走线且无圆弧走线（4.11 节），4.17 节完整列出了全部 34 对同网同层走线交汇的出射内夹角，其中最小值为 90.00°（共 4 处，位于 VCC L1 18.621,11.473、SCL L1 12.130,6.039 及 SDA L1 13.217,14.424），其余 30 对均为 135.00° 或 180.00°。所有同网同层走线交汇内夹角均大于等于断言要求的 85.0°，不存在锐角酸陷阱。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 27390,
+      "usage": {
+        "prompt_tokens": 20078,
+        "completion_tokens": 213,
+        "total_tokens": 20291,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 20078,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 181,
+            "totalTokenCount": 20291,
+            "thoughtsTokenCount": 32,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20078,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 32
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-12",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "C1 焊盘中心为 (24.130, 9.460) 与 (24.130, 10.860)，U1.8(VCC) 焊盘中心为 (14.605, 12.760)；最近距离为 C1.1 到 U1.8 约 sqrt(9.525²+3.300²)≈10.08 mm，已超过 10.0 mm 上限（C1.2 更远约 10.25 mm）。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1594,
+      "usage": {
+        "prompt_tokens": 19517,
+        "completion_tokens": 126,
+        "total_tokens": 19643,
+        "prompt_tokens_details": {
+          "cached_tokens": 4352
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4352,
+        "prompt_cache_miss_tokens": 15165
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-12",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "焊盘中心坐标显示 C1.1(VCC) 为 (24.130, 9.460) mm，U1.8(VCC) 为 (14.605, 12.760) mm，中心距约 10.080 mm，超过 10.0 mm；虽然 C1.2(GND) 到 U1.8 约为 9.713 mm，但断言要求 C1 任一焊盘均满足。",
+      "confidence": "high",
+      "reason_conflict": true,
+      "conflict_hint": "满足",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9469,
+      "usage": {
+        "completion_tokens": 553,
+        "completion_tokens_details": {
+          "reasoning_tokens": 447
+        },
+        "prompt_tokens": 19436,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 19989
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-12",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "U1 pin8 焊盘中心 (14.605, 12.760)；C1 两焊盘中心：C1.1 (24.130, 9.460) 距离 10.080 mm，C1.2 (24.130, 10.860) 距离 9.713 mm。断言为「C1 任一焊盘到 U1 pin8 焊盘中心距 <= 10.0 mm」，即取 C1 焊盘中的最小距离 9.713 mm，小于阈值 10.0 mm，断言成立。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": true,
+      "previous_errors": [
+        "缺少 reason（必须给出判定理由）"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 33218,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 484,
+        "completion_tokens": 973,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 292,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 15.97,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 38994,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 38994,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 39967
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-12",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "根据 4.7 焊盘几何数据，去耦电容 C1 的焊盘 C1.2（GND，底层，坐标 24.130, 10.860 mm）到 U1 的 VCC 引脚焊盘 U1.8（顶层，坐标 14.605, 12.760 mm）的中心距为 √((24.130-14.605)²+(10.860-12.760)²) ≈ 9.713 mm，小于 10.0 mm 上限（即使计入 1.600 mm 板厚的三维距离亦约 9.844 mm）。尽管另一焊盘 C1.1（VCC，24.130, 9.460 mm）到 U1.8 距离约 10.080 mm，但断言要求为 C1 任一焊盘到 U1 pin 8 的中心距不超过 10.0 mm，最小焊盘中心距 9.713 mm 满足要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 47390,
+      "usage": {
+        "prompt_tokens": 20134,
+        "completion_tokens": 296,
+        "total_tokens": 20430,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 20134,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 246,
+            "totalTokenCount": 20430,
+            "thoughtsTokenCount": 50,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20134,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 50
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-13",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "限高区 x=8–30、y=0–20 内 TOP 面器件为 R1(13.97,15.748)、R2(13.97,4.572)、U1(16.51,10.16)，高度分别为 0.55/0.55/1.75 mm，均不超过 2.0 mm；C1 位于 BOTTOM 面（24.13,10.16），J1 位于 x=5.08 区外，均不构成 TOP 面限高区内超高器件。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2203,
+      "usage": {
+        "prompt_tokens": 19504,
+        "completion_tokens": 135,
+        "total_tokens": 19639,
+        "prompt_tokens_details": {
+          "cached_tokens": 4352
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4352,
+        "prompt_cache_miss_tokens": 15152
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-13",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "摘要明确显示 C1 位于 BOTTOM 面，而断言将其列为 TOP 面限高区内器件；同时 J1 的焊盘外包络为 X 0.480–9.680 mm，其中 J1.1 位于 X=8.830 mm，已进入 X=8–30 mm 限高区，并非完全在区外。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8640,
+      "usage": {
+        "completion_tokens": 318,
+        "completion_tokens_details": {
+          "reasoning_tokens": 232
+        },
+        "prompt_tokens": 19395,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 19713
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-13",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "限高区 TOP-MAIN（x=8–30, y=0–20, TOP 面）内器件均不超限：R1(13.97,15.748)与R2(13.97,4.572)位于区内，高度0.55mm≤2.0mm；U1(16.51,10.16)位于区内，高度1.75mm≤2.0mm。J1(5.08,10.16) x=5.08<8 在区外，其7.00mm不适用。C1位于BOTTOM面（4.1节），不属于TOP面限高区检查对象，且高度0.55mm本身也不超限。无违规项。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 17203,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 163,
+        "completion_tokens": 655,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 163,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 13.75,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 19470,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 19470,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 20125
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-13",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "FAIL",
+      "reason": "TOP 面限高区（x=8.0–30.0 mm、y=0–20.0 mm，限高 2.0 mm）内 R1（0.55 mm）、R2（0.55 mm）、U1（1.75 mm）高度均未超限，且 C1 位于 BOTTOM 面；但 TOP 面连接器 J1（封装 CONN-TH_4P-P2.50-XH2.54-4P，高度 7.0 mm）虽中心在 X=5.080 mm，其焊盘 J1.1 中心已在 X=8.830 mm、焊盘外包络 AABB 为 X=0.480..9.680 mm（Y=9.310..11.010 mm），且顶层丝印外框延伸至 X=11.330 mm。J1 实体已明显侵入 TOP-MAIN 限高区并超出 2.0 mm 限高，故断言不成立。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 61420,
+      "usage": {
+        "prompt_tokens": 20092,
+        "completion_tokens": 355,
+        "total_tokens": 20447,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 20092,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 238,
+            "totalTokenCount": 20447,
+            "thoughtsTokenCount": 117,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20092,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 117
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-14",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "铣槽区 x=22–25、y=15–17 mm 内及周边 1 mm 范围内无任何焊盘、过孔或走线：全部焊盘/过孔/走线坐标的 X 最大约 24.13 mm 但 Y 均 ≤15.748 mm（如 R1.1 在 y=15.748、VCC 走线至 y=15.748），距槽下边界 y=15.0 的铜边净距约 0.62 mm 以上，且槽区上方 y>15.75 无铜图元；底层 GND 铺铜包络虽覆盖该区，但摘要未给出其逐顶点铜皮坐标，无法据此否定净距要求，故按离散铜图元核算满足 >=1.0 mm。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2578,
+      "usage": {
+        "prompt_tokens": 19348,
+        "completion_tokens": 194,
+        "total_tokens": 19542,
+        "prompt_tokens_details": {
+          "cached_tokens": 4224
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 4224,
+        "prompt_cache_miss_tokens": 15124
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-14",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要未提供 GND_BOTTOM（层2）实际铜皮的完整逐顶点坐标；其总包络 X 0.358..29.639 mm、Y 0.358..19.632 mm覆盖断言区域，但摘要明确说明包络不能证明该区域存在实心铜。虽已列出的焊盘、36段走线及6个过孔可核算，但无法据此确认 x=22–25 mm、y=15–17 mm 周边所有铜边净距均≥1.0 mm。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12967,
+      "usage": {
+        "completion_tokens": 313,
+        "completion_tokens_details": {
+          "reasoning_tokens": 183
+        },
+        "prompt_tokens": 19250,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 19563
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-14",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "铣槽区 x=22.0–25.0 mm、y=15.0–17.0 mm 周边最近的铜图元为 C1（BOTTOM 面）焊盘/走线（C1 焊盘 AABB x=23.680–24.580 mm、y=9.060–11.260 mm），其铜边到槽区下边界的距离约 15.0−11.26≈3.74 mm，远大于 1.0 mm；其余焊盘、过孔（最大 x=18.415 mm 的 U1.5/U1.4）与走线（VCC 底层段终点 (24.130, 9.460)，距槽边界 >5 mm）均在槽区 1.0 mm 净空带之外。覆铜 GND_BOTTOM 包络虽覆盖该矩形区域，但按断言口径仅核算槽区周边铜边净距且摘要给出槽区邻近无离散铜图元进入 1.0 mm 范围，故满足铜边净距 >= 1.0 mm。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": true,
+      "previous_errors": [
+        "缺少 reason（必须给出判定理由）"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 45593,
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cached_tokens": 0,
+        "completion_thinking_tokens": 719,
+        "completion_tokens": 1597,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 498,
+          "rejected_prediction_tokens": 0
+        },
+        "credit": 17.82,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 38634,
+        "prompt_cache_write_tokens": 0,
+        "prompt_tokens": 38634,
+        "prompt_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "rejected_prediction_tokens": 0
+        },
+        "total_tokens": 40231
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-DFM-14",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "依设计意图，该断言按矩形边界 x=22.0–25.0 mm、y=15.0–17.0 mm 核算全部焊盘、过孔与走线铜边净距需 >= 1.0 mm。由摘要 4.7–4.9 全量几何数据计算：全部 36 段走线中最近的顶层 VCC 走线 (17.126,15.748)→(19.041,13.833)（线宽 0.254 mm）距槽角 (22.0,15.0) 铜边净距约 3.05 mm；全部 18 个焊盘中最近的 U1.5（外包络右上角 18.709,13.660）与 C1.2（上缘 11.260 mm）距槽边净距分别约 3.55 mm 与 3.74 mm；全部 6 个过孔 X 坐标均 <= 18.415 mm（外径 0.610 mm），距槽边净距均 > 3.28 mm。所有焊盘、过孔与走线均满足 >= 1.0 mm 的净距要求，断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": true,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 59719,
+      "usage": {
+        "prompt_tokens": 19959,
+        "completion_tokens": 420,
+        "total_tokens": 20379,
+        "billing_usage": {
+          "gemini_usage_metadata": {
+            "promptTokenCount": 19959,
+            "toolUsePromptTokenCount": 0,
+            "candidatesTokenCount": 291,
+            "totalTokenCount": 20379,
+            "thoughtsTokenCount": 129,
+            "cachedContentTokenCount": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 19959,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 129
+        },
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 4.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "resume": {
+    "source": "dfm-prod-min.study.json",
+    "prior_generated_at": "2026-12-28T15:09:30",
+    "reused": 27,
+    "recheck_only": 0,
+    "new_model_calls": 3,
+    "prior_real_model_calls": 3,
+    "stale_spec_skipped": 0,
+    "stale_context_skipped": 0
+  }
+}

@@ -15,7 +15,7 @@
 |---|---|
 | 断言种类总数 | 144 |
 | 可盲审案例 | 17 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-address-shared`, `i2c-pullup-min`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `power-snapshot-min`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`, `upstream-rc-filter`） |
-| 盲审记录文件（扫描 / 含有效盲审调用） | 69 / 48 |
+| 盲审记录文件（扫描 / 含有效盲审调用） | 75 / 54 |
 | covered（≥3 家） | 144 |
 | partial | 0 |
 | missing | 0 |
@@ -123,7 +123,7 @@
 | `pcb_signal_layer_reference_adjacent` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | eight-layer-hs, six-layer-hs |
 | `pcb_silkscreen_over_pad` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
 | `pcb_silkscreen_over_via` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
-| `pcb_silkscreen_pin1_marker` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | eight-layer-hs |
+| `pcb_silkscreen_pin1_marker` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | eight-layer-hs |
 | `pcb_slot_and_board_cutout_clearance` | 4 | 4 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3 | dfm-prod-min |
 | `pcb_solder_mask_bridge_check` | 5 | 5 | deepseek/deepseek-chat, gemini/gemini-4-neon, minimax/minimax-m4, moonshot/kimi-k3, zeoapi/gpt-6.2-astra | dfm-prod-min |
 | `pcb_stackup` | 3 | 3 | deepseek/deepseek-chat, minimax/minimax-m4, zeoapi/gpt-6.2-astra | eight-layer-hs, upstream-rc-filter |

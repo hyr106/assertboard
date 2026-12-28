@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.286] - 2026-12-28
+
+- **可见位号 `Designator` `ATTR` 纳入丝印图元模型与摘要**：`PcbSilkMark` 新增 `is_designator` / `font_size_mil` / `origin` / `angle_deg` 可选字段；`load_pcb` 将 `board_doc` 中 `valueVisible=true`、位于丝印层（3/4）、几何有限的位号 `ATTR` 文字收集为 `kind="string"` 的丝印图元（坐标与层号已是最终板坐标/丝印层，不做封装局部二次变换），摘要 4.10 以 `string[位号]` 展示并注明锚点与字形外接框区别。`eval_pcb_silkscreen_pin1_marker` 排除位号文字作为 1 脚/极性标记候选，避免位号冒充极性标识；`pcb_silkscreen_over_pad` / `silkscreen_over_via` 亦将其纳入真实丝印油墨核对。19 个案例基线判定零变化。
+- **`detect_reason_conflict` FAIL 侧复合句式去误报**：新增 `_is_satisfaction_negated_or_refuted`，对同一分句内「并非/并不是/绝不是…满足（符合）」的全称否定，以及「…满足/符合…但（然而/不过）…违反/不满足/不成立/并非」的局部满足后整体违反句式不再误标 `reason_conflict=True`；`PASS` 下的违反描述、`FAIL` 下的「断言成立」等真矛盾保持原检出能力，模型 `verdict` 与 `reason` 均不被改写。
+- **4 厂商真盲审复测（6 案例 12 条候选 × 4 厂商 = 48 槽位，48/48 `ok=true`）**：客观选取上一轮复测全部 11 条候选 + 受位号丝印修复直接针对的历史分歧项 `EL-18`。`EL-18` 由历史 3 家全 FAIL 变为 4/4 全票 PASS（模型理由明确引用 `string[位号]` 行）；同口径 11 条模型 PASS 32→34、`UNVERIFIABLE` 5→4、`FAIL` 7→6（全票 PASS 5→4，`X-DFM-3` 因字形外接框问题回落 3/4 原样保留）；12 条合计 PASS 38、`UNVERIFIABLE` 4、`FAIL` 6。覆盖矩阵保持 144/144 `covered`，`manual-pack` 与 `docs/crosscheck-expansion/verification.json` 同步刷新。详见 `docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/`。
+- **测试基线**：新增 `tests/test_silk_designator_and_conflict.py`（10 项测试），全仓回归 1798 → **1808** 项（69 → 70 个测试文件）。
+
 ## [0.9.285] - 2026-12-28
 
 - **高压爬电补查 `POURED` 铺铜实际铜皮**：`reference_plane.py` 新增解析基元级线段到铜皮距离（线段与圆/圆弧用二次方程显式求交并按扫角筛选，不漏非相切横穿点）、旋转矩形到铜皮距离、铺铜孤岛间距离与多孤岛包装函数（任一孤岛畸形抛 `ValueError`）；`eval_pcb_creepage_hv_clearance` 纳入同层高压铺铜×低压离散、低压铺铜×高压离散、高压铺铜×低压铺铜配对，内孔挖空区精确处理，缺填充或解析异常判 UNVERIFIABLE，不再静默略过铺铜通道。

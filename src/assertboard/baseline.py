@@ -372,9 +372,13 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
     )
     out.append("")
     unknown_w = sum(1 for m in marks if (w := _finite_num(getattr(m, "width_mil", None))) is None or w < 0)
+    des_count = sum(1 for m in marks if getattr(m, "is_designator", False))
     silk_note = (
         "> 丝印图元给出中心线折线点列与实际油墨线宽 width（mm）；核对丝印压覆须计入油墨半径（width/2），"
         "闭合轮廓（首尾点重复或 R/CIRCLE）含闭合边，开放折线仅按实际相邻点连线；ARC/CIRCLE 已离散为弦段。"
+        f" 本表已包含源文件中 `valueVisible=true` 的器件位号 Designator 文字（标记 `[位号]`，共 {des_count} 条，"
+        "其 `text` 即实际绘出的位号字符串，不等同于位号缺失）。"
+        "字符串丝印（含位号）列出的点为文字锚点坐标（附 origin/angle 供判读对齐与朝向），非完整字形外接框。"
     )
     if unknown_w:
         silk_note += f" 其中 {unknown_w} 条图元线宽未解析到（标 `未知`），此类图元油墨外沿无法精确核对。"
@@ -394,9 +398,15 @@ def _append_pcb_geometry_sections(out: list[str], board: Any) -> None:
                 pts_txt += f"…（另 {len(raw_pts) - 8} 点）"
             wv = _finite_num(getattr(mk, "width_mil", None))
             w_txt = f"{mm(wv)}mm" if wv is not None and wv >= 0 else "未知"
+            kind_label = f"{mk.kind}[位号]" if getattr(mk, "is_designator", False) else mk.kind
+            extra_txt = ""
+            if getattr(mk, "is_designator", False):
+                fs = _finite_num(getattr(mk, "font_size_mil", None))
+                fs_txt = f"{mm(fs)}" if fs is not None else "未知"
+                extra_txt = f" fontSize={fs_txt}mm origin={mk.origin or '-'} angle={mk.angle_deg:g}°"
             out.append(
-                f"- L{mk.layer_id} {mk.record_id or '-'} {mk.kind} "
-                f"width={w_txt} owner={mk.owner_designator or '-'} text={mk.text or '-'}: {pts_txt}"
+                f"- L{mk.layer_id} {mk.record_id or '-'} {kind_label} "
+                f"width={w_txt} owner={mk.owner_designator or '-'} text={mk.text or '-'}:{extra_txt} {pts_txt}"
             )
         if len(marks) > silk_limit:
             out.append(f"（丝印仅展示前 {silk_limit} 条；剩余 {len(marks) - silk_limit} 条未展示，不代表不存在）")

@@ -4999,6 +4999,9 @@ def eval_pcb_silkscreen_pin1_marker(a: Assertion, ctx: Context) -> Result:
             for mark in board.silk_marks:
                 if mark.layer_id != expected_silk:
                     continue
+                # 器件位号文字本身不是 1 脚/极性标记，避免靠近 1 脚的位号冒充极性标识
+                if getattr(mark, "is_designator", False):
+                    continue
                 if mark.owner_designator and mark.owner_designator != des:
                     continue
                 # 排除大型器件外形框：仅采信丝印文字、圆弧、或跨度 <= max_span_mm 的点/短线/多边形标记

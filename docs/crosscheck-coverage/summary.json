@@ -3,30 +3,30 @@
   "min_reviewers": 3,
   "total_kinds": 144,
   "blind_capable_cases": {
-    "breath-led": 63386,
-    "crystal-guard-min": 28081,
-    "dfm-prod-min": 32766,
-    "diff-pair-min": 32321,
-    "eight-layer-hs": 29681,
-    "hv-creepage-min": 28453,
+    "breath-led": 63963,
+    "crystal-guard-min": 29269,
+    "dfm-prod-min": 33957,
+    "diff-pair-min": 33512,
+    "eight-layer-hs": 31795,
+    "hv-creepage-min": 29644,
     "i2c-address-shared": 857,
-    "i2c-pullup-min": 29294,
-    "ldo-3v3-min": 32233,
-    "led-matrix-min": 94970,
-    "mounting-holes-m3": 31465,
+    "i2c-pullup-min": 30485,
+    "ldo-3v3-min": 33841,
+    "led-matrix-min": 95547,
+    "mounting-holes-m3": 32278,
     "power-snapshot-min": 4168,
-    "qfn-fanout-min": 30423,
+    "qfn-fanout-min": 31614,
     "schematic-blocks-min": 5319,
-    "six-layer-hs": 18719,
-    "smt-fiducial-min": 31571,
-    "upstream-rc-filter": 16018
+    "six-layer-hs": 19451,
+    "smt-fiducial-min": 31909,
+    "upstream-rc-filter": 16821
   },
   "non_blind_cases": [
     "official-6layer-esp32p4",
     "prompt-badge-4layer"
   ],
-  "scanned_records": 69,
-  "records_with_blind_calls": 48,
+  "scanned_records": 75,
+  "records_with_blind_calls": 54,
   "counts": {
     "covered": 144,
     "partial": 0,
@@ -1269,6 +1269,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1398,6 +1399,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1449,6 +1451,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1603,6 +1606,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/hv-creepage-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/hv-creepage-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/hv-creepage-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/hv-creepage-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/hv-creepage-min.record.json"
       ]
     },
@@ -1925,6 +1929,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/mounting-holes-m3.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/mounting-holes-m3.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/mounting-holes-m3.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/mounting-holes-m3.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/mounting-holes-m3.record.json"
       ]
     },
@@ -2148,6 +2153,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2355,6 +2361,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2386,13 +2393,15 @@
     {
       "kind": "pcb_silkscreen_pin1_marker",
       "status": "covered",
-      "reviewer_count": 3,
+      "reviewer_count": 5,
       "reviewers": [
         "deepseek/deepseek-chat",
+        "gemini/gemini-4-neon",
         "minimax/minimax-m4",
+        "moonshot/kimi-k3",
         "zeoapi/gpt-6.2-astra"
       ],
-      "vendor_count": 3,
+      "vendor_count": 5,
       "case_count": 1,
       "assertion_count": 1,
       "local_cases": [
@@ -2400,6 +2409,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/eight-layer-hs.record.json",
         "docs/crosscheck-runs/v7-coverage-gap/gap-eight-layer-hs.record.json"
       ]
     },
@@ -2424,6 +2434,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2581,6 +2592,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2930,6 +2942,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/schematic-blocks-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/schematic-blocks-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/schematic-blocks-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/schematic-blocks-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
       ]
     },
@@ -2977,6 +2990,7 @@
         "docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/ldo-3v3-min.record.json",
         "docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/ldo-3v3-min.record.json",
         "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/ldo-3v3-min.record.json",
+        "docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/ldo-3v3-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
       ]
     },

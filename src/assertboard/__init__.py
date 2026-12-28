@@ -8,7 +8,7 @@
 
 import sys
 
-__version__ = "0.9.285"
+__version__ = "0.9.286"
 
 from .assertion import Assertion, Report, Result, Verdict, Violation
 from .engine import render_markdown, run_case

@@ -87,7 +87,7 @@ jobs:
 
       - name: Run AssertBoard Gate
         id: gate
-        uses: hyr106/assertboard@v0.9.285
+        uses: hyr106/assertboard@v0.9.286
         with:
           case-dir: ${{ inputs.case-dir }}
           assertions-file: ${{ inputs.assertions-file }}

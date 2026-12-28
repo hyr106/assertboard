@@ -323,7 +323,7 @@
           "id": "X-DFM-3",
           "kind": "pcb_silkscreen_over_pad",
           "verdict": "PASS",
-          "evidence": "丝印压焊盘检查：核对 52 条丝印图元与 14 个面焊盘，发现 0 处压覆"
+          "evidence": "丝印压焊盘检查：核对 57 条丝印图元与 14 个面焊盘，发现 0 处压覆"
         },
         {
           "id": "X-DFM-4",

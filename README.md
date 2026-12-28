@@ -25,7 +25,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 144 类 | 1798 项 | 19 个 |
+| 144 类 | 1808 项 | 19 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -53,6 +53,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 144 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.9.286 位号丝印文字模型补齐与冲突标记复合句式去误报（2026-12-28）**：针对全量历史盲审「引擎 PASS 但模型集体 FAIL」信号复盘源码与原始 `.epcb2`——① `eight-layer-hs` 位号在源文件中以 `ATTR(key="Designator", valueVisible=true, layerId=3/4)` 存在，是真实丝印层文字油墨；此前 `load_pcb` 只写入 `comp.designator_visible` 而未纳入 `board.silk_marks`，导致摘要 4.10 只看到 `"1"` 等文字、看不到 `"J1"`/`"U1"` 位号文字，使历史 3 家模型一致误判 `EL-18` 缺位号丝印（与引擎 PASS 冲突）。现把可见位号 `ATTR` 纳入 `silk_marks` 与 4.10（`string[位号]`，附 `fontSize`/`origin`/`angle`，坐标取板坐标绝对值不二次变换），并在 `pcb_silkscreen_pin1_marker` 中排除位号文字冒充 1 脚极性标记；`silkscreen_over_pad` 亦将其视为真实丝印文字。19 个案例基线零翻转，17 个盲审摘要仍全部 <120,000 字符且无泄露。② `detect_reason_conflict` 在 FAIL 侧原把「局部满足但整体违反」与「全称否定」误判为理由支持 PASS（如「并非…均满足」「板边条件虽满足，但净空条件已被违反」）；现对这两类句式不再误标，而 `PASS` 写「被违反」、`FAIL` 写「故断言成立」等真矛盾全部保留。历史两轮归档重算 4 条误报全消、3 条真矛盾全留；本轮 48 槽位 `reason_conflict` 与检测器 48/48 一致（仅 1 条边缘人工复核提示，不改结论）。③ 对上一轮全部 11 条候选 + `EL-18`（共 6 案例 12 条 × 4 厂商 = 48 槽位，预检 4/4，最终 48/48 `ok=true`）重跑 4 厂商真盲审：`EL-18` 由历史 3 家全 FAIL 变为 **4/4 全票 PASS**（模型理由直接引用 `comp_j1_des` 等 `string[位号]` 行）；同口径 11 条模型 `PASS` **32→34**、`UNVERIFIABLE` **5→4**、`FAIL` **7→6**（4/4 全票候选 **5→4**：4 条保持全票，`X-DFM-3` 因 MM 提出字符串字形外接框边界问题转 3/4，原样保留不回改）；全部 12 条合计模型 `PASS` **38/48**、`UNVERIFIABLE` **4/48**、`FAIL` **6/48**，覆盖矩阵保持 144/144 `covered`。全仓回归 1798 → **1808** 项（69 → 70 个测试文件）。详见 [复测报告](docs/crosscheck-runs/blind-silk-designator-4vendor-2026-12-28/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.285 真实铺铜几何与立碑假 PASS 闭环、意图摘录与盲审定向事实补齐（2026-12-28）**：针对上一轮盲审剩余非全票 PASS 理由继续交叉核查源码、`.epcb2` 与 `.esch2`——① `pcb_creepage_hv_clearance` 原漏查 `POURED` 铺铜实际铜皮；新增 L/A/C 解析边界基元上线段（含显式二次求交防漏横穿点）/旋转矩形/铺铜孤岛到铺铜铜皮的精确距离，按共享铜层补查铺铜-离散与铺铜-铺铜净距，内孔挖空区精确计算，缺填充/轮廓异常判 UNVERIFIABLE。② `pcb_tombstone_pad_symmetry` 原对无直连走线焊盘（如 `dfm-prod-min` 的 `C1.2` 仅靠铺铜连接）静默 `continue` 再拿其余阻容凑 PASS；现如实列入未核对清单，无其他违规判 UNVERIFIABLE、已有超比例违规仍优先 FAIL，`X-DFM-6` 由假 PASS 诚实转 UNVERIFIABLE（`dfm-prod-min` 基线 70 = **66 PASS / 0 FAIL / 4 UNVERIFIABLE**，37/37 缺陷注入与统一基准 105/105、126/126 保持全过）。③ `pcb_slot_and_board_cutout_clearance` 焊盘改精确旋转矩形距离（消除细长焊盘外接圆假违规）并补查铜圆弧段；核对 `intent.md` §9 确认槽区对象为「焊盘、过孔与走线」，不强行混入铺铜。④ `extract_intent_excerpt` 原漏 `§7`/`第 N 节` 引用（77/241 条空摘录）且不读 `selection.md`；现支持节号、点名 `.md` 分段引用（白名单防路径穿越）与下级子章节。盲审摘要新增 1.4 符号 Pin Number/Pin Name 对照（`.esch2` 符号属性解析入 `SchComponent.pin_names`）、4.16 同面器件焊盘外包络 AABB 净距、4.17 同网走线交汇出射内夹角、4.18 丝印油墨边到贴片焊盘铜边最小净距、4.19 铺铜实际铜皮同层异网净距与网络铜层分布，并在 4.4 注明包络非实心铜。对上一轮未获 4/4 全票 PASS 的全部 **11 条候选**重跑 4 厂商真盲审（44/44 槽位 `ok=true`，不含欠费 zeoapi）：模型 PASS **26→32**、`UNVERIFIABLE` **11→5**（−54.55%）、`FAIL` **7→7**（`X-DFM-14` 模型 FAIL 1→0、`X-MH-1` 1→2，逐条独立核查为对象范围/量词/规则 5 语义分歧，原样保留不改写），4/4 全票 PASS 候选 **0→5**（`X-DFM-3`、`X-DFM-5`、`X-DFM-7`、`X-HV-1`、`X-LDO-9`）。全仓回归 1780 → **1798**（68 → 69 个测试文件）。详见 [复测报告](docs/crosscheck-runs/blind-pour-pin-facts-4vendor-2026-12-28/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.284 丝印油墨/铺铜几何真实建模与摘要定向事实补齐（2026-12-28）**：针对上一轮盲审剩余非全票 PASS 理由交叉核查源码与原始 `.epcb2`——① 丝印评估原按中心线算压盘且摘要误写「未提供线宽」，`POLY` 圆弧/`CIRCLE` 解析失真；本轮解析真实 `width`/`strokeWidth` 与闭合属性（首尾点显式重复才闭合，开放折线/单段圆弧拐角不补假弦，补全 `R`/`CIRCLE`/`ARC` 几何），`silkscreen_over_pad`/`silkscreen_over_via` 改计油墨半宽、缺宽判 UNVERIFIABLE。② 安装孔净空原只查器件/走线/过孔、漏查非豁免铺铜实际铜皮；新增 `POURED` L/A/C 解析基元精确点距与包络计算（内孔挖空区返回正距离），非豁免铺铜实际铜皮侵入判 FAIL、缺填充判 UNVERIFIABLE。③ 盲审摘要补 4.1 `footprint_uuid` 映射、4.4 覆铜孤岛/精确包络/大钻孔孔心到实际铜边距离、4.10 真实丝印 `width`、4.14 异网焊盘-焊盘净距、4.15 按网络对最小铜净距，以及器件属性表 `production.sch.table` 与系统库 `Supplier Footprint` 等 `otherProperty` 明细。对上一轮未获 4/4 全票 PASS 的全部 14 条候选重跑 4 厂商真盲审（56/56 槽位 `ok=true`，不含欠费 zeoapi）：模型 PASS **36→38**、`UNVERIFIABLE` **16→11**（−31.25%）、`FAIL` **4→7**（逐条独立核查确认新增 FAIL 均为模型把包络当实心铜、把 45° 行进转角当内夹角、忽略「非 GND」豁免或原有「任一」量词歧义，原样保留不改写），4/4 全票 PASS 候选 **0→3**（`X-BREATH-6`、`X-LDO-8`、`X-DFM-9`）。全仓回归 1767 → **1780**（67 → 68 个测试文件）。详见 [复测报告](docs/crosscheck-runs/blind-geom-facts-4vendor-2026-12-28/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.9.283 运行时事实摘要增强与安装孔板外假 PASS 闭环（2026-12-28）**：第七轮 5 厂商盲审暴露两个真实根因——① 盲审摘要只扫本地 `export/` 目录，漏渲染引擎实际使用的 `runtime/evidence.json` 与 `format-validation.json` 归档事实，误写「未导出 BOM/Gerber」「未提供 ERC/DRC」，导致 8 条候选被 4~5 家模型一致判 `UNVERIFIABLE`、2 条被判全票 `FAIL`；② `pcb_mounting_hole_clearance` 只算孔心到板边线段距离，未做板内多边形包含判定，`mounting-holes-m3` 的 H2 被构建脚本写在板外 61 mm（`(3600,200)` mil）反而「距板边 61 mm ≥3 mm」假 PASS（被 5 家盲审全票抓出）。本轮新增 `src/assertboard/evidence/runtime_digest.py` 渲染运行时生产文件字节数/BOM 数量、叠层厚度（含 mil→mm 换算）、DRC/ERC 原始门禁布尔与分组计数、系统库命中编号清单与 `format validate` sha256 核对事实，并精确修正第 6 节缺失项；安装孔评估器补 `_point_in_polygon`（板外净距记负），H1/H2 移至板内中心对称干净坐标 `(160,625)`/`(1021,625)` mil。用新摘要与修复后案例对原「4 家未全票 PASS」的 24 条候选重跑 4 厂商真实盲审（96/96 槽位 `ok=true`，不含欠费 zeoapi）：模型判 PASS **29→76**、`UNVERIFIABLE` **55→16**（−71%）、`FAIL` **12→4**（−67%），4/4 全票 PASS 候选 **0→10 条**（含 `X-MH-1` 由 4×FAIL 变为 3 PASS+1 UNV、0 FAIL），记录与摘要哈希可 clone 后独立重算。全仓回归测试 1758 → **1767**。详见 [复测报告](docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
@@ -267,14 +268,14 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 144 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1798 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1808 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（26 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
 | 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 154 项测试（102 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
-| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.9.285`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 11 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe`；新增 `diff_reports` / `gate_report` / `suggest_assertions`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)） |
+| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.9.286`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 11 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe`；新增 `diff_reports` / `gate_report` / `suggest_assertions`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -435,7 +436,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（1798 项，零依赖）
+# 运行测试套件（1808 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集；需本机装有 lceda-pro CLI；docs/runtime-evidence/ 是历史快照，复跑输出到 tmp/）
@@ -453,7 +454,7 @@ PYTHONPATH=src python -m assertboard runtime cases/prompt-badge-4layer \
 
 ```bash
 # 方式一：直接从 GitHub Release 安装构建好的 wheel（无需 clone、不依赖 PyPI，版本号随已发布标签）
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.285/assertboard-0.9.285-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.9.286/assertboard-0.9.286-py3-none-any.whl
 
 # 方式二：在仓库内安装
 pip install -e .          # 零运行期依赖；之后可直接用 assertboard 命令
@@ -1634,7 +1635,7 @@ assertboard/
     └── upstream-rc-filter/       测试案例 8：上游画板 Agent 无人值守交接 RC 低通滤波板（15 条断言）
 ```
 
-> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 69 个测试文件、1798 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
+> 说明：`tests/` 树列出早期 21 个测试文件及各文件当前项数（按 `def test_` 实计）；现行 `tests/` 共 70 个测试文件、1808 项，总数以 `docs/baselines/current.json` 与 `tools/sync_doc_numbers.py --check` 为准。
 
 ## 八、后续开发计划
 
