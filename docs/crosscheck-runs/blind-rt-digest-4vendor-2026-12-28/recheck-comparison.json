@@ -1,0 +1,559 @@
+{
+  "vendors": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "targets": [
+    "X-BREATH-3",
+    "X-BREATH-4",
+    "X-BREATH-5",
+    "X-BREATH-6",
+    "X-DFM-12",
+    "X-DFM-13",
+    "X-DFM-14",
+    "X-DFM-16",
+    "X-DFM-3",
+    "X-DFM-5",
+    "X-DFM-6",
+    "X-DFM-7",
+    "X-DFM-9",
+    "X-HV-1",
+    "X-LDO-8",
+    "X-LDO-9",
+    "X-LED-1",
+    "X-MH-1",
+    "X-SCH-5",
+    "X-UP-2",
+    "X-UP-3",
+    "X-UP-4",
+    "X-UP-5",
+    "X-UP-6"
+  ],
+  "before_4vendor": {
+    "ok_slots": 96,
+    "total_slots": 100,
+    "verdicts": {
+      "UNVERIFIABLE": 55,
+      "PASS": 29,
+      "FAIL": 12
+    },
+    "cands_4of4_pass": 0,
+    "cands_not_unanimous_pass": 24
+  },
+  "after_4vendor": {
+    "ok_slots": 96,
+    "total_slots": 100,
+    "verdicts": {
+      "PASS": 76,
+      "UNVERIFIABLE": 16,
+      "FAIL": 4
+    },
+    "cands_4of4_pass": 10,
+    "cands_not_unanimous_pass": 14
+  },
+  "changed": [
+    {
+      "id": "X-BREATH-3",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-BREATH-4",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-BREATH-5",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-BREATH-6",
+      "before": [
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-DFM-13",
+      "before": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "FAIL",
+        "FAIL",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-DFM-14",
+      "before": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-DFM-16",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-DFM-3",
+      "before": [
+        "FAIL",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-DFM-5",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-DFM-6",
+      "before": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-DFM-9",
+      "before": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-HV-1",
+      "before": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-LDO-9",
+      "before": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-LED-1",
+      "before": [
+        "FAIL",
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-MH-1",
+      "before": [
+        "FAIL",
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-SCH-5",
+      "before": [
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "UNVERIFIABLE"
+      ]
+    },
+    {
+      "id": "X-UP-2",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-UP-3",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-UP-4",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-UP-5",
+      "before": [
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE",
+        "UNVERIFIABLE"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    },
+    {
+      "id": "X-UP-6",
+      "before": [
+        "FAIL",
+        "FAIL",
+        "FAIL",
+        "FAIL"
+      ],
+      "after": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ]
+    }
+  ],
+  "runs": {
+    "breath-led": {
+      "ids": [
+        "X-BREATH-3",
+        "X-BREATH-4",
+        "X-BREATH-5",
+        "X-BREATH-6"
+      ],
+      "summary": {
+        "reviewed": 4,
+        "consensus": 3,
+        "disputed": 1,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 1
+      },
+      "real_model_calls": 18,
+      "elapsed_s": 120.6,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/breath-led.record.json",
+      "digest_sha256": "192d8be34a72835f",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "dfm-prod-min": {
+      "ids": [
+        "X-DFM-12",
+        "X-DFM-13",
+        "X-DFM-14",
+        "X-DFM-16",
+        "X-DFM-3",
+        "X-DFM-5",
+        "X-DFM-6",
+        "X-DFM-7",
+        "X-DFM-9"
+      ],
+      "summary": {
+        "reviewed": 9,
+        "consensus": 1,
+        "disputed": 8,
+        "suspect": 0,
+        "suspect_flagged": 1,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 8
+      },
+      "real_model_calls": 42,
+      "elapsed_s": 386.3,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
+      "digest_sha256": "b65c4b9d48f7b2e2",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "hv-creepage-min": {
+      "ids": [
+        "X-HV-1"
+      ],
+      "summary": {
+        "reviewed": 1,
+        "consensus": 0,
+        "disputed": 1,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 1
+      },
+      "real_model_calls": 4,
+      "elapsed_s": 81.6,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/hv-creepage-min.record.json",
+      "digest_sha256": "fb3a28d8a2f7dd04",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "ldo-3v3-min": {
+      "ids": [
+        "X-LDO-8",
+        "X-LDO-9"
+      ],
+      "summary": {
+        "reviewed": 2,
+        "consensus": 0,
+        "disputed": 2,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 2
+      },
+      "real_model_calls": 8,
+      "elapsed_s": 40.1,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/ldo-3v3-min.record.json",
+      "digest_sha256": "8dc0d44015a213ea",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "led-matrix-min": {
+      "ids": [
+        "X-LED-1"
+      ],
+      "summary": {
+        "reviewed": 1,
+        "consensus": 1,
+        "disputed": 0,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 0
+      },
+      "real_model_calls": 4,
+      "elapsed_s": 22.4,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/led-matrix-min.record.json",
+      "digest_sha256": "aff93498a3ce2e25",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "mounting-holes-m3": {
+      "ids": [
+        "X-MH-1"
+      ],
+      "summary": {
+        "reviewed": 1,
+        "consensus": 0,
+        "disputed": 1,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 1
+      },
+      "real_model_calls": 4,
+      "elapsed_s": 57.8,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/mounting-holes-m3.record.json",
+      "digest_sha256": "9c8c71adc444e714",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "schematic-blocks-min": {
+      "ids": [
+        "X-SCH-5"
+      ],
+      "summary": {
+        "reviewed": 1,
+        "consensus": 0,
+        "disputed": 1,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 1
+      },
+      "real_model_calls": 4,
+      "elapsed_s": 70.6,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/schematic-blocks-min.record.json",
+      "digest_sha256": "4be6b4f7b0a651e9",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    },
+    "upstream-rc-filter": {
+      "ids": [
+        "X-UP-2",
+        "X-UP-3",
+        "X-UP-4",
+        "X-UP-5",
+        "X-UP-6"
+      ],
+      "summary": {
+        "reviewed": 5,
+        "consensus": 5,
+        "disputed": 0,
+        "suspect": 0,
+        "suspect_flagged": 0,
+        "incomplete": 0,
+        "failed": 0,
+        "skipped": 0,
+        "escalated": 0
+      },
+      "real_model_calls": 20,
+      "elapsed_s": 25.5,
+      "record": "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/upstream-rc-filter.record.json",
+      "digest_sha256": "1f13edde06e8d03c",
+      "prompt_version": "crosscheck-blind-prompt/2"
+    }
+  }
+}

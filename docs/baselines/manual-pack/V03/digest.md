@@ -228,9 +228,63 @@ Gerber 各条目字节数:
 - Gerber_TopSolderMaskLayer.GTS: 4237 字节
 - PCB下单必读.txt: 94 字节
 
+## 运行时归档证据事实（EDA 会话采集与官方工具输出）
+
+> 以下内容由案例 `runtime/` 目录内归档的 JSON 原样提取，仅整理字段名、原始数值与单位换算，不含任何断言的引擎判定结论。数值对应采集时刻的工程状态，请与断言参数自行核对。
+
+### 运行时取证元信息（来自 `runtime/evidence.json`）
+
+- 证据来源标记 source=fresh；编辑器 CLI 版本 4.1.128；采集时间 2026-12-18T11:47:08
+- 下列数据由编辑器运行时 API 在采集时刻返回并归档；与本地静态文件导出目录相互独立。
+
+### 运行时导出的生产文件清单与 BOM 汇总（`production.files`）
+
+> 这是采集时刻通过编辑器导出接口生成的文件记录。若前文静态目录扫描写「本工程未导出 …」，那只表示本地导出目录未落盘该文件；下方字节数与数量合计来自上述运行时导出记录。
+
+| 导出键 | 归档文件名 | 字节数 size | 数据行数 | 数量合计 | 缺立创编号行数 |
+|---|---|---|---|---|---|
+| gerber | assertboard_gerber | 39529 | - | - | - |
+| pcbBom | assertboard_pcb_bom.csv | 1938 | 12 | 20 | 0 |
+| pcbInfo | assertboard_pcbinfo | 710 | - | - | - |
+| pcbNetlist | assertboard_pcb_netlist.enet | 43451 | - | - | - |
+| pnp | assertboard_pnp | 8442 | 20 | - | - |
+| schBom | assertboard_sch_bom.csv | 1938 | 12 | 20 | 0 |
+| schNetlist | assertboard_sch_netlist.enet | 63316 | - | - | - |
+
+- 运行时原理图侧（sch）器件统计：器件 20 个、引脚 75 个、网络 16 个
+  - 运行时统计到的唯一立创编号（12 个）：C14663, C165948, C176147, C19702, C22775, C22975, C25804, C25905, C90760, C9900002169, C9900004348, C9900005326
+- 运行时PCB 侧（pcb）器件统计：器件 20 个、引脚 75 个、网络 16 个
+  - 运行时统计到的唯一立创编号（12 个）：C14663, C165948, C176147, C19702, C22775, C22975, C25804, C25905, C90760, C9900002169, C9900004348, C9900005326
+### 立创系统库器件查询记录（`library`）
+
+- 系统库 UUID：0819f05c4eef4c71ace90d822a990e87
+- 系统库返回的器件条目数（按立创编号索引）：12
+- 在系统库返回记录中的立创编号清单：C14663, C165948, C176147, C19702, C22775, C22975, C25804, C25905, C90760, C9900002169, C9900004348, C9900005326
+- 编号对应型号名（部分示例）：C14663→CC0603KRX7R9BB104，C165948→TYPE-C-31-M-12，C176147→QR0603F47K0P05Z，C19702→CL10A106KP8NNNC，C22775→0603WAF1000T5E，C22975→0603WAF2001T5E，C25804→0603WAF1002T5E，C25905→0402WGF5101TCE，C90760→LMC555CMX/NOPB，C9900002169→TP4056，C9900004348→XH2.54-2P，C9900005326→LED0603-R
+
+### 原理图 ERC 运行时记录（`sch.pages`）
+
+- 图页 P1：ERC 门禁接口返回值 ercGate = false；ERC 明细条数 = 2
+  - 类型=warn、规则标识=ATTRMATCHCODE：1 条明细，涉及图元共 3 个
+  - 类型=warn、规则标识=CHECKFLOATPIN：1 条明细，涉及图元共 8 个
+
+### PCB 叠层与 DRC 运行时记录（`pcb.pcbs`）
+
+- 厚度换算口径：`mm = mil × 0.0254`；区间判定时比较换算后的 mm 数值。
+
+- PCB `PCB1`：
+- 声明铜层数 copperLayerCount = 2
+- 叠层总厚 totalThickness = 62.994 mil，按 1 mil = 0.0254 mm 换算为 **1.60005 mm**（原始精度 6 位有效数字为 1.60005 mm）
+- 铜层与介质层厚度明细（按源单位 mil/mm 换算）：
+  - 层ID 1 `Top Layer`（copper）：厚 1.379 mil = 0.0350 mm
+  - 层ID 361 `Dielectric1`（dielectric）：厚 59.449 mil = 1.5100 mm
+  - 层ID 2 `Bottom Layer`（copper）：厚 1.378 mil = 0.0350 mm
+- PCB DRC 门禁接口返回值（`drcGate`，即 DRC 检查布尔返回）= **true**
+- checkDetailed 统计：totalCount=0，failedItems=0
+- DRC 分组计数（原始分组名与数量）：Clearance Error=0；Clearance Error in the same footprint=0；Physical Error=0；Differential Pair Error=0；Connection Error=0；Netlist Error=0；Panel Interference=0；Creepage Error=0
+
 ## 6. 本摘要未提供的数据（不得据此认为其不存在）
 
 - 原理图图页与图页坐标
-- ERC / DRC 检查报告
 - 覆铜裁剪后的实际铜皮几何（只给了边框）
 - 器件数据手册内容

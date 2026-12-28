@@ -133,6 +133,54 @@ class TestMountingHolesCase(unittest.TestCase):
             self.assertIn("安装孔 >= 3 个", str(by_id["MH-1"].violations))
             self.assertEqual(by_id["MH-2"].verdict.value, "PASS")
 
+    @staticmethod
+    def _move_hole_component(case_dir: Path, cid: str, new_x_mil: float, new_y_mil: float) -> None:
+        pcb = case_dir / PCB_REL
+        lines = pcb.read_text(encoding="utf-8").splitlines()
+        out = []
+        moved = 0
+        for line in lines:
+            head_s, sep, body_s = line.partition("||")
+            if sep and f'"id":"{cid}"' in head_s and '"type":"COMPONENT"' in head_s:
+                body = json.loads(body_s.rstrip("|").strip())
+                body["x"] = new_x_mil
+                body["y"] = new_y_mil
+                body_s = json.dumps(body, ensure_ascii=False, separators=(",", ":")) + "|"
+                line = head_s + "||" + body_s
+                moved += 1
+            out.append(line)
+        if moved != 1:
+            raise AssertionError(f"应恰移动 1 个 {cid} COMPONENT 记录，实际 {moved}")
+        pcb.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+    def test_clearance_baseline_reports_clean_positions(self):
+        report = run_case(MH_CASE)
+        by_id = _by_id(report)
+        self.assertEqual(by_id["X-MH-1"].verdict.value, "PASS")
+        self.assertEqual(by_id["X-MH-1"].violations, [])
+
+    def test_negative_clearance_hole_far_outside_board_fails(self):
+        """回归：旧实现只算孔心到板边线段距离，孔在板外 61mm 反而算出大距离而误判 PASS。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            case = _copy_case(tmp)
+            self._move_hole_component(case, H2_CID, 3600.0, 200.0)  # 91.44mm，远超板宽 30mm
+            report = run_case(str(case))
+            by_id = _by_id(report)
+            self.assertEqual(by_id["X-MH-1"].verdict.value, "FAIL")
+            self.assertIn("板框外", str(by_id["X-MH-1"].violations))
+            # 数量与孔径断言不受位置影响
+            self.assertEqual(by_id["MH-1"].verdict.value, "PASS")
+            self.assertEqual(by_id["MH-2"].verdict.value, "PASS")
+
+    def test_negative_clearance_hole_near_board_edge_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = _copy_case(tmp)
+            self._move_hole_component(case, H1_CID, 60.0, 625.0)  # 孔心距左边 1.524mm < 3.0mm
+            report = run_case(str(case))
+            by_id = _by_id(report)
+            self.assertEqual(by_id["X-MH-1"].verdict.value, "FAIL")
+            self.assertEqual(by_id["MH-1"].verdict.value, "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

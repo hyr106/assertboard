@@ -6880,14 +6880,25 @@ def eval_pcb_mounting_hole_clearance(a: Assertion, ctx: Context) -> Result:
             if not math.isfinite(edge_dist):
                 uncertain.append(f"安装孔 {hlabel} 到板边距离非有限，无法核对板边净空")
             else:
+                # 点到线段距离在板外会随距离变大而增大，必须先判定孔心在板框内（中心在板外净距记负）
+                inside = _point_in_polygon(hx, hy, parsed_pts)
                 ed_mm = mil_to_mm(edge_dist)
-                if ed_mm + 1e-6 < min_edge_mm:
+                signed_edge_mm = ed_mm if inside else -ed_mm
+                if not inside or signed_edge_mm + 1e-6 < min_edge_mm:
                     violations.append(
                         Violation(
                             designator=hlabel.split(".")[0],
-                            expected=f"安装孔 {hlabel} 中心距板边 >= {min_edge_mm:g} mm",
-                            actual=f"{ed_mm:.4f} mm",
-                            detail="安装孔距板边过近，锁紧螺丝易崩边",
+                            expected=f"安装孔 {hlabel} 中心在板框内且距板边 >= {min_edge_mm:g} mm",
+                            actual=(
+                                f"{ed_mm:.4f} mm"
+                                if inside
+                                else f"孔心位于板框外（距最近板边线段 {ed_mm:.4f} mm，净距记 {signed_edge_mm:.4f} mm）"
+                            ),
+                            detail=(
+                                "安装孔距板边过近，锁紧螺丝易崩边"
+                                if inside
+                                else "安装孔中心越出板框轮廓，孔位不可能落在成品板上"
+                            ),
                             pcb_x_mm=f"{mil_to_mm(hx):.4f}",
                             pcb_y_mm=f"{mil_to_mm(hy):.4f}",
                         )

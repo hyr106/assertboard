@@ -1,0 +1,206 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "aff93498a3ce2e25",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "28eb05c10fef20d6f15668a99c6502cf6b494ff9e759222f5b72f7125f315b97",
+  "reviewed_ids": [
+    "X-LED-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-LED-1": "97f19fdb00a37ef3"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "led-matrix-min",
+  "generated_at": "2026-12-28T10:06:38",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 1,
+    "disputed": 0,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 0
+  },
+  "calls": [
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表含 LED1–LED256 共 256 颗 LED，每颗仅两脚：引脚 1 全部落在 ROW0–ROW7（每行 32 个成员），引脚 2 全部落在 COL0–COL31（每列 8 个成员），8×32=256 个 (行,列) 组合一一对应、无缺无重，且无 LED 引脚悬空或接其他网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1500,
+      "usage": {
+        "prompt_tokens": 34496,
+        "completion_tokens": 116,
+        "total_tokens": 34612,
+        "prompt_tokens_details": {
+          "cached_tokens": 32896
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 32896,
+        "prompt_cache_miss_tokens": 1600
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表列出 LED1–LED256 共 256 颗，每颗均以引脚1接入 ROW0–ROW7、以引脚2接入 COL0–COL31；8 个行网络各 32 个成员，32 个列网络各 8 个成员。成员位号按连续编号分布覆盖全部 8×32 组合，未见缺失或重复。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 10139,
+      "usage": {
+        "completion_tokens": 371,
+        "completion_tokens_details": {
+          "reasoning_tokens": 277
+        },
+        "prompt_tokens": 34128,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 34499
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表 1.2 显示 LED1–LED256 共 256 颗，每颗引脚1 接 ROW 网络、引脚2 接 COL 网络：ROW0–ROW7 每行恰好 32 个成员（如 ROW0 含 LED1–LED32.1，ROW7 含 LED225–LED256.1），COL0–COL31 每列恰好 8 个成员（如 COL0 含 LED1/33/65/97/129/161/193/225.2，COL31 含 LED32/64/96/128/160/192/224/256.2）。按 LEDn→(行 (n-1)/32, 列 (n-1)%32) 的映射，8×32=256 个 (行,列) 组合与 256 颗灯一一对应，无缺无重；悬空引脚清单中无任何 LED 引脚。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 21577,
+      "usage": {
+        "completion_tokens": 1610,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1374
+        },
+        "prompt_tokens": 34241,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 34241
+        },
+        "total_tokens": 35851
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LED-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表数据明确列出 LED1 至 LED256 共 256 颗器件，每颗均有两个引脚分别连接至 ROW0-ROW7（8行）和 COL0-COL31（32列）。通过抽样验证（如 LED1 接 ROW0/COL0，LED33 接 ROW1/COL0，LED256 接 ROW7/COL31），确认所有 256 个 (行,列) 组合均存在且唯一对应一颗 LED，完全符合 8x32 矩阵连通要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7827,
+      "usage": {
+        "prompt_tokens": 44915,
+        "completion_tokens": 153,
+        "total_tokens": 45068,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 44915,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 153,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 44915,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 0.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 8,
+    "used": 4,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

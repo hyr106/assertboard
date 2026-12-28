@@ -1,0 +1,206 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "9c8c71adc444e714",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "a2bb3bd717f91d6978719f865969610f1537fe439640f9e931114ed0c35ac678",
+  "reviewed_ids": [
+    "X-MH-1"
+  ],
+  "assertion_specs_sha256": {
+    "X-MH-1": "78c2fc1beb2bcfb3"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "mounting-holes-m3",
+  "generated_at": "2026-12-28T10:07:36",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "H1(4.064,15.875) 与 H2(25.933,15.875) 中心均在板框 0..29.997×0..19.990 内，距最近板边分别为 4.064 mm 与 4.064 mm（H2 距右边 4.064 mm），均 >= 3.0 mm；半径 2.5 mm 净空区内无任何走线/过孔/焊盘（最近的非 GND 铜为 SDA 走线端点 (10.594,14.424) 与 VCC 走线 (14.723,15.748)，距 H1 中心均 > 6 mm，H2 周边亦无铜图元），且 H1/H2 焊盘网络为空、非 GND 铜皮不存在，满足净空要求。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 1500,
+      "usage": {
+        "prompt_tokens": 10421,
+        "completion_tokens": 198,
+        "total_tokens": 10619,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 512,
+        "prompt_cache_miss_tokens": 9909
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "板框为 0..29.997 × 0..19.990 mm，H1(4.064,15.875)与 H2(25.933,15.875)距最近板边均为 4.064 mm，距上边均为 4.115 mm，满足 ≥3.0 mm。摘要列出的全部非 GND 走线、过孔及其他器件焊盘均未进入两孔中心半径 2.5 mm 范围；GND 覆铜虽仅提供边框，但属于豁免网络。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 36625,
+      "usage": {
+        "completion_tokens": 2484,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2355
+        },
+        "prompt_tokens": 10463,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 12947
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "H1(4.064,15.875)、H2(25.933,15.875) 均在板框(0..29.997 × 0..19.990)内，中心距最近板边均为 4.064 mm ≥ 3.0 mm。以 2.5 mm 半径核查：H1 周边最近的非 GND 对象为 SDA 走线段(10.594,14.424)→(6.330,10.160)，距 H1 中心约 5.6 mm，J1 器件丝印顶边 y=12.535 距 H1 中心 3.34 mm，均在净空区外；H2 周边最近的 C1(24.130,10.160) 距约 6.0 mm、VCC 走线最远端 x=19.041 距 H2 净空区边界(x≥23.433)尚远；6 个过孔(GND/SCL)均距两孔 5 mm 以上，底层覆铜为 GND 属豁免网络。净空区内无非 GND 走线/过孔/其他器件。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 57719,
+      "usage": {
+        "completion_tokens": 5029,
+        "completion_tokens_details": {
+          "reasoning_tokens": 4754
+        },
+        "prompt_tokens": 10361,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 10361
+        },
+        "total_tokens": 15390
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-MH-1",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "断言要求检查安装孔净空区内是否有非GND铜皮，但摘要第6节明确指出“未提供覆铜裁剪后的实际铜皮几何（只给了边框）”，且第4.12节说明最小净距计算“不含覆铜实际铜皮”。因此无法确定H1/H2半径2.5mm范围内是否存在非GND的铺铜实体。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3672,
+      "usage": {
+        "prompt_tokens": 13213,
+        "completion_tokens": 111,
+        "total_tokens": 13324,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 13213,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 111,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 13213,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 0.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 8,
+    "used": 4,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "probe_version": "reviewer-probe/1",
+  "ok": true,
+  "timeout": 120.0,
+  "max_tokens": 1024,
+  "probed": 4,
+  "passed": 4,
+  "failed": 0,
+  "quota_exhausted": [],
+  "reviewers": [
+    {
+      "reviewer": "deepseek/deepseek-chat",
+      "model": "deepseek-chat",
+      "ok": true,
+      "error": "",
+      "elapsed_ms": 3217
+    },
+    {
+      "reviewer": "minimax/minimax-m4",
+      "model": "minimax-m4",
+      "ok": true,
+      "error": "",
+      "elapsed_ms": 10702
+    },
+    {
+      "reviewer": "moonshot/kimi-k3",
+      "model": "kimi-k3",
+      "ok": true,
+      "error": "",
+      "elapsed_ms": 16016
+    },
+    {
+      "reviewer": "gemini/gemini-4-neon",
+      "model": "gemini-4-neon",
+      "ok": true,
+      "error": "",
+      "elapsed_ms": 7577
+    }
+  ]
+}

@@ -3,30 +3,30 @@
   "min_reviewers": 3,
   "total_kinds": 144,
   "blind_capable_cases": {
-    "breath-led": 35068,
+    "breath-led": 37716,
     "crystal-guard-min": 16839,
-    "dfm-prod-min": 18078,
-    "diff-pair-min": 18080,
-    "eight-layer-hs": 17790,
+    "dfm-prod-min": 20703,
+    "diff-pair-min": 20258,
+    "eight-layer-hs": 20765,
     "hv-creepage-min": 16862,
     "i2c-address-shared": 857,
     "i2c-pullup-min": 18092,
     "ldo-3v3-min": 18915,
-    "led-matrix-min": 61188,
-    "mounting-holes-m3": 18104,
+    "led-matrix-min": 63912,
+    "mounting-holes-m3": 18164,
     "power-snapshot-min": 4168,
     "qfn-fanout-min": 18148,
     "schematic-blocks-min": 5319,
-    "six-layer-hs": 12478,
+    "six-layer-hs": 15067,
     "smt-fiducial-min": 18474,
-    "upstream-rc-filter": 9622
+    "upstream-rc-filter": 11482
   },
   "non_blind_cases": [
     "official-6layer-esp32p4",
     "prompt-badge-4layer"
   ],
-  "scanned_records": 50,
-  "records_with_blind_calls": 29,
+  "scanned_records": 58,
+  "records_with_blind_calls": 37,
   "counts": {
     "covered": 144,
     "partial": 0,
@@ -200,6 +200,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/upstream-rc-filter.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
       ]
     },
@@ -439,6 +440,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/ldo-3v3-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
       ]
     },
@@ -832,6 +834,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/breath-led.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
       ]
     },
@@ -945,6 +948,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/led-matrix-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/led-matrix-min.record.json"
       ]
     },
@@ -1003,6 +1007,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/upstream-rc-filter.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
       ]
     },
@@ -1260,6 +1265,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1386,6 +1392,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1434,6 +1441,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1585,6 +1593,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/hv-creepage-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/hv-creepage-min.record.json"
       ]
     },
@@ -1716,6 +1725,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/breath-led.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
       ]
     },
@@ -1741,6 +1751,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/breath-led.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
       ]
     },
@@ -1784,6 +1795,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -1901,6 +1913,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/mounting-holes-m3.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/mounting-holes-m3.record.json"
       ]
     },
@@ -2121,6 +2134,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2143,6 +2157,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2323,6 +2338,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2389,6 +2405,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2458,6 +2475,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/upstream-rc-filter.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
       ]
     },
@@ -2542,6 +2560,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/dfm-prod-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/dfm-prod-min.record.json"
       ]
     },
@@ -2888,6 +2907,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/schematic-blocks-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/schematic-blocks-min.record.json"
       ]
     },
@@ -2932,6 +2952,7 @@
       ],
       "no_local_fact_cases": [],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/ldo-3v3-min.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/ldo-3v3-min.record.json"
       ]
     },
@@ -3117,6 +3138,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/breath-led.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/breath-led.record.json"
       ]
     },
@@ -3191,6 +3213,7 @@
         "prompt-badge-4layer"
       ],
       "records": [
+        "docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/upstream-rc-filter.record.json",
         "docs/crosscheck-runs/expansion-2026-12-27/upstream-rc-filter.record.json"
       ]
     },

@@ -277,3 +277,13 @@ python tools/merge_expansion_candidates.py   --manifest .verify/crosscheck-stage
 ```
 
 - 并入结果：75 条候选全部并入 14 个案例的 `assertions.json`（引擎复跑全部 PASS，既有断言零漂移）；覆盖矩阵 `covered` 达 **144/144**（94 类 5 厂商、24 类 4 厂商、26 类 3 厂商），`partial=missing=no_local_case=0`。若日后补足 zeoapi 余额，可对同一 staged 目录原命令重跑 `run_stage4_batches.py`（不传 `--min-reviewers`）并 `--resume` 补齐剩余槽位后再做严格 5/5 复核。
+
+## 6. 运行时事实摘要增强、安装孔漏洞修复与复测（2026-12-28，v0.9.283）
+
+1. **根因复盘**：第七轮 5 厂商盲审中 `X-MH-1`、`X-UP-6` 出现全票 FAIL，`X-BREATH-3/4/5` 等 8 条出现全票 UNVERIFIABLE。核查确认：
+   - `X-MH-1` 同时暴露了真实案例坐标错误（H2 在板外 61 mm）与评估器缺少板内包含判定的假 PASS 漏洞，盲审「模型与引擎不一致升级人工」机制发挥了对引擎查漏的作用；
+   - `X-UP-*` 等 UNVERIFIABLE / 假 FAIL 源于盲审摘要只扫本地 `export/` 目录，未渲染引擎实际读取的运行时归档（`runtime/evidence.json`、`format-validation.json`），并在摘要末尾固定写明「未提供 ERC / DRC 检查报告」。
+2. **工具与引擎改动**：新增 `src/assertboard/evidence/runtime_digest.py`（无运行时归档的案例摘要字节不变）；`eval_pcb_mounting_hole_clearance` 增加 `_point_in_polygon` 判定（中心在板外净距记负并判违规）。
+3. **复测结果**：用相同 4 家厂商（DeepSeek、MiniMax、Moonshot、Gemini）对原未全票 PASS 的 24 条候选复测（96/96 槽位成功），模型 PASS 29→76、UNVERIFIABLE 55→16、FAIL 12→4，4/4 全票 PASS 候选 0→10。新记录直接引用仓库内 `cases/<case>/assertions.json`，可用 [`blind-rt-digest-4vendor-2026-12-28/README.md`](crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/README.md) 中的脚本离线重算摘要 sha256。
+4. **历史记录 `--verify-digest` 口径说明**：`expansion-2026-12-27/` 的 `digest_sha256` 绑定运行当时的摘要文本版本。摘要升级后用当前代码对其做 `--verify-digest` 会出现预期的摘要指纹不一致；历史记录的槽位计数、哈希自洽与 `--min-reviewers` 审计仍照常有效（不加 `--verify-digest` 即可），切勿为「重算通过」去篡改历史 `digest_sha256` 字段。
+

@@ -554,11 +554,19 @@ def build_blind_digest(
         out.append("")
         out.append(snap_text.rstrip())
 
+    from .evidence.runtime_digest import render_runtime_facts
+
+    rt_text, has_drc_rt, has_erc_rt, _has_rt_any = render_runtime_facts(case_dir)
+    if rt_text:
+        out.append("")
+        out.append(rt_text.rstrip())
+
     missing.extend([
         "BOM / 贴片坐标 / Gerber 生产文件（当前摘要未包含）",
         "原理图图页与图页坐标",
-        "ERC / DRC 运行时检查报告",
     ])
+    if not (has_drc_rt and has_erc_rt):
+        missing.append("ERC / DRC 运行时检查报告")
     # 未提供任何快照时保留原有完整文案（既有案例摘要逐字节不变）；部分提供时精确列出剩余缺口
     if not has_datasheet and not has_supply:
         missing.append("器件数据手册与立创贴片库库存")

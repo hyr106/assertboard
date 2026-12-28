@@ -1,0 +1,358 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "8dc0d44015a213ea",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1ba2e5f7382271c1ce5f6b004960cc59b3b0727cb0d7b4dfb81c2138793cd267",
+  "reviewed_ids": [
+    "X-LDO-8",
+    "X-LDO-9"
+  ],
+  "assertion_specs_sha256": {
+    "X-LDO-8": "1b0dceaba5c906b2",
+    "X-LDO-9": "8d0f35a8d238b0d2"
+  },
+  "real_model_calls": 8,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "ldo-3v3-min",
+  "generated_at": "2026-12-28T10:06:15",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 2,
+    "consensus": 0,
+    "disputed": 2,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 2
+  },
+  "calls": [
+    {
+      "assertion_id": "X-LDO-8",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与 BOM 中 U1 型号均为 AMS1117-3.3（立创编号 C6186），BOM 封装为 SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR，PCB 板上 U1 实际分配封装同为该 SOT-223 封装，料号与封装成对一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2219,
+      "usage": {
+        "prompt_tokens": 10689,
+        "completion_tokens": 104,
+        "total_tokens": 10793,
+        "prompt_tokens_details": {
+          "cached_tokens": 10496
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 10496,
+        "prompt_cache_miss_tokens": 193
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-8",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要显示 U1 的 BOM 型号为 AMS1117-3.3，PCB 实际封装为 SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR，但未提供该封装与断言中 footprint_uuid=f76ced004332e4ba 的对应关系，因此无法确认该 UUID 是否为批准封装。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7422,
+      "usage": {
+        "completion_tokens": 198,
+        "completion_tokens_details": {
+          "reasoning_tokens": 101
+        },
+        "prompt_tokens": 10726,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 10924
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-8",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要中网表（U1 型号=AMS1117-3.3_C6186、库封装=SOT-223）、BOM 与板上封装（SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR）三处一致，料号 AMS1117-3.3 与该 SOT-223 封装成对出现，与断言意图（selection.md §1/§4）完全吻合；摘要未提供封装 UUID 无法直接核对 f76ced004332e4ba，但封装名精确一致，故置信度为中等。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 39936,
+      "usage": {
+        "completion_tokens": 1212,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1053
+        },
+        "prompt_tokens": 10666,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 10666
+        },
+        "total_tokens": 11878
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-8",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与BOM中U1的型号均为AMS1117-3.3，且PCB板上实际分配的封装为SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR（即SOT-223），符合断言中料号与封装成对批准的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7969,
+      "usage": {
+        "prompt_tokens": 13474,
+        "completion_tokens": 106,
+        "total_tokens": 13580,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 13474,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 106,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 13474,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与板上焊盘网络一致显示 D1.2=LED_A、D1.1=GND，R1.1=3V3、R1.2=LED_A，即 3V3 经 R1(1kΩ) 接 D1 阳极 pin2、阴极 pin1 接 GND，构成正向导通路径，与断言一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2188,
+      "usage": {
+        "prompt_tokens": 10782,
+        "completion_tokens": 101,
+        "total_tokens": 10883,
+        "prompt_tokens_details": {
+          "cached_tokens": 10624
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 10624,
+        "prompt_cache_miss_tokens": 158
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要确认 R1.1 接 3V3、R1.2 与 D1.2 同属 LED_A，D1.1 接 GND，但未提供 D1（型号 NCD0805R1）的引脚极性定义或数据手册内容，无法确认 pin2 为阳极、pin1 为阴极及正向导通关系。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 7391,
+      "usage": {
+        "completion_tokens": 201,
+        "completion_tokens_details": {
+          "reasoning_tokens": 109
+        },
+        "prompt_tokens": 10817,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 11018
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与PCB焊盘网络一致显示：D1.2=LED_A，D1.1=GND；R1.1=3V3、R1.2=LED_A，即 D1 pin2 经限流电阻 R1（1kΩ）接 3V3、pin1 直接接 GND，与断言参数 positive_pin=2/higher_net=LED_A、negative_pin=1/lower_net=GND 及正向导通模式完全吻合，且 LED_A 网络有 3 段走线实际连通 R1.2 与 D1.2。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 35030,
+      "usage": {
+        "completion_tokens": 908,
+        "completion_tokens_details": {
+          "reasoning_tokens": 747
+        },
+        "prompt_tokens": 10755,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 10755
+        },
+        "total_tokens": 11663
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-LDO-9",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表与PCB焊盘数据显示，D1的引脚2连接网络LED_A，引脚1连接网络GND；R1的引脚2连接网络LED_A，引脚1连接网络3V3。这构成了3V3经R1接D1阳极(pin2)、D1阴极(pin1)接GND的回路，符合正向导通的断言描述。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5516,
+      "usage": {
+        "prompt_tokens": 13547,
+        "completion_tokens": 106,
+        "total_tokens": 13653,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 13547,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 106,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 13547,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 0.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 16,
+    "used": 8,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

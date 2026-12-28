@@ -1,0 +1,206 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "4be6b4f7b0a651e9",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "1ff360817b92de703c2933a6f3b5139356a3f93f7e8e80a46c61e0c1a347618a",
+  "reviewed_ids": [
+    "X-SCH-5"
+  ],
+  "assertion_specs_sha256": {
+    "X-SCH-5": "75946ceb2181e76c"
+  },
+  "real_model_calls": 4,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "schematic-blocks-min",
+  "generated_at": "2026-12-28T10:08:46",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 1,
+    "consensus": 0,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 VOUT_3V3 网络成员包含 U1.3，即 U1 pin3 确实接 VOUT_3V3；该轨声明区间 3.135–3.465 V 完全落在引脚允许区间 3.0–3.6 V 内，断言成立。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2358,
+      "usage": {
+        "prompt_tokens": 4216,
+        "completion_tokens": 80,
+        "total_tokens": 4296,
+        "prompt_tokens_details": {
+          "cached_tokens": 3968
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3968,
+        "prompt_cache_miss_tokens": 248
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "网表摘要确认 U1.3 连接至 VOUT_3V3，但未提供 VOUT_3V3 的实测/声明电压范围 3.135–3.465 V，也未提供 U1.3 的允许电压范围 3.0–3.6 V；这些仅见于设计意图，不能替代工程事实。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 5858,
+      "usage": {
+        "completion_tokens": 177,
+        "completion_tokens_details": {
+          "reasoning_tokens": 89
+        },
+        "prompt_tokens": 4238,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 4415
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表确认 VOUT_3V3 网络包含 U1.3（VOUT_3V3 13 个成员中列有 U1.3），连接关系成立；数值上声明轨压 3.135–3.465 V 完全包含于引脚允许区间 3.0–3.6 V（3.135≥3.0 且 3.465≤3.6）。摘要未提供实测电压，但断言针对的是声明电压窗口与允许区间的包含关系，故判定成立。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 70547,
+      "usage": {
+        "completion_tokens": 575,
+        "completion_tokens_details": {
+          "reasoning_tokens": 433
+        },
+        "prompt_tokens": 4255,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 4255
+        },
+        "total_tokens": 4830
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-SCH-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表显示 U1.3 确实连接至网络 VOUT_3V3。断言中声明的电压区间 [3.135, 3.465] V 完全落在引脚允许区间 [3.0, 3.6] V 内，逻辑成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 6780,
+      "usage": {
+        "prompt_tokens": 4879,
+        "completion_tokens": 91,
+        "total_tokens": 4970,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 4879,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 91,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 4879,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 0.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 8,
+    "used": 4,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}

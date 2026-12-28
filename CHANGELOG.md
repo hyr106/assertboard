@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.283] - 2026-12-28
+
+- **修复 `pcb_mounting_hole_clearance` 板外假 PASS 漏洞（5 厂商真盲审抓出）**：旧实现只算孔心到板框线段距离，孔心落在板框外越远，距离反而越大，导致 `mounting-holes-m3` 的 H2（位于板外 61 mm）「距板边 >= 3.0 mm」判 PASS。现用 `_point_in_polygon` 判定孔心必须在板框轮廓内部，中心在板外时净距记负并判 FAIL（附 Violation 说明）。
+- **修正 `mounting-holes-m3` 安装孔坐标与口径**：构建脚本原 H2 坐标 `(3600, 200)` mil 超出板宽 `1181` mil，且原 H1 `(200, 200)` mil 的 6 mm 焊盘与非 GND 走线重叠 0.127 mm；现将 H1/H2 移至中心对称干净位置 `(160, 625)` / `(1021, 625)` mil（距板边约 4.06 mm，非 GND 走线距孔心 >5.5 mm），`intent.md` 明确中心须在板框内；`MH-1`/`MH-2`/`X-MH-1` 基线 3/3 PASS，新增板外/贴边/干净位置正负例测试。
+- **新增运行时归档事实盲审摘要 `runtime_digest.py`**：从 `runtime/evidence.json` 与 `runtime/format-validation.json` 渲染生产导出文件字节数与 BOM 数量合计、叠层总厚源值与 mil→mm 换算及分层厚度、DRC `drcGate` 与分组计数、ERC `ercGate` 与规则统计、系统库命中立创编号清单，以及官方 `format validate` 归档计数与当前本地 PCB sha256 一致性事实。严格过滤判定词、断言编号与本机绝对路径；接入 `baseline.build_digest` 与 `crosscheck.build_blind_digest` 回退路径，无运行时证据案例摘要逐字节不变，有完整 DRC/ERC 归档时第 6 节不再误列「未提供 ERC / DRC 检查报告」。
+- **4 厂商真实盲审复测验证改善**：对第七轮中 4 家作答厂商未全票 PASS 的 24 条候选，用新摘要与修复后案例在 DeepSeek/MiniMax/Moonshot/Gemini 上复测（96/96 槽位成功；欠费 zeoapi 不做注定失败的调用）。模型判 PASS 29→76、`UNVERIFIABLE` 55→16（−71%）、`FAIL` 12→4（−67%），4/4 全票 PASS 候选 0→10 条。8 份新 `live/blind` 记录、预检与前后对比归档于 `docs/crosscheck-runs/blind-rt-digest-4vendor-2026-12-28/`，摘要哈希可用仓库内断言集独立重算一致；历史 `expansion-2026-12-27` 原记录不改写；覆盖矩阵保持 **144/144 `covered`**。
+- **测试基线**：全仓回归测试 1758 → **1767** 项（`mounting-holes-m3` 新增 3 项、`test_runtime_digest.py` 新增 6 项）。
 
 ## [0.9.282] - 2026-12-27
 

@@ -892,12 +892,21 @@ def build_digest(case_dir: str, *, include_track_rule_scope: bool = False) -> st
         out.append("")
         out.append(snap_text.rstrip())
 
+    # ---------------- 运行时归档事实（存在时才输出，保证无运行时证据案例摘要逐字节不变） ----------------
+    from .evidence.runtime_digest import render_runtime_facts
+
+    rt_text, has_drc_rt, has_erc_rt, _has_rt_any = render_runtime_facts(case_dir)
+    if rt_text:
+        out.append("")
+        out.append(rt_text.rstrip())
+
     # ---------------- 未提供的数据 ----------------
     out.append("")
     out.append("## 6. 本摘要未提供的数据（不得据此认为其不存在）")
     out.append("")
     out.append("- 原理图图页与图页坐标")
-    out.append("- ERC / DRC 检查报告")
+    if not (has_drc_rt and has_erc_rt):
+        out.append("- ERC / DRC 检查报告")
     out.append("- 覆铜裁剪后的实际铜皮几何（只给了边框）")
     if not has_datasheet:
         out.append("- 器件数据手册内容")

@@ -1,0 +1,666 @@
+{
+  "mode": "live",
+  "blind": true,
+  "prompt_version": "crosscheck-blind-prompt/2",
+  "prompt_sha256": "d1803f6e809d",
+  "digest_sha256": "192d8be34a72835f",
+  "assertion_file": "assertions.json",
+  "assertions_sha256": "6af1e6ddc9083276683c6381aedd0aaa93430038fa1ecd90325d908c732c49d2",
+  "reviewed_ids": [
+    "X-BREATH-3",
+    "X-BREATH-4",
+    "X-BREATH-5",
+    "X-BREATH-6"
+  ],
+  "assertion_specs_sha256": {
+    "X-BREATH-3": "d01b1cfb8dd0b462",
+    "X-BREATH-4": "eea7bf6bc4de35bf",
+    "X-BREATH-5": "104684859d4101b0",
+    "X-BREATH-6": "75220f19dd9de55f"
+  },
+  "real_model_calls": 18,
+  "reviewers": [
+    "deepseek/deepseek-chat",
+    "minimax/minimax-m4",
+    "moonshot/kimi-k3",
+    "gemini/gemini-4-neon"
+  ],
+  "case": "breath-led",
+  "generated_at": "2026-12-28T09:57:47",
+  "scope": "ids",
+  "summary": {
+    "reviewed": 4,
+    "consensus": 3,
+    "disputed": 1,
+    "suspect": 0,
+    "suspect_flagged": 0,
+    "incomplete": 0,
+    "failed": 0,
+    "skipped": 0,
+    "escalated": 1
+  },
+  "calls": [
+    {
+      "assertion_id": "X-BREATH-3",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时 PCB 记录显示 PCB1 的 DRC 门禁接口返回值 drcGate=true，checkDetailed 统计 totalCount=0、failedItems=0，各分组（Clearance/Physical/Connection/Netlist 等）错误数均为 0，足以证明该断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 2922,
+      "usage": {
+        "prompt_tokens": 21009,
+        "completion_tokens": 81,
+        "total_tokens": 21090,
+        "prompt_tokens_details": {
+          "cached_tokens": 19456
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 19456,
+        "prompt_cache_miss_tokens": 1553
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-3",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时记录明确显示 PCB1 的 DRC 门禁接口返回值 drcGate=true；checkDetailed 为 totalCount=0、failedItems=0，且各 DRC 分组错误计数均为 0。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9625,
+      "usage": {
+        "completion_tokens": 83,
+        "completion_tokens_details": {
+          "reasoning_tokens": 26
+        },
+        "prompt_tokens": 20963,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_characters": 0,
+        "total_tokens": 21046
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-3",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时归档的 PCB DRC 记录明确显示 PCB1 的 DRC 门禁接口返回值 drcGate=true，且 checkDetailed 统计 totalCount=0、failedItems=0，各 DRC 分组（Clearance/Physical/Connection/Netlist 等）计数均为 0，足以证明 DRC 门禁通过。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 35750,
+      "usage": {
+        "completion_tokens": 141,
+        "completion_tokens_details": {
+          "reasoning_tokens": 42
+        },
+        "prompt_tokens": 20776,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20776
+        },
+        "total_tokens": 20917
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-3",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "在「运行时归档证据事实」的 PCB 叠层与 DRC 运行时记录中，明确记载 PCB1 的 DRC 门禁接口返回值 drcGate = true，且 checkDetailed 统计 totalCount=0、failedItems=0，各分组错误计数均为 0，证明 DRC 检查通过。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9719,
+      "usage": {
+        "prompt_tokens": 26677,
+        "completion_tokens": 85,
+        "total_tokens": 26762,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 26677,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 85,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 26677,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-4",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时 PCB1 的 DRC 记录显示 drcGate=true、checkDetailed totalCount=0/failedItems=0，且 Clearance Error、Physical Error、Connection Error、Netlist Error 等八个分组计数均为 0，与断言要求（不豁免任何分组、max_count=0）一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 3452,
+      "usage": {
+        "prompt_tokens": 21022,
+        "completion_tokens": 85,
+        "total_tokens": 21107,
+        "prompt_tokens_details": {
+          "cached_tokens": 19456
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 19456,
+        "prompt_cache_miss_tokens": 1566
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-4",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时记录明确显示 PCB1 的 DRC 门禁返回值为 true，checkDetailed 为 totalCount=0、failedItems=0；Clearance Error、Physical Error、Differential Pair Error、Connection Error、Netlist Error、Panel Interference、Creepage Error 等各分组计数均为 0，且断言未豁免任何分组。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 9891,
+      "usage": {
+        "completion_tokens": 140,
+        "completion_tokens_details": {
+          "reasoning_tokens": 57
+        },
+        "prompt_tokens": 20988,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "total_characters": 0,
+        "total_tokens": 21128
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-4",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时 pcb.pcbs 对 PCB1 给出 drcGate=true、checkDetailed totalCount=0、failedItems=0，且 Clearance Error、Clearance Error in the same footprint、Physical Error、Differential Pair Error、Connection Error、Netlist Error、Panel Interference、Creepage Error 各分组计数均为 0。断言参数 ignore_groups=[]、max_count=0 与不豁免任何分组且各分组为 0 的要求一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 92969,
+      "usage": {
+        "prompt_tokens": 21105,
+        "completion_tokens": 114,
+        "total_tokens": 21219,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-4",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "根据运行时 PCB DRC 记录，PCB1 的 drcGate 为 true，且各分组违规数（Clearance Error, Physical Error, Connection Error 等）均为 0，符合断言中“DRC 各分组违规数均为 0”的要求。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 23061,
+      "usage": {
+        "prompt_tokens": 26692,
+        "completion_tokens": 78,
+        "total_tokens": 26770,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 26692,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 78,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 26692,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-5",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "网表 20 颗器件（C1-C6、D1、J1、J2、R1-R8、U1-U3）均带立创编号，运行时 schBom 缺立创编号行数为 0；唯一编号共 12 个（C14663、C165948、C176147、C19702、C22775、C22975、C25804、C25905、C90760、C9900002169、C9900004348、C9900005326），与系统库返回的 12 条记录完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 28186,
+      "usage": {
+        "prompt_tokens": 21023,
+        "completion_tokens": 146,
+        "total_tokens": 21169,
+        "prompt_tokens_details": {
+          "cached_tokens": 19456
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 19456,
+        "prompt_cache_miss_tokens": 1567
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-5",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时原理图侧共有20个器件，schBom缺立创编号行数为0，且唯一编号恰为C14663、C165948、C176147、C19702、C22775、C22975、C25804、C25905、C90760、C9900002169、C9900004348、C9900005326共12个；系统库查询返回条目数12，编号清单与上述12个完全一致。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [
+        "无法连接模型端点 https://a6api666.top/v1/chat/completions\n原因: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)\n若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 26485,
+      "usage": {
+        "completion_tokens": 154,
+        "completion_tokens_details": {
+          "reasoning_tokens": 52
+        },
+        "prompt_tokens": 20980,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "total_characters": 0,
+        "total_tokens": 21134
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-5",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "摘要 1.1 显示原理图侧 20 颗器件（C1-C6、D1、J1、J2、R1-R8、U1-U3）均带立创编号；运行时证据显示 sch 侧器件 20 个、唯一立创编号 12 个，且立创系统库查询返回 12 条记录，编号清单与 12 个唯一编号（C14663、C165948、C176147、C19702、C22775、C22975、C25804、C25905、C90760、C9900002169、C9900004348、C9900005326）完全一致，即全部命中系统库。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 2,
+      "reused": false,
+      "previous_errors": [
+        "无法连接模型端点 https://a6api666.top/v1/chat/completions\n原因: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)\n若处于需要代理的网络环境，请确认 HTTPS_PROXY 已正确设置。"
+      ],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 84125,
+      "usage": {
+        "completion_tokens": 253,
+        "completion_tokens_details": {
+          "reasoning_tokens": 72
+        },
+        "prompt_tokens": 20791,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20791
+        },
+        "total_tokens": 21044
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-5",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "根据网表（1.1）和BOM（2），原理图侧共列出20颗器件，且每颗器件均标注了立创编号。运行时取证元信息明确统计到唯一立创编号为12个（C14663, C165948, C176147, C19702, C22775, C22975, C25804, C25905, C90760, C9900002169, C9900004348, C9900005326），且立创系统库查询记录显示这12个编号全部在系统库中命中。因此断言成立。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 21125,
+      "usage": {
+        "prompt_tokens": 26694,
+        "completion_tokens": 204,
+        "total_tokens": 26898,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 26694,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 204,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 26694,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "deepseek/deepseek-chat",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "运行时原理图与PCB两侧各20个器件、12个唯一立创编号，与系统库按立创编号返回的12条记录一一对应；各编号对应型号（如C19702→CL10A106KP8NNNC、C90760→LMC555CMX/NOPB、C9900002169→TP4056、C9900005326→LED0603-R）与网表/BOM中的型号完全一致，且BOM缺立创编号行数为0，连接器J1/J2与IC U1/U2/U3的Value均为空，符合断言限定的可比对字段范围。",
+      "confidence": "unknown",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 8141,
+      "usage": {
+        "prompt_tokens": 21055,
+        "completion_tokens": 148,
+        "total_tokens": 21203,
+        "prompt_tokens_details": {
+          "cached_tokens": 19456
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 19456,
+        "prompt_cache_miss_tokens": 1599
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "minimax/minimax-m4",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "摘要虽列出运行时12个立创编号及系统库对应型号（如C19702→CL10A106KP8NNNC、C90760→LMC555CMX/NOPB），但未提供运行时器件属性表的Supplier Footprint字段值，也未提供系统库各条目的Supplier Footprint字段，无法完成全量自洽核对。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 15000,
+      "usage": {
+        "completion_tokens": 235,
+        "completion_tokens_details": {
+          "reasoning_tokens": 144
+        },
+        "prompt_tokens": 21010,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "total_characters": 0,
+        "total_tokens": 21245
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "moonshot/kimi-k3",
+      "ok": true,
+      "verdict": "UNVERIFIABLE",
+      "reason": "Manufacturer Part 一侧可核对且一致：运行时系统库返回的 12 个立创编号对应型号（如 C19702→CL10A106KP8NNNC、C90760→LMC555CMX/NOPB、C165948→TYPE-C-31-M-12）与网表器件属性中的型号全部吻合；但摘要中系统库查询记录仅给出型号名，未提供系统库侧的 Supplier Footprint 字段，无法与器件库封装（0603、SOIC-8、ESOP-8 等）核对该字段的自洽性，故全字段自洽无法确认。",
+      "confidence": "medium",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 77704,
+      "usage": {
+        "completion_tokens": 1086,
+        "completion_tokens_details": {
+          "reasoning_tokens": 922
+        },
+        "prompt_tokens": 20821,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 20821
+        },
+        "total_tokens": 21907
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    },
+    {
+      "assertion_id": "X-BREATH-6",
+      "reviewer": "gemini/gemini-4-neon",
+      "ok": true,
+      "verdict": "PASS",
+      "reason": "断言要求核对 Supplier Footprint（封装）与 Manufacturer Part（型号）在运行时器件属性表（BOM/网表）与系统库之间是否自洽。摘要中 BOM 表列出的所有器件的立创编号、型号及封装信息，均能在“立创系统库器件查询记录”中找到对应的唯一立创编号和一致的型号名称（例如 C19702 对应 CL10A106KP8NNNC，C14663 对应 CC0603KRX7R9BB104 等），且运行时统计的唯一立创编号清单与系统库返回清单完全一致，证明数据全量自洽。",
+      "confidence": "high",
+      "reason_conflict": false,
+      "conflict_hint": "",
+      "attempts": 1,
+      "reused": false,
+      "previous_errors": [],
+      "conflict_initial": null,
+      "conflict_recheck_error": "",
+      "elapsed_ms": 12389,
+      "usage": {
+        "prompt_tokens": 26729,
+        "completion_tokens": 174,
+        "total_tokens": 26903,
+        "billing_usage": {
+          "claude_usage": {
+            "input_tokens": 26729,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 174,
+            "cache_creation": {},
+            "claude_cache_creation_5_m_tokens": 0,
+            "claude_cache_creation_1_h_tokens": 0
+          }
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0
+        },
+        "completion_tokens_details": {
+          "text_tokens": 0,
+          "audio_tokens": 0,
+          "image_tokens": 0,
+          "reasoning_tokens": 0
+        },
+        "input_tokens": 26729,
+        "output_tokens": 0,
+        "claude_cache_creation_5_m_tokens": 0,
+        "claude_cache_creation_1_h_tokens": 0
+      },
+      "quota_exhausted": false,
+      "conflict_recheck_pending": false,
+      "skipped_reason": "",
+      "error": ""
+    }
+  ],
+  "retry_policy": {
+    "retries": 2,
+    "retry_delay_s": 0.0,
+    "applies_to": "failed_or_invalid_single_reviewer",
+    "mode": "live"
+  },
+  "conflict_recheck": {
+    "max_rechecks": 1,
+    "applies_to": "reason_verdict_conflict_single_reviewer",
+    "mode": "live"
+  },
+  "call_budget": {
+    "limit": 32,
+    "used": 18,
+    "blocked": 0,
+    "exhausted": false,
+    "mode": "live"
+  }
+}
