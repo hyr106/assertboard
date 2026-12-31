@@ -79,10 +79,15 @@ jobs:
           PYTHONPATH: src
         run: python tools/check_crosscheck_expansion.py --check
 
+      - name: "Stage-4 16-vendor compatibility plan guard"
+        env:
+          PYTHONPATH: src
+        run: python tools/plan_stage4_compat.py --check
+
       - name: "CI gate smoke (incremental diff from end-to-end upstream archive)"
         env:
           PYTHONPATH: src
-        run: python -m assertboard gate docs/end-to-end-upstream/after.json --since docs/end-to-end-upstream/before.json --json artifacts/gate.json --sarif artifacts/gate.sarif --junit artifacts/gate.junit.xml
+        run: python -m assertboard gate docs/end-to-end-upstream/after.json --since docs/end-to-end-upstream/before.json --json artifacts/gate.json --html artifacts/gate.html --sarif artifacts/gate.sarif --junit artifacts/gate.junit.xml
 
       - name: "Static checks (ruff: undefined names / unused imports / bugbear)"
         run: |

@@ -40,6 +40,16 @@ on:
         required: false
         type: string
         default: "artifacts/assertboard-gate.json"
+      html-report:
+        description: "交互式验收 HTML 报告输出路径（可选）"
+        required: false
+        type: string
+        default: ""
+      gate-html:
+        description: "交互式门禁/增量对比 HTML 报告输出路径（可选）"
+        required: false
+        type: string
+        default: ""
       sarif:
         description: "SARIF 2.1.0 输出路径"
         required: false
@@ -87,7 +97,7 @@ jobs:
 
       - name: Run AssertBoard Gate
         id: gate
-        uses: hyr106/assertboard@v0.10.0
+        uses: hyr106/assertboard@v0.11.0
         with:
           case-dir: ${{ inputs.case-dir }}
           assertions-file: ${{ inputs.assertions-file }}
@@ -96,6 +106,8 @@ jobs:
           pr-comment: ${{ inputs.pr-comment }}
           report: ${{ inputs.report-path }}
           gate-json: ${{ inputs.gate-json }}
+          html: ${{ inputs.html-report }}
+          gate-html: ${{ inputs.gate-html }}
           sarif: ${{ inputs.sarif }}
           junit: ${{ inputs.junit }}
           python-version: ${{ inputs.python-version }}
@@ -108,6 +120,8 @@ jobs:
           path: |
             ${{ inputs.report-path }}
             ${{ inputs.gate-json }}
+            ${{ inputs.html-report }}
+            ${{ inputs.gate-html }}
             ${{ inputs.sarif }}
             ${{ inputs.junit }}
           if-no-files-found: ignore

@@ -298,6 +298,46 @@ class TestModularSkillPackage(unittest.TestCase):
             self.assertEqual(payload2["gate"], "blocked")
             self.assertIn("格式无效", payload2["assertion_audit"]["schema_errors"][0])
 
+    def test_preflight_since_and_diff_html(self) -> None:
+        script = str(REPO_ROOT / "skill" / "assertboard" / "scripts" / "preflight.py")
+        case_dir = str(REPO_ROOT / "cases" / "i2c-pullup-min")
+        with tempfile.TemporaryDirectory() as td:
+            base_json = Path(td) / "base.json"
+            html_out = Path(td) / "report.html"
+            diff_html = Path(td) / "diff.html"
+            res1 = subprocess.run(
+                [sys.executable, script, case_dir, "--report-json", str(base_json)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(res1.returncode, 3, res1.stderr)
+            self.assertTrue(base_json.is_file())
+
+            res2 = subprocess.run(
+                [
+                    sys.executable,
+                    script,
+                    case_dir,
+                    "--since",
+                    str(base_json),
+                    "--html",
+                    str(html_out),
+                    "--diff-html",
+                    str(diff_html),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            p2 = json.loads(res2.stdout)
+            self.assertTrue(p2["baseline_comparison"]["gate"]["passed"])
+            self.assertIn("pcb-svg", html_out.read_text(encoding="utf-8"))
+            self.assertIn("AssertBoard 版本增量对比", diff_html.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

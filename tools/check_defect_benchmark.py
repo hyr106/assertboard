@@ -18,14 +18,21 @@ import assertboard.inject as inject  # noqa: E402
 def current_defect_totals() -> dict[str, int]:
     lists = {
         "breath-led": [inject.DEFECTS],
+        "crystal-guard-min": [inject.CRYSTAL_GUARD_DEFECTS],
         "dfm-prod-min": [inject.DFM_DEFECTS],
+        "diff-pair-min": [inject.DIFF_PAIR_DEFECTS],
         "eight-layer-hs": [inject.EIGHT_LAYER_DEFECTS],
+        "hv-creepage-min": [inject.HV_CREEPAGE_DEFECTS],
         "i2c-pullup-min": [inject.I2C_DEFECTS],
         "i2c-address-shared": [inject.I2C_ADDRESS_DEFECTS],
         "ldo-3v3-min": [inject.LDO_DEFECTS, inject.LDO_DEFECTS_B2],
+        "led-matrix-min": [inject.LED_MATRIX_DEFECTS],
+        "mounting-holes-m3": [inject.MOUNTING_HOLES_DEFECTS],
         "power-snapshot-min": [inject.POWER_SNAPSHOT_DEFECTS],
+        "qfn-fanout-min": [inject.QFN_FANOUT_DEFECTS],
         "schematic-blocks-min": [inject.SCHEMATIC_BLOCKS_DEFECTS],
         "six-layer-hs": [inject.SIX_LAYER_DEFECTS],
+        "smt-fiducial-min": [inject.SMT_FIDUCIAL_DEFECTS],
     }
     out: dict[str, int] = {}
     for case, groups in lists.items():

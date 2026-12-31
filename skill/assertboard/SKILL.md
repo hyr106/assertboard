@@ -37,6 +37,8 @@ description: >-
 ```bash
 # 一键预检示例（零第三方依赖，输出结构化门禁 JSON 与可选 HTML 交互报告，含逐铜层开关、网表高亮与 PDF 打印）
 python skill/assertboard/scripts/preflight.py cases/breath-led --html out/report.html
+# 导出基线报告并做增量对比（输出交互式 diff HTML）
+python skill/assertboard/scripts/preflight.py cases/i2c-pullup-min --report-json out/base.json --since out/base.json --diff-html out/diff.html
 
 # 一键只读修复提案 + 临时副本回归预览（源工程零修改，出现新增回归退出码 3）
 python skill/assertboard/scripts/repair_preview.py cases/breath-led --md out/repair.md

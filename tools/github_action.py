@@ -357,6 +357,8 @@ def run_action(args: argparse.Namespace) -> int:
         gate_argv += ["--since", args.baseline]
     if args.fail_on:
         gate_argv += ["--fail-on", args.fail_on]
+    if args.gate_html:
+        gate_argv += ["--html", args.gate_html]
     if args.sarif:
         gate_argv += ["--sarif", args.sarif]
     if args.junit:
@@ -370,6 +372,7 @@ def run_action(args: argparse.Namespace) -> int:
     outputs = {
         "report": os.path.abspath(report),
         "gate_json": os.path.abspath(gate_json),
+        "gate_html": os.path.abspath(args.gate_html) if args.gate_html else "",
         "release_decision": decision,
         "gate_exit_code": rc_gate,
         "pr_comment": pr_status,
@@ -421,6 +424,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sarif", default="", help="可选 SARIF 2.1.0 输出路径")
     p.add_argument("--junit", default="", help="可选 JUnit XML 输出路径")
     p.add_argument("--gate-json", default="", help="门禁结论 JSON 输出路径（缺省 <report>.gate.json）")
+    p.add_argument("--gate-html", default="", help="可选门禁/增量对比 HTML 报告输出路径")
     p.add_argument("--summary", action="store_true", help="把 Markdown 报告追加到 GITHUB_STEP_SUMMARY")
     p.add_argument("--summary-file", default="", help="本地/测试用：额外追加摘要的目标文件")
     p.add_argument("--github-output", default="", help="步骤输出文件（缺省读取环境变量 GITHUB_OUTPUT）")

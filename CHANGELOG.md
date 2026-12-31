@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0] - 2026-12-31
+
+- **统一缺陷注入基准扩面至 16 案例 / 144 缺陷（100% 检出、0 误报）**：新增 `crystal-guard-min`、`diff-pair-min`、`hv-creepage-min`、`led-matrix-min`、`mounting-holes-m3`、`qfn-fanout-min`、`smt-fiducial-min` 7 个最小夹具缺陷池（各 1 对照 + 2 手术级缺陷，共 +14 缺陷；其中 `DP01`/`LM01`/`LM02` 如实标注为修改变体副本 `runtime/evidence.json` 模拟异常运行时读数）；`DEFECT_BENCHMARK_GUARD: PASS (cases=16, injected=144, detected=144, expected=168/168, unv=0, false_alarm_cases=0)`。
+- **GitHub Action / 可复用工作流 / CI 闭环升级**：`action.yml` 与 `tools/github_action.py` 新增 `gate-html` 输入与输出；`.github/workflows/reusable-gate.yml` 支持 `html-report` 与 `gate-html` 并随产物上传；`.github/workflows/ci.yml` 新增 `plan_stage4_compat.py --check` 守卫并在 `CI gate smoke` 中验证 `--html artifacts/gate.html`。
+- **Skill 预检脚本增量对比 HTML**：`skill/assertboard/scripts/preflight.py` 新增 `--report-json`、`--since`、`--fail-on` 与 `--diff-html`，支持宿主 Agent 一键产出验收报告与改版增量 HTML（缺省参数完全保持向后兼容）。
+- **评委与社区 3 分钟离线体验包**：新增零依赖 `tools/try_demo.py`（一键生成总览页 `index.html` 与 4 份交互式 HTML 报告：呼吸灯 `NO_GO`、电源快照板、上游改版增量对比、8 层高速板 `PASS`）与 `docs/try-it-task-card.md` 统一体验任务卡。
+
 ## [0.10.0] - 2026-12-31
 
 - **交互式 HTML 报告全面升级（`run --html` / `diff --html` / `gate --html`）**：`run --html` 新增「离线快照证据摘要」卡片（LCSC 供应、数据手册额定与 PDF SHA、SPICE 工作点）、覆铜（`layer-pours`）与丝印（`layer-silk`）独立图层开关及运行时取证来源条；新增 `render_diff_html` 与 `render_gate_html` 并接入 `assertboard diff --html` / `gate --html`（含单报告与 `--since` 增量模式、8 项 KPI 筛选、关键词检索、打印/导出 PDF 排版、XSS 转义与输出路径防覆盖）。

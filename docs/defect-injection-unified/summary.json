@@ -2,23 +2,30 @@
   "schema": 1,
   "benchmark_cases": [
     "breath-led",
+    "crystal-guard-min",
     "dfm-prod-min",
+    "diff-pair-min",
     "eight-layer-hs",
+    "hv-creepage-min",
     "i2c-pullup-min",
     "i2c-address-shared",
     "ldo-3v3-min",
+    "led-matrix-min",
+    "mounting-holes-m3",
     "power-snapshot-min",
+    "qfn-fanout-min",
     "schematic-blocks-min",
-    "six-layer-hs"
+    "six-layer-hs",
+    "smt-fiducial-min"
   ],
   "summary": {
-    "case_count": 9,
-    "variants_total": 139,
-    "injected_defects": 130,
-    "detected": 130,
+    "case_count": 16,
+    "variants_total": 160,
+    "injected_defects": 144,
+    "detected": 144,
     "detection_rate": 1.0,
-    "expected_checks": 153,
-    "expected_hits": 153,
+    "expected_checks": 168,
+    "expected_hits": 168,
     "expected_hit_rate": 1.0,
     "unverifiable_expected_checks": 0,
     "missed_defects": [],
@@ -38,6 +45,17 @@
       "control_defect_id": "D00"
     },
     {
+      "case": "crystal-guard-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "CG00"
+    },
+    {
       "case": "dfm-prod-min",
       "defects_total": 37,
       "detected": 37,
@@ -49,6 +67,17 @@
       "control_defect_id": "G00"
     },
     {
+      "case": "diff-pair-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "DP00"
+    },
+    {
       "case": "eight-layer-hs",
       "defects_total": 10,
       "detected": 10,
@@ -58,6 +87,17 @@
       "undetected": [],
       "false_alarm_in_control": [],
       "control_defect_id": "E00"
+    },
+    {
+      "case": "hv-creepage-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "HV00"
     },
     {
       "case": "i2c-pullup-min",
@@ -93,6 +133,28 @@
       "control_defect_id": "F00"
     },
     {
+      "case": "led-matrix-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "LM00"
+    },
+    {
+      "case": "mounting-holes-m3",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "MH00"
+    },
+    {
       "case": "power-snapshot-min",
       "defects_total": 8,
       "detected": 8,
@@ -102,6 +164,17 @@
       "undetected": [],
       "false_alarm_in_control": [],
       "control_defect_id": "P00"
+    },
+    {
+      "case": "qfn-fanout-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "QF00"
     },
     {
       "case": "schematic-blocks-min",
@@ -124,6 +197,17 @@
       "undetected": [],
       "false_alarm_in_control": [],
       "control_defect_id": "S00"
+    },
+    {
+      "case": "smt-fiducial-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "FD00"
     }
   ],
   "cases": [
@@ -483,6 +567,80 @@
           "missed": [],
           "new_fail_ids": [
             "B1-17a"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "crystal-guard-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "CG00",
+      "results": [
+        {
+          "case": "crystal-guard-min",
+          "defect_id": "CG00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "crystal-guard-min",
+          "defect_id": "CG01",
+          "name": "噪声走线穿越晶振 Y1 禁布区",
+          "layer": "pcb",
+          "expected": [
+            "X-CRY-1"
+          ],
+          "expected_kinds": [
+            "pcb_antenna_and_crystal_guard"
+          ],
+          "hit": [
+            "X-CRY-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-CRY-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "crystal-guard-min",
+          "defect_id": "CG02",
+          "name": "板框宽度收缩（30mm → 22.86mm）",
+          "layer": "pcb",
+          "expected": [
+            "CRY-BASE-1"
+          ],
+          "expected_kinds": [
+            "pcb_board_size"
+          ],
+          "hit": [
+            "CRY-BASE-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "CRY-BASE-1"
           ],
           "collateral": [],
           "detected": true,
@@ -1460,6 +1618,80 @@
       ]
     },
     {
+      "case": "diff-pair-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "DP00",
+      "results": [
+        {
+          "case": "diff-pair-min",
+          "defect_id": "DP00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "diff-pair-min",
+          "defect_id": "DP01",
+          "name": "差分对长度偏斜超限（runtime 测得偏斜 13.7mm > 4mm）",
+          "layer": "runtime",
+          "expected": [
+            "X-DIFF-1"
+          ],
+          "expected_kinds": [
+            "pcb_diff_pair_skew"
+          ],
+          "hit": [
+            "X-DIFF-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-DIFF-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "diff-pair-min",
+          "defect_id": "DP02",
+          "name": "板框宽度收缩（30mm → 22.86mm）",
+          "layer": "pcb",
+          "expected": [
+            "DP-BASE-1"
+          ],
+          "expected_kinds": [
+            "pcb_board_size"
+          ],
+          "hit": [
+            "DP-BASE-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "DP-BASE-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
       "case": "eight-layer-hs",
       "defects_total": 10,
       "detected": 10,
@@ -1712,6 +1944,80 @@
           "missed": [],
           "new_fail_ids": [
             "EL-20"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "hv-creepage-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "HV00",
+      "results": [
+        {
+          "case": "hv-creepage-min",
+          "defect_id": "HV00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "hv-creepage-min",
+          "defect_id": "HV01",
+          "name": "GND 走线逼近 HV_DC 焊盘（< 2mm）",
+          "layer": "pcb",
+          "expected": [
+            "X-HV-1"
+          ],
+          "expected_kinds": [
+            "pcb_creepage_hv_clearance"
+          ],
+          "hit": [
+            "X-HV-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-HV-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "hv-creepage-min",
+          "defect_id": "HV02",
+          "name": "板框宽度收缩（30mm → 22.86mm）",
+          "layer": "pcb",
+          "expected": [
+            "HV-BASE-1"
+          ],
+          "expected_kinds": [
+            "pcb_board_size"
+          ],
+          "hit": [
+            "HV-BASE-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "HV-BASE-1"
           ],
           "collateral": [],
           "detected": true,
@@ -2863,6 +3169,157 @@
       ]
     },
     {
+      "case": "led-matrix-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "LM00",
+      "results": [
+        {
+          "case": "led-matrix-min",
+          "defect_id": "LM00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "led-matrix-min",
+          "defect_id": "LM01",
+          "name": "LED1 行网络断接（runtime 引脚表 ROW0 → ROW_OPEN）",
+          "layer": "runtime",
+          "expected": [
+            "X-LED-1"
+          ],
+          "expected_kinds": [
+            "led_matrix_connectivity"
+          ],
+          "hit": [
+            "X-LED-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-LED-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "led-matrix-min",
+          "defect_id": "LM02",
+          "name": "LED2 列网络重叠（runtime 引脚表 COL1 → COL0）",
+          "layer": "runtime",
+          "expected": [
+            "X-LED-1"
+          ],
+          "expected_kinds": [
+            "led_matrix_connectivity"
+          ],
+          "hit": [
+            "X-LED-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-LED-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "mounting-holes-m3",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "MH00",
+      "results": [
+        {
+          "case": "mounting-holes-m3",
+          "defect_id": "MH00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "mounting-holes-m3",
+          "defect_id": "MH01",
+          "name": "非豁免走线侵入 H1 安装孔净空",
+          "layer": "pcb",
+          "expected": [
+            "X-MH-1"
+          ],
+          "expected_kinds": [
+            "pcb_mounting_hole_clearance"
+          ],
+          "hit": [
+            "X-MH-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-MH-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "mounting-holes-m3",
+          "defect_id": "MH02",
+          "name": "M3 安装孔孔径缩小（125.984 → 40 mil）",
+          "layer": "pcb",
+          "expected": [
+            "MH-1",
+            "MH-2"
+          ],
+          "expected_kinds": [
+            "pcb_mounting_holes_present"
+          ],
+          "hit": [
+            "MH-1",
+            "MH-2"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "MH-1",
+            "MH-2"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
       "case": "power-snapshot-min",
       "defects_total": 8,
       "detected": 8,
@@ -3072,6 +3529,80 @@
           "missed": [],
           "new_fail_ids": [
             "PSM-SP-CURRENTS"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
+    },
+    {
+      "case": "qfn-fanout-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "QF00",
+      "results": [
+        {
+          "case": "qfn-fanout-min",
+          "defect_id": "QF00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "qfn-fanout-min",
+          "defect_id": "QF01",
+          "name": "QFN 扇出过孔间距过近（< 1.0mm）",
+          "layer": "pcb",
+          "expected": [
+            "X-QFN-1"
+          ],
+          "expected_kinds": [
+            "pcb_bga_escape_via_pitch"
+          ],
+          "hit": [
+            "X-QFN-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-QFN-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "qfn-fanout-min",
+          "defect_id": "QF02",
+          "name": "QFN 扇出过孔钻孔超上限（> 0.4mm）",
+          "layer": "pcb",
+          "expected": [
+            "X-QFN-1"
+          ],
+          "expected_kinds": [
+            "pcb_bga_escape_via_pitch"
+          ],
+          "hit": [
+            "X-QFN-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-QFN-1"
           ],
           "collateral": [],
           "detected": true,
@@ -3726,6 +4257,80 @@
           "error": ""
         }
       ]
+    },
+    {
+      "case": "smt-fiducial-min",
+      "defects_total": 2,
+      "detected": 2,
+      "detection_rate": 1.0,
+      "expected_hit_defects": 2,
+      "missed": [],
+      "undetected": [],
+      "false_alarm_in_control": [],
+      "control_defect_id": "FD00",
+      "results": [
+        {
+          "case": "smt-fiducial-min",
+          "defect_id": "FD00",
+          "name": "对照组（未改动）",
+          "layer": "control",
+          "expected": [],
+          "expected_kinds": [],
+          "hit": [],
+          "missed": [],
+          "new_fail_ids": [],
+          "collateral": [],
+          "detected": false,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "smt-fiducial-min",
+          "defect_id": "FD01",
+          "name": "三颗 Mark 点共线",
+          "layer": "pcb",
+          "expected": [
+            "X-FID-1"
+          ],
+          "expected_kinds": [
+            "pcb_fiducial_markers_present"
+          ],
+          "hit": [
+            "X-FID-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-FID-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        },
+        {
+          "case": "smt-fiducial-min",
+          "defect_id": "FD02",
+          "name": "缺失第 3 颗 Mark 点 FID3",
+          "layer": "pcb",
+          "expected": [
+            "X-FID-1"
+          ],
+          "expected_kinds": [
+            "pcb_fiducial_markers_present"
+          ],
+          "hit": [
+            "X-FID-1"
+          ],
+          "missed": [],
+          "new_fail_ids": [
+            "X-FID-1"
+          ],
+          "collateral": [],
+          "detected": true,
+          "unverifiable_expected": {},
+          "error": ""
+        }
+      ]
     }
   ],
   "kinds": [
@@ -4076,6 +4681,18 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "led_matrix_connectivity",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "LM01",
+        "LM02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "mosfet_gate_drive_network",
       "expected_checks": 1,
       "hit": 1,
@@ -4164,6 +4781,29 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "pcb_antenna_and_crystal_guard",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "CG01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_bga_escape_via_pitch",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "QF01",
+        "QF02"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "pcb_board_outline_valid",
       "expected_checks": 2,
       "hit": 2,
@@ -4177,11 +4817,14 @@
     },
     {
       "kind": "pcb_board_size",
-      "expected_checks": 1,
-      "hit": 1,
+      "expected_checks": 4,
+      "hit": 4,
       "missed_checks": [],
       "unverifiable_checks": [],
       "defects": [
+        "CG02",
+        "DP02",
+        "HV02",
         "F17"
       ],
       "hit_rate": 1.0
@@ -4238,6 +4881,17 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "pcb_creepage_hv_clearance",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "HV01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "pcb_diff_pair_coupling_and_split",
       "expected_checks": 2,
       "hit": 2,
@@ -4262,6 +4916,17 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "pcb_diff_pair_skew",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "DP01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "pcb_diff_pair_via_symmetry",
       "expected_checks": 2,
       "hit": 2,
@@ -4270,6 +4935,18 @@
       "defects": [
         "S02",
         "S03"
+      ],
+      "hit_rate": 1.0
+    },
+    {
+      "kind": "pcb_fiducial_markers_present",
+      "expected_checks": 2,
+      "hit": 2,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "FD01",
+        "FD02"
       ],
       "hit_rate": 1.0
     },
@@ -4310,14 +4987,26 @@
       "hit_rate": 1.0
     },
     {
+      "kind": "pcb_mounting_hole_clearance",
+      "expected_checks": 1,
+      "hit": 1,
+      "missed_checks": [],
+      "unverifiable_checks": [],
+      "defects": [
+        "MH01"
+      ],
+      "hit_rate": 1.0
+    },
+    {
       "kind": "pcb_mounting_holes_present",
-      "expected_checks": 2,
-      "hit": 2,
+      "expected_checks": 4,
+      "hit": 4,
       "missed_checks": [],
       "unverifiable_checks": [],
       "defects": [
         "G08",
-        "G26"
+        "G26",
+        "MH02"
       ],
       "hit_rate": 1.0
     },

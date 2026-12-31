@@ -1,4 +1,4 @@
-# 统一缺陷注入基准（9 案例 / 100+ 缺陷）
+# 统一缺陷注入基准（16 案例 / 100+ 缺陷）
 
 > 本文件由 `python tools/run_defect_benchmark.py` 自动生成。所有变体均复制真实案例工程文件、
 > 用脚本精确改写导出文件或 PCB 文件后跑完整断言引擎；原始案例目录只读。
@@ -7,11 +7,11 @@
 
 | 指标 | 数值 |
 |---|---|
-| 覆盖案例 | 9 个（`breath-led`, `dfm-prod-min`, `eight-layer-hs`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `power-snapshot-min`, `schematic-blocks-min`, `six-layer-hs`） |
-| 注入缺陷（非对照） | 130 |
-| 检出缺陷 | 130 |
+| 覆盖案例 | 16 个（`breath-led`, `crystal-guard-min`, `dfm-prod-min`, `diff-pair-min`, `eight-layer-hs`, `hv-creepage-min`, `i2c-pullup-min`, `i2c-address-shared`, `ldo-3v3-min`, `led-matrix-min`, `mounting-holes-m3`, `power-snapshot-min`, `qfn-fanout-min`, `schematic-blocks-min`, `six-layer-hs`, `smt-fiducial-min`） |
+| 注入缺陷（非对照） | 144 |
+| 检出缺陷 | 144 |
 | 缺陷检出率 | 100.0% |
-| 预期断言检查 / 命中 | 153 / 153（100.0%） |
+| 预期断言检查 / 命中 | 168 / 168（100.0%） |
 | 预期断言 UNVERIFIABLE 次数 | 0 |
 | 对照组误报案例数 | 0 |
 | 预期断言未命中缺陷 | 无 |
@@ -21,14 +21,21 @@
 | 案例 | 注入缺陷 | 检出 | 检出率 | 预期断言命中（缺陷数） | 未命中预期断言 | 完全未检出 | 对照组新 FAIL |
 |---|---|---|---|---|---|---|---|
 | `breath-led` | 13 | 13 | 100.0% | 13/13 | 无 | 无 | 无（零误报） |
+| `crystal-guard-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
 | `dfm-prod-min` | 37 | 37 | 100.0% | 37/37 | 无 | 无 | 无（零误报） |
+| `diff-pair-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
 | `eight-layer-hs` | 10 | 10 | 100.0% | 10/10 | 无 | 无 | 无（零误报） |
+| `hv-creepage-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
 | `i2c-pullup-min` | 6 | 6 | 100.0% | 6/6 | 无 | 无 | 无（零误报） |
 | `i2c-address-shared` | 1 | 1 | 100.0% | 1/1 | 无 | 无 | 无（零误报） |
 | `ldo-3v3-min` | 30 | 30 | 100.0% | 30/30 | 无 | 无 | 无（零误报） |
+| `led-matrix-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
+| `mounting-holes-m3` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
 | `power-snapshot-min` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
+| `qfn-fanout-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
 | `schematic-blocks-min` | 17 | 17 | 100.0% | 17/17 | 无 | 无 | 无（零误报） |
 | `six-layer-hs` | 8 | 8 | 100.0% | 8/8 | 无 | 无 | 无（零误报） |
+| `smt-fiducial-min` | 2 | 2 | 100.0% | 2/2 | 无 | 无 | 无（零误报） |
 
 ## 按断言 kind 汇总（检出率 / UNVERIFIABLE 原因）
 
@@ -64,6 +71,7 @@
 | `lcsc_reselection` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `lcsc_supply_status` | 3 | 5 | 5 | 100.0% | 无 | 无 |
 | `led_current_limit_resistor` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `led_matrix_connectivity` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `mosfet_gate_drive_network` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `net_connectivity` | 6 | 6 | 6 | 100.0% | 无 | 无 |
 | `net_exists` | 6 | 6 | 6 | 100.0% | 无 | 无 |
@@ -71,19 +79,25 @@
 | `net_no_short_between_rails` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `netlist_designators_valid` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `opamp_feedback_stability` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `pcb_antenna_and_crystal_guard` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `pcb_bga_escape_via_pitch` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_board_outline_valid` | 2 | 2 | 2 | 100.0% | 无 | 无 |
-| `pcb_board_size` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `pcb_board_size` | 4 | 4 | 4 | 100.0% | 无 | 无 |
 | `pcb_component_footprint` | 3 | 3 | 3 | 100.0% | 无 | 无 |
 | `pcb_component_inside_board` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_copper_net_sync` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_cpl_match` | 4 | 4 | 4 | 100.0% | 无 | 无 |
+| `pcb_creepage_hv_clearance` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_diff_pair_coupling_and_split` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_diff_pair_length_match` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `pcb_diff_pair_skew` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_diff_pair_via_symmetry` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `pcb_fiducial_markers_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_hole_to_hole_clearance` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_keepout_zone_clear` | 1 | 1 | 1 | 100.0% | 无 | 无 |
 | `pcb_layer_count` | 3 | 3 | 3 | 100.0% | 无 | 无 |
-| `pcb_mounting_holes_present` | 2 | 2 | 2 | 100.0% | 无 | 无 |
+| `pcb_mounting_hole_clearance` | 1 | 1 | 1 | 100.0% | 无 | 无 |
+| `pcb_mounting_holes_present` | 3 | 4 | 4 | 100.0% | 无 | 无 |
 | `pcb_net_group_length_match` | 2 | 2 | 2 | 100.0% | 无 | 无 |
 | `pcb_net_routed` | 3 | 3 | 3 | 100.0% | 无 | 无 |
 | `pcb_net_sync` | 3 | 3 | 3 | 100.0% | 无 | 无 |
@@ -138,6 +152,8 @@
 | `breath-led` | D11 | BOM 遗漏器件 | bom | 是 | B1-15 | — | 1 |
 | `breath-led` | D12 | 坐标文件位号错误 | cpl | 是 | B1-15b, B3-5 | — | 2 |
 | `breath-led` | D13 | 生产文件损坏 | gerber | 是 | B1-17a | — | 1 |
+| `crystal-guard-min` | CG01 | 噪声走线穿越晶振 Y1 禁布区 | pcb | 是 | X-CRY-1 | — | 1 |
+| `crystal-guard-min` | CG02 | 板框宽度收缩（30mm → 22.86mm） | pcb | 是 | CRY-BASE-1 | — | 1 |
 | `dfm-prod-min` | G01 | 丝印压覆过孔铜环 | pcb | 是 | DFM-01 | — | 2 |
 | `dfm-prod-min` | G02 | 公共电源节点断链 | netlist | 是 | DFM-02 | — | 4 |
 | `dfm-prod-min` | G03 | 网表位号非法 | netlist | 是 | DFM-03 | — | 6 |
@@ -175,6 +191,8 @@
 | `dfm-prod-min` | G35 | 关键属性为占位符（Value 空 + MPN TBD） | netlist | 是 | DFM-17 | — | 1 |
 | `dfm-prod-min` | G36 | 板框自交（反向蝴蝶结） | pcb | 是 | DFM-18 | — | 1 |
 | `dfm-prod-min` | G37 | GND 过孔数量超上限（第二颗） | pcb | 是 | DFM-19 | — | 2 |
+| `diff-pair-min` | DP01 | 差分对长度偏斜超限（runtime 测得偏斜 13.7mm > 4mm） | runtime | 是 | X-DIFF-1 | — | 1 |
+| `diff-pair-min` | DP02 | 板框宽度收缩（30mm → 22.86mm） | pcb | 是 | DP-BASE-1 | — | 1 |
 | `eight-layer-hs` | E01 | 八层板退化为六层板 | pcb | 是 | EL-5 | — | 1 |
 | `eight-layer-hs` | E02 | 圆弧蛇形等长失配 | pcb | 是 | EL-10 | — | 1 |
 | `eight-layer-hs` | E03 | 差分对内耦合间距超限 | pcb | 是 | EL-11 | — | 1 |
@@ -185,6 +203,8 @@
 | `eight-layer-hs` | E08 | 器件丝印位号隐藏与 1 脚标识缺失 | pcb | 是 | EL-18 | — | 1 |
 | `eight-layer-hs` | E09 | 关键网络测试点覆盖率不足 | pcb | 是 | EL-19 | — | 2 |
 | `eight-layer-hs` | E10 | 天线禁布区 Keepout 违规走线侵入 | pcb | 是 | EL-20 | — | 1 |
+| `hv-creepage-min` | HV01 | GND 走线逼近 HV_DC 焊盘（< 2mm） | pcb | 是 | X-HV-1 | — | 1 |
+| `hv-creepage-min` | HV02 | 板框宽度收缩（30mm → 22.86mm） | pcb | 是 | HV-BASE-1 | — | 1 |
 | `i2c-pullup-min` | E01 | I2C 上拉缺失 | netlist | 是 | C1-1, C1-2, C1-7a | — | 6 |
 | `i2c-pullup-min` | E02 | I2C 地址引脚配置错误 | netlist | 是 | C1-1, C1-6 | — | 3 |
 | `i2c-pullup-min` | E03 | 封装与 BOM 不匹配 | bom | 是 | C1-8c | — | 1 |
@@ -222,6 +242,10 @@
 | `ldo-3v3-min` | F28 | 稳压器错料号（封装未变） | netlist | 是 | X-LDO-6, X-LDO-8 | — | 2 |
 | `ldo-3v3-min` | F29 | 输入输出电源轨 0Ω 短接 | netlist | 是 | X-LDO-10 | — | 9 |
 | `ldo-3v3-min` | F30 | 输出电容错挂输入轨 | netlist | 是 | X-LDO-11 | — | 6 |
+| `led-matrix-min` | LM01 | LED1 行网络断接（runtime 引脚表 ROW0 → ROW_OPEN） | runtime | 是 | X-LED-1 | — | 1 |
+| `led-matrix-min` | LM02 | LED2 列网络重叠（runtime 引脚表 COL1 → COL0） | runtime | 是 | X-LED-1 | — | 1 |
+| `mounting-holes-m3` | MH01 | 非豁免走线侵入 H1 安装孔净空 | pcb | 是 | X-MH-1 | — | 1 |
+| `mounting-holes-m3` | MH02 | M3 安装孔孔径缩小（125.984 → 40 mil） | pcb | 是 | MH-1, MH-2 | — | 2 |
 | `power-snapshot-min` | P01 | LCSC 库存不足（C6186 降至 10 颗） | snapshot | 是 | PSM-SUP-BUDGET, PSM-SUP-STOCK | — | 2 |
 | `power-snapshot-min` | P02 | 器件生命周期转为 EOL（C20917） | snapshot | 是 | PSM-SUP-BUDGET, PSM-SUP-STOCK | — | 2 |
 | `power-snapshot-min` | P03 | 采购总成本超预算（C6186 单价涨至 0.50 USD） | snapshot | 是 | PSM-SUP-BUDGET | — | 1 |
@@ -230,6 +254,8 @@
 | `power-snapshot-min` | P06 | U1 室温结温超限（RθJA 升至 250°C/W） | snapshot | 是 | PSM-TH-U1-AMBIENT25 | — | 1 |
 | `power-snapshot-min` | P07 | SPICE 节点电压越窗（3v3 跌至 3.05V） | snapshot | 是 | PSM-SP-NODES | — | 1 |
 | `power-snapshot-min` | P08 | SPICE 支路电流越窗（v_ldo 升至 -0.35A） | snapshot | 是 | PSM-SP-CURRENTS | — | 1 |
+| `qfn-fanout-min` | QF01 | QFN 扇出过孔间距过近（< 1.0mm） | pcb | 是 | X-QFN-1 | — | 1 |
+| `qfn-fanout-min` | QF02 | QFN 扇出过孔钻孔超上限（> 0.4mm） | pcb | 是 | X-QFN-1 | — | 1 |
 | `schematic-blocks-min` | S01 | 充电 PROG 电阻误配（R1=10kΩ） | netlist | 是 | X-SCH-1 | — | 1 |
 | `schematic-blocks-min` | S02 | Buck 功率电感误配（L1=10uH） | netlist | 是 | X-SCH-2 | — | 1 |
 | `schematic-blocks-min` | S03 | EN 上拉断开（R2.2 改接 OPEN_EN） | netlist | 是 | X-SCH-3 | — | 1 |
@@ -255,3 +281,5 @@
 | `six-layer-hs` | S06 | 换层回流过孔未桥接参考层 | pcb | 是 | SL-20 | — | 1 |
 | `six-layer-hs` | S07 | 内层 GND 过孔逼近 HS_P 走线 | pcb | 是 | SL-18 | — | 1 |
 | `six-layer-hs` | S08 | 过孔焊环宽度不足 | pcb | 是 | SL-13, SL-14 | — | 2 |
+| `smt-fiducial-min` | FD01 | 三颗 Mark 点共线 | pcb | 是 | X-FID-1 | — | 1 |
+| `smt-fiducial-min` | FD02 | 缺失第 3 颗 Mark 点 FID3 | pcb | 是 | X-FID-1 | — | 1 |

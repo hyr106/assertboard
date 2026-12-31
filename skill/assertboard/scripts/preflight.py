@@ -29,10 +29,11 @@ if str(_SRC_DIR) not in sys.path:
 from assertboard.assertion import Verdict  # noqa: E402
 from assertboard.baseline import build_digest  # noqa: E402
 from assertboard.cli import _find_netlist, _write_text_atomic  # noqa: E402
+from assertboard.diff import compare_reports, load_report  # noqa: E402
 from assertboard.doctor import run_doctor  # noqa: E402
 from assertboard.engine import render_markdown, run_case  # noqa: E402
 from assertboard.evidence import load_netlist  # noqa: E402
-from assertboard.html_report import render_html  # noqa: E402
+from assertboard.html_report import render_diff_html, render_html  # noqa: E402
 from assertboard.llm.generate import audit_assertion_coverage, validate_assertions  # noqa: E402
 
 
@@ -88,6 +89,10 @@ def run_preflight(
     with_eda_doctor: bool = False,
     html_out: Path | None = None,
     md_out: Path | None = None,
+    report_json_out: Path | None = None,
+    since_report: Path | None = None,
+    fail_on: str = "new-fail",
+    diff_html_out: Path | None = None,
 ) -> dict[str, Any]:
     doctor_report = run_doctor(check_eda=with_eda_doctor)
     assertions_path = assertions_file or (case_dir / "assertions.json")
@@ -130,7 +135,12 @@ def run_preflight(
             "error": f"验收执行失败: {type(exc).__name__}: {exc}",
         }
 
-    outputs = {"md": None, "html": None}
+    outputs: dict[str, str | None] = {"md": None, "html": None}
+    if report_json_out is not None:
+        outputs["report_json"] = None
+    if diff_html_out is not None:
+        outputs["diff_html"] = None
+    baseline_comparison: dict[str, Any] | None = None
     try:
         if md_out is not None:
             _write_text_atomic(str(md_out), render_markdown(report))
@@ -141,6 +151,22 @@ def run_preflight(
                 render_html(report, case_dir=str(case_dir), assertion_file=str(assertions_path)),
             )
             outputs["html"] = str(html_out)
+        if report_json_out is not None:
+            _write_text_atomic(
+                str(report_json_out),
+                json.dumps(report.to_dict(), ensure_ascii=False, indent=2) + "\n",
+            )
+            outputs["report_json"] = str(report_json_out)
+        if since_report is not None:
+            old_doc = load_report(str(since_report))
+            diff = compare_reports(old_doc, report.to_dict(), fail_on=fail_on)
+            baseline_comparison = {
+                "summary": diff["summary"],
+                "gate": diff["gate"],
+            }
+            if diff_html_out is not None:
+                _write_text_atomic(str(diff_html_out), render_diff_html(diff))
+                outputs["diff_html"] = str(diff_html_out)
     except Exception as exc:
         return {
             "case": str(case_dir),
@@ -175,7 +201,7 @@ def run_preflight(
         gate = "passed"
         exit_code = 0
 
-    return {
+    result: dict[str, Any] = {
         "case": str(case_dir),
         "gate": gate,
         "exit_code": exit_code,
@@ -188,6 +214,16 @@ def run_preflight(
         "unverifiable_ids": [r.assertion_id for r in report.results if r.verdict == Verdict.UNVERIFIABLE],
         "outputs": outputs,
     }
+    if baseline_comparison is not None:
+        result["baseline_comparison"] = baseline_comparison
+        if not baseline_comparison["gate"]["passed"]:
+            result["gate"] = "rejected"
+            result["exit_code"] = 1
+        elif error_count == 0 and audit_info["audit_ok"] and (fail_count > 0 or unverifiable_count > 0):
+            # 增量门禁通过（存量 FAIL/UNVERIFIABLE 未新增），保留明细供查阅，退出码放行。
+            result["gate"] = "passed"
+            result["exit_code"] = 0
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -200,6 +236,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", dest="json_out", help="将结构化预检结果写入 JSON 文件")
     parser.add_argument("--md", dest="md_out", help="导出 Markdown 验收报告")
     parser.add_argument("--html", dest="html_out", help="导出零依赖单文件交互式 HTML 验收报告")
+    parser.add_argument("--report-json", dest="report_json_out", help="导出原始验收报告 JSON（可作为后续 --since 基线）")
+    parser.add_argument("--since", dest="since_report", help="可选：旧版验收报告 JSON，启用增量门禁对比")
+    parser.add_argument(
+        "--fail-on",
+        choices=["new-fail", "new-fail-or-unverifiable", "any-fail"],
+        default="new-fail",
+        help="增量门禁阻断策略（仅配合 --since 生效，默认 new-fail）",
+    )
+    parser.add_argument("--diff-html", dest="diff_html_out", help="配合 --since 导出交互式增量对比 HTML 报告")
     args = parser.parse_args(argv)
 
     case_dir = Path(args.case_dir)
@@ -213,6 +258,10 @@ def main(argv: list[str] | None = None) -> int:
         with_eda_doctor=args.with_eda,
         html_out=Path(args.html_out) if args.html_out else None,
         md_out=Path(args.md_out) if args.md_out else None,
+        report_json_out=Path(args.report_json_out) if args.report_json_out else None,
+        since_report=Path(args.since_report) if args.since_report else None,
+        fail_on=args.fail_on,
+        diff_html_out=Path(args.diff_html_out) if args.diff_html_out else None,
     )
 
     text = json.dumps(payload, ensure_ascii=False, indent=2)

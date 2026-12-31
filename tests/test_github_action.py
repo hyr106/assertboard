@@ -90,6 +90,7 @@ class ActionManifestTest(unittest.TestCase):
             "baseline-report",
             "fail-on",
             "gate-json",
+            "gate-html",
             "sarif",
             "junit",
             "github-summary",
@@ -117,6 +118,7 @@ class ActionManifestTest(unittest.TestCase):
             "--baseline",
             "--fail-on",
             "--gate-json",
+            "--gate-html",
             "--sarif",
             "--junit",
             "--summary",
@@ -126,7 +128,7 @@ class ActionManifestTest(unittest.TestCase):
             self.assertIn('"%s"' % flag, helper_text, f"github_action.py 未定义参数 {flag}")
 
         # 四个步骤输出都要在清单里声明，并与 helper 写出的 key 一一对应
-        for key in ("report", "gate_json", "release_decision", "gate_exit_code", "pr_comment"):
+        for key in ("report", "gate_json", "gate_html", "release_decision", "gate_exit_code", "pr_comment"):
             self.assertIn('"%s"' % key, helper_text, f"helper 未写出步骤输出 {key}")
             self.assertRegex(
                 text,
@@ -166,6 +168,7 @@ class ActionHelperTest(unittest.TestCase):
             sarif = root / "nested" / "gate.sarif"
             junit = root / "nested" / "gate.junit.xml"
             gate = root / "nested" / "gate.json"
+            gate_html = root / "nested" / "gate.html"
             summary = root / "summary.md"
             gh_out = root / "github_output.txt"
 
@@ -185,6 +188,8 @@ class ActionHelperTest(unittest.TestCase):
                     str(junit),
                     "--gate-json",
                     str(gate),
+                    "--gate-html",
+                    str(gate_html),
                     "--summary",
                     "--summary-file",
                     str(summary),
@@ -193,8 +198,9 @@ class ActionHelperTest(unittest.TestCase):
                 ]
             )
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            for path in (out, md, html, sarif, junit, gate, summary, gh_out):
+            for path in (out, md, html, sarif, junit, gate, gate_html, summary, gh_out):
                 self.assertTrue(path.is_file() and path.stat().st_size > 0, f"未产出 {path.name}")
+            self.assertIn("AssertBoard CI 门禁报告", gate_html.read_text(encoding="utf-8"))
 
             report = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(report["case"], "crystal-guard-min")
@@ -210,6 +216,7 @@ class ActionHelperTest(unittest.TestCase):
             self.assertEqual(outputs["gate_exit_code"], "0")
             self.assertTrue(os.path.samefile(outputs["report"], str(out)), "report 输出不是刚写出的报告路径")
             self.assertTrue(os.path.samefile(outputs["gate_json"], str(gate)), "gate_json 输出不是刚写出的门禁文件")
+            self.assertTrue(os.path.samefile(outputs["gate_html"], str(gate_html)), "gate_html 输出不是刚写出的门禁 HTML")
 
     def test_failing_case_is_blocked_but_outputs_and_summary_still_written(self) -> None:
         with tempfile.TemporaryDirectory() as td:

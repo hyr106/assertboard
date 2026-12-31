@@ -2442,6 +2442,371 @@ SCHEMATIC_BLOCKS_DEFECTS: list[Defect] = [
 ]
 
 
+# --------------------------------------------------------------------------
+# 7 个几何/高速/矩阵最小夹具（各含 1 对照 + 2 手术级缺陷 = +14 缺陷）
+# --------------------------------------------------------------------------
+
+CRYSTAL_GUARD_CASE = "crystal-guard-min"
+DIFF_PAIR_CASE = "diff-pair-min"
+HV_CREEPAGE_CASE = "hv-creepage-min"
+LED_MATRIX_CASE = "led-matrix-min"
+MOUNTING_HOLES_CASE = "mounting-holes-m3"
+QFN_FANOUT_CASE = "qfn-fanout-min"
+SMT_FIDUCIAL_CASE = "smt-fiducial-min"
+
+
+def _append_fixture_pcb_line(path: str, record_id: str, net: str, layer_id: int, x1: float, y1: float, x2: float, y2: float, width: float) -> None:
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    head = json.dumps({"type": "LINE", "ticket": 9901, "id": record_id}, separators=(",", ":"))
+    body = json.dumps(
+        {
+            "partitionId": "",
+            "groupId": 0,
+            "netName": net,
+            "layerId": layer_id,
+            "startX": x1,
+            "startY": y1,
+            "endX": x2,
+            "endY": y2,
+            "width": width,
+            "locked": False,
+            "zIndex": -1,
+        },
+        separators=(",", ":"),
+    )
+    sep = "" if text.endswith("\n") else "\n"
+    _write_text_atomic(path, f"{text}{sep}{head}||{body}|\n")
+
+
+def _append_fixture_pcb_via(path: str, record_id: str, net: str, x: float, y: float, hole: float, diameter: float) -> None:
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    head = json.dumps({"type": "VIA", "ticket": 9902, "id": record_id}, separators=(",", ":"))
+    body = json.dumps(
+        {
+            "partitionId": "",
+            "groupId": 0,
+            "netName": net,
+            "ruleName": "",
+            "centerX": x,
+            "centerY": y,
+            "holeDiameter": hole,
+            "viaDiameter": diameter,
+            "viaType": "NORMAL",
+            "topSolderExpansion": None,
+            "bottomSolderExpansion": None,
+            "locked": False,
+            "zIndex": -1,
+        },
+        separators=(",", ":"),
+    )
+    sep = "" if text.endswith("\n") else "\n"
+    _write_text_atomic(path, f"{text}{sep}{head}||{body}|\n")
+
+
+def _shrink_board_outline_x(path: str, old_min: float = 1000.0, new_x: float = 900.0) -> None:
+    def _mut(head: dict, body: dict) -> object:
+        if head.get("type") == "POLY" and body.get("layerId") == 11 and isinstance(body.get("path"), list):
+            p = list(body["path"])
+            changed = False
+            i = 0
+            while i < len(p):
+                if p[i] == "L":
+                    i += 1
+                    continue
+                if isinstance(p[i], (int, float)) and not isinstance(p[i], bool) and p[i] > old_min:
+                    p[i] = new_x
+                    changed = True
+                i += 2
+            if changed:
+                nb = dict(body)
+                nb["path"] = p
+                return nb
+        return None
+
+    _rewrite_pcb(path, _mut)
+
+
+def _verify_outline_has_x(path: str, expected_x: float) -> bool:
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if '"POLY"' not in line or '"layerId":11' not in line:
+                    continue
+                _, _, rest = line.partition("||")
+                body = json.loads(rest.rstrip("|\r\n"))
+                p = body.get("path") or []
+                if expected_x in p:
+                    return True
+    except (OSError, ValueError, RecursionError):
+        return False
+    return False
+
+
+def _mh_shrink_hole(case_dir: str) -> None:
+    def _mut(head: dict, body: dict) -> object:
+        if head.get("type") == "PAD" and isinstance(body.get("hole"), dict):
+            w = body["hole"].get("width")
+            if isinstance(w, (int, float)) and w > 120:
+                nb = dict(body)
+                nh = dict(body["hole"])
+                nh["width"] = 40.0
+                nh["height"] = 40.0
+                nb["hole"] = nh
+                return nb
+        return None
+
+    _rewrite_pcb(os.path.join(case_dir, "pcb", "PCB1.epcb2"), _mut)
+
+
+def _verify_mh_shrunk(case_dir: str) -> bool:
+    try:
+        with open(os.path.join(case_dir, "pcb", "PCB1.epcb2"), encoding="utf-8") as f:
+            for line in f:
+                if '"PAD"' not in line:
+                    continue
+                _, _, rest = line.partition("||")
+                body = json.loads(rest.rstrip("|\r\n"))
+                h = body.get("hole") or {}
+                if h.get("width") == 40.0 and h.get("height") == 40.0:
+                    return True
+    except (OSError, ValueError, RecursionError):
+        return False
+    return False
+
+
+def _qfn_enlarge_via_hole(case_dir: str) -> None:
+    def _mut(head: dict, body: dict) -> object:
+        if head.get("type") == "VIA" and head.get("id") == "a1b2c3d4e5f60301":
+            nb = dict(body)
+            nb["holeDiameter"] = 24.0
+            return nb
+        return None
+
+    _rewrite_pcb(os.path.join(case_dir, "pcb", "PCB1.epcb2"), _mut)
+
+
+def _verify_qfn_via_hole(case_dir: str) -> bool:
+    try:
+        with open(os.path.join(case_dir, "pcb", "PCB1.epcb2"), encoding="utf-8") as f:
+            for line in f:
+                if "a1b2c3d4e5f60301" not in line or '"VIA"' not in line:
+                    continue
+                _, _, rest = line.partition("||")
+                body = json.loads(rest.rstrip("|\r\n"))
+                return body.get("holeDiameter") == 24.0
+    except (OSError, ValueError, RecursionError):
+        return False
+    return False
+
+
+def _fid_move_collinear(case_dir: str) -> None:
+    def _mut(head: dict, body: dict) -> object:
+        if head.get("type") == "COMPONENT" and head.get("id") == "a1b2c3d4e5f60103":
+            nb = dict(body)
+            nb["y"] = 137.795
+            return nb
+        return None
+
+    _rewrite_pcb(os.path.join(case_dir, "pcb", "PCB1.epcb2"), _mut)
+
+
+def _verify_fid_collinear(case_dir: str) -> bool:
+    try:
+        with open(os.path.join(case_dir, "pcb", "PCB1.epcb2"), encoding="utf-8") as f:
+            for line in f:
+                if "a1b2c3d4e5f60103" not in line or '"COMPONENT"' not in line:
+                    continue
+                _, _, rest = line.partition("||")
+                body = json.loads(rest.rstrip("|\r\n"))
+                return body.get("y") == 137.795
+    except (OSError, ValueError, RecursionError):
+        return False
+    return False
+
+
+def _fid_drop_third(case_dir: str) -> None:
+    def _mut(head: dict, body: dict) -> object:
+        if head.get("type") == "COMPONENT" and head.get("id") == "a1b2c3d4e5f60103":
+            return "drop"
+        return None
+
+    _rewrite_pcb(os.path.join(case_dir, "pcb", "PCB1.epcb2"), _mut)
+
+
+def _verify_fid_dropped(case_dir: str) -> bool:
+    try:
+        with open(os.path.join(case_dir, "pcb", "PCB1.epcb2"), encoding="utf-8") as f:
+            for line in f:
+                if '"COMPONENT"' in line and "a1b2c3d4e5f60103" in line:
+                    return False
+        return True
+    except OSError:
+        return False
+
+
+def _dp_skew_runtime(case_dir: str) -> None:
+    def _mut(d: dict) -> None:
+        m = d["pcb"]["pcbs"][0]["padPairLengths"]["groups"][0]["measurements"][0]
+        m["minWireLength"] = 200.0
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _verify_dp_skew_runtime(case_dir: str) -> bool:
+    return _verify_json_value(
+        os.path.join(case_dir, "runtime", "evidence.json"),
+        lambda d: d["pcb"]["pcbs"][0]["padPairLengths"]["groups"][0]["measurements"][0]["minWireLength"],
+        200.0,
+    )
+
+
+def _led_edit_pin(case_dir: str, des: str, pin: str, new_net: str) -> None:
+    def _mut(d: dict) -> None:
+        d["production"]["sch"]["table"][des]["pins"][pin] = new_net
+
+    _edit_json_file(os.path.join(case_dir, "runtime", "evidence.json"), _mut)
+
+
+def _led_verify_pin(case_dir: str, des: str, pin: str, expected: str) -> bool:
+    return _verify_json_value(
+        os.path.join(case_dir, "runtime", "evidence.json"),
+        lambda d: d["production"]["sch"]["table"][des]["pins"][pin],
+        expected,
+    )
+
+
+CRYSTAL_GUARD_DEFECTS: list[Defect] = [
+    Defect("CG00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=CRYSTAL_GUARD_CASE),
+    Defect(
+        "CG01", "噪声走线穿越晶振 Y1 禁布区", "pcb", "在顶层新增 SIG_NOISE 走线穿越 Y1 禁布区",
+        lambda c: _append_fixture_pcb_line(os.path.join(c, "pcb", "PCB1.epcb2"), "inj_cry_track", "SIG_NOISE", 1, 160.0, 669.0, 230.0, 669.0, 10.0),
+        ["X-CRY-1"],
+        verify=lambda c: _verify_pcb_record_id(c, "inj_cry_track"),
+        case=CRYSTAL_GUARD_CASE,
+    ),
+    Defect(
+        "CG02", "板框宽度收缩（30mm → 22.86mm）", "pcb", "将板框多边形右边界 x=1181 收缩为 900 mil",
+        lambda c: _shrink_board_outline_x(os.path.join(c, "pcb", "PCB1.epcb2"), 1000.0, 900.0),
+        ["CRY-BASE-1"],
+        verify=lambda c: _verify_outline_has_x(os.path.join(c, "pcb", "PCB1.epcb2"), 900.0),
+        case=CRYSTAL_GUARD_CASE,
+    ),
+]
+
+DIFF_PAIR_DEFECTS: list[Defect] = [
+    Defect("DP00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=DIFF_PAIR_CASE),
+    Defect(
+        "DP01", "差分对长度偏斜超限（runtime 测得偏斜 13.7mm > 4mm）", "runtime",
+        "将变体 runtime/evidence.json 中 DIFF_SDA_SCL 正端 minWireLength 改为 200mil（偏斜 540.3mil≈13.72mm > 4mm）",
+        _dp_skew_runtime,
+        ["X-DIFF-1"],
+        verify=_verify_dp_skew_runtime,
+        case=DIFF_PAIR_CASE,
+    ),
+    Defect(
+        "DP02", "板框宽度收缩（30mm → 22.86mm）", "pcb", "将板框多边形右边界 x=1181 收缩为 900 mil",
+        lambda c: _shrink_board_outline_x(os.path.join(c, "pcb", "PCB1.epcb2"), 1000.0, 900.0),
+        ["DP-BASE-1"],
+        verify=lambda c: _verify_outline_has_x(os.path.join(c, "pcb", "PCB1.epcb2"), 900.0),
+        case=DIFF_PAIR_CASE,
+    ),
+]
+
+HV_CREEPAGE_DEFECTS: list[Defect] = [
+    Defect("HV00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=HV_CREEPAGE_CASE),
+    Defect(
+        "HV01", "GND 走线逼近 HV_DC 焊盘（< 2mm）", "pcb", "在顶层距 HV_DC 焊盘仅约 0.61mm 处新增 GND 走线",
+        lambda c: _append_fixture_pcb_line(os.path.join(c, "pcb", "PCB1.epcb2"), "inj_hv_close", "GND", 1, 1033.0, 645.0, 1092.0, 645.0, 10.0),
+        ["X-HV-1"],
+        verify=lambda c: _verify_pcb_record_id(c, "inj_hv_close"),
+        case=HV_CREEPAGE_CASE,
+    ),
+    Defect(
+        "HV02", "板框宽度收缩（30mm → 22.86mm）", "pcb", "将板框多边形右边界 x=1181 收缩为 900 mil",
+        lambda c: _shrink_board_outline_x(os.path.join(c, "pcb", "PCB1.epcb2"), 1000.0, 900.0),
+        ["HV-BASE-1"],
+        verify=lambda c: _verify_outline_has_x(os.path.join(c, "pcb", "PCB1.epcb2"), 900.0),
+        case=HV_CREEPAGE_CASE,
+    ),
+]
+
+LED_MATRIX_DEFECTS: list[Defect] = [
+    Defect("LM00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=LED_MATRIX_CASE),
+    Defect(
+        "LM01", "LED1 行网络断接（runtime 引脚表 ROW0 → ROW_OPEN）", "runtime",
+        "将变体 runtime/evidence.json 中 LED1 pin1 由 ROW0 改为 ROW_OPEN",
+        lambda c: _led_edit_pin(c, "LED1", "1", "ROW_OPEN"),
+        ["X-LED-1"],
+        verify=lambda c: _led_verify_pin(c, "LED1", "1", "ROW_OPEN"),
+        case=LED_MATRIX_CASE,
+    ),
+    Defect(
+        "LM02", "LED2 列网络重叠（runtime 引脚表 COL1 → COL0）", "runtime",
+        "将变体 runtime/evidence.json 中 LED2 pin2 由 COL1 改为 COL0 造成矩阵坐标冲突",
+        lambda c: _led_edit_pin(c, "LED2", "2", "COL0"),
+        ["X-LED-1"],
+        verify=lambda c: _led_verify_pin(c, "LED2", "2", "COL0"),
+        case=LED_MATRIX_CASE,
+    ),
+]
+
+MOUNTING_HOLES_DEFECTS: list[Defect] = [
+    Defect("MH00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=MOUNTING_HOLES_CASE),
+    Defect(
+        "MH01", "非豁免走线侵入 H1 安装孔净空", "pcb", "在顶层穿过 H1 (160, 625) 新增 SIG_INVADE 走线",
+        lambda c: _append_fixture_pcb_line(os.path.join(c, "pcb", "PCB1.epcb2"), "inj_mh_track", "SIG_INVADE", 1, 160.0, 560.0, 160.0, 690.0, 10.0),
+        ["X-MH-1"],
+        verify=lambda c: _verify_pcb_record_id(c, "inj_mh_track"),
+        case=MOUNTING_HOLES_CASE,
+    ),
+    Defect(
+        "MH02", "M3 安装孔孔径缩小（125.984 → 40 mil）", "pcb", "将 M3 安装孔钻孔直径由 3.2mm 缩至 1.02mm",
+        _mh_shrink_hole,
+        ["MH-1", "MH-2"],
+        verify=_verify_mh_shrunk,
+        case=MOUNTING_HOLES_CASE,
+    ),
+]
+
+QFN_FANOUT_DEFECTS: list[Defect] = [
+    Defect("QF00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=QFN_FANOUT_CASE),
+    Defect(
+        "QF01", "QFN 扇出过孔间距过近（< 1.0mm）", "pcb", "在距既有扇出过孔 0.41mm 处新增过孔 inj_qfn_close_via",
+        lambda c: _append_fixture_pcb_via(os.path.join(c, "pcb", "PCB1.epcb2"), "inj_qfn_close_via", "", 1020.0, 590.551, 12.0, 24.0),
+        ["X-QFN-1"],
+        verify=lambda c: _verify_pcb_record_id(c, "inj_qfn_close_via"),
+        case=QFN_FANOUT_CASE,
+    ),
+    Defect(
+        "QF02", "QFN 扇出过孔钻孔超上限（> 0.4mm）", "pcb", "将扇出过孔 a1b2c3d4e5f60301 钻孔由 12mil 增至 24mil（0.61mm）",
+        _qfn_enlarge_via_hole,
+        ["X-QFN-1"],
+        verify=_verify_qfn_via_hole,
+        case=QFN_FANOUT_CASE,
+    ),
+]
+
+SMT_FIDUCIAL_DEFECTS: list[Defect] = [
+    Defect("FD00", "对照组（未改动）", "control", "复制工程但未注入任何缺陷", lambda c: None, [], case=SMT_FIDUCIAL_CASE),
+    Defect(
+        "FD01", "三颗 Mark 点共线", "pcb", "将 FID3 的 y 坐标移至 137.795mil 与 FID1/FID2 共线",
+        _fid_move_collinear,
+        ["X-FID-1"],
+        verify=_verify_fid_collinear,
+        case=SMT_FIDUCIAL_CASE,
+    ),
+    Defect(
+        "FD02", "缺失第 3 颗 Mark 点 FID3", "pcb", "删除 FID3 器件记录使 Mark 点不足 3 颗",
+        _fid_drop_third,
+        ["X-FID-1"],
+        verify=_verify_fid_dropped,
+        case=SMT_FIDUCIAL_CASE,
+    ),
+]
+
+
 def defects_for(case: str | None) -> list[Defect]:
     """返回适用于该案例的缺陷集。
 
@@ -2465,6 +2830,20 @@ def defects_for(case: str | None) -> list[Defect]:
         return POWER_SNAPSHOT_DEFECTS
     if name == SCHEMATIC_BLOCKS_CASE:
         return SCHEMATIC_BLOCKS_DEFECTS
+    if name == CRYSTAL_GUARD_CASE:
+        return CRYSTAL_GUARD_DEFECTS
+    if name == DIFF_PAIR_CASE:
+        return DIFF_PAIR_DEFECTS
+    if name == HV_CREEPAGE_CASE:
+        return HV_CREEPAGE_DEFECTS
+    if name == LED_MATRIX_CASE:
+        return LED_MATRIX_DEFECTS
+    if name == MOUNTING_HOLES_CASE:
+        return MOUNTING_HOLES_DEFECTS
+    if name == QFN_FANOUT_CASE:
+        return QFN_FANOUT_DEFECTS
+    if name == SMT_FIDUCIAL_CASE:
+        return SMT_FIDUCIAL_DEFECTS
     return DEFECTS
 
 

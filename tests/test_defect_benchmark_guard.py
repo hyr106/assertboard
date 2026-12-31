@@ -29,8 +29,24 @@ class DefectBenchmarkGuardTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("DEFECT_BENCHMARK_GUARD: PASS", proc.stdout)
-        self.assertIn("injected=130", proc.stdout)
-        self.assertIn("expected=153/153", proc.stdout)
+        self.assertIn("injected=144", proc.stdout)
+        self.assertIn("expected=168/168", proc.stdout)
+
+    def test_fixture_cases_dispatch_defect_pools(self):
+        from assertboard import inject
+
+        mapping = {
+            "crystal-guard-min": inject.CRYSTAL_GUARD_DEFECTS,
+            "diff-pair-min": inject.DIFF_PAIR_DEFECTS,
+            "hv-creepage-min": inject.HV_CREEPAGE_DEFECTS,
+            "led-matrix-min": inject.LED_MATRIX_DEFECTS,
+            "mounting-holes-m3": inject.MOUNTING_HOLES_DEFECTS,
+            "qfn-fanout-min": inject.QFN_FANOUT_DEFECTS,
+            "smt-fiducial-min": inject.SMT_FIDUCIAL_DEFECTS,
+        }
+        for name, pool in mapping.items():
+            self.assertIs(inject.defects_for(f"cases/{name}"), pool)
+            self.assertEqual(len([d for d in pool if d.layer != "control"]), 2)
 
     def test_schematic_blocks_defects_dispatch_and_detect_all(self):
         import tempfile
