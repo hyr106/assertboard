@@ -14,11 +14,11 @@ cd assertboard
 **方式 B：直接从 GitHub Release 安装零依赖 wheel（无需 PyPI）**
 
 ```bash
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.14.1/assertboard-0.14.1-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.15.0/assertboard-0.15.0-py3-none-any.whl
 assertboard --help
 ```
 
-## 第 2 步：一键生成 4 份交互式 HTML 报告（约 2 秒）
+## 第 2 步：一键生成 5 份交互式 HTML 报告（约 2 秒）
 
 ```bash
 python tools/try_demo.py --out tmp/demo
@@ -26,10 +26,11 @@ python tools/try_demo.py --out tmp/demo
 
 用浏览器打开 `tmp/demo/index.html`，即可点开体验：
 
-1. **呼吸灯板（`NO_GO`）**：ERC/DRC 全过仍检出 **9 处真实设计缺陷**，体验红色缺陷定位钉、覆铜/丝印图层开关与分级修复提案。
+1. **呼吸灯板（`NO_GO`）**：ERC/DRC 全过仍检出 **9 处真实设计缺陷**，体验红色缺陷定位钉、覆铜/丝印图层开关、严重度筛选、PCB 缩放、CSV 导出与分级修复提案。
 2. **电源快照板**：查看 LCSC 供应阶梯价、数据手册 PDF 抽取额定/热参数（附 PDF SHA）与 `ngspice-41` 工作点快照证据卡片。
-3. **上游改版前后增量对比（CI 门禁）**：体验 8 项 KPI 筛选、检索与打印/PDF 导出，区分「已修复」与「新引入阻断项」。
+3. **上游改版前后增量对比（CI 门禁）**：体验 8 项 KPI 筛选、严重度过滤、检索、CSV 导出与打印/PDF 导出，区分「已修复」与「新引入阻断项」。
 4. **8 层高速板（`PASS`）**：体验 8 个铜层逐层独立开关、网表搜索高亮与禁布区 Keepout。
+5. **官方六层示例 CI 门禁视图（`NO_GO`）**：对 `official-6layer-esp32p4` 生成单报告门禁页，展示阻断断言 ID（如 `P6-04`）、判定/严重度筛选与筛选 CSV 导出。
 
 ## 第 3 步：核验诚实边界与异常处理
 

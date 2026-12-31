@@ -299,17 +299,34 @@ def _sarif_level(verdict: str) -> str:
 
 
 def _rules_for(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    try:
+        from .llm.prompt import describe_kind
+    except Exception:
+        describe_kind = None  # type: ignore[assignment]
     seen: dict[str, dict[str, Any]] = {}
     for it in items:
         if not isinstance(it, dict):
             continue
         kind = _safe_str(it.get("kind") or "unknown")
         if kind not in seen:
+            spec = None
+            if describe_kind is not None:
+                try:
+                    spec = describe_kind(kind)
+                except Exception:
+                    spec = None
+            summary_txt = _safe_str((spec or {}).get("summary") or kind) if isinstance(spec, dict) else kind
+            default_sev = _safe_str(
+                (spec or {}).get("severity") if isinstance(spec, dict) else ""
+            ) or resolve_severity(kind, "")
             seen[kind] = {
                 "id": kind,
                 "name": kind,
-                "shortDescription": {"text": kind},
-                "properties": {"tags": ["assertboard", "hardware-acceptance"]},
+                "shortDescription": {"text": summary_txt},
+                "properties": {
+                    "tags": ["assertboard", "hardware-acceptance"],
+                    "default_severity": default_sev,
+                },
             }
     return list(seen.values())
 
@@ -343,6 +360,7 @@ def report_to_sarif(report: dict[str, Any], *, include_unverifiable: bool = True
                     "region": {"startLine": 1},
                 }
             }],
+            "partialFingerprints": {"assertboard/v1": f"{case}::{rid}::{kind}"},
             "properties": {
                 "assertion_id": rid,
                 "verdict": v,
@@ -375,8 +393,9 @@ def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
         rid = _safe_str(it.get("id", ""))
         old_v = _safe_str(it.get("old_verdict") or "新增")
         msg = f"[{rid}] {verdict}（旧：{old_v}）：{_safe_str(it.get('description', ''))}"
+        rule_id = _safe_str(it.get("kind") or "unknown")
         results.append({
-            "ruleId": _safe_str(it.get("kind") or "unknown"),
+            "ruleId": rule_id,
             "level": _sarif_level(verdict),
             "message": {"text": msg},
             "locations": [{
@@ -385,6 +404,7 @@ def diff_to_sarif(diff: dict[str, Any]) -> dict[str, Any]:
                     "region": {"startLine": 1},
                 }
             }],
+            "partialFingerprints": {"assertboard/v1": f"{case}::{rid}::{rule_id}"},
             "properties": {
                 "assertion_id": rid,
                 "old_verdict": _safe_str(it["old_verdict"]) if it.get("old_verdict") is not None else None,

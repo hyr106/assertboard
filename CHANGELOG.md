@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0] - 2026-12-31
+
+- **修复 `render_gate_html` 阻断断言 ID 漏显 bug 并实现 `diff`/`gate` HTML 交互对齐**：此前单报告门禁视图只读 `gate.blocking_ids`（`gate_report()` 实际写入 `release.blocking_ids` 与顶层 `fail_ids`），导致有真实 FAIL 时仍显示「阻断断言：无」；现按 `gate.blocking_ids` → `release.blocking_ids` → `fail_ids` 准确回退展示。`render_diff_html` 新增严重度下拉框（`#dsev-filter`）与带 UTF-8 BOM 的筛选 CSV 导出（`exportDiffCsv`）；`render_gate_html` 新增判定标签（`ALL`/`FAIL`/`UNVERIFIABLE`/`ERROR`）、严重度筛选（`#gsev-filter`）、搜索框与筛选 CSV 导出（`exportGateCsv`）。JS 字符串全部在 f-string 外预计算，保持 Python 3.9/3.10 兼容。
+- **SARIF 2.1.0 规则描述与去重指纹增强（`src/assertboard/diff.py`）**：`_rules_for` 惰性读取 `describe_kind` 填充中文 `shortDescription.text` 与 `properties.default_severity`（未知类型安全回退）；`report_to_sarif` 与 `diff_to_sarif` 统一输出稳定的 `partialFingerprints["assertboard/v1"]`（`{case}::{id}::{kind}`），便于 GitHub Code Scanning 跨提交去重。
+- **评委 3 分钟离线体验包扩展至 5 份报告（`tools/try_demo.py`）**：新增 `05-official-6layer-gate.html`（官方六层示例 `pix-esp32-p4` 单报告 CI 门禁视图，直接展示 `P6-04` 阻断断言 ID），完整覆盖 `run`/`diff`/`gate` 三大 HTML 引擎；页头页脚动态引用 `__version__`；同步 `docs/try-it-task-card.md` 与 `tests/test_try_demo.py`。
+- **新增回归与边界测试**：`tests/test_diff_sarif_and_gate_html.py`（5 项），覆盖 gate/diff HTML 交互控件与 XSS/孤立代理字符、SARIF 增强与指纹稳定性、含控制字符与三种策略的 JUnit XML 合法性解析，以及 `intent_coverage` 对 UTF-8 BOM、围栏代码块与转义竖线表格的处理。
+
 ## [0.14.1] - 2026-12-31
 
 - **修复 `src/assertboard/html_report.py` 在 Python 3.9/3.10 下的 f-string 反斜杠语法错误**：`v0.14.0` 中 `REPORT_CASE_NAME` 内联表达式在 f-string `{...}` 内含 `\\/`，导致 CI Python 3.10 矩阵报 `SyntaxError`、`ruff`（`target-version = "py39"`）报错；现改为在 f-string 外预计算 `case_js`。

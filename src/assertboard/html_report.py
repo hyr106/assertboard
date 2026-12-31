@@ -1443,7 +1443,9 @@ def render_diff_html(diff: dict[str, Any]) -> str:
             new_v = it.get("new_verdict")
             search_blob = _esc(f"{rid} {kind} {bk_label} {sev} {sev_label} {desc} {old_v or ''} {new_v or ''}").lower()
             rows.append(
-                f'<tr class="d-row" data-bucket="{_esc(bk)}" data-search="{search_blob}">'
+                f'<tr class="d-row" data-bucket="{_esc(bk)}" data-id="{_esc(rid)}" data-kind="{_esc(kind)}" '
+                f'data-severity="{_esc(sev)}" data-old="{_esc(old_v or "")}" data-new="{_esc(new_v or "")}" '
+                f'data-desc="{_esc(desc)}" data-search="{search_blob}">'
                 f'<td><span class="badge {bk_cls}">{_esc(bk_label)}</span></td>'
                 f'<td><strong>{_esc(rid)}</strong><div class="sub"><code>{_esc(kind)}</code></div></td>'
                 f'<td><span class="sev sev-{_esc(sev)}">{_esc(sev_label)}</span></td>'
@@ -1462,7 +1464,9 @@ def render_diff_html(diff: dict[str, Any]) -> str:
             )
 
     tbody = "".join(rows) if rows else '<tr><td colspan="5" class="sub">前后报告未发现判定变化。</td></tr>'
-    title_case = _esc(new.get("case") or old.get("case") or "report")
+    diff_case_raw = _plain(new.get("case") or old.get("case") or "diff")
+    title_case = _esc(diff_case_raw)
+    diff_case_js = json.dumps(diff_case_raw, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1508,7 +1512,15 @@ def render_diff_html(diff: dict[str, Any]) -> str:
     </div>
     <div class="toolbar no-print">
       {"".join(tabs_html)}
+      <select id="dsev-filter" class="search" style="flex:0 0 135px;min-width:125px" onchange="applyDiffFilters()" aria-label="按严重度筛选">
+        <option value="">全部严重度</option>
+        <option value="blocker">阻断 blocker</option>
+        <option value="major">重大 major</option>
+        <option value="minor">一般 minor</option>
+        <option value="info">提示 info</option>
+      </select>
       <input id="dq" class="search" type="search" placeholder="搜索断言 ID、类型、描述或判定…" oninput="applyDiffFilters()">
+      <button class="btn-print" type="button" onclick="exportDiffCsv()">导出筛选 CSV</button>
     </div>
     <table>
       <thead><tr><th>分类</th><th>ID / 类型</th><th>严重度</th><th>判定变化</th><th>描述</th></tr></thead>
@@ -1519,6 +1531,7 @@ def render_diff_html(diff: dict[str, Any]) -> str:
 </div>
 <script>
 let curBucket = 'ALL';
+const DIFF_CASE_NAME = {diff_case_js};
 function setBucket(b) {{
   curBucket = b;
   document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.b === b));
@@ -1526,17 +1539,49 @@ function setBucket(b) {{
 }}
 function applyDiffFilters() {{
   const q = (document.getElementById('dq').value || '').trim().toLowerCase();
+  const sevEl = document.getElementById('dsev-filter');
+  const sev = sevEl ? (sevEl.value || '').trim() : '';
   let shown = 0, total = 0;
   document.querySelectorAll('tr.d-row').forEach(tr => {{
     total++;
     const bOk = curBucket === 'ALL' || tr.dataset.bucket === curBucket;
+    const sOk = !sev || (tr.dataset.severity || '') === sev;
     const qOk = !q || (tr.dataset.search || '').includes(q);
-    const vis = bOk && qOk;
+    const vis = bOk && sOk && qOk;
     tr.style.display = vis ? '' : 'none';
     if (vis) shown++;
   }});
   const el = document.getElementById('diff-count');
   if (el) el.textContent = '显示 ' + shown + ' / ' + total + ' 条';
+}}
+function diffCsvCell(val) {{
+  const s = String(val == null ? '' : val);
+  return '"' + s.replace(/"/g, '""') + '"';
+}}
+function exportDiffCsv() {{
+  const lines = ['bucket,id,kind,severity,old_verdict,new_verdict,description'];
+  document.querySelectorAll('tr.d-row').forEach(tr => {{
+    if (tr.style.display === 'none') return;
+    lines.push([
+      diffCsvCell(tr.dataset.bucket || ''),
+      diffCsvCell(tr.dataset.id || ''),
+      diffCsvCell(tr.dataset.kind || ''),
+      diffCsvCell(tr.dataset.severity || ''),
+      diffCsvCell(tr.dataset.old || ''),
+      diffCsvCell(tr.dataset.new || ''),
+      diffCsvCell(tr.dataset.desc || '')
+    ].join(','));
+  }});
+  const blob = new Blob(['\\uFEFF' + lines.join('\\r\\n') + '\\r\\n'], {{ type: 'text/csv;charset=utf-8;' }});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const slug = String(DIFF_CASE_NAME || 'diff').replace(/[^A-Za-z0-9._-]+/g, '_');
+  a.href = url;
+  a.download = 'assertboard-diff-' + slug + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }}
 </script>
 </body>
@@ -1560,31 +1605,51 @@ def render_gate_html(
     passed = bool(gate.get("passed"))
     gate_cls = "gate-pass" if passed else "gate-fail"
     gate_label = "门禁通过 · PASSED" if passed else "门禁阻断 · BLOCKED"
-    case_esc = _esc(payload.get("case") or "report")
-    blocking = gate.get("blocking_ids") if isinstance(gate.get("blocking_ids"), list) else []
+    gate_case_raw = _plain(payload.get("case") or "report")
+    case_esc = _esc(gate_case_raw)
+    gate_case_js = json.dumps(gate_case_raw, ensure_ascii=False).replace("</", "<\\/")
+    raw_blocking = gate.get("blocking_ids")
+    if not (isinstance(raw_blocking, list) and raw_blocking):
+        raw_blocking = rel.get("blocking_ids")
+    if not (isinstance(raw_blocking, list) and raw_blocking):
+        raw_blocking = payload.get("fail_ids")
+    blocking = [str(bid) for bid in raw_blocking] if isinstance(raw_blocking, list) else []
     block_html = (
         " ".join(f'<code>{_esc(bid)}</code>' for bid in blocking)
         if blocking
         else '<span class="sub">无</span>'
     )
     rows_html: list[str] = []
+    v_counts: dict[str, int] = {"FAIL": 0, "UNVERIFIABLE": 0, "ERROR": 0}
     if isinstance(report, dict) and isinstance(report.get("results"), list):
+        from .severity import resolve_severity
+
         for r in report["results"]:
             if not isinstance(r, dict):
                 continue
             v = _plain(r.get("verdict")).upper()
             if v == "PASS":
                 continue
+            if v in v_counts:
+                v_counts[v] += 1
             rid = _plain(r.get("id"))
             kind = _plain(r.get("kind"))
+            sev = resolve_severity(kind, r.get("severity", ""))
+            sev_label = SEVERITY_LABELS.get(sev, sev)
             desc = _plain(r.get("description"))
             detail = _plain(r.get("note") or r.get("evidence") or "")
+            search_blob = _esc(f"{rid} {kind} {v} {sev} {sev_label} {desc} {detail}").lower()
             rows_html.append(
-                f'<tr class="d-row"><td><strong>{_esc(rid)}</strong><div class="sub"><code>{_esc(kind)}</code></div></td>'
+                f'<tr class="d-row" data-id="{_esc(rid)}" data-kind="{_esc(kind)}" '
+                f'data-verdict="{_esc(v)}" data-severity="{_esc(sev)}" data-desc="{_esc(desc)}" '
+                f'data-search="{search_blob}">'
+                f'<td><strong>{_esc(rid)}</strong><div class="sub"><code>{_esc(kind)}</code></div></td>'
                 f'<td>{_verdict_badge_html(v)}</td>'
+                f'<td><span class="sev sev-{_esc(sev)}">{_esc(sev_label)}</span></td>'
                 f'<td>{_esc(desc)}<div class="sub">{_esc(detail[:240])}</div></td></tr>'
             )
-    tbody = "".join(rows_html) if rows_html else '<tr><td colspan="3" class="sub">无 FAIL / ERROR / UNVERIFIABLE 条目。</td></tr>'
+    total_rows = len(rows_html)
+    tbody = "".join(rows_html) if rows_html else '<tr><td colspan="4" class="sub">无 FAIL / ERROR / UNVERIFIABLE 条目。</td></tr>'
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1611,14 +1676,85 @@ def render_gate_html(
     <p class="sub">阻断断言：{block_html}</p>
   </section>
   <section class="card">
-    <h2>需关注条目（FAIL / ERROR / UNVERIFIABLE）</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <h2>需关注条目（FAIL / ERROR / UNVERIFIABLE）</h2>
+      <span id="gate-count" class="sub">显示 {total_rows} / {total_rows} 条</span>
+    </div>
+    <div class="toolbar no-print">
+      <button class="tab active" data-v="ALL" onclick="setGateVerdict('ALL')">全部 ({total_rows})</button>
+      <button class="tab" data-v="FAIL" onclick="setGateVerdict('FAIL')">FAIL ({v_counts['FAIL']})</button>
+      <button class="tab" data-v="UNVERIFIABLE" onclick="setGateVerdict('UNVERIFIABLE')">UNVERIFIABLE ({v_counts['UNVERIFIABLE']})</button>
+      <button class="tab" data-v="ERROR" onclick="setGateVerdict('ERROR')">ERROR ({v_counts['ERROR']})</button>
+      <select id="gsev-filter" class="search" style="flex:0 0 135px;min-width:125px" onchange="applyGateFilters()" aria-label="按严重度筛选">
+        <option value="">全部严重度</option>
+        <option value="blocker">阻断 blocker</option>
+        <option value="major">重大 major</option>
+        <option value="minor">一般 minor</option>
+        <option value="info">提示 info</option>
+      </select>
+      <input id="gq" class="search" type="search" placeholder="搜索断言 ID、类型、描述…" oninput="applyGateFilters()">
+      <button class="btn-print" type="button" onclick="exportGateCsv()">导出筛选 CSV</button>
+    </div>
     <table>
-      <thead><tr><th>ID / 类型</th><th>判定</th><th>描述与摘要</th></tr></thead>
+      <thead><tr><th>ID / 类型</th><th>判定</th><th>严重度</th><th>描述与摘要</th></tr></thead>
       <tbody>{tbody}</tbody>
     </table>
   </section>
   <footer>AssertBoard · 投板前独立断言验收 Agent · 离线单文件门禁报告</footer>
 </div>
+<script>
+let curGateVerdict = 'ALL';
+const GATE_CASE_NAME = {gate_case_js};
+function setGateVerdict(v) {{
+  curGateVerdict = v;
+  document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.v === v));
+  applyGateFilters();
+}}
+function applyGateFilters() {{
+  const q = (document.getElementById('gq').value || '').trim().toLowerCase();
+  const sevEl = document.getElementById('gsev-filter');
+  const sev = sevEl ? (sevEl.value || '').trim() : '';
+  let shown = 0, total = 0;
+  document.querySelectorAll('tr.d-row').forEach(tr => {{
+    total++;
+    const vOk = curGateVerdict === 'ALL' || tr.dataset.verdict === curGateVerdict;
+    const sOk = !sev || (tr.dataset.severity || '') === sev;
+    const qOk = !q || (tr.dataset.search || '').includes(q);
+    const vis = vOk && sOk && qOk;
+    tr.style.display = vis ? '' : 'none';
+    if (vis) shown++;
+  }});
+  const el = document.getElementById('gate-count');
+  if (el) el.textContent = '显示 ' + shown + ' / ' + total + ' 条';
+}}
+function gateCsvCell(val) {{
+  const s = String(val == null ? '' : val);
+  return '"' + s.replace(/"/g, '""') + '"';
+}}
+function exportGateCsv() {{
+  const lines = ['id,kind,verdict,severity,description'];
+  document.querySelectorAll('tr.d-row').forEach(tr => {{
+    if (tr.style.display === 'none') return;
+    lines.push([
+      gateCsvCell(tr.dataset.id || ''),
+      gateCsvCell(tr.dataset.kind || ''),
+      gateCsvCell(tr.dataset.verdict || ''),
+      gateCsvCell(tr.dataset.severity || ''),
+      gateCsvCell(tr.dataset.desc || '')
+    ].join(','));
+  }});
+  const blob = new Blob(['\\uFEFF' + lines.join('\\r\\n') + '\\r\\n'], {{ type: 'text/csv;charset=utf-8;' }});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const slug = String(GATE_CASE_NAME || 'gate').replace(/[^A-Za-z0-9._-]+/g, '_');
+  a.href = url;
+  a.download = 'assertboard-gate-' + slug + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}}
+</script>
 </body>
 </html>
 """

@@ -1,0 +1,154 @@
+"""diff / SARIF 2.1.0 / JUnit XML / gate HTML / diff HTML / intent_coverage 回归与边界测试。"""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO = Path(TESTS_DIR).parent
+SRC = REPO / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from assertboard.diff import (  # noqa: E402
+    compare_reports,
+    diff_to_sarif,
+    gate_report,
+    junit_for_diff,
+    report_to_junit,
+    report_to_sarif,
+)
+from assertboard.engine import run_case  # noqa: E402
+from assertboard.html_report import render_diff_html, render_gate_html  # noqa: E402
+from assertboard.intent_coverage import parse_intent_sections  # noqa: E402
+
+CASE_BREATH = REPO / "cases" / "breath-led"
+
+
+class DiffSarifAndGateHtmlTest(unittest.TestCase):
+    def test_render_gate_html_shows_blocking_ids_and_interactive_controls(self):
+        rep = run_case(str(CASE_BREATH)).to_dict()
+        gate = gate_report(rep, fail_on="any-fail")
+        html = render_gate_html(gate, report=rep)
+        self.assertIn("B1-3", html)
+        self.assertNotIn('阻断断言：<span class="sub">无</span>', html)
+        for marker in ('id="gsev-filter"', "exportGateCsv()", "\\uFEFF", "GATE_CASE_NAME", "setGateVerdict("):
+            self.assertIn(marker, html)
+        self.assertNotIn("<script src=", html)
+        self.assertNotIn("https://cdn", html)
+
+        xss = "<script>alert(1)</script>\ud800"
+        evil_rep = {
+            "case": xss,
+            "generated_at": "2026-12-31T00:00:00",
+            "results": [
+                {"id": "X-1", "kind": "net_exists", "verdict": "FAIL", "description": xss, "severity": "blocker"}
+            ],
+        }
+        evil_gate = gate_report(evil_rep, fail_on="any-fail")
+        evil_html = render_gate_html(evil_gate, report=evil_rep)
+        evil_html.encode("utf-8")
+        self.assertNotIn("<script>alert(1)</script>", evil_html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", evil_html)
+
+    def test_render_diff_html_severity_filter_csv_and_surrogates(self):
+        xss = "<script>alert(2)</script>\ud800"
+        old = {
+            "case": "demo",
+            "generated_at": "2026-12-30T00:00:00",
+            "results": [{"id": "A-1", "kind": "net_exists", "verdict": "PASS", "description": "ok"}],
+        }
+        new = {
+            "case": xss,
+            "generated_at": "2026-12-31T00:00:00",
+            "results": [{"id": "A-1", "kind": "net_exists", "verdict": "FAIL", "description": xss}],
+        }
+        diff = compare_reports(old, new, fail_on="new-fail")
+        html = render_diff_html(diff)
+        html.encode("utf-8")
+        for marker in ('id="dsev-filter"', "exportDiffCsv()", "\\uFEFF", "DIFF_CASE_NAME", 'data-severity='):
+            self.assertIn(marker, html)
+        self.assertNotIn("<script>alert(2)</script>", html)
+        self.assertIn("&lt;script&gt;alert(2)&lt;/script&gt;", html)
+
+    def test_sarif_rules_enriched_and_partial_fingerprints_stable(self):
+        rep = {
+            "case": "demo-board",
+            "results": [
+                {"id": "A-1", "kind": "pin_floating", "verdict": "FAIL", "description": "U1.3 悬空"},
+                {"id": "A-2", "kind": "unknown_custom_kind", "verdict": "UNVERIFIABLE", "description": "未知类型"},
+            ],
+        }
+        sarif = report_to_sarif(rep)
+        run = sarif["runs"][0]
+        rules = {r["id"]: r for r in run["tool"]["driver"]["rules"]}
+        self.assertNotEqual(rules["pin_floating"]["shortDescription"]["text"], "pin_floating")
+        self.assertIn("default_severity", rules["pin_floating"]["properties"])
+        self.assertEqual(rules["unknown_custom_kind"]["shortDescription"]["text"], "unknown_custom_kind")
+        fps = [res["partialFingerprints"]["assertboard/v1"] for res in run["results"]]
+        self.assertEqual(fps, ["demo-board::A-1::pin_floating", "demo-board::A-2::unknown_custom_kind"])
+
+        old = {"case": "demo-board", "results": [{"id": "A-1", "kind": "pin_floating", "verdict": "PASS", "description": "ok"}]}
+        diff = compare_reports(old, {"case": "demo-board", "results": [rep["results"][0]]}, fail_on="new-fail")
+        dsarif = diff_to_sarif(diff)
+        drun = dsarif["runs"][0]
+        self.assertNotEqual(drun["tool"]["driver"]["rules"][0]["shortDescription"]["text"], "pin_floating")
+        self.assertEqual(
+            drun["results"][0]["partialFingerprints"]["assertboard/v1"],
+            "demo-board::A-1::pin_floating",
+        )
+
+    def test_junit_xml_valid_with_control_chars_and_policies(self):
+        nasty = "bad\x00\x0btext <>&\"'\ud800"
+        rep = {
+            "case": nasty,
+            "results": [
+                {"id": "A-1", "kind": "net_exists", "verdict": "FAIL", "description": nasty, "evidence": nasty},
+                {"id": "A-2", "kind": "manual_confirm", "verdict": "UNVERIFIABLE", "description": nasty},
+            ],
+        }
+        xml_unv_block = report_to_junit(rep, fail_on="new-fail-or-unverifiable")
+        root = ET.fromstring(xml_unv_block)
+        self.assertEqual(root.find("testsuite").attrib["failures"], "2")
+
+        xml_empty = report_to_junit({"case": "empty", "results": []}, fail_on="any-fail")
+        root_empty = ET.fromstring(xml_empty)
+        self.assertEqual(root_empty.find("testsuite").attrib["failures"], "1")
+
+        old = {"case": "demo", "results": [{"id": "A-1", "kind": "net_exists", "verdict": "PASS", "description": "ok"}]}
+        new = {
+            "case": "demo",
+            "results": [
+                {"id": "A-1", "kind": "net_exists", "verdict": "FAIL", "description": nasty},
+                {"id": "A-2", "kind": "manual_confirm", "verdict": "UNVERIFIABLE", "description": nasty},
+            ],
+        }
+        diff = compare_reports(old, new, fail_on="new-fail-or-unverifiable")
+        dxml = junit_for_diff(diff)
+        droot = ET.fromstring(dxml)
+        self.assertEqual(droot.find("testsuite").attrib["failures"], "2")
+
+    def test_intent_coverage_fenced_code_and_escaped_pipes(self):
+        md = (
+            "\ufeff## 1. 供电需求\n"
+            "```markdown\n"
+            "## 伪造标题（不应被解析）\n"
+            "```\n"
+            "| 项 | 说明 |\n"
+            "|---|---|\n"
+            "| VCC\\|5V | 主电源轨 |\n"
+            "## 2. 接口保护\n"
+            "ESD 要求。\n"
+        )
+        sections = parse_intent_sections(md)
+        titles = [s["normalized"] for s in sections]
+        self.assertEqual(titles, ["供电需求", "接口保护"])
+        self.assertIn("VCC|5V", [item["label"] for item in sections[0]["subitems"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

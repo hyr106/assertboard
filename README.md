@@ -26,7 +26,7 @@
 <!-- ASSERTBOARD:BASELINE:BEGIN -->
 | 断言类型 | 全量测试 | 可运行案例 |
 |---|---:|---:|
-| 144 类 | 1858 项 | 19 个 |
+| 144 类 | 1863 项 | 19 个 |
 
 | 案例 | 断言数 | PASS | FAIL | UNVERIFIABLE | ERROR | 退出码 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -54,6 +54,7 @@
 ## 一、当前完成度（据实说明）
 
 现行共 144 类断言，覆盖**原理图电路拓扑、总线与接口防呆、功率/模拟/电源/复位安全、高速多层 SI/PI、PCB DFM/高压安规/SMT 良率/结构限高、生产文件/BOM/运行时取证**六大投板前全场景验收域。
+- **v0.15.0 里程碑版：门禁/增量 HTML 交互补齐与阻断 ID 修复、SARIF 2.1.0 增强及 5 报告体验包（2026-12-31）**：① **修复 `render_gate_html` 阻断断言显示为「无」的 bug 并补齐交互能力**：从 `gate.blocking_ids` / `release.blocking_ids` / `fail_ids` 依次回退正确展示阻断断言 ID；`render_diff_html` 与 `render_gate_html` 均补齐严重度筛选下拉框（`#dsev-filter` / `#gsev-filter`）与带 UTF-8 BOM 的筛选 CSV 导出（`exportDiffCsv` / `exportGateCsv`），`render_gate_html` 同步增加判定筛选标签与搜索框，全部 JS 常量外置预计算保持 Python 3.9/3.10 兼容。② **SARIF 2.1.0 规则描述与去重指纹增强**：`diff.py` `_rules_for` 自动从 `describe_kind` 填充中文摘要与 `default_severity`；`report_to_sarif` 与 `diff_to_sarif` 统一输出 `partialFingerprints["assertboard/v1"]`（`{case}::{id}::{kind}`），支持 GitHub Code Scanning 跨提交稳定去重。③ **3 分钟离线体验包升级至 5 份报告**：`tools/try_demo.py` 新增 `05-official-6layer-gate.html`（官方六层示例 `pix-esp32-p4` 单报告 CI 门禁视图，展示 `P6-04` 阻断项），页头/页脚动态展示版本号，并同步 `docs/try-it-task-card.md`。④ **新增回归测试**：`tests/test_diff_sarif_and_gate_html.py`（5 项：gate/diff HTML 交互与孤立代理/XSS、SARIF 规则描述与指纹、含控制字符与三种策略的 JUnit XML 解析、`intent_coverage` 围栏代码块与转义竖线表格解析），`tests/test_try_demo.py` 扩展校验第 5 份门禁报告。详见 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.14.1 补丁版：修复 `html_report.py` 的 Python 3.9/3.10 f-string 反斜杠兼容问题并新增 py39 AST 守卫（2026-12-31）**：将 `REPORT_CASE_NAME` 的 `json.dumps(...).replace("</", "<\\/")` 移至 f-string 外预计算为 `case_js`，彻底修复 Python 3.9/3.10 `SyntaxError` 与 `ruff` 报错（`AssertBoard CI` 3.10/3.12 矩阵）；在 `tests/test_html_and_skill_ux.py` 新增 `test_all_python_sources_parse_under_python_3_9` 永久守卫 `src/`、`mcp/`、`skill/`、`tests/` 全部 Python 源码兼容 Python 3.9 语法。详见 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.14.0 里程碑版：交互式 HTML 报告/Skill 体验打磨与解析器/高阶评估器边界深化（2026-12-31）**：① **交互式 HTML 报告升级**：`run --html` 新增严重度下拉筛选（`#sev-filter`：`blocker`/`major`/`minor`/`info`，点击缺陷钉自动重置）、PCB 2D SVG 缩放控制（`0.5×–4×` 放大/缩小/重置，打印自动隐藏）与当前筛选行一键导出带 UTF-8 BOM 的 Excel 友好 CSV（`exportVisibleCsv`）。② **Skill 脚本安全与易用性加固**：`skill/assertboard/scripts/preflight.py` 新增 `--intent-coverage`、`--quiet`、`--diff-html` 缺 `--since` 拦截与只读输出路径守卫（禁写入案例目录/互覆/覆盖输入）；`repair_preview.py` 新增 `--level` 等级筛选、`--quiet` 与同口径输出路径守卫；同步 `SKILL.md`。③ **工程解析器边界加固**：`nominal.py` 拦截未知量纲并支持小数 `R` 分流阻值（`0.1R`、`4.7R`、`.25R`）；`schematic.py` 对纯空白 `META.title` 剥离并回退 `.esch2` 文件名。④ **深度边界测试**：新增 `tests/test_parser_and_evaluator_boundaries.py`（9 项：标称值/原理图墓碑与旋转镜像/PDF 异常与单位换算/降额与热余量封装失配和边界/小数 `R` 范围/覆铜实心与内孔挖空距离）与 `tests/test_html_and_skill_ux.py`（3 项：HTML 控件与 XSS/Skill 脚本与路径守卫），全仓 19 案例基线零变化。详见 [CHANGELOG.md](CHANGELOG.md)。
 - **v0.13.0 里程碑版：CLI/MCP 15 工具体验升级与核心取证/快照模块加固（2026-12-31）**：① **CLI 交互效率提升**：`assertboard kinds` 新增 `--search` / `--severity`（`blocker`/`major`/`minor`/`info`）/ `--prefix` 筛选（与 `--describe` 互斥，支持 `--json`）；`assertboard run` 新增 `--fail-only` 与 `--summary-only` 终端输出过滤（绝不影响保存的 JSON/MD/HTML 报告与退出码）。② **只读 MCP Server 扩至 15 个工具**：`list_assertion_kinds` 同步支持 `search`/`severity`/`prefix` 筛选；新增 `inspect_snapshots`（只读检查供应/手册/SPICE 三类离线快照完整性，防路径穿越、不泄露本地 PDF 路径）与 `check_project_format`（只读预检 `.eprj3` 清单与 `.epcb2`/`.esch2`/`.epan2`/`.ecfg` 源码结构，默认纯离线快速校验 `HEAD||DATA|` 协议并兼容真实嘉立创空 DATA 墓碑行 `|||`，传 `use_cli=true` 调用官方 `format validate`）。③ **核心工程证据与快照断言加固**：`spice.py` 立即拒绝工作点表中的 `nan`/`inf`/`-inf` 行（防止静默截断）及归一后重复的节点/支路键（如 `3v3`/`V(3v3)`、`v1`/`v1#branch`）；`supply.py` 捕获深嵌套 `RecursionError` 并在 `unit_price_at` 拦截非正/布尔 `qty`；`evaluators_snapshots.py` 防护 BOM 总成本浮点溢出（`inf` 降级 `UNVERIFIABLE`）；`production.py` 补充 `zlib.error`/`ValueError` 容错损坏 Gerber 压缩包。④ **测试覆盖深化**：新增 `tests/test_cli_ux.py`（4 项）、`tests/test_evidence_hardening.py`（5 项）与 `tests/test_mcp.py` 3 项（共 67 项），覆盖全部 15 个 MCP 工具、CLI 过滤与核心取证/断言边界。详见 [CHANGELOG.md](CHANGELOG.md)。
@@ -276,14 +277,14 @@
 | 实质接入嘉立创 EDA CLI / `.eprj3` | ✅ | 案例 1 全流程由 `lceda-pro` CLI 自动化产出 |
 | PCB 层取证（板框/焊盘网络/铜连通性） | ✅ | 直接解析 `.epcb2`，不依赖 DRC 报告；69 类 PCB 断言已实现并通过反向用例验证 |
 | 运行时取证（`lceda-pro` CLI + `eda.sch_*` / `pcb_*` / `lib_*`） | ✅ | 144 类总断言中含 18 类运行时取证与生产数据/LED 矩阵/覆铜断言；默认读归档证据并校验工程文件清单哈希，不一致即 `UNVERIFIABLE`；最新已在 **`lceda-pro 4.1.128.eafc08c8`** 完成 `doctor`、`format validate`（33/33 测试）、`handoff` 及 6/8 层高速板现场取证刷新，见 [`docs/local-verification.md`](docs/local-verification.md) 与 [`docs/official-4layer/`](docs/official-4layer/report.md) |
-| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1858 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
+| ≥3 个可运行测试案例 | ✅ **19/19** | **19 个案例全部可运行**（`breath-led`、`i2c-pullup-min`、`i2c-address-shared`、`ldo-3v3-min`、官方四层徽章 `prompt-badge-4layer`、官方六层示例 `official-6layer-esp32p4`、`upstream-rc-filter`、6 层高速 `six-layer-hs`、8 层高速 `eight-layer-hs`、DFM/生产文件案例 `dfm-prod-min`、真实 M3 安装孔案例 `mounting-holes-m3`、纯网表原理图覆盖夹具 `schematic-blocks-min`、SMT Mark 点夹具 `smt-fiducial-min`、晶振净空夹具 `crystal-guard-min`、QFN 扇出过孔夹具 `qfn-fanout-min`、高压安规净距夹具 `hv-creepage-min`、差分等长夹具 `diff-pair-min`、8×32 LED 矩阵夹具 `led-matrix-min`、离线快照证据案例 `power-snapshot-min`）；全仓回归 **1863 项全绿**（本机 `lceda-pro` 在 PATH 时含 3 项格式交叉验证；无客户端时该 3 项自动跳过） |
 | 违反项定位到图页与坐标 | ✅ | 违反项含**图页名 + 图页坐标 + PCB 坐标（mm）**；带引脚的违反项取焊盘坐标；定位失败不改变判定（26 项测试） |
 | 统一参赛话题 | ✅ | 本文件顶部 |
 | AI Agent 赛道接入模型 | ✅ | **16 家全球/国内主流厂商零依赖兼容**（DeepSeek / OpenAI / Anthropic / Gemini / MiniMax / Moonshot / 阿里云百炼 / 智谱 GLM / 字节火山方舟 / 腾讯混元 / 阶跃星辰 / 硅基流动 / OpenRouter / xAI / ZeoAPI / 本地免 Key `ollama`）；**已真机实测留痕 5 家厂商 7 个模型**（低成本 `deepseek-chat` 跨双/六/八层 30/31，更换/并跑厂商零改代码） |
 | 模型运行记录（厂商/版本/样例/命令） | ✅ | [`docs/model-runs/`](docs/model-runs/README.md) 与 [`docs/model-runs/breath-led-anti-blindspot/`](docs/model-runs/breath-led-anti-blindspot/quality.md)（含 5 厂商 6 模型 13/13 全检出实测记录） |
 | 断言集质量量化 | ✅ | 13 种注入缺陷作标尺，手写 vs 4 份模型断言集；见 [`docs/assertion-quality/`](docs/assertion-quality/report.md) |
 | 多模型交叉验证 | ✅ 已实现并有真实运行记录 | `crosscheck` 命令 + 三条硬规则 + 154 项测试（102 + 52）；2026-12-16 起 **5 厂商全量覆盖案例 1+5 全部 74 条断言（370 次真实调用，0 失败、0 不完整，60 一致 / 13 分歧 / 1 疑矛盾，引擎判定零翻转）**，2026-12-17 再完成 **`dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 的 5 厂商盲审（55 条 × 5 家 = 275 次调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）**，见 [`docs/crosscheck-runs/`](docs/crosscheck-runs/README.md) 第四节之七/之八；历史 2 厂商 / 4 模型正式记录累计 248 次（v2 80 + v3 56 + v4 60 + 案例 5 12 + PASS 项抽样 40；v1 在 `prompt-v1/`、截断尝试在 `ldo-3v3-min-max4096/`、误报首轮在 `*-detector-fp/` 均原样归档），连同这两轮合计 893 次；分歧全部自动升级、矛盾复核被自动标记 |
-| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit/HTML 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.14.1`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 15 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe` 与 `search`/`severity`/`prefix` 筛选；新增 `diff_reports` / `gate_report` / `suggest_assertions` / `check_intent_coverage` / `check_environment` / `inspect_snapshots` / `check_project_format`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)）、评委/社区 3 分钟体验包 [`tools/try_demo.py`](tools/try_demo.py)（见 [`docs/try-it-task-card.md`](docs/try-it-task-card.md)） |
+| 交付形态：CLI + Skill + MCP + GitHub Action + 可复用工作流 + pre-commit | ✅ | 独立 CLI（含 `--html` 交互可视化报告、`doctor` 自检、`kinds --json / --describe` 断言规格查询、`diff` / `gate` 增量门禁与 SARIF/JUnit/HTML 导出、`suggest` 领域模板建议、`datasheet` / `spice` 离线解析与 `supply` 快照生成、`pyproject.toml` 可安装且 Release 附 wheel/sdist）、根目录 [`action.yml`](action.yml) 复合 GitHub Action（验收 + 门禁 + Job Summary + sticky PR 评论，可 `uses: hyr106/assertboard@v0.15.0`）、可复用工作流 [`reusable-gate.yml`](.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)、模块化 [`skill/assertboard/`](skill/assertboard/SKILL.md)（含 144 类速查、4 大流程、意图模板与 `scripts/preflight.py`）、零依赖 15 工具只读 [`mcp/`](mcp/assertboard_mcp.py)（`list_assertion_kinds` 支持 `describe` 与 `search`/`severity`/`prefix` 筛选；新增 `diff_reports` / `gate_report` / `suggest_assertions` / `check_intent_coverage` / `check_environment` / `inspect_snapshots` / `check_project_format`）、4 类离线快照断言（供应/降额/热/SPICE，见 [`docs/device-snapshots.md`](docs/device-snapshots.md)）、评委/社区 3 分钟体验包 [`tools/try_demo.py`](tools/try_demo.py)（见 [`docs/try-it-task-card.md`](docs/try-it-task-card.md)） |
 | 项目演示视频 | ✅ v1 阶段演示已发布 | [哔哩哔哩](https://b23.tv/Tw1zx9h) · [抖音](https://v.douyin.com/PdJ-gCZ0Vi8/) · [快手](https://v.kuaishou.com/JRw92dbJ) · [小红书](https://xhslink.com/o/4kiLwN3z235)（v1 阶段演示 1080p 9 分 16 秒，含脚本/字幕/11 条实跑素材；全功能最终版视频后续补充） |
 
 本仓库不包含任何虚构功能或预设结果。所有已声明的能力均有实测记录支撑，见 `docs/practice-log.md`。
@@ -444,7 +445,7 @@ PYTHONPATH=src python -m assertboard crosscheck cases/breath-led \
 PYTHONPATH=src python -m assertboard repair cases/breath-led --regress \
     --json docs/repair/result.json --md docs/repair/report.md
 
-# 运行测试套件（1858 项，零依赖）
+# 运行测试套件（1863 项，零依赖）
 PYTHONPATH=src python -m unittest discover -s tests -v
 
 # 运行时取证（重新采集；需本机装有 lceda-pro CLI；docs/runtime-evidence/ 是历史快照，复跑输出到 tmp/）
@@ -462,7 +463,7 @@ PYTHONPATH=src python -m assertboard runtime cases/prompt-badge-4layer \
 
 ```bash
 # 方式一：直接从 GitHub Release 安装构建好的 wheel（无需 clone、不依赖 PyPI，版本号随已发布标签）
-python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.14.1/assertboard-0.14.1-py3-none-any.whl
+python -m pip install https://github.com/hyr106/assertboard/releases/download/v0.15.0/assertboard-0.15.0-py3-none-any.whl
 
 # 方式二：在仓库内安装
 pip install -e .          # 零运行期依赖；之后可直接用 assertboard 命令

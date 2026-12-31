@@ -33,6 +33,7 @@ class TryDemoTest(unittest.TestCase):
                 "02-power-snapshot-report.html",
                 "03-upstream-diff-report.html",
                 "04-eight-layer-hs-report.html",
+                "05-official-6layer-gate.html",
             )
             for name in expected:
                 p = out_dir / name
@@ -40,6 +41,9 @@ class TryDemoTest(unittest.TestCase):
                 text = p.read_text(encoding="utf-8")
                 self.assertNotIn("https://cdn", text)
                 self.assertNotIn("<script src=", text)
+            gate_html = (out_dir / "05-official-6layer-gate.html").read_text(encoding="utf-8")
+            self.assertIn("P6-04", gate_html)
+            self.assertNotIn('阻断断言：<span class="sub">无</span>', gate_html)
 
     def test_rejects_output_inside_cases(self) -> None:
         proc = subprocess.run(

@@ -19,9 +19,10 @@ SRC = REPO / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from assertboard.diff import compare_reports, load_report  # noqa: E402
+from assertboard import __version__  # noqa: E402
+from assertboard.diff import compare_reports, gate_report, load_report  # noqa: E402
 from assertboard.engine import run_case  # noqa: E402
-from assertboard.html_report import render_diff_html, render_html  # noqa: E402
+from assertboard.html_report import render_diff_html, render_gate_html, render_html  # noqa: E402
 
 
 def _write_atomic(path: Path, text: str) -> None:
@@ -111,6 +112,22 @@ def generate_demo(out_dir: Path) -> list[dict[str, str]]:
         "desc": "展示 8 层叠层逐层独立开关、网表搜索高亮、禁布区 Keepout 与圆弧/盲埋孔验收结果。",
     })
 
+    # 5. official-6layer-esp32p4: CI 门禁视图（NO_GO + 阻断项 ID + 筛选导出 CSV）
+    c5 = REPO / "cases" / "official-6layer-esp32p4"
+    r5 = run_case(str(c5))
+    r5_dict = r5.to_dict()
+    g5 = gate_report(r5_dict, fail_on="any-fail")
+    f5 = "05-official-6layer-gate.html"
+    _write_atomic(out_dir / f5, render_gate_html(g5, report=r5_dict))
+    s5 = r5.summary
+    cards.append({
+        "file": f5,
+        "title": "05 · 官方六层示例 CI 门禁视图（阻断项定位）",
+        "badge": f"{g5['release']['decision']} · {s5['pass']} PASS / {s5['fail']} FAIL / {s5['unverifiable']} UNV",
+        "cls": "b-pass" if g5["gate"]["passed"] else "b-fail",
+        "desc": "对官方六层示例 pix-esp32-p4 生成单报告门禁视图，展示阻断断言 ID（如 P6-04）、严重度筛选与导出筛选 CSV。",
+    })
+
     card_html = "".join(
         f'<a class="card" href="{html.escape(c["file"], quote=True)}">'
         f'<div class="badge {html.escape(c["cls"], quote=True)}">{html.escape(c["badge"])}</div>'
@@ -146,9 +163,9 @@ footer {{ margin-top:26px; text-align:center; color:#64748b; font-size:12px; }}
 <body>
 <div class="wrap">
   <h1>AssertBoard · 3 分钟离线体验包</h1>
-  <p class="sub">零第三方依赖 · 零外部 CDN · 零真实 API 调用。所有报告均由仓库真实工程数据现场生成。</p>
+  <p class="sub">v{html.escape(__version__)} · 零第三方依赖 · 零外部 CDN · 零真实 API 调用。所有报告均由仓库真实工程数据现场生成。</p>
   <div class="grid">{card_html}</div>
-  <footer>#嘉立创EDAAI生态热身赛 · AssertBoard 独立板级验收 Agent</footer>
+  <footer>#嘉立创EDAAI生态热身赛 · AssertBoard v{html.escape(__version__)} 独立板级验收 Agent</footer>
 </div>
 </body>
 </html>
@@ -169,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     cards = generate_demo(out_dir)
-    print(f"已生成 4 份离线交互式报告 → {out_dir}")
+    print(f"已生成 {len(cards)} 份离线交互式报告 → {out_dir}")
     print(f"总览入口: {out_dir / 'index.html'}")
     for c in cards:
         print(f"  - {c['file']}: {c['badge']}")
