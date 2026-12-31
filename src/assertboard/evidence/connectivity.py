@@ -68,14 +68,17 @@ def _finite_nums(*vals) -> bool:
 
 def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
     """点到线段的距离（大坐标下按比例归一化，避免平方溢出导致投影钳位错误）。"""
+    if not _finite_nums(px, py, x1, y1, x2, y2):
+        return math.nan
     dx, dy = x2 - x1, y2 - y1
     if not (math.isfinite(dx) and math.isfinite(dy)):
-        return math.inf
+        return math.nan
     if dx == 0 and dy == 0:
-        return math.hypot(px - x1, py - y1)
+        d = math.hypot(px - x1, py - y1)
+        return d if math.isfinite(d) else math.nan
     wx, wy = px - x1, py - y1
     if not (math.isfinite(wx) and math.isfinite(wy)):
-        return math.inf
+        return math.nan
     scale = max(abs(dx), abs(dy))
     ux, uy = dx / scale, dy / scale
     u2 = ux * ux + uy * uy
@@ -85,7 +88,8 @@ def point_to_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: 
     else:
         t = dot / scale / u2
         t = max(0.0, min(1.0, t))
-    return math.hypot(wx - t * dx, wy - t * dy)
+    d = math.hypot(wx - t * dx, wy - t * dy)
+    return d if math.isfinite(d) else math.nan
 
 
 def _segments_intersect(
@@ -112,15 +116,24 @@ def _segments_intersect(
 def segment_to_segment(
     ax1: float, ay1: float, ax2: float, ay2: float, bx1: float, by1: float, bx2: float, by2: float
 ) -> float:
-    """线段-线段最小距离（相交为 0）。"""
+    """线段-线段最小距离（相交为 0；任一输入或中间距离非有限时返回 NaN）。"""
+    if not _finite_nums(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2):
+        return math.nan
     if _segments_intersect(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2):
         return 0.0
-    return min(
+    dists = (
         point_to_segment(ax1, ay1, bx1, by1, bx2, by2),
         point_to_segment(ax2, ay2, bx1, by1, bx2, by2),
         point_to_segment(bx1, by1, ax1, ay1, ax2, ay2),
         point_to_segment(bx2, by2, ax1, ay1, ax2, ay2),
     )
+    best = dists[0]
+    for d in dists:
+        if not math.isfinite(d):
+            return math.nan
+        if d < best:
+            best = d
+    return best
 
 
 class _UnionFind:
@@ -156,21 +169,21 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
         return []
     if not _finite_nums(length) or length <= 0:
         return []
+    if not _finite_nums(max_step_deg):
+        max_step_deg = 10.0
+    if abs(arc.angle_deg) > 720.0:
+        return []
     theta = math.radians(arc.angle_deg)
     steps = max(4, int(math.ceil(abs(arc.angle_deg) / max(1.0, max_step_deg))))
     if steps > 720:
         return []
     mode = _st(arc.arc_type or "DOT").upper()
-    if not _finite_nums(max_step_deg):
-        max_step_deg = 10.0
-    if abs(arc.angle_deg) > 720.0:
-        return []
     pts: list[tuple[float, float]] = []
     if mode == "CENT":
         cx, cy = arc.x1, arc.y1
         rx, ry = arc.x2 - cx, arc.y2 - cy
         radius = math.hypot(rx, ry)
-        if radius <= 1e-9:
+        if not (math.isfinite(rx) and math.isfinite(ry) and math.isfinite(radius)) or radius <= 1e-9:
             return []
         a0 = math.atan2(ry, rx)
         for i in range(steps + 1):
@@ -179,7 +192,7 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
     else:
         dx, dy = arc.x2 - arc.x1, arc.y2 - arc.y1
         chord = math.hypot(dx, dy)
-        if chord <= 1e-9:
+        if not (math.isfinite(dx) and math.isfinite(dy) and math.isfinite(chord)) or chord <= 1e-9:
             return []
         half_tan = math.tan(theta / 2.0)
         if abs(half_tan) <= 1e-12:
@@ -191,6 +204,8 @@ def sample_arc_segments(arc: PcbArc, *, max_step_deg: float = 10.0) -> list[tupl
         cx = mx + (-dy / chord) * h
         cy = my + (dx / chord) * h
         radius = math.hypot(arc.x1 - cx, arc.y1 - cy)
+        if not (math.isfinite(cx) and math.isfinite(cy) and math.isfinite(radius)):
+            return []
         a0 = math.atan2(arc.y1 - cy, arc.x1 - cx)
         for i in range(steps + 1):
             if i == 0:

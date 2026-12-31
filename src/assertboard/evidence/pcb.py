@@ -185,23 +185,31 @@ class PcbArc:
                 return math.nan
             theta = math.radians(ang)
             chord = math.hypot(self.x2 - self.x1, self.y2 - self.y1)
-            if chord <= 1e-9:
+            if not math.isfinite(chord) or chord <= 1e-9:
                 return math.nan
             if str(self.arc_type).upper() == "CENT":
                 # CENT: (x1, y1) 为圆心，(x2, y2) 为弧上起点，半径 = chord
-                return chord * theta
-            # DOT（默认）: 两点 + 圆心角，半径 R = chord / (2 * sin(theta / 2))
-            half_sin = math.sin(theta / 2.0)
-            if half_sin <= 1e-12:
-                return math.nan
-            return (chord / (2.0 * half_sin)) * theta
+                res = chord * theta
+            else:
+                # DOT（默认）: 两点 + 圆心角，半径 R = chord / (2 * sin(theta / 2))
+                half_sin = math.sin(theta / 2.0)
+                if half_sin <= 1e-12:
+                    return math.nan
+                res = (chord / (2.0 * half_sin)) * theta
+            return res if math.isfinite(res) else math.nan
         except (TypeError, ValueError, OverflowError):
             return math.nan
 
     @property
     def midpoint_mil(self) -> tuple[float, float]:
         try:
-            return ((self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0)
+            if not all(math.isfinite(v) for v in (self.x1, self.y1, self.x2, self.y2)):
+                return (math.nan, math.nan)
+            mx = self.x1 / 2.0 + self.x2 / 2.0
+            my = self.y1 / 2.0 + self.y2 / 2.0
+            if not (math.isfinite(mx) and math.isfinite(my)):
+                return (math.nan, math.nan)
+            return (mx, my)
         except (TypeError, ValueError, OverflowError):
             return (math.nan, math.nan)
 

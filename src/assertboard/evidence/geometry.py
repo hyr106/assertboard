@@ -59,10 +59,13 @@ def point_rect_distance(
     # inverse rotation: bring point into the rectangle's local frame
     lx = dx * math.cos(a) + dy * math.sin(a)
     ly = -dx * math.sin(a) + dy * math.cos(a)
+    if not _finite(dx, dy, lx, ly):
+        return math.nan
     hw, hh = width / 2.0, height / 2.0
     ex = max(abs(lx) - hw, 0.0)
     ey = max(abs(ly) - hh, 0.0)
-    return math.hypot(ex, ey)
+    d = math.hypot(ex, ey)
+    return d if math.isfinite(d) else math.nan
 
 
 def segment_rect_distance(
@@ -86,12 +89,21 @@ def segment_rect_distance(
     ly1 = -(x1 - cx) * sa + (y1 - cy) * ca
     lx2 = (x2 - cx) * ca + (y2 - cy) * sa
     ly2 = -(x2 - cx) * sa + (y2 - cy) * ca
+    if not _finite(lx1, ly1, lx2, ly2):
+        return math.nan
     hw, hh = width / 2.0, height / 2.0
     if (abs(lx1) <= hw and abs(ly1) <= hh) or (abs(lx2) <= hw and abs(ly2) <= hh):
         return 0.0
     corners = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
     edges = [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
-    return min(segment_to_segment(lx1, ly1, lx2, ly2, e[0][0], e[0][1], e[1][0], e[1][1]) for e in edges)
+    best = math.inf
+    for e in edges:
+        d = segment_to_segment(lx1, ly1, lx2, ly2, e[0][0], e[0][1], e[1][0], e[1][1])
+        if not math.isfinite(d):
+            return math.nan
+        if d < best:
+            best = d
+    return best if math.isfinite(best) else math.nan
 
 
 def rect_rect_distance(
@@ -117,10 +129,11 @@ def rect_rect_distance(
     ):
         return math.nan
     # One rectangle fully contains the other: boundaries do not intersect, check centres.
-    if (
-        point_rect_distance(cx2, cy2, cx1, cy1, width1, height1, angle1_deg) == 0.0
-        or point_rect_distance(cx1, cy1, cx2, cy2, width2, height2, angle2_deg) == 0.0
-    ):
+    d1 = point_rect_distance(cx2, cy2, cx1, cy1, width1, height1, angle1_deg)
+    d2 = point_rect_distance(cx1, cy1, cx2, cy2, width2, height2, angle2_deg)
+    if not (math.isfinite(d1) and math.isfinite(d2)):
+        return math.nan
+    if d1 == 0.0 or d2 == 0.0:
         return 0.0
     a = math.radians(angle1_deg)
     ca, sa = math.cos(a), math.sin(a)
@@ -130,14 +143,20 @@ def rect_rect_distance(
         (cx1 + u * ca - v * sa, cy1 + u * sa + v * ca)
         for u, v in local
     ]
-    return min(
-        segment_rect_distance(
+    if any(not _finite(x, y) for x, y in corners):
+        return math.nan
+    best = math.inf
+    for i in range(4):
+        d = segment_rect_distance(
             corners[i][0], corners[i][1],
             corners[(i + 1) % 4][0], corners[(i + 1) % 4][1],
             cx2, cy2, width2, height2, angle2_deg,
         )
-        for i in range(4)
-    )
+        if not math.isfinite(d):
+            return math.nan
+        if d < best:
+            best = d
+    return best if math.isfinite(best) else math.nan
 
 
 def point_in_polygon(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
@@ -190,11 +209,13 @@ def segment_polygon_distance(
         px1, py1 = poly[i]
         px2, py2 = poly[(i + 1) % n]
         d = segment_to_segment(x1, y1, x2, y2, px1, py1, px2, py2)
+        if not math.isfinite(d):
+            return math.nan
         if d <= 1e-9:
             return 0.0
         if d < best:
             best = d
-    return best
+    return best if math.isfinite(best) else math.nan
 
 
 def rect_polygon_distance(
@@ -222,6 +243,8 @@ def rect_polygon_distance(
         (cx + u * ca - v * sa, cy + u * sa + v * ca)
         for u, v in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh))
     ]
+    if any(not _finite(x, y) for x, y in corners):
+        return math.nan
     if any(point_in_polygon(x, y, poly) for x, y in corners):
         return 0.0
     n = len(poly)
@@ -230,11 +253,13 @@ def rect_polygon_distance(
         px1, py1 = poly[i]
         px2, py2 = poly[(i + 1) % n]
         d = segment_rect_distance(px1, py1, px2, py2, cx, cy, width, height, angle_deg)
+        if not math.isfinite(d):
+            return math.nan
         if d <= 1e-9:
             return 0.0
         if d < best:
             best = d
-    return best
+    return best if math.isfinite(best) else math.nan
 
 
 def arc_points(
@@ -284,7 +309,7 @@ def arc_points(
     # DOT: two chord endpoints + signed central angle
     dx, dy = x2 - x1, y2 - y1
     chord = math.hypot(dx, dy)
-    if chord <= 1e-12:
+    if not _finite(dx, dy, chord) or chord <= 1e-12:
         return []
     # 用 x1 + (x2-x1)/2 避免 x1+x2 在超大坐标下溢出为 inf/NaN。
     mx, my = x1 + dx / 2.0, y1 + dy / 2.0
@@ -330,8 +355,8 @@ def arc_rect_distance(
     best = math.inf
     for (ax, ay), (bx, by) in zip(pts, pts[1:]):
         d = segment_rect_distance(ax, ay, bx, by, cx, cy, width, height, pad_angle_deg)
-        if math.isnan(d):
+        if not math.isfinite(d):
             return math.nan
         if d < best:
             best = d
-    return best
+    return best if math.isfinite(best) else math.nan

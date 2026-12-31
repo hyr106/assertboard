@@ -126,7 +126,14 @@ python -m assertboard intent-coverage cases/dfm-prod-min --json out/intent-cover
 python -m assertboard generate cases/breath-led --intent-file cases/breath-led/intent.md \
     --with-engineering-evidence --out out/assertions.json \
     --coverage-json out/coverage.json --coverage-md out/coverage.md
+
+# 14. 器件离线快照工具（供应/手册额定/SPICE 工作点，默认离线不联网，支持 --merge 原子合并）
+python -m assertboard supply --lcsc C25804 --html page.html --json supply-snapshot.json
+python -m assertboard datasheet path/to/part.pdf --lcsc C25804 --package 0603 --snapshot datasheet-snapshot.json --merge
+python -m assertboard spice path/to/op.out --json spice-operating-point.json
 ```
+
+CI 与钩子生态：除 CLI / Skill / MCP 外，仓库提供 composite GitHub Action（`action.yml`）、可复用工作流 [`.github/workflows/reusable-gate.yml`](../../.github/workflows/reusable-gate.yml) 与 pre-commit 钩子 [`.pre-commit-hooks.yaml`](../../.pre-commit-hooks.yaml)。
 
 盲审口径（v0.7.3+）：盲审摘要含 PCB 几何实测 4.12（同层异网走线/圆弧-焊盘最小净距，焊盘按旋转后矩形精确计算，不含覆铜实际铜皮）与 4.13（走线交叉与最小线间距）；payload 附带从 `intent.md` 抽取的 `intent_excerpt`（过滤判定词，仅助理解断言语义，不得替代工程摘要事实）。`--conflict-recheck`（默认开启）在某复核员单次结论的 `reason` 与 `verdict` 自相矛盾时追加一次澄清追问，以第二次自洽结果为准并在记录中保留 `conflict_initial`；`--retries` 处理失败/非法响应。提示词版本 `crosscheck-blind-prompt/2`。`run` / `handoff` 报告会输出「运行时取证来源」`runtime_provenance`（工程清单 SHA-256、采集时间、CLI 版本、降级原因）。
 
@@ -229,7 +236,7 @@ python -m assertboard generate cases/breath-led --intent-file cases/breath-led/i
 {"command": "python", "args": ["<仓库>/mcp/assertboard_mcp.py"]}
 ```
 
-工具共 8 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`（可选 `describe=<kind>` 查询单类断言的摘要、参数说明、参数类型、示例、默认严重度、UNV 原因码/补齐建议与关联 `suggest` 模板包）、`list_cases`、`run_acceptance`（返回 `release` 投板结论与 `decidability` 可判定率摘要；可选 `since_report=<旧版报告JSON>` + `fail_on` 返回增量对比 `baseline_comparison` 与 `gate_exit_code_would_be`）、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）和 `inspect_board_summary`（结构化工程事实摘要）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
+工具共 13 个（全部严格只读、零外部模型调用、不写回工程）：`list_assertion_kinds`（可选 `describe=<kind>` 查询单类断言的摘要、参数说明、参数类型、示例、默认严重度、UNV 原因码/补齐建议与关联 `suggest` 模板包）、`list_cases`、`run_acceptance`（返回 `release` 投板结论与 `decidability` 可判定率摘要；可选 `since_report=<旧版报告JSON>` + `fail_on` 返回增量对比 `baseline_comparison` 与 `gate_exit_code_would_be`）、`run_handoff`、`run_defect_injection`、`propose_repairs`（分级修复提案与连带影响）、`audit_assertions`（零成本 5 层静态规范与盲区审计）、`inspect_board_summary`（结构化工程事实摘要）、`diff_reports`（新旧验收报告增量对比）、`gate_report`（单报告或增量 CI 门禁结论）、`suggest_assertions`（按网表推荐 6 个领域模板包的候选断言）、`check_intent_coverage`（评测 `intent.md` 章节/表格细项覆盖率与来源可追溯率）和 `check_environment`（离线环境与就绪度自检，绝不输出任何 API 密钥值）。`run_handoff` 的参数为 `project`、`assertions_file` 和 `output_dir`，返回状态及报告目录。工具成功返回只表示作业完成，是否放行由状态决定。
 
 **故意不暴露** `crosscheck`、`generate` 与 `repair --apply-confirmed`——前两者会花钱调用外部模型，是否调用应由人决定；`repair --apply-confirmed` 涉及人工确认与 Source API 补丁写回，必须由人在 CLI 显式指定 `--confirm-proposal` 与 `--confirmed-by`。MCP 仅提供只读的 `propose_repairs`（呈报分级建议与连带影响），绝不修改工程文件。
 

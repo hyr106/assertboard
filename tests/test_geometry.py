@@ -13,12 +13,18 @@ sys.path.insert(0, os.path.join(REPO, "src"))
 
 from assertboard.assertion import Assertion, Verdict  # noqa: E402
 from assertboard.evaluators import Context, evaluate  # noqa: E402
+from assertboard.evidence.connectivity import (  # noqa: E402
+    point_to_segment,
+    sample_arc_segments,
+    segment_to_segment,
+)
 from assertboard.evidence.geometry import (  # noqa: E402
     arc_points,
     arc_rect_distance,
     point_in_polygon,
     point_rect_distance,
     rect_polygon_distance,
+    rect_rect_distance,
     segment_polygon_distance,
     segment_rect_distance,
 )
@@ -151,6 +157,37 @@ class GeometryPrimitivesTest(unittest.TestCase):
             arc_rect_distance(1, 0, 0, 1, 90, "DOT", math.sqrt(0.5), math.sqrt(0.5), 0.1, 0.1, 0.0),
             0.0,
         )
+
+    def test_overflow_and_nan_do_not_swallow_or_return_inf(self):
+        big = 1e308
+        nan = float("nan")
+        inf = float("inf")
+        # point_to_segment / segment_to_segment: NaN, inf, and overflow return NaN
+        for bad in (nan, inf, -inf):
+            self.assertTrue(math.isnan(point_to_segment(bad, 0.0, 0.0, 0.0, 1.0, 0.0)))
+            self.assertTrue(math.isnan(segment_to_segment(bad, 0.0, 1.0, 0.0, 0.0, 2.0, 1.0, 2.0)))
+        self.assertTrue(math.isnan(point_to_segment(big, 0.0, -big, 0.0, big, 0.0)))
+        self.assertTrue(math.isnan(point_to_segment(big, 0.0, -big, 0.0, -big, 0.0)))
+        self.assertTrue(math.isnan(segment_to_segment(-big, 0.0, big, 0.0, 0.0, 10.0, 1.0, 10.0)))
+        # geometry helpers under ±1e308 extreme coordinates return NaN cleanly
+        self.assertTrue(math.isnan(point_rect_distance(big, 0.0, -big, 0.0, 10.0, 10.0, 0.0)))
+        self.assertTrue(math.isnan(segment_rect_distance(-big, 0.0, big, 0.0, 0.0, 0.0, 10.0, 10.0, 0.0)))
+        self.assertTrue(math.isnan(rect_rect_distance(-big, 0.0, 10.0, 10.0, 0.0, big, 0.0, 10.0, 10.0, 0.0)))
+        poly = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+        self.assertTrue(math.isnan(segment_polygon_distance(-big, 5.0, big, 5.0, poly)))
+        self.assertTrue(math.isnan(rect_polygon_distance(-big, 5.0, 10.0, 10.0, 0.0, [(big, 0.0), (big, 10.0), (big * 0.9, 10.0)])))
+        self.assertTrue(math.isnan(arc_rect_distance(0.0, 0.0, 1.5e308, 1.5e308, 90.0, "CENT", 0.0, 0.0, 1.0, 1.0, 0.0)))
+        # sample_arc_segments: NaN max_step_deg and overflow coordinates return []
+        bad_arc = PcbArc("SIG", 1, 2.0, 0.0, 0.0, 1.5e308, 1.5e308, 90.0, "CENT", record_id="a_big")
+        self.assertEqual(sample_arc_segments(bad_arc), [])
+        ok_arc = PcbArc("SIG", 1, 2.0, 10.0, 0.0, 0.0, 10.0, 90.0, "DOT", record_id="a_ok")
+        self.assertGreater(len(sample_arc_segments(ok_arc, max_step_deg=nan)), 0)
+        # PcbArc.length_mil overflow -> NaN; PcbArc.midpoint_mil avoids x1+x2 overflow
+        self.assertTrue(math.isnan(bad_arc.length_mil))
+        same_big = PcbArc("SIG", 1, 2.0, big, big, big, big, 90.0, "DOT", record_id="a_mid")
+        mx, my = same_big.midpoint_mil
+        self.assertTrue(math.isfinite(mx) and math.isfinite(my))
+        self.assertEqual((mx, my), (big, big))
 
 
 class ExactClearanceEvaluatorTest(unittest.TestCase):

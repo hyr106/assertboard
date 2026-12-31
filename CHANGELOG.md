@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.287] - 2026-12-31
+
+- **共享几何、连通性与圆弧基元溢出/NaN 吞没加固**：`connectivity.py`（`point_to_segment` / `segment_to_segment` / `sample_arc_segments`）、`geometry.py`（`point_rect_distance` / `segment_rect_distance` / `rect_rect_distance` / `segment_polygon_distance` / `rect_polygon_distance` / `arc_points` / `arc_rect_distance`）与 `pcb.py`（`PcbArc.length_mil` / `PcbArc.midpoint_mil`）统一在入口、旋转/插值与归约循环校验有限性：极端坐标（±1e308）与 NaN/inf 不再被 `min(...)` 吞没或返回 `inf`，而是显式返回 `NaN` / 空列表；`sample_arc_segments` 改为在计算采样步数前先校验 `max_step_deg` 有限性；`PcbArc.midpoint_mil` 改为 `x1/2 + x2/2` 避免大坐标求和溢出。`tests/test_geometry.py` 新增回归测试，19 个案例基线判定零变化。
+- **只读 MCP server 扩展至 13 个工具**：`mcp/assertboard_mcp.py` 新增 `check_intent_coverage`（评测 `intent.md` 章节/表格细项覆盖率与来源可追溯率，支持可选 `include_markdown`）与 `check_environment`（只读环境与就绪度自检，默认 `check_eda=false` 保持离线且绝不泄露 API 密钥），严格维持只读、零外部模型调用、不写回工程约束；`tests/test_mcp.py` 补齐正常路径、错误路径与密钥脱敏测试。
+- **文档与 Skill 同步及 `CHANGELOG.md` 孤立 NUL 字节修复**：修复 `CHANGELOG.md` 历史条目中 1 处误入的 NUL 字节（`不再因 \x00 == 0 判 PASS` → `不再因 0 == 0 判 PASS`），避免 Git 与文本工具将其误判为二进制文件；同步 `skill/assertboard/SKILL.md`（13 个 MCP 工具、离线快照 CLI `supply`/`datasheet`/`spice` 与可复用工作流/pre-commit）、`docs/ci-gate.md`、`docs/goal-alignment.md`、`docs/contest-compliance.md`（18 → 19 个案例）、`README.en.md` 与 `README.md`。
+
 ## [0.9.286] - 2026-12-28
 
 - **可见位号 `Designator` `ATTR` 纳入丝印图元模型与摘要**：`PcbSilkMark` 新增 `is_designator` / `font_size_mil` / `origin` / `angle_deg` 可选字段；`load_pcb` 将 `board_doc` 中 `valueVisible=true`、位于丝印层（3/4）、几何有限的位号 `ATTR` 文字收集为 `kind="string"` 的丝印图元（坐标与层号已是最终板坐标/丝印层，不做封装局部二次变换），摘要 4.10 以 `string[位号]` 展示并注明锚点与字形外接框区别。`eval_pcb_silkscreen_pin1_marker` 排除位号文字作为 1 脚/极性标记候选，避免位号冒充极性标识；`pcb_silkscreen_over_pad` / `silkscreen_over_via` 亦将其纳入真实丝印油墨核对。19 个案例基线判定零变化。
@@ -108,7 +114,7 @@ ets_all_routed 的空板信息真空通过：板信息文件里「网络总计 0
 
 ## [0.9.269] - 2026-12-24
 
-- 堵住 om_quantity_matches_components 的零对零真空通过：当 BOM 数量合计与对应侧器件数量均为 0 时，不再因   == 0 判 PASS，改为返回 UNVERIFIABLE（没有可核对的器件）；补充回归测试，测试基线 1648→1649。
+- 堵住 om_quantity_matches_components 的零对零真空通过：当 BOM 数量合计与对应侧器件数量均为 0 时，不再因 0 == 0 判 PASS，改为返回 UNVERIFIABLE（没有可核对的器件）；补充回归测试，测试基线 1648→1649。
 
 ## [0.9.268] - 2026-12-24
 

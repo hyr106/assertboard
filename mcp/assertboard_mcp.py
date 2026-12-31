@@ -596,6 +596,62 @@ def _tool_suggest_assertions(args: dict[str, Any]) -> tuple[str, bool]:
     return _json_dumps(result, ensure_ascii=False, indent=2), False
 
 
+def _tool_check_intent_coverage(args: dict[str, Any]) -> tuple[str, bool]:
+    raw_case = args.get("case_dir")
+    if not isinstance(raw_case, (str, os.PathLike)) or not str(raw_case).strip():
+        return "缺少有效路径参数 case_dir", True
+    case_dir = os.path.abspath(os.fspath(raw_case))
+    if not os.path.isdir(case_dir):
+        return f"案例目录不存在: {_safe_text(case_dir)}", True
+
+    raw_af = args.get("assertions_file")
+    assertion_file: str | None = None
+    if raw_af is not None and str(raw_af).strip():
+        if not isinstance(raw_af, (str, os.PathLike)):
+            return "参数 assertions_file 必须是路径字符串", True
+        assertion_file = os.path.abspath(os.fspath(raw_af))
+        if not os.path.isfile(assertion_file):
+            return f"断言集文件不存在: {_safe_text(assertion_file)}", True
+
+    from assertboard.intent_coverage import (
+        evaluate_intent_coverage,
+        render_intent_coverage_markdown,
+    )
+
+    try:
+        payload = evaluate_intent_coverage(case_dir, assertion_file)
+        if args.get("include_markdown"):
+            payload = dict(payload)
+            payload["markdown"] = render_intent_coverage_markdown(payload)
+    except (FileNotFoundError, ValueError, OSError, TypeError) as exc:
+        return f"意图覆盖率评测失败: {_safe_text(exc)}", True
+
+    payload = dict(payload)
+    payload["note"] = "只读意图覆盖率评测：不修改工程、不调用模型；未覆盖章节附确定性 suggested_kinds 参考。"
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
+
+
+def _tool_check_environment(args: dict[str, Any]) -> tuple[str, bool]:
+    check_eda = bool(args.get("check_eda", False))
+    raw_root = args.get("cases_root")
+    cases_root: str | None = None
+    if raw_root is not None and str(raw_root).strip():
+        if not isinstance(raw_root, (str, os.PathLike)):
+            return "参数 cases_root 必须是路径字符串", True
+        cases_root = os.path.abspath(os.fspath(raw_root))
+
+    from assertboard.doctor import run_doctor
+
+    try:
+        payload = run_doctor(check_eda=check_eda, cases_root=cases_root)
+    except (OSError, ValueError, TypeError) as exc:
+        return f"环境自检失败: {_safe_text(exc)}", True
+
+    payload = dict(payload)
+    payload["note"] = "只读环境与就绪度自检：绝不输出任何模型 API 密钥值，默认离线（check_eda=false）。"
+    return _json_dumps(payload, ensure_ascii=False, indent=2), False
+
+
 TOOLS: dict[str, dict[str, Any]] = {
     "list_assertion_kinds": {
         "handler": _tool_list_assertion_kinds,
@@ -821,6 +877,50 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "all": {"type": "boolean", "description": "可选：输出全部 6 个模板包（默认 false）"},
             },
             "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "check_intent_coverage": {
+        "handler": _tool_check_intent_coverage,
+        "description": (
+            "评测案例 intent.md 到断言集的章节覆盖率、表格细项命中率与来源可追溯率，"
+            "未覆盖章节附确定性 suggested_kinds 参考。只读，不修改工程、不调用模型。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_dir": {"type": "string", "description": "案例目录路径（须含 intent.md）"},
+                "assertions_file": {
+                    "type": "string",
+                    "description": "可选：待评测的断言集文件路径，默认 <case_dir>/assertions.json",
+                },
+                "include_markdown": {
+                    "type": "boolean",
+                    "description": "可选：是否附带 Markdown 格式的覆盖率报告",
+                },
+            },
+            "required": ["case_dir"],
+            "additionalProperties": False,
+        },
+    },
+    "check_environment": {
+        "handler": _tool_check_environment,
+        "description": (
+            "只读环境与就绪度自检（Python 版本、断言类数、ngspice、模型厂商配置状态与案例健康度）。"
+            "绝不输出任何 API 密钥值，默认离线（check_eda=false）。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "check_eda": {
+                    "type": "boolean",
+                    "description": "可选：是否探测本机 lceda-pro CLI（默认 false，保持离线快速返回）",
+                },
+                "cases_root": {
+                    "type": "string",
+                    "description": "可选：案例根目录，默认仓库的 cases/",
+                },
+            },
             "additionalProperties": False,
         },
     },

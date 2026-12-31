@@ -133,6 +133,8 @@ class TestToolsList(unittest.TestCase):
                 "diff_reports",
                 "gate_report",
                 "suggest_assertions",
+                "check_intent_coverage",
+                "check_environment",
             },
         )
 
@@ -679,7 +681,7 @@ class TestStdioSubprocess(unittest.TestCase):
         self.assertEqual([m["id"] for m in msgs], [1, 2, 3])
 
         self.assertEqual(msgs[0]["result"]["serverInfo"]["name"], "assertboard")
-        self.assertEqual(len(msgs[1]["result"]["tools"]), 11)
+        self.assertEqual(len(msgs[1]["result"]["tools"]), 13)
 
         result = msgs[2]["result"]
         self.assertFalse(result["isError"])
@@ -920,6 +922,64 @@ class TestDiffGateSuggestTools(unittest.TestCase):
         res3 = call_tool("suggest_assertions", {"case_dir": CASE3, "modules": "i2c"})
         self.assertTrue(res3["isError"])
         self.assertIn("参数校验失败", tool_text(res3))
+
+
+class TestCheckIntentCoverageAndEnvironment(unittest.TestCase):
+    def test_check_intent_coverage_reads_case_without_modifying(self):
+        before = dir_digest(CASE3)
+        res = call_tool(
+            "check_intent_coverage",
+            {"case_dir": CASE3, "include_markdown": True},
+        )
+        self.assertFalse(res["isError"], tool_text(res))
+        data = json.loads(tool_text(res))
+        self.assertIn("section_coverage_rate", data["summary"])
+        self.assertIsInstance(data["sections"], list)
+        self.assertIn("markdown", data)
+        self.assertIn("意图→断言覆盖率评测", data["markdown"])
+        self.assertEqual(dir_digest(CASE3), before)
+
+    def test_check_intent_coverage_error_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            res_no_intent = call_tool("check_intent_coverage", {"case_dir": tmp})
+            self.assertTrue(res_no_intent["isError"])
+            self.assertIn("intent.md", tool_text(res_no_intent))
+        res_missing = call_tool(
+            "check_intent_coverage",
+            {"case_dir": os.path.join(REPO, "cases", "does-not-exist")},
+        )
+        self.assertTrue(res_missing["isError"])
+        res_extra = call_tool(
+            "check_intent_coverage",
+            {"case_dir": CASE3, "unexpected": 1},
+        )
+        self.assertTrue(res_extra["isError"])
+        self.assertIn("未声明参数", tool_text(res_extra))
+
+    def test_check_environment_offline_and_redacts_secrets(self):
+        res = call_tool("check_environment", {})
+        self.assertFalse(res["isError"], tool_text(res))
+        data = json.loads(tool_text(res))
+        self.assertFalse(data["lceda_cli"]["checked"])
+        self.assertEqual(data["assertion_kinds_count"], 144)
+        self.assertGreaterEqual(data["cases"]["count"], 19)
+
+        fake_secret = "sk-" + "fake-unit" + "-secret"
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": fake_secret}):
+            res_env = call_tool("check_environment", {})
+        self.assertFalse(res_env["isError"], tool_text(res_env))
+        raw = tool_text(res_env)
+        self.assertNotIn("fake-unit-secret", raw)
+        env_data = json.loads(raw)
+        self.assertIn("deepseek", env_data["llm"]["configured_vendors"])
+
+        res_bad_root = call_tool(
+            "check_environment",
+            {"cases_root": os.path.join(REPO, "cases", "no-such-root")},
+        )
+        self.assertFalse(res_bad_root["isError"], tool_text(res_bad_root))
+        bad_data = json.loads(tool_text(res_bad_root))
+        self.assertFalse(bad_data["cases"]["root_ok"])
 
 
 class TestToolArgumentValidation(unittest.TestCase):
