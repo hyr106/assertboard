@@ -12,7 +12,7 @@ python tools/check_submission.py            # 全量：文件/README/验收表/p
 python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都跑这一档）
 ```
 
-2026-12-18 本机复核：静态 **22/22**、全量 **40/40** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1815 项全绿）。其中案例实跑输出：
+2026-12-31 本机复核：静态 **25/25**、全量 **44/44** 全部通过（含 CI 工作流 YAML 合法性与文档数字与现行基线一致；全量测试 1815 项全绿）。其中案例实跑输出：
 
 | 案例 | 条数 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|
@@ -34,7 +34,9 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | schematic-blocks-min | 19 | 19 | 0 | 0 |
 | six-layer-hs | 26 | 26 | 0 | 0 |
 | smt-fiducial-min | 2 | 2 | 0 | 0 |
-| upstream-rc-filter | 15 | 12 | 3 | 0 |> FAIL 不是缺陷：`breath-led` 的 9 条 FAIL 是仓库刻意保留的真实设计缺陷（U2 缺 RB、VCC 无供电来源等），
+| upstream-rc-filter | 15 | 12 | 3 | 0 |
+
+> FAIL 不是缺陷：`breath-led` 的 9 条 FAIL 是仓库刻意保留的真实设计缺陷（U2 缺 RB、VCC 无供电来源等），
 > `prompt-badge-4layer` / `upstream-rc-filter` 是外部工程的真实问题，用于证明「工具能检出问题」。
 
 ## 二、规则逐条对照
@@ -59,7 +61,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | README 写明安装、运行命令、各案例预期结果 | 第三节「安装与运行」含三种运行方式与预期结果表 | `README.md` 第三节 | ✅ |
 | 项目演示视频，清晰展示实际功能 | 已发布 v1 阶段演示（B站/抖音/快手/小红书） | `README.md` 赛事要求表 | ⚠️ 最终版待补 |
 | 视频内容含：使用场景 / 操作演示 / 完成情况（含限制与复现） | 脚本已按赛事要求逐条对齐并做语速校验 | `docs/demo-video/` | ⚠️ 需核对成片是否覆盖三项 |
-| README 与视频简介保留话题 `#嘉立创EDA AI生态热身赛` | README 顶部两行话题均已保留 | `python tools/check_submission.py` | ✅ README 通过；视频简介需你在各平台核对 |
+| README 与视频简介保留官方话题 `#嘉立创EDAAI生态热身赛`（社媒 `AI` 前无空格） | README 顶部已完整保留 `#嘉立创EDAAI生态热身赛` 与 `#嘉立创EDA AI生态热身赛` | `python tools/check_submission.py` | ✅ README 通过；视频平台请点选无空格官方可跳转话题 |
 
 ### C. AI Agent 赛道接入要求
 
@@ -88,7 +90,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
    - 本轮工程加固（`docs/engineering-hardening-20261210.md`）：去重、闭包修复、PCB 诊断、ruff 门禁。
 2. **最终版演示视频**：现发布的是 v1 阶段版本，未覆盖 140 类断言、6/8 层高速板、交互式 HTML 报告、
    `handoff`/`watch` 门禁与 MCP。按「完成情况（已实现功能、现有限制、复现方法）」重录或补一条终版。
-3. **视频简介/标题保留话题**：`#嘉立创EDA AI生态热身赛`（README 已保留，平台侧需人工核对）。
+3. **视频简介/标题点选官方话题**：`#嘉立创EDAAI生态热身赛`（**`AI` 前无空格**，输入时点击平台提示的官方可跳转话题；README 已同时保留无空格与带空格写法）。
 4. **API key 轮换**：真实运行用过的两把 key 曾出现在对话记录中，赛后轮换（README 第八节第 12 项）。
 5. **人工核对基线**：14 份盲评表单仍待真人填写；未填就如实标注「人工项暂无实测」，不要写成已完成。
 
@@ -97,7 +99,7 @@ python tools/check_submission.py --skip-run # 静态检查（CI 每次推送都�
 | 能力 | 一句话证据 |
 |---|---|
 | 真盲审而非自证 | 5 厂商全量复核案例 1+5 全部 74/74 条断言（370 次真实调用、0 失败、0 引擎翻转）；2026-12-17 再完成 `dfm-prod-min` 54 条 + `ldo-3v3-min` `D1-11` 盲审（55 条 × 5 = 275 次真实调用，0 失败/不完整，40 一致 / 15 分歧全部升级人工）；分歧只升级不改判 |
-| 缺陷注入标尺 | 7 组统一基准 **105/105 非对照缺陷检出、预期断言 126/126 命中、0 次 UNVERIFIABLE、0 误报**（双层/六层/八层/最小板/DFM/I2C/共享地址）；`DEFECT_BENCHMARK_GUARD: PASS` |
+| 缺陷注入标尺 | 8 组统一基准 **113/113 非对照缺陷检出、预期断言 136/136 命中、0 次 UNVERIFIABLE、0 误报**（双层/六层/八层/最小板/DFM/I2C/共享地址/离线快照）；`DEFECT_BENCHMARK_GUARD: PASS` |
 | 判定不臆造 | 证据缺失一律 `UNVERIFIABLE`；网表损坏时依赖网表的断言降级 `ERROR`，不误报成板子缺陷 |
 | 现场取证 | `lceda-pro 4.1.128` 下 8 步原始 CLI JSON 逐条落盘，`gate.json` 双向索引 |
 | 可复现 | 零运行期依赖；`tools/check_submission.py` 一条命令跑完 19 个案例 |
