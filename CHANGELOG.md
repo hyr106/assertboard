@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0] - 2026-12-31
+
+- **交互式 HTML 报告体验打磨（`src/assertboard/html_report.py`）**：新增严重度下拉筛选（`#sev-filter`：`blocker`/`major`/`minor`/`info`，与判定/关键词联动，`focusAssertion` 自动重置）、PCB 2D SVG 缩放控制（`0.5×–4×` 缩小/放大/百分比指示/重置，打印自动隐藏）以及当前筛选可见行一键导出 RFC-4180 CSV（含 UTF-8 BOM `\uFEFF`，兼容 Excel 中文显示）；保持零外部依赖与严格 XSS 转义。
+- **Skill 脚本安全与体验增强**：`skill/assertboard/scripts/preflight.py` 新增 `--intent-coverage`（可选附意图章节覆盖率与来源可追溯率摘要）、`--quiet`、`--diff-html` 缺 `--since` 拦截与输出路径只读守卫（禁写入案例目录内、禁覆盖输入或双输出同名互覆）；`repair_preview.py` 新增 `--level` 等级过滤、`--quiet` 与同口径输出路径守卫；同步 `skill/assertboard/SKILL.md`。
+- **核心工程解析器边界加固**：`src/assertboard/evidence/nominal.py` 提前拦截非 `ohm`/`F`/`H` 未知量纲，扩展尾置 `R` 分支支持小数分流阻值（如 `0.1R`、`4.7R`、`.25R`）；`src/assertboard/evidence/schematic.py` 对 `META.title` 做 `.strip()`，避免纯空白标题覆盖文件名回退。
+- **深度边界与 UX 测试套件**：新增 `tests/test_parser_and_evaluator_boundaries.py`（9 项）与 `tests/test_html_and_skill_ux.py`（3 项），覆盖标称值量纲与小数 `R`、原理图多页/旋转镜像/墓碑记录/非有限坐标、数据手册 PDF 异常与单位换算、`component_derating`/`thermal_margin` 边界与封装失配、覆铜实心与内孔挖空精确距离、HTML 交互控件与 XSS 转义，以及 Skill 脚本全部新参数与路径守卫。
+
 ## [0.13.0] - 2026-12-31
 
 - **CLI 交互体验升级（`kinds` 筛选与 `run` 终端过滤）**：`assertboard kinds` 新增 `--search`、`--severity`（`blocker`/`major`/`minor`/`info`）、`--prefix` 筛选（支持 `--json` 且与 `--describe` 互斥）；`assertboard run` 新增 `--fail-only` 与 `--summary-only` 终端输出控制（不影响保存的 JSON/MD/HTML 报告与退出码，彼此互斥）。

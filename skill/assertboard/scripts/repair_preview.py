@@ -28,11 +28,34 @@ from assertboard.cli import _write_text_atomic  # noqa: E402
 from assertboard.repair import render_markdown, run_repair_study  # noqa: E402
 
 
+def _validate_output_paths(
+    case_dir: Path,
+    outputs: dict[str, Path | None],
+    assertions_path: Path | None,
+) -> str:
+    case_resolved = case_dir.resolve()
+    input_resolved = (assertions_path or (case_dir / "assertions.json")).resolve()
+    seen: dict[Path, str] = {}
+    for flag, p in outputs.items():
+        if p is None:
+            continue
+        rp = p.resolve()
+        if rp.is_relative_to(case_resolved):
+            return f"{flag} 输出路径不得位于案例目录内（保持源案例只读）: {p}"
+        if rp == input_resolved:
+            return f"{flag} 不得覆盖输入断言集: {p}"
+        if rp in seen:
+            return f"{seen[rp]} 与 {flag} 指向同一文件，会互相覆盖: {p}"
+        seen[rp] = flag
+    return ""
+
+
 def preview_repairs(
     case_dir: Path,
     assertions_file: Path | None = None,
     *,
     md_out: Path | None = None,
+    level: str = "all",
 ) -> dict[str, Any]:
     try:
         with tempfile.TemporaryDirectory(prefix="assertboard-repair-preview-") as tmpdir:
@@ -93,11 +116,18 @@ def preview_repairs(
 
     regression = study.get("regression") or {}
     regression_ok = bool(regression.get("passed", True))
+    filtered_proposals = (
+        proposals
+        if level == "all"
+        else [p for p in proposals if str(p.get("level") or "needs_design") == level]
+    )
 
     return {
         "case": str(case_dir),
         "read_only": True,
+        "proposal_level_filter": level,
         "proposal_count": len(proposals),
+        "filtered_proposal_count": len(filtered_proposals),
         "by_level": by_level,
         "applied_in_copy": study.get("applied") or [],
         "regression_ok": regression_ok,
@@ -112,7 +142,7 @@ def preview_repairs(
             "verdict_changed": regression.get("verdict_changed") or [],
         },
         "human_confirmation_templates": confirm_commands,
-        "proposals": proposals,
+        "proposals": filtered_proposals,
         "outputs": {"md": str(md_out) if md_out else None},
         "note": "本脚本仅在临时目录的工程副本上评估回归结果，源工程零修改；若副本回归出现新增违反项（exit_code=3），必须先解决连带影响（如同步 BOM/重选立创编号）后再由人工确认写回。",
     }
@@ -126,6 +156,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--assertions", help="显式指定断言集 JSON 文件路径")
     parser.add_argument("--json", dest="json_out", help="将预览 JSON 写入文件")
     parser.add_argument("--md", dest="md_out", help="导出 Markdown 修复提案报告")
+    parser.add_argument(
+        "--level",
+        choices=("all", "mechanical", "needs_decision", "needs_design"),
+        default="all",
+        help="只返回指定等级的修复提案（不影响 by_level 统计与回归结论）",
+    )
+    parser.add_argument("--quiet", action="store_true", help="不在 stdout 打印 JSON 汇总（常与 --json 合用）")
     args = parser.parse_args(argv)
 
     case_dir = Path(args.case_dir)
@@ -133,16 +170,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: 案例目录不存在: {case_dir}", file=sys.stderr)
         return 2
 
+    assertions_path = Path(args.assertions) if args.assertions else None
+    path_err = _validate_output_paths(
+        case_dir,
+        outputs={
+            "--json": Path(args.json_out) if args.json_out else None,
+            "--md": Path(args.md_out) if args.md_out else None,
+        },
+        assertions_path=assertions_path,
+    )
+    if path_err:
+        print(f"ERROR: {path_err}", file=sys.stderr)
+        return 2
+
     payload = preview_repairs(
         case_dir,
-        assertions_file=Path(args.assertions) if args.assertions else None,
+        assertions_file=assertions_path,
         md_out=Path(args.md_out) if args.md_out else None,
+        level=args.level,
     )
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.json_out:
         out_path = Path(args.json_out)
         _write_text_atomic(str(out_path), text + "\n")
-    print(text)
+    if not args.quiet:
+        print(text)
     if payload.get("error"):
         return 2
     return 0 if payload["regression_ok"] else 3

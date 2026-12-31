@@ -82,6 +82,31 @@ def _audit_case_assertions(case_dir: Path, assertions_path: Path) -> dict[str, A
     }
 
 
+def _validate_output_paths(
+    case_dir: Path,
+    outputs: dict[str, Path | None],
+    inputs: dict[str, Path | None],
+) -> str:
+    case_resolved = case_dir.resolve()
+    input_resolved: dict[Path, str] = {}
+    for flag, p in inputs.items():
+        if p is not None:
+            input_resolved[p.resolve()] = flag
+    seen_out: dict[Path, str] = {}
+    for flag, p in outputs.items():
+        if p is None:
+            continue
+        rp = p.resolve()
+        if rp.is_relative_to(case_resolved):
+            return f"{flag} 输出路径不得位于案例目录内（保持源案例只读）: {p}"
+        if rp in input_resolved:
+            return f"{flag} 不得覆盖输入文件 {input_resolved[rp]}: {p}"
+        if rp in seen_out:
+            return f"{seen_out[rp]} 与 {flag} 指向同一文件，会互相覆盖: {p}"
+        seen_out[rp] = flag
+    return ""
+
+
 def run_preflight(
     case_dir: Path,
     assertions_file: Path | None = None,
@@ -93,6 +118,7 @@ def run_preflight(
     since_report: Path | None = None,
     fail_on: str = "new-fail",
     diff_html_out: Path | None = None,
+    include_intent_coverage: bool = False,
 ) -> dict[str, Any]:
     doctor_report = run_doctor(check_eda=with_eda_doctor)
     assertions_path = assertions_file or (case_dir / "assertions.json")
@@ -214,6 +240,18 @@ def run_preflight(
         "unverifiable_ids": [r.assertion_id for r in report.results if r.verdict == Verdict.UNVERIFIABLE],
         "outputs": outputs,
     }
+    if include_intent_coverage and (case_dir / "intent.md").is_file():
+        from assertboard.intent_coverage import evaluate_intent_coverage
+
+        try:
+            ic = evaluate_intent_coverage(str(case_dir), str(assertions_path))
+            result["intent_coverage"] = {
+                "section_coverage_rate": ic.get("section_coverage_rate"),
+                "source_traceable_rate": ic.get("source_traceable_rate"),
+                "uncovered_sections": ic.get("uncovered_sections") or [],
+            }
+        except Exception as exc:
+            result["intent_coverage"] = {"error": f"{type(exc).__name__}: {exc}"}
     if baseline_comparison is not None:
         result["baseline_comparison"] = baseline_comparison
         if not baseline_comparison["gate"]["passed"]:
@@ -245,11 +283,34 @@ def main(argv: list[str] | None = None) -> int:
         help="增量门禁阻断策略（仅配合 --since 生效，默认 new-fail）",
     )
     parser.add_argument("--diff-html", dest="diff_html_out", help="配合 --since 导出交互式增量对比 HTML 报告")
+    parser.add_argument("--intent-coverage", action="store_true", help="若案例含 intent.md，附加意图覆盖率摘要")
+    parser.add_argument("--quiet", action="store_true", help="不在 stdout 打印 JSON 汇总（常与 --json 合用）")
     args = parser.parse_args(argv)
 
     case_dir = Path(args.case_dir)
     if not case_dir.is_dir():
         print(f"ERROR: 案例目录不存在: {case_dir}", file=sys.stderr)
+        return 2
+    if args.diff_html_out and not args.since_report:
+        print("ERROR: --diff-html 必须配合 --since 使用", file=sys.stderr)
+        return 2
+
+    path_err = _validate_output_paths(
+        case_dir,
+        outputs={
+            "--json": Path(args.json_out) if args.json_out else None,
+            "--md": Path(args.md_out) if args.md_out else None,
+            "--html": Path(args.html_out) if args.html_out else None,
+            "--report-json": Path(args.report_json_out) if args.report_json_out else None,
+            "--diff-html": Path(args.diff_html_out) if args.diff_html_out else None,
+        },
+        inputs={
+            "--assertions": Path(args.assertions) if args.assertions else (case_dir / "assertions.json"),
+            "--since": Path(args.since_report) if args.since_report else None,
+        },
+    )
+    if path_err:
+        print(f"ERROR: {path_err}", file=sys.stderr)
         return 2
 
     payload = run_preflight(
@@ -262,13 +323,15 @@ def main(argv: list[str] | None = None) -> int:
         since_report=Path(args.since_report) if args.since_report else None,
         fail_on=args.fail_on,
         diff_html_out=Path(args.diff_html_out) if args.diff_html_out else None,
+        include_intent_coverage=args.intent_coverage,
     )
 
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     if args.json_out:
         out_path = Path(args.json_out)
         _write_text_atomic(str(out_path), text + "\n")
-    print(text)
+    if not args.quiet:
+        print(text)
     return int(payload["exit_code"])
 
 

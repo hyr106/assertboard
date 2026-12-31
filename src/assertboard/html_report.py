@@ -656,7 +656,7 @@ def render_html(
         ).lower()
 
         rows_html.append(
-            f'<tr id="row-{_esc(r.assertion_id)}" class="a-row" data-verdict="{v_str}" data-severity="{_esc(r.severity)}" data-search="{search_blob}">'
+            f'<tr id="row-{_esc(r.assertion_id)}" class="a-row" data-id="{_esc(r.assertion_id)}" data-kind="{_esc(r.kind)}" data-desc="{_esc(r.description)}" data-verdict="{v_str}" data-severity="{_esc(r.severity)}" data-reason="{_esc(r.reason_code)}" data-search="{search_blob}">'
             f'<td class="col-id"><strong>{_esc(r.assertion_id)}</strong><div class="kind">{_esc(r.kind)}</div></td>'
             f'<td class="col-v"><span class="badge {badge_cls}">{v_str}</span>'
             f'<span class="sev sev-{_esc(r.severity)}">{_esc(sev_label)}</span></td>'
@@ -749,6 +749,10 @@ def render_html(
               <p class="sub">{board_meta['width_mm']}×{board_meta['height_mm']} mm · {board_meta['copper_layers']} 铜层 · {board_meta['components']} 器件 · {board_meta['tracks']} 走线 / {board_meta['arcs']} 圆弧 · {board_meta['vias']} 过孔 · {len(board_meta.get('nets') or [])} 网络 · <strong class="txt-fail">{board_meta['defect_pins']} 处缺陷坐标钉</strong></p>
             </div>
             <div class="layer-actions no-print">
+              <button class="btn-sm" type="button" onclick="zoomPcb(-0.25)" title="缩小">−</button>
+              <span id="pcb-zoom-val" class="sub">100%</span>
+              <button class="btn-sm" type="button" onclick="zoomPcb(0.25)" title="放大">+</button>
+              <button class="btn-sm" type="button" onclick="resetPcbZoom()">重置缩放</button>
               <button class="btn-sm" type="button" onclick="setAllLayers(true)">全部显示</button>
               <button class="btn-sm" type="button" onclick="resetPcbView()">重置视图</button>
             </div>
@@ -1070,7 +1074,15 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
       <button class="tab" data-f="UNVERIFIABLE" onclick="setFilter('UNVERIFIABLE')">需人工确认 ({s['unverifiable']})</button>
       <button class="tab" data-f="PASS" onclick="setFilter('PASS')">通过 ({s['pass']})</button>
       <button class="tab" data-f="ERROR" onclick="setFilter('ERROR')">错误 ({s['error']})</button>
+      <select id="sev-filter" class="net-select" style="min-width:130px" onchange="applyFilters()" aria-label="按严重度筛选">
+        <option value="">全部严重度</option>
+        <option value="blocker">阻断 blocker</option>
+        <option value="major">重大 major</option>
+        <option value="minor">一般 minor</option>
+        <option value="info">提示 info</option>
+      </select>
       <input id="q" class="search" type="search" placeholder="搜索位号、网络、断言 ID 或关键词…" oninput="applyFilters()">
+      <button class="btn-sm" type="button" onclick="exportVisibleCsv()">导出筛选 CSV</button>
     </div>
     <table>
       <thead><tr><th>ID / 类别</th><th>判定</th><th>意图描述 · 双坐标定位 · 取证依据</th></tr></thead>
@@ -1082,6 +1094,8 @@ footer {{ text-align: center; color: var(--muted); font-size: 12px; margin-top: 
 </div>
 <script>
 let currentFilter = 'ALL';
+let pcbZoom = 1;
+const REPORT_CASE_NAME = {json.dumps(_plain(report.case), ensure_ascii=False).replace("</", "<\\/")};
 const allNetOptions = [];
 (function initNetOptions() {{
   const sel = document.getElementById('net-select');
@@ -1098,12 +1112,15 @@ function setFilter(f) {{
 }}
 function applyFilters() {{
   const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  const sevEl = document.getElementById('sev-filter');
+  const sev = sevEl ? (sevEl.value || '').trim() : '';
   let shown = 0, total = 0;
   document.querySelectorAll('tr.a-row').forEach(tr => {{
     total++;
     const vOk = currentFilter === 'ALL' || tr.dataset.verdict === currentFilter;
+    const sOk = !sev || (tr.dataset.severity || '') === sev;
     const qOk = !q || (tr.dataset.search || '').includes(q);
-    const vis = vOk && qOk;
+    const vis = vOk && sOk && qOk;
     tr.style.display = vis ? '' : 'none';
     if (vis) shown++;
   }});
@@ -1112,6 +1129,8 @@ function applyFilters() {{
 function focusAssertion(aid) {{
   setFilter('ALL');
   document.getElementById('q').value = '';
+  const sevEl = document.getElementById('sev-filter');
+  if (sevEl) sevEl.value = '';
   applyFilters();
   const row = document.getElementById('row-' + aid);
   if (!row) return;
@@ -1204,7 +1223,56 @@ function highlightNet(netName, scrollToPcb) {{
     if (sec) sec.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
   }}
 }}
+function zoomPcb(delta) {{
+  const svg = document.getElementById('pcb-svg');
+  const badge = document.getElementById('pcb-zoom-val');
+  if (!svg) return;
+  pcbZoom = Math.min(4, Math.max(0.5, Math.round((pcbZoom + delta) * 100) / 100));
+  const pct = Math.round(pcbZoom * 100);
+  svg.style.width = pct + '%';
+  svg.style.maxHeight = pcbZoom > 1 ? 'none' : '500px';
+  if (badge) badge.textContent = pct + '%';
+}}
+function resetPcbZoom() {{
+  const svg = document.getElementById('pcb-svg');
+  const badge = document.getElementById('pcb-zoom-val');
+  pcbZoom = 1;
+  if (svg) {{
+    svg.style.width = '100%';
+    svg.style.maxHeight = '500px';
+  }}
+  if (badge) badge.textContent = '100%';
+}}
+function csvCell(val) {{
+  const s = String(val == null ? '' : val);
+  return '"' + s.replace(/"/g, '""') + '"';
+}}
+function exportVisibleCsv() {{
+  const lines = ['id,kind,verdict,severity,reason_code,description'];
+  document.querySelectorAll('tr.a-row').forEach(tr => {{
+    if (tr.style.display === 'none') return;
+    lines.push([
+      csvCell(tr.dataset.id || ''),
+      csvCell(tr.dataset.kind || ''),
+      csvCell(tr.dataset.verdict || ''),
+      csvCell(tr.dataset.severity || ''),
+      csvCell(tr.dataset.reason || ''),
+      csvCell(tr.dataset.desc || '')
+    ].join(','));
+  }});
+  const blob = new Blob(['\\uFEFF' + lines.join('\\r\\n') + '\\r\\n'], {{ type: 'text/csv;charset=utf-8;' }});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const slug = String(REPORT_CASE_NAME || 'report').replace(/[^A-Za-z0-9._-]+/g, '_');
+  a.href = url;
+  a.download = 'assertboard-' + slug + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}}
 function resetPcbView() {{
+  resetPcbZoom();
   setAllLayers(true);
   const inp = document.getElementById('net-search');
   if (inp) inp.value = '';

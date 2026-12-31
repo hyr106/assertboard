@@ -354,7 +354,7 @@ def parse_schematic(path: str) -> Schematic:
         t = head.get("type")
         hid = _safe_text(head.get("id") or "")
         if t == "META" and body and not page_name:
-            page_name = _safe_text(body.get("title") or "")
+            page_name = _safe_text(body.get("title") or "").strip()
         elif t == "COMPONENT":
             cid = _safe_text(head.get("id") or "")
             if cid:

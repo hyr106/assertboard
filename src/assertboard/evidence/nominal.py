@@ -14,11 +14,13 @@ _COMPACT = re.compile(r"(?P<whole>[0-9]*)(?P<prefix>[RpnumkMG])(?P<frac>[0-9]+)\
 
 def nominal_si(value: str, unit: str) -> Decimal | None:
     """Return a nominal quantity in ohms, farads or henries."""
+    if unit not in ("ohm", "F", "H"):
+        return None
     if not isinstance(value, str) or not value.strip():
         return None
     value = value.strip().replace("µ", "u").replace("μ", "u").replace("Ω", "Ω").replace("K", "k")
     value = re.sub(r"(?i:ohm)", "ohm", value)
-    if unit == "ohm" and re.fullmatch(r"[0-9]+R", value):
+    if unit == "ohm" and re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)R", value):
         return Decimal(value[:-1])
     match = _STANDARD.fullmatch(value)
     if match:
